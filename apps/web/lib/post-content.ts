@@ -1,0 +1,95 @@
+import { fromParagraphs, isMark, lockBlocks, placeholderLines, toParagraphs } from '@aera/core/page';
+import type { Creator, Price, PostBlock, PostView, Tier } from './types';
+import { monthlyPrice } from '@/components/area/offers';
+
+/** Der Text zwischen den Paywall-Marken, abwechselnd frei und gesperrt. Ohne Marke ist es ein Teil. */
+export function toParts(blocks: PostBlock[]): string[] {
+  const parts: string[][] = [[]];
+  for (const block of blocks) {
+    if (isMark(block)) parts.push([]);
+    else parts.at(-1)!.push(block.content.text ?? '');
+  }
+  return parts.map(fromParagraphs);
+}
+
+export const toBlocks = (parts: string[]): PostBlock[] =>
+  parts.flatMap((part, i) => [
+    ...(i ? [{ kind: i % 2 ? 'paywall_start' : 'paywall_end', content: {} }] : []),
+    ...toParagraphs(part).map((text) => ({ kind: 'paragraph', content: { text } })),
+  ]);
+
+export interface EditedImage {
+  id: string;
+  locked: boolean;
+}
+export type Role = 'visitor' | 'follower' | { tier: string };
+
+/** Was jemand vom Beitrag sieht, so wie ihn die API nach dem Speichern ausliefert (V-5). Null: gar nichts. */
+export function previewOf(
+  post: {
+    title: string;
+    parts: string[];
+    images: EditedImage[];
+    access: { kind: string; tier_id?: string | null }[];
+    prices: Price[];
+    visibility: 'blurred' | 'title_only' | 'hidden';
+    message: string;
+  },
+  role: Role,
+  creator: Creator,
+  tiers: Tier[],
+): PostView | null {
+  const rule = (kind: string, tier?: string) =>
+    post.access.some((r) => r.kind === kind && (!tier || r.tier_id === tier));
+  const open = rule('public');
+  const has_access =
+    open || (role !== 'visitor' && rule('follower')) || (typeof role === 'object' && rule('tier', role.tier));
+  if (!has_access && post.visibility === 'hidden') return null;
+
+  const glass = post.visibility === 'blurred';
+  const blocks = lockBlocks(toBlocks(post.parts), open);
+  const shown = <T>(items: T[], locked: (item: T) => boolean) =>
+    has_access ? items : glass ? items.filter((item) => !locked(item)) : [];
+  const shut = glass ? post.images.filter((image) => image.locked) : [];
+  const monthly = tiers
+    .filter((tier) => tier.status === 'published' && rule('tier', tier.id))
+    .flatMap((tier) => monthlyPrice(tier, creator.default_currency) ?? [])
+    .sort((a, b) => a.amount_minor - b.amount_minor)[0];
+  const [single] = post.prices;
+  const buy = single && (!monthly || single.amount_minor <= monthly.amount_minor);
+  return {
+    id: 'vorschau',
+    title: post.title,
+    slug: '',
+    published_at: new Date().toISOString(),
+    pinned: false,
+    has_access,
+    blocks: shown(
+      blocks.filter((block) => !isMark(block)),
+      (block) => block.is_locked,
+    ),
+    media: shown(post.images, (image) => image.locked).map(({ id }) => ({
+      id,
+      width: null,
+      height: null,
+      alt_text: null,
+    })),
+    locked: has_access
+      ? null
+      : {
+          blurred_images: shut.map(({ id }) => ({ media_id: id })),
+          placeholder_line_lengths: glass
+            ? placeholderLines(blocks.filter((b) => b.is_locked).map((b) => b.content.text?.length ?? 0))
+            : [],
+          hidden_media_count: shut.length,
+          message: post.message || null,
+          cheapest_offer: rule('follower')
+            ? { kind: 'follow', price: null }
+            : buy
+              ? { kind: 'purchase', price: single }
+              : monthly
+                ? { kind: 'tier', price: monthly }
+                : null,
+        },
+  };
+}

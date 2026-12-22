@@ -119,8 +119,9 @@ export interface SitePage {
 }
 export interface Price {
   currency: string;
-  model: 'fixed' | 'free_choice';
+  model: 'fixed' | 'pay_what_you_want';
   amount_minor: number;
+  suggested_minor?: number | null;
   billing_interval: 'once' | 'month' | 'year';
 }
 export interface Tier {
@@ -159,6 +160,9 @@ export interface PostDraft {
   pinned: boolean;
   blocks: PostBlock[];
   media: { media: MediaItem; is_locked: boolean }[];
+  prices: Price[];
+  locked_visibility: 'blurred' | 'title_only' | 'hidden';
+  lock_message: string | null;
   access: { kind: 'public' | 'follower' | 'tier' | 'purchase'; tier_id: string | null }[];
 }
 export interface PostView {
@@ -171,12 +175,13 @@ export interface PostView {
   blocks: PostBlock[];
   media: MediaItem[];
   locked: {
-    blurred_images: ApiImage[];
+    blurred_images: Pick<ApiImage, 'media_id'>[];
     placeholder_line_lengths: number[];
+    hidden_media_count: number;
+    message: string | null;
     cheapest_offer: {
       kind: 'follow' | 'tier' | 'purchase';
       price: Price | null;
-      action_label: string;
     } | null;
   } | null;
 }

@@ -578,6 +578,100 @@ describe('Beiträge', () => {
     );
   });
 
+  it('verkauft einzeln und zeigt nur, was über der Paywall steht', async () => {
+    const c = await online();
+    await paid(c);
+    const [free, shut] = [await image(c), await image(c)];
+    const single = { ...CHF(400, 'once'), model: 'pay_what_you_want', suggested_minor: 900 };
+    const body = {
+      type: 'image',
+      title: 'Demo',
+      blocks: [
+        ...text('Offener Anriss'),
+        { kind: 'paywall_start', content: {} },
+        ...text('Geheime Mitte'),
+        { kind: 'paywall_end', content: {} },
+        ...text('Offener Schluss'),
+      ],
+      media: [
+        { media_id: free, is_locked: false },
+        { media_id: shut, is_locked: true },
+      ],
+      access: [{ kind: 'tier', tier_id: c.tier.id }, { kind: 'purchase' }],
+      lock_message: 'Mit allen Skizzen',
+    };
+    // Ohne Preis bleibt es ein Entwurf.
+    const draft = (await c.send('POST', '/v1/posts', body)).json();
+    const publish = `/v1/posts/${draft.id}/publish`;
+    expect((await c.send('POST', publish, {})).json().errors).toMatchObject([
+      { field: 'prices', code: 'missing' },
+    ]);
+    const low = { prices: [{ ...single, suggested_minor: 300 }] };
+    expect((await c.send('PATCH', `/v1/posts/${draft.id}`, low)).statusCode).toBe(422);
+    const patch = async (data: object) => {
+      const response = await c.send('PATCH', `/v1/posts/${draft.id}`, data);
+      expect(response.statusCode).toBe(200);
+      return response.json();
+    };
+    expect((await patch({ prices: [single] })).prices).toMatchObject([single]);
+    expect((await c.send('POST', publish, {})).statusCode).toBe(200);
+
+    const visitor = h.browser();
+    const see = async () =>
+      (await visitor.request('GET', `/v1/creators/${c.handle}/posts?slug=demo`)).json().items[0];
+    const view = await see();
+    expect(JSON.stringify(view)).not.toContain('Geheime');
+    expect(view).toMatchObject({
+      has_access: false,
+      blocks: [...text('Offener Anriss'), ...text('Offener Schluss')],
+      media: [{ id: free }],
+      locked: {
+        blurred_images: [{ media_id: shut }],
+        placeholder_line_lengths: [13],
+        hidden_media_count: 1,
+        message: 'Mit allen Skizzen',
+        // CHF 4 einmalig ist günstiger als CHF 5 im Monat.
+        cheapest_offer: { kind: 'purchase', price: { amount_minor: 400 }, action_label: 'Freischalten' },
+      },
+    });
+    const picture = async (id: string) =>
+      (await visitor.request('GET', `/v1/images/${id}/display`)).statusCode;
+    expect([await picture(free), await picture(shut)]).toEqual([200, 404]);
+    const row = await h.db.posts.findUniqueOrThrow({ where: { id: draft.id } });
+    expect(row.search_text).toBe('Offener Anriss\nOffener Schluss');
+
+    // V-7: Der neue Preis gilt sofort, der alte bleibt in der Geschichte.
+    await patch({ prices: [CHF(700, 'once')] });
+    expect((await see()).locked.cheapest_offer).toMatchObject({ kind: 'tier', price: { amount_minor: 500 } });
+    expect(await h.db.prices.count({ where: { post_id: draft.id } })).toBe(2);
+
+    // M-8: «nur Titel» verrät nichts, «verborgen» auch den Titel nicht.
+    await patch({ locked_visibility: 'title_only' });
+    expect(await see()).toMatchObject({
+      blocks: [],
+      media: [],
+      locked: { blurred_images: [], placeholder_line_lengths: [], hidden_media_count: 0 },
+    });
+    expect(await picture(free)).toBe(404);
+    await patch({ locked_visibility: 'hidden' });
+    expect(await see()).toBeUndefined();
+
+    // Für alle: nichts ist mehr gesperrt, der Preis endet. Danach zu ist wieder alles zu.
+    const open = await patch({ access: [{ kind: 'public' }] });
+    expect(open.prices).toEqual([]);
+    expect(open.media.map((m: { is_locked: boolean }) => m.is_locked)).toEqual([false, false]);
+    const closed = await patch({ access: [{ kind: 'follower' }] });
+    expect(closed.media.map((m: { is_locked: boolean }) => m.is_locked)).toEqual([true, true]);
+    const nothing = {
+      blocks: text('Frei').concat({ kind: 'paywall_start', content: {} } as never),
+      media: [],
+      type: 'text',
+    };
+    expect((await c.send('PATCH', `/v1/posts/${draft.id}`, nothing)).json().errors).toMatchObject([
+      { field: 'blocks', code: 'nothing_locked' },
+    ]);
+  });
+
   it('blättert in der Reihenfolge des Erscheinens', async () => {
     const c = await online();
     for (const title of ['Zwei', 'Drei']) await post(c, { title });

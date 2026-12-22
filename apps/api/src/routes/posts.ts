@@ -1,10 +1,11 @@
-import { POST_TEXT_MAX, POST_TITLE_MAX, toSlug } from '@aera/core/page';
+import { isMark, lockBlocks, LOCK_MESSAGE_MAX, POST_TEXT_MAX, POST_TITLE_MAX, toSlug } from '@aera/core/page';
 import type { creators, DbLike } from '@aera/db';
 import { z } from 'zod';
 import { editing, requireOwnImage } from '../lib/creators';
 import { enableFeature } from '../lib/page';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { draftView, postInclude, wasSold, type PostRow } from '../lib/posts';
+import { postPrices, setPrices } from '../lib/prices';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { uniqueSlug } from '../lib/slug';
 import { requireCreator, type Auth } from '../plugins/sessions';
@@ -15,35 +16,47 @@ const DAY = 24 * 3600 * 1000;
 /** So weit im Voraus lässt sich ein Beitrag planen. */
 const PLAN_DAYS = 366;
 
+const textOf = (block: { content: unknown }) => (block.content as { text?: string }).text ?? '';
+
 /**
- * Beiträge, wie «Mein Bereich» sie braucht: Text und Bild, für alle, Follower oder Stufen. Video, Audio, Dateien,
- * Umfragen, Einzelpreise, Paywall-Marken und Versand per E-Mail ergänzt der Editor im Studio.
+ * Beiträge aus Text und Bild, für alle, Follower, Stufen oder einzeln zu kaufen. Video, Audio, Dateien, Umfragen und
+ * der Versand per E-Mail folgen.
  */
 const fields = {
   type: z.enum(['text', 'image']),
   title: z.string().trim().max(POST_TITLE_MAX),
   blocks: z
     .array(
-      z.strictObject({
-        kind: z.literal('paragraph'),
-        content: z.strictObject({ text: z.string().trim().min(1).max(POST_TEXT_MAX) }),
-        is_locked: z.boolean().optional(),
-      }),
+      z.discriminatedUnion('kind', [
+        z.strictObject({
+          kind: z.literal('paragraph'),
+          content: z.strictObject({ text: z.string().trim().min(1).max(POST_TEXT_MAX) }),
+          is_locked: z.boolean().optional(),
+        }),
+        z.strictObject({
+          kind: z.literal(['paywall_start', 'paywall_end']),
+          content: z.strictObject({}),
+          is_locked: z.boolean().optional(),
+        }),
+      ]),
     )
     .max(500)
-    .refine((blocks) => blocks.reduce((sum, b) => sum + b.content.text.length, 0) <= POST_TEXT_MAX, {
+    .refine((blocks) => blocks.reduce((sum, b) => sum + textOf(b).length, 0) <= POST_TEXT_MAX, {
       message: 'Der Text ist zu lang',
     }),
   media: z.array(z.strictObject({ media_id: z.uuid(), is_locked: z.boolean() })).max(20),
   access: z
     .array(
       z.discriminatedUnion('kind', [
-        z.strictObject({ kind: z.literal(['public', 'follower']), tier_id: z.null().optional() }),
+        z.strictObject({ kind: z.literal(['public', 'follower', 'purchase']), tier_id: z.null().optional() }),
         z.strictObject({ kind: z.literal('tier'), tier_id: z.uuid() }),
       ]),
     )
     .min(1)
     .max(50),
+  prices: postPrices,
+  locked_visibility: z.enum(['blurred', 'title_only', 'hidden']),
+  lock_message: z.string().trim().max(LOCK_MESSAGE_MAX).nullable(),
 };
 const createBody = z.strictObject(fields).partial().required({ type: true, title: true });
 const updateBody = z.strictObject(fields).partial();
@@ -102,26 +115,32 @@ async function save(
   creator: creators,
   auth: Auth,
   id: string,
-  { blocks, media, access, ...data }: z.infer<typeof updateBody>,
+  { blocks, media, access, prices, ...data }: z.infer<typeof updateBody>,
 ) {
   const known = await findPost(db, creator.id, id);
   if (access) await setAccess(db, creator, auth, known, access);
-  const locked = !isPublic(access ?? known.post_access_rules);
+  const rules = access ?? known.post_access_rules;
+  const open = isPublic(rules);
+  // Ein Preis gilt nur, solange der Beitrag einzeln zu kaufen ist.
+  const single = !open && rules.some((rule) => rule.kind === 'purchase');
+  if (prices || !single)
+    await setPrices(db, creator, auth, { type: 'post', id }, single ? (prices ?? []) : []);
   if (blocks) {
     await db.post_blocks.deleteMany({ where: { post_id: id } });
     await db.post_blocks.createMany({
-      data: blocks.map(({ kind, content }, position) => ({
+      data: lockBlocks(blocks, open).map((block, position) => ({
         creator_id: creator.id,
         post_id: id,
         position,
-        kind,
-        content,
-        is_locked: locked,
-        char_count: content.text.length,
+        kind: block.kind,
+        content: block.content,
+        is_locked: block.is_locked,
+        char_count: textOf(block).length,
       })),
     });
   } else if (access) {
-    await db.post_blocks.updateMany({ where: { post_id: id }, data: { is_locked: locked } });
+    for (const block of lockBlocks(known.post_blocks, open))
+      await db.post_blocks.update({ where: { id: block.id }, data: { is_locked: block.is_locked } });
   }
   if (media) {
     const attached = new Set(known.post_media.map((m) => m.media_id));
@@ -132,11 +151,21 @@ async function save(
     }
     await db.post_media.deleteMany({ where: { post_id: id } });
     await db.post_media.createMany({
-      data: media.map((m, position) => ({ creator_id: creator.id, post_id: id, position, ...m })),
+      data: media.map((m, position) => ({
+        creator_id: creator.id,
+        post_id: id,
+        position,
+        ...m,
+        is_locked: !open && m.is_locked,
+      })),
     });
+  } else if (access && open !== isPublic(known.post_access_rules)) {
+    // Wird ein Beitrag geschlossen, sind zuerst alle Bilder gesperrt.
+    await db.post_media.updateMany({ where: { post_id: id }, data: { is_locked: !open } });
   }
   const post = await findPost(db, creator.id, id);
-  const texts = post.post_blocks.map((b) => (b.content as { text?: string }).text ?? '');
+  // Durchsuchbar ist nur, was alle lesen dürfen.
+  const free = post.post_blocks.filter((b) => !b.is_locked && !isMark(b)).map(textOf);
   // Die Adresse folgt dem Titel, bis der Beitrag erscheint. Danach bleibt sie, damit geteilte Links gelten.
   const slug =
     data.title !== undefined && data.title !== known.title && known.published_at === null
@@ -149,7 +178,7 @@ async function save(
       : undefined;
   await db.posts.update({
     where: { id },
-    data: { ...data, slug, search_text: locked ? '' : texts.join('\n') },
+    data: { ...data, slug, search_text: free.join('\n') },
   });
   const saved = await findPost(db, creator.id, id);
   if (['published', 'scheduled'].includes(saved.status)) requireComplete(saved);
@@ -161,8 +190,15 @@ function requireComplete(post: PostRow) {
   if (post.type === 'image' && !post.post_media.length) {
     throw invalidField('media', 'missing', 'Ein Bildbeitrag braucht ein Bild');
   }
-  if (!post.post_blocks.length && !post.post_media.length) {
+  const texts = post.post_blocks.filter((b) => !isMark(b));
+  if (!texts.length && !post.post_media.length) {
     throw invalidField('blocks', 'missing', 'Ein Beitrag braucht Text oder ein Bild');
+  }
+  if (post.post_access_rules.some((r) => r.kind === 'purchase') && !post.prices.length) {
+    throw invalidField('prices', 'missing', 'Ein einzeln verkaufter Beitrag braucht einen Preis');
+  }
+  if (!isPublic(post.post_access_rules) && ![...texts, ...post.post_media].some((part) => part.is_locked)) {
+    throw invalidField('blocks', 'nothing_locked', 'Vom Beitrag ist nichts gesperrt');
   }
 }
 

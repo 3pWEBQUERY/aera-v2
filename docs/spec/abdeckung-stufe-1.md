@@ -32,7 +32,7 @@ Ergebnis: 99 von 99 Anforderungen haben mindestens eine Operation. 96 haben eige
 | V-2 | Preisart: Festpreis oder freie Preiswahl mit Mindest- und Vorschlagspreis | `prices` | `createPost`, `updatePost` |  |
 | V-3 | Paywall-Marke im Editor: Alles darüber ist frei, alles darunter gesperrt | `post_blocks` | `createPost`, `updatePost` |  |
 | V-4 | Sperre je Medium: einzelne Bilder einer Galerie, einzelne Dateien oder Tonspuren frei oder gesperrt | `post_media` | `createPost`, `updatePost` |  |
-| V-5 | Ansicht «als Nicht-Mitglied», «als Follower» und «als Stufe X» direkt im Editor | `post_access_rules` | `previewPost` | Gleiche Ausgabe wie für Fans, nur mit gewählter Sicht |
+| V-5 | Ansicht «als Nicht-Mitglied», «als Follower» und «als Stufe X» direkt im Editor | `post_access_rules` | `previewPost` | Im Editor rechnet das Web die Sicht aus dem ungespeicherten Stand; `previewPost` ist noch nicht gebaut |
 | V-6 | Standardwerte je Seite, speicherbare Preisvorlagen, Massenänderung für mehrere Beiträge | `creators`, `pricing_templates` | `getMyCreator`, `updateMyCreator`, `createPost`, `bulkUpdatePosts`, `listPricingTemplates`, `createPricingTemplate`, `updatePricingTemplate`, `deletePricingTemplate` |  |
 | V-7 | Preis und Zugang jederzeit änderbar | `entitlements`, `prices`, `sales_settings_log` | `updatePost`, `archivePost`, `listPostChanges` |  |
 | V-8 | Auswertung je Beitrag: Aufrufe, Anteil der Vorschau-Besucher, die kaufen, Umsatz, Herkunft | `order_items`, `post_stats_daily` | `getPostStats`, `recordVisit` |  |

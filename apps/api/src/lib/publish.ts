@@ -37,7 +37,11 @@ export async function publishState(db: DbLike, creator: creators) {
     add('tiers_ready', tiers.length > 0 && tiers.every((t) => t.status === 'published'), tiers.length > 0);
   }
   // Ohne Auszahlung geht die Seite online, bezahlte Angebote bleiben bis dahin verborgen (ON-10).
-  if (['memberships', 'shop', 'tips'].some((key) => on.has(key))) add('payout_account', paid, false);
+  const single = await db.post_access_rules.count({
+    where: { creator_id: creator.id, kind: 'purchase', posts: { deleted_at: null } },
+  });
+  if (single || ['memberships', 'shop', 'tips'].some((key) => on.has(key)))
+    add('payout_account', paid, false);
   add('publish_page', online);
 
   const missing = checklist

@@ -681,8 +681,18 @@ html:has(dialog[open]) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(320px, 36%);
 }
+@media (min-width: 861px) {
+  /* Beide Spalten rollen für sich, damit der Text neben langen Einstellungen stehen bleibt. */
+  .sheet-body.split {
+    overflow: hidden;
+  }
+  .split > * {
+    min-height: 0;
+    overflow: auto;
+  }
+}
 .split > :first-child {
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
   padding-right: 40px;
 }
 .split > aside {
@@ -704,7 +714,8 @@ html:has(dialog[open]) {
   letter-spacing: -0.034em;
 }
 .write-text {
-  grid-template-rows: auto minmax(240px, 1fr);
+  display: grid;
+  align-content: start;
   border-top: 1px solid var(--line);
 }
 .write-title:focus-within + .write-text,
@@ -719,8 +730,47 @@ html:has(dialog[open]) {
 .write-text .err {
   padding-top: 12px;
 }
-.write-text .err:empty + textarea {
-  grid-row: 1 / -1;
+.write-text .err:empty {
+  display: none;
+}
+.write-text textarea {
+  width: 100%;
+  min-height: 88px;
+  field-sizing: content;
+}
+.write-text .part:only-of-type textarea {
+  min-height: 240px;
+}
+.part.shut {
+  margin-inline: -16px;
+  padding: 0 16px 8px;
+  border-radius: var(--r);
+  background: var(--canvas);
+}
+.mark {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--faint);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--secondary);
+}
+.mark .icon-btn {
+  margin-left: auto;
+}
+.mark-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding-top: 14px;
+}
+.post-preview {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
 }
 .radios {
   overflow: hidden;
@@ -773,6 +823,23 @@ input[type='radio'] {
   background: #0f1115d9;
   color: #fff;
 }
+.thumbs .state {
+  position: absolute;
+  inset: auto 4px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 7px;
+  background: #0f1115d9;
+  font-size: 12px;
+  font-weight: 550;
+  color: #fff;
+  cursor: pointer;
+}
 .thumbs .add {
   display: grid;
   place-items: center;
@@ -815,7 +882,7 @@ dialog .tile + .tile {
 }
 
 /* Ansicht als Fan und öffentliche Seite */
-.choices a {
+.choices :is(a, button) {
   display: grid;
   place-items: center;
   min-height: 36px;
@@ -824,12 +891,14 @@ dialog .tile + .tile {
   border-radius: 9px;
   font-size: 13.5px;
   color: var(--body);
+  background: none;
   text-decoration: none;
+  cursor: pointer;
 }
-.choices a:hover {
+.choices :is(a, button):hover {
   background: var(--hover);
 }
-.choices [aria-current] {
+.choices :is([aria-current], [aria-pressed='true']) {
   border-color: var(--accent);
   background: var(--accent-soft);
   color: var(--accent-text);
@@ -1000,7 +1069,7 @@ main:not(.stage) > .cpage {
     flex-wrap: nowrap;
     overflow-x: auto;
   }
-  .choices a {
+  .choices :is(a, button) {
     white-space: nowrap;
   }
   .hold {

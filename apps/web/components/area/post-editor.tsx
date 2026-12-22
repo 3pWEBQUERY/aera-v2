@@ -1,27 +1,50 @@
 'use client';
 import { IMAGE_TYPES } from '@aera/core/onboarding';
 import { addDays, fromLocal, toLocal } from '@aera/core/time';
-import { fromParagraphs, POST_TEXT_MAX, POST_TITLE_MAX, toParagraphs } from '@aera/core/page';
+import { LOCK_MESSAGE_MAX, POST_TITLE_MAX } from '@aera/core/page';
 import { useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { mediaPath } from '@/lib/images';
-import { formatPrice } from '@/lib/money';
+import { formatPrice, parsePrice, priceText } from '@/lib/money';
+import { previewOf, toBlocks, toParts, type Role } from '@/lib/post-content';
 import { postTime } from '@/lib/post-time';
-import type { PostDraft } from '@/lib/types';
+import type { PostDraft, Price } from '@/lib/types';
 import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
 import { useUpload } from '../use-upload';
 import { useArea } from './area';
+import { SitePost } from '../site';
+import { inRange, PriceField } from './offer-editors';
 import { monthlyPrice } from './offers';
+import { PostText } from './post-text';
 import { Sheet } from './sheet';
 
 const IMAGES_MAX = 10;
-type Who = 'public' | 'follower' | 'tier';
+type Who = 'public' | 'follower' | 'tier' | 'purchase';
+const VISIBILITY = ['blurred', 'title_only', 'hidden'] as const;
+interface Errors {
+  title?: string;
+  text?: string;
+  tiers?: string;
+  price?: string;
+  suggested?: string;
+  time?: string;
+}
+/** Reihenfolge der Felder im Editor: Der Fokus springt auf das erste mit einem Fehler. */
+const FIELDS: [keyof Errors, string][] = [
+  ['title', 'post-title'],
+  ['text', 'post-text'],
+  ['tiers', 'post-tier'],
+  ['price', 'post-price'],
+  ['suggested', 'post-suggested'],
+  ['time', 'post-day'],
+];
 
 /** Beitrag aus Text und Bildern, sofort oder zu einem Zeitpunkt. `day` belegt den Zeitpunkt vor. */
 export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
-  const t = useMessages().area;
+  const messages = useMessages();
+  const t = messages.area;
   const e = t.editor;
   const { data, close, say, refresh } = useArea();
   const { creator, user } = data;
@@ -32,16 +55,38 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
   const scheduled = post?.status === 'scheduled';
 
   const [title, setTitle] = useState(post?.title ?? '');
-  const [text, setText] = useState(fromParagraphs(post?.blocks.map((b) => b.content.text ?? '') ?? []));
-  const [images, setImages] = useState(post?.media.map((m) => m.media.id) ?? []);
+  const [parts, setParts] = useState(() => toParts(post?.blocks ?? []));
+  const [images, setImages] = useState(
+    () =>
+      post?.media.map((m) => ({
+        id: m.media.id,
+        // Für alle ist nichts gesperrt. Wird der Beitrag geschlossen, beginnt jedes Bild gesperrt.
+        locked: m.is_locked || post.access.some((a) => a.kind === 'public'),
+      })) ?? [],
+  );
   const [who, setWho] = useState<Who>(() => {
     const kinds = post?.access.map((a) => a.kind) ?? ['public'];
-    return kinds.includes('public') ? 'public' : kinds.includes('follower') ? 'follower' : 'tier';
+    return kinds.includes('public')
+      ? 'public'
+      : kinds.includes('follower')
+        ? 'follower'
+        : kinds.includes('tier')
+          ? 'tier'
+          : 'purchase';
   });
   const [chosen, setChosen] = useState(() => {
     const own = post?.access.flatMap((a) => a.tier_id ?? []) ?? [];
     return own.length ? own : tiers.map((tier) => tier.id);
   });
+  const [single, setSingle] = useState(post?.access.some((a) => a.kind === 'purchase') ?? false);
+  const own = post?.prices.find((p) => p.currency === creator.default_currency);
+  const [free, setFree] = useState(own?.model === 'pay_what_you_want');
+  const [price, setPrice] = useState(own ? priceText(own.amount_minor) : '');
+  const [suggested, setSuggested] = useState(own?.suggested_minor ? priceText(own.suggested_minor) : '');
+  const [visibility, setVisibility] = useState(post?.locked_visibility ?? 'blurred');
+  const [message, setMessage] = useState(post?.lock_message ?? '');
+  /** Wessen Ansicht der Editor zeigt; null beim Schreiben. */
+  const [role, setRole] = useState<'visitor' | 'follower' | string | null>(null);
   const [later, setLater] = useState(scheduled || day !== undefined);
   const [plan, setPlan] = useState(() =>
     post?.publish_at
@@ -49,7 +94,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
       : { day: day ?? addDays(toLocal(new Date(), user.time_zone).day, 1), time: '18:00' },
   );
   const [dirty, setDirty] = useState(false);
-  const [errors, setErrors] = useState<{ title?: string; text?: string; tiers?: string; time?: string }>({});
+  const [errors, setErrors] = useState<Errors>({});
   const { run, pending, error } = useAction();
   const picture = useUpload('content');
   const input = useRef<HTMLInputElement>(null);
@@ -62,35 +107,105 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
       setErrors({});
     };
 
+  const closed = who !== 'public';
+  const sold = who === 'purchase' || (who === 'tier' && single);
+  const access = [
+    ...(who === 'tier' ? chosen.map((tier_id) => ({ kind: 'tier', tier_id })) : [{ kind: who }]),
+    ...(who === 'tier' && single ? [{ kind: 'purchase' }] : []),
+  ];
+  /** Der Preis in der Währung des Creators. Preise in weiteren Währungen bleiben, wie sie sind. */
+  const prices = (): Price[] => {
+    const amount = parsePrice(price);
+    if (!sold || !inRange(amount)) return [];
+    const proposal = free ? parsePrice(suggested) : null;
+    return [
+      {
+        currency: creator.default_currency,
+        model: free ? 'pay_what_you_want' : 'fixed',
+        amount_minor: amount,
+        suggested_minor: proposal,
+        billing_interval: 'once',
+      },
+      ...(post?.prices ?? [])
+        .filter((p) => p.currency !== creator.default_currency)
+        .map(({ currency, model, amount_minor, suggested_minor, billing_interval }) => ({
+          currency,
+          model,
+          amount_minor,
+          suggested_minor,
+          billing_interval,
+        })),
+    ];
+  };
   const body = () => ({
     type: images.length ? 'image' : 'text',
     title: title.trim(),
-    blocks: toParagraphs(text).map((paragraph) => ({ kind: 'paragraph', content: { text: paragraph } })),
-    media: images.map((media_id) => ({ media_id, is_locked: who !== 'public' })),
-    access: who === 'tier' ? chosen.map((tier_id) => ({ kind: 'tier', tier_id })) : [{ kind: who }],
+    blocks: toBlocks(parts),
+    media: images.map(({ id, locked }) => ({ media_id: id, is_locked: closed && locked })),
+    access,
+    prices: prices(),
+    locked_visibility: visibility,
+    lock_message: message.trim() || null,
   });
+
+  const roles: [string | null, string][] = [
+    [null, e.write],
+    ['visitor', t.fan.visitor],
+    ['follower', t.fan.follower],
+    ...tiers
+      .filter((tier) => tier.status === 'published')
+      .map((tier): [string, string] => [tier.id, tier.name]),
+  ];
+  const as: Role = role === 'follower' || role === 'visitor' ? role : { tier: role ?? '' };
+  const view =
+    role === null
+      ? null
+      : previewOf(
+          {
+            title: title.trim() || t.untitled,
+            parts,
+            images,
+            access,
+            prices: prices(),
+            visibility,
+            message: message.trim(),
+          },
+          as,
+          creator,
+          tiers,
+        );
 
   function submit(publish: boolean) {
     if (picture.busy) return;
     const time = publish && !live && later;
     const at = plan.day && plan.time ? fromLocal(plan.day, plan.time, user.time_zone) : null;
-    const missing = {
+    const written = parts.some((part) => part.trim());
+    const locked =
+      images.some((image) => image.locked) ||
+      parts.some((part, i) => part.trim() && (parts.length === 1 || i % 2));
+    const amount = parsePrice(price);
+    const proposal = parsePrice(suggested);
+    const missing: Errors = {
       ...(publish && !title.trim() && { title: e.postTitleMissing }),
-      ...(publish && !text.trim() && !images.length && { text: e.contentMissing }),
+      ...(publish && closed && !locked && { text: e.nothingLocked }),
+      ...(publish && !written && !images.length && { text: e.contentMissing }),
       ...(who === 'tier' && !chosen.length && { tiers: e.tierMissing }),
+      ...(sold &&
+        (publish || price.trim()) &&
+        !inRange(amount) && { price: messages.onboarding.priceInvalid }),
+      ...(sold &&
+        free &&
+        suggested.trim() &&
+        (!inRange(proposal) || proposal < (amount ?? 0)) && { suggested: e.suggestedInvalid }),
       ...(time && !at && { time: e.timeMissing }),
       ...(time && at && at.getTime() <= Date.now() && { time: e.timePast }),
     };
     setErrors(missing);
-    if (Object.keys(missing).length) {
-      const field = missing.title
-        ? 'post-title'
-        : missing.text
-          ? 'post-text'
-          : missing.tiers
-            ? 'post-tier'
-            : 'post-day';
-      document.getElementById(field)?.focus();
+    const first = FIELDS.find(([key]) => missing[key]);
+    if (first) {
+      // Die Felder zum Schreiben stehen erst wieder da, wenn die Ansicht zu ist.
+      setRole(null);
+      setTimeout(() => document.getElementById(first[1])?.focus());
       return;
     }
     void run(publish ? 'publish' : 'draft', async () => {
@@ -147,7 +262,9 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
           <fieldset>
             <legend>{e.who}</legend>
             <div className="radios">
-              {(['public', 'follower', ...(tiers.length ? (['tier'] as const) : [])] as Who[]).map((kind) => (
+              {(
+                ['public', 'follower', ...(tiers.length ? (['tier'] as const) : []), 'purchase'] as Who[]
+              ).map((kind) => (
                 <label key={kind}>
                   <input
                     type="radio"
@@ -189,6 +306,97 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
               <p className="err" id="post-tier-error">
                 {errors.tiers}
               </p>
+            </fieldset>
+          )}
+          {who === 'tier' && (
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={single}
+                onChange={({ target }) => change(setSingle)(target.checked)}
+              />
+              <span>{e.alsoSingle}</span>
+            </label>
+          )}
+          {sold && (
+            <fieldset>
+              <legend>{e.price}</legend>
+              <div className="radios">
+                {[false, true].map((value) => (
+                  <label key={String(value)}>
+                    <input
+                      type="radio"
+                      name="price-model"
+                      checked={free === value}
+                      onChange={() => change(setFree)(value)}
+                    />
+                    {value ? e.freeChoice : e.fixedPrice}
+                  </label>
+                ))}
+              </div>
+              <PriceField
+                id="post-price"
+                label={free ? e.minimum : e.amount}
+                currency={creator.default_currency}
+                value={price}
+                error={errors.price}
+                onChange={change(setPrice)}
+              />
+              {free && (
+                <div className="field">
+                  <label htmlFor="post-suggested">{e.suggested}</label>
+                  <span className="affix">
+                    <span className="before">{creator.default_currency}</span>
+                    <input
+                      id="post-suggested"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      value={suggested}
+                      onChange={({ target }) => change(setSuggested)(target.value)}
+                      aria-invalid={Boolean(errors.suggested)}
+                      aria-describedby="post-suggested-error"
+                    />
+                  </span>
+                  <p className="err" id="post-suggested-error">
+                    {errors.suggested}
+                  </p>
+                </div>
+              )}
+              {live && <p className="sub">{e.singleNote}</p>}
+            </fieldset>
+          )}
+          {(who === 'tier' || who === 'purchase') && !data.state.paid_offers_visible && (
+            <p className="sub">{e.payoutFirst}</p>
+          )}
+          {closed && (
+            <fieldset>
+              <legend>{e.others}</legend>
+              <div className="radios">
+                {VISIBILITY.map((value) => (
+                  <label key={value}>
+                    <input
+                      type="radio"
+                      name="visibility"
+                      checked={visibility === value}
+                      onChange={() => change(setVisibility)(value)}
+                    />
+                    {e.visibility[value]}
+                  </label>
+                ))}
+              </div>
+              {visibility !== 'hidden' && (
+                <div className="field">
+                  <label htmlFor="post-message">{e.lockMessage}</label>
+                  <input
+                    id="post-message"
+                    maxLength={LOCK_MESSAGE_MAX}
+                    autoComplete="off"
+                    placeholder={e.lockMessageHint}
+                    value={message}
+                    onChange={({ target }) => change(setMessage)(target.value)}
+                  />
+                </div>
+              )}
             </fieldset>
           )}
           {!live && (
@@ -246,20 +454,34 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
           <fieldset aria-describedby="post-image-state">
             <legend>{e.images}</legend>
             <div className="thumbs">
-              {images.map((image, i) => (
-                <span key={image}>
-                  <img src={mediaPath(image, 'thumbnail')} alt={e.image(i + 1)} />
+              {images.map(({ id, locked }, i) => (
+                <span key={id}>
+                  <img src={mediaPath(id, 'thumbnail')} alt={e.image(i + 1)} />
                   <button
                     type="button"
                     className="icon-btn"
                     aria-label={e.removeImage(i + 1)}
                     onClick={() => {
-                      change(setImages)(images.filter((x) => x !== image));
+                      change(setImages)(images.filter((x) => x.id !== id));
                       document.getElementById('post-add-image')?.focus();
                     }}
                   >
                     <Icon name="close" size={16} />
                   </button>
+                  {closed && (
+                    <button
+                      type="button"
+                      className="state"
+                      aria-label={e.lockImage(i + 1)}
+                      aria-pressed={locked}
+                      onClick={() =>
+                        change(setImages)(images.map((x) => (x.id === id ? { id, locked: !locked } : x)))
+                      }
+                    >
+                      <Icon name={locked ? 'lock' : 'eye'} size={14} />
+                      {locked ? e.imageLocked : e.imageFree}
+                    </button>
+                  )}
                 </span>
               ))}
               {images.length < IMAGES_MAX && (
@@ -290,7 +512,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
                 if (!file || !picture.valid(file)) return;
                 const image = await picture.upload(file);
                 if (!image) return;
-                setImages((old) => [...old, image]);
+                setImages((old) => [...old, { id: image, locked: true }]);
                 setDirty(true);
                 setErrors({});
               }}
@@ -326,37 +548,51 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
         </>
       }
     >
-      <div className="field write-title">
-        <input
-          id="post-title"
-          aria-label={e.postTitle}
-          placeholder={e.postTitle}
-          maxLength={POST_TITLE_MAX}
-          autoComplete="off"
-          value={title}
-          onChange={({ target }) => change(setTitle)(target.value)}
-          aria-invalid={Boolean(errors.title)}
-          aria-describedby="post-title-error"
-        />
-        <p className="err" id="post-title-error">
-          {errors.title}
-        </p>
-      </div>
-      <div className="field write-text">
-        <p className="err" id="post-text-error">
-          {errors.text}
-        </p>
-        <textarea
-          id="post-text"
-          aria-label={e.text}
-          placeholder={e.textHint}
-          maxLength={POST_TEXT_MAX}
-          value={text}
-          onChange={({ target }) => change(setText)(target.value)}
-          aria-invalid={Boolean(errors.text)}
-          aria-describedby="post-text-error"
-        />
-      </div>
+      <nav className="choices" aria-label={e.viewAs}>
+        {roles.map(([key, name]) => (
+          <button key={name} type="button" aria-pressed={role === key} onClick={() => setRole(key)}>
+            {name}
+          </button>
+        ))}
+      </nav>
+      {role === null ? (
+        <>
+          <div className="field write-title">
+            <input
+              id="post-title"
+              aria-label={e.postTitle}
+              placeholder={e.postTitle}
+              maxLength={POST_TITLE_MAX}
+              autoComplete="off"
+              value={title}
+              onChange={({ target }) => change(setTitle)(target.value)}
+              aria-invalid={Boolean(errors.title)}
+              aria-describedby="post-title-error"
+            />
+            <p className="err" id="post-title-error">
+              {errors.title}
+            </p>
+          </div>
+          <PostText parts={parts} closed={closed} error={errors.text} onChange={change(setParts)} />
+        </>
+      ) : view ? (
+        // Links und Schaltflächen gehören zur Ansicht und lösen hier nichts aus.
+        <div className="post-preview" onClickCapture={(event) => event.preventDefault()}>
+          <SitePost
+            page={{
+              creator: { ...creator, following: role !== 'visitor', membership_tier_id: null },
+              theme: { accent_color: data.color },
+            }}
+            post={view}
+            t={messages}
+            locale={locale}
+            links={{ home: '#', post: () => '#', follow: null, older: null }}
+            preview
+          />
+        </div>
+      ) : (
+        <p className="sub">{e.seesNothing}</p>
+      )}
     </Sheet>
   );
 }

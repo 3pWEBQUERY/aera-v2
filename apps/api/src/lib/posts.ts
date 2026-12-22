@@ -1,14 +1,16 @@
 import type { creators, DbLike, posts, Prisma } from '@aera/db';
+import { isMark, placeholderLines } from '@aera/core/page';
 import type { Locale } from '@aera/core/queues';
 import type { Env } from '../env';
 import { mediaView } from './media';
-import { priceView } from './prices';
+import { currentPrices, priceView } from './prices';
 import { byPrice, monthlyPrice, tierInclude } from './tiers';
 
 export const postInclude = {
   post_blocks: { orderBy: { position: 'asc' } },
   post_media: { orderBy: { position: 'asc' }, include: { media_assets: true } },
   post_access_rules: { orderBy: { id: 'asc' } },
+  prices: currentPrices,
 } satisfies Prisma.postsInclude;
 export type PostRow = Prisma.postsGetPayload<{ include: typeof postInclude }>;
 
@@ -42,7 +44,7 @@ export const draftView = (post: PostRow) => ({
     tier_id,
     available_from,
   })),
-  prices: [],
+  prices: post.prices.map(priceView),
   locked_visibility: post.locked_visibility,
   preview_settings: null,
   lock_message: post.lock_message,
@@ -98,21 +100,14 @@ async function readable(db: DbLike, creator: creators, rows: PostRow[], viewer: 
   return result;
 }
 
-const LINE = 64;
-const MAX_LINES = 12;
-/** Länge der Platzhalterzeilen. Sie stammt aus der Zahl der Zeichen, nie aus dem Text (M-2). */
-function placeholderLines(blocks: PostRow['post_blocks']) {
-  const lines: number[] = [];
-  for (const { char_count } of blocks) {
-    for (let rest = char_count; rest > 0 && lines.length < MAX_LINES; rest -= LINE)
-      lines.push(Math.min(rest, LINE));
-  }
-  return lines;
-}
-
 const LABELS = {
-  de: { locked: 'Gesperrter Inhalt', follow: 'Kostenlos folgen', join: 'Mitglied werden' },
-  en: { locked: 'Locked content', follow: 'Follow for free', join: 'Become a member' },
+  de: {
+    locked: 'Gesperrter Inhalt',
+    follow: 'Kostenlos folgen',
+    join: 'Mitglied werden',
+    buy: 'Freischalten',
+  },
+  en: { locked: 'Locked content', follow: 'Follow for free', join: 'Become a member', buy: 'Unlock' },
 };
 
 /** Schema `PostView` aus openapi.yaml. Gesperrtes steht nur als Vorschau darin. */
@@ -139,10 +134,15 @@ export async function postViews(
     const media = post.post_media.filter((m) => m.is_locked);
     const follow = post.post_access_rules.some((r) => r.kind === 'follower');
     const tier = tiers.find((t) => post.post_access_rules.some((r) => r.tier_id === t.id));
-    const price = tier && monthlyPrice(tier, creator.default_currency);
+    const monthly = tier && monthlyPrice(tier, creator.default_currency);
+    const single = post.prices.find((p) => p.currency === creator.default_currency) ?? post.prices[0];
+    // Gezeigt wird der günstigste Weg (M-9). Einmal kaufen geht bei gleichem Preis vor.
+    const buy = single && (!monthly || single.amount_minor <= monthly.amount_minor);
+    // «Nur Titel» verrät weder Bild noch Umfang (M-8).
+    const glass = post.locked_visibility === 'blurred';
     return {
       blurred_images: media
-        .filter((m) => m.media_assets.kind === 'image')
+        .filter((m) => glass && m.media_assets.kind === 'image')
         .map(({ media_id, media_assets: { width, height } }) => ({
           media_id,
           url: `${env.WEB_ORIGIN}/v1/images/${media_id}/blur`,
@@ -150,8 +150,10 @@ export async function postViews(
           height,
           alt: null,
         })),
-      placeholder_line_lengths: placeholderLines(post.post_blocks.filter((b) => b.is_locked)),
-      hidden_media_count: media.length,
+      placeholder_line_lengths: glass
+        ? placeholderLines(post.post_blocks.filter((b) => b.is_locked).map((b) => b.char_count))
+        : [],
+      hidden_media_count: glass ? media.length : 0,
       duration_ms: null,
       files: [],
       preview_clip_url: null,
@@ -159,21 +161,23 @@ export async function postViews(
       accessible_label: labels.locked,
       cheapest_offer: follow
         ? { kind: 'follow', tier_id: null, price: null, action_label: labels.follow }
-        : tier
-          ? {
-              kind: 'tier',
-              tier_id: tier.id,
-              price: price ? priceView(price) : null,
-              action_label: labels.join,
-            }
-          : null,
+        : buy
+          ? { kind: 'purchase', tier_id: null, price: priceView(single), action_label: labels.buy }
+          : tier
+            ? {
+                kind: 'tier',
+                tier_id: tier.id,
+                price: monthly ? priceView(monthly) : null,
+                action_label: labels.join,
+              }
+            : null,
     };
   };
 
   return rows.map((post) => {
     const reason = access.get(post.id) ?? null;
     const open = <T extends { is_locked: boolean }>(items: T[]) =>
-      reason ? items : items.filter((item) => !item.is_locked);
+      reason ? items : post.locked_visibility === 'blurred' ? items.filter((item) => !item.is_locked) : [];
     return {
       id: post.id,
       creator_id: post.creator_id,
@@ -186,7 +190,7 @@ export async function postViews(
       pinned: post.pinned_at !== null,
       has_access: reason !== null,
       access_reason: reason,
-      blocks: open(post.post_blocks).map(blockView),
+      blocks: open(post.post_blocks.filter((b) => !isMark(b))).map(blockView),
       media: open(post.post_media).map((m) => mediaView(m.media_assets)),
       poll: null,
       locked: reason ? null : locked(post),
