@@ -165,6 +165,16 @@ export const onboardingDe = {
     month: 'im Monat',
     badge: 'Erstellt mit aera',
   },
+  unsubscribe: {
+    pageTitle: 'E-Mails abbestellen',
+    title: 'E-Mails abbestellen?',
+    lead: 'Neue Beiträge von dieser Seite kommen dann nicht mehr per E-Mail. Du folgst der Seite weiterhin.',
+    action: 'Abbestellen',
+    done: 'Du bist abgemeldet',
+    doneLead: 'Von dieser Seite bekommst du keine Beiträge mehr per E-Mail.',
+    failed: 'Dieser Link geht nicht',
+    failedLead: 'Öffne den Link noch einmal aus der E-Mail. Er muss vollständig sein.',
+  },
   guardian: {
     pageTitle: 'Einwilligung',
     loading: 'Anfrage wird geladen …',

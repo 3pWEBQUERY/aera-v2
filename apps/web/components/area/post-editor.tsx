@@ -61,6 +61,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
   /** Ist der Beitrag erschienen, sichert der Editor nur noch Änderungen. */
   const live = post?.status === 'published' || post?.status === 'archived';
   const scheduled = post?.status === 'scheduled';
+  const published = Boolean(post?.published_at);
 
   const [title, setTitle] = useState(post?.title ?? '');
   const [parts, setParts] = useState(() => toParts(post?.blocks ?? []));
@@ -112,6 +113,8 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
   );
   const { visibility } = sale;
   const { access, closed, price, errors: salesErrors } = useSales(sale);
+  /** Ein Beitrag, den man erst kaufen muss, hat beim Erscheinen noch keine Leser. */
+  const emailable = access.some((rule) => rule.kind !== 'purchase');
   const [glass, setGlass] = useState(post?.preview_settings ?? creator.preview_defaults);
   const [saving, setSaving] = useState(false);
   const [tags, setTags] = useState(post?.tags.join(', ') ?? '');
@@ -125,6 +128,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
       ? toLocal(post.publish_at, user.time_zone)
       : { day: day ?? addDays(toLocal(new Date(), user.time_zone).day, 1), time: '18:00' },
   );
+  const [email, setEmail] = useState(post?.send_as_email ?? false);
   const [dirty, setDirty] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const { run, pending, error } = useAction();
@@ -215,6 +219,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
     prices,
     locked_visibility: visibility,
     lock_message: message.trim() || null,
+    ...(!published && { send_as_email: emailable && email }),
     // Gleich wie auf der Seite: Dann folgt der Beitrag auch späteren Änderungen dort.
     preview_settings: JSON.stringify(glass) === JSON.stringify(creator.preview_defaults) ? null : glass,
   });
@@ -446,6 +451,19 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
               )}
             </fieldset>
           )}
+          {!published && emailable && (
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={email}
+                onChange={({ target }) => change(setEmail)(target.checked)}
+              />
+              <span>
+                <strong>{e.email}</strong>
+                <small>{e.emailText}</small>
+              </span>
+            </label>
+          )}
           <fieldset aria-describedby="post-image-state">
             <legend>{e.images}</legend>
             <div className="thumbs">
@@ -648,7 +666,12 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
         >
           <SitePost
             page={{
-              creator: { ...creator, following: role !== 'visitor', membership_tier_id: null },
+              creator: {
+                ...creator,
+                following: role !== 'visitor',
+                email_opt_in: false,
+                membership_tier_id: null,
+              },
               theme: { accent_color: data.color, layout: data.layout },
             }}
             post={view}

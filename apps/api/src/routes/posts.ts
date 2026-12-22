@@ -38,7 +38,7 @@ const PLAN_DAYS = 366;
 const textOf = (block: { content: unknown }) => (block.content as { text?: string }).text ?? '';
 
 /**
- * Beiträge für alle, Follower, Stufen oder einzeln zu kaufen. Video und der Versand per E-Mail folgen.
+ * Beiträge für alle, Follower, Stufen oder einzeln zu kaufen. Video folgt.
  */
 const fields = {
   type: z.enum(['text', 'image', 'audio', 'file', 'poll', 'link']),
@@ -94,6 +94,7 @@ const fields = {
   tags: z.array(z.string().trim().min(1).max(TAG_MAX)).max(TAGS_MAX * 2),
   collection_ids: z.array(z.uuid()).max(100),
   lock_message: z.string().trim().max(LOCK_MESSAGE_MAX).nullable(),
+  send_as_email: z.boolean(),
 };
 const createBody = z.strictObject(fields).partial().required({ type: true, title: true });
 const updateBody = z.strictObject(fields).partial();
@@ -208,6 +209,7 @@ async function save(
 ) {
   const known = await findPost(db, creator.id, id);
   requireLink(data.type ?? known.type, data.link_url === undefined ? known.link_url : data.link_url);
+  requireEmailChoice(known, data.send_as_email);
   if (access) await setAccess(db, creator, auth, known, access);
   if (poll !== undefined) await setPoll(db, creator, known, poll);
   if (tags) await setTags(db, known, tags);
@@ -288,6 +290,12 @@ async function save(
   const saved = await findPost(db, creator.id, id);
   if (['published', 'scheduled'].includes(saved.status)) requireComplete(saved);
   return draftView(saved);
+}
+
+/** Der Versand gehört zum Erscheinen. Danach ist er unterwegs oder die Gelegenheit vorbei. */
+function requireEmailChoice(post: PostRow, wish: boolean | undefined) {
+  if (post.published_at && wish !== undefined && wish !== post.send_as_email)
+    throw invalidField('send_as_email', 'too_late', 'Dieser Beitrag ist schon erschienen');
 }
 
 /** Das verlangt schon die Datenbank, auch von einem Entwurf. */
@@ -436,14 +444,15 @@ export async function postRoutes(app: App) {
         params,
         body: z.strictObject({
           publish_at: z.iso.datetime({ offset: true }).nullable().optional(),
-          send_as_email: z.literal(false).optional(),
+          send_as_email: z.boolean().optional(),
         }),
       },
     },
     (request) =>
       editing(request, async (tx, creator) => {
         const post = await findPost(tx, creator.id, request.params.postId);
-        const { publish_at } = request.body;
+        const { publish_at, send_as_email } = request.body;
+        requireEmailChoice(post, send_as_email);
         if (post.status === 'published' && !publish_at) return draftView(post);
         if (post.status === 'blocked' || (publish_at && ['published', 'archived'].includes(post.status))) {
           throw new Problem(409, 'post_not_draft', 'Dieser Beitrag lässt sich nicht veröffentlichen');
@@ -456,12 +465,20 @@ export async function postRoutes(app: App) {
           if (time.getTime() > now.getTime() + PLAN_DAYS * DAY) {
             throw invalidField('publish_at', 'too_late', 'Höchstens ein Jahr im Voraus');
           }
-          await tx.posts.update({ where: { id: post.id }, data: { status: 'scheduled', publish_at: time } });
+          await tx.posts.update({
+            where: { id: post.id },
+            data: { status: 'scheduled', publish_at: time, send_as_email },
+          });
         } else {
           await tx.posts.update({
             where: { id: post.id },
             // Aus dem Archiv kehrt ein Beitrag an seinen alten Platz zurück.
-            data: { status: 'published', publish_at: null, published_at: post.published_at ?? now },
+            data: {
+              status: 'published',
+              publish_at: null,
+              published_at: post.published_at ?? now,
+              send_as_email,
+            },
           });
         }
         return draftView(await findPost(tx, creator.id, post.id));
