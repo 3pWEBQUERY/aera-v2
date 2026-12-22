@@ -197,6 +197,12 @@ test('sperrt einen Teil des Beitrags, verkauft ihn einzeln und zeigt die Ansicht
   const locked = dialog.getByRole('textbox', { name: 'Gesperrter Text' });
   await expect(locked).toHaveValue('Geheimer Rest');
   await expect(locked).toBeFocused();
+  await shot(page, '59-paywall');
+  // Im gesperrten Teil öffnet dieselbe Schaltfläche den Text wieder.
+  await dialog.getByRole('button', { name: 'Ab hier wieder für alle' }).click();
+  await expect(dialog.getByRole('textbox', { name: 'Text für alle' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Ende der Paywall entfernen' }).click();
+  await expect(locked).toHaveValue('Geheimer Rest');
 
   // Ohne Preis geht es nicht weiter, ein zu tiefer Vorschlag auch nicht.
   await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();

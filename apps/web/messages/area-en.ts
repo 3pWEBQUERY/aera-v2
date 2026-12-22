@@ -205,7 +205,7 @@ export const areaEn: typeof areaDe = {
       suggested: 'Suggestion, optional',
       suggestedInvalid: 'The suggestion can’t be lower than the minimum price.',
       singleNote: 'A new price applies right away. Anyone who already bought the post keeps it.',
-      payoutFirst: 'It will appear once your payouts are confirmed.',
+      payoutFirst: 'The post will appear once your payouts are confirmed.',
       others: 'What does everyone else see?',
       visibility: {
         blurred: 'A preview behind frosted glass',
@@ -216,6 +216,7 @@ export const areaEn: typeof areaDe = {
       lockMessageHint: 'e.g. With all sketches and notes',
       nothingLocked: 'Nothing is locked yet. Write something after the paywall or lock an image.',
       addMark: 'Put paywall here',
+      addFree: 'For everyone again from here',
       markHint: 'All of the text is locked. With a paywall, everyone can read the beginning.',
       marksIdle: 'The paywall only works once the post is no longer for everyone.',
       lockedFrom: 'Locked from here',

@@ -681,6 +681,16 @@ html:has(dialog[open]) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(320px, 36%);
 }
+@media (min-width: 861px) {
+  /* Beide Spalten rollen für sich, damit der Text neben langen Einstellungen stehen bleibt. */
+  .sheet-body.split {
+    overflow: hidden;
+  }
+  .split > * {
+    min-height: 0;
+    overflow: auto;
+  }
+}
 .split > :first-child {
   grid-template-rows: auto auto minmax(0, 1fr);
   padding-right: 40px;

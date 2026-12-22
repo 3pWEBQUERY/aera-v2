@@ -216,7 +216,7 @@ export const areaDe = {
       suggested: 'Vorschlag, freiwillig',
       suggestedInvalid: 'Der Vorschlag muss mindestens so hoch sein wie der Mindestpreis.',
       singleNote: 'Ein neuer Preis gilt ab sofort. Wer den Beitrag schon gekauft hat, behält ihn.',
-      payoutFirst: 'Er erscheint, sobald deine Auszahlung bestätigt ist.',
+      payoutFirst: 'Der Beitrag erscheint, sobald deine Auszahlung bestätigt ist.',
       others: 'Was sehen alle anderen?',
       visibility: {
         blurred: 'Vorschau hinter Milchglas',
@@ -227,6 +227,7 @@ export const areaDe = {
       lockMessageHint: 'z. B. Mit allen Skizzen und Notizen',
       nothingLocked: 'Noch ist nichts gesperrt. Schreib etwas nach der Paywall oder sperre ein Bild.',
       addMark: 'Paywall hier setzen',
+      addFree: 'Ab hier wieder für alle',
       markHint: 'Der ganze Text ist gesperrt. Mit der Paywall bleibt der Anfang für alle lesbar.',
       marksIdle: 'Die Paywall wirkt erst, wenn nicht mehr alle den Beitrag sehen.',
       lockedFrom: 'Ab hier gesperrt',

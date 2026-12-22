@@ -1,6 +1,6 @@
 'use client';
 import { POST_TEXT_MAX } from '@aera/core/page';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 
@@ -22,6 +22,8 @@ export function PostText({
   const e = useMessages().area.editor;
   /** Wo zuletzt geschrieben wurde. Dort entsteht die neue Marke. */
   const last = useRef<HTMLTextAreaElement>(null);
+  const [active, setActive] = useState(parts.length - 1);
+  const inLocked = Math.min(active, parts.length - 1) % 2 === 1;
   const focus = (i: number) => setTimeout(() => document.getElementById(idOf(i))?.focus());
   const used = parts.reduce((sum, part) => sum + part.length, 0);
 
@@ -77,6 +79,7 @@ export function PostText({
               data-part={i}
               onFocus={({ currentTarget }) => {
                 last.current = currentTarget;
+                setActive(i);
               }}
               aria-invalid={Boolean(error)}
               aria-describedby="post-text-error"
@@ -87,8 +90,8 @@ export function PostText({
       {closed && (
         <div className="mark-add">
           <button type="button" className="btn small" onClick={split}>
-            <Icon name="lock" size={15} />
-            {e.addMark}
+            <Icon name={inLocked ? 'eye' : 'lock'} size={15} />
+            {inLocked ? e.addFree : e.addMark}
           </button>
           <p className="sub">{parts.length === 1 ? e.markHint : ''}</p>
         </div>
