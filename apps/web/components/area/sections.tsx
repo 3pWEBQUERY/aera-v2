@@ -21,7 +21,7 @@ interface Props {
 }
 
 /** Leerer Bereich: sagt, was als Nächstes kommt, und führt gleich dorthin (MB-7). */
-function Blank({ text: [title, hint, action], onClick }: { text: string[]; onClick: () => void }) {
+export function Blank({ text: [title, hint, action], onClick }: { text: string[]; onClick: () => void }) {
   return (
     <div className="blank">
       <span>
@@ -92,17 +92,20 @@ function About({ section, onChange, onDone }: Props) {
   );
 }
 
-export function Offers() {
+/** Angebote auf der eigenen Seite. Das Studio zeigt dieselben Karten nach Art getrennt. */
+export function Offers({ only }: { only?: 'tiers' | 'products' | 'tips' }) {
   const messages = useMessages();
   const t = messages.area;
   const { data, open, say, refresh } = useArea();
   const { run, error } = useAction();
   const currency = data.creator.default_currency;
   const on = (key: string) => data.features.some((f) => f.key === key && f.enabled);
-  const tiers = on('memberships') ? [...data.tiers].sort(byPrice(currency)) : [];
-  const products = on('shop') ? data.products : [];
-  if (!tiers.length && !products.length && !on('tips')) {
-    return on('memberships') ? (
+  const tiers =
+    on('memberships') && (!only || only === 'tiers') ? [...data.tiers].sort(byPrice(currency)) : [];
+  const products = on('shop') && (!only || only === 'products') ? data.products : [];
+  const tips = on('tips') && (!only || only === 'tips');
+  if (!tiers.length && !products.length && !tips) {
+    return on('memberships') && only !== 'products' ? (
       <Blank text={t.empty.tier} onClick={() => open({ kind: 'tier' })} />
     ) : on('shop') ? (
       <Blank text={t.empty.product} onClick={() => open({ kind: 'product' })} />
@@ -164,7 +167,7 @@ export function Offers() {
             </button>
           </div>
         ))}
-        {on('tips') && (
+        {tips && (
           <div className="offer">
             <h3>{messages.page.tip}</h3>
             <p className="sub">{messages.page.tipText}</p>
@@ -191,7 +194,7 @@ export function Offers() {
           {error}
         </p>
       )}
-      <More label={t.moreOffer} onClick={() => open({ kind: 'offer' })} />
+      {!only && <More label={t.moreOffer} onClick={() => open({ kind: 'offer' })} />}
     </>
   );
 }
@@ -202,7 +205,8 @@ export const accessOf = (post: PostDraft) => {
 };
 
 function Posts() {
-  const t = useMessages().area;
+  const messages = useMessages();
+  const t = messages.area;
   const { data, open, refresh } = useArea();
   const { run } = useAction();
   if (!data.features.some((f) => f.key === 'posts' && f.enabled)) {
@@ -238,7 +242,11 @@ function Posts() {
               </span>
               <strong>{post.title || t.untitled}</strong>
               <small>
-                {draft && <span className="tag warn">{t.isDraft}</span>} {t.studioView.access[access]}
+                {draft && <span className="tag warn">{t.isDraft}</span>}
+                {post.status === 'scheduled' && (
+                  <span className="tag plan">{messages.studio.tag.scheduled}</span>
+                )}{' '}
+                {t.studioView.access[access]}
                 {!draft && access === 'tier' && !data.state.paid_offers_visible && ` · ${t.waitsForPayout}`}
               </small>
             </button>

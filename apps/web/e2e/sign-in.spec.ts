@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { TOTP } from 'otpauth';
 import {
   addAuthenticator,
@@ -72,11 +73,27 @@ test('meldet mit einem Passkey an und entfernt ihn wieder', async ({ page }) => 
   await expect(page.getByText('Du hast noch keinen Passkey.')).toBeVisible();
 });
 
+/**
+ * Klickt nochmals, wenn der Klick kam, bevor die Seite auf Eingaben reagiert. Wirkt er nur verspätet, ist der
+ * Knopf beim nächsten Versuch weg; dann zählt allein das Ergebnis.
+ */
+async function clickUntil(button: Locator, done: () => Promise<void>) {
+  await expect(async () => {
+    if (await button.isVisible()) await button.click({ timeout: 500 }).catch(() => {});
+    await done();
+  }).toPass({ timeout: 15_000 });
+}
+
 test('richtet die Authenticator-App ein und fragt danach bei jeder Anmeldung', async ({ page }) => {
   const email = newEmail();
+  const signOut = () =>
+    clickUntil(page.getByRole('button', { name: 'Abmelden', exact: true }).first(), () =>
+      expect(page).toHaveURL('/anmelden', { timeout: 2000 }),
+    );
   await signIn(page, email);
-  await page.getByRole('button', { name: 'App einrichten' }).click();
-  await expect(page.getByRole('img', { name: 'QR-Code' })).toBeVisible();
+  await clickUntil(page.getByRole('button', { name: 'App einrichten' }), () =>
+    expect(page.getByRole('img', { name: 'QR-Code' })).toBeVisible({ timeout: 2000 }),
+  );
   await expectAccessible(page);
   const secret = (await page.locator('.key').innerText()).replaceAll(' ', '');
   const recovery = await page.locator('.codes li').allInnerTexts();
@@ -90,8 +107,7 @@ test('richtet die Authenticator-App ein und fragt danach bei jeder Anmeldung', a
   await page.getByRole('button', { name: 'App aktivieren' }).click();
   await expect(page.getByRole('button', { name: 'Auf neues Gerät umziehen' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Abmelden', exact: true }).first().click();
-  await expect(page).toHaveURL('/anmelden');
+  await signOut();
   await signIn(page, email, 2);
   await expect(page.getByRole('heading', { name: 'Bist du es wirklich?' })).toBeVisible();
   await expectAccessible(page);
@@ -101,15 +117,13 @@ test('richtet die Authenticator-App ein und fragt danach bei jeder Anmeldung', a
   await page.getByRole('button', { name: 'Bestätigen', exact: true }).click();
   await expect(page).toHaveURL('/konto');
 
-  await page.getByRole('button', { name: 'Abmelden', exact: true }).first().click();
-  await expect(page).toHaveURL('/anmelden');
+  await signOut();
   await signIn(page, email, 3);
-  // Der erste Klick kann kommen, bevor die Seite auf Eingaben reagiert.
-  await expect(async () => {
-    await page.getByRole('button', { name: 'Wiederherstellungscode verwenden' }).click({ timeout: 500 });
-    await expect(page.getByLabel('Wiederherstellungscode')).toBeVisible({ timeout: 2000 });
-  }).toPass();
-  await page.getByLabel('Wiederherstellungscode').fill(recovery[0]!);
+  const field = page.getByLabel('Wiederherstellungscode');
+  await clickUntil(page.getByRole('button', { name: 'Wiederherstellungscode verwenden' }), () =>
+    expect(field).toBeVisible({ timeout: 2000 }),
+  );
+  await field.fill(recovery[0]!);
   await page.getByRole('button', { name: 'Bestätigen', exact: true }).click();
   await expect(page).toHaveURL('/konto');
 });

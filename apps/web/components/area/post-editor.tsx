@@ -1,12 +1,14 @@
 'use client';
 import { IMAGE_TYPES } from '@aera/core/onboarding';
+import { addDays, fromLocal, toLocal } from '@aera/core/time';
 import { fromParagraphs, POST_TEXT_MAX, POST_TITLE_MAX, toParagraphs } from '@aera/core/page';
 import { useRef, useState } from 'react';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { mediaPath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
+import { postTime } from '@/lib/post-time';
 import type { PostDraft } from '@/lib/types';
-import { useMessages } from '../i18n';
+import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
 import { useUpload } from '../use-upload';
@@ -17,15 +19,17 @@ import { Sheet } from './sheet';
 const IMAGES_MAX = 10;
 type Who = 'public' | 'follower' | 'tier';
 
-/** Schneller Weg zu einem Beitrag aus Text und Bildern. Alles Weitere kommt mit dem Editor im Studio. */
-export function PostEditor({ id }: { id?: string }) {
+/** Beitrag aus Text und Bildern, sofort oder zu einem Zeitpunkt. `day` belegt den Zeitpunkt vor. */
+export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
   const t = useMessages().area;
   const e = t.editor;
   const { data, close, say, refresh } = useArea();
-  const { creator } = data;
-  const post = data.posts.find((p) => p.id === id);
+  const { creator, user } = data;
+  const locale = useLocale();
   const tiers = data.tiers;
-  const live = post?.status === 'published';
+  /** Ist der Beitrag erschienen, sichert der Editor nur noch Änderungen. */
+  const live = post?.status === 'published' || post?.status === 'archived';
+  const scheduled = post?.status === 'scheduled';
 
   const [title, setTitle] = useState(post?.title ?? '');
   const [text, setText] = useState(fromParagraphs(post?.blocks.map((b) => b.content.text ?? '') ?? []));
@@ -38,8 +42,14 @@ export function PostEditor({ id }: { id?: string }) {
     const own = post?.access.flatMap((a) => a.tier_id ?? []) ?? [];
     return own.length ? own : tiers.map((tier) => tier.id);
   });
+  const [later, setLater] = useState(scheduled || day !== undefined);
+  const [plan, setPlan] = useState(() =>
+    post?.publish_at
+      ? toLocal(post.publish_at, user.time_zone)
+      : { day: day ?? addDays(toLocal(new Date(), user.time_zone).day, 1), time: '18:00' },
+  );
   const [dirty, setDirty] = useState(false);
-  const [errors, setErrors] = useState<{ title?: string; text?: string; tiers?: string }>({});
+  const [errors, setErrors] = useState<{ title?: string; text?: string; tiers?: string; time?: string }>({});
   const { run, pending, error } = useAction();
   const picture = useUpload('content');
   const input = useRef<HTMLInputElement>(null);
@@ -62,38 +72,68 @@ export function PostEditor({ id }: { id?: string }) {
 
   function submit(publish: boolean) {
     if (picture.busy) return;
+    const time = publish && !live && later;
+    const at = plan.day && plan.time ? fromLocal(plan.day, plan.time, user.time_zone) : null;
     const missing = {
       ...(publish && !title.trim() && { title: e.postTitleMissing }),
       ...(publish && !text.trim() && !images.length && { text: e.contentMissing }),
       ...(who === 'tier' && !chosen.length && { tiers: e.tierMissing }),
+      ...(time && !at && { time: e.timeMissing }),
+      ...(time && at && at.getTime() <= Date.now() && { time: e.timePast }),
     };
     setErrors(missing);
     if (Object.keys(missing).length) {
-      const field = missing.title ? 'post-title' : missing.text ? 'post-text' : 'post-tier';
+      const field = missing.title
+        ? 'post-title'
+        : missing.text
+          ? 'post-text'
+          : missing.tiers
+            ? 'post-tier'
+            : 'post-day';
       document.getElementById(field)?.focus();
       return;
     }
     void run(publish ? 'publish' : 'draft', async () => {
+      // Zuerst zurück zum Entwurf: Ein geplanter Beitrag darf nicht unvollständig sein.
+      if (!publish && scheduled) await api('POST', `/posts/${post.id}/unschedule`);
       const { id } = await (saved.current
         ? api<PostDraft>('PATCH', `/posts/${saved.current}`, body())
         : api<PostDraft>('POST', '/posts', body()));
       // Scheitert das Veröffentlichen, legt ein neuer Versuch keinen zweiten Beitrag an.
       saved.current = id;
-      if (publish && !live) await api('POST', `/posts/${id}/publish`, {});
+      if (publish && !live) {
+        try {
+          await api('POST', `/posts/${id}/publish`, time ? { publish_at: at!.toISOString() } : {});
+        } catch (err) {
+          const field = err instanceof ApiError && err.fields.publish_at;
+          if (!field) throw err;
+          setErrors({ time: field === 'past' ? e.timePast : e.timeFar });
+          document.getElementById('post-day')?.focus();
+          return;
+        }
+      }
       close();
       refresh();
       say(
-        live ? e.saved : !publish ? e.draftSaved : creator.status === 'published' ? e.postLive : e.postReady,
+        live
+          ? e.saved
+          : !publish
+            ? e.draftSaved
+            : time
+              ? e.scheduled(postTime(at!, user.time_zone, locale))
+              : creator.status === 'published'
+                ? e.postLive
+                : e.postReady,
       );
     });
   }
 
   function remove() {
     void run('delete', async () => {
-      await api('DELETE', `/posts/${id}`);
+      await api('DELETE', `/posts/${post!.id}`);
       close();
       refresh();
-      say(e.postDeleted, () => void api('POST', `/posts/${id}/restore`).then(refresh, () => {}));
+      say(e.postDeleted, () => void api('POST', `/posts/${post!.id}/restore`).then(refresh, () => {}));
     });
   }
 
@@ -149,6 +189,58 @@ export function PostEditor({ id }: { id?: string }) {
               <p className="err" id="post-tier-error">
                 {errors.tiers}
               </p>
+            </fieldset>
+          )}
+          {!live && (
+            <fieldset>
+              <legend>{e.when}</legend>
+              <div className="radios">
+                {[false, true].map((value) => (
+                  <label key={String(value)}>
+                    <input
+                      type="radio"
+                      name="when"
+                      checked={later === value}
+                      onChange={() => change(setLater)(value)}
+                    />
+                    {value ? e.planned : e.now}
+                  </label>
+                ))}
+              </div>
+              {later && (
+                <>
+                  <div className="moment">
+                    <div className="field">
+                      <label htmlFor="post-day">{e.day}</label>
+                      <input
+                        id="post-day"
+                        type="date"
+                        value={plan.day}
+                        onChange={({ target }) => change(setPlan)({ ...plan, day: target.value })}
+                        aria-invalid={Boolean(errors.time)}
+                        aria-describedby="post-time-error post-zone"
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="post-time">{e.time}</label>
+                      <input
+                        id="post-time"
+                        type="time"
+                        value={plan.time}
+                        onChange={({ target }) => change(setPlan)({ ...plan, time: target.value })}
+                        aria-invalid={Boolean(errors.time)}
+                        aria-describedby="post-time-error post-zone"
+                      />
+                    </div>
+                  </div>
+                  <p className="err" id="post-time-error">
+                    {errors.time}
+                  </p>
+                  <p className="sub" id="post-zone">
+                    {e.zone(user.time_zone)}
+                  </p>
+                </>
+              )}
             </fieldset>
           )}
           <fieldset aria-describedby="post-image-state">
@@ -229,7 +321,7 @@ export function PostEditor({ id }: { id?: string }) {
             </button>
           )}
           <button className="btn primary" aria-disabled={pending !== null || picture.busy}>
-            {live ? t.save : e.publish}
+            {live ? t.save : later ? e.schedule : e.publish}
           </button>
         </>
       }

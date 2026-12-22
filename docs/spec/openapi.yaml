@@ -2681,11 +2681,18 @@ paths:
       - name: status
         in: query
         required: false
+        description: Ohne Angabe alle ausser archivierten
         schema:
           type: string
+          enum:
+          - draft
+          - scheduled
+          - published
+          - archived
       - name: query
         in: query
         required: false
+        description: Teil des Titels
         schema:
           type: string
       - name: tag
@@ -2693,6 +2700,20 @@ paths:
         required: false
         schema:
           type: string
+      - name: from
+        in: query
+        required: false
+        description: Nur Beiträge, die ab diesem Zeitpunkt erschienen oder geplant sind
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        description: Nur Beiträge, die vor diesem Zeitpunkt erschienen oder geplant sind
+        schema:
+          type: string
+          format: date-time
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
       responses:
@@ -3065,6 +3086,44 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/posts/{postId}/unschedule:
+    post:
+      operationId: unschedulePost
+      tags:
+      - Beiträge
+      summary: Geplanten Beitrag wieder zum Entwurf machen
+      x-requirements:
+      - I-4
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostDraft'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/posts/{postId}/archive:
     post:
       operationId: archivePost
@@ -3108,7 +3167,7 @@ paths:
       operationId: pinPost
       tags:
       - Beiträge
-      summary: Beitrag anpinnen
+      summary: Beitrag zuoberst anpinnen, ersetzt den bisher angepinnten
       x-requirements:
       - I-7
       x-role: Creator (Inhaber)

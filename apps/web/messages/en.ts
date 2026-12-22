@@ -2,11 +2,13 @@ import type { Messages } from '.';
 import { areaEn } from './area-en';
 import { homeEn } from './home-en';
 import { onboardingEn } from './onboarding-en';
+import { studioEn } from './studio-en';
 
 export const en: Messages = {
   ...onboardingEn,
   ...areaEn,
   ...homeEn,
+  ...studioEn,
   signIn: {
     title: 'Good to see you',
     lead: 'Sign in or create an account. You don’t need a password.',
@@ -119,6 +121,9 @@ export const en: Messages = {
     payouts_unavailable: 'Payouts can’t be set up at the moment. Your page can still go live.',
     payout_minor_unavailable: 'This isn’t available under 18 yet. Your page can still go live.',
     own_page: 'This is your own page.',
+    post_not_draft: 'This post has already been published. Reload the page.',
+    post_not_scheduled: 'This post has already been published. Reload the page.',
+    post_not_published: 'This post is no longer published. Reload the page.',
     already_sold: 'Someone bought this post, so it can’t be deleted.',
     handle_taken: 'This address is already taken.',
     upload_failed: 'The image didn’t arrive. Try again.',

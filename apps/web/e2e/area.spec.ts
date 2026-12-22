@@ -4,9 +4,8 @@ import {
   expect,
   expectAccessible,
   expectRound,
-  fillAddress,
   newEmail,
-  newHandle,
+  openArea,
   PHOTO,
   portrait,
   shot,
@@ -14,29 +13,6 @@ import {
   test,
 } from './helpers';
 
-/** Neuer Creator mit einer Stufe «Backstage» als Entwurf, direkt in «Mein Bereich». */
-async function openArea(page: Page) {
-  const handle = newHandle();
-  await signIn(page, newEmail());
-  await expect(page).toHaveURL('/konto');
-  await page.goto('/start');
-  await fillAddress(page, handle);
-  for (const heading of [
-    'Was machst du?',
-    'Was soll deine Seite können?',
-    'Wie soll sie aussehen?',
-    'Womit startest du?',
-  ]) {
-    await page.getByRole('button', { name: 'Weiter', exact: true }).click();
-    await expect(page.getByRole('heading', { level: 1, name: heading })).toBeFocused();
-  }
-  await page.getByRole('button', { name: /Mitgliedschaft/ }).click();
-  await page.getByLabel('Name der Stufe').fill('Backstage');
-  await page.getByLabel('Preis im Monat').fill('8');
-  await page.getByRole('button', { name: 'Fertig' }).click();
-  await expect(page).toHaveURL('/seite');
-  return handle;
-}
 const saved = (page: Page) => expect(page.locator('.save-note')).toHaveText('Gespeichert');
 const site = (page: Page, handle: string, path = '') => page.goto(`http://${handle}.localhost:3100${path}`);
 

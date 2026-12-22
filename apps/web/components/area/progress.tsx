@@ -151,10 +151,52 @@ export function Checklist({ lead }: { lead?: string }) {
   );
 }
 
+/** Offene Aufgaben; jede führt an die passende Stelle. */
+export function TaskRows({ home }: { home: NonNullable<AreaData['home']> }) {
+  const t = useMessages().area;
+  const { data, open } = useArea();
+  return (
+    <ul>
+      {home.tasks.map((item) => {
+        const task = taskAt(item.target_path, data);
+        return (
+          <Row
+            key={item.title}
+            title={item.title}
+            action={
+              task && (
+                <button
+                  type="button"
+                  className="btn small"
+                  aria-label={`${t.overview.open}: ${item.title}`}
+                  onClick={() => open(task)}
+                >
+                  {t.overview.open}
+                </button>
+              )
+            }
+          />
+        );
+      })}
+      {!home.tasks.length && (
+        <Row
+          title={t.overview.none}
+          text={t.overview.noneText}
+          state="done"
+          action={
+            <button type="button" className="btn small" onClick={() => open({ kind: 'post' })}>
+              {t.checklist.postAction}
+            </button>
+          }
+        />
+      )}
+    </ul>
+  );
+}
+
 /** Ersetzt die Checkliste, sobald die Seite öffentlich ist (MB-9). */
 export function Overview({ home }: { home: NonNullable<AreaData['home']> }) {
   const t = useMessages().area;
-  const { data, open } = useArea();
   const numbers: [string, string][] = [
     [t.overview.revenue, home.revenue_month.map((m) => formatPrice(m.amount_minor, m.currency)).join(' + ')],
     [t.overview.members, String(home.new_members_month)],
@@ -175,41 +217,7 @@ export function Overview({ home }: { home: NonNullable<AreaData['home']> }) {
         ))}
       </dl>
       <h3 className="vh">{t.overview.tasks}</h3>
-      <ul>
-        {home.tasks.map((item) => {
-          const task = taskAt(item.target_path, data);
-          return (
-            <Row
-              key={item.title}
-              title={item.title}
-              action={
-                task && (
-                  <button
-                    type="button"
-                    className="btn small"
-                    aria-label={`${t.overview.open}: ${item.title}`}
-                    onClick={() => open(task)}
-                  >
-                    {t.overview.open}
-                  </button>
-                )
-              }
-            />
-          );
-        })}
-        {!home.tasks.length && (
-          <Row
-            title={t.overview.none}
-            text={t.overview.noneText}
-            state="done"
-            action={
-              <button type="button" className="btn small" onClick={() => open({ kind: 'post' })}>
-                {t.checklist.postAction}
-              </button>
-            }
-          />
-        )}
-      </ul>
+      <TaskRows home={home} />
     </section>
   );
 }

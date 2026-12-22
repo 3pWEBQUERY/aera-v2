@@ -1,13 +1,14 @@
-import { EMAIL_QUEUE, EVENT_QUEUE, MEDIA_QUEUE } from '@aera/core/queues';
+import { CLOCK_QUEUE, EMAIL_QUEUE, EVENT_QUEUE, MEDIA_QUEUE } from '@aera/core/queues';
 import { createStorage } from '@aera/core/storage';
 import { createDb } from '@aera/db';
-import { Worker, type Job } from 'bullmq';
+import { Queue, Worker, type Job } from 'bullmq';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
 import { readEnv } from './env';
 import { sendGuardianEmail } from './guardian-email';
 import { processImage } from './image';
 import { createMailer } from './mailer';
+import { publishDuePosts } from './scheduled-posts';
 import { sendSignInEmail } from './sign-in-email';
 import { processStripeEvent } from './stripe-event';
 
@@ -60,12 +61,20 @@ const workers = [
     }),
   ),
   start(EVENT_QUEUE, 5, { stripe: (data) => processStripeEvent(deps, data) }),
+  start(CLOCK_QUEUE, 1, { publish_posts: () => publishDuePosts(db) }),
 ];
+// Der Plan liegt in Redis. Mehrere Worker teilen ihn sich, jede Minute läuft er einmal.
+const clock = new Queue(CLOCK_QUEUE, { connection: redis });
+await clock.upsertJobScheduler(
+  'publish_posts',
+  { every: 60_000 },
+  { name: 'publish_posts', opts: { removeOnComplete: true, removeOnFail: { age: 7 * 24 * 3600 } } },
+);
 log.info('Worker läuft');
 
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, async () => {
-    await Promise.all(workers.map((w) => w.close()));
+    await Promise.all([...workers, clock].map((w) => w.close()));
     await db.$disconnect();
     redis.disconnect();
     process.exit(0);

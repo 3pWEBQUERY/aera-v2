@@ -1,11 +1,13 @@
 import { areaDe } from './area-de';
 import { homeDe } from './home-de';
 import { onboardingDe } from './onboarding-de';
+import { studioDe } from './studio-de';
 
 export const de = {
   ...onboardingDe,
   ...areaDe,
   ...homeDe,
+  ...studioDe,
   signIn: {
     title: 'Schön, dass du da bist',
     lead: 'Melde dich an oder erstelle ein Konto. Ein Passwort brauchst du nicht.',
@@ -121,6 +123,9 @@ export const de = {
       'Auszahlungen lassen sich im Moment noch nicht einrichten. Deine Seite kann trotzdem online gehen.',
     payout_minor_unavailable: 'Unter 18 geht das noch nicht. Deine Seite kann trotzdem online gehen.',
     own_page: 'Das ist deine eigene Seite.',
+    post_not_draft: 'Dieser Beitrag ist inzwischen erschienen. Lade die Seite neu.',
+    post_not_scheduled: 'Dieser Beitrag ist inzwischen erschienen. Lade die Seite neu.',
+    post_not_published: 'Dieser Beitrag ist nicht mehr veröffentlicht. Lade die Seite neu.',
     already_sold: 'Diesen Beitrag hat jemand gekauft. Er lässt sich nicht löschen.',
     handle_taken: 'Diese Adresse ist schon vergeben.',
     upload_failed: 'Das Bild ist nicht angekommen. Versuche es nochmals.',

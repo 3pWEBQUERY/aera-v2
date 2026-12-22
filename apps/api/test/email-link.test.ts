@@ -52,6 +52,18 @@ describe('Link anfordern', () => {
     expect(results.at(-1)).toBe(429);
   });
 
+  it('zählt Lesen und Ändern je IP getrennt', async () => {
+    const client = h.browser();
+    const run = async (n: number, method: 'GET' | 'POST', path: string) => {
+      const results = await Promise.all(Array.from({ length: n }, () => client.request(method, path)));
+      return results.filter((r) => r.statusCode === 429).length;
+    };
+    expect(await run(301, 'GET', '/v1/me')).toBe(0);
+    expect(await run(300, 'POST', '/v1/posts')).toBe(0);
+    expect(await run(1, 'POST', '/v1/posts')).toBe(1);
+    expect(await run(1, 'GET', '/v1/me')).toBe(0);
+  });
+
   it('meldet ungültige Eingaben je Feld', async () => {
     const response = await h.browser().request('POST', '/v1/auth/email-link', { email: 'kein-at' });
     expect(response.statusCode).toBe(422);
