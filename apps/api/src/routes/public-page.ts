@@ -89,8 +89,8 @@ export async function publicPageRoutes(app: App) {
         paidOffersVisible(db, creator_id),
         db.creator_plans.findFirst({ where: { creator_id, ended_at: null } }),
         viewer.kind === 'user' && viewer.userId
-          ? db.follows.count({ where: { creator_id, user_id: viewer.userId, unfollowed_at: null } })
-          : 0,
+          ? db.follows.findFirst({ where: { creator_id, user_id: viewer.userId, unfollowed_at: null } })
+          : null,
         membership(creator, viewer),
       ]);
       if (!page) throw notFound();
@@ -116,7 +116,8 @@ export async function publicPageRoutes(app: App) {
           name: creator.name,
           bio: creator.bio,
           ...images,
-          following: viewer.kind === 'user' ? follow > 0 : viewer.kind !== 'visitor',
+          following: viewer.kind === 'user' ? follow !== null : viewer.kind !== 'visitor',
+          email_opt_in: Boolean(follow?.email_opt_in_at),
           membership_tier_id: viewer.kind === 'tier' ? viewer.tierId : (member?.resource_id ?? null),
         },
         theme: themeView(theme),

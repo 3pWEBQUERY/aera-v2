@@ -34,6 +34,23 @@ test('meldet per E-Mail-Link an und führt zum gewünschten Ziel', async ({ page
   expect(problems).toEqual([]);
 });
 
+test('verliert die Adresse nicht, wenn jemand schneller ist als die Skripte', async ({ page }) => {
+  await page.route('**/_next/static/**/*.js', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  await page.goto('/anmelden?weiter=/konto/sicherheit', { waitUntil: 'commit' });
+  const email = newEmail();
+  await page.getByLabel('E-Mail').fill(email);
+  await page.getByRole('button', { name: 'Link schicken' }).click();
+  await expect(page.getByRole('heading', { name: 'Schau in dein Postfach' })).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.getByText(email)).toBeVisible();
+  expect(new URL(await linkFor(email)).searchParams.get('weiter')).toBe('/konto/sicherheit');
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
 test('verlangt auf fremden Geräten einen Klick und nimmt den Link nur einmal', async ({ page, browser }) => {
   const email = newEmail();
   await page.goto('/registrieren');
