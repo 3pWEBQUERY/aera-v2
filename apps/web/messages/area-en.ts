@@ -154,6 +154,7 @@ export const areaEn: typeof areaDe = {
         'Turn on',
       ],
       inboxOff: ['Your inbox is turned off', 'Fans can’t write to you.', 'Turn on'],
+      alertsOff: ['Stream tools are turned off', 'Payments don’t trigger alerts.', 'Turn on'],
       events: ['No date yet', 'A show, stream or meetup: add the next one.', 'Add date'],
       faq: ['No question yet', 'For example: can I cancel at any time?', 'Add question'],
     },

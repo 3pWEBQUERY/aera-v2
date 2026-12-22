@@ -161,6 +161,11 @@ export const areaDe = {
         'Einschalten',
       ],
       inboxOff: ['Das Postfach ist ausgeschaltet', 'Fans können dir nicht schreiben.', 'Einschalten'],
+      alertsOff: [
+        'Die Stream-Werkzeuge sind ausgeschaltet',
+        'Zahlungen lösen keine Alerts aus.',
+        'Einschalten',
+      ],
       events: [
         'Noch kein Termin',
         'Auftritt, Stream oder Treffen: Trag den nächsten ein.',

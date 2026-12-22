@@ -9,6 +9,7 @@ export const studioDe = {
     calendar: 'Kalender',
     collections: 'Sammlungen',
     inbox: 'Postfach',
+    alerts: 'Stream-Alerts',
     unread: 'ungelesene Nachrichten',
     offers: 'Angebote',
     settings: 'Einstellungen',

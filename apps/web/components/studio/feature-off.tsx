@@ -5,13 +5,13 @@ import { Blank } from '../area/sections';
 import { useMessages } from '../i18n';
 
 /** Wer einen ausgeschalteten Bereich über einen alten Link öffnet, kann ihn hier wieder einschalten. */
-export function FeatureOff({ feature }: { feature: 'posts' | 'inbox' }) {
+export function FeatureOff({ feature }: { feature: 'posts' | 'inbox' | 'stream_tools' }) {
   const t = useMessages().area;
   const { data, act } = useArea();
   if (data.features.some((f) => f.key === feature && f.enabled)) return null;
   return (
     <Blank
-      text={feature === 'posts' ? t.empty.postsOff : t.empty.inboxOff}
+      text={{ posts: t.empty.postsOff, inbox: t.empty.inboxOff, stream_tools: t.empty.alertsOff }[feature]}
       onClick={() => act(() => api('PATCH', `/creators/me/features/${feature}`, { enabled: true }), t.saved)}
     />
   );

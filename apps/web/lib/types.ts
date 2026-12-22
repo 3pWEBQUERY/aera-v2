@@ -1,3 +1,4 @@
+import type { AlertDesign, AlertEventKind } from '@aera/core/alerts';
 import type { WhoCanWrite } from '@aera/core/inbox';
 import type { Feature } from '@aera/core/onboarding';
 import type { PageEvent, PageLayout, Question, SectionKind } from '@aera/core/page';
@@ -317,4 +318,31 @@ export interface MessageTemplate {
   title: string;
   body: string;
   position: number;
+}
+
+/** Vorlage eines Alerts je Ereignis (SW-1). */
+export interface AlertRule {
+  event: AlertEventKind;
+  enabled: boolean;
+  message_template: string;
+  sound_media_id: string | null;
+  image_media_id: string | null;
+  duration_ms: number;
+  min_amounts: Money[];
+}
+export interface AlertWidget {
+  id: string;
+  name: string;
+  design: AlertDesign;
+  rules: AlertRule[];
+  last_shown_at: string | null;
+  connected: boolean;
+}
+export interface AlertEvent {
+  id: string;
+  event: AlertEventKind;
+  display_name: string;
+  amount: Money | null;
+  message: string | null;
+  created_at: string;
 }

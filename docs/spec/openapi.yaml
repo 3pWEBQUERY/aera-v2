@@ -6371,7 +6371,7 @@ paths:
               $ref: '#/components/schemas/AlertTestInput'
       responses:
         '202':
-          description: Angenommen, wird im Worker verarbeitet
+          description: An die verbundene Quelle geschickt; ohne Verbindung 409 alert_offline
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -6425,6 +6425,40 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/alert-events/{eventId}/repeat:
+    post:
+      operationId: repeatAlert
+      tags:
+      - Stream-Alerts
+      summary: Einen Alert nochmals zeigen
+      x-requirements:
+      - SW-1
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '202':
+          description: An die verbundenen Quellen geschickt; ohne Verbindung 409 alert_offline
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/alert-stream:
@@ -12978,6 +13012,7 @@ components:
           type: boolean
         message_template:
           type: string
+          maxLength: 200
         sound_media_id:
           type:
           - string
@@ -12990,8 +13025,8 @@ components:
           format: uuid
         duration_ms:
           type: integer
-          minimum: 1000
-          maximum: 60000
+          minimum: 2000
+          maximum: 30000
         min_amounts:
           type: array
           items:
@@ -13005,6 +13040,36 @@ components:
       - image_media_id
       - duration_ms
       - min_amounts
+    AlertDesign:
+      type: object
+      properties:
+        position:
+          type: string
+          enum:
+          - top
+          - middle
+          - bottom
+        background:
+          type:
+          - string
+          - 'null'
+          pattern: '^#[0-9a-f]{6}$'
+        color:
+          type: string
+          pattern: '^#[0-9a-f]{6}$'
+        volume:
+          type: integer
+          minimum: 0
+          maximum: 100
+        show_message:
+          type: boolean
+      additionalProperties: false
+      required:
+      - position
+      - background
+      - color
+      - volume
+      - show_message
     AlertWidget:
       type: object
       properties:
@@ -13013,9 +13078,9 @@ components:
           format: uuid
         name:
           type: string
+          maxLength: 60
         design:
-          type: object
-          additionalProperties: true
+          $ref: '#/components/schemas/AlertDesign'
         rules:
           type: array
           items:
@@ -13025,6 +13090,9 @@ components:
           - string
           - 'null'
           format: date-time
+        connected:
+          type: boolean
+          description: Im Moment ist mindestens eine Quelle mit diesem Link offen.
       additionalProperties: false
       required:
       - id
@@ -13032,6 +13100,7 @@ components:
       - design
       - rules
       - last_shown_at
+      - connected
     AlertWidgetCreated:
       type: object
       properties:
@@ -13050,9 +13119,9 @@ components:
       properties:
         name:
           type: string
+          maxLength: 60
         design:
-          type: object
-          additionalProperties: true
+          $ref: '#/components/schemas/AlertDesign'
         rules:
           type: array
           items:

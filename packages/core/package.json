@@ -15,6 +15,8 @@
     "./storage": "./src/storage.ts",
     "./testing": "./src/testing.ts",
     "./uploads": "./src/uploads.ts",
+    "./alerts": "./src/alerts.ts",
+    "./money": "./src/money.ts",
     "./inbox": "./src/inbox.ts",
     "./realtime": "./src/realtime.ts"
   },

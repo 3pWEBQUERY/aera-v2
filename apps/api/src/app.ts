@@ -14,6 +14,7 @@ import { emailLinkRoutes } from './routes/email-link';
 import { emailUnsubscribeRoutes } from './routes/email-unsubscribe';
 import { guardianRoutes } from './routes/guardian';
 import { healthRoutes } from './routes/health';
+import { alertRoutes } from './routes/alerts';
 import { inboxRoutes } from './routes/inbox';
 import { meRoutes } from './routes/me';
 import { mediaRoutes } from './routes/media';
@@ -89,6 +90,7 @@ export async function buildApp(ctx: Context) {
       publicPageRoutes,
       conversationRoutes,
       inboxRoutes,
+      alertRoutes,
     ]) {
       await v1.register(routes, { prefix: '/v1' });
     }

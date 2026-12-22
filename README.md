@@ -95,6 +95,16 @@ Creator lesen und schreiben unter `/studio/postfach`, Fans unter `/postfach`. Da
 - Ein Proxy vor der Webseite muss die Kopffelder `Upgrade` und `Connection` durchreichen. Ohne das erscheinen neue Nachrichten erst nach dem Wechsel zurück ins Fenster oder beim Neuladen.
 - Eine Nachricht hat höchstens 2000 Zeichen, je Creator gibt es höchstens 50 Vorlagen.
 
+## Stream-Alerts
+
+Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs an. Die Quelle selbst ist die Seite `/stream-alerts#<Token>`: durchsichtig, ohne Anmeldung, verbunden über `/v1/alert-stream`.
+
+- Das Token steht hinter dem Rautezeichen und im Unterprotokoll des WebSockets, damit es in keinem Protokoll eines Servers landet. In der Datenbank liegt nur sein Hash, darum zeigt das Studio den Link genau einmal.
+- Einen echten Alert hält `recordAlert` (`@aera/db/alerts`) in derselben Transaktion fest wie die Zahlung. Danach meldet `notifyAlert` (`@aera/core/alerts`) ihn an die offenen Quellen. Aufrufen muss beides die Kasse.
+- Die Quelle bestätigt jeden gezeigten Alert. Nach einem Abbruch holt sie Unbestätigte der letzten zehn Minuten nach.
+- Texte, Bild, Ton und Mindestbetrag liest die API bei jedem Alert neu. Änderungen gelten also ohne Neuladen in OBS.
+- Ohne eigenen Ton spielt die Quelle einen kurzen Zweiklang aus dem Browser.
+
 ## Startseite
 
 - `/` stammt aus dem Vorgängerprojekt: Komponenten in `apps/web/components/home`, Texte in `messages/home-*.ts`, Bilder und Filme in `public/beispiele`.

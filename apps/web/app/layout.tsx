@@ -5,6 +5,7 @@ import './area.css';
 import './studio.css';
 import './banner.css';
 import './inbox.css';
+import './alerts.css';
 import type { Metadata, Viewport } from 'next';
 import { I18nProvider } from '@/components/i18n';
 import { getColorMode, getLocale } from '@/lib/server';

@@ -1,3 +1,4 @@
+import { alertsDe } from './alerts-de';
 import { areaDe } from './area-de';
 import { homeDe } from './home-de';
 import { inboxDe } from './inbox-de';
@@ -10,6 +11,7 @@ export const de = {
   ...homeDe,
   ...inboxDe,
   ...studioDe,
+  ...alertsDe,
   signIn: {
     title: 'Schön, dass du da bist',
     lead: 'Melde dich an oder erstelle ein Konto. Ein Passwort brauchst du nicht.',
@@ -153,6 +155,7 @@ export const de = {
     payout_minor_unavailable: 'Unter 18 geht das noch nicht. Deine Seite kann trotzdem online gehen.',
     writing_not_allowed: 'Du kannst hier gerade nicht schreiben.',
     conversation_blocked: 'Du hast diesen Fan gesperrt. Hebe die Sperre auf, um zu antworten.',
+    alert_offline: 'OBS ist nicht verbunden. Öffne dort die Browser-Quelle mit deinem Link.',
     recipient_unavailable: 'Dieses Konto gibt es nicht mehr.',
     own_page: 'Das ist deine eigene Seite.',
     post_not_draft: 'Dieser Beitrag ist inzwischen erschienen. Lade die Seite neu.',

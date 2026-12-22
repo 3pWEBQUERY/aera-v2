@@ -10,7 +10,8 @@ import { useMessages } from '../i18n';
 import { Icon, type IconName } from '../icons';
 import { useUnread } from '../inbox/use-unread';
 
-export type StudioView = 'start' | 'posts' | 'calendar' | 'collections' | 'inbox' | 'offers' | 'settings';
+export type StudioView =
+  'start' | 'posts' | 'calendar' | 'collections' | 'inbox' | 'alerts' | 'offers' | 'settings';
 interface Item {
   key: StudioView;
   href: string;
@@ -22,6 +23,7 @@ const ITEMS: Record<StudioView, Item> = {
   calendar: { key: 'calendar', href: '/studio/kalender', icon: 'calendar' },
   collections: { key: 'collections', href: '/studio/sammlungen', icon: 'collections' },
   inbox: { key: 'inbox', href: '/studio/postfach', icon: 'inbox' },
+  alerts: { key: 'alerts', href: '/studio/stream-alerts', icon: 'stream_tools' },
   offers: { key: 'offers', href: '/studio/angebote', icon: 'shop' },
   settings: { key: 'settings', href: '/studio/einstellungen', icon: 'settings' },
 };
@@ -36,6 +38,7 @@ function menu({ features }: AreaData): { group?: 'contents'; items: Item[] }[] {
       : []),
     ...(on('inbox') ? [{ items: [ITEMS.inbox] }] : []),
     ...(on('memberships', 'shop', 'tips') ? [{ items: [ITEMS.offers] }] : []),
+    ...(on('stream_tools') ? [{ items: [ITEMS.alerts] }] : []),
     { items: [ITEMS.settings] },
   ];
 }
@@ -60,7 +63,7 @@ export function Shell({
   const groups = menu(data);
   const every = groups.flatMap((g) => g.items);
   /** Selten gebraucht, darum auf dem Handy immer unter «Mehr». */
-  const second = every.filter((item) => item.key === 'collections' || item.key === 'settings');
+  const second = every.filter((item) => ['collections', 'alerts', 'settings'].includes(item.key));
   const all = every.filter((item) => !second.includes(item));
   const dock = all.slice(0, DOCK);
   const rest = [...all.slice(DOCK), ...second];

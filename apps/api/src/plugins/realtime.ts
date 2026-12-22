@@ -1,3 +1,4 @@
+import { ALERT_PROTOCOL } from '@aera/core/alerts';
 import websocket from '@fastify/websocket';
 import type { FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
@@ -29,7 +30,13 @@ export async function requireOwnOrigin(request: FastifyRequest) {
 
 /** WebSocket. Mehrere Prozesse der API teilen sich die Meldungen über Redis. */
 export const realtime = fp(async (app) => {
-  await app.register(websocket, { options: { maxPayload: 1024 } });
+  await app.register(websocket, {
+    options: {
+      maxPayload: 1024,
+      // Neben dem Namen kann ein Token stehen; in die Antwort gehört nur der Name.
+      handleProtocols: (protocols: Set<string>) => (protocols.has(ALERT_PROTOCOL) ? ALERT_PROTOCOL : false),
+    },
+  });
 
   // Wer in Redis zuhört, kann über dieselbe Verbindung nichts anderes tun.
   const redis = app.ctx.redis.duplicate({ lazyConnect: true });

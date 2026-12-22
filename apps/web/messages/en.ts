@@ -1,3 +1,4 @@
+import { alertsEn } from './alerts-en';
 import type { Messages } from '.';
 import { areaEn } from './area-en';
 import { homeEn } from './home-en';
@@ -11,6 +12,7 @@ export const en: Messages = {
   ...homeEn,
   ...inboxEn,
   ...studioEn,
+  ...alertsEn,
   signIn: {
     title: 'Good to see you',
     lead: 'Sign in or create an account. You don’t need a password.',
@@ -151,6 +153,7 @@ export const en: Messages = {
     payout_minor_unavailable: 'This isn’t available under 18 yet. Your page can still go live.',
     writing_not_allowed: 'You can’t write here right now.',
     conversation_blocked: 'You blocked this fan. Unblock them to reply.',
+    alert_offline: 'OBS isn’t connected. Open the browser source with your link there.',
     recipient_unavailable: 'This account no longer exists.',
     own_page: 'This is your own page.',
     post_not_draft: 'This post has already been published. Reload the page.',
