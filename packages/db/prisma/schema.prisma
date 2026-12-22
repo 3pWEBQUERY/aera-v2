@@ -420,19 +420,20 @@ model dunning_cases {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model email_messages {
-  id                  String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
-  creator_id          String?   @db.Uuid
-  user_id             String?   @db.Uuid
-  to_email            String    @db.Citext
-  kind                String
-  post_id             String?   @db.Uuid
-  status              String    @default("queued")
-  provider_message_id String?   @unique
-  created_at          DateTime  @default(now()) @db.Timestamptz(6)
-  sent_at             DateTime? @db.Timestamptz(6)
-  creators            creators? @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  posts               posts?    @relation(fields: [post_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  users               users?    @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  id                     String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id             String?   @db.Uuid
+  user_id                String?   @db.Uuid
+  to_email               String    @db.Citext
+  kind                   String
+  post_id                String?   @db.Uuid
+  status                 String    @default("queued")
+  provider_message_id    String?   @unique
+  created_at             DateTime  @default(now()) @db.Timestamptz(6)
+  sent_at                DateTime? @db.Timestamptz(6)
+  unsubscribe_token_hash Bytes?    @unique
+  creators               creators? @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  posts                  posts?    @relation(fields: [post_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users                  users?    @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([post_id, user_id], map: "email_messages_post_once", where: raw("(kind = 'new_post'::text)"))
   @@index([user_id, created_at(sort: Desc)])
@@ -1429,6 +1430,7 @@ model posts {
   @@index([creator_id, published_at(sort: Desc)], where: raw("((status = 'published'::text) AND (deleted_at IS NULL))"))
   @@index([publish_at], where: raw("(status = 'scheduled'::text)"))
   @@index([search_vector], type: Gin)
+  @@index([published_at], where: raw("((status = 'published'::text) AND send_as_email AND (email_sent_at IS NULL))"))
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.

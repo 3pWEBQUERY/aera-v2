@@ -207,6 +207,7 @@ export interface PostDraft {
   collection_ids: string[];
   locked_visibility: 'blurred' | 'title_only' | 'hidden';
   lock_message: string | null;
+  send_as_email: boolean;
   preview_settings: PreviewSettings | null;
   access: { kind: 'public' | 'follower' | 'tier' | 'purchase'; tier_id: string | null }[];
 }
@@ -294,6 +295,7 @@ export interface Theme {
 export interface PublicPage {
   creator: Pick<Creator, 'id' | 'handle' | 'name' | 'bio' | 'avatar' | 'cover'> & {
     following: boolean;
+    email_opt_in: boolean;
     membership_tier_id: string | null;
   };
   theme: Theme;

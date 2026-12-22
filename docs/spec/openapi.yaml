@@ -999,6 +999,59 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/email-unsubscribe/one-click:
+    parameters:
+    - name: token
+      in: query
+      required: true
+      schema:
+        type: string
+    get:
+      operationId: openUnsubscribePage
+      tags:
+      - Konto
+      summary: Zur Seite zum Abmelden weiterleiten, ohne schon abzumelden
+      x-requirements:
+      - I-8
+      x-role: Alle
+      security:
+      - {}
+      responses:
+        '302':
+          description: Weiter zur Seite zum Abmelden
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: unsubscribeEmailOneClick
+      tags:
+      - Konto
+      summary: Abmelden über den Knopf im Mailprogramm (RFC 8058)
+      x-requirements:
+      - I-8
+      x-role: Alle
+      security:
+      - {}
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                List-Unsubscribe:
+                  type: string
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/me/deletion:
     post:
       operationId: requestDeletion
@@ -10396,6 +10449,9 @@ components:
           - type: 'null'
         following:
           type: boolean
+        email_opt_in:
+          type: boolean
+          description: Bekommt neue Beiträge per E-Mail
         membership_tier_id:
           type:
           - string
@@ -10410,6 +10466,7 @@ components:
       - avatar
       - cover
       - following
+      - email_opt_in
       - membership_tier_id
     Domain:
       type: object
