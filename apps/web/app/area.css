@@ -720,6 +720,7 @@ html:has(dialog[open]) {
 }
 .write-text {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   border-top: 1px solid var(--line);
 }
@@ -822,6 +823,21 @@ blockquote.cp-text {
 .format .icon-btn[aria-disabled='true'] {
   opacity: 0.35;
   cursor: default;
+}
+@media (max-width: 480px) {
+  /* Alle Schaltflächen passen so auf eine Zeile. */
+  .format i {
+    display: none;
+  }
+  .format [role='toolbar'] {
+    flex-wrap: nowrap;
+    gap: 0;
+    margin-right: -10px;
+  }
+  .format .icon-btn {
+    flex: 1;
+    min-width: 0;
+  }
 }
 .format-link {
   display: flex;
