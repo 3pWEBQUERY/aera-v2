@@ -4,21 +4,17 @@ import { z } from 'zod';
 import { editing } from '../lib/creators';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { invalidField, notFound, Problem } from '../lib/problem';
-import { requireTiers, salesSettings, tierIds } from '../lib/sales';
+import { requireTiers, templateSettings, tierIds } from '../lib/sales';
 import { requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
-const settings = z.strictObject({
-  ...salesSettings,
-  locked_visibility: salesSettings.locked_visibility.nullable().default(null),
-});
-const body = settings.extend({ name: z.string().trim().min(1).max(TEMPLATE_NAME_MAX) });
+const body = templateSettings.extend({ name: z.string().trim().min(1).max(TEMPLATE_NAME_MAX) });
 const params = z.object({ templateId: z.uuid() });
 
 const templateView = (row: pricing_templates) => ({
   id: row.id,
   name: row.name,
-  ...settings.parse(row.settings),
+  ...templateSettings.parse(row.settings),
 });
 
 async function requireFreeName(db: DbLike, creator_id: string, name: string, id?: string) {

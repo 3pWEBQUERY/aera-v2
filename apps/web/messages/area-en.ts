@@ -324,6 +324,14 @@ export const areaEn: typeof areaDe = {
       start: 'Start new posts with it',
       saved: 'Template saved.',
     },
+    bulk: {
+      title: (n) => (n === 1 ? 'One post' : `${n} posts`),
+      text: 'Access and price will then apply to all of these posts:',
+      others: 'Set this for all of them too',
+      save: (n) => (n === 1 ? 'Change post' : `Change ${n} posts`),
+      done: (n) => (n === 1 ? 'Post changed.' : `${n} posts changed.`),
+      partly: (done, left) => `${done} changed, ${left} not. Open the others one by one or try again.`,
+    },
     glass: {
       strength: 'Strength of the frosted glass',
       light: 'Light',

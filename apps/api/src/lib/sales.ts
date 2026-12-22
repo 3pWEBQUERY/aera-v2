@@ -22,6 +22,16 @@ export const salesSettings = {
   locked_visibility: lockedVisibility,
 };
 
+export const templateSettings = z.strictObject({
+  ...salesSettings,
+  locked_visibility: lockedVisibility.nullable().default(null),
+});
+export async function findTemplate(db: DbLike, creator_id: string, id: string) {
+  const row = await db.pricing_templates.findFirst({ where: { id, creator_id } });
+  if (!row) throw invalidField('pricing_template_id', 'not_found', 'Diese Vorlage gibt es nicht');
+  return { ...row, settings: templateSettings.parse(row.settings) };
+}
+
 /** Stärke des Milchglases und sichtbare Angaben (M-7). Die Länge des Anrisses wirkt noch nicht. */
 export const previewSettings = z.strictObject({
   blur: z.enum(['light', 'medium', 'strong']),

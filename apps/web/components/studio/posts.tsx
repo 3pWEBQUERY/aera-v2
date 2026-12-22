@@ -1,8 +1,10 @@
 'use client';
 import Form from 'next/form';
 import Link from 'next/link';
+import { useState } from 'react';
 import { POST_FILTERS, type PostFilter } from '@/lib/post-filters';
 import type { PostDraft } from '@/lib/types';
+import { useArea } from '../area/area';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { FeatureOff } from './feature-off';
@@ -26,6 +28,11 @@ export function Posts({
   paged: boolean;
 }) {
   const t = useMessages().studio;
+  /** Ausgewählte Beiträge; null, solange niemand auswählt. */
+  const [marked, setMarked] = useState<string[] | null>(null);
+  const usable = posts.filter((post) => post.status !== 'blocked');
+  // Filter und Seite können wechseln: Es zählt nur, was dasteht.
+  const chosen = usable.filter((post) => marked?.includes(post.id));
   const to = (params: { status?: PostFilter; suche?: string; cursor?: string }) => {
     const given = Object.entries(params).filter(([, value]) => value && value !== 'all') as [
       string,
@@ -63,11 +70,24 @@ export function Posts({
               <Icon name="search" size={18} />
             </button>
           </Form>
+          {usable.length > 0 && (
+            <button type="button" className="btn small" onClick={() => setMarked(marked ? null : [])}>
+              {marked ? t.selectEnd : t.select}
+            </button>
+          )}
         </div>
         {posts.length ? (
           <ul>
             {posts.map((post) => (
-              <PostRow key={post.id} post={post} />
+              <PostRow
+                key={post.id}
+                post={post}
+                {...(marked && {
+                  selected: marked.includes(post.id),
+                  onSelect: (on: boolean) =>
+                    setMarked(on ? [...marked, post.id] : marked.filter((id) => id !== post.id)),
+                })}
+              />
             ))}
           </ul>
         ) : (
@@ -79,6 +99,14 @@ export function Posts({
               </Link>
             )}
           </div>
+        )}
+        {marked && usable.length > 0 && (
+          <SelectBar
+            posts={chosen}
+            all={chosen.length === usable.length}
+            onAll={(on) => setMarked(on ? usable.map((post) => post.id) : [])}
+            onDone={() => setMarked(null)}
+          />
         )}
       </section>
       {(older || paged) && (
@@ -96,5 +124,37 @@ export function Posts({
         </nav>
       )}
     </Shell>
+  );
+}
+
+/** Bleibt beim Blättern in der Liste sichtbar. */
+function SelectBar({
+  posts,
+  all,
+  onAll,
+  onDone,
+}: {
+  posts: PostDraft[];
+  all: boolean;
+  onAll: (on: boolean) => void;
+  onDone: () => void;
+}) {
+  const t = useMessages().studio;
+  const { open } = useArea();
+  return (
+    <div className="select-bar" role="group" aria-label={t.selectBar}>
+      <span role="status">{t.selected(posts.length)}</span>
+      <button type="button" className="btn small" onClick={() => onAll(!all)}>
+        {all ? t.selectNone : t.selectAll}
+      </button>
+      <button
+        type="button"
+        className="btn small primary"
+        disabled={!posts.length}
+        onClick={() => open({ kind: 'bulk', posts, onDone })}
+      >
+        {t.selectEdit}
+      </button>
+    </div>
   );
 }

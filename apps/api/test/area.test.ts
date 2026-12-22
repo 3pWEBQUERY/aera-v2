@@ -940,6 +940,59 @@ describe('Beiträge', () => {
     expect((await c.send('DELETE', `/v1/pricing-templates/${id}`)).statusCode).toBe(204);
   });
 
+  it('ändert Zugang und Preis mehrerer Beiträge, jeden für sich', async () => {
+    const c = await online();
+    const make = async (title: string) =>
+      (
+        await c.send('POST', '/v1/posts', {
+          type: 'text',
+          title,
+          blocks: [{ kind: 'paragraph', content: { text: 'Anriss' } }],
+        })
+      ).json().id as string;
+    const [a, b] = [await make('Eins'), await make('Zwei')];
+    const other = await creator();
+    const foreign = (
+      await other.send('POST', '/v1/posts', {
+        type: 'text',
+        title: 'Fremd',
+        blocks: [{ kind: 'paragraph', content: { text: 'x' } }],
+      })
+    ).json().id as string;
+    const bulk = (body: object) => c.send('PATCH', '/v1/posts', body);
+
+    const single = { access: [{ kind: 'purchase' }], prices: [CHF(500, 'once')] };
+    const done = await bulk({ post_ids: [a, foreign, b, a], ...single });
+    expect(done.json()).toEqual({ updated: 2, failed: [{ id: foreign, code: 'not_found' }] });
+    for (const id of [a, b]) {
+      expect(await c.get(`/posts/${id}/draft`)).toMatchObject({
+        access: [{ kind: 'purchase' }],
+        prices: [{ amount_minor: 500 }],
+        locked_visibility: 'blurred',
+        blocks: [{ is_locked: true }],
+      });
+    }
+    expect((await other.get(`/posts/${foreign}/draft`)).access).toMatchObject([{ kind: 'public' }]);
+
+    const { id: pricing_template_id } = (
+      await c.send('POST', '/v1/pricing-templates', {
+        name: 'Mitglieder',
+        access: [{ kind: 'tier', tier_id: c.tier.id }],
+        prices: [],
+        locked_visibility: 'title_only',
+      })
+    ).json();
+    expect((await bulk({ post_ids: [a], pricing_template_id })).json()).toEqual({ updated: 1, failed: [] });
+    expect(await c.get(`/posts/${a}/draft`)).toMatchObject({
+      access: [{ kind: 'tier', tier_id: c.tier.id }],
+      prices: [],
+      locked_visibility: 'title_only',
+    });
+    expect((await bulk({ post_ids: [a], pricing_template_id: a })).statusCode).toBe(422);
+    expect((await bulk({ post_ids: [a], access: [{ kind: 'tier', tier_id: a }] })).statusCode).toBe(422);
+    expect((await bulk({ post_ids: [] })).statusCode).toBe(422);
+  });
+
   it('richtet Stärke und Angaben des Milchglases nach Beitrag und Seite', async () => {
     const c = await online();
     const media_id = await image(c);

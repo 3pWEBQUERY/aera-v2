@@ -338,6 +338,15 @@ export const areaDe = {
       start: 'Neue Beiträge damit beginnen',
       saved: 'Vorlage gespeichert.',
     },
+    bulk: {
+      title: (n: number) => (n === 1 ? 'Ein Beitrag' : `${n} Beiträge`),
+      text: 'Zugang und Preis gelten danach für alle diese Beiträge:',
+      others: 'Auch das für alle gleich festlegen',
+      save: (n: number) => (n === 1 ? 'Beitrag ändern' : `${n} Beiträge ändern`),
+      done: (n: number) => (n === 1 ? 'Beitrag geändert.' : `${n} Beiträge geändert.`),
+      partly: (done: number, left: number) =>
+        `${done} geändert, ${left} nicht. Öffne die übrigen einzeln oder versuche es nochmals.`,
+    },
     glass: {
       strength: 'Stärke des Milchglases',
       light: 'Leicht',

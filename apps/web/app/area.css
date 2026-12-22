@@ -851,6 +851,11 @@ html:has(dialog[open]) {
 .field > .segments button {
   flex: 1;
 }
+.plain-list {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  overflow-wrap: anywhere;
+}
 .radios {
   overflow: hidden;
   border: 1px solid var(--line);
