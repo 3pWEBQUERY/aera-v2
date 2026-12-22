@@ -1,7 +1,7 @@
 import type { PageEvent, Question } from '@aera/core/page';
 import { brandColors } from '@/lib/color';
 import { duration, fileSize } from '@/lib/files';
-import { imagePath, mediaPath } from '@/lib/images';
+import { glassPath, imagePath, mediaPath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
 import type { Collection, PostDraft, PostView, PublicPage } from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
@@ -76,7 +76,7 @@ function PostCard({ post, t, links }: { post: PostView; t: Messages; links: Site
         {image ? (
           <img src={image} alt="" />
         ) : blurred ? (
-          <img src={mediaPath(blurred.media_id, 'blur')} alt="" />
+          <img src={glassPath(blurred)} alt="" />
         ) : (
           <Icon name={POST_ICONS[post.type]} size={26} />
         )}
@@ -393,7 +393,7 @@ export function SitePost({
         ))}
         {post.locked && (
           <div className="locked">
-            {blurred && <img src={mediaPath(blurred.media_id, 'blur')} alt="" />}
+            {blurred && <img src={glassPath(blurred)} alt="" />}
             <div className="ghost" aria-hidden="true">
               {post.locked.placeholder_line_lengths.map((length, i) => (
                 <i key={i} style={{ width: `${Math.round((length / 64) * 100)}%` }} />
@@ -403,7 +403,7 @@ export function SitePost({
               <Icon name="lock" />
               <h2>{t.site.locked}</h2>
               <p>{post.locked.message ?? why[offer?.kind ?? 'tier']}</p>
-              {post.locked.blurred_images.length > 0 && (
+              {post.locked.hidden_media_count > 0 && post.locked.blurred_images.length > 0 && (
                 <p className="sub">{t.site.hiddenImages(post.locked.blurred_images.length)}</p>
               )}
               {post.locked.duration_ms && (

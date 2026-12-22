@@ -144,6 +144,7 @@ export const de = {
     already_sold: 'Diesen Beitrag hat jemand gekauft. Er lässt sich nicht löschen.',
     poll_has_votes: 'In dieser Umfrage wurde schon abgestimmt. Lade die Seite neu.',
     poll_closed: 'Diese Umfrage ist beendet.',
+    template_name_taken: 'Eine Vorlage mit diesem Namen gibt es schon.',
     handle_taken: 'Diese Adresse ist schon vergeben.',
     upload_failed: 'Die Datei ist nicht angekommen. Versuche es nochmals.',
     upload_incomplete: 'Die Datei ist nicht vollständig angekommen. Versuche es nochmals.',

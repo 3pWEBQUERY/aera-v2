@@ -4,15 +4,15 @@ Creator-Plattform (Arbeitstitel). Massgebend ist [docs/spec/PRD-v2.md](docs/spec
 
 ## Aufbau
 
-| Ordner | Inhalt |
-| --- | --- |
-| `apps/web` | Next.js: alle Seiten; leitet `/v1` an die API weiter |
-| `apps/api` | Fastify: REST-API, Sitzungen, Zugriffsprüfung |
-| `apps/worker` | BullMQ: E-Mails, Bilder, Meldungen von Stripe und alles, was nicht sofort antworten muss |
-| `apps/cron` | Aufräumarbeiten nach Zeitplan |
-| `packages/db` | Prisma-Schema, Migrationen, Datenbank-Client |
-| `packages/core` | Gemeinsames: Warteschlangen, Tokens, Umgebungsvariablen |
-| `docs/spec` | PRD, Datenbankschema, API-Beschreibung |
+| Ordner          | Inhalt                                                                                   |
+| --------------- | ---------------------------------------------------------------------------------------- |
+| `apps/web`      | Next.js: alle Seiten; leitet `/v1` an die API weiter                                     |
+| `apps/api`      | Fastify: REST-API, Sitzungen, Zugriffsprüfung                                            |
+| `apps/worker`   | BullMQ: E-Mails, Bilder, Meldungen von Stripe und alles, was nicht sofort antworten muss |
+| `apps/cron`     | Aufräumarbeiten nach Zeitplan                                                            |
+| `packages/db`   | Prisma-Schema, Migrationen, Datenbank-Client                                             |
+| `packages/core` | Gemeinsames: Warteschlangen, Tokens, Umgebungsvariablen                                  |
+| `docs/spec`     | PRD, Datenbankschema, API-Beschreibung                                                   |
 
 ## Lokal starten
 
@@ -78,6 +78,7 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - Gesperrt ist, was zwischen den Paywall-Marken steht; ohne Marke der ganze Text (`lockBlocks` in `packages/core/src/page.ts`). Bilder tragen ihre Sperre selbst. Die Ansicht im Editor (`apps/web/lib/post-content.ts`) bildet nach, was `postViews` in der API nach dem Speichern liefert; Änderungen gehören an beide Stellen.
 - Audio und Dateien liegen im Bucket und gehen nie über die API: `POST /v1/media/:id/link` prüft den Zugang und gibt einen Link, der fünf Minuten gilt. Dateien kommen immer als Anhang. Erlaubte Arten und Grössen stehen in `packages/core/src/uploads.ts`; auf Viren geprüft werden sie noch nicht. Link und Umfrage sind immer ganz gesperrt.
 - Sammlungen und Serien haben eine feste Reihenfolge, auch auf der Seite. Öffentlich nennt die API nur Beiträge, die jemand dort auch sieht. Die Suche findet Titel und frei lesbaren Text, nie Gesperrtes (`search_text`).
+- Preisvorlagen (V-6) und die Startwerte neuer Beiträge halten Zugang, Preis und Sichtbarkeit als Kopie fest: Wer eine Vorlage ändert, ändert keine Beiträge. Die Stärke des Milchglases und der gezeigte Umfang (M-7) gelten je Seite; ein Beitrag mit eigener Einstellung (`preview_settings`) weicht davon ab. Das Rohbild bleibt in jeder Stärke gesperrt, `?blur=` wirkt nur für den Creator selbst.
 - Archivieren nimmt einen Beitrag von der Seite und behält sein Erscheinungsdatum. Angepinnt ist höchstens ein Beitrag.
 - Kennzahlen kommen aus der Datenbank. Bis Zahlungen möglich sind, stehen sie auf null.
 - Die API zählt je IP und Minute 1200 lesende und 300 ändernde Anfragen, weil eine Ansicht über zehn Adressen liest.

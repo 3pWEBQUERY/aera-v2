@@ -3,6 +3,7 @@ import { isMark, placeholderLines } from '@aera/core/page';
 import type { Locale } from '@aera/core/queues';
 import type { Env } from '../env';
 import { mediaView } from './media';
+import type { PreviewSettings } from './sales';
 import { currentPrices, priceView } from './prices';
 import { byPrice, monthlyPrice, tierInclude } from './tiers';
 
@@ -75,7 +76,7 @@ export const draftView = (post: PostRow) => ({
   })),
   prices: post.prices.map(priceView),
   locked_visibility: post.locked_visibility,
-  preview_settings: null,
+  preview_settings: post.preview_settings,
   lock_message: post.lock_message,
   comments_enabled: post.comments_enabled,
   send_as_email: post.send_as_email,
@@ -180,6 +181,8 @@ export async function postViews(
     const buy = single && (!monthly || single.amount_minor <= monthly.amount_minor);
     // «Nur Titel» verrät weder Bild noch Umfang (M-8).
     const glass = post.locked_visibility === 'blurred';
+    const { show } = (post.preview_settings ?? creator.preview_defaults) as PreviewSettings;
+    const count = glass && show.includes('media_count');
     return {
       blurred_images: media
         .filter((m) => glass && m.media_assets.kind === 'image')
@@ -193,12 +196,13 @@ export async function postViews(
       placeholder_line_lengths: glass
         ? placeholderLines(post.post_blocks.filter((b) => b.is_locked).map((b) => b.char_count))
         : [],
-      hidden_media_count: glass ? media.length : 0,
-      duration_ms: glass
-        ? media.reduce((sum, m) => sum + Number(m.media_assets.duration_ms ?? 0), 0) || null
-        : null,
+      hidden_media_count: count ? media.length : 0,
+      duration_ms:
+        glass && show.includes('duration')
+          ? media.reduce((sum, m) => sum + Number(m.media_assets.duration_ms ?? 0), 0) || null
+          : null,
       files: media
-        .filter((m) => glass && m.media_assets.kind === 'file')
+        .filter((m) => count && m.media_assets.kind === 'file')
         .map(({ show_file_details: show, media_assets: file }) => ({
           name: show ? file.file_name : null,
           mime_type: show ? file.mime_type : null,

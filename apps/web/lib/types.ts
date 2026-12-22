@@ -90,6 +90,23 @@ export interface Creator {
   default_currency: string;
   status: 'draft' | 'published' | 'suspended';
   url: string;
+  /** Startwerte für neue Beiträge; leer heisst: für alle. */
+  post_defaults: Partial<SalesSettings>;
+  preview_defaults: PreviewSettings;
+}
+export interface SalesSettings {
+  access: { kind: string; tier_id?: string | null }[];
+  prices: Price[];
+  locked_visibility: PostDraft['locked_visibility'] | null;
+}
+export interface PricingTemplate extends SalesSettings {
+  id: string;
+  name: string;
+}
+export interface PreviewSettings {
+  blur: 'light' | 'medium' | 'strong';
+  teaser_length: number;
+  show: string[];
 }
 export type ChecklistKey =
   'guardian_consent' | 'second_factor' | 'first_post' | 'tiers_ready' | 'payout_account' | 'publish_page';
@@ -179,6 +196,7 @@ export interface PostDraft {
   collection_ids: string[];
   locked_visibility: 'blurred' | 'title_only' | 'hidden';
   lock_message: string | null;
+  preview_settings: PreviewSettings | null;
   access: { kind: 'public' | 'follower' | 'tier' | 'purchase'; tier_id: string | null }[];
 }
 export interface PostView {
@@ -195,7 +213,7 @@ export interface PostView {
   link_url: string | null;
   poll: Poll | null;
   locked: {
-    blurred_images: Pick<ApiImage, 'media_id'>[];
+    blurred_images: { media_id: string; blur?: PreviewSettings['blur'] }[];
     placeholder_line_lengths: number[];
     hidden_media_count: number;
     duration_ms: number | null;

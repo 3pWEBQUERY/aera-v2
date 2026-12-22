@@ -6,10 +6,11 @@ import { creatorImages, editing, requireOwnImage, themeView } from '../lib/creat
 import { enableFeature, pageInclude, pageView, touchPage } from '../lib/page';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { publishState } from '../lib/publish';
+import { previewSettings, requireTiers, salesSettings, tierIds } from '../lib/sales';
 import { requireCreator } from '../plugins/sessions';
 import { parseBody, type App } from '../plugins/validation';
 
-/** Adresse, Währung und Vorgaben für Beiträge folgen mit den Einstellungen im Studio. */
+/** Adresse und Währung folgen mit den Einstellungen im Studio. */
 const profileBody = z
   .strictObject({
     name: z.string().trim().min(1).max(NAME_MAX),
@@ -22,6 +23,8 @@ const profileBody = z
     avatar_media_id: z.uuid().nullable(),
     cover_media_id: z.uuid().nullable(),
     locale: z.enum(['de', 'en']),
+    post_defaults: z.strictObject(salesSettings).partial(),
+    preview_defaults: previewSettings,
   })
   .partial();
 const themeBody = z
@@ -104,6 +107,8 @@ export async function creatorRoutes(app: App) {
         const image = request.body[field];
         if (image) await requireOwnImage(tx, id, field, image);
       }
+      const rules = request.body.post_defaults?.access;
+      if (rules) await requireTiers(tx, { id }, tierIds(rules));
       return creatorView(app, tx, await tx.creators.update({ where: { id }, data: request.body }));
     }),
   );

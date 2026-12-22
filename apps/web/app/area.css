@@ -848,6 +848,9 @@ html:has(dialog[open]) {
 .article > .sub a {
   color: inherit;
 }
+.field > .segments button {
+  flex: 1;
+}
 .radios {
   overflow: hidden;
   border: 1px solid var(--line);

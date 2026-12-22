@@ -5,11 +5,12 @@ import { LOCK_MESSAGE_MAX, POST_TITLE_MAX, TAG_MAX, TAGS_MAX } from '@aera/core/
 import { useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { mediaPath } from '@/lib/images';
-import { formatPrice, parsePrice, priceText } from '@/lib/money';
+import { formatPrice, parsePrice } from '@/lib/money';
 import { linkAddress } from '@/lib/files';
 import { previewOf, toBlocks, toParts, type Role } from '@/lib/post-content';
 import { postTime } from '@/lib/post-time';
-import type { Poll, PostDraft, Price } from '@/lib/types';
+import { salesFields, type Who } from '@/lib/sales';
+import type { Poll, PostDraft, Price, PricingTemplate, SalesSettings } from '@/lib/types';
 import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
@@ -20,10 +21,11 @@ import { inRange, PriceField } from './offer-editors';
 import { monthlyPrice } from './offers';
 import { PostExtras, type Extras } from './post-extras';
 import { PostText } from './post-text';
+import { GlassFields } from './glass';
 import { Sheet } from './sheet';
+import { TemplateDialog } from './template-dialog';
 
 const IMAGES_MAX = 10;
-type Who = 'public' | 'follower' | 'tier' | 'purchase';
 const VISIBILITY = ['blurred', 'title_only', 'hidden'] as const;
 interface Errors {
   title?: string;
@@ -98,28 +100,24 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
   const [showDetails, setShowDetails] = useState(
     () => !post?.media.some((m) => m.media.kind === 'file' && !m.show_file_details),
   );
-  const [who, setWho] = useState<Who>(() => {
-    const kinds = post?.access.map((a) => a.kind) ?? ['public'];
-    return kinds.includes('public')
-      ? 'public'
-      : kinds.includes('follower')
-        ? 'follower'
-        : kinds.includes('tier')
-          ? 'tier'
-          : 'purchase';
-  });
-  const [chosen, setChosen] = useState(() => {
-    const own = post?.access.flatMap((a) => a.tier_id ?? []) ?? [];
-    return own.length ? own : tiers.map((tier) => tier.id);
-  });
-  const [single, setSingle] = useState(post?.access.some((a) => a.kind === 'purchase') ?? false);
-  const own = post?.prices.find((p) => p.currency === creator.default_currency);
-  const [free, setFree] = useState(own?.model === 'pay_what_you_want');
-  const [price, setPrice] = useState(own ? priceText(own.amount_minor) : '');
-  const [suggested, setSuggested] = useState(own?.suggested_minor ? priceText(own.suggested_minor) : '');
+  const [start] = useState(() =>
+    salesFields(
+      post ?? creator.post_defaults,
+      tiers.map((tier) => tier.id),
+      creator.default_currency,
+    ),
+  );
+  const [who, setWho] = useState<Who>(start.who);
+  const [chosen, setChosen] = useState(start.chosen);
+  const [single, setSingle] = useState(start.single);
+  const [free, setFree] = useState(start.free);
+  const [price, setPrice] = useState(start.price);
+  const [suggested, setSuggested] = useState(start.suggested);
+  const [glass, setGlass] = useState(post?.preview_settings ?? creator.preview_defaults);
+  const [saving, setSaving] = useState(false);
   const [tags, setTags] = useState(post?.tags.join(', ') ?? '');
   const [inside, setInside] = useState(post?.collection_ids ?? []);
-  const [visibility, setVisibility] = useState(post?.locked_visibility ?? 'blurred');
+  const [visibility, setVisibility] = useState<PostDraft['locked_visibility']>(start.visibility);
   const [message, setMessage] = useState(post?.lock_message ?? '');
   /** Wessen Ansicht der Editor zeigt; null beim Schreiben. */
   const [role, setRole] = useState<'visitor' | 'follower' | string | null>(null);
@@ -175,6 +173,35 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
         })),
     ];
   };
+  const sales = (): SalesSettings => ({ access, prices: prices(), locked_visibility: visibility });
+  function apply(template: PricingTemplate) {
+    const next = salesFields(
+      template,
+      tiers.map((tier) => tier.id),
+      creator.default_currency,
+    );
+    setWho(next.who);
+    setChosen(next.chosen);
+    setSingle(next.single);
+    setFree(next.free);
+    setPrice(next.price);
+    setSuggested(next.suggested);
+    if (template.locked_visibility) setVisibility(template.locked_visibility);
+    setDirty(true);
+    setErrors({});
+    say(t.template.applied(template.name));
+  }
+  /** Eine Vorlage ohne gültigen Preis oder ohne Stufe hülfe später nicht. */
+  function keep() {
+    const wrong: Errors = {
+      ...(who === 'tier' && !chosen.length && { tiers: e.tierMissing }),
+      ...(sold && !prices().length && { price: messages.onboarding.priceInvalid }),
+    };
+    setErrors(wrong);
+    if (wrong.tiers) document.getElementById('post-tier')?.focus();
+    else if (wrong.price) document.getElementById('post-price')?.focus();
+    else setSaving(true);
+  }
   const has = (kind: string) => files.some((file) => file.kind === kind);
   const type = poll
     ? 'poll'
@@ -223,6 +250,8 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
     prices: prices(),
     locked_visibility: visibility,
     lock_message: message.trim() || null,
+    // Gleich wie auf der Seite: Dann folgt der Beitrag auch späteren Änderungen dort.
+    preview_settings: JSON.stringify(glass) === JSON.stringify(creator.preview_defaults) ? null : glass,
   });
 
   const roles: [string | null, string][] = [
@@ -262,6 +291,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
             prices: prices(),
             visibility,
             message: message.trim(),
+            glass,
           },
           as,
           creator,
@@ -371,6 +401,18 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
       onSubmit={() => submit(true)}
       side={
         <>
+          {data.templates.length > 0 && (
+            <fieldset>
+              <legend>{t.template.apply}</legend>
+              <div className="choices">
+                {data.templates.map((template) => (
+                  <button key={template.id} type="button" onClick={() => apply(template)}>
+                    {template.name}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          )}
           <fieldset>
             <legend>{e.who}</legend>
             <div className="radios">
@@ -509,6 +551,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
                   />
                 </div>
               )}
+              {visibility === 'blurred' && <GlassFields value={glass} onChange={change(setGlass)} />}
               {visibility === 'blurred' && files.some((file) => file.kind === 'file' && file.locked) && (
                 <label className="check">
                   <input
@@ -521,6 +564,12 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
               )}
             </fieldset>
           )}
+          {closed && (
+            <button type="button" className="btn small self-start" onClick={keep}>
+              {t.template.save}
+            </button>
+          )}
+          {saving && <TemplateDialog sales={sales()} onClose={() => setSaving(false)} />}
           {!live && (
             <fieldset>
               <legend>{e.when}</legend>

@@ -102,3 +102,5 @@ export const TAGS_MAX = 10;
 export const COLLECTION_TITLE_MAX = 80;
 export const COLLECTION_TEXT_MAX = 500;
 export const COLLECTION_POSTS_MAX = 500;
+export const TEMPLATE_NAME_MAX = 60;
+export const TEMPLATES_MAX = 20;
