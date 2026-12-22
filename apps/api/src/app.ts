@@ -14,6 +14,7 @@ import { guardianRoutes } from './routes/guardian';
 import { healthRoutes } from './routes/health';
 import { meRoutes } from './routes/me';
 import { mediaRoutes } from './routes/media';
+import { memberRoutes } from './routes/members';
 import { mfaRoutes } from './routes/mfa';
 import { oauthRoutes } from './routes/oauth';
 import { onboardingRoutes } from './routes/onboarding';
@@ -81,6 +82,7 @@ export async function buildApp(ctx: Context) {
       collectionRoutes,
       pricingTemplateRoutes,
       payoutRoutes,
+      memberRoutes,
       studioRoutes,
       publicPageRoutes,
     ]) {

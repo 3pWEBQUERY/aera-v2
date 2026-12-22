@@ -6954,6 +6954,11 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: min_months
+        in: query
+        required: false
+        schema:
+          type: integer
       - name: query
         in: query
         required: false
@@ -6987,6 +6992,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/members/{userId}:
@@ -13570,8 +13577,11 @@ components:
           - string
           - 'null'
         email:
-          type: string
+          type:
+          - string
+          - 'null'
           format: email
+          description: Nur bei Mitgliedern und bei Followern, die E-Mails zugestimmt haben
         tier_id:
           type:
           - string
@@ -13590,6 +13600,7 @@ components:
           format: date-time
         months:
           type: integer
+          description: Monate als Mitglied, der angebrochene zählt mit
         total_spent:
           type: array
           items:
@@ -13624,12 +13635,50 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SubscriptionEvent'
+        access:
+          type: array
+          description: Was das Mitglied gerade öffnen darf
+          items:
+            $ref: '#/components/schemas/MemberAccess'
       additionalProperties: false
       required:
       - member
       - notes
       - payments
       - events
+      - access
+    MemberAccess:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        resource_type:
+          type: string
+        resource_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        source_type:
+          type: string
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - resource_type
+      - resource_id
+      - title
+      - source_type
+      - starts_at
+      - ends_at
     SubscriptionEvent:
       type: object
       properties:
