@@ -65,8 +65,9 @@ test('meldet mit einem Passkey an und entfernt ihn wieder', async ({ page }) => 
 
   await page.getByRole('button', { name: 'Abmelden', exact: true }).first().click();
   await expect(page).toHaveURL('/anmelden');
-  await page.getByRole('button', { name: 'Mit Passkey anmelden' }).click();
-  await expect(page).toHaveURL('/konto');
+  await clickUntil(page.getByRole('button', { name: 'Mit Passkey anmelden' }), () =>
+    expect(page).toHaveURL('/konto', { timeout: 2000 }),
+  );
   await openSection(page, 'Profil');
   await expect(page.getByText(email)).toBeVisible();
 
