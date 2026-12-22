@@ -1,4 +1,4 @@
-import '@fontsource-variable/instrument-sans/wght.css';
+import '@fontsource-variable/instrument-sans/wdth.css';
 import '@fontsource/instrument-serif/400-italic.css';
 import './globals.css';
 import type { Metadata, Viewport } from 'next';

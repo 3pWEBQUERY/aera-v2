@@ -1,8 +1,10 @@
 import type { Messages } from '.';
+import { homeEn } from './home-en';
 import { onboardingEn } from './onboarding-en';
 
 export const en: Messages = {
   ...onboardingEn,
+  ...homeEn,
   signIn: {
     title: 'Good to see you',
     lead: 'Sign in or create an account. You don’t need a password.',

@@ -10,6 +10,7 @@
     "./env": "./src/env.ts",
     "./onboarding": "./src/onboarding.ts",
     "./page": "./src/page.ts",
+    "./fees": "./src/fees.ts",
     "./storage": "./src/storage.ts",
     "./testing": "./src/testing.ts"
   },

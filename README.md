@@ -60,6 +60,12 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - Unter 18 Jahren braucht es die Zustimmung der gesetzlichen Vertretung: E-Mail-Link, `/einwilligung`, dann Ausweisprüfung mit Stripe Identity. Das Ergebnis kommt über den Webhook `<API>/webhooks/stripe` (Ereignis `identity.verification_session.verified`). Ohne Stripe-Schlüssel meldet die Seite, dass die Prüfung gerade nicht möglich ist.
 - Der Ablauf wird nur gemessen, wenn jemand auf `/registrieren` oder im Konto eingewilligt hat.
 
+## Startseite
+
+- `/` stammt aus dem Vorgängerprojekt: Komponenten in `apps/web/components/home`, Texte in `messages/home-*.ts`, Bilder und Filme in `public/beispiele`.
+- Die Beispielprofile sind erfunden und überall als «Beispiel» gekennzeichnet (`examples.ts`). Gebühren stehen in `packages/core/src/fees.ts`.
+- Mit reduzierter Bewegung oder ohne Skripte steht jede Szene still und ist trotzdem vollständig.
+
 ## Betrieb auf Railway
 
 Je Dienst liegt eine `railway.json` in `apps/<dienst>`. Der API-Dienst führt vor dem Start die Migrationen aus und richtet die Upload-Freigabe des Buckets ein. Web braucht `BUCKET_ENDPOINT`, `BUCKET_NAME` und `BUCKET_URL_STYLE`, damit der Browser dorthin hochladen darf; API, Worker und Cron brauchen alle `BUCKET_`-Werte. Variablen: siehe `.env.example`.
