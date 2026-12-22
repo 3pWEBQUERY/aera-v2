@@ -249,7 +249,7 @@ export function Site({
     return content ? [{ ...section, body: content }] : [];
   });
   return (
-    <div className={`cpage ${page.theme.layout}`} style={brandColors(page.theme.accent_color)}>
+    <div className={`cpage layout-${page.theme.layout}`} style={brandColors(page.theme.accent_color)}>
       <div className="cp">
         <div className={creator.cover ? 'cp-hero' : 'cp-hero plain'}>
           {creator.cover && <img src={imagePath(creator.cover)} alt="" />}
@@ -308,7 +308,7 @@ export function SiteList({
 }) {
   const query = 'suche' in filter ? filter.suche : undefined;
   return (
-    <div className={`cpage ${page.theme.layout}`} style={brandColors(page.theme.accent_color)}>
+    <div className={`cpage layout-${page.theme.layout}`} style={brandColors(page.theme.accent_color)}>
       <div className="article">
         <a className="btn quiet back" href={links.home}>
           <Icon name="back" size={16} />
@@ -347,7 +347,7 @@ export function SitePost({
     tier: t.site.lockedTier,
   };
   return (
-    <div className={`cpage ${page.theme.layout}`} style={brandColors(page.theme.accent_color)}>
+    <div className={`cpage layout-${page.theme.layout}`} style={brandColors(page.theme.accent_color)}>
       <article className="article">
         <a className="btn quiet back" href={links.home}>
           <Icon name="back" size={16} />

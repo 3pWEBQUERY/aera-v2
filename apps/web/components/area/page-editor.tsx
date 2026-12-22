@@ -107,7 +107,7 @@ export function PageEditor() {
       <Head view="page">
         <Status saving={saving} />
       </Head>
-      <main id="inhalt" className={`cpage editing ${data.layout}`} style={brandColors(data.color)}>
+      <main id="inhalt" className={`cpage editing layout-${data.layout}`} style={brandColors(data.color)}>
         <h1 className="vh">{t.title}</h1>
         <div className="cp">
           <Hero>
