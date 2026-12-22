@@ -46,6 +46,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
     home: href({}),
     post: (slug) => href({ beitrag: slug }),
     follow: null,
+    signIn: () => null,
     older: posts.next_cursor && href({ cursor: posts.next_cursor }),
   };
   const post = beitrag ? posts.items[0] : undefined;

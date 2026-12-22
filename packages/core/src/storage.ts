@@ -25,6 +25,8 @@ type BucketEnv = { [K in keyof typeof bucketEnv]: z.output<(typeof bucketEnv)[K]
 export interface Storage {
   /** Link, mit dem der Browser genau diese Datei hochladen darf: Typ und Grösse sind Teil der Signatur. */
   uploadUrl(file: { key: string; type: string; size: number; expiresIn: number }): Promise<string>;
+  /** Kurzlebiger Link zum Abruf direkt aus dem Bucket. Mit `download` speichert der Browser die Datei. */
+  downloadUrl(file: { key: string; type: string; download?: string; expiresIn: number }): Promise<string>;
   size(key: string): Promise<number | null>;
   get(key: string): Promise<Buffer>;
   put(key: string, body: Buffer, type: string): Promise<void>;
@@ -49,6 +51,19 @@ export function createStorage(env: BucketEnv): Storage {
         expiresIn,
         signableHeaders: new Set(['content-type', 'content-length', 'host']),
       }),
+    downloadUrl: ({ key, type, download, expiresIn }) =>
+      getSignedUrl(
+        s3,
+        new GetObjectCommand({
+          Bucket,
+          Key: key,
+          ResponseContentType: type,
+          ResponseContentDisposition: download
+            ? `attachment; filename*=UTF-8''${encodeURIComponent(download).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`
+            : 'inline',
+        }),
+        { expiresIn },
+      ),
     async size(key) {
       try {
         return (await s3.send(new HeadObjectCommand({ Bucket, Key: key }))).ContentLength ?? null;

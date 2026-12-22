@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { IMAGE_MAX_BYTES, IMAGE_TYPES } from '@aera/core/onboarding';
+import { uploadProblem } from '@aera/core/uploads';
 import { z } from 'zod';
 import { isOwner } from '../lib/creators';
 import { mediaView } from '../lib/media';
@@ -9,6 +9,10 @@ import { requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
 const UPLOAD_SECONDS = 10 * 60;
+/** Grosse Dateien brauchen auf langsamen Leitungen länger. */
+const LARGE_UPLOAD_SECONDS = 60 * 60;
+/** So lange gilt ein Link zum Abruf (I-10). */
+const LINK_SECONDS = 5 * 60;
 
 const uploadBody = z.strictObject({
   kind: z.enum(['image', 'video', 'audio', 'file']),
@@ -21,7 +25,7 @@ const uploadBody = z.strictObject({
 });
 const mediaParams = z.object({ mediaId: z.uuid() });
 
-/** Vorerst nur Bilder: öffentliche der Seite und solche in Beiträgen. Dateien, Audio und Video folgen mit dem Studio. */
+/** Bilder der Seite sowie Bilder, Audio und Dateien in Beiträgen. Video folgt mit dem Video-Dienst. */
 export async function mediaRoutes(app: App) {
   const { db, redis, storage, processMedia } = app.ctx;
 
@@ -33,13 +37,14 @@ export async function mediaRoutes(app: App) {
 
   app.post('/media', { config: { access: 'user' }, schema: { body: uploadBody } }, async (request, reply) => {
     const auth = requireCreator(request);
-    const { kind, purpose, file_name, mime_type, size_bytes, checksum_sha256 } = request.body;
-    if (purpose !== 'public_image' && purpose !== 'content')
+    const { kind, purpose, file_name, mime_type, size_bytes, duration_ms, checksum_sha256 } = request.body;
+    if (purpose !== 'content' && (purpose !== 'public_image' || kind !== 'image'))
       throw invalidField('purpose', 'unsupported', 'Noch nicht verfügbar');
-    if (kind !== 'image' || !IMAGE_TYPES.includes(mime_type)) {
-      throw invalidField('mime_type', 'unsupported', 'Erlaubt sind JPG, PNG und WebP');
-    }
-    if (size_bytes > IMAGE_MAX_BYTES) throw invalidField('size_bytes', 'too_large', 'Das Bild ist zu gross');
+    if (kind === 'video') throw invalidField('kind', 'unsupported', 'Noch nicht verfügbar');
+    const problem = uploadProblem(kind, { name: file_name, type: mime_type, size: size_bytes });
+    if (problem === 'unsupported') throw invalidField('mime_type', problem, 'Diese Art von Datei geht nicht');
+    if (problem) throw invalidField('size_bytes', problem, 'Die Datei ist zu gross');
+    const expiresIn = kind === 'image' ? UPLOAD_SECONDS : LARGE_UPLOAD_SECONDS;
     await rateLimit(redis, `upload:${auth.userId}`, 60, 3600);
 
     const storage_key = `uploads/${auth.creatorId}/${randomUUID()}`;
@@ -47,7 +52,7 @@ export async function mediaRoutes(app: App) {
       key: storage_key,
       type: mime_type,
       size: size_bytes,
-      expiresIn: UPLOAD_SECONDS,
+      expiresIn,
     });
     const media = await db.media_assets.create({
       data: {
@@ -59,6 +64,7 @@ export async function mediaRoutes(app: App) {
         file_name,
         mime_type,
         size_bytes,
+        duration_ms: kind === 'audio' ? duration_ms : undefined,
         checksum_sha256,
       },
     });
@@ -67,7 +73,7 @@ export async function mediaRoutes(app: App) {
       upload_url,
       method: 'PUT',
       headers: { 'content-type': mime_type },
-      expires_at: new Date(Date.now() + UPLOAD_SECONDS * 1000),
+      expires_at: new Date(Date.now() + expiresIn * 1000),
     });
   });
 
@@ -81,7 +87,11 @@ export async function mediaRoutes(app: App) {
         if (size !== Number(media.size_bytes)) {
           throw new Problem(409, 'upload_incomplete', 'Die Datei ist nicht vollständig angekommen');
         }
-        media = await db.media_assets.update({ where: { id: media.id }, data: { status: 'processing' } });
+        media = await db.media_assets.update({
+          where: { id: media.id },
+          // Nur Bilder bereitet der Worker auf.
+          data: { status: media.kind === 'image' ? 'processing' : 'ready' },
+        });
       }
       // Auch bei einer Wiederholung: Der erste Versuch kann vor der Warteschlange gescheitert sein.
       if (media.status === 'processing') await processMedia({ id: media.id });
@@ -93,6 +103,46 @@ export async function mediaRoutes(app: App) {
     '/media/:mediaId',
     { config: { access: 'user' }, schema: { params: mediaParams } },
     async (request) => mediaView(await findOwn(request.params.mediaId, requireCreator(request).creatorId)),
+  );
+
+  /** Audio und Dateien kommen direkt aus dem Bucket, nach derselben Prüfung wie der Text (F-4). */
+  app.post(
+    '/media/:mediaId/link',
+    { config: { fromPages: true }, schema: { params: mediaParams } },
+    async (request) => {
+      const { mediaId } = request.params;
+      const media = await db.media_assets.findFirst({
+        where: {
+          id: mediaId,
+          purpose: 'content',
+          kind: { in: ['audio', 'file'] },
+          status: 'ready',
+          deleted_at: null,
+        },
+      });
+      if (!media?.storage_key) throw notFound();
+      if (media.creator_id === null || !isOwner(request.auth, media.creator_id)) {
+        const [use] = await db.$queryRaw<{ readable: boolean }[]>`
+          select coalesce(bool_or((not m.is_locked and p.locked_visibility = 'blurred')
+            or can_access(${request.auth?.userId ?? null}::uuid, 'post', p.id)), false) as readable
+          from post_media m join posts p on p.id = m.post_id join creators c on c.id = p.creator_id
+          where m.media_id = ${mediaId}::uuid and p.deleted_at is null and c.status = 'published'
+            and p.status in ('published', 'archived')
+            and (p.status = 'published' or can_access(${request.auth?.userId ?? null}::uuid, 'post', p.id))`;
+        if (!use?.readable) throw notFound();
+      }
+      const file = media.kind === 'file';
+      return {
+        url: await storage.downloadUrl({
+          key: media.storage_key,
+          type: file ? 'application/octet-stream' : media.mime_type,
+          download: file ? media.file_name : undefined,
+          expiresIn: LINK_SECONDS,
+        }),
+        playback_token: null,
+        expires_at: new Date(Date.now() + LINK_SECONDS * 1000),
+      };
+    },
   );
 
   /**

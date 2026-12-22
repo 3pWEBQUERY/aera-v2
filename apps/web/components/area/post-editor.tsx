@@ -6,9 +6,10 @@ import { useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { mediaPath } from '@/lib/images';
 import { formatPrice, parsePrice, priceText } from '@/lib/money';
+import { linkAddress } from '@/lib/files';
 import { previewOf, toBlocks, toParts, type Role } from '@/lib/post-content';
 import { postTime } from '@/lib/post-time';
-import type { PostDraft, Price } from '@/lib/types';
+import type { Poll, PostDraft, Price } from '@/lib/types';
 import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
@@ -17,6 +18,7 @@ import { useArea } from './area';
 import { SitePost } from '../site';
 import { inRange, PriceField } from './offer-editors';
 import { monthlyPrice } from './offers';
+import { PostExtras, type Extras } from './post-extras';
 import { PostText } from './post-text';
 import { Sheet } from './sheet';
 
@@ -26,6 +28,9 @@ const VISIBILITY = ['blurred', 'title_only', 'hidden'] as const;
 interface Errors {
   title?: string;
   text?: string;
+  link?: string;
+  poll?: string;
+  closes?: string;
   tiers?: string;
   price?: string;
   suggested?: string;
@@ -35,13 +40,20 @@ interface Errors {
 const FIELDS: [keyof Errors, string][] = [
   ['title', 'post-title'],
   ['text', 'post-text'],
+  ['link', 'post-link'],
+  ['poll', 'post-question'],
+  ['closes', 'post-closes'],
   ['tiers', 'post-tier'],
   ['price', 'post-price'],
   ['suggested', 'post-suggested'],
   ['time', 'post-day'],
 ];
 
-/** Beitrag aus Text und Bildern, sofort oder zu einem Zeitpunkt. `day` belegt den Zeitpunkt vor. */
+/** Für alle ist nichts gesperrt. Wird der Beitrag geschlossen, beginnt jedes Bild und jede Datei gesperrt. */
+const startsLocked = (post: PostDraft, media: PostDraft['media'][number]) =>
+  media.is_locked || post.access.some((rule) => rule.kind === 'public');
+
+/** Beitrag aus Text, Bildern, Audio, Dateien, Link und Umfrage, sofort oder zu einem Zeitpunkt. `day` belegt den Zeitpunkt vor. */
 export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
   const messages = useMessages();
   const t = messages.area;
@@ -58,11 +70,31 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
   const [parts, setParts] = useState(() => toParts(post?.blocks ?? []));
   const [images, setImages] = useState(
     () =>
-      post?.media.map((m) => ({
-        id: m.media.id,
-        // Für alle ist nichts gesperrt. Wird der Beitrag geschlossen, beginnt jedes Bild gesperrt.
-        locked: m.is_locked || post.access.some((a) => a.kind === 'public'),
-      })) ?? [],
+      post?.media
+        .filter((m) => m.media.kind === 'image')
+        .map((m) => ({ id: m.media.id, locked: startsLocked(post, m) })) ?? [],
+  );
+  const [extras, setExtras] = useState<Extras>(() => ({
+    files:
+      post?.media.flatMap((m) => {
+        const { id, kind, file_name, size_bytes, duration_ms } = m.media;
+        return kind === 'audio' || kind === 'file'
+          ? [{ id, kind, file_name, size_bytes, duration_ms, locked: startsLocked(post, m) }]
+          : [];
+      }) ?? [],
+    link: post?.link_url ?? null,
+    poll: post?.poll
+      ? {
+          question: post.poll.question,
+          options: post.poll.options.map((option) => option.label),
+          multiple: post.poll.multiple_choice,
+          closes: post.poll.closes_at ? toLocal(post.poll.closes_at, user.time_zone).day : '',
+        }
+      : null,
+  }));
+  const { files, link, poll } = extras;
+  const [showDetails, setShowDetails] = useState(
+    () => !post?.media.some((m) => m.media.kind === 'file' && !m.show_file_details),
   );
   const [who, setWho] = useState<Who>(() => {
     const kinds = post?.access.map((a) => a.kind) ?? ['public'];
@@ -97,6 +129,8 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
   const [errors, setErrors] = useState<Errors>({});
   const { run, pending, error } = useAction();
   const picture = useUpload('content');
+  const attachment = useUpload('content');
+  const busy = picture.busy || attachment.busy;
   const input = useRef<HTMLInputElement>(null);
   const saved = useRef(post?.id);
   const change =
@@ -137,11 +171,41 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
         })),
     ];
   };
+  const has = (kind: string) => files.some((file) => file.kind === kind);
+  const type = poll
+    ? 'poll'
+    : has('audio')
+      ? 'audio'
+      : link !== null
+        ? 'link'
+        : has('file')
+          ? 'file'
+          : images.length
+            ? 'image'
+            : 'text';
+  const address = link === null ? null : linkAddress(link);
+  /** Die Umfrage endet mit dem gewählten Tag. */
+  const closesAt = poll?.closes ? fromLocal(poll.closes, '23:59', user.time_zone).toISOString() : null;
+  const answers = poll?.options.map((option) => option.trim()).filter(Boolean) ?? [];
   const body = () => ({
-    type: images.length ? 'image' : 'text',
+    type,
     title: title.trim(),
     blocks: toBlocks(parts),
-    media: images.map(({ id, locked }) => ({ media_id: id, is_locked: closed && locked })),
+    media: [
+      ...images.map(({ id, locked }) => ({ media_id: id, is_locked: closed && locked })),
+      ...files.map(({ id, locked }) => ({
+        media_id: id,
+        is_locked: closed && locked,
+        show_file_details: showDetails,
+      })),
+    ],
+    link_url: address,
+    poll: poll && {
+      question: poll.question.trim(),
+      options: answers,
+      multiple_choice: poll.multiple,
+      closes_at: closesAt,
+    },
     access,
     prices: prices(),
     locked_visibility: visibility,
@@ -162,9 +226,24 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
       ? null
       : previewOf(
           {
+            type,
             title: title.trim() || t.untitled,
             parts,
             images,
+            files,
+            showDetails,
+            link: address,
+            poll: poll && {
+              question: poll.question.trim() || e.question,
+              multiple_choice: poll.multiple,
+              closes_at: closesAt,
+              options: answers.map((label, i): Poll['options'][number] => ({
+                id: String(i),
+                label,
+                votes: null,
+              })),
+              my_option_ids: [],
+            },
             access,
             prices: prices(),
             visibility,
@@ -176,19 +255,35 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
         );
 
   function submit(publish: boolean) {
-    if (picture.busy) return;
+    if (busy) return;
     const time = publish && !live && later;
     const at = plan.day && plan.time ? fromLocal(plan.day, plan.time, user.time_zone) : null;
     const written = parts.some((part) => part.trim());
+    // Link und Umfrage sind immer ganz gesperrt.
     const locked =
-      images.some((image) => image.locked) ||
+      link !== null ||
+      poll !== null ||
+      [...images, ...files].some((item) => item.locked) ||
       parts.some((part, i) => part.trim() && (parts.length === 1 || i % 2));
     const amount = parsePrice(price);
     const proposal = parsePrice(suggested);
     const missing: Errors = {
       ...(publish && !title.trim() && { title: e.postTitleMissing }),
       ...(publish && closed && !locked && { text: e.nothingLocked }),
-      ...(publish && !written && !images.length && { text: e.contentMissing }),
+      ...(publish &&
+        !written &&
+        !images.length &&
+        !files.length &&
+        link === null &&
+        !poll && { text: e.contentMissing }),
+      ...(link !== null && !address && { link: e.linkInvalid }),
+      ...(poll &&
+        (!poll.question.trim() || new Set(answers).size < 2 || new Set(answers).size < answers.length) && {
+          poll: e.pollMissing,
+        }),
+      ...(closesAt &&
+        closesAt !== post?.poll?.closes_at &&
+        new Date(closesAt) <= ((time && at) || new Date()) && { closes: e.closesPast }),
       ...(who === 'tier' && !chosen.length && { tiers: e.tierMissing }),
       ...(sold &&
         (publish || price.trim()) &&
@@ -397,6 +492,16 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
                   />
                 </div>
               )}
+              {visibility === 'blurred' && files.some((file) => file.kind === 'file' && file.locked) && (
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={showDetails}
+                    onChange={({ target }) => change(setShowDetails)(target.checked)}
+                  />
+                  <span>{e.showDetails}</span>
+                </label>
+              )}
             </fieldset>
           )}
           {!live && (
@@ -512,13 +617,12 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
                 if (!file || !picture.valid(file)) return;
                 const image = await picture.upload(file);
                 if (!image) return;
-                setImages((old) => [...old, { id: image, locked: true }]);
+                setImages((old) => [...old, { id: image.id, locked: true }]);
                 setDirty(true);
                 setErrors({});
               }}
             />
           </fieldset>
-          <p className="sub">{e.later}</p>
         </>
       }
       footer={
@@ -536,13 +640,13 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
             <button
               type="button"
               className="btn"
-              aria-disabled={pending !== null || picture.busy}
+              aria-disabled={pending !== null || busy}
               onClick={() => submit(false)}
             >
               {e.saveDraft}
             </button>
           )}
-          <button className="btn primary" aria-disabled={pending !== null || picture.busy}>
+          <button className="btn primary" aria-disabled={pending !== null || busy}>
             {live ? t.save : later ? e.schedule : e.publish}
           </button>
         </>
@@ -574,19 +678,35 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
             </p>
           </div>
           <PostText parts={parts} closed={closed} error={errors.text} onChange={change(setParts)} />
+          <PostExtras
+            value={extras}
+            closed={closed}
+            voted={post?.poll?.options.some((option) => option.votes) ?? false}
+            errors={errors}
+            upload={attachment}
+            onChange={(part) => change(setExtras)({ ...extras, ...part })}
+            onFile={(file) => {
+              setExtras((old) => ({ ...old, files: [...old.files, file] }));
+              setDirty(true);
+              setErrors({});
+            }}
+          />
         </>
       ) : view ? (
-        // Links und Schaltflächen gehören zur Ansicht und lösen hier nichts aus.
-        <div className="post-preview" onClickCapture={(event) => event.preventDefault()}>
+        // Links gehören zur Ansicht und führen hier nirgends hin.
+        <div
+          className="post-preview"
+          onClickCapture={(event) => (event.target as Element).closest('a') && event.preventDefault()}
+        >
           <SitePost
             page={{
               creator: { ...creator, following: role !== 'visitor', membership_tier_id: null },
-              theme: { accent_color: data.color },
+              theme: { accent_color: data.color, layout: data.layout },
             }}
             post={view}
             t={messages}
             locale={locale}
-            links={{ home: '#', post: () => '#', follow: null, older: null }}
+            links={{ home: '#', post: () => '#', follow: null, signIn: () => null, older: null }}
             preview
           />
         </div>

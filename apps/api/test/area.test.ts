@@ -677,6 +677,116 @@ describe('Beiträge', () => {
     ]);
   });
 
+  it('liefert Audio und Dateien nur mit Zugang und über kurzlebige Links', async () => {
+    const c = await online();
+    await paid(c);
+    const upload = async (kind: string, file_name: string, mime_type: string, more = {}) =>
+      c.send('POST', '/v1/media', { kind, purpose: 'content', file_name, mime_type, size_bytes: 3, ...more });
+    expect((await upload('file', 'virus.exe', 'application/octet-stream')).json().errors).toMatchObject([
+      { field: 'mime_type', code: 'unsupported' },
+    ]);
+    expect((await upload('audio', 'a.txt', 'text/plain')).statusCode).toBe(422);
+    expect((await upload('video', 'a.mp4', 'video/mp4')).statusCode).toBe(422);
+    const ready = async (...args: Parameters<typeof upload>) => {
+      const { media_id } = (await upload(...args)).json();
+      const { storage_key } = await h.db.media_assets.findUniqueOrThrow({ where: { id: media_id } });
+      expect(code(await c.send('POST', `/v1/media/${media_id}/complete`))).toEqual([
+        409,
+        'upload_incomplete',
+      ]);
+      h.files.set(storage_key!, Buffer.from('abc'));
+      const done = await c.send('POST', `/v1/media/${media_id}/complete`);
+      expect([done.statusCode, done.json().status]).toEqual([202, 'ready']);
+      return media_id as string;
+    };
+    const song = await ready('audio', 'lied.mp3', 'audio/mpeg', { duration_ms: 90_000 });
+    const notes = await ready('file', 'Noten für dich.pdf', 'application/pdf');
+    const secret = await ready('file', 'Überraschung.zip', 'application/zip');
+    await post(c, {
+      type: 'audio',
+      title: 'Lied',
+      blocks: [],
+      media: [
+        { media_id: song, is_locked: true },
+        { media_id: notes, is_locked: false },
+        { media_id: secret, is_locked: true, show_file_details: false },
+      ],
+      access: [{ kind: 'follower' }],
+    });
+    const fan = await h.signIn(`hoerer-${c.handle}@example.com`);
+    const visitor = h.browser();
+    const [view] = (await visitor.request('GET', `/v1/creators/${c.handle}/posts?slug=lied`)).json().items;
+    expect(JSON.stringify(view)).not.toMatch(/Überraschung|lied\.mp3/);
+    expect(view).toMatchObject({
+      media: [{ id: notes, kind: 'file' }],
+      locked: { duration_ms: 90_000, hidden_media_count: 2, files: [{ name: null, size_bytes: null }] },
+    });
+    const link = (client: Pick<Creator, 'request'>, id: string, origin?: string) =>
+      client.request('POST', `/v1/media/${id}/link`, undefined, origin ? { origin } : {});
+    expect((await link(visitor, song)).statusCode).toBe(404);
+    expect((await link(visitor, notes)).json().url).toContain(encodeURIComponent('Noten für dich.pdf'));
+    expect((await link(c, secret)).statusCode).toBe(200);
+    await fan.request('POST', `/v1/creators/${c.handle}/follow`, { email_opt_in: false });
+    expect((await link(fan, song)).statusCode).toBe(200);
+    // Von der Seite des Creators aus, aber nicht von fremden Seiten.
+    const web = new URL(h.app.ctx.env.WEB_ORIGIN);
+    expect((await link(fan, song, `${web.protocol}//${c.handle}.${web.host}`)).statusCode).toBe(200);
+    for (const origin of ['https://fremd.example', `${web.protocol}//fremd${web.host}`, 'null'])
+      expect(code(await link(fan, song, origin))).toEqual([403, 'origin_mismatch']);
+    // Bilder liefert weiterhin nur die eigene Adresse aus.
+    expect((await link(c, await image(c))).statusCode).toBe(404);
+  });
+
+  it('lässt abstimmen und schützt abgegebene Stimmen', async () => {
+    const c = await online();
+    const poll = { question: 'Was als Nächstes?', options: ['Lied', 'Video'], multiple_choice: false };
+    const live = await post(c, {
+      type: 'poll',
+      title: 'Umfrage',
+      blocks: [],
+      poll,
+      access: [{ kind: 'follower' }],
+    });
+    const [first, second] = live.poll.options.map((o: { id: string }) => o.id);
+    const vote = (client: Pick<Creator, 'request'>, option_ids: string[]) =>
+      client.request('PUT', `/v1/posts/${live.id}/vote`, { option_ids });
+    const fan = await h.signIn(`waehler-${c.handle}@example.com`);
+    const read = async (client: Pick<Creator, 'request'>) =>
+      (await client.request('GET', `/v1/creators/${c.handle}/posts?slug=umfrage`)).json().items[0].poll;
+    expect(await read(fan)).toBeNull();
+    expect((await vote(fan, [first])).statusCode).toBe(404);
+    await fan.request('POST', `/v1/creators/${c.handle}/follow`, { email_opt_in: false });
+    // Vor der eigenen Stimme bleibt das Ergebnis verborgen.
+    expect((await read(fan)).options).toMatchObject([{ votes: null }, { votes: null }]);
+    expect((await vote(fan, [first, second])).statusCode).toBe(422);
+    expect((await vote(fan, [randomUUID()])).statusCode).toBe(422);
+    await Promise.all([vote(fan, [first]), vote(fan, [second])]);
+    expect(await h.db.poll_votes.count({ where: { post_id: live.id } })).toBe(1);
+    expect((await vote(fan, [second])).json()).toMatchObject({
+      options: [{ votes: 0 }, { votes: 1 }],
+      my_option_ids: [second],
+    });
+
+    const change = (data: object) => c.send('PATCH', `/v1/posts/${live.id}`, { poll: { ...poll, ...data } });
+    expect(code(await change({ options: ['Lied', 'Podcast'] }))).toEqual([409, 'poll_has_votes']);
+    expect((await change({ closes_at: '2026-01-01T00:00:00Z' })).statusCode).toBe(200);
+    expect(code(await vote(fan, [first]))).toEqual([409, 'poll_closed']);
+  });
+
+  it('zeigt den Link nur mit Zugang', async () => {
+    const c = await online();
+    const body = { type: 'link', title: 'Playlist', blocks: [], access: [{ kind: 'follower' }] };
+    expect((await c.send('POST', '/v1/posts', { ...body, link_url: 'javascript:alert(1)' })).statusCode).toBe(
+      422,
+    );
+    expect((await c.send('POST', '/v1/posts', body)).json().errors).toMatchObject([
+      { field: 'link_url', code: 'missing' },
+    ]);
+    await post(c, { ...body, link_url: 'https://example.com/liste' });
+    const list = await h.browser().request('GET', `/v1/creators/${c.handle}/posts?slug=playlist`);
+    expect(list.body).not.toContain('example.com/liste');
+  });
+
   it('blättert in der Reihenfolge des Erscheinens', async () => {
     const c = await online();
     for (const title of ['Zwei', 'Drei']) await post(c, { title });

@@ -105,8 +105,6 @@ export const onboardingEn: typeof onboardingDe = {
     remove: 'Remove',
     uploading: 'Uploading …',
     imageHint: 'JPG, PNG or WebP, up to 15 MB',
-    imageType: 'Choose an image as JPG, PNG or WebP.',
-    imageSize: 'The image is too large. The limit is 15 MB.',
     imageWait: 'Wait a moment until your image is uploaded.',
     color: 'Color',
     colorHint: 'For buttons on your page. We adjust the text on them so everything stays readable.',

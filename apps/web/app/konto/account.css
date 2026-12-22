@@ -149,13 +149,16 @@
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+.look input {
+  margin-top: 2px;
+}
 .look input:focus {
   outline: none;
   box-shadow: none;
 }
 .look-name {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 9px;
   margin-top: 8px;
 }

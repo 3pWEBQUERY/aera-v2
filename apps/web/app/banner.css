@@ -14,6 +14,7 @@
   top: auto;
   display: grid;
   grid-template: clamp(170px, 30cqi, 310px) auto / minmax(0, 1fr);
+  align-items: stretch;
   height: auto;
   min-height: 0;
   overflow: visible;
@@ -23,7 +24,7 @@
 .banner .cp-hero::before,
 .banner .cp-hero > img {
   content: '';
-  grid-area: 1 / 1;
+  grid-area: 1 / 1 / 2 / 2;
   border-radius: var(--r-l);
 }
 .banner .cp-hero::before {
@@ -50,12 +51,13 @@
 }
 /* Schmale Schnitte derselben Schrift geben Name und Titeln ihr Gewicht. */
 .banner .cp-name {
-  font:
-    500 38px/1.1 'Instrument Sans Variable',
-    'Helvetica Neue',
-    Arial,
-    sans-serif;
+  /* Einzeln, denn der Build zieht «font» und «font-stretch» sonst zu einem ungültigen Wert zusammen. */
+  font-family: 'Instrument Sans Variable', 'Helvetica Neue', Arial, sans-serif;
+  font-size: 38px;
+  font-style: normal;
+  font-weight: 500;
   font-stretch: 80%;
+  line-height: 1.1;
   letter-spacing: -0.03em;
 }
 .banner .cp-bio {
@@ -137,6 +139,7 @@
   background: var(--surface);
 }
 .banner .post .art {
+  aspect-ratio: 16 / 10;
   border-radius: 0;
 }
 .banner .post > :not(.art) {

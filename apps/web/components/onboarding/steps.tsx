@@ -96,9 +96,9 @@ function ImagePicker({
     const url = URL.createObjectURL(file);
     onBusy(true);
     onChange({ id: value?.id ?? null, url });
-    const id = await upload(file);
-    onChange(id ? { id, url } : value);
-    if (!id) URL.revokeObjectURL(url);
+    const media = await upload(file);
+    onChange(media ? { id: media.id, url } : value);
+    if (!media) URL.revokeObjectURL(url);
     onBusy(false);
   }
 

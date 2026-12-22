@@ -168,6 +168,7 @@ test('zeigt im Konto immer nur den gewählten Bereich', async ({ page, isMobile 
   await shot(page, '71-profil');
 
   for (const [name, path] of [
+    ['Darstellung', 'darstellung'],
     ['Zweiter Faktor', 'sicherheit'],
     ['Angemeldete Geräte', 'geraete'],
     ['Datenschutz', 'datenschutz'],

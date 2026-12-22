@@ -10,7 +10,8 @@ import { initials } from '../creator-page';
 import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
-import { sectionId, SectionTabs } from '../section-tabs';
+import { sectionId } from '../page-parts';
+import { SectionTabs } from '../section-tabs';
 import { useAction } from '../use-action';
 import { useAutosave } from '../use-autosave';
 import { useUpload } from '../use-upload';
@@ -362,8 +363,8 @@ function useImage(kind: 'cover' | 'avatar') {
             const file = target.files?.[0];
             target.value = '';
             if (!file || !picture.valid(file)) return;
-            const id = await picture.upload(file);
-            if (id) await save(id);
+            const media = await picture.upload(file);
+            if (media) await save(media.id);
           }}
         />
       </>

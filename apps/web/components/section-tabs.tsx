@@ -2,8 +2,7 @@
 import type { SectionKind } from '@aera/core/page';
 import { useEffect, useRef, useState } from 'react';
 import { useMessages } from './i18n';
-
-export const sectionId = (kind: SectionKind) => `abschnitt-${kind}`;
+import { sectionId } from './page-parts';
 
 /** Reiter unter dem breiten Titelbild. Sie springen zum Abschnitt und zeigen, welcher gerade zu lesen ist. */
 export function SectionTabs({ items }: { items: { kind: SectionKind; title: string }[] }) {

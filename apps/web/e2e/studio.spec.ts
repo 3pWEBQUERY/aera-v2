@@ -1,5 +1,18 @@
 import type { Page } from '@playwright/test';
-import { addAuthenticator, expect, expectAccessible, openArea, PHOTO, shot, test } from './helpers';
+import {
+  addAuthenticator,
+  expect,
+  expectAccessible,
+  linkFor,
+  newEmail,
+  openArea,
+  PHOTO,
+  publishPage,
+  requestLink,
+  shot,
+  sound,
+  test,
+} from './helpers';
 
 /** Auf dem Handy liegt die Navigation unten, Einstellungen unter «Mehr». */
 async function go(page: Page, name: string) {
@@ -34,7 +47,7 @@ test('führt durch Beiträge, Zeitplan, Kalender und Einstellungen', async ({ pa
 
   const create = async (title: string, more?: () => Promise<void>) => {
     await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
-    await page.getByRole('button', { name: 'Beitrag Text und Bilder' }).click();
+    await page.getByRole('button', { name: /^Beitrag Text, Bilder/ }).click();
     await dialog.getByLabel('Titel').fill(title);
     await dialog.getByLabel('Text', { exact: true }).fill(`Text zu ${title}`);
     await more?.();
@@ -143,24 +156,8 @@ test('führt durch Beiträge, Zeitplan, Kalender und Einstellungen', async ({ pa
 
 test('zeigt nach dem Veröffentlichen echte Zahlen und offene Aufgaben', async ({ page }) => {
   test.setTimeout(90_000);
-  await addAuthenticator(page);
   await openArea(page);
-  const dialog = page.getByRole('dialog');
-  await page.goto('/seite?aufgabe=tiers_ready');
-  await dialog.getByLabel('Vorteil 1', { exact: true }).fill('Alle Beiträge');
-  await dialog.getByRole('button', { name: 'Fertigstellen' }).click();
-  await expect(dialog).toBeHidden();
-  await page.goto('/seite?aufgabe=first_post');
-  await dialog.getByLabel('Titel').fill('Hallo');
-  await dialog.getByLabel('Text', { exact: true }).fill('Hallo zusammen');
-  await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
-  await expect(dialog).toBeHidden();
-  await page.goto('/konto/sicherheit');
-  await page.getByRole('button', { name: 'Passkey hinzufügen' }).click();
-  await expect(page.getByText('Dein Konto ist mit einem zweiten Faktor geschützt.')).toBeVisible();
-  await page.goto('/seite?aufgabe=publish_page');
-  await dialog.getByRole('button', { name: 'Seite veröffentlichen' }).click();
-  await expect(page.getByText('Deine Seite ist online.')).toBeVisible();
+  await publishPage(page);
 
   await page.goto('/studio');
   await expect(page.getByText('Umsatz heute')).toBeVisible();
@@ -179,7 +176,7 @@ test('sperrt einen Teil des Beitrags, verkauft ihn einzeln und zeigt die Ansicht
   const dialog = page.getByRole('dialog');
   await page.goto('/studio');
   await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
-  await page.getByRole('button', { name: 'Beitrag Text und Bilder' }).click();
+  await page.getByRole('button', { name: /^Beitrag Text, Bilder/ }).click();
   await dialog.getByRole('textbox', { name: 'Titel' }).fill('Demo');
   const text = dialog.getByRole('textbox', { name: 'Text', exact: true });
   await text.fill('Offener Anriss\n\nGeheimer Rest');
@@ -247,4 +244,134 @@ test('sperrt einen Teil des Beitrags, verkauft ihn einzeln und zeigt die Ansicht
   );
   await dialog.getByRole('button', { name: 'Paywall entfernen' }).click();
   await expect(text).toHaveValue('Offener Anriss\n\nGeheimer Rest');
+});
+
+test('verbindet Audio, Datei, Link und Umfrage in einem Beitrag und zählt Stimmen', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(error.message));
+  page.on('console', (message) => {
+    if (message.text().includes('Content Security Policy')) problems.push(message.text());
+  });
+  const handle = await openArea(page);
+  await publishPage(page);
+  const dialog = page.getByRole('dialog');
+  await page.goto('/studio');
+  await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
+  await page.getByRole('button', { name: /^Beitrag Text, Bilder/ }).click();
+  await dialog.getByRole('textbox', { name: 'Titel' }).fill('Neue Demo');
+
+  // Was nicht geht, sagt der Editor vor dem Hochladen.
+  await dialog
+    .getByTestId('post-file-file')
+    .setInputFiles({ name: 'start.exe', mimeType: 'application/x-msdownload', buffer: Buffer.from('x') });
+  await expect(dialog.getByText(/Pack sie in eine ZIP-Datei/)).toBeVisible();
+  await dialog.getByTestId('post-audio-file').setInputFiles(sound('demo.wav', 3));
+  await expect(dialog.getByText('demo.wav')).toBeVisible();
+  await expect(dialog.getByText(/0:03 · /)).toBeVisible();
+  await dialog
+    .getByTestId('post-file-file')
+    .setInputFiles({ name: 'noten.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 Noten') });
+  await expect(dialog.getByText('noten.pdf')).toBeVisible();
+
+  await dialog.getByRole('button', { name: 'Link', exact: true }).click();
+  await expect(dialog.getByLabel('Link', { exact: true })).toBeFocused();
+  await dialog.getByLabel('Link', { exact: true }).fill('kein link');
+  await dialog.getByRole('button', { name: 'Umfrage', exact: true }).click();
+  await expect(dialog.getByLabel('Frage')).toBeFocused();
+  await dialog.getByLabel('Frage').fill('Welche Fassung?');
+  await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
+  await expect(dialog.getByText(/Gib eine vollständige Adresse ein/)).toBeVisible();
+  await expect(dialog.getByText(/mindestens zwei verschiedene Antworten/)).toBeVisible();
+  await expect(dialog.getByLabel('Link', { exact: true })).toBeFocused();
+  await dialog.getByLabel('Link', { exact: true }).fill('example.com/demo');
+  await dialog.getByLabel('Antwort 1', { exact: true }).fill('Leise');
+  await dialog.getByLabel('Antwort 2', { exact: true }).fill('Laut');
+  await dialog.getByText('Follower, kostenlos').click();
+  await expectAccessible(page);
+  await dialog.getByLabel('Frage').scrollIntoViewIfNeeded();
+  await shot(page, '62-anhaenge');
+
+  // Wer nicht folgt, sieht vom gesperrten Beitrag nur, was darin steckt.
+  const views = dialog.getByRole('navigation', { name: 'Ansicht im Editor' });
+  await views.getByRole('button', { name: 'Besucher' }).click();
+  await expect(dialog.getByText('Audio, 0:03')).toBeVisible();
+  await expect(dialog.getByText(/noten\.pdf · /)).toBeVisible();
+  await expect(dialog.getByText('Welche Fassung?')).toHaveCount(0);
+  await dialog.getByText('Name und Grösse der Dateien zeigen').click();
+  await expect(dialog.getByText('Eine Datei ist gesperrt.')).toBeVisible();
+  await expect(dialog.getByText(/noten\.pdf/)).toHaveCount(0);
+  await shot(page, '63-gesperrt');
+  await views.getByRole('button', { name: 'Follower' }).click();
+  await expect(dialog.getByRole('radio', { name: 'Leise' })).toBeVisible();
+  // Die Ansicht zeigt den ganzen Beitrag und schneidet ihn nicht ab.
+  expect(
+    await dialog.locator('.post-preview').evaluate((box) => box.scrollHeight - box.clientHeight),
+  ).toBeLessThanOrEqual(1);
+  await expectAccessible(page);
+  await shot(page, '64-follower');
+  await dialog.getByText('Alle', { exact: true }).click();
+  await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
+  await expect(dialog).toBeHidden();
+
+  // Auf der Seite des Creators, ohne Konto.
+  const fan = await (
+    await browser.newContext({ locale: 'de-CH', baseURL: 'http://localhost:3100' })
+  ).newPage();
+  fan.on('console', (message) => {
+    if (message.text().includes('Content Security Policy')) problems.push(message.text());
+  });
+  await fan.goto(`http://${handle}.localhost:3100`);
+  await fan.getByRole('link', { name: 'Neue Demo' }).click();
+  await expect(fan.getByRole('heading', { name: 'Neue Demo' })).toBeVisible();
+  await expect(fan.getByRole('link', { name: /example\.com/ })).toHaveAttribute(
+    'href',
+    'https://example.com/demo',
+  );
+  await fan.getByRole('button', { name: 'Abspielen demo.wav' }).click();
+  await expect
+    .poll(() => fan.locator('audio').evaluate((audio: HTMLAudioElement) => audio.currentTime))
+    .toBeGreaterThan(0);
+  const download = fan.waitForEvent('download');
+  await fan.getByRole('button', { name: 'Herunterladen noten.pdf' }).click();
+  expect((await download).suggestedFilename()).toBe('noten.pdf');
+  await expectAccessible(fan);
+  await shot(fan, '65-beitrag', true);
+
+  // Abstimmen braucht ein Konto. Nach der Anmeldung geht es am selben Ort weiter.
+  await fan.getByRole('button', { name: 'Abstimmen' }).click();
+  await expect(fan.getByText('Wähle zuerst eine Antwort.')).toBeVisible();
+  await fan.getByRole('radio', { name: 'Leise' }).check();
+  await fan.getByRole('button', { name: 'Abstimmen' }).click();
+  await fan.getByRole('link', { name: 'Anmelden' }).click();
+  const email = newEmail();
+  await requestLink(fan, email);
+  await fan.goto(await linkFor(email));
+  await expect(fan).toHaveURL(new RegExp(`/c/${handle}/beitrag/`));
+  await fan.getByRole('radio', { name: 'Leise' }).check();
+  await fan.getByRole('button', { name: 'Abstimmen' }).click();
+  await expect(fan.getByText('Eine Stimme', { exact: true })).toBeVisible();
+  await expect(fan.getByRole('listitem').filter({ hasText: 'Leise' })).toContainText('100 %');
+  await fan.getByRole('button', { name: 'Stimme ändern' }).click();
+  await fan.getByRole('radio', { name: 'Laut' }).check();
+  await fan.getByRole('button', { name: 'Abstimmen' }).click();
+  await expect(fan.getByRole('listitem').filter({ hasText: 'Laut' })).toContainText('100 %');
+  await expectAccessible(fan);
+  await shot(fan, '66-ergebnis', true);
+
+  // Mit Stimmen steht die Umfrage fest, der Rest bleibt änderbar.
+  await page.goto('/studio/beitraege');
+  await page.getByRole('button', { name: /^Neue Demo/ }).click();
+  await expect(dialog.getByText(/Es gibt schon Stimmen/)).toBeVisible();
+  await expect(dialog.getByLabel('Frage')).not.toBeEditable();
+  await dialog.getByRole('button', { name: 'noten.pdf entfernen' }).click();
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toBeHidden();
+  await fan.reload();
+  await expect(fan.getByText('Eine Stimme', { exact: true })).toBeVisible();
+  await expect(fan.getByText('noten.pdf')).toHaveCount(0);
+  expect(problems).toEqual([]);
 });
