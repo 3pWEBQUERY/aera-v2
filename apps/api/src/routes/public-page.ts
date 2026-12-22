@@ -115,6 +115,7 @@ export async function publicPageRoutes(app: App) {
           handle: creator.handle,
           name: creator.name,
           bio: creator.bio,
+          default_currency: creator.default_currency,
           ...images,
           following: viewer.kind === 'user' ? follow !== null : viewer.kind !== 'visitor',
           email_opt_in: Boolean(follow?.email_opt_in_at),

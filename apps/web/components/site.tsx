@@ -5,11 +5,20 @@ import { glassPath, imagePath, mediaPath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
 import type { Collection, PostDraft, PostView, ProductView, PublicPage } from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
+import { monthlyPrice } from './area/offers';
 import { initials } from './creator-page';
 import { Icon, type IconName } from './icons';
 import { AudioPlayer } from './audio-player';
 import { FileDownload, PollBox } from './post-media';
-import { Benefits, eventDate, PriceLine, sectionId, TipAmounts, type SiteSection } from './page-parts';
+import {
+  Benefits,
+  eventDate,
+  priceIn,
+  PriceLine,
+  sectionId,
+  TipAmounts,
+  type SiteSection,
+} from './page-parts';
 import { SectionTabs } from './section-tabs';
 
 /** Wohin die Links der Seite führen; in der Ansicht als Fan bleiben sie dort. */
@@ -148,7 +157,17 @@ const PostGrid = ({ posts, t, links }: { posts: PostView[]; t: Messages; links: 
   </>
 );
 
-const Shelf = ({ products, t, links }: { products: ProductView[]; t: Messages; links: SiteLinks }) => (
+const Shelf = ({
+  products,
+  currency,
+  t,
+  links,
+}: {
+  products: ProductView[];
+  currency: string;
+  t: Messages;
+  links: SiteLinks;
+}) => (
   <div className="cp-posts shelf">
     {products.map((product) => (
       <a className="post" key={product.id} href={links.product(product.slug)}>
@@ -163,7 +182,7 @@ const Shelf = ({ products, t, links }: { products: ProductView[]; t: Messages; l
           )}
         </span>
         <strong>{product.name}</strong>
-        <PriceLine prices={product.prices} t={t} />
+        <PriceLine prices={product.prices} currency={currency} t={t} />
       </a>
     ))}
   </div>
@@ -185,7 +204,7 @@ export function Site({
       tiers.length || page.tips_enabled ? (
         <div className="offers">
           {tiers.map((tier) => {
-            const price = tier.prices.find((p) => p.billing_interval === 'month');
+            const price = monthlyPrice(tier, creator.default_currency);
             return (
               <div className="offer" key={tier.id}>
                 <h3>{tier.name}</h3>
@@ -274,7 +293,7 @@ export function Site({
       parts.push({
         kind: 'shop',
         title: (!main && own) || t.site.shop,
-        body: <Shelf products={products} t={t} links={links} />,
+        body: <Shelf products={products} currency={creator.default_currency} t={t} links={links} />,
       });
     return parts;
   });
@@ -492,7 +511,8 @@ export function SiteProduct({
   links,
   preview,
 }: Shared & { page: PageHead; product: ProductView }) {
-  const [price] = product.prices;
+  const currency = page.creator.default_currency;
+  const price = priceIn(product.prices, currency);
   const { goods } = t.site;
   return (
     <div className={`cpage layout-${page.theme.layout}`} style={brandColors(page.theme.accent_color)}>
@@ -510,7 +530,7 @@ export function SiteProduct({
         </div>
         <div className="product-text">
           <h1>{product.name}</h1>
-          <PriceLine prices={product.prices} t={t} />
+          <PriceLine prices={product.prices} currency={currency} t={t} />
           {price?.model === 'pay_what_you_want' && (
             <p className="sub">
               {t.site.minimum}

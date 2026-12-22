@@ -10522,6 +10522,13 @@ components:
           type:
           - string
           - 'null'
+        default_currency:
+          type: string
+          enum:
+          - CHF
+          - EUR
+          - USD
+          description: In dieser Währung zeigt die Seite Preise
         avatar:
           anyOf:
           - $ref: '#/components/schemas/Image'
@@ -10546,6 +10553,7 @@ components:
       - handle
       - name
       - bio
+      - default_currency
       - avatar
       - cover
       - following

@@ -5,8 +5,9 @@ import { salesFields, type SalesForm, type Who } from '@/lib/sales';
 import type { Price } from '@/lib/types';
 import { useMessages } from '../i18n';
 import { useArea } from './area';
-import { inRange, PriceField } from './offer-editors';
+import { PriceField } from './offer-editors';
 import { monthlyPrice } from './offers';
+import { inRange } from './price-range';
 
 const VISIBILITY = ['blurred', 'title_only', 'hidden'] as const;
 export interface SalesErrors {

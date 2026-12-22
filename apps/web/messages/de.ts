@@ -143,6 +143,7 @@ export const de = {
     },
   },
   errors: {
+    rates_unavailable: 'Im Moment gibt es keinen aktuellen Kurs. Trag die Preise selbst ein.',
     publish_incomplete:
       'Vor dem Veröffentlichen fehlt noch etwas. Lade die Seite neu und prüfe die Checkliste.',
     creator_suspended: 'Deine Seite ist gesperrt. Schreib uns, wenn du das klären möchtest.',

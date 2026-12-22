@@ -1,6 +1,6 @@
 'use client';
 import { afterFee, FEES } from '@aera/core/fees';
-import { NAME_MAX, PRICE_MAX, PRICE_MIN } from '@aera/core/onboarding';
+import { NAME_MAX } from '@aera/core/onboarding';
 import { BENEFIT_MAX, BENEFITS_MAX } from '@aera/core/page';
 import { useState } from 'react';
 import { api } from '@/lib/api';
@@ -11,6 +11,8 @@ import { Icon } from '../icons';
 import { useAction } from '../use-action';
 import { useArea } from './area';
 import { monthlyPrice } from './offers';
+import { OtherPrices, otherPriceForm, readOtherPrices } from './other-prices';
+import { inRange } from './price-range';
 import { Confirm, Sheet } from './sheet';
 
 type Errors = { name?: string; price?: string; benefits?: string };
@@ -32,8 +34,6 @@ const priceInput = ({
   amount_minor,
   billing_interval,
 });
-export const inRange = (minor: number | null): minor is number =>
-  minor !== null && minor >= PRICE_MIN && minor <= PRICE_MAX;
 
 export function NameField({
   label,
@@ -132,6 +132,10 @@ export function TierEditor({ id }: { id?: string }) {
 
   const [name, setName] = useState(tier?.name ?? '');
   const [price, setPrice] = useState(current ? priceText(current.amount_minor) : '');
+  const [others, setOthers] = useState(() =>
+    otherPriceForm(tier?.prices.filter((p) => p.billing_interval === 'month') ?? [], currency),
+  );
+  const [wrong, setWrong] = useState<string[]>([]);
   const [benefits, setBenefits] = useState(tier?.benefits.length ? tier.benefits : ['']);
   const [dirty, setDirty] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
@@ -143,6 +147,7 @@ export function TierEditor({ id }: { id?: string }) {
       set(value);
       setDirty(true);
       setErrors({});
+      setWrong([]);
     };
 
   function submit(finish: boolean) {
@@ -153,18 +158,26 @@ export function TierEditor({ id }: { id?: string }) {
       ...((finish || price.trim()) && !inRange(amount) && { price: messages.onboarding.priceInvalid }),
       ...(finish && !list.length && { benefits: e.benefitMissing }),
     };
+    const other = readOtherPrices(others);
     setErrors(next);
+    setWrong(other.wrong);
     if (firstError(next)) return;
+    if (other.wrong[0]) {
+      document.getElementById(other.wrong[0])?.focus();
+      return;
+    }
     void run('save', async () => {
-      const others = (tier?.prices ?? []).filter((p) => p !== current && p.model === 'fixed');
+      const yearly = (tier?.prices ?? []).filter((p) => p.billing_interval !== 'month');
       const body = {
         name: name.trim(),
         benefits: list,
         status: finish ? 'published' : 'draft',
         prices: [
-          ...others.map(priceInput),
+          ...yearly.map(priceInput),
           ...(inRange(amount)
-            ? [priceInput({ currency, amount_minor: amount, billing_interval: 'month' })]
+            ? [{ currency, amount_minor: amount }, ...other.prices].map((p) =>
+                priceInput({ ...p, billing_interval: 'month' }),
+              )
             : []),
         ],
       };
@@ -213,6 +226,12 @@ export function TierEditor({ id }: { id?: string }) {
         value={price}
         error={errors.price}
         onChange={change(setPrice)}
+      />
+      <OtherPrices
+        value={others}
+        main={{ price, suggested: '' }}
+        wrong={wrong}
+        onChange={change(setOthers)}
       />
       {live && <p className="sub">{e.priceNote}</p>}
       <fieldset aria-describedby="benefits-hint benefits-error">

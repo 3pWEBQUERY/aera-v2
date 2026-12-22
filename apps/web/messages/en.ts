@@ -142,6 +142,7 @@ export const en: Messages = {
     },
   },
   errors: {
+    rates_unavailable: 'There is no current exchange rate right now. Enter the prices yourself.',
     publish_incomplete:
       'Something is still missing before you can publish. Reload the page and check the list.',
     creator_suspended: 'Your page is suspended. Write to us if you’d like to sort this out.',

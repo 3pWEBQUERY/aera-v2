@@ -14,6 +14,7 @@ import { useAction } from '../use-action';
 import { useUpload } from '../use-upload';
 import { useArea } from './area';
 import { NameField } from './offer-editors';
+import { OtherPrices, otherPriceForm, readOtherPrices } from './other-prices';
 import { OncePrice, useOncePrice, type PriceForm } from './sales-fields';
 import { Confirm, Sheet } from './sheet';
 
@@ -57,6 +58,8 @@ export function ProductEditor({ id }: { id?: string }) {
     salesFields({ prices: product?.prices }, [], creator.default_currency),
   );
   const once = useOncePrice(price);
+  const [others, setOthers] = useState(() => otherPriceForm(product?.prices ?? [], creator.default_currency));
+  const [wrong, setWrong] = useState<string[]>([]);
   const [dirty, setDirty] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [clearing, setClearing] = useState(false);
@@ -71,6 +74,7 @@ export function ProductEditor({ id }: { id?: string }) {
       set(value);
       setDirty(true);
       setErrors({});
+      setWrong([]);
     };
   const newKeys = keys
     .split('\n')
@@ -88,10 +92,12 @@ export function ProductEditor({ id }: { id?: string }) {
         newKeys.some((key) => key.length > LICENSE_KEY_MAX) && { keys: e.keysTooLong(LICENSE_KEY_MAX) }),
       ...once.errors(finish),
     };
+    const other = readOtherPrices(others, price.free);
     setErrors(next);
-    const first = FIELDS.find(([key]) => next[key]);
+    setWrong(other.wrong);
+    const first = FIELDS.find(([key]) => next[key])?.[1] ?? other.wrong[0];
     if (first) {
-      document.getElementById(first[1])?.focus();
+      document.getElementById(first)?.focus();
       return;
     }
     void run('save', async () => {
@@ -101,13 +107,9 @@ export function ProductEditor({ id }: { id?: string }) {
         description: description.trim() || null,
         cover_media_id: cover,
         file_media_ids: files.map((file) => file.id),
-        // Preise in weiteren Währungen bleiben, wie sie sind.
-        prices: once.price.length
-          ? [
-              ...once.price,
-              ...(product?.prices ?? []).filter((p) => p.currency !== creator.default_currency),
-            ].map(priceInput)
-          : [],
+        prices: once.price
+          .flatMap((main) => [main, ...other.prices.map((p) => ({ ...main, ...p }))])
+          .map(priceInput),
       };
       // Scheitert ein späterer Schritt, legt ein neuer Versuch kein zweites Produkt an.
       const { id } = await (saved.current
@@ -177,6 +179,13 @@ export function ProductEditor({ id }: { id?: string }) {
             />
             {live && <p className="sub">{e.productPriceNote}</p>}
           </fieldset>
+          <OtherPrices
+            value={others}
+            main={price}
+            free={price.free}
+            wrong={wrong}
+            onChange={change(setOthers)}
+          />
           {!data.state.paid_offers_visible && <p className="sub">{e.productPayoutFirst}</p>}
         </>
       }

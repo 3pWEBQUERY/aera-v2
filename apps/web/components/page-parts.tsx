@@ -38,8 +38,12 @@ export const eventDate = (date: string, locale: Locale) =>
   }).format(new Date(date));
 
 /** Preis eines Produkts, bei freier Preiswahl der Mindestpreis. */
-export function PriceLine({ prices, currency, t }: { prices: Price[]; currency?: string; t: Messages }) {
-  const price = prices.find((p) => p.currency === currency) ?? prices[0];
+/** Preis in der Währung des Creators, sonst der erste. */
+export const priceIn = (prices: Price[], currency: string) =>
+  prices.find((p) => p.currency === currency) ?? prices[0];
+
+export function PriceLine({ prices, currency, t }: { prices: Price[]; currency: string; t: Messages }) {
+  const price = priceIn(prices, currency);
   return (
     price && (
       <p className="price-line">

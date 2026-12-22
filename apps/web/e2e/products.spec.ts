@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { expect, expectAccessible, openArea, PHOTO, shot, test } from './helpers';
 
 const pdf = (name: string) => ({
@@ -5,6 +6,21 @@ const pdf = (name: string) => ({
   mimeType: 'application/pdf',
   buffer: Buffer.from('%PDF-1.4 Beispiel'),
 });
+
+/** Der Worker holt die Kurse aus dem Netz; hier zählt nur, was der Editor daraus macht. */
+const fixedRate = (page: Page) =>
+  page.route('**/price-suggestions', async (route) => {
+    const { amount } = route.request().postDataJSON();
+    await route.fulfill({
+      json: {
+        suggestions: ['EUR', 'USD'].map((currency, i) => ({
+          currency,
+          amount_minor: amount.amount_minor + (i + 1) * 50,
+        })),
+        rate_date: '2026-12-21',
+      },
+    });
+  });
 
 test('verkauft Dateien und Lizenzschlüssel', async ({ page }) => {
   test.setTimeout(120_000);
@@ -37,8 +53,18 @@ test('verkauft Dateien und Lizenzschlüssel', async ({ page }) => {
   await dialog.getByTestId('product-files').setInputFiles([pdf('heft.pdf'), pdf('extra.pdf')]);
   await expect(dialog.getByText('extra.pdf', { exact: true })).toBeVisible();
   await dialog.getByText('Freie Preiswahl').click();
-  await dialog.getByLabel('Mindestpreis').fill('5');
+  await dialog.getByLabel('Mindestpreis', { exact: true }).fill('5');
   await dialog.getByLabel('Vorschlag, freiwillig').fill('12');
+  await fixedRate(page);
+  await dialog.getByRole('button', { name: 'CHF 5 umrechnen' }).click();
+  await expect(dialog.getByLabel('Mindestpreis in EUR')).toHaveValue('5.50');
+  await expect(dialog.getByLabel('Vorschlag in USD')).toHaveValue('13');
+  await expect(dialog.getByText('Kurs der EZB vom Montag, 21. Dezember 2026')).toBeVisible();
+  // Ein Vorschlag unter dem Mindestpreis hält das Speichern auf.
+  await dialog.getByLabel('Vorschlag in USD').fill('3');
+  await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
+  await expect(dialog.getByLabel('Vorschlag in USD')).toBeFocused();
+  await dialog.getByLabel('Vorschlag in USD').fill('');
   await expectAccessible(page);
   await shot(page, '90-produkt');
   await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
@@ -133,4 +159,33 @@ test('liefert die Dateien nur an Berechtigte', async ({ page, browser }) => {
   expect((await other.request.get(`/v1/products/${id}/delivery`)).status()).toBe(401);
   expect((await other.request.post(`/v1/media/${media}/link`)).status()).toBe(404);
   await stranger.close();
+});
+
+test('verkauft eine Stufe in drei Währungen', async ({ page }) => {
+  await openArea(page);
+  await fixedRate(page);
+  await page.goto('/studio/angebote');
+  const dialog = page.getByRole('dialog');
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Stufe anlegen' }).click({ timeout: 1000 });
+    await expect(dialog).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+  await dialog.getByLabel('Name der Stufe').fill('Atelier');
+  await dialog.getByLabel('Preis im Monat').fill('9');
+  await dialog.getByRole('button', { name: 'CHF 9 umrechnen' }).click();
+  await expect(dialog.getByLabel('Preis in EUR')).toHaveValue('9.50');
+  // Leer heisst: In dieser Währung nicht zu kaufen.
+  await dialog.getByLabel('Preis in USD').fill('');
+  await expectAccessible(page);
+  await shot(page, '94-waehrungen');
+  await dialog.getByRole('button', { name: 'Entwurf speichern' }).click();
+  await expect(dialog).toBeHidden();
+  const { items } = await (await page.request.get('/v1/tiers')).json();
+  const prices = items.find((tier: { name: string }) => tier.name === 'Atelier').prices;
+  expect(prices.map((p: { currency: string; amount_minor: number }) => [p.currency, p.amount_minor])).toEqual(
+    [
+      ['CHF', 900],
+      ['EUR', 950],
+    ],
+  );
 });

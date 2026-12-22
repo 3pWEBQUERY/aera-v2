@@ -294,7 +294,7 @@ export interface Theme {
   layout: PageLayout;
 }
 export interface PublicPage {
-  creator: Pick<Creator, 'id' | 'handle' | 'name' | 'bio' | 'avatar' | 'cover'> & {
+  creator: Pick<Creator, 'id' | 'handle' | 'name' | 'bio' | 'avatar' | 'cover' | 'default_currency'> & {
     following: boolean;
     email_opt_in: boolean;
     membership_tier_id: string | null;
