@@ -10144,6 +10144,13 @@ components:
           - 'null'
         font:
           type: string
+          enum:
+          - system
+          - fraunces
+          - newsreader
+          - grotesk
+          - nunito
+          - archivo
         logo:
           anyOf:
           - $ref: '#/components/schemas/Image'
@@ -10185,8 +10192,16 @@ components:
           type:
           - string
           - 'null'
+          description: Nur zusammen mit background_color; ohne eigenen Hintergrund wird sie null. Unter Kontrast 4.5 folgt 422 low_contrast.
         font:
           type: string
+          enum:
+          - system
+          - fraunces
+          - newsreader
+          - grotesk
+          - nunito
+          - archivo
         logo_media_id:
           type:
           - string

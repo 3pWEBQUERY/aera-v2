@@ -1,4 +1,5 @@
 import type { Feature } from '@aera/core/onboarding';
+import type { PageFont, PageMode } from '@aera/core/theme';
 import type { PageEvent, PageLayout, Question, SectionKind } from '@aera/core/page';
 
 /** Auszug aus docs/spec/openapi.yaml. */
@@ -265,6 +266,13 @@ export interface StudioHome {
 }
 export interface Theme {
   accent_color: string;
+  /** Eigener Hintergrund. Ohne ihn gelten die Farben für hell und dunkel. */
+  background_color: string | null;
+  /** Nur mit eigenem Hintergrund; null wählt die Schrift passend dazu. */
+  text_color: string | null;
+  font: PageFont;
+  logo: ApiImage | null;
+  mode: PageMode;
   layout: PageLayout;
 }
 export interface PublicPage {

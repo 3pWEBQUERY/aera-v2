@@ -200,7 +200,7 @@ export function GuardianBox() {
 export function ColorBox() {
   const t = useMessages();
   const { data, close, refresh } = useArea();
-  const [color, setColor] = useState(data.color);
+  const [color, setColor] = useState(data.theme.accent_color);
   const { run, pending, error } = useAction();
   return (
     <Dialog title={t.area.color} onClose={close}>

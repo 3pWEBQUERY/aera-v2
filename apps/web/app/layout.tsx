@@ -4,6 +4,8 @@ import './globals.css';
 import './area.css';
 import './studio.css';
 import './banner.css';
+import './looks.css';
+import './design.css';
 import type { Metadata, Viewport } from 'next';
 import { I18nProvider } from '@/components/i18n';
 import { getColorMode, getLocale } from '@/lib/server';

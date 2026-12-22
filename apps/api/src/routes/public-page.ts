@@ -9,6 +9,7 @@ import {
   findPublicCreator,
   isOwner,
   paidOffersVisible,
+  themeInclude,
   themeView,
 } from '../lib/creators';
 import { pageInclude, pageView } from '../lib/page';
@@ -83,7 +84,7 @@ export async function publicPageRoutes(app: App) {
           where: { creator_id_kind: { creator_id, kind: request.query.page } },
           include: pageInclude,
         }),
-        db.themes.findUniqueOrThrow({ where: { creator_id } }),
+        db.themes.findUniqueOrThrow({ where: { creator_id }, include: themeInclude }),
         creatorImages(db, env, creator),
         features(db, creator_id),
         paidOffersVisible(db, creator_id),
@@ -119,7 +120,7 @@ export async function publicPageRoutes(app: App) {
           following: viewer.kind === 'user' ? follow > 0 : viewer.kind !== 'visitor',
           membership_tier_id: viewer.kind === 'tier' ? viewer.tierId : (member?.resource_id ?? null),
         },
-        theme: themeView(theme),
+        theme: themeView(env, theme),
         page: { ...view, sections: view.sections.filter((s) => s.is_visible) },
         tiers: await tierViews(db, tiers.sort(byPrice(creator.default_currency))),
         products: products.map((product) => ({
