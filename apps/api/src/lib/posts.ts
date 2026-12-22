@@ -11,6 +11,8 @@ export const postInclude = {
   post_media: { orderBy: { position: 'asc' }, include: { media_assets: true } },
   post_access_rules: { orderBy: { id: 'asc' } },
   prices: currentPrices,
+  post_tags: { include: { tags: true } },
+  collection_posts: true,
   polls: {
     include: {
       poll_options: { orderBy: { position: 'asc' }, include: { _count: { select: { poll_votes: true } } } },
@@ -18,6 +20,9 @@ export const postInclude = {
   },
 } satisfies Prisma.postsInclude;
 export type PostRow = Prisma.postsGetPayload<{ include: typeof postInclude }>;
+
+const tagNames = (post: PostRow) =>
+  post.post_tags.map((t) => t.tags.name).sort((a, b) => a.localeCompare(b, 'de'));
 
 const blockView = ({ kind, content, is_locked }: PostRow['post_blocks'][number]) => ({
   kind,
@@ -74,8 +79,8 @@ export const draftView = (post: PostRow) => ({
   lock_message: post.lock_message,
   comments_enabled: post.comments_enabled,
   send_as_email: post.send_as_email,
-  tags: [],
-  collection_ids: [],
+  tags: tagNames(post),
+  collection_ids: post.collection_posts.map((c) => c.collection_id),
   seo_title: post.seo_title,
   seo_description: post.seo_description,
   updated_at: post.updated_at,
@@ -90,9 +95,14 @@ export type Viewer =
 type Access = 'public' | 'follower' | 'tier' | 'purchase' | 'owner';
 
 /** Entscheidet je Beitrag, ob ihn die Person lesen darf, und nennt den Grund. */
-async function readable(db: DbLike, creator: creators, rows: PostRow[], viewer: Viewer) {
+export async function readable(
+  db: DbLike,
+  creator: creators,
+  rows: Pick<PostRow, 'id' | 'post_access_rules'>[],
+  viewer: Viewer,
+) {
   const result = new Map<string, Access>();
-  const rule = (post: PostRow, kind: string, tierId?: string) =>
+  const rule = (post: (typeof rows)[number], kind: string, tierId?: string) =>
     post.post_access_rules.some((r) => r.kind === kind && (!tierId || r.tier_id === tierId));
   if (viewer.kind !== 'user') {
     for (const post of rows) {
@@ -238,7 +248,7 @@ export async function postViews(
           )
         : null,
       locked: reason ? null : locked(post),
-      tags: [],
+      tags: tagNames(post),
       reactions: [],
       comment_count: null,
       comments_enabled: post.comments_enabled,

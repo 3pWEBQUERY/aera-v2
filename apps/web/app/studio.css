@@ -53,6 +53,8 @@
 }
 
 .heading {
+  flex-wrap: wrap;
+  row-gap: 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -227,23 +229,6 @@
   max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
-}
-.search {
-  position: relative;
-  width: min(280px, 100%);
-}
-.search input {
-  width: 100%;
-  min-height: 40px;
-  padding-right: 42px;
-}
-.search input::-webkit-search-cancel-button {
-  display: none;
-}
-.search .icon-btn {
-  position: absolute;
-  top: 2px;
-  right: 2px;
 }
 .post-row {
   display: flex;

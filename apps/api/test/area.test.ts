@@ -787,6 +787,124 @@ describe('Beiträge', () => {
     expect(list.body).not.toContain('example.com/liste');
   });
 
+  it('ordnet Beiträge in Sammlungen und Serien und zeigt nur Sichtbares', async () => {
+    const c = await online();
+    const [first] = (await c.get('/posts')).items;
+    const second = await post(c, { title: 'Folge zwei' });
+    const secret = await post(c, {
+      title: 'Geheim',
+      access: [{ kind: 'follower' }],
+      locked_visibility: 'hidden',
+    });
+    const draft = (await c.send('POST', '/v1/posts', { type: 'text', title: 'Entwurf' })).json();
+    const all = [second.id, secret.id, draft.id, first.id];
+    const made = await c.send('POST', '/v1/collections', {
+      kind: 'series',
+      title: 'Meine Serie',
+      post_ids: all,
+    });
+    expect(made.statusCode).toBe(201);
+    expect(made.json()).toMatchObject({ slug: 'meine-serie', post_ids: all, description: null });
+    const { id } = made.json();
+    const other = (
+      await c.send('POST', '/v1/collections', { kind: 'collection', title: 'Meine Serie' })
+    ).json();
+    expect(other).toMatchObject({ slug: 'meine-serie-2', post_ids: [] });
+
+    const visitor = h.browser();
+    const see = async (path: string) =>
+      (await visitor.request('GET', `/v1/creators/${c.handle}${path}`)).json();
+    expect((await see('/collections')).items).toMatchObject([{ id, post_ids: [second.id, first.id] }]);
+    const titles = (page: { items: { title: string }[] }) => page.items.map((i) => i.title);
+    expect(titles(await see(`/posts?collection=${id}`))).toEqual(['Folge zwei', 'Erster Beitrag']);
+    const start = await see(`/posts?collection=${id}&limit=1`);
+    expect(titles(start)).toEqual(['Folge zwei']);
+    // Der verborgene Beitrag lässt eine Seite kürzer ausfallen, verrät aber nichts.
+    const rest = await see(`/posts?collection=${id}&limit=2&cursor=${start.next_cursor}`);
+    expect(titles(rest)).toEqual(['Erster Beitrag']);
+    expect((await c.get(`/creators/${c.handle}/collections?preview_as=follower`)).items).toMatchObject([
+      { post_ids: [second.id, secret.id, first.id] },
+    ]);
+
+    // Vom Beitrag aus: ans Ende der neuen, heraus aus der alten.
+    const edit = await c.send('PATCH', `/v1/posts/${second.id}`, { collection_ids: [other.id] });
+    expect(edit.json()).toMatchObject({ collection_ids: [other.id] });
+    expect((await c.get('/collections')).items).toMatchObject([
+      { id: other.id, post_ids: [second.id] },
+      { id, post_ids: [secret.id, draft.id, first.id] },
+    ]);
+    const put = await c.send('PUT', `/v1/collections/${id}`, {
+      kind: 'collection',
+      title: 'Neuer Name',
+      post_ids: [first.id],
+    });
+    expect(put.json()).toMatchObject({ title: 'Neuer Name', slug: 'meine-serie', post_ids: [first.id] });
+    expect(
+      code(
+        await c.send('PUT', `/v1/collections/${id}`, {
+          kind: 'series',
+          title: 'x',
+          post_ids: [randomUUID()],
+        }),
+      ),
+    ).toEqual([422, 'invalid_input']);
+
+    const stranger = await creator();
+    expect((await stranger.send('DELETE', `/v1/collections/${id}`)).statusCode).toBe(404);
+    expect(
+      code(await stranger.send('POST', '/v1/posts', { type: 'text', title: 'x', collection_ids: [id] })),
+    ).toEqual([422, 'invalid_input']);
+    expect((await c.send('DELETE', `/v1/collections/${id}`)).statusCode).toBe(204);
+    expect((await c.get(`/posts/${first.id}/draft`)).collection_ids).toEqual([]);
+  });
+
+  it('findet über Schlagworte und Text, ohne Gesperrtes zu verraten', async () => {
+    const c = await online();
+    const [first] = (await c.get('/posts')).items;
+    const tag = (id: string, tags: string[]) => c.send('PATCH', `/v1/posts/${id}`, { tags });
+    expect((await tag(first.id, ['Studio', 'Zürich', 'studio'])).json().tags).toEqual(['Studio', 'Zürich']);
+    const locked = await post(c, {
+      title: 'Zweiter',
+      tags: ['STUDIO'],
+      access: [{ kind: 'follower' }],
+      blocks: [
+        ...text('Gitarre im Anriss'),
+        { kind: 'paywall_start', content: {} },
+        ...text('Schlagzeug im Rest'),
+      ],
+    });
+    expect(locked.tags).toEqual(['Studio']);
+    expect((await c.get('/tags')).items).toMatchObject([
+      { name: 'Zürich', post_count: 1 },
+      { name: 'Studio', post_count: 2 },
+    ]);
+    const visitor = h.browser();
+    const find = async (query: string) =>
+      (await visitor.request('GET', `/v1/creators/${c.handle}/posts?${new URLSearchParams(query)}`))
+        .json()
+        .items.map((i: { title: string }) => i.title);
+    expect(await find('tag=studio')).toEqual(['Zweiter', 'Erster Beitrag']);
+    expect(await find('tag=zürich')).toEqual(['Erster Beitrag']);
+    expect(await find('query=gitar')).toEqual(['Zweiter']);
+    expect(await find('query=schlagzeug')).toEqual([]);
+    expect(await find("query=' & | !")).toEqual([]);
+    await c.send('PATCH', `/v1/posts/${locked.id}`, { locked_visibility: 'title_only' });
+    expect(await find('query=gitarre')).toEqual([]);
+    expect(await find('query=zweiter')).toEqual(['Zweiter']);
+    expect((await c.get('/posts?query=zür')).items).toMatchObject([{ id: first.id }]);
+
+    await tag(first.id, []);
+    expect((await c.get('/tags')).items).toMatchObject([{ name: 'Studio' }]);
+    expect(
+      code(
+        await tag(
+          first.id,
+          Array.from({ length: 11 }, (_, i) => `t${i}`),
+        ),
+      ),
+    ).toEqual([422, 'invalid_input']);
+  });
+
   it('blättert in der Reihenfolge des Erscheinens', async () => {
     const c = await online();
     for (const title of ['Zwei', 'Drei']) await post(c, { title });

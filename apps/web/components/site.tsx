@@ -3,7 +3,7 @@ import { brandColors } from '@/lib/color';
 import { duration, fileSize } from '@/lib/files';
 import { imagePath, mediaPath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
-import type { PostDraft, PostView, PublicPage } from '@/lib/types';
+import type { Collection, PostDraft, PostView, PublicPage } from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
 import { initials } from './creator-page';
 import { Icon, type IconName } from './icons';
@@ -15,6 +15,10 @@ import { SectionTabs } from './section-tabs';
 export interface SiteLinks {
   home: string;
   post: (slug: string) => string;
+  /** Liste nach einem Suchwort, Schlagwort oder einer Sammlung. */
+  list: (chosen: { suche: string } | { schlagwort: string } | { sammlung: string }) => string;
+  /** Was die Suche an der Adresse stehen lassen muss. */
+  keep?: Record<string, string>;
   follow: string | null;
   /** Anmelden und danach zurück zum Beitrag. */
   signIn: (slug: string) => string | null;
@@ -97,8 +101,51 @@ function PostCard({ post, t, links }: { post: PostView; t: Messages; links: Site
   );
 }
 
+/** Suche in Titeln und freiem Text. Ohne `action` bleibt sie auf derselben Adresse. */
+const SiteSearch = ({ t, links, value }: { t: Messages; links: SiteLinks; value?: string }) => (
+  <form role="search" className="search">
+    {Object.entries(links.keep ?? {}).map(([name, kept]) => (
+      <input key={name} type="hidden" name={name} value={kept} />
+    ))}
+    <input
+      type="search"
+      name="suche"
+      aria-label={t.site.search}
+      placeholder={t.site.search}
+      maxLength={100}
+      defaultValue={value}
+      required
+    />
+    <button className="icon-btn" aria-label={t.studio.searchAction}>
+      <Icon name="search" size={18} />
+    </button>
+  </form>
+);
+/** Ab so vielen Beiträgen lohnt sich eine Suche. */
+const SEARCH_FROM = 6;
+
+const PostGrid = ({ posts, t, links }: { posts: PostView[]; t: Messages; links: SiteLinks }) => (
+  <>
+    <div className="cp-posts">
+      {posts.map((post) => (
+        <PostCard key={post.id} post={post} t={t} links={links} />
+      ))}
+    </div>
+    {links.older && (
+      <a className="btn small more" href={links.older}>
+        {t.site.more}
+      </a>
+    )}
+  </>
+);
+
 /** Seite eines Creators, wie Fans sie sehen. */
-export function Site({ page, posts, ...shared }: Shared & { page: PublicPage; posts: PostView[] }) {
+export function Site({
+  page,
+  posts,
+  collections,
+  ...shared
+}: Shared & { page: PublicPage; posts: PostView[]; collections: Collection[] }) {
   const { t, locale, links, preview } = shared;
   const { creator, tiers, products } = page;
   const body = {
@@ -155,16 +202,17 @@ export function Site({ page, posts, ...shared }: Shared & { page: PublicPage; po
     posts: () =>
       posts.length ? (
         <>
-          <div className="cp-posts">
-            {posts.map((post) => (
-              <PostCard key={post.id} post={post} t={t} links={links} />
-            ))}
-          </div>
-          {links.older && (
-            <a className="btn small more" href={links.older}>
-              {t.site.more}
-            </a>
+          {(posts.length >= SEARCH_FROM || links.older) && <SiteSearch t={t} links={links} />}
+          {collections.length > 0 && (
+            <nav className="choices" aria-label={t.site.collections}>
+              {collections.map((item) => (
+                <a key={item.id} href={links.list({ sammlung: item.slug })}>
+                  {item.title}
+                </a>
+              ))}
+            </nav>
           )}
+          <PostGrid posts={posts} t={t} links={links} />
         </>
       ) : null,
     events: ({ items = [] }: { items?: unknown[] }) => {
@@ -244,8 +292,51 @@ export function Site({ page, posts, ...shared }: Shared & { page: PublicPage; po
   );
 }
 
+/** Beiträge einer Sammlung, mit einem Schlagwort oder zu einer Suche. */
+export function SiteList({
+  page,
+  posts,
+  filter,
+  collection,
+  t,
+  links,
+}: Shared & {
+  page: PageHead;
+  posts: PostView[];
+  filter: { suche: string } | { schlagwort: string } | { sammlung: string };
+  collection?: Collection;
+}) {
+  const query = 'suche' in filter ? filter.suche : undefined;
+  return (
+    <div className={`cpage ${page.theme.layout}`} style={brandColors(page.theme.accent_color)}>
+      <div className="article">
+        <a className="btn quiet back" href={links.home}>
+          <Icon name="back" size={16} />
+          {page.creator.name}
+        </a>
+        <h1>
+          {collection?.title ?? ('schlagwort' in filter ? `#${filter.schlagwort}` : t.site.results(query!))}
+        </h1>
+        {collection && <p className="sub">{t.site.parts[collection.kind](collection.post_ids.length)}</p>}
+        {collection?.description && <p className="cp-text">{collection.description}</p>}
+        {query !== undefined && <SiteSearch t={t} links={links} value={query} />}
+        {posts.length ? (
+          <PostGrid posts={posts} t={t} links={links} />
+        ) : (
+          <p className="cp-text">{t.site.nothing}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** Ein Beitrag auf eigener Adresse. Gesperrtes zeigt nur, was die API als Vorschau liefert. */
-export function SitePost({ page, post, ...shared }: Shared & { page: PageHead; post: PostView }) {
+export function SitePost({
+  page,
+  post,
+  collections = [],
+  ...shared
+}: Shared & { page: PageHead; post: PostView; collections?: Collection[] }) {
   const { t, locale, links, preview } = shared;
   const offer = post.locked?.cheapest_offer;
   const blurred = post.locked?.blurred_images[0];
@@ -266,6 +357,16 @@ export function SitePost({ page, post, ...shared }: Shared & { page: PageHead; p
         <p className="sub">
           <time dateTime={post.published_at}>{eventDate(post.published_at, locale)}</time>
         </p>
+        {collections
+          .filter((item) => item.post_ids.includes(post.id))
+          .map((item) => (
+            <p className="sub" key={item.id}>
+              {item.kind === 'series'
+                ? t.site.part(item.post_ids.indexOf(post.id) + 1, item.post_ids.length)
+                : t.site.fromCollection}{' '}
+              <a href={links.list({ sammlung: item.slug })}>{item.title}</a>
+            </p>
+          ))}
         {of('image').map((media) => (
           <img
             key={media.id}
@@ -342,6 +443,15 @@ export function SitePost({ page, post, ...shared }: Shared & { page: PageHead; p
               {offer?.kind === 'follow' && <Follow page={page} {...shared} />}
             </div>
           </div>
+        )}
+        {post.tags.length > 0 && (
+          <nav className="choices" aria-label={t.site.tags}>
+            {post.tags.map((tag) => (
+              <a key={tag} href={links.list({ schlagwort: tag })}>
+                #{tag}
+              </a>
+            ))}
+          </nav>
         )}
       </article>
     </div>

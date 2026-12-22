@@ -23,6 +23,9 @@ async function loadAll(query: Record<string, string>) {
 
 export const timeOf = (post: PostDraft) => post.published_at ?? post.publish_at ?? '';
 
+/** Alles, was sich in eine Sammlung legen lässt. */
+export const loadAllPosts = () => loadAll({});
+
 /** Geplante Beiträge, der nächste zuerst. */
 export const loadScheduled = async () =>
   (await loadAll({ status: 'scheduled' })).sort((a, b) => timeOf(a).localeCompare(timeOf(b)));

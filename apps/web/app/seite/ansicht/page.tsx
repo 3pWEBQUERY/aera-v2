@@ -2,11 +2,12 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { AreaProvider } from '@/components/area/area';
 import { FanView } from '@/components/area/fan-view';
-import { Site, SitePost, type SiteLinks } from '@/components/site';
+import { Site, SiteList, SitePost, type SiteLinks } from '@/components/site';
 import { loadArea } from '@/lib/area';
 import type { SearchParams } from '@/lib/paths';
 import { getLocale, getMessages, serverApi } from '@/lib/server';
-import type { Page as ApiPage, PostView, PublicPage } from '@/lib/types';
+import { filterQuery, readFilter } from '@/lib/site';
+import type { Collection, Page as ApiPage, PostView, PublicPage } from '@/lib/types';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getMessages()).area.asFan };
@@ -14,24 +15,28 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** Als Fan ansehen. Rolle, Breite und Beitrag stehen in der Adresse. */
 export default async function Page({ searchParams }: { searchParams: SearchParams }) {
-  const { als, breite, beitrag, cursor } = await searchParams;
+  const search = await searchParams;
+  const { als, breite, beitrag, cursor } = search;
+  const chosen = readFilter(search);
   const data = await loadArea('/seite/ansicht');
   const tier = data.tiers.find((x) => x.id === als && x.status === 'published');
   const role = tier?.id ?? (als === 'follower' ? 'follower' : 'visitor');
   const phone = breite === 'handy';
   const query = tier ? `preview_as=tier&tier_id=${tier.id}` : `preview_as=${role}`;
   const path = `/creators/${data.creator.handle}`;
-  const filter =
+  const collections =
+    (await serverApi<ApiPage<Collection>>(`${path}/collections?limit=100&${query}`))?.items ?? [];
+  const { query: selection, collection } = filterQuery(chosen, collections);
+  const filter = new URLSearchParams(
     typeof beitrag === 'string'
-      ? `&slug=${encodeURIComponent(beitrag)}`
-      : typeof cursor === 'string'
-        ? `&cursor=${encodeURIComponent(cursor)}`
-        : '';
+      ? { slug: beitrag }
+      : { ...selection, ...(typeof cursor === 'string' && { cursor }) },
+  );
   const [t, locale, page, posts] = await Promise.all([
     getMessages(),
     getLocale(),
     serverApi<PublicPage>(`${path}?${query}`),
-    serverApi<ApiPage<PostView>>(`${path}/posts?${query}${filter}`),
+    serverApi<ApiPage<PostView>>(`${path}/posts?${query}&${filter}`),
   ]);
   if (!page || !posts) notFound();
 
@@ -45,13 +50,15 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   const links: SiteLinks = {
     home: href({}),
     post: (slug) => href({ beitrag: slug }),
+    list: (selected) => href(selected),
+    keep: { als: role, ...(phone && { breite: 'handy' }) },
     follow: null,
     signIn: () => null,
-    older: posts.next_cursor && href({ cursor: posts.next_cursor }),
+    older: posts.next_cursor && href({ ...chosen, cursor: posts.next_cursor }),
   };
   const post = beitrag ? posts.items[0] : undefined;
   if (beitrag && !post) notFound();
-  const keep = typeof beitrag === 'string' ? { beitrag } : {};
+  const keep = typeof beitrag === 'string' ? { beitrag } : { ...chosen };
   const roles = ['visitor', 'follower', ...data.tiers.map((x) => x.id)];
   const shared = { page, t, locale, links, preview: true };
   return (
@@ -65,7 +72,13 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
           phone: href({ breite: 'handy', ...keep }),
         }}
       >
-        {post ? <SitePost post={post} {...shared} /> : <Site posts={posts.items} {...shared} />}
+        {post ? (
+          <SitePost post={post} collections={collections} {...shared} />
+        ) : chosen ? (
+          <SiteList posts={posts.items} filter={chosen} collection={collection} {...shared} />
+        ) : (
+          <Site posts={posts.items} collections={collections} {...shared} />
+        )}
       </FanView>
     </AreaProvider>
   );

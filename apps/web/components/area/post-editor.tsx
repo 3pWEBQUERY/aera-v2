@@ -1,7 +1,7 @@
 'use client';
 import { IMAGE_TYPES } from '@aera/core/onboarding';
 import { addDays, fromLocal, toLocal } from '@aera/core/time';
-import { LOCK_MESSAGE_MAX, POST_TITLE_MAX } from '@aera/core/page';
+import { LOCK_MESSAGE_MAX, POST_TITLE_MAX, TAG_MAX, TAGS_MAX } from '@aera/core/page';
 import { useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { mediaPath } from '@/lib/images';
@@ -35,6 +35,7 @@ interface Errors {
   price?: string;
   suggested?: string;
   time?: string;
+  tags?: string;
 }
 /** Reihenfolge der Felder im Editor: Der Fokus springt auf das erste mit einem Fehler. */
 const FIELDS: [keyof Errors, string][] = [
@@ -47,6 +48,7 @@ const FIELDS: [keyof Errors, string][] = [
   ['price', 'post-price'],
   ['suggested', 'post-suggested'],
   ['time', 'post-day'],
+  ['tags', 'post-tags'],
 ];
 
 /** Für alle ist nichts gesperrt. Wird der Beitrag geschlossen, beginnt jedes Bild und jede Datei gesperrt. */
@@ -115,6 +117,8 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
   const [free, setFree] = useState(own?.model === 'pay_what_you_want');
   const [price, setPrice] = useState(own ? priceText(own.amount_minor) : '');
   const [suggested, setSuggested] = useState(own?.suggested_minor ? priceText(own.suggested_minor) : '');
+  const [tags, setTags] = useState(post?.tags.join(', ') ?? '');
+  const [inside, setInside] = useState(post?.collection_ids ?? []);
   const [visibility, setVisibility] = useState(post?.locked_visibility ?? 'blurred');
   const [message, setMessage] = useState(post?.lock_message ?? '');
   /** Wessen Ansicht der Editor zeigt; null beim Schreiben. */
@@ -187,7 +191,16 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
   /** Die Umfrage endet mit dem gewählten Tag. */
   const closesAt = poll?.closes ? fromLocal(poll.closes, '23:59', user.time_zone).toISOString() : null;
   const answers = poll?.options.map((option) => option.trim()).filter(Boolean) ?? [];
+  const tagList = tags
+    .split(',')
+    .map((tag) => tag.trim().replace(/^#/, ''))
+    .filter((tag, i, all) => tag && all.findIndex((x) => x.toLowerCase() === tag.toLowerCase()) === i);
+  const suggestions = data.tags
+    .filter((tag) => !tagList.some((x) => x.toLowerCase() === tag.toLowerCase()))
+    .slice(0, 6);
   const body = () => ({
+    tags: tagList,
+    collection_ids: inside,
     type,
     title: title.trim(),
     blocks: toBlocks(parts),
@@ -228,6 +241,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
           {
             type,
             title: title.trim() || t.untitled,
+            tags: tagList,
             parts,
             images,
             files,
@@ -292,6 +306,9 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
         free &&
         suggested.trim() &&
         (!inRange(proposal) || proposal < (amount ?? 0)) && { suggested: e.suggestedInvalid }),
+      ...((tagList.length > TAGS_MAX || tagList.some((tag) => tag.length > TAG_MAX)) && {
+        tags: e.tagsInvalid(TAGS_MAX, TAG_MAX),
+      }),
       ...(time && !at && { time: e.timeMissing }),
       ...(time && at && at.getTime() <= Date.now() && { time: e.timePast }),
     };
@@ -623,6 +640,56 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
               }}
             />
           </fieldset>
+          <div className="field">
+            <label htmlFor="post-tags">{e.tags}</label>
+            <input
+              id="post-tags"
+              autoComplete="off"
+              placeholder={e.tagsHint}
+              value={tags}
+              onChange={({ target }) => change(setTags)(target.value)}
+              aria-invalid={Boolean(errors.tags)}
+              aria-describedby="post-tags-error"
+            />
+            <p className="err" id="post-tags-error">
+              {errors.tags}
+            </p>
+            {suggestions.length > 0 && (
+              <div className="choices" role="group" aria-label={e.tagsKnown}>
+                {suggestions.map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => {
+                      change(setTags)([...tagList, tag].join(', '));
+                      document.getElementById('post-tags')?.focus();
+                    }}
+                  >
+                    {tag}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          {data.collections.length > 0 && (
+            <fieldset>
+              <legend>{e.collections}</legend>
+              {data.collections.map((item) => (
+                <label className="check" key={item.id}>
+                  <input
+                    type="checkbox"
+                    checked={inside.includes(item.id)}
+                    onChange={({ target }) =>
+                      change(setInside)(
+                        target.checked ? [...inside, item.id] : inside.filter((x) => x !== item.id),
+                      )
+                    }
+                  />
+                  <span>{item.title}</span>
+                </label>
+              ))}
+            </fieldset>
+          )}
         </>
       }
       footer={
@@ -706,7 +773,14 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
             post={view}
             t={messages}
             locale={locale}
-            links={{ home: '#', post: () => '#', follow: null, signIn: () => null, older: null }}
+            links={{
+              home: '#',
+              post: () => '#',
+              follow: null,
+              list: () => '#',
+              signIn: () => null,
+              older: null,
+            }}
             preview
           />
         </div>

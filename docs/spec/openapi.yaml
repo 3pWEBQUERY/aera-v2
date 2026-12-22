@@ -2107,6 +2107,21 @@ paths:
         required: true
         schema:
           type: string
+      - name: preview_as
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - visitor
+          - follower
+          - tier
+      - name: tier_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
       responses:

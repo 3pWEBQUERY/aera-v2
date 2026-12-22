@@ -2,18 +2,24 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { SitePost } from '@/components/site';
 import { getLocale, getMessages } from '@/lib/server';
-import { loadPosts, loadSite, siteLinks } from '@/lib/site';
+import { loadCollections, loadPosts, loadSite, siteLinks } from '@/lib/site';
 
 interface Props {
   params: Promise<{ handle: string; slug: string }>;
 }
 async function load(params: Props['params']) {
   const { handle, slug } = await params;
-  const [page, posts] = await Promise.all([
+  const [page, posts, collections] = await Promise.all([
     loadSite(handle),
     loadPosts(handle, `slug=${encodeURIComponent(slug)}`),
+    loadCollections(handle),
   ]);
-  return { page, post: posts.items[0] ?? notFound(), links: siteLinks(handle) };
+  return {
+    page,
+    collections: collections.items,
+    post: posts.items[0] ?? notFound(),
+    links: siteLinks(handle),
+  };
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
