@@ -1,3 +1,4 @@
+import type { WhoCanWrite } from '@aera/core/inbox';
 import type { Feature } from '@aera/core/onboarding';
 import type { PageEvent, PageLayout, Question, SectionKind } from '@aera/core/page';
 
@@ -279,5 +280,41 @@ export interface PublicPage {
   tiers: Tier[];
   products: Product[];
   tips_enabled: boolean;
+  messages_enabled: boolean;
   show_platform_badge: boolean;
+}
+
+export interface Message {
+  id: string;
+  conversation_id: string;
+  from_creator: boolean;
+  body: string | null;
+  created_at: string;
+}
+export interface Conversation {
+  id: string;
+  creator: PublicPage['creator'];
+  /** Leer, wenn der Fan keinen Namen angegeben hat. */
+  fan_name: string;
+  last_message: Message | null;
+  unread: boolean;
+  blocked: boolean;
+}
+export interface ContactOptions {
+  can_write_free: boolean;
+  needs: 'follow' | 'membership' | null;
+  conversation_id: string | null;
+}
+export interface InboxSettings {
+  who_can_write: WhoCanWrite;
+  paid_messages_enabled: boolean;
+  reply_deadline_days: number;
+  prices: Money[];
+}
+export interface MessageTemplate {
+  id: string;
+  kind: 'template' | 'quick_reply';
+  title: string;
+  body: string;
+  position: number;
 }

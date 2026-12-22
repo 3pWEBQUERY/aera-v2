@@ -681,6 +681,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
               home: '#',
               post: () => '#',
               follow: null,
+              message: null,
               list: () => '#',
               signIn: () => null,
               older: null,

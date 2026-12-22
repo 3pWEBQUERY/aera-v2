@@ -1,0 +1,342 @@
+'use client';
+import { MESSAGE_MAX, MESSAGE_TEMPLATE_TITLE_MAX } from '@aera/core/inbox';
+import { useState } from 'react';
+import { api } from '@/lib/api';
+import { announce } from '@/lib/realtime';
+import type { Conversation, InboxSettings, Message, MessageTemplate, Page } from '@/lib/types';
+import { useArea } from '../area/area';
+import { Menu } from '../area/menu';
+import { Dialog } from '../dialog';
+import { useMessages } from '../i18n';
+import { Icon } from '../icons';
+import { useAction } from '../use-action';
+import { useOther } from './inbox';
+import { Thread } from './thread';
+
+/** Regeln und Vorlagen über der Liste. */
+export function InboxTools({
+  settings,
+  templates,
+}: {
+  settings: InboxSettings;
+  templates: MessageTemplate[];
+}) {
+  const t = useMessages().inbox;
+  const [open, setOpen] = useState<'rules' | 'templates' | null>(null);
+  return (
+    <div className="inbox-tools">
+      <button type="button" className="btn small" onClick={() => setOpen('rules')}>
+        {t.rulesShort}
+      </button>
+      <button type="button" className="btn small" onClick={() => setOpen('templates')}>
+        {t.templates}
+      </button>
+      {open === 'rules' && <Rules settings={settings} onClose={() => setOpen(null)} />}
+      {open === 'templates' && <Templates templates={templates} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
+const RULES = ['everyone', 'followers', 'members', 'nobody'] as const;
+
+/** Wer dem Creator schreiben darf (D-1). */
+function Rules({ settings, onClose }: { settings: InboxSettings; onClose: () => void }) {
+  const { inbox: t, area } = useMessages();
+  const { say, refresh } = useArea();
+  const { run, pending, error } = useAction();
+  const [who, setWho] = useState(settings.who_can_write);
+  return (
+    <Dialog title={t.rules} onClose={onClose}>
+      <fieldset>
+        <legend className="vh">{t.rules}</legend>
+        <div className="stack">
+          {RULES.map((key) => (
+            <label key={key} className="check boxed">
+              <input type="radio" name="who" checked={who === key} onChange={() => setWho(key)} />
+              <span>
+                <strong>{t.rule[key][0]}</strong>
+                <small>{t.rule[key][1]}</small>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <p className="err" role="alert">
+        {error}
+      </p>
+      <div className="actions">
+        <button type="button" className="btn" onClick={onClose}>
+          {area.cancel}
+        </button>
+        <button
+          type="button"
+          className="btn primary"
+          aria-disabled={pending !== null}
+          onClick={() =>
+            run('save', async () => {
+              await api('PUT', '/inbox/settings', { ...settings, who_can_write: who });
+              onClose();
+              refresh();
+              say(area.saved);
+            })
+          }
+        >
+          {area.save}
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Vorlagen und Schnellantworten verwalten (D-4). */
+function Templates({ templates, onClose }: { templates: MessageTemplate[]; onClose: () => void }) {
+  const { inbox: t, area } = useMessages();
+  const { refresh } = useArea();
+  const { run, pending, error } = useAction();
+  const [edited, setEdited] = useState<MessageTemplate | 'new' | null>(null);
+  if (edited)
+    return (
+      <TemplateForm key="form" template={edited === 'new' ? null : edited} onDone={() => setEdited(null)} />
+    );
+  return (
+    <Dialog key="list" title={t.templates} onClose={onClose}>
+      <p className="sub">{t.templatesText}</p>
+      {templates.length ? (
+        <ul className="rows">
+          {templates.map((template) => (
+            <li className="between" key={template.id}>
+              <div className="clip">
+                <strong>{template.title}</strong>
+                <small>
+                  {t.templateKinds[template.kind][0]} · {template.body}
+                </small>
+              </div>
+              <span className="template-actions">
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label={t.templateEditLabel(template.title)}
+                  onClick={() => setEdited(template)}
+                >
+                  <Icon name="edit" size={18} />
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label={t.templateDelete(template.title)}
+                  aria-disabled={pending !== null}
+                  onClick={() =>
+                    run(template.id, async () => {
+                      await api('DELETE', `/inbox/templates/${template.id}`);
+                      refresh();
+                    })
+                  }
+                >
+                  <Icon name="trash" size={18} />
+                </button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>{t.templatesNone}</p>
+      )}
+      <p className="err" role="alert">
+        {error}
+      </p>
+      <div className="actions">
+        <button type="button" className="btn" onClick={onClose}>
+          {area.close}
+        </button>
+        <button type="button" className="btn primary" onClick={() => setEdited('new')}>
+          {t.templateAdd}
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+function TemplateForm({ template, onDone }: { template: MessageTemplate | null; onDone: () => void }) {
+  const { inbox: t, area } = useMessages();
+  const { refresh } = useArea();
+  const { run, pending, error } = useAction();
+  const [form, setForm] = useState({
+    kind: template?.kind ?? ('template' as const),
+    title: template?.title ?? '',
+    body: template?.body ?? '',
+  });
+  const [checked, setChecked] = useState(false);
+  const missing = { title: checked && !form.title.trim(), body: checked && !form.body.trim() };
+  const save = () => {
+    setChecked(true);
+    const first = !form.title.trim() ? 'title' : !form.body.trim() ? 'body' : null;
+    if (first) return document.getElementById(`message-template-${first}`)?.focus();
+    void run('save', async () => {
+      if (template) {
+        await api('PUT', `/inbox/templates/${template.id}`, { ...form, position: template.position });
+      } else await api('POST', '/inbox/templates', form);
+      refresh();
+      onDone();
+    });
+  };
+  return (
+    <Dialog title={template ? t.templateEdit : t.templateAdd} onClose={onDone}>
+      <form
+        className="stack"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          save();
+        }}
+      >
+        <fieldset>
+          <legend>{t.templateKind}</legend>
+          <div className="stack">
+            {(['template', 'quick_reply'] as const).map((kind) => (
+              <label key={kind} className="check boxed">
+                <input
+                  type="radio"
+                  name="kind"
+                  checked={form.kind === kind}
+                  onChange={() => setForm({ ...form, kind })}
+                />
+                <span>
+                  <strong>{t.templateKinds[kind][0]}</strong>
+                  <small>{t.templateKinds[kind][1]}</small>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="field">
+          <label htmlFor="message-template-title">{t.templateTitle}</label>
+          <input
+            id="message-template-title"
+            maxLength={MESSAGE_TEMPLATE_TITLE_MAX}
+            autoComplete="off"
+            value={form.title}
+            onChange={({ target }) => setForm({ ...form, title: target.value })}
+            aria-invalid={missing.title}
+            aria-describedby="message-template-title-error"
+          />
+          <p className="err" id="message-template-title-error" role="alert">
+            {missing.title && t.templateTitleMissing}
+          </p>
+        </div>
+        <div className="field">
+          <label htmlFor="message-template-body">{t.templateBody}</label>
+          <textarea
+            id="message-template-body"
+            className="area"
+            rows={4}
+            maxLength={MESSAGE_MAX}
+            value={form.body}
+            onChange={({ target }) => setForm({ ...form, body: target.value })}
+            aria-invalid={missing.body}
+            aria-describedby="message-template-body-error"
+          />
+          <p className="err" id="message-template-body-error" role="alert">
+            {missing.body && t.templateBodyMissing}
+          </p>
+        </div>
+        <p className="err" role="alert">
+          {error}
+        </p>
+        <div className="actions">
+          <button type="button" className="btn" onClick={onDone}>
+            {area.cancel}
+          </button>
+          <button className="btn primary" aria-disabled={pending !== null}>
+            {area.save}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/** Gespräch aus Sicht des Creators: sperren, Vorlagen und Schnellantworten. */
+export function CreatorThread({
+  conversation,
+  messages,
+  templates,
+}: {
+  conversation: Conversation;
+  messages: Page<Message>;
+  templates: MessageTemplate[];
+}) {
+  const t = useMessages().inbox;
+  const { data, act } = useArea();
+  const { name } = useOther('creator')(conversation);
+  const { blocked } = conversation;
+  const of = (kind: MessageTemplate['kind']) => templates.filter((template) => template.kind === kind);
+  const path = `/conversations/${conversation.id}/block`;
+  // Die Liste daneben zeigt den neuen Stand gleich mit.
+  const change = (method: 'PUT' | 'DELETE') => () => api(method, path).then(() => announce({ type: 'read' }));
+  const block = change('PUT');
+  const unblock = change('DELETE');
+  return (
+    <Thread
+      side="creator"
+      conversation={conversation}
+      initial={messages}
+      zone={data.user.time_zone}
+      actions={
+        !blocked && (
+          <Menu className="icon-btn" label={t.options(name)} button={<Icon name="dots" />}>
+            <button type="button" onClick={() => void act(block, t.blockDone(name))}>
+              <Icon name="lock" />
+              {t.block}
+            </button>
+          </Menu>
+        )
+      }
+      closed={
+        blocked && (
+          <div className="composer closed">
+            <p>{t.blockedText}</p>
+            <button
+              type="button"
+              className="btn small"
+              onClick={() => void act(unblock, t.unblockDone(name))}
+            >
+              {t.unblock}
+            </button>
+          </div>
+        )
+      }
+      tools={(insert) =>
+        templates.length > 0 && (
+          <div className="composer-tools">
+            {of('template').length > 0 && (
+              <Menu
+                className="btn small"
+                button={
+                  <>
+                    <Icon name="writing" size={16} />
+                    {t.insert}
+                  </>
+                }
+              >
+                {of('template').map((template) => (
+                  <button key={template.id} type="button" onClick={() => insert(template.body)}>
+                    {template.title}
+                  </button>
+                ))}
+              </Menu>
+            )}
+            {of('quick_reply').length > 0 && (
+              <div className="choices" role="group" aria-label={t.quick}>
+                {of('quick_reply').map((template) => (
+                  <button key={template.id} type="button" onClick={() => insert(template.body)}>
+                    {template.title}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )
+      }
+    />
+  );
+}

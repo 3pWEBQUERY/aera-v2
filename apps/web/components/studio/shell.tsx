@@ -8,8 +8,9 @@ import { Brand } from '../brand';
 import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
 import { Icon, type IconName } from '../icons';
+import { useUnread } from '../inbox/use-unread';
 
-export type StudioView = 'start' | 'posts' | 'calendar' | 'collections' | 'offers' | 'settings';
+export type StudioView = 'start' | 'posts' | 'calendar' | 'collections' | 'inbox' | 'offers' | 'settings';
 interface Item {
   key: StudioView;
   href: string;
@@ -20,6 +21,7 @@ const ITEMS: Record<StudioView, Item> = {
   posts: { key: 'posts', href: '/studio/beitraege', icon: 'posts' },
   calendar: { key: 'calendar', href: '/studio/kalender', icon: 'calendar' },
   collections: { key: 'collections', href: '/studio/sammlungen', icon: 'collections' },
+  inbox: { key: 'inbox', href: '/studio/postfach', icon: 'inbox' },
   offers: { key: 'offers', href: '/studio/angebote', icon: 'shop' },
   settings: { key: 'settings', href: '/studio/einstellungen', icon: 'settings' },
 };
@@ -32,6 +34,7 @@ function menu({ features }: AreaData): { group?: 'contents'; items: Item[] }[] {
     ...(on('posts')
       ? [{ group: 'contents' as const, items: [ITEMS.posts, ITEMS.calendar, ITEMS.collections] }]
       : []),
+    ...(on('inbox') ? [{ items: [ITEMS.inbox] }] : []),
     ...(on('memberships', 'shop', 'tips') ? [{ items: [ITEMS.offers] }] : []),
     { items: [ITEMS.settings] },
   ];
@@ -53,6 +56,7 @@ export function Shell({
   const { data } = useArea();
   const { creator } = data;
   const [more, setMore] = useState(false);
+  const unread = useUnread(data.unread);
   const groups = menu(data);
   const every = groups.flatMap((g) => g.items);
   /** Selten gebraucht, darum auf dem Handy immer unter «Mehr». */
@@ -69,6 +73,11 @@ export function Shell({
     >
       {icon && <Icon name={item.icon} />}
       {t[item.key]}
+      {item.key === 'inbox' && unread && (
+        <i className="news">
+          <span className="vh">{t.unread}</span>
+        </i>
+      )}
     </Link>
   );
   return (

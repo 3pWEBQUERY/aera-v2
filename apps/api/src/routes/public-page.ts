@@ -11,6 +11,7 @@ import {
   paidOffersVisible,
   themeView,
 } from '../lib/creators';
+import { inboxSettings } from '../lib/inbox';
 import { pageInclude, pageView } from '../lib/page';
 import { page as listPage, pageArgs, pageQuery } from '../lib/pagination';
 import { postInclude, postViews, readable, type PostRow, type Viewer } from '../lib/posts';
@@ -78,7 +79,7 @@ export async function publicPageRoutes(app: App) {
     async (request) => {
       const { creator, viewer } = await open(request, request.params.handle, request.query);
       const creator_id = creator.id;
-      const [page, theme, images, on, paid, plan, follow, member] = await Promise.all([
+      const [page, theme, images, on, paid, plan, follow, member, { who_can_write }] = await Promise.all([
         db.pages.findUnique({
           where: { creator_id_kind: { creator_id, kind: request.query.page } },
           include: pageInclude,
@@ -92,6 +93,7 @@ export async function publicPageRoutes(app: App) {
           ? db.follows.findFirst({ where: { creator_id, user_id: viewer.userId, unfollowed_at: null } })
           : null,
         membership(creator, viewer),
+        inboxSettings(db, creator_id),
       ]);
       if (!page) throw notFound();
       // In der Vorschau sieht der Creator seine Angebote schon, bevor Stripe die Auszahlung bestätigt hat.
@@ -136,6 +138,7 @@ export async function publicPageRoutes(app: App) {
         })),
         status: creator.status,
         tips_enabled: offers && on.has('tips'),
+        messages_enabled: on.has('inbox') && who_can_write !== 'nobody',
         show_platform_badge: !(theme.hide_platform_badge && plan?.plan_code === 'pro'),
         system_messages: [],
       };

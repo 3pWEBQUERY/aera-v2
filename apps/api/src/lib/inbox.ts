@@ -1,0 +1,266 @@
+import { INBOX_FILTERS, DUE_SOON_HOURS, type InboxFilter, type WhoCanWrite } from '@aera/core/inbox';
+import { Prisma, type creators, type DbLike } from '@aera/db';
+import { z } from 'zod';
+import type { Env } from '../env';
+import type { Auth } from '../plugins/sessions';
+import { creatorImages, features } from './creators';
+import { notFound, Problem } from './problem';
+
+export type Side = 'fan' | 'creator';
+export const inboxFilter = z.enum(INBOX_FILTERS);
+
+/** Ohne Zeile gilt, was die Datenbank als Startwert setzt: Mitglieder dürfen schreiben. */
+export async function inboxSettings(db: DbLike, creator_id: string) {
+  const row = await db.inbox_settings.findUnique({
+    where: { creator_id },
+    include: { inbox_prices: { orderBy: { currency: 'asc' } } },
+  });
+  return {
+    who_can_write: (row?.who_can_write ?? 'members') as WhoCanWrite,
+    paid_messages_enabled: row?.paid_messages_enabled ?? false,
+    reply_deadline_days: row?.reply_deadline_days ?? 7,
+    prices: (row?.inbox_prices ?? []).map((p) => ({
+      amount_minor: Number(p.amount_minor),
+      currency: p.currency,
+    })),
+  };
+}
+
+/** Laufende Mitgliedschaften dieses Kontos. */
+const membershipOf = (user_id: string, now = new Date()) =>
+  ({
+    user_id,
+    resource_type: 'tier',
+    revoked_at: null,
+    starts_at: { lte: now },
+    OR: [{ ends_at: null }, { ends_at: { gt: now } }],
+  }) satisfies Prisma.entitlementsWhereInput;
+
+export const findConversation = (db: DbLike, creator_id: string, user_id: string) =>
+  db.conversations.findUnique({ where: { creator_id_user_id: { creator_id, user_id } } });
+
+/**
+ * Darf dieses Konto dem Creator kostenlos schreiben (D-1)? `needs` nennt, was dafür fehlt. Wer gesperrt ist, erfährt
+ * nur, dass es nicht geht. Geht die Seite offline, laufen bestehende Gespräche weiter.
+ */
+export async function writingRules(
+  db: DbLike,
+  creator: creators,
+  userId: string | null,
+): Promise<{ can_write_free: boolean; needs: 'follow' | 'membership' | null }> {
+  const no = { can_write_free: false, needs: null };
+  if (creator.status === 'suspended' || creator.owner_user_id === userId) return no;
+  const [on, { who_can_write }, conversation] = await Promise.all([
+    features(db, creator.id),
+    inboxSettings(db, creator.id),
+    userId ? findConversation(db, creator.id, userId) : null,
+  ]);
+  if (!on.has('inbox') || conversation?.blocked_at) return no;
+  if (creator.status !== 'published' && !conversation) return no;
+  if (who_can_write === 'nobody' || who_can_write === 'paid_only') return no;
+  if (who_can_write === 'everyone') return { can_write_free: true, needs: null };
+  const [member, follower] = userId
+    ? await Promise.all([
+        db.entitlements.count({ where: { creator_id: creator.id, ...membershipOf(userId) } }),
+        db.follows.count({ where: { creator_id: creator.id, user_id: userId, unfollowed_at: null } }),
+      ])
+    : [0, 0];
+  if (member || (follower && who_can_write === 'followers')) return { can_write_free: true, needs: null };
+  return { can_write_free: false, needs: who_can_write === 'followers' ? 'follow' : 'membership' };
+}
+
+/** Gespräch und die Seite, auf der dieses Konto darin steht. Für alle anderen gibt es das Gespräch nicht. */
+export async function openConversation(db: DbLike, auth: Auth, id: string) {
+  const conversation = await db.conversations.findUnique({ where: { id }, include: { creators: true } });
+  const side: Side | null =
+    conversation?.user_id === auth.userId
+      ? 'fan'
+      : conversation && conversation.creator_id === auth.creatorId
+        ? 'creator'
+        : null;
+  if (!conversation || !side) throw notFound();
+  return { conversation, creator: conversation.creators, side };
+}
+
+export const messageInclude = {
+  message_unlocks: true,
+  paid_messages_paid_messages_creator_id_message_idTomessages: { include: { orders: true } },
+} satisfies Prisma.messagesInclude;
+type MessageRow = Prisma.messagesGetPayload<{ include: typeof messageInclude }>;
+
+/** Nur zugestellte Nachrichten. Unbezahlte und von der Moderation gesperrte sieht niemand. */
+export const delivered = { status: 'sent', deleted_at: null } satisfies Prisma.messagesWhereInput;
+
+/** Schema `Message`. Anhänge folgen mit den bezahlten Anhängen (D-3). */
+export const messageView = (message: MessageRow) => {
+  const paid = message.paid_messages_paid_messages_creator_id_message_idTomessages;
+  return {
+    id: message.id,
+    conversation_id: message.conversation_id,
+    from_creator: message.from_creator,
+    body: message.body,
+    attachments: [],
+    unlock: null,
+    paid: paid && {
+      amount: { amount_minor: Number(paid.orders.total_minor), currency: paid.orders.currency },
+      status: paid.status,
+      reply_due_at: paid.reply_due_at,
+    },
+    created_at: message.created_at,
+  };
+};
+
+interface ConversationRow {
+  id: string;
+  creator_id: string;
+  user_id: string;
+  fan_name: string | null;
+  last_message_at: Date;
+  blocked: boolean;
+  unread: boolean;
+  last_message_id: string | null;
+  next_reply_due_at: Date | null;
+}
+
+const FILTERS: Record<InboxFilter, Prisma.Sql> = {
+  all: Prisma.sql`true`,
+  unread: Prisma.sql`c.unread`,
+  // Gesperrten antwortet niemand mehr.
+  unanswered: Prisma.sql`not c.last_from_me and not c.blocked`,
+  paid: Prisma.sql`exists (select 1 from paid_messages p join messages m on m.id = p.message_id where m.conversation_id = c.id)`,
+  due_soon: Prisma.sql`c.next_reply_due_at < now() + make_interval(hours => ${DUE_SOON_HOURS}::int)`,
+};
+
+/** Gespräche einer Seite, das neuste zuerst. */
+export function conversationRows(
+  db: DbLike,
+  auth: Auth,
+  side: Side,
+  options: { id?: string; filter?: InboxFilter; before?: readonly [string, string]; take: number },
+) {
+  const creator = side === 'creator';
+  const mine = creator
+    ? Prisma.sql`c.creator_id = ${auth.creatorId}::uuid`
+    : Prisma.sql`c.user_id = ${auth.userId}::uuid`;
+  const readAt = creator ? Prisma.sql`c.creator_read_at` : Prisma.sql`c.user_read_at`;
+  const { id, before } = options;
+  return db.$queryRaw<ConversationRow[]>`
+    select * from (
+      select c.id, c.creator_id, c.user_id, u.display_name as fan_name, c.last_message_at,
+        ${creator ? Prisma.sql`c.blocked_at is not null` : Prisma.sql`false`} as blocked,
+        exists (select 1 from messages m where m.conversation_id = c.id and m.from_creator = ${!creator}
+          and m.status = 'sent' and m.deleted_at is null
+          and m.created_at > coalesce(${readAt}, '-infinity')) as unread,
+        l.id as last_message_id, coalesce(l.from_creator = ${creator}, true) as last_from_me,
+        (select min(p.reply_due_at) from paid_messages p join messages m on m.id = p.message_id
+          where m.conversation_id = c.id and p.status = 'awaiting_reply') as next_reply_due_at
+      from conversations c join users u on u.id = c.user_id
+      left join lateral (
+        select m.id, m.from_creator from messages m
+        where m.conversation_id = c.id and m.status = 'sent' and m.deleted_at is null
+        order by m.created_at desc, m.id desc limit 1
+      ) l on true
+      where ${mine} and c.last_message_at is not null ${id ? Prisma.sql`and c.id = ${id}::uuid` : Prisma.empty}
+        ${before ? Prisma.sql`and (c.last_message_at, c.id) < (${before[0]}::timestamptz, ${before[1]}::uuid)` : Prisma.empty}
+    ) c
+    where ${FILTERS[options.filter ?? 'all']}
+    order by c.last_message_at desc, c.id desc
+    limit ${options.take}`;
+}
+
+/** Schema `Conversation` aus openapi.yaml. */
+export async function conversationViews(db: DbLike, env: Env, auth: Auth, rows: ConversationRow[]) {
+  const messages = await db.messages.findMany({
+    where: { id: { in: rows.map((r) => r.last_message_id).filter((id) => id !== null) } },
+    include: messageInclude,
+  });
+  const creators = await publicCreators(
+    db,
+    env,
+    rows.map((r) => r.creator_id),
+    auth.userId,
+  );
+  return rows.map((row) => {
+    const last = messages.find((m) => m.id === row.last_message_id);
+    return {
+      id: row.id,
+      creator: creators.get(row.creator_id)!,
+      fan_name: row.fan_name ?? '',
+      fan_user_id: row.user_id,
+      last_message: last ? messageView(last) : null,
+      unread: row.unread,
+      blocked: row.blocked,
+      has_open_paid_message: row.next_reply_due_at !== null,
+      next_reply_due_at: row.next_reply_due_at,
+    };
+  });
+}
+
+/** Schema `PublicCreator` für mehrere Creator, aus Sicht dieses Kontos. */
+async function publicCreators(db: DbLike, env: Env, ids: string[], user_id: string) {
+  const creator_id = { in: [...new Set(ids)] };
+  const [creators, follows, memberships] = await Promise.all([
+    db.creators.findMany({ where: { id: creator_id } }),
+    db.follows.findMany({ where: { creator_id, user_id, unfollowed_at: null } }),
+    db.entitlements.findMany({
+      where: { creator_id, ...membershipOf(user_id) },
+      orderBy: { created_at: 'desc' },
+    }),
+  ]);
+  const views = await Promise.all(
+    creators.map(async (creator) => ({
+      id: creator.id,
+      handle: creator.handle,
+      name: creator.name,
+      bio: creator.bio,
+      ...(await creatorImages(db, env, creator)),
+      following: follows.some((f) => f.creator_id === creator.id),
+      email_opt_in: follows.some((f) => f.creator_id === creator.id && f.email_opt_in_at !== null),
+      membership_tier_id: memberships.find((m) => m.creator_id === creator.id)?.resource_id ?? null,
+    })),
+  );
+  return new Map(views.map((view) => [view.id, view]));
+}
+
+/** Speichert eine Nachricht und rückt das Gespräch nach oben. Wer schreibt, hat gelesen, was dasteht. */
+export async function addMessage(
+  tx: DbLike,
+  {
+    conversation,
+    side,
+    userId,
+    body,
+    replyTo,
+  }: {
+    conversation: { id: string; creator_id: string };
+    side: Side;
+    userId: string;
+    body: string;
+    replyTo?: string;
+  },
+) {
+  const now = new Date();
+  const message = await tx.messages.create({
+    data: {
+      creator_id: conversation.creator_id,
+      conversation_id: conversation.id,
+      sender_user_id: userId,
+      from_creator: side === 'creator',
+      body,
+      reply_to_id: replyTo,
+      created_at: now,
+    },
+    include: messageInclude,
+  });
+  await tx.conversations.update({
+    where: { id: conversation.id },
+    data: {
+      last_message_at: now,
+      ...(side === 'creator' ? { creator_read_at: now } : { user_read_at: now }),
+    },
+  });
+  return message;
+}
+
+export const writingNotAllowed = () =>
+  new Problem(403, 'writing_not_allowed', 'Hier kann dieses Konto gerade nicht schreiben');

@@ -14,7 +14,9 @@
     "./time": "./src/time.ts",
     "./storage": "./src/storage.ts",
     "./testing": "./src/testing.ts",
-    "./uploads": "./src/uploads.ts"
+    "./uploads": "./src/uploads.ts",
+    "./inbox": "./src/inbox.ts",
+    "./realtime": "./src/realtime.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",

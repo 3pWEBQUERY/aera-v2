@@ -86,6 +86,15 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - Kennzahlen kommen aus der Datenbank. Bis Zahlungen möglich sind, stehen sie auf null.
 - Die API zählt je IP und Minute 1200 lesende und 300 ändernde Anfragen, weil eine Ansicht über zehn Adressen liest.
 
+## Postfach
+
+Creator lesen und schreiben unter `/studio/postfach`, Fans unter `/postfach`. Das Gespräch beginnt der Fan über «Nachricht» auf der Seite des Creators (`/nachricht/<name>`, auf der Hauptdomain, weil nur dort die Anmeldung gilt).
+
+- Wer schreiben darf, legt der Creator unter «Regeln» fest (`inbox_settings.who_can_write`). Ohne Eintrag gilt: Mitglieder. Die Regel gilt für jede Nachricht, nicht nur für die erste. Wer gesperrt ist, erfährt nur, dass der Creator keine Nachrichten annimmt.
+- Neue Nachrichten kommen über einen WebSocket auf `/v1/realtime`. Er meldet nur, in welchem Gespräch sich etwas getan hat; den Inhalt holt die Seite über die API. Redis verteilt die Meldungen, darum dürfen mehrere APIs laufen. Fällt die Verbindung aus, baut die Seite sie neu auf und lädt nach.
+- Ein Proxy vor der Webseite muss die Kopffelder `Upgrade` und `Connection` durchreichen. Ohne das erscheinen neue Nachrichten erst nach dem Wechsel zurück ins Fenster oder beim Neuladen.
+- Eine Nachricht hat höchstens 2000 Zeichen, je Creator gibt es höchstens 50 Vorlagen.
+
 ## Startseite
 
 - `/` stammt aus dem Vorgängerprojekt: Komponenten in `apps/web/components/home`, Texte in `messages/home-*.ts`, Bilder und Filme in `public/beispiele`.

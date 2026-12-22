@@ -1,5 +1,6 @@
 import { areaDe } from './area-de';
 import { homeDe } from './home-de';
+import { inboxDe } from './inbox-de';
 import { onboardingDe } from './onboarding-de';
 import { studioDe } from './studio-de';
 
@@ -7,6 +8,7 @@ export const de = {
   ...onboardingDe,
   ...areaDe,
   ...homeDe,
+  ...inboxDe,
   ...studioDe,
   signIn: {
     title: 'Schön, dass du da bist',
@@ -149,6 +151,9 @@ export const de = {
     payouts_unavailable:
       'Auszahlungen lassen sich im Moment noch nicht einrichten. Deine Seite kann trotzdem online gehen.',
     payout_minor_unavailable: 'Unter 18 geht das noch nicht. Deine Seite kann trotzdem online gehen.',
+    writing_not_allowed: 'Du kannst hier gerade nicht schreiben.',
+    conversation_blocked: 'Du hast diesen Fan gesperrt. Hebe die Sperre auf, um zu antworten.',
+    recipient_unavailable: 'Dieses Konto gibt es nicht mehr.',
     own_page: 'Das ist deine eigene Seite.',
     post_not_draft: 'Dieser Beitrag ist inzwischen erschienen. Lade die Seite neu.',
     post_not_scheduled: 'Dieser Beitrag ist inzwischen erschienen. Lade die Seite neu.',

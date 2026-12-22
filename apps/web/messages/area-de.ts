@@ -160,6 +160,7 @@ export const areaDe = {
         'Auf deiner Seite fehlt dieser Abschnitt, bis du sie einschaltest.',
         'Einschalten',
       ],
+      inboxOff: ['Das Postfach ist ausgeschaltet', 'Fans können dir nicht schreiben.', 'Einschalten'],
       events: [
         'Noch kein Termin',
         'Auftritt, Stream oder Treffen: Trag den nächsten ein.',

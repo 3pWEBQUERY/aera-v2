@@ -153,6 +153,7 @@ export const areaEn: typeof areaDe = {
         'This section is missing from your page until you turn them on.',
         'Turn on',
       ],
+      inboxOff: ['Your inbox is turned off', 'Fans can’t write to you.', 'Turn on'],
       events: ['No date yet', 'A show, stream or meetup: add the next one.', 'Add date'],
       faq: ['No question yet', 'For example: can I cancel at any time?', 'Add question'],
     },

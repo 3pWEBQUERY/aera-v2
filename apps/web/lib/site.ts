@@ -54,6 +54,7 @@ export function siteLinks(handle: string, older: string | null = null, filter: S
     post: (slug) => `${home}/beitrag/${slug}`,
     list: (chosen) => `${home}?${new URLSearchParams(chosen)}`,
     follow: `${webOrigin()}/folgen/${handle}`,
+    message: `${webOrigin()}/nachricht/${handle}`,
     signIn: (slug) => `${webOrigin()}/anmelden?weiter=${encodeURIComponent(`/c/${handle}/beitrag/${slug}`)}`,
     older: older && `${home}?${new URLSearchParams({ ...filter, cursor: older })}`,
   };

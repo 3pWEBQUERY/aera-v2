@@ -4,14 +4,17 @@ import Fastify from 'fastify';
 import type { Context } from './context';
 import { errorHandling } from './plugins/errors';
 import { protection } from './plugins/protection';
+import { realtime } from './plugins/realtime';
 import { sessions } from './plugins/sessions';
 import { zodValidation } from './plugins/validation';
 import { collectionRoutes } from './routes/collections';
+import { conversationRoutes } from './routes/conversations';
 import { creatorRoutes } from './routes/creator';
 import { emailLinkRoutes } from './routes/email-link';
 import { emailUnsubscribeRoutes } from './routes/email-unsubscribe';
 import { guardianRoutes } from './routes/guardian';
 import { healthRoutes } from './routes/health';
+import { inboxRoutes } from './routes/inbox';
 import { meRoutes } from './routes/me';
 import { mediaRoutes } from './routes/media';
 import { mfaRoutes } from './routes/mfa';
@@ -54,6 +57,7 @@ export async function buildApp(ctx: Context) {
   await app.register(errorHandling);
   await app.register(helmet, { contentSecurityPolicy: { directives: { defaultSrc: ["'none'"] } } });
   await app.register(cookie);
+  await app.register(realtime);
   await app.register(healthRoutes);
   await app.register(stripeWebhook);
   await app.register(stripeAccountWebhook);
@@ -83,6 +87,8 @@ export async function buildApp(ctx: Context) {
       payoutRoutes,
       studioRoutes,
       publicPageRoutes,
+      conversationRoutes,
+      inboxRoutes,
     ]) {
       await v1.register(routes, { prefix: '/v1' });
     }

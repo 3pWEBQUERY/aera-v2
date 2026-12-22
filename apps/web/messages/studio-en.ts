@@ -9,6 +9,8 @@ export const studioEn: typeof studioDe = {
     posts: 'Posts',
     calendar: 'Calendar',
     collections: 'Collections',
+    inbox: 'Inbox',
+    unread: 'unread messages',
     offers: 'Offers',
     settings: 'Settings',
     pageStatus: { draft: 'Draft', published: 'Public', suspended: 'Suspended' },

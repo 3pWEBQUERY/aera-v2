@@ -5695,6 +5695,41 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/conversations/{conversationId}:
+    get:
+      operationId: getConversation
+      tags:
+      - Postfach
+      summary: Ein Gespräch
+      x-requirements:
+      - D-1
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/conversations/{conversationId}/messages:
     get:
       operationId: listMessages
@@ -10405,6 +10440,9 @@ components:
           - published
         tips_enabled:
           type: boolean
+        messages_enabled:
+          type: boolean
+          description: Ob Fans hier überhaupt schreiben können. Wer genau, sagt getContactOptions.
         show_platform_badge:
           type: boolean
         system_messages:
@@ -10420,6 +10458,7 @@ components:
       - products
       - status
       - tips_enabled
+      - messages_enabled
       - show_platform_badge
       - system_messages
     PublicCreator:
@@ -12679,6 +12718,21 @@ components:
       properties:
         can_write_free:
           type: boolean
+        needs:
+          type:
+          - string
+          - 'null'
+          enum:
+          - follow
+          - membership
+          - null
+          description: Was fehlt, damit jemand kostenlos schreiben darf. Null, wenn nichts fehlt oder nichts hilft.
+        conversation_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Schon bestehendes Gespräch mit diesem Creator.
         paid_messages_enabled:
           type: boolean
         prices:
@@ -12690,6 +12744,8 @@ components:
       additionalProperties: false
       required:
       - can_write_free
+      - needs
+      - conversation_id
       - paid_messages_enabled
       - prices
       - reply_deadline_days
@@ -12703,6 +12759,7 @@ components:
           $ref: '#/components/schemas/PublicCreator'
         fan_name:
           type: string
+          description: Leer, wenn der Fan keinen Namen angegeben hat.
         fan_user_id:
           type: string
           format: uuid
@@ -12712,6 +12769,9 @@ components:
           - type: 'null'
         unread:
           type: boolean
+        blocked:
+          type: boolean
+          description: Vom Creator gesperrt. Für den Fan immer false.
         has_open_paid_message:
           type: boolean
         next_reply_due_at:
@@ -12727,6 +12787,7 @@ components:
       - fan_user_id
       - last_message
       - unread
+      - blocked
       - has_open_paid_message
       - next_reply_due_at
     Message:
@@ -12834,6 +12895,7 @@ components:
       properties:
         body:
           type: string
+          maxLength: 2000
         media_ids:
           type: array
           items:
@@ -12854,6 +12916,7 @@ components:
           format: uuid
         body:
           type: string
+          maxLength: 2000
       additionalProperties: false
       required:
       - creator_id
@@ -12894,6 +12957,7 @@ components:
           type: string
         body:
           type: string
+          maxLength: 2000
         position:
           type: integer
       additionalProperties: false

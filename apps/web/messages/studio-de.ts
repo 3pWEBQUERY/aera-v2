@@ -8,6 +8,8 @@ export const studioDe = {
     posts: 'Beiträge',
     calendar: 'Kalender',
     collections: 'Sammlungen',
+    inbox: 'Postfach',
+    unread: 'ungelesene Nachrichten',
     offers: 'Angebote',
     settings: 'Einstellungen',
     pageStatus: { draft: 'Entwurf', published: 'Öffentlich', suspended: 'Gesperrt' },

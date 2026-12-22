@@ -1,0 +1,14 @@
+/** Regeln des Postfachs, die API und Web gemeinsam nutzen (D-1, D-4). */
+
+export const MESSAGE_MAX = 2000;
+export const MESSAGE_TEMPLATES_MAX = 50;
+export const MESSAGE_TEMPLATE_TITLE_MAX = 60;
+
+export const WHO_CAN_WRITE = ['everyone', 'followers', 'members', 'paid_only', 'nobody'] as const;
+export type WhoCanWrite = (typeof WHO_CAN_WRITE)[number];
+
+export const INBOX_FILTERS = ['all', 'unread', 'unanswered', 'paid', 'due_soon'] as const;
+export type InboxFilter = (typeof INBOX_FILTERS)[number];
+
+/** Ab so vielen Stunden vor Ablauf der Antwortfrist zählt eine bezahlte Nachricht als dringend. */
+export const DUE_SOON_HOURS = 48;

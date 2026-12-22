@@ -21,6 +21,7 @@ export interface SiteLinks {
   /** Was die Suche an der Adresse stehen lassen muss. */
   keep?: Record<string, string>;
   follow: string | null;
+  message: string | null;
   /** Anmelden und danach zurück zum Beitrag. */
   signIn: (slug: string) => string | null;
   older: string | null;
@@ -267,6 +268,16 @@ export function Site({
             {creator.bio && <p className="cp-bio">{creator.bio}</p>}
             <div className="cp-act">
               <Follow page={page} {...shared} />
+              {page.messages_enabled &&
+                (links.message ? (
+                  <a className="bbtn line" href={links.message}>
+                    {t.page.message}
+                  </a>
+                ) : (
+                  <button type="button" className="bbtn line">
+                    {t.page.message}
+                  </button>
+                ))}
             </div>
           </div>
         </div>

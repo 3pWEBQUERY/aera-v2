@@ -1,6 +1,7 @@
 import type { Messages } from '.';
 import { areaEn } from './area-en';
 import { homeEn } from './home-en';
+import { inboxEn } from './inbox-en';
 import { onboardingEn } from './onboarding-en';
 import { studioEn } from './studio-en';
 
@@ -8,6 +9,7 @@ export const en: Messages = {
   ...onboardingEn,
   ...areaEn,
   ...homeEn,
+  ...inboxEn,
   ...studioEn,
   signIn: {
     title: 'Good to see you',
@@ -147,6 +149,9 @@ export const en: Messages = {
     creator_suspended: 'Your page is suspended. Write to us if you’d like to sort this out.',
     payouts_unavailable: 'Payouts can’t be set up at the moment. Your page can still go live.',
     payout_minor_unavailable: 'This isn’t available under 18 yet. Your page can still go live.',
+    writing_not_allowed: 'You can’t write here right now.',
+    conversation_blocked: 'You blocked this fan. Unblock them to reply.',
+    recipient_unavailable: 'This account no longer exists.',
     own_page: 'This is your own page.',
     post_not_draft: 'This post has already been published. Reload the page.',
     post_not_scheduled: 'This post has already been published. Reload the page.',
