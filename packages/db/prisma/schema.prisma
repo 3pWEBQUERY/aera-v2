@@ -922,22 +922,23 @@ model mfa_factors {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model moderation_actions {
-  id                       String               @id @default(dbgenerated("uuid_v7()")) @db.Uuid
-  report_id                String?              @db.Uuid
-  creator_id               String?              @db.Uuid
+  id                       String              @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  report_id                String?             @db.Uuid
+  creator_id               String?             @db.Uuid
   target_type              String
-  target_id                String               @db.Uuid
+  target_id                String              @db.Uuid
   action                   String
   reason                   String
-  notified_at              DateTime?            @db.Timestamptz(6)
-  lifts_action_id          String?              @db.Uuid
-  created_by               String               @db.Uuid
-  created_at               DateTime             @default(now()) @db.Timestamptz(6)
-  users                    users                @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  creators                 creators?            @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  moderation_actions       moderation_actions?  @relation("moderation_actionsTomoderation_actions", fields: [lifts_action_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  other_moderation_actions moderation_actions[] @relation("moderation_actionsTomoderation_actions")
-  reports                  reports?             @relation(fields: [report_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  notified_at              DateTime?           @db.Timestamptz(6)
+  lifts_action_id          String?             @unique(map: "moderation_actions_lifts_action_id_idx") @db.Uuid
+  created_by               String              @db.Uuid
+  created_at               DateTime            @default(now()) @db.Timestamptz(6)
+  previous_status          String?
+  users                    users               @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  creators                 creators?           @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  moderation_actions       moderation_actions? @relation("moderation_actionsTomoderation_actions", fields: [lifts_action_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  other_moderation_actions moderation_actions? @relation("moderation_actionsTomoderation_actions")
+  reports                  reports?            @relation(fields: [report_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([target_type, target_id])
 }

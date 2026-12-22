@@ -4,6 +4,8 @@ import fp from 'fastify-plugin';
 import { mfaRequired, Problem, unauthorized } from '../lib/problem';
 import { csrfToken, safeEqual } from '../lib/secrets';
 
+export type Role = 'moderator' | 'admin';
+
 export interface Auth {
   sessionId: string;
   userId: string;
@@ -24,6 +26,8 @@ declare module 'fastify' {
      * `second_factor`: verlangt ihn immer (x-second-factor in openapi.yaml).
      */
     access?: 'user' | 'partial' | 'second_factor';
+    /** Rolle auf der Plattform. Verlangt immer den zweiten Faktor; ein Admin darf alles, was die Moderation darf. */
+    role?: Role;
   }
 }
 
@@ -44,6 +48,11 @@ export const requireAuth = (request: FastifyRequest): Auth => {
   if (!request.auth) throw unauthorized();
   return request.auth;
 };
+
+export const hasRole = ({ roles }: Auth, role: Role) => roles.includes('admin') || roles.includes(role);
+
+/** Moderation oder Admin, mit zweitem Faktor. */
+export const isStaff = (auth: Auth | null) => auth !== null && auth.mfaVerified && hasRole(auth, 'moderator');
 
 export function requireCreator(request: FastifyRequest): Auth & { creatorId: string } {
   const auth = requireAuth(request);
@@ -96,7 +105,7 @@ export const sessions = fp(async (app) => {
       }
     }
 
-    const { access, crossSite } = request.routeOptions.config;
+    const { access, crossSite, role } = request.routeOptions.config;
     const { auth } = request;
     if (auth && !crossSite && !['GET', 'HEAD', 'OPTIONS'].includes(request.method)) {
       const sent = request.headers['x-csrf-token'];
@@ -104,8 +113,12 @@ export const sessions = fp(async (app) => {
         throw new Problem(403, 'csrf_token_invalid', 'Sicherheitsmerkmal fehlt oder ist abgelaufen');
       }
     }
-    if (!access) return;
+    if (!access && !role) return;
     if (!auth) throw unauthorized();
+    if (role) {
+      if (!hasRole(auth, role)) throw new Problem(403, 'role_required', 'Dafür fehlt dir die Berechtigung');
+      if (!auth.mfaVerified) throw mfaRequired();
+    }
     if (access === 'second_factor' && !auth.mfaVerified) throw mfaRequired();
     if (access === 'user' && needsSecondFactor(auth)) throw mfaRequired();
   });

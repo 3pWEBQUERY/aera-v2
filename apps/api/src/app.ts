@@ -6,6 +6,7 @@ import { errorHandling } from './plugins/errors';
 import { protection } from './plugins/protection';
 import { sessions } from './plugins/sessions';
 import { zodValidation } from './plugins/validation';
+import { adminRoutes } from './routes/admin';
 import { collectionRoutes } from './routes/collections';
 import { creatorRoutes } from './routes/creator';
 import { emailLinkRoutes } from './routes/email-link';
@@ -23,6 +24,7 @@ import { pricingTemplateRoutes } from './routes/pricing-templates';
 import { privacyRoutes } from './routes/privacy';
 import { productRoutes } from './routes/products';
 import { publicPageRoutes } from './routes/public-page';
+import { reportRoutes } from './routes/reports';
 import { stripeWebhook } from './routes/stripe-webhook';
 import { studioRoutes } from './routes/studio';
 import { tierRoutes } from './routes/tiers';
@@ -81,6 +83,8 @@ export async function buildApp(ctx: Context) {
       payoutRoutes,
       studioRoutes,
       publicPageRoutes,
+      reportRoutes,
+      adminRoutes,
     ]) {
       await v1.register(routes, { prefix: '/v1' });
     }

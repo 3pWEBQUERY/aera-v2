@@ -14,7 +14,8 @@
     "./time": "./src/time.ts",
     "./storage": "./src/storage.ts",
     "./testing": "./src/testing.ts",
-    "./uploads": "./src/uploads.ts"
+    "./uploads": "./src/uploads.ts",
+    "./moderation": "./src/moderation.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",

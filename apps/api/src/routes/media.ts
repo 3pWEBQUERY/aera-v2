@@ -6,7 +6,7 @@ import { mediaView } from '../lib/media';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { rateLimit } from '../lib/rate-limit';
 import { previewSettings } from '../lib/sales';
-import { requireCreator } from '../plugins/sessions';
+import { isStaff, requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
 const UPLOAD_SECONDS = 10 * 60;
@@ -122,7 +122,8 @@ export async function mediaRoutes(app: App) {
         },
       });
       if (!media?.storage_key) throw notFound();
-      if (media.creator_id === null || !isOwner(request.auth, media.creator_id)) {
+      const own = media.creator_id !== null && isOwner(request.auth, media.creator_id);
+      if (!own && !isStaff(request.auth)) {
         const [use] = await db.$queryRaw<{ readable: boolean }[]>`
           select coalesce(bool_or((not m.is_locked and p.locked_visibility = 'blurred')
             or can_access(${request.auth?.userId ?? null}::uuid, 'post', p.id)), false) as readable
@@ -185,7 +186,9 @@ export async function mediaRoutes(app: App) {
           ) used
           where readable or locked_visibility = 'blurred'
           order by readable desc limit 1`;
-        const own = media.creator_id !== null && isOwner(request.auth, media.creator_id);
+        // Die Moderation sieht gemeldete Inhalte ganz (A-3).
+        const own =
+          (media.creator_id !== null && isOwner(request.auth, media.creator_id)) || isStaff(request.auth);
         if (!own && !(variant === 'blur' ? post : post?.readable)) throw notFound();
         if (variant === 'blur') kind = `blur_${(own && request.query.blur) || (post?.blur ?? 'medium')}`;
       }
