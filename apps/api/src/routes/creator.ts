@@ -1,0 +1,254 @@
+import { isAvailable, FEATURES, NAME_MAX } from '@aera/core/onboarding';
+import { BIO_MAX, creatorUrl, HOME_SECTIONS, sectionContent, type SectionKind } from '@aera/core/page';
+import type { creators, DbLike, Prisma } from '@aera/db';
+import { z } from 'zod';
+import { creatorImages, editing, requireOwnImage, themeView } from '../lib/creators';
+import { enableFeature, pageInclude, pageView, touchPage } from '../lib/page';
+import { invalidField, notFound, Problem } from '../lib/problem';
+import { publishState } from '../lib/publish';
+import { requireCreator } from '../plugins/sessions';
+import { parseBody, type App } from '../plugins/validation';
+
+/** Adresse, Währung und Vorgaben für Beiträge folgen mit den Einstellungen im Studio. */
+const profileBody = z
+  .strictObject({
+    name: z.string().trim().min(1).max(NAME_MAX),
+    bio: z
+      .string()
+      .trim()
+      .max(BIO_MAX)
+      .nullable()
+      .transform((v) => v || null),
+    avatar_media_id: z.uuid().nullable(),
+    cover_media_id: z.uuid().nullable(),
+    locale: z.enum(['de', 'en']),
+  })
+  .partial();
+const themeBody = z
+  .strictObject({
+    accent_color: z
+      .string()
+      .toLowerCase()
+      .regex(/^#[0-9a-f]{6}$/),
+  })
+  .partial();
+const featureKey = z.enum(FEATURES);
+const kindParams = z.object({ kind: z.enum(['home', 'links']) });
+const seoText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullable()
+    .transform((v) => v || null);
+const pageBody = z
+  .strictObject({
+    seo_title: seoText(70),
+    seo_description: seoText(200),
+    og_image_media_id: z.uuid().nullable(),
+    sections: z
+      .array(
+        z.strictObject({
+          id: z.uuid().optional(),
+          kind: z.enum(HOME_SECTIONS),
+          is_visible: z.boolean(),
+          content: z.record(z.string(), z.unknown()),
+        }),
+      )
+      .max(HOME_SECTIONS.length),
+    updated_at: z.iso.datetime(),
+  })
+  .partial();
+
+async function creatorView(app: App, db: DbLike, creator: creators) {
+  const images = await creatorImages(db, app.ctx.env, creator);
+  const plan = await db.creator_plans.findFirst({ where: { creator_id: creator.id, ended_at: null } });
+  return {
+    id: creator.id,
+    handle: creator.handle,
+    name: creator.name,
+    bio: creator.bio,
+    creator_types: creator.creator_types,
+    ...images,
+    default_currency: creator.default_currency,
+    locale: creator.locale,
+    status: creator.status,
+    url: creatorUrl(app.ctx.env.WEB_ORIGIN, creator.handle),
+    plan: plan?.plan_code ?? 'standard',
+    post_defaults: creator.post_defaults,
+    preview_defaults: creator.preview_defaults,
+    published_at: creator.published_at,
+  };
+}
+
+/** Der Kopf steht immer zuoberst, jeder Abschnitt kommt höchstens einmal vor. */
+function checkedSections(sections: { kind: SectionKind; content: unknown }[]) {
+  const kinds = sections.map((s) => s.kind);
+  if (kinds[0] !== 'header' || new Set(kinds).size !== kinds.length) {
+    throw invalidField('sections', 'invalid_order', 'Der Kopf steht zuoberst, jeder Abschnitt einmal');
+  }
+  return sections.map(({ kind, content }) => parseBody(sectionContent[kind], content));
+}
+
+export async function creatorRoutes(app: App) {
+  const { db, env } = app.ctx;
+  const own = (creatorId: string) => db.creators.findUniqueOrThrow({ where: { id: creatorId } });
+
+  app.get('/creators/me', { config: { access: 'user' } }, async (request) =>
+    creatorView(app, db, await own(requireCreator(request).creatorId)),
+  );
+
+  app.patch('/creators/me', { config: { access: 'user' }, schema: { body: profileBody } }, (request) =>
+    editing(request, async (tx, { id }) => {
+      for (const field of ['avatar_media_id', 'cover_media_id'] as const) {
+        const image = request.body[field];
+        if (image) await requireOwnImage(tx, id, field, image);
+      }
+      return creatorView(app, tx, await tx.creators.update({ where: { id }, data: request.body }));
+    }),
+  );
+
+  app.get(
+    '/creators/me/publish-state',
+    { config: { access: 'user' } },
+    async (request) => (await publishState(db, await own(requireCreator(request).creatorId))).view,
+  );
+
+  app.post('/creators/me/publish', { config: { access: 'second_factor' } }, (request) =>
+    editing(request, async (tx, creator) => {
+      if (creator.status === 'suspended') {
+        throw new Problem(403, 'creator_suspended', 'Diese Seite ist gesperrt');
+      }
+      if (creator.status === 'draft') {
+        const { missing } = await publishState(tx, creator);
+        if (missing.length) {
+          throw new Problem(
+            409,
+            'publish_incomplete',
+            'Vor dem Veröffentlichen fehlt noch etwas',
+            missing.map((field) => ({ field, code: 'missing', message: 'Noch offen' })),
+          );
+        }
+      }
+      const data = { status: 'published', published_at: creator.published_at ?? new Date() };
+      const saved = await tx.creators.update({ where: { id: creator.id }, data });
+      return (await publishState(tx, saved)).view;
+    }),
+  );
+
+  app.post('/creators/me/unpublish', { config: { access: 'user' } }, (request) =>
+    editing(request, async (tx, creator) => {
+      if (creator.status === 'suspended') {
+        throw new Problem(403, 'creator_suspended', 'Diese Seite ist gesperrt');
+      }
+      const saved = await tx.creators.update({ where: { id: creator.id }, data: { status: 'draft' } });
+      return (await publishState(tx, saved)).view;
+    }),
+  );
+
+  app.get('/creators/me/features', { config: { access: 'user' } }, async (request) => {
+    const rows = await db.creator_features.findMany({
+      where: { creator_id: requireCreator(request).creatorId },
+    });
+    return {
+      items: FEATURES.map((key) => ({
+        key,
+        enabled: rows.some((r) => r.feature === key && r.enabled),
+        available: isAvailable(key),
+      })),
+      next_cursor: null,
+    };
+  });
+
+  app.patch(
+    '/creators/me/features/:feature',
+    {
+      config: { access: 'user' },
+      schema: {
+        params: z.object({ feature: featureKey }),
+        body: z.strictObject({ enabled: z.boolean() }),
+      },
+    },
+    (request) =>
+      editing(request, async (tx, { id: creator_id }) => {
+        const { feature } = request.params;
+        const { enabled } = request.body;
+        if (!isAvailable(feature)) throw invalidField('enabled', 'unavailable', 'Kommt später');
+        if (enabled) await enableFeature(tx, creator_id, feature);
+        else {
+          // Ausschalten verbirgt den Bereich nur; Inhalte und Einstellungen bleiben (SN-3).
+          await tx.creator_features.upsert({
+            where: { creator_id_feature: { creator_id, feature } },
+            create: { creator_id, feature, enabled },
+            update: { enabled },
+          });
+        }
+        return { key: feature, enabled, available: true };
+      }),
+  );
+
+  app.get('/creators/me/theme', { config: { access: 'user' } }, async (request) => {
+    const theme = await db.themes.findUnique({ where: { creator_id: requireCreator(request).creatorId } });
+    if (!theme) throw notFound();
+    return themeView(theme);
+  });
+
+  app.patch('/creators/me/theme', { config: { access: 'user' }, schema: { body: themeBody } }, (request) =>
+    editing(request, async (tx, { id: creator_id }) =>
+      themeView(await tx.themes.update({ where: { creator_id }, data: request.body })),
+    ),
+  );
+
+  app.get('/pages/:kind', { config: { access: 'user' }, schema: { params: kindParams } }, async (request) => {
+    const { creatorId: creator_id } = requireCreator(request);
+    const page = await db.pages.findUnique({
+      where: { creator_id_kind: { creator_id, kind: request.params.kind } },
+      include: pageInclude,
+    });
+    if (!page) throw notFound();
+    return pageView(env, page);
+  });
+
+  app.patch(
+    '/pages/:kind',
+    { config: { access: 'user' }, schema: { params: kindParams, body: pageBody } },
+    (request) =>
+      editing(request, async (tx, { id: creator_id }) => {
+        const { sections, updated_at, ...data } = request.body;
+        const page = await tx.pages.findUnique({
+          where: { creator_id_kind: { creator_id, kind: request.params.kind } },
+          include: pageInclude,
+        });
+        if (!page) throw notFound();
+        if (updated_at && new Date(updated_at).getTime() !== page.updated_at.getTime()) {
+          throw new Problem(409, 'page_changed', 'Die Seite wurde inzwischen an anderer Stelle geändert');
+        }
+        if (data.og_image_media_id) {
+          await requireOwnImage(tx, creator_id, 'og_image_media_id', data.og_image_media_id);
+        }
+        await tx.pages.update({ where: { id: page.id }, data });
+        if (sections) {
+          const contents = checkedSections(sections);
+          const known = new Map(page.page_sections.map((s) => [s.id, s.kind]));
+          await tx.page_sections.deleteMany({ where: { page_id: page.id } });
+          await tx.page_sections.createMany({
+            data: sections.map(({ id, kind, is_visible }, position) => ({
+              // Nur eigene Kennungen bleiben bestehen.
+              ...(id && known.get(id) === kind && { id }),
+              creator_id,
+              page_id: page.id,
+              kind,
+              position,
+              is_visible,
+              content: contents[position] as Prisma.InputJsonObject,
+            })),
+          });
+          await touchPage(tx, page.id);
+        }
+        return pageView(
+          env,
+          await tx.pages.findUniqueOrThrow({ where: { id: page.id }, include: pageInclude }),
+        );
+      }),
+  );
+}

@@ -7,6 +7,12 @@ const VARIANTS = [
   { kind: 'thumbnail', size: 256 },
   { kind: 'display', size: 1600 },
 ] as const;
+/** Fassungen für Gesperrtes. Sie sind so klein, dass sich das Bild daraus nicht wiederherstellen lässt (M-3). */
+const BLURRED = [
+  { kind: 'blur_light', size: 32 },
+  { kind: 'blur_medium', size: 16 },
+  { kind: 'blur_strong', size: 8 },
+] as const;
 const MAX_PIXELS = 60_000_000;
 const FORMATS = ['jpeg', 'png', 'webp'];
 
@@ -34,6 +40,15 @@ export async function processImage({ db, storage }: { db: Db; storage: Storage }
         .toBuffer({ resolveWithObject: true });
       files.push({ kind, key: `images/${id}/${kind}.webp`, body, width: info.width, height: info.height });
     }
+    for (const { kind, size } of media.purpose === 'content' ? BLURRED : []) {
+      const { data: body, info } = await sharp(original, { limitInputPixels: MAX_PIXELS })
+        .rotate()
+        .resize(size, size, { fit: 'inside' })
+        .blur(1)
+        .webp({ quality: 60 })
+        .toBuffer({ resolveWithObject: true });
+      files.push({ kind, key: `images/${id}/${kind}.webp`, body, width: info.width, height: info.height });
+    }
   } catch {
     // Kein lesbares Bild: Ein neuer Versuch ändert daran nichts.
     await db.media_assets.update({ where: { id }, data: { status: 'failed' } });
@@ -41,7 +56,7 @@ export async function processImage({ db, storage }: { db: Db; storage: Storage }
   }
 
   for (const file of files) await storage.put(file.key, file.body, 'image/webp');
-  const display = files.at(-1)!;
+  const display = files.find((f) => f.kind === 'display')!;
   await db.$transaction([
     db.media_variants.deleteMany({ where: { media_id: id } }),
     db.media_variants.createMany({

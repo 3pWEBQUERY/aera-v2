@@ -30,7 +30,7 @@ afterAll(async () => {
 
 describe('Bilder', () => {
   const { files, storage } = createMemoryStorage();
-  async function upload(body: Buffer) {
+  async function upload(body: Buffer, purpose = 'public_image') {
     const storage_key = `uploads/${randomUUID()}`;
     files.set(storage_key, body);
     const media = await db.media_assets.create({
@@ -38,7 +38,7 @@ describe('Bilder', () => {
         creator_id: creatorId,
         uploaded_by: userId,
         kind: 'image',
-        purpose: 'public_image',
+        purpose,
         status: 'processing',
         storage_key,
         file_name: 'a.jpg',
@@ -66,6 +66,20 @@ describe('Bilder', () => {
     expect((await sharp(files.get(`images/${id}/thumbnail.webp`)!).metadata()).height).toBe(256);
     expect(files.has(storage_key)).toBe(false);
     expect(await processImage({ db, storage }, { id })).toBe('obsolete');
+  });
+
+  it('legt zu Bildern in Beiträgen unkenntliche Fassungen an', async () => {
+    const photo = await sharp({ create: { width: 800, height: 400, channels: 3, background: '#3057ee' } })
+      .png()
+      .toBuffer();
+    const { id } = await upload(photo, 'content');
+    expect(await processImage({ db, storage }, { id })).toBe('ready');
+    expect(await read(id)).toMatchObject({ width: 800, height: 400 });
+    const width = async (kind: string) =>
+      (await sharp(files.get(`images/${id}/${kind}.webp`)!).metadata()).width;
+    expect([await width('blur_light'), await width('blur_medium'), await width('blur_strong')]).toEqual([
+      32, 16, 8,
+    ]);
   });
 
   it('lehnt Dateien ab, die nur vorgeben, ein Bild zu sein', async () => {

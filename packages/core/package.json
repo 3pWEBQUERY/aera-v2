@@ -9,6 +9,7 @@
     "./queues": "./src/queues.ts",
     "./env": "./src/env.ts",
     "./onboarding": "./src/onboarding.ts",
+    "./page": "./src/page.ts",
     "./storage": "./src/storage.ts",
     "./testing": "./src/testing.ts"
   },

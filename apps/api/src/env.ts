@@ -31,6 +31,8 @@ const schema = z
       .regex(/^(sk|rk)_test_/, 'muss ein Schlüssel aus dem Testmodus sein')
       .optional(),
     STRIPE_WEBHOOK_SECRET: z.string().optional(),
+    /** Eigener Endpunkt für Meldungen zu Auszahlungskonten; ohne ihn bleibt die Auszahlung ausgeschaltet. */
+    STRIPE_ACCOUNT_WEBHOOK_SECRET: z.string().optional(),
   })
   .refine((env) => !env.STRIPE_SECRET_KEY === !env.STRIPE_WEBHOOK_SECRET, {
     path: ['STRIPE_WEBHOOK_SECRET'],

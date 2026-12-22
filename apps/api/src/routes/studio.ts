@@ -1,0 +1,80 @@
+import { paidOffersVisible } from '../lib/creators';
+import { publishState } from '../lib/publish';
+import { requestLocale } from '../lib/users';
+import { requireCreator } from '../plugins/sessions';
+import type { App } from '../plugins/validation';
+
+const TASKS = {
+  de: {
+    payout: 'Auszahlung einrichten, damit bezahlte Angebote erscheinen',
+    requirements: 'Stripe braucht noch Angaben für die Auszahlung',
+    tiers: 'Stufen fertigstellen, damit Fans sie sehen',
+  },
+  en: {
+    payout: 'Set up payouts so your paid offers appear',
+    requirements: 'Stripe needs more details for your payouts',
+    tiers: 'Finish your tiers so fans can see them',
+  },
+};
+
+/** Übersicht nach dem Veröffentlichen (MB-9). Umsatz ist der bezahlte Betrag vor Gebühren. */
+export async function studioRoutes(app: App) {
+  const { db } = app.ctx;
+
+  app.get('/studio/home', { config: { access: 'user' } }, async (request) => {
+    const { creatorId, userId } = requireCreator(request);
+    const [creator, user] = await Promise.all([
+      db.creators.findUniqueOrThrow({ where: { id: creatorId } }),
+      db.users.findUniqueOrThrow({ where: { id: userId }, select: { time_zone: true } }),
+    ]);
+    const zone = user.time_zone;
+    const [revenue, [counts], account, paid, { view }, offers] = await Promise.all([
+      db.$queryRaw<{ currency: 'CHF' | 'EUR' | 'USD'; today: bigint; month: bigint }[]>`
+        select currency::text as currency, sum(gross_minor)::bigint as month,
+          coalesce(sum(gross_minor) filter (where paid_at >= date_trunc('day', now(), ${zone})), 0)::bigint as today
+        from payments
+        where creator_id = ${creatorId}::uuid and status in ('succeeded', 'partially_refunded')
+          and paid_at >= date_trunc('month', now(), ${zone})
+        group by currency order by currency`,
+      db.$queryRaw<{ members: number; followers: number }[]>`
+        select
+          (select count(distinct user_id)::int from subscriptions where creator_id = ${creatorId}::uuid
+            and status <> 'incomplete' and created_at >= date_trunc('month', now(), ${zone})) as members,
+          (select count(*)::int from follows where creator_id = ${creatorId}::uuid
+            and unfollowed_at is null and created_at >= date_trunc('month', now(), ${zone})) as followers`,
+      db.payout_accounts.findUnique({ where: { creator_id: creatorId } }),
+      paidOffersVisible(db, creatorId),
+      publishState(db, creator),
+      db.tiers.count({ where: { creator_id: creatorId, status: 'published' } }),
+    ]);
+    const amounts = (key: 'today' | 'month') => {
+      const list = revenue.map((r) => ({ amount_minor: Number(r[key]), currency: r.currency }));
+      return list.length ? list : [{ amount_minor: 0, currency: creator.default_currency }];
+    };
+    const texts = TASKS[requestLocale(request)];
+    const task = (kind: string, title: string, target_path: string) => ({
+      kind,
+      title,
+      due_at: null,
+      target_path,
+    });
+    const tasks = [];
+    const missing = (account?.requirements_due ?? []) as string[];
+    if (missing.length) {
+      tasks.push(task('payout_requirements', texts.requirements, '/seite?aufgabe=payout_account'));
+    } else if (!account && !paid && offers) {
+      tasks.push(task('payout_requirements', texts.payout, '/seite?aufgabe=payout_account'));
+    }
+    if (view.checklist.some((i) => i.key === 'tiers_ready' && i.required && !i.done)) {
+      tasks.push(task('checklist', texts.tiers, '/seite?aufgabe=tiers_ready'));
+    }
+    return {
+      revenue_today: amounts('today'),
+      revenue_month: amounts('month'),
+      new_members_month: counts!.members,
+      new_followers_month: counts!.followers,
+      tasks,
+      system_messages: [],
+    };
+  });
+}

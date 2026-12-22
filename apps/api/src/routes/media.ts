@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { IMAGE_MAX_BYTES, IMAGE_TYPES } from '@aera/core/onboarding';
-import type { media_assets } from '@aera/db';
 import { z } from 'zod';
+import { isOwner } from '../lib/creators';
+import { mediaView } from '../lib/media';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { rateLimit } from '../lib/rate-limit';
 import { requireCreator } from '../plugins/sessions';
@@ -20,25 +21,7 @@ const uploadBody = z.strictObject({
 });
 const mediaParams = z.object({ mediaId: z.uuid() });
 
-/** Schema `Media` aus openapi.yaml. */
-const mediaView = (media: media_assets) => ({
-  id: media.id,
-  kind: media.kind,
-  status: media.status,
-  file_name: media.file_name,
-  mime_type: media.mime_type,
-  size_bytes: Number(media.size_bytes),
-  width: media.width,
-  height: media.height,
-  duration_ms: media.duration_ms === null ? null : Number(media.duration_ms),
-  alt_text: media.alt_text,
-  chapters: media.chapters,
-  captions: [],
-  preview_seconds: media.preview_seconds,
-  created_at: media.created_at,
-});
-
-/** Vorerst nur öffentliche Bilder der eigenen Seite. Inhalte, Produkte und Video folgen mit ihren Bereichen. */
+/** Vorerst nur Bilder: öffentliche der Seite und solche in Beiträgen. Dateien, Audio und Video folgen mit dem Studio. */
 export async function mediaRoutes(app: App) {
   const { db, redis, storage, processMedia } = app.ctx;
 
@@ -51,7 +34,8 @@ export async function mediaRoutes(app: App) {
   app.post('/media', { config: { access: 'user' }, schema: { body: uploadBody } }, async (request, reply) => {
     const auth = requireCreator(request);
     const { kind, purpose, file_name, mime_type, size_bytes, checksum_sha256 } = request.body;
-    if (purpose !== 'public_image') throw invalidField('purpose', 'unsupported', 'Noch nicht verfügbar');
+    if (purpose !== 'public_image' && purpose !== 'content')
+      throw invalidField('purpose', 'unsupported', 'Noch nicht verfügbar');
     if (kind !== 'image' || !IMAGE_TYPES.includes(mime_type)) {
       throw invalidField('mime_type', 'unsupported', 'Erlaubt sind JPG, PNG und WebP');
     }
@@ -111,22 +95,47 @@ export async function mediaRoutes(app: App) {
     async (request) => mediaView(await findOwn(request.params.mediaId, requireCreator(request).creatorId)),
   );
 
+  /**
+   * Bilder der Seite sieht jeder. Bei Bildern in Beiträgen entscheidet dieselbe Zugriffsprüfung wie beim Text; wer
+   * keinen Zugang hat, erhält nur die unkenntliche Fassung (M-3).
+   */
   app.get(
     '/images/:mediaId/:variant',
-    { schema: { params: mediaParams.extend({ variant: z.enum(['thumbnail', 'display']) }) } },
+    { schema: { params: mediaParams.extend({ variant: z.enum(['thumbnail', 'display', 'blur']) }) } },
     async (request, reply) => {
       const { mediaId, variant } = request.params;
-      const file = await db.media_variants.findFirst({
+      const media = await db.media_assets.findFirst({
         where: {
-          media_id: mediaId,
-          kind: variant,
-          media_assets: { purpose: 'public_image', status: 'ready', deleted_at: null },
+          id: mediaId,
+          purpose: { in: ['public_image', 'content'] },
+          status: 'ready',
+          deleted_at: null,
         },
+        include: { media_variants: true },
       });
+      if (!media) throw notFound();
+      const open = media.purpose === 'public_image';
+      let kind: string = variant;
+      if (!open) {
+        const [post] = await db.$queryRaw<{ readable: boolean; blur: string }[]>`
+          select * from (
+            select coalesce(p.preview_settings ->> 'blur', c.preview_defaults ->> 'blur', 'medium') as blur,
+              not m.is_locked or can_access(${request.auth?.userId ?? null}::uuid, 'post', p.id) as readable,
+              p.locked_visibility
+            from post_media m join posts p on p.id = m.post_id join creators c on c.id = p.creator_id
+            where m.media_id = ${mediaId}::uuid and p.status = 'published' and p.deleted_at is null and c.status = 'published'
+          ) used
+          where readable or locked_visibility = 'blurred'
+          order by readable desc limit 1`;
+        const own = media.creator_id !== null && isOwner(request.auth, media.creator_id);
+        if (!own && !(variant === 'blur' ? post : post?.readable)) throw notFound();
+        if (variant === 'blur') kind = `blur_${post?.blur ?? 'medium'}`;
+      }
+      const file = media.media_variants.find((v) => v.kind === kind);
       if (!file) throw notFound();
       // Kurz genug, dass ein gesperrtes Bild bald auch aus den Zwischenspeichern verschwindet.
       return reply
-        .header('cache-control', 'public, max-age=3600')
+        .header('cache-control', open ? 'public, max-age=3600' : 'private, max-age=300')
         .type(file.mime_type)
         .send(await storage.get(file.storage_key));
     },

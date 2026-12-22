@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { creatorUrl, fromParagraphs, sectionContent, toParagraphs, toSlug } from './page';
+
+describe('toSlug', () => {
+  it('macht aus Titeln lesbare Adressen', () => {
+    expect(toSlug('Grüsse aus Zürich!')).toBe('gruesse-aus-zuerich');
+    expect(toSlug('  Café – Straße №1 ')).toBe('cafe-strasse-1');
+    expect(toSlug('🎵')).toBe('');
+    expect(toSlug(`${'a'.repeat(59)} b`)).toBe('a'.repeat(59));
+  });
+});
+
+describe('Absätze', () => {
+  it('behält Zeilenumbrüche innerhalb eines Absatzes', () => {
+    const text = 'Eins\nzwei\r\n\r\n\n  drei  \n\n';
+    expect(toParagraphs(text)).toEqual(['Eins\nzwei', 'drei']);
+    expect(fromParagraphs(toParagraphs(text))).toBe('Eins\nzwei\n\ndrei');
+    expect(toParagraphs(' \n ')).toEqual([]);
+  });
+});
+
+describe('Abschnitte', () => {
+  it('ergänzt fehlende Listen und lehnt Fremdes ab', () => {
+    expect(sectionContent.faq.parse({})).toEqual({ items: [] });
+    expect(sectionContent.about.parse({ title: ' Ich ' })).toEqual({ title: 'Ich', text: '' });
+    expect(sectionContent.posts.safeParse({ html: '<b>' }).success).toBe(false);
+    expect(
+      sectionContent.events.safeParse({ items: [{ title: 'Konzert', date: '2027-02-30' }] }).success,
+    ).toBe(false);
+  });
+});
+
+it('bildet die Adresse der Seite, auch ohne Domain', () => {
+  expect(creatorUrl('https://aera.example', 'mira')).toBe('https://mira.aera.example');
+  expect(creatorUrl('http://localhost:3000', 'mira')).toBe('http://mira.localhost:3000');
+  expect(creatorUrl('http://203.0.113.7:3000', 'mira')).toBe('http://203.0.113.7:3000/c/mira');
+});
