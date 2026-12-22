@@ -33,6 +33,7 @@ export function previewOf(
   post: {
     type: PostDraft['type'];
     title: string;
+    tags: string[];
     parts: string[];
     images: EditedImage[];
     files: Attachment[];
@@ -71,6 +72,7 @@ export function previewOf(
     id: 'vorschau',
     type: post.type,
     title: post.title,
+    tags: post.tags,
     slug: '',
     published_at: new Date().toISOString(),
     pinned: false,

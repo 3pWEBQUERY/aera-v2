@@ -146,6 +146,7 @@ const icons = {
       <path d="m16 16 5 5" />
     </>
   ),
+  collections: <path d="M4 8.500h16V20H4zM6.500 5.500h11M9 2.500h6" />,
   play: <path d="M7 4.500v15l12-7.500z" />,
   download: <path d="M12 3.500v12m-5-5 5 5 5-5M4.500 20.500h15" />,
   file: <path d="M6 2.500h8l5 5v14H6zM13.500 3v5H19" />,

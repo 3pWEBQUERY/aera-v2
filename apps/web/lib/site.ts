@@ -1,11 +1,12 @@
 import 'server-only';
-import { creatorUrl } from '@aera/core/page';
+import { creatorUrl, TAG_MAX } from '@aera/core/page';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import type { SiteLinks } from '@/components/site';
 import { webOrigin } from './config';
 import { serverApi } from './server';
-import type { Page, PostView, PublicPage } from './types';
+import type { SearchParams } from './paths';
+import type { Collection, Page, PostView, PublicPage } from './types';
 
 const load = async <T>(path: string) => (await serverApi<T>(path)) ?? notFound();
 
@@ -17,13 +18,43 @@ export const loadPosts = cache((handle: string, query: string) =>
   load<Page<PostView>>(`/creators/${encodeURIComponent(handle)}/posts?${query}`),
 );
 
-export function siteLinks(handle: string, older: string | null = null): SiteLinks {
+export const loadCollections = cache((handle: string) =>
+  load<Page<Collection>>(`/creators/${encodeURIComponent(handle)}/collections?limit=100`),
+);
+
+/** Auswahl auf der Seite: höchstens eine auf einmal. */
+export type SiteFilter = { suche: string } | { schlagwort: string } | { sammlung: string } | null;
+export function readFilter(params: Awaited<SearchParams>): SiteFilter {
+  const text = (key: string) => {
+    const value = params[key];
+    return typeof value === 'string' ? value.trim().slice(0, 100) : '';
+  };
+  if (text('suche')) return { suche: text('suche') };
+  if (text('schlagwort')) return { schlagwort: text('schlagwort').slice(0, TAG_MAX) };
+  if (text('sammlung')) return { sammlung: text('sammlung') };
+  return null;
+}
+
+/** Abfrage an die API, dazu die Sammlung, falls eine gewählt ist. */
+export function filterQuery(
+  filter: SiteFilter,
+  collections: Collection[],
+): { query: Record<string, string>; collection?: Collection } {
+  if (!filter) return { query: {} };
+  if ('suche' in filter) return { query: { query: filter.suche } };
+  if ('schlagwort' in filter) return { query: { tag: filter.schlagwort } };
+  const collection = collections.find((item) => item.slug === filter.sammlung) ?? notFound();
+  return { query: { collection: collection.id }, collection };
+}
+
+export function siteLinks(handle: string, older: string | null = null, filter: SiteFilter = null): SiteLinks {
   const home = creatorUrl(webOrigin(), handle);
   return {
     home,
     post: (slug) => `${home}/beitrag/${slug}`,
+    list: (chosen) => `${home}?${new URLSearchParams(chosen)}`,
     follow: `${webOrigin()}/folgen/${handle}`,
     signIn: (slug) => `${webOrigin()}/anmelden?weiter=${encodeURIComponent(`/c/${handle}/beitrag/${slug}`)}`,
-    older: older && `${home}?cursor=${encodeURIComponent(older)}`,
+    older: older && `${home}?${new URLSearchParams({ ...filter, cursor: older })}`,
   };
 }

@@ -1,7 +1,17 @@
-import { isMark, lockBlocks, LOCK_MESSAGE_MAX, POST_TEXT_MAX, POST_TITLE_MAX, toSlug } from '@aera/core/page';
+import {
+  isMark,
+  lockBlocks,
+  LOCK_MESSAGE_MAX,
+  POST_TEXT_MAX,
+  POST_TITLE_MAX,
+  toSlug,
+  TAG_MAX,
+  TAGS_MAX,
+} from '@aera/core/page';
 import { POLL_OPTION_MAX, POLL_OPTIONS_MAX, POLL_QUESTION_MAX } from '@aera/core/uploads';
 import type { creators, DbLike } from '@aera/db';
 import { z } from 'zod';
+import { setCollections, setTags } from '../lib/collections';
 import { editing, requireOwnContent } from '../lib/creators';
 import { enableFeature } from '../lib/page';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
@@ -80,6 +90,8 @@ const fields = {
     .max(50),
   prices: postPrices,
   locked_visibility: z.enum(['blurred', 'title_only', 'hidden']),
+  tags: z.array(z.string().trim().min(1).max(TAG_MAX)).max(TAGS_MAX * 2),
+  collection_ids: z.array(z.uuid()).max(100),
   lock_message: z.string().trim().max(LOCK_MESSAGE_MAX).nullable(),
 };
 const createBody = z.strictObject(fields).partial().required({ type: true, title: true });
@@ -171,12 +183,14 @@ async function save(
   creator: creators,
   auth: Auth,
   id: string,
-  { blocks, media, access, prices, poll, ...data }: z.infer<typeof updateBody>,
+  { blocks, media, access, prices, poll, tags, collection_ids, ...data }: z.infer<typeof updateBody>,
 ) {
   const known = await findPost(db, creator.id, id);
   requireLink(data.type ?? known.type, data.link_url === undefined ? known.link_url : data.link_url);
   if (access) await setAccess(db, creator, auth, known, access);
   if (poll !== undefined) await setPoll(db, creator, known, poll);
+  if (tags) await setTags(db, known, tags);
+  if (collection_ids) await setCollections(db, known, collection_ids);
   const rules = access ?? known.post_access_rules;
   const open = isPublic(rules);
   // Ein Preis gilt nur, solange der Beitrag einzeln zu kaufen ist.
@@ -222,8 +236,9 @@ async function save(
     await db.post_media.updateMany({ where: { post_id: id }, data: { is_locked: !open } });
   }
   const post = await findPost(db, creator.id, id);
-  // Durchsuchbar ist nur, was alle lesen dürfen.
-  const free = post.post_blocks.filter((b) => !b.is_locked && !isMark(b)).map(textOf);
+  // Durchsuchbar ist nur, was alle lesen dürfen. Bei «Nur Titel» verriete ein Treffer sonst den Anriss.
+  const teaser = open || (data.locked_visibility ?? post.locked_visibility) === 'blurred';
+  const free = (teaser ? post.post_blocks : []).filter((b) => !b.is_locked && !isMark(b)).map(textOf);
   // Die Adresse folgt dem Titel, bis der Beitrag erscheint. Danach bleibt sie, damit geteilte Links gelten.
   const slug =
     data.title !== undefined && data.title !== known.title && known.published_at === null
@@ -273,6 +288,12 @@ function requireComplete(post: PostRow) {
   }
 }
 
+/** «%» und «_» wären für die Datenbank Platzhalter. */
+const has = (query: string) => ({
+  contains: query.replace(/[\\%_]/g, '\\$&'),
+  mode: 'insensitive' as const,
+});
+
 export async function postRoutes(app: App) {
   const { db } = app.ctx;
 
@@ -299,11 +320,14 @@ export async function postRoutes(app: App) {
           creator_id: requireCreator(request).creatorId,
           status,
           deleted_at: null,
-          // «%» und «_» wären für die Datenbank Platzhalter.
-          ...(query && { title: { contains: query.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' } }),
-          ...((from || to) && {
-            OR: [{ published_at: time }, { status: 'scheduled', publish_at: time }],
-          }),
+          AND: [
+            ...(query
+              ? [{ OR: [{ title: has(query) }, { post_tags: { some: { tags: { name: has(query) } } } }] }]
+              : []),
+            ...(from || to
+              ? [{ OR: [{ published_at: time }, { status: 'scheduled', publish_at: time }] }]
+              : []),
+          ],
         },
         include: postInclude,
         ...args,

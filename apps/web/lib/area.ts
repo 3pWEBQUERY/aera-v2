@@ -2,6 +2,7 @@ import 'server-only';
 import { redirect } from 'next/navigation';
 import { requireUser, serverApi } from './server';
 import type {
+  Collection,
   Creator,
   FeatureState,
   GuardianStatus,
@@ -29,6 +30,9 @@ export interface AreaData {
   tiers: Tier[];
   products: Product[];
   posts: PostDraft[];
+  collections: Collection[];
+  /** Schlagworte, die es schon gibt. */
+  tags: string[];
   payout: PayoutAccount;
   /** Nur bei veröffentlichter Seite. */
   home: StudioHome | null;
@@ -45,17 +49,20 @@ export async function loadArea(path: string): Promise<AreaData> {
   };
   // Auszahlung zuerst: Sie holt den Stand bei Stripe, von dem die anderen abhängen.
   const payout = await load<PayoutAccount>('/payout-account');
-  const [creator, theme, state, features, page, tiers, products, posts, home] = await Promise.all([
-    load<Creator>('/creators/me'),
-    load<{ accent_color: string }>('/creators/me/theme'),
-    load<PublishState>('/creators/me/publish-state'),
-    load<Page<FeatureState>>('/creators/me/features'),
-    load<SitePage>('/pages/home'),
-    load<Page<Tier>>('/tiers?limit=100'),
-    load<Page<Product>>('/products?limit=100'),
-    load<Page<PostDraft>>('/posts?limit=50'),
-    load<StudioHome>('/studio/home'),
-  ]);
+  const [creator, theme, state, features, page, tiers, products, posts, collections, tags, home] =
+    await Promise.all([
+      load<Creator>('/creators/me'),
+      load<{ accent_color: string }>('/creators/me/theme'),
+      load<PublishState>('/creators/me/publish-state'),
+      load<Page<FeatureState>>('/creators/me/features'),
+      load<SitePage>('/pages/home'),
+      load<Page<Tier>>('/tiers?limit=100'),
+      load<Page<Product>>('/products?limit=100'),
+      load<Page<PostDraft>>('/posts?limit=50'),
+      load<Page<Collection>>('/collections?limit=100'),
+      load<Page<{ name: string }>>('/tags?limit=100'),
+      load<StudioHome>('/studio/home'),
+    ]);
   return {
     user,
     creator,
@@ -67,6 +74,8 @@ export async function loadArea(path: string): Promise<AreaData> {
     tiers: tiers.items,
     products: products.items,
     posts: posts.items,
+    collections: collections.items,
+    tags: tags.items.map((tag) => tag.name),
     payout,
     home: creator.status === 'published' ? home : null,
   };

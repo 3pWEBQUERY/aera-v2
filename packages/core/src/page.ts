@@ -96,3 +96,9 @@ export function creatorUrl(origin: string, handle: string) {
   url.hostname = `${handle}.${url.hostname}`;
   return url.origin;
 }
+
+export const TAG_MAX = 40;
+export const TAGS_MAX = 10;
+export const COLLECTION_TITLE_MAX = 80;
+export const COLLECTION_TEXT_MAX = 500;
+export const COLLECTION_POSTS_MAX = 500;

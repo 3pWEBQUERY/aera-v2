@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
-import { Site } from '@/components/site';
+import { Site, SiteList } from '@/components/site';
 import { imagePath } from '@/lib/images';
 import type { SearchParams } from '@/lib/paths';
 import { getLocale, getMessages } from '@/lib/server';
-import { loadPosts, loadSite, siteLinks } from '@/lib/site';
+import { filterQuery, loadCollections, loadPosts, loadSite, readFilter, siteLinks } from '@/lib/site';
 
 interface Props {
   params: Promise<{ handle: string }>;
@@ -30,22 +30,34 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /** Öffentliche Seite eines Creators, erreichbar unter name.<domain> (siehe proxy.ts). */
 export default async function Page({ params, searchParams }: Props) {
   const { handle } = await params;
-  const { cursor } = await searchParams;
+  const search = await searchParams;
+  const filter = readFilter(search);
+  const { items: collections } = await loadCollections(handle);
+  const { query, collection } = filterQuery(filter, collections);
+  const { cursor } = search;
   const [t, locale, page, posts] = await Promise.all([
     getMessages(),
     getLocale(),
     loadSite(handle),
-    loadPosts(handle, typeof cursor === 'string' ? `cursor=${encodeURIComponent(cursor)}` : ''),
+    loadPosts(
+      handle,
+      new URLSearchParams({ ...query, ...(typeof cursor === 'string' && { cursor }) }).toString(),
+    ),
   ]);
+  const shared = {
+    page,
+    posts: posts.items,
+    t,
+    locale,
+    links: siteLinks(handle, posts.next_cursor, filter),
+  };
   return (
     <main id="inhalt">
-      <Site
-        page={page}
-        posts={posts.items}
-        t={t}
-        locale={locale}
-        links={siteLinks(handle, posts.next_cursor)}
-      />
+      {filter ? (
+        <SiteList {...shared} filter={filter} collection={collection} />
+      ) : (
+        <Site {...shared} collections={collections} />
+      )}
     </main>
   );
 }

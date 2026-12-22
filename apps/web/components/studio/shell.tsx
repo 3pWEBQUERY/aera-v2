@@ -9,7 +9,7 @@ import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
 import { Icon, type IconName } from '../icons';
 
-export type StudioView = 'start' | 'posts' | 'calendar' | 'offers' | 'settings';
+export type StudioView = 'start' | 'posts' | 'calendar' | 'collections' | 'offers' | 'settings';
 interface Item {
   key: StudioView;
   href: string;
@@ -19,6 +19,7 @@ const ITEMS: Record<StudioView, Item> = {
   start: { key: 'start', href: '/studio', icon: 'home' },
   posts: { key: 'posts', href: '/studio/beitraege', icon: 'posts' },
   calendar: { key: 'calendar', href: '/studio/kalender', icon: 'calendar' },
+  collections: { key: 'collections', href: '/studio/sammlungen', icon: 'collections' },
   offers: { key: 'offers', href: '/studio/angebote', icon: 'shop' },
   settings: { key: 'settings', href: '/studio/einstellungen', icon: 'settings' },
 };
@@ -28,7 +29,9 @@ function menu({ features }: AreaData): { group?: 'contents'; items: Item[] }[] {
   const on = (...keys: string[]) => features.some((f) => f.enabled && keys.includes(f.key));
   return [
     { items: [ITEMS.start] },
-    ...(on('posts') ? [{ group: 'contents' as const, items: [ITEMS.posts, ITEMS.calendar] }] : []),
+    ...(on('posts')
+      ? [{ group: 'contents' as const, items: [ITEMS.posts, ITEMS.calendar, ITEMS.collections] }]
+      : []),
     ...(on('memberships', 'shop', 'tips') ? [{ items: [ITEMS.offers] }] : []),
     { items: [ITEMS.settings] },
   ];
@@ -51,9 +54,12 @@ export function Shell({
   const { creator } = data;
   const [more, setMore] = useState(false);
   const groups = menu(data);
-  const all = groups.flatMap((g) => g.items).filter((item) => item.key !== 'settings');
+  const every = groups.flatMap((g) => g.items);
+  /** Selten gebraucht, darum auf dem Handy immer unter «Mehr». */
+  const second = every.filter((item) => item.key === 'collections' || item.key === 'settings');
+  const all = every.filter((item) => !second.includes(item));
   const dock = all.slice(0, DOCK);
-  const rest = [...all.slice(DOCK), ITEMS.settings];
+  const rest = [...all.slice(DOCK), ...second];
   const link = (item: Item, sub = false, icon = !sub) => (
     <Link
       key={item.key}

@@ -175,6 +175,8 @@ export interface PostDraft {
   link_url: string | null;
   poll: Poll | null;
   prices: Price[];
+  tags: string[];
+  collection_ids: string[];
   locked_visibility: 'blurred' | 'title_only' | 'hidden';
   lock_message: string | null;
   access: { kind: 'public' | 'follower' | 'tier' | 'purchase'; tier_id: string | null }[];
@@ -187,6 +189,7 @@ export interface PostView {
   published_at: string;
   pinned: boolean;
   has_access: boolean;
+  tags: string[];
   blocks: PostBlock[];
   media: MediaItem[];
   link_url: string | null;
@@ -203,6 +206,14 @@ export interface PostView {
       price: Price | null;
     } | null;
   } | null;
+}
+export interface Collection {
+  id: string;
+  kind: 'collection' | 'series';
+  title: string;
+  slug: string;
+  description: string | null;
+  post_ids: string[];
 }
 export interface PayoutAccount {
   status: 'not_started' | 'requirements_due' | 'verifying' | 'active';

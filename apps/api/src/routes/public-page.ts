@@ -1,6 +1,8 @@
+import { TAG_MAX } from '@aera/core/page';
 import type { creators, Prisma } from '@aera/db';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { collectionInclude, collectionView, searchPosts } from '../lib/collections';
 import {
   creatorImages,
   features,
@@ -10,8 +12,8 @@ import {
   themeView,
 } from '../lib/creators';
 import { pageInclude, pageView } from '../lib/page';
-import { pageQuery } from '../lib/pagination';
-import { postInclude, postViews, type Viewer } from '../lib/posts';
+import { page as listPage, pageArgs, pageQuery } from '../lib/pagination';
+import { postInclude, postViews, readable, type PostRow, type Viewer } from '../lib/posts';
 import { currentPrices, priceView } from '../lib/prices';
 import { notFound, Problem } from '../lib/problem';
 import { byPrice, tierInclude, tierViews } from '../lib/tiers';
@@ -139,27 +141,73 @@ export async function publicPageRoutes(app: App) {
     },
   );
 
+  /**
+   * Beiträge, die auf der Seite stehen. Ohne Auszahlung gibt es keine Mitgliedschaft; ein Beitrag nur für Mitglieder
+   * wäre dann eine Sackgasse.
+   */
+  async function listed(creator: creators, viewer: Viewer): Promise<Prisma.postsWhereInput | null> {
+    const [on, paid, member] = await Promise.all([
+      features(db, creator.id),
+      paidOffersVisible(db, creator.id),
+      membership(creator, viewer),
+    ]);
+    if (!on.has('posts')) return null;
+    return {
+      creator_id: creator.id,
+      status: 'published',
+      deleted_at: null,
+      ...(!paid &&
+        !member &&
+        viewer.kind === 'user' && {
+          post_access_rules: { some: { kind: { in: ['public', 'follower'] } } },
+        }),
+    };
+  }
+
   app.get(
     '/creators/:handle/posts',
     {
       schema: {
         params: handleParams,
-        querystring: pageQuery.extend({ slug: z.string().max(100).optional(), ...preview }),
+        querystring: pageQuery.extend({
+          slug: z.string().max(100).optional(),
+          query: z.string().trim().max(120).optional(),
+          tag: z.string().trim().max(TAG_MAX).optional(),
+          collection: z.uuid().optional(),
+          ...preview,
+        }),
       },
     },
     async (request) => {
-      const { slug, cursor, limit } = request.query;
+      const { slug, query, tag, collection, cursor, limit } = request.query;
       const { creator, viewer } = await open(request, request.params.handle, request.query);
-      const [on, paid, member] = await Promise.all([
-        features(db, creator.id),
-        paidOffersVisible(db, creator.id),
-        membership(creator, viewer),
-      ]);
-      if (!on.has('posts')) return { items: [], next_cursor: null };
+      const base = await listed(creator, viewer);
+      if (!base) return { items: [], next_cursor: null };
       const and: Prisma.postsWhereInput[] = [];
-      // Ohne Auszahlung gibt es keine Mitgliedschaft; ein Beitrag nur für Mitglieder wäre eine Sackgasse.
-      if (!paid && !member && viewer.kind === 'user') {
-        and.push({ post_access_rules: { some: { kind: { in: ['public', 'follower'] } } } });
+      if (query) and.push({ id: { in: await searchPosts(db, creator.id, query) } });
+      if (tag) and.push({ post_tags: { some: { tags: { name: { equals: tag, mode: 'insensitive' } } } } });
+      const show = async (shown: PostRow[]) => {
+        const views = await postViews(db, env, creator, shown, viewer, requestLocale(request));
+        const hidden = new Set(shown.filter((p) => p.locked_visibility === 'hidden').map((p) => p.id));
+        return views.filter((v) => v.has_access || !hidden.has(v.id));
+      };
+      if (collection) {
+        // Eine Sammlung hat ihre eigene Reihenfolge; der Cursor ist darum die Stelle darin.
+        const start = cursor ? Number(Buffer.from(cursor, 'base64url').toString()) : 0;
+        if (!Number.isInteger(start) || start < 0) {
+          throw new Problem(400, 'bad_request', 'Cursor ist ungültig');
+        }
+        const rows = await db.collection_posts.findMany({
+          where: { collection_id: collection, creator_id: creator.id, posts: { ...base, AND: and } },
+          include: { posts: { include: postInclude } },
+          orderBy: [{ position: 'asc' }, { post_id: 'asc' }],
+          skip: start,
+          take: limit + 1,
+        });
+        return {
+          items: await show(rows.slice(0, limit).map((row) => row.posts)),
+          next_cursor: rows.length > limit ? Buffer.from(String(start + limit)).toString('base64url') : null,
+        };
       }
       if (cursor) {
         const after = postCursor.safeParse(cursor);
@@ -167,9 +215,10 @@ export async function publicPageRoutes(app: App) {
         const [published_at, id] = after.data;
         and.push({ OR: [{ published_at: { lt: published_at } }, { published_at, id: { lt: id } }] });
       }
-      const where = { creator_id: creator.id, status: 'published', deleted_at: null, slug, AND: and };
+      const where = { ...base, slug, AND: and };
+      const search = Boolean(slug || query || tag);
       const rows = await db.posts.findMany({
-        where: slug ? where : { ...where, pinned_at: null },
+        where: search ? where : { ...where, pinned_at: null },
         include: postInclude,
         orderBy: [{ published_at: 'desc' }, { id: 'desc' }],
         take: limit + 1,
@@ -177,18 +226,46 @@ export async function publicPageRoutes(app: App) {
       const last = rows.length > limit ? rows[limit - 1] : undefined;
       // Der angepinnte Beitrag steht zusätzlich zuoberst auf der ersten Seite.
       const pinned =
-        slug || cursor
+        search || cursor
           ? []
           : await db.posts.findMany({ where: { ...where, pinned_at: { not: null } }, include: postInclude });
-      const shown = [...pinned, ...rows.slice(0, limit)];
-      const views = await postViews(db, env, creator, shown, viewer, requestLocale(request));
-      const hidden = new Set(shown.filter((p) => p.locked_visibility === 'hidden').map((p) => p.id));
       return {
-        items: views.filter((v) => v.has_access || !hidden.has(v.id)),
+        items: await show([...pinned, ...rows.slice(0, limit)]),
         next_cursor: last
           ? Buffer.from(`${last.published_at!.toISOString()}|${last.id}`).toString('base64url')
           : null,
       };
+    },
+  );
+
+  /** Nennt nur Beiträge, die auf der Seite auch zu sehen sind. Leere Sammlungen fehlen ganz. */
+  app.get(
+    '/creators/:handle/collections',
+    { schema: { params: handleParams, querystring: pageQuery.extend(preview) } },
+    async (request) => {
+      const { creator, viewer } = await open(request, request.params.handle, request.query);
+      const base = await listed(creator, viewer);
+      if (!base) return { items: [], next_cursor: null };
+      const { where, ...args } = pageArgs(request.query);
+      const [rows, posts] = await Promise.all([
+        db.collections.findMany({
+          where: { ...where, creator_id: creator.id },
+          include: collectionInclude,
+          ...args,
+        }),
+        db.posts.findMany({
+          where: { ...base, collection_posts: { some: {} } },
+          select: { id: true, locked_visibility: true, post_access_rules: true },
+        }),
+      ]);
+      const access = await readable(db, creator, posts, viewer);
+      const visible = new Set(
+        posts.filter((p) => p.locked_visibility !== 'hidden' || access.has(p.id)).map((p) => p.id),
+      );
+      const { items, next_cursor } = listPage(rows, request.query.limit, (row) =>
+        collectionView(row, visible),
+      );
+      return { items: items.filter((item) => item.post_ids.length), next_cursor };
     },
   );
 
