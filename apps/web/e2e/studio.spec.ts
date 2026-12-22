@@ -272,12 +272,21 @@ test('verbindet Audio, Datei, Link und Umfrage in einem Beitrag und zählt Stimm
     .setInputFiles({ name: 'start.exe', mimeType: 'application/x-msdownload', buffer: Buffer.from('x') });
   await expect(dialog.getByText(/Pack sie in eine ZIP-Datei/)).toBeVisible();
   await dialog.getByTestId('post-audio-file').setInputFiles(sound('demo.wav', 3));
-  await expect(dialog.getByText('demo.wav')).toBeVisible();
+  await expect(dialog.getByLabel('Titel von demo.wav')).toHaveValue('demo');
   await expect(dialog.getByText(/0:03 · /)).toBeVisible();
   await dialog
     .getByTestId('post-file-file')
     .setInputFiles({ name: 'noten.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 Noten') });
-  await expect(dialog.getByText('noten.pdf')).toBeVisible();
+  await expect(dialog.getByLabel('Titel von noten.pdf')).toHaveValue('noten');
+  await dialog.getByLabel('Titel von demo.wav').fill('Nachtfahrt');
+  await dialog.getByLabel('Titel von noten.pdf').fill('Noten zum Lied');
+  const picking = page.waitForEvent('filechooser');
+  await dialog.getByRole('button', { name: 'Cover für Nachtfahrt hinzufügen' }).click();
+  await (await picking).setFiles(PHOTO);
+  await expect(dialog.getByRole('button', { name: 'Cover von Nachtfahrt ändern' })).toBeVisible({
+    timeout: 30_000,
+  });
+  await shot(page, '61b-titel-cover');
 
   await dialog.getByRole('button', { name: 'Link', exact: true }).click();
   await expect(dialog.getByLabel('Link', { exact: true })).toBeFocused();
@@ -301,11 +310,12 @@ test('verbindet Audio, Datei, Link und Umfrage in einem Beitrag und zählt Stimm
   const views = dialog.getByRole('navigation', { name: 'Ansicht im Editor' });
   await views.getByRole('button', { name: 'Besucher' }).click();
   await expect(dialog.getByText('Audio, 0:03')).toBeVisible();
-  await expect(dialog.getByText(/noten\.pdf · /)).toBeVisible();
+  await expect(dialog.locator('.locked > img')).toHaveAttribute('src', /\/blur\?blur=medium$/);
+  await expect(dialog.getByText(/Noten zum Lied · /)).toBeVisible();
   await expect(dialog.getByText('Welche Fassung?')).toHaveCount(0);
   await dialog.getByText('Name und Grösse der Dateien zeigen').click();
   await expect(dialog.getByText('Eine Datei ist gesperrt.')).toBeVisible();
-  await expect(dialog.getByText(/noten\.pdf/)).toHaveCount(0);
+  await expect(dialog.getByText(/Noten zum Lied/)).toHaveCount(0);
   await shot(page, '63-gesperrt');
   await views.getByRole('button', { name: 'Follower' }).click();
   await expect(dialog.getByRole('radio', { name: 'Leise' })).toBeVisible();
@@ -333,13 +343,31 @@ test('verbindet Audio, Datei, Link und Umfrage in einem Beitrag und zählt Stimm
     'href',
     'https://example.com/demo',
   );
-  await fan.getByRole('button', { name: 'Abspielen demo.wav' }).click();
+  const player = fan.getByRole('region', { name: 'Audio: Nachtfahrt' });
+  const box = (await player.boundingBox())!;
+  expect(box.width / box.height).toBeGreaterThan(1.5);
+  await expect(player.locator('img')).toHaveJSProperty('complete', true);
+  expect(await player.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(
+    0,
+  );
+  await expect(player.getByText('0:00 / 0:03')).toBeVisible();
+  await shot(fan, '65a-player');
+  await player.getByRole('button', { name: 'Abspielen Nachtfahrt' }).click();
   await expect
     .poll(() => fan.locator('audio').evaluate((audio: HTMLAudioElement) => audio.currentTime))
     .toBeGreaterThan(0);
+  await player.getByRole('button', { name: 'Pause Nachtfahrt' }).click();
+  await player.getByRole('slider', { name: 'Stelle im Audio' }).fill('2');
+  await expect(player.getByText('0:02 / 0:03')).toBeVisible();
+  await player.getByRole('button', { name: '15 Sekunden zurück' }).click();
+  await expect(player.getByText('0:00 / 0:03')).toBeVisible();
+  await player.getByRole('button', { name: 'Tempo 1×, ändern' }).click();
+  expect(await fan.locator('audio').evaluate((audio: HTMLAudioElement) => audio.playbackRate)).toBe(1.25);
+  await player.getByRole('button', { name: 'Ton aus' }).click();
+  await expect(player.getByRole('button', { name: 'Ton ein' })).toBeVisible();
   const download = fan.waitForEvent('download');
-  await fan.getByRole('button', { name: 'Herunterladen noten.pdf' }).click();
-  expect((await download).suggestedFilename()).toBe('noten.pdf');
+  await fan.getByRole('button', { name: 'Herunterladen Noten zum Lied' }).click();
+  expect((await download).suggestedFilename()).toBe('Noten zum Lied.pdf');
   await expectAccessible(fan);
   await shot(fan, '65-beitrag', true);
 
@@ -369,12 +397,28 @@ test('verbindet Audio, Datei, Link und Umfrage in einem Beitrag und zählt Stimm
   await page.getByRole('button', { name: /^Neue Demo/ }).click();
   await expect(dialog.getByText(/Es gibt schon Stimmen/)).toBeVisible();
   await expect(dialog.getByLabel('Frage')).not.toBeEditable();
-  await dialog.getByRole('button', { name: 'noten.pdf entfernen' }).click();
+  await dialog.getByRole('button', { name: 'Noten zum Lied entfernen' }).click();
   await dialog.getByRole('button', { name: 'Speichern' }).click();
   await expect(dialog).toBeHidden();
   await fan.reload();
   await expect(fan.getByText('Eine Stimme', { exact: true })).toBeVisible();
-  await expect(fan.getByText('noten.pdf')).toHaveCount(0);
+  await expect(fan.getByText('Noten zum Lied')).toHaveCount(0);
+  // Titel und Cover überstehen das Speichern.
+  await expect(player.locator('img')).toBeVisible();
+
+  // Ohne Cover trägt der Player die Farbe der Seite.
+  await page.getByRole('button', { name: /^Neue Demo/ }).click();
+  await expect(dialog.getByLabel('Titel von demo.wav')).toHaveValue('Nachtfahrt');
+  await dialog.getByRole('button', { name: 'Cover entfernen' }).click();
+  await expect(dialog.getByRole('button', { name: 'Cover für Nachtfahrt hinzufügen' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toBeHidden();
+  await fan.emulateMedia({ colorScheme: 'dark' });
+  await fan.reload();
+  await expect(player.getByRole('button', { name: 'Abspielen Nachtfahrt' })).toBeVisible();
+  await expect(player.locator('img')).toHaveCount(0);
+  await expectAccessible(fan);
+  await shot(fan, '67-ohne-cover');
   expect(problems).toEqual([]);
 });
 

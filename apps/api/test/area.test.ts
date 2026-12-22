@@ -700,6 +700,7 @@ describe('Beiträge', () => {
       return media_id as string;
     };
     const song = await ready('audio', 'lied.mp3', 'audio/mpeg', { duration_ms: 90_000 });
+    const cover = await image(c);
     const notes = await ready('file', 'Noten für dich.pdf', 'application/pdf');
     const secret = await ready('file', 'Überraschung.zip', 'application/zip');
     await post(c, {
@@ -707,8 +708,8 @@ describe('Beiträge', () => {
       title: 'Lied',
       blocks: [],
       media: [
-        { media_id: song, is_locked: true },
-        { media_id: notes, is_locked: false },
+        { media_id: song, is_locked: true, title: 'Nachtfahrt', cover_media_id: cover },
+        { media_id: notes, is_locked: false, title: 'Noten für Klavier' },
         { media_id: secret, is_locked: true, show_file_details: false },
       ],
       access: [{ kind: 'follower' }],
@@ -716,18 +717,36 @@ describe('Beiträge', () => {
     const fan = await h.signIn(`hoerer-${c.handle}@example.com`);
     const visitor = h.browser();
     const [view] = (await visitor.request('GET', `/v1/creators/${c.handle}/posts?slug=lied`)).json().items;
-    expect(JSON.stringify(view)).not.toMatch(/Überraschung|lied\.mp3/);
+    expect(JSON.stringify(view)).not.toMatch(/Überraschung|lied\.mp3|Nachtfahrt/);
     expect(view).toMatchObject({
-      media: [{ id: notes, kind: 'file' }],
-      locked: { duration_ms: 90_000, hidden_media_count: 2, files: [{ name: null, size_bytes: null }] },
+      media: [{ id: notes, kind: 'file', title: 'Noten für Klavier', cover_media_id: null }],
+      locked: {
+        cover_media_id: cover,
+        duration_ms: 90_000,
+        hidden_media_count: 2,
+        files: [{ name: null, size_bytes: null }],
+      },
     });
     const link = (client: Pick<Creator, 'request'>, id: string, origin?: string) =>
       client.request('POST', `/v1/media/${id}/link`, undefined, origin ? { origin } : {});
     expect((await link(visitor, song)).statusCode).toBe(404);
-    expect((await link(visitor, notes)).json().url).toContain(encodeURIComponent('Noten für dich.pdf'));
+    expect((await link(visitor, notes)).json().url).toContain(encodeURIComponent('Noten für Klavier.pdf'));
+    // Das Cover ist gesperrt wie sein Audio: Ohne Zugang gibt es nur die unkenntliche Fassung.
+    const art = async (client: Pick<Creator, 'request'>, variant: string) =>
+      (await client.request('GET', `/v1/images/${cover}/${variant}`)).statusCode;
+    expect([await art(visitor, 'display'), await art(visitor, 'blur')]).toEqual([404, 200]);
     expect((await link(c, secret)).statusCode).toBe(200);
     await fan.request('POST', `/v1/creators/${c.handle}/follow`, { email_opt_in: false });
     expect((await link(fan, song)).statusCode).toBe(200);
+    expect(await art(fan, 'display')).toBe(200);
+    // Ein Cover gehört zu einem Audio und ist ein eigenes Bild.
+    const wrong = (media: object) =>
+      c.send('POST', '/v1/posts', { type: 'text', title: 'x', media: [media] });
+    for (const media of [
+      { media_id: notes, is_locked: false, cover_media_id: cover },
+      { media_id: song, is_locked: false, cover_media_id: notes },
+    ])
+      expect(code(await wrong(media))).toEqual([422, 'invalid_input']);
     // Von der Seite des Creators aus, aber nicht von fremden Seiten.
     const web = new URL(h.app.ctx.env.WEB_ORIGIN);
     expect((await link(fan, song, `${web.protocol}//${c.handle}.${web.host}`)).statusCode).toBe(200);

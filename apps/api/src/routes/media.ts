@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { uploadProblem } from '@aera/core/uploads';
+import { downloadName, uploadProblem } from '@aera/core/uploads';
 import { z } from 'zod';
 import { isOwner } from '../lib/creators';
 import { mediaView } from '../lib/media';
@@ -133,11 +133,13 @@ export async function mediaRoutes(app: App) {
         if (!use?.readable) throw notFound();
       }
       const file = media.kind === 'file';
+      const named =
+        file && (await db.post_media.findFirst({ where: { media_id: mediaId, title: { not: null } } }));
       return {
         url: await storage.downloadUrl({
           key: media.storage_key,
           type: file ? 'application/octet-stream' : media.mime_type,
-          download: file ? media.file_name : undefined,
+          download: file ? downloadName(named ? named.title : null, media.file_name) : undefined,
           expiresIn: LINK_SECONDS,
         }),
         playback_token: null,
@@ -179,7 +181,7 @@ export async function mediaRoutes(app: App) {
               (not m.is_locked and p.locked_visibility = 'blurred') or can_access(${request.auth?.userId ?? null}::uuid, 'post', p.id) as readable,
               p.locked_visibility
             from post_media m join posts p on p.id = m.post_id join creators c on c.id = p.creator_id
-            where m.media_id = ${mediaId}::uuid and p.status = 'published' and p.deleted_at is null and c.status = 'published'
+            where ${mediaId}::uuid in (m.media_id, m.cover_media_id) and p.status = 'published' and p.deleted_at is null and c.status = 'published'
           ) used
           where readable or locked_visibility = 'blurred'
           order by readable desc limit 1`;

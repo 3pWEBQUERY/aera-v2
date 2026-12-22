@@ -11,7 +11,7 @@ import { Icon, type IconName } from '../icons';
 import { firstImage, POST_ICONS } from '../site';
 
 export const Thumb = ({ post }: { post: PostDraft }) => {
-  const image = firstImage(post.media.map((m) => m.media));
+  const image = firstImage(post.media.map((m) => ({ ...m.media, cover_media_id: m.cover_media_id })));
   return (
     <span className="art">
       {image ? (

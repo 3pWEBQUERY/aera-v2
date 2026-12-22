@@ -1,72 +1,22 @@
 'use client';
 import { useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
-import { duration, fileSize } from '@/lib/files';
+import { fileSize, linkTo } from '@/lib/files';
 import type { MediaItem, Poll } from '@/lib/types';
 import { useLocale, useMessages } from './i18n';
 import { Icon } from './icons';
 import { eventDate } from './page-parts';
 import { useAction } from './use-action';
 
-const linkTo = async (id: string) => (await api<{ url: string }>('POST', `/media/${id}/link`)).url;
-/** Ein neuer Link wird frühestens nach dieser Zeit geholt, sonst liefe ein echter Fehler im Kreis. */
-const RETRY_MS = 60_000;
-
-/** Holt den Link zum Bucket erst beim Abspielen. Er gilt nur kurz; läuft er unterwegs ab, geht es mit einem neuen weiter. */
-export function AudioPlayer({ media }: { media: MediaItem }) {
-  const t = useMessages().site;
-  const { run, pending, error, setError } = useAction();
-  const [src, setSrc] = useState('');
-  const at = useRef({ time: 0, loaded: 0 });
-  const load = () =>
-    run('play', async () => {
-      const url = await linkTo(media.id);
-      at.current.loaded = Date.now();
-      setSrc(url);
-    });
-  return (
-    <div className="attached">
-      <strong>{media.file_name}</strong>
-      {src ? (
-        <audio
-          key={src}
-          src={src}
-          controls
-          autoPlay
-          controlsList="nodownload"
-          aria-label={media.file_name}
-          onLoadedMetadata={({ currentTarget }) => (currentTarget.currentTime = at.current.time)}
-          onTimeUpdate={({ currentTarget }) => {
-            if (currentTarget.currentTime) at.current.time = currentTarget.currentTime;
-          }}
-          onError={() => {
-            if (Date.now() - at.current.loaded > RETRY_MS) return void load();
-            setSrc('');
-            setError(t.playFailed);
-          }}
-        />
-      ) : (
-        <button type="button" className="btn small" aria-disabled={pending !== null} onClick={load}>
-          <Icon name="play" size={16} />
-          {t.play}
-          <span className="vh"> {media.file_name}</span>
-          {media.duration_ms ? <small>{duration(media.duration_ms)}</small> : null}
-        </button>
-      )}
-      <p className="err" role="alert">
-        {error}
-      </p>
-    </div>
-  );
-}
-
 export function FileDownload({ media }: { media: MediaItem }) {
   const t = useMessages().site;
   const locale = useLocale();
   const { run, pending, error } = useAction();
+  const title = media.title ?? media.file_name;
+  const [ending] = /[^.]+$/.exec(media.file_name) ?? [];
   return (
     <div className="attached">
-      <strong>{media.file_name}</strong>
+      <strong>{title}</strong>
       <button
         type="button"
         className="btn small"
@@ -76,8 +26,11 @@ export function FileDownload({ media }: { media: MediaItem }) {
       >
         <Icon name="download" size={16} />
         {t.download}
-        <span className="vh"> {media.file_name}</span>
-        <small>{fileSize(media.size_bytes, locale)}</small>
+        <span className="vh"> {title}</span>
+        <small>
+          {media.title && ending && `${ending.toUpperCase()} · `}
+          {fileSize(media.size_bytes, locale)}
+        </small>
       </button>
       <p className="err" role="alert">
         {error}

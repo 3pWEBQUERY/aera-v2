@@ -766,6 +766,7 @@ model media_assets {
   media_variants                                                  media_variants[]
   message_attachments                                             message_attachments[]
   pages                                                           pages[]
+  post_media_post_media_creator_id_cover_media_idTomedia_assets   post_media[]          @relation("post_media_creator_id_cover_media_idTomedia_assets")
   post_media                                                      post_media[]
   product_files                                                   product_files[]
   products                                                        products[]
@@ -1337,17 +1338,21 @@ model post_blocks {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model post_media {
-  creator_id        String       @db.Uuid
-  post_id           String       @db.Uuid
-  media_id          String       @db.Uuid
-  position          Int
-  is_locked         Boolean      @default(true)
-  show_file_details Boolean      @default(true)
-  media_assets      media_assets @relation(fields: [creator_id, media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
-  posts             posts        @relation(fields: [creator_id, post_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  creator_id                                                      String        @db.Uuid
+  post_id                                                         String        @db.Uuid
+  media_id                                                        String        @db.Uuid
+  position                                                        Int
+  is_locked                                                       Boolean       @default(true)
+  show_file_details                                               Boolean       @default(true)
+  title                                                           String?
+  cover_media_id                                                  String?       @db.Uuid
+  media_assets_post_media_creator_id_cover_media_idTomedia_assets media_assets? @relation("post_media_creator_id_cover_media_idTomedia_assets", fields: [creator_id, cover_media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  media_assets                                                    media_assets  @relation(fields: [creator_id, media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  posts                                                           posts         @relation(fields: [creator_id, post_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
 
   @@id([post_id, media_id])
   @@index([media_id])
+  @@index([cover_media_id], where: raw("(cover_media_id IS NOT NULL)"))
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments

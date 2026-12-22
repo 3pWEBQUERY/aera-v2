@@ -10587,6 +10587,18 @@ components:
         created_at:
           type: string
           format: date-time
+        title:
+          type:
+          - string
+          - 'null'
+          maxLength: 200
+          description: Eigener Titel, nur in einem Beitrag gesetzt. Ohne Titel gilt der Dateiname.
+        cover_media_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Bild zu einem Audio, im Player hinter der Steuerung.
       additionalProperties: false
       required:
       - id
@@ -10796,11 +10808,25 @@ components:
           type: boolean
         show_file_details:
           type: boolean
+        title:
+          type:
+          - string
+          - 'null'
+          maxLength: 200
+          description: Eigener Titel im Beitrag. Ohne Titel gilt der Dateiname.
+        cover_media_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Bild zu einem Audio, im Player hinter der Steuerung.
       additionalProperties: false
       required:
       - media
       - is_locked
       - show_file_details
+      - title
+      - cover_media_id
     PostMediaInput:
       type: object
       properties:
@@ -10811,6 +10837,18 @@ components:
           type: boolean
         show_file_details:
           type: boolean
+        title:
+          type:
+          - string
+          - 'null'
+          maxLength: 200
+          description: Eigener Titel im Beitrag. Ohne Titel gilt der Dateiname.
+        cover_media_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Bild zu einem Audio, im Player hinter der Steuerung.
       additionalProperties: false
       required:
       - media_id
@@ -11184,6 +11222,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Image'
+        cover_media_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Cover eines gesperrten Audios. Ohne Zugang gibt es nur die unkenntliche Fassung.
         placeholder_line_lengths:
           type: array
           items:
@@ -11216,6 +11260,7 @@ components:
       additionalProperties: false
       required:
       - blurred_images
+      - cover_media_id
       - placeholder_line_lengths
       - hidden_media_count
       - duration_ms

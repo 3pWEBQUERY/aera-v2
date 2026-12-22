@@ -7,8 +7,9 @@ import type { Collection, PostDraft, PostView, PublicPage } from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
 import { initials } from './creator-page';
 import { Icon, type IconName } from './icons';
+import { AudioPlayer } from './audio-player';
+import { FileDownload, PollBox } from './post-media';
 import { Benefits, eventDate, sectionId, TipAmounts } from './page-parts';
-import { AudioPlayer, FileDownload, PollBox } from './post-media';
 import { SectionTabs } from './section-tabs';
 
 /** Wohin die Links der Seite führen; in der Ansicht als Fan bleiben sie dort. */
@@ -42,8 +43,13 @@ export const POST_ICONS: Record<PostDraft['type'], IconName> = {
   poll: 'poll',
   link: 'link',
 };
-export const firstImage = (media: { id: string; kind: string }[]) =>
-  media.find((m) => m.kind === 'image')?.id;
+/** Das erste Bild, sonst das erste Cover. */
+export const firstImage = (media: { id: string; kind: string; cover_media_id?: string | null }[]) =>
+  media.find((m) => m.kind === 'image')?.id ?? media.find((m) => m.cover_media_id)?.cover_media_id;
+/** Was unkenntlich durchscheint. Die Stärke gilt für Bilder und Cover gleich. */
+const behindGlass = ({ locked }: PostView) =>
+  locked?.blurred_images[0] ??
+  (locked?.cover_media_id ? { media_id: locked.cover_media_id, blur: locked.cover_blur } : undefined);
 
 type PageHead = Pick<PublicPage, 'creator' | 'theme'>;
 
@@ -69,7 +75,7 @@ function Follow({ page, t, links, preview }: Shared & { page: Pick<PublicPage, '
 function PostCard({ post, t, links }: { post: PostView; t: Messages; links: SiteLinks }) {
   const own = firstImage(post.media);
   const image = own && mediaPath(own);
-  const blurred = post.locked?.blurred_images[0];
+  const blurred = behindGlass(post);
   const kind = post.locked?.cheapest_offer?.kind;
   return (
     <a className="post" href={links.post(post.slug)}>
@@ -339,7 +345,7 @@ export function SitePost({
 }: Shared & { page: PageHead; post: PostView; collections?: Collection[] }) {
   const { t, locale, links, preview } = shared;
   const offer = post.locked?.cheapest_offer;
-  const blurred = post.locked?.blurred_images[0];
+  const blurred = behindGlass(post);
   const of = (kind: string) => post.media.filter((media) => media.kind === kind);
   const why = {
     follow: t.site.lockedFollow(page.creator.name),
@@ -377,7 +383,7 @@ export function SitePost({
           />
         ))}
         {of('audio').map((media) => (
-          <AudioPlayer key={media.id} media={media} />
+          <AudioPlayer key={media.id} media={media} artist={page.creator.name} />
         ))}
         {post.blocks.map((block, i) => (
           <p key={i} className="cp-text">
