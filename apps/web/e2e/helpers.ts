@@ -26,19 +26,28 @@ export async function linkFor(email: string, count = 1): Promise<string> {
   await expect
     .poll(
       async () => {
-        const files = (await readdir(MAIL_DIR).catch(() => [])).sort();
-        const mails = await Promise.all(
-          files.map(async (f) =>
-            JSON.parse((await readFile(join(MAIL_DIR, f), 'utf8').catch(() => '{}')) || '{}'),
-          ),
-        );
-        links = mails.filter((m) => m.to === email).map((m) => m.text.match(/http\S+/)[0]);
+        links = (await mailsTo(email)).map((m) => m.text.match(/http\S+/)![0]);
         return links.length;
       },
       { timeout: 10_000 },
     )
     .toBeGreaterThanOrEqual(count);
   return links.at(-1)!;
+}
+
+interface Mail {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+}
+/** Nachrichten an diese Adresse, die älteste zuerst. */
+export async function mailsTo(email: string): Promise<Mail[]> {
+  const files = (await readdir(MAIL_DIR).catch(() => [])).sort();
+  const mails = await Promise.all(
+    files.map(async (f) => JSON.parse((await readFile(join(MAIL_DIR, f), 'utf8').catch(() => '{}')) || '{}')),
+  );
+  return mails.filter((m) => m.to === email);
 }
 
 export async function requestLink(page: Page, email: string) {

@@ -1,0 +1,127 @@
+import { creatorUrl, isMark } from '@aera/core/page';
+import { rowJob } from '@aera/core/queues';
+import { createToken, hashToken } from '@aera/core/tokens';
+import { Prisma, type Db } from '@aera/db';
+import { renderEmail, type EmailDeps, type EmailText } from './email';
+
+/** So viele Aufträge gehen auf einmal in die Warteschlange. */
+const BATCH = 500;
+
+/**
+ * Wer einen Beitrag bekommt (I-8): folgt, hat E-Mails zugestimmt, darf den Beitrag lesen und hat die Art nicht
+ * abbestellt. Die Einstellung für den Creator geht der Vorgabe für alle vor.
+ */
+const recipients = (postId: string) => Prisma.sql`
+  from posts p
+  join creators c on c.id = p.creator_id
+  join follows f on f.creator_id = p.creator_id and f.email_opt_in_at is not null and f.unfollowed_at is null
+  join users u on u.id = f.user_id and u.status = 'active' and u.email is not null
+  where p.id = ${postId}::uuid and p.status = 'published' and p.deleted_at is null and c.status = 'published'
+    and u.id <> c.owner_user_id
+    and can_access(u.id, 'post', p.id)
+    and not exists (select 1 from email_suppressions s where s.email = u.email)
+    and coalesce((
+      select n.email_enabled from notification_prefs n
+      where n.user_id = u.id and n.kind = 'new_post' and (n.creator_id = c.id or n.creator_id is null)
+      order by n.creator_id nulls last limit 1
+    ), true)`;
+
+/**
+ * Plant den Versand erschienener Beiträge. Als verschickt gilt ein Beitrag erst, wenn alle Aufträge stehen; bricht der
+ * Worker vorher ab, holt der nächste Lauf den Rest nach. Jede Person bekommt einen Beitrag höchstens einmal.
+ */
+export async function queuePostEmails(db: Db, add: (messageIds: string[]) => Promise<unknown>) {
+  const posts = await db.posts.findMany({
+    where: {
+      status: 'published',
+      send_as_email: true,
+      email_sent_at: null,
+      deleted_at: null,
+      creators: { status: 'published' },
+    },
+    select: { id: true },
+    orderBy: { published_at: 'asc' },
+  });
+  for (const { id } of posts) {
+    await db.$executeRaw`
+      insert into email_messages (creator_id, user_id, to_email, kind, post_id)
+      select c.id, u.id, u.email, 'new_post', p.id ${recipients(id)}
+      on conflict do nothing`;
+    const messages = await db.email_messages.findMany({
+      where: { post_id: id, kind: 'new_post', status: 'queued' },
+      select: { id: true },
+    });
+    for (let i = 0; i < messages.length; i += BATCH)
+      await add(messages.slice(i, i + BATCH).map((message) => message.id));
+    await db.posts.update({ where: { id }, data: { email_sent_at: new Date() } });
+  }
+  return posts.length;
+}
+
+const texts: Record<'de' | 'en', (name: string) => Omit<EmailText, 'subject' | 'body'>> = {
+  de: (name) => ({
+    intro: ['', name, ' hat einen neuen Beitrag veröffentlicht.'],
+    button: 'Beitrag ansehen',
+    note: `Du bekommst diese E-Mail, weil du ${name} folgst und Beiträge per E-Mail erhalten möchtest.`,
+  }),
+  en: (name) => ({
+    intro: ['', name, ' published a new post.'],
+    button: 'View post',
+    note: `You’re getting this email because you follow ${name} and asked for posts by email.`,
+  }),
+};
+const LEAVE = { de: 'E-Mails abbestellen', en: 'Unsubscribe' };
+
+/** Verschickt einen Beitrag an eine Person. Wer inzwischen abbestellt oder den Zugang verloren hat, bekommt nichts. */
+export async function sendPostEmail({ db, sendMail, webOrigin }: EmailDeps, data: unknown) {
+  const { id } = rowJob.parse(data);
+  const message = await db.email_messages.findUnique({
+    where: { id },
+    include: {
+      users: true,
+      posts: { include: { creators: true, post_blocks: { orderBy: { position: 'asc' } } } },
+    },
+  });
+  if (message?.status !== 'queued' || !message.posts) return 'obsolete';
+  const [person] = await db.$queryRaw<{ email: string }[]>`
+    select u.email::text as email ${recipients(message.posts.id)} and u.id = ${message.user_id}::uuid`;
+  if (!person) {
+    await db.email_messages.delete({ where: { id } });
+    return 'obsolete';
+  }
+
+  const token = createToken();
+  await db.email_messages.update({
+    where: { id },
+    data: { to_email: person.email, unsubscribe_token_hash: hashToken(token) },
+  });
+  const { title, slug, creators, post_blocks } = message.posts;
+  const locale = message.users?.locale === 'en' ? 'en' : 'de';
+  const provider_message_id = await sendMail({
+    to: person.email,
+    // Der Zusatz zeigt, woher die Nachricht kommt, falls sich jemand nach einer fremden Marke nennt.
+    from_name: `${creators.name} (aera)`,
+    headers: {
+      'List-Unsubscribe': `<${webOrigin}/v1/email-unsubscribe/one-click?token=${token}>`,
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    },
+    ...renderEmail(
+      locale,
+      `${creatorUrl(webOrigin, creators.handle)}/beitrag/${slug}`,
+      {
+        subject: title,
+        ...texts[locale](creators.name),
+        body: post_blocks
+          .filter((block) => !isMark(block))
+          .map((block) => (block.content as { text?: string }).text ?? ''),
+        leave: { label: LEAVE[locale], url: `${webOrigin}/abmelden#${token}` },
+      },
+      webOrigin,
+    ),
+  });
+  await db.email_messages.update({
+    where: { id },
+    data: { status: 'sent', sent_at: new Date(), provider_message_id },
+  });
+  return 'sent';
+}

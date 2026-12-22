@@ -15,6 +15,10 @@ export interface EmailText {
   intro: [before: string, strong: string, after: string];
   button: string;
   note: string;
+  /** Längerer Text zwischen Einstieg und Schaltfläche. */
+  body?: string[];
+  /** Link zum Abmelden unter dem Hinweis. */
+  leave?: { label: string; url: string };
 }
 
 const FONT = `-apple-system,BlinkMacSystemFont,Inter,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif`;
@@ -29,14 +33,31 @@ const STYLE = `:root{color-scheme:light dark;supported-color-schemes:light dark}
 .button{background:#fff!important;color:#000!important}
 }`;
 
-/** Nachricht mit einer Schaltfläche, als Text und als HTML. Hell oder dunkel folgt dem System. */
-export function renderEmail(locale: 'de' | 'en', url: string, t: EmailText): Omit<Mail, 'to'> {
-  const { origin, host } = new URL(url);
+/**
+ * Nachricht mit einer Schaltfläche, als Text und als HTML. Hell oder dunkel folgt dem System. `home` ist die
+ * Hauptdomain; sie weicht ab, wenn der Link auf die Seite eines Creators führt.
+ */
+export function renderEmail(locale: 'de' | 'en', url: string, t: EmailText, home = url): Omit<Mail, 'to'> {
+  const { origin, host } = new URL(home);
   const [before, strong, after] = t.intro.map(escapeHtml);
   const muted = 'margin:0;font-size:16px;line-height:24px;color:#666';
+  const paragraphs = (t.body ?? [])
+    .map(
+      (text) =>
+        `<p class="strong" style="margin:0 0 20px;font-size:17px;line-height:27px;color:#0a0a0a;text-align:left">${escapeHtml(text).replaceAll('\n', '<br>')}</p>`,
+    )
+    .join('\n');
   return {
     subject: t.subject,
-    text: `${t.intro.join('')}\n\n${url}\n\n${t.note}\n`,
+    text: [
+      t.intro.join(''),
+      ...(t.body ?? []),
+      url,
+      t.note,
+      ...(t.leave ? [`${t.leave.label}: ${t.leave.url}`] : []),
+    ]
+      .join('\n\n')
+      .concat('\n'),
     html: `<!doctype html>
 <html lang="${locale}">
 <head>
@@ -55,9 +76,15 @@ export function renderEmail(locale: 'de' | 'en', url: string, t: EmailText): Omi
 <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;margin:0 auto"><tr><td align="center" style="padding:28px 0 0;font-family:${FONT}">
 <p class="muted" style="${muted}">${before}<span class="strong" style="color:#0a0a0a">${strong}</span>${after}</p>
 </td></tr></table>
+${
+  paragraphs &&
+  `<table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;margin:0 auto"><tr><td style="padding:40px 0 0;font-family:${FONT}">
+${paragraphs}
+</td></tr></table>`
+}
 <p style="margin:40px 0"><a class="button" href="${escapeHtml(url)}" style="display:inline-block;padding:16px 32px;background:#0a0a0a;color:#fff;border-radius:14px;font-size:18px;line-height:24px;font-weight:600;text-decoration:none">${escapeHtml(t.button)}</a></p>
 <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="max-width:440px;margin:0 auto"><tr><td align="center" style="font-family:${FONT}">
-<p class="muted" style="${muted}">${escapeHtml(t.note)}</p>
+<p class="muted" style="${muted}">${escapeHtml(t.note)}${t.leave ? `<br><a class="muted" href="${escapeHtml(t.leave.url)}" style="color:#666;text-decoration:underline">${escapeHtml(t.leave.label)}</a>` : ''}</p>
 <p class="muted" style="${muted};padding-top:88px">aera<br><a class="muted" href="${origin}" style="color:#666;text-decoration:none">${escapeHtml(host)}</a></p>
 </td></tr></table>
 </td></tr></table>

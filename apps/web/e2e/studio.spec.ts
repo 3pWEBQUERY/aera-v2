@@ -4,12 +4,14 @@ import {
   expect,
   expectAccessible,
   linkFor,
+  mailsTo,
   newEmail,
   openArea,
   PHOTO,
   publishPage,
   requestLink,
   shot,
+  signIn,
   sound,
   test,
 } from './helpers';
@@ -636,4 +638,71 @@ test('ändert Zugang und Preis mehrerer Beiträge auf einmal', async ({ page }) 
   await page.getByRole('button', { name: /^Folge drei/ }).click();
   await expect(dialog.getByLabel('Betrag')).toHaveValue('4.50');
   await expect(dialog.getByRole('radio', { name: 'Nur den Titel' })).toBeChecked();
+});
+
+test('schickt einen Beitrag per E-Mail an Follower, die das möchten', async ({ page, browser }) => {
+  test.setTimeout(240_000);
+  const handle = await openArea(page);
+  await publishPage(page);
+
+  const context = await browser.newContext({ locale: 'de-CH', baseURL: 'http://localhost:3100' });
+  const fan = await context.newPage();
+  const address = newEmail();
+  await signIn(fan, address);
+  await expect(fan).toHaveURL('/konto');
+  await fan.goto(`/folgen/${handle}`);
+  const wish = fan.getByLabel('Neue Beiträge per E-Mail erhalten');
+  // Die Zustimmung ist nie vorausgewählt.
+  await expect(wish).not.toBeChecked();
+  await wish.check();
+  await expectAccessible(fan);
+  await shot(fan, '80-folgen-email');
+  await fan.getByRole('button', { name: 'Kostenlos folgen' }).click();
+  await expect(fan.getByRole('heading', { name: 'Du folgst Mira Vale' })).toBeVisible();
+  await fan.reload();
+  await expect(wish).toBeChecked();
+
+  await page.goto('/studio');
+  const dialog = page.getByRole('dialog');
+  await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
+  await page.getByRole('button', { name: /^Beitrag Text, Bilder/ }).click();
+  await dialog.getByLabel('Titel').fill('Brief aus dem Studio');
+  await dialog
+    .getByLabel('Text', { exact: true })
+    .fill('Heute habe ich den ganzen Tag am neuen Lied gearbeitet.\n\nAm Freitag hört ihr mehr.');
+  const email = dialog.getByLabel('Auch als E-Mail schicken');
+  await dialog.getByText('Wer ihn einzeln kauft').click();
+  await expect(email).toBeHidden();
+  await dialog.getByText('Follower, kostenlos').click();
+  await email.check();
+  await email.scrollIntoViewIfNeeded();
+  await expectAccessible(page);
+  await shot(page, '81-editor-email');
+  await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
+  await expect(dialog).toBeHidden();
+
+  // Der Worker schaut jede Minute nach.
+  const letters = async () =>
+    (await mailsTo(address)).filter((mail) => mail.subject === 'Brief aus dem Studio');
+  await expect.poll(async () => (await letters()).length, { timeout: 90_000 }).toBe(1);
+  const [mail] = await letters();
+  expect(mail!.text).toContain('Am Freitag hört ihr mehr.');
+  const letter = await context.newPage();
+  await letter.setContent(mail!.html);
+  await shot(letter, '82-email', true);
+
+  const [post, leave] = mail!.text.match(/http\S+/g)!;
+  expect(post).toContain('/beitrag/brief-aus-dem-studio');
+  // Abmelden geht ohne Anmeldung.
+  const visitor = await (
+    await browser.newContext({ locale: 'de-CH', baseURL: 'http://localhost:3100' })
+  ).newPage();
+  await visitor.goto(leave!);
+  await expectAccessible(visitor);
+  await shot(visitor, '83-abmelden');
+  await visitor.getByRole('button', { name: 'Abbestellen' }).click();
+  await expect(visitor.getByRole('heading', { name: 'Du bist abgemeldet' })).toBeFocused();
+  await fan.reload();
+  await expect(fan.getByRole('heading', { name: 'Du folgst Mira Vale' })).toBeVisible();
+  await expect(wish).not.toBeChecked();
 });
