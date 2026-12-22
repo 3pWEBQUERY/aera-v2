@@ -1,0 +1,139 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { code, createHarness, type Harness } from './harness';
+
+let h: Harness;
+beforeAll(async () => {
+  h = await createHarness();
+});
+afterAll(() => h?.close());
+
+describe('Link anfordern', () => {
+  it('antwortet für neue und bekannte Adressen gleich', async () => {
+    await h.signIn('bekannt@example.com');
+    const known = await h.browser().request('POST', '/v1/auth/email-link', { email: 'Bekannt@Example.com ' });
+    const fresh = await h
+      .browser()
+      .request('POST', '/v1/auth/email-link', { email: 'unbekannt@example.com' });
+    expect([known.statusCode, known.body]).toEqual([202, '']);
+    expect([fresh.statusCode, fresh.body]).toEqual([202, '']);
+    expect(h.emails.map((e) => e.email)).toEqual(['bekannt@example.com', 'unbekannt@example.com']);
+    expect(await h.db.users.count({ where: { email: 'unbekannt@example.com' } })).toBe(0);
+  });
+
+  it('verwirft fremde Ziele und übernimmt die Sprache des Browsers', async () => {
+    await h
+      .browser()
+      .request(
+        'POST',
+        '/v1/auth/email-link',
+        { email: 'ziel@example.com', redirect_path: '//fremd.example' },
+        { 'accept-language': 'en-GB,de;q=0.5' },
+      );
+    expect(h.emails.at(-1)).toEqual({ email: 'ziel@example.com', redirect_path: null, locale: 'en' });
+  });
+
+  it('begrenzt Anfragen je Adresse über alle Browser', async () => {
+    const send = () => h.browser().request('POST', '/v1/auth/email-link', { email: 'flut@example.com' });
+    for (let i = 0; i < 5; i++) expect((await send()).statusCode).toBe(202);
+    const blocked = await send();
+    expect(code(blocked)).toEqual([429, 'too_many_requests']);
+    expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0);
+  });
+
+  it('begrenzt Anfragen je IP', async () => {
+    const client = h.browser();
+    const results = [];
+    for (let i = 0; i < 11; i++) {
+      results.push(
+        (await client.request('POST', '/v1/auth/email-link', { email: `ip${i}@example.com` })).statusCode,
+      );
+    }
+    expect(results.at(-2)).toBe(202);
+    expect(results.at(-1)).toBe(429);
+  });
+
+  it('meldet ungültige Eingaben je Feld', async () => {
+    const response = await h.browser().request('POST', '/v1/auth/email-link', { email: 'kein-at' });
+    expect(response.statusCode).toBe(422);
+    expect(response.json().errors[0].field).toBe('email');
+  });
+});
+
+describe('Link einlösen', () => {
+  it('legt ein Konto an und startet eine Sitzung mit sicheren Cookies', async () => {
+    const client = h.browser();
+    const token = await h.createLink('neu@example.com');
+    const response = await client.request('POST', '/v1/auth/email-link/verify', { token });
+    expect(response.json()).toMatchObject({
+      email: 'neu@example.com',
+      email_verified: true,
+      mfa_required: false,
+    });
+    expect(response.cookies.find((c) => c.name === 'session')).toMatchObject({
+      httpOnly: true,
+      secure: true,
+      sameSite: 'Lax',
+      path: '/',
+    });
+    expect((await client.request('GET', '/v1/me')).statusCode).toBe(200);
+    const user = await h.db.users.findUniqueOrThrow({ where: { email: 'neu@example.com' } });
+    expect(user.age_confirmed_at).not.toBeNull();
+  });
+
+  it('gilt nur einmal, auch bei gleichzeitigen Anfragen', async () => {
+    const token = await h.createLink('einmal@example.com');
+    const verify = () => h.browser().request('POST', '/v1/auth/email-link/verify', { token });
+    const statuses = (await Promise.all([verify(), verify(), verify()])).map((r) => r.statusCode);
+    expect(statuses.sort()).toEqual([200, 422, 422]);
+  });
+
+  it('lehnt abgelaufene Links und Links für andere Zwecke ab', async () => {
+    const expired = await h.createLink('x@example.com', { expires_at: new Date(Date.now() - 1000) });
+    const guardian = await h.createLink('x@example.com', { purpose: 'guardian_consent' });
+    for (const token of [expired, guardian, 'erfunden']) {
+      const response = await h.browser().request('POST', '/v1/auth/email-link/verify', { token });
+      expect(code(response)).toEqual([422, 'link_invalid']);
+    }
+  });
+
+  it('macht aus einem Gastkonto ein volles Konto', async () => {
+    const guest = await h.db.users.create({ data: { email: 'gast@example.com', is_guest: true } });
+    const token = await h.createLink('gast@example.com', { purpose: 'guest_access' });
+    const response = await h.browser().request('POST', '/v1/auth/email-link/verify', { token });
+    expect(response.json()).toMatchObject({ id: guest.id, email_verified: true });
+    expect((await h.db.users.findUniqueOrThrow({ where: { id: guest.id } })).is_guest).toBe(false);
+  });
+
+  it('lässt gesperrte Konten weder hinein noch weiterarbeiten', async () => {
+    const client = await h.signIn('gesperrt@example.com');
+    await h.db.users.update({ where: { id: client.user.id }, data: { status: 'suspended' } });
+    expect((await client.request('GET', '/v1/me')).statusCode).toBe(401);
+    const token = await h.createLink('gesperrt@example.com');
+    const response = await h.browser().request('POST', '/v1/auth/email-link/verify', { token });
+    expect(code(response)).toEqual([403, 'account_unavailable']);
+  });
+});
+
+describe('Schutz vor fremden Seiten', () => {
+  it('lehnt schreibende Anfragen mit fremder Herkunft ab', async () => {
+    const response = await h
+      .browser()
+      .request(
+        'POST',
+        '/v1/auth/email-link',
+        { email: 'a@example.com' },
+        { origin: 'https://fremd.example' },
+      );
+    expect(code(response)).toEqual([403, 'origin_mismatch']);
+  });
+
+  it('verlangt das Merkmal der eigenen Sitzung', async () => {
+    const a = await h.signIn('csrf-a@example.com');
+    const b = await h.signIn('csrf-b@example.com');
+    const patch = (token?: string) =>
+      a.request('PATCH', '/v1/me', { display_name: 'A' }, { 'x-csrf-token': token });
+    expect(code(await patch(undefined))).toEqual([403, 'csrf_token_invalid']);
+    expect(code(await patch(b.cookies.csrf))).toEqual([403, 'csrf_token_invalid']);
+    expect((await patch(a.cookies.csrf)).statusCode).toBe(200);
+  });
+});

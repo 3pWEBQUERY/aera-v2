@@ -1,0 +1,30 @@
+import { redirect } from 'next/navigation';
+import { confirmPath, nextPath, type SearchParams } from '@/lib/paths';
+import { getUser, serverApi } from '@/lib/server';
+import type { Providers } from '@/lib/types';
+import { Gate } from './gate';
+import { SignIn } from './sign-in';
+
+export async function SignInPage({
+  creator,
+  searchParams,
+}: {
+  creator?: boolean;
+  searchParams: SearchParams;
+}) {
+  const query = await searchParams;
+  const next = nextPath(query.weiter);
+  const [user, providers] = await Promise.all([getUser(), serverApi<Providers>('/auth/providers')]);
+  if (user) redirect(user.mfa_required ? confirmPath(next) : next);
+  return (
+    <Gate>
+      <SignIn
+        creator={creator}
+        providers={providers ?? { apple: false, google: false }}
+        next={next}
+        failure={typeof query.fehler === 'string' ? query.fehler : undefined}
+        sentByProvider={query.gesendet === '1'}
+      />
+    </Gate>
+  );
+}

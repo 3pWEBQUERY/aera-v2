@@ -1,0 +1,180 @@
+import { createHash, generateKeyPairSync } from 'node:crypto';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { decodeJwt, exportJWK, SignJWT } from 'jose';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { createOAuthProviders } from '../src/lib/oauth';
+import { createHarness, ORIGIN, type Harness } from './harness';
+
+const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const appleKey = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+
+/** Nachgebauter Anbieter mit Token- und Schlüssel-Adresse. */
+let server: Server;
+let issuer: string;
+let claims: Record<string, unknown> = {};
+let tokenRequest: URLSearchParams;
+let h: Harness;
+
+beforeAll(async () => {
+  server = createServer(async (req, res) => {
+    res.setHeader('content-type', 'application/json');
+    if (req.url === '/jwks') {
+      res.end(JSON.stringify({ keys: [{ ...(await exportJWK(publicKey)), kid: 'k', alg: 'RS256' }] }));
+      return;
+    }
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    tokenRequest = new URLSearchParams(body);
+    const id_token = await new SignJWT(claims)
+      .setProtectedHeader({ alg: 'RS256', kid: 'k' })
+      .setIssuer(issuer)
+      .setAudience((claims.aud as string) ?? tokenRequest.get('client_id')!)
+      .setIssuedAt()
+      .setExpirationTime('5m')
+      .sign(privateKey);
+    res.end(JSON.stringify({ id_token }));
+  }).listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  issuer = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const endpoints = {
+    issuer,
+    authorize: `${issuer}/authorize`,
+    token: `${issuer}/token`,
+    jwks: `${issuer}/jwks`,
+  };
+  h = await createHarness({
+    oauth: (env) =>
+      createOAuthProviders(
+        {
+          ...env,
+          APPLE_CLIENT_ID: 'apple-client',
+          APPLE_TEAM_ID: 'team',
+          APPLE_KEY_ID: 'key',
+          APPLE_PRIVATE_KEY: appleKey.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
+        },
+        { google: endpoints, apple: endpoints },
+      ),
+  });
+});
+afterAll(async () => {
+  await h?.close();
+  server?.close();
+});
+
+async function start(provider: 'google' | 'apple', client = h.browser()) {
+  const response = await client.request('GET', `/v1/auth/oauth/${provider}/start?redirect_path=/ziel`);
+  expect(response.statusCode).toBe(302);
+  const sent = new URL(response.headers.location!).searchParams;
+  return { client, response, sent, state: sent.get('state')!, nonce: sent.get('nonce')! };
+}
+async function google(identity: Record<string, unknown>, client = h.browser()) {
+  const { state, nonce } = await start('google', client);
+  claims = { nonce, email_verified: true, ...identity };
+  return client.request('GET', `/v1/auth/oauth/google/callback?state=${state}&code=c`);
+}
+
+it('meldet mit Google an, legt das Konto an und nutzt PKCE', async () => {
+  const { client, sent, state, nonce } = await start('google');
+  claims = { sub: 'g1', nonce, email: 'Neu@gmail.com', email_verified: true };
+  const done = await client.request('GET', `/v1/auth/oauth/google/callback?state=${state}&code=c`);
+  expect(done.headers.location).toBe(`${ORIGIN}/ziel`);
+  const challenge = createHash('sha256').update(tokenRequest.get('code_verifier')!).digest('base64url');
+  expect(challenge).toBe(sent.get('code_challenge'));
+  expect((await client.request('GET', '/v1/me')).json()).toMatchObject({ email: 'neu@gmail.com' });
+});
+
+it('erkennt das Konto an der Kennung, auch wenn die E-Mail wechselt', async () => {
+  const first = h.browser();
+  await google({ sub: 'g2', email: 'alt@gmail.com' }, first);
+  const second = h.browser();
+  await google({ sub: 'g2', email: 'anders@gmail.com' }, second);
+  expect((await second.request('GET', '/v1/me')).json().id).toBe(
+    (await first.request('GET', '/v1/me')).json().id,
+  );
+});
+
+it('schickt einen Link, wenn der Anbieter das Postfach nicht selbst betreibt', async () => {
+  const { user } = await h.signIn('person@firma.example');
+  const client = h.browser();
+  const response = await google({ sub: 'g3', email: 'person@firma.example' }, client);
+  expect(response.headers.location).toBe(`${ORIGIN}/anmelden?gesendet=1`);
+  expect(client.cookies.session).toBeUndefined();
+  expect(h.emails.at(-1)).toMatchObject({ email: 'person@firma.example', redirect_path: '/ziel' });
+  expect(await h.db.oauth_accounts.count({ where: { user_id: user.id } })).toBe(0);
+});
+
+it('verbindet Konten von Google Workspace mit dem bestehenden Konto', async () => {
+  const { user } = await h.signIn('chef@betrieb.example');
+  await google({ sub: 'g4', email: 'chef@betrieb.example', hd: 'betrieb.example' });
+  expect(await h.db.oauth_accounts.count({ where: { user_id: user.id } })).toBe(1);
+});
+
+it.each([
+  ['falsche nonce', { sub: 'x', nonce: 'falsch', email: 'x@gmail.com' }, 'anbieter'],
+  ['fremde Zielgruppe', { sub: 'x', aud: 'andere-app', email: 'x@gmail.com' }, 'anbieter'],
+  ['unbestätigte E-Mail', { sub: 'x', email: 'x@gmail.com', email_verified: false }, 'email_fehlt'],
+])('weist ab: %s', async (_name, identity, reason) => {
+  const client = h.browser();
+  const response = await google(identity, client);
+  expect(response.headers.location).toBe(`${ORIGIN}/anmelden?fehler=${reason}`);
+  expect(client.cookies.session).toBeUndefined();
+});
+
+it('nimmt die Rückkehr nur im selben Browser und nur einmal an', async () => {
+  const { client, state, nonce } = await start('google');
+  claims = { sub: 'g5', nonce, email: 'g5@gmail.com', email_verified: true };
+  const url = `/v1/auth/oauth/google/callback?state=${state}&code=c`;
+  const expired = `${ORIGIN}/anmelden?fehler=abgelaufen`;
+  expect((await h.browser().request('GET', url)).headers.location).toBe(expired);
+  const cookies = { ...client.cookies };
+  expect((await client.request('GET', url)).headers.location).toBe(`${ORIGIN}/ziel`);
+  Object.assign(client.cookies, cookies);
+  expect((await client.request('GET', url)).headers.location).toBe(expired);
+});
+
+it('nimmt das Formular von Apple an, obwohl es von aussen kommt', async () => {
+  const { client, response, sent, state, nonce } = await start('apple');
+  expect(sent.get('response_mode')).toBe('form_post');
+  expect(response.cookies[0]).toMatchObject({ sameSite: 'None', secure: true, httpOnly: true });
+  claims = { sub: 'a1', nonce, email: 'abc@privaterelay.appleid.com', email_verified: 'true' };
+  const done = await client.request(
+    'POST',
+    '/v1/auth/oauth/apple/callback',
+    new URLSearchParams({ state, code: 'c' }).toString(),
+    { origin: 'https://appleid.apple.com', 'content-type': 'application/x-www-form-urlencoded' },
+  );
+  expect(done.headers.location).toBe(`${ORIGIN}/ziel`);
+  expect(decodeJwt(tokenRequest.get('client_secret')!)).toMatchObject({
+    iss: 'team',
+    sub: 'apple-client',
+    aud: 'https://appleid.apple.com',
+  });
+});
+
+it('meldet einen Abbruch als Abbruch', async () => {
+  const { client, state } = await start('google');
+  const response = await client.request(
+    'GET',
+    `/v1/auth/oauth/google/callback?state=${state}&error=access_denied`,
+  );
+  expect(response.headers.location).toBe(`${ORIGIN}/anmelden?fehler=abgebrochen`);
+});
+
+it('führt bei eingerichtetem zweitem Faktor zur Bestätigung', async () => {
+  const client = h.browser();
+  await google({ sub: 'g6', email: 'g6@gmail.com' }, client);
+  const { id } = (await client.request('GET', '/v1/me')).json();
+  await h.db.mfa_factors.create({
+    data: { user_id: id, kind: 'totp', secret_encrypted: new Uint8Array(1), confirmed_at: new Date() },
+  });
+  const response = await google({ sub: 'g6', email: 'g6@gmail.com' });
+  expect(response.headers.location).toBe(`${ORIGIN}/anmelden/bestaetigen?weiter=%2Fziel`);
+});
+
+it('nennt die eingerichteten Anbieter', async () => {
+  expect((await h.browser().request('GET', '/v1/auth/providers')).json()).toEqual({
+    apple: true,
+    google: true,
+  });
+});

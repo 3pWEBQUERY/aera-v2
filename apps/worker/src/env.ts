@@ -1,0 +1,21 @@
+import { isSecureOrigin, loadEnv, nodeEnv, webOrigin } from '@aera/core/env';
+import { z } from 'zod';
+
+const schema = z
+  .object({
+    NODE_ENV: nodeEnv,
+    DATABASE_URL: z.url(),
+    REDIS_URL: z.url(),
+    WEB_ORIGIN: webOrigin,
+    SMTP_URL: z.url().optional(),
+    MAIL_FROM: z.string(),
+    MAIL_DIR: z.string().optional(),
+  })
+  .refine(isSecureOrigin, { path: ['WEB_ORIGIN'], message: 'muss in Produktion mit https:// beginnen' })
+  .refine((env) => env.SMTP_URL || env.MAIL_DIR, {
+    path: ['SMTP_URL'],
+    message: 'fehlt; für die Entwicklung genügt MAIL_DIR',
+  });
+
+export type Env = z.infer<typeof schema>;
+export const readEnv = () => loadEnv(schema);

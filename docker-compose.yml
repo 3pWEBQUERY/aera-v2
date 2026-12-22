@@ -1,0 +1,15 @@
+# Nur für die lokale Entwicklung.
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: aera
+      POSTGRES_PASSWORD: aera
+      POSTGRES_DB: aera
+    ports: ['127.0.0.1:5432:5432']
+    volumes: ['postgres:/var/lib/postgresql/data']
+  redis:
+    image: redis:7
+    ports: ['127.0.0.1:6379:6379']
+volumes:
+  postgres:

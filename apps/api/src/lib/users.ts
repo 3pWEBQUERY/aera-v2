@@ -1,0 +1,61 @@
+import type { Locale } from '@aera/core/queues';
+import type { Db, DbLike } from '@aera/db';
+import type { FastifyRequest } from 'fastify';
+import { needsSecondFactor, type Auth } from '../plugins/sessions';
+import { Problem } from './problem';
+
+export const normalizeEmail = (email: string) => email.trim().toLowerCase();
+
+export const accountUnavailable = () =>
+  new Problem(403, 'account_unavailable', 'Dieses Konto ist gesperrt oder gelöscht');
+
+/** Vom Nutzer gewählte Sprache, sonst die des Browsers. Startwert ist Deutsch. */
+export function requestLocale(request: FastifyRequest): Locale {
+  const chosen = request.cookies.locale;
+  if (chosen === 'de' || chosen === 'en') return chosen;
+  for (const part of (request.headers['accept-language'] ?? '').split(',')) {
+    const language = part.trim().slice(0, 2).toLowerCase();
+    if (language === 'de' || language === 'en') return language;
+  }
+  return 'de';
+}
+
+/**
+ * Konto zu einer E-Mail, deren Besitz gerade belegt wurde. Legt es bei Bedarf an und macht aus einem Gastkonto ein
+ * volles Konto (AN-8). Die Anmeldeseite nennt das Mindestalter von 16; wer fortfährt, bestätigt es (AN-7).
+ */
+export async function resolveVerifiedUser(db: DbLike, email: string, locale: Locale): Promise<string> {
+  const [user] = await db.$queryRaw<{ id: string; status: string }[]>`
+    insert into users (email, email_verified_at, age_confirmed_at, locale)
+    values (${normalizeEmail(email)}, now(), now(), ${locale})
+    on conflict (email) do update set
+      email_verified_at = coalesce(users.email_verified_at, now()),
+      age_confirmed_at = coalesce(users.age_confirmed_at, now()),
+      is_guest = false
+    returning id, status`;
+  if (user?.status !== 'active') throw accountUnavailable();
+  return user.id;
+}
+
+/** Schema `User` aus openapi.yaml. */
+export async function userView(db: Db, auth: Auth) {
+  const user = await db.users.findUniqueOrThrow({ where: { id: auth.userId } });
+  return {
+    id: user.id,
+    email: user.email,
+    email_verified: user.email_verified_at !== null,
+    display_name: user.display_name,
+    // Bilder folgen mit dem Medien-Teil.
+    avatar: null,
+    birth_date: user.birth_date?.toISOString().slice(0, 10) ?? null,
+    locale: user.locale,
+    time_zone: user.time_zone,
+    country: user.country,
+    creator_id: auth.creatorId,
+    roles: auth.roles,
+    mfa_enabled: auth.hasTotp || auth.hasPasskey,
+    mfa_verified: auth.mfaVerified,
+    mfa_methods: [...(auth.hasTotp ? ['totp'] : []), ...(auth.hasPasskey ? ['passkey'] : [])],
+    mfa_required: needsSecondFactor(auth),
+  };
+}

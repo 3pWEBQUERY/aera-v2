@@ -1,0 +1,12 @@
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": {
+    "builder": "RAILPACK",
+    "buildCommand": "pnpm --filter @aera/api build"
+  },
+  "deploy": {
+    "startCommand": "pnpm --filter @aera/api start",
+    "preDeployCommand": ["pnpm --filter @aera/db migrate"],
+    "healthcheckPath": "/health"
+  }
+}
