@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { SitePost } from '@/components/site';
 import { StructuredData } from '@/components/structured-data';
+import { Visit } from '@/components/visit';
 import { postData, postMetadata } from '@/lib/seo';
 import { getLocale, getMessages } from '@/lib/server';
 import { loadCollections, loadPosts, loadSite, siteLinks } from '@/lib/site';
@@ -33,6 +34,7 @@ export default async function Page({ params }: Props) {
   const [t, locale, data] = await Promise.all([getMessages(), getLocale(), load(params)]);
   return (
     <main id="inhalt">
+      <Visit handle={data.page.creator.handle} postId={data.post.id} />
       <StructuredData
         data={postData(data.page, data.post, data.links.home, data.links.post(data.post.slug))}
       />

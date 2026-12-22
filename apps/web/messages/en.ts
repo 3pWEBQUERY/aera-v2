@@ -166,6 +166,7 @@ export const en: Messages = {
     offline: 'No connection. Check your internet and try again.',
     internal_error: 'That didn’t work. Try again in a few minutes.',
     too_many_requests: 'Too many attempts. Wait a few minutes, then try again.',
+    too_many_links: 'You have reached the limit of short links. Archive an old one first.',
     unauthorized: 'You are no longer signed in. Reload the page and sign in.',
     csrf_token_invalid: 'Your sign-in has changed. Reload the page.',
     link_invalid: 'It has expired or was already used. Just request a new one.',

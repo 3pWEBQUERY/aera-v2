@@ -305,3 +305,18 @@ export interface PublicPage {
   tips_enabled: boolean;
   show_platform_badge: boolean;
 }
+
+/** Kurzlink mit Ergebnis (W-3). */
+export interface TrackingLink {
+  id: string;
+  code: string;
+  url: string;
+  label: string;
+  target_path: string;
+  utm_source: string | null;
+  utm_medium: string | null;
+  utm_campaign: string | null;
+  clicks: number;
+  purchases: number;
+  revenue: Money[];
+}
