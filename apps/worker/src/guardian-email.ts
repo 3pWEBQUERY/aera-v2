@@ -1,19 +1,27 @@
 import { rowJob } from '@aera/core/queues';
 import { createToken, hashToken } from '@aera/core/tokens';
-import { deliver, isSuppressed, renderEmail, type EmailDeps } from './email';
+import { deliver, isSuppressed, renderEmail, type EmailDeps, type EmailText } from './email';
 
 const VALID_DAYS = 14;
 
-const texts = {
+const texts: Record<'de' | 'en', (name: string) => EmailText> = {
   de: (name: string) => ({
     subject: 'Bitte um deine Zustimmung',
-    intro: `${name} möchte bei aera eine eigene Seite betreiben und ist noch nicht 18. Dafür braucht es die Zustimmung der gesetzlichen Vertretung. Hier siehst du, worum es geht, und kannst zustimmen oder ablehnen.`,
+    intro: [
+      '',
+      name,
+      ' möchte bei aera eine eigene Seite betreiben und ist noch nicht 18. Dafür braucht es die Zustimmung der gesetzlichen Vertretung. Hier siehst du, worum es geht, und kannst zustimmen oder ablehnen.',
+    ],
     button: 'Anfrage ansehen',
     note: `Der Link gilt ${VALID_DAYS} Tage. Du kennst diese Person nicht? Dann kannst du diese E-Mail ignorieren.`,
   }),
   en: (name: string) => ({
     subject: 'Your consent is needed',
-    intro: `${name} wants to run their own page on aera and is not yet 18. This requires the consent of a legal guardian. Here you can see what it is about and agree or decline.`,
+    intro: [
+      '',
+      name,
+      ' wants to run their own page on aera and is not yet 18. This requires the consent of a legal guardian. Here you can see what it is about and agree or decline.',
+    ],
     button: 'View request',
     note: `The link is valid for ${VALID_DAYS} days. Don’t know this person? You can ignore this email.`,
   }),

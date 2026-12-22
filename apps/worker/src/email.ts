@@ -9,22 +9,60 @@ export interface EmailDeps {
 
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** Nachricht mit einer Schaltfläche, als Text und als HTML. */
-export function renderEmail(
-  locale: 'de' | 'en',
-  url: string,
-  t: { subject: string; intro: string; button: string; note: string },
-): Omit<Mail, 'to'> {
+/** Inhalt einer Nachricht. Im Einstieg wird der mittlere Teil hervorgehoben. */
+export interface EmailText {
+  subject: string;
+  intro: [before: string, strong: string, after: string];
+  button: string;
+  note: string;
+}
+
+const FONT = `-apple-system,BlinkMacSystemFont,Inter,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif`;
+
+// Hell steht direkt an den Elementen, damit es auch dort stimmt, wo <style> oder die Abfrage fehlt.
+const STYLE = `:root{color-scheme:light dark;supported-color-schemes:light dark}
+@media (max-width:480px){.top{padding-top:56px!important}.title{font-size:34px!important}}
+@media (prefers-color-scheme:dark){
+.page{background:#000!important}
+.strong{color:#fff!important}
+.muted{color:#8f8f8f!important}
+.button{background:#fff!important;color:#000!important}
+}`;
+
+/** Nachricht mit einer Schaltfläche, als Text und als HTML. Hell oder dunkel folgt dem System. */
+export function renderEmail(locale: 'de' | 'en', url: string, t: EmailText): Omit<Mail, 'to'> {
+  const { origin, host } = new URL(url);
+  const [before, strong, after] = t.intro.map(escapeHtml);
+  const muted = 'margin:0;font-size:16px;line-height:24px;color:#666';
   return {
     subject: t.subject,
-    text: `${t.intro}\n\n${url}\n\n${t.note}\n`,
-    html: `<!doctype html><html lang="${locale}"><body style="margin:0;padding:32px 16px;background:#f4f5f7;font:16px/1.55 'Helvetica Neue',Arial,sans-serif;color:#0f1115">
-<div style="max-width:440px;margin:auto;padding:32px;background:#fff;border:1px solid #e4e6eb;border-radius:16px">
-<p style="margin:0 0 24px;font-size:24px;font-weight:600;letter-spacing:-.05em">aera</p>
-<p style="margin:0 0 24px">${escapeHtml(t.intro)}</p>
-<p style="margin:0 0 24px"><a href="${escapeHtml(url)}" style="display:inline-block;padding:12px 20px;background:#14161b;color:#fff;border-radius:10px;font-weight:600;text-decoration:none">${escapeHtml(t.button)}</a></p>
-<p style="margin:0;font-size:13px;color:#626875">${escapeHtml(t.note)}</p>
-</div></body></html>`,
+    text: `${t.intro.join('')}\n\n${url}\n\n${t.note}\n`,
+    html: `<!doctype html>
+<html lang="${locale}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>${escapeHtml(t.subject)}</title>
+<style>${STYLE}</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#fff">
+<table role="presentation" class="page" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#fff">
+<tr><td class="top" align="center" style="padding:96px 20px 72px;font-family:${FONT};text-align:center">
+<picture><source srcset="${origin}/email/logo-dunkel.png" media="(prefers-color-scheme:dark)"><img class="strong" src="${origin}/email/logo-hell.png" width="72" height="72" alt="aera" style="display:block;margin:0 auto;border:0;font-size:20px;font-weight:600;color:#0a0a0a"></picture>
+<h1 class="title strong" style="margin:56px 0 0;font-size:44px;line-height:1.15;font-weight:500;letter-spacing:-.025em;color:#0a0a0a">${escapeHtml(t.subject)}</h1>
+<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;margin:0 auto"><tr><td align="center" style="padding:28px 0 0;font-family:${FONT}">
+<p class="muted" style="${muted}">${before}<span class="strong" style="color:#0a0a0a">${strong}</span>${after}</p>
+</td></tr></table>
+<p style="margin:40px 0"><a class="button" href="${escapeHtml(url)}" style="display:inline-block;padding:16px 32px;background:#0a0a0a;color:#fff;border-radius:14px;font-size:18px;line-height:24px;font-weight:600;text-decoration:none">${escapeHtml(t.button)}</a></p>
+<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="max-width:440px;margin:0 auto"><tr><td align="center" style="font-family:${FONT}">
+<p class="muted" style="${muted}">${escapeHtml(t.note)}</p>
+<p class="muted" style="${muted};padding-top:88px">aera<br><a class="muted" href="${origin}" style="color:#666;text-decoration:none">${escapeHtml(host)}</a></p>
+</td></tr></table>
+</td></tr></table>
+</body>
+</html>`,
   };
 }
 

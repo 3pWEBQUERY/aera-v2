@@ -1,21 +1,21 @@
 import { signInEmailJob } from '@aera/core/queues';
 import { createToken, hashToken } from '@aera/core/tokens';
-import { deliver, isSuppressed, renderEmail, type EmailDeps } from './email';
+import { deliver, isSuppressed, renderEmail, type EmailDeps, type EmailText } from './email';
 
 const VALID_MINUTES = 15;
 
-const texts = {
+const texts: Record<'de' | 'en', EmailText> = {
   de: {
     subject: 'Dein Link zur Anmeldung',
-    intro: 'Mit diesem Link meldest du dich bei aera an. Ein Passwort brauchst du nicht.',
+    intro: ['Mit diesem Link ', 'meldest du dich bei aera an', `. Er gilt ${VALID_MINUTES} Minuten.`],
     button: 'Bei aera anmelden',
-    note: `Der Link gilt ${VALID_MINUTES} Minuten und nur einmal. Du hast ihn nicht angefordert? Dann kannst du diese E-Mail ignorieren.`,
+    note: 'Der Link funktioniert nur einmal, ein Passwort brauchst du nicht. Du hast ihn nicht angefordert? Dann kannst du diese E-Mail ignorieren.',
   },
   en: {
     subject: 'Your sign-in link',
-    intro: 'Use this link to sign in to aera. You don’t need a password.',
+    intro: ['Use this link to ', 'sign in to aera', `. It expires in ${VALID_MINUTES} minutes.`],
     button: 'Sign in to aera',
-    note: `The link is valid for ${VALID_MINUTES} minutes and works once. Didn’t request it? You can ignore this email.`,
+    note: 'The link works once and you don’t need a password. Didn’t request it? You can ignore this email.',
   },
 };
 
