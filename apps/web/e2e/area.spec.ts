@@ -113,7 +113,7 @@ test('führt vom Entwurf bis zur öffentlichen Seite', async ({ page, browser })
   await shot(page, '34-studio', true);
 
   // Zweiter Faktor im Konto.
-  await page.goto('/konto');
+  await page.goto('/konto/sicherheit');
   await page.getByRole('button', { name: 'Passkey hinzufügen' }).click();
   await expect(page.getByText('Dein Konto ist mit einem zweiten Faktor geschützt.')).toBeVisible();
 
@@ -186,7 +186,7 @@ test('lässt einen Fan folgen und wieder aufhören', async ({ page, browser }) =
   await page.getByRole('dialog').getByLabel('Text', { exact: true }).fill('Hallo zusammen');
   await page.getByRole('dialog').getByRole('button', { name: 'Veröffentlichen' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
-  await page.goto('/konto');
+  await page.goto('/konto/sicherheit');
   await page.getByRole('button', { name: 'Passkey hinzufügen' }).click();
   await expect(page.getByText('Dein Konto ist mit einem zweiten Faktor geschützt.')).toBeVisible();
   await page.goto('/seite?aufgabe=publish_page');

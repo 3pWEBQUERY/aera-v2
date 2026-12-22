@@ -53,6 +53,17 @@ export async function signIn(page: Page, email: string, count = 1) {
   await page.goto(await linkFor(email, count));
 }
 
+/** Wählt im Konto einen Bereich aus der Liste. */
+export async function openSection(page: Page, name: string) {
+  const list = page.getByRole('navigation', { name: 'Dein Konto' });
+  // Auf dem Handy ersetzt der offene Bereich die Liste.
+  const { pathname } = new URL(page.url());
+  if (page.viewportSize()!.width <= 820 && pathname.startsWith('/konto/'))
+    await page.getByRole('link', { name: 'Dein Konto', exact: true }).click();
+  await list.getByRole('link', { name }).click();
+  await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+}
+
 export async function expectAccessible(page: Page) {
   // Sonst misst axe Farben mitten im Einblenden eines Dialogs.
   await page.evaluate(() =>
@@ -186,7 +197,7 @@ export async function publishPage(page: Page) {
   await dialog.getByLabel('Text', { exact: true }).fill('Hallo zusammen');
   await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
   await expect(dialog).toBeHidden();
-  await page.goto('/konto');
+  await page.goto('/konto/sicherheit');
   await page.getByRole('button', { name: 'Passkey hinzufügen' }).click();
   await expect(page.getByText('Dein Konto ist mit einem zweiten Faktor geschützt.')).toBeVisible();
   await page.goto('/seite?aufgabe=publish_page');

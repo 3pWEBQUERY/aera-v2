@@ -1,6 +1,7 @@
 import 'server-only';
 import { cookies, headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
+import { cache } from 'react';
 import { messages, type Locale } from '@/messages';
 import { API_URL } from './config';
 import type { User } from './types';
@@ -20,7 +21,7 @@ export async function serverApi<T>(path: string): Promise<T | null> {
   return (await response.json()) as T;
 }
 
-export const getUser = () => serverApi<User>('/me');
+export const getUser = cache(() => serverApi<User>('/me'));
 
 /** Angemeldetes Konto; führt sonst zur Anmeldung oder zum zweiten Faktor und danach zurück. */
 export async function requireUser(path: string): Promise<User> {
