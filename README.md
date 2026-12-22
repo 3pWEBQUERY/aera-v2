@@ -85,6 +85,13 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - Kennzahlen kommen aus der Datenbank. Bis Zahlungen möglich sind, stehen sie auf null.
 - Die API zählt je IP und Minute 1200 lesende und 300 ändernde Anfragen, weil eine Ansicht über zehn Adressen liest.
 
+## Käufe
+
+- Bestellung, Freischaltung und Buchung stehen in `packages/db/src/purchases.ts`; API und Worker benutzen nur diese Funktionen. `createOrder` legt eine Bestellung an, `completeOrder` schliesst sie nach der Zahlung ab und schaltet frei, `syncSubscription` übernimmt den Stand einer Mitgliedschaft, `recordPayment` und `bookPayment` halten die Zahlung und ihre Verteilung fest. Alle dürfen mehrmals laufen, ohne doppelt zu wirken.
+- Was nach einem Kauf sonst noch geschieht, gehört in `completeOrder` oder `syncSubscription`, damit es in derselben Transaktion läuft.
+- Eine Bestellung hat genau eine Position. Trinkgeld schaltet nichts frei. Kauf und Abo machen zum Follower (`source = 'checkout'`), ohne Zustimmung zu E-Mails.
+- Gebühren kommen aus `fee_rules`, je Tarif und Erlösart. Die Einträge im Kontobuch ergeben je Zahlung null; das prüft die Datenbank.
+
 ## Startseite
 
 - `/` stammt aus dem Vorgängerprojekt: Komponenten in `apps/web/components/home`, Texte in `messages/home-*.ts`, Bilder und Filme in `public/beispiele`.
