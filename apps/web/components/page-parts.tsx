@@ -1,6 +1,10 @@
+import type { SectionKind } from '@aera/core/page';
 import { formatPrice } from '@/lib/money';
 import type { Locale } from '@/messages';
 import { Icon } from './icons';
+
+/** Sprungziel eines Abschnitts für die Reiter. */
+export const sectionId = (kind: SectionKind) => `abschnitt-${kind}`;
 
 /** Teile, die Bearbeitung und öffentliche Seite gleich zeigen. */
 export const TipAmounts = () => (

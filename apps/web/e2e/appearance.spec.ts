@@ -1,0 +1,128 @@
+import type { Page } from '@playwright/test';
+import { expect, expectAccessible, newEmail, openArea, PHOTO, shot, signIn, test } from './helpers';
+
+const background = (page: Page) =>
+  page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+const LIGHT = 'rgb(244, 245, 247)';
+const DARK = 'rgb(16, 17, 20)';
+const saved = (page: Page) => expect(page.locator('.toast')).toHaveText('Gespeichert');
+
+test('stellt die Farben für das ganze Konto um', async ({ page }) => {
+  await signIn(page, newEmail());
+  await expect(page).toHaveURL('/konto');
+  await page.goto('/konto/darstellung');
+  await expect(page.getByRole('radio', { name: 'System' })).toBeChecked();
+  // Ohne eigene Seite gibt es nichts zu gestalten, und der Weg hinaus führt auf die Startseite.
+  await expect(page.getByRole('radio')).toHaveCount(3);
+  await expect(page.getByRole('link', { name: 'Zur Startseite' })).toHaveAttribute('href', '/');
+  expect(await background(page)).toBe(LIGHT);
+
+  await page.getByRole('radio', { name: 'Dunkel' }).check();
+  await saved(page);
+  expect(await background(page)).toBe(DARK);
+  await expectAccessible(page);
+  await page.reload();
+  await expect(page.getByRole('radio', { name: 'Dunkel' })).toBeChecked();
+  expect(await background(page)).toBe(DARK);
+
+  // Hell bleibt hell, auch wenn das Gerät dunkel eingestellt ist; System folgt ihm.
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.getByRole('radio', { name: 'Hell' }).check();
+  await saved(page);
+  expect(await background(page)).toBe(LIGHT);
+  await page.goto('/konto/profil');
+  expect(await background(page)).toBe(LIGHT);
+  await page.goto('/konto/darstellung');
+  await page.getByRole('radio', { name: 'System' }).check();
+  await saved(page);
+  expect(await background(page)).toBe(DARK);
+
+  // Scheitert das Speichern, gilt wieder die alte Wahl.
+  await page.route('**/v1/me', (route) => route.abort());
+  await page.getByRole('radio', { name: 'Hell' }).click();
+  await expect(page.locator('.err').filter({ hasText: /./ })).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'System' })).toBeChecked();
+  expect(await background(page)).toBe(DARK);
+});
+
+test('zeigt die eigene Seite mit breitem Titelbild und Reitern', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openArea(page);
+  await expect(page.getByRole('navigation', { name: 'Abschnitte' })).toHaveCount(0);
+  await page
+    .getByRole('textbox', { name: 'Kurzbeschreibung' })
+    .fill('Licht, Farbe und der Weg zum Heimstudio');
+  await page.getByRole('button', { name: 'Text schreiben' }).click();
+  await page.getByRole('textbox', { name: 'Text zu «Über mich»' }).fill('Ich bin Mira.\n'.repeat(12));
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.save-note')).toHaveText('Gespeichert');
+  for (const kind of ['Erster Beitrag', 'Zweiter Beitrag']) {
+    await page.goto('/seite?aufgabe=first_post');
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Titel').fill(kind);
+    await dialog.getByLabel('Text', { exact: true }).fill('Hallo zusammen');
+    await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
+    await expect(dialog).toBeHidden();
+  }
+
+  await page.goto('/konto/darstellung');
+  await page.getByRole('radio', { name: 'Breites Titelbild' }).check();
+  await saved(page);
+  await expectAccessible(page);
+  await shot(page, '80-darstellung');
+  await page.getByRole('link', { name: 'Zu deiner Seite' }).click();
+  await expect(page).toHaveURL('/seite');
+  const tabs = page.getByRole('navigation', { name: 'Abschnitte' });
+  await expect(tabs.getByRole('link')).toHaveText(['Start', 'Über mich', 'Angebote', 'Beiträge']);
+  await expect(tabs.getByRole('link', { name: 'Start' })).toHaveAttribute('aria-current', 'true');
+  await expectAccessible(page);
+  await shot(page, '81-ohne-bild', true);
+  await page.getByTestId('cover-file').setInputFiles(PHOTO);
+  await expect(page.getByRole('button', { name: 'Titelbild ändern' })).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('avatar-file').setInputFiles(PHOTO);
+  await expect(page.getByRole('button', { name: 'Profilbild ändern' })).toBeVisible({ timeout: 30_000 });
+  await expectAccessible(page);
+  await shot(page, '82-bearbeiten', true);
+
+  // Der Name steht unter dem Bild, nicht darauf.
+  const picture = (await page.locator('.cp-hero > img').boundingBox())!;
+  const name = (await page.getByRole('textbox', { name: 'Name der Seite' }).boundingBox())!;
+  expect(name.y).toBeGreaterThanOrEqual(picture.y + picture.height);
+  expect(picture.width / picture.height).toBeGreaterThan(1.8);
+
+  // Ein Reiter springt zum Abschnitt, und dessen Titel liegt nicht unter dem Kopf.
+  await tabs.getByRole('link', { name: 'Angebote' }).click();
+  await expect(tabs.getByRole('link', { name: 'Angebote' })).toHaveAttribute('aria-current', 'true');
+  await expect(tabs).toBeInViewport({ ratio: 1 });
+  const bar = (await tabs.boundingBox())!;
+  const title = (await page.getByRole('textbox', { name: /Abschnitts: Angebote/ }).boundingBox())!;
+  expect(title.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  const head = (await page.locator('.area-head').boundingBox())!;
+  expect(bar.y).toBeGreaterThanOrEqual(head.y + head.height - 1);
+  await shot(page, '83-reiter');
+
+  await page.goto('/seite/ansicht');
+  await expect(page.getByRole('heading', { level: 1, name: 'Mira Vale' })).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, '84-fan', true);
+  await page.goto('/seite/ansicht?breite=handy');
+  await expectAccessible(page);
+  await shot(page, '85-fan-schmal', true);
+  await page.getByRole('link', { name: /Erster Beitrag/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Erster Beitrag' })).toBeVisible();
+  await expectAccessible(page);
+
+  await page.goto('/konto/darstellung');
+  await page.getByRole('radio', { name: 'Dunkel' }).check();
+  await saved(page);
+  await shot(page, '86-darstellung-dunkel');
+  for (const [path, name] of [
+    ['/seite', '87-bearbeiten-dunkel'],
+    ['/seite/ansicht', '88-fan-dunkel'],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.getByRole('navigation', { name: 'Abschnitte' })).toBeVisible();
+    await expectAccessible(page);
+    await shot(page, name, true);
+  }
+});

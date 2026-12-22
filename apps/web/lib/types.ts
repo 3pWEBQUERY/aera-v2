@@ -1,12 +1,14 @@
 import type { Feature } from '@aera/core/onboarding';
-import type { PageEvent, Question, SectionKind } from '@aera/core/page';
+import type { PageEvent, PageLayout, Question, SectionKind } from '@aera/core/page';
 
 /** Auszug aus docs/spec/openapi.yaml. */
+export type ColorMode = 'light' | 'dark' | 'auto';
 export interface User {
   id: string;
   email: string;
   display_name: string | null;
   locale: 'de' | 'en';
+  color_mode: ColorMode;
   time_zone: string;
   creator_id: string | null;
   mfa_enabled: boolean;
@@ -249,12 +251,16 @@ export interface StudioHome {
   new_followers_month: number;
   tasks: { kind: string; title: string; target_path: string }[];
 }
+export interface Theme {
+  accent_color: string;
+  layout: PageLayout;
+}
 export interface PublicPage {
   creator: Pick<Creator, 'id' | 'handle' | 'name' | 'bio' | 'avatar' | 'cover'> & {
     following: boolean;
     membership_tier_id: string | null;
   };
-  theme: { accent_color: string };
+  theme: Theme;
   page: SitePage;
   tiers: Tier[];
   products: Product[];

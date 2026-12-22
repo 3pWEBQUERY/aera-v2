@@ -1,5 +1,12 @@
 import { isAvailable, FEATURES, NAME_MAX } from '@aera/core/onboarding';
-import { BIO_MAX, creatorUrl, HOME_SECTIONS, sectionContent, type SectionKind } from '@aera/core/page';
+import {
+  BIO_MAX,
+  creatorUrl,
+  HOME_SECTIONS,
+  PAGE_LAYOUTS,
+  sectionContent,
+  type SectionKind,
+} from '@aera/core/page';
 import type { creators, DbLike, Prisma } from '@aera/db';
 import { z } from 'zod';
 import { creatorImages, editing, requireOwnImage, themeView } from '../lib/creators';
@@ -33,6 +40,7 @@ const themeBody = z
       .string()
       .toLowerCase()
       .regex(/^#[0-9a-f]{6}$/),
+    layout: z.enum(PAGE_LAYOUTS),
   })
   .partial();
 const featureKey = z.enum(FEATURES);

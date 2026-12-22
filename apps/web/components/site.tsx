@@ -7,8 +7,9 @@ import type { Collection, PostDraft, PostView, PublicPage } from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
 import { initials } from './creator-page';
 import { Icon, type IconName } from './icons';
-import { Benefits, eventDate, TipAmounts } from './page-parts';
+import { Benefits, eventDate, sectionId, TipAmounts } from './page-parts';
 import { AudioPlayer, FileDownload, PollBox } from './post-media';
+import { SectionTabs } from './section-tabs';
 
 /** Wohin die Links der Seite führen; in der Ansicht als Fan bleiben sie dort. */
 export interface SiteLinks {
@@ -248,7 +249,7 @@ export function Site({
     return content ? [{ ...section, body: content }] : [];
   });
   return (
-    <div className="cpage" style={brandColors(page.theme.accent_color)}>
+    <div className={`cpage layout-${page.theme.layout}`} style={brandColors(page.theme.accent_color)}>
       <div className="cp">
         <div className={creator.cover ? 'cp-hero' : 'cp-hero plain'}>
           {creator.cover && <img src={imagePath(creator.cover)} alt="" />}
@@ -263,9 +264,17 @@ export function Site({
             </div>
           </div>
         </div>
+        {page.theme.layout === 'banner' && sections.length > 0 && (
+          <SectionTabs
+            items={sections.map(({ kind, content }) => ({
+              kind,
+              title: content.title || t.area.sections[kind],
+            }))}
+          />
+        )}
         <div className="cp-main">
           {sections.map(({ kind, content, body }) => (
-            <section key={kind}>
+            <section key={kind} id={sectionId(kind)}>
               <h2>{content.title || t.area.sections[kind]}</h2>
               {body}
             </section>
@@ -299,7 +308,7 @@ export function SiteList({
 }) {
   const query = 'suche' in filter ? filter.suche : undefined;
   return (
-    <div className="cpage" style={brandColors(page.theme.accent_color)}>
+    <div className={`cpage layout-${page.theme.layout}`} style={brandColors(page.theme.accent_color)}>
       <div className="article">
         <a className="btn quiet back" href={links.home}>
           <Icon name="back" size={16} />
@@ -338,7 +347,7 @@ export function SitePost({
     tier: t.site.lockedTier,
   };
   return (
-    <div className="cpage" style={brandColors(page.theme.accent_color)}>
+    <div className={`cpage layout-${page.theme.layout}`} style={brandColors(page.theme.accent_color)}>
       <article className="article">
         <a className="btn quiet back" href={links.home}>
           <Icon name="back" size={16} />

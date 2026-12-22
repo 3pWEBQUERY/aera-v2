@@ -3,23 +3,31 @@ import '@fontsource/instrument-serif/400-italic.css';
 import './globals.css';
 import './area.css';
 import './studio.css';
+import './banner.css';
 import type { Metadata, Viewport } from 'next';
 import { I18nProvider } from '@/components/i18n';
-import { getLocale } from '@/lib/server';
+import { getColorMode, getLocale } from '@/lib/server';
 import { messages } from '@/messages';
 
 export const metadata: Metadata = { title: { default: 'aera', template: '%s · aera' } };
-export const viewport: Viewport = {
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#17191d' },
-  ],
-};
+const BAR = { light: '#ffffff', dark: '#17191d' };
+export async function generateViewport(): Promise<Viewport> {
+  const mode = await getColorMode();
+  return {
+    themeColor:
+      mode === 'auto'
+        ? (['light', 'dark'] as const).map((scheme) => ({
+            media: `(prefers-color-scheme: ${scheme})`,
+            color: BAR[scheme],
+          }))
+        : BAR[mode],
+  };
+}
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const locale = await getLocale();
+  const [locale, mode] = await Promise.all([getLocale(), getColorMode()]);
   return (
-    <html lang={locale === 'de' ? 'de-CH' : 'en'}>
+    <html lang={locale === 'de' ? 'de-CH' : 'en'} data-theme={mode}>
       <body>
         <a className="skip" href="#inhalt">
           {messages[locale].skip}
