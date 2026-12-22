@@ -9,15 +9,16 @@ import {
   TAGS_MAX,
 } from '@aera/core/page';
 import { POLL_OPTION_MAX, POLL_OPTIONS_MAX, POLL_QUESTION_MAX } from '@aera/core/uploads';
-import type { creators, DbLike } from '@aera/db';
+import { Prisma, type creators, type DbLike } from '@aera/db';
 import { z } from 'zod';
 import { setCollections, setTags } from '../lib/collections';
 import { editing, requireOwnContent } from '../lib/creators';
 import { enableFeature } from '../lib/page';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { draftView, isClosed, pollView, postInclude, wasSold, type PostRow } from '../lib/posts';
-import { postPrices, setPrices } from '../lib/prices';
+import { setPrices } from '../lib/prices';
 import { invalidField, notFound, Problem } from '../lib/problem';
+import { previewSettings, requireTiers, salesSettings, type Access } from '../lib/sales';
 import { uniqueSlug } from '../lib/slug';
 import { requireAuth, requireCreator, type Auth } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
@@ -79,17 +80,8 @@ const fields = {
       closes_at: z.iso.datetime({ offset: true }).nullable().optional(),
     })
     .nullable(),
-  access: z
-    .array(
-      z.discriminatedUnion('kind', [
-        z.strictObject({ kind: z.literal(['public', 'follower', 'purchase']), tier_id: z.null().optional() }),
-        z.strictObject({ kind: z.literal('tier'), tier_id: z.uuid() }),
-      ]),
-    )
-    .min(1)
-    .max(50),
-  prices: postPrices,
-  locked_visibility: z.enum(['blurred', 'title_only', 'hidden']),
+  ...salesSettings,
+  preview_settings: previewSettings.nullable(),
   tags: z.array(z.string().trim().min(1).max(TAG_MAX)).max(TAGS_MAX * 2),
   collection_ids: z.array(z.uuid()).max(100),
   lock_message: z.string().trim().max(LOCK_MESSAGE_MAX).nullable(),
@@ -97,7 +89,6 @@ const fields = {
 const createBody = z.strictObject(fields).partial().required({ type: true, title: true });
 const updateBody = z.strictObject(fields).partial();
 const params = z.object({ postId: z.uuid() });
-type Access = z.infer<typeof fields.access>;
 
 async function findPost(db: DbLike, creator_id: string, id: string): Promise<PostRow> {
   const post = await db.posts.findFirst({
@@ -122,10 +113,7 @@ async function setAccess(db: DbLike, creator: creators, auth: Auth, post: PostRo
   if (before.join() === after.join()) return;
 
   const added = rules.flatMap((r) => (r.tier_id && !before.includes(r.tier_id) ? [r.tier_id] : []));
-  const usable = await db.tiers.count({
-    where: { id: { in: added }, creator_id: creator.id, status: { not: 'archived' } },
-  });
-  if (usable !== new Set(added).size) throw invalidField('access', 'not_found', 'Diese Stufe gibt es nicht');
+  await requireTiers(db, creator, added);
 
   await db.post_access_rules.deleteMany({ where: { post_id: post.id } });
   await db.post_access_rules.createMany({
@@ -183,7 +171,17 @@ async function save(
   creator: creators,
   auth: Auth,
   id: string,
-  { blocks, media, access, prices, poll, tags, collection_ids, ...data }: z.infer<typeof updateBody>,
+  {
+    blocks,
+    media,
+    access,
+    prices,
+    poll,
+    tags,
+    collection_ids,
+    preview_settings,
+    ...data
+  }: z.infer<typeof updateBody>,
 ) {
   const known = await findPost(db, creator.id, id);
   requireLink(data.type ?? known.type, data.link_url === undefined ? known.link_url : data.link_url);
@@ -251,7 +249,12 @@ async function save(
       : undefined;
   await db.posts.update({
     where: { id },
-    data: { ...data, slug, search_text: free.join('\n') },
+    data: {
+      ...data,
+      slug,
+      search_text: free.join('\n'),
+      preview_settings: preview_settings === null ? Prisma.DbNull : preview_settings,
+    },
   });
   const saved = await findPost(db, creator.id, id);
   if (['published', 'scheduled'].includes(saved.status)) requireComplete(saved);

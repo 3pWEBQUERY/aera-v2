@@ -5,6 +5,7 @@ import { isOwner } from '../lib/creators';
 import { mediaView } from '../lib/media';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { rateLimit } from '../lib/rate-limit';
+import { previewSettings } from '../lib/sales';
 import { requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
@@ -147,11 +148,16 @@ export async function mediaRoutes(app: App) {
 
   /**
    * Bilder der Seite sieht jeder. Bei Bildern in Beiträgen entscheidet dieselbe Zugriffsprüfung wie beim Text; wer
-   * keinen Zugang hat, erhält nur die unkenntliche Fassung (M-3).
+   * keinen Zugang hat, erhält nur die unkenntliche Fassung (M-3). `blur` zeigt dem Creator im Editor eine andere Stärke.
    */
   app.get(
     '/images/:mediaId/:variant',
-    { schema: { params: mediaParams.extend({ variant: z.enum(['thumbnail', 'display', 'blur']) }) } },
+    {
+      schema: {
+        params: mediaParams.extend({ variant: z.enum(['thumbnail', 'display', 'blur']) }),
+        querystring: z.object({ blur: previewSettings.shape.blur.optional() }),
+      },
+    },
     async (request, reply) => {
       const { mediaId, variant } = request.params;
       const media = await db.media_assets.findFirst({
@@ -179,7 +185,7 @@ export async function mediaRoutes(app: App) {
           order by readable desc limit 1`;
         const own = media.creator_id !== null && isOwner(request.auth, media.creator_id);
         if (!own && !(variant === 'blur' ? post : post?.readable)) throw notFound();
-        if (variant === 'blur') kind = `blur_${post?.blur ?? 'medium'}`;
+        if (variant === 'blur') kind = `blur_${(own && request.query.blur) || (post?.blur ?? 'medium')}`;
       }
       const file = media.media_variants.find((v) => v.kind === kind);
       if (!file) throw notFound();

@@ -900,6 +900,80 @@ describe('Beiträge', () => {
     ).toEqual([422, 'invalid_input']);
   });
 
+  it('speichert Vorlagen und Startwerte für Zugang und Preis', async () => {
+    const c = await online();
+    const sales = {
+      access: [{ kind: 'tier', tier_id: c.tier.id }, { kind: 'purchase' }],
+      prices: [CHF(700, 'once')],
+      locked_visibility: 'title_only',
+    };
+    const made = await c.send('POST', '/v1/pricing-templates', { name: 'Demo', ...sales });
+    expect(made.statusCode).toBe(201);
+    const { id } = made.json();
+    expect((await c.get('/pricing-templates')).items).toMatchObject([{ id, name: 'Demo', ...sales }]);
+    const again = { name: 'demo', access: [{ kind: 'public' }], prices: [] };
+    expect(code(await c.send('POST', '/v1/pricing-templates', again))).toEqual([409, 'template_name_taken']);
+    const put = await c.send('PUT', `/v1/pricing-templates/${id}`, again);
+    expect(put.json()).toMatchObject({ ...again, locked_visibility: null });
+
+    const other = await creator();
+    expect((await other.send('DELETE', `/v1/pricing-templates/${id}`)).statusCode).toBe(404);
+    expect(code(await other.send('POST', '/v1/pricing-templates', { name: 'x', ...sales }))).toEqual([
+      422,
+      'invalid_input',
+    ]);
+    expect(code(await other.send('PATCH', '/v1/creators/me', { post_defaults: sales }))).toEqual([
+      422,
+      'invalid_input',
+    ]);
+    expect((await c.send('PATCH', '/v1/creators/me', { post_defaults: sales })).json().post_defaults).toEqual(
+      sales,
+    );
+    expect((await c.send('PATCH', '/v1/creators/me', { post_defaults: {} })).json().post_defaults).toEqual(
+      {},
+    );
+    expect((await c.send('DELETE', `/v1/pricing-templates/${id}`)).statusCode).toBe(204);
+  });
+
+  it('richtet Stärke und Angaben des Milchglases nach Beitrag und Seite', async () => {
+    const c = await online();
+    const media_id = await image(c);
+    for (const kind of ['blur_light', 'blur_strong']) {
+      const storage_key = `images/${media_id}/${kind}.webp`;
+      h.files.set(storage_key, Buffer.from(kind));
+      await h.db.media_variants.create({ data: { media_id, kind, storage_key, mime_type: 'image/webp' } });
+    }
+    const made = await post(c, {
+      type: 'image',
+      access: [{ kind: 'follower' }],
+      media: [{ media_id, is_locked: true }],
+    });
+    const visitor = h.browser();
+    const blur = async (who: Pick<Creator, 'request'> = visitor, query = '') =>
+      (await who.request('GET', `/v1/images/${media_id}/blur${query}`)).body;
+    const locked = async () =>
+      (await visitor.request('GET', `/v1/creators/${c.handle}/posts?slug=${made.slug}`)).json().items[0]
+        .locked;
+    expect(await blur()).toBe('blur_medium');
+    expect(await locked()).toMatchObject({ hidden_media_count: 1 });
+
+    const page = { blur: 'strong', teaser_length: 280, show: ['title', 'date'] };
+    expect((await c.send('PATCH', '/v1/creators/me', { preview_defaults: page })).statusCode).toBe(200);
+    expect(await blur()).toBe('blur_strong');
+    expect(await locked()).toMatchObject({ hidden_media_count: 0, duration_ms: null });
+    const own = { ...page, blur: 'light', show: ['media_count'] };
+    const edit = (preview_settings: object | null) =>
+      c.send('PATCH', `/v1/posts/${made.id}`, { preview_settings });
+    expect((await edit(own)).json().preview_settings).toEqual(own);
+    expect(await blur()).toBe('blur_light');
+    expect(await locked()).toMatchObject({ hidden_media_count: 1 });
+    // Eine andere Stärke ansehen darf nur der Creator.
+    expect(await blur(c, '?blur=strong')).toBe('blur_strong');
+    expect(await blur(visitor, '?blur=strong')).toBe('blur_light');
+    expect((await edit(null)).json().preview_settings).toBeNull();
+    expect(await blur()).toBe('blur_strong');
+  });
+
   it('blättert in der Reihenfolge des Erscheinens', async () => {
     const c = await online();
     for (const title of ['Zwei', 'Drei']) await post(c, { title });

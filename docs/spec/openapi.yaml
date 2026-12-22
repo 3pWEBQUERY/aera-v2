@@ -2626,6 +2626,16 @@ paths:
           - thumbnail
           - display
           - blur
+      - name: blur
+        in: query
+        required: false
+        description: Stärke des Milchglases, nur für den Inhaber im Editor
+        schema:
+          type: string
+          enum:
+          - light
+          - medium
+          - strong
       responses:
         '200':
           description: Bilddatei
