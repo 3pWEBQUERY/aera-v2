@@ -1,7 +1,9 @@
+import { homeDe } from './home-de';
 import { onboardingDe } from './onboarding-de';
 
 export const de = {
   ...onboardingDe,
+  ...homeDe,
   signIn: {
     title: 'Schön, dass du da bist',
     lead: 'Melde dich an oder erstelle ein Konto. Ein Passwort brauchst du nicht.',
