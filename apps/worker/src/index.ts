@@ -1,13 +1,21 @@
-import { CLOCK_QUEUE, EMAIL_QUEUE, EVENT_QUEUE, MEDIA_QUEUE } from '@aera/core/queues';
+import {
+  CLOCK_QUEUE,
+  EMAIL_QUEUE,
+  EVENT_QUEUE,
+  MEDIA_QUEUE,
+  POST_EMAIL_QUEUE,
+  postEmailOptions,
+} from '@aera/core/queues';
 import { createStorage } from '@aera/core/storage';
 import { createDb } from '@aera/db';
-import { Queue, Worker, type Job } from 'bullmq';
+import { Queue, Worker, type Job, type RateLimiterOptions } from 'bullmq';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
 import { readEnv } from './env';
 import { sendGuardianEmail } from './guardian-email';
 import { processImage } from './image';
 import { createMailer } from './mailer';
+import { queuePostEmails, sendPostEmail } from './post-email';
 import { publishDuePosts } from './scheduled-posts';
 import { sendSignInEmail } from './sign-in-email';
 import { processStripeEvent } from './stripe-event';
@@ -28,6 +36,7 @@ function start(
   concurrency: number,
   tasks: Record<string, (data: unknown) => Promise<unknown>>,
   onGiveUp?: (job: Job) => Promise<unknown>,
+  limiter?: RateLimiterOptions,
 ) {
   const worker = new Worker(
     queue,
@@ -36,7 +45,7 @@ function start(
       if (!task) throw new Error(`Unbekannter Auftrag «${job.name}»`);
       return task(job.data);
     },
-    { connection: redis, concurrency },
+    { connection: redis, concurrency, limiter },
   );
   worker.on('failed', (job, err) => {
     log.error({ err, queue, job: job?.id, attempt: job?.attemptsMade }, 'Auftrag gescheitert');
@@ -48,11 +57,24 @@ function start(
   return worker;
 }
 
+const postEmails = new Queue(POST_EMAIL_QUEUE, { connection: redis });
 const workers = [
   start(EMAIL_QUEUE, 10, {
     sign_in: (data) => sendSignInEmail(deps, data),
     guardian_consent: (data) => sendGuardianEmail(deps, data),
   }),
+  start(
+    POST_EMAIL_QUEUE,
+    5,
+    { new_post: (data) => sendPostEmail(deps, data) },
+    (job) =>
+      db.email_messages.updateMany({
+        where: { id: job.data.id, status: 'queued' },
+        data: { status: 'failed' },
+      }),
+    // Resend nimmt je Konto zehn Anfragen pro Sekunde an. Die Hälfte bleibt für Anmeldungen frei.
+    { max: 5, duration: 1000 },
+  ),
   start(MEDIA_QUEUE, 2, { image: (data) => processImage(deps, data) }, (job) =>
     // Sonst wartet der Browser ewig auf ein Bild, das niemand mehr bearbeitet.
     db.media_assets.updateMany({
@@ -61,7 +83,17 @@ const workers = [
     }),
   ),
   start(EVENT_QUEUE, 5, { stripe: (data) => processStripeEvent(deps, data) }),
-  start(CLOCK_QUEUE, 1, { publish_posts: () => publishDuePosts(db) }),
+  start(CLOCK_QUEUE, 1, {
+    publish_posts: async () => {
+      await publishDuePosts(db);
+      await queuePostEmails(db, (ids) =>
+        postEmails.addBulk(
+          // Dieselbe Kennung verhindert, dass ein zweiter Anlauf eine Nachricht doppelt einreiht.
+          ids.map((id) => ({ name: 'new_post', data: { id }, opts: { ...postEmailOptions, jobId: id } })),
+        ),
+      );
+    },
+  }),
 ];
 // Der Plan liegt in Redis. Mehrere Worker teilen ihn sich, jede Minute läuft er einmal.
 const clock = new Queue(CLOCK_QUEUE, { connection: redis });
@@ -74,7 +106,7 @@ log.info('Worker läuft');
 
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, async () => {
-    await Promise.all([...workers, clock].map((w) => w.close()));
+    await Promise.all([...workers, clock, postEmails].map((w) => w.close()));
     await db.$disconnect();
     redis.disconnect();
     process.exit(0);

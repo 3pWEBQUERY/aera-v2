@@ -9,6 +9,7 @@ import { zodValidation } from './plugins/validation';
 import { collectionRoutes } from './routes/collections';
 import { creatorRoutes } from './routes/creator';
 import { emailLinkRoutes } from './routes/email-link';
+import { emailUnsubscribeRoutes } from './routes/email-unsubscribe';
 import { guardianRoutes } from './routes/guardian';
 import { healthRoutes } from './routes/health';
 import { meRoutes } from './routes/me';
@@ -71,6 +72,7 @@ export async function buildApp(ctx: Context) {
       privacyRoutes,
       onboardingRoutes,
       guardianRoutes,
+      emailUnsubscribeRoutes,
       mediaRoutes,
       creatorRoutes,
       tierRoutes,

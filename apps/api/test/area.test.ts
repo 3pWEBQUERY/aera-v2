@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { hashToken } from '@aera/core/tokens';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Payouts, PayoutStatus } from '../src/lib/payouts';
 import { code, createHarness, type Harness } from './harness';
@@ -170,6 +171,74 @@ describe('Checkliste und Veröffentlichen', () => {
     await secondFactor(c);
     const body = { country: 'CH', payout_currency: 'CHF' };
     expect(code(await c.send('POST', '/v1/payout-account', body))).toEqual([409, 'payout_minor_unavailable']);
+  });
+
+  it('hält den Wunsch nach E-Mails fest und meldet auch ohne Anmeldung ab', async () => {
+    const c = await online();
+    const fan = await h.signIn(`brief-${c.handle}@example.com`);
+    const wants = async () =>
+      (await fan.request('GET', `/v1/creators/${c.handle}`)).json().creator.email_opt_in;
+    const follow = (email_opt_in: boolean) =>
+      fan.request('POST', `/v1/creators/${c.handle}/follow`, { email_opt_in });
+    expect(await wants()).toBe(false);
+    await follow(true);
+    expect(await wants()).toBe(true);
+
+    const { user_id } = await h.db.follows.findFirstOrThrow({ where: { creator_id: c.id } });
+    const token = randomUUID();
+    await h.db.email_messages.create({
+      data: {
+        creator_id: c.id,
+        user_id,
+        to_email: 'fan@example.com',
+        kind: 'new_post',
+        unsubscribe_token_hash: hashToken(token),
+      },
+    });
+    const visitor = h.browser();
+    const leave = (value: string) => visitor.request('POST', '/v1/email-unsubscribe', { token: value });
+    expect(code(await leave('falsch'))).toEqual([422, 'link_invalid']);
+    expect(await wants()).toBe(true);
+    expect((await leave(token)).statusCode).toBe(204);
+    expect((await leave(token)).statusCode).toBe(204);
+    expect(await wants()).toBe(false);
+    expect((await fan.request('GET', `/v1/creators/${c.handle}`)).json().creator.following).toBe(true);
+
+    // Der Knopf im Mailprogramm: Formular, fremde Herkunft, kein Cookie. Nur öffnen meldet nicht ab.
+    await follow(true);
+    const url = `/v1/email-unsubscribe/one-click?token=${token}`;
+    const opened = await h.app.inject({ method: 'GET', url });
+    expect([opened.statusCode, opened.headers.location]).toEqual([
+      302,
+      expect.stringMatching(new RegExp(`/abmelden#${token}$`)),
+    ]);
+    expect(await wants()).toBe(true);
+    const clicked = await h.app.inject({
+      method: 'POST',
+      url,
+      headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'https://mail.example' },
+      payload: 'List-Unsubscribe=One-Click',
+    });
+    expect(clicked.statusCode).toBe(204);
+    expect(await wants()).toBe(false);
+  });
+
+  it('nimmt den Versand per E-Mail nur an, bis der Beitrag erscheint', async () => {
+    const c = await online();
+    const draft = (
+      await c.send('POST', '/v1/posts', {
+        type: 'text',
+        title: 'Brief',
+        blocks: [{ kind: 'paragraph', content: { text: 'Hallo' } }],
+        send_as_email: true,
+      })
+    ).json();
+    expect(draft.send_as_email).toBe(true);
+    const live = await c.send('POST', `/v1/posts/${draft.id}/publish`, {});
+    expect(live.json()).toMatchObject({ status: 'published', send_as_email: true });
+    expect((await c.send('PATCH', `/v1/posts/${draft.id}`, { title: 'Neu' })).statusCode).toBe(200);
+    const late = await c.send('PATCH', `/v1/posts/${draft.id}`, { send_as_email: false });
+    expect(late.json().errors).toMatchObject([{ field: 'send_as_email', code: 'too_late' }]);
   });
 
   it('lässt eine gesperrte Seite nicht wieder online gehen', async () => {
