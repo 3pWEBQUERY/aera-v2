@@ -15,6 +15,8 @@ import { SectionTabs } from './section-tabs';
 /** Wohin die Links der Seite führen; in der Ansicht als Fan bleiben sie dort. */
 export interface SiteLinks {
   home: string;
+  /** Kompakte Link-Seite. */
+  links?: string;
   post: (slug: string) => string;
   /** Liste nach einem Suchwort, Schlagwort oder einer Sammlung. */
   list: (chosen: { suche: string } | { schlagwort: string } | { sammlung: string }) => string;
@@ -64,12 +66,17 @@ const Back = ({ page: { creator, theme }, links }: { page: PageHead; links: Site
 );
 
 /** Hinweis auf aera (S-7). Ob er erscheint, entscheidet die API nach dem Tarif. */
-const Foot = ({ page, t, links }: { page: PageHead; t: Messages; links: SiteLinks }) =>
+export const Foot = ({ page, t, links }: { page: PageHead; t: Messages; links: SiteLinks }) =>
   page.show_platform_badge && (
     <p className="cp-foot">{links.platform ? <a href={links.platform}>{t.page.badge}</a> : t.page.badge}</p>
   );
 
-function Follow({ page, t, links, preview }: Shared & { page: Pick<PublicPage, 'creator'> }) {
+export function Follow({
+  page,
+  t,
+  links,
+  preview,
+}: Omit<Shared, 'locale'> & { page: Pick<PublicPage, 'creator'> }) {
   if (page.creator.following) {
     return (
       <span className="tag">

@@ -1,6 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { API_URL, bucketOrigin, creatorHost, webOrigin } from './lib/config';
 
+/** Was ausser Startseite und Beiträgen auf der Domain eines Creators liegt. */
+const OWN = ['/links', '/vorschaubild', '/sitemap.xml', '/robots.txt'];
+
 /**
  * Pfad der Seite, wenn die Anfrage an die Domain eines Creators geht: «mira.aera.example/» zeigt «/c/mira». Alles
  * andere, etwa die Anmeldung, liegt auf der Hauptdomain; dafür ergibt sich null.
@@ -10,7 +13,8 @@ function creatorPath(host: string, pathname: string) {
   const handle = host.toLowerCase().endsWith(suffix) ? host.slice(0, -suffix.length).toLowerCase() : '';
   if (!/^[a-z0-9-]+$/.test(handle)) return '';
   if (pathname === '/') return `/c/${handle}`;
-  return pathname.startsWith('/beitrag/') ? `/c/${handle}${pathname}` : null;
+  const own = pathname.startsWith('/beitrag/') || OWN.includes(pathname);
+  return own ? `/c/${handle}${pathname}` : null;
 }
 
 /**

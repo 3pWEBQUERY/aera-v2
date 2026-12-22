@@ -79,6 +79,8 @@ describe('Bilder', () => {
     const display = await sharp(files.get(`images/${id}/display.webp`)!).metadata();
     expect([display.format, display.exif, display.orientation]).toEqual(['webp', undefined, undefined]);
     expect((await sharp(files.get(`images/${id}/thumbnail.webp`)!).metadata()).height).toBe(256);
+    const card = await sharp(files.get(`images/${id}/og_image.jpg`)!).metadata();
+    expect([card.format, card.width, card.height, card.exif]).toEqual(['jpeg', 1200, 630, undefined]);
     expect(files.has(storage_key)).toBe(false);
     expect(await processImage({ db, storage }, { id })).toBe('obsolete');
   });

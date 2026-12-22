@@ -398,6 +398,7 @@ export const areaEn: typeof areaDe = {
     },
   },
   site: {
+    wholePage: 'See the full page',
     once: 'one-off',
     empty: 'Something is on its way',
     emptyText: (name) => `Follow ${name} for free and be there from the start.`,

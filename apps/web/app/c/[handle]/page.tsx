@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { Site, SiteList } from '@/components/site';
-import { imagePath } from '@/lib/images';
+import { StructuredData } from '@/components/structured-data';
 import type { SearchParams } from '@/lib/paths';
+import { siteData, siteMetadata } from '@/lib/seo';
 import { getLocale, getMessages } from '@/lib/server';
 import { filterQuery, loadCollections, loadPosts, loadSite, readFilter, siteLinks } from '@/lib/site';
 
@@ -10,20 +11,14 @@ interface Props {
   searchParams: SearchParams;
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { creator, page } = await loadSite((await params).handle);
-  const { home } = siteLinks(creator.handle);
-  const description = page.seo_description ?? creator.bio ?? undefined;
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+  const site = await loadSite((await params).handle);
+  const { home } = siteLinks(site.creator.handle);
+  const search = await searchParams;
   return {
-    title: { absolute: page.seo_title ?? creator.name },
-    description,
-    alternates: { canonical: home },
-    openGraph: {
-      title: creator.name,
-      description,
-      url: home,
-      images: creator.cover ? [new URL(imagePath(creator.cover), home).href] : [],
-    },
+    ...siteMetadata(site, home, home),
+    // Listen und ältere Seiten führen zu den Beiträgen, sollen aber selbst nicht in Suchergebnissen stehen.
+    ...((readFilter(search) || search.cursor) && { robots: { index: false, follow: true } }),
   };
 }
 
@@ -56,7 +51,10 @@ export default async function Page({ params, searchParams }: Props) {
       {filter ? (
         <SiteList {...shared} filter={filter} collection={collection} />
       ) : (
-        <Site {...shared} collections={collections} />
+        <>
+          <StructuredData data={siteData(page, shared.links.home)} />
+          <Site {...shared} collections={collections} />
+        </>
       )}
     </main>
   );

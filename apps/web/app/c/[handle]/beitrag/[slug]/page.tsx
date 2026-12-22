@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { SitePost } from '@/components/site';
+import { StructuredData } from '@/components/structured-data';
+import { postData, postMetadata } from '@/lib/seo';
 import { getLocale, getMessages } from '@/lib/server';
 import { loadCollections, loadPosts, loadSite, siteLinks } from '@/lib/site';
 
@@ -24,16 +26,16 @@ async function load(params: Props['params']) {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { page, post, links } = await load(params);
-  return {
-    title: { absolute: `${post.title} · ${page.creator.name}` },
-    alternates: { canonical: links.post(post.slug) },
-  };
+  return postMetadata(page, post, links.home, links.post(post.slug));
 }
 
 export default async function Page({ params }: Props) {
   const [t, locale, data] = await Promise.all([getMessages(), getLocale(), load(params)]);
   return (
     <main id="inhalt">
+      <StructuredData
+        data={postData(data.page, data.post, data.links.home, data.links.post(data.post.slug))}
+      />
       <SitePost {...data} t={t} locale={locale} />
     </main>
   );

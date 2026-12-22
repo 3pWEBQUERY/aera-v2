@@ -240,6 +240,48 @@ export async function publicPageRoutes(app: App) {
     },
   );
 
+  /** Adressen für Suchmaschinen: Startseite, Link-Seite und jeder Beitrag, der ohne Anmeldung zu sehen ist (M-11). */
+  app.get(
+    '/creators/:handle/sitemap',
+    { schema: { params: handleParams, querystring: pageQuery } },
+    async (request) => {
+      const { creator } = await open(request, request.params.handle, {});
+      const { cursor, limit } = request.query;
+      const { where, ...args } = pageArgs(request.query);
+      const base = await listed(creator, { kind: 'user', userId: null });
+      const [pages, posts] = await Promise.all([
+        cursor ? [] : db.pages.findMany({ where: { creator_id: creator.id }, orderBy: { kind: 'asc' } }),
+        base
+          ? db.posts.findMany({
+              where: { ...base, ...where },
+              select: {
+                id: true,
+                slug: true,
+                updated_at: true,
+                locked_visibility: true,
+                post_access_rules: true,
+              },
+              ...args,
+            })
+          : [],
+      ]);
+      const shown = posts.slice(0, limit);
+      const access = await readable(db, creator, shown, { kind: 'user', userId: null });
+      return {
+        items: [
+          ...pages.map((page) => ({
+            path: page.kind === 'home' ? '/' : '/links',
+            updated_at: page.updated_at,
+          })),
+          ...shown
+            .filter((post) => post.locked_visibility !== 'hidden' || access.has(post.id))
+            .map((post) => ({ path: `/beitrag/${post.slug}`, updated_at: post.updated_at })),
+        ],
+        next_cursor: listPage(posts, limit, () => null).next_cursor,
+      };
+    },
+  );
+
   /** Nennt nur Beiträge, die auf der Seite auch zu sehen sind. Leere Sammlungen fehlen ganz. */
   app.get(
     '/creators/:handle/collections',

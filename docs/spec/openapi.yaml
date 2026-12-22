@@ -2679,6 +2679,7 @@ paths:
           - thumbnail
           - display
           - blur
+          - og_image
       - name: blur
         in: query
         required: false

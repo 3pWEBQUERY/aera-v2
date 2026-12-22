@@ -6,7 +6,7 @@ import type { SalesSettings } from '@/lib/types';
 import { useArea } from '../area/area';
 import { FeatureSwitches } from '../area/boxes';
 import { GlassFields } from '../area/glass';
-import { hostOf } from '../area/head';
+import { hostOf } from '@/lib/images';
 import { accessOf } from '../area/sections';
 import { Icon } from '../icons';
 import { useMessages } from '../i18n';

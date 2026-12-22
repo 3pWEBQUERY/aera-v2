@@ -9,7 +9,8 @@ import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
 import { Icon, type IconName } from '../icons';
 
-export type StudioView = 'start' | 'posts' | 'calendar' | 'collections' | 'offers' | 'design' | 'settings';
+export type StudioView =
+  'start' | 'posts' | 'calendar' | 'collections' | 'offers' | 'design' | 'links' | 'seo' | 'settings';
 interface Item {
   key: StudioView;
   href: string;
@@ -22,11 +23,13 @@ const ITEMS: Record<StudioView, Item> = {
   collections: { key: 'collections', href: '/studio/sammlungen', icon: 'collections' },
   offers: { key: 'offers', href: '/studio/angebote', icon: 'shop' },
   design: { key: 'design', href: '/studio/design', icon: 'art' },
+  links: { key: 'links', href: '/studio/links', icon: 'link' },
+  seo: { key: 'seo', href: '/studio/suche', icon: 'search' },
   settings: { key: 'settings', href: '/studio/einstellungen', icon: 'settings' },
 };
 
 /** Zeigt nur, was eingeschaltet ist (SN-2). Bereiche kommen dazu, sobald es sie gibt. */
-function menu({ features }: AreaData): { group?: 'contents'; items: Item[] }[] {
+function menu({ features }: AreaData): { group?: 'contents' | 'siteGroup'; items: Item[] }[] {
   const on = (...keys: string[]) => features.some((f) => f.enabled && keys.includes(f.key));
   return [
     { items: [ITEMS.start] },
@@ -34,10 +37,11 @@ function menu({ features }: AreaData): { group?: 'contents'; items: Item[] }[] {
       ? [{ group: 'contents' as const, items: [ITEMS.posts, ITEMS.calendar, ITEMS.collections] }]
       : []),
     ...(on('memberships', 'shop', 'tips') ? [{ items: [ITEMS.offers] }] : []),
-    { items: [ITEMS.design] },
+    { group: 'siteGroup', items: [ITEMS.design, ITEMS.links, ITEMS.seo] },
     { items: [ITEMS.settings] },
   ];
 }
+const GROUP_ICONS = { contents: 'writing', siteGroup: 'page' } as const;
 /** So viele Punkte haben auf dem Handy neben «Mehr» Platz (SN-1). */
 const DOCK = 4;
 
@@ -58,7 +62,9 @@ export function Shell({
   const groups = menu(data);
   const every = groups.flatMap((g) => g.items);
   /** Selten gebraucht, darum auf dem Handy immer unter «Mehr». */
-  const second = every.filter((item) => ['collections', 'design', 'settings'].includes(item.key));
+  const second = every.filter((item) =>
+    ['collections', 'design', 'links', 'seo', 'settings'].includes(item.key),
+  );
   const all = every.filter((item) => !second.includes(item));
   const dock = all.slice(0, DOCK);
   const rest = [...all.slice(DOCK), ...second];
@@ -83,7 +89,7 @@ export function Shell({
             group ? (
               <div key={group} role="group" aria-label={t[group]}>
                 <span className="nav-item" aria-hidden="true">
-                  <Icon name="writing" />
+                  <Icon name={GROUP_ICONS[group]} />
                   {t[group]}
                 </span>
                 {items.map((item) => link(item, true))}
