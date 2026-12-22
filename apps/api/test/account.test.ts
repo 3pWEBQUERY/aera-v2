@@ -16,10 +16,11 @@ const addPasskey = (user_id: string) =>
 const makeCreator = (owner_user_id: string) =>
   h.db.creators.create({ data: { owner_user_id, handle: `c-${randomUUID().slice(0, 8)}`, name: 'C' } });
 
+/** Danach gilt erst totp(1), weil jeder Code nur einmal zählt. Ältere Codes verfallen beim Wechsel des Zeitfensters. */
 async function enableTotp(client: Awaited<ReturnType<Harness['signIn']>>) {
   const setup = (await client.request('POST', '/v1/me/mfa')).json();
   const totp = totpFrom(setup.otpauth_url);
-  const response = await client.request('POST', '/v1/me/mfa/confirm', { code: totp(-1) });
+  const response = await client.request('POST', '/v1/me/mfa/confirm', { code: totp() });
   expect(response.json()).toMatchObject({ mfa_enabled: true, mfa_verified: true });
   return { totp, recovery: setup.recovery_codes as string[] };
 }
@@ -131,7 +132,7 @@ describe('Zweiter Faktor', () => {
     const verify = (value: string, c: { request: typeof client.request } = client) =>
       c.request('POST', '/v1/auth/mfa/verify', { code: value });
     expect(code(await verify('abcdef'))).toEqual([422, 'code_invalid']);
-    const current = totp();
+    const current = totp(1);
     expect((await verify(current)).json()).toMatchObject({ mfa_verified: true, mfa_required: false });
     expect((await client.request('GET', '/v1/me/sessions')).statusCode).toBe(200);
 
@@ -163,7 +164,7 @@ describe('Zweiter Faktor', () => {
     const { totp } = await enableTotp(client);
     await client.request('POST', '/v1/me/mfa');
     const next = await h.signIn('umzug@example.com');
-    expect((await next.request('POST', '/v1/auth/mfa/verify', { code: totp() })).statusCode).toBe(200);
+    expect((await next.request('POST', '/v1/auth/mfa/verify', { code: totp(1) })).statusCode).toBe(200);
   });
 
   it('bremst das Raten', async () => {
