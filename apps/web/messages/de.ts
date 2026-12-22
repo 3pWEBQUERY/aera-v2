@@ -1,4 +1,7 @@
+import { onboardingDe } from './onboarding-de';
+
 export const de = {
+  ...onboardingDe,
   signIn: {
     title: 'Schön, dass du da bist',
     lead: 'Melde dich an oder erstelle ein Konto. Ein Passwort brauchst du nicht.',
@@ -48,6 +51,11 @@ export const de = {
   },
   account: {
     title: 'Dein Konto',
+    page: 'Deine Seite',
+    pageHint: 'Verdiene Geld mit dem, was du machst. In fünf Minuten steht der Entwurf.',
+    pageStarted: 'Dein Stand ist gespeichert.',
+    pageCreate: 'Seite erstellen',
+    pageOpen: 'Seite öffnen',
     signOut: 'Abmelden',
     profile: 'Profil',
     name: 'Name',
@@ -102,6 +110,15 @@ export const de = {
     more: 'Mehr anzeigen',
   },
   errors: {
+    handle_taken: 'Diese Adresse ist schon vergeben.',
+    upload_failed: 'Das Bild ist nicht angekommen. Versuche es nochmals.',
+    upload_incomplete: 'Das Bild ist nicht vollständig angekommen. Versuche es nochmals.',
+    image_unreadable: 'Dieses Bild lässt sich nicht öffnen. Nimm ein anderes als JPG, PNG oder WebP.',
+    guardian_already_granted: 'Die Zustimmung liegt schon vor.',
+    guardian_not_required: 'Du brauchst keine Zustimmung mehr. Lade die Seite neu.',
+    identity_check_unavailable:
+      'Die Ausweisprüfung ist gerade nicht möglich. Versuche es später mit demselben Link.',
+    already_decided: 'Über diese Anfrage ist schon entschieden.',
     offline: 'Keine Verbindung. Prüfe dein Internet und versuche es nochmals.',
     internal_error: 'Das hat nicht geklappt. Versuche es in ein paar Minuten nochmals.',
     too_many_requests: 'Zu viele Versuche. Warte ein paar Minuten und versuche es dann nochmals.',

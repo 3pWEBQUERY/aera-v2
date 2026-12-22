@@ -1,7 +1,6 @@
 import { signInEmailJob } from '@aera/core/queues';
 import { createToken, hashToken } from '@aera/core/tokens';
-import type { Db } from '@aera/db';
-import type { SendMail } from './mailer';
+import { deliver, isSuppressed, renderEmail, type EmailDeps } from './email';
 
 const VALID_MINUTES = 15;
 
@@ -20,31 +19,11 @@ const texts = {
   },
 };
 
-const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
-export function renderSignInEmail(locale: 'de' | 'en', url: string) {
-  const t = texts[locale];
-  return {
-    subject: t.subject,
-    text: `${t.intro}\n\n${url}\n\n${t.note}\n`,
-    html: `<!doctype html><html lang="${locale}"><body style="margin:0;padding:32px 16px;background:#f4f5f7;font:16px/1.55 'Helvetica Neue',Arial,sans-serif;color:#0f1115">
-<div style="max-width:440px;margin:auto;padding:32px;background:#fff;border:1px solid #e4e6eb;border-radius:16px">
-<p style="margin:0 0 24px;font-size:24px;font-weight:600;letter-spacing:-.05em">aera</p>
-<p style="margin:0 0 24px">${t.intro}</p>
-<p style="margin:0 0 24px"><a href="${escapeHtml(url)}" style="display:inline-block;padding:12px 20px;background:#14161b;color:#fff;border-radius:10px;font-weight:600;text-decoration:none">${t.button}</a></p>
-<p style="margin:0;font-size:13px;color:#626875">${t.note}</p>
-</div></body></html>`,
-  };
-}
-
 /** Erzeugt den Einmal-Link und verschickt ihn. In der Datenbank steht nur der Hash des Tokens. */
-export async function sendSignInEmail(
-  { db, sendMail, webOrigin }: { db: Db; sendMail: SendMail; webOrigin: string },
-  data: unknown,
-) {
+export async function sendSignInEmail(deps: EmailDeps, data: unknown) {
+  const { db, webOrigin } = deps;
   const job = signInEmailJob.parse(data);
-  // An Adressen mit Rückläufern oder Beschwerden geht nichts mehr, sonst leidet die Zustellung für alle.
-  if (await db.email_suppressions.findUnique({ where: { email: job.email } })) return 'suppressed';
+  if (await isSuppressed(db, job.email)) return 'suppressed';
 
   const token = createToken();
   const user = await db.users.findUnique({ where: { email: job.email }, select: { id: true, locale: true } });
@@ -63,19 +42,11 @@ export async function sendSignInEmail(
   if (job.redirect_path) url.searchParams.set('weiter', job.redirect_path);
   url.hash = token;
 
-  const message = await db.email_messages.create({
-    data: { user_id: user?.id ?? null, to_email: job.email, kind: 'sign_in' },
-  });
-  try {
-    const locale = user?.locale === 'en' || user?.locale === 'de' ? user.locale : job.locale;
-    const provider_message_id = await sendMail({ to: job.email, ...renderSignInEmail(locale, url.href) });
-    await db.email_messages.update({
-      where: { id: message.id },
-      data: { status: 'sent', sent_at: new Date(), provider_message_id },
-    });
-  } catch (err) {
-    await db.email_messages.update({ where: { id: message.id }, data: { status: 'failed' } });
-    throw err;
-  }
+  const locale = user?.locale === 'en' || user?.locale === 'de' ? user.locale : job.locale;
+  await deliver(
+    deps,
+    { to: job.email, ...renderEmail(locale, url.href, texts[locale]) },
+    { kind: 'sign_in', user_id: user?.id ?? null },
+  );
   return 'sent';
 }

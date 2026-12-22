@@ -1,4 +1,5 @@
 import { isSecureOrigin, loadEnv, nodeEnv, webOrigin } from '@aera/core/env';
+import { bucketEnv } from '@aera/core/storage';
 import { z } from 'zod';
 
 const schema = z
@@ -23,6 +24,17 @@ const schema = z
       .string()
       .transform((v) => v.replaceAll('\\n', '\n'))
       .optional(),
+    ...bucketEnv,
+    // Bis Stripe die Plattform freigegeben hat, sind nur Schlüssel des Testmodus zulässig (PRD Abschnitt 13, Tore).
+    STRIPE_SECRET_KEY: z
+      .string()
+      .regex(/^(sk|rk)_test_/, 'muss ein Schlüssel aus dem Testmodus sein')
+      .optional(),
+    STRIPE_WEBHOOK_SECRET: z.string().optional(),
+  })
+  .refine((env) => !env.STRIPE_SECRET_KEY === !env.STRIPE_WEBHOOK_SECRET, {
+    path: ['STRIPE_WEBHOOK_SECRET'],
+    message: 'gehört zu STRIPE_SECRET_KEY; beide setzen oder keinen',
   })
   .refine(isSecureOrigin, { path: ['WEB_ORIGIN'], message: 'muss in Produktion mit https:// beginnen' });
 

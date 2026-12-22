@@ -2,7 +2,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
-// Prüft die gebauten Dienste zusammen: Web, API, Worker, Postgres und Redis. Vorher «pnpm build» ausführen.
+// Prüft die gebauten Dienste zusammen: Web, API, Worker, Postgres, Redis und Bucket. Vorher «pnpm build» ausführen.
 const WEB = 3100;
 const API = 4100;
 export const MAIL_DIR = join(tmpdir(), 'aera-e2e-mail');
@@ -15,6 +15,12 @@ const env = {
   APP_SECRET: Buffer.alloc(32, 9).toString('base64'),
   MAIL_FROM: 'aera <no-reply@localhost>',
   MAIL_DIR,
+  BUCKET_ENDPOINT: process.env.BUCKET_ENDPOINT ?? 'http://localhost:7070',
+  BUCKET_NAME: 'aera-e2e',
+  BUCKET_REGION: 'us-east-1',
+  BUCKET_ACCESS_KEY_ID: 'aera',
+  BUCKET_SECRET_ACCESS_KEY: 'aera-lokal',
+  BUCKET_URL_STYLE: 'path',
 };
 
 export default defineConfig({
@@ -35,7 +41,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'node dist/server.js',
+      command: 'node dist/setup-bucket.js && node dist/server.js',
       cwd: '../api',
       url: `http://localhost:${API}/health`,
       env: { ...env, PORT: String(API) },

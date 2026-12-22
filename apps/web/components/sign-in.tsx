@@ -8,6 +8,7 @@ import type { Providers } from '@/lib/types';
 import { errorText } from '@/messages';
 import { useMessages } from './i18n';
 import { AppleIcon, GoogleIcon, KeyIcon } from './icons';
+import { MeasureConsent } from './measure-consent';
 import { useAction } from './use-action';
 
 interface Props {
@@ -66,7 +67,8 @@ export function SignIn({ creator = false, providers, next, failure, sentByProvid
               setResent(false);
               setError('');
               router.replace(
-                location.pathname + (next === '/konto' ? '' : `?weiter=${encodeURIComponent(next)}`),
+                location.pathname +
+                  (next === (creator ? '/start' : '/konto') ? '' : `?weiter=${encodeURIComponent(next)}`),
               );
             }}
           >
@@ -158,6 +160,7 @@ export function SignIn({ creator = false, providers, next, failure, sentByProvid
           {t.signIn.send}
         </button>
       </form>
+      {creator && <MeasureConsent initial={false} />}
       <small>{t.signIn.age}</small>
     </>
   );

@@ -1,3 +1,4 @@
+import type { Storage } from '@aera/core/storage';
 import type { Db } from '@aera/db';
 
 const DAY = 24 * 3600 * 1000;
@@ -12,4 +13,20 @@ export async function cleanUpLogins(db: Db, now = new Date()) {
     }),
   ]);
   return { links: links.count, sessions: sessions.count };
+}
+
+/** Entfernt angemeldete, aber nie abgeschlossene Uploads und unlesbare Dateien nach einem Tag, je Lauf höchstens 1000. */
+export async function cleanUpUploads(db: Db, storage: Storage, now = new Date()) {
+  const rows = await db.media_assets.findMany({
+    where: {
+      status: { in: ['awaiting_upload', 'failed'] },
+      storage_key: { not: null },
+      created_at: { lt: new Date(now.getTime() - DAY) },
+    },
+    select: { id: true, storage_key: true },
+    take: 1000,
+  });
+  await storage.remove(rows.map((r) => r.storage_key!));
+  await db.media_assets.deleteMany({ where: { id: { in: rows.map((r) => r.id) } } });
+  return { uploads: rows.length };
 }

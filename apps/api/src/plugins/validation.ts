@@ -20,20 +20,35 @@ export type App = FastifyInstance<
   ZodTypeProvider
 >;
 
+const invalidInput = (error: z.ZodError) =>
+  new Problem(
+    422,
+    'invalid_input',
+    'Eingaben sind ungültig',
+    error.issues.map((issue) => ({
+      field: issue.path.join('.'),
+      code: issue.code ?? 'invalid',
+      message: issue.message,
+    })),
+  );
+
+/** Für Routen, deren Eingabe vom Pfad abhängt. */
+export function parseBody<T extends z.ZodType>(schema: T, data: unknown): z.output<T> {
+  const result = schema.safeParse(data);
+  if (!result.success) throw invalidInput(result.error);
+  return result.data;
+}
+
 export function zodValidation(app: FastifyInstance) {
   app.setValidatorCompiler<z.ZodType>(({ schema, httpPart }) => (data) => {
     const result = schema.safeParse(data);
     if (result.success) return { value: result.data };
-    const errors = result.error.issues.map((issue) => ({
-      field: issue.path.join('.'),
-      code: issue.code ?? 'invalid',
-      message: issue.message,
-    }));
+    const problem = invalidInput(result.error);
     return {
       error:
         httpPart === 'body'
-          ? new Problem(422, 'invalid_input', 'Eingaben sind ungültig', errors)
-          : new Problem(400, 'bad_request', 'Anfrage ist formal ungültig', errors),
+          ? problem
+          : new Problem(400, 'bad_request', 'Anfrage ist formal ungültig', problem.errors),
     };
   });
 }

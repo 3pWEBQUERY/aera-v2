@@ -1144,6 +1144,13 @@ paths:
           type: integer
           minimum: 1
           maximum: 5
+      - name: complete
+        in: query
+        required: false
+        description: Mit false wird die Eingabe nur gesichert, der Schritt bleibt offen. Gilt für die Schritte 2 bis 5.
+        schema:
+          type: boolean
+          default: true
       - $ref: '#/components/parameters/CsrfToken'
       requestBody:
         required: true
@@ -1263,6 +1270,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/guardian-consents/view:
@@ -2544,6 +2553,48 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/images/{mediaId}/{variant}:
+    get:
+      operationId: getPublicImage
+      tags:
+      - Medien
+      summary: Öffentliches Bild wie Profil- oder Titelbild; nie das Original
+      x-requirements:
+      - ON-5
+      - S-4
+      x-role: Alle
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: mediaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: variant
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - thumbnail
+          - display
+      responses:
+        '200':
+          description: Bilddatei
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/media/{mediaId}/link:
@@ -9198,6 +9249,9 @@ components:
         mfa_required:
           type: boolean
           description: Diese Sitzung muss zuerst den zweiten Faktor bestätigen. Bis dahin gehen nur getMe, verifyMfa, verifyPasskey und signOut.
+        analytics_consent:
+          type: boolean
+          description: Einwilligung in die Messung des Nutzerverhaltens.
       additionalProperties: false
       required:
       - id
@@ -9214,6 +9268,7 @@ components:
       - mfa_enabled
       - mfa_verified
       - mfa_required
+      - analytics_consent
       - mfa_methods
     UserUpdate:
       type: object
@@ -9613,6 +9668,8 @@ components:
           - requested
           - granted
           - declined
+        from_patreon:
+          type: boolean
         suggested_price:
           anyOf:
           - $ref: '#/components/schemas/Money'
@@ -9632,6 +9689,7 @@ components:
       - accent_color
       - offer
       - guardian_consent_status
+      - from_patreon
       - suggested_price
       description: step 6 = abgeschlossen.
     OnboardingStep1:
@@ -9644,6 +9702,9 @@ components:
         birth_date:
           type: string
           format: date
+        from_patreon:
+          type: boolean
+          description: Der Creator will von Patreon umziehen. Der Import folgt nach dem Onboarding (W-1).
       additionalProperties: false
       required:
       - name

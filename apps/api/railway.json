@@ -6,7 +6,7 @@
   },
   "deploy": {
     "startCommand": "pnpm --filter @aera/api start",
-    "preDeployCommand": ["pnpm --filter @aera/db migrate"],
+    "preDeployCommand": ["pnpm --filter @aera/db migrate && pnpm --filter @aera/api setup:bucket"],
     "healthcheckPath": "/health"
   }
 }

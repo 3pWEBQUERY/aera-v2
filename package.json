@@ -11,6 +11,7 @@
     "build": "pnpm -r build",
     "db:generate": "pnpm --filter @aera/db generate",
     "db:migrate": "pnpm --filter @aera/db migrate",
+    "bucket:setup": "pnpm --filter @aera/api exec tsx src/setup-bucket.ts",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
     "format": "prettier --write .",

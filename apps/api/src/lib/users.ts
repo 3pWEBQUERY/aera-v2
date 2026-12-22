@@ -2,6 +2,7 @@ import type { Locale } from '@aera/core/queues';
 import type { Db, DbLike } from '@aera/db';
 import type { FastifyRequest } from 'fastify';
 import { needsSecondFactor, type Auth } from '../plugins/sessions';
+import { hasAnalyticsConsent } from './consent';
 import { Problem } from './problem';
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
@@ -39,7 +40,10 @@ export async function resolveVerifiedUser(db: DbLike, email: string, locale: Loc
 
 /** Schema `User` aus openapi.yaml. */
 export async function userView(db: Db, auth: Auth) {
-  const user = await db.users.findUniqueOrThrow({ where: { id: auth.userId } });
+  const [user, analytics_consent] = await Promise.all([
+    db.users.findUniqueOrThrow({ where: { id: auth.userId } }),
+    hasAnalyticsConsent(db, auth.userId),
+  ]);
   return {
     id: user.id,
     email: user.email,
@@ -57,5 +61,6 @@ export async function userView(db: Db, auth: Auth) {
     mfa_verified: auth.mfaVerified,
     mfa_methods: [...(auth.hasTotp ? ['totp'] : []), ...(auth.hasPasskey ? ['passkey'] : [])],
     mfa_required: needsSecondFactor(auth),
+    analytics_consent,
   };
 }

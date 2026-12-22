@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
 export const EMAIL_QUEUE = 'email';
+export const MEDIA_QUEUE = 'media';
+export const EVENT_QUEUE = 'events';
 
 export const localeSchema = z.enum(['de', 'en']);
 export type Locale = z.infer<typeof localeSchema>;
@@ -12,6 +14,10 @@ export const signInEmailJob = z.object({
   locale: localeSchema,
 });
 export type SignInEmailJob = z.infer<typeof signInEmailJob>;
+
+/** Verweist auf eine Zeile: Einwilligung, Medium oder eingegangenes Ereignis. */
+export const rowJob = z.object({ id: z.uuid() });
+export type RowJob = z.infer<typeof rowJob>;
 
 export const jobOptions = {
   attempts: 5,

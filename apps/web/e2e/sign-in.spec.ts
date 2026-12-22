@@ -42,7 +42,7 @@ test('verlangt auf fremden Geräten einen Klick und nimmt den Link nur einmal', 
   await expect(other).toHaveURL(/^[^#]*$/);
   await expectAccessible(other);
   await other.getByRole('button', { name: 'Jetzt anmelden' }).click();
-  await expect(other).toHaveURL('/konto');
+  await expect(other).toHaveURL('/start');
 
   await page.goto(link);
   await expect(page.getByRole('heading', { name: 'Dieser Link geht nicht mehr' })).toBeVisible();

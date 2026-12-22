@@ -1,13 +1,27 @@
 import { loadEnv } from '@aera/core/env';
+import { bucketEnv, createStorage } from '@aera/core/storage';
 import { createDb } from '@aera/db';
 import { z } from 'zod';
-import { cleanUpLogins } from './cleanup';
+import { cleanUpLogins, cleanUpUploads } from './cleanup';
 
 // Railway Cron startet diesen Prozess nach Zeitplan. Er erledigt seine Aufgaben und endet.
-const env = loadEnv(z.object({ DATABASE_URL: z.url() }));
+const env = loadEnv(z.object({ DATABASE_URL: z.url(), ...bucketEnv }));
 const db = createDb(env.DATABASE_URL);
+const storage = createStorage(env);
+const tasks = {
+  cleanUpLogins: () => cleanUpLogins(db),
+  cleanUpUploads: () => cleanUpUploads(db, storage),
+};
 try {
-  console.log(JSON.stringify({ task: 'cleanUpLogins', ...(await cleanUpLogins(db)) }));
+  for (const [task, run] of Object.entries(tasks)) {
+    try {
+      console.log(JSON.stringify({ task, ...(await run()) }));
+    } catch (err) {
+      // Eine gescheiterte Aufgabe hält die übrigen nicht auf, der Lauf gilt aber als gescheitert.
+      console.error(task, err);
+      process.exitCode = 1;
+    }
+  }
 } finally {
   await db.$disconnect();
 }

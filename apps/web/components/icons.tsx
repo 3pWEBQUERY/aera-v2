@@ -39,3 +39,120 @@ export const KeyIcon = () => (
     <path d="M11.3 11.7 20 3m-3.5 3.5 3 3M13.500 9.500l2 2" />
   </svg>
 );
+
+const icons = {
+  streamer: (
+    <>
+      <rect x="2.5" y="6.5" width="19" height="12" rx="5" />
+      <path d="M8 10.5v4m-2-2h4M15.5 11h.1m2 3h.1" />
+    </>
+  ),
+  video: (
+    <>
+      <rect x="9" y="2.5" width="6" height="12" rx="3" />
+      <path d="M5 11a7 7 0 0 0 14 0m-7 7v4m-3 0h6" />
+    </>
+  ),
+  music: (
+    <>
+      <circle cx="7" cy="18" r="3" />
+      <circle cx="18" cy="16" r="3" />
+      <path d="M10 18V6l11-2v12" />
+    </>
+  ),
+  art: (
+    <>
+      <rect x="2.5" y="4" width="19" height="16" rx="3" />
+      <circle cx="8" cy="9" r="1.6" />
+      <path d="m4 19 9-8a2 2 0 0 1 3 0l5 5" />
+    </>
+  ),
+  writing: (
+    <>
+      <path d="M6 3h8l4 4v14H6zM14 3v5h4M9.5 12h5m-5 4h5" />
+    </>
+  ),
+  education: (
+    <>
+      <path d="M2 9l10-5 10 5-10 5zM6 11.5V17c3.5 2.6 8.5 2.6 12 0v-5.5" />
+    </>
+  ),
+  community: (
+    <>
+      <path d="M12.5 8a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 1 1 7.5 0M2 20v-1a5 5 0 0 1 5-5h3.5a5 5 0 0 1 5 5v1M16 4.6a3.6 3.6 0 0 1 0 6.9M18 14.5a5 5 0 0 1 3.5 4.8V20" />
+    </>
+  ),
+  posts: (
+    <>
+      <rect x="3" y="8" width="18" height="13" rx="2.4" />
+      <path d="M6 4h12M10.5 12l4 2.5-4 2.5z" />
+    </>
+  ),
+  memberships: (
+    <>
+      <path d="M20.4 4.9C18 2.7 14.6 3.8 12 6.4 9.4 3.8 6 2.7 3.6 4.9 1 7.4 1.9 11.5 4.3 14L12 21l7.7-7c2.4-2.5 3.3-6.6.7-9.1Z" />
+    </>
+  ),
+  shop: (
+    <>
+      <path d="M4.5 7.5h15L21 19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM8.5 10V6a3.5 3.5 0 0 1 7 0v4" />
+    </>
+  ),
+  tips: (
+    <>
+      <circle cx="12" cy="12" r="9.5" />
+      <path d="M12 7v10M9 9.800h4.500a1.7 1.7 0 0 1 0 3.400H9" />
+    </>
+  ),
+  inbox: (
+    <>
+      <rect x="2.5" y="4.5" width="19" height="15" rx="2.5" />
+      <path d="m3 6 8 6a1.7 1.7 0 0 0 2 0l8-6" />
+    </>
+  ),
+  stream_tools: (
+    <>
+      <path d="M7.5 7.5a6.4 6.4 0 0 0 0 9m9-9a6.4 6.4 0 0 1 0 9m-12-12a10.6 10.6 0 0 0 0 15m15-15a10.6 10.6 0 0 1 0 15M14.2 12a2.2 2.2 0 1 1-4.4 0 2.2 2.2 0 1 1 4.4 0" />
+    </>
+  ),
+  ok: (
+    <>
+      <path d="m4.5 12 5 5 10-10" />
+    </>
+  ),
+  eye: (
+    <>
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  plus: (
+    <>
+      <path d="M5 12h14M12 5v14" />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="9.5" />
+      <path d="M12 6.5V12l3.5 2" />
+    </>
+  ),
+};
+export type IconName = keyof typeof icons;
+
+export const Icon = ({ name, size = 20 }: { name: IconName; size?: number }) => (
+  <svg
+    aria-hidden="true"
+    className="icon"
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.75"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    {icons[name]}
+  </svg>
+);

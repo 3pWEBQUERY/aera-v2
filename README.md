@@ -8,7 +8,7 @@ Creator-Plattform (Arbeitstitel). Massgebend ist [docs/spec/PRD-v2.md](docs/spec
 | --- | --- |
 | `apps/web` | Next.js: alle Seiten; leitet `/v1` an die API weiter |
 | `apps/api` | Fastify: REST-API, Sitzungen, Zugriffsprüfung |
-| `apps/worker` | BullMQ: E-Mails und alles, was nicht sofort antworten muss |
+| `apps/worker` | BullMQ: E-Mails, Bilder, Meldungen von Stripe und alles, was nicht sofort antworten muss |
 | `apps/cron` | Aufräumarbeiten nach Zeitplan |
 | `packages/db` | Prisma-Schema, Migrationen, Datenbank-Client |
 | `packages/core` | Gemeinsames: Warteschlangen, Tokens, Umgebungsvariablen |
@@ -23,6 +23,7 @@ docker compose up -d
 pnpm install
 cp .env.example .env          # APP_SECRET ausfüllen: openssl rand -base64 32
 pnpm db:migrate
+pnpm bucket:setup             # erlaubt dem Browser, Bilder direkt hochzuladen
 pnpm dev                      # http://localhost:3000
 ```
 
@@ -32,7 +33,7 @@ E-Mails landen ohne `SMTP_URL` als Dateien in `.mail/`; dort steht der Link zur 
 
 ```bash
 pnpm lint && pnpm typecheck && pnpm test      # braucht Postgres und Redis
-pnpm build && pnpm test:e2e                   # ganze Abläufe im Browser
+pnpm build && pnpm test:e2e                   # ganze Abläufe im Browser, braucht auch den Bucket
 ```
 
 Die API-Tests vergleichen jede Antwort mit `docs/spec/openapi.yaml`. Wer eine Route ändert, passt zuerst die Beschreibung an.
@@ -51,6 +52,14 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - Schreibende Anfragen mit Sitzung brauchen das Kopffeld `X-CSRF-Token` mit dem Wert des Cookies `csrf`.
 - Passkeys hängen an der Domain. Wechselt `WEB_ORIGIN` auf eine andere Domain, müssen alle ihre Passkeys neu anlegen.
 
+## Onboarding
+
+- `/start` führt in fünf Schritten zum Entwurf der Seite, `/seite` zeigt ihn. Der Stand liegt in der Datenbank: Schritt 2 bis 5 sichern jede Eingabe (`PUT /v1/onboarding/steps/{n}?complete=false`), «Weiter» schliesst den Schritt ab.
+- Regeln und Vorschläge (Adresse, Funktionen je Tätigkeit, Preise) stehen in `packages/core/src/onboarding.ts`.
+- Bilder lädt der Browser direkt in den Bucket. Der Worker prüft sie, entfernt Metadaten und legt zwei Grössen als WebP ab.
+- Unter 18 Jahren braucht es die Zustimmung der gesetzlichen Vertretung: E-Mail-Link, `/einwilligung`, dann Ausweisprüfung mit Stripe Identity. Das Ergebnis kommt über den Webhook `<API>/webhooks/stripe` (Ereignis `identity.verification_session.verified`). Ohne Stripe-Schlüssel meldet die Seite, dass die Prüfung gerade nicht möglich ist.
+- Der Ablauf wird nur gemessen, wenn jemand auf `/registrieren` oder im Konto eingewilligt hat.
+
 ## Betrieb auf Railway
 
-Je Dienst liegt eine `railway.json` in `apps/<dienst>`. Der API-Dienst führt vor dem Start die Migrationen aus. Variablen: siehe `.env.example`.
+Je Dienst liegt eine `railway.json` in `apps/<dienst>`. Der API-Dienst führt vor dem Start die Migrationen aus und richtet die Upload-Freigabe des Buckets ein. Web braucht `BUCKET_ENDPOINT`, `BUCKET_NAME` und `BUCKET_URL_STYLE`, damit der Browser dorthin hochladen darf; API, Worker und Cron brauchen alle `BUCKET_`-Werte. Variablen: siehe `.env.example`.

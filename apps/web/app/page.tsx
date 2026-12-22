@@ -2,5 +2,6 @@ import { redirect } from 'next/navigation';
 import { getUser } from '@/lib/server';
 
 export default async function Home() {
-  redirect((await getUser()) ? '/konto' : '/anmelden');
+  const user = await getUser();
+  redirect(!user ? '/anmelden' : user.creator_id ? '/seite' : '/konto');
 }

@@ -10,10 +10,13 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function Page({ searchParams }: { searchParams: SearchParams }) {
-  const next = nextPath((await searchParams).weiter);
+  const query = await searchParams;
+  const next = nextPath(query.weiter);
   const user = await getUser();
   if (!user) redirect(`/anmelden?weiter=${encodeURIComponent(next)}`);
-  if (!user.mfa_required) redirect(next);
+  // «vorab»: Vor dem Erstellen einer Seite, auch wenn die Anmeldung allein ihn noch nicht verlangt.
+  const wanted = user.mfa_required || (query.vorab === '1' && user.mfa_enabled && !user.mfa_verified);
+  if (!wanted) redirect(next);
   return (
     <Gate>
       <ConfirmMfa

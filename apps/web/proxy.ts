@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { API_URL } from './lib/config';
+import { API_URL, bucketOrigin } from './lib/config';
 
 /**
  * Leitet /v1 an die API weiter. Browser, Web und API teilen sich so eine Adresse, und das Sitzungs-Cookie
@@ -16,6 +16,7 @@ export function proxy(request: NextRequest) {
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? ` 'unsafe-eval'` : ''}`,
     `style-src 'self' 'unsafe-inline'`,
     `img-src 'self' data: blob:`,
+    `connect-src 'self' ${bucketOrigin()}`,
     `object-src 'none'`,
     `base-uri 'self'`,
     `form-action 'self'`,

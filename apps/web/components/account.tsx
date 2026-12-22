@@ -10,6 +10,7 @@ import { AppSetup } from './app-setup';
 import { Brand } from './brand';
 import { Dialog } from './dialog';
 import { setLocaleCookie, useLocale, useMessages } from './i18n';
+import { MeasureConsent } from './measure-consent';
 import { useAction } from './use-action';
 
 interface Props {
@@ -63,14 +64,39 @@ export function Account({ user, passkeys, sessions, now }: Props) {
         <p className="err" role="alert">
           {error}
         </p>
+        <CreatorLink started={user.creator_id !== null} />
         <Profile user={user} onDone={setToast} />
         <Security user={user} passkeys={passkeys} now={now} onDone={setToast} />
+        <section className="panel">
+          <div className="inner">
+            <MeasureConsent initial={user.analytics_consent} />
+          </div>
+        </section>
         <Sessions first={sessions} user={user} now={now} onDone={setToast} />
       </main>
       <div className="toast" role="status">
         {toast}
       </div>
     </>
+  );
+}
+
+function CreatorLink({ started }: { started: boolean }) {
+  const t = useMessages().account;
+  return (
+    <section className="panel">
+      <div className="inner">
+        <div className="between">
+          <div>
+            <h2>{t.page}</h2>
+            <p className="sub">{started ? t.pageStarted : t.pageHint}</p>
+          </div>
+          <a className="btn" href="/start">
+            {started ? t.pageOpen : t.pageCreate}
+          </a>
+        </div>
+      </div>
+    </section>
   );
 }
 

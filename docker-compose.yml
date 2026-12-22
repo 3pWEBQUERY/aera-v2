@@ -11,5 +11,14 @@ services:
   redis:
     image: redis:7
     ports: ['127.0.0.1:6379:6379']
+  bucket:
+    image: versity/versitygw:latest
+    command: ['--port', ':7070', 'posix', '/data']
+    environment:
+      ROOT_ACCESS_KEY: aera
+      ROOT_SECRET_KEY: aera-lokal
+    ports: ['127.0.0.1:7070:7070']
+    volumes: ['bucket:/data']
 volumes:
+  bucket:
   postgres:
