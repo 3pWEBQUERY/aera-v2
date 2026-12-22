@@ -290,6 +290,9 @@ export const areaDe = {
       timeMissing: 'Wähle Datum und Uhrzeit.',
       timePast: 'Dieser Zeitpunkt ist schon vorbei.',
       timeFar: 'Wähle einen Zeitpunkt innerhalb eines Jahres.',
+      email: 'Auch als E-Mail schicken',
+      emailText:
+        'Geht beim Erscheinen an Follower, die E-Mails von dir möchten und den Beitrag lesen dürfen. Mit dem ganzen Text.',
       schedule: 'Planen',
       scheduled: (time: string) => `Geplant für ${time}.`,
       saveDraft: 'Als Entwurf speichern',
@@ -518,6 +521,8 @@ export const areaDe = {
     followed: (name: string) => `Du folgst ${name}`,
     followedText: 'Du kannst jederzeit damit aufhören.',
     unfollow: 'Nicht mehr folgen',
+    emailOptIn: 'Neue Beiträge per E-Mail erhalten',
+    emailOptInText: 'In jeder E-Mail kannst du dich mit einem Klick abmelden.',
     toPage: (name: string) => `Zur Seite von ${name}`,
   },
 };

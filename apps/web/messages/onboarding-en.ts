@@ -165,6 +165,16 @@ export const onboardingEn: typeof onboardingDe = {
     month: 'per month',
     badge: 'Made with aera',
   },
+  unsubscribe: {
+    pageTitle: 'Unsubscribe from emails',
+    title: 'Unsubscribe from emails?',
+    lead: 'New posts from this page will no longer arrive by email. You’ll still follow the page.',
+    action: 'Unsubscribe',
+    done: 'You’re unsubscribed',
+    doneLead: 'You won’t get posts from this page by email any more.',
+    failed: 'This link doesn’t work',
+    failedLead: 'Open the link from the email again. It has to be complete.',
+  },
   guardian: {
     pageTitle: 'Consent',
     loading: 'Loading request …',

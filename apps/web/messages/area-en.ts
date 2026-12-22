@@ -276,6 +276,9 @@ export const areaEn: typeof areaDe = {
       timeMissing: 'Choose a date and time.',
       timePast: 'This time has already passed.',
       timeFar: 'Choose a time within one year.',
+      email: 'Also send as an email',
+      emailText:
+        'Sent on publication to followers who want emails from you and can read the post. Includes the full text.',
       schedule: 'Schedule',
       scheduled: (time) => `Scheduled for ${time}.`,
       saveDraft: 'Save as draft',
@@ -506,6 +509,8 @@ export const areaEn: typeof areaDe = {
     followed: (name) => `You follow ${name}`,
     followedText: 'You can stop at any time.',
     unfollow: 'Unfollow',
+    emailOptIn: 'Get new posts by email',
+    emailOptInText: 'You can unsubscribe with one click in every email.',
     toPage: (name) => `Go to ${name}’s page`,
   },
 };
