@@ -1,0 +1,186 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import type { BankPayout, Payouts } from '../src/lib/payouts';
+import { ago, fixtures, type Fixtures } from './fixtures';
+import { code, createHarness, type Harness } from './harness';
+
+let h: Harness;
+let f: Fixtures;
+let down = false;
+let list: BankPayout[] = [];
+const intervals: string[] = [];
+const payouts: Payouts = {
+  createAccount: async () => 'acct_1',
+  onboardingUrl: async () => 'https://connect.stripe.com/setup',
+  status: async () => ({ active: true, requirements: [] }),
+  async balance() {
+    if (down) throw new Error('nicht erreichbar');
+    return [
+      { amount: 4200, currency: 'CHF' },
+      { amount: 0, currency: 'EUR' },
+    ];
+  },
+  recent: async () => [...list],
+  setInterval: async (_id, interval) => void intervals.push(interval),
+  readNotification: () => null,
+};
+beforeAll(async () => {
+  h = await createHarness({ payouts: () => payouts });
+  f = fixtures(h);
+});
+afterAll(() => h?.close());
+
+const account = (creator_id: string) =>
+  h.db.payout_accounts.create({
+    data: {
+      creator_id,
+      stripe_account_id: `acct_${randomUUID()}`,
+      account_type: 'express',
+      country: 'CH',
+      payout_currency: 'CHF',
+      payouts_enabled: true,
+      verified_at: new Date(),
+    },
+  });
+/** Bezahltes Abo mit Überweisung an den Creator. */
+async function payment(
+  creator_id: string,
+  user_id: string,
+  subscription_id: string,
+  { paid_at = new Date(), status = 'scheduled', release_at = new Date() } = {},
+) {
+  const { id } = await h.db.payments.create({
+    data: {
+      creator_id,
+      user_id,
+      subscription_id,
+      status: 'succeeded',
+      method: 'twint',
+      currency: 'CHF',
+      gross_minor: 800,
+      processing_fee_minor: 53,
+      platform_fee_minor: 40,
+      platform_fee_bps: 500,
+      creator_net_minor: 707,
+      paid_at,
+    },
+  });
+  await h.db.transfers.create({
+    data: {
+      creator_id,
+      payment_id: id,
+      kind: 'sale',
+      currency: 'CHF',
+      amount_minor: 707,
+      status,
+      release_at,
+    },
+  });
+  return id;
+}
+
+it('trennt verfügbares, ausstehendes und angehaltenes Geld', async () => {
+  const c = await f.creator();
+  expect(await c.get('/balance')).toEqual({ available: [], pending: [], held: [], next_release_at: null });
+  await account(c.id);
+  const lea = await f.fan(c, 'Lea');
+  const sub = await f.subscribe(c, lea.id, await c.tier('Backstage', 1));
+  const soon = new Date(Date.now() + 3600_000);
+  await payment(c.id, lea.id, sub, { release_at: new Date(Date.now() + 7200_000) });
+  await payment(c.id, lea.id, sub, { release_at: soon });
+  await payment(c.id, lea.id, sub, { status: 'held' });
+  await payment(c.id, lea.id, sub, { status: 'sent' });
+  expect(await c.get('/balance')).toEqual({
+    available: [{ amount_minor: 4200, currency: 'CHF' }],
+    pending: [{ amount_minor: 1414, currency: 'CHF' }],
+    held: [{ amount_minor: 707, currency: 'CHF' }],
+    next_release_at: soon.toISOString(),
+  });
+
+  // Ist die ganze Auszahlung angehalten, steht nichts als ausstehend da.
+  await h.db.creators.update({ where: { id: c.id }, data: { payouts_held_at: new Date() } });
+  down = true;
+  expect(await c.get('/balance')).toEqual({
+    available: null,
+    pending: [],
+    held: [{ amount_minor: 2121, currency: 'CHF' }],
+    next_release_at: null,
+  });
+  down = false;
+});
+
+it('zeigt Zahlungen mit Abzügen, nach Art und Tag in der Zeitzone des Kontos', async () => {
+  const c = await f.creator();
+  const lea = await f.fan(c, 'Lea');
+  const sub = await f.subscribe(c, lea.id, await c.tier('Backstage', 1));
+  // 23:30 UTC am 31. Januar ist in Zürich schon der 1. Februar.
+  const id = await payment(c.id, lea.id, sub, { paid_at: new Date('2026-01-31T23:30:00Z') });
+  await h.db.refunds.create({
+    data: { creator_id: c.id, payment_id: id, amount_minor: 300, reason: 'requested', status: 'succeeded' },
+  });
+  const order = await h.db.orders.create({
+    data: {
+      creator_id: c.id,
+      user_id: lea.id,
+      currency: 'CHF',
+      total_minor: 500,
+      status: 'paid',
+      order_items: { create: { kind: 'tip', amount_minor: 500 } },
+    },
+  });
+  await h.db.payments.create({
+    data: {
+      creator_id: c.id,
+      user_id: lea.id,
+      order_id: order.id,
+      status: 'processing',
+      method: 'card',
+      currency: 'CHF',
+      gross_minor: 500,
+    },
+  });
+  expect((await c.get('/payments')).items).toMatchObject([
+    { kind: 'tip', label: '', creator_net_minor: null, refunded_minor: 0, transfer_status: null },
+    {
+      kind: 'subscription',
+      label: 'Backstage',
+      fan_name: 'Lea',
+      gross_minor: 800,
+      processing_fee_minor: 53,
+      platform_fee_minor: 40,
+      creator_net_minor: 707,
+      refunded_minor: 300,
+      transfer_status: 'scheduled',
+    },
+  ]);
+  const found = async (query: string) => (await c.get(`/payments?${query}`)).items.length;
+  expect(await found('kind=tip')).toBe(1);
+  expect(await found('kind=subscription')).toBe(1);
+  expect(await found('from=2026-02-01&to=2026-02-01')).toBe(1);
+  expect(await found('to=2026-01-31')).toBe(0);
+  expect((await (await f.creator()).get('/payments')).items).toEqual([]);
+});
+
+it('holt Auszahlungen bei Stripe und stellt den Rhythmus um', async () => {
+  const c = await f.creator();
+  const schedule = () => c.request('PATCH', '/v1/payout-account', { payout_interval: 'daily' });
+  expect(code(await schedule())).toEqual([409, 'payout_not_started']);
+  await account(c.id);
+  expect((await schedule()).json().payout_interval).toBe('daily');
+  expect(intervals).toEqual(['daily']);
+
+  const base = { currency: 'CHF', arrivalDate: new Date('2026-03-02'), failure: null };
+  list = [
+    { ...base, id: 'po_2', amount: 900, status: 'in_transit', createdAt: ago(0) },
+    { ...base, id: 'po_1', amount: 700, status: 'paid', createdAt: ago(1) },
+  ];
+  expect((await c.get('/payouts')).items).toMatchObject([
+    { amount: { amount_minor: 900 }, status: 'in_transit', arrival_date: '2026-03-02' },
+    { amount: { amount_minor: 700 }, status: 'paid' },
+  ]);
+  list = [{ ...list[0]!, status: 'failed', failure: 'account_closed' }];
+  await h.redis.del(`payout-list:${c.id}`);
+  const { items } = await c.get('/payouts');
+  expect(items).toHaveLength(2);
+  expect(items[0]).toMatchObject({ status: 'failed', failure_reason: 'account_closed' });
+});

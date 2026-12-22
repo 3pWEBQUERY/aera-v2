@@ -9,6 +9,19 @@ export interface PayoutStatus {
   requirements: string[];
 }
 
+export type PayoutInterval = 'daily' | 'weekly' | 'monthly';
+
+/** Auszahlung vom Konto bei Stripe auf das Bankkonto des Creators. */
+export interface BankPayout {
+  id: string;
+  currency: string;
+  amount: number;
+  status: 'pending' | 'in_transit' | 'paid' | 'failed' | 'canceled';
+  arrivalDate: Date;
+  failure: string | null;
+  createdAt: Date;
+}
+
 export interface Payouts {
   createAccount(input: {
     creatorId: string;
@@ -19,6 +32,11 @@ export interface Payouts {
   }): Promise<string>;
   onboardingUrl(accountId: string): Promise<string>;
   status(accountId: string): Promise<PayoutStatus>;
+  /** Guthaben bei Stripe, das mit den nächsten Auszahlungen auf das Bankkonto geht. */
+  balance(accountId: string): Promise<{ amount: number; currency: string }[]>;
+  /** Die letzten Auszahlungen, die neuste zuerst. */
+  recent(accountId: string): Promise<BankPayout[]>;
+  setInterval(accountId: string, interval: PayoutInterval): Promise<void>;
   /** Prüft die Signatur und nennt das Konto, um das es geht. Wirft bei falscher Signatur. */
   readNotification(body: Buffer, signature: string): string | null;
 }
@@ -79,6 +97,41 @@ export function createPayouts(env: Env): Payouts | null {
           .filter((entry) => entry.awaiting_action_from === 'user')
           .map((entry) => entry.description),
       };
+    },
+    async balance(stripeAccount) {
+      const { available, pending } = await stripe.balance.retrieve({}, { stripeAccount });
+      const sums = new Map<string, number>();
+      for (const { amount, currency } of [...available, ...pending])
+        sums.set(currency, (sums.get(currency) ?? 0) + amount);
+      return [...sums].map(([currency, amount]) => ({ amount, currency: currency.toUpperCase() }));
+    },
+    async recent(stripeAccount) {
+      const { data } = await stripe.payouts.list({ limit: 100 }, { stripeAccount });
+      return data.map((payout) => ({
+        id: payout.id,
+        currency: payout.currency.toUpperCase(),
+        amount: payout.amount,
+        status: payout.status as BankPayout['status'],
+        arrivalDate: new Date(payout.arrival_date * 1000),
+        failure: payout.failure_code,
+        createdAt: new Date(payout.created * 1000),
+      }));
+    },
+    async setInterval(stripeAccount, interval) {
+      await stripe.balanceSettings.update(
+        {
+          payments: {
+            payouts: {
+              schedule: {
+                interval,
+                ...(interval === 'weekly' && { weekly_payout_days: ['monday'] }),
+                ...(interval === 'monthly' && { monthly_payout_days: [1] }),
+              },
+            },
+          },
+        },
+        { stripeAccount },
+      );
     },
     readNotification(body, signature) {
       const event = stripe.parseEventNotification(body, signature, secret);

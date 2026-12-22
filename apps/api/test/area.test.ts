@@ -7,6 +7,7 @@ import { code, createHarness, type Harness } from './harness';
 let h: Harness;
 let stripe: PayoutStatus = { active: false, requirements: ['Bankkonto'] };
 const created: object[] = [];
+const intervals: string[][] = [];
 const payouts: Payouts = {
   async createAccount(input) {
     created.push(input);
@@ -14,6 +15,9 @@ const payouts: Payouts = {
   },
   onboardingUrl: async (id) => `https://connect.stripe.com/setup/${id}`,
   status: async () => stripe,
+  balance: async () => [],
+  recent: async () => [],
+  setInterval: async (id, interval) => void intervals.push([id, interval]),
   readNotification(body, signature) {
     if (signature !== 'gut') throw new Error('falsch');
     return JSON.parse(body.toString()).id;
@@ -1183,6 +1187,10 @@ describe('Auszahlung und Übersicht', () => {
       requirements_due: ['Bankkonto'],
     });
 
+    const monthly = await c.send('PATCH', '/v1/payout-account', { payout_interval: 'monthly' });
+    expect(monthly.json().payout_interval).toBe('monthly');
+    expect(intervals).toEqual([]);
+
     const notify = (signature: string) =>
       h.app.inject({
         method: 'POST',
@@ -1194,7 +1202,10 @@ describe('Auszahlung und Übersicht', () => {
     expect((await notify('schlecht')).statusCode).toBe(401);
     expect((await c.get('/creators/me/publish-state')).paid_offers_visible).toBe(false);
     expect((await notify('gut')).statusCode).toBe(200);
-    expect(await c.get('/payout-account')).toMatchObject({ status: 'active' });
+    expect(await c.get('/payout-account')).toMatchObject({ status: 'active', payout_interval: 'monthly' });
+    // Der vor der Freigabe gewählte Rhythmus gilt mit der Freigabe, genau einmal.
+    expect((await notify('gut')).statusCode).toBe(200);
+    expect(intervals).toEqual([[`acct_${c.id}`, 'monthly']]);
     expect(await c.get('/creators/me/publish-state')).toMatchObject({ paid_offers_visible: true });
     expect(await c.get('/studio/home')).toMatchObject({
       revenue_today: [{ amount_minor: 0, currency: 'CHF' }],
