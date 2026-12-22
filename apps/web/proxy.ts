@@ -10,7 +10,7 @@ function creatorPath(host: string, pathname: string) {
   const handle = host.toLowerCase().endsWith(suffix) ? host.slice(0, -suffix.length).toLowerCase() : '';
   if (!/^[a-z0-9-]+$/.test(handle)) return '';
   if (pathname === '/') return `/c/${handle}`;
-  return pathname.startsWith('/beitrag/') ? `/c/${handle}${pathname}` : null;
+  return /^\/(beitrag|produkt)\//.test(pathname) ? `/c/${handle}${pathname}` : null;
 }
 
 /**

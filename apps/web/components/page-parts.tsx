@@ -1,10 +1,13 @@
 import type { SectionKind } from '@aera/core/page';
 import { formatPrice } from '@/lib/money';
-import type { Locale } from '@/messages';
+import type { Price } from '@/lib/types';
+import type { Locale, Messages } from '@/messages';
 import { Icon } from './icons';
 
 /** Sprungziel eines Abschnitts für die Reiter. */
-export const sectionId = (kind: SectionKind) => `abschnitt-${kind}`;
+/** Der Shop steht als eigener Abschnitt nach den übrigen Angeboten, gehört im Baukasten aber zu ihnen. */
+export type SiteSection = SectionKind | 'shop';
+export const sectionId = (kind: SiteSection) => `abschnitt-${kind}`;
 
 /** Teile, die Bearbeitung und öffentliche Seite gleich zeigen. */
 export const TipAmounts = () => (
@@ -33,3 +36,16 @@ export const eventDate = (date: string, locale: Locale) =>
     year: 'numeric',
     timeZone: 'UTC',
   }).format(new Date(date));
+
+/** Preis eines Produkts, bei freier Preiswahl der Mindestpreis. */
+export function PriceLine({ prices, currency, t }: { prices: Price[]; currency?: string; t: Messages }) {
+  const price = prices.find((p) => p.currency === currency) ?? prices[0];
+  return (
+    price && (
+      <p className="price-line">
+        {price.model === 'pay_what_you_want' && <small>{t.site.from} </small>}
+        {formatPrice(price.amount_minor, price.currency)} <small>{t.site.once}</small>
+      </p>
+    )
+  );
+}

@@ -657,6 +657,8 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
             links={{
               home: '#',
               post: () => '#',
+              product: () => '#',
+              delivery: () => '#',
               follow: null,
               list: () => '#',
               signIn: () => null,

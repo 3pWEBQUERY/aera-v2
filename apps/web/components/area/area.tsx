@@ -10,7 +10,8 @@ import { ColorBox, FeatureBox, GuardianBox, OfferBox, PayoutBox, PublishBox } fr
 import { BulkEditor } from './bulk-editor';
 import { CollectionEditor } from './collection-editor';
 import { PostEditor } from './post-editor';
-import { ProductEditor, TierEditor } from './offer-editors';
+import { TierEditor } from './offer-editors';
+import { ProductEditor } from './product-editor';
 
 export type Task =
   /** `post`: ein Beitrag, der nicht in AreaData steht. `day`: Tag, für den ein neuer Beitrag geplant wird. */

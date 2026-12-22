@@ -21,27 +21,45 @@ export const SALES_FIELDS: [keyof SalesErrors, string][] = [
   ['suggested', 'post-suggested'],
 ];
 
+export type PriceForm = Pick<SalesForm, 'free' | 'price' | 'suggested'>;
+
+/** Preis aus den Feldern in der Währung des Creators; leer, solange kein gültiger Betrag dasteht. */
+export function useOncePrice({ free, price: text, suggested }: PriceForm) {
+  const { area, onboarding } = useMessages();
+  const currency = useArea().data.creator.default_currency;
+  return useMemo(() => {
+    const amount = parsePrice(text);
+    const proposal = free ? parsePrice(suggested) : null;
+    const price: Price[] = inRange(amount)
+      ? [
+          {
+            currency,
+            model: free ? 'pay_what_you_want' : 'fixed',
+            amount_minor: amount,
+            suggested_minor: proposal,
+            billing_interval: 'once',
+          },
+        ]
+      : [];
+    return {
+      price,
+      errors: (needed: boolean): Pick<SalesErrors, 'price' | 'suggested'> => ({
+        ...((needed || text.trim()) && !inRange(amount) && { price: onboarding.priceInvalid }),
+        ...(free &&
+          suggested.trim() &&
+          (!inRange(proposal) || proposal < (amount ?? 0)) && { suggested: area.editor.suggestedInvalid }),
+      }),
+    };
+  }, [free, text, suggested, currency, area, onboarding]);
+}
+
 /** Was aus den Feldern wird. `priceNeeded`: Ein Entwurf darf noch ohne Preis sein. */
 export function useSales(form: SalesForm) {
-  const { area, onboarding } = useMessages();
-  const { data } = useArea();
+  const { area } = useMessages();
+  const once = useOncePrice(form);
   return useMemo(() => {
-    const { who, chosen, single, free } = form;
+    const { who, chosen, single } = form;
     const sold = who === 'purchase' || (who === 'tier' && single);
-    const amount = parsePrice(form.price);
-    const proposal = free ? parsePrice(form.suggested) : null;
-    const price: Price[] =
-      sold && inRange(amount)
-        ? [
-            {
-              currency: data.creator.default_currency,
-              model: free ? 'pay_what_you_want' : 'fixed',
-              amount_minor: amount,
-              suggested_minor: proposal,
-              billing_interval: 'once',
-            },
-          ]
-        : [];
     return {
       sold,
       closed: who !== 'public',
@@ -50,19 +68,75 @@ export function useSales(form: SalesForm) {
         ...(who === 'tier' && single ? [{ kind: 'purchase' }] : []),
       ],
       /** In der Währung des Creators; leer, solange kein gültiger Betrag dasteht. */
-      price,
+      price: sold ? once.price : [],
       errors: (priceNeeded: boolean): SalesErrors => ({
         ...(who === 'tier' && !chosen.length && { tiers: area.editor.tierMissing }),
-        ...(sold &&
-          (priceNeeded || form.price.trim()) &&
-          !inRange(amount) && { price: onboarding.priceInvalid }),
-        ...(sold &&
-          free &&
-          form.suggested.trim() &&
-          (!inRange(proposal) || proposal < (amount ?? 0)) && { suggested: area.editor.suggestedInvalid }),
+        ...(sold && once.errors(priceNeeded)),
       }),
     };
-  }, [form, data.creator.default_currency, area, onboarding]);
+  }, [form, once, area]);
+}
+
+/** Festpreis oder freie Preiswahl mit Mindestpreis (E-4), für Beiträge und Produkte. */
+export function OncePrice({
+  id,
+  value,
+  errors,
+  onChange,
+}: {
+  id: string;
+  value: PriceForm;
+  errors: Pick<SalesErrors, 'price' | 'suggested'>;
+  onChange: (change: Partial<PriceForm>) => void;
+}) {
+  const e = useMessages().area.editor;
+  const currency = useArea().data.creator.default_currency;
+  const { free } = value;
+  return (
+    <>
+      <div className="radios">
+        {[false, true].map((model) => (
+          <label key={String(model)}>
+            <input
+              type="radio"
+              name="price-model"
+              checked={free === model}
+              onChange={() => onChange({ free: model })}
+            />
+            {model ? e.freeChoice : e.fixedPrice}
+          </label>
+        ))}
+      </div>
+      <PriceField
+        id={`${id}-price`}
+        label={free ? e.minimum : e.amount}
+        currency={currency}
+        value={value.price}
+        error={errors.price}
+        onChange={(price) => onChange({ price })}
+      />
+      {free && (
+        <div className="field">
+          <label htmlFor={`${id}-suggested`}>{e.suggested}</label>
+          <span className="affix">
+            <span className="before">{currency}</span>
+            <input
+              id={`${id}-suggested`}
+              inputMode="decimal"
+              autoComplete="off"
+              value={value.suggested}
+              onChange={({ target }) => onChange({ suggested: target.value })}
+              aria-invalid={Boolean(errors.suggested)}
+              aria-describedby={`${id}-suggested-error`}
+            />
+          </span>
+          <p className="err" id={`${id}-suggested-error`}>
+            {errors.suggested}
+          </p>
+        </div>
+      )}
+    </>
+  );
 }
 
 interface Props {
@@ -88,7 +162,7 @@ export function SalesFields({
   const { data, say } = useArea();
   const { tiers, creator } = data;
   const { sold } = useSales(value);
-  const { who, chosen, single, free } = value;
+  const { who, chosen, single } = value;
   const set = (change: Partial<SalesForm>) => onChange({ ...value, ...change });
   return (
     <>
@@ -175,47 +249,7 @@ export function SalesFields({
       {sold && (
         <fieldset>
           <legend>{e.price}</legend>
-          <div className="radios">
-            {[false, true].map((model) => (
-              <label key={String(model)}>
-                <input
-                  type="radio"
-                  name="price-model"
-                  checked={free === model}
-                  onChange={() => set({ free: model })}
-                />
-                {model ? e.freeChoice : e.fixedPrice}
-              </label>
-            ))}
-          </div>
-          <PriceField
-            id="post-price"
-            label={free ? e.minimum : e.amount}
-            currency={creator.default_currency}
-            value={value.price}
-            error={errors.price}
-            onChange={(price) => set({ price })}
-          />
-          {free && (
-            <div className="field">
-              <label htmlFor="post-suggested">{e.suggested}</label>
-              <span className="affix">
-                <span className="before">{creator.default_currency}</span>
-                <input
-                  id="post-suggested"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  value={value.suggested}
-                  onChange={({ target }) => set({ suggested: target.value })}
-                  aria-invalid={Boolean(errors.suggested)}
-                  aria-describedby="post-suggested-error"
-                />
-              </span>
-              <p className="err" id="post-suggested-error">
-                {errors.suggested}
-              </p>
-            </div>
-          )}
+          <OncePrice id="post" value={value} errors={errors} onChange={set} />
           {live && <p className="sub">{e.singleNote}</p>}
         </fieldset>
       )}
