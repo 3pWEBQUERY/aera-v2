@@ -216,6 +216,7 @@ test('lässt einen Fan folgen und wieder aufhören', async ({ page, browser }) =
     await browser.newContext({ locale: 'de-CH', baseURL: 'http://localhost:3100' })
   ).newPage();
   await signIn(fan, newEmail());
+  await expect(fan).toHaveURL('/konto');
   await fan.goto(`/folgen/${handle}`);
   await expectAccessible(fan);
   await shot(fan, '41-folgen');
