@@ -23,7 +23,9 @@ interface Shared {
   preview?: boolean;
 }
 
-function Follow({ page, t, links, preview }: Shared & { page: PublicPage }) {
+type PageHead = Pick<PublicPage, 'creator' | 'theme'>;
+
+function Follow({ page, t, links, preview }: Shared & { page: Pick<PublicPage, 'creator'> }) {
   if (page.creator.following) {
     return (
       <span className="tag">
@@ -45,21 +47,21 @@ function Follow({ page, t, links, preview }: Shared & { page: PublicPage }) {
 function PostCard({ post, t, links }: { post: PostView; t: Messages; links: SiteLinks }) {
   const image = post.media[0] ? mediaPath(post.media[0].id) : null;
   const blurred = post.locked?.blurred_images[0];
-  const follow = post.locked?.cheapest_offer?.kind === 'follow';
+  const kind = post.locked?.cheapest_offer?.kind;
   return (
     <a className="post" href={links.post(post.slug)}>
       <span className={post.has_access ? 'art' : 'art glass'}>
         {image ? (
           <img src={image} alt="" />
         ) : blurred ? (
-          <img src={imagePath(blurred)} alt="" />
+          <img src={mediaPath(blurred.media_id, 'blur')} alt="" />
         ) : (
           <Icon name="writing" size={26} />
         )}
         {!post.has_access && (
           <span className="lock">
             <Icon name="lock" size={14} />
-            {follow ? t.site.follower : t.site.member}
+            {kind === 'follow' ? t.site.follower : kind === 'purchase' ? t.site.single : t.site.member}
           </span>
         )}
       </span>
@@ -216,9 +218,15 @@ export function Site({ page, posts, ...shared }: Shared & { page: PublicPage; po
 }
 
 /** Ein Beitrag auf eigener Adresse. Gesperrtes zeigt nur, was die API als Vorschau liefert. */
-export function SitePost({ page, post, ...shared }: Shared & { page: PublicPage; post: PostView }) {
-  const { t, locale, links } = shared;
+export function SitePost({ page, post, ...shared }: Shared & { page: PageHead; post: PostView }) {
+  const { t, locale, links, preview } = shared;
   const offer = post.locked?.cheapest_offer;
+  const blurred = post.locked?.blurred_images[0];
+  const why = {
+    follow: t.site.lockedFollow(page.creator.name),
+    purchase: t.site.lockedSingle,
+    tier: t.site.lockedTier,
+  };
   return (
     <div className="cpage" style={brandColors(page.theme.accent_color)}>
       <article className="article">
@@ -246,7 +254,7 @@ export function SitePost({ page, post, ...shared }: Shared & { page: PublicPage;
         ))}
         {post.locked && (
           <div className="locked">
-            {post.locked.blurred_images[0] && <img src={imagePath(post.locked.blurred_images[0])} alt="" />}
+            {blurred && <img src={mediaPath(blurred.media_id, 'blur')} alt="" />}
             <div className="ghost" aria-hidden="true">
               {post.locked.placeholder_line_lengths.map((length, i) => (
                 <i key={i} style={{ width: `${Math.round((length / 64) * 100)}%` }} />
@@ -255,11 +263,26 @@ export function SitePost({ page, post, ...shared }: Shared & { page: PublicPage;
             <div className="offer">
               <Icon name="lock" />
               <h2>{t.site.locked}</h2>
-              <p>{offer?.kind === 'follow' ? t.site.lockedFollow(page.creator.name) : t.site.lockedTier}</p>
+              <p>{post.locked.message ?? why[offer?.kind ?? 'tier']}</p>
+              {post.locked.hidden_media_count > 0 && (
+                <p className="sub">{t.site.hiddenImages(post.locked.hidden_media_count)}</p>
+              )}
               {offer?.price && (
                 <p className="price-line">
-                  {formatPrice(offer.price.amount_minor, offer.price.currency)} <small>{t.page.month}</small>
+                  {offer.price.model === 'pay_what_you_want' && <small>{t.site.from} </small>}
+                  {formatPrice(offer.price.amount_minor, offer.price.currency)}{' '}
+                  <small>{offer.kind === 'tier' ? t.page.month : t.site.once}</small>
                 </p>
+              )}
+              {preview && offer?.kind === 'purchase' && (
+                <button type="button" className="bbtn">
+                  {t.site.unlock}
+                </button>
+              )}
+              {preview && offer?.kind === 'tier' && (
+                <button type="button" className="bbtn">
+                  {t.page.join}
+                </button>
               )}
               {offer?.kind === 'follow' && <Follow page={page} {...shared} />}
             </div>

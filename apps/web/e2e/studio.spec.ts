@@ -170,3 +170,75 @@ test('zeigt nach dem Veröffentlichen echte Zahlen und offene Aufgaben', async (
   await expectAccessible(page);
   await shot(page, '56-start', true);
 });
+
+test('sperrt einen Teil des Beitrags, verkauft ihn einzeln und zeigt die Ansicht der Fans', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await openArea(page);
+  const dialog = page.getByRole('dialog');
+  await page.goto('/studio');
+  await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
+  await page.getByRole('button', { name: 'Beitrag Text und Bilder' }).click();
+  await dialog.getByRole('textbox', { name: 'Titel' }).fill('Demo');
+  const text = dialog.getByRole('textbox', { name: 'Text', exact: true });
+  await text.fill('Offener Anriss\n\nGeheimer Rest');
+  await dialog.getByTestId('post-file').setInputFiles(PHOTO);
+  await expect(dialog.getByRole('img', { name: 'Bild 1' })).toBeVisible({ timeout: 30_000 });
+
+  // Paywall dort, wo der Cursor steht.
+  await dialog.getByText('Wer ihn einzeln kauft').click();
+  await text.evaluate((field: HTMLTextAreaElement) => {
+    field.focus();
+    field.setSelectionRange(16, 16);
+  });
+  await dialog.getByRole('button', { name: 'Paywall hier setzen' }).click();
+  await expect(text).toHaveValue('Offener Anriss');
+  const locked = dialog.getByRole('textbox', { name: 'Gesperrter Text' });
+  await expect(locked).toHaveValue('Geheimer Rest');
+  await expect(locked).toBeFocused();
+
+  // Ohne Preis geht es nicht weiter, ein zu tiefer Vorschlag auch nicht.
+  await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
+  await expect(dialog.getByLabel('Betrag')).toBeFocused();
+  await dialog.getByText('Freie Preiswahl').click();
+  await dialog.getByLabel('Mindestpreis').fill('5');
+  await dialog.getByLabel('Vorschlag, freiwillig').fill('3');
+  await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
+  await expect(dialog.getByText(/mindestens so hoch/)).toBeVisible();
+  await dialog.getByLabel('Vorschlag, freiwillig').fill('9.50');
+  await dialog.getByLabel('Text über dem Milchglas, freiwillig').fill('Mit allen Skizzen');
+  await expectAccessible(page);
+  await shot(page, '60-editor');
+
+  // V-5: Ansicht im Editor, bevor gespeichert ist.
+  const views = dialog.getByRole('navigation', { name: 'Ansicht im Editor' });
+  await views.getByRole('button', { name: 'Besucher' }).click();
+  await expect(dialog.getByText('Offener Anriss')).toBeVisible();
+  await expect(dialog.getByText('Geheimer Rest')).toHaveCount(0);
+  await expect(dialog.getByText('Mit allen Skizzen')).toBeVisible();
+  await expect(dialog.getByText(/ab CHF\s5/)).toBeVisible();
+  await expect(dialog.getByText('Ein Bild ist gesperrt.')).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, '61-ansicht');
+  await dialog.getByText('Gar nichts').click();
+  await expect(dialog.getByText('In dieser Rolle ist der Beitrag nicht zu sehen.')).toBeVisible();
+  await dialog.getByText('Vorschau hinter Milchglas').click();
+  await views.getByRole('button', { name: 'Schreiben' }).click();
+  await dialog.getByRole('button', { name: 'Bild 1 gesperrt' }).click();
+  await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
+  await expect(dialog).toBeHidden();
+
+  // Gespeichert ist alles so, wie es eingegeben wurde.
+  await page.goto('/studio/beitraege');
+  await page.getByRole('button', { name: /^Demo/ }).click();
+  await expect(locked).toHaveValue('Geheimer Rest');
+  await expect(dialog.getByLabel('Mindestpreis')).toHaveValue('5');
+  await expect(dialog.getByLabel('Vorschlag, freiwillig')).toHaveValue('9.50');
+  await expect(dialog.getByRole('button', { name: 'Bild 1 gesperrt' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  await dialog.getByRole('button', { name: 'Paywall entfernen' }).click();
+  await expect(text).toHaveValue('Offener Anriss\n\nGeheimer Rest');
+});

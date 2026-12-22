@@ -22,13 +22,17 @@ function firstError(errors: Errors) {
   if (key) document.getElementById(FIELDS[key])?.focus();
   return Boolean(key);
 }
-const priceInput = ({ currency, amount_minor, billing_interval }: Omit<Price, 'model'>) => ({
+const priceInput = ({
+  currency,
+  amount_minor,
+  billing_interval,
+}: Omit<Price, 'model' | 'suggested_minor'>) => ({
   currency,
   model: 'fixed',
   amount_minor,
   billing_interval,
 });
-const inRange = (minor: number | null): minor is number =>
+export const inRange = (minor: number | null): minor is number =>
   minor !== null && minor >= PRICE_MIN && minor <= PRICE_MAX;
 
 function NameField({
@@ -61,13 +65,16 @@ function NameField({
   );
 }
 
-function PriceField({
+/** Preis mit dem Betrag, der nach der Gebühr bleibt. */
+export function PriceField({
+  id = FIELDS.price,
   label,
   currency,
   value,
   error,
   onChange,
 }: {
+  id?: string;
   label: string;
   currency: string;
   value: string;
@@ -79,20 +86,20 @@ function PriceField({
   return (
     <>
       <div className="field">
-        <label htmlFor={FIELDS.price}>{label}</label>
+        <label htmlFor={id}>{label}</label>
         <span className="affix">
           <span className="before">{currency}</span>
           <input
-            id={FIELDS.price}
+            id={id}
             inputMode="decimal"
             autoComplete="off"
             value={value}
             onChange={({ target }) => onChange(target.value)}
             aria-invalid={Boolean(error)}
-            aria-describedby="offer-price-error"
+            aria-describedby={`${id}-error`}
           />
         </span>
-        <p className="err" id="offer-price-error">
+        <p className="err" id={`${id}-error`}>
           {error}
         </p>
       </div>
