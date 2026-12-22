@@ -3478,6 +3478,7 @@ paths:
                 required:
                 - items
                 - next_cursor
+                - viewer
                 properties:
                   items:
                     type: array
@@ -3487,6 +3488,8 @@ paths:
                     type:
                     - string
                     - 'null'
+                  viewer:
+                    $ref: '#/components/schemas/CommentViewer'
         '400':
           $ref: '#/components/responses/BadRequest'
         '404':
@@ -11696,6 +11699,11 @@ components:
           type: string
         pinned:
           type: boolean
+        hidden:
+          type: boolean
+          description: Verborgenes sehen nur der Creator und die Person, die es geschrieben hat
+        mine:
+          type: boolean
         reactions:
           type: array
           items:
@@ -11713,6 +11721,8 @@ components:
       - author
       - body
       - pinned
+      - hidden
+      - mine
       - reactions
       - created_at
       - edited
@@ -11736,14 +11746,35 @@ components:
       - name
       - avatar
       - is_creator
+    CommentViewer:
+      type: object
+      properties:
+        role:
+          type: string
+          enum:
+          - visitor
+          - fan
+          - creator
+        needs_name:
+          type: boolean
+          description: Vor dem ersten Kommentar fehlt noch ein Anzeigename
+      additionalProperties: false
+      required:
+      - role
+      - needs_name
     CommentInput:
       type: object
       properties:
         body:
           type: string
+          maxLength: 2000
         parent_id:
           type: string
           format: uuid
+        author_name:
+          type: string
+          maxLength: 80
+          description: Setzt den Anzeigenamen des Kontos, falls er noch fehlt
       additionalProperties: false
       required:
       - body
@@ -11776,6 +11807,12 @@ components:
       properties:
         emoji:
           type: string
+          enum:
+          - ❤️
+          - 👏
+          - 🔥
+          - 😂
+          - 😮
       additionalProperties: false
       required:
       - emoji

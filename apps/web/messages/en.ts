@@ -1,5 +1,6 @@
 import type { Messages } from '.';
 import { areaEn } from './area-en';
+import { fanEn } from './fan-en';
 import { homeEn } from './home-en';
 import { onboardingEn } from './onboarding-en';
 import { studioEn } from './studio-en';
@@ -7,6 +8,7 @@ import { studioEn } from './studio-en';
 export const en: Messages = {
   ...onboardingEn,
   ...areaEn,
+  ...fanEn,
   ...homeEn,
   ...studioEn,
   signIn: {
@@ -153,6 +155,7 @@ export const en: Messages = {
     post_not_published: 'This post is no longer published. Reload the page.',
     already_sold: 'Someone bought this post, so it can’t be deleted.',
     poll_has_votes: 'Someone has already voted in this poll. Reload the page.',
+    comments_closed: 'Comments are closed for this post.',
     poll_closed: 'This poll has ended.',
     template_name_taken: 'There’s already a template with this name.',
     handle_taken: 'This address is already taken.',

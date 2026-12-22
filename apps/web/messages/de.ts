@@ -1,4 +1,5 @@
 import { areaDe } from './area-de';
+import { fanDe } from './fan-de';
 import { homeDe } from './home-de';
 import { onboardingDe } from './onboarding-de';
 import { studioDe } from './studio-de';
@@ -6,6 +7,7 @@ import { studioDe } from './studio-de';
 export const de = {
   ...onboardingDe,
   ...areaDe,
+  ...fanDe,
   ...homeDe,
   ...studioDe,
   signIn: {
@@ -155,6 +157,7 @@ export const de = {
     post_not_published: 'Dieser Beitrag ist nicht mehr veröffentlicht. Lade die Seite neu.',
     already_sold: 'Diesen Beitrag hat jemand gekauft. Er lässt sich nicht löschen.',
     poll_has_votes: 'In dieser Umfrage wurde schon abgestimmt. Lade die Seite neu.',
+    comments_closed: 'Zu diesem Beitrag gibt es keine Kommentare mehr.',
     poll_closed: 'Diese Umfrage ist beendet.',
     template_name_taken: 'Eine Vorlage mit diesem Namen gibt es schon.',
     handle_taken: 'Diese Adresse ist schon vergeben.',

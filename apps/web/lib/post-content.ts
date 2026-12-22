@@ -97,6 +97,10 @@ export function previewOf(
       (block) => block.is_locked,
     ),
     link_url: has_access ? post.link : null,
+    // Reaktionen und Kommentare gibt es erst nach dem Erscheinen.
+    reactions: [],
+    comment_count: null,
+    comments_enabled: true,
     poll: has_access ? post.poll : null,
     media: [
       ...shown(post.images, (image) => image.locked).map(({ id }) => ({

@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { SitePost } from '@/components/site';
-import { getLocale, getMessages } from '@/lib/server';
-import { loadCollections, loadPosts, loadSite, siteLinks } from '@/lib/site';
+import { getLocale, getMessages, getUser } from '@/lib/server';
+import { loadCollections, loadComments, loadPosts, loadSite, siteLinks } from '@/lib/site';
 
 interface Props {
   params: Promise<{ handle: string; slug: string }>;
@@ -32,9 +32,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function Page({ params }: Props) {
   const [t, locale, data] = await Promise.all([getMessages(), getLocale(), load(params)]);
+  const { id, has_access, comments_enabled } = data.post;
+  const [user, comments] = await Promise.all([
+    getUser(),
+    has_access && comments_enabled ? loadComments(id) : null,
+  ]);
   return (
     <main id="inhalt">
-      <SitePost {...data} t={t} locale={locale} />
+      <SitePost {...data} comments={comments} signedIn={user !== null} t={t} locale={locale} />
     </main>
   );
 }

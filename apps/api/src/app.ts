@@ -7,6 +7,7 @@ import { protection } from './plugins/protection';
 import { sessions } from './plugins/sessions';
 import { zodValidation } from './plugins/validation';
 import { collectionRoutes } from './routes/collections';
+import { commentRoutes } from './routes/comments';
 import { creatorRoutes } from './routes/creator';
 import { emailLinkRoutes } from './routes/email-link';
 import { guardianRoutes } from './routes/guardian';
@@ -76,6 +77,7 @@ export async function buildApp(ctx: Context) {
       tierRoutes,
       productRoutes,
       postRoutes,
+      commentRoutes,
       collectionRoutes,
       pricingTemplateRoutes,
       payoutRoutes,
