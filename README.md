@@ -52,6 +52,10 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - Schreibende Anfragen mit Sitzung brauchen das Kopffeld `X-CSRF-Token` mit dem Wert des Cookies `csrf`.
 - Passkeys hängen an der Domain. Wechselt `WEB_ORIGIN` auf eine andere Domain, müssen alle ihre Passkeys neu anlegen.
 
+## Konto
+
+- `/konto` zeigt links die Bereiche und rechts den gewählten; auf dem Handy zuerst nur die Liste. Jeder Bereich hat eine Adresse, etwa `/konto/sicherheit`. Liste und Reihenfolge stehen in `apps/web/lib/account.ts`.
+
 ## Onboarding
 
 - `/start` führt in fünf Schritten zum Entwurf der Seite, `/seite` zeigt ihn. Der Stand liegt in der Datenbank: Schritt 2 bis 5 sichern jede Eingabe (`PUT /v1/onboarding/steps/{n}?complete=false`), «Weiter» schliesst den Schritt ab.

@@ -30,7 +30,7 @@ export async function publishState(db: DbLike, creator: creators) {
     checklist.push({ key, done, required, target_path });
 
   if (guardian !== 'not_required') add('guardian_consent', guardian === 'granted');
-  add('second_factor', passkeys + totp > 0, true, '/konto');
+  add('second_factor', passkeys + totp > 0, true, '/konto/sicherheit');
   if (on.has('posts')) add('first_post', posts > 0);
   // Ohne angelegte Stufe hält die Mitgliedschaft das Veröffentlichen nicht auf.
   if (on.has('memberships')) {

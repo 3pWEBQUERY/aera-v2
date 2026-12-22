@@ -8,6 +8,7 @@ import {
   linkFor,
   newEmail,
   newHandle,
+  openSection,
   requestLink,
   shot,
   signIn,
@@ -121,8 +122,9 @@ test('führt von der Registrierung bis zum fertigen Entwurf', async ({ page }) =
   await page.goto('/start');
   await expect(page).toHaveURL('/seite');
 
-  await page.goto('/konto');
+  await page.goto('/konto/datenschutz');
   await expect(page.getByRole('checkbox', { name: /Hilf uns/ })).toBeChecked();
+  await page.goto('/konto/seite');
   await expect(page.getByRole('link', { name: 'Seite öffnen' })).toBeVisible();
   await shot(page, '07-konto');
   // 422 für das zu junge Alter und den Preis meldet der Browser selbst in der Konsole.
@@ -132,6 +134,7 @@ test('führt von der Registrierung bis zum fertigen Entwurf', async ({ page }) =
 test('geht auf einem anderen Gerät dort weiter, wo man aufgehört hat', async ({ page, browser }) => {
   const email = newEmail();
   await signIn(page, email);
+  await openSection(page, 'Deine Seite');
   await page.getByRole('link', { name: 'Seite erstellen' }).click();
   await fillAddress(page, newHandle());
   await next(page);
@@ -222,6 +225,7 @@ test('verlangt den vorhandenen zweiten Faktor vor dem Erstellen der Seite', asyn
   await addAuthenticator(page);
   const email = newEmail();
   await signIn(page, email);
+  await openSection(page, 'Zweiter Faktor');
   await page.getByRole('button', { name: 'Passkey hinzufügen' }).click();
   await expect(page.getByText('Dein Konto ist mit einem zweiten Faktor geschützt.')).toBeVisible();
   await page.getByRole('button', { name: 'Abmelden', exact: true }).first().click();

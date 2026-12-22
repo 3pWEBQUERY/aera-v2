@@ -5,7 +5,9 @@ import {
   expectAccessible,
   linkFor,
   newEmail,
+  openSection,
   requestLink,
+  shot,
   signIn,
   test,
 } from './helpers';
@@ -25,6 +27,7 @@ test('meldet per E-Mail-Link an und führt zum gewünschten Ziel', async ({ page
 
   await page.goto(link);
   await expect(page).toHaveURL('/konto');
+  await openSection(page, 'Profil');
   await expect(page.getByText(email)).toBeVisible();
   await expectAccessible(page);
   expect(problems).toEqual([]);
@@ -54,6 +57,7 @@ test('meldet mit einem Passkey an und entfernt ihn wieder', async ({ page }) => 
   const email = newEmail();
   await signIn(page, email);
   await expect(page).toHaveURL('/konto');
+  await openSection(page, 'Zweiter Faktor');
   await page.getByRole('button', { name: 'Passkey hinzufügen' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Passkey hinzugefügt' })).toBeVisible();
   await expect(page.getByText('Dein Konto ist mit einem zweiten Faktor geschützt.')).toBeVisible();
@@ -62,8 +66,10 @@ test('meldet mit einem Passkey an und entfernt ihn wieder', async ({ page }) => 
   await expect(page).toHaveURL('/anmelden');
   await page.getByRole('button', { name: 'Mit Passkey anmelden' }).click();
   await expect(page).toHaveURL('/konto');
+  await openSection(page, 'Profil');
   await expect(page.getByText(email)).toBeVisible();
 
+  await openSection(page, 'Zweiter Faktor');
   await page.getByRole('button', { name: /entfernen$/ }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Abbrechen' })).toBeFocused();
@@ -75,6 +81,7 @@ test('meldet mit einem Passkey an und entfernt ihn wieder', async ({ page }) => 
 test('richtet die Authenticator-App ein und fragt danach bei jeder Anmeldung', async ({ page }) => {
   const email = newEmail();
   await signIn(page, email);
+  await openSection(page, 'Zweiter Faktor');
   await page.getByRole('button', { name: 'App einrichten' }).click();
   await expect(page.getByRole('img', { name: 'QR-Code' })).toBeVisible();
   await expectAccessible(page);
@@ -116,6 +123,7 @@ test('richtet die Authenticator-App ein und fragt danach bei jeder Anmeldung', a
 
 test('speichert das Profil und wechselt die Sprache', async ({ page }) => {
   await signIn(page, newEmail());
+  await openSection(page, 'Profil');
   await page.getByLabel('Name').fill('Mira Vale');
   await page.getByLabel('Sprache').selectOption('en');
   await page.getByRole('button', { name: 'Speichern' }).click();
@@ -125,6 +133,50 @@ test('speichert das Profil und wechselt die Sprache', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 });
 
+test('zeigt im Konto immer nur den gewählten Bereich', async ({ page, isMobile }) => {
+  await page.goto('/konto/geraete');
+  await expect(page).toHaveURL('/anmelden?weiter=%2Fkonto%2Fgeraete');
+  await signIn(page, newEmail());
+  await expect(page).toHaveURL('/konto');
+  const heading = (name: string) => page.getByRole('heading', { level: 2, name });
+  const list = page.getByRole('navigation', { name: 'Dein Konto' });
+  await expect(heading('Profil')).toBeVisible({ visible: !isMobile });
+  await expect(page.getByRole('link', { name: 'Dein Konto', exact: true })).toBeHidden();
+  await expectAccessible(page);
+  await shot(page, '70-konto');
+
+  await openSection(page, 'Profil');
+  await expect(page).toHaveURL('/konto/profil');
+  await page.getByLabel('Name').fill('Noch nicht gespeichert');
+  const height = (label: string) => page.getByLabel(label).evaluate((el: HTMLElement) => el.offsetHeight);
+  expect(await height('Sprache')).toBe(await height('Name'));
+  await shot(page, '71-profil');
+
+  for (const [name, path] of [
+    ['Zweiter Faktor', 'sicherheit'],
+    ['Angemeldete Geräte', 'geraete'],
+    ['Datenschutz', 'datenschutz'],
+    ['Deine Seite', 'seite'],
+  ] as const) {
+    await openSection(page, name);
+    await expect(page).toHaveURL(`/konto/${path}`);
+    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(1);
+    if (isMobile) await expect(heading(name)).toBeFocused();
+    else await expect(list.getByRole('link', { name })).toHaveAttribute('aria-current', 'page');
+    await expectAccessible(page);
+    await shot(page, `72-${path}`);
+  }
+
+  // Zurück im Browser führt zum vorigen Bereich, und Eingaben bleiben beim Wechsel stehen.
+  await page.goBack();
+  if (isMobile) await expect(list.getByRole('link', { name: 'Deine Seite' })).toBeFocused();
+  else await expect(heading('Datenschutz')).toBeVisible();
+  await openSection(page, 'Profil');
+  await expect(page.getByLabel('Name')).toHaveValue('Noch nicht gespeichert');
+
+  expect((await page.goto('/konto/gibt-es-nicht'))?.status()).toBe(404);
+});
+
 test('meldet ein anderes Gerät ab', async ({ page, browser }) => {
   const email = newEmail();
   await signIn(page, email);
@@ -132,6 +184,7 @@ test('meldet ein anderes Gerät ab', async ({ page, browser }) => {
   const other = await (await browser.newContext({ locale: 'de-CH' })).newPage();
   await signIn(other, email, 2);
   await expect(other).toHaveURL('/konto');
+  await openSection(other, 'Angemeldete Geräte');
   await other.getByRole('button', { name: /^Chrome.* abmelden$/ }).click();
   await expect(other.getByRole('status').filter({ hasText: 'Gerät abgemeldet' })).toBeVisible();
   await page.goto('/konto');

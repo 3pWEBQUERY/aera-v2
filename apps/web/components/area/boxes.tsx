@@ -146,7 +146,7 @@ export function PayoutBox() {
           {t.close}
         </button>
         {acts && !user.mfa_enabled && (
-          <a className="btn primary" href="/konto">
+          <a className="btn primary" href="/konto/sicherheit">
             {b.factorAction}
           </a>
         )}
