@@ -120,7 +120,7 @@ export async function mediaRoutes(app: App) {
         const [post] = await db.$queryRaw<{ readable: boolean; blur: string }[]>`
           select * from (
             select coalesce(p.preview_settings ->> 'blur', c.preview_defaults ->> 'blur', 'medium') as blur,
-              not m.is_locked or can_access(${request.auth?.userId ?? null}::uuid, 'post', p.id) as readable,
+              (not m.is_locked and p.locked_visibility = 'blurred') or can_access(${request.auth?.userId ?? null}::uuid, 'post', p.id) as readable,
               p.locked_visibility
             from post_media m join posts p on p.id = m.post_id join creators c on c.id = p.creator_id
             where m.media_id = ${mediaId}::uuid and p.status = 'published' and p.deleted_at is null and c.status = 'published'

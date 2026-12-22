@@ -45,6 +45,32 @@ export const toParagraphs = (text: string) =>
     .filter(Boolean);
 export const fromParagraphs = (paragraphs: string[]) => paragraphs.join('\n\n');
 
+/** Marken im Text eines Beitrags (V-3): dazwischen ist er gesperrt, ohne Endmarke bis zum Schluss. */
+export type PaywallMark = 'paywall_start' | 'paywall_end';
+export const isMark = (block: { kind: string }) =>
+  block.kind === 'paywall_start' || block.kind === 'paywall_end';
+
+/** Hält je Baustein fest, ob er gesperrt ist. Ohne Marke ist es der ganze Text. */
+export function lockBlocks<T extends { kind: string }>(blocks: T[], open: boolean) {
+  let locked = !blocks.some(isMark);
+  return blocks.map((block) => {
+    if (isMark(block)) locked = block.kind === 'paywall_start';
+    return { ...block, is_locked: !open && locked && !isMark(block) };
+  });
+}
+
+export const LINE_LENGTH = 64;
+const LINES_MAX = 12;
+/** Länge der Platzhalterzeilen hinter Milchglas. Sie stammt aus der Zahl der Zeichen, nie aus dem Text (M-2). */
+export function placeholderLines(counts: number[]) {
+  const lines: number[] = [];
+  for (const count of counts)
+    for (let rest = count; rest > 0 && lines.length < LINES_MAX; rest -= LINE_LENGTH)
+      lines.push(Math.min(rest, LINE_LENGTH));
+  return lines;
+}
+export const LOCK_MESSAGE_MAX = 200;
+
 /** Teil einer Adresse aus einem Titel: «Grüsse aus Zürich» wird zu «gruesse-aus-zuerich». */
 export const toSlug = (text: string) =>
   text

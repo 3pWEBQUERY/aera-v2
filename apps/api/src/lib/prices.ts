@@ -4,7 +4,6 @@ import { z } from 'zod';
 import type { Auth } from '../plugins/sessions';
 import { invalidField } from './problem';
 
-/** Freie Preiswahl und Jahrespreise der Produkte folgen mit dem Studio; hier zählt der Festpreis. */
 const priceInput = (interval: z.ZodType<'once' | 'month' | 'year'>) =>
   z.strictObject({
     currency: z.enum(['CHF', 'EUR', 'USD']),
@@ -13,9 +12,30 @@ const priceInput = (interval: z.ZodType<'once' | 'month' | 'year'>) =>
     suggested_minor: z.null().optional(),
     billing_interval: interval,
   });
+const amount = z.number().int().min(PRICE_MIN).max(PRICE_MAX);
+/** Beiträge gibt es auch zur freien Preiswahl; dann ist der Betrag der Mindestpreis (V-2). */
+export const postPrices = z
+  .array(
+    z.discriminatedUnion('model', [
+      priceInput(z.literal('once')),
+      z
+        .strictObject({
+          currency: z.enum(['CHF', 'EUR', 'USD']),
+          model: z.literal('pay_what_you_want'),
+          amount_minor: amount,
+          suggested_minor: amount.nullable().optional(),
+          billing_interval: z.literal('once'),
+        })
+        .refine((p) => !p.suggested_minor || p.suggested_minor >= p.amount_minor, {
+          path: ['suggested_minor'],
+          message: 'Der Vorschlag liegt unter dem Mindestpreis',
+        }),
+    ]),
+  )
+  .max(3);
 export const tierPrices = z.array(priceInput(z.enum(['month', 'year']))).max(6);
 export const productPrices = z.array(priceInput(z.literal('once'))).max(3);
-type PriceInput = z.infer<typeof tierPrices>[number] | z.infer<typeof productPrices>[number];
+type PriceInput = z.infer<typeof tierPrices>[number] | z.infer<typeof postPrices>[number];
 
 /** Schema `Price` aus openapi.yaml. */
 export const priceView = (price: prices) => ({
@@ -34,10 +54,20 @@ export const currentPrices = {
 };
 
 const key = (p: { currency: string; billing_interval: string }) => `${p.currency}/${p.billing_interval}`;
-const summary = (p: { currency: string; billing_interval: string; amount_minor: number | bigint }) => ({
+const suggested = (p: { suggested_minor?: number | bigint | null }) =>
+  p.suggested_minor ? Number(p.suggested_minor) : null;
+const summary = (p: {
+  currency: string;
+  billing_interval: string;
+  model: string;
+  amount_minor: number | bigint;
+  suggested_minor?: number | bigint | null;
+}) => ({
   currency: p.currency,
   billing_interval: p.billing_interval,
+  model: p.model,
   amount_minor: Number(p.amount_minor),
+  suggested_minor: suggested(p),
 });
 
 /**
@@ -48,16 +78,23 @@ export async function setPrices(
   db: DbLike,
   creator: creators,
   auth: Auth,
-  target: { type: 'tier' | 'product'; id: string },
+  target: { type: 'tier' | 'product' | 'post'; id: string },
   wanted: PriceInput[],
 ) {
   if (new Set(wanted.map(key)).size !== wanted.length) {
     throw invalidField('prices', 'duplicate', 'Jede Währung hat je Zeitraum einen Preis');
   }
-  const owner = target.type === 'tier' ? { tier_id: target.id } : { product_id: target.id };
+  const owner = {
+    tier: { tier_id: target.id },
+    product: { product_id: target.id },
+    post: { post_id: target.id },
+  }[target.type];
   const current = await db.prices.findMany({ where: { ...owner, valid_until: null } });
   const same = (a: (typeof current)[number], b: PriceInput) =>
-    key(a) === key(b) && Number(a.amount_minor) === b.amount_minor && a.model === b.model;
+    key(a) === key(b) &&
+    Number(a.amount_minor) === b.amount_minor &&
+    a.model === b.model &&
+    suggested(a) === suggested(b);
   const ended = current.filter((c) => !wanted.some((w) => same(c, w)));
   const added = wanted.filter((w) => !current.some((c) => same(c, w)));
   if (!ended.length && !added.length) return;
@@ -65,12 +102,14 @@ export async function setPrices(
   for (const { id } of ended)
     await db.$executeRaw`update prices set valid_until = clock_timestamp() where id = ${id}::uuid`;
   await db.prices.createMany({
-    data: added.map(({ currency, billing_interval, amount_minor }) => ({
+    data: added.map((price) => ({
       creator_id: creator.id,
       ...owner,
-      currency,
-      billing_interval,
-      amount_minor,
+      currency: price.currency,
+      billing_interval: price.billing_interval,
+      model: price.model,
+      amount_minor: price.amount_minor,
+      suggested_minor: suggested(price),
       created_by: auth.userId,
     })),
   });
