@@ -54,6 +54,12 @@ export async function signIn(page: Page, email: string, count = 1) {
 }
 
 export async function expectAccessible(page: Page) {
+  // Sonst misst axe Farben mitten im Einblenden eines Dialogs.
+  await page.evaluate(() =>
+    Promise.all(
+      [...document.querySelectorAll('dialog[open]')].flatMap((d) => d.getAnimations().map((a) => a.finished)),
+    ),
+  );
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
@@ -62,6 +68,29 @@ export async function expectAccessible(page: Page) {
   // Verglichen wird mit dem Gerät: Auf dem Handy wächst innerWidth mit einem zu breiten Inhalt mit.
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(page.viewportSize()!.width);
+}
+
+/** Bilder für die Sichtprüfung: SHOTS=ordner pnpm test:e2e */
+export async function shot(page: Page, name: string, fullPage = false) {
+  const dir = process.env.SHOTS;
+  if (dir) await page.screenshot({ path: join(dir, `${base.info().project.name}-${name}.png`), fullPage });
+}
+
+export const PHOTO = join(import.meta.dirname, '../public/mira.jpg');
+export const newHandle = () => `e2e-${randomBytes(5).toString('hex')}`;
+
+/** Erster Schritt des Onboardings. */
+export async function fillAddress(page: Page, handle: string, birth = ['14', '03', '1996']) {
+  // Erst wenn die Seite auf Eingaben reagiert, schlägt sie zum Namen eine Adresse vor.
+  await expect(async () => {
+    await page.getByLabel('Name der Seite').fill('');
+    await page.getByLabel('Name der Seite').fill('Mira Vale');
+    await expect(page.getByLabel('Adresse', { exact: true })).not.toHaveValue('', { timeout: 500 });
+  }).toPass();
+  await page.getByLabel('Adresse', { exact: true }).fill(handle);
+  await page.getByLabel('Tag', { exact: true }).fill(birth[0]!);
+  await page.getByLabel('Monat', { exact: true }).fill(birth[1]!);
+  await page.getByLabel('Jahr', { exact: true }).fill(birth[2]!);
 }
 
 /** Geräteinterner Passkey-Speicher, wie ihn ein Telefon oder Laptop hat. */

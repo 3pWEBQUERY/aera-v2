@@ -6,6 +6,8 @@ if (process.env.NODE_ENV !== 'production' && existsSync('../../.env')) process.l
 const config: NextConfig = {
   transpilePackages: ['@aera/core'],
   poweredByHeader: false,
+  // Seiten der Creator in der Entwicklung: name.localhost:3000.
+  allowedDevOrigins: ['*.localhost'],
   headers: async () => [
     {
       source: '/:path*',

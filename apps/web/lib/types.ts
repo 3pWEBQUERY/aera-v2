@@ -1,4 +1,5 @@
 import type { Feature } from '@aera/core/onboarding';
+import type { PageEvent, Question, SectionKind } from '@aera/core/page';
 
 /** Auszug aus docs/spec/openapi.yaml. */
 export interface User {
@@ -77,4 +78,127 @@ export interface HandleCheck {
 export interface GuardianConsent {
   guardian_name: string;
   guardian_email: string;
+}
+
+export interface Creator {
+  id: string;
+  handle: string;
+  name: string;
+  bio: string | null;
+  avatar: ApiImage | null;
+  cover: ApiImage | null;
+  default_currency: string;
+  status: 'draft' | 'published' | 'suspended';
+  url: string;
+}
+export type ChecklistKey =
+  'guardian_consent' | 'second_factor' | 'first_post' | 'tiers_ready' | 'payout_account' | 'publish_page';
+export interface PublishState {
+  status: Creator['status'];
+  can_publish: boolean;
+  checklist: { key: ChecklistKey; done: boolean; required: boolean; target_path: string }[];
+  paid_offers_visible: boolean;
+}
+export interface FeatureState {
+  key: Feature;
+  enabled: boolean;
+  available: boolean;
+}
+export interface Section {
+  id?: string;
+  kind: SectionKind;
+  is_visible: boolean;
+  content: { title?: string; text?: string; items?: (Question | PageEvent)[] };
+}
+export interface SitePage {
+  id: string;
+  sections: Section[];
+  seo_title: string | null;
+  seo_description: string | null;
+  updated_at: string;
+}
+export interface Price {
+  currency: string;
+  model: 'fixed' | 'free_choice';
+  amount_minor: number;
+  billing_interval: 'once' | 'month' | 'year';
+}
+export interface Tier {
+  id: string;
+  name: string;
+  description: string | null;
+  benefits: string[];
+  status: 'draft' | 'published' | 'archived';
+  prices: Price[];
+}
+export interface Product {
+  id: string;
+  name: string;
+  description: string | null;
+  status: 'draft' | 'published' | 'archived' | 'blocked';
+  prices: Price[];
+}
+export interface MediaItem {
+  id: string;
+  width: number | null;
+  height: number | null;
+  alt_text: string | null;
+}
+export interface PostBlock {
+  kind: string;
+  content: { text?: string };
+}
+export interface PostDraft {
+  id: string;
+  title: string;
+  status: 'draft' | 'scheduled' | 'published' | 'archived' | 'blocked';
+  published_at: string | null;
+  blocks: PostBlock[];
+  media: { media: MediaItem; is_locked: boolean }[];
+  access: { kind: 'public' | 'follower' | 'tier' | 'purchase'; tier_id: string | null }[];
+}
+export interface PostView {
+  id: string;
+  title: string;
+  slug: string;
+  published_at: string;
+  has_access: boolean;
+  blocks: PostBlock[];
+  media: MediaItem[];
+  locked: {
+    blurred_images: ApiImage[];
+    placeholder_line_lengths: number[];
+    cheapest_offer: {
+      kind: 'follow' | 'tier' | 'purchase';
+      price: Price | null;
+      action_label: string;
+    } | null;
+  } | null;
+}
+export interface PayoutAccount {
+  status: 'not_started' | 'requirements_due' | 'verifying' | 'active';
+  country: string | null;
+  requirements_due: string[];
+}
+export interface Money {
+  amount_minor: number;
+  currency: string;
+}
+export interface StudioHome {
+  revenue_month: Money[];
+  new_members_month: number;
+  new_followers_month: number;
+  tasks: { kind: string; title: string; target_path: string }[];
+}
+export interface PublicPage {
+  creator: Pick<Creator, 'id' | 'handle' | 'name' | 'bio' | 'avatar' | 'cover'> & {
+    following: boolean;
+    membership_tier_id: string | null;
+  };
+  theme: { accent_color: string };
+  page: SitePage;
+  tiers: Tier[];
+  products: Product[];
+  tips_enabled: boolean;
+  show_platform_badge: boolean;
 }

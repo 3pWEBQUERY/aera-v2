@@ -13,7 +13,7 @@ export interface PageContent {
   tips: boolean;
 }
 
-const initials = (name: string) =>
+export const initials = (name: string) =>
   name
     .trim()
     .split(/\s+/)

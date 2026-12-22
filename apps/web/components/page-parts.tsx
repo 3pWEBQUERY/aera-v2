@@ -1,0 +1,31 @@
+import { formatPrice } from '@/lib/money';
+import type { Locale } from '@/messages';
+import { Icon } from './icons';
+
+/** Teile, die Bearbeitung und öffentliche Seite gleich zeigen. */
+export const TipAmounts = () => (
+  <div className="amounts">
+    {[300, 500, 1000].map((amount) => (
+      <span key={amount}>{formatPrice(amount)}</span>
+    ))}
+  </div>
+);
+export const Benefits = ({ list }: { list: string[] }) => (
+  <ul className="benefits">
+    {list.map((benefit, i) => (
+      <li key={i}>
+        <Icon name="ok" size={16} />
+        {benefit}
+      </li>
+    ))}
+  </ul>
+);
+
+export const eventDate = (date: string, locale: Locale) =>
+  new Intl.DateTimeFormat(locale === 'de' ? 'de-CH' : 'en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(date));

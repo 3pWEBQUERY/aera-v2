@@ -26,6 +26,7 @@ export function Dialog({
         event.preventDefault();
         onClose();
       }}
+      onClose={onClose}
     >
       <div className="stack">
         <h2 id={id}>{title}</h2>

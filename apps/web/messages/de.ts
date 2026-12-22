@@ -1,8 +1,10 @@
+import { areaDe } from './area-de';
 import { homeDe } from './home-de';
 import { onboardingDe } from './onboarding-de';
 
 export const de = {
   ...onboardingDe,
+  ...areaDe,
   ...homeDe,
   signIn: {
     title: 'Schön, dass du da bist',
@@ -112,6 +114,14 @@ export const de = {
     more: 'Mehr anzeigen',
   },
   errors: {
+    publish_incomplete:
+      'Vor dem Veröffentlichen fehlt noch etwas. Lade die Seite neu und prüfe die Checkliste.',
+    creator_suspended: 'Deine Seite ist gesperrt. Schreib uns, wenn du das klären möchtest.',
+    payouts_unavailable:
+      'Auszahlungen lassen sich im Moment noch nicht einrichten. Deine Seite kann trotzdem online gehen.',
+    payout_minor_unavailable: 'Unter 18 geht das noch nicht. Deine Seite kann trotzdem online gehen.',
+    own_page: 'Das ist deine eigene Seite.',
+    already_sold: 'Diesen Beitrag hat jemand gekauft. Er lässt sich nicht löschen.',
     handle_taken: 'Diese Adresse ist schon vergeben.',
     upload_failed: 'Das Bild ist nicht angekommen. Versuche es nochmals.',
     upload_incomplete: 'Das Bild ist nicht vollständig angekommen. Versuche es nochmals.',

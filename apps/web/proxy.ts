@@ -1,5 +1,17 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { API_URL, bucketOrigin } from './lib/config';
+import { API_URL, bucketOrigin, creatorHost, webOrigin } from './lib/config';
+
+/**
+ * Pfad der Seite, wenn die Anfrage an die Domain eines Creators geht: «mira.aera.example/» zeigt «/c/mira». Alles
+ * andere, etwa die Anmeldung, liegt auf der Hauptdomain; dafür ergibt sich null.
+ */
+function creatorPath(host: string, pathname: string) {
+  const suffix = `.${creatorHost()}`;
+  const handle = host.toLowerCase().endsWith(suffix) ? host.slice(0, -suffix.length).toLowerCase() : '';
+  if (!/^[a-z0-9-]+$/.test(handle)) return '';
+  if (pathname === '/') return `/c/${handle}`;
+  return pathname.startsWith('/beitrag/') ? `/c/${handle}${pathname}` : null;
+}
 
 /**
  * Leitet /v1 an die API weiter. Browser, Web und API teilen sich so eine Adresse, und das Sitzungs-Cookie
@@ -8,6 +20,9 @@ import { API_URL, bucketOrigin } from './lib/config';
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   if (pathname.startsWith('/v1/')) return NextResponse.rewrite(new URL(pathname + search, API_URL));
+
+  const site = creatorPath(request.headers.get('host') ?? '', pathname);
+  if (site === null) return NextResponse.redirect(new URL(pathname + search, webOrigin()));
 
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
   const dev = process.env.NODE_ENV === 'development';
@@ -25,7 +40,9 @@ export function proxy(request: NextRequest) {
   const headers = new Headers(request.headers);
   headers.set('content-security-policy', policy);
   headers.set('x-nonce', nonce);
-  const response = NextResponse.next({ request: { headers } });
+  const response = site
+    ? NextResponse.rewrite(new URL(site + search, request.url), { request: { headers } })
+    : NextResponse.next({ request: { headers } });
   response.headers.set('content-security-policy', policy);
   return response;
 }

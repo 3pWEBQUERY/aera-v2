@@ -1,6 +1,7 @@
 import '@fontsource-variable/instrument-sans/wdth.css';
 import '@fontsource/instrument-serif/400-italic.css';
 import './globals.css';
+import './area.css';
 import type { Metadata, Viewport } from 'next';
 import { I18nProvider } from '@/components/i18n';
 import { getLocale } from '@/lib/server';

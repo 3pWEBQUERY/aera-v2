@@ -166,22 +166,6 @@ export const onboardingDe = {
     tipText: 'Unterstütze mich einmalig, wenn du magst mit einer Nachricht.',
     month: 'im Monat',
     badge: 'Erstellt mit aera',
-    readyTitle: 'Dein Entwurf steht',
-    readyLead: 'So sehen Fans deine Seite. Vor der Veröffentlichung fehlt noch:',
-    readyNothing: 'So sehen Fans deine Seite.',
-    factor: 'Zweiter Faktor',
-    factorHint: 'Schützt dein Konto und deine Einnahmen. Ein Passkey genügt.',
-    factorAction: 'Einrichten',
-    recovery: 'Wiederherstellungscodes',
-    recoveryHint:
-      'Du hast nur einen Passkey. Richte auch die App ein, damit du bei Verlust des Geräts hineinkommst.',
-    consent: 'Zustimmung deiner gesetzlichen Vertretung',
-    consentRequired: 'Du hast noch niemanden gefragt.',
-    consentRequested:
-      'Die Anfrage ist verschickt. Sobald die Person zugestimmt und sich ausgewiesen hat, ist dieser Punkt erledigt.',
-    consentDeclined: 'Die Person hat abgelehnt. Sprich mit ihr, dann kannst du nochmals fragen.',
-    consentAction: 'Anfrage ansehen',
-    consentAsk: 'Anfragen',
   },
   guardian: {
     pageTitle: 'Einwilligung',
