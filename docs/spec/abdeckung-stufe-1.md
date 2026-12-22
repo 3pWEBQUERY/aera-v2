@@ -42,7 +42,7 @@ Ergebnis: 99 von 99 Anforderungen haben mindestens eine Operation. 96 haben eige
 | M-4 | Video und Audio: weichgezeichnetes Standbild mit Dauer | `media_assets`, `media_variants` | `updateMedia`, `getPost` |  |
 | M-5 | Galerien: Der Creator bestimmt, wie viele Bilder frei sichtbar sind | `post_media` | `createPost`, `updatePost`, `getPost` |  |
 | M-6 | Dateien: Name, Typ und Grösse wahlweise sichtbar oder verborgen | `post_media`, `posts` | `createPost`, `updatePost`, `getPost` |  |
-| M-7 | Einstellung je Seite und je Beitrag: Stärke des Milchglases in drei Stufen, Länge des Anrisses, sichtbare Angaben (Titel, Datum, Medienzahl, Dauer, Kommentarzahl) | `creators`, `media_variants`, `posts` | `getMyCreator`, `updateMyCreator`, `createPost`, `updatePost` |  |
+| M-7 | Einstellung je Seite und je Beitrag: Stärke des Milchglases in drei Stufen, Länge des Anrisses, sichtbare Angaben (Titel, Datum, Medienzahl, Dauer, Kommentarzahl) | `creators`, `media_variants`, `posts` | `getMyCreator`, `updateMyCreator`, `createPost`, `updatePost` | `teaser_length` wird gespeichert, wirkt aber noch nicht: Den Anriss setzt die Paywall-Marke im Text |
 | M-8 | Sichtbarkeit je Beitrag wählbar: hinter Milchglas, nur Titel sichtbar oder für Nicht-Mitglieder ganz verborgen | `posts` | `listPublicPosts`, `createPost`, `updatePost`, `getPost` |  |
 | M-9 | Fläche über dem Milchglas: Schloss-Symbol, eigener Text des Creators, Preis und Schaltfläche «Freischalten» oder «Mitglied werden» | `posts` | `createPost`, `updatePost`, `getPost` |  |
 | M-10 | Nach dem Kauf löst sich das Milchglas ohne Neuladen der Seite auf | `entitlements` | `getPost`, `getCheckoutStatus`, `checkAccess`, `openRealtime` | Web hört auf /v1/realtime, Ausweichweg ist die Statusabfrage |

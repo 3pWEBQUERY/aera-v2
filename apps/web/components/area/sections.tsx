@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { api } from '@/lib/api';
 import { mediaPath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
-import type { PostDraft, Section } from '@/lib/types';
+import type { Section } from '@/lib/types';
 import { Dialog } from '../dialog';
 import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
@@ -200,7 +200,7 @@ export function Offers({ only }: { only?: 'tiers' | 'products' | 'tips' }) {
   );
 }
 
-export const accessOf = (post: PostDraft) => {
+export const accessOf = (post: { access: { kind: string }[] }) => {
   const kinds = post.access.map((a) => a.kind);
   return (['public', 'follower', 'tier'] as const).find((kind) => kinds.includes(kind)) ?? 'purchase';
 };

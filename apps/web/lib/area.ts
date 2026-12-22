@@ -10,6 +10,7 @@ import type {
   Page,
   PayoutAccount,
   PostDraft,
+  PricingTemplate,
   Product,
   PublishState,
   SitePage,
@@ -31,6 +32,7 @@ export interface AreaData {
   products: Product[];
   posts: PostDraft[];
   collections: Collection[];
+  templates: PricingTemplate[];
   /** Schlagworte, die es schon gibt. */
   tags: string[];
   payout: PayoutAccount;
@@ -49,7 +51,7 @@ export async function loadArea(path: string): Promise<AreaData> {
   };
   // Auszahlung zuerst: Sie holt den Stand bei Stripe, von dem die anderen abhängen.
   const payout = await load<PayoutAccount>('/payout-account');
-  const [creator, theme, state, features, page, tiers, products, posts, collections, tags, home] =
+  const [creator, theme, state, features, page, tiers, products, posts, collections, templates, tags, home] =
     await Promise.all([
       load<Creator>('/creators/me'),
       load<{ accent_color: string }>('/creators/me/theme'),
@@ -60,6 +62,7 @@ export async function loadArea(path: string): Promise<AreaData> {
       load<Page<Product>>('/products?limit=100'),
       load<Page<PostDraft>>('/posts?limit=50'),
       load<Page<Collection>>('/collections?limit=100'),
+      load<Page<PricingTemplate>>('/pricing-templates?limit=100'),
       load<Page<{ name: string }>>('/tags?limit=100'),
       load<StudioHome>('/studio/home'),
     ]);
@@ -75,6 +78,7 @@ export async function loadArea(path: string): Promise<AreaData> {
     products: products.items,
     posts: posts.items,
     collections: collections.items,
+    templates: templates.items,
     tags: tags.items.map((tag) => tag.name),
     payout,
     home: creator.status === 'published' ? home : null,

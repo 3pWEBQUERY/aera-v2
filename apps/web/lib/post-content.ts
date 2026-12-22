@@ -1,5 +1,15 @@
 import { fromParagraphs, isMark, lockBlocks, placeholderLines, toParagraphs } from '@aera/core/page';
-import type { Creator, MediaItem, Poll, Price, PostBlock, PostDraft, PostView, Tier } from './types';
+import type {
+  Creator,
+  MediaItem,
+  Poll,
+  Price,
+  PostBlock,
+  PostDraft,
+  PostView,
+  PreviewSettings,
+  Tier,
+} from './types';
 import { monthlyPrice } from '@/components/area/offers';
 
 /** Der Text zwischen den Paywall-Marken, abwechselnd frei und gesperrt. Ohne Marke ist es ein Teil. */
@@ -44,6 +54,7 @@ export function previewOf(
     prices: Price[];
     visibility: 'blurred' | 'title_only' | 'hidden';
     message: string;
+    glass: PreviewSettings;
   },
   role: Role,
   creator: Creator,
@@ -57,6 +68,7 @@ export function previewOf(
   if (!has_access && post.visibility === 'hidden') return null;
 
   const glass = post.visibility === 'blurred';
+  const count = post.glass.show.includes('media_count');
   const blocks = lockBlocks(toBlocks(post.parts), open);
   const shown = <T>(items: T[], locked: (item: T) => boolean) =>
     has_access ? items : glass ? items.filter((item) => !locked(item)) : [];
@@ -96,14 +108,17 @@ export function previewOf(
     locked: has_access
       ? null
       : {
-          blurred_images: shut.map(({ id }) => ({ media_id: id })),
+          blurred_images: shut.map(({ id }) => ({ media_id: id, blur: post.glass.blur })),
           placeholder_line_lengths: glass
             ? placeholderLines(blocks.filter((b) => b.is_locked).map((b) => b.content.text?.length ?? 0))
             : [],
-          hidden_media_count: shut.length + shutFiles.length,
-          duration_ms: shutFiles.reduce((sum, file) => sum + (file.duration_ms ?? 0), 0) || null,
+          hidden_media_count: count ? shut.length + shutFiles.length : 0,
+          duration_ms:
+            (post.glass.show.includes('duration') &&
+              shutFiles.reduce((sum, file) => sum + (file.duration_ms ?? 0), 0)) ||
+            null,
           files: shutFiles
-            .filter((file) => file.kind === 'file')
+            .filter((file) => count && file.kind === 'file')
             .map(({ file_name, size_bytes }) => ({
               name: post.showDetails ? file_name : null,
               size_bytes: post.showDetails ? size_bytes : null,

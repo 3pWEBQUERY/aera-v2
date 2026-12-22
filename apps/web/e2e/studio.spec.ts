@@ -467,3 +467,85 @@ test('ordnet Beiträge als Serie und führt Fans über Schlagworte und Suche', a
   await expect(page.getByText('Sammlung gelöscht.')).toBeVisible();
   await expect(page.getByText(/Noch keine Sammlungen/)).toBeVisible();
 });
+
+test('merkt sich Zugang und Preis als Vorlage und stellt das Milchglas ein', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openArea(page);
+  await publishPage(page);
+  const dialog = page.getByRole('dialog');
+  const editor = dialog.first();
+  const compose = async () => {
+    await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
+    await page.getByRole('button', { name: /^Beitrag Text, Bilder/ }).click();
+  };
+  await page.goto('/studio/beitraege');
+  await compose();
+  await expect(dialog.getByText('Vorlage anwenden')).toHaveCount(0);
+  await dialog.getByRole('textbox', { name: 'Titel' }).fill('Skizzen');
+  await dialog.getByRole('textbox', { name: 'Text', exact: true }).fill('Ein Blick ins Heft');
+  await dialog.getByTestId('post-file').setInputFiles(PHOTO);
+  await expect(dialog.getByRole('img', { name: 'Bild 1' })).toBeVisible({ timeout: 30_000 });
+  await dialog.getByText('Wer ihn einzeln kauft').click();
+
+  // Ohne Preis gibt es keine Vorlage; die Eingabetaste im Namen schickt den Beitrag nicht ab.
+  await dialog.getByRole('button', { name: 'Als Vorlage speichern' }).click();
+  await expect(dialog.getByLabel('Betrag')).toBeFocused();
+  await dialog.getByLabel('Betrag').fill('5');
+  await dialog.getByRole('button', { name: 'Als Vorlage speichern' }).click();
+  const naming = page.getByRole('dialog', { name: 'Als Vorlage speichern' });
+  await naming.getByLabel('Name der Vorlage').press('Enter');
+  await expect(naming.getByText('Gib der Vorlage einen Namen.')).toBeVisible();
+  await naming.getByLabel('Name der Vorlage').fill('Einzelverkauf');
+  await naming.getByRole('checkbox', { name: 'Neue Beiträge damit beginnen' }).check();
+  await expectAccessible(page);
+  await shot(page, '80-vorlage');
+  await naming.getByLabel('Name der Vorlage').press('Enter');
+  await expect(naming).toBeHidden();
+  await expect(editor.getByRole('textbox', { name: 'Titel' })).toHaveValue('Skizzen');
+
+  // Stärke und Umfang wirken schon in der Ansicht im Editor.
+  await dialog.getByRole('button', { name: 'Stark', exact: true }).click();
+  await dialog.getByRole('checkbox', { name: 'Anzahl und Dauer des Gesperrten zeigen' }).uncheck();
+  await dialog.getByRole('button', { name: 'Stark', exact: true }).scrollIntoViewIfNeeded();
+  await shot(page, '81-milchglas');
+  const views = dialog.getByRole('navigation', { name: 'Ansicht im Editor' });
+  await views.getByRole('button', { name: 'Besucher' }).click();
+  await expect(dialog.locator('.locked img')).toHaveAttribute('src', /blur\?blur=strong$/);
+  await expect(dialog.getByText('Ein Bild ist gesperrt.')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
+  await expect(dialog).toBeHidden();
+
+  // Neue Beiträge beginnen mit der Vorlage.
+  await compose();
+  await expect(dialog.getByLabel('Betrag')).toHaveValue('5');
+  await dialog.getByRole('radio', { name: 'Alle', exact: true }).check();
+  await expect(dialog.getByLabel('Betrag')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Einzelverkauf', exact: true }).click();
+  await expect(dialog.getByLabel('Betrag')).toHaveValue('5');
+  await expectAccessible(page);
+  await shot(page, '82-anwenden');
+  await page.goto('/studio/einstellungen');
+  await expect(page.getByText(/^Einzeln · CHF\s5$/)).toHaveCount(2);
+  await page.getByRole('button', { name: 'Zurücksetzen' }).click();
+  await expect(page.getByText('Neue Beiträge sind am Anfang wieder für alle.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Zurücksetzen' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Leicht' }).click();
+  await expect(page.getByRole('button', { name: 'Leicht' })).toHaveAttribute('aria-pressed', 'true');
+  await expectAccessible(page);
+  await shot(page, '83-einstellungen', true);
+  await page.getByRole('button', { name: 'Vorlage «Einzelverkauf» löschen' }).click();
+  await expect(page.getByText(/Noch keine Vorlagen/)).toBeVisible();
+
+  // Der Beitrag behält seine eigene Einstellung.
+  await page.goto('/studio/beitraege');
+  await page.getByRole('button', { name: /^Skizzen/ }).click();
+  await expect(dialog.getByRole('button', { name: 'Stark', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  // Vor bestätigter Auszahlung ist er öffentlich noch nicht zu sehen, in der Ansicht als Fan schon.
+  await page.goto('/seite/ansicht?als=visitor');
+  await page.getByRole('link', { name: 'Skizzen' }).click();
+  await expect(page.locator('.locked img')).toBeVisible();
+  await expect(page.getByText('Ein Bild ist gesperrt.')).toHaveCount(0);
+});

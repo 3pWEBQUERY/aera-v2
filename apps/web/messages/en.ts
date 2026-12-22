@@ -142,6 +142,7 @@ export const en: Messages = {
     already_sold: 'Someone bought this post, so it can’t be deleted.',
     poll_has_votes: 'Someone has already voted in this poll. Reload the page.',
     poll_closed: 'This poll has ended.',
+    template_name_taken: 'There’s already a template with this name.',
     handle_taken: 'This address is already taken.',
     upload_failed: 'The file didn’t arrive. Try again.',
     upload_incomplete: 'The image didn’t arrive completely. Try again.',

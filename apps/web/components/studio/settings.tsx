@@ -1,9 +1,14 @@
 'use client';
 import Link from 'next/link';
 import { api } from '@/lib/api';
+import { formatPrice } from '@/lib/money';
+import type { SalesSettings } from '@/lib/types';
 import { useArea } from '../area/area';
 import { FeatureSwitches } from '../area/boxes';
+import { GlassFields } from '../area/glass';
 import { hostOf } from '../area/head';
+import { accessOf } from '../area/sections';
+import { Icon } from '../icons';
 import { useMessages } from '../i18n';
 import { Shell } from './shell';
 
@@ -20,6 +25,18 @@ export function Settings() {
       {action}
     </li>
   );
+  /** «Für Mitglieder, auch einzeln für CHF 5» in Kurzform. */
+  const describe = (sales: Partial<SalesSettings>) => {
+    const price = sales.prices?.find((p) => p.currency === creator.default_currency);
+    return [
+      area.studioView.access[sales.access ? accessOf({ access: sales.access }) : 'public'],
+      price && formatPrice(price.amount_minor, price.currency),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  };
+  const begin = (sales: Partial<SalesSettings>, done: string) =>
+    act(() => api('PATCH', '/creators/me', { post_defaults: sales }), done);
   return (
     <Shell view="settings">
       <div className="settings">
@@ -76,6 +93,69 @@ export function Settings() {
           </header>
           <div className="inner">
             <FeatureSwitches />
+          </div>
+        </section>
+        <section className="panel" aria-labelledby="settings-posts">
+          <header>
+            <h2 id="settings-posts">{t.newPosts}</h2>
+            <p className="sub">{t.newPostsText}</p>
+          </header>
+          <ul className="rows inner-rows">
+            {row(
+              t.startWith,
+              describe(creator.post_defaults),
+              creator.post_defaults.access && (
+                <button type="button" className="btn small" onClick={() => begin({}, t.startResetDone)}>
+                  {t.startReset}
+                </button>
+              ),
+            )}
+            {data.templates.map(({ id, name, ...sales }) => (
+              <li className="between" key={id}>
+                <div>
+                  <strong>{name}</strong>
+                  <small>{describe(sales)}</small>
+                </div>
+                <span className="actions">
+                  <button
+                    type="button"
+                    className="btn small"
+                    aria-label={`${t.templateStart}: ${name}`}
+                    onClick={() =>
+                      begin(
+                        { ...sales, locked_visibility: sales.locked_visibility ?? undefined },
+                        t.templateStartDone(name),
+                      )
+                    }
+                  >
+                    {t.templateStart}
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label={t.templateDelete(name)}
+                    onClick={() =>
+                      act(
+                        () => api('DELETE', `/pricing-templates/${id}`),
+                        t.templateDeleted,
+                        () => api('POST', '/pricing-templates', { name, ...sales }),
+                      )
+                    }
+                  >
+                    <Icon name="trash" size={18} />
+                  </button>
+                </span>
+              </li>
+            ))}
+            {!data.templates.length && <li className="sub">{t.templatesNone}</li>}
+          </ul>
+          <div className="inner stack">
+            <GlassFields
+              value={creator.preview_defaults}
+              onChange={(preview_defaults) =>
+                act(() => api('PATCH', '/creators/me', { preview_defaults }), t.glassSaved)
+              }
+            />
           </div>
         </section>
         <section className="panel" aria-labelledby="settings-account">
