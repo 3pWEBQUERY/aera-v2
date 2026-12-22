@@ -823,6 +823,31 @@ html:has(dialog[open]) {
   min-width: 120px;
   accent-color: var(--accent);
 }
+/* Reihenfolge und Auswahl einer Sammlung */
+.ordered li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 0;
+}
+.ordered li + li {
+  border-top: 1px solid var(--rule);
+}
+.ordered li > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pick {
+  display: grid;
+  gap: 12px;
+}
+.field > .choices {
+  margin-top: 8px;
+}
+.article > .sub a {
+  color: inherit;
+}
 .radios {
   overflow: hidden;
   border: 1px solid var(--line);

@@ -89,9 +89,11 @@ test('führt durch Beiträge, Zeitplan, Kalender und Einstellungen', async ({ pa
   await expect(rows).toContainText('Neue Single');
   await page.getByRole('link', { name: 'Alle', exact: true }).click();
   await expect(rows).toHaveCount(3);
-  await page.getByRole('searchbox', { name: 'Titel suchen' }).fill('gibt es nicht');
+  await page.getByRole('searchbox', { name: 'Titel oder Schlagwort suchen' }).fill('gibt es nicht');
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Kein Beitrag mit «gibt es nicht» im Titel.')).toBeVisible();
+  await expect(
+    page.getByText('Kein Beitrag mit «gibt es nicht» im Titel oder als Schlagwort.'),
+  ).toBeVisible();
   await page.getByRole('link', { name: 'Alle Beiträge zeigen' }).click();
   await expect(rows).toHaveCount(3);
 
@@ -374,4 +376,94 @@ test('verbindet Audio, Datei, Link und Umfrage in einem Beitrag und zählt Stimm
   await expect(fan.getByText('Eine Stimme', { exact: true })).toBeVisible();
   await expect(fan.getByText('noten.pdf')).toHaveCount(0);
   expect(problems).toEqual([]);
+});
+
+test('ordnet Beiträge als Serie und führt Fans über Schlagworte und Suche', async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  const dialog = page.getByRole('dialog');
+  await page.goto('/studio/sammlungen');
+  await expect(page.getByText(/Noch keine Sammlungen/)).toBeVisible();
+  await page.getByRole('button', { name: 'Neue Sammlung' }).click();
+  await dialog.getByText('Serie, mit nummerierten Teilen').click();
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog.getByText('Gib der Sammlung einen Namen.')).toBeVisible();
+  await expect(dialog.getByLabel('Name', { exact: true })).toBeFocused();
+  await dialog.getByLabel('Name', { exact: true }).fill('Aus dem Studio');
+  await dialog.getByLabel('Beschreibung, freiwillig').fill('Wie ein Album entsteht.');
+  await dialog.getByRole('checkbox', { name: 'Hallo' }).check();
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('Serie · ein Beitrag')).toBeVisible();
+
+  // Vom Beitrag aus in die Serie, mit Schlagworten.
+  await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
+  await page.getByRole('button', { name: /^Beitrag Text, Bilder/ }).click();
+  await dialog.getByRole('textbox', { name: 'Titel' }).fill('Zweite Folge');
+  await dialog.getByRole('textbox', { name: 'Text', exact: true }).fill('Heute mit Gitarre');
+  await dialog.getByLabel('Schlagworte').fill('Studio, #Gitarre, studio');
+  await dialog.getByRole('checkbox', { name: 'Aus dem Studio' }).check();
+  await expectAccessible(page);
+  await dialog.getByLabel('Schlagworte').scrollIntoViewIfNeeded();
+  await shot(page, '70-schlagworte');
+  await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
+  await expect(dialog).toBeHidden();
+
+  // Reihenfolge ändern, mit dem Fokus auf derselben Zeile.
+  await expect(page.getByText('Serie · 2 Beiträge')).toBeVisible();
+  await page.getByRole('button', { name: /^Aus dem Studio/ }).click();
+  const rows = dialog.getByRole('list').last().getByRole('listitem');
+  await expect(rows).toContainText([/1\. Hallo/, /2\. Zweite Folge/]);
+  await dialog.getByRole('button', { name: 'Zweite Folge nach oben' }).click();
+  await expect(rows).toContainText([/1\. Zweite Folge/, /2\. Hallo/]);
+  await expect(dialog.getByRole('button', { name: 'Zweite Folge nach oben' })).toBeFocused();
+  await expectAccessible(page);
+  await shot(page, '71-sammlung');
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toBeHidden();
+  await shot(page, '72-sammlungen');
+  await page.goto('/studio/beitraege?suche=gitarre');
+  await expect(page.getByRole('button', { name: /^Zweite Folge/ })).toBeVisible();
+
+  // So finden sich Fans zurecht.
+  const fan = await (await browser.newContext({ locale: 'de-CH' })).newPage();
+  await fan.goto(`http://${handle}.localhost:3100`);
+  await shot(fan, '73-seite', true);
+  await fan
+    .getByRole('navigation', { name: 'Sammlungen und Serien' })
+    .getByRole('link', { name: 'Aus dem Studio' })
+    .click();
+  await expect(fan.getByRole('heading', { level: 1, name: 'Aus dem Studio' })).toBeVisible();
+  await expect(fan.getByText('Serie, 2 Teile')).toBeVisible();
+  await expect(fan.locator('.post strong')).toHaveText(['Zweite Folge', 'Hallo']);
+  await expectAccessible(fan);
+  await shot(fan, '74-serie', true);
+  await fan.getByRole('link', { name: 'Zweite Folge' }).click();
+  await expect(fan.getByText('Teil 1 von 2 der Serie')).toBeVisible();
+  await expectAccessible(fan);
+  await shot(fan, '75-beitrag', true);
+  await fan.getByRole('link', { name: '#Studio' }).click();
+  await expect(fan.getByRole('heading', { name: '#Studio' })).toBeVisible();
+  await expect(fan.locator('.post strong')).toHaveText(['Zweite Folge']);
+  await fan.goto(`http://${handle}.localhost:3100?suche=hall`);
+  await expect(fan.locator('.post strong')).toHaveText(['Hallo']);
+  await fan.getByRole('searchbox', { name: 'Beiträge suchen' }).fill('Saxofon');
+  await fan.getByRole('searchbox', { name: 'Beiträge suchen' }).press('Enter');
+  await expect(fan.getByText('Dazu gibt es hier keine Beiträge.')).toBeVisible();
+  expect((await fan.goto(`http://${handle}.localhost:3100?sammlung=gibt-es-nicht`))?.status()).toBe(404);
+
+  // In der Ansicht als Fan bleibt die Rolle erhalten.
+  await page.goto('/seite/ansicht?als=follower&suche=hallo');
+  await page.getByRole('searchbox', { name: 'Beiträge suchen' }).fill('Folge');
+  await page.getByRole('searchbox', { name: 'Beiträge suchen' }).press('Enter');
+  await expect(page).toHaveURL(/als=follower.*suche=Folge/);
+  await expect(page.locator('.post strong')).toHaveText(['Zweite Folge']);
+
+  await page.goto('/studio/sammlungen');
+  await page.getByRole('button', { name: /^Aus dem Studio/ }).click();
+  await dialog.getByRole('button', { name: 'Löschen' }).click();
+  await page.getByRole('dialog', { name: '«Aus dem Studio» löschen?' }).getByRole('button').last().click();
+  await expect(page.getByText('Sammlung gelöscht.')).toBeVisible();
+  await expect(page.getByText(/Noch keine Sammlungen/)).toBeVisible();
 });
