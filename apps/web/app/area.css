@@ -154,6 +154,8 @@ textarea[aria-invalid='true'] {
 }
 .face {
   display: grid;
+  /* Feste Zeile, sonst zieht ein Bild im Hochformat sie in die Länge. */
+  grid-template: 100% / 100%;
   flex: none;
   place-items: center;
   width: 40px;
