@@ -66,4 +66,10 @@ export const fanDe = {
     emptyText:
       'Öffne die Seite eines Creators und folge kostenlos. Neue Beiträge erscheinen dann hier, Gekauftes ebenso.',
   },
+  notifications: {
+    hint: 'Wähle je Creator, was per E-Mail kommt. Jede Änderung gilt sofort.',
+    always: 'Anmelde-Links und Belege kommen immer.',
+    kinds: { new_post: 'Neue Beiträge', comment_reply: 'Antworten auf deine Kommentare' },
+    empty: 'Sobald du jemandem folgst, stellst du hier ein, welche E-Mails du bekommst.',
+  },
 };

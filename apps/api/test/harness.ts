@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import type { SignInEmailJob } from '@aera/core/queues';
+import type { ReplyEmailJob, SignInEmailJob } from '@aera/core/queues';
 import { createMemoryStorage } from '@aera/core/testing';
 import { createToken, hashToken } from '@aera/core/tokens';
 import { createDb } from '@aera/db';
@@ -143,6 +143,7 @@ export async function createHarness(
   const emails: SignInEmailJob[] = [];
   const { files, storage } = createMemoryStorage();
   /** Aufträge an den Worker in der Reihenfolge ihrer Entstehung. */
+  const replies: ReplyEmailJob[] = [];
   const jobs: [name: string, id: string][] = [];
   const collect = (name: string) => async (job: { id: string }) => jobs.push([name, job.id]);
   const app = await buildApp({
@@ -158,6 +159,10 @@ export async function createHarness(
     sendGuardianEmail: collect('guardian'),
     sendGuardianPayoutEmail: collect('guardian_payout'),
     processMedia: collect('media'),
+    sendReplyEmail: async (job) => {
+      replies.push(job);
+      return jobs.push(['reply', job.id]);
+    },
     processEvent: collect('event'),
   });
   await app.ready();
@@ -228,6 +233,8 @@ export async function createHarness(
     emails,
     files,
     jobs,
+    /** Antworten auf Kommentare samt Empfänger. */
+    replies,
     browser,
     createLink,
     signIn,

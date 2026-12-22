@@ -921,7 +921,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/NotificationPrefs'
+                $ref: '#/components/schemas/NotificationSettings'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -952,7 +952,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/NotificationPrefs'
+                $ref: '#/components/schemas/NotificationSettings'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -14691,6 +14691,22 @@ components:
       - creator_id
       - kind
       - email_enabled
+    NotificationSettings:
+      type: object
+      properties:
+        creators:
+          type: array
+          items:
+            $ref: '#/components/schemas/CreatorRef'
+        prefs:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationPref'
+      additionalProperties: false
+      required:
+      - creators
+      - prefs
+      description: 'Creator, von denen E-Mails kommen können, und der geltende Stand je Art.'
     NotificationPrefs:
       type: object
       properties:

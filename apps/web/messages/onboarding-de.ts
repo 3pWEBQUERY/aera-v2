@@ -168,10 +168,10 @@ export const onboardingDe = {
   unsubscribe: {
     pageTitle: 'E-Mails abbestellen',
     title: 'E-Mails abbestellen?',
-    lead: 'Neue Beiträge von dieser Seite kommen dann nicht mehr per E-Mail. Du folgst der Seite weiterhin.',
+    lead: 'Dann kommen von dieser Seite keine solchen E-Mails mehr. Folgst du ihr, bleibt das so.',
     action: 'Abbestellen',
     done: 'Du bist abgemeldet',
-    doneLead: 'Von dieser Seite bekommst du keine Beiträge mehr per E-Mail.',
+    doneLead: 'Im Konto unter «Benachrichtigungen» kannst du das jederzeit ändern.',
     failed: 'Dieser Link geht nicht',
     failedLead: 'Öffne den Link noch einmal aus der E-Mail. Er muss vollständig sein.',
   },

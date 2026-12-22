@@ -64,4 +64,10 @@ export const fanEn: typeof fanDe = {
     emptyText:
       'Open a creator’s page and follow for free. New posts will show up here, and so will purchases.',
   },
+  notifications: {
+    hint: 'Choose what each creator can email you about. Changes apply right away.',
+    always: 'Sign-in links and receipts always arrive.',
+    kinds: { new_post: 'New posts', comment_reply: 'Replies to your comments' },
+    empty: 'Once you follow someone, you can choose here which emails you get.',
+  },
 };

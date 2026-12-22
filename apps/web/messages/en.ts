@@ -68,6 +68,7 @@ export const en: Messages = {
       profil: 'Profile',
       darstellung: 'Appearance',
       sicherheit: 'Second factor',
+      benachrichtigungen: 'Notifications',
       geraete: 'Signed-in devices',
       zahlungsarten: 'Payment methods',
       datenschutz: 'Privacy',

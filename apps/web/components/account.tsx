@@ -6,7 +6,16 @@ import { ACCOUNT_SECTIONS, accountSection, type AccountSection } from '@/lib/acc
 import { api } from '@/lib/api';
 import { deviceName } from '@/lib/device';
 import { createPasskey } from '@/lib/passkeys';
-import type { MfaSetup, Page, Passkey, PaymentMethod, Session, Theme, User } from '@/lib/types';
+import type {
+  MfaSetup,
+  NotificationSettings,
+  Page,
+  Passkey,
+  PaymentMethod,
+  Session,
+  Theme,
+  User,
+} from '@/lib/types';
 import type { Locale } from '@/messages';
 import { AppSetup } from './app-setup';
 import { Appearance } from './appearance';
@@ -16,6 +25,7 @@ import { setLocaleCookie, useLocale, useMessages } from './i18n';
 import { Icon, type IconName } from './icons';
 import { MeasureConsent } from './measure-consent';
 import { PaymentMethods } from './payment-methods';
+import { Notifications } from './notifications';
 import { useAction } from './use-action';
 
 interface Props {
@@ -27,12 +37,14 @@ interface Props {
   stripeKey: string | null;
   /** Nur bei fertig eingerichteter Seite. */
   theme: Theme | null;
+  notifications: NotificationSettings;
   now: number;
 }
 
 const SECTION_ICONS: Record<AccountSection, IconName> = {
   profil: 'person',
   darstellung: 'contrast',
+  benachrichtigungen: 'bell',
   sicherheit: 'lock',
   geraete: 'device',
   zahlungsarten: 'card',
@@ -52,7 +64,7 @@ function useRelativeDate(now: number, timeZone: string) {
   };
 }
 
-export function Account({ user, passkeys, sessions, methods, stripeKey, theme, now }: Props) {
+export function Account({ user, passkeys, sessions, methods, stripeKey, theme, notifications, now }: Props) {
   const t = useMessages().account;
   const { run, error } = useAction();
   const [toast, setToast] = useState('');
@@ -82,6 +94,7 @@ export function Account({ user, passkeys, sessions, methods, stripeKey, theme, n
   const content: Record<AccountSection, ReactNode> = {
     profil: <Profile user={user} onDone={setToast} />,
     darstellung: <Appearance mode={user.color_mode} layout={theme?.layout ?? null} onDone={setToast} />,
+    benachrichtigungen: <Notifications initial={notifications} onDone={setToast} />,
     sicherheit: <Security user={user} passkeys={passkeys} now={now} onDone={setToast} />,
     geraete: <Sessions first={sessions} user={user} now={now} onDone={setToast} />,
     zahlungsarten: (

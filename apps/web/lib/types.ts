@@ -1,6 +1,6 @@
 import type { TextBlock } from '@aera/core/rich-text';
 import type { Feature } from '@aera/core/onboarding';
-import type { PageEvent, PageLayout, Question, SectionKind } from '@aera/core/page';
+import type { FAN_NOTIFICATIONS, PageEvent, PageLayout, Question, SectionKind } from '@aera/core/page';
 
 /** Auszug aus docs/spec/openapi.yaml. */
 export type ColorMode = 'light' | 'dark' | 'auto';
@@ -317,6 +317,11 @@ export interface LibraryCreator extends CreatorRef {
   email_opt_in: boolean;
   /** Name der Stufe, falls eine Mitgliedschaft läuft. */
   membership: string | null;
+}
+export type FanNotification = (typeof FAN_NOTIFICATIONS)[number];
+export interface NotificationSettings {
+  creators: CreatorRef[];
+  prefs: { creator_id: string; kind: FanNotification; email_enabled: boolean }[];
 }
 export interface Collection {
   id: string;
