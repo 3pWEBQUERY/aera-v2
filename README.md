@@ -72,6 +72,7 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - `/studio` mit Beiträgen, Kalender, Angeboten und Einstellungen. Ein Bereich steht erst in der Seitenleiste, wenn er gebaut und die Funktion eingeschaltet ist (`components/studio/shell.tsx`).
 - Geplante Beiträge veröffentlicht der Worker, er schaut jede Minute nach. Ohne laufenden Worker erscheint keiner. Datum und Uhrzeit gelten in der Zeitzone des Kontos (`packages/core/src/time.ts`).
 - Gesperrt ist, was zwischen den Paywall-Marken steht; ohne Marke der ganze Text (`lockBlocks` in `packages/core/src/page.ts`). Bilder tragen ihre Sperre selbst. Die Ansicht im Editor (`apps/web/lib/post-content.ts`) bildet nach, was `postViews` in der API nach dem Speichern liefert; Änderungen gehören an beide Stellen.
+- Audio und Dateien liegen im Bucket und gehen nie über die API: `POST /v1/media/:id/link` prüft den Zugang und gibt einen Link, der fünf Minuten gilt. Dateien kommen immer als Anhang. Erlaubte Arten und Grössen stehen in `packages/core/src/uploads.ts`; auf Viren geprüft werden sie noch nicht. Link und Umfrage sind immer ganz gesperrt.
 - Archivieren nimmt einen Beitrag von der Seite und behält sein Erscheinungsdatum. Angepinnt ist höchstens ein Beitrag.
 - Kennzahlen kommen aus der Datenbank. Bis Zahlungen möglich sind, stehen sie auf null.
 - Die API zählt je IP und Minute 1200 lesende und 300 ändernde Anfragen, weil eine Ansicht über zehn Adressen liest.

@@ -115,6 +115,18 @@ export const de = {
     unknownDevice: 'Unbekanntes Gerät',
     more: 'Mehr anzeigen',
   },
+  upload: {
+    unsupported: {
+      image: 'Wähle ein Bild als JPG, PNG oder WebP.',
+      audio: 'Wähle Audio als MP3, M4A, WAV, FLAC oder OGG.',
+      file: 'Diese Art von Datei geht nicht. Pack sie in eine ZIP-Datei.',
+    },
+    too_large: {
+      image: 'Das Bild ist zu gross. Erlaubt sind 15 MB.',
+      audio: 'Die Datei ist zu gross. Erlaubt sind 200 MB.',
+      file: 'Die Datei ist zu gross. Erlaubt sind 500 MB.',
+    },
+  },
   errors: {
     publish_incomplete:
       'Vor dem Veröffentlichen fehlt noch etwas. Lade die Seite neu und prüfe die Checkliste.',
@@ -127,9 +139,11 @@ export const de = {
     post_not_scheduled: 'Dieser Beitrag ist inzwischen erschienen. Lade die Seite neu.',
     post_not_published: 'Dieser Beitrag ist nicht mehr veröffentlicht. Lade die Seite neu.',
     already_sold: 'Diesen Beitrag hat jemand gekauft. Er lässt sich nicht löschen.',
+    poll_has_votes: 'In dieser Umfrage wurde schon abgestimmt. Lade die Seite neu.',
+    poll_closed: 'Diese Umfrage ist beendet.',
     handle_taken: 'Diese Adresse ist schon vergeben.',
-    upload_failed: 'Das Bild ist nicht angekommen. Versuche es nochmals.',
-    upload_incomplete: 'Das Bild ist nicht vollständig angekommen. Versuche es nochmals.',
+    upload_failed: 'Die Datei ist nicht angekommen. Versuche es nochmals.',
+    upload_incomplete: 'Die Datei ist nicht vollständig angekommen. Versuche es nochmals.',
     image_unreadable: 'Dieses Bild lässt sich nicht öffnen. Nimm ein anderes als JPG, PNG oder WebP.',
     guardian_already_granted: 'Die Zustimmung liegt schon vor.',
     guardian_not_required: 'Du brauchst keine Zustimmung mehr. Lade die Seite neu.',

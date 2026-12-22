@@ -23,6 +23,7 @@ export function siteLinks(handle: string, older: string | null = null): SiteLink
     home,
     post: (slug) => `${home}/beitrag/${slug}`,
     follow: `${webOrigin()}/folgen/${handle}`,
+    signIn: (slug) => `${webOrigin()}/anmelden?weiter=${encodeURIComponent(`/c/${handle}/beitrag/${slug}`)}`,
     older: older && `${home}?cursor=${encodeURIComponent(older)}`,
   };
 }

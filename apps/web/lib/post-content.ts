@@ -1,5 +1,5 @@
 import { fromParagraphs, isMark, lockBlocks, placeholderLines, toParagraphs } from '@aera/core/page';
-import type { Creator, Price, PostBlock, PostView, Tier } from './types';
+import type { Creator, MediaItem, Poll, Price, PostBlock, PostDraft, PostView, Tier } from './types';
 import { monthlyPrice } from '@/components/area/offers';
 
 /** Der Text zwischen den Paywall-Marken, abwechselnd frei und gesperrt. Ohne Marke ist es ein Teil. */
@@ -22,14 +22,23 @@ export interface EditedImage {
   id: string;
   locked: boolean;
 }
+export interface Attachment extends Pick<MediaItem, 'id' | 'file_name' | 'size_bytes' | 'duration_ms'> {
+  kind: 'audio' | 'file';
+  locked: boolean;
+}
 export type Role = 'visitor' | 'follower' | { tier: string };
 
 /** Was jemand vom Beitrag sieht, so wie ihn die API nach dem Speichern ausliefert (V-5). Null: gar nichts. */
 export function previewOf(
   post: {
+    type: PostDraft['type'];
     title: string;
     parts: string[];
     images: EditedImage[];
+    files: Attachment[];
+    showDetails: boolean;
+    link: string | null;
+    poll: Poll | null;
     access: { kind: string; tier_id?: string | null }[];
     prices: Price[];
     visibility: 'blurred' | 'title_only' | 'hidden';
@@ -51,6 +60,7 @@ export function previewOf(
   const shown = <T>(items: T[], locked: (item: T) => boolean) =>
     has_access ? items : glass ? items.filter((item) => !locked(item)) : [];
   const shut = glass ? post.images.filter((image) => image.locked) : [];
+  const shutFiles = glass ? post.files.filter((file) => file.locked) : [];
   const monthly = tiers
     .filter((tier) => tier.status === 'published' && rule('tier', tier.id))
     .flatMap((tier) => monthlyPrice(tier, creator.default_currency) ?? [])
@@ -59,6 +69,7 @@ export function previewOf(
   const buy = single && (!monthly || single.amount_minor <= monthly.amount_minor);
   return {
     id: 'vorschau',
+    type: post.type,
     title: post.title,
     slug: '',
     published_at: new Date().toISOString(),
@@ -68,12 +79,18 @@ export function previewOf(
       blocks.filter((block) => !isMark(block)),
       (block) => block.is_locked,
     ),
-    media: shown(post.images, (image) => image.locked).map(({ id }) => ({
-      id,
-      width: null,
-      height: null,
-      alt_text: null,
-    })),
+    link_url: has_access ? post.link : null,
+    poll: has_access ? post.poll : null,
+    media: [
+      ...shown(post.images, (image) => image.locked).map(({ id }) => ({
+        id,
+        kind: 'image' as const,
+        file_name: '',
+        size_bytes: 0,
+        duration_ms: null,
+      })),
+      ...shown(post.files, (file) => file.locked),
+    ].map((media) => ({ ...media, width: null, height: null, alt_text: null })),
     locked: has_access
       ? null
       : {
@@ -81,7 +98,14 @@ export function previewOf(
           placeholder_line_lengths: glass
             ? placeholderLines(blocks.filter((b) => b.is_locked).map((b) => b.content.text?.length ?? 0))
             : [],
-          hidden_media_count: shut.length,
+          hidden_media_count: shut.length + shutFiles.length,
+          duration_ms: shutFiles.reduce((sum, file) => sum + (file.duration_ms ?? 0), 0) || null,
+          files: shutFiles
+            .filter((file) => file.kind === 'file')
+            .map(({ file_name, size_bytes }) => ({
+              name: post.showDetails ? file_name : null,
+              size_bytes: post.showDetails ? size_bytes : null,
+            })),
           message: post.message || null,
           cheapest_offer: rule('follower')
             ? { kind: 'follow', price: null }

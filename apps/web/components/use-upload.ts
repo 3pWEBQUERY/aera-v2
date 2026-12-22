@@ -1,38 +1,43 @@
 'use client';
-import { IMAGE_MAX_BYTES, IMAGE_TYPES } from '@aera/core/onboarding';
-import { useState } from 'react';
+import { uploadProblem, type UploadKind } from '@aera/core/uploads';
+import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '@/lib/api';
-import { uploadImage } from '@/lib/upload';
+import { uploadMedia, type UploadOptions } from '@/lib/upload';
 import { errorText } from '@/messages';
 import { useMessages } from './i18n';
 
-/** Prüft ein Bild und lädt es hoch. `upload` ergibt die ID oder null, wenn es nicht geklappt hat. */
-export function useUpload(purpose: 'public_image' | 'content') {
+/** Prüft eine Datei und lädt sie hoch. `upload` ergibt den Eintrag oder null, wenn es nicht geklappt hat. */
+export function useUpload(purpose: UploadOptions['purpose']) {
   const t = useMessages();
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(0);
   const [error, setError] = useState('');
+  const running = useRef<AbortController>(null);
+  useEffect(() => () => running.current?.abort(), []);
   return {
     busy,
+    progress,
     error,
-    valid(file: File) {
-      const problem = !IMAGE_TYPES.includes(file.type)
-        ? t.onboarding.imageType
-        : file.size > IMAGE_MAX_BYTES
-          ? t.onboarding.imageSize
-          : '';
-      setError(problem);
+    valid(file: File, kind: UploadKind = 'image') {
+      const problem = uploadProblem(kind, file);
+      setError(problem ? t.upload[problem][kind] : '');
       return !problem;
     },
-    async upload(file: File) {
+    async upload(file: File, kind: UploadKind = 'image') {
+      const controller = new AbortController();
+      running.current = controller;
       setBusy(true);
+      setProgress(0);
       try {
-        return await uploadImage(file, purpose);
+        return await uploadMedia(file, { kind, purpose, signal: controller.signal, onProgress: setProgress });
       } catch (err) {
-        setError(errorText(t, err instanceof ApiError ? err.code : 'internal_error'));
+        if (!controller.signal.aborted)
+          setError(errorText(t, err instanceof ApiError ? err.code : 'internal_error'));
         return null;
       } finally {
         setBusy(false);
       }
     },
+    cancel: () => running.current?.abort(),
   };
 }

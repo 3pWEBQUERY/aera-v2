@@ -152,3 +152,44 @@ export async function openArea(page: Page) {
   await expect(page).toHaveURL('/seite');
   return handle;
 }
+
+/** Leises Audio als WAV, ohne eine Datei im Repository. */
+export function sound(name: string, seconds: number) {
+  const rate = 8000;
+  const data = Buffer.alloc(rate * seconds, 128);
+  const head = Buffer.alloc(44);
+  head.write('RIFF', 0);
+  head.writeUInt32LE(36 + data.length, 4);
+  head.write('WAVEfmt ', 8);
+  head.writeUInt32LE(16, 16);
+  head.writeUInt16LE(1, 20);
+  head.writeUInt16LE(1, 22);
+  head.writeUInt32LE(rate, 24);
+  head.writeUInt32LE(rate, 28);
+  head.writeUInt16LE(1, 32);
+  head.writeUInt16LE(8, 34);
+  head.write('data', 36);
+  head.writeUInt32LE(data.length, 40);
+  return { name, mimeType: 'audio/wav', buffer: Buffer.concat([head, data]) };
+}
+
+/** Bringt die Seite online: Stufe fertigstellen, ersten Beitrag schreiben, zweiten Faktor einrichten. */
+export async function publishPage(page: Page) {
+  await addAuthenticator(page);
+  const dialog = page.getByRole('dialog');
+  await page.goto('/seite?aufgabe=tiers_ready');
+  await dialog.getByLabel('Vorteil 1', { exact: true }).fill('Alle Beiträge');
+  await dialog.getByRole('button', { name: 'Fertigstellen' }).click();
+  await expect(dialog).toBeHidden();
+  await page.goto('/seite?aufgabe=first_post');
+  await dialog.getByLabel('Titel').fill('Hallo');
+  await dialog.getByLabel('Text', { exact: true }).fill('Hallo zusammen');
+  await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
+  await expect(dialog).toBeHidden();
+  await page.goto('/konto');
+  await page.getByRole('button', { name: 'Passkey hinzufügen' }).click();
+  await expect(page.getByText('Dein Konto ist mit einem zweiten Faktor geschützt.')).toBeVisible();
+  await page.goto('/seite?aufgabe=publish_page');
+  await dialog.getByRole('button', { name: 'Seite veröffentlichen' }).click();
+  await expect(page.getByText('Deine Seite ist online.')).toBeVisible();
+}

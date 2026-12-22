@@ -141,9 +141,21 @@ export interface Product {
 }
 export interface MediaItem {
   id: string;
+  kind: 'image' | 'video' | 'audio' | 'file';
+  file_name: string;
+  size_bytes: number;
+  duration_ms: number | null;
   width: number | null;
   height: number | null;
   alt_text: string | null;
+}
+export interface Poll {
+  question: string;
+  multiple_choice: boolean;
+  closes_at: string | null;
+  /** Ohne Stimmen, solange das Ergebnis verdeckt ist. */
+  options: { id: string; label: string; votes: number | null }[];
+  my_option_ids: string[];
 }
 export interface PostBlock {
   kind: string;
@@ -159,7 +171,9 @@ export interface PostDraft {
   published_at: string | null;
   pinned: boolean;
   blocks: PostBlock[];
-  media: { media: MediaItem; is_locked: boolean }[];
+  media: { media: MediaItem; is_locked: boolean; show_file_details: boolean }[];
+  link_url: string | null;
+  poll: Poll | null;
   prices: Price[];
   locked_visibility: 'blurred' | 'title_only' | 'hidden';
   lock_message: string | null;
@@ -167,6 +181,7 @@ export interface PostDraft {
 }
 export interface PostView {
   id: string;
+  type: PostDraft['type'];
   title: string;
   slug: string;
   published_at: string;
@@ -174,10 +189,14 @@ export interface PostView {
   has_access: boolean;
   blocks: PostBlock[];
   media: MediaItem[];
+  link_url: string | null;
+  poll: Poll | null;
   locked: {
     blurred_images: Pick<ApiImage, 'media_id'>[];
     placeholder_line_lengths: number[];
     hidden_media_count: number;
+    duration_ms: number | null;
+    files: { name: string | null; size_bytes: number | null }[];
     message: string | null;
     cheapest_offer: {
       kind: 'follow' | 'tier' | 'purchase';
