@@ -1,0 +1,153 @@
+import { readFileSync } from 'node:fs';
+import type { SignInEmailJob } from '@aera/core/queues';
+import { createToken, hashToken } from '@aera/core/tokens';
+import { createDb } from '@aera/db';
+import { createTestDatabase } from '@aera/db/testing';
+import { Ajv2020 } from 'ajv/dist/2020';
+import addFormats from 'ajv-formats';
+import type { LightMyRequestResponse } from 'fastify';
+import { Redis } from 'ioredis';
+import { TOTP } from 'otpauth';
+import { expect } from 'vitest';
+import { parse } from 'yaml';
+import { buildApp } from '../src/app';
+import type { Context } from '../src/context';
+import { readEnv } from '../src/env';
+
+export const ORIGIN = 'https://aera.example';
+export const spec = parse(readFileSync(new URL('../../../docs/spec/openapi.yaml', import.meta.url), 'utf8'));
+
+const ajv = new Ajv2020({ strict: false });
+(addFormats as unknown as (a: Ajv2020) => void)(ajv);
+ajv.addSchema(spec, 'spec');
+
+type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+
+/** Jede Antwort muss zu docs/spec/openapi.yaml passen. */
+function checkContract(method: string, url: string, response: LightMyRequestResponse) {
+  const path = url.split('?')[0]!;
+  const template = Object.keys(spec.paths).find(
+    (p) => p === path || new RegExp(`^${p.replace(/\{\w+\}/g, '[^/]+')}$`).test(path),
+  );
+  const pointer = (s: string) =>
+    s.replaceAll('~', '~0').replaceAll('/', '~1').replaceAll('{', '%7B').replaceAll('}', '%7D');
+  const operation = template && spec.paths[template][method.toLowerCase()];
+  expect(operation, `${method} ${path} fehlt in openapi.yaml`).toBeTruthy();
+  const described = operation.responses[response.statusCode];
+  expect(described, `${method} ${path} beschreibt keinen Status ${response.statusCode}`).toBeTruthy();
+  const type = String(response.headers['content-type'] ?? '').split(';')[0]!;
+  if (!response.body) return;
+  const base =
+    described.$ref ??
+    `#/paths/${pointer(template!)}/${method.toLowerCase()}/responses/${response.statusCode}`;
+  const validate = ajv.compile({ $ref: `spec${base}/content/${pointer(type)}/schema` });
+  expect(validate(response.json()), JSON.stringify(validate.errors)).toBe(true);
+}
+
+export async function createHarness(options: { oauth?: (env: Context['env']) => Context['oauth'] } = {}) {
+  const database = await createTestDatabase();
+  // Testdateien laufen gleichzeitig, darum hat jeder Prozess seine eigene Redis-Datenbank (0 bleibt der Entwicklung).
+  const redisUrl = `${process.env.TEST_REDIS_URL ?? 'redis://localhost:6379'}/${1 + (Number(process.env.VITEST_POOL_ID ?? 0) % 15)}`;
+  const env = readEnv({
+    NODE_ENV: 'test',
+    DATABASE_URL: database.url,
+    REDIS_URL: redisUrl,
+    WEB_ORIGIN: ORIGIN,
+    APP_SECRET: Buffer.alloc(32, 7).toString('base64'),
+    GOOGLE_CLIENT_ID: 'google-client',
+    GOOGLE_CLIENT_SECRET: 'google-secret',
+  });
+  const db = createDb(database.url);
+  const redis = new Redis(redisUrl);
+  await redis.flushdb();
+  const emails: SignInEmailJob[] = [];
+  const app = await buildApp({
+    env,
+    db,
+    redis,
+    oauth: options.oauth?.(env) ?? {},
+    sendSignInEmail: async (job) => emails.push(job),
+  });
+  await app.ready();
+
+  let clients = 0;
+  /** Ein Browser mit eigenen Cookies und eigener IP-Adresse. */
+  function browser() {
+    const cookies: Record<string, string> = {};
+    const ip = `10.0.${Math.floor(clients / 250)}.${(clients++ % 250) + 1}`;
+    async function request(
+      method: Method,
+      url: string,
+      payload?: object | string,
+      headers: Record<string, string | undefined> = {},
+    ) {
+      const response = await app.inject({
+        method,
+        url,
+        cookies,
+        payload,
+        headers: Object.fromEntries(
+          Object.entries({
+            'x-forwarded-for': ip,
+            origin: method === 'GET' ? undefined : ORIGIN,
+            'x-csrf-token': cookies.csrf,
+            ...headers,
+          }).filter(([, value]) => value !== undefined),
+        ),
+      });
+      for (const c of response.cookies) {
+        if (c.value === '') delete cookies[c.name];
+        else cookies[c.name] = c.value;
+      }
+      checkContract(method, url, response);
+      return response;
+    }
+    return { cookies, request };
+  }
+
+  async function createLink(email: string, data: { purpose?: string; expires_at?: Date } = {}) {
+    const token = createToken();
+    await db.login_tokens.create({
+      data: {
+        email,
+        token_hash: hashToken(token),
+        purpose: 'sign_in',
+        expires_at: new Date(Date.now() + 60_000),
+        ...data,
+      },
+    });
+    return token;
+  }
+
+  async function signIn(email: string, client = browser()) {
+    const token = await createLink(email);
+    const response = await client.request('POST', '/v1/auth/email-link/verify', { token });
+    expect(response.statusCode).toBe(200);
+    return { ...client, user: response.json() };
+  }
+
+  return {
+    app,
+    db,
+    redis,
+    emails,
+    browser,
+    createLink,
+    signIn,
+    async close() {
+      await app.close();
+      await db.$disconnect();
+      redis.disconnect();
+      await database.drop();
+    },
+  };
+}
+export type Harness = Awaited<ReturnType<typeof createHarness>>;
+
+export const code = (response: LightMyRequestResponse) => [response.statusCode, response.json().code];
+
+export const totpFrom = (otpauthUrl: string) => {
+  const secret = new URL(otpauthUrl).searchParams.get('secret')!;
+  // Versatz in Schritten von 30 Sekunden, weil jeder Code nur einmal gilt.
+  return (offset = 0) => new TOTP({ secret }).generate({ timestamp: Date.now() + offset * 30_000 });
+};

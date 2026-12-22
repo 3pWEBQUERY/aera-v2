@@ -1,0 +1,46 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { defineConfig, devices } from '@playwright/test';
+
+// Prüft die gebauten Dienste zusammen: Web, API, Worker, Postgres und Redis. Vorher «pnpm build» ausführen.
+const WEB = 3100;
+const API = 4100;
+export const MAIL_DIR = join(tmpdir(), 'aera-e2e-mail');
+const env = {
+  NODE_ENV: 'production',
+  DATABASE_URL: process.env.DATABASE_URL ?? 'postgresql://aera:aera@localhost:5432/aera',
+  REDIS_URL: process.env.REDIS_URL ?? 'redis://localhost:6379',
+  WEB_ORIGIN: `http://localhost:${WEB}`,
+  API_INTERNAL_URL: `http://localhost:${API}`,
+  APP_SECRET: Buffer.alloc(32, 9).toString('base64'),
+  MAIL_FROM: 'aera <no-reply@localhost>',
+  MAIL_DIR,
+};
+
+export default defineConfig({
+  testDir: 'e2e',
+  fullyParallel: true,
+  workers: 3,
+  forbidOnly: Boolean(process.env.CI),
+  reporter: 'list',
+  use: {
+    baseURL: env.WEB_ORIGIN,
+    locale: 'de-CH',
+    trace: process.env.CI ? 'retain-on-failure' : 'off',
+    launchOptions: { executablePath: process.env.CHROMIUM_PATH },
+  },
+  projects: [
+    { name: 'desktop', use: devices['Desktop Chrome'] },
+    { name: 'handy', use: devices['Pixel 7'] },
+  ],
+  webServer: [
+    {
+      command: 'node dist/server.js',
+      cwd: '../api',
+      url: `http://localhost:${API}/health`,
+      env: { ...env, PORT: String(API) },
+    },
+    { command: 'node dist/index.js', cwd: '../worker', wait: { stdout: /Worker läuft/ }, env },
+    { command: `pnpm exec next start -p ${WEB}`, url: `http://localhost:${WEB}/anmelden`, env },
+  ],
+});

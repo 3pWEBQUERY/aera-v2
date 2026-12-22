@@ -1,0 +1,8 @@
+docs/spec
+pnpm-lock.yaml
+packages/db/generated
+packages/db/prisma
+dist
+.next
+next-env.d.ts
+*.md

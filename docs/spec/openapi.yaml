@@ -112,6 +112,36 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/auth/providers:
+    get:
+      operationId: listAuthProviders
+      tags:
+      - Anmeldung
+      summary: Welche Anbieter eingerichtet sind; das Web zeigt nur diese Schaltflächen
+      x-requirements:
+      - F-1
+      x-role: Alle
+      security:
+      - {}
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - apple
+                - google
+                properties:
+                  apple:
+                    type: boolean
+                  google:
+                    type: boolean
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/auth/oauth/{provider}/start:
     get:
       operationId: startOauth
@@ -134,6 +164,10 @@ paths:
           enum:
           - apple
           - google
+      - name: redirect_path
+        in: query
+        schema:
+          type: string
       responses:
         '302':
           description: Weiterleitung
@@ -169,6 +203,54 @@ paths:
           enum:
           - apple
           - google
+      responses:
+        '302':
+          description: Weiterleitung
+          headers:
+            Location:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: finishOauthForm
+      tags:
+      - Anmeldung
+      summary: Rückkehr von Apple als Formular (response_mode=form_post)
+      x-requirements:
+      - F-1
+      - ON-1
+      x-role: Alle
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: provider
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - apple
+          - google
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                state:
+                  type: string
+                code:
+                  type: string
+                error:
+                  type: string
+              additionalProperties: true
       responses:
         '302':
           description: Weiterleitung
@@ -9105,6 +9187,17 @@ components:
           type: boolean
         mfa_verified:
           type: boolean
+        mfa_methods:
+          type: array
+          description: Eingerichtete zweite Faktoren.
+          items:
+            type: string
+            enum:
+            - totp
+            - passkey
+        mfa_required:
+          type: boolean
+          description: Diese Sitzung muss zuerst den zweiten Faktor bestätigen. Bis dahin gehen nur getMe, verifyMfa, verifyPasskey und signOut.
       additionalProperties: false
       required:
       - id
@@ -9120,6 +9213,8 @@ components:
       - roles
       - mfa_enabled
       - mfa_verified
+      - mfa_required
+      - mfa_methods
     UserUpdate:
       type: object
       properties:

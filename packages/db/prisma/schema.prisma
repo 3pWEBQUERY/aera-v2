@@ -1,0 +1,1958 @@
+generator client {
+  provider        = "prisma-client"
+  output          = "../generated"
+  previewFeatures = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model alert_events {
+  id           String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id   String    @db.Uuid
+  event        String
+  payment_id   String?   @unique @db.Uuid
+  display_name String
+  amount_minor BigInt?
+  currency     String?
+  message      String?
+  is_test      Boolean   @default(false)
+  shown_at     DateTime? @db.Timestamptz(6)
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  creators     creators  @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  payments     payments? @relation(fields: [payment_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([creator_id, created_at(sort: Desc)])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model alert_rules {
+  id                                                               String        @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id                                                       String        @db.Uuid
+  widget_id                                                        String        @db.Uuid
+  event                                                            String
+  enabled                                                          Boolean       @default(true)
+  message_template                                                 String
+  sound_media_id                                                   String?       @db.Uuid
+  image_media_id                                                   String?       @db.Uuid
+  duration_ms                                                      Int           @default(6000)
+  min_amounts                                                      Json          @default("{}")
+  media_assets_alert_rules_creator_id_image_media_idTomedia_assets media_assets? @relation("alert_rules_creator_id_image_media_idTomedia_assets", fields: [creator_id, image_media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  media_assets_alert_rules_creator_id_sound_media_idTomedia_assets media_assets? @relation("alert_rules_creator_id_sound_media_idTomedia_assets", fields: [creator_id, sound_media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  alert_widgets                                                    alert_widgets @relation(fields: [creator_id, widget_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([widget_id, event])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model alert_widgets {
+  id          String        @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id  String        @db.Uuid
+  name        String
+  token_hash  Bytes         @unique
+  design      Json          @default("{}")
+  updated_at  DateTime      @default(now()) @db.Timestamptz(6)
+  created_at  DateTime      @default(now()) @db.Timestamptz(6)
+  alert_rules alert_rules[]
+  creators    creators      @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([creator_id, id])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model analytics_daily {
+  id         String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id String?   @db.Uuid
+  day        DateTime  @db.Date
+  metric     String
+  dimension  String    @default("")
+  currency   String?
+  value      BigInt
+  creators   creators? @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model audit_log {
+  id            String   @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  actor_user_id String?  @db.Uuid
+  actor_kind    String
+  creator_id    String?  @db.Uuid
+  action        String
+  target_type   String
+  target_id     String?
+  details       Json     @default("{}")
+  ip            String?  @db.Inet
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([created_at(sort: Desc)])
+  @@index([target_type, target_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model cancellation_feedback {
+  id              String        @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id      String        @db.Uuid
+  subscription_id String        @db.Uuid
+  reason          String
+  comment         String?
+  offered         String?
+  accepted        Boolean       @default(false)
+  created_at      DateTime      @default(now()) @db.Timestamptz(6)
+  subscriptions   subscriptions @relation(fields: [creator_id, subscription_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([creator_id, created_at])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model collection_posts {
+  creator_id    String      @db.Uuid
+  collection_id String      @db.Uuid
+  post_id       String      @db.Uuid
+  position      Int
+  collections   collections @relation(fields: [creator_id, collection_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  posts         posts       @relation(fields: [creator_id, post_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([collection_id, post_id])
+  @@index([post_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model collections {
+  id               String             @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id       String             @db.Uuid
+  kind             String             @default("collection")
+  title            String
+  slug             String
+  description      String?
+  cover_media_id   String?            @db.Uuid
+  position         Int                @default(0)
+  created_at       DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime           @default(now()) @db.Timestamptz(6)
+  collection_posts collection_posts[]
+  media_assets     media_assets?      @relation(fields: [creator_id, cover_media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  creators         creators           @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([creator_id, id])
+  @@unique([creator_id, slug])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model comments {
+  id             String      @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id     String      @db.Uuid
+  post_id        String      @db.Uuid
+  user_id        String      @db.Uuid
+  parent_id      String?     @db.Uuid
+  body           String
+  pinned_at      DateTime?   @db.Timestamptz(6)
+  status         String      @default("visible")
+  deleted_at     DateTime?   @db.Timestamptz(6)
+  created_at     DateTime    @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime    @default(now()) @db.Timestamptz(6)
+  posts          posts       @relation(fields: [creator_id, post_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  comments       comments?   @relation("commentsTocomments", fields: [parent_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  other_comments comments[]  @relation("commentsTocomments")
+  users          users       @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reactions      reactions[]
+
+  @@index([post_id, created_at])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model content_progress {
+  user_id      String       @db.Uuid
+  media_id     String       @db.Uuid
+  post_id      String?      @db.Uuid
+  position_ms  BigInt
+  completed_at DateTime?    @db.Timestamptz(6)
+  updated_at   DateTime     @default(now()) @db.Timestamptz(6)
+  media_assets media_assets @relation(fields: [media_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  posts        posts?       @relation(fields: [post_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users        users        @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([user_id, media_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model content_scans {
+  id           String        @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  media_id     String?       @db.Uuid
+  target_type  String?
+  target_id    String?       @db.Uuid
+  kind         String
+  result       String        @default("pending")
+  labels       Json          @default("[]")
+  reviewed_by  String?       @db.Uuid
+  reviewed_at  DateTime?     @db.Timestamptz(6)
+  created_at   DateTime      @default(now()) @db.Timestamptz(6)
+  media_assets media_assets? @relation(fields: [media_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users        users?        @relation(fields: [reviewed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([result, created_at])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model conversations {
+  id              String     @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id      String     @db.Uuid
+  user_id         String     @db.Uuid
+  last_message_at DateTime?  @db.Timestamptz(6)
+  creator_read_at DateTime?  @db.Timestamptz(6)
+  user_read_at    DateTime?  @db.Timestamptz(6)
+  archived_at     DateTime?  @db.Timestamptz(6)
+  blocked_at      DateTime?  @db.Timestamptz(6)
+  created_at      DateTime   @default(now()) @db.Timestamptz(6)
+  creators        creators   @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users           users      @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  messages        messages[]
+
+  @@unique([creator_id, id])
+  @@unique([creator_id, user_id])
+  @@index([creator_id, last_message_at(sort: Desc)])
+  @@index([user_id, last_message_at(sort: Desc)])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model creator_features {
+  creator_id String   @db.Uuid
+  feature    String
+  enabled    Boolean
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  creators   creators @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([creator_id, feature])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model creator_plans {
+  id                     String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id             String    @unique(map: "creator_plans_one_current", where: raw("(ended_at IS NULL)")) @db.Uuid
+  plan_code              String
+  status                 String
+  stripe_subscription_id String?   @unique
+  current_period_end     DateTime? @db.Timestamptz(6)
+  started_at             DateTime  @default(now()) @db.Timestamptz(6)
+  ended_at               DateTime? @db.Timestamptz(6)
+  creators               creators  @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  plans                  plans     @relation(fields: [plan_code], references: [code], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model creator_statements {
+  id           String   @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id   String   @db.Uuid
+  period_start DateTime @db.Date
+  currency     String
+  totals       Json
+  storage_key  String?
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  creators     creators @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([creator_id, period_start, currency])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model creators {
+  id                                                     String                @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  owner_user_id                                          String                @unique @db.Uuid
+  handle                                                 String                @unique @db.Citext
+  name                                                   String
+  bio                                                    String?
+  creator_types                                          String[]              @default([])
+  avatar_media_id                                        String?               @db.Uuid
+  cover_media_id                                         String?               @db.Uuid
+  default_currency                                       String                @default("CHF")
+  locale                                                 String                @default("de")
+  status                                                 String                @default("draft")
+  onboarding_step                                        Int                   @default(1) @db.SmallInt
+  onboarding_data                                        Json                  @default("{}")
+  onboarding_completed_at                                DateTime?             @db.Timestamptz(6)
+  published_at                                           DateTime?             @db.Timestamptz(6)
+  post_defaults                                          Json                  @default("{}")
+  preview_defaults                                       Json                  @default("{\"blur\": \"medium\", \"show\": [\"title\", \"date\", \"media_count\", \"duration\", \"comment_count\"], \"teaser_length\": 280}")
+  review_status                                          String                @default("pending")
+  reviewed_by                                            String?               @db.Uuid
+  reviewed_at                                            DateTime?             @db.Timestamptz(6)
+  payouts_held_at                                        DateTime?             @db.Timestamptz(6)
+  transfer_delay_days                                    Int                   @default(7) @db.SmallInt
+  max_payment_minor                                      BigInt?
+  deleted_at                                             DateTime?             @db.Timestamptz(6)
+  created_at                                             DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at                                             DateTime              @default(now()) @db.Timestamptz(6)
+  alert_events                                           alert_events[]
+  alert_widgets                                          alert_widgets[]
+  analytics_daily                                        analytics_daily[]
+  collections                                            collections[]
+  conversations                                          conversations[]
+  creator_features                                       creator_features[]
+  creator_plans                                          creator_plans?
+  creator_statements                                     creator_statements[]
+  media_assets_creators_id_avatar_media_idTomedia_assets media_assets?         @relation("creators_id_avatar_media_idTomedia_assets", fields: [id, avatar_media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  media_assets_creators_id_cover_media_idTomedia_assets  media_assets?         @relation("creators_id_cover_media_idTomedia_assets", fields: [id, cover_media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  users_creators_owner_user_idTousers                    users                 @relation("creators_owner_user_idTousers", fields: [owner_user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users_creators_reviewed_byTousers                      users?                @relation("creators_reviewed_byTousers", fields: [reviewed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  custom_domains                                         custom_domains?
+  email_messages                                         email_messages[]
+  entitlements                                           entitlements[]
+  export_jobs                                            export_jobs[]
+  fee_rules                                              fee_rules[]
+  follows                                                follows[]
+  guardian_consents                                      guardian_consents?
+  imports                                                imports[]
+  inbox_settings                                         inbox_settings?
+  ledger_entries                                         ledger_entries[]
+  media_assets_media_assets_creator_idTocreators         media_assets[]        @relation("media_assets_creator_idTocreators")
+  member_notes                                           member_notes[]
+  member_segments                                        member_segments[]
+  message_templates                                      message_templates[]
+  moderation_actions                                     moderation_actions[]
+  notification_prefs                                     notification_prefs[]
+  offers                                                 offers[]
+  onboarding_events                                      onboarding_events[]
+  orders                                                 orders[]
+  pages                                                  pages[]
+  payments                                               payments[]
+  payout_accounts                                        payout_accounts?
+  payouts                                                payouts[]
+  posts                                                  posts[]
+  pricing_templates                                      pricing_templates[]
+  products                                               products[]
+  reactions                                              reactions[]
+  referral_conversions                                   referral_conversions?
+  referral_links                                         referral_links[]
+  reports                                                reports[]
+  sales_settings_log                                     sales_settings_log[]
+  tags                                                   tags[]
+  themes                                                 themes?
+  tiers                                                  tiers[]
+  tracking_links                                         tracking_links[]
+  transfers                                              transfers[]
+  video_usage_monthly                                    video_usage_monthly[]
+
+  @@unique([id, avatar_media_id], map: "creators_id_avatar_media_id_idx")
+  @@unique([id, cover_media_id], map: "creators_id_cover_media_id_idx")
+  @@index([review_status], where: raw("(review_status = 'pending'::text)"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model custom_domains {
+  id                 String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id         String    @unique(map: "custom_domains_one_primary", where: raw("is_primary")) @db.Uuid
+  hostname           String    @unique @db.Citext
+  status             String    @default("pending_dns")
+  verification_token String
+  provider_reference String?
+  failure_reason     String?
+  is_primary         Boolean   @default(false)
+  checked_at         DateTime? @db.Timestamptz(6)
+  activated_at       DateTime? @db.Timestamptz(6)
+  created_at         DateTime  @default(now()) @db.Timestamptz(6)
+  creators           creators  @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model deletion_requests {
+  id           String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  user_id      String    @unique(map: "deletion_requests_one_open", where: raw("(status = 'scheduled'::text)")) @db.Uuid
+  status       String    @default("scheduled")
+  execute_at   DateTime  @db.Timestamptz(6)
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  completed_at DateTime? @db.Timestamptz(6)
+  users        users     @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model disputes {
+  id                String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id        String    @db.Uuid
+  payment_id        String    @db.Uuid
+  stripe_dispute_id String    @unique
+  amount_minor      BigInt
+  reason            String?
+  status            String
+  evidence_due_at   DateTime? @db.Timestamptz(6)
+  created_at        DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime  @default(now()) @db.Timestamptz(6)
+  payments          payments  @relation(fields: [creator_id, payment_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([payment_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model dunning_cases {
+  id                String        @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id        String        @db.Uuid
+  subscription_id   String        @db.Uuid
+  stripe_invoice_id String        @unique
+  status            String        @default("open")
+  attempts          Int           @default(1) @db.SmallInt
+  failure_code      String?
+  next_attempt_at   DateTime?     @db.Timestamptz(6)
+  grace_ends_at     DateTime      @db.Timestamptz(6)
+  notices_sent      Int           @default(0) @db.SmallInt
+  opened_at         DateTime      @default(now()) @db.Timestamptz(6)
+  closed_at         DateTime?     @db.Timestamptz(6)
+  subscriptions     subscriptions @relation(fields: [creator_id, subscription_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([grace_ends_at], where: raw("(status = 'open'::text)"))
+  @@index([next_attempt_at], where: raw("(status = 'open'::text)"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model email_messages {
+  id                  String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id          String?   @db.Uuid
+  user_id             String?   @db.Uuid
+  to_email            String    @db.Citext
+  kind                String
+  post_id             String?   @db.Uuid
+  status              String    @default("queued")
+  provider_message_id String?   @unique
+  created_at          DateTime  @default(now()) @db.Timestamptz(6)
+  sent_at             DateTime? @db.Timestamptz(6)
+  creators            creators? @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  posts               posts?    @relation(fields: [post_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users               users?    @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([post_id, user_id], map: "email_messages_post_once", where: raw("(kind = 'new_post'::text)"))
+  @@index([user_id, created_at(sort: Desc)])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model email_suppressions {
+  email      String   @id @db.Citext
+  reason     String
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model entitlements {
+  id            String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  user_id       String    @db.Uuid
+  creator_id    String    @db.Uuid
+  resource_type String
+  resource_id   String    @db.Uuid
+  source_type   String
+  source_id     String?   @db.Uuid
+  starts_at     DateTime  @default(now()) @db.Timestamptz(6)
+  ends_at       DateTime? @db.Timestamptz(6)
+  revoked_at    DateTime? @db.Timestamptz(6)
+  revoke_reason String?
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  creators      creators  @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users         users     @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([source_type, source_id, resource_type, resource_id], map: "entitlements_source", where: raw("((revoked_at IS NULL) AND (source_id IS NOT NULL))"))
+  @@index([creator_id])
+  @@index([user_id, resource_type, resource_id], map: "entitlements_lookup", where: raw("(revoked_at IS NULL)"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model export_jobs {
+  id           String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  requested_by String    @db.Uuid
+  creator_id   String?   @db.Uuid
+  kind         String
+  period_start DateTime? @db.Date
+  period_end   DateTime? @db.Date
+  status       String    @default("queued")
+  storage_key  String?
+  expires_at   DateTime? @db.Timestamptz(6)
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  creators     creators? @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users        users     @relation(fields: [requested_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([requested_by, created_at(sort: Desc)])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model feature_flags {
+  key         String   @id
+  description String
+  enabled     Boolean  @default(false)
+  rules       Json     @default("{}")
+  updated_by  String?  @db.Uuid
+  updated_at  DateTime @default(now()) @db.Timestamptz(6)
+  users       users?   @relation(fields: [updated_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model fee_rules {
+  id          String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  plan_code   String
+  item_kind   String
+  fee_bps     Int
+  creator_id  String?   @db.Uuid
+  valid_from  DateTime  @default(now()) @db.Timestamptz(6)
+  valid_until DateTime? @db.Timestamptz(6)
+  created_by  String?   @db.Uuid
+  users       users?    @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  creators    creators? @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  plans       plans     @relation(fields: [plan_code], references: [code], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model follows {
+  creator_id      String    @db.Uuid
+  user_id         String    @db.Uuid
+  email_opt_in_at DateTime? @db.Timestamptz(6)
+  source          String    @default("page")
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+  unfollowed_at   DateTime? @db.Timestamptz(6)
+  creators        creators  @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users           users     @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([creator_id, user_id])
+  @@index([user_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model fx_rates {
+  base   String
+  quote  String
+  rate   Decimal  @db.Decimal(18, 8)
+  source String
+  as_of  DateTime @db.Date
+
+  @@id([base, quote, as_of])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model guardian_consents {
+  id                   String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id           String    @unique(map: "guardian_consents_one_open", where: raw("(status = ANY (ARRAY['requested'::text, 'granted'::text]))")) @db.Uuid
+  guardian_name        String
+  guardian_email       String    @db.Citext
+  status               String    @default("requested")
+  identity_verified_at DateTime? @db.Timestamptz(6)
+  identity_reference   String?
+  terms_version        String?
+  decided_at           DateTime? @db.Timestamptz(6)
+  created_at           DateTime  @default(now()) @db.Timestamptz(6)
+  creators             creators  @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model idempotency_keys {
+  user_id         String   @db.Uuid
+  key             String
+  route           String
+  request_hash    Bytes
+  response_status Int?     @db.SmallInt
+  response_body   Json?
+  created_at      DateTime @default(now()) @db.Timestamptz(6)
+  expires_at      DateTime @default(dbgenerated("(now() + '24:00:00'::interval)")) @db.Timestamptz(6)
+  users           users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([user_id, key])
+  @@index([expires_at])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model import_members {
+  id                     String         @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id             String         @db.Uuid
+  import_id              String         @db.Uuid
+  import_tier_id         String?        @db.Uuid
+  email                  String         @db.Citext
+  name                   String?
+  member_since           DateTime?      @db.Date
+  invite_token_hash      Bytes?         @unique
+  offer_id               String?        @db.Uuid
+  invited_at             DateTime?      @db.Timestamptz(6)
+  opened_at              DateTime?      @db.Timestamptz(6)
+  joined_subscription_id String?        @db.Uuid
+  unsubscribed_at        DateTime?      @db.Timestamptz(6)
+  imports                imports        @relation(fields: [creator_id, import_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  subscriptions          subscriptions? @relation(fields: [creator_id, joined_subscription_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  offers                 offers?        @relation(fields: [creator_id, offer_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  import_tiers           import_tiers?  @relation(fields: [import_id, import_tier_id], references: [import_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([import_id, email])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model import_tiers {
+  id             String           @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id     String           @db.Uuid
+  import_id      String           @db.Uuid
+  external_id    String
+  name           String
+  amount_minor   BigInt?
+  currency       String?
+  tier_id        String?          @db.Uuid
+  import_members import_members[]
+  imports        imports          @relation(fields: [creator_id, import_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  tiers          tiers?           @relation(fields: [creator_id, tier_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([import_id, external_id])
+  @@unique([import_id, id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model imports {
+  id                     String           @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id             String           @db.Uuid
+  source                 String
+  status                 String           @default("uploaded")
+  file_media_id          String?          @db.Uuid
+  access_token_encrypted Bytes?
+  discount_percent       Int?             @db.SmallInt
+  discount_months        Int?             @db.SmallInt
+  consent_confirmed_at   DateTime?        @db.Timestamptz(6)
+  error                  String?
+  created_at             DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime         @default(now()) @db.Timestamptz(6)
+  import_members         import_members[]
+  import_tiers           import_tiers[]
+  media_assets           media_assets?    @relation(fields: [creator_id, file_media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  creators               creators         @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([creator_id, id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model inbox_prices {
+  creator_id     String         @db.Uuid
+  currency       String
+  amount_minor   BigInt
+  inbox_settings inbox_settings @relation(fields: [creator_id], references: [creator_id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([creator_id, currency])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model inbox_settings {
+  creator_id            String         @id @db.Uuid
+  who_can_write         String         @default("members")
+  paid_messages_enabled Boolean        @default(false)
+  reply_deadline_days   Int            @default(7) @db.SmallInt
+  updated_at            DateTime       @default(now()) @db.Timestamptz(6)
+  inbox_prices          inbox_prices[]
+  creators              creators       @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model ledger_entries {
+  id                  String              @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  transaction_id      String              @db.Uuid
+  creator_id          String?             @db.Uuid
+  account             String
+  currency            String
+  amount_minor        BigInt
+  created_at          DateTime            @default(now()) @db.Timestamptz(6)
+  creators            creators?           @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  ledger_transactions ledger_transactions @relation(fields: [transaction_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([creator_id, account, currency, created_at])
+  @@index([transaction_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model ledger_transactions {
+  id             String           @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  kind           String
+  payment_id     String?          @db.Uuid
+  source_key     String           @unique
+  created_at     DateTime         @default(now()) @db.Timestamptz(6)
+  ledger_entries ledger_entries[]
+  payments       payments?        @relation(fields: [payment_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([payment_id])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model license_keys {
+  id            String       @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id    String       @db.Uuid
+  product_id    String       @db.Uuid
+  key_encrypted Bytes
+  key_hash      Bytes
+  order_item_id String?      @unique @db.Uuid
+  assigned_at   DateTime?    @db.Timestamptz(6)
+  created_at    DateTime     @default(now()) @db.Timestamptz(6)
+  products      products     @relation(fields: [creator_id, product_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  order_items   order_items? @relation(fields: [order_item_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([product_id, key_hash])
+  @@index([product_id], map: "license_keys_free", where: raw("(order_item_id IS NULL)"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model login_tokens {
+  id            String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  email         String    @db.Citext
+  token_hash    Bytes     @unique
+  purpose       String
+  redirect_path String?
+  expires_at    DateTime  @db.Timestamptz(6)
+  used_at       DateTime? @db.Timestamptz(6)
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([email, created_at])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model media_assets {
+  id                                                              String                @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id                                                      String?               @db.Uuid
+  uploaded_by                                                     String                @db.Uuid
+  kind                                                            String
+  purpose                                                         String
+  status                                                          String                @default("awaiting_upload")
+  storage_key                                                     String?               @unique
+  video_provider_id                                               String?               @unique
+  file_name                                                       String
+  mime_type                                                       String
+  size_bytes                                                      BigInt
+  checksum_sha256                                                 String?
+  width                                                           Int?
+  height                                                          Int?
+  duration_ms                                                     BigInt?
+  alt_text                                                        String?
+  chapters                                                        Json                  @default("[]")
+  preview_seconds                                                 Int?                  @db.SmallInt
+  deleted_at                                                      DateTime?             @db.Timestamptz(6)
+  created_at                                                      DateTime              @default(now()) @db.Timestamptz(6)
+  alert_rules_alert_rules_creator_id_image_media_idTomedia_assets alert_rules[]         @relation("alert_rules_creator_id_image_media_idTomedia_assets")
+  alert_rules_alert_rules_creator_id_sound_media_idTomedia_assets alert_rules[]         @relation("alert_rules_creator_id_sound_media_idTomedia_assets")
+  collections                                                     collections[]
+  content_progress                                                content_progress[]
+  content_scans                                                   content_scans[]
+  creators_creators_id_avatar_media_idTomedia_assets              creators?             @relation("creators_id_avatar_media_idTomedia_assets")
+  creators_creators_id_cover_media_idTomedia_assets               creators?             @relation("creators_id_cover_media_idTomedia_assets")
+  imports                                                         imports[]
+  creators_media_assets_creator_idTocreators                      creators?             @relation("media_assets_creator_idTocreators", fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users_media_assets_uploaded_byTousers                           users                 @relation("media_assets_uploaded_byTousers", fields: [uploaded_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  media_captions                                                  media_captions[]
+  media_variants                                                  media_variants[]
+  message_attachments                                             message_attachments[]
+  pages                                                           pages[]
+  post_media                                                      post_media[]
+  product_files                                                   product_files[]
+  products                                                        products[]
+  themes                                                          themes?
+  users_users_avatar_media_idTomedia_assets                       users[]               @relation("users_avatar_media_idTomedia_assets")
+
+  @@unique([creator_id, id])
+  @@index([creator_id, created_at(sort: Desc)])
+  @@index([deleted_at], where: raw("(deleted_at IS NOT NULL)"))
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model media_captions {
+  id           String       @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  media_id     String       @db.Uuid
+  language     String
+  label        String
+  storage_key  String       @unique
+  created_at   DateTime     @default(now()) @db.Timestamptz(6)
+  media_assets media_assets @relation(fields: [media_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([media_id, language])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model media_variants {
+  id           String       @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  media_id     String       @db.Uuid
+  kind         String
+  storage_key  String       @unique
+  mime_type    String
+  width        Int?
+  height       Int?
+  created_at   DateTime     @default(now()) @db.Timestamptz(6)
+  media_assets media_assets @relation(fields: [media_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([media_id, kind])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model member_notes {
+  id                                       String   @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id                               String   @db.Uuid
+  user_id                                  String   @db.Uuid
+  author_user_id                           String   @db.Uuid
+  body                                     String
+  created_at                               DateTime @default(now()) @db.Timestamptz(6)
+  updated_at                               DateTime @default(now()) @db.Timestamptz(6)
+  users_member_notes_author_user_idTousers users    @relation("member_notes_author_user_idTousers", fields: [author_user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  creators                                 creators @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users_member_notes_user_idTousers        users    @relation("member_notes_user_idTousers", fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([creator_id, user_id])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model member_segments {
+  id         String   @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id String   @db.Uuid
+  name       String
+  filter     Json
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  creators   creators @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([creator_id, name])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model message_attachments {
+  creator_id   String       @db.Uuid
+  message_id   String       @db.Uuid
+  media_id     String       @db.Uuid
+  position     Int
+  messages     messages     @relation(fields: [creator_id, message_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  media_assets media_assets @relation(fields: [media_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([message_id, media_id])
+  @@index([media_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model message_templates {
+  id         String   @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id String   @db.Uuid
+  kind       String   @default("template")
+  title      String
+  body       String
+  position   Int      @default(0)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  creators   creators @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([creator_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model message_unlocks {
+  id           String        @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id   String        @db.Uuid
+  message_id   String        @unique @db.Uuid
+  currency     String
+  amount_minor BigInt
+  created_at   DateTime      @default(now()) @db.Timestamptz(6)
+  messages     messages      @relation(fields: [creator_id, message_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  order_items  order_items[]
+
+  @@unique([creator_id, message_id], map: "message_unlocks_creator_id_message_id_idx")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model messages {
+  id                                                                   String                @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id                                                           String                @db.Uuid
+  conversation_id                                                      String                @db.Uuid
+  sender_user_id                                                       String                @db.Uuid
+  from_creator                                                         Boolean
+  body                                                                 String?
+  status                                                               String                @default("sent")
+  reply_to_id                                                          String?               @db.Uuid
+  deleted_at                                                           DateTime?             @db.Timestamptz(6)
+  created_at                                                           DateTime              @default(now()) @db.Timestamptz(6)
+  message_attachments                                                  message_attachments[]
+  message_unlocks                                                      message_unlocks?
+  conversations                                                        conversations         @relation(fields: [creator_id, conversation_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  messages                                                             messages?             @relation("messagesTomessages", fields: [reply_to_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  other_messages                                                       messages[]            @relation("messagesTomessages")
+  users                                                                users                 @relation(fields: [sender_user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  paid_messages_paid_messages_creator_id_answered_message_idTomessages paid_messages[]       @relation("paid_messages_creator_id_answered_message_idTomessages")
+  paid_messages_paid_messages_creator_id_message_idTomessages          paid_messages?        @relation("paid_messages_creator_id_message_idTomessages")
+
+  @@unique([creator_id, id])
+  @@index([conversation_id, created_at])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model mfa_factors {
+  id               String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  user_id          String    @db.Uuid
+  kind             String
+  secret_encrypted Bytes
+  confirmed_at     DateTime? @db.Timestamptz(6)
+  created_at       DateTime  @default(now()) @db.Timestamptz(6)
+  users            users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([user_id, kind])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model moderation_actions {
+  id                       String               @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  report_id                String?              @db.Uuid
+  creator_id               String?              @db.Uuid
+  target_type              String
+  target_id                String               @db.Uuid
+  action                   String
+  reason                   String
+  notified_at              DateTime?            @db.Timestamptz(6)
+  lifts_action_id          String?              @db.Uuid
+  created_by               String               @db.Uuid
+  created_at               DateTime             @default(now()) @db.Timestamptz(6)
+  users                    users                @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  creators                 creators?            @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  moderation_actions       moderation_actions?  @relation("moderation_actionsTomoderation_actions", fields: [lifts_action_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  other_moderation_actions moderation_actions[] @relation("moderation_actionsTomoderation_actions")
+  reports                  reports?             @relation(fields: [report_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([target_type, target_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model notification_prefs {
+  id            String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  user_id       String    @db.Uuid
+  creator_id    String?   @db.Uuid
+  kind          String
+  email_enabled Boolean   @default(true)
+  updated_at    DateTime  @default(now()) @db.Timestamptz(6)
+  creators      creators? @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users         users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model oauth_accounts {
+  id         String   @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  user_id    String   @db.Uuid
+  provider   String
+  subject    String
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  users      users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([provider, subject])
+  @@index([user_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model offers {
+  id                       String           @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id               String           @db.Uuid
+  kind                     String
+  user_id                  String?          @db.Uuid
+  tier_id                  String?          @db.Uuid
+  percent_off              Int
+  duration_months          Int              @db.SmallInt
+  stripe_coupon_id         String?
+  expires_at               DateTime?        @db.Timestamptz(6)
+  redeemed_subscription_id String?          @db.Uuid
+  redeemed_at              DateTime?        @db.Timestamptz(6)
+  created_at               DateTime         @default(now()) @db.Timestamptz(6)
+  import_members           import_members[]
+  creators                 creators         @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  subscriptions            subscriptions?   @relation(fields: [creator_id, redeemed_subscription_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  tiers                    tiers?           @relation(fields: [creator_id, tier_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  users                    users?           @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([creator_id, id])
+  @@index([user_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model onboarding_events {
+  id          String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id  String?   @db.Uuid
+  step        Int       @db.SmallInt
+  event       String
+  occurred_at DateTime  @default(now()) @db.Timestamptz(6)
+  creators    creators? @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([step, event, occurred_at])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model order_items {
+  id                String           @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id        String           @db.Uuid
+  order_id          String           @db.Uuid
+  kind              String
+  post_id           String?          @db.Uuid
+  product_id        String?          @db.Uuid
+  message_unlock_id String?          @db.Uuid
+  price_id          String?          @db.Uuid
+  amount_minor      BigInt
+  tip_message       String?
+  license_keys      license_keys?
+  orders            orders           @relation(fields: [creator_id, order_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  posts             posts?           @relation(fields: [creator_id, post_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  prices            prices?          @relation(fields: [creator_id, price_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  products          products?        @relation(fields: [creator_id, product_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  message_unlocks   message_unlocks? @relation(fields: [message_unlock_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([order_id])
+  @@index([post_id], where: raw("(post_id IS NOT NULL)"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model orders {
+  id                       String          @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id               String          @db.Uuid
+  user_id                  String          @db.Uuid
+  status                   String          @default("pending")
+  currency                 String
+  total_minor              BigInt
+  checkout_token_hash      Bytes?          @unique
+  stripe_payment_intent_id String?         @unique
+  withdrawal_waiver_at     DateTime?       @db.Timestamptz(6)
+  terms_version            String?
+  tracking_link_id         String?         @db.Uuid
+  utm                      Json?
+  paid_at                  DateTime?       @db.Timestamptz(6)
+  created_at               DateTime        @default(now()) @db.Timestamptz(6)
+  order_items              order_items[]
+  creators                 creators        @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  tracking_links           tracking_links? @relation(fields: [creator_id, tracking_link_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  users                    users           @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  paid_messages            paid_messages?
+  payments                 payments[]
+
+  @@unique([creator_id, id])
+  @@index([creator_id, created_at(sort: Desc)])
+  @@index([user_id, created_at(sort: Desc)])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model page_sections {
+  id         String   @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id String   @db.Uuid
+  page_id    String   @db.Uuid
+  kind       String
+  position   Int
+  is_visible Boolean  @default(true)
+  content    Json     @default("{}")
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  pages      pages    @relation(fields: [creator_id, page_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([page_id, position])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model pages {
+  id                String          @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id        String          @db.Uuid
+  kind              String
+  seo_title         String?
+  seo_description   String?
+  og_image_media_id String?         @db.Uuid
+  updated_at        DateTime        @default(now()) @db.Timestamptz(6)
+  page_sections     page_sections[]
+  creators          creators        @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  media_assets      media_assets?   @relation(fields: [creator_id, og_image_media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([creator_id, id])
+  @@unique([creator_id, kind])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model paid_messages {
+  message_id                                                      String    @id @db.Uuid
+  creator_id                                                      String    @db.Uuid
+  order_id                                                        String    @unique @db.Uuid
+  status                                                          String    @default("awaiting_reply")
+  reply_due_at                                                    DateTime  @db.Timestamptz(6)
+  answered_message_id                                             String?   @db.Uuid
+  resolved_at                                                     DateTime? @db.Timestamptz(6)
+  messages_paid_messages_creator_id_answered_message_idTomessages messages? @relation("paid_messages_creator_id_answered_message_idTomessages", fields: [creator_id, answered_message_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  messages_paid_messages_creator_id_message_idTomessages          messages  @relation("paid_messages_creator_id_message_idTomessages", fields: [creator_id, message_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  orders                                                          orders    @relation(fields: [creator_id, order_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([creator_id, message_id], map: "paid_messages_creator_id_message_id_idx")
+  @@unique([creator_id, order_id], map: "paid_messages_creator_id_order_id_idx")
+  @@index([reply_due_at], where: raw("(status = 'awaiting_reply'::text)"))
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model passkeys {
+  id            String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  user_id       String    @db.Uuid
+  credential_id Bytes     @unique
+  public_key    Bytes
+  sign_count    BigInt    @default(0)
+  label         String?
+  last_used_at  DateTime? @db.Timestamptz(6)
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  users         users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([user_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model payment_methods {
+  id                       String           @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  user_id                  String           @unique(map: "payment_methods_one_twint", where: raw("((type = 'twint'::text) AND (revoked_at IS NULL))")) @db.Uuid
+  currency                 String
+  type                     String
+  wallet                   String?
+  stripe_payment_method_id String           @unique
+  stripe_mandate_id        String?
+  brand                    String?
+  last4                    String?          @db.Char(4)
+  exp_month                Int?             @db.SmallInt
+  exp_year                 Int?             @db.SmallInt
+  is_default               Boolean          @default(false)
+  revoked_at               DateTime?        @db.Timestamptz(6)
+  created_at               DateTime         @default(now()) @db.Timestamptz(6)
+  stripe_customers         stripe_customers @relation(fields: [user_id, currency], references: [user_id, currency], onDelete: NoAction, onUpdate: NoAction)
+  users                    users            @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  subscriptions            subscriptions[]
+
+  @@unique([user_id, currency], map: "payment_methods_one_default", where: raw("(is_default AND (revoked_at IS NULL))"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model payments {
+  id                   String                @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id           String                @db.Uuid
+  user_id              String                @db.Uuid
+  order_id             String?               @db.Uuid
+  subscription_id      String?               @db.Uuid
+  status               String
+  method               String
+  currency             String
+  gross_minor          BigInt
+  tax_minor            BigInt                @default(0)
+  processing_fee_minor BigInt?
+  platform_fee_bps     Int?
+  platform_fee_minor   BigInt?
+  creator_net_minor    BigInt?
+  settlement_currency  String?
+  settlement_rate      Decimal?              @db.Decimal(18, 8)
+  stripe_charge_id     String?               @unique
+  stripe_invoice_id    String?               @unique
+  is_recovered         Boolean               @default(false)
+  risk_level           String?
+  receipt_number       String?               @unique
+  receipt_storage_key  String?
+  paid_at              DateTime?             @db.Timestamptz(6)
+  created_at           DateTime              @default(now()) @db.Timestamptz(6)
+  alert_events         alert_events?
+  disputes             disputes[]
+  ledger_transactions  ledger_transactions[]
+  creators             creators              @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  orders               orders?               @relation(fields: [creator_id, order_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  subscriptions        subscriptions?        @relation(fields: [creator_id, subscription_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  users                users                 @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  refunds              refunds[]
+  tax_records          tax_records[]
+  transfers            transfers[]
+
+  @@unique([creator_id, id])
+  @@index([creator_id, paid_at(sort: Desc)])
+  @@index([risk_level], where: raw("(risk_level = ANY (ARRAY['elevated'::text, 'highest'::text]))"))
+  @@index([subscription_id])
+  @@index([user_id, paid_at(sort: Desc)])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model payout_accounts {
+  creator_id        String    @id @db.Uuid
+  stripe_account_id String    @unique
+  account_type      String
+  holder            String    @default("creator")
+  country           String    @db.Char(2)
+  payout_currency   String
+  charges_enabled   Boolean   @default(false)
+  payouts_enabled   Boolean   @default(false)
+  requirements_due  Json      @default("[]")
+  payout_interval   String    @default("weekly")
+  verified_at       DateTime? @db.Timestamptz(6)
+  created_at        DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime  @default(now()) @db.Timestamptz(6)
+  creators          creators  @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model payouts {
+  id               String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id       String    @db.Uuid
+  stripe_payout_id String    @unique
+  currency         String
+  amount_minor     BigInt
+  status           String
+  arrival_date     DateTime? @db.Date
+  failure_reason   String?
+  created_at       DateTime  @default(now()) @db.Timestamptz(6)
+  creators         creators  @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([creator_id, created_at(sort: Desc)])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model plans {
+  code                         String          @id
+  monthly_price_minor          BigInt
+  currency                     String          @default("CHF")
+  can_hide_badge               Boolean
+  team_roles                   Boolean
+  public_api                   Boolean
+  video_storage_minutes        Int
+  free_video_minutes_per_month Int
+  updated_at                   DateTime        @default(now()) @db.Timestamptz(6)
+  creator_plans                creator_plans[]
+  fee_rules                    fee_rules[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model platform_roles {
+  user_id                                String   @db.Uuid
+  role                                   String
+  granted_by                             String?  @db.Uuid
+  created_at                             DateTime @default(now()) @db.Timestamptz(6)
+  users_platform_roles_granted_byTousers users?   @relation("platform_roles_granted_byTousers", fields: [granted_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users_platform_roles_user_idTousers    users    @relation("platform_roles_user_idTousers", fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([user_id, role])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model poll_options {
+  id         String       @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  post_id    String       @db.Uuid
+  label      String
+  position   Int
+  polls      polls        @relation(fields: [post_id], references: [post_id], onDelete: Cascade, onUpdate: NoAction)
+  poll_votes poll_votes[]
+
+  @@unique([post_id, id])
+  @@unique([post_id, position])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model poll_votes {
+  post_id      String       @db.Uuid
+  option_id    String       @db.Uuid
+  user_id      String       @db.Uuid
+  created_at   DateTime     @default(now()) @db.Timestamptz(6)
+  poll_options poll_options @relation(fields: [post_id, option_id], references: [post_id, id], onDelete: Cascade, onUpdate: NoAction)
+  users        users        @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([option_id, user_id])
+  @@index([post_id, user_id])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model polls {
+  post_id         String         @id @db.Uuid
+  creator_id      String         @db.Uuid
+  question        String
+  multiple_choice Boolean        @default(false)
+  closes_at       DateTime?      @db.Timestamptz(6)
+  poll_options    poll_options[]
+  posts           posts          @relation(fields: [creator_id, post_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([creator_id, post_id], map: "polls_creator_id_post_id_idx")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model post_access_rules {
+  id             String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id     String    @db.Uuid
+  post_id        String    @db.Uuid
+  kind           String
+  tier_id        String?   @db.Uuid
+  available_from DateTime? @db.Timestamptz(6)
+  created_at     DateTime  @default(now()) @db.Timestamptz(6)
+  posts          posts     @relation(fields: [creator_id, post_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  tiers          tiers?    @relation(fields: [creator_id, tier_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model post_blocks {
+  id         String  @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id String  @db.Uuid
+  post_id    String  @db.Uuid
+  position   Int
+  kind       String
+  content    Json    @default("{}")
+  is_locked  Boolean @default(false)
+  char_count Int     @default(0)
+  posts      posts   @relation(fields: [creator_id, post_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([post_id, position])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model post_media {
+  creator_id        String       @db.Uuid
+  post_id           String       @db.Uuid
+  media_id          String       @db.Uuid
+  position          Int
+  is_locked         Boolean      @default(true)
+  show_file_details Boolean      @default(true)
+  media_assets      media_assets @relation(fields: [creator_id, media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  posts             posts        @relation(fields: [creator_id, post_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([post_id, media_id])
+  @@index([media_id])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model post_stats_daily {
+  creator_id    String   @db.Uuid
+  post_id       String   @db.Uuid
+  day           DateTime @db.Date
+  source        String   @default("direct")
+  views         Int      @default(0)
+  preview_views Int      @default(0)
+  purchases     Int      @default(0)
+  posts         posts    @relation(fields: [creator_id, post_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([post_id, day, source])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model post_tags {
+  creator_id String @db.Uuid
+  post_id    String @db.Uuid
+  tag_id     String @db.Uuid
+  posts      posts  @relation(fields: [creator_id, post_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  tags       tags   @relation(fields: [creator_id, tag_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([post_id, tag_id])
+  @@index([tag_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model posts {
+  id                String                   @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id        String                   @db.Uuid
+  type              String
+  title             String
+  slug              String
+  excerpt           String?
+  link_url          String?
+  status            String                   @default("draft")
+  publish_at        DateTime?                @db.Timestamptz(6)
+  published_at      DateTime?                @db.Timestamptz(6)
+  pinned_at         DateTime?                @db.Timestamptz(6)
+  comments_enabled  Boolean                  @default(true)
+  send_as_email     Boolean                  @default(false)
+  email_sent_at     DateTime?                @db.Timestamptz(6)
+  locked_visibility String                   @default("blurred")
+  preview_settings  Json?
+  lock_message      String?
+  seo_title         String?
+  seo_description   String?
+  search_text       String                   @default("")
+  search_vector     Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, ((COALESCE(title, ''::text) || ' '::text) || search_text))"))
+  deleted_at        DateTime?                @db.Timestamptz(6)
+  created_at        DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime                 @default(now()) @db.Timestamptz(6)
+  collection_posts  collection_posts[]
+  comments          comments[]
+  content_progress  content_progress[]
+  email_messages    email_messages[]
+  order_items       order_items[]
+  polls             polls?
+  post_access_rules post_access_rules[]
+  post_blocks       post_blocks[]
+  post_media        post_media[]
+  post_stats_daily  post_stats_daily[]
+  post_tags         post_tags[]
+  creators          creators                 @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  prices            prices[]
+  reactions         reactions[]
+
+  @@unique([creator_id, id])
+  @@unique([creator_id, slug])
+  @@index([creator_id, published_at(sort: Desc)], where: raw("((status = 'published'::text) AND (deleted_at IS NULL))"))
+  @@index([publish_at], where: raw("(status = 'scheduled'::text)"))
+  @@index([search_vector], type: Gin)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model prices {
+  id                                                              String          @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id                                                      String          @db.Uuid
+  tier_id                                                         String?         @db.Uuid
+  product_id                                                      String?         @db.Uuid
+  post_id                                                         String?         @db.Uuid
+  currency                                                        String
+  billing_interval                                                String
+  model                                                           String          @default("fixed")
+  amount_minor                                                    BigInt
+  suggested_minor                                                 BigInt?
+  stripe_price_id                                                 String?         @unique
+  valid_from                                                      DateTime        @default(now()) @db.Timestamptz(6)
+  valid_until                                                     DateTime?       @db.Timestamptz(6)
+  created_by                                                      String?         @db.Uuid
+  order_items                                                     order_items[]
+  users                                                           users?          @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  posts                                                           posts?          @relation(fields: [creator_id, post_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  products                                                        products?       @relation(fields: [creator_id, product_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  tiers                                                           tiers?          @relation(fields: [creator_id, tier_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  subscriptions_subscriptions_creator_id_pending_price_idToprices subscriptions[] @relation("subscriptions_creator_id_pending_price_idToprices")
+  subscriptions_subscriptions_creator_id_price_idToprices         subscriptions[] @relation("subscriptions_creator_id_price_idToprices")
+
+  @@unique([creator_id, id])
+  @@index([creator_id])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model pricing_templates {
+  id         String   @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id String   @db.Uuid
+  name       String
+  settings   Json
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  creators   creators @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([creator_id, name])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model privacy_consents {
+  id             String   @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  user_id        String?  @db.Uuid
+  anonymous_id   String?  @db.Uuid
+  analytics      Boolean
+  policy_version String
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+  users          users?   @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([user_id, created_at(sort: Desc)])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model product_files {
+  creator_id   String       @db.Uuid
+  product_id   String       @db.Uuid
+  media_id     String       @db.Uuid
+  position     Int
+  media_assets media_assets @relation(fields: [creator_id, media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  products     products     @relation(fields: [creator_id, product_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([product_id, media_id])
+  @@index([media_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model products {
+  id             String          @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id     String          @db.Uuid
+  kind           String
+  name           String
+  slug           String
+  description    String?
+  cover_media_id String?         @db.Uuid
+  status         String          @default("draft")
+  deleted_at     DateTime?       @db.Timestamptz(6)
+  created_at     DateTime        @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime        @default(now()) @db.Timestamptz(6)
+  license_keys   license_keys[]
+  order_items    order_items[]
+  prices         prices[]
+  product_files  product_files[]
+  media_assets   media_assets?   @relation(fields: [creator_id, cover_media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  creators       creators        @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([creator_id, id])
+  @@unique([creator_id, slug])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model reactions {
+  id         String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id String    @db.Uuid
+  user_id    String    @db.Uuid
+  post_id    String?   @db.Uuid
+  comment_id String?   @db.Uuid
+  emoji      String
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+  comments   comments? @relation(fields: [comment_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  creators   creators  @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  posts      posts?    @relation(fields: [post_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users      users     @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([user_id, comment_id, emoji], map: "reactions_comment", where: raw("(comment_id IS NOT NULL)"))
+  @@unique([user_id, post_id, emoji], map: "reactions_post", where: raw("(post_id IS NOT NULL)"))
+  @@index([comment_id])
+  @@index([post_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model referral_conversions {
+  id                  String         @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  referral_link_id    String         @db.Uuid
+  referred_creator_id String         @unique @db.Uuid
+  share_bps           Int
+  starts_at           DateTime       @default(now()) @db.Timestamptz(6)
+  ends_at             DateTime       @default(dbgenerated("(now() + '1 year'::interval)")) @db.Timestamptz(6)
+  referral_links      referral_links @relation(fields: [referral_link_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  creators            creators       @relation(fields: [referred_creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([referral_link_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model referral_links {
+  id                   String                 @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id           String                 @db.Uuid
+  code                 String                 @unique @db.Citext
+  kind                 String                 @default("creator")
+  created_at           DateTime               @default(now()) @db.Timestamptz(6)
+  referral_conversions referral_conversions[]
+  creators             creators               @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([creator_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model refunds {
+  id               String   @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id       String   @db.Uuid
+  payment_id       String   @db.Uuid
+  amount_minor     BigInt
+  reason           String
+  status           String   @default("pending")
+  initiated_by     String?  @db.Uuid
+  stripe_refund_id String?  @unique
+  created_at       DateTime @default(now()) @db.Timestamptz(6)
+  payments         payments @relation(fields: [creator_id, payment_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  users            users?   @relation(fields: [initiated_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([payment_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model reports {
+  id                                    String               @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id                            String?              @db.Uuid
+  reporter_user_id                      String?              @db.Uuid
+  reporter_email                        String?              @db.Citext
+  target_type                           String
+  target_id                             String               @db.Uuid
+  category                              String
+  description                           String?
+  copyright_claim                       Json?
+  status                                String               @default("open")
+  assigned_to                           String?              @db.Uuid
+  due_at                                DateTime             @db.Timestamptz(6)
+  resolved_at                           DateTime?            @db.Timestamptz(6)
+  created_at                            DateTime             @default(now()) @db.Timestamptz(6)
+  moderation_actions                    moderation_actions[]
+  users_reports_assigned_toTousers      users?               @relation("reports_assigned_toTousers", fields: [assigned_to], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  creators                              creators?            @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users_reports_reporter_user_idTousers users?               @relation("reports_reporter_user_idTousers", fields: [reporter_user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([status, due_at])
+  @@index([target_type, target_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model sales_settings_log {
+  id          String   @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id  String   @db.Uuid
+  target_type String
+  target_id   String   @db.Uuid
+  changed_by  String   @db.Uuid
+  before      Json?
+  after       Json
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  users       users    @relation(fields: [changed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  creators    creators @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([target_type, target_id, created_at(sort: Desc)])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model sessions {
+  id              String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  user_id         String    @db.Uuid
+  token_hash      Bytes     @unique
+  mfa_verified_at DateTime? @db.Timestamptz(6)
+  ip              String?   @db.Inet
+  user_agent      String?
+  last_seen_at    DateTime  @default(now()) @db.Timestamptz(6)
+  expires_at      DateTime  @db.Timestamptz(6)
+  revoked_at      DateTime? @db.Timestamptz(6)
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+  users           users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([user_id])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model stripe_customers {
+  user_id            String           @db.Uuid
+  currency           String
+  stripe_customer_id String           @unique
+  created_at         DateTime         @default(now()) @db.Timestamptz(6)
+  payment_methods    payment_methods?
+  users              users            @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([user_id, currency])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model subscription_events {
+  id              String        @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id      String        @db.Uuid
+  subscription_id String        @db.Uuid
+  type            String
+  data            Json          @default("{}")
+  mrr_delta_minor BigInt        @default(0)
+  occurred_at     DateTime      @default(now()) @db.Timestamptz(6)
+  subscriptions   subscriptions @relation(fields: [creator_id, subscription_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([creator_id, type, occurred_at])
+  @@index([subscription_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model subscriptions {
+  id                                                       String                  @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id                                               String                  @db.Uuid
+  user_id                                                  String                  @db.Uuid
+  tier_id                                                  String                  @db.Uuid
+  price_id                                                 String                  @db.Uuid
+  currency                                                 String
+  status                                                   String
+  stripe_subscription_id                                   String                  @unique
+  checkout_token_hash                                      Bytes?                  @unique
+  payment_method_id                                        String?                 @db.Uuid
+  current_period_start                                     DateTime?               @db.Timestamptz(6)
+  current_period_end                                       DateTime?               @db.Timestamptz(6)
+  paused_at                                                DateTime?               @db.Timestamptz(6)
+  resumes_at                                               DateTime?               @db.Timestamptz(6)
+  pending_tier_id                                          String?                 @db.Uuid
+  pending_price_id                                         String?                 @db.Uuid
+  cancel_at_period_end                                     Boolean                 @default(false)
+  canceled_at                                              DateTime?               @db.Timestamptz(6)
+  ended_at                                                 DateTime?               @db.Timestamptz(6)
+  tracking_link_id                                         String?                 @db.Uuid
+  utm                                                      Json?
+  created_at                                               DateTime                @default(now()) @db.Timestamptz(6)
+  updated_at                                               DateTime                @default(now()) @db.Timestamptz(6)
+  cancellation_feedback                                    cancellation_feedback[]
+  dunning_cases                                            dunning_cases[]
+  import_members                                           import_members[]
+  offers                                                   offers[]
+  payments                                                 payments[]
+  subscription_events                                      subscription_events[]
+  prices_subscriptions_creator_id_pending_price_idToprices prices?                 @relation("subscriptions_creator_id_pending_price_idToprices", fields: [creator_id, pending_price_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  tiers_subscriptions_creator_id_pending_tier_idTotiers    tiers?                  @relation("subscriptions_creator_id_pending_tier_idTotiers", fields: [creator_id, pending_tier_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  prices_subscriptions_creator_id_price_idToprices         prices                  @relation("subscriptions_creator_id_price_idToprices", fields: [creator_id, price_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  tiers_subscriptions_creator_id_tier_idTotiers            tiers                   @relation("subscriptions_creator_id_tier_idTotiers", fields: [creator_id, tier_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  tracking_links                                           tracking_links?         @relation(fields: [creator_id, tracking_link_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  payment_methods                                          payment_methods?        @relation(fields: [payment_method_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users                                                    users                   @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([creator_id, id])
+  @@unique([creator_id, user_id], map: "subscriptions_one_live", where: raw("((ended_at IS NULL) AND (status <> 'incomplete'::text))"))
+  @@index([resumes_at], where: raw("(status = 'paused'::text)"))
+  @@index([user_id])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model support_access_sessions {
+  id                                                   String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  admin_user_id                                        String    @db.Uuid
+  subject_user_id                                      String    @db.Uuid
+  reason                                               String
+  started_at                                           DateTime  @default(now()) @db.Timestamptz(6)
+  expires_at                                           DateTime  @default(dbgenerated("(now() + '00:30:00'::interval)")) @db.Timestamptz(6)
+  ended_at                                             DateTime? @db.Timestamptz(6)
+  users_support_access_sessions_admin_user_idTousers   users     @relation("support_access_sessions_admin_user_idTousers", fields: [admin_user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users_support_access_sessions_subject_user_idTousers users     @relation("support_access_sessions_subject_user_idTousers", fields: [subject_user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([subject_user_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model system_messages {
+  id         String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  audience   String
+  severity   String
+  body_de    String
+  body_en    String
+  starts_at  DateTime  @default(now()) @db.Timestamptz(6)
+  ends_at    DateTime? @db.Timestamptz(6)
+  created_by String    @db.Uuid
+  users      users     @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model tags {
+  id         String      @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id String      @db.Uuid
+  name       String      @db.Citext
+  post_tags  post_tags[]
+  creators   creators    @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([creator_id, id])
+  @@unique([creator_id, name])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model tax_records {
+  id                        String   @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  payment_id                String   @db.Uuid
+  country                   String   @db.Char(2)
+  region                    String?
+  rate_bps                  Int
+  taxable_minor             BigInt
+  tax_minor                 BigInt
+  currency                  String
+  stripe_tax_transaction_id String?
+  created_at                DateTime @default(now()) @db.Timestamptz(6)
+  payments                  payments @relation(fields: [payment_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([payment_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model themes {
+  creator_id          String        @id @db.Uuid
+  accent_color        String        @default("#3b5bdb")
+  background_color    String?
+  text_color          String?
+  font                String        @default("system")
+  logo_media_id       String?       @db.Uuid
+  mode                String        @default("auto")
+  hide_platform_badge Boolean       @default(false)
+  updated_at          DateTime      @default(now()) @db.Timestamptz(6)
+  creators            creators      @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  media_assets        media_assets? @relation(fields: [creator_id, logo_media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([creator_id, logo_media_id], map: "themes_creator_id_logo_media_id_idx")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model tiers {
+  id                                                            String              @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id                                                    String              @db.Uuid
+  name                                                          String
+  description                                                   String?
+  benefits                                                      String[]            @default([])
+  rank                                                          Int
+  member_limit                                                  Int?
+  status                                                        String              @default("draft")
+  created_at                                                    DateTime            @default(now()) @db.Timestamptz(6)
+  updated_at                                                    DateTime            @default(now()) @db.Timestamptz(6)
+  import_tiers                                                  import_tiers[]
+  offers                                                        offers[]
+  post_access_rules                                             post_access_rules[]
+  prices                                                        prices[]
+  subscriptions_subscriptions_creator_id_pending_tier_idTotiers subscriptions[]     @relation("subscriptions_creator_id_pending_tier_idTotiers")
+  subscriptions_subscriptions_creator_id_tier_idTotiers         subscriptions[]     @relation("subscriptions_creator_id_tier_idTotiers")
+  creators                                                      creators            @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([creator_id, id])
+  @@unique([creator_id, rank])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model tracking_links {
+  id            String          @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id    String          @db.Uuid
+  code          String          @unique @db.Citext
+  label         String
+  target_path   String          @default("/")
+  utm_source    String?
+  utm_medium    String?
+  utm_campaign  String?
+  archived_at   DateTime?       @db.Timestamptz(6)
+  created_at    DateTime        @default(now()) @db.Timestamptz(6)
+  orders        orders[]
+  subscriptions subscriptions[]
+  creators      creators        @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([creator_id, id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model transfers {
+  id                 String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id         String    @db.Uuid
+  payment_id         String?   @db.Uuid
+  kind               String
+  currency           String
+  amount_minor       BigInt
+  reversed_minor     BigInt    @default(0)
+  status             String    @default("scheduled")
+  release_at         DateTime? @db.Timestamptz(6)
+  stripe_transfer_id String?   @unique
+  created_at         DateTime  @default(now()) @db.Timestamptz(6)
+  creators           creators  @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  payments           payments? @relation(fields: [payment_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([creator_id])
+  @@index([release_at], where: raw("(status = 'scheduled'::text)"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model users {
+  id                                                                     String                    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  email                                                                  String?                   @unique @db.Citext
+  email_verified_at                                                      DateTime?                 @db.Timestamptz(6)
+  is_guest                                                               Boolean                   @default(false)
+  display_name                                                           String?
+  avatar_media_id                                                        String?                   @db.Uuid
+  birth_date                                                             DateTime?                 @db.Date
+  age_confirmed_at                                                       DateTime?                 @db.Timestamptz(6)
+  locale                                                                 String                    @default("de")
+  time_zone                                                              String                    @default("Europe/Zurich")
+  country                                                                String?                   @db.Char(2)
+  status                                                                 String                    @default("active")
+  deleted_at                                                             DateTime?                 @db.Timestamptz(6)
+  created_at                                                             DateTime                  @default(now()) @db.Timestamptz(6)
+  updated_at                                                             DateTime                  @default(now()) @db.Timestamptz(6)
+  comments                                                               comments[]
+  content_progress                                                       content_progress[]
+  content_scans                                                          content_scans[]
+  conversations                                                          conversations[]
+  creators_creators_owner_user_idTousers                                 creators?                 @relation("creators_owner_user_idTousers")
+  creators_creators_reviewed_byTousers                                   creators[]                @relation("creators_reviewed_byTousers")
+  deletion_requests                                                      deletion_requests?
+  email_messages                                                         email_messages[]
+  entitlements                                                           entitlements[]
+  export_jobs                                                            export_jobs[]
+  feature_flags                                                          feature_flags[]
+  fee_rules                                                              fee_rules[]
+  follows                                                                follows[]
+  idempotency_keys                                                       idempotency_keys[]
+  media_assets_media_assets_uploaded_byTousers                           media_assets[]            @relation("media_assets_uploaded_byTousers")
+  member_notes_member_notes_author_user_idTousers                        member_notes[]            @relation("member_notes_author_user_idTousers")
+  member_notes_member_notes_user_idTousers                               member_notes[]            @relation("member_notes_user_idTousers")
+  messages                                                               messages[]
+  mfa_factors                                                            mfa_factors[]
+  moderation_actions                                                     moderation_actions[]
+  notification_prefs                                                     notification_prefs[]
+  oauth_accounts                                                         oauth_accounts[]
+  offers                                                                 offers[]
+  orders                                                                 orders[]
+  passkeys                                                               passkeys[]
+  payment_methods                                                        payment_methods?
+  payments                                                               payments[]
+  platform_roles_platform_roles_granted_byTousers                        platform_roles[]          @relation("platform_roles_granted_byTousers")
+  platform_roles_platform_roles_user_idTousers                           platform_roles[]          @relation("platform_roles_user_idTousers")
+  poll_votes                                                             poll_votes[]
+  prices                                                                 prices[]
+  privacy_consents                                                       privacy_consents[]
+  reactions                                                              reactions[]
+  refunds                                                                refunds[]
+  reports_reports_assigned_toTousers                                     reports[]                 @relation("reports_assigned_toTousers")
+  reports_reports_reporter_user_idTousers                                reports[]                 @relation("reports_reporter_user_idTousers")
+  sales_settings_log                                                     sales_settings_log[]
+  sessions                                                               sessions[]
+  stripe_customers                                                       stripe_customers[]
+  subscriptions                                                          subscriptions[]
+  support_access_sessions_support_access_sessions_admin_user_idTousers   support_access_sessions[] @relation("support_access_sessions_admin_user_idTousers")
+  support_access_sessions_support_access_sessions_subject_user_idTousers support_access_sessions[] @relation("support_access_sessions_subject_user_idTousers")
+  system_messages                                                        system_messages[]
+  media_assets_users_avatar_media_idTomedia_assets                       media_assets?             @relation("users_avatar_media_idTomedia_assets", fields: [avatar_media_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model video_usage_monthly {
+  creator_id       String    @db.Uuid
+  month            DateTime  @db.Date
+  free_seconds     BigInt    @default(0)
+  paid_seconds     BigInt    @default(0)
+  warned_at        DateTime? @db.Timestamptz(6)
+  limit_reached_at DateTime? @db.Timestamptz(6)
+  updated_at       DateTime  @default(now()) @db.Timestamptz(6)
+  creators         creators  @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([creator_id, month])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model webhook_events {
+  id           String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  provider     String
+  event_id     String
+  type         String
+  payload      Json
+  status       String    @default("received")
+  attempts     Int       @default(0) @db.SmallInt
+  last_error   String?
+  received_at  DateTime  @default(now()) @db.Timestamptz(6)
+  processed_at DateTime? @db.Timestamptz(6)
+
+  @@unique([provider, event_id])
+  @@index([status, received_at], where: raw("(status <> 'processed'::text)"))
+}
