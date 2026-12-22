@@ -7,6 +7,7 @@ import type { Locale, Messages } from '@/messages';
 import { initials } from './creator-page';
 import { Icon } from './icons';
 import { Benefits, eventDate, TipAmounts } from './page-parts';
+import { sectionId, SectionTabs } from './section-tabs';
 
 /** Wohin die Links der Seite führen; in der Ansicht als Fan bleiben sie dort. */
 export interface SiteLinks {
@@ -182,7 +183,7 @@ export function Site({ page, posts, ...shared }: Shared & { page: PublicPage; po
     return content ? [{ ...section, body: content }] : [];
   });
   return (
-    <div className="cpage" style={brandColors(page.theme.accent_color)}>
+    <div className={`cpage ${page.theme.layout}`} style={brandColors(page.theme.accent_color)}>
       <div className="cp">
         <div className={creator.cover ? 'cp-hero' : 'cp-hero plain'}>
           {creator.cover && <img src={imagePath(creator.cover)} alt="" />}
@@ -197,9 +198,17 @@ export function Site({ page, posts, ...shared }: Shared & { page: PublicPage; po
             </div>
           </div>
         </div>
+        {page.theme.layout === 'banner' && sections.length > 0 && (
+          <SectionTabs
+            items={sections.map(({ kind, content }) => ({
+              kind,
+              title: content.title || t.area.sections[kind],
+            }))}
+          />
+        )}
         <div className="cp-main">
           {sections.map(({ kind, content, body }) => (
-            <section key={kind}>
+            <section key={kind} id={sectionId(kind)}>
               <h2>{content.title || t.area.sections[kind]}</h2>
               {body}
             </section>
@@ -228,7 +237,7 @@ export function SitePost({ page, post, ...shared }: Shared & { page: PageHead; p
     tier: t.site.lockedTier,
   };
   return (
-    <div className="cpage" style={brandColors(page.theme.accent_color)}>
+    <div className={`cpage ${page.theme.layout}`} style={brandColors(page.theme.accent_color)}>
       <article className="article">
         <a className="btn quiet back" href={links.home}>
           <Icon name="back" size={16} />

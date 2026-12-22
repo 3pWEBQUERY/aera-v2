@@ -53,6 +53,7 @@ export async function userView(db: Db, auth: Auth) {
     avatar: null,
     birth_date: user.birth_date?.toISOString().slice(0, 10) ?? null,
     locale: user.locale,
+    color_mode: user.color_mode,
     time_zone: user.time_zone,
     country: user.country,
     creator_id: auth.creatorId,

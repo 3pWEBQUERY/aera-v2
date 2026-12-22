@@ -9333,6 +9333,13 @@ components:
           enum:
           - de
           - en
+        color_mode:
+          type: string
+          description: Farben der Oberfläche; auto folgt dem Gerät.
+          enum:
+          - light
+          - dark
+          - auto
         time_zone:
           type: string
         country:
@@ -9375,6 +9382,7 @@ components:
       - avatar
       - birth_date
       - locale
+      - color_mode
       - time_zone
       - country
       - creator_id
@@ -9402,6 +9410,12 @@ components:
           enum:
           - de
           - en
+        color_mode:
+          type: string
+          enum:
+          - light
+          - dark
+          - auto
         time_zone:
           type: string
         country:
@@ -10115,6 +10129,12 @@ components:
           - light
           - dark
           - auto
+        layout:
+          type: string
+          description: 'split: Bild neben dem Inhalt. banner: breites Titelbild, darunter Reiter.'
+          enum:
+          - split
+          - banner
         hide_platform_badge:
           type: boolean
       additionalProperties: false
@@ -10125,6 +10145,7 @@ components:
       - font
       - logo
       - mode
+      - layout
       - hide_platform_badge
     ThemeUpdate:
       type: object
@@ -10152,6 +10173,11 @@ components:
           - light
           - dark
           - auto
+        layout:
+          type: string
+          enum:
+          - split
+          - banner
         hide_platform_badge:
           type: boolean
       additionalProperties: false

@@ -218,7 +218,12 @@ describe('Seite bearbeiten', () => {
     ).toMatchObject({
       accent_color: '#aa0033',
     });
-    expect(await c.get('/creators/me/theme')).toMatchObject({ accent_color: '#aa0033' });
+    expect(await c.get('/creators/me/theme')).toMatchObject({ accent_color: '#aa0033', layout: 'split' });
+    expect((await c.send('PATCH', '/v1/creators/me/theme', { layout: 'banner' })).json()).toMatchObject({
+      accent_color: '#aa0033',
+      layout: 'banner',
+    });
+    expect((await c.send('PATCH', '/v1/creators/me/theme', { layout: 'x' })).statusCode).toBe(422);
 
     const page = await c.get('/pages/home');
     const [header, about, offers, posts] = page.sections;

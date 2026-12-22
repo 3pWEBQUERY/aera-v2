@@ -41,6 +41,12 @@ export const KeyIcon = () => (
 );
 
 const icons = {
+  contrast: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" />
+    </>
+  ),
   streamer: (
     <>
       <rect x="2.5" y="6.5" width="19" height="12" rx="5" />

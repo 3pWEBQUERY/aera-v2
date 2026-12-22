@@ -10,6 +10,7 @@ import { initials } from '../creator-page';
 import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
+import { sectionId, SectionTabs } from '../section-tabs';
 import { useAction } from '../use-action';
 import { useAutosave } from '../use-autosave';
 import { useUpload } from '../use-upload';
@@ -105,7 +106,7 @@ export function PageEditor() {
       <Head view="page">
         <Status saving={saving} />
       </Head>
-      <main id="inhalt" className="cpage editing" style={brandColors(data.color)}>
+      <main id="inhalt" className={`cpage editing ${data.layout}`} style={brandColors(data.color)}>
         <h1 className="vh">{t.title}</h1>
         <div className="cp">
           <Hero>
@@ -130,6 +131,13 @@ export function PageEditor() {
               onDone={settle}
             />
           </Hero>
+          {data.layout === 'banner' && sections.length > 1 && (
+            <SectionTabs
+              items={sections
+                .filter((section) => section.kind !== 'header')
+                .map((section) => ({ kind: section.kind, title: titleOf(section) }))}
+            />
+          )}
           <div className="cp-main">
             <Progress lead={t.checklist.lead} />
             {sections.map((section, i) => {
@@ -138,6 +146,7 @@ export function PageEditor() {
               return (
                 <section
                   key={section.kind}
+                  id={sectionId(section.kind)}
                   data-section={section.kind}
                   className={over === i && dragged !== i ? 'over' : ''}
                   onDragOver={(event) => {

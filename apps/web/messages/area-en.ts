@@ -3,6 +3,8 @@ import type { areaDe } from './area-de';
 export const areaEn: typeof areaDe = {
   area: {
     title: 'My space',
+    tabs: 'Sections',
+    tabStart: 'Home',
     views: 'View',
     page: 'Page',
     studio: 'Studio',

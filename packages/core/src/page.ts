@@ -6,6 +6,10 @@ import { z } from 'zod';
 export const HOME_SECTIONS = ['header', 'about', 'offers', 'posts', 'events', 'faq'] as const;
 export type SectionKind = (typeof HOME_SECTIONS)[number];
 
+/** Ansichten der Creator-Seite: Bild neben dem Inhalt, oder breites Titelbild mit Reitern darunter. */
+export const PAGE_LAYOUTS = ['split', 'banner'] as const;
+export type PageLayout = (typeof PAGE_LAYOUTS)[number];
+
 export const BIO_MAX = 160;
 export const SECTION_TITLE_MAX = 60;
 export const ABOUT_MAX = 4000;

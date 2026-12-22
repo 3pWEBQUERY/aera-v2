@@ -67,6 +67,7 @@ export const themeView = (theme: themes) => ({
   font: theme.font,
   logo: null,
   mode: theme.mode,
+  layout: theme.layout,
   hide_platform_badge: theme.hide_platform_badge,
 });
 

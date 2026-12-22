@@ -1,4 +1,5 @@
 import 'server-only';
+import type { PageLayout } from '@aera/core/page';
 import { redirect } from 'next/navigation';
 import { requireUser, serverApi } from './server';
 import type {
@@ -13,6 +14,7 @@ import type {
   PublishState,
   SitePage,
   StudioHome,
+  Theme,
   Tier,
   User,
 } from './types';
@@ -22,6 +24,7 @@ export interface AreaData {
   user: User;
   creator: Creator;
   color: string;
+  layout: PageLayout;
   guardian: GuardianStatus;
   state: PublishState;
   features: FeatureState[];
@@ -47,7 +50,7 @@ export async function loadArea(path: string): Promise<AreaData> {
   const payout = await load<PayoutAccount>('/payout-account');
   const [creator, theme, state, features, page, tiers, products, posts, home] = await Promise.all([
     load<Creator>('/creators/me'),
-    load<{ accent_color: string }>('/creators/me/theme'),
+    load<Theme>('/creators/me/theme'),
     load<PublishState>('/creators/me/publish-state'),
     load<Page<FeatureState>>('/creators/me/features'),
     load<SitePage>('/pages/home'),
@@ -60,6 +63,7 @@ export async function loadArea(path: string): Promise<AreaData> {
     user,
     creator,
     color: theme.accent_color,
+    layout: theme.layout,
     guardian: onboarding.guardian_consent_status,
     state,
     features: features.items,

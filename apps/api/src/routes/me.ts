@@ -21,6 +21,7 @@ const updateBody = z.strictObject({
   avatar_media_id: z.uuid().nullable().optional(),
   birth_date: z.iso.date().optional(),
   locale: z.enum(['de', 'en']).optional(),
+  color_mode: z.enum(['light', 'dark', 'auto']).optional(),
   time_zone: z.string().max(64).refine(isTimeZone, 'Unbekannte Zeitzone').optional(),
   country: z
     .string()
