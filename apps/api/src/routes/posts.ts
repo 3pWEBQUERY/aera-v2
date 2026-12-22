@@ -8,6 +8,7 @@ import {
   TAG_MAX,
   TAGS_MAX,
 } from '@aera/core/page';
+import { richContent } from '@aera/core/rich-text';
 import { MEDIA_TITLE_MAX, POLL_OPTION_MAX, POLL_OPTIONS_MAX, POLL_QUESTION_MAX } from '@aera/core/uploads';
 import { Prisma, type creators, type DbLike } from '@aera/db';
 import { z } from 'zod';
@@ -48,7 +49,22 @@ const fields = {
       z.discriminatedUnion('kind', [
         z.strictObject({
           kind: z.literal('paragraph'),
-          content: z.strictObject({ text: z.string().trim().min(1).max(POST_TEXT_MAX) }),
+          content: richContent.paragraph,
+          is_locked: z.boolean().optional(),
+        }),
+        z.strictObject({
+          kind: z.literal('heading'),
+          content: richContent.heading,
+          is_locked: z.boolean().optional(),
+        }),
+        z.strictObject({
+          kind: z.literal('list'),
+          content: richContent.list,
+          is_locked: z.boolean().optional(),
+        }),
+        z.strictObject({
+          kind: z.literal('quote'),
+          content: richContent.quote,
           is_locked: z.boolean().optional(),
         }),
         z.strictObject({
@@ -95,6 +111,7 @@ const fields = {
   collection_ids: z.array(z.uuid()).max(100),
   lock_message: z.string().trim().max(LOCK_MESSAGE_MAX).nullable(),
   send_as_email: z.boolean(),
+  comments_enabled: z.boolean(),
 };
 const createBody = z.strictObject(fields).partial().required({ type: true, title: true });
 const updateBody = z.strictObject(fields).partial();

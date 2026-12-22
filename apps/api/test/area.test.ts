@@ -223,6 +223,24 @@ describe('Checkliste und Veröffentlichen', () => {
     expect(await wants()).toBe(false);
   });
 
+  it('speichert formatierten Text und findet ihn weiter in der Suche', async () => {
+    const c = await online();
+    const bold = { type: 'bold', from: 2, to: 7 };
+    const send = (content: object, kind = 'paragraph') =>
+      c.send('POST', '/v1/posts', { type: 'text', title: 'Brief', blocks: [{ kind, content }] });
+    const saved = await send({ text: '  Hallo Bern', styles: [bold] });
+    expect(saved.json().blocks).toMatchObject([
+      { content: { text: 'Hallo Bern', styles: [{ type: 'bold', from: 0, to: 5 }] } },
+    ]);
+    await c.send('POST', `/v1/posts/${saved.json().id}/publish`, {});
+    const found = await h.browser().request('GET', `/v1/creators/${c.handle}/posts?query=bern`);
+    expect(found.json().items).toHaveLength(1);
+    expect((await send({ text: 'Lied\nZugabe', ordered: false }, 'list')).statusCode).toBe(201);
+    const link = { type: 'link', from: 0, to: 2, href: 'javascript:alert(1)' };
+    expect(code(await send({ text: 'Hallo', styles: [link] }))).toEqual([422, 'invalid_input']);
+    expect(code(await send({ text: 'Hallo', html: '<b>' }))).toEqual([422, 'invalid_input']);
+  });
+
   it('nimmt den Versand per E-Mail nur an, bis der Beitrag erscheint', async () => {
     const c = await online();
     const draft = (

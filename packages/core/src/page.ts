@@ -40,15 +40,6 @@ export const sectionContent = {
   faq: z.strictObject({ title, items: z.array(question).max(FAQ_MAX).default([]) }),
 } satisfies Record<SectionKind, z.ZodType>;
 
-/** Text eines Beitrags in Absätze teilen und wieder zusammensetzen. */
-export const toParagraphs = (text: string) =>
-  text
-    .replace(/\r\n/g, '\n')
-    .split(/\n{2,}/)
-    .map((paragraph) => paragraph.trim())
-    .filter(Boolean);
-export const fromParagraphs = (paragraphs: string[]) => paragraphs.join('\n\n');
-
 /** Marken im Text eines Beitrags (V-3): dazwischen ist er gesperrt, ohne Endmarke bis zum Schluss. */
 export type PaywallMark = 'paywall_start' | 'paywall_end';
 export const isMark = (block: { kind: string }) =>

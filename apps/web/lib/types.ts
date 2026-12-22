@@ -1,3 +1,4 @@
+import type { TextBlock } from '@aera/core/rich-text';
 import type { Feature } from '@aera/core/onboarding';
 import type { PageEvent, PageLayout, Question, SectionKind } from '@aera/core/page';
 
@@ -181,7 +182,7 @@ export interface Poll {
 }
 export interface PostBlock {
   kind: string;
-  content: { text?: string };
+  content: Partial<TextBlock['content']>;
 }
 export interface PostDraft {
   id: string;

@@ -188,6 +188,10 @@ button.face {
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
+a.address:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
 .address {
   min-width: 0;
   overflow: hidden;
@@ -702,7 +706,7 @@ html:has(dialog[open]) {
   background: var(--canvas);
 }
 .write-title input,
-.write-text textarea {
+.rich .tiptap {
   padding-inline: 0;
   border: 0;
   border-radius: 0;
@@ -723,24 +727,177 @@ html:has(dialog[open]) {
 .write-text:focus-within {
   border-top-color: var(--accent);
 }
-.write-text textarea {
-  padding-top: 18px;
-  line-height: 1.7;
-  resize: none;
-}
 .write-text .err {
   padding-top: 12px;
 }
 .write-text .err:empty {
   display: none;
 }
-.write-text textarea {
-  width: 100%;
-  min-height: 88px;
-  field-sizing: content;
+.rich {
+  position: relative;
 }
-.write-text .part:only-of-type textarea {
+.rich .tiptap {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  min-height: 88px;
+  padding-block: 18px;
+  font-size: 16px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+.write-text:not(:has(.mark)) .tiptap {
   min-height: 240px;
+}
+.rich[data-hint]::before {
+  content: attr(data-hint);
+  position: absolute;
+  top: 18px;
+  line-height: 1.7;
+  color: var(--faint);
+  pointer-events: none;
+}
+/* Formatierter Text sieht im Editor und auf der Seite gleich aus. */
+.rich :is(h2, h3),
+:is(h2, h3).cp-text {
+  color: var(--text);
+  font-size: 22px;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+.rich h3,
+h3.cp-text {
+  font-size: 18px;
+}
+.rich :is(ul, ol),
+:is(ul, ol).cp-text {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 24px;
+  list-style: disc;
+}
+.rich ol,
+ol.cp-text {
+  list-style: decimal;
+}
+.rich blockquote,
+blockquote.cp-text {
+  margin: 0;
+  padding-left: 16px;
+  border-left: 3px solid var(--control);
+}
+.rich a,
+.cp-text a {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.format {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  padding-block: 6px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.format [role='toolbar'] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin-left: -10px;
+}
+.format i {
+  width: 1px;
+  height: 20px;
+  margin-inline: 6px;
+  background: var(--line);
+}
+.format .icon-btn[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.format .icon-btn[aria-disabled='true'] {
+  opacity: 0.35;
+  cursor: default;
+}
+.format-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-block: 8px 4px;
+}
+.format-link input {
+  flex: 1 1 200px;
+}
+.format-link .err {
+  flex-basis: 100%;
+}
+.poll-tools {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.poll-tools .btn {
+  flex: none;
+}
+.poll-tools .check {
+  align-items: center;
+  margin-left: auto;
+}
+/* Gewählte Schlagworte stehen im Feld, das nächste wird dahinter getippt. */
+.tag-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 5px 6px;
+  border: 1px solid var(--control);
+  border-radius: var(--r);
+  background: var(--surface);
+  cursor: text;
+}
+.tag-box:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.tag-box ul {
+  display: contents;
+  list-style: none;
+}
+.tag-box li {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  padding-left: 11px;
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  overflow-wrap: anywhere;
+}
+.tag-box li button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 32px;
+  border: 0;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+.tag-box input {
+  flex: 1 1 110px;
+  width: auto;
+  min-height: 32px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  box-shadow: none;
 }
 .part.shut {
   margin-inline: -16px;

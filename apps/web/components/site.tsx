@@ -6,6 +6,7 @@ import { formatPrice } from '@/lib/money';
 import type { Collection, PostDraft, PostView, PublicPage } from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
 import { initials } from './creator-page';
+import { RichText } from './rich-text';
 import { Icon, type IconName } from './icons';
 import { AudioPlayer } from './audio-player';
 import { FileDownload, PollBox } from './post-media';
@@ -385,11 +386,7 @@ export function SitePost({
         {of('audio').map((media) => (
           <AudioPlayer key={media.id} media={media} artist={page.creator.name} />
         ))}
-        {post.blocks.map((block, i) => (
-          <p key={i} className="cp-text">
-            {block.content.text}
-          </p>
-        ))}
+        <RichText blocks={post.blocks} />
         {post.link_url && (
           <a className="attached link" href={post.link_url} rel="noopener nofollow">
             <Icon name="link" />
