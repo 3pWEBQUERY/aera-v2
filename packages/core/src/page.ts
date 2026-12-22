@@ -19,7 +19,11 @@ export const BENEFITS_MAX = 12;
 export const BENEFIT_MAX = 80;
 export const POST_TITLE_MAX = 120;
 export const POST_TEXT_MAX = 50_000;
-export const PRODUCT_TEXT_MAX = 300;
+export const PRODUCT_TEXT_MAX = 2000;
+export const PRODUCT_FILES_MAX = 20;
+export const LICENSE_KEY_MAX = 200;
+/** So viele Lizenzschlüssel nimmt die API auf einmal an. */
+export const LICENSE_KEYS_BATCH = 1000;
 
 /** Fehlt der Titel, zeigt die Seite den üblichen in der Sprache der Besucher. */
 const title = z.string().trim().max(SECTION_TITLE_MAX).optional();
