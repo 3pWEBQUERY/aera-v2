@@ -85,7 +85,7 @@ export async function memberRoutes(app: App) {
         db.payments.findMany({
           where: { creator_id, user_id },
           include: paymentInclude,
-          orderBy: { id: 'desc' },
+          orderBy: [{ paid_at: { sort: 'desc', nulls: 'first' } }, { id: 'desc' }],
           take: RECENT,
         }),
         db.subscription_events.findMany({
@@ -143,7 +143,9 @@ export async function memberRoutes(app: App) {
     async (request, reply) => {
       await editing(request, async (tx, creator) => {
         const { userId: user_id, noteId: id } = request.params;
-        const { count } = await tx.member_notes.deleteMany({ where: { id, user_id, creator_id: creator.id } });
+        const { count } = await tx.member_notes.deleteMany({
+          where: { id, user_id, creator_id: creator.id },
+        });
         if (!count) throw notFound();
       });
       return reply.code(204).send();
@@ -177,7 +179,8 @@ export async function memberRoutes(app: App) {
           post: () => tx.posts.count({ where: { ...where, deleted_at: null } }),
           product: () => tx.products.count({ where: { ...where, deleted_at: null } }),
         }[resource_type]();
-        if (!found) throw invalidField('resource_id', 'not_found', 'Das gibt es nicht oder ist nicht öffentlich');
+        if (!found)
+          throw invalidField('resource_id', 'not_found', 'Das gibt es nicht oder ist nicht öffentlich');
         const known = await tx.entitlements.count({
           where: {
             creator_id,

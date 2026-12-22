@@ -9,6 +9,7 @@ export const studioDe = {
     calendar: 'Kalender',
     collections: 'Sammlungen',
     offers: 'Angebote',
+    people: 'Mitglieder',
     settings: 'Einstellungen',
     pageStatus: { draft: 'Entwurf', published: 'Öffentlich', suspended: 'Gesperrt' },
     openPage: 'Seite ansehen',

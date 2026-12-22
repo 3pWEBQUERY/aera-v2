@@ -1,6 +1,7 @@
 import type { Messages } from '.';
 import { areaEn } from './area-en';
 import { homeEn } from './home-en';
+import { membersEn } from './members-en';
 import { onboardingEn } from './onboarding-en';
 import { studioEn } from './studio-en';
 
@@ -9,6 +10,7 @@ export const en: Messages = {
   ...areaEn,
   ...homeEn,
   ...studioEn,
+  ...membersEn,
   signIn: {
     title: 'Good to see you',
     lead: 'Sign in or create an account. You don’t need a password.',
@@ -154,6 +156,8 @@ export const en: Messages = {
     already_sold: 'Someone bought this post, so it can’t be deleted.',
     poll_has_votes: 'Someone has already voted in this poll. Reload the page.',
     poll_closed: 'This poll has ended.',
+    segment_name_taken: 'There is already a segment with this name.',
+    access_exists: 'You have already given this access.',
     template_name_taken: 'There’s already a template with this name.',
     handle_taken: 'This address is already taken.',
     upload_failed: 'The file didn’t arrive. Try again.',

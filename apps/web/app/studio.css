@@ -275,7 +275,10 @@ label.post-open {
 button.post-open {
   cursor: pointer;
 }
-button.post-open:hover strong {
+a.post-open {
+  text-decoration: none;
+}
+:is(a, button).post-open:hover strong {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -305,6 +308,110 @@ strong > .icon {
 .pager {
   display: flex;
   gap: 8px;
+}
+
+/* Mitglieder */
+.trail {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  margin-bottom: -16px;
+  color: var(--secondary);
+  text-decoration: none;
+}
+.trail:hover {
+  color: var(--text);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.chips a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--control);
+  border-radius: 18px;
+  background: var(--surface);
+  font-size: 14px;
+  text-decoration: none;
+}
+.chips a:hover {
+  background: var(--hover);
+}
+.chips a[aria-current] {
+  border-color: var(--solid);
+  background: var(--solid);
+  color: var(--on-solid);
+}
+.chips a[aria-current] small {
+  color: inherit;
+}
+.picks {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.picks select {
+  width: auto;
+  max-width: 100%;
+  min-height: 40px;
+}
+.member {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+.member > .stack {
+  gap: 20px;
+}
+.pairs {
+  margin: 0;
+  padding: 6px var(--in);
+}
+.pairs > div {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 16px;
+  padding: 12px 0;
+}
+.pairs > div + div {
+  border-top: 1px solid var(--rule);
+}
+.pairs dt {
+  color: var(--secondary);
+}
+.pairs dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+:is(.pairs dd, .rows .between) small {
+  display: block;
+}
+.rows .sum {
+  flex: none;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.memo {
+  align-items: start;
+}
+.memo > :first-child {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.memo > :last-child {
+  display: flex;
+  flex: none;
 }
 
 /* Kalender */
@@ -460,6 +567,11 @@ strong > .icon {
     gap: 16px;
   }
 }
+@media (max-width: 1180px) {
+  .member {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 @media (max-width: 1020px) {
   .side {
     position: sticky;
@@ -542,6 +654,20 @@ strong > .icon {
   }
   .search {
     width: 100%;
+  }
+  .picks > * {
+    flex: 1 1 100%;
+  }
+  .member .rows > .between {
+    flex-direction: row;
+    align-items: center;
+  }
+  .member .rows > .memo {
+    align-items: start;
+  }
+  .pairs > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
   }
   .post-info small {
     white-space: normal;

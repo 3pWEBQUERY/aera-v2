@@ -3,7 +3,8 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test as base, type Locator, type Page } from '@playwright/test';
-import { MAIL_DIR } from '../playwright.config';
+import { Client } from 'pg';
+import { DATABASE_URL, MAIL_DIR } from '../playwright.config';
 
 /** Jeder Test hat eine eigene IP-Adresse, damit sich die Anfragegrenzen nicht gegenseitig stören. */
 export const test = base.extend({
@@ -231,3 +232,47 @@ export const addPasskey = (page: Page) =>
       timeout: 2000,
     }),
   );
+
+/**
+ * Zahlendes Mitglied der Stufe «Backstage», direkt in der Datenbank: Ein echter Kauf bräuchte Stripe.
+ * Ergibt die E-Mail-Adresse.
+ */
+export async function payingFan(
+  handle: string,
+  name: string,
+  { months, status = 'active' }: { months: number; status?: string },
+) {
+  const email = newEmail();
+  const db = new Client({ connectionString: DATABASE_URL });
+  await db.connect();
+  try {
+    await db.query(
+      `with fan as (insert into users (email, display_name) values ($2, $3) returning id),
+        offer as (
+          select t.creator_id, t.id as tier_id, p.id as price_id, p.amount_minor
+          from tiers t join creators c on c.id = t.creator_id
+          join prices p on p.tier_id = t.id and p.billing_interval = 'month' and p.currency = 'CHF' and p.valid_until is null
+          where c.handle = $1 limit 1),
+        sub as (
+          insert into subscriptions (creator_id, user_id, tier_id, price_id, currency, status, stripe_subscription_id, created_at)
+          select creator_id, fan.id, tier_id, price_id, 'CHF', $5, 'sub_' || gen_random_uuid(),
+            now() - make_interval(months => $4::int, hours => 1)
+          from offer, fan returning *),
+        follow as (
+          insert into follows (creator_id, user_id, source, created_at)
+          select creator_id, user_id, 'checkout', created_at from sub),
+        event as (
+          insert into subscription_events (creator_id, subscription_id, type, mrr_delta_minor, occurred_at)
+          select sub.creator_id, sub.id, 'started', offer.amount_minor, sub.created_at from sub, offer)
+      insert into payments (creator_id, user_id, subscription_id, status, method, currency, gross_minor,
+        processing_fee_minor, platform_fee_bps, platform_fee_minor, creator_net_minor, paid_at)
+      select sub.creator_id, sub.user_id, sub.id, 'succeeded', 'card', 'CHF', offer.amount_minor,
+        53, 500, 40, offer.amount_minor - 93, sub.created_at + make_interval(months => n)
+      from sub, offer, generate_series(0, $4::int) n`,
+      [handle, email, name, months, status],
+    );
+  } finally {
+    await db.end();
+  }
+  return email;
+}

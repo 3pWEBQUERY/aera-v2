@@ -10,6 +10,7 @@ export const studioEn: typeof studioDe = {
     calendar: 'Calendar',
     collections: 'Collections',
     offers: 'Offers',
+    people: 'Members',
     settings: 'Settings',
     pageStatus: { draft: 'Draft', published: 'Public', suspended: 'Suspended' },
     openPage: 'View page',

@@ -1,3 +1,4 @@
+import type { MemberFilter, MemberStatus } from '@aera/core/members';
 import type { TextBlock } from '@aera/core/rich-text';
 import type { Feature } from '@aera/core/onboarding';
 import type { PageEvent, PageLayout, Question, SectionKind } from '@aera/core/page';
@@ -281,4 +282,60 @@ export interface PublicPage {
   products: Product[];
   tips_enabled: boolean;
   show_platform_badge: boolean;
+}
+
+export interface Member {
+  user_id: string;
+  name: string | null;
+  /** Fehlt bei Followern, die E-Mails nicht zugestimmt haben. */
+  email: string | null;
+  tier_id: string | null;
+  status: MemberStatus;
+  member_since: string;
+  months: number;
+  total_spent: Money[];
+  note_count: number;
+}
+export interface MemberNote {
+  id: string;
+  body: string;
+  created_at: string;
+}
+export interface MemberAccess {
+  id: string;
+  resource_type: 'tier' | 'post' | 'product';
+  resource_id: string;
+  title: string;
+  source_type: 'subscription' | 'order' | 'gift' | 'loyalty' | 'manual';
+  ends_at: string | null;
+}
+export interface StudioPayment {
+  id: string;
+  paid_at: string | null;
+  kind: 'subscription' | 'post' | 'product' | 'tip' | 'paid_message' | 'message_unlock';
+  label: string;
+  fan_name: string | null;
+  currency: string;
+  gross_minor: number;
+  tax_minor: number;
+  processing_fee_minor: number | null;
+  platform_fee_minor: number | null;
+  platform_fee_bps: number | null;
+  creator_net_minor: number | null;
+  status: 'processing' | 'succeeded' | 'failed' | 'partially_refunded' | 'refunded' | 'disputed';
+  transfer_status: string | null;
+  transfer_release_at: string | null;
+}
+export interface MemberDetail {
+  member: Member;
+  notes: MemberNote[];
+  payments: StudioPayment[];
+  events: { type: string; occurred_at: string }[];
+  access: MemberAccess[];
+}
+export interface Segment {
+  id: string;
+  name: string;
+  filter: MemberFilter;
+  member_count: number;
 }

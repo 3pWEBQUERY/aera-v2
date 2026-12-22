@@ -6,9 +6,10 @@ import { defineConfig, devices } from '@playwright/test';
 const WEB = 3100;
 const API = 4100;
 export const MAIL_DIR = join(tmpdir(), 'aera-e2e-mail');
+export const DATABASE_URL = process.env.DATABASE_URL ?? 'postgresql://aera:aera@localhost:5432/aera';
 const env = {
   NODE_ENV: 'production',
-  DATABASE_URL: process.env.DATABASE_URL ?? 'postgresql://aera:aera@localhost:5432/aera',
+  DATABASE_URL,
   REDIS_URL: process.env.REDIS_URL ?? 'redis://localhost:6379',
   WEB_ORIGIN: `http://localhost:${WEB}`,
   API_INTERNAL_URL: `http://localhost:${API}`,

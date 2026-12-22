@@ -1,5 +1,6 @@
 import { areaDe } from './area-de';
 import { homeDe } from './home-de';
+import { membersDe } from './members-de';
 import { onboardingDe } from './onboarding-de';
 import { studioDe } from './studio-de';
 
@@ -8,6 +9,7 @@ export const de = {
   ...areaDe,
   ...homeDe,
   ...studioDe,
+  ...membersDe,
   signIn: {
     title: 'Schön, dass du da bist',
     lead: 'Melde dich an oder erstelle ein Konto. Ein Passwort brauchst du nicht.',
@@ -156,6 +158,8 @@ export const de = {
     already_sold: 'Diesen Beitrag hat jemand gekauft. Er lässt sich nicht löschen.',
     poll_has_votes: 'In dieser Umfrage wurde schon abgestimmt. Lade die Seite neu.',
     poll_closed: 'Diese Umfrage ist beendet.',
+    segment_name_taken: 'Ein Segment mit diesem Namen gibt es schon.',
+    access_exists: 'Diesen Zugang hast du schon gegeben.',
     template_name_taken: 'Eine Vorlage mit diesem Namen gibt es schon.',
     handle_taken: 'Diese Adresse ist schon vergeben.',
     upload_failed: 'Die Datei ist nicht angekommen. Versuche es nochmals.',

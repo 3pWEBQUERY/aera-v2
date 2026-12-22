@@ -9,7 +9,7 @@ import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
 import { Icon, type IconName } from '../icons';
 
-export type StudioView = 'start' | 'posts' | 'calendar' | 'collections' | 'offers' | 'settings';
+export type StudioView = 'start' | 'posts' | 'calendar' | 'collections' | 'offers' | 'people' | 'settings';
 interface Item {
   key: StudioView;
   href: string;
@@ -21,6 +21,7 @@ const ITEMS: Record<StudioView, Item> = {
   calendar: { key: 'calendar', href: '/studio/kalender', icon: 'calendar' },
   collections: { key: 'collections', href: '/studio/sammlungen', icon: 'collections' },
   offers: { key: 'offers', href: '/studio/angebote', icon: 'shop' },
+  people: { key: 'people', href: '/studio/mitglieder', icon: 'community' },
   settings: { key: 'settings', href: '/studio/einstellungen', icon: 'settings' },
 };
 
@@ -33,6 +34,7 @@ function menu({ features }: AreaData): { group?: 'contents'; items: Item[] }[] {
       ? [{ group: 'contents' as const, items: [ITEMS.posts, ITEMS.calendar, ITEMS.collections] }]
       : []),
     ...(on('memberships', 'shop', 'tips') ? [{ items: [ITEMS.offers] }] : []),
+    { items: [ITEMS.people] },
     { items: [ITEMS.settings] },
   ];
 }
@@ -42,10 +44,16 @@ const DOCK = 4;
 /** Rahmen des Studios: Seitenleiste, auf dem Handy eine untere Leiste. */
 export function Shell({
   view,
+  title,
+  back,
   actions,
   children,
 }: {
   view: StudioView;
+  /** Überschrift einer Unterseite; sonst steht dort der Name des Bereichs. */
+  title?: string;
+  /** Weg von einer Unterseite zurück. */
+  back?: { href: string; label: string };
   actions?: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -56,7 +64,7 @@ export function Shell({
   const groups = menu(data);
   const every = groups.flatMap((g) => g.items);
   /** Selten gebraucht, darum auf dem Handy immer unter «Mehr». */
-  const second = every.filter((item) => item.key === 'collections' || item.key === 'settings');
+  const second = every.filter((item) => ['calendar', 'collections', 'settings'].includes(item.key));
   const all = every.filter((item) => !second.includes(item));
   const dock = all.slice(0, DOCK);
   const rest = [...all.slice(DOCK), ...second];
@@ -100,8 +108,14 @@ export function Shell({
         </div>
       </header>
       <main id="inhalt">
+        {back && (
+          <Link className="trail" href={back.href}>
+            <Icon name="back" size={18} />
+            {back.label}
+          </Link>
+        )}
         <div className="heading">
-          <h1>{t[view]}</h1>
+          <h1>{title ?? t[view]}</h1>
           <div className="heading-actions">
             {actions}
             <CreateMenu primary />
