@@ -29,8 +29,8 @@ export function SignIn({ creator = false, providers, next, failure, sentByProvid
   const input = useRef<HTMLInputElement>(null);
   const { run, pending, error, setError } = useAction();
 
-  async function sendLink() {
-    await api('POST', '/auth/email-link', { email: email.trim(), redirect_path: next });
+  async function sendLink(to: string) {
+    await api('POST', '/auth/email-link', { email: to, redirect_path: next });
     localStorage.setItem(REQUESTED_KEY, String(Date.now()));
     setSent(true);
   }
@@ -51,7 +51,7 @@ export function SignIn({ creator = false, providers, next, failure, sentByProvid
               onClick={() => {
                 setResent(false);
                 void run('again', async () => {
-                  await sendLink();
+                  await sendLink(email.trim());
                   setResent(true);
                 });
               }}
@@ -127,12 +127,15 @@ export function SignIn({ creator = false, providers, next, failure, sentByProvid
       <form
         className="stack"
         noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
+        // Als action statt onSubmit: So merkt sich React auch ein Absenden, bevor die Seite auf Eingaben reagiert.
+        // Der Browser lüde sie sonst neu, ohne Link und ohne das Ziel nach der Anmeldung.
+        action={(form) => {
+          const entered = String(form.get('email')).trim();
+          setEmail(entered);
           setError('');
-          const ok = /^\S+@\S+\.\S+$/.test(email.trim());
+          const ok = /^\S+@\S+\.\S+$/.test(entered);
           setInvalid(!ok);
-          if (ok) void run('email', sendLink);
+          if (ok) void run('email', () => sendLink(entered));
           else input.current?.focus();
         }}
       >
@@ -140,6 +143,7 @@ export function SignIn({ creator = false, providers, next, failure, sentByProvid
           <label htmlFor="email">{t.signIn.email}</label>
           <input
             id="email"
+            name="email"
             ref={input}
             type="email"
             autoComplete="email"
