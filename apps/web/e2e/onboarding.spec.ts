@@ -1,9 +1,11 @@
 import type { Page } from '@playwright/test';
 import {
   PHOTO,
+  portrait,
   addAuthenticator,
   expect,
   expectAccessible,
+  expectRound,
   fillAddress,
   linkFor,
   newEmail,
@@ -85,9 +87,12 @@ test('führt von der Registrierung bis zum fertigen Entwurf', async ({ page }) =
     ['cover', 'Titelbild'],
     ['avatar', 'Profilbild'],
   ]) {
-    await page.getByTestId(`${kind}-file`).setInputFiles(PHOTO);
+    const file = kind === 'avatar' ? await portrait(page) : PHOTO;
+    await page.getByTestId(`${kind}-file`).setInputFiles(file);
     await expect(page.getByRole('button', { name: `${label}: Entfernen` })).toBeVisible({ timeout: 30_000 });
   }
+  // Auf dem Handy ist die Vorschau daneben verborgen, aber gleich aufgebaut.
+  if (test.info().project.name === 'desktop') await expectRound(page, 2);
   await page.getByRole('button', { name: 'Tannengrün' }).click();
   await expect(page.locator('.save-state')).toContainText('Gespeichert');
   await expectAccessible(page);

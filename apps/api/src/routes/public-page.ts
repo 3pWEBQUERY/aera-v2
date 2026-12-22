@@ -167,14 +167,20 @@ export async function publicPageRoutes(app: App) {
         const [published_at, id] = after.data;
         and.push({ OR: [{ published_at: { lt: published_at } }, { published_at, id: { lt: id } }] });
       }
+      const where = { creator_id: creator.id, status: 'published', deleted_at: null, slug, AND: and };
       const rows = await db.posts.findMany({
-        where: { creator_id: creator.id, status: 'published', deleted_at: null, slug, AND: and },
+        where: slug ? where : { ...where, pinned_at: null },
         include: postInclude,
         orderBy: [{ published_at: 'desc' }, { id: 'desc' }],
         take: limit + 1,
       });
-      const shown = rows.slice(0, limit);
-      const last = rows.length > limit ? shown.at(-1) : undefined;
+      const last = rows.length > limit ? rows[limit - 1] : undefined;
+      // Der angepinnte Beitrag steht zusätzlich zuoberst auf der ersten Seite.
+      const pinned =
+        slug || cursor
+          ? []
+          : await db.posts.findMany({ where: { ...where, pinned_at: { not: null } }, include: postInclude });
+      const shown = [...pinned, ...rows.slice(0, limit)];
       const views = await postViews(db, env, creator, shown, viewer, requestLocale(request));
       const hidden = new Set(shown.filter((p) => p.locked_visibility === 'hidden').map((p) => p.id));
       return {

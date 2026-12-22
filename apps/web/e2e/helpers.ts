@@ -88,6 +88,26 @@ export async function shot(page: Page, name: string, fullPage = false) {
 }
 
 export const PHOTO = join(import.meta.dirname, '../public/mira.jpg');
+/** Bild im Hochformat, aus der offenen Seite geschnitten. */
+export const portrait = async (page: Page) => ({
+  name: 'hoch.png',
+  mimeType: 'image/png',
+  buffer: await page.screenshot({ clip: { x: 0, y: 100, width: 200, height: 400 } }),
+});
+/** Profilbilder der Ansicht: gleich breit wie hoch und genau so gross wie ihr Rahmen. */
+export async function expectRound(page: Page, count: number) {
+  const pictures = page.locator(':is(.cp-ava, .face, .avatar .picture) img');
+  await expect(pictures).toHaveCount(count);
+  for (const picture of await pictures.all()) {
+    await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    const [width, height, frame] = await picture.evaluate((img: HTMLElement) => [
+      img.offsetWidth,
+      img.offsetHeight,
+      img.parentElement!.clientHeight,
+    ]);
+    expect([width, height]).toEqual([frame, frame]);
+  }
+}
 export const newHandle = () => `e2e-${randomBytes(5).toString('hex')}`;
 
 /** Erster Schritt des Onboardings. */
@@ -118,4 +138,28 @@ export async function addAuthenticator(page: Page) {
       automaticPresenceSimulation: true,
     },
   });
+}
+
+/** Neuer Creator mit einer Stufe «Backstage» als Entwurf, direkt in «Mein Bereich». */
+export async function openArea(page: Page) {
+  const handle = newHandle();
+  await signIn(page, newEmail());
+  await expect(page).toHaveURL('/konto');
+  await page.goto('/start');
+  await fillAddress(page, handle);
+  for (const heading of [
+    'Was machst du?',
+    'Was soll deine Seite können?',
+    'Wie soll sie aussehen?',
+    'Womit startest du?',
+  ]) {
+    await page.getByRole('button', { name: 'Weiter', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: heading })).toBeFocused();
+  }
+  await page.getByRole('button', { name: /Mitgliedschaft/ }).click();
+  await page.getByLabel('Name der Stufe').fill('Backstage');
+  await page.getByLabel('Preis im Monat').fill('8');
+  await page.getByRole('button', { name: 'Fertig' }).click();
+  await expect(page).toHaveURL('/seite');
+  return handle;
 }

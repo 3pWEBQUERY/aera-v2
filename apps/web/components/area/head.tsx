@@ -6,7 +6,6 @@ import { Brand } from '../brand';
 import { initials } from '../creator-page';
 import { useMessages } from '../i18n';
 import { Icon, type IconName } from '../icons';
-import { useAction } from '../use-action';
 import type { SaveStatus } from '../use-autosave';
 import { useArea } from './area';
 import { Menu } from './menu';
@@ -20,13 +19,25 @@ const VIEWS = [
 
 export const hostOf = (url: string) => url.replace(/^https?:\/\//, '');
 
-/** Kopf aller drei Ansichten mit Umschalter und «Erstellen» (MB-3, MB-4). */
-export function Head({ view, children }: { view: View; children?: React.ReactNode }) {
+/** Umschalter zwischen Seite, Studio und Ansicht als Fan (MB-3). */
+export function Views({ view }: { view: View }) {
   const t = useMessages().area;
-  const { data, open, say, refresh } = useArea();
-  const { creator } = data;
-  const { run, error } = useAction();
   const names = { page: t.page, studio: t.studio, fan: t.asFan };
+  return (
+    <nav className="segments" aria-label={t.views}>
+      {VIEWS.map(([key, href]) => (
+        <Link key={key} href={href} aria-current={key === view ? 'page' : undefined}>
+          {names[key]}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** «Erstellen» in jeder Ansicht (MB-4). */
+export function CreateMenu({ primary }: { primary?: boolean }) {
+  const t = useMessages().area;
+  const { open } = useArea();
   const option = (icon: IconName, [name, hint]: string[], onClick: () => void) => (
     <button type="button" onClick={onClick}>
       <Icon name={icon} />
@@ -37,80 +48,80 @@ export function Head({ view, children }: { view: View; children?: React.ReactNod
     </button>
   );
   return (
+    <Menu
+      className={primary ? 'btn primary' : 'btn'}
+      button={
+        <>
+          <Icon name="plus" size={18} />
+          {t.create}
+        </>
+      }
+    >
+      {option('writing', t.createPost, () => open({ kind: 'post' }))}
+      {option('memberships', t.createTier, () => open({ kind: 'tier' }))}
+      {option('shop', t.createProduct, () => open({ kind: 'product' }))}
+    </Menu>
+  );
+}
+
+/** Konto, Seite öffnen oder zurücknehmen, Abmelden. */
+export function AccountMenu() {
+  const t = useMessages().area;
+  const { data, say, act } = useArea();
+  const { creator } = data;
+  return (
+    <Menu
+      className="face"
+      label={creator.avatar ? t.menu : `${initials(creator.name)}, ${t.menu}`}
+      button={creator.avatar ? <img src={imagePath(creator.avatar)} alt="" /> : initials(creator.name)}
+    >
+      <Link href="/konto">
+        <Icon name="person" />
+        {t.account}
+      </Link>
+      {creator.status === 'published' && (
+        <>
+          <a href={creator.url}>
+            <Icon name="link" />
+            {t.openPage}
+          </a>
+          <button
+            type="button"
+            onClick={() => act(() => api('POST', '/creators/me/unpublish'), t.unpublished)}
+          >
+            <Icon name="writing" />
+            {t.unpublish}
+          </button>
+        </>
+      )}
+      <button
+        type="button"
+        onClick={() =>
+          api('POST', '/auth/sign-out').then(
+            () => location.assign('/anmelden'),
+            () => say(t.signOutFailed),
+          )
+        }
+      >
+        <Icon name="close" />
+        {t.signOut}
+      </button>
+    </Menu>
+  );
+}
+
+/** Kopf von Seite und Ansicht als Fan. Das Studio hat seinen eigenen Rahmen. */
+export function Head({ view, children }: { view: View; children?: React.ReactNode }) {
+  return (
     <header className="area-head">
       <div className="area-mast">
         <Brand />
-        <nav className="segments" aria-label={t.views}>
-          {VIEWS.map(([key, href]) => (
-            <Link key={key} href={href} aria-current={key === view ? 'page' : undefined}>
-              {names[key]}
-            </Link>
-          ))}
-        </nav>
+        <Views view={view} />
         <div className="area-tools">
-          <Menu
-            className="btn"
-            button={
-              <>
-                <Icon name="plus" size={18} />
-                {t.create}
-              </>
-            }
-          >
-            {option('writing', t.createPost, () => open({ kind: 'post' }))}
-            {option('memberships', t.createTier, () => open({ kind: 'tier' }))}
-            {option('shop', t.createProduct, () => open({ kind: 'product' }))}
-          </Menu>
-          <Menu
-            className="face"
-            label={creator.avatar ? t.menu : `${initials(creator.name)}, ${t.menu}`}
-            button={creator.avatar ? <img src={imagePath(creator.avatar)} alt="" /> : initials(creator.name)}
-          >
-            <Link href="/konto">
-              <Icon name="person" />
-              {t.account}
-            </Link>
-            {creator.status === 'published' && (
-              <>
-                <a href={creator.url}>
-                  <Icon name="link" />
-                  {t.openPage}
-                </a>
-                <button
-                  type="button"
-                  onClick={() =>
-                    run('unpublish', async () => {
-                      await api('POST', '/creators/me/unpublish');
-                      say(t.unpublished);
-                      refresh();
-                    })
-                  }
-                >
-                  <Icon name="writing" />
-                  {t.unpublish}
-                </button>
-              </>
-            )}
-            <button
-              type="button"
-              onClick={() =>
-                run('out', async () => {
-                  await api('POST', '/auth/sign-out');
-                  location.assign('/anmelden');
-                })
-              }
-            >
-              <Icon name="close" />
-              {t.signOut}
-            </button>
-          </Menu>
+          <CreateMenu />
+          <AccountMenu />
         </div>
       </div>
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       {children}
     </header>
   );

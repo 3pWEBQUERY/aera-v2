@@ -99,17 +99,17 @@ export function Account({ user, passkeys, sessions, now }: Props) {
           {t.signOut}
         </button>
       </header>
-      <main className={chosen ? 'settings chosen' : 'settings'} id="inhalt">
+      <main className={chosen ? 'account chosen' : 'account'} id="inhalt">
         <h1>{t.title}</h1>
         <p className="err" role="alert">
           {error}
         </p>
-        <Link className="settings-back" href="/konto">
+        <Link className="account-back" href="/konto">
           <Icon name="back" />
           {t.title}
         </Link>
-        <div className="settings-body">
-          <nav className="settings-nav" aria-label={t.title} ref={nav}>
+        <div className="account-body">
+          <nav className="account-nav" aria-label={t.title} ref={nav}>
             {ACCOUNT_SECTIONS.map((section) => (
               <Link
                 key={section}
@@ -122,7 +122,7 @@ export function Account({ user, passkeys, sessions, now }: Props) {
               </Link>
             ))}
           </nav>
-          <div className="settings-panels" ref={panels}>
+          <div className="account-panels" ref={panels}>
             {ACCOUNT_SECTIONS.map((section) => (
               <section
                 key={section}

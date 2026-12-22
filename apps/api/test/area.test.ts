@@ -352,6 +352,10 @@ describe('Stufen und Produkte', () => {
       ['DELETE', `/posts/${p.id}`],
       ['POST', `/posts/${p.id}/publish`, {}],
       ['POST', `/posts/${p.id}/restore`],
+      ['POST', `/posts/${p.id}/unschedule`],
+      ['POST', `/posts/${p.id}/archive`],
+      ['PUT', `/posts/${p.id}/pin`],
+      ['DELETE', `/posts/${p.id}/pin`],
       ['GET', `/creators/${a.handle}?preview_as=visitor`],
       ['GET', `/images/${foreign}/display`],
     ] as const) {
@@ -402,6 +406,83 @@ describe('Beiträge', () => {
       },
     });
     expect(code(await c.send('DELETE', `/v1/posts/${draft.id}`))).toEqual([409, 'already_sold']);
+  });
+
+  it('plant, verschiebt und bricht einen Plan ab', async () => {
+    const c = await online();
+    const { id } = (await c.send('POST', '/v1/posts', { type: 'text', title: 'Bald' })).json();
+    const plan = (publish_at: string | null) => c.send('POST', `/v1/posts/${id}/publish`, { publish_at });
+    const hours = (n: number) => new Date(Date.now() + n * 3600 * 1000).toISOString();
+    expect(code(await plan(hours(2)))).toEqual([422, 'invalid_input']);
+    await c.send('PATCH', `/v1/posts/${id}`, { blocks: text('Hallo') });
+    for (const wrong of [hours(-1), hours(24 * 400)]) {
+      expect((await plan(wrong)).json().errors[0].field).toBe('publish_at');
+    }
+    const at = hours(2);
+    expect((await plan(at)).json()).toMatchObject({
+      status: 'scheduled',
+      publish_at: at,
+      published_at: null,
+    });
+    // Was geplant ist, darf nicht wieder unvollständig werden.
+    expect(code(await c.send('PATCH', `/v1/posts/${id}`, { title: '' }))).toEqual([422, 'invalid_input']);
+    const later = hours(30);
+    expect((await plan(later)).json()).toMatchObject({ publish_at: later });
+    expect((await c.get(`/posts?from=${hours(29)}&to=${hours(31)}`)).items).toMatchObject([{ id }]);
+    expect((await c.get(`/posts?from=${hours(1)}&to=${hours(3)}`)).items).toEqual([]);
+    expect((await c.get('/posts?status=scheduled')).items).toMatchObject([{ id }]);
+    const seen = (await h.browser().request('GET', `/v1/creators/${c.handle}/posts`)).json().items;
+    expect(seen).toMatchObject([{ title: 'Erster Beitrag' }]);
+
+    const stop = () => c.send('POST', `/v1/posts/${id}/unschedule`);
+    expect((await stop()).json()).toMatchObject({ status: 'draft', publish_at: null });
+    expect(code(await stop())).toEqual([409, 'post_not_scheduled']);
+    await plan(later);
+    expect((await plan(null)).json()).toMatchObject({ status: 'published', publish_at: null });
+    expect(code(await plan(later))).toEqual([409, 'post_not_draft']);
+  });
+
+  it('archiviert, holt zurück, pinnt an und sucht', async () => {
+    const c = await online();
+    const [first] = (await c.get('/posts')).items;
+    const second = await post(c, { title: '100% Applaus' });
+    const act = (method: 'POST' | 'PUT' | 'DELETE', id: string, name: string, body?: object) =>
+      c.send(method, `/v1/posts/${id}/${name}`, body);
+    const visible = async (query = '') =>
+      (await h.browser().request('GET', `/v1/creators/${c.handle}/posts${query}`))
+        .json()
+        .items.map((i: { title: string; pinned: boolean }) => [i.title, i.pinned]);
+
+    expect((await act('PUT', first.id, 'pin')).statusCode).toBe(204);
+    expect(await visible()).toEqual([
+      ['Erster Beitrag', true],
+      ['100% Applaus', false],
+    ]);
+    await act('PUT', second.id, 'pin');
+    expect(await visible()).toEqual([
+      ['100% Applaus', true],
+      ['Erster Beitrag', false],
+    ]);
+    expect((await act('DELETE', second.id, 'pin')).statusCode).toBe(204);
+    await act('PUT', first.id, 'pin');
+
+    const archived = (await act('POST', first.id, 'archive')).json();
+    expect(archived).toMatchObject({ status: 'archived', pinned: false });
+    expect(await visible()).toEqual([['100% Applaus', false]]);
+    expect((await c.get('/posts')).items).toHaveLength(1);
+    expect((await c.get('/posts?status=archived')).items).toMatchObject([{ id: first.id }]);
+    expect(code(await act('PUT', first.id, 'pin'))).toEqual([409, 'post_not_published']);
+    expect((await act('POST', first.id, 'publish', {})).json()).toMatchObject({
+      status: 'published',
+      published_at: first.published_at,
+    });
+    const draft = (await c.send('POST', '/v1/posts', { type: 'text', title: 'Entwurf' })).json();
+    expect(code(await act('POST', draft.id, 'archive'))).toEqual([409, 'post_not_published']);
+
+    const find = async (query: string) => (await c.get(`/posts?query=${encodeURIComponent(query)}`)).items;
+    expect(await find('applaus')).toHaveLength(1);
+    expect(await find('0%')).toHaveLength(1);
+    expect(await find('_')).toHaveLength(0);
   });
 
   it('zeigt jeder Rolle nur, was sie sehen darf', async () => {

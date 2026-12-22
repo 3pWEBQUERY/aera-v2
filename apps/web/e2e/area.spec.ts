@@ -3,38 +3,16 @@ import {
   addAuthenticator,
   expect,
   expectAccessible,
-  fillAddress,
+  expectRound,
   newEmail,
-  newHandle,
+  openArea,
   PHOTO,
+  portrait,
   shot,
   signIn,
   test,
 } from './helpers';
 
-/** Neuer Creator mit einer Stufe «Backstage» als Entwurf, direkt in «Mein Bereich». */
-async function openArea(page: Page) {
-  const handle = newHandle();
-  await signIn(page, newEmail());
-  await expect(page).toHaveURL('/konto');
-  await page.goto('/start');
-  await fillAddress(page, handle);
-  for (const heading of [
-    'Was machst du?',
-    'Was soll deine Seite können?',
-    'Wie soll sie aussehen?',
-    'Womit startest du?',
-  ]) {
-    await page.getByRole('button', { name: 'Weiter', exact: true }).click();
-    await expect(page.getByRole('heading', { level: 1, name: heading })).toBeFocused();
-  }
-  await page.getByRole('button', { name: /Mitgliedschaft/ }).click();
-  await page.getByLabel('Name der Stufe').fill('Backstage');
-  await page.getByLabel('Preis im Monat').fill('8');
-  await page.getByRole('button', { name: 'Fertig' }).click();
-  await expect(page).toHaveURL('/seite');
-  return handle;
-}
 const saved = (page: Page) => expect(page.locator('.save-note')).toHaveText('Gespeichert');
 const site = (page: Page, handle: string, path = '') => page.goto(`http://${handle}.localhost:3100${path}`);
 
@@ -88,6 +66,8 @@ test('führt vom Entwurf bis zur öffentlichen Seite', async ({ page, browser })
   await saved(page);
   await page.getByTestId('cover-file').setInputFiles(PHOTO);
   await expect(page.getByRole('button', { name: 'Titelbild ändern' })).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('avatar-file').setInputFiles(await portrait(page));
+  await expect(page.getByRole('button', { name: 'Profilbild ändern' })).toBeVisible({ timeout: 30_000 });
 
   // Abschnitte: hinzufügen, verschieben, entfernen und zurückholen.
   await page.getByRole('button', { name: 'Abschnitt hinzufügen' }).click();
@@ -173,6 +153,7 @@ test('führt vom Entwurf bis zur öffentlichen Seite', async ({ page, browser })
   await expect(fan).toHaveTitle('Mira Vale Live');
   await expect(fan.getByText('Ich singe.')).toBeVisible();
   await expect(fan.getByText('Beiträge und Angebote')).toHaveCount(0);
+  await expectRound(fan, 1);
   await expectAccessible(fan);
   await shot(fan, '39-oeffentlich', true);
   await fan.getByRole('link', { name: 'Willkommen' }).click();
@@ -246,6 +227,32 @@ test('fragt nach, bevor ein angefangener Beitrag verloren geht', async ({ page }
   await page.getByRole('button', { name: 'Löschen', exact: true }).click();
   await page.getByRole('button', { name: 'Rückgängig' }).click();
   await expect(page.getByText('«Angefangen» ist noch ein Entwurf.')).toBeVisible();
+});
+
+test('zeigt das Profilbild überall rund, egal in welchem Format', async ({ page }) => {
+  test.setTimeout(90_000);
+  await openArea(page);
+  const formats = { hoch: { width: 200, height: 400 }, quer: { width: 300, height: 150 } };
+  for (const [name, size] of Object.entries(formats)) {
+    await page.goto('/seite');
+    const buffer = await page.screenshot({ clip: { x: 0, y: 100, ...size } });
+    const old = await page
+      .locator('.cp-ava img')
+      .getAttribute('src', { timeout: 500 })
+      .catch(() => null);
+    await page
+      .getByTestId('avatar-file')
+      .setInputFiles({ name: `${name}.png`, mimeType: 'image/png', buffer });
+    await expect(page.locator('.cp-ava img')).toHaveAttribute('src', /images/, { timeout: 30_000 });
+    if (old) await expect(page.locator('.cp-ava img')).not.toHaveAttribute('src', old, { timeout: 30_000 });
+    await expectRound(page, 2);
+    await shot(page, `60-avatar-${name}`);
+    await page.goto('/studio');
+    await expectRound(page, 1);
+    await page.goto('/seite/ansicht');
+    await expectRound(page, 2);
+    await shot(page, `61-avatar-${name}`);
+  }
 });
 
 test.describe('im dunklen Modus auf einem schmalen Bildschirm', () => {

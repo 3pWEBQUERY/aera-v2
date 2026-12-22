@@ -126,6 +126,33 @@ const icons = {
       <circle cx="12" cy="12" r="3" />
     </>
   ),
+  home: (
+    <>
+      <rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.5" />
+      <rect x="14" y="3.5" width="6.5" height="6.5" rx="1.5" />
+      <rect x="3.5" y="14" width="6.5" height="6.5" rx="1.5" />
+      <rect x="14" y="14" width="6.5" height="6.5" rx="1.5" />
+    </>
+  ),
+  settings: (
+    <>
+      <path d="M9.7 3.3 10 2.500h4l.5 2.100 2.300 1.300 2.100-.6 2 3.400-1.500 1.600v3.300l1.500 1.700-2 3.400-2.100-.6-2.300 1.300-.5 2.100h-4l-.5-2.100-2.300-1.300-2.100.6-2-3.400 1.500-1.700v-3.300L3.100 8.700l2-3.400 2.100.6 2.300-1.300z" />
+      <circle cx="12" cy="12" r="3.4" />
+    </>
+  ),
+  search: (
+    <>
+      <circle cx="10.5" cy="10.5" r="7.5" />
+      <path d="m16 16 5 5" />
+    </>
+  ),
+  dots: <path d="M5 12h.1M12 12h.1M19 12h.1" strokeWidth="3.2" />,
+  more: <path d="M4 6h16M4 12h16M4 18h16" />,
+  external: <path d="M6 18 18 6M6.500 6H18v11.500" />,
+  left: <path d="m15 5-7 7 7 7" />,
+  right: <path d="m9 5 7 7-7 7" />,
+  pin: <path d="M9 3h6l-1 6 4 4H6l4-4zM12 13v8" />,
+  archive: <path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4" />,
   plus: (
     <>
       <path d="M5 12h14M12 5v14" />

@@ -1,14 +1,19 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { ApiError } from '@/lib/api';
 import type { AreaData } from '@/lib/area';
+import type { PostDraft } from '@/lib/types';
+import { errorText } from '@/messages';
 import { useMessages } from '../i18n';
 import { ColorBox, FeatureBox, GuardianBox, OfferBox, PayoutBox, PublishBox } from './boxes';
 import { PostEditor } from './post-editor';
 import { ProductEditor, TierEditor } from './offer-editors';
 
 export type Task =
-  | { kind: 'post' | 'tier' | 'product'; id?: string }
+  /** `post`: ein Beitrag, der nicht in AreaData steht. `day`: Tag, für den ein neuer Beitrag geplant wird. */
+  | { kind: 'post'; id?: string; post?: PostDraft; day?: string }
+  | { kind: 'tier' | 'product'; id?: string }
   | { kind: 'offer' | 'publish' | 'payout' | 'guardian' | 'color' | 'features' };
 interface Toast {
   text: string;
@@ -21,6 +26,8 @@ interface Area {
   say: (text: string, undo?: () => void) => void;
   /** Lädt den Stand vom Server neu, nachdem sich etwas geändert hat. */
   refresh: () => void;
+  /** Führt eine Änderung ohne eigenen Dialog aus und meldet, wie sie ausging. */
+  act: (change: () => Promise<unknown>, done: string, undo?: () => Promise<unknown>) => Promise<void>;
 }
 
 const AreaContext = createContext<Area | null>(null);
@@ -61,22 +68,27 @@ export function AreaProvider({
   start?: string;
   children: React.ReactNode;
 }) {
-  const t = useMessages().area;
+  const messages = useMessages();
+  const t = messages.area;
   const router = useRouter();
   const [task, setTask] = useState<Task | null>(() => (start ? taskOf(start, data) : null));
   const [toast, setToast] = useState<Toast | null>(null);
 
   const close = useCallback(() => setTask(null), []);
-  const area = useMemo(
-    () => ({
-      data,
-      open: setTask,
-      close,
-      say: (text: string, undo?: () => void) => setToast({ text, undo }),
-      refresh: () => router.refresh(),
-    }),
-    [data, close, router],
-  );
+  const area = useMemo(() => {
+    const say = (text: string, undo?: () => void) => setToast({ text, undo });
+    const refresh = () => router.refresh();
+    const act: Area['act'] = async (change, done, undo) => {
+      try {
+        await change();
+        say(done, undo && (() => void act(undo, t.undone)));
+      } catch (err) {
+        say(errorText(messages, err instanceof ApiError ? err.code : 'internal_error'));
+      }
+      refresh();
+    };
+    return { data, open: setTask, close, say, refresh, act };
+  }, [data, close, router, messages, t]);
 
   useEffect(() => {
     if (start) history.replaceState(null, '', location.pathname);
@@ -90,7 +102,13 @@ export function AreaProvider({
   return (
     <AreaContext value={area}>
       {children}
-      {task?.kind === 'post' && <PostEditor key={task.id} id={task.id} />}
+      {task?.kind === 'post' && (
+        <PostEditor
+          key={task.id}
+          post={task.post ?? data.posts.find((p) => p.id === task.id)}
+          day={task.day}
+        />
+      )}
       {task?.kind === 'tier' && <TierEditor key={task.id} id={task.id} />}
       {task?.kind === 'product' && <ProductEditor key={task.id} id={task.id} />}
       {task?.kind === 'offer' && <OfferBox />}
@@ -105,8 +123,8 @@ export function AreaProvider({
           <button
             type="button"
             onClick={() => {
-              toast.undo?.();
               setToast(null);
+              toast.undo?.();
             }}
           >
             {t.undo}

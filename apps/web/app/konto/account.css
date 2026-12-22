@@ -1,15 +1,15 @@
-.settings {
+.account {
   display: grid;
   gap: 24px;
   width: min(1040px, 100%);
   margin-inline: auto;
   padding: 36px 20px 72px;
 }
-.settings-nav {
+.account-nav {
   display: grid;
   gap: 8px;
 }
-.settings-nav a {
+.account-nav a {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -24,34 +24,34 @@
   touch-action: manipulation;
   transition: background 0.14s;
 }
-.settings-nav a:hover {
+.account-nav a:hover {
   background: var(--hover);
   color: var(--text);
 }
-.settings-nav a > .icon:last-child {
+.account-nav a > .icon:last-child {
   display: none;
   margin-left: auto;
   rotate: -90deg;
 }
-.settings-back {
+.account-back {
   display: none;
 }
-.settings h2:focus {
+.account h2:focus {
   outline: none;
 }
 
 @media (min-width: 821px) {
-  .settings-body {
+  .account-body {
     display: grid;
     grid-template-columns: 260px minmax(0, 1fr);
     align-items: start;
     gap: 28px;
   }
-  .settings-nav {
+  .account-nav {
     position: sticky;
     top: 88px;
   }
-  .settings-nav a[aria-current] {
+  .account-nav a[aria-current] {
     background: var(--press);
     border-color: var(--control);
     color: var(--text);
@@ -60,49 +60,49 @@
 
 /* Auf dem Handy zeigt /konto die Liste und jeder Bereich hat seine eigene Ansicht. */
 @media (max-width: 820px) {
-  .settings {
+  .account {
     gap: 16px;
     padding-top: 24px;
   }
-  .settings-nav {
+  .account-nav {
     gap: 0;
     overflow: hidden;
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--r-l);
   }
-  .settings-nav a {
+  .account-nav a {
     min-height: 58px;
     padding: 0 16px;
     border: 0;
     border-radius: 0;
     color: var(--text);
   }
-  .settings-nav a:focus-visible {
+  .account-nav a:focus-visible {
     outline-offset: -3px;
     border-radius: var(--r-l);
   }
-  .settings-nav a + a {
+  .account-nav a + a {
     border-top: 1px solid var(--rule);
   }
-  .settings-nav a > .icon {
+  .account-nav a > .icon {
     color: var(--secondary);
   }
-  .settings-nav a > .icon:last-child {
+  .account-nav a > .icon:last-child {
     display: block;
   }
-  .settings:not(.chosen) .settings-panels,
-  .settings.chosen .settings-nav {
+  .account:not(.chosen) .account-panels,
+  .account.chosen .account-nav {
     display: none;
   }
-  .settings.chosen h1 {
+  .account.chosen h1 {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
   }
-  .settings.chosen .settings-back {
+  .account.chosen .account-back {
     display: inline-flex;
     align-items: center;
     gap: 8px;
