@@ -1,6 +1,8 @@
 'use client';
-import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ACCOUNT_SECTIONS, accountSection, type AccountSection } from '@/lib/account';
 import { api } from '@/lib/api';
 import { deviceName } from '@/lib/device';
 import { createPasskey } from '@/lib/passkeys';
@@ -10,6 +12,7 @@ import { AppSetup } from './app-setup';
 import { Brand } from './brand';
 import { Dialog } from './dialog';
 import { setLocaleCookie, useLocale, useMessages } from './i18n';
+import { Icon, type IconName } from './icons';
 import { MeasureConsent } from './measure-consent';
 import { useAction } from './use-action';
 
@@ -19,6 +22,14 @@ interface Props {
   sessions: Page<Session>;
   now: number;
 }
+
+const SECTION_ICONS: Record<AccountSection, IconName> = {
+  profil: 'person',
+  sicherheit: 'lock',
+  geraete: 'device',
+  datenschutz: 'shield',
+  seite: 'page',
+};
 
 function useRelativeDate(now: number, timeZone: string) {
   const locale = useLocale() === 'de' ? 'de-CH' : 'en-GB';
@@ -36,11 +47,40 @@ export function Account({ user, passkeys, sessions, now }: Props) {
   const t = useMessages().account;
   const { run, error } = useAction();
   const [toast, setToast] = useState('');
+  const chosen = accountSection(usePathname().split('/')[2]);
+  const current = chosen ?? 'profil';
+  const nav = useRef<HTMLElement>(null);
+  const panels = useRef<HTMLDivElement>(null);
+  const before = useRef(chosen);
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(''), 4000);
     return () => clearTimeout(timer);
   }, [toast]);
+  // Auf dem Handy wechseln sich Liste und Bereich ab. Der Fokus geht mit, sonst fiele er an den Seitenanfang.
+  useEffect(() => {
+    const last = before.current;
+    before.current = chosen;
+    if (last === chosen) return;
+    if (chosen && nav.current?.offsetParent === null) {
+      window.scrollTo(0, 0);
+      panels.current?.querySelector<HTMLElement>('section:not([hidden]) h2')?.focus();
+    } else if (!chosen && last && panels.current?.offsetParent === null) {
+      nav.current?.querySelector<HTMLElement>(`[href="/konto/${last}"]`)?.focus();
+    }
+  }, [chosen]);
+
+  const content: Record<AccountSection, ReactNode> = {
+    profil: <Profile user={user} onDone={setToast} />,
+    sicherheit: <Security user={user} passkeys={passkeys} now={now} onDone={setToast} />,
+    geraete: <Sessions first={sessions} user={user} now={now} onDone={setToast} />,
+    datenschutz: (
+      <div className="inner">
+        <MeasureConsent initial={user.analytics_consent} />
+      </div>
+    ),
+    seite: <CreatorLink started={user.creator_id !== null} />,
+  };
 
   return (
     <>
@@ -59,20 +99,50 @@ export function Account({ user, passkeys, sessions, now }: Props) {
           {t.signOut}
         </button>
       </header>
-      <main className="column" id="inhalt">
+      <main className={chosen ? 'account chosen' : 'account'} id="inhalt">
         <h1>{t.title}</h1>
         <p className="err" role="alert">
           {error}
         </p>
-        <CreatorLink started={user.creator_id !== null} />
-        <Profile user={user} onDone={setToast} />
-        <Security user={user} passkeys={passkeys} now={now} onDone={setToast} />
-        <section className="panel">
-          <div className="inner">
-            <MeasureConsent initial={user.analytics_consent} />
+        <Link className="account-back" href="/konto">
+          <Icon name="back" />
+          {t.title}
+        </Link>
+        <div className="account-body">
+          <nav className="account-nav" aria-label={t.title} ref={nav}>
+            {ACCOUNT_SECTIONS.map((section) => (
+              <Link
+                key={section}
+                href={`/konto/${section}`}
+                aria-current={section === current ? 'page' : undefined}
+              >
+                <Icon name={SECTION_ICONS[section]} />
+                {t.sections[section]}
+                <Icon name="down" size={18} />
+              </Link>
+            ))}
+          </nav>
+          <div className="account-panels" ref={panels}>
+            {ACCOUNT_SECTIONS.map((section) => (
+              <section
+                key={section}
+                className="panel"
+                aria-labelledby={`${section}-titel`}
+                hidden={section !== current}
+              >
+                <header>
+                  <h2 id={`${section}-titel`} tabIndex={-1}>
+                    {t.sections[section]}
+                  </h2>
+                  {section === 'sicherheit' && (
+                    <p className="sub">{user.mfa_enabled ? t.securityOn : t.securityOff}</p>
+                  )}
+                </header>
+                {content[section]}
+              </section>
+            ))}
           </div>
-        </section>
-        <Sessions first={sessions} user={user} now={now} onDone={setToast} />
+        </div>
       </main>
       <div className="toast" role="status">
         {toast}
@@ -84,19 +154,14 @@ export function Account({ user, passkeys, sessions, now }: Props) {
 function CreatorLink({ started }: { started: boolean }) {
   const t = useMessages().account;
   return (
-    <section className="panel">
-      <div className="inner">
-        <div className="between">
-          <div>
-            <h2>{t.page}</h2>
-            <p className="sub">{started ? t.pageStarted : t.pageHint}</p>
-          </div>
-          <a className="btn" href="/start">
-            {started ? t.pageOpen : t.pageCreate}
-          </a>
-        </div>
+    <div className="inner">
+      <div className="between">
+        <p>{started ? t.pageStarted : t.pageHint}</p>
+        <a className="btn" href="/start">
+          {started ? t.pageOpen : t.pageCreate}
+        </a>
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -106,59 +171,54 @@ function Profile({ user, onDone }: { user: User; onDone: (text: string) => void 
   const { run, pending, error } = useAction();
   const locale = useLocale();
   return (
-    <section className="panel" aria-labelledby="profile">
-      <header>
-        <h2 id="profile">{t.profile}</h2>
-      </header>
-      <form
-        className="inner"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const data = new FormData(event.currentTarget);
-          void run('save', async () => {
-            const language = data.get('locale') as Locale;
-            const display_name = String(data.get('name')).trim();
-            await api('PATCH', '/me', { locale: language, ...(display_name && { display_name }) });
-            setLocaleCookie(language);
-            router.refresh();
-            onDone(t.saved);
-          });
-        }}
-      >
-        <div>
-          <h3>{t.email}</h3>
-          <p style={{ overflowWrap: 'anywhere' }}>{user.email}</p>
-        </div>
-        <div className="field">
-          <label htmlFor="name">{t.name}</label>
-          <input
-            id="name"
-            name="name"
-            autoComplete="name"
-            maxLength={80}
-            required={user.display_name !== null}
-            defaultValue={user.display_name ?? ''}
-            aria-describedby="name-hint"
-          />
-          <small id="name-hint">{t.nameHint}</small>
-        </div>
-        <div className="field">
-          <label htmlFor="locale">{t.language}</label>
-          <select id="locale" name="locale" defaultValue={locale}>
-            <option value="de">Deutsch</option>
-            <option value="en">English</option>
-          </select>
-        </div>
-        <p className="err" role="alert">
-          {error}
-        </p>
-        <div className="actions">
-          <button className="btn primary" aria-disabled={pending !== null}>
-            {t.save}
-          </button>
-        </div>
-      </form>
-    </section>
+    <form
+      className="inner"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        void run('save', async () => {
+          const language = data.get('locale') as Locale;
+          const display_name = String(data.get('name')).trim();
+          await api('PATCH', '/me', { locale: language, ...(display_name && { display_name }) });
+          setLocaleCookie(language);
+          router.refresh();
+          onDone(t.saved);
+        });
+      }}
+    >
+      <div>
+        <h3>{t.email}</h3>
+        <p style={{ overflowWrap: 'anywhere' }}>{user.email}</p>
+      </div>
+      <div className="field">
+        <label htmlFor="name">{t.name}</label>
+        <input
+          id="name"
+          name="name"
+          autoComplete="name"
+          maxLength={80}
+          required={user.display_name !== null}
+          defaultValue={user.display_name ?? ''}
+          aria-describedby="name-hint"
+        />
+        <small id="name-hint">{t.nameHint}</small>
+      </div>
+      <div className="field">
+        <label htmlFor="locale">{t.language}</label>
+        <select id="locale" name="locale" defaultValue={locale}>
+          <option value="de">Deutsch</option>
+          <option value="en">English</option>
+        </select>
+      </div>
+      <p className="err" role="alert">
+        {error}
+      </p>
+      <div className="actions">
+        <button className="btn primary" aria-disabled={pending !== null}>
+          {t.save}
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -183,11 +243,7 @@ function Security({
   const hasApp = user.mfa_methods.includes('totp');
 
   return (
-    <section className="panel" aria-labelledby="security">
-      <header>
-        <h2 id="security">{t.security}</h2>
-        <p className="sub">{user.mfa_enabled ? t.securityOn : t.securityOff}</p>
-      </header>
+    <>
       <div className="inner">
         <div>
           <h3>{t.passkeys}</h3>
@@ -299,7 +355,7 @@ function Security({
           </div>
         </Dialog>
       )}
-    </section>
+    </>
   );
 }
 
@@ -319,74 +375,67 @@ function Sessions({
   const date = useRelativeDate(now, user.time_zone);
   const [items, setItems] = useState(first.items);
   const [cursor, setCursor] = useState(first.next_cursor);
-  const heading = useRef<HTMLHeadingElement>(null);
+  const list = useRef<HTMLUListElement>(null);
 
   return (
-    <section className="panel" aria-labelledby="sessions">
-      <header>
-        <h2 id="sessions" ref={heading} tabIndex={-1}>
-          {t.sessions}
-        </h2>
-      </header>
-      <div className="inner">
-        <ul className="rows">
-          {items.map((session) => {
-            const name = deviceName(session.user_agent) ?? t.unknownDevice;
-            return (
-              <li className="between" key={session.id}>
-                <span>
-                  <strong>{name}</strong>
-                  <small>
-                    {t.lastSeen(date(session.last_seen_at))}
-                    {session.ip && ` · ${session.ip}`}
-                  </small>
-                </span>
-                {session.current ? (
-                  <span className="tag">{t.current}</span>
-                ) : (
-                  <button
-                    type="button"
-                    className="btn"
-                    aria-label={t.endLabel(name)}
-                    aria-disabled={pending !== null}
-                    onClick={() =>
-                      run(session.id, async () => {
-                        await api('DELETE', `/me/sessions/${session.id}`);
-                        setItems((list) => list.filter((s) => s.id !== session.id));
-                        onDone(t.ended);
-                        heading.current?.focus();
-                      })
-                    }
-                  >
-                    {t.end}
-                  </button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-        <p className="err" role="alert">
-          {error}
-        </p>
-        {cursor && (
-          <div>
-            <button
-              type="button"
-              className="btn"
-              aria-disabled={pending !== null}
-              onClick={() =>
-                run('more', async () => {
-                  const page = await api<Page<Session>>('GET', `/me/sessions?limit=10&cursor=${cursor}`);
-                  setItems((list) => [...list, ...page.items]);
-                  setCursor(page.next_cursor);
-                })
-              }
-            >
-              {t.more}
-            </button>
-          </div>
-        )}
-      </div>
-    </section>
+    <div className="inner">
+      <ul className="rows" ref={list} tabIndex={-1} aria-label={t.sections.geraete}>
+        {items.map((session) => {
+          const name = deviceName(session.user_agent) ?? t.unknownDevice;
+          return (
+            <li className="between" key={session.id}>
+              <span>
+                <strong>{name}</strong>
+                <small>
+                  {t.lastSeen(date(session.last_seen_at))}
+                  {session.ip && ` · ${session.ip}`}
+                </small>
+              </span>
+              {session.current ? (
+                <span className="tag">{t.current}</span>
+              ) : (
+                <button
+                  type="button"
+                  className="btn"
+                  aria-label={t.endLabel(name)}
+                  aria-disabled={pending !== null}
+                  onClick={() =>
+                    run(session.id, async () => {
+                      await api('DELETE', `/me/sessions/${session.id}`);
+                      setItems((list) => list.filter((s) => s.id !== session.id));
+                      onDone(t.ended);
+                      list.current?.focus();
+                    })
+                  }
+                >
+                  {t.end}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="err" role="alert">
+        {error}
+      </p>
+      {cursor && (
+        <div>
+          <button
+            type="button"
+            className="btn"
+            aria-disabled={pending !== null}
+            onClick={() =>
+              run('more', async () => {
+                const page = await api<Page<Session>>('GET', `/me/sessions?limit=10&cursor=${cursor}`);
+                setItems((list) => [...list, ...page.items]);
+                setCursor(page.next_cursor);
+              })
+            }
+          >
+            {t.more}
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

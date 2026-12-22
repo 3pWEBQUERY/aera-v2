@@ -155,7 +155,7 @@ test('zeigt nach dem Veröffentlichen echte Zahlen und offene Aufgaben', async (
   await dialog.getByLabel('Text', { exact: true }).fill('Hallo zusammen');
   await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
   await expect(dialog).toBeHidden();
-  await page.goto('/konto');
+  await page.goto('/konto/sicherheit');
   await page.getByRole('button', { name: 'Passkey hinzufügen' }).click();
   await expect(page.getByText('Dein Konto ist mit einem zweiten Faktor geschützt.')).toBeVisible();
   await page.goto('/seite?aufgabe=publish_page');
