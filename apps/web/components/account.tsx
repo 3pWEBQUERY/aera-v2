@@ -93,9 +93,9 @@ export function Account({ user, passkeys, sessions, theme, now }: Props) {
         <Brand />
         <div className="mast-tools">
           {/* Eine angefangene Seite führt von dort weiter ins Onboarding. */}
-          <Link className="btn" href={user.creator_id ? '/seite' : '/'}>
+          <Link className="btn" href={user.creator_id ? '/seite' : '/bibliothek'}>
             <Icon name="back" size={18} />
-            {user.creator_id ? t.toPage : t.toHome}
+            {user.creator_id ? t.toPage : t.toLibrary}
           </Link>
           <button
             type="button"

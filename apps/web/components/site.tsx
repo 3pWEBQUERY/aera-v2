@@ -405,7 +405,7 @@ export function SitePost({
           />
         ))}
         {of('audio').map((media) => (
-          <AudioPlayer key={media.id} media={media} artist={page.creator.name} />
+          <AudioPlayer key={media.id} media={media} artist={page.creator.name} remember={signedIn} />
         ))}
         {post.blocks.map((block, i) => (
           <p key={i} className="cp-text">
