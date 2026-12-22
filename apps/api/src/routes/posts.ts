@@ -8,7 +8,7 @@ import {
   TAG_MAX,
   TAGS_MAX,
 } from '@aera/core/page';
-import { POLL_OPTION_MAX, POLL_OPTIONS_MAX, POLL_QUESTION_MAX } from '@aera/core/uploads';
+import { MEDIA_TITLE_MAX, POLL_OPTION_MAX, POLL_OPTIONS_MAX, POLL_QUESTION_MAX } from '@aera/core/uploads';
 import { Prisma, type creators, type DbLike } from '@aera/db';
 import { z } from 'zod';
 import { setCollections, setTags } from '../lib/collections';
@@ -68,6 +68,8 @@ const fields = {
         media_id: z.uuid(),
         is_locked: z.boolean(),
         show_file_details: z.boolean().optional(),
+        title: z.string().trim().min(1).max(MEDIA_TITLE_MAX).nullable().optional(),
+        cover_media_id: z.uuid().nullable().optional(),
       }),
     )
     .max(30),
@@ -237,6 +239,10 @@ async function save(
     const attached = new Set(known.post_media.map((m) => m.media_id));
     for (const { media_id } of media)
       if (!attached.has(media_id)) await requireOwnContent(db, creator.id, media_id);
+    const covers = new Set(known.post_media.map((m) => m.cover_media_id));
+    for (const { cover_media_id } of media)
+      if (cover_media_id && !covers.has(cover_media_id))
+        await requireOwnContent(db, creator.id, cover_media_id, 'image');
     if (new Set(media.map((m) => m.media_id)).size !== media.length) {
       throw invalidField('media', 'duplicate', 'Jede Datei kommt nur einmal vor');
     }
@@ -255,6 +261,8 @@ async function save(
     await db.post_media.updateMany({ where: { post_id: id }, data: { is_locked: !open } });
   }
   const post = await findPost(db, creator.id, id);
+  if (post.post_media.some((m) => m.cover_media_id && m.media_assets.kind !== 'audio'))
+    throw invalidField('media', 'unsupported', 'Ein Cover gibt es nur für Audio');
   // Durchsuchbar ist nur, was alle lesen dürfen. Bei «Nur Titel» verriete ein Treffer sonst den Anriss.
   const teaser = open || (data.locked_visibility ?? post.locked_visibility) === 'blurred';
   const free = (teaser ? post.post_blocks : []).filter((b) => !b.is_locked && !isMark(b)).map(textOf);

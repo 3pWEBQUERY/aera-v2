@@ -228,7 +228,7 @@ function Posts() {
     <>
       <div className="cp-posts">
         {data.posts.map((post) => {
-          const image = firstImage(post.media.map((m) => m.media));
+          const image = firstImage(post.media.map((m) => ({ ...m.media, cover_media_id: m.cover_media_id })));
           const access = accessOf(post);
           const draft = post.status === 'draft';
           return (

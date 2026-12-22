@@ -75,7 +75,18 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
       post?.media.flatMap((m) => {
         const { id, kind, file_name, size_bytes, duration_ms } = m.media;
         return kind === 'audio' || kind === 'file'
-          ? [{ id, kind, file_name, size_bytes, duration_ms, locked: startsLocked(post, m) }]
+          ? [
+              {
+                id,
+                kind,
+                file_name,
+                size_bytes,
+                duration_ms,
+                title: m.title ?? file_name,
+                cover_media_id: m.cover_media_id,
+                locked: startsLocked(post, m),
+              },
+            ]
           : [];
       }) ?? [],
     link: post?.link_url ?? null,
@@ -185,8 +196,10 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
     blocks: toBlocks(parts),
     media: [
       ...images.map(({ id, locked }) => ({ media_id: id, is_locked: closed && locked })),
-      ...files.map(({ id, locked }) => ({
+      ...files.map(({ id, locked, title, file_name, cover_media_id }) => ({
         media_id: id,
+        title: title.trim() === file_name ? null : title.trim() || null,
+        cover_media_id,
         is_locked: closed && locked,
         show_file_details: showDetails,
       })),
@@ -614,6 +627,14 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
             onChange={(part) => change(setExtras)({ ...extras, ...part })}
             onFile={(file) => {
               setExtras((old) => ({ ...old, files: [...old.files, file] }));
+              setDirty(true);
+              setErrors({});
+            }}
+            onEdit={(id, part) => {
+              setExtras((old) => ({
+                ...old,
+                files: old.files.map((file) => (file.id === id ? { ...file, ...part } : file)),
+              }));
               setDirty(true);
               setErrors({});
             }}

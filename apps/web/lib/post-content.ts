@@ -34,6 +34,9 @@ export interface EditedImage {
 }
 export interface Attachment extends Pick<MediaItem, 'id' | 'file_name' | 'size_bytes' | 'duration_ms'> {
   kind: 'audio' | 'file';
+  /** Leer heisst: der Dateiname. */
+  title: string;
+  cover_media_id: string | null;
   locked: boolean;
 }
 export type Role = 'visitor' | 'follower' | { tier: string };
@@ -103,12 +106,17 @@ export function previewOf(
         size_bytes: 0,
         duration_ms: null,
       })),
-      ...shown(post.files, (file) => file.locked),
+      ...shown(post.files, (file) => file.locked).map((file) => ({
+        ...file,
+        title: file.title.trim() || null,
+      })),
     ].map((media) => ({ ...media, width: null, height: null, alt_text: null })),
     locked: has_access
       ? null
       : {
           blurred_images: shut.map(({ id }) => ({ media_id: id, blur: post.glass.blur })),
+          cover_media_id: shutFiles.find((file) => file.cover_media_id)?.cover_media_id ?? null,
+          cover_blur: post.glass.blur,
           placeholder_line_lengths: glass
             ? placeholderLines(blocks.filter((b) => b.is_locked).map((b) => b.content.text?.length ?? 0))
             : [],
@@ -119,8 +127,8 @@ export function previewOf(
             null,
           files: shutFiles
             .filter((file) => count && file.kind === 'file')
-            .map(({ file_name, size_bytes }) => ({
-              name: post.showDetails ? file_name : null,
+            .map(({ title, file_name, size_bytes }) => ({
+              name: post.showDetails ? title.trim() || file_name : null,
               size_bytes: post.showDetails ? size_bytes : null,
             })),
           message: post.message || null,

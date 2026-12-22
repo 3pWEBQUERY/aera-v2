@@ -1,12 +1,16 @@
 'use client';
+import { IMAGE_TYPES } from '@aera/core/onboarding';
 import {
   AUDIO_TYPES,
   FILE_ENDINGS,
+  MEDIA_TITLE_MAX,
   POLL_OPTION_MAX,
   POLL_OPTIONS_MAX,
   POLL_QUESTION_MAX,
+  titleFrom,
 } from '@aera/core/uploads';
 import { useRef } from 'react';
+import { mediaPath } from '@/lib/images';
 import { duration, fileSize } from '@/lib/files';
 import type { Attachment } from '@/lib/post-content';
 import { useLocale, useMessages } from '../i18n';
@@ -38,6 +42,7 @@ export function PostExtras({
   upload,
   onChange,
   onFile,
+  onEdit: edit,
 }: {
   value: Extras;
   closed: boolean;
@@ -48,11 +53,15 @@ export function PostExtras({
   onChange: (change: Partial<Extras>) => void;
   /** Nach dem Hochladen hat sich die Liste vielleicht geändert, darum eigens gemeldet. */
   onFile: (file: Attachment) => void;
+  onEdit: (id: string, change: Partial<Attachment>) => void;
 }) {
   const t = useMessages().area.editor;
   const locale = useLocale();
   const audio = useRef<HTMLInputElement>(null);
   const file = useRef<HTMLInputElement>(null);
+  const image = useRef<HTMLInputElement>(null);
+  /** Audio, für das gerade ein Cover gewählt wird. */
+  const covering = useRef('');
   const { files, link, poll } = value;
   const full = files.length >= FILES_MAX;
 
@@ -79,6 +88,8 @@ export function PostExtras({
             id: media.id,
             kind,
             file_name: chosen.name,
+            title: titleFrom(chosen.name).slice(0, MEDIA_TITLE_MAX),
+            cover_media_id: null,
             size_bytes: chosen.size,
             duration_ms: media.duration_ms,
             locked: true,
@@ -93,23 +104,69 @@ export function PostExtras({
         <ul className="attachments">
           {files.map((item) => (
             <li key={item.id}>
-              <Icon name={item.kind === 'audio' ? 'music' : 'file'} />
-              <span>
-                <strong>{item.file_name}</strong>
-                <small>
+              {item.kind === 'audio' ? (
+                <button
+                  type="button"
+                  className="cover-pick"
+                  aria-label={item.cover_media_id ? t.coverChange(item.title) : t.coverAdd(item.title)}
+                  aria-disabled={upload.busy}
+                  onClick={() => {
+                    if (upload.busy) return;
+                    covering.current = item.id;
+                    image.current?.click();
+                  }}
+                >
+                  {item.cover_media_id ? (
+                    <img src={mediaPath(item.cover_media_id)} alt="" />
+                  ) : (
+                    <>
+                      <Icon name="plus" size={16} />
+                      {t.cover}
+                    </>
+                  )}
+                </button>
+              ) : (
+                <span className="file-mark">
+                  <Icon name="file" />
+                </span>
+              )}
+              <div className="field">
+                <label htmlFor={`file-title-${item.id}`} className="vh">
+                  {t.fileTitle(item.file_name)}
+                </label>
+                <input
+                  id={`file-title-${item.id}`}
+                  maxLength={MEDIA_TITLE_MAX}
+                  autoComplete="off"
+                  placeholder={item.file_name}
+                  value={item.title}
+                  onChange={({ target }) => edit(item.id, { title: target.value })}
+                />
+                <small className="sub">
                   {item.duration_ms ? `${duration(item.duration_ms)} · ` : ''}
                   {fileSize(item.size_bytes, locale)}
+                  {item.title.trim() !== item.file_name && ` · ${item.file_name}`}
                 </small>
-              </span>
+                {item.cover_media_id && (
+                  <button
+                    type="button"
+                    className="btn quiet small self-start"
+                    onClick={() => {
+                      edit(item.id, { cover_media_id: null });
+                      focus(`file-title-${item.id}`);
+                    }}
+                  >
+                    {t.coverRemove}
+                  </button>
+                )}
+              </div>
               {closed && (
                 <button
                   type="button"
                   className="btn small"
-                  aria-label={t.lockFile(item.file_name)}
+                  aria-label={t.lockFile(item.title || item.file_name)}
                   aria-pressed={item.locked}
-                  onClick={() =>
-                    onChange({ files: files.map((x) => (x === item ? { ...x, locked: !x.locked } : x)) })
-                  }
+                  onClick={() => edit(item.id, { locked: !item.locked })}
                 >
                   <Icon name={item.locked ? 'lock' : 'eye'} size={14} />
                   {item.locked ? t.imageLocked : t.imageFree}
@@ -118,7 +175,7 @@ export function PostExtras({
               <button
                 type="button"
                 className="icon-btn"
-                aria-label={t.removeFile(item.file_name)}
+                aria-label={t.removeFile(item.title || item.file_name)}
                 onClick={() => {
                   onChange({ files: files.filter((x) => x !== item) });
                   focus('post-add-file');
@@ -292,6 +349,21 @@ export function PostExtras({
       <p role="status" className={upload.error ? 'err' : 'sub'}>
         {upload.error || (upload.busy ? t.loadingFile : full ? t.filesFull(FILES_MAX) : '')}
       </p>
+      <input
+        ref={image}
+        type="file"
+        hidden
+        accept={IMAGE_TYPES.join(',')}
+        data-testid="post-cover-file"
+        onChange={async ({ target }) => {
+          const chosen = target.files?.[0];
+          const id = covering.current;
+          target.value = '';
+          if (!chosen || !upload.valid(chosen)) return;
+          const media = await upload.upload(chosen);
+          if (media) edit(id, { cover_media_id: media.id });
+        }}
+      />
       {picker('audio', audio, AUDIO_TYPES.join(','))}
       {picker('file', file, FILE_ENDINGS.map((ending) => `.${ending}`).join(','))}
     </div>

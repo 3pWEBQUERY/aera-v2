@@ -792,14 +792,73 @@ html:has(dialog[open]) {
 .attachments li + li {
   border-top: 1px solid var(--rule);
 }
-.attachments li > span {
+.attachments .field {
   flex: 1;
+  gap: 4px;
   min-width: 0;
+}
+.attachments small {
   overflow-wrap: anywhere;
 }
-.attachments strong,
-.attachments small {
-  display: block;
+.attachments li > .btn,
+.attachments li > .icon-btn {
+  align-self: start;
+  margin-top: 3px;
+}
+.attachments .btn.quiet {
+  padding-inline: 0;
+}
+@media (max-width: 560px) {
+  .attachments li {
+    flex-wrap: wrap;
+  }
+  .attachments .field {
+    flex-basis: calc(100% - 150px);
+  }
+  .attachments li > .icon-btn {
+    order: 1;
+  }
+  /* Unter dem Titel, sonst bleibt für ihn kaum Platz. */
+  .attachments li > .btn {
+    order: 2;
+    margin: 0 0 0 92px;
+  }
+}
+.cover-pick,
+.file-mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  align-self: start;
+  justify-content: center;
+  gap: 4px;
+  width: 80px;
+  height: 45px;
+  border-radius: 8px;
+}
+.cover-pick {
+  overflow: hidden;
+  padding: 0;
+  border: 1px dashed var(--faint);
+  font-size: 13px;
+  color: var(--body);
+  background: none;
+  cursor: pointer;
+}
+.cover-pick:has(img) {
+  border: 0;
+}
+.cover-pick:hover {
+  background: var(--hover);
+}
+.cover-pick img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.file-mark {
+  background: var(--press);
+  color: var(--secondary);
 }
 .poll-edit {
   display: grid;
@@ -1043,6 +1102,234 @@ main:not(.stage) > .cpage {
   margin-left: -14px;
 }
 /* Audio, Datei und Link in einem Beitrag */
+/* Der Player ist in Hell und Dunkel gleich: Cover, darüber ein dunkler Verlauf, helle Steuerung. */
+.player {
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  display: flex;
+  align-items: end;
+  overflow: hidden;
+  width: 100%;
+  min-height: 196px;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--r-l);
+  color: #fff;
+  background: #101218;
+}
+.player.plain {
+  background:
+    radial-gradient(90% 120% at 78% 8%, color-mix(in oklab, var(--brand) 78%, #fff 8%), transparent 70%),
+    linear-gradient(140deg, color-mix(in oklab, var(--brand) 45%, #0c0e14), #0c0e14);
+}
+.player > img {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  object-fit: cover;
+}
+.player.plain > .icon {
+  position: absolute;
+  z-index: -2;
+  top: 12%;
+  right: 6%;
+  opacity: 0.5;
+}
+.player::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: auto 0 0;
+  height: min(300px, 100%);
+  background: linear-gradient(to top, #08090ef2, #08090ed9 45%, #08090ea6 68%, transparent);
+}
+.player-panel {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  padding: 14px 16px;
+}
+.player-title {
+  min-width: 0;
+}
+.player-title :is(strong, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.player-title strong {
+  font-size: 17px;
+  line-height: 1.3;
+}
+.player-title small {
+  font-size: 13px;
+  color: #ffffffd1;
+}
+.player-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto 1fr;
+  align-items: center;
+  gap: 6px;
+}
+.player-time {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.player-time span {
+  color: #ffffffc4;
+}
+.player button {
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+.player button:hover {
+  background: #ffffff29;
+}
+.player :is(button, input):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.player .player-main {
+  width: 52px;
+  height: 52px;
+  color: #0c0e14;
+  background: #fff;
+  transition: transform 0.15s;
+}
+.player .player-main:hover {
+  background: #fff;
+  transform: scale(1.06);
+}
+.player-main .icon {
+  fill: currentColor;
+}
+.player-main[aria-busy='true'] {
+  animation: player-wait 1s ease-in-out infinite alternate;
+}
+@keyframes player-wait {
+  to {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .player .player-main {
+    transition: none;
+    animation: none;
+  }
+}
+.player-end {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+}
+.player-skip {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.player-skip b {
+  position: absolute;
+  font-size: 9px;
+  line-height: 1;
+}
+.player .player-speed {
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.player-seek {
+  --thumb: 14px;
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  appearance: none;
+  cursor: pointer;
+}
+.player-seek::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 3px;
+  background: linear-gradient(to right, #fff var(--part), #ffffff59 var(--part));
+}
+.player-seek::-moz-range-track {
+  height: 5px;
+  border-radius: 3px;
+  background: linear-gradient(to right, #fff var(--part), #ffffff59 var(--part));
+}
+.player-seek::-webkit-slider-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  margin-top: calc((5px - var(--thumb)) / 2);
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  appearance: none;
+}
+.player-seek::-moz-range-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+.player-volume {
+  display: none;
+  width: 84px;
+}
+.player-error {
+  font-size: 13.5px;
+}
+.player-error:empty {
+  display: none;
+}
+@container (min-width: 520px) {
+  .player-panel {
+    gap: 12px;
+    padding: 22px 26px;
+  }
+  .player-title strong {
+    font-size: 24px;
+    letter-spacing: -0.02em;
+  }
+  .player-title small {
+    font-size: 14.5px;
+  }
+  .player-row {
+    gap: 12px;
+  }
+  .player-time {
+    font-size: 14px;
+  }
+  .player .player-main {
+    width: 60px;
+    height: 60px;
+  }
+  .player-volume {
+    display: block;
+  }
+}
+@container (max-width: 339px) {
+  .player-time span {
+    display: none;
+  }
+}
 .attached {
   display: grid;
   justify-items: start;
@@ -1051,9 +1338,6 @@ main:not(.stage) > .cpage {
   border: 1px solid var(--line);
   border-radius: var(--r-l);
   overflow-wrap: anywhere;
-}
-.attached audio {
-  width: 100%;
 }
 .attached .err:empty,
 .poll p:empty {
@@ -1096,7 +1380,7 @@ main:not(.stage) > .cpage {
 }
 .locked > img {
   width: 100%;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 16 / 9;
   object-fit: cover;
   filter: blur(20px);
   transform: scale(1.14);

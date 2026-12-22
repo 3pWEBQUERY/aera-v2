@@ -147,6 +147,13 @@ const icons = {
     </>
   ),
   collections: <path d="M4 8.500h16V20H4zM6.500 5.500h11M9 2.500h6" />,
+  pause: <path d="M8.500 5v14M15.500 5v14" strokeWidth="3.4" />,
+  rewind: <path d="M5 4v4.500h4.500M5.200 8.300a8.500 8.500 0 1 1-1.600 5.700" strokeWidth="1.5" />,
+  forward: <path d="M19 4v4.500h-4.500M18.800 8.300a8.500 8.500 0 1 0 1.600 5.700" strokeWidth="1.5" />,
+  volume: (
+    <path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18.200 6.500a8 8 0 0 1 0 11" />
+  ),
+  muted: <path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5m0-5-5 5" />,
   play: <path d="M7 4.500v15l12-7.500z" />,
   download: <path d="M12 3.500v12m-5-5 5 5 5-5M4.500 20.500h15" />,
   file: <path d="M6 2.500h8l5 5v14H6zM13.500 3v5H19" />,

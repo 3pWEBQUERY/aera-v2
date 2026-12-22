@@ -42,9 +42,9 @@ export async function requireOwnImage(
 }
 
 /** Bild, Audio oder Datei für einen Beitrag. */
-export async function requireOwnContent(db: DbLike, creator_id: string, id: string) {
+export async function requireOwnContent(db: DbLike, creator_id: string, id: string, kind?: string) {
   const usable = await db.media_assets.count({
-    where: { id, creator_id, purpose: 'content', status: 'ready', deleted_at: null },
+    where: { id, creator_id, kind, purpose: 'content', status: 'ready', deleted_at: null },
   });
   if (!usable) throw invalidField('media', 'not_found', 'Diese Datei gibt es nicht');
 }

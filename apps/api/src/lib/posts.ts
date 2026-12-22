@@ -67,6 +67,8 @@ export const draftView = (post: PostRow) => ({
     media: mediaView(m.media_assets),
     is_locked: m.is_locked,
     show_file_details: m.show_file_details,
+    title: m.title,
+    cover_media_id: m.cover_media_id,
   })),
   poll: pollView(post.polls, [], true),
   access: post.post_access_rules.map(({ kind, tier_id, available_from }) => ({
@@ -193,6 +195,8 @@ export async function postViews(
           height,
           alt: null,
         })),
+      // Auch hinter Milchglas: Die Adresse des Bildes liefert ohne Zugang nur die unkenntliche Fassung.
+      cover_media_id: (glass && media.find((m) => m.cover_media_id)?.cover_media_id) || null,
       placeholder_line_lengths: glass
         ? placeholderLines(post.post_blocks.filter((b) => b.is_locked).map((b) => b.char_count))
         : [],
@@ -203,8 +207,8 @@ export async function postViews(
           : null,
       files: media
         .filter((m) => count && m.media_assets.kind === 'file')
-        .map(({ show_file_details: show, media_assets: file }) => ({
-          name: show ? file.file_name : null,
+        .map(({ show_file_details: show, title, media_assets: file }) => ({
+          name: show ? (title ?? file.file_name) : null,
           mime_type: show ? file.mime_type : null,
           size_bytes: show ? Number(file.size_bytes) : null,
         })),
@@ -243,7 +247,11 @@ export async function postViews(
       has_access: reason !== null,
       access_reason: reason,
       blocks: open(post.post_blocks.filter((b) => !isMark(b))).map(blockView),
-      media: open(post.post_media).map((m) => mediaView(m.media_assets)),
+      media: open(post.post_media).map((m) => ({
+        ...mediaView(m.media_assets),
+        title: m.title,
+        cover_media_id: m.cover_media_id,
+      })),
       poll: reason
         ? pollView(
             post.polls,

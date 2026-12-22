@@ -165,6 +165,9 @@ export interface MediaItem {
   width: number | null;
   height: number | null;
   alt_text: string | null;
+  /** Nur in Beiträgen: eigener Titel und Cover eines Audios. */
+  title?: string | null;
+  cover_media_id?: string | null;
 }
 export interface Poll {
   question: string;
@@ -188,7 +191,13 @@ export interface PostDraft {
   published_at: string | null;
   pinned: boolean;
   blocks: PostBlock[];
-  media: { media: MediaItem; is_locked: boolean; show_file_details: boolean }[];
+  media: {
+    media: MediaItem;
+    is_locked: boolean;
+    show_file_details: boolean;
+    title: string | null;
+    cover_media_id: string | null;
+  }[];
   link_url: string | null;
   poll: Poll | null;
   prices: Price[];
@@ -214,6 +223,9 @@ export interface PostView {
   poll: Poll | null;
   locked: {
     blurred_images: { media_id: string; blur?: PreviewSettings['blur'] }[];
+    cover_media_id: string | null;
+    /** Wie `blur` oben, für das Cover. */
+    cover_blur?: PreviewSettings['blur'];
     placeholder_line_lengths: number[];
     hidden_media_count: number;
     duration_ms: number | null;

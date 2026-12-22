@@ -39,3 +39,14 @@ export function uploadProblem(kind: UploadKind, file: { name: string; type: stri
 export const POLL_QUESTION_MAX = 200;
 export const POLL_OPTION_MAX = 100;
 export const POLL_OPTIONS_MAX = 10;
+
+export const MEDIA_TITLE_MAX = 200;
+const ENDING = /\.[^.\s/]{1,10}$/;
+/** «demo-final.wav» heisst am Anfang «demo-final». */
+export const titleFrom = (fileName: string) => fileName.replace(ENDING, '') || fileName;
+/** Name beim Herunterladen: der Titel mit der Endung der Datei. */
+export const downloadName = (title: string | null, fileName: string) => {
+  const ending = ENDING.exec(fileName)?.[0] ?? '';
+  if (!title || title === fileName) return fileName;
+  return title.toLowerCase().endsWith(ending.toLowerCase()) ? title : title + ending;
+};

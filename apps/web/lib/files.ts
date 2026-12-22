@@ -1,4 +1,8 @@
 import type { Locale } from '@/messages';
+import { api } from './api';
+
+/** Kurzlebiger Link zu Audio oder Datei, nach Prüfung des Zugangs. */
+export const linkTo = async (id: string) => (await api<{ url: string }>('POST', `/media/${id}/link`)).url;
 
 /** «1,4 MB» */
 export function fileSize(bytes: number, locale: Locale) {
