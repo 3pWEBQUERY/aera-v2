@@ -940,6 +940,8 @@ input.switch:focus-visible {
 }
 .picture {
   display: grid;
+  /* Feste Zeile, sonst zieht ein Bild im Hochformat sie in die Länge. */
+  grid-template: 100% / 100%;
   flex: none;
   place-items: center;
   width: 132px;
@@ -1083,6 +1085,8 @@ dialog .phone {
 }
 .cp-ava {
   display: grid;
+  /* Feste Zeile, sonst zieht ein Bild im Hochformat sie in die Länge. */
+  grid-template: 100% / 100%;
   place-items: center;
   width: 68px;
   height: 68px;
