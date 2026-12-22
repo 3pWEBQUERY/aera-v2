@@ -28,6 +28,7 @@ it('verschickt einen Link, dessen Token nur als Hash gespeichert ist', async () 
 
   const url = new URL(sent.at(-1)!.text.match(/https:\S+/)![0]);
   expect(url.origin + url.pathname).toBe('https://aera.example/anmelden/link');
+  expect(sent.at(-1)!.html).toContain(`href="${url.href.replaceAll('&', '&#38;')}"`);
   expect(url.searchParams.get('weiter')).toBe('/konto?a=1&b=2');
   const link = await db.login_tokens.findFirstOrThrow({ where: { email: 'neu@example.com' } });
   expect(link.token_hash).toEqual(hashToken(url.hash.slice(1)));
