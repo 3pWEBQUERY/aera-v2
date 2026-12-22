@@ -8,15 +8,16 @@ import { Menu } from '../area/menu';
 import { accessOf } from '../area/sections';
 import { useLocale, useMessages } from '../i18n';
 import { Icon, type IconName } from '../icons';
+import { firstImage, POST_ICONS } from '../site';
 
 export const Thumb = ({ post }: { post: PostDraft }) => {
-  const image = post.media[0]?.media.id;
+  const image = firstImage(post.media.map((m) => m.media));
   return (
     <span className="art">
       {image ? (
         <img src={mediaPath(image, 'thumbnail')} alt="" loading="lazy" />
       ) : (
-        <Icon name="writing" size={22} />
+        <Icon name={POST_ICONS[post.type]} size={22} />
       )}
     </span>
   );

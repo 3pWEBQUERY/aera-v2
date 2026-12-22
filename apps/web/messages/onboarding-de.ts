@@ -103,8 +103,6 @@ export const onboardingDe = {
     remove: 'Entfernen',
     uploading: 'Wird hochgeladen …',
     imageHint: 'JPG, PNG oder WebP, bis 15 MB',
-    imageType: 'Wähle ein Bild als JPG, PNG oder WebP.',
-    imageSize: 'Das Bild ist zu gross. Erlaubt sind 15 MB.',
     imageWait: 'Warte kurz, bis dein Bild hochgeladen ist.',
     color: 'Farbe',
     colorHint:

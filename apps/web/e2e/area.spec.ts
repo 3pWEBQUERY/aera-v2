@@ -91,7 +91,7 @@ test('führt vom Entwurf bis zur öffentlichen Seite', async ({ page, browser })
   await page.getByRole('link', { name: 'Studio' }).click();
   await expect(page).toHaveURL('/studio');
   await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
-  await page.getByRole('button', { name: 'Beitrag Text und Bilder' }).click();
+  await page.getByRole('button', { name: /^Beitrag Text, Bilder/ }).click();
   await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
   await expect(dialog.getByText('Gib dem Beitrag einen Titel.')).toBeVisible();
   await dialog.getByLabel('Titel').fill('Willkommen');
@@ -103,7 +103,7 @@ test('führt vom Entwurf bis zur öffentlichen Seite', async ({ page, browser })
   await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
   await expect(dialog).toBeHidden();
   await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
-  await page.getByRole('button', { name: 'Beitrag Text und Bilder' }).click();
+  await page.getByRole('button', { name: /^Beitrag Text, Bilder/ }).click();
   await dialog.getByLabel('Titel').fill('Nur für Follower');
   await dialog.getByLabel('Text', { exact: true }).fill('Geheimer Text');
   await dialog.getByText('Follower, kostenlos').click();

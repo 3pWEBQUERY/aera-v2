@@ -11,6 +11,11 @@ export const postInclude = {
   post_media: { orderBy: { position: 'asc' }, include: { media_assets: true } },
   post_access_rules: { orderBy: { id: 'asc' } },
   prices: currentPrices,
+  polls: {
+    include: {
+      poll_options: { orderBy: { position: 'asc' }, include: { _count: { select: { poll_votes: true } } } },
+    },
+  },
 } satisfies Prisma.postsInclude;
 export type PostRow = Prisma.postsGetPayload<{ include: typeof postInclude }>;
 
@@ -19,6 +24,25 @@ const blockView = ({ kind, content, is_locked }: PostRow['post_blocks'][number])
   content,
   is_locked,
 });
+
+/** Schema `Poll`. Das Ergebnis sieht, wer abgestimmt hat, und nach dem Ende jeder. */
+export function pollView(poll: PostRow['polls'], mine: string[], always = false) {
+  if (!poll) return null;
+  const open = always || mine.length > 0 || isClosed(poll);
+  return {
+    question: poll.question,
+    multiple_choice: poll.multiple_choice,
+    closes_at: poll.closes_at,
+    options: poll.poll_options.map((o) => ({
+      id: o.id,
+      label: o.label,
+      votes: open ? o._count.poll_votes : null,
+    })),
+    my_option_ids: mine,
+  };
+}
+export const isClosed = (poll: { closes_at: Date | null }) =>
+  poll.closes_at !== null && poll.closes_at <= new Date();
 
 /** Schema `PostDraft` aus openapi.yaml: alles, was der Editor braucht. */
 export const draftView = (post: PostRow) => ({
@@ -38,7 +62,7 @@ export const draftView = (post: PostRow) => ({
     is_locked: m.is_locked,
     show_file_details: m.show_file_details,
   })),
-  poll: null,
+  poll: pollView(post.polls, [], true),
   access: post.post_access_rules.map(({ kind, tier_id, available_from }) => ({
     kind,
     tier_id,
@@ -120,6 +144,12 @@ export async function postViews(
   locale: Locale,
 ) {
   const access = await readable(db, creator, rows, viewer);
+  const votes =
+    viewer.kind === 'user' && viewer.userId && rows.some((r) => r.polls)
+      ? await db.poll_votes.findMany({
+          where: { user_id: viewer.userId, post_id: { in: rows.map((r) => r.id) } },
+        })
+      : [];
   const labels = LABELS[locale];
   const tiers = rows.some((r) => !access.has(r.id))
     ? (
@@ -154,8 +184,16 @@ export async function postViews(
         ? placeholderLines(post.post_blocks.filter((b) => b.is_locked).map((b) => b.char_count))
         : [],
       hidden_media_count: glass ? media.length : 0,
-      duration_ms: null,
-      files: [],
+      duration_ms: glass
+        ? media.reduce((sum, m) => sum + Number(m.media_assets.duration_ms ?? 0), 0) || null
+        : null,
+      files: media
+        .filter((m) => glass && m.media_assets.kind === 'file')
+        .map(({ show_file_details: show, media_assets: file }) => ({
+          name: show ? file.file_name : null,
+          mime_type: show ? file.mime_type : null,
+          size_bytes: show ? Number(file.size_bytes) : null,
+        })),
       preview_clip_url: null,
       message: post.lock_message,
       accessible_label: labels.locked,
@@ -192,7 +230,13 @@ export async function postViews(
       access_reason: reason,
       blocks: open(post.post_blocks.filter((b) => !isMark(b))).map(blockView),
       media: open(post.post_media).map((m) => mediaView(m.media_assets)),
-      poll: null,
+      poll: reason
+        ? pollView(
+            post.polls,
+            votes.filter((v) => v.post_id === post.id).map((v) => v.option_id),
+            reason === 'owner',
+          )
+        : null,
       locked: reason ? null : locked(post),
       tags: [],
       reactions: [],

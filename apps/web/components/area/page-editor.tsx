@@ -353,8 +353,8 @@ function useImage(kind: 'cover' | 'avatar') {
             const file = target.files?.[0];
             target.value = '';
             if (!file || !picture.valid(file)) return;
-            const id = await picture.upload(file);
-            if (id) await save(id);
+            const media = await picture.upload(file);
+            if (media) await save(media.id);
           }}
         />
       </>

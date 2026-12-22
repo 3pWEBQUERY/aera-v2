@@ -1,14 +1,15 @@
 import { isMark, lockBlocks, LOCK_MESSAGE_MAX, POST_TEXT_MAX, POST_TITLE_MAX, toSlug } from '@aera/core/page';
+import { POLL_OPTION_MAX, POLL_OPTIONS_MAX, POLL_QUESTION_MAX } from '@aera/core/uploads';
 import type { creators, DbLike } from '@aera/db';
 import { z } from 'zod';
-import { editing, requireOwnImage } from '../lib/creators';
+import { editing, requireOwnContent } from '../lib/creators';
 import { enableFeature } from '../lib/page';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
-import { draftView, postInclude, wasSold, type PostRow } from '../lib/posts';
+import { draftView, isClosed, pollView, postInclude, wasSold, type PostRow } from '../lib/posts';
 import { postPrices, setPrices } from '../lib/prices';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { uniqueSlug } from '../lib/slug';
-import { requireCreator, type Auth } from '../plugins/sessions';
+import { requireAuth, requireCreator, type Auth } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
 const RESTORE_DAYS = 30;
@@ -19,11 +20,10 @@ const PLAN_DAYS = 366;
 const textOf = (block: { content: unknown }) => (block.content as { text?: string }).text ?? '';
 
 /**
- * Beiträge aus Text und Bild, für alle, Follower, Stufen oder einzeln zu kaufen. Video, Audio, Dateien, Umfragen und
- * der Versand per E-Mail folgen.
+ * Beiträge für alle, Follower, Stufen oder einzeln zu kaufen. Video und der Versand per E-Mail folgen.
  */
 const fields = {
-  type: z.enum(['text', 'image']),
+  type: z.enum(['text', 'image', 'audio', 'file', 'poll', 'link']),
   title: z.string().trim().max(POST_TITLE_MAX),
   blocks: z
     .array(
@@ -44,7 +44,31 @@ const fields = {
     .refine((blocks) => blocks.reduce((sum, b) => sum + textOf(b).length, 0) <= POST_TEXT_MAX, {
       message: 'Der Text ist zu lang',
     }),
-  media: z.array(z.strictObject({ media_id: z.uuid(), is_locked: z.boolean() })).max(20),
+  media: z
+    .array(
+      z.strictObject({
+        media_id: z.uuid(),
+        is_locked: z.boolean(),
+        show_file_details: z.boolean().optional(),
+      }),
+    )
+    .max(30),
+  link_url: z
+    .url({ protocol: /^https?$/ })
+    .max(2000)
+    .nullable(),
+  poll: z
+    .strictObject({
+      question: z.string().trim().min(1).max(POLL_QUESTION_MAX),
+      options: z
+        .array(z.string().trim().min(1).max(POLL_OPTION_MAX))
+        .min(2)
+        .max(POLL_OPTIONS_MAX)
+        .refine((list) => new Set(list).size === list.length, { message: 'Antworten sind doppelt' }),
+      multiple_choice: z.boolean(),
+      closes_at: z.iso.datetime({ offset: true }).nullable().optional(),
+    })
+    .nullable(),
   access: z
     .array(
       z.discriminatedUnion('kind', [
@@ -109,16 +133,50 @@ async function setAccess(db: DbLike, creator: creators, auth: Auth, post: PostRo
   });
 }
 
+type PollInput = NonNullable<z.infer<typeof fields.poll>>;
+/** Sobald jemand abgestimmt hat, bleiben Frage und Antworten. Sonst zählten Stimmen für etwas anderes. */
+async function setPoll(db: DbLike, creator: creators, post: PostRow, poll: PollInput | null) {
+  const old = post.polls;
+  const same =
+    old &&
+    poll &&
+    old.question === poll.question &&
+    old.multiple_choice === poll.multiple_choice &&
+    old.poll_options.map((o) => o.label).join('\n') === poll.options.join('\n');
+  const closes_at = poll?.closes_at ? new Date(poll.closes_at) : null;
+  if (same) {
+    await db.polls.update({ where: { post_id: post.id }, data: { closes_at } });
+    return;
+  }
+  if (old?.poll_options.some((o) => o._count.poll_votes)) {
+    throw new Problem(409, 'poll_has_votes', 'In dieser Umfrage wurde schon abgestimmt');
+  }
+  if (old) await db.polls.delete({ where: { post_id: post.id } });
+  if (!poll) return;
+  await db.polls.create({
+    data: {
+      post_id: post.id,
+      creator_id: creator.id,
+      question: poll.question,
+      multiple_choice: poll.multiple_choice,
+      closes_at,
+      poll_options: { create: poll.options.map((label, position) => ({ label, position })) },
+    },
+  });
+}
+
 /** Schreibt Inhalt und Zugang und hält fest, welche Teile gesperrt und welche Texte durchsuchbar sind. */
 async function save(
   db: DbLike,
   creator: creators,
   auth: Auth,
   id: string,
-  { blocks, media, access, prices, ...data }: z.infer<typeof updateBody>,
+  { blocks, media, access, prices, poll, ...data }: z.infer<typeof updateBody>,
 ) {
   const known = await findPost(db, creator.id, id);
+  requireLink(data.type ?? known.type, data.link_url === undefined ? known.link_url : data.link_url);
   if (access) await setAccess(db, creator, auth, known, access);
+  if (poll !== undefined) await setPoll(db, creator, known, poll);
   const rules = access ?? known.post_access_rules;
   const open = isPublic(rules);
   // Ein Preis gilt nur, solange der Beitrag einzeln zu kaufen ist.
@@ -145,9 +203,9 @@ async function save(
   if (media) {
     const attached = new Set(known.post_media.map((m) => m.media_id));
     for (const { media_id } of media)
-      if (!attached.has(media_id)) await requireOwnImage(db, creator.id, 'media', media_id, 'content');
+      if (!attached.has(media_id)) await requireOwnContent(db, creator.id, media_id);
     if (new Set(media.map((m) => m.media_id)).size !== media.length) {
-      throw invalidField('media', 'duplicate', 'Jedes Bild kommt nur einmal vor');
+      throw invalidField('media', 'duplicate', 'Jede Datei kommt nur einmal vor');
     }
     await db.post_media.deleteMany({ where: { post_id: id } });
     await db.post_media.createMany({
@@ -185,19 +243,32 @@ async function save(
   return draftView(saved);
 }
 
+/** Das verlangt schon die Datenbank, auch von einem Entwurf. */
+function requireLink(type: string, url: string | null | undefined) {
+  if (type === 'link' && !url) throw invalidField('link_url', 'missing', 'Die Adresse des Links fehlt');
+}
+
 function requireComplete(post: PostRow) {
   if (!post.title) throw invalidField('title', 'missing', 'Ein Beitrag braucht einen Titel');
-  if (post.type === 'image' && !post.post_media.length) {
-    throw invalidField('media', 'missing', 'Ein Bildbeitrag braucht ein Bild');
+  const has = (kind: string) => post.post_media.some((m) => m.media_assets.kind === kind);
+  if (['image', 'audio', 'file'].includes(post.type) && !has(post.type)) {
+    throw invalidField('media', 'missing', 'Zu diesem Beitrag gehört eine Datei');
   }
+  if (post.type === 'poll' && !post.polls) throw invalidField('poll', 'missing', 'Die Umfrage fehlt');
   const texts = post.post_blocks.filter((b) => !isMark(b));
-  if (!texts.length && !post.post_media.length) {
+  const whole = Boolean(post.polls || post.link_url);
+  if (!texts.length && !post.post_media.length && !whole) {
     throw invalidField('blocks', 'missing', 'Ein Beitrag braucht Text oder ein Bild');
   }
   if (post.post_access_rules.some((r) => r.kind === 'purchase') && !post.prices.length) {
     throw invalidField('prices', 'missing', 'Ein einzeln verkaufter Beitrag braucht einen Preis');
   }
-  if (!isPublic(post.post_access_rules) && ![...texts, ...post.post_media].some((part) => part.is_locked)) {
+  // Umfrage und Link sind immer ganz gesperrt.
+  if (
+    !isPublic(post.post_access_rules) &&
+    !whole &&
+    ![...texts, ...post.post_media].some((part) => part.is_locked)
+  ) {
     throw invalidField('blocks', 'nothing_locked', 'Vom Beitrag ist nichts gesperrt');
   }
 }
@@ -247,10 +318,17 @@ export async function postRoutes(app: App) {
 
   app.post('/posts', { config: { access: 'user' }, schema: { body: createBody } }, async (request, reply) => {
     const { access = [{ kind: 'public' }], ...content } = request.body;
+    requireLink(content.type, content.link_url);
     const view = await editing(request, async (tx, creator, auth) => {
       const { id } = await tx.posts.create({
         // Die vorläufige Adresse ersetzt save durch eine aus dem Titel.
-        data: { creator_id: creator.id, type: content.type, title: '\n', slug: crypto.randomUUID() },
+        data: {
+          creator_id: creator.id,
+          type: content.type,
+          link_url: content.link_url,
+          title: '\n',
+          slug: crypto.randomUUID(),
+        },
       });
       await enableFeature(tx, creator.id, 'posts');
       return save(tx, creator, auth, id, { ...content, access });
@@ -303,6 +381,43 @@ export async function postRoutes(app: App) {
         }
         return draftView(await findPost(tx, creator.id, post.id));
       }),
+  );
+
+  app.put(
+    '/posts/:postId/vote',
+    {
+      config: { access: 'user', fromPages: true },
+      schema: { params, body: z.strictObject({ option_ids: z.array(z.uuid()).max(POLL_OPTIONS_MAX) }) },
+    },
+    async (request) => {
+      const { postId: post_id } = request.params;
+      const { userId: user_id } = requireAuth(request);
+      const chosen = [...new Set(request.body.option_ids)];
+      return db.$transaction(async (tx) => {
+        // Zwei Klicks zugleich ergäben sonst zwei Stimmen.
+        await tx.$executeRaw`select pg_advisory_xact_lock(hashtextextended(${post_id + user_id}, 0))`;
+        const [access] = await tx.$queryRaw<{ ok: boolean }[]>`
+          select can_access(${user_id}::uuid, 'post', ${post_id}::uuid) as ok`;
+        const read = () =>
+          tx.posts.findFirst({
+            where: { id: post_id, status: 'published', deleted_at: null },
+            include: postInclude,
+          });
+        const post = access?.ok ? await read() : null;
+        if (!post?.polls) throw notFound();
+        if (isClosed(post.polls)) throw new Problem(409, 'poll_closed', 'Die Umfrage ist beendet');
+        const known = post.polls.poll_options.map((o) => o.id);
+        if (chosen.some((id) => !known.includes(id)))
+          throw invalidField('option_ids', 'not_found', 'Diese Antwort gibt es nicht');
+        if (chosen.length > 1 && !post.polls.multiple_choice)
+          throw invalidField('option_ids', 'too_many', 'Nur eine Antwort ist möglich');
+        await tx.poll_votes.deleteMany({ where: { post_id, user_id } });
+        await tx.poll_votes.createMany({
+          data: chosen.map((option_id) => ({ post_id, option_id, user_id })),
+        });
+        return pollView((await read())!.polls, chosen);
+      });
+    },
   );
 
   app.post('/posts/:postId/unschedule', { config: { access: 'user' }, schema: { params } }, (request) =>

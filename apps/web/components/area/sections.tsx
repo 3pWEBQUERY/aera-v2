@@ -13,6 +13,7 @@ import { useAction } from '../use-action';
 import { useArea } from './area';
 import { Editable } from './editable';
 import { byPrice, monthlyPrice } from './offers';
+import { firstImage, POST_ICONS } from '../site';
 
 interface Props {
   section: Section;
@@ -227,7 +228,7 @@ function Posts() {
     <>
       <div className="cp-posts">
         {data.posts.map((post) => {
-          const image = post.media[0]?.media.id;
+          const image = firstImage(post.media.map((m) => m.media));
           const access = accessOf(post);
           const draft = post.status === 'draft';
           return (
@@ -238,7 +239,11 @@ function Posts() {
               onClick={() => open({ kind: 'post', id: post.id })}
             >
               <span className="art">
-                {image ? <img src={mediaPath(image)} alt="" /> : <Icon name="writing" size={26} />}
+                {image ? (
+                  <img src={mediaPath(image)} alt="" />
+                ) : (
+                  <Icon name={POST_ICONS[post.type]} size={26} />
+                )}
               </span>
               <strong>{post.title || t.untitled}</strong>
               <small>

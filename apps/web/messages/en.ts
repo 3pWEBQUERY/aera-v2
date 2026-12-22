@@ -117,6 +117,18 @@ export const en: Messages = {
     unknownDevice: 'Unknown device',
     more: 'Show more',
   },
+  upload: {
+    unsupported: {
+      image: 'Choose an image as JPG, PNG or WebP.',
+      audio: 'Choose audio as MP3, M4A, WAV, FLAC or OGG.',
+      file: 'This type of file isn’t supported. Put it in a ZIP file.',
+    },
+    too_large: {
+      image: 'The image is too large. The limit is 15 MB.',
+      audio: 'The file is too large. The limit is 200 MB.',
+      file: 'The file is too large. The limit is 500 MB.',
+    },
+  },
   errors: {
     publish_incomplete:
       'Something is still missing before you can publish. Reload the page and check the list.',
@@ -128,8 +140,10 @@ export const en: Messages = {
     post_not_scheduled: 'This post has already been published. Reload the page.',
     post_not_published: 'This post is no longer published. Reload the page.',
     already_sold: 'Someone bought this post, so it can’t be deleted.',
+    poll_has_votes: 'Someone has already voted in this poll. Reload the page.',
+    poll_closed: 'This poll has ended.',
     handle_taken: 'This address is already taken.',
-    upload_failed: 'The image didn’t arrive. Try again.',
+    upload_failed: 'The file didn’t arrive. Try again.',
     upload_incomplete: 'The image didn’t arrive completely. Try again.',
     image_unreadable: 'This image can’t be opened. Choose another one as JPG, PNG or WebP.',
     guardian_already_granted: 'Consent has already been given.',

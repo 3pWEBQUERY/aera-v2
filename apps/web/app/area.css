@@ -692,7 +692,8 @@ html:has(dialog[open]) {
   }
 }
 .split > :first-child {
-  grid-template-rows: auto auto minmax(0, 1fr);
+  /* Sonst schrumpft die Ansicht als Fan auf die Höhe der Spalte und schneidet den Beitrag ab. */
+  grid-auto-rows: max-content;
   padding-right: 40px;
 }
 .split > aside {
@@ -771,6 +772,56 @@ html:has(dialog[open]) {
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--r-l);
+}
+/* Audio, Dateien, Link und Umfrage unter dem Text */
+.extras {
+  display: grid;
+  gap: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.extras > p:empty {
+  display: none;
+}
+.attachments li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+.attachments li + li {
+  border-top: 1px solid var(--rule);
+}
+.attachments li > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.attachments strong,
+.attachments small {
+  display: block;
+}
+.poll-edit {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.poll-edit legend {
+  float: left;
+}
+.add-row,
+.loading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.loading progress {
+  flex: 1;
+  min-width: 120px;
+  accent-color: var(--accent);
 }
 .radios {
   overflow: hidden;
@@ -957,6 +1008,49 @@ main:not(.stage) > .cpage {
 .back {
   justify-self: start;
   margin-left: -14px;
+}
+/* Audio, Datei und Link in einem Beitrag */
+.attached {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+  overflow-wrap: anywhere;
+}
+.attached audio {
+  width: 100%;
+}
+.attached .err:empty,
+.poll p:empty {
+  display: none;
+}
+.attached.link {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  color: inherit;
+  text-decoration: none;
+}
+.attached.link small {
+  display: block;
+}
+.poll > :is(ul, fieldset) {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+}
+.poll li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 12px;
+}
+.poll li > i {
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--brand);
 }
 .locked {
   position: relative;

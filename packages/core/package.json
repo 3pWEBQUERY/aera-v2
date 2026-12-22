@@ -13,7 +13,8 @@
     "./fees": "./src/fees.ts",
     "./time": "./src/time.ts",
     "./storage": "./src/storage.ts",
-    "./testing": "./src/testing.ts"
+    "./testing": "./src/testing.ts",
+    "./uploads": "./src/uploads.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",

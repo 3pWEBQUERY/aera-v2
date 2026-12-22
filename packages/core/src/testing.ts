@@ -5,6 +5,8 @@ export function createMemoryStorage() {
   const files = new Map<string, Buffer>();
   const storage: Storage = {
     uploadUrl: async ({ key }) => `https://bucket.example/${key}`,
+    downloadUrl: async ({ key, download }) =>
+      `https://bucket.example/${key}${download ? `?name=${encodeURIComponent(download)}` : ''}`,
     size: async (key) => files.get(key)?.length ?? null,
     async get(key) {
       const file = files.get(key);

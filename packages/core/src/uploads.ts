@@ -1,0 +1,41 @@
+import { IMAGE_MAX_BYTES, IMAGE_TYPES } from './onboarding';
+
+export type UploadKind = 'image' | 'audio' | 'file';
+const MB = 1024 * 1024;
+
+/** Was Browser abspielen. Manche nennen dieselbe Art anders, darum mehrere Namen. */
+export const AUDIO_TYPES = [
+  'audio/mpeg',
+  'audio/mp4',
+  'audio/x-m4a',
+  'audio/aac',
+  'audio/wav',
+  'audio/x-wav',
+  'audio/ogg',
+  'audio/flac',
+  'audio/x-flac',
+];
+/** Dateien zum Herunterladen. Programme und Webseiten fehlen mit Absicht. */
+export const FILE_ENDINGS =
+  'pdf epub txt md rtf csv doc docx xls xlsx ppt pptx odt ods odp zip jpg jpeg png webp gif tif tiff psd ai eps indd sketch fig procreate mp3 m4a wav flac aif aiff ogg mid midi als logicx mp4 mov webm srt vtt stl obj fbx blend glb gltf step 3mf ttf otf woff2 cube lrtemplate xmp json'.split(
+    ' ',
+  );
+export const UPLOAD_MAX_BYTES: Record<UploadKind, number> = {
+  image: IMAGE_MAX_BYTES,
+  audio: 200 * MB,
+  file: 500 * MB,
+};
+
+/** Prüft Art und Grösse, im Browser vor dem Hochladen und in der API. */
+export function uploadProblem(kind: UploadKind, file: { name: string; type: string; size: number }) {
+  const known =
+    kind === 'file'
+      ? FILE_ENDINGS.includes(/\.([^.]+)$/.exec(file.name.toLowerCase())?.[1] ?? '')
+      : (kind === 'image' ? IMAGE_TYPES : AUDIO_TYPES).includes(file.type);
+  if (!known) return 'unsupported';
+  return file.size > UPLOAD_MAX_BYTES[kind] ? 'too_large' : null;
+}
+
+export const POLL_QUESTION_MAX = 200;
+export const POLL_OPTION_MAX = 100;
+export const POLL_OPTIONS_MAX = 10;

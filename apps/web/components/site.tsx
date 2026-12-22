@@ -1,18 +1,22 @@
 import type { PageEvent, Question } from '@aera/core/page';
 import { brandColors } from '@/lib/color';
+import { duration, fileSize } from '@/lib/files';
 import { imagePath, mediaPath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
-import type { PostView, PublicPage } from '@/lib/types';
+import type { PostDraft, PostView, PublicPage } from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
 import { initials } from './creator-page';
-import { Icon } from './icons';
+import { Icon, type IconName } from './icons';
 import { Benefits, eventDate, TipAmounts } from './page-parts';
+import { AudioPlayer, FileDownload, PollBox } from './post-media';
 
 /** Wohin die Links der Seite führen; in der Ansicht als Fan bleiben sie dort. */
 export interface SiteLinks {
   home: string;
   post: (slug: string) => string;
   follow: string | null;
+  /** Anmelden und danach zurück zum Beitrag. */
+  signIn: (slug: string) => string | null;
   older: string | null;
 }
 interface Shared {
@@ -22,6 +26,19 @@ interface Shared {
   /** Ansicht als Fan: zeigt auch Schaltflächen zum Kaufen, die auf der Seite erst mit dem Checkout kommen. */
   preview?: boolean;
 }
+
+/** Bild einer Kachel, solange der Beitrag kein eigenes hat. */
+export const POST_ICONS: Record<PostDraft['type'], IconName> = {
+  text: 'writing',
+  image: 'art',
+  video: 'video',
+  audio: 'music',
+  file: 'file',
+  poll: 'poll',
+  link: 'link',
+};
+export const firstImage = (media: { id: string; kind: string }[]) =>
+  media.find((m) => m.kind === 'image')?.id;
 
 type PageHead = Pick<PublicPage, 'creator' | 'theme'>;
 
@@ -45,7 +62,8 @@ function Follow({ page, t, links, preview }: Shared & { page: Pick<PublicPage, '
 }
 
 function PostCard({ post, t, links }: { post: PostView; t: Messages; links: SiteLinks }) {
-  const image = post.media[0] ? mediaPath(post.media[0].id) : null;
+  const own = firstImage(post.media);
+  const image = own && mediaPath(own);
   const blurred = post.locked?.blurred_images[0];
   const kind = post.locked?.cheapest_offer?.kind;
   return (
@@ -56,7 +74,7 @@ function PostCard({ post, t, links }: { post: PostView; t: Messages; links: Site
         ) : blurred ? (
           <img src={mediaPath(blurred.media_id, 'blur')} alt="" />
         ) : (
-          <Icon name="writing" size={26} />
+          <Icon name={POST_ICONS[post.type]} size={26} />
         )}
         {!post.has_access && (
           <span className="lock">
@@ -222,6 +240,7 @@ export function SitePost({ page, post, ...shared }: Shared & { page: PageHead; p
   const { t, locale, links, preview } = shared;
   const offer = post.locked?.cheapest_offer;
   const blurred = post.locked?.blurred_images[0];
+  const of = (kind: string) => post.media.filter((media) => media.kind === kind);
   const why = {
     follow: t.site.lockedFollow(page.creator.name),
     purchase: t.site.lockedSingle,
@@ -238,7 +257,7 @@ export function SitePost({ page, post, ...shared }: Shared & { page: PageHead; p
         <p className="sub">
           <time dateTime={post.published_at}>{eventDate(post.published_at, locale)}</time>
         </p>
-        {post.media.map((media) => (
+        {of('image').map((media) => (
           <img
             key={media.id}
             src={mediaPath(media.id)}
@@ -247,10 +266,29 @@ export function SitePost({ page, post, ...shared }: Shared & { page: PageHead; p
             height={media.height ?? undefined}
           />
         ))}
+        {of('audio').map((media) => (
+          <AudioPlayer key={media.id} media={media} />
+        ))}
         {post.blocks.map((block, i) => (
           <p key={i} className="cp-text">
             {block.content.text}
           </p>
+        ))}
+        {post.link_url && (
+          <a className="attached link" href={post.link_url} rel="noopener nofollow">
+            <Icon name="link" />
+            <span>
+              <strong>{new URL(post.link_url).hostname.replace(/^www\./, '')}</strong>
+              <small>{post.link_url}</small>
+            </span>
+            <Icon name="external" size={16} />
+          </a>
+        )}
+        {post.poll && (
+          <PollBox postId={post.id} poll={post.poll} signIn={links.signIn(post.slug)} preview={preview} />
+        )}
+        {of('file').map((media) => (
+          <FileDownload key={media.id} media={media} />
         ))}
         {post.locked && (
           <div className="locked">
@@ -264,9 +302,17 @@ export function SitePost({ page, post, ...shared }: Shared & { page: PageHead; p
               <Icon name="lock" />
               <h2>{t.site.locked}</h2>
               <p>{post.locked.message ?? why[offer?.kind ?? 'tier']}</p>
-              {post.locked.hidden_media_count > 0 && (
-                <p className="sub">{t.site.hiddenImages(post.locked.hidden_media_count)}</p>
+              {post.locked.blurred_images.length > 0 && (
+                <p className="sub">{t.site.hiddenImages(post.locked.blurred_images.length)}</p>
               )}
+              {post.locked.duration_ms && (
+                <p className="sub">{t.site.hiddenAudio(duration(post.locked.duration_ms))}</p>
+              )}
+              {post.locked.files.map((file, i) => (
+                <p className="sub" key={i}>
+                  {file.name ? `${file.name} · ${fileSize(file.size_bytes ?? 0, locale)}` : t.site.hiddenFile}
+                </p>
+              ))}
               {offer?.price && (
                 <p className="price-line">
                   {offer.price.model === 'pay_what_you_want' && <small>{t.site.from} </small>}
