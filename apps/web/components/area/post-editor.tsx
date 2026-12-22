@@ -5,37 +5,31 @@ import { LOCK_MESSAGE_MAX, POST_TITLE_MAX, TAG_MAX, TAGS_MAX } from '@aera/core/
 import { useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { mediaPath } from '@/lib/images';
-import { formatPrice, parsePrice } from '@/lib/money';
 import { linkAddress } from '@/lib/files';
 import { previewOf, toBlocks, toParts, type Role } from '@/lib/post-content';
 import { postTime } from '@/lib/post-time';
-import { salesFields, type Who } from '@/lib/sales';
-import type { Poll, PostDraft, Price, PricingTemplate, SalesSettings } from '@/lib/types';
+import { salesFields, type SalesForm } from '@/lib/sales';
+import type { Poll, PostDraft, Price, SalesSettings } from '@/lib/types';
 import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
 import { useUpload } from '../use-upload';
 import { useArea } from './area';
 import { SitePost } from '../site';
-import { inRange, PriceField } from './offer-editors';
-import { monthlyPrice } from './offers';
 import { PostExtras, type Extras } from './post-extras';
 import { PostText } from './post-text';
 import { GlassFields } from './glass';
+import { SALES_FIELDS, SalesFields, useSales, VisibilityField, type SalesErrors } from './sales-fields';
 import { Sheet } from './sheet';
 import { TemplateDialog } from './template-dialog';
 
 const IMAGES_MAX = 10;
-const VISIBILITY = ['blurred', 'title_only', 'hidden'] as const;
-interface Errors {
+interface Errors extends SalesErrors {
   title?: string;
   text?: string;
   link?: string;
   poll?: string;
   closes?: string;
-  tiers?: string;
-  price?: string;
-  suggested?: string;
   time?: string;
   tags?: string;
 }
@@ -46,9 +40,7 @@ const FIELDS: [keyof Errors, string][] = [
   ['link', 'post-link'],
   ['poll', 'post-question'],
   ['closes', 'post-closes'],
-  ['tiers', 'post-tier'],
-  ['price', 'post-price'],
-  ['suggested', 'post-suggested'],
+  ...SALES_FIELDS,
   ['time', 'post-day'],
   ['tags', 'post-tags'],
 ];
@@ -100,24 +92,19 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
   const [showDetails, setShowDetails] = useState(
     () => !post?.media.some((m) => m.media.kind === 'file' && !m.show_file_details),
   );
-  const [start] = useState(() =>
+  const [sale, setSale] = useState<SalesForm>(() =>
     salesFields(
       post ?? creator.post_defaults,
       tiers.map((tier) => tier.id),
       creator.default_currency,
     ),
   );
-  const [who, setWho] = useState<Who>(start.who);
-  const [chosen, setChosen] = useState(start.chosen);
-  const [single, setSingle] = useState(start.single);
-  const [free, setFree] = useState(start.free);
-  const [price, setPrice] = useState(start.price);
-  const [suggested, setSuggested] = useState(start.suggested);
+  const { visibility } = sale;
+  const { access, closed, price, errors: salesErrors } = useSales(sale);
   const [glass, setGlass] = useState(post?.preview_settings ?? creator.preview_defaults);
   const [saving, setSaving] = useState(false);
   const [tags, setTags] = useState(post?.tags.join(', ') ?? '');
   const [inside, setInside] = useState(post?.collection_ids ?? []);
-  const [visibility, setVisibility] = useState<PostDraft['locked_visibility']>(start.visibility);
   const [message, setMessage] = useState(post?.lock_message ?? '');
   /** Wessen Ansicht der Editor zeigt; null beim Schreiben. */
   const [role, setRole] = useState<'visitor' | 'follower' | string | null>(null);
@@ -143,63 +130,28 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
       setErrors({});
     };
 
-  const closed = who !== 'public';
-  const sold = who === 'purchase' || (who === 'tier' && single);
-  const access = [
-    ...(who === 'tier' ? chosen.map((tier_id) => ({ kind: 'tier', tier_id })) : [{ kind: who }]),
-    ...(who === 'tier' && single ? [{ kind: 'purchase' }] : []),
-  ];
-  /** Der Preis in der Währung des Creators. Preise in weiteren Währungen bleiben, wie sie sind. */
-  const prices = (): Price[] => {
-    const amount = parsePrice(price);
-    if (!sold || !inRange(amount)) return [];
-    const proposal = free ? parsePrice(suggested) : null;
-    return [
-      {
-        currency: creator.default_currency,
-        model: free ? 'pay_what_you_want' : 'fixed',
-        amount_minor: amount,
-        suggested_minor: proposal,
-        billing_interval: 'once',
-      },
-      ...(post?.prices ?? [])
-        .filter((p) => p.currency !== creator.default_currency)
-        .map(({ currency, model, amount_minor, suggested_minor, billing_interval }) => ({
-          currency,
-          model,
-          amount_minor,
-          suggested_minor,
-          billing_interval,
-        })),
-    ];
-  };
-  const sales = (): SalesSettings => ({ access, prices: prices(), locked_visibility: visibility });
-  function apply(template: PricingTemplate) {
-    const next = salesFields(
-      template,
-      tiers.map((tier) => tier.id),
-      creator.default_currency,
-    );
-    setWho(next.who);
-    setChosen(next.chosen);
-    setSingle(next.single);
-    setFree(next.free);
-    setPrice(next.price);
-    setSuggested(next.suggested);
-    if (template.locked_visibility) setVisibility(template.locked_visibility);
-    setDirty(true);
-    setErrors({});
-    say(t.template.applied(template.name));
-  }
+  /** Preise in weiteren Währungen bleiben, wie sie sind. */
+  const prices: Price[] = price.length
+    ? [
+        ...price,
+        ...(post?.prices ?? [])
+          .filter((p) => p.currency !== creator.default_currency)
+          .map(({ currency, model, amount_minor, suggested_minor, billing_interval }) => ({
+            currency,
+            model,
+            amount_minor,
+            suggested_minor,
+            billing_interval,
+          })),
+      ]
+    : [];
+  const sales: SalesSettings = { access, prices, locked_visibility: visibility };
   /** Eine Vorlage ohne gültigen Preis oder ohne Stufe hülfe später nicht. */
   function keep() {
-    const wrong: Errors = {
-      ...(who === 'tier' && !chosen.length && { tiers: e.tierMissing }),
-      ...(sold && !prices().length && { price: messages.onboarding.priceInvalid }),
-    };
+    const wrong = salesErrors(true);
     setErrors(wrong);
-    if (wrong.tiers) document.getElementById('post-tier')?.focus();
-    else if (wrong.price) document.getElementById('post-price')?.focus();
+    const first = SALES_FIELDS.find(([key]) => wrong[key]);
+    if (first) document.getElementById(first[1])?.focus();
     else setSaving(true);
   }
   const has = (kind: string) => files.some((file) => file.kind === kind);
@@ -247,7 +199,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
       closes_at: closesAt,
     },
     access,
-    prices: prices(),
+    prices,
     locked_visibility: visibility,
     lock_message: message.trim() || null,
     // Gleich wie auf der Seite: Dann folgt der Beitrag auch späteren Änderungen dort.
@@ -288,7 +240,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
               my_option_ids: [],
             },
             access,
-            prices: prices(),
+            prices,
             visibility,
             message: message.trim(),
             glass,
@@ -309,8 +261,6 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
       poll !== null ||
       [...images, ...files].some((item) => item.locked) ||
       parts.some((part, i) => part.trim() && (parts.length === 1 || i % 2));
-    const amount = parsePrice(price);
-    const proposal = parsePrice(suggested);
     const missing: Errors = {
       ...(publish && !title.trim() && { title: e.postTitleMissing }),
       ...(publish && closed && !locked && { text: e.nothingLocked }),
@@ -328,14 +278,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
       ...(closesAt &&
         closesAt !== post?.poll?.closes_at &&
         new Date(closesAt) <= ((time && at) || new Date()) && { closes: e.closesPast }),
-      ...(who === 'tier' && !chosen.length && { tiers: e.tierMissing }),
-      ...(sold &&
-        (publish || price.trim()) &&
-        !inRange(amount) && { price: messages.onboarding.priceInvalid }),
-      ...(sold &&
-        free &&
-        suggested.trim() &&
-        (!inRange(proposal) || proposal < (amount ?? 0)) && { suggested: e.suggestedInvalid }),
+      ...salesErrors(publish),
       ...((tagList.length > TAGS_MAX || tagList.some((tag) => tag.length > TAG_MAX)) && {
         tags: e.tagsInvalid(TAGS_MAX, TAG_MAX),
       }),
@@ -401,143 +344,11 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
       onSubmit={() => submit(true)}
       side={
         <>
-          {data.templates.length > 0 && (
-            <fieldset>
-              <legend>{t.template.apply}</legend>
-              <div className="choices">
-                {data.templates.map((template) => (
-                  <button key={template.id} type="button" onClick={() => apply(template)}>
-                    {template.name}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-          )}
-          <fieldset>
-            <legend>{e.who}</legend>
-            <div className="radios">
-              {(
-                ['public', 'follower', ...(tiers.length ? (['tier'] as const) : []), 'purchase'] as Who[]
-              ).map((kind) => (
-                <label key={kind}>
-                  <input
-                    type="radio"
-                    name="who"
-                    checked={who === kind}
-                    onChange={() => change(setWho)(kind)}
-                  />
-                  {e[kind]}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          {who === 'tier' && (
-            <fieldset aria-describedby="post-tier-error">
-              <legend>{e.tierWhich}</legend>
-              {tiers.map((tier, i) => {
-                const price = monthlyPrice(tier, creator.default_currency);
-                return (
-                  <label className="check" key={tier.id}>
-                    <input
-                      id={i ? undefined : 'post-tier'}
-                      type="checkbox"
-                      checked={chosen.includes(tier.id)}
-                      onChange={({ target }) =>
-                        change(setChosen)(
-                          target.checked ? [...chosen, tier.id] : chosen.filter((x) => x !== tier.id),
-                        )
-                      }
-                    />
-                    <span>
-                      {tier.name}{' '}
-                      {price && (
-                        <span className="sub">{formatPrice(price.amount_minor, price.currency)}</span>
-                      )}
-                    </span>
-                  </label>
-                );
-              })}
-              <p className="err" id="post-tier-error">
-                {errors.tiers}
-              </p>
-            </fieldset>
-          )}
-          {who === 'tier' && (
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={single}
-                onChange={({ target }) => change(setSingle)(target.checked)}
-              />
-              <span>{e.alsoSingle}</span>
-            </label>
-          )}
-          {sold && (
-            <fieldset>
-              <legend>{e.price}</legend>
-              <div className="radios">
-                {[false, true].map((value) => (
-                  <label key={String(value)}>
-                    <input
-                      type="radio"
-                      name="price-model"
-                      checked={free === value}
-                      onChange={() => change(setFree)(value)}
-                    />
-                    {value ? e.freeChoice : e.fixedPrice}
-                  </label>
-                ))}
-              </div>
-              <PriceField
-                id="post-price"
-                label={free ? e.minimum : e.amount}
-                currency={creator.default_currency}
-                value={price}
-                error={errors.price}
-                onChange={change(setPrice)}
-              />
-              {free && (
-                <div className="field">
-                  <label htmlFor="post-suggested">{e.suggested}</label>
-                  <span className="affix">
-                    <span className="before">{creator.default_currency}</span>
-                    <input
-                      id="post-suggested"
-                      inputMode="decimal"
-                      autoComplete="off"
-                      value={suggested}
-                      onChange={({ target }) => change(setSuggested)(target.value)}
-                      aria-invalid={Boolean(errors.suggested)}
-                      aria-describedby="post-suggested-error"
-                    />
-                  </span>
-                  <p className="err" id="post-suggested-error">
-                    {errors.suggested}
-                  </p>
-                </div>
-              )}
-              {live && <p className="sub">{e.singleNote}</p>}
-            </fieldset>
-          )}
-          {(who === 'tier' || who === 'purchase') && !data.state.paid_offers_visible && (
-            <p className="sub">{e.payoutFirst}</p>
-          )}
+          <SalesFields value={sale} onChange={change(setSale)} errors={errors} live={live} />
           {closed && (
             <fieldset>
               <legend>{e.others}</legend>
-              <div className="radios">
-                {VISIBILITY.map((value) => (
-                  <label key={value}>
-                    <input
-                      type="radio"
-                      name="visibility"
-                      checked={visibility === value}
-                      onChange={() => change(setVisibility)(value)}
-                    />
-                    {e.visibility[value]}
-                  </label>
-                ))}
-              </div>
+              <VisibilityField value={sale} onChange={change(setSale)} />
               {visibility !== 'hidden' && (
                 <div className="field">
                   <label htmlFor="post-message">{e.lockMessage}</label>
@@ -569,7 +380,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
               {t.template.save}
             </button>
           )}
-          {saving && <TemplateDialog sales={sales()} onClose={() => setSaving(false)} />}
+          {saving && <TemplateDialog sales={sales} onClose={() => setSaving(false)} />}
           {!live && (
             <fieldset>
               <legend>{e.when}</legend>

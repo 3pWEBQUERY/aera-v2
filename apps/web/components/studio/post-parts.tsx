@@ -86,7 +86,16 @@ export function PostMenu({ post }: { post: PostDraft }) {
 }
 
 /** Zeile in Listen: öffnet den Editor, daneben die übrigen Möglichkeiten. */
-export function PostRow({ post }: { post: PostDraft }) {
+export function PostRow({
+  post,
+  selected,
+  onSelect,
+}: {
+  post: PostDraft;
+  /** Gesetzt, solange mehrere Beiträge zur Auswahl stehen. */
+  selected?: boolean;
+  onSelect?: (selected: boolean) => void;
+}) {
   const { area, studio: t } = useMessages();
   const { open } = useArea();
   const time = usePostTime()(post);
@@ -111,6 +120,20 @@ export function PostRow({ post }: { post: PostDraft }) {
       <PostTag status={post.status} />
     </>
   );
+  if (onSelect)
+    return (
+      <li className="post-row">
+        <label className="post-open">
+          <input
+            type="checkbox"
+            checked={selected}
+            disabled={post.status === 'blocked'}
+            onChange={({ target }) => onSelect(target.checked)}
+          />
+          {body}
+        </label>
+      </li>
+    );
   return (
     <li className="post-row">
       {post.status === 'blocked' ? (

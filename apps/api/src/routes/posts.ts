@@ -18,7 +18,14 @@ import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { draftView, isClosed, pollView, postInclude, wasSold, type PostRow } from '../lib/posts';
 import { setPrices } from '../lib/prices';
 import { invalidField, notFound, Problem } from '../lib/problem';
-import { previewSettings, requireTiers, salesSettings, type Access } from '../lib/sales';
+import {
+  findTemplate,
+  previewSettings,
+  requireTiers,
+  salesSettings,
+  tierIds,
+  type Access,
+} from '../lib/sales';
 import { uniqueSlug } from '../lib/slug';
 import { requireAuth, requireCreator, type Auth } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
@@ -88,6 +95,20 @@ const fields = {
 };
 const createBody = z.strictObject(fields).partial().required({ type: true, title: true });
 const updateBody = z.strictObject(fields).partial();
+/** Höchstens eine volle Seite der Liste. */
+const bulkBody = z
+  .strictObject({
+    post_ids: z
+      .array(z.uuid())
+      .min(1)
+      .max(100)
+      .transform((ids) => [...new Set(ids)]),
+    ...salesSettings,
+    pricing_template_id: z.uuid(),
+    preview_settings: previewSettings,
+  })
+  .partial()
+  .required({ post_ids: true });
 const params = z.object({ postId: z.uuid() });
 
 async function findPost(db: DbLike, creator_id: string, id: string): Promise<PostRow> {
@@ -361,6 +382,35 @@ export async function postRoutes(app: App) {
       return save(tx, creator, auth, id, { ...content, access });
     });
     return reply.code(201).send(view);
+  });
+
+  app.patch('/posts', { config: { access: 'user' }, schema: { body: bulkBody } }, async (request) => {
+    const { post_ids, pricing_template_id, ...own } = request.body;
+    const changes = await editing(request, async (tx, creator) => {
+      const template =
+        pricing_template_id && (await findTemplate(tx, creator.id, pricing_template_id)).settings;
+      const all = {
+        ...(template && {
+          access: template.access,
+          prices: template.prices,
+          locked_visibility: template.locked_visibility ?? undefined,
+        }),
+        ...own,
+      };
+      if (all.access) await requireTiers(tx, creator, tierIds(all.access));
+      return all;
+    });
+    // Jeder Beitrag für sich: Scheitert einer, bleibt er ganz unverändert und die übrigen gelten trotzdem.
+    const failed: { id: string; code: string }[] = [];
+    for (const id of post_ids) {
+      try {
+        await editing(request, (tx, creator, auth) => save(tx, creator, auth, id, changes));
+      } catch (err) {
+        if (!(err instanceof Problem)) throw err;
+        failed.push({ id, code: err.errors?.[0]?.code ?? err.code });
+      }
+    }
+    return { updated: post_ids.length - failed.length, failed };
   });
 
   app.patch(

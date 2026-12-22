@@ -549,3 +549,47 @@ test('merkt sich Zugang und Preis als Vorlage und stellt das Milchglas ein', asy
   await expect(page.locator('.locked img')).toBeVisible();
   await expect(page.getByText('Ein Bild ist gesperrt.')).toHaveCount(0);
 });
+
+test('ändert Zugang und Preis mehrerer Beiträge auf einmal', async ({ page }) => {
+  test.setTimeout(90_000);
+  await openArea(page);
+  const dialog = page.getByRole('dialog');
+  for (const title of ['Folge eins', 'Folge zwei', 'Folge drei']) {
+    await page.goto('/studio/beitraege');
+    await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
+    await page.getByRole('button', { name: /^Beitrag Text, Bilder/ }).click();
+    await dialog.getByRole('textbox', { name: 'Titel' }).fill(title);
+    await dialog.getByRole('textbox', { name: 'Text', exact: true }).fill('Aus dem Studio');
+    await dialog.getByRole('button', { name: 'Als Entwurf speichern' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('button', { name: new RegExp(`^${title}`) })).toBeVisible();
+  }
+  await page.getByRole('button', { name: 'Auswählen', exact: true }).click();
+  const bar = page.getByRole('group', { name: 'Auswahl' });
+  await expect(bar.getByRole('button', { name: 'Zugang und Preis' })).toBeDisabled();
+  await page.getByRole('checkbox', { name: /^Folge eins/ }).check();
+  await expect(bar.getByText('Ein Beitrag ausgewählt')).toBeVisible();
+  await page.getByRole('checkbox', { name: /^Folge drei/ }).check();
+  await expectAccessible(page);
+  await shot(page, '90-auswahl');
+  await bar.getByRole('button', { name: 'Zugang und Preis' }).click();
+
+  await expect(dialog.getByRole('listitem')).toHaveText(['Folge drei', 'Folge eins']);
+  await dialog.getByText('Wer ihn einzeln kauft').click();
+  await dialog.getByRole('button', { name: '2 Beiträge ändern' }).click();
+  await expect(dialog.getByLabel('Betrag')).toBeFocused();
+  await dialog.getByLabel('Betrag').fill('4.50');
+  await dialog.getByRole('checkbox', { name: 'Auch das für alle gleich festlegen' }).check();
+  await dialog.getByText('Nur den Titel').click();
+  await expectAccessible(page);
+  await shot(page, '91-mehrere');
+  await dialog.getByRole('button', { name: '2 Beiträge ändern' }).click();
+  await expect(page.getByText('2 Beiträge geändert.')).toBeVisible();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Folge eins.*Einzeln/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Folge zwei.*Für alle/ })).toBeVisible();
+  await page.getByRole('button', { name: /^Folge drei/ }).click();
+  await expect(dialog.getByLabel('Betrag')).toHaveValue('4.50');
+  await expect(dialog.getByRole('radio', { name: 'Nur den Titel' })).toBeChecked();
+});

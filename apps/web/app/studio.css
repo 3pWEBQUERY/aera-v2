@@ -251,6 +251,27 @@
   background: none;
   text-align: left;
 }
+.select-bar {
+  position: sticky;
+  z-index: 2;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px var(--in);
+  border-top: 1px solid var(--rule);
+  border-radius: 0 0 16px 16px;
+  background: var(--raised);
+}
+.select-bar > span {
+  flex: 1 1 160px;
+  font-size: 14px;
+}
+label.post-open {
+  padding-right: var(--in);
+  cursor: pointer;
+}
 button.post-open {
   cursor: pointer;
 }
@@ -485,6 +506,9 @@ strong > .icon {
   }
   .studio ~ .toast {
     bottom: 88px;
+  }
+  .select-bar {
+    bottom: calc(64px + env(safe-area-inset-bottom));
   }
 }
 @media (max-width: 860px) {

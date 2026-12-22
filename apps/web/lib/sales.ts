@@ -1,5 +1,5 @@
 import { priceText } from './money';
-import type { SalesSettings } from './types';
+import type { PostDraft, SalesSettings } from './types';
 
 export type Who = 'public' | 'follower' | 'tier' | 'purchase';
 
@@ -21,3 +21,7 @@ export function salesFields(sales: Partial<SalesSettings>, usable: string[], cur
     visibility: sales.locked_visibility ?? ('blurred' as const),
   };
 }
+export type SalesForm = Omit<ReturnType<typeof salesFields>, 'who' | 'visibility'> & {
+  who: Who;
+  visibility: PostDraft['locked_visibility'];
+};

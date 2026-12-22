@@ -7,6 +7,7 @@ import type { PostDraft } from '@/lib/types';
 import { errorText } from '@/messages';
 import { useMessages } from '../i18n';
 import { ColorBox, FeatureBox, GuardianBox, OfferBox, PayoutBox, PublishBox } from './boxes';
+import { BulkEditor } from './bulk-editor';
 import { CollectionEditor } from './collection-editor';
 import { PostEditor } from './post-editor';
 import { ProductEditor, TierEditor } from './offer-editors';
@@ -17,6 +18,7 @@ export type Task =
   | { kind: 'tier' | 'product'; id?: string }
   /** `posts`: alle Beiträge zur Auswahl. */
   | { kind: 'collection'; id?: string; posts: PostDraft[] }
+  | { kind: 'bulk'; posts: PostDraft[]; onDone: () => void }
   | { kind: 'offer' | 'publish' | 'payout' | 'guardian' | 'color' | 'features' };
 interface Toast {
   text: string;
@@ -114,6 +116,7 @@ export function AreaProvider({
       )}
       {task?.kind === 'tier' && <TierEditor key={task.id} id={task.id} />}
       {task?.kind === 'collection' && <CollectionEditor key={task.id} id={task.id} posts={task.posts} />}
+      {task?.kind === 'bulk' && <BulkEditor posts={task.posts} onDone={task.onDone} />}
       {task?.kind === 'product' && <ProductEditor key={task.id} id={task.id} />}
       {task?.kind === 'offer' && <OfferBox />}
       {task?.kind === 'publish' && <PublishBox />}
