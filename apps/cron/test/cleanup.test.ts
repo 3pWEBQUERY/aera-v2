@@ -1,8 +1,9 @@
+import { createMemoryStorage } from '@aera/core/testing';
 import { createToken, hashToken } from '@aera/core/tokens';
 import { createDb, type Db } from '@aera/db';
 import { createTestDatabase } from '@aera/db/testing';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { cleanUpLogins } from '../src/cleanup';
+import { cleanUpLogins, cleanUpUploads } from '../src/cleanup';
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let db: Db;
@@ -42,4 +43,32 @@ it('löscht nur, was lange genug abgelaufen ist', async () => {
   expect(await cleanUpLogins(db)).toEqual({ links: 1, sessions: 2 });
   const left = await db.sessions.findMany({ orderBy: { user_agent: 'asc' } });
   expect(left.map((s) => s.user_agent)).toEqual(['aktiv', 'eben beendet']);
+});
+
+it('räumt liegen gebliebene Uploads auf', async () => {
+  const { files, storage } = createMemoryStorage();
+  const user = await db.users.create({ data: { email: 'b@example.com' } });
+  const add = async (key: string, status: string, hours: number) => {
+    files.set(key, Buffer.from('x'));
+    await db.media_assets.create({
+      data: {
+        uploaded_by: user.id,
+        kind: 'image',
+        purpose: 'public_image',
+        status,
+        storage_key: key,
+        file_name: key,
+        mime_type: 'image/png',
+        size_bytes: 1,
+        created_at: new Date(Date.now() - hours * 3600 * 1000),
+      },
+    });
+  };
+  await add('alt', 'awaiting_upload', 25);
+  await add('unlesbar', 'failed', 25);
+  await add('neu', 'awaiting_upload', 1);
+  await add('in Arbeit', 'processing', 25);
+  expect(await cleanUpUploads(db, storage)).toEqual({ uploads: 2 });
+  expect([...files.keys()]).toEqual(['neu', 'in Arbeit']);
+  expect(await db.media_assets.count()).toBe(2);
 });

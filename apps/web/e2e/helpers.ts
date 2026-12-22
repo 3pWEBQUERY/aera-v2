@@ -7,9 +7,13 @@ import { MAIL_DIR } from '../playwright.config';
 
 /** Jeder Test hat eine eigene IP-Adresse, damit sich die Anfragegrenzen nicht gegenseitig stören. */
 export const test = base.extend({
-  // eslint-disable-next-line no-empty-pattern -- Playwright verlangt hier ein zerlegtes Objekt
-  extraHTTPHeaders: async ({}, use) => {
-    await use({ 'x-forwarded-for': `10.${randomInt(255)}.${randomInt(255)}.${randomInt(1, 255)}` });
+  context: async ({ context, baseURL }, use) => {
+    const ip = `10.${randomInt(255)}.${randomInt(255)}.${randomInt(1, 255)}`;
+    // Nur für die eigene Seite: Der Bucket lehnt Uploads mit fremden Kopffeldern ab.
+    await context.route(`${baseURL}/**`, (route) =>
+      route.continue({ headers: { ...route.request().headers(), 'x-forwarded-for': ip } }),
+    );
+    await use(context);
   },
 });
 export { expect };
@@ -55,7 +59,9 @@ export async function expectAccessible(page: Page) {
     .analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`)).toEqual([]);
   // Nichts ragt seitlich hinaus.
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  // Verglichen wird mit dem Gerät: Auf dem Handy wächst innerWidth mit einem zu breiten Inhalt mit.
+  const width = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(width).toBeLessThanOrEqual(page.viewportSize()!.width);
 }
 
 /** Geräteinterner Passkey-Speicher, wie ihn ein Telefon oder Laptop hat. */

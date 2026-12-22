@@ -76,7 +76,7 @@ Ergebnis: 99 von 99 Anforderungen haben mindestens eine Operation. 96 haben eige
 | ON-2 | Schritt 1: Name, Adresse mit Prüfung der Verfügbarkeit und Geburtsdatum | `creators`, `imports` | `saveOnboardingStep`, `checkHandle`, `createImport` |  |
 | ON-3 | Schritt 2: Creator-Typ als Mehrfachauswahl | `creators` | `saveOnboardingStep` |  |
 | ON-4 | Schritt 3: Bereiche und Funktionen als Schalter, vorbelegt nach Creator-Typ | `creator_features` | `getOnboarding`, `saveOnboardingStep`, `listFeatures` |  |
-| ON-5 | Schritt 4: Profilbild, Titelbild, Farbe mit Vorschau | `creators`, `themes` | `saveOnboardingStep`, `updateTheme`, `createUpload` |  |
+| ON-5 | Schritt 4: Profilbild, Titelbild, Farbe mit Vorschau | `creators`, `themes` | `saveOnboardingStep`, `updateTheme`, `createUpload`, `getPublicImage` |  |
 | ON-6 | Schritt 5: erstes Angebot mit Preisvorschlag | `tiers` | `getOnboarding`, `saveOnboardingStep`, `suggestPrices` |  |
 | ON-7 | Jeder Schritt speichert sofort | `creators`, `sessions` | `getOnboarding`, `saveOnboardingStep` |  |
 | ON-8 | Fortschrittsanzeige | `creators` | `getOnboarding`, `saveOnboardingStep` | Fortschrittsanzeige im Web |

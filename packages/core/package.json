@@ -7,13 +7,18 @@
     "./tokens": "./src/tokens.ts",
     "./redirect": "./src/redirect.ts",
     "./queues": "./src/queues.ts",
-    "./env": "./src/env.ts"
+    "./env": "./src/env.ts",
+    "./onboarding": "./src/onboarding.ts",
+    "./storage": "./src/storage.ts",
+    "./testing": "./src/testing.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",
     "test": "vitest run"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1196.0",
+    "@aws-sdk/s3-request-presigner": "^3.1196.0",
     "zod": "^4.6.7"
   }
 }

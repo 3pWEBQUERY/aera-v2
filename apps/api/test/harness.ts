@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { SignInEmailJob } from '@aera/core/queues';
+import { createMemoryStorage } from '@aera/core/testing';
 import { createToken, hashToken } from '@aera/core/tokens';
 import { createDb } from '@aera/db';
 import { createTestDatabase } from '@aera/db/testing';
@@ -15,13 +16,14 @@ import type { Context } from '../src/context';
 import { readEnv } from '../src/env';
 
 export const ORIGIN = 'https://aera.example';
+export const WEBHOOK_SECRET = 'whsec_beispiel';
 export const spec = parse(readFileSync(new URL('../../../docs/spec/openapi.yaml', import.meta.url), 'utf8'));
 
 const ajv = new Ajv2020({ strict: false });
 (addFormats as unknown as (a: Ajv2020) => void)(ajv);
 ajv.addSchema(spec, 'spec');
 
-type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** Jede Antwort muss zu docs/spec/openapi.yaml passen. */
 function checkContract(method: string, url: string, response: LightMyRequestResponse) {
@@ -37,6 +39,10 @@ function checkContract(method: string, url: string, response: LightMyRequestResp
   expect(described, `${method} ${path} beschreibt keinen Status ${response.statusCode}`).toBeTruthy();
   const type = String(response.headers['content-type'] ?? '').split(';')[0]!;
   if (!response.body) return;
+  if (!type.endsWith('json')) {
+    expect(described.content, `${method} ${path} beschreibt ${type} nicht`).toHaveProperty([type]);
+    return;
+  }
   const base =
     described.$ref ??
     `#/paths/${pointer(template!)}/${method.toLowerCase()}/responses/${response.statusCode}`;
@@ -44,7 +50,9 @@ function checkContract(method: string, url: string, response: LightMyRequestResp
   expect(validate(response.json()), JSON.stringify(validate.errors)).toBe(true);
 }
 
-export async function createHarness(options: { oauth?: (env: Context['env']) => Context['oauth'] } = {}) {
+export async function createHarness(
+  options: { oauth?: (env: Context['env']) => Context['oauth']; identity?: Context['identity'] } = {},
+) {
   const database = await createTestDatabase();
   // Testdateien laufen gleichzeitig, darum hat jeder Prozess seine eigene Redis-Datenbank (0 bleibt der Entwicklung).
   const redisUrl = `${process.env.TEST_REDIS_URL ?? 'redis://localhost:6379'}/${1 + (Number(process.env.VITEST_POOL_ID ?? 0) % 15)}`;
@@ -56,17 +64,32 @@ export async function createHarness(options: { oauth?: (env: Context['env']) => 
     APP_SECRET: Buffer.alloc(32, 7).toString('base64'),
     GOOGLE_CLIENT_ID: 'google-client',
     GOOGLE_CLIENT_SECRET: 'google-secret',
+    BUCKET_ENDPOINT: 'https://bucket.example',
+    BUCKET_NAME: 'aera',
+    BUCKET_ACCESS_KEY_ID: 'zugang',
+    BUCKET_SECRET_ACCESS_KEY: 'geheim',
+    STRIPE_SECRET_KEY: 'sk_test_beispiel',
+    STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
   });
   const db = createDb(database.url);
   const redis = new Redis(redisUrl);
   await redis.flushdb();
   const emails: SignInEmailJob[] = [];
+  const { files, storage } = createMemoryStorage();
+  /** Aufträge an den Worker in der Reihenfolge ihrer Entstehung. */
+  const jobs: [name: string, id: string][] = [];
+  const collect = (name: string) => async (job: { id: string }) => jobs.push([name, job.id]);
   const app = await buildApp({
     env,
     db,
     redis,
     oauth: options.oauth?.(env) ?? {},
+    storage,
+    identity: options.identity ?? null,
     sendSignInEmail: async (job) => emails.push(job),
+    sendGuardianEmail: collect('guardian'),
+    processMedia: collect('media'),
+    processEvent: collect('event'),
   });
   await app.ready();
 
@@ -131,6 +154,8 @@ export async function createHarness(options: { oauth?: (env: Context['env']) => 
     db,
     redis,
     emails,
+    files,
+    jobs,
     browser,
     createLink,
     signIn,

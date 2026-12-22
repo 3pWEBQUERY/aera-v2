@@ -1,0 +1,64 @@
+import { rowJob } from '@aera/core/queues';
+import type { Storage } from '@aera/core/storage';
+import type { Db } from '@aera/db';
+import sharp from 'sharp';
+
+const VARIANTS = [
+  { kind: 'thumbnail', size: 256 },
+  { kind: 'display', size: 1600 },
+] as const;
+const MAX_PIXELS = 60_000_000;
+const FORMATS = ['jpeg', 'png', 'webp'];
+
+/**
+ * Erzeugt aus einem hochgeladenen Bild die Fassungen für die Seite. Sie entstehen neu aus den Bildpunkten und
+ * enthalten darum weder Standort noch andere Angaben der Kamera. Das Original wird danach gelöscht.
+ */
+export async function processImage({ db, storage }: { db: Db; storage: Storage }, data: unknown) {
+  const { id } = rowJob.parse(data);
+  const media = await db.media_assets.findUnique({ where: { id } });
+  if (media?.status !== 'processing' || !media.storage_key) return 'obsolete';
+  const original = await storage.get(media.storage_key);
+
+  let files;
+  try {
+    // Der Typ zählt nach dem Inhalt der Datei, nicht nach der Angabe des Browsers.
+    const { format } = await sharp(original, { limitInputPixels: MAX_PIXELS }).metadata();
+    if (!FORMATS.includes(format)) throw new Error(`Format ${format} ist nicht erlaubt`);
+    files = [];
+    for (const { kind, size } of VARIANTS) {
+      const { data: body, info } = await sharp(original, { limitInputPixels: MAX_PIXELS })
+        .rotate()
+        .resize(size, size, { fit: 'inside', withoutEnlargement: true })
+        .webp({ quality: 82 })
+        .toBuffer({ resolveWithObject: true });
+      files.push({ kind, key: `images/${id}/${kind}.webp`, body, width: info.width, height: info.height });
+    }
+  } catch {
+    // Kein lesbares Bild: Ein neuer Versuch ändert daran nichts.
+    await db.media_assets.update({ where: { id }, data: { status: 'failed' } });
+    return 'failed';
+  }
+
+  for (const file of files) await storage.put(file.key, file.body, 'image/webp');
+  const display = files.at(-1)!;
+  await db.$transaction([
+    db.media_variants.deleteMany({ where: { media_id: id } }),
+    db.media_variants.createMany({
+      data: files.map(({ kind, key, width, height }) => ({
+        media_id: id,
+        kind,
+        storage_key: key,
+        mime_type: 'image/webp',
+        width,
+        height,
+      })),
+    }),
+    db.media_assets.update({
+      where: { id },
+      data: { status: 'ready', storage_key: null, width: display.width, height: display.height },
+    }),
+  ]);
+  await storage.remove([media.storage_key]);
+  return 'ready';
+}

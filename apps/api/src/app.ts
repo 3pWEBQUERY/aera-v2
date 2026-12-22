@@ -7,11 +7,16 @@ import { protection } from './plugins/protection';
 import { sessions } from './plugins/sessions';
 import { zodValidation } from './plugins/validation';
 import { emailLinkRoutes } from './routes/email-link';
+import { guardianRoutes } from './routes/guardian';
 import { healthRoutes } from './routes/health';
 import { meRoutes } from './routes/me';
+import { mediaRoutes } from './routes/media';
 import { mfaRoutes } from './routes/mfa';
 import { oauthRoutes } from './routes/oauth';
+import { onboardingRoutes } from './routes/onboarding';
 import { passkeyRoutes } from './routes/passkeys';
+import { privacyRoutes } from './routes/privacy';
+import { stripeWebhook } from './routes/stripe-webhook';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -40,13 +45,24 @@ export async function buildApp(ctx: Context) {
   await app.register(helmet, { contentSecurityPolicy: { directives: { defaultSrc: ["'none'"] } } });
   await app.register(cookie);
   await app.register(healthRoutes);
+  await app.register(stripeWebhook);
   await app.register(async (v1) => {
     v1.addHook('onSend', async (_request, reply) => {
       if (!reply.hasHeader('cache-control')) reply.header('cache-control', 'no-store');
     });
     await v1.register(protection);
     await v1.register(sessions);
-    for (const routes of [emailLinkRoutes, passkeyRoutes, oauthRoutes, mfaRoutes, meRoutes]) {
+    for (const routes of [
+      emailLinkRoutes,
+      passkeyRoutes,
+      oauthRoutes,
+      mfaRoutes,
+      meRoutes,
+      privacyRoutes,
+      onboardingRoutes,
+      guardianRoutes,
+      mediaRoutes,
+    ]) {
       await v1.register(routes, { prefix: '/v1' });
     }
   });

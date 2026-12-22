@@ -1,12 +1,11 @@
 import type { Prisma } from '@aera/db';
 import { z } from 'zod';
+import { checkBirthDate } from '../lib/birth-date';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { userView } from '../lib/users';
 import { requireAuth } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
-
-const MIN_AGE = 16;
 
 function isTimeZone(value: string) {
   try {
@@ -15,12 +14,6 @@ function isTimeZone(value: string) {
   } catch {
     return false;
   }
-}
-
-/** Ist die Person heute mindestens so alt? Gerechnet in UTC. */
-export function isAtLeast(age: number, birthDate: string, now = new Date()) {
-  const limit = new Date(Date.UTC(now.getUTCFullYear() - age, now.getUTCMonth(), now.getUTCDate()));
-  return new Date(birthDate) <= limit;
 }
 
 const updateBody = z.strictObject({
@@ -46,17 +39,14 @@ export async function meRoutes(app: App) {
     const data: Prisma.usersUpdateInput = rest;
     if (avatar_media_id) throw invalidField('avatar_media_id', 'not_found', 'Dieses Bild gibt es nicht');
     if (birth_date) {
-      if (birth_date < '1900-01-01') throw invalidField('birth_date', 'invalid', 'Datum ist ungültig');
-      if (!isAtLeast(MIN_AGE, birth_date)) {
-        throw invalidField('birth_date', 'too_young', `Das Mindestalter ist ${MIN_AGE} Jahre`);
-      }
+      const date = checkBirthDate(birth_date);
       // Am Geburtsdatum hängen die Regeln für Minderjährige (ON-9), darum ist es nach dem Onboarding fest.
       const locked = await db.creators.count({
         where: { owner_user_id: auth.userId, onboarding_completed_at: { not: null } },
       });
       if (locked)
         throw new Problem(409, 'birth_date_locked', 'Das Geburtsdatum lässt sich nicht mehr ändern');
-      data.birth_date = new Date(birth_date);
+      data.birth_date = date;
     }
     await db.users.update({ where: { id: auth.userId }, data });
     return userView(db, auth);

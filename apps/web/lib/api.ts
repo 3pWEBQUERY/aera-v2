@@ -3,6 +3,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
+    /** Beanstandete Felder mit ihrem Fehlercode. */
+    readonly fields: Record<string, string> = {},
   ) {
     super(code);
   }
@@ -16,7 +18,7 @@ const cookie = (name: string) =>
 
 /** Anfrage aus dem Browser. Schickt das Sicherheitsmerkmal der Sitzung mit. */
 export async function api<T = void>(
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   body?: object,
 ): Promise<T> {
@@ -35,12 +37,15 @@ export async function api<T = void>(
     throw new ApiError(0, 'offline');
   }
   const text = await response.text();
-  let data: { code?: string } | undefined;
+  let data: { code?: string; errors?: { field: string; code: string }[] } | undefined;
   try {
     data = text ? JSON.parse(text) : undefined;
   } catch {
     throw new ApiError(response.status, 'internal_error');
   }
-  if (!response.ok) throw new ApiError(response.status, data?.code ?? 'internal_error');
+  if (!response.ok) {
+    const fields = Object.fromEntries((data?.errors ?? []).map((e) => [e.field, e.code]));
+    throw new ApiError(response.status, data?.code ?? 'internal_error', fields);
+  }
   return data as T;
 }

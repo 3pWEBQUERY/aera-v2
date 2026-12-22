@@ -1,7 +1,9 @@
-import type { SignInEmailJob } from '@aera/core/queues';
+import type { RowJob, SignInEmailJob } from '@aera/core/queues';
+import type { Storage } from '@aera/core/storage';
 import type { Db } from '@aera/db';
 import type { Redis } from 'ioredis';
 import type { Env } from './env';
+import type { IdentityCheck } from './lib/identity';
 import type { OAuthProviders } from './lib/oauth';
 
 /** Alles, was Routen von aussen brauchen. Tests setzen hier eigene Teile ein. */
@@ -10,5 +12,11 @@ export interface Context {
   db: Db;
   redis: Redis;
   oauth: OAuthProviders;
+  storage: Storage;
+  /** Fehlt, solange Stripe nicht eingerichtet ist. */
+  identity: IdentityCheck | null;
   sendSignInEmail(job: SignInEmailJob): Promise<unknown>;
+  sendGuardianEmail(job: RowJob): Promise<unknown>;
+  processMedia(job: RowJob): Promise<unknown>;
+  processEvent(job: RowJob): Promise<unknown>;
 }

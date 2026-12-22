@@ -35,5 +35,9 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      # Als Schritt, weil Dienste oben keinen eigenen Startbefehl annehmen.
+      - run: >-
+          docker run -d -p 7070:7070 -e ROOT_ACCESS_KEY=aera -e ROOT_SECRET_KEY=aera-lokal
+          versity/versitygw:latest --port :7070 posix /tmp
       - run: pnpm --filter @aera/web exec playwright install --with-deps chromium
       - run: pnpm test:e2e

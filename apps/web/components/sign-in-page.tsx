@@ -13,7 +13,7 @@ export async function SignInPage({
   searchParams: SearchParams;
 }) {
   const query = await searchParams;
-  const next = nextPath(query.weiter);
+  const next = nextPath(query.weiter, creator ? '/start' : '/konto');
   const [user, providers] = await Promise.all([getUser(), serverApi<Providers>('/auth/providers')]);
   if (user) redirect(user.mfa_required ? confirmPath(next) : next);
   return (

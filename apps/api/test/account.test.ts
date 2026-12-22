@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { isAtLeast } from '../src/routes/me';
+import { isAtLeast } from '../src/lib/birth-date';
 import { code, createHarness, totpFrom, type Harness } from './harness';
 
 let h: Harness;

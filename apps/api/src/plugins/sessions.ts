@@ -45,6 +45,12 @@ export const requireAuth = (request: FastifyRequest): Auth => {
   return request.auth;
 };
 
+export function requireCreator(request: FastifyRequest): Auth & { creatorId: string } {
+  const auth = requireAuth(request);
+  if (!auth.creatorId) throw new Problem(403, 'creator_required', 'Dafür braucht es eine Creator-Seite');
+  return { ...auth, creatorId: auth.creatorId };
+}
+
 interface SessionRow {
   id: string;
   user_id: string;
@@ -105,7 +111,7 @@ export const sessions = fp(async (app) => {
   });
 });
 
-const cookieBase = (request: FastifyRequest) => {
+export const cookieBase = (request: FastifyRequest) => {
   const { env } = request.server.ctx;
   return {
     path: '/',

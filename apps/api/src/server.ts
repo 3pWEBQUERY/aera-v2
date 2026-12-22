@@ -1,27 +1,44 @@
-import { EMAIL_QUEUE, jobOptions, type SignInEmailJob } from '@aera/core/queues';
+import {
+  EMAIL_QUEUE,
+  EVENT_QUEUE,
+  jobOptions,
+  MEDIA_QUEUE,
+  type RowJob,
+  type SignInEmailJob,
+} from '@aera/core/queues';
+import { createStorage } from '@aera/core/storage';
 import { createDb } from '@aera/db';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { buildApp } from './app';
 import { readEnv } from './env';
+import { createIdentityCheck } from './lib/identity';
 import { createOAuthProviders } from './lib/oauth';
 
 const env = readEnv();
 const db = createDb(env.DATABASE_URL);
 const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 2 });
-const emails = new Queue<SignInEmailJob>(EMAIL_QUEUE, { connection: redis, defaultJobOptions: jobOptions });
+const queueOptions = { connection: redis, defaultJobOptions: jobOptions };
+const emails = new Queue<SignInEmailJob | RowJob>(EMAIL_QUEUE, queueOptions);
+const media = new Queue<RowJob>(MEDIA_QUEUE, queueOptions);
+const events = new Queue<RowJob>(EVENT_QUEUE, queueOptions);
 
 const app = await buildApp({
   env,
   db,
   redis,
   oauth: createOAuthProviders(env),
+  storage: createStorage(env),
+  identity: createIdentityCheck(env),
   sendSignInEmail: (job) => emails.add('sign_in', job),
+  sendGuardianEmail: (job) => emails.add('guardian_consent', job),
+  processMedia: (job) => media.add('image', job, { jobId: job.id }),
+  processEvent: (job) => events.add('stripe', job, { jobId: job.id }),
 });
 redis.on('error', (err) => app.log.error({ err }, 'Redis ist nicht erreichbar'));
 
 app.addHook('onClose', async () => {
-  await emails.close();
+  await Promise.all([emails.close(), media.close(), events.close()]);
   await db.$disconnect();
   redis.disconnect();
 });

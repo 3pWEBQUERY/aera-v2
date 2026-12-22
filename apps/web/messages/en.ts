@@ -1,6 +1,8 @@
 import type { Messages } from '.';
+import { onboardingEn } from './onboarding-en';
 
 export const en: Messages = {
+  ...onboardingEn,
   signIn: {
     title: 'Good to see you',
     lead: 'Sign in or create an account. You don’t need a password.',
@@ -50,6 +52,11 @@ export const en: Messages = {
   },
   account: {
     title: 'Your account',
+    page: 'Your page',
+    pageHint: 'Earn money with what you do. Your draft is ready in five minutes.',
+    pageStarted: 'Your progress is saved.',
+    pageCreate: 'Create page',
+    pageOpen: 'Open page',
     signOut: 'Sign out',
     profile: 'Profile',
     name: 'Name',
@@ -102,6 +109,14 @@ export const en: Messages = {
     more: 'Show more',
   },
   errors: {
+    handle_taken: 'This address is already taken.',
+    upload_failed: 'The image didn’t arrive. Try again.',
+    upload_incomplete: 'The image didn’t arrive completely. Try again.',
+    image_unreadable: 'This image can’t be opened. Choose another one as JPG, PNG or WebP.',
+    guardian_already_granted: 'Consent has already been given.',
+    guardian_not_required: 'You no longer need consent. Reload the page.',
+    identity_check_unavailable: 'The ID check isn’t available right now. Try again later with the same link.',
+    already_decided: 'This request has already been decided.',
     offline: 'No connection. Check your internet and try again.',
     internal_error: 'That didn’t work. Try again in a few minutes.',
     too_many_requests: 'Too many attempts. Wait a few minutes, then try again.',
