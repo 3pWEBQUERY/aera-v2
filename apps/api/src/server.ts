@@ -42,13 +42,14 @@ const app = await buildApp({
   payouts: createPayouts(env),
   sendSignInEmail: (job) => emails.add('sign_in', job),
   sendGuardianEmail: (job) => emails.add('guardian_consent', job),
-  runExport: (job) => exportJobs.add('creator', job, { jobId: job.id }),
   sendModerationEmail: (job) => emails.add('moderation', job, { jobId: job.id }),
   // Über dieselbe Seite wird unter Umständen mehrmals entschieden, darum ohne feste Kennung.
   sendReviewEmail: (job) => emails.add('review', job),
   sendGuardianPayoutEmail: (job) => emails.add('guardian_payout', job),
   sendReplyEmail: (job) =>
     postEmails.add('comment_reply', job, { ...replyEmailOptions, jobId: `antwort-${job.id}` }),
+  sendDeletionEmail: (job) => emails.add('account_deletion', job),
+  runExport: (name, job) => exportJobs.add(name, job, { jobId: job.id }),
   processMedia: (job) => media.add('image', job, { jobId: job.id }),
   processEvent: (job) => events.add('stripe', job, { jobId: job.id }),
 });

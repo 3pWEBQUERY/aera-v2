@@ -33,6 +33,7 @@ import { onboardingRoutes } from './routes/onboarding';
 import { passkeyRoutes } from './routes/passkeys';
 import { paymentMethodRoutes } from './routes/payment-methods';
 import { paymentRoutes } from './routes/payments';
+import { personalDataRoutes } from './routes/personal-data';
 import { payoutRoutes, stripeAccountWebhook } from './routes/payouts';
 import { postRoutes } from './routes/posts';
 import { priceSuggestionRoutes } from './routes/price-suggestions';
@@ -103,6 +104,7 @@ export async function buildApp(ctx: Context) {
       commentRoutes,
       libraryRoutes,
       notificationRoutes,
+      personalDataRoutes,
       collectionRoutes,
       pricingTemplateRoutes,
       paymentRoutes,
