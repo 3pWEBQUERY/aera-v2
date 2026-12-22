@@ -31,7 +31,7 @@ const log = pino();
 const db = createDb(env.DATABASE_URL);
 const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null });
 const emails = new Queue<RowJob>(EMAIL_QUEUE, { connection: redis, defaultJobOptions: jobOptions });
-const payments = createPayments(env.STRIPE_SECRET_KEY);
+const payments = createPayments(env);
 const deps = {
   db,
   payments,

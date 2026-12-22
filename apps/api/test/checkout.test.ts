@@ -179,6 +179,7 @@ describe('Gastkauf', () => {
     await h.db.$transaction((tx) => completeOrder(tx, order_id, new Date()));
     expect(await status(fan, checkout_token)).toEqual({
       status: 'paid',
+      kind: 'post',
       has_access: true,
       access_by_email: false,
       target_path: `/c/${c.handle}/beitrag/kulissen`,

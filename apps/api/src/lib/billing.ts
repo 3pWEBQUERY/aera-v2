@@ -1,3 +1,4 @@
+import { stripeConnection } from '@aera/core/env';
 import type { CheckoutReference, Currency } from '@aera/db/purchases';
 import Stripe from 'stripe';
 import type { Env } from '../env';
@@ -51,7 +52,11 @@ const OPEN_SECONDS = 31 * 60;
 /** Zahlungen mit Stripe: Checkout Sessions mit eigener Oberfläche, Mitgliedschaften mit Stripe Billing. */
 export function createBilling(env: Env): Billing | null {
   if (!env.STRIPE_SECRET_KEY) return null;
-  const stripe = new Stripe(env.STRIPE_SECRET_KEY, { timeout: 10_000, maxNetworkRetries: 2 });
+  const stripe = new Stripe(env.STRIPE_SECRET_KEY, {
+    ...stripeConnection(env),
+    timeout: 10_000,
+    maxNetworkRetries: 2,
+  });
   const { sessions } = stripe.checkout;
   return {
     async createCustomer({ userId, email, currency }) {

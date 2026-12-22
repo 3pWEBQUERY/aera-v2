@@ -1,3 +1,4 @@
+import { stripeConnection } from '@aera/core/env';
 import type { CheckoutReference, Currency, PaymentMethod, SubscriptionState } from '@aera/db/purchases';
 import Stripe from 'stripe';
 
@@ -110,9 +111,16 @@ const STATUS: Record<string, SubscriptionState['status']> = {
   canceled: 'canceled',
 };
 
-export function createPayments(secretKey: string | undefined): Payments | null {
-  if (!secretKey) return null;
-  const stripe = new Stripe(secretKey, { timeout: 10_000, maxNetworkRetries: 1 });
+export function createPayments(env: {
+  STRIPE_SECRET_KEY?: string;
+  STRIPE_API_URL?: string;
+}): Payments | null {
+  if (!env.STRIPE_SECRET_KEY) return null;
+  const stripe = new Stripe(env.STRIPE_SECRET_KEY, {
+    ...stripeConnection(env),
+    timeout: 10_000,
+    maxNetworkRetries: 1,
+  });
   const latest = 'latest_charge.balance_transaction';
   const chargeOf = (intent: string | Stripe.PaymentIntent | null | undefined) =>
     intent && typeof intent === 'object' && intent.status === 'succeeded' && intent.latest_charge

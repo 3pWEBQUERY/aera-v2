@@ -93,6 +93,15 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - Eine Bestellung hat genau eine Position. Trinkgeld schaltet nichts frei. Kauf und Abo machen zum Follower (`source = 'checkout'`), ohne Zustimmung zu E-Mails.
 - Gebühren kommen aus `fee_rules`, je Tarif und Erlösart. Die Einträge im Kontobuch ergeben je Zahlung null; das prüft die Datenbank.
 
+## Kasse
+
+- Die Kasse ist ein Dialog auf der Creator-Seite (`apps/web/components/checkout`): Angaben, Zahlung, Bestätigung. Seiten umschliesst `CheckoutProvider`, jeder Kaufknopf ist ein `BuyButton` mit `item`. Bezahlt wird mit Stripe Checkout Sessions und dem Payment Element; Kartendaten erreichen Aera nie.
+- Abgeschlossen wird ein Kauf nur durch die Ereignisse von Stripe im Worker (`apps/worker/src/stripe-event.ts`), nie durch die Rückkehr des Browsers. Der Dialog fragt jede Sekunde nach dem Stand und holt den Inhalt dann ohne Neuladen.
+- Gäste brauchen nur eine E-Mail-Adresse. Ist sie neu, entsteht ein Gastkonto mit eigener Sitzung. Gehört sie zu einem bestehenden Konto, kommt der Zugang nur per E-Mail. Gastsitzungen gelten an geschützten Routen nur mit `guests: true`.
+- Ohne eingerichtete Auszahlung erscheint kein bezahltes Angebot. `apps/worker/src/settlement.ts` überweist den Anteil des Creators erst, wenn die Auszahlung aktiv und die Seite geprüft ist.
+- Braucht `STRIPE_SECRET_KEY` in API und Worker, `STRIPE_WEBHOOK_SECRET` in der API und `STRIPE_PUBLISHABLE_KEY` im Web. Vorerst gelten nur Testschlüssel. Die Steuer steht auf null, bis Stripe Tax eingerichtet ist.
+- Die Browser-Tests laufen gegen eine Nachbildung von Stripe (`apps/web/e2e/fake-stripe.mjs`).
+
 ## Startseite
 
 - `/` stammt aus dem Vorgängerprojekt: Komponenten in `apps/web/components/home`, Texte in `messages/home-*.ts`, Bilder und Filme in `public/beispiele`.

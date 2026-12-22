@@ -56,9 +56,10 @@ export interface Purchase {
 const notForSale = () => new Problem(409, 'not_for_sale', 'Dieses Angebot gibt es gerade nicht zu kaufen');
 
 /** Der Preis zählt, nicht die Anfrage. Nur bei freier Preiswahl bestimmt der Fan den Betrag. */
-function chosenAmount(price: prices, wanted: number | undefined) {
+function chosenAmount(price: prices, wanted: number | undefined, suggest: boolean) {
   const least = Number(price.amount_minor);
   if (price.model === 'fixed') return least;
+  if (suggest && wanted === undefined) return Number(price.suggested_minor ?? least);
   if (wanted === undefined) throw invalidField('amount_minor', 'required', 'Der Betrag fehlt');
   if (wanted < Math.max(least, PRICE_MIN)) throw invalidField('amount_minor', 'too_small', 'Betrag zu klein');
   if (wanted > PRICE_MAX) throw invalidField('amount_minor', 'too_large', 'Betrag zu gross');
@@ -75,7 +76,13 @@ function methodsFor(currency: Currency, total: number, recurring: boolean): Char
 }
 
 /** Prüft ein Angebot so, wie es auf der öffentlichen Seite steht. */
-export async function findPurchase(db: DbLike, input: CheckoutInput, locale: Locale): Promise<Purchase> {
+export async function findPurchase(
+  db: DbLike,
+  input: CheckoutInput,
+  locale: Locale,
+  /** Fehlt bei freier Preiswahl der Betrag, gilt der Vorschlag. */
+  suggest = false,
+): Promise<Purchase> {
   const { creator_id, currency, item } = input;
   const creator = await db.creators.findUnique({ where: { id: creator_id } });
   if (!creator || creator.status !== 'published') throw notFound();
@@ -123,7 +130,7 @@ export async function findPurchase(db: DbLike, input: CheckoutInput, locale: Loc
     });
     const price = await db.prices.findFirst({ where: { ...current, post_id: item.id } });
     if (!on.has('posts') || !post || !price) throw notForSale();
-    const total = chosenAmount(price, item.amount_minor);
+    const total = chosenAmount(price, item.amount_minor, suggest);
     const line = { kind: 'post', postId: post.id, amount: total, priceId: price.id } as const;
     return result(post.title, total, { kind: 'order', line }, `/beitrag/${post.slug}`);
   }
@@ -133,7 +140,7 @@ export async function findPurchase(db: DbLike, input: CheckoutInput, locale: Loc
   });
   const price = await db.prices.findFirst({ where: { ...current, product_id: item.id } });
   if (!on.has('shop') || !product || !price) throw notForSale();
-  const total = chosenAmount(price, item.amount_minor);
+  const total = chosenAmount(price, item.amount_minor, suggest);
   const line = { kind: 'product', productId: product.id, amount: total, priceId: price.id } as const;
   return result(product.name, total, { kind: 'order', line });
 }

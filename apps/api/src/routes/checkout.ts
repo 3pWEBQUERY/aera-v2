@@ -15,6 +15,7 @@ import {
   type CheckoutInput,
   type Purchase,
 } from '../lib/checkout';
+import { currentPrices, priceView } from '../lib/prices';
 import { invalidField, mfaRequired, notFound, Problem } from '../lib/problem';
 import { checkoutToken } from '../lib/secrets';
 import { accountUnavailable, requestLocale } from '../lib/users';
@@ -56,9 +57,17 @@ export async function checkoutRoutes(app: App) {
     async (request) => {
       stripe();
       const buyer = await currentBuyer(request);
-      const purchase = await findPurchase(db, request.body, requestLocale(request));
+      const purchase = await findPurchase(db, request.body, requestLocale(request), true);
       if (buyer) await requireNew(db, purchase, buyer.id);
       const { currency, methods } = purchase;
+      const { kind } = request.body.item;
+      const prices =
+        'id' in request.body.item
+          ? await db.prices.findMany({
+              ...currentPrices,
+              where: { ...currentPrices.where, [`${kind}_id`]: request.body.item.id },
+            })
+          : [];
       const saved = buyer ? await savedMethods(buyer.id, purchase) : [];
       return {
         item_label: purchase.label,
@@ -66,6 +75,7 @@ export async function checkoutRoutes(app: App) {
         // Stripe Tax folgt, sobald die Anmeldung zur Steuer steht.
         tax: { amount_minor: 0, currency },
         payment_methods: methods.flatMap((m) => (m === 'card' ? ['card', 'apple_pay', 'google_pay'] : [m])),
+        prices: prices.map(priceView),
         discount: null,
         legal_name: env.LEGAL_NAME ?? null,
         legal_address: env.LEGAL_ADDRESS ?? null,
@@ -331,7 +341,12 @@ export async function checkoutRoutes(app: App) {
   /** Wer das zufällige Token kennt, erfährt den Stand; Zugang gibt es nur für das Konto des Kaufs. */
   app.get(
     '/checkout/:checkoutToken',
-    { schema: { params: z.object({ checkoutToken: z.string().min(20).max(100) }) } },
+    {
+      schema: {
+        params: z.object({ checkoutToken: z.string().min(20).max(100) }),
+        querystring: z.object({ returned: z.literal('true').optional() }),
+      },
+    },
     async (request) => {
       const { order, subscription } = await byToken(hashToken(request.params.checkoutToken));
       const row = order ?? subscription;
@@ -341,20 +356,26 @@ export async function checkoutRoutes(app: App) {
       const paid = order
         ? !['pending', 'failed', 'expired'].includes(status)
         : ['active', 'past_due', 'paused'].includes(status);
+      const pending = status === 'pending' || status === 'incomplete';
+      const session = row.stripe_checkout_session_id;
+      // Zurück aus TWINT oder der Bank und bei Stripe noch offen: Die Zahlung wurde abgebrochen.
+      const canceled =
+        pending && request.query.returned && session && (await stripe().clientSecret(session)) !== null;
       const mine = request.auth?.userId === row.user_id;
       const post = order?.order_items[0]?.posts;
       return {
         status: paid
           ? 'paid'
-          : status === 'pending' || status === 'incomplete'
-            ? 'processing'
-            : status === 'failed'
-              ? 'failed'
+          : canceled || status === 'failed'
+            ? 'failed'
+            : pending
+              ? 'processing'
               : 'expired',
+        kind: order ? order.order_items[0]!.kind : 'tier',
         has_access: paid && mine,
         access_by_email: !mine,
         target_path: `/c/${creator.handle}${post ? `/beitrag/${post.slug}` : ''}`,
-        failure_code: null,
+        failure_code: canceled ? 'canceled' : null,
       };
     },
   );

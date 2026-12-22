@@ -1,4 +1,4 @@
-import { isSecureOrigin, loadEnv, nodeEnv, webOrigin } from '@aera/core/env';
+import { isSecureOrigin, loadEnv, nodeEnv, stripeEnv, webOrigin } from '@aera/core/env';
 import { bucketEnv } from '@aera/core/storage';
 import { z } from 'zod';
 
@@ -12,11 +12,7 @@ const schema = z
     MAIL_FROM: z.string(),
     MAIL_DIR: z.string().optional(),
     ...bucketEnv,
-    /** Derselbe Schlüssel wie in der API; vor der Freigabe durch Stripe nur aus dem Testmodus. */
-    STRIPE_SECRET_KEY: z
-      .string()
-      .regex(/^(sk|rk)_test_/, 'muss ein Schlüssel aus dem Testmodus sein')
-      .optional(),
+    ...stripeEnv,
   })
   .refine(isSecureOrigin, { path: ['WEB_ORIGIN'], message: 'muss in Produktion mit https:// beginnen' })
   .refine((env) => env.SMTP_URL || env.MAIL_DIR, {
