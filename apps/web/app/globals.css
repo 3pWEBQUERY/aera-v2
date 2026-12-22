@@ -1,72 +1,48 @@
 /* Werte und Bausteine aus dem Entwurf «Onboarding und Mein Bereich». */
 :root {
-  --canvas: #f4f5f7;
-  --surface: #fff;
-  --raised: #fff;
-  --hover: #f4f5f7;
-  --press: #eaecf0;
-  --text: #0f1115;
-  --body: #3b404a;
-  --secondary: #626875;
+  --canvas: light-dark(#f4f5f7, #101114);
+  --surface: light-dark(#fff, #17191d);
+  --raised: light-dark(#fff, #1f2127);
+  --hover: light-dark(#f4f5f7, #22252b);
+  --press: light-dark(#eaecf0, #2b2e36);
+  --text: light-dark(#0f1115, #f3f4f6);
+  --body: light-dark(#3b404a, #cdd0d7);
+  --secondary: light-dark(#626875, #9ca1ad);
   /* Dunkler als im Entwurf (#8a909c), damit Platzhalter den Kontrast von WCAG AA erreichen. */
-  --faint: #6c7280;
-  --line: #e4e6eb;
-  --rule: #eceef2;
-  --control: #d3d7df;
-  --solid: #14161b;
-  --solid-hover: #2b2f38;
-  --on-solid: #fff;
-  --accent: #3057ee;
-  --accent-text: #2447d0;
-  --accent-soft: #eaefff;
-  --up: #0a7a52;
-  --up-bg: #e5f5ee;
-  --warn: #a2430f;
-  --warn-bg: #fdeee3;
-  --danger: #b8253b;
-  --danger-hover: #991a2e;
-  --danger-text: #b8253b;
-  --shadow-s: 0 1px 2px #10131a0a;
-  --shadow-l: 0 0 0 1px #10131a12, 0 12px 32px -8px #10131a2e, 0 2px 6px #10131a0d;
-  --veil: #14161b66;
+  --faint: light-dark(#6c7280, #8b909c);
+  --line: light-dark(#e4e6eb, #2a2d34);
+  --rule: light-dark(#eceef2, #24272d);
+  --control: light-dark(#d3d7df, #3b3f49);
+  --solid: light-dark(#14161b, #f3f4f6);
+  --solid-hover: light-dark(#2b2f38, #d9dbe0);
+  --on-solid: light-dark(#fff, #121317);
+  --accent: light-dark(#3057ee, #6685ff);
+  --accent-text: light-dark(#2447d0, #9db1ff);
+  --accent-soft: light-dark(#eaefff, #232c4d);
+  --up: light-dark(#0a7a52, #54cd9d);
+  --up-bg: light-dark(#e5f5ee, #14332a);
+  --warn: light-dark(#a2430f, #f3a677);
+  --warn-bg: light-dark(#fdeee3, #3b2518);
+  --danger: light-dark(#b8253b, #d63e55);
+  --danger-hover: light-dark(#991a2e, #c2334a);
+  --danger-text: light-dark(#b8253b, #ff8d9d);
+  --shadow-s: 0 1px 2px light-dark(#10131a0a, #0000);
+  --shadow-l:
+    0 0 0 1px light-dark(#10131a12, #ffffff14), 0 14px 36px -8px light-dark(#10131a2e, #000000b0),
+    0 2px 6px light-dark(#10131a0d, #0000);
+  --veil: light-dark(#14161b66, #000000a6);
   --r-l: 16px;
   --r: 10px;
   --pad: clamp(20px, 3.4vw, 56px);
   --in: 22px;
+  color-scheme: light dark;
+}
+/* Wahl aus «Darstellung» im Konto; ohne sie gilt das Gerät. */
+[data-theme='light'] {
   color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --canvas: #101114;
-    --surface: #17191d;
-    --raised: #1f2127;
-    --hover: #22252b;
-    --press: #2b2e36;
-    --text: #f3f4f6;
-    --body: #cdd0d7;
-    --secondary: #9ca1ad;
-    --faint: #8b909c;
-    --line: #2a2d34;
-    --rule: #24272d;
-    --control: #3b3f49;
-    --solid: #f3f4f6;
-    --solid-hover: #d9dbe0;
-    --on-solid: #121317;
-    --accent: #6685ff;
-    --accent-text: #9db1ff;
-    --accent-soft: #232c4d;
-    --up: #54cd9d;
-    --up-bg: #14332a;
-    --warn: #f3a677;
-    --warn-bg: #3b2518;
-    --danger: #d63e55;
-    --danger-hover: #c2334a;
-    --danger-text: #ff8d9d;
-    --shadow-s: none;
-    --shadow-l: 0 0 0 1px #ffffff14, 0 18px 44px -8px #000000b0;
-    --veil: #000000a6;
-    color-scheme: dark;
-  }
+[data-theme='dark'] {
+  color-scheme: dark;
 }
 
 * {

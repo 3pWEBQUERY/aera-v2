@@ -4,7 +4,7 @@ import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 import { messages, type Locale } from '@/messages';
 import { API_URL } from './config';
-import type { User } from './types';
+import type { ColorMode, User } from './types';
 
 /** Anfrage vom Server an die API im Namen des Besuchers. Ohne Anmeldung ergibt sie null. */
 export async function serverApi<T>(path: string): Promise<T | null> {
@@ -22,6 +22,12 @@ export async function serverApi<T>(path: string): Promise<T | null> {
 }
 
 export const getUser = cache(() => serverApi<User>('/me'));
+
+/** Farben, die das Konto gewählt hat. Ohne Anmeldung, oder wenn die API nicht antwortet, gilt das Gerät. */
+export const getColorMode = cache(async (): Promise<ColorMode> => {
+  if (!(await cookies()).has('session')) return 'auto';
+  return (await getUser().catch(() => null))?.color_mode ?? 'auto';
+});
 
 /** Angemeldetes Konto; führt sonst zur Anmeldung oder zum zweiten Faktor und danach zurück. */
 export async function requireUser(path: string): Promise<User> {

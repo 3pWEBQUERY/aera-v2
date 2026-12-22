@@ -6,9 +6,10 @@ import { ACCOUNT_SECTIONS, accountSection, type AccountSection } from '@/lib/acc
 import { api } from '@/lib/api';
 import { deviceName } from '@/lib/device';
 import { createPasskey } from '@/lib/passkeys';
-import type { MfaSetup, Page, Passkey, Session, User } from '@/lib/types';
+import type { MfaSetup, Page, Passkey, Session, Theme, User } from '@/lib/types';
 import type { Locale } from '@/messages';
 import { AppSetup } from './app-setup';
+import { Appearance } from './appearance';
 import { Brand } from './brand';
 import { Dialog } from './dialog';
 import { setLocaleCookie, useLocale, useMessages } from './i18n';
@@ -20,11 +21,14 @@ interface Props {
   user: User;
   passkeys: Passkey[];
   sessions: Page<Session>;
+  /** Nur bei fertig eingerichteter Seite. */
+  theme: Theme | null;
   now: number;
 }
 
 const SECTION_ICONS: Record<AccountSection, IconName> = {
   profil: 'person',
+  darstellung: 'contrast',
   sicherheit: 'lock',
   geraete: 'device',
   datenschutz: 'shield',
@@ -43,7 +47,7 @@ function useRelativeDate(now: number, timeZone: string) {
   };
 }
 
-export function Account({ user, passkeys, sessions, now }: Props) {
+export function Account({ user, passkeys, sessions, theme, now }: Props) {
   const t = useMessages().account;
   const { run, error } = useAction();
   const [toast, setToast] = useState('');
@@ -72,6 +76,7 @@ export function Account({ user, passkeys, sessions, now }: Props) {
 
   const content: Record<AccountSection, ReactNode> = {
     profil: <Profile user={user} onDone={setToast} />,
+    darstellung: <Appearance mode={user.color_mode} layout={theme?.layout ?? null} onDone={setToast} />,
     sicherheit: <Security user={user} passkeys={passkeys} now={now} onDone={setToast} />,
     geraete: <Sessions first={sessions} user={user} now={now} onDone={setToast} />,
     datenschutz: (
@@ -86,18 +91,25 @@ export function Account({ user, passkeys, sessions, now }: Props) {
     <>
       <header className="mast">
         <Brand />
-        <button
-          type="button"
-          className="btn"
-          onClick={() =>
-            run('out', async () => {
-              await api('POST', '/auth/sign-out');
-              location.assign('/anmelden');
-            })
-          }
-        >
-          {t.signOut}
-        </button>
+        <div className="mast-tools">
+          {/* Eine angefangene Seite führt von dort weiter ins Onboarding. */}
+          <Link className="btn" href={user.creator_id ? '/seite' : '/'}>
+            <Icon name="back" size={18} />
+            {user.creator_id ? t.toPage : t.toHome}
+          </Link>
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              run('out', async () => {
+                await api('POST', '/auth/sign-out');
+                location.assign('/anmelden');
+              })
+            }
+          >
+            {t.signOut}
+          </button>
+        </div>
       </header>
       <main className={chosen ? 'account chosen' : 'account'} id="inhalt">
         <h1>{t.title}</h1>

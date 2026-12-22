@@ -649,7 +649,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
           <SitePost
             page={{
               creator: { ...creator, following: role !== 'visitor', membership_tier_id: null },
-              theme: { accent_color: data.color },
+              theme: { accent_color: data.color, layout: data.layout },
             }}
             post={view}
             t={messages}

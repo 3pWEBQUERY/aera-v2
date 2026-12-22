@@ -36,6 +36,7 @@ describe('Konto', () => {
     const ok = await client.request('PATCH', '/v1/me', {
       display_name: ' Mira ',
       locale: 'en',
+      color_mode: 'dark',
       time_zone: 'Europe/Vienna',
       country: 'AT',
       birth_date: '1990-02-28',
@@ -43,10 +44,12 @@ describe('Konto', () => {
     expect(ok.json()).toMatchObject({
       display_name: 'Mira',
       locale: 'en',
+      color_mode: 'dark',
       country: 'AT',
       birth_date: '1990-02-28',
     });
     for (const bad of [
+      { color_mode: 'bunt' },
       { time_zone: 'Mond/Krater' },
       { birth_date: '2024-01-01' },
       { birth_date: '2001-02-30' },

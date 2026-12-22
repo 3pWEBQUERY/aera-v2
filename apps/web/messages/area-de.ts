@@ -3,6 +3,8 @@ export const areaDe = {
   area: {
     title: 'Mein Bereich',
     views: 'Ansicht',
+    tabs: 'Abschnitte',
+    tabStart: 'Start',
     page: 'Seite',
     studio: 'Studio',
     asFan: 'Als Fan ansehen',
