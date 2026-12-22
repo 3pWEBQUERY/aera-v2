@@ -81,7 +81,7 @@ test('richtet die Authenticator-App ein und fragt danach bei jeder Anmeldung', a
   const secret = (await page.locator('.key').innerText()).replaceAll(' ', '');
   const recovery = await page.locator('.codes li').allInnerTexts();
   expect(recovery).toHaveLength(10);
-  // Code des vorigen Zeitfensters, damit der aktuelle für die Anmeldung übrig bleibt.
+  // Der Code des nächsten Zeitfensters bleibt für die Anmeldung übrig, weil jeder nur einmal zählt.
   const code = (offset: number) => new TOTP({ secret }).generate({ timestamp: Date.now() + offset * 30_000 });
   await page.getByLabel('Code aus der App').fill('000000');
   await page.getByRole('button', { name: 'App aktivieren' }).click();
@@ -104,7 +104,11 @@ test('richtet die Authenticator-App ein und fragt danach bei jeder Anmeldung', a
   await page.getByRole('button', { name: 'Abmelden', exact: true }).first().click();
   await expect(page).toHaveURL('/anmelden');
   await signIn(page, email, 3);
-  await page.getByRole('button', { name: 'Wiederherstellungscode verwenden' }).click();
+  // Der erste Klick kann kommen, bevor die Seite auf Eingaben reagiert.
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Wiederherstellungscode verwenden' }).click({ timeout: 500 });
+    await expect(page.getByLabel('Wiederherstellungscode')).toBeVisible({ timeout: 2000 });
+  }).toPass();
   await page.getByLabel('Wiederherstellungscode').fill(recovery[0]!);
   await page.getByRole('button', { name: 'Bestätigen', exact: true }).click();
   await expect(page).toHaveURL('/konto');
