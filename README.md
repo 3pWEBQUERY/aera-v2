@@ -86,6 +86,15 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - Kennzahlen kommen aus der Datenbank. Bis Zahlungen möglich sind, stehen sie auf null.
 - Die API zählt je IP und Minute 1200 lesende und 300 ändernde Anfragen, weil eine Ansicht über zehn Adressen liest.
 
+## Admin-Bereich
+
+- `/admin` öffnet sich nur mit einer Rolle und zweitem Faktor. Routen legen die Rolle mit `config.role` fest: `moderator` oder `admin`; ein Admin darf alles, was die Moderation darf. Auszahlungen anhalten und das Protokoll lesen darf nur ein Admin.
+- Rollen vergibt nur, wer Zugriff auf den Server hat: im Ordner der API `node dist/set-role.js admin <E-Mail>`, zurücknehmen mit `none`. Das Konto muss es schon geben. Die Oberfläche bietet das absichtlich nicht an.
+- Jede Handlung schreibt mit `audit()` einen Eintrag in `audit_log`, in derselben Transaktion. Die Datenbank verhindert Ändern und Löschen.
+- Gemeldet wird unter `/melden`, auch ohne Konto; `reportUrl` in `apps/web/lib/site.ts` baut den Link. Die Fristen stehen in `packages/core/src/moderation.ts`.
+- Massnahmen setzen den Status des Inhalts auf `blocked`, den von Seite oder Konto auf `suspended`. Beim Aufheben gilt wieder der Stand von vorher (`previous_status`). Wer neue Wege baut, einen Status zu ändern, darf `blocked` und `suspended` nicht überschreiben.
+- Die betroffene Person erhält eine E-Mail mit der Begründung. Ist `SUPPORT_EMAIL` beim Worker gesetzt, steht darin auch, wohin sie sich wenden kann.
+
 ## Startseite
 
 - `/` stammt aus dem Vorgängerprojekt: Komponenten in `apps/web/components/home`, Texte in `messages/home-*.ts`, Bilder und Filme in `public/beispiele`.

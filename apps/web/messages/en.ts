@@ -1,4 +1,5 @@
 import type { Messages } from '.';
+import { adminEn } from './admin-en';
 import { areaEn } from './area-en';
 import { homeEn } from './home-en';
 import { onboardingEn } from './onboarding-en';
@@ -6,6 +7,7 @@ import { studioEn } from './studio-en';
 
 export const en: Messages = {
   ...onboardingEn,
+  ...adminEn,
   ...areaEn,
   ...homeEn,
   ...studioEn,
@@ -148,6 +150,14 @@ export const en: Messages = {
     payouts_unavailable: 'Payouts can’t be set up at the moment. Your page can still go live.',
     payout_minor_unavailable: 'This isn’t available under 18 yet. Your page can still go live.',
     own_page: 'This is your own page.',
+    role_required: 'You don’t have permission to do this.',
+    already_reported: 'You’ve already reported this. We’re looking into it.',
+    report_closed: 'This report has already been decided. Reload the page.',
+    already_active: 'This action is already active. Reload the page.',
+    already_lifted: 'This action has already been lifted. Reload the page.',
+    target_is_staff: 'This account belongs to the team. Remove its role first.',
+    page_still_online: 'This account’s page is still online. Suspend the page first.',
+    account_still_suspended: 'This person’s account is still suspended. Lift that first.',
     post_not_draft: 'This post has already been published. Reload the page.',
     post_not_scheduled: 'This post has already been published. Reload the page.',
     post_not_published: 'This post is no longer published. Reload the page.',

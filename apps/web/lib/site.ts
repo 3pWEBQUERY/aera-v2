@@ -47,6 +47,10 @@ export function filterQuery(
   return { query: { collection: collection.id }, collection };
 }
 
+/** Meldeformular zu einer Seite, einem Beitrag oder etwas darauf (A-3). Es liegt auf der Hauptdomain. */
+export const reportUrl = (address: string, part?: { kommentar: string } | { produkt: string }) =>
+  `${webOrigin()}/melden?${new URLSearchParams({ adresse: address, ...part })}`;
+
 export function siteLinks(handle: string, older: string | null = null, filter: SiteFilter = null): SiteLinks {
   const home = creatorUrl(webOrigin(), handle);
   return {
@@ -54,6 +58,7 @@ export function siteLinks(handle: string, older: string | null = null, filter: S
     post: (slug) => `${home}/beitrag/${slug}`,
     list: (chosen) => `${home}?${new URLSearchParams(chosen)}`,
     follow: `${webOrigin()}/folgen/${handle}`,
+    report: (slug) => reportUrl(slug === undefined ? home : `${home}/beitrag/${slug}`),
     signIn: (slug) => `${webOrigin()}/anmelden?weiter=${encodeURIComponent(`/c/${handle}/beitrag/${slug}`)}`,
     older: older && `${home}?${new URLSearchParams({ ...filter, cursor: older })}`,
   };

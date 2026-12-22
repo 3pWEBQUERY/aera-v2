@@ -15,6 +15,7 @@ import { readEnv } from './env';
 import { sendGuardianEmail } from './guardian-email';
 import { processImage } from './image';
 import { createMailer } from './mailer';
+import { sendModerationEmail } from './moderation-email';
 import { queuePostEmails, sendPostEmail } from './post-email';
 import { publishDuePosts } from './scheduled-posts';
 import { sendSignInEmail } from './sign-in-email';
@@ -28,6 +29,7 @@ const deps = {
   db,
   sendMail: createMailer(env),
   webOrigin: env.WEB_ORIGIN,
+  supportEmail: env.SUPPORT_EMAIL,
   storage: createStorage(env),
 };
 
@@ -62,6 +64,7 @@ const workers = [
   start(EMAIL_QUEUE, 10, {
     sign_in: (data) => sendSignInEmail(deps, data),
     guardian_consent: (data) => sendGuardianEmail(deps, data),
+    moderation: (data) => sendModerationEmail(deps, data),
   }),
   start(
     POST_EMAIL_QUEUE,

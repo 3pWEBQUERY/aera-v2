@@ -24,6 +24,8 @@ export interface SiteLinks {
   /** Anmelden und danach zurück zum Beitrag. */
   signIn: (slug: string) => string | null;
   older: string | null;
+  /** Meldet die Seite oder den Beitrag. Fehlt in der Ansicht als Fan. */
+  report?: (slug?: string) => string;
 }
 interface Shared {
   t: Messages;
@@ -291,7 +293,16 @@ export function Site({
               <p className="cp-text">{t.site.emptyText(creator.name)}</p>
             </section>
           )}
-          {page.show_platform_badge && <p className="cp-foot">{t.page.badge}</p>}
+          {(page.show_platform_badge || links.report) && (
+            <p className="cp-foot">
+              {page.show_platform_badge && <span>{t.page.badge}</span>}
+              {links.report && (
+                <a href={links.report()} rel="nofollow">
+                  {t.report.link}
+                </a>
+              )}
+            </p>
+          )}
         </div>
       </div>
     </div>
@@ -458,6 +469,13 @@ export function SitePost({
               </a>
             ))}
           </nav>
+        )}
+        {links.report && (
+          <p className="cp-foot">
+            <a href={links.report(post.slug)} rel="nofollow">
+              {t.report.link}
+            </a>
+          </p>
         )}
       </article>
     </div>

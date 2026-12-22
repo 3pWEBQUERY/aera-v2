@@ -1202,10 +1202,17 @@ dialog .phone {
   background: var(--press);
 }
 .cp-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
   padding-top: 18px;
   border-top: 1px solid var(--rule);
   font-size: 13px;
   color: var(--secondary);
+}
+.cp-foot a {
+  margin-left: auto;
+  color: inherit;
 }
 @container (min-width: 840px) {
   .cp {
