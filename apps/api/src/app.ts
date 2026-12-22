@@ -6,6 +6,7 @@ import { errorHandling } from './plugins/errors';
 import { protection } from './plugins/protection';
 import { sessions } from './plugins/sessions';
 import { zodValidation } from './plugins/validation';
+import { checkoutRoutes } from './routes/checkout';
 import { collectionRoutes } from './routes/collections';
 import { creatorRoutes } from './routes/creator';
 import { emailLinkRoutes } from './routes/email-link';
@@ -83,6 +84,7 @@ export async function buildApp(ctx: Context) {
       payoutRoutes,
       studioRoutes,
       publicPageRoutes,
+      checkoutRoutes,
     ]) {
       await v1.register(routes, { prefix: '/v1' });
     }

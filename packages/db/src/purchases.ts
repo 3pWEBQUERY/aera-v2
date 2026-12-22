@@ -63,6 +63,25 @@ export function createOrder(
   });
 }
 
+/** Welche Zeile zu einer Zahlung gehört; Stripe trägt diese Angabe in jedem Ereignis. */
+export type CheckoutReference = { order_id: string } | { subscription_id: string };
+
+/** Schliesst einen Kauf, der nie bezahlt wurde. Ein bezahlter bleibt, wie er ist. */
+export async function abandonCheckout(
+  tx: DbLike,
+  reference: CheckoutReference,
+  status: 'expired' | 'failed',
+) {
+  if ('order_id' in reference) {
+    await tx.orders.updateMany({ where: { id: reference.order_id, status: 'pending' }, data: { status } });
+  } else {
+    await tx.subscriptions.updateMany({
+      where: { id: reference.subscription_id, status: 'incomplete' },
+      data: { status: 'canceled', ended_at: new Date() },
+    });
+  }
+}
+
 /** Kauf und Abo machen zum Follower, ohne Zustimmung zu E-Mails. */
 const follow = (tx: DbLike, creator_id: string, user_id: string) =>
   tx.follows.upsert({
@@ -123,7 +142,8 @@ function changes(before: subscriptions, now: SubscriptionState): string[] {
   const from = before.status;
   if (now.status === 'incomplete') return [];
   if (now.status === 'canceled') return from === 'canceled' || from === 'incomplete' ? [] : ['canceled'];
-  if (from === 'incomplete') return ['started'];
+  // Auch nach einem abgebrochenen Beginn, wenn Stripe die Mitgliedschaft doch angelegt hat.
+  if (from === 'incomplete' || !before.current_period_start) return ['started'];
   const events: string[] = [];
   if (now.status === 'past_due' && from === 'active') events.push('payment_failed');
   if (now.status === 'active' && from === 'past_due') events.push('payment_recovered');

@@ -13,6 +13,7 @@ import { expect } from 'vitest';
 import { parse } from 'yaml';
 import { buildApp } from '../src/app';
 import type { Context } from '../src/context';
+import { SavedMethodFailed, type Billing, type CheckoutRequest } from '../src/lib/billing';
 import { readEnv } from '../src/env';
 
 export const ORIGIN = 'https://aera.example';
@@ -50,10 +51,47 @@ function checkContract(method: string, url: string, response: LightMyRequestResp
   expect(validate(response.json()), JSON.stringify(validate.errors)).toBe(true);
 }
 
+/** Nachbildung der Zahlungen bei Stripe. */
+export function createFakeBilling() {
+  const checkouts = new Map<string, CheckoutRequest & { status: 'open' | 'complete' | 'expired' }>();
+  const subscriptions: Parameters<Billing['subscribe']>[0][] = [];
+  const state = {
+    checkouts,
+    subscriptions,
+    prices: 0,
+    customers: 0,
+    wallets: [] as string[],
+    decline: false,
+  };
+  const billing: Billing = {
+    createCustomer: async () => `cus_${++state.customers}`,
+    createPrice: async () => `price_${++state.prices}`,
+    async startCheckout(input) {
+      const id = `cs_${checkouts.size + 1}`;
+      checkouts.set(id, { ...input, status: 'open' });
+      return { id, clientSecret: `${id}_secret` };
+    },
+    clientSecret: async (id) => (checkouts.get(id)?.status === 'open' ? `${id}_secret` : null),
+    async closeCheckout(id) {
+      const session = checkouts.get(id)!;
+      if (session.status === 'open') session.status = 'expired';
+      return session.status === 'expired';
+    },
+    async subscribe(input) {
+      if (state.decline) throw new SavedMethodFailed('card_declined');
+      subscriptions.push(input);
+      return `sub_${subscriptions.length}`;
+    },
+    registerWallets: async (host) => void state.wallets.push(host),
+  };
+  return { state, billing };
+}
+
 export async function createHarness(
   options: {
     oauth?: (env: Context['env']) => Context['oauth'];
     identity?: Context['identity'];
+    billing?: Context['billing'];
     payouts?: (env: Context['env']) => Context['payouts'];
   } = {},
 ) {
@@ -91,6 +129,7 @@ export async function createHarness(
     oauth: options.oauth?.(env) ?? {},
     storage,
     identity: options.identity ?? null,
+    billing: options.billing ?? null,
     payouts: options.payouts?.(env) ?? null,
     sendSignInEmail: async (job) => emails.push(job),
     sendGuardianEmail: collect('guardian'),

@@ -1,0 +1,393 @@
+import { randomUUID } from 'node:crypto';
+import { completeOrder } from '@aera/db/purchases';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { code, createFakeBilling, createHarness, type Harness } from './harness';
+
+let h: Harness;
+const { state: stripe, billing } = createFakeBilling();
+beforeAll(async () => {
+  h = await createHarness({ billing });
+});
+afterAll(() => h?.close());
+
+let count = 0;
+/** Creator mit eingerichteter Auszahlung, einer Stufe und einem Beitrag zum Einzelpreis. */
+async function creator({ payouts = true, limit = null as number | null, model = 'fixed' } = {}) {
+  const handle = `kasse${++count}`;
+  const owner = await h.db.users.create({ data: { email: `${handle}@example.com` } });
+  const { id: creator_id } = await h.db.creators.create({
+    data: { owner_user_id: owner.id, handle, name: 'Mira Vale', status: 'published' },
+  });
+  await h.db.creator_features.createMany({
+    data: ['posts', 'memberships', 'shop', 'tips'].map((feature) => ({ creator_id, feature, enabled: true })),
+  });
+  await h.db.payout_accounts.create({
+    data: {
+      creator_id,
+      stripe_account_id: `acct_${handle}`,
+      account_type: 'express',
+      country: 'CH',
+      payout_currency: 'CHF',
+      payouts_enabled: payouts,
+    },
+  });
+  const tier = await h.db.tiers.create({
+    data: { creator_id, name: 'Backstage', rank: 1, status: 'published', member_limit: limit },
+  });
+  const post = await h.db.posts.create({
+    data: {
+      creator_id,
+      type: 'text',
+      title: 'Hinter den Kulissen',
+      slug: 'kulissen',
+      status: 'published',
+      published_at: new Date(),
+      post_access_rules: { create: { kind: 'purchase' } },
+    },
+  });
+  const price = (data: { tier_id?: string; post_id?: string; amount_minor: number; currency?: string }) =>
+    h.db.prices.create({
+      data: {
+        currency: 'CHF',
+        billing_interval: data.tier_id ? 'month' : 'once',
+        ...data,
+        creator_id,
+        model: data.post_id ? model : 'fixed',
+      },
+    });
+  const monthly = await price({ tier_id: tier.id, amount_minor: 800 });
+  await price({ post_id: post.id, amount_minor: 450 });
+  return { id: creator_id, owner, handle, tier, post, monthly, price };
+}
+type Creator = Awaited<ReturnType<typeof creator>>;
+type Client = Pick<ReturnType<Harness['browser']>, 'request' | 'cookies'>;
+
+const base = (c: Creator) => ({
+  creator_id: c.id,
+  currency: 'CHF',
+  age_confirmed: true,
+  withdrawal_waiver: true,
+});
+const unlock = (c: Creator, more: object = {}) => ({
+  ...base(c),
+  item: { kind: 'post', id: c.post.id },
+  ...more,
+});
+const join = (c: Creator, more: object = {}) => ({
+  ...base(c),
+  item: { kind: 'tier', id: c.tier.id, price_id: c.monthly.id },
+  ...more,
+});
+const buy = (client: Client, body: object, key: string = randomUUID()) =>
+  client.request('POST', '/v1/checkout', body, { 'idempotency-key': key });
+const status = async (client: Client, token: string) =>
+  (await client.request('GET', `/v1/checkout/${token}`)).json();
+const newEmail = () => `fan${++count}@example.com`;
+
+describe('Angebot', () => {
+  it('nennt Preis, Zahlungsarten und das angemeldete Konto', async () => {
+    const c = await creator();
+    const guest = await h.browser().request('POST', '/v1/checkout/quote', unlock(c));
+    expect(guest.json()).toMatchObject({
+      item_label: 'Hinter den Kulissen',
+      total: { amount_minor: 450, currency: 'CHF' },
+      payment_methods: ['card', 'apple_pay', 'google_pay', 'twint'],
+      buyer: null,
+      saved_methods: [],
+    });
+    const email = newEmail();
+    const fan = await h.signIn(email);
+    const signedIn = await fan.request('POST', '/v1/checkout/quote', join(c));
+    expect(signedIn.json().buyer).toEqual({ email, age_confirmed: true });
+  });
+
+  it('bietet Lastschrift nur für Mitgliedschaften in Euro an', async () => {
+    const c = await creator();
+    const euro = await c.price({ tier_id: c.tier.id, amount_minor: 700, currency: 'EUR' });
+    await c.price({ post_id: c.post.id, amount_minor: 400, currency: 'EUR' });
+    const methods = async (body: object) =>
+      (await h.browser().request('POST', '/v1/checkout/quote', body)).json().payment_methods;
+    const tier = { kind: 'tier', id: c.tier.id, price_id: euro.id };
+    expect(await methods({ ...join(c), currency: 'EUR', item: tier })).toEqual([
+      'card',
+      'apple_pay',
+      'google_pay',
+      'sepa_debit',
+    ]);
+    expect(await methods(unlock(c, { currency: 'EUR' }))).toEqual(['card', 'apple_pay', 'google_pay']);
+  });
+
+  it('verkauft nichts, solange die Auszahlung fehlt oder die Seite gesperrt ist', async () => {
+    const hidden = await creator({ payouts: false });
+    expect(code(await buy(h.browser(), unlock(hidden, { email: newEmail() })))).toEqual([
+      409,
+      'not_for_sale',
+    ]);
+    const c = await creator();
+    await h.db.creators.update({ where: { id: c.id }, data: { status: 'suspended' } });
+    expect(code(await buy(h.browser(), unlock(c, { email: newEmail() })))).toEqual([404, 'not_found']);
+  });
+
+  it('nimmt keine Preise und Beiträge anderer Creator an', async () => {
+    const [a, b] = [await creator(), await creator()];
+    const email = newEmail();
+    const mixed = [
+      { ...unlock(a), email, item: { kind: 'post', id: b.post.id } },
+      { ...join(a), email, item: { kind: 'tier', id: a.tier.id, price_id: b.monthly.id } },
+    ];
+    for (const body of mixed) expect(code(await buy(h.browser(), body))).toEqual([409, 'not_for_sale']);
+  });
+
+  it('verkauft Entwürfe, abgelaufene Preise und Beiträge nur für Mitglieder nicht', async () => {
+    const c = await creator();
+    const denied = async () =>
+      expect(code(await buy(h.browser(), unlock(c, { email: newEmail() })))).toEqual([409, 'not_for_sale']);
+    await h.db.posts.update({ where: { id: c.post.id }, data: { status: 'draft' } });
+    await denied();
+    await h.db.posts.update({ where: { id: c.post.id }, data: { status: 'published' } });
+    await h.db.post_access_rules.updateMany({ where: { post_id: c.post.id }, data: { kind: 'public' } });
+    await denied();
+    await h.db.post_access_rules.updateMany({ where: { post_id: c.post.id }, data: { kind: 'purchase' } });
+    await h.db
+      .$executeRaw`update prices set valid_until = clock_timestamp() where post_id = ${c.post.id}::uuid`;
+    await denied();
+  });
+});
+
+describe('Gastkauf', () => {
+  it('legt ein Gastkonto an und schaltet nach der Zahlung in diesem Browser frei', async () => {
+    const c = await creator();
+    const email = newEmail();
+    const fan = h.browser();
+    const made = await buy(fan, unlock(c, { email, utm: { utm_source: 'newsletter' } }));
+    expect(made.statusCode).toBe(201);
+    const { checkout_token, order_id, client_secret } = made.json();
+    expect(client_secret).toMatch(/_secret$/);
+    const order = await h.db.orders.findUniqueOrThrow({ where: { id: order_id } });
+    expect(order).toMatchObject({ status: 'pending', total_minor: 450n, utm: { utm_source: 'newsletter' } });
+    expect(order.withdrawal_waiver_at).not.toBeNull();
+    const session = stripe.checkouts.get(order.stripe_checkout_session_id!)!;
+    expect(session).toMatchObject({
+      kind: 'once',
+      amount: 450,
+      reference: { order_id },
+      methods: ['card', 'twint'],
+      returnUrl: `https://${c.handle}.aera.example/beitrag/kulissen?kasse=${checkout_token}`,
+    });
+    expect(await status(fan, checkout_token)).toMatchObject({ status: 'processing', has_access: false });
+
+    await h.db.$transaction((tx) => completeOrder(tx, order_id, new Date()));
+    expect(await status(fan, checkout_token)).toEqual({
+      status: 'paid',
+      has_access: true,
+      access_by_email: false,
+      target_path: `/c/${c.handle}/beitrag/kulissen`,
+      failure_code: null,
+    });
+    const view = await fan.request('GET', `/v1/creators/${c.handle}/posts?slug=kulissen`);
+    expect(view.json().items[0].has_access).toBe(true);
+    // Das Token allein öffnet nichts.
+    expect(await status(h.browser(), checkout_token)).toMatchObject({
+      has_access: false,
+      access_by_email: true,
+    });
+  });
+
+  it('gilt ausserhalb des Gekauften als nicht angemeldet', async () => {
+    const c = await creator();
+    const fan = h.browser();
+    await buy(fan, unlock(c, { email: newEmail() }));
+    expect((await fan.request('GET', '/v1/me')).statusCode).toBe(401);
+    expect((await fan.request('POST', '/v1/me/passkeys/challenge')).statusCode).toBe(401);
+    expect((await fan.request('POST', '/v1/auth/sign-out')).statusCode).toBe(204);
+  });
+
+  it('beendet die Sitzungen des Gastes, sobald jemand die Adresse belegt', async () => {
+    const c = await creator();
+    const email = newEmail();
+    const guest = h.browser();
+    const { checkout_token, order_id } = (await buy(guest, unlock(c, { email }))).json();
+    await h.db.$transaction((tx) => completeOrder(tx, order_id, new Date()));
+    const owner = await h.signIn(email);
+    expect(await status(owner, checkout_token)).toMatchObject({ has_access: true });
+    expect(await status(guest, checkout_token)).toMatchObject({ has_access: false });
+  });
+
+  it('gibt bei bekannter E-Mail keinen Zugang im Browser', async () => {
+    const c = await creator();
+    const email = newEmail();
+    const owner = await h.signIn(email);
+    const stranger = h.browser();
+    const made = await buy(stranger, unlock(c, { email: email.toUpperCase() }));
+    expect(made.statusCode).toBe(201);
+    expect(stranger.cookies.session).toBeUndefined();
+    await h.db.$transaction((tx) => completeOrder(tx, made.json().order_id, new Date()));
+    const { checkout_token } = made.json();
+    expect(await status(stranger, checkout_token)).toMatchObject({
+      has_access: false,
+      access_by_email: true,
+    });
+    expect(await status(owner, checkout_token)).toMatchObject({ has_access: true });
+    // Und verrät nicht, was diese Person schon besitzt.
+    expect(code(await buy(stranger, unlock(c, { email })))).toEqual([409, 'sign_in_first']);
+    expect(code(await buy(owner, unlock(c)))).toEqual([409, 'already_owned']);
+  });
+
+  it('verlangt E-Mail, Mindestalter und Zustimmung', async () => {
+    const c = await creator();
+    const field = async (body: object) => {
+      const response = await buy(h.browser(), body);
+      expect(response.statusCode).toBe(422);
+      return response.json().errors[0].field;
+    };
+    const email = newEmail();
+    expect(await field(unlock(c))).toBe('email');
+    expect(await field(unlock(c, { email, age_confirmed: false }))).toBe('age_confirmed');
+    expect(await field(unlock(c, { email, withdrawal_waiver: false }))).toBe('withdrawal_waiver');
+    expect(await h.db.users.count({ where: { email } })).toBe(0);
+  });
+});
+
+describe('Trinkgeld und freie Preiswahl', () => {
+  it('nimmt Trinkgeld mit Nachricht an', async () => {
+    const c = await creator();
+    const item = { kind: 'tip', amount_minor: 700, message: ' Danke! ' };
+    const made = await buy(h.browser(), { ...base(c), withdrawal_waiver: false, email: newEmail(), item });
+    const [row] = await h.db.order_items.findMany({ where: { order_id: made.json().order_id } });
+    expect(row).toMatchObject({ kind: 'tip', amount_minor: 700n, tip_message: 'Danke!' });
+    const small = { ...item, amount_minor: 50 };
+    expect((await buy(h.browser(), { ...base(c), email: newEmail(), item: small })).statusCode).toBe(422);
+  });
+
+  it('hält den Mindestpreis ein und übergeht einen Betrag beim Festpreis', async () => {
+    const open = await creator({ model: 'pay_what_you_want' });
+    const pay = (c: Creator, amount_minor?: number) =>
+      buy(h.browser(), {
+        ...unlock(c),
+        email: newEmail(),
+        item: { kind: 'post', id: c.post.id, amount_minor },
+      });
+    expect((await pay(open, 449)).json().errors[0]).toMatchObject({
+      field: 'amount_minor',
+      code: 'too_small',
+    });
+    expect((await pay(open)).json().errors[0].code).toBe('required');
+    expect((await pay(open, 900)).json().total.amount_minor).toBe(900);
+    const fixed = await creator();
+    expect((await pay(fixed, 1)).json().total.amount_minor).toBe(450);
+  });
+
+  it('hält die Höchstgrenze eines Creators ein', async () => {
+    const c = await creator();
+    await h.db.creators.update({ where: { id: c.id }, data: { max_payment_minor: 1000 } });
+    const item = { kind: 'tip', amount_minor: 1001 };
+    const made = await buy(h.browser(), { ...base(c), email: newEmail(), item });
+    expect(made.json().errors[0]).toMatchObject({ field: 'amount_minor', code: 'too_large' });
+  });
+});
+
+describe('Mitgliedschaft', () => {
+  const activate = (id: string) =>
+    h.db.subscriptions.update({
+      where: { id },
+      data: { status: 'active', stripe_subscription_id: `sub_${id}` },
+    });
+
+  it('legt den Preis bei Stripe einmal an und verkauft jede Mitgliedschaft nur einmal', async () => {
+    const c = await creator();
+    const before = stripe.prices;
+    const fan = h.browser();
+    const first = (await buy(fan, join(c, { email: newEmail() }))).json();
+    await buy(h.browser(), join(c, { email: newEmail() }));
+    expect(stripe.prices).toBe(before + 1);
+    await activate(first.subscription_id);
+    expect(await status(fan, first.checkout_token)).toMatchObject({ status: 'paid', has_access: true });
+    expect(code(await buy(fan, join(c)))).toEqual([409, 'already_member']);
+  });
+
+  it('hält das Platzlimit ein, auch bei gleichzeitigen Käufen', async () => {
+    const c = await creator({ limit: 2 });
+    const results = await Promise.all(
+      [1, 2, 3, 4].map(() => buy(h.browser(), join(c, { email: newEmail() }))),
+    );
+    expect(results.map((r) => r.statusCode).sort()).toEqual([201, 201, 409, 409]);
+    expect(code(results.find((r) => r.statusCode === 409)!)).toEqual([409, 'sold_out']);
+  });
+
+  it('nutzt eine gespeicherte Zahlungsart ohne neue Eingabe', async () => {
+    const c = await creator();
+    const fan = await h.signIn(newEmail());
+    const other = await h.signIn(newEmail());
+    await h.db.stripe_customers.create({
+      data: { user_id: fan.user.id, currency: 'CHF', stripe_customer_id: `cus_${fan.user.id}` },
+    });
+    const twint = await h.db.payment_methods.create({
+      data: { user_id: fan.user.id, currency: 'CHF', type: 'twint', stripe_payment_method_id: `pm_${count}` },
+    });
+    const quote = await fan.request('POST', '/v1/checkout/quote', join(c));
+    expect(quote.json().saved_methods).toMatchObject([{ id: twint.id, type: 'twint' }]);
+    const body = join(c, { payment_method_id: twint.id });
+    expect((await buy(other, body)).json().errors[0].field).toBe('payment_method_id');
+
+    stripe.decline = true;
+    expect(code(await buy(fan, body))).toEqual([409, 'saved_method_failed']);
+    stripe.decline = false;
+    const key = randomUUID();
+    const made = (await buy(fan, body, key)).json();
+    expect(made).toMatchObject({ client_secret: null, requires_payment: false, uses_saved_method: true });
+    expect(stripe.subscriptions.at(-1)).toMatchObject({
+      subscriptionId: made.subscription_id,
+      customer: `cus_${fan.user.id}`,
+      paymentMethod: `pm_${count}`,
+    });
+    expect((await buy(fan, body, key)).json()).toEqual(made);
+  });
+});
+
+describe('Wiederholung', () => {
+  it('beantwortet dieselbe Anfrage zweimal gleich', async () => {
+    const c = await creator();
+    const fan = h.browser();
+    const key = randomUUID();
+    const body = unlock(c, { email: newEmail() });
+    const first = (await buy(fan, body, key)).json();
+    expect((await buy(fan, body, key)).json()).toEqual(first);
+    expect(await h.db.orders.count({ where: { creator_id: c.id } })).toBe(1);
+  });
+
+  it('schliesst die ältere Zahlung und wartet auf eine laufende', async () => {
+    const c = await creator();
+    const fan = h.browser();
+    const first = (await buy(fan, unlock(c, { email: newEmail() }))).json();
+    const second = (await buy(fan, unlock(c))).json();
+    expect(await status(fan, first.checkout_token)).toMatchObject({ status: 'expired' });
+    const order = await h.db.orders.findUniqueOrThrow({ where: { id: second.order_id } });
+    // Bei Stripe bezahlt, das Ereignis ist aber noch unterwegs.
+    stripe.checkouts.get(order.stripe_checkout_session_id!)!.status = 'complete';
+    expect(code(await buy(fan, unlock(c)))).toEqual([409, 'checkout_in_progress']);
+  });
+
+  it('gibt den Kauf frei, wenn Stripe nicht antwortet', async () => {
+    const c = await creator();
+    const { startCheckout } = billing;
+    billing.startCheckout = () => Promise.reject(new Error('Zeit abgelaufen'));
+    const email = newEmail();
+    expect(
+      (
+        await h.app.inject({
+          method: 'POST',
+          url: '/v1/checkout',
+          headers: { 'idempotency-key': randomUUID() },
+          payload: unlock(c, { email }),
+        })
+      ).statusCode,
+    ).toBe(500);
+    billing.startCheckout = startCheckout;
+    expect((await buy(h.browser(), unlock(c, { email }))).statusCode).toBe(201);
+    const orders = await h.db.orders.findMany({
+      where: { creator_id: c.id },
+      orderBy: { created_at: 'asc' },
+    });
+    expect(orders.map((o) => o.status)).toEqual(['failed', 'pending']);
+  });
+});

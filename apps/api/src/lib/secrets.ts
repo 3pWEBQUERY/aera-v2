@@ -35,6 +35,12 @@ export function decrypt(env: HasSecret, context: string, value: Uint8Array) {
 export const csrfToken = (env: HasSecret, sessionId: string) =>
   createHmac('sha256', key(env, 'csrf')).update(sessionId).digest('base64url');
 
+/** Dieselbe Anfrage mit demselben Schlüssel führt zur selben Zahlung. */
+export const checkoutToken = (env: HasSecret, idempotencyKey: string, body: unknown) =>
+  createHmac('sha256', key(env, 'checkout'))
+    .update(`${idempotencyKey}\n${JSON.stringify(body)}`)
+    .digest('base64url');
+
 export function safeEqual(a: string, b: string) {
   const x = Buffer.from(a);
   const y = Buffer.from(b);

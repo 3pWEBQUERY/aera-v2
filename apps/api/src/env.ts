@@ -33,6 +33,9 @@ const schema = z
     STRIPE_WEBHOOK_SECRET: z.string().optional(),
     /** Eigener Endpunkt für Meldungen zu Auszahlungskonten; ohne ihn bleibt die Auszahlung ausgeschaltet. */
     STRIPE_ACCOUNT_WEBHOOK_SECRET: z.string().optional(),
+    /** Vertragspartnerin der Fans; steht in der Kasse. */
+    LEGAL_NAME: z.string().optional(),
+    LEGAL_ADDRESS: z.string().optional(),
   })
   .refine((env) => !env.STRIPE_SECRET_KEY === !env.STRIPE_WEBHOOK_SECRET, {
     path: ['STRIPE_WEBHOOK_SECRET'],
