@@ -36,7 +36,7 @@ export const KeyIcon = () => (
     strokeLinejoin="round"
   >
     <circle cx="8" cy="15" r="4.5" />
-    <path d="M11.3 11.7 20 3m-3.5 3.5 3 3M13.500 9.500l2 2" />
+    <path d="M11.3 11.7 20 3m-3.5 3.5 3 3M13.5 9.500l2 2" />
   </svg>
 );
 
@@ -129,6 +129,34 @@ const icons = {
   plus: (
     <>
       <path d="M5 12h14M12 5v14" />
+    </>
+  ),
+  up: <path d="m6 15 6-6 6 6" />,
+  down: <path d="m6 9 6 6 6-6" />,
+  back: <path d="M19 12H5m6-6-6 6 6 6" />,
+  close: <path d="M5.5 5.500l13 13M18.5 5.500l-13 13" />,
+  trash: <path d="M4 6.500h16M9.5 6V4h5v2M6.5 6.5 7.5 20h9l1-13.500M10 10.500v6m4-6v6" />,
+  edit: <path d="M4 20l1-4.500L16.5 4a2 2 0 0 1 2.800 0l.7.7a2 2 0 0 1 0 2.800L8.5 19z" />,
+  link: (
+    <path d="M10 14a4 4 0 0 0 5.700 0l3.300-3.300a4 4 0 0 0-5.700-5.700L12 6.300M14 10a4 4 0 0 0-5.700 0L5 13.300A4 4 0 0 0 10.700 19l1.300-1.300" />
+  ),
+  lock: (
+    <>
+      <rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5" />
+      <path d="M8 10.500V7.500a4 4 0 0 1 8 0v3" />
+    </>
+  ),
+  grip: <path d="M9 5.500h.1M15 5.500h.1M9 12h.1M15 12h.1M9 18.500h.1M15 18.500h.1" strokeWidth="2.6" />,
+  calendar: (
+    <>
+      <rect x="3" y="5" width="18" height="16" rx="2.5" />
+      <path d="M3 10h18M8 2.500V7m8-4.500V7" />
+    </>
+  ),
+  person: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21a8 8 0 0 1 16 0" />
     </>
   ),
   clock: (

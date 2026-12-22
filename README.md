@@ -60,6 +60,13 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - Unter 18 Jahren braucht es die Zustimmung der gesetzlichen Vertretung: E-Mail-Link, `/einwilligung`, dann Ausweisprüfung mit Stripe Identity. Das Ergebnis kommt über den Webhook `<API>/webhooks/stripe` (Ereignis `identity.verification_session.verified`). Ohne Stripe-Schlüssel meldet die Seite, dass die Prüfung gerade nicht möglich ist.
 - Der Ablauf wird nur gemessen, wenn jemand auf `/registrieren` oder im Konto eingewilligt hat.
 
+## Mein Bereich
+
+- `/seite` ist die Arbeitsfläche: Texte, Bilder und Abschnitte ändert der Creator direkt auf der Seite, jede Eingabe wird gesichert. `/studio` listet Beiträge, Angebote und Funktionen, `/seite/ansicht` zeigt die Seite als Besucher, Follower oder Mitglied.
+- Was vor dem Veröffentlichen fehlt, entscheidet allein die API (`apps/api/src/lib/publish.ts`): Zustimmung unter 18, zweiter Faktor, erster Beitrag, fertige Stufen. Die Auszahlung ist nicht Pflicht; bis sie bestätigt ist, bleiben bezahlte Angebote verborgen.
+- Öffentliche Seiten liegen unter `name.<Domain>` und brauchen dafür einen DNS-Eintrag und ein Zertifikat für `*.<Domain>`. `proxy.ts` leitet sie auf `/c/name`. Läuft Aera unter einer blossen IP-Adresse, gilt `/c/name` direkt. Damit Fans auch auf diesen Seiten angemeldet sind, muss `COOKIE_DOMAIN` gesetzt sein (`.<Domain>`).
+- Auszahlungskonten legt die API bei Stripe Connect an (Accounts v2). Ereignisziel: `<API>/webhooks/stripe/accounts` mit `v2.core.account[requirements].updated` und `v2.core.account[configuration.recipient].capability_status_updated`. Ohne Stripe-Schlüssel meldet die Seite, dass die Einrichtung gerade nicht möglich ist.
+
 ## Startseite
 
 - `/` stammt aus dem Vorgängerprojekt: Komponenten in `apps/web/components/home`, Texte in `messages/home-*.ts`, Bilder und Filme in `public/beispiele`.

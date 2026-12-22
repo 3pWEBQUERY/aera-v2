@@ -1,12 +1,11 @@
 'use client';
-import { IMAGE_MAX_BYTES, IMAGE_TYPES, NAME_MAX, suggestedPrices } from '@aera/core/onboarding';
-import { useRef, useState } from 'react';
-import { ApiError } from '@/lib/api';
+import { IMAGE_TYPES, NAME_MAX, suggestedPrices } from '@aera/core/onboarding';
+import { useRef } from 'react';
 import { formatPrice, parsePrice } from '@/lib/money';
-import { uploadImage } from '@/lib/upload';
-import { errorText } from '@/messages';
+import { ColorPicker } from '../color-picker';
 import { useLocale, useMessages } from '../i18n';
 import { Icon, type IconName } from '../icons';
+import { useUpload } from '../use-upload';
 import { TILE_NAMES, typesOf, type Form, type Picture, type SetForm } from './form';
 
 interface Props {
@@ -87,31 +86,20 @@ function ImagePicker({
   onChange: (picture: Picture | null) => void;
   onBusy: (busy: boolean) => void;
 }) {
-  const t = useMessages();
-  const o = t.onboarding;
+  const o = useMessages().onboarding;
   const input = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const { busy, error, valid, upload } = useUpload('public_image');
 
   async function choose(file: File) {
-    setError('');
-    if (!IMAGE_TYPES.includes(file.type)) return setError(o.imageType);
-    if (file.size > IMAGE_MAX_BYTES) return setError(o.imageSize);
+    if (!valid(file)) return;
     // Die Vorschau zeigt das Bild sofort; gespeichert wird es, sobald es fertig aufbereitet ist.
     const url = URL.createObjectURL(file);
-    setBusy(true);
     onBusy(true);
     onChange({ id: value?.id ?? null, url });
-    try {
-      onChange({ id: await uploadImage(file), url });
-    } catch (err) {
-      onChange(value);
-      URL.revokeObjectURL(url);
-      setError(errorText(t, err instanceof ApiError ? err.code : 'internal_error'));
-    } finally {
-      setBusy(false);
-      onBusy(false);
-    }
+    const id = await upload(file);
+    onChange(id ? { id, url } : value);
+    if (!id) URL.revokeObjectURL(url);
+    onBusy(false);
   }
 
   return (
@@ -170,8 +158,6 @@ function ImagePicker({
 
 export function StepLook({ form, set, onBusy }: Props & { onBusy: (kind: string, busy: boolean) => void }) {
   const t = useMessages().onboarding;
-  const presets = Object.entries(t.colors);
-  const own = !presets.some(([color]) => color === form.color);
   return (
     <>
       <ImagePicker
@@ -188,32 +174,7 @@ export function StepLook({ form, set, onBusy }: Props & { onBusy: (kind: string,
       />
       <fieldset>
         <legend>{t.color}</legend>
-        <div className="colors">
-          {presets.map(([color, label]) => (
-            <button
-              key={color}
-              type="button"
-              style={{ background: color }}
-              aria-pressed={form.color === color}
-              aria-label={label}
-              title={label}
-              onClick={() => set({ color })}
-            />
-          ))}
-          <label
-            className={own ? 'own on' : 'own'}
-            title={t.ownColor}
-            style={own ? { background: form.color } : {}}
-          >
-            {!own && <Icon name="plus" size={18} />}
-            <input
-              type="color"
-              aria-label={t.ownColor}
-              value={form.color}
-              onChange={({ target }) => set({ color: target.value })}
-            />
-          </label>
-        </div>
+        <ColorPicker value={form.color} onChange={(color) => set({ color })} />
         <p className="sub">{t.colorHint}</p>
       </fieldset>
     </>

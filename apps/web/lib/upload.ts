@@ -7,13 +7,16 @@ interface Media {
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Lädt ein Bild direkt in den Bucket und wartet, bis der Worker es aufbereitet hat. Gibt seine ID zurück. */
-export async function uploadImage(file: File): Promise<string> {
+export async function uploadImage(
+  file: File,
+  purpose: 'public_image' | 'content' = 'public_image',
+): Promise<string> {
   const upload = await api<{ media_id: string; upload_url: string; headers: Record<string, string> }>(
     'POST',
     '/media',
     {
       kind: 'image',
-      purpose: 'public_image',
+      purpose,
       file_name: file.name.slice(-200) || 'bild',
       mime_type: file.type,
       size_bytes: file.size,

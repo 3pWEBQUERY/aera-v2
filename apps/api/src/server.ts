@@ -14,6 +14,7 @@ import { buildApp } from './app';
 import { readEnv } from './env';
 import { createIdentityCheck } from './lib/identity';
 import { createOAuthProviders } from './lib/oauth';
+import { createPayouts } from './lib/payouts';
 
 const env = readEnv();
 const db = createDb(env.DATABASE_URL);
@@ -30,6 +31,7 @@ const app = await buildApp({
   oauth: createOAuthProviders(env),
   storage: createStorage(env),
   identity: createIdentityCheck(env),
+  payouts: createPayouts(env),
   sendSignInEmail: (job) => emails.add('sign_in', job),
   sendGuardianEmail: (job) => emails.add('guardian_consent', job),
   processMedia: (job) => media.add('image', job, { jobId: job.id }),

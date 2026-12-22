@@ -50,7 +50,7 @@ it('lehnt andere Arten, zu grosse Dateien und Fans ab', async () => {
     (await client.request('POST', '/v1/media', { ...file, ...change })).json().errors[0].field;
   expect(await field({ mime_type: 'image/svg+xml' })).toBe('mime_type');
   expect(await field({ size_bytes: 16 * 1024 * 1024 })).toBe('size_bytes');
-  expect(await field({ purpose: 'content' })).toBe('purpose');
+  expect(await field({ purpose: 'product' })).toBe('purpose');
   const fan = await h.signIn('fan@example.com');
   expect(code(await fan.request('POST', '/v1/media', file))).toEqual([403, 'creator_required']);
 });

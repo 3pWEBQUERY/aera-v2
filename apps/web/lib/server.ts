@@ -1,6 +1,6 @@
 import 'server-only';
 import { cookies, headers } from 'next/headers';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { messages, type Locale } from '@/messages';
 import { API_URL } from './config';
 import type { User } from './types';
@@ -15,6 +15,7 @@ export async function serverApi<T>(path: string): Promise<T | null> {
   }
   const response = await fetch(`${API_URL}/v1${path}`, { headers: forwarded, cache: 'no-store' });
   if (response.status === 401) return null;
+  if (response.status === 404) notFound();
   if (!response.ok) throw new Error(`API antwortet auf ${path} mit ${response.status}`);
   return (await response.json()) as T;
 }

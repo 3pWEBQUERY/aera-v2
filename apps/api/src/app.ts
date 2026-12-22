@@ -6,6 +6,7 @@ import { errorHandling } from './plugins/errors';
 import { protection } from './plugins/protection';
 import { sessions } from './plugins/sessions';
 import { zodValidation } from './plugins/validation';
+import { creatorRoutes } from './routes/creator';
 import { emailLinkRoutes } from './routes/email-link';
 import { guardianRoutes } from './routes/guardian';
 import { healthRoutes } from './routes/health';
@@ -15,8 +16,14 @@ import { mfaRoutes } from './routes/mfa';
 import { oauthRoutes } from './routes/oauth';
 import { onboardingRoutes } from './routes/onboarding';
 import { passkeyRoutes } from './routes/passkeys';
+import { payoutRoutes, stripeAccountWebhook } from './routes/payouts';
+import { postRoutes } from './routes/posts';
 import { privacyRoutes } from './routes/privacy';
+import { productRoutes } from './routes/products';
+import { publicPageRoutes } from './routes/public-page';
 import { stripeWebhook } from './routes/stripe-webhook';
+import { studioRoutes } from './routes/studio';
+import { tierRoutes } from './routes/tiers';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -46,6 +53,7 @@ export async function buildApp(ctx: Context) {
   await app.register(cookie);
   await app.register(healthRoutes);
   await app.register(stripeWebhook);
+  await app.register(stripeAccountWebhook);
   await app.register(async (v1) => {
     v1.addHook('onSend', async (_request, reply) => {
       if (!reply.hasHeader('cache-control')) reply.header('cache-control', 'no-store');
@@ -62,6 +70,13 @@ export async function buildApp(ctx: Context) {
       onboardingRoutes,
       guardianRoutes,
       mediaRoutes,
+      creatorRoutes,
+      tierRoutes,
+      productRoutes,
+      postRoutes,
+      payoutRoutes,
+      studioRoutes,
+      publicPageRoutes,
     ]) {
       await v1.register(routes, { prefix: '/v1' });
     }

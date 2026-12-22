@@ -1,0 +1,263 @@
+import type { PageEvent, Question } from '@aera/core/page';
+import { brandColors } from '@/lib/color';
+import { imagePath, mediaPath } from '@/lib/images';
+import { formatPrice } from '@/lib/money';
+import type { PostView, PublicPage } from '@/lib/types';
+import type { Locale, Messages } from '@/messages';
+import { initials } from './creator-page';
+import { Icon } from './icons';
+import { Benefits, eventDate, TipAmounts } from './page-parts';
+
+/** Wohin die Links der Seite führen; in der Ansicht als Fan bleiben sie dort. */
+export interface SiteLinks {
+  home: string;
+  post: (slug: string) => string;
+  follow: string | null;
+  older: string | null;
+}
+interface Shared {
+  t: Messages;
+  locale: Locale;
+  links: SiteLinks;
+  /** Ansicht als Fan: zeigt auch Schaltflächen zum Kaufen, die auf der Seite erst mit dem Checkout kommen. */
+  preview?: boolean;
+}
+
+function Follow({ page, t, links, preview }: Shared & { page: PublicPage }) {
+  if (page.creator.following) {
+    return (
+      <span className="tag">
+        <Icon name="ok" size={14} /> {t.site.following}
+      </span>
+    );
+  }
+  return preview || !links.follow ? (
+    <button type="button" className="bbtn">
+      {t.page.follow}
+    </button>
+  ) : (
+    <a className="bbtn" href={links.follow}>
+      {t.page.follow}
+    </a>
+  );
+}
+
+function PostCard({ post, t, links }: { post: PostView; t: Messages; links: SiteLinks }) {
+  const image = post.media[0] ? mediaPath(post.media[0].id) : null;
+  const blurred = post.locked?.blurred_images[0];
+  const follow = post.locked?.cheapest_offer?.kind === 'follow';
+  return (
+    <a className="post" href={links.post(post.slug)}>
+      <span className={post.has_access ? 'art' : 'art glass'}>
+        {image ? (
+          <img src={image} alt="" />
+        ) : blurred ? (
+          <img src={imagePath(blurred)} alt="" />
+        ) : (
+          <Icon name="writing" size={26} />
+        )}
+        {!post.has_access && (
+          <span className="lock">
+            <Icon name="lock" size={14} />
+            {follow ? t.site.follower : t.site.member}
+          </span>
+        )}
+      </span>
+      <strong>{post.title}</strong>
+    </a>
+  );
+}
+
+/** Seite eines Creators, wie Fans sie sehen. */
+export function Site({ page, posts, ...shared }: Shared & { page: PublicPage; posts: PostView[] }) {
+  const { t, locale, links, preview } = shared;
+  const { creator, tiers, products } = page;
+  const body = {
+    header: () => null,
+    about: ({ text }: { text?: string }) => (text?.trim() ? <p className="cp-text">{text}</p> : null),
+    offers: () =>
+      tiers.length || products.length || page.tips_enabled ? (
+        <div className="offers">
+          {tiers.map((tier) => {
+            const price = tier.prices.find((p) => p.billing_interval === 'month');
+            return (
+              <div className="offer" key={tier.id}>
+                <h3>{tier.name}</h3>
+                {price && (
+                  <p className="price-line">
+                    {formatPrice(price.amount_minor, price.currency)} <small>{t.page.month}</small>
+                  </p>
+                )}
+                <Benefits list={tier.benefits} />
+                {preview && creator.membership_tier_id !== tier.id && (
+                  <button type="button" className="bbtn">
+                    {t.page.join}
+                  </button>
+                )}
+              </div>
+            );
+          })}
+          {products.map((product) => (
+            <div className="offer" key={product.id}>
+              <h3>{product.name}</h3>
+              {product.prices[0] && (
+                <p className="price-line">
+                  {formatPrice(product.prices[0].amount_minor, product.prices[0].currency)}{' '}
+                  <small>{t.site.once}</small>
+                </p>
+              )}
+              {product.description && <p className="sub">{product.description}</p>}
+            </div>
+          ))}
+          {page.tips_enabled && (
+            <div className="offer">
+              <h3>{t.page.tip}</h3>
+              <p className="sub">{t.page.tipText}</p>
+              <TipAmounts />
+              {preview && (
+                <button type="button" className="bbtn">
+                  {t.page.tip}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      ) : null,
+    posts: () =>
+      posts.length ? (
+        <>
+          <div className="cp-posts">
+            {posts.map((post) => (
+              <PostCard key={post.id} post={post} t={t} links={links} />
+            ))}
+          </div>
+          {links.older && (
+            <a className="btn small more" href={links.older}>
+              {t.site.more}
+            </a>
+          )}
+        </>
+      ) : null,
+    events: ({ items = [] }: { items?: unknown[] }) => {
+      const today = new Date().toISOString().slice(0, 10);
+      const next = (items as PageEvent[]).filter((item) => item.date >= today);
+      return next.length ? (
+        <ul className="rows">
+          {next.map((item, i) => (
+            <li key={i}>
+              <strong>{item.title}</strong>
+              <small>{eventDate(item.date, locale)}</small>
+            </li>
+          ))}
+        </ul>
+      ) : null;
+    },
+    faq: ({ items = [] }: { items?: unknown[] }) => {
+      const full = (items as Question[]).filter((item) => item.question && item.answer);
+      return full.length ? (
+        <div className="faq">
+          {full.map((item, i) => (
+            <details key={i}>
+              <summary>{item.question}</summary>
+              <p>{item.answer}</p>
+            </details>
+          ))}
+        </div>
+      ) : null;
+    },
+  };
+  // Leere Abschnitte sieht nur der Creator.
+  const sections = page.page.sections.flatMap((section) => {
+    const content = body[section.kind](section.content);
+    return content ? [{ ...section, body: content }] : [];
+  });
+  return (
+    <div className="cpage" style={brandColors(page.theme.accent_color)}>
+      <div className="cp">
+        <div className={creator.cover ? 'cp-hero' : 'cp-hero plain'}>
+          {creator.cover && <img src={imagePath(creator.cover)} alt="" />}
+          <div className="cp-intro">
+            <div className="cp-ava">
+              {creator.avatar ? <img src={imagePath(creator.avatar)} alt="" /> : initials(creator.name)}
+            </div>
+            <h1 className="cp-name">{creator.name}</h1>
+            {creator.bio && <p className="cp-bio">{creator.bio}</p>}
+            <div className="cp-act">
+              <Follow page={page} {...shared} />
+            </div>
+          </div>
+        </div>
+        <div className="cp-main">
+          {sections.map(({ kind, content, body }) => (
+            <section key={kind}>
+              <h2>{content.title || t.area.sections[kind]}</h2>
+              {body}
+            </section>
+          ))}
+          {!sections.length && (
+            <section>
+              <h2>{t.site.empty}</h2>
+              <p className="cp-text">{t.site.emptyText(creator.name)}</p>
+            </section>
+          )}
+          {page.show_platform_badge && <p className="cp-foot">{t.page.badge}</p>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Ein Beitrag auf eigener Adresse. Gesperrtes zeigt nur, was die API als Vorschau liefert. */
+export function SitePost({ page, post, ...shared }: Shared & { page: PublicPage; post: PostView }) {
+  const { t, locale, links } = shared;
+  const offer = post.locked?.cheapest_offer;
+  return (
+    <div className="cpage" style={brandColors(page.theme.accent_color)}>
+      <article className="article">
+        <a className="btn quiet back" href={links.home}>
+          <Icon name="back" size={16} />
+          {page.creator.name}
+        </a>
+        <h1>{post.title}</h1>
+        <p className="sub">
+          <time dateTime={post.published_at}>{eventDate(post.published_at, locale)}</time>
+        </p>
+        {post.media.map((media) => (
+          <img
+            key={media.id}
+            src={mediaPath(media.id)}
+            alt={media.alt_text ?? ''}
+            width={media.width ?? undefined}
+            height={media.height ?? undefined}
+          />
+        ))}
+        {post.blocks.map((block, i) => (
+          <p key={i} className="cp-text">
+            {block.content.text}
+          </p>
+        ))}
+        {post.locked && (
+          <div className="locked">
+            {post.locked.blurred_images[0] && <img src={imagePath(post.locked.blurred_images[0])} alt="" />}
+            <div className="ghost" aria-hidden="true">
+              {post.locked.placeholder_line_lengths.map((length, i) => (
+                <i key={i} style={{ width: `${Math.round((length / 64) * 100)}%` }} />
+              ))}
+            </div>
+            <div className="offer">
+              <Icon name="lock" />
+              <h2>{t.site.locked}</h2>
+              <p>{offer?.kind === 'follow' ? t.site.lockedFollow(page.creator.name) : t.site.lockedTier}</p>
+              {offer?.price && (
+                <p className="price-line">
+                  {formatPrice(offer.price.amount_minor, offer.price.currency)} <small>{t.page.month}</small>
+                </p>
+              )}
+              {offer?.kind === 'follow' && <Follow page={page} {...shared} />}
+            </div>
+          </div>
+        )}
+      </article>
+    </div>
+  );
+}

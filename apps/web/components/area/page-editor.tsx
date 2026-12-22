@@ -1,0 +1,363 @@
+'use client';
+import { IMAGE_TYPES, NAME_MAX } from '@aera/core/onboarding';
+import { BIO_MAX, HOME_SECTIONS, SECTION_TITLE_MAX, type SectionKind } from '@aera/core/page';
+import { useEffect, useRef, useState } from 'react';
+import { api, ApiError } from '@/lib/api';
+import { brandColors } from '@/lib/color';
+import { imagePath } from '@/lib/images';
+import type { Section, SitePage } from '@/lib/types';
+import { initials } from '../creator-page';
+import { Dialog } from '../dialog';
+import { useMessages } from '../i18n';
+import { Icon } from '../icons';
+import { useAction } from '../use-action';
+import { useAutosave } from '../use-autosave';
+import { useUpload } from '../use-upload';
+import { useArea } from './area';
+import { Editable } from './editable';
+import { Head, Status } from './head';
+import { Progress } from './progress';
+import { SectionBody } from './sections';
+
+/** Die eigene Seite im Bearbeitungsmodus. Texte und Reihenfolge speichern sich selbst (MB-1, MB-2, MB-7). */
+export function PageEditor() {
+  const messages = useMessages();
+  const t = messages.area;
+  const { data, say, refresh } = useArea();
+  const { creator } = data;
+  const [name, setName] = useState(creator.name);
+  const [bio, setBio] = useState(creator.bio ?? '');
+  const [sections, setSections] = useState(data.page.sections);
+  const [adding, setAdding] = useState(false);
+  const [dragged, setDragged] = useState<number | null>(null);
+  const [over, setOver] = useState<number | null>(null);
+
+  const profile = useAutosave<{ name?: string; bio: string }>((body) => api('PATCH', '/creators/me', body));
+  /** Für «Rückgängig», das erst später und mit dem dann gültigen Stand läuft. */
+  const latest = useRef(sections);
+  /** Stand, auf dem die nächste Änderung beruht. */
+  const version = useRef(data.page.updated_at);
+  const page = useAutosave<Section[]>(async (list) => {
+    try {
+      const saved = await api<SitePage>('PATCH', '/pages/home', {
+        updated_at: version.current,
+        sections: list.map(({ id, kind, is_visible, content }) => ({
+          id,
+          kind,
+          is_visible,
+          content,
+        })),
+      });
+      version.current = saved.updated_at;
+    } catch (err) {
+      if (!(err instanceof ApiError && err.code === 'page_changed')) throw err;
+      version.current = '';
+      say(t.pageChanged);
+      refresh();
+    }
+  });
+  useEffect(() => {
+    if (page.status !== 'saved' || data.page.updated_at <= version.current) return;
+    version.current = data.page.updated_at;
+    latest.current = data.page.sections;
+    // Der Server hat einen neueren Stand, etwa weil ein Angebot seinen Abschnitt mitbringt.
+    setSections(data.page.sections);
+  }, [data.page, page.status]);
+
+  const status = [profile.status, page.status];
+  const saving = status.includes('error') ? 'error' : status.includes('saving') ? 'saving' : 'saved';
+  const settle = () => {
+    void profile.settle().catch(() => {});
+    void page.settle().catch(() => {});
+  };
+  const change = (next: Section[]) => {
+    latest.current = next;
+    setSections(next);
+    page.later(next);
+  };
+  const changeProfile = (next: { name: string; bio: string }) => {
+    setName(next.name);
+    setBio(next.bio);
+    // Ein leerer Name wird nicht gespeichert; beim Verlassen kommt der bisherige zurück.
+    profile.later({ ...(next.name.trim() && { name: next.name }), bio: next.bio });
+  };
+  const titleOf = (section: Section) => section.content.title || t.sections[section.kind];
+
+  function move(from: number, to: number) {
+    if (to < 1 || to >= sections.length || from === to) return;
+    const next = [...sections];
+    next.splice(to, 0, ...next.splice(from, 1));
+    change(next);
+  }
+  function remove(index: number) {
+    const gone = sections[index]!;
+    change(sections.filter((s) => s !== gone));
+    say(t.removed(titleOf(gone)), () => {
+      const now = latest.current;
+      if (!now.some((s) => s.kind === gone.kind)) change([...now.slice(0, index), gone, ...now.slice(index)]);
+    });
+    document.getElementById('add-section')?.focus();
+  }
+  const missing = HOME_SECTIONS.filter((kind) => !sections.some((s) => s.kind === kind));
+
+  return (
+    <>
+      <Head view="page">
+        <Status saving={saving} />
+      </Head>
+      <main id="inhalt" className="cpage editing" style={brandColors(data.color)}>
+        <h1 className="vh">{t.title}</h1>
+        <div className="cp">
+          <Hero>
+            <Editable
+              className="cp-name"
+              value={name}
+              label={t.name}
+              max={NAME_MAX}
+              onChange={(value) => changeProfile({ name: value, bio })}
+              onDone={() => {
+                if (!name.trim()) setName(creator.name);
+                settle();
+              }}
+            />
+            <Editable
+              className="cp-bio"
+              value={bio}
+              label={t.bio}
+              placeholder={t.bioHint}
+              max={BIO_MAX}
+              onChange={(value) => changeProfile({ name, bio: value })}
+              onDone={settle}
+            />
+          </Hero>
+          <div className="cp-main">
+            <Progress lead={t.checklist.lead} />
+            {sections.map((section, i) => {
+              if (section.kind === 'header') return null;
+              const title = titleOf(section);
+              return (
+                <section
+                  key={section.kind}
+                  data-section={section.kind}
+                  className={over === i && dragged !== i ? 'over' : ''}
+                  onDragOver={(event) => {
+                    if (dragged === null) return;
+                    event.preventDefault();
+                    setOver(i);
+                  }}
+                  onDrop={() => dragged !== null && move(dragged, i)}
+                >
+                  <div className="section-head">
+                    <h2 className="vh">{title}</h2>
+                    <Editable
+                      className="section-title"
+                      value={section.content.title ?? t.sections[section.kind]}
+                      label={`${t.sectionTitle}: ${t.sections[section.kind]}`}
+                      placeholder={t.sections[section.kind]}
+                      max={SECTION_TITLE_MAX}
+                      onChange={(value) =>
+                        change(
+                          sections.map((s) =>
+                            s === section ? { ...s, content: { ...s.content, title: value } } : s,
+                          ),
+                        )
+                      }
+                      onDone={settle}
+                    />
+                    <span
+                      className="icon-btn grip"
+                      draggable
+                      aria-hidden="true"
+                      onDragStart={(event) => {
+                        event.dataTransfer.effectAllowed = 'move';
+                        event.dataTransfer.setData('text/plain', section.kind);
+                        setDragged(i);
+                      }}
+                      onDragEnd={() => {
+                        setDragged(null);
+                        setOver(null);
+                      }}
+                    >
+                      <Icon name="grip" size={18} />
+                    </span>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      aria-label={t.up(title)}
+                      aria-disabled={i === 1}
+                      onClick={() => move(i, i - 1)}
+                    >
+                      <Icon name="up" size={18} />
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      aria-label={t.down(title)}
+                      aria-disabled={i === sections.length - 1}
+                      onClick={() => move(i, i + 1)}
+                    >
+                      <Icon name="down" size={18} />
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      aria-label={t.remove(title)}
+                      onClick={() => remove(i)}
+                    >
+                      <Icon name="trash" size={18} />
+                    </button>
+                  </div>
+                  <SectionBody
+                    section={section}
+                    onChange={(content) =>
+                      change(
+                        sections.map((s) =>
+                          s === section ? { ...s, content: { ...s.content, ...content } } : s,
+                        ),
+                      )
+                    }
+                    onDone={settle}
+                  />
+                </section>
+              );
+            })}
+            <button type="button" id="add-section" className="add-section" onClick={() => setAdding(true)}>
+              <Icon name="plus" size={18} />
+              {t.addSection}
+            </button>
+            <p className="cp-foot">{messages.page.badge}</p>
+          </div>
+        </div>
+        {adding && (
+          <Dialog title={t.addSection} onClose={() => setAdding(false)}>
+            {missing.map((kind) => (
+              <button
+                key={kind}
+                type="button"
+                className="tile"
+                onClick={() => {
+                  change([...sections, { kind, is_visible: true, content: {} }]);
+                  setAdding(false);
+                }}
+              >
+                <Icon name={SECTION_ICONS[kind]} />
+                <span>
+                  <strong>{t.sections[kind]}</strong>
+                  <small>{t.sectionHints[kind]}</small>
+                </span>
+              </button>
+            ))}
+            {!missing.length && <p>{t.allSections}</p>}
+            <div className="actions">
+              <button type="button" className="btn" onClick={() => setAdding(false)}>
+                {t.cancel}
+              </button>
+            </div>
+          </Dialog>
+        )}
+      </main>
+    </>
+  );
+}
+
+const SECTION_ICONS = {
+  header: 'art',
+  about: 'person',
+  offers: 'memberships',
+  posts: 'posts',
+  events: 'calendar',
+  faq: 'community',
+} as const satisfies Record<SectionKind, string>;
+
+/** Titelbild, Profilbild und Farbe mit ihren Schaltflächen direkt auf dem Bild. */
+function Hero({ children }: { children: React.ReactNode }) {
+  const t = useMessages().area;
+  const { data, open } = useArea();
+  const { cover, avatar, name } = data.creator;
+  const coverPicker = useImage('cover');
+  const avatarPicker = useImage('avatar');
+  const error = coverPicker.error || avatarPicker.error;
+  return (
+    <div className={cover ? 'cp-hero' : 'cp-hero plain'}>
+      {cover && <img src={imagePath(cover)} alt="" />}
+      <div className="cp-tools">
+        {coverPicker.element}
+        <button type="button" className="btn small" onClick={() => open({ kind: 'color' })}>
+          <Icon name="edit" size={16} />
+          {t.color}
+        </button>
+        {error && (
+          <p className="notice" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+      <div className="cp-intro">
+        <div className="face-edit">
+          <div className="cp-ava">{avatar ? <img src={imagePath(avatar)} alt="" /> : initials(name)}</div>
+          {avatarPicker.element}
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function useImage(kind: 'cover' | 'avatar') {
+  const t = useMessages().area;
+  const { data, refresh } = useArea();
+  const input = useRef<HTMLInputElement>(null);
+  const picture = useUpload('public_image');
+  const { run, error } = useAction();
+  const image = data.creator[kind];
+  const save = (id: string | null) =>
+    run('save', async () => {
+      await api('PATCH', '/creators/me', { [`${kind}_media_id`]: id });
+      refresh();
+    });
+  const label = picture.busy ? t.uploading : image ? t[kind].change : t[kind].add;
+  const small = kind === 'avatar';
+  return {
+    error: picture.error || error,
+    element: (
+      <>
+        <button
+          type="button"
+          className={small ? 'round-btn' : 'btn small'}
+          aria-label={small ? label : undefined}
+          title={small ? label : undefined}
+          aria-disabled={picture.busy}
+          onClick={() => !picture.busy && input.current?.click()}
+        >
+          <Icon name={small ? 'edit' : 'art'} size={16} />
+          {!small && label}
+        </button>
+        {image && !picture.busy && (
+          <button
+            type="button"
+            className={small ? 'round-btn second' : 'btn small'}
+            aria-label={t[kind].remove}
+            title={t[kind].remove}
+            onClick={() => save(null)}
+          >
+            <Icon name="trash" size={16} />
+          </button>
+        )}
+        <input
+          ref={input}
+          type="file"
+          hidden
+          accept={IMAGE_TYPES.join(',')}
+          data-testid={`${kind}-file`}
+          onChange={async ({ target }) => {
+            const file = target.files?.[0];
+            target.value = '';
+            if (!file || !picture.valid(file)) return;
+            const id = await picture.upload(file);
+            if (id) await save(id);
+          }}
+        />
+      </>
+    ),
+  };
+}

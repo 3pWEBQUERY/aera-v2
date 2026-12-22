@@ -1,9 +1,11 @@
 import type { Messages } from '.';
+import { areaEn } from './area-en';
 import { homeEn } from './home-en';
 import { onboardingEn } from './onboarding-en';
 
 export const en: Messages = {
   ...onboardingEn,
+  ...areaEn,
   ...homeEn,
   signIn: {
     title: 'Good to see you',
@@ -111,6 +113,13 @@ export const en: Messages = {
     more: 'Show more',
   },
   errors: {
+    publish_incomplete:
+      'Something is still missing before you can publish. Reload the page and check the list.',
+    creator_suspended: 'Your page is suspended. Write to us if you’d like to sort this out.',
+    payouts_unavailable: 'Payouts can’t be set up at the moment. Your page can still go live.',
+    payout_minor_unavailable: 'This isn’t available under 18 yet. Your page can still go live.',
+    own_page: 'This is your own page.',
+    already_sold: 'Someone bought this post, so it can’t be deleted.',
     handle_taken: 'This address is already taken.',
     upload_failed: 'The image didn’t arrive. Try again.',
     upload_incomplete: 'The image didn’t arrive completely. Try again.',

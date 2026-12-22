@@ -1949,7 +1949,7 @@ paths:
       operationId: getPublicPage
       tags:
       - Creator und Seite
-      summary: Öffentliche Seite mit Design, Abschnitten und Angeboten
+      summary: Öffentliche Seite mit Design, Abschnitten und Angeboten; preview_as zeigt nur dem Inhaber auch den Entwurf
       x-requirements:
       - S-1
       - S-3
@@ -1986,7 +1986,12 @@ paths:
           - visitor
           - follower
           - tier
-          - owner
+      - name: tier_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
       responses:
         '200':
           description: Erfolg
@@ -2021,6 +2026,26 @@ paths:
         required: true
         schema:
           type: string
+      - name: slug
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: preview_as
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - visitor
+          - follower
+          - tier
+      - name: tier_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
       - name: query
         in: query
         required: false
@@ -2185,6 +2210,8 @@ paths:
           description: Erledigt, ohne Inhalt
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
@@ -2560,7 +2587,7 @@ paths:
       operationId: getPublicImage
       tags:
       - Medien
-      summary: Öffentliches Bild wie Profil- oder Titelbild; nie das Original
+      summary: Bild der Seite oder eines Beitrags, nie das Original; gesperrte Bilder nur als Milchglas (blur)
       x-requirements:
       - ON-5
       - S-4
@@ -2583,6 +2610,7 @@ paths:
           enum:
           - thumbnail
           - display
+          - blur
       responses:
         '200':
           description: Bilddatei
@@ -8965,6 +8993,33 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /webhooks/stripe/accounts:
+    post:
+      operationId: receiveStripeAccountWebhook
+      tags:
+      - Eingehend
+      summary: Stand eines Auszahlungskontos hat sich geändert (Accounts v2); Signatur prüfen und Konto neu abfragen
+      x-requirements:
+      - ON-10
+      - ST-5
+      x-role: Externer Dienst
+      security:
+      - webhookSignature: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookEvent'
+      responses:
+        '200':
+          description: Erfolg
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /webhooks/video:
     post:
       operationId: receiveVideoWebhook
@@ -10158,8 +10213,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PageSectionInput'
+        updated_at:
+          type: string
+          format: date-time
       additionalProperties: false
-      description: sections ersetzt alle Abschnitte in der gesendeten Reihenfolge.
+      description: sections ersetzt alle Abschnitte in der gesendeten Reihenfolge. updated_at nennt den Stand, auf dem die Änderung beruht; ist die Seite inzwischen neuer, folgt 409 page_changed.
     PublicPage:
       type: object
       properties:
@@ -10182,6 +10240,8 @@ components:
           enum:
           - draft
           - published
+        tips_enabled:
+          type: boolean
         show_platform_badge:
           type: boolean
         system_messages:
@@ -10196,6 +10256,7 @@ components:
       - tiers
       - products
       - status
+      - tips_enabled
       - show_platform_badge
       - system_messages
     PublicCreator:
@@ -13124,6 +13185,8 @@ components:
             $ref: '#/components/schemas/Money'
         new_members_month:
           type: integer
+        new_followers_month:
+          type: integer
         tasks:
           type: array
           items:
@@ -13137,6 +13200,7 @@ components:
       - revenue_today
       - revenue_month
       - new_members_month
+      - new_followers_month
       - tasks
       - system_messages
     StudioTask:

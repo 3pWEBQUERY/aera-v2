@@ -5,6 +5,7 @@ import type { Redis } from 'ioredis';
 import type { Env } from './env';
 import type { IdentityCheck } from './lib/identity';
 import type { OAuthProviders } from './lib/oauth';
+import type { Payouts } from './lib/payouts';
 
 /** Alles, was Routen von aussen brauchen. Tests setzen hier eigene Teile ein. */
 export interface Context {
@@ -15,6 +16,8 @@ export interface Context {
   storage: Storage;
   /** Fehlt, solange Stripe nicht eingerichtet ist. */
   identity: IdentityCheck | null;
+  /** Fehlt, solange Stripe Connect nicht eingerichtet ist. */
+  payouts: Payouts | null;
   sendSignInEmail(job: SignInEmailJob): Promise<unknown>;
   sendGuardianEmail(job: RowJob): Promise<unknown>;
   processMedia(job: RowJob): Promise<unknown>;

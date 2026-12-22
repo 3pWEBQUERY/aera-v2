@@ -1,0 +1,564 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Payouts, PayoutStatus } from '../src/lib/payouts';
+import { code, createHarness, type Harness } from './harness';
+
+let h: Harness;
+let stripe: PayoutStatus = { active: false, requirements: ['Bankkonto'] };
+const created: object[] = [];
+const payouts: Payouts = {
+  async createAccount(input) {
+    created.push(input);
+    return `acct_${input.creatorId}`;
+  },
+  onboardingUrl: async (id) => `https://connect.stripe.com/setup/${id}`,
+  status: async () => stripe,
+  readNotification(body, signature) {
+    if (signature !== 'gut') throw new Error('falsch');
+    return JSON.parse(body.toString()).id;
+  },
+};
+beforeAll(async () => {
+  h = await createHarness({ payouts: () => payouts });
+});
+afterAll(() => h?.close());
+
+let count = 0;
+const CHF = (amount_minor: number, billing_interval = 'month') => ({
+  currency: 'CHF',
+  model: 'fixed',
+  amount_minor,
+  billing_interval,
+});
+const text = (value: string) => [{ kind: 'paragraph', content: { text: value } }];
+
+/** Creator nach dem Onboarding, mit einer unfertigen Stufe zu CHF 5. */
+async function creator({ minor = false, types = ['music'] } = {}) {
+  const handle = `bereich${++count}`;
+  const birth_date = minor ? `${new Date().getUTCFullYear() - 17}-01-01` : '1996-03-14';
+  const client = await h.signIn(`${handle}@example.com`);
+  const step = async (n: number, body: object) =>
+    expect((await client.request('PUT', `/v1/onboarding/steps/${n}`, body)).statusCode).toBe(200);
+  await step(1, { name: 'Mira Vale', handle, birth_date });
+  if (minor) {
+    const guardian = { guardian_name: 'Ada Vale', guardian_email: 'ada@example.com' };
+    await client.request('POST', '/v1/creators/me/guardian-consent', guardian);
+  }
+  await step(2, { creator_types: types });
+  await step(3, { features: [{ key: 'tips', enabled: true }] });
+  await step(4, { accent_color: '#3b5bdb' });
+  await step(5, {
+    kind: 'tier',
+    tier_name: 'Backstage',
+    monthly_price: { amount_minor: 500, currency: 'CHF' },
+  });
+  const { id } = await h.db.creators.findUniqueOrThrow({ where: { handle } });
+  const get = async (path: string) => (await client.request('GET', `/v1${path}`)).json();
+  return { ...client, id, handle, get, send: client.request };
+}
+type Creator = Awaited<ReturnType<typeof creator>>;
+
+async function secondFactor(c: Creator) {
+  await h.db.passkeys.create({
+    data: {
+      user_id: c.user.id,
+      credential_id: Buffer.from(randomUUID()),
+      public_key: Buffer.from('x'),
+    },
+  });
+  await h.db.sessions.updateMany({ where: { user_id: c.user.id }, data: { mfa_verified_at: new Date() } });
+}
+async function post(c: Creator, data: object = {}) {
+  const made = await c.send('POST', '/v1/posts', {
+    type: 'text',
+    title: 'Erster Beitrag',
+    blocks: text('Hallo zusammen'),
+    ...data,
+  });
+  expect(made.statusCode).toBe(201);
+  const live = await c.send('POST', `/v1/posts/${made.json().id}/publish`, {});
+  expect(live.statusCode).toBe(200);
+  return live.json();
+}
+async function online() {
+  const c = await creator();
+  await secondFactor(c);
+  const [tier] = (await c.get('/tiers')).items;
+  const done = await c.send('PATCH', `/v1/tiers/${tier.id}`, { benefits: ['Demos'], status: 'published' });
+  expect(done.statusCode).toBe(200);
+  await post(c);
+  expect((await c.send('POST', '/v1/creators/me/publish')).statusCode).toBe(200);
+  return { ...c, tier };
+}
+const paid = (c: Creator) =>
+  h.db.payout_accounts.create({
+    data: {
+      creator_id: c.id,
+      stripe_account_id: `acct_${randomUUID()}`,
+      account_type: 'express',
+      country: 'CH',
+      payout_currency: 'CHF',
+      payouts_enabled: true,
+    },
+  });
+async function image(c: Creator, purpose = 'content') {
+  const media = await h.db.media_assets.create({
+    data: {
+      creator_id: c.id,
+      uploaded_by: c.user.id,
+      kind: 'image',
+      purpose,
+      status: 'ready',
+      file_name: 'a.jpg',
+      mime_type: 'image/jpeg',
+      size_bytes: 1,
+      width: 800,
+      height: 600,
+    },
+  });
+  for (const kind of ['thumbnail', 'display', 'blur_medium']) {
+    const storage_key = `images/${media.id}/${kind}.webp`;
+    h.files.set(storage_key, Buffer.from(kind));
+    await h.db.media_variants.create({
+      data: { media_id: media.id, kind, storage_key, mime_type: 'image/webp' },
+    });
+  }
+  return media.id;
+}
+
+describe('Checkliste und Veröffentlichen', () => {
+  it('nennt, was fehlt, und veröffentlicht erst danach', async () => {
+    const c = await creator();
+    const state = await c.get('/creators/me/publish-state');
+    expect(state).toMatchObject({ status: 'draft', can_publish: false, paid_offers_visible: false });
+    expect(state.checklist.map((i: { key: string }) => i.key)).toEqual([
+      'second_factor',
+      'first_post',
+      'tiers_ready',
+      'payout_account',
+      'publish_page',
+    ]);
+    expect(code(await c.send('POST', '/v1/creators/me/publish'))).toEqual([403, 'mfa_required']);
+
+    await secondFactor(c);
+    const denied = await c.send('POST', '/v1/creators/me/publish');
+    expect(code(denied)).toEqual([409, 'publish_incomplete']);
+    expect(denied.json().errors.map((e: { field: string }) => e.field)).toEqual([
+      'first_post',
+      'tiers_ready',
+    ]);
+
+    await post(c);
+    const [tier] = (await c.get('/tiers')).items;
+    expect(code(await c.send('PATCH', `/v1/tiers/${tier.id}`, { status: 'published' }))).toEqual([
+      422,
+      'invalid_input',
+    ]);
+    await c.send('PATCH', `/v1/tiers/${tier.id}`, { status: 'published', benefits: ['Demos'] });
+    expect(await c.get('/creators/me/publish-state')).toMatchObject({ can_publish: true });
+
+    expect((await c.send('POST', '/v1/creators/me/publish')).json()).toMatchObject({ status: 'published' });
+    expect((await h.browser().request('GET', `/v1/creators/${c.handle}`)).statusCode).toBe(200);
+    expect((await c.send('POST', '/v1/creators/me/unpublish')).json()).toMatchObject({ status: 'draft' });
+    expect((await h.browser().request('GET', `/v1/creators/${c.handle}`)).statusCode).toBe(404);
+  });
+
+  it('verlangt unter 18 die Zustimmung und bietet noch keine Auszahlung an', async () => {
+    const c = await creator({ minor: true });
+    const { checklist } = await c.get('/creators/me/publish-state');
+    expect(checklist[0]).toMatchObject({ key: 'guardian_consent', done: false, required: true });
+    await secondFactor(c);
+    const body = { country: 'CH', payout_currency: 'CHF' };
+    expect(code(await c.send('POST', '/v1/payout-account', body))).toEqual([409, 'payout_minor_unavailable']);
+  });
+
+  it('lässt eine gesperrte Seite nicht wieder online gehen', async () => {
+    const c = await online();
+    await h.db.creators.update({ where: { id: c.id }, data: { status: 'suspended' } });
+    expect(code(await c.send('POST', '/v1/creators/me/unpublish'))).toEqual([403, 'creator_suspended']);
+    expect(code(await c.send('POST', '/v1/creators/me/publish'))).toEqual([403, 'creator_suspended']);
+  });
+
+  it('ist ohne Creator-Seite und vor dem Onboarding zu', async () => {
+    const fan = await h.signIn('nur-fan@example.com');
+    for (const path of [
+      '/creators/me',
+      '/creators/me/publish-state',
+      '/tiers',
+      '/posts',
+      '/products',
+      '/studio/home',
+    ]) {
+      expect(code(await fan.request('GET', `/v1${path}`))).toEqual([403, 'creator_required']);
+    }
+    await fan.request('PUT', '/v1/onboarding/steps/1', {
+      name: 'A',
+      handle: 'halbfertig',
+      birth_date: '1990-01-01',
+    });
+    const early = await fan.request('POST', '/v1/posts', { type: 'text', title: 'x' });
+    expect(code(early)).toEqual([409, 'onboarding_incomplete']);
+  });
+});
+
+describe('Seite bearbeiten', () => {
+  it('speichert Profil, Farbe und Abschnitte', async () => {
+    const c = await creator();
+    const avatar_media_id = await image(c, 'public_image');
+    expect(
+      (await c.send('PATCH', '/v1/creators/me', { bio: ' Musik ', avatar_media_id })).json(),
+    ).toMatchObject({
+      bio: 'Musik',
+      avatar: { media_id: avatar_media_id },
+      url: `https://${c.handle}.aera.example`,
+      plan: 'standard',
+    });
+    expect(
+      (await c.send('PATCH', '/v1/creators/me/theme', { accent_color: '#AA0033' })).json(),
+    ).toMatchObject({
+      accent_color: '#aa0033',
+    });
+    expect(await c.get('/creators/me/theme')).toMatchObject({ accent_color: '#aa0033' });
+
+    const page = await c.get('/pages/home');
+    const [header, about, offers, posts] = page.sections;
+    expect(page.sections).toHaveLength(4);
+    const input = ({ id, kind, is_visible, content }: typeof about) => ({ id, kind, is_visible, content });
+    const saved = await c.send('PATCH', '/v1/pages/home', {
+      updated_at: page.updated_at,
+      sections: [
+        input(header),
+        input(posts),
+        { ...input(about), content: { title: 'Über mich', text: 'Hallo' } },
+        { kind: 'faq', is_visible: true, content: { items: [{ question: 'Wann?', answer: 'Bald' }] } },
+      ],
+    });
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json().sections.map((s: { kind: string }) => s.kind)).toEqual([
+      'header',
+      'posts',
+      'about',
+      'faq',
+    ]);
+    expect(saved.json().sections[2].id).toBe(about.id);
+
+    const patch = (body: object) => c.send('PATCH', '/v1/pages/home', body);
+    // Ein zweites offenes Fenster überschreibt nichts.
+    expect(code(await patch({ updated_at: page.updated_at, sections: [input(header)] }))).toEqual([
+      409,
+      'page_changed',
+    ]);
+    expect(code(await patch({ sections: [input(posts), input(header)] }))).toEqual([422, 'invalid_input']);
+    expect(code(await patch({ sections: [input(header), input(offers), input(offers)] }))).toEqual([
+      422,
+      'invalid_input',
+    ]);
+    const wrong = { ...input(about), content: { html: '<b>' } };
+    expect(code(await patch({ sections: [input(header), wrong] }))).toEqual([422, 'invalid_input']);
+    expect((await c.request('GET', '/v1/pages/links')).statusCode).toBe(404);
+  });
+
+  it('schaltet Bereiche ein und aus, ohne Inhalte zu löschen', async () => {
+    const c = await creator({ types: ['writing'] });
+    const set = (key: string, enabled: boolean) =>
+      c.send('PATCH', `/v1/creators/me/features/${key}`, { enabled });
+    expect((await set('memberships', false)).json()).toEqual({
+      key: 'memberships',
+      enabled: false,
+      available: true,
+    });
+    expect((await c.get('/tiers')).items).toHaveLength(1);
+    const { checklist } = await c.get('/creators/me/publish-state');
+    expect(checklist.map((i: { key: string }) => i.key)).not.toContain('tiers_ready');
+    expect(code(await set('forum', true))).toEqual([422, 'invalid_input']);
+
+    const page = await c.get('/pages/home');
+    await c.send('PATCH', '/v1/pages/home', { sections: [{ ...page.sections[0], position: undefined }] });
+    await set('memberships', true);
+    expect((await c.get('/pages/home')).sections.map((s: { kind: string }) => s.kind)).toEqual([
+      'header',
+      'offers',
+    ]);
+    expect((await c.get('/creators/me/features')).items).toContainEqual({
+      key: 'memberships',
+      enabled: true,
+      available: true,
+    });
+  });
+});
+
+describe('Stufen und Produkte', () => {
+  it('ändert Preise nur durch neue Preise', async () => {
+    const c = await creator();
+    const [tier] = (await c.get('/tiers')).items;
+    const changed = await c.send('PATCH', `/v1/tiers/${tier.id}`, { prices: [CHF(700), CHF(7000, 'year')] });
+    expect(changed.json().prices.map((p: { amount_minor: number }) => p.amount_minor)).toEqual([700, 7000]);
+    const rows = await h.db.prices.findMany({ where: { tier_id: tier.id }, orderBy: { valid_from: 'asc' } });
+    expect(rows.map((p) => [Number(p.amount_minor), p.valid_until !== null])).toEqual(
+      expect.arrayContaining([
+        [500, true],
+        [700, false],
+        [7000, false],
+      ]),
+    );
+    expect(await h.db.sales_settings_log.count({ where: { target_id: tier.id } })).toBe(2);
+    const twice = await c.send('PATCH', `/v1/tiers/${tier.id}`, { prices: [CHF(700), CHF(800)] });
+    expect(code(twice)).toEqual([422, 'invalid_input']);
+
+    const made = await c.send('POST', '/v1/tiers', {
+      name: 'Neu',
+      prices: [CHF(900)],
+      benefits: ['A'],
+      status: 'published',
+    });
+    expect(made.json()).toMatchObject({ rank: 2, status: 'published', seats_left: null });
+    expect((await c.send('DELETE', `/v1/tiers/${made.json().id}`)).statusCode).toBe(204);
+    expect((await c.get('/tiers')).items).toHaveLength(1);
+    expect(code(await c.send('PATCH', `/v1/tiers/${made.json().id}`, { name: 'x' }))).toEqual([
+      409,
+      'tier_archived',
+    ]);
+  });
+
+  it('legt Produkte als Entwurf an', async () => {
+    const c = await creator({ types: ['art'] });
+    const body = { kind: 'file', name: 'Grüsse', prices: [CHF(1200, 'once')] };
+    const a = (await c.send('POST', '/v1/products', body)).json();
+    const b = (await c.send('POST', '/v1/products', body)).json();
+    expect([a.slug, b.slug, a.status]).toEqual(['gruesse', 'gruesse-2', 'draft']);
+    expect(
+      (await c.send('PATCH', `/v1/products/${a.id}`, { description: 'Vier Bilder' })).json(),
+    ).toMatchObject({
+      description: 'Vier Bilder',
+      prices: [{ amount_minor: 1200 }],
+    });
+    expect((await c.send('DELETE', `/v1/products/${b.id}`)).statusCode).toBe(204);
+    expect((await c.get('/products')).items).toHaveLength(1);
+  });
+
+  it('trennt Creator voneinander', async () => {
+    const [a, b] = [await creator(), await creator()];
+    const [tier] = (await a.get('/tiers')).items;
+    const p = await post(a);
+    const product = (await a.send('POST', '/v1/products', { kind: 'file', name: 'x' })).json();
+    const foreign = await image(a);
+    for (const [method, path, body] of [
+      ['PATCH', `/tiers/${tier.id}`, { name: 'x' }],
+      ['DELETE', `/tiers/${tier.id}`],
+      ['PATCH', `/products/${product.id}`, { name: 'x' }],
+      ['DELETE', `/products/${product.id}`],
+      ['GET', `/posts/${p.id}/draft`],
+      ['PATCH', `/posts/${p.id}`, { title: 'x' }],
+      ['DELETE', `/posts/${p.id}`],
+      ['POST', `/posts/${p.id}/publish`, {}],
+      ['POST', `/posts/${p.id}/restore`],
+      ['GET', `/creators/${a.handle}?preview_as=visitor`],
+      ['GET', `/images/${foreign}/display`],
+    ] as const) {
+      expect((await b.send(method, `/v1${path}`, body)).statusCode, `${method} ${path}`).toBe(404);
+    }
+    const base = { type: 'image', title: 'x' };
+    for (const body of [
+      { ...base, media: [{ media_id: foreign, is_locked: true }] },
+      { ...base, access: [{ kind: 'tier', tier_id: tier.id }] },
+    ]) {
+      expect(code(await b.send('POST', '/v1/posts', body))).toEqual([422, 'invalid_input']);
+    }
+    expect(code(await b.send('PATCH', '/v1/creators/me', { cover_media_id: foreign }))).toEqual([
+      422,
+      'invalid_input',
+    ]);
+  });
+});
+
+describe('Beiträge', () => {
+  it('führt vom Entwurf bis zum Wiederherstellen', async () => {
+    const c = await creator();
+    const draft = (await c.send('POST', '/v1/posts', { type: 'text', title: '' })).json();
+    expect(draft).toMatchObject({ status: 'draft', slug: 'beitrag', access: [{ kind: 'public' }] });
+    const publish = () => c.send('POST', `/v1/posts/${draft.id}/publish`, {});
+    expect(code(await publish())).toEqual([422, 'invalid_input']);
+    const edit = (body: object) => c.send('PATCH', `/v1/posts/${draft.id}`, body);
+    expect((await edit({ title: 'Neue Single', blocks: text('Ab Freitag') })).json()).toMatchObject({
+      slug: 'neue-single',
+    });
+    expect((await publish()).json()).toMatchObject({ status: 'published' });
+    // Nach dem Erscheinen bleibt die Adresse, und leer werden darf der Beitrag nicht.
+    expect((await edit({ title: 'Andere Single' })).json()).toMatchObject({ slug: 'neue-single' });
+    expect(code(await edit({ blocks: [] }))).toEqual([422, 'invalid_input']);
+
+    expect((await c.send('DELETE', `/v1/posts/${draft.id}`)).statusCode).toBe(204);
+    expect((await c.get('/posts')).items).toEqual([]);
+    expect((await c.send('POST', `/v1/posts/${draft.id}/restore`)).json()).toMatchObject({ id: draft.id });
+    expect((await c.get(`/posts?status=published`)).items).toHaveLength(1);
+
+    await h.db.entitlements.create({
+      data: {
+        user_id: c.user.id,
+        creator_id: c.id,
+        resource_type: 'post',
+        resource_id: draft.id,
+        source_type: 'manual',
+      },
+    });
+    expect(code(await c.send('DELETE', `/v1/posts/${draft.id}`))).toEqual([409, 'already_sold']);
+  });
+
+  it('zeigt jeder Rolle nur, was sie sehen darf', async () => {
+    const c = await online();
+    const media_id = await image(c);
+    const secret = 'Geheimer Text nur für Mitglieder';
+    const locked = await post(c, {
+      type: 'image',
+      title: 'Hinter den Kulissen',
+      blocks: text(secret),
+      media: [{ media_id, is_locked: true }],
+      access: [{ kind: 'tier', tier_id: c.tier.id }],
+    });
+    await post(c, { title: 'Für Follower', access: [{ kind: 'follower' }] });
+
+    const list = async (client: Pick<Creator, 'request'>, query = '') =>
+      (await client.request('GET', `/v1/creators/${c.handle}/posts${query}`)).json().items;
+    const seen = (items: { title: string; access_reason: string | null }[]) =>
+      items.map((i) => [i.title, i.access_reason]);
+    const visitor = h.browser();
+    const fan = await h.signIn(`fan-${c.handle}@example.com`);
+
+    // Solange die Auszahlung fehlt, bleiben bezahlte Angebote ganz verborgen.
+    expect(seen(await list(visitor))).toEqual([
+      ['Für Follower', null],
+      ['Erster Beitrag', 'public'],
+    ]);
+    expect((await visitor.request('GET', `/v1/creators/${c.handle}`)).json()).toMatchObject({
+      tiers: [],
+      tips_enabled: false,
+    });
+    await paid(c);
+    expect((await visitor.request('GET', `/v1/creators/${c.handle}`)).json()).toMatchObject({
+      tiers: [{ name: 'Backstage' }],
+      tips_enabled: true,
+      show_platform_badge: true,
+      creator: { following: false, membership_tier_id: null },
+    });
+
+    const response = await visitor.request('GET', `/v1/creators/${c.handle}/posts?slug=${locked.slug}`);
+    expect(response.body).not.toContain('Geheimer');
+    expect(response.json().items[0]).toMatchObject({
+      has_access: false,
+      blocks: [],
+      media: [],
+      locked: {
+        blurred_images: [{ media_id }],
+        placeholder_line_lengths: [secret.length],
+        cheapest_offer: { kind: 'tier', price: { amount_minor: 500 }, action_label: 'Mitglied werden' },
+      },
+    });
+
+    const picture = async (client: Pick<Creator, 'request'>, variant: string) =>
+      (await client.request('GET', `/v1/images/${media_id}/${variant}`)).statusCode;
+    expect([await picture(visitor, 'display'), await picture(visitor, 'blur')]).toEqual([404, 200]);
+    expect([await picture(fan, 'thumbnail'), await picture(c, 'display')]).toEqual([404, 200]);
+
+    const follow = `/v1/creators/${c.handle}/follow`;
+    expect(code(await visitor.request('POST', follow, { email_opt_in: false }))).toEqual([
+      401,
+      'unauthorized',
+    ]);
+    expect(code(await c.send('POST', follow, { email_opt_in: false }))).toEqual([409, 'own_page']);
+    expect((await fan.request('POST', follow, { email_opt_in: true })).statusCode).toBe(204);
+    expect(seen(await list(fan))).toContainEqual(['Für Follower', 'follower']);
+    expect((await c.get('/studio/home')).new_followers_month).toBe(1);
+    expect((await fan.request('DELETE', follow)).statusCode).toBe(204);
+    expect(seen(await list(fan))).toContainEqual(['Für Follower', null]);
+
+    await h.db.entitlements.create({
+      data: {
+        user_id: fan.user.id,
+        creator_id: c.id,
+        resource_type: 'tier',
+        resource_id: c.tier.id,
+        source_type: 'manual',
+      },
+    });
+    expect(seen(await list(fan))).toContainEqual(['Hinter den Kulissen', 'tier']);
+    expect(await picture(fan, 'display')).toBe(200);
+
+    // «Als Fan ansehen» zeigt dasselbe, ohne dass es diese Fans gibt.
+    const as = async (query: string) => seen(await list(c, `?preview_as=${query}`));
+    expect(await as('visitor')).toContainEqual(['Für Follower', null]);
+    expect(await as('follower')).toEqual([
+      ['Für Follower', 'follower'],
+      ['Hinter den Kulissen', null],
+      ['Erster Beitrag', 'public'],
+    ]);
+    expect(await as(`tier&tier_id=${c.tier.id}`)).toContainEqual(['Hinter den Kulissen', 'tier']);
+    expect((await fan.request('GET', `/v1/creators/${c.handle}/posts?preview_as=follower`)).statusCode).toBe(
+      404,
+    );
+  });
+
+  it('blättert in der Reihenfolge des Erscheinens', async () => {
+    const c = await online();
+    for (const title of ['Zwei', 'Drei']) await post(c, { title });
+    const read = async (query: string) =>
+      (await h.browser().request('GET', `/v1/creators/${c.handle}/posts?limit=2${query}`)).json();
+    const page = await read('');
+    expect(page.items.map((i: { title: string }) => i.title)).toEqual(['Drei', 'Zwei']);
+    const next = await read(`&cursor=${page.next_cursor}`);
+    expect(next.items.map((i: { title: string }) => i.title)).toEqual(['Erster Beitrag']);
+    expect(next.next_cursor).toBeNull();
+    expect(code(await h.browser().request('GET', `/v1/creators/${c.handle}/posts?cursor=xx`))).toEqual([
+      400,
+      'bad_request',
+    ]);
+  });
+});
+
+describe('Auszahlung und Übersicht', () => {
+  it('legt ein Konto an und übernimmt den Stand von Stripe', async () => {
+    const c = await online();
+    const body = { country: 'CH', payout_currency: 'CHF' };
+    expect(await c.get('/payout-account')).toMatchObject({ status: 'not_started', country: null });
+    expect(code(await c.send('POST', '/v1/payout-account/link'))).toEqual([409, 'payout_not_started']);
+    expect(code(await c.send('POST', '/v1/payout-account', { ...body, payout_currency: 'USD' }))).toEqual([
+      422,
+      'invalid_input',
+    ]);
+    expect((await c.get('/studio/home')).tasks).toMatchObject([{ kind: 'payout_requirements' }]);
+
+    created.length = 0;
+    const started = await c.send('POST', '/v1/payout-account', body);
+    expect([started.statusCode, started.json().url]).toEqual([
+      201,
+      `https://connect.stripe.com/setup/acct_${c.id}`,
+    ]);
+    await c.send('POST', '/v1/payout-account', body);
+    expect(created).toHaveLength(1);
+    expect((await c.send('POST', '/v1/payout-account/link')).statusCode).toBe(200);
+
+    stripe = { active: false, requirements: ['Bankkonto'] };
+    expect(await c.get('/payout-account')).toMatchObject({
+      status: 'requirements_due',
+      requirements_due: ['Bankkonto'],
+    });
+
+    const notify = (signature: string) =>
+      h.app.inject({
+        method: 'POST',
+        url: '/webhooks/stripe/accounts',
+        headers: { 'content-type': 'application/json', 'stripe-signature': signature },
+        payload: JSON.stringify({ id: `acct_${c.id}` }),
+      });
+    stripe = { active: true, requirements: [] };
+    expect((await notify('schlecht')).statusCode).toBe(401);
+    expect((await c.get('/creators/me/publish-state')).paid_offers_visible).toBe(false);
+    expect((await notify('gut')).statusCode).toBe(200);
+    expect(await c.get('/payout-account')).toMatchObject({ status: 'active' });
+    expect(await c.get('/creators/me/publish-state')).toMatchObject({ paid_offers_visible: true });
+    expect(await c.get('/studio/home')).toMatchObject({
+      revenue_today: [{ amount_minor: 0, currency: 'CHF' }],
+      new_members_month: 0,
+      tasks: [],
+    });
+  });
+});

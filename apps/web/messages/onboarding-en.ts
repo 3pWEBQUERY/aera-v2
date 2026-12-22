@@ -166,22 +166,6 @@ export const onboardingEn: typeof onboardingDe = {
     tipText: 'Support me once, with a message if you like.',
     month: 'per month',
     badge: 'Made with aera',
-    readyTitle: 'Your draft is ready',
-    readyLead: 'This is how fans see your page. Still missing before you publish:',
-    readyNothing: 'This is how fans see your page.',
-    factor: 'Second factor',
-    factorHint: 'Protects your account and your earnings. A passkey is enough.',
-    factorAction: 'Set up',
-    recovery: 'Recovery codes',
-    recoveryHint:
-      'You only have a passkey. Set up the app as well so you can get in if you lose your device.',
-    consent: 'Consent of your legal guardian',
-    consentRequired: 'You haven’t asked anyone yet.',
-    consentRequested:
-      'The request has been sent. Once the person has agreed and verified their identity, this is done.',
-    consentDeclined: 'The person declined. Talk to them, then you can ask again.',
-    consentAction: 'View request',
-    consentAsk: 'Ask',
   },
   guardian: {
     pageTitle: 'Consent',

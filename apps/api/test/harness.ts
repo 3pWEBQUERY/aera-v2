@@ -51,7 +51,11 @@ function checkContract(method: string, url: string, response: LightMyRequestResp
 }
 
 export async function createHarness(
-  options: { oauth?: (env: Context['env']) => Context['oauth']; identity?: Context['identity'] } = {},
+  options: {
+    oauth?: (env: Context['env']) => Context['oauth'];
+    identity?: Context['identity'];
+    payouts?: (env: Context['env']) => Context['payouts'];
+  } = {},
 ) {
   const database = await createTestDatabase();
   // Testdateien laufen gleichzeitig, darum hat jeder Prozess seine eigene Redis-Datenbank (0 bleibt der Entwicklung).
@@ -70,6 +74,7 @@ export async function createHarness(
     BUCKET_SECRET_ACCESS_KEY: 'geheim',
     STRIPE_SECRET_KEY: 'sk_test_beispiel',
     STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
+    STRIPE_ACCOUNT_WEBHOOK_SECRET: WEBHOOK_SECRET,
   });
   const db = createDb(database.url);
   const redis = new Redis(redisUrl);
@@ -86,6 +91,7 @@ export async function createHarness(
     oauth: options.oauth?.(env) ?? {},
     storage,
     identity: options.identity ?? null,
+    payouts: options.payouts?.(env) ?? null,
     sendSignInEmail: async (job) => emails.push(job),
     sendGuardianEmail: collect('guardian'),
     processMedia: collect('media'),

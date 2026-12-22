@@ -1,7 +1,9 @@
 export const API_URL = process.env.API_INTERNAL_URL ?? 'http://localhost:4000';
 
+export const webOrigin = () => new URL(process.env.WEB_ORIGIN ?? 'http://localhost:3000').origin;
+
 /** Unter dieser Domain liegen die Seiten der Creator: name.<host>. */
-export const creatorHost = () => new URL(process.env.WEB_ORIGIN ?? 'http://localhost:3000').host;
+export const creatorHost = () => new URL(webOrigin()).host;
 
 /** Adresse, an die der Browser Dateien hochlädt. */
 export function bucketOrigin() {

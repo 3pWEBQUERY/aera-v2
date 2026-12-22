@@ -1,0 +1,77 @@
+import type { creators, DbLike, themes } from '@aera/db';
+import type { FastifyRequest } from 'fastify';
+import type { Env } from '../env';
+import { needsSecondFactor, requireCreator, type Auth } from '../plugins/sessions';
+import { imageView } from './images';
+import { invalidField, notFound, Problem } from './problem';
+
+/** Ist die Anfrage vom Inhaber dieser Seite, mit zweitem Faktor, falls nötig? */
+export const isOwner = (auth: Auth | null, creatorId: string) =>
+  auth?.creatorId === creatorId && !needsSecondFactor(auth);
+
+/**
+ * Führt eine Änderung an der eigenen Seite aus. Die Sperre auf dem Creator reiht gleichzeitige Änderungen auf;
+ * damit bleiben Reihenfolgen, Adressen und Preise eindeutig.
+ */
+export function editing<T>(
+  request: FastifyRequest,
+  action: (tx: DbLike, creator: creators, auth: Auth) => Promise<T>,
+): Promise<T> {
+  const auth = requireCreator(request);
+  return request.server.ctx.db.$transaction(async (tx) => {
+    await tx.$queryRaw`select id from creators where id = ${auth.creatorId}::uuid for update`;
+    const creator = await tx.creators.findUniqueOrThrow({ where: { id: auth.creatorId } });
+    if (!creator.onboarding_completed_at) {
+      throw new Problem(409, 'onboarding_incomplete', 'Zuerst kommt das Einrichten der Seite');
+    }
+    return action(tx, creator, auth);
+  });
+}
+
+export async function requireOwnImage(
+  db: DbLike,
+  creator_id: string,
+  field: string,
+  id: string,
+  purpose = 'public_image',
+) {
+  const usable = await db.media_assets.count({
+    where: { id, creator_id, purpose, kind: 'image', status: 'ready', deleted_at: null },
+  });
+  if (!usable) throw invalidField(field, 'not_found', 'Dieses Bild gibt es nicht');
+}
+
+export async function features(db: DbLike, creatorId: string) {
+  const rows = await db.creator_features.findMany({ where: { creator_id: creatorId, enabled: true } });
+  return new Set(rows.map((r) => r.feature));
+}
+
+/** Bezahlte Angebote bleiben verborgen, bis Stripe die Auszahlung bestätigt hat (ON-10). */
+export async function paidOffersVisible(db: DbLike, creatorId: string) {
+  const account = await db.payout_accounts.findUnique({ where: { creator_id: creatorId } });
+  return account?.payouts_enabled ?? false;
+}
+
+export async function creatorImages(db: DbLike, env: Env, creator: creators) {
+  const ids = [creator.avatar_media_id, creator.cover_media_id].filter((id) => id !== null);
+  const media = ids.length ? await db.media_assets.findMany({ where: { id: { in: ids } } }) : [];
+  const view = (id: string | null) => imageView(env, media.find((m) => m.id === id) ?? null);
+  return { avatar: view(creator.avatar_media_id), cover: view(creator.cover_media_id) };
+}
+
+/** Schema `Theme`. Logo, Schrift und weitere Farben folgen mit dem Design im Studio. */
+export const themeView = (theme: themes) => ({
+  accent_color: theme.accent_color,
+  background_color: theme.background_color,
+  text_color: theme.text_color,
+  font: theme.font,
+  logo: null,
+  mode: theme.mode,
+  hide_platform_badge: theme.hide_platform_badge,
+});
+
+export async function findPublicCreator(db: DbLike, handle: string) {
+  const creator = await db.creators.findUnique({ where: { handle } });
+  if (!creator || creator.status === 'deleted') throw notFound();
+  return creator;
+}

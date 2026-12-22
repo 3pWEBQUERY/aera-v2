@@ -1,6 +1,6 @@
 import { DEFAULT_COLOR, suggestedPrices, type Feature } from '@aera/core/onboarding';
-import { parsePrice } from '@/lib/money';
-import type { Offer, Onboarding } from '@/lib/types';
+import { parsePrice, priceText } from '@/lib/money';
+import type { Onboarding } from '@/lib/types';
 import type { Messages } from '@/messages';
 import type { PageContent } from '../creator-page';
 
@@ -38,7 +38,6 @@ export interface Form {
 export type SetForm = (change: Partial<Form>) => void;
 
 const picture = (image: Onboarding['avatar']) => image && { id: image.media_id, url: image.url };
-const priceText = (minor: number) => String(minor % 100 ? (minor / 100).toFixed(2) : minor / 100);
 export const typesOf = (tiles: Tile[]) => tiles.flatMap((tile) => [...TILES[tile]]);
 
 /** Vorschlag für Schritt 5 nach Tätigkeit und eingeschalteten Funktionen. */
@@ -139,21 +138,5 @@ export function previewOf(form: Form, step: number): PageContent {
     features: offering && !features.includes(extra) ? [...features, extra] : features,
     tier: offering && kind === 'tier' ? { name: tierName, price: parsePrice(price) } : null,
     tips: offering ? kind === 'tips' : false,
-  };
-}
-
-export function pageOf(data: Onboarding): PageContent {
-  const offer: Offer | null = data.offer;
-  return {
-    name: data.name ?? '',
-    avatar: data.avatar?.url ?? null,
-    cover: data.cover?.url ?? null,
-    color: data.accent_color ?? DEFAULT_COLOR,
-    features: enabled(data.features),
-    tier:
-      offer?.kind === 'tier' && offer.monthly_price
-        ? { name: offer.tier_name ?? '', price: offer.monthly_price.amount_minor }
-        : null,
-    tips: offer?.kind === 'tips',
   };
 }

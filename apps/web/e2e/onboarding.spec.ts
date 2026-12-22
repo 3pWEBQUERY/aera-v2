@@ -1,36 +1,22 @@
-import { randomBytes } from 'node:crypto';
-import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import {
+  PHOTO,
   addAuthenticator,
   expect,
   expectAccessible,
+  fillAddress,
   linkFor,
   newEmail,
+  newHandle,
   requestLink,
+  shot,
   signIn,
   test,
 } from './helpers';
 
-const PHOTO = join(import.meta.dirname, '../public/mira.jpg');
-const newHandle = () => `e2e-${randomBytes(5).toString('hex')}`;
 const next = (page: Page) => page.getByRole('button', { name: 'Weiter', exact: true }).click();
 const title = (page: Page, text: string) =>
   expect(page.getByRole('heading', { level: 1, name: text })).toBeFocused();
-
-/** Bilder der Schritte für die Sichtprüfung: SHOTS=ordner pnpm test:e2e */
-async function shot(page: Page, name: string) {
-  const dir = process.env.SHOTS;
-  if (dir) await page.screenshot({ path: join(dir, `${test.info().project.name}-${name}.png`) });
-}
-
-async function fillAddress(page: Page, handle: string, birth = ['14', '03', '1996']) {
-  await page.getByLabel('Name der Seite').fill('Mira Vale');
-  await page.getByLabel('Adresse', { exact: true }).fill(handle);
-  await page.getByLabel('Tag', { exact: true }).fill(birth[0]!);
-  await page.getByLabel('Monat', { exact: true }).fill(birth[1]!);
-  await page.getByLabel('Jahr', { exact: true }).fill(birth[2]!);
-}
 
 test('führt von der Registrierung bis zum fertigen Entwurf', async ({ page }) => {
   test.setTimeout(90_000);
@@ -127,9 +113,8 @@ test('führt von der Registrierung bis zum fertigen Entwurf', async ({ page }) =
   await page.getByRole('button', { name: 'Fertig' }).click();
 
   await expect(page).toHaveURL('/seite');
-  await expect(page.getByRole('heading', { name: 'Dein Entwurf steht' })).toBeVisible();
   await expect(page.getByText('Entwurf, noch nicht öffentlich')).toBeVisible();
-  await expect(page.locator('.cp-name')).toHaveText('Mira Vale');
+  await expect(page.getByRole('textbox', { name: 'Name der Seite' })).toHaveValue('Mira Vale');
   await expect(page.locator('.price-line')).toContainText('10');
   await expectAccessible(page);
   await shot(page, '06-seite');
@@ -223,13 +208,13 @@ test('holt unter 18 Jahren die Zustimmung der gesetzlichen Vertretung ein', asyn
   }
   await page.getByRole('button', { name: 'Überspringen' }).click();
   await expect(page).toHaveURL('/seite');
-  await expect(page.getByText('Die Person hat abgelehnt.')).toBeVisible();
-  await page.getByRole('button', { name: 'Anfragen' }).click();
+  await expect(page.getByText(/Die Person hat abgelehnt/)).toBeVisible();
+  await page.getByRole('button', { name: 'Anfragen', exact: true }).click();
   await expect(page.getByRole('dialog').getByLabel('Vor- und Nachname')).toHaveValue('Lena Vale');
   await expectAccessible(page);
   await shot(page, '11-nochmals');
   await page.getByRole('dialog').getByRole('button', { name: 'Anfrage senden' }).click();
-  await expect(page.getByText('Die Anfrage ist verschickt.')).toBeVisible();
+  await expect(page.getByText(/Die Anfrage ist verschickt/)).toBeVisible();
   await linkFor(guardian, 2);
 });
 
