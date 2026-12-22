@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sendGuardianEmail } from '../src/guardian-email';
 import { processImage } from '../src/image';
 import type { Mail } from '../src/mailer';
+import { publishDuePosts } from '../src/scheduled-posts';
 import { processStripeEvent } from '../src/stripe-event';
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -26,6 +27,20 @@ beforeAll(async () => {
 afterAll(async () => {
   await db?.$disconnect();
   await database?.drop();
+});
+
+it('veröffentlicht nur geplante Beiträge, deren Zeitpunkt da ist', async () => {
+  const at = (minutes: number) => new Date(Date.now() + minutes * 60_000);
+  const add = (slug: string, data: { status: string; publish_at?: Date; deleted_at?: Date }) =>
+    db.posts.create({ data: { creator_id: creatorId, type: 'text', title: slug, slug, ...data } });
+  const due = await add('faellig', { status: 'scheduled', publish_at: at(-1) });
+  await add('spaeter', { status: 'scheduled', publish_at: at(5) });
+  await add('geloescht', { status: 'scheduled', publish_at: at(-1), deleted_at: at(-2) });
+  await add('entwurf', { status: 'draft' });
+  expect(await publishDuePosts(db)).toBe(1);
+  expect(await publishDuePosts(db)).toBe(0);
+  const live = await db.posts.findMany({ where: { status: 'published' } });
+  expect(live).toMatchObject([{ slug: 'faellig', published_at: due.publish_at, publish_at: null }]);
 });
 
 describe('Bilder', () => {

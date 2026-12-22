@@ -3,6 +3,8 @@ import { z } from 'zod';
 export const EMAIL_QUEUE = 'email';
 export const MEDIA_QUEUE = 'media';
 export const EVENT_QUEUE = 'events';
+/** Aufträge nach der Uhr, die der Worker selbst einplant. */
+export const CLOCK_QUEUE = 'clock';
 
 export const localeSchema = z.enum(['de', 'en']);
 export type Locale = z.infer<typeof localeSchema>;

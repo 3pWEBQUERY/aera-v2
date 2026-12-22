@@ -150,9 +150,13 @@ export interface PostBlock {
 }
 export interface PostDraft {
   id: string;
+  type: 'text' | 'image' | 'video' | 'audio' | 'file' | 'poll' | 'link';
   title: string;
+  slug: string;
   status: 'draft' | 'scheduled' | 'published' | 'archived' | 'blocked';
+  publish_at: string | null;
   published_at: string | null;
+  pinned: boolean;
   blocks: PostBlock[];
   media: { media: MediaItem; is_locked: boolean }[];
   access: { kind: 'public' | 'follower' | 'tier' | 'purchase'; tier_id: string | null }[];
@@ -162,6 +166,7 @@ export interface PostView {
   title: string;
   slug: string;
   published_at: string;
+  pinned: boolean;
   has_access: boolean;
   blocks: PostBlock[];
   media: MediaItem[];
@@ -185,6 +190,7 @@ export interface Money {
   currency: string;
 }
 export interface StudioHome {
+  revenue_today: Money[];
   revenue_month: Money[];
   new_members_month: number;
   new_followers_month: number;

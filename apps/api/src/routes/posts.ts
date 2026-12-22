@@ -11,10 +11,13 @@ import { requireCreator, type Auth } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
 const RESTORE_DAYS = 30;
+const DAY = 24 * 3600 * 1000;
+/** So weit im Voraus lässt sich ein Beitrag planen. */
+const PLAN_DAYS = 366;
 
 /**
  * Beiträge, wie «Mein Bereich» sie braucht: Text und Bild, für alle, Follower oder Stufen. Video, Audio, Dateien,
- * Umfragen, Einzelpreise, Paywall-Marken, Zeitplan und Versand per E-Mail ergänzt der Editor im Studio.
+ * Umfragen, Einzelpreise, Paywall-Marken und Versand per E-Mail ergänzt der Editor im Studio.
  */
 const fields = {
   type: z.enum(['text', 'image']),
@@ -149,7 +152,7 @@ async function save(
     data: { ...data, slug, search_text: locked ? '' : texts.join('\n') },
   });
   const saved = await findPost(db, creator.id, id);
-  if (saved.status === 'published') requireComplete(saved);
+  if (['published', 'scheduled'].includes(saved.status)) requireComplete(saved);
   return draftView(saved);
 }
 
@@ -171,14 +174,30 @@ export async function postRoutes(app: App) {
     {
       config: { access: 'user' },
       schema: {
-        querystring: pageQuery.extend({ status: z.enum(['draft', 'published', 'archived']).optional() }),
+        querystring: pageQuery.extend({
+          status: z.enum(['draft', 'scheduled', 'published', 'archived']).optional(),
+          query: z.string().trim().max(POST_TITLE_MAX).optional(),
+          from: z.iso.datetime({ offset: true }).optional(),
+          to: z.iso.datetime({ offset: true }).optional(),
+        }),
       },
     },
     async (request) => {
       const { where, ...args } = pageArgs(request.query);
-      const { status = { not: 'archived' } } = request.query;
+      const { status = { not: 'archived' }, query, from, to } = request.query;
+      const time = { gte: from, lt: to };
       const rows = await db.posts.findMany({
-        where: { ...where, creator_id: requireCreator(request).creatorId, status, deleted_at: null },
+        where: {
+          ...where,
+          creator_id: requireCreator(request).creatorId,
+          status,
+          deleted_at: null,
+          // «%» und «_» wären für die Datenbank Platzhalter.
+          ...(query && { title: { contains: query.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' } }),
+          ...((from || to) && {
+            OR: [{ published_at: time }, { status: 'scheduled', publish_at: time }],
+          }),
+        },
         include: postInclude,
         ...args,
       });
@@ -217,7 +236,7 @@ export async function postRoutes(app: App) {
       schema: {
         params,
         body: z.strictObject({
-          publish_at: z.null().optional(),
+          publish_at: z.iso.datetime({ offset: true }).nullable().optional(),
           send_as_email: z.literal(false).optional(),
         }),
       },
@@ -225,17 +244,86 @@ export async function postRoutes(app: App) {
     (request) =>
       editing(request, async (tx, creator) => {
         const post = await findPost(tx, creator.id, request.params.postId);
-        if (post.status === 'published') return draftView(post);
-        if (post.status !== 'draft') {
-          throw new Problem(409, 'post_not_draft', 'Nur ein Entwurf lässt sich veröffentlichen');
+        const { publish_at } = request.body;
+        if (post.status === 'published' && !publish_at) return draftView(post);
+        if (post.status === 'blocked' || (publish_at && ['published', 'archived'].includes(post.status))) {
+          throw new Problem(409, 'post_not_draft', 'Dieser Beitrag lässt sich nicht veröffentlichen');
         }
         requireComplete(post);
-        await tx.posts.update({
-          where: { id: post.id },
-          data: { status: 'published', published_at: new Date() },
-        });
+        const now = new Date();
+        if (publish_at) {
+          const time = new Date(publish_at);
+          if (time <= now) throw invalidField('publish_at', 'past', 'Der Zeitpunkt ist schon vorbei');
+          if (time.getTime() > now.getTime() + PLAN_DAYS * DAY) {
+            throw invalidField('publish_at', 'too_late', 'Höchstens ein Jahr im Voraus');
+          }
+          await tx.posts.update({ where: { id: post.id }, data: { status: 'scheduled', publish_at: time } });
+        } else {
+          await tx.posts.update({
+            where: { id: post.id },
+            // Aus dem Archiv kehrt ein Beitrag an seinen alten Platz zurück.
+            data: { status: 'published', publish_at: null, published_at: post.published_at ?? now },
+          });
+        }
         return draftView(await findPost(tx, creator.id, post.id));
       }),
+  );
+
+  app.post('/posts/:postId/unschedule', { config: { access: 'user' }, schema: { params } }, (request) =>
+    editing(request, async (tx, creator) => {
+      const post = await findPost(tx, creator.id, request.params.postId);
+      // Der Worker kann schneller gewesen sein, darum zählt der Stand in der Datenbank.
+      const { count } = await tx.posts.updateMany({
+        where: { id: post.id, status: 'scheduled' },
+        data: { status: 'draft', publish_at: null },
+      });
+      if (!count) throw new Problem(409, 'post_not_scheduled', 'Dieser Beitrag ist nicht geplant');
+      return draftView(await findPost(tx, creator.id, post.id));
+    }),
+  );
+
+  app.post('/posts/:postId/archive', { config: { access: 'user' }, schema: { params } }, (request) =>
+    editing(request, async (tx, creator) => {
+      const post = await findPost(tx, creator.id, request.params.postId);
+      if (post.status === 'archived') return draftView(post);
+      if (post.status !== 'published') {
+        throw new Problem(409, 'post_not_published', 'Nur veröffentlichte Beiträge kommen ins Archiv');
+      }
+      await tx.posts.update({ where: { id: post.id }, data: { status: 'archived', pinned_at: null } });
+      return draftView(await findPost(tx, creator.id, post.id));
+    }),
+  );
+
+  app.put(
+    '/posts/:postId/pin',
+    { config: { access: 'user' }, schema: { params } },
+    async (request, reply) => {
+      await editing(request, async (tx, creator) => {
+        const post = await findPost(tx, creator.id, request.params.postId);
+        if (post.status !== 'published') {
+          throw new Problem(409, 'post_not_published', 'Nur veröffentlichte Beiträge lassen sich anpinnen');
+        }
+        await tx.posts.updateMany({
+          where: { creator_id: creator.id, pinned_at: { not: null }, id: { not: post.id } },
+          data: { pinned_at: null },
+        });
+        if (!post.pinned_at)
+          await tx.posts.update({ where: { id: post.id }, data: { pinned_at: new Date() } });
+      });
+      return reply.code(204).send();
+    },
+  );
+
+  app.delete(
+    '/posts/:postId/pin',
+    { config: { access: 'user' }, schema: { params } },
+    async (request, reply) => {
+      await editing(request, async (tx, creator) => {
+        const post = await findPost(tx, creator.id, request.params.postId);
+        await tx.posts.update({ where: { id: post.id }, data: { pinned_at: null } });
+      });
+      return reply.code(204).send();
+    },
   );
 
   app.delete('/posts/:postId', { config: { access: 'user' }, schema: { params } }, async (request, reply) => {
@@ -244,7 +332,7 @@ export async function postRoutes(app: App) {
       if (await wasSold(tx, post)) {
         throw new Problem(409, 'already_sold', 'Verkaufte Beiträge lassen sich nur archivieren');
       }
-      await tx.posts.update({ where: { id: post.id }, data: { deleted_at: new Date() } });
+      await tx.posts.update({ where: { id: post.id }, data: { deleted_at: new Date(), pinned_at: null } });
     });
     return reply.code(204).send();
   });
@@ -255,7 +343,7 @@ export async function postRoutes(app: App) {
         where: {
           id: request.params.postId,
           creator_id: creator.id,
-          deleted_at: { gt: new Date(Date.now() - RESTORE_DAYS * 24 * 3600 * 1000) },
+          deleted_at: { gt: new Date(Date.now() - RESTORE_DAYS * DAY) },
         },
         data: { deleted_at: null },
       });

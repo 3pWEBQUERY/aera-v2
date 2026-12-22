@@ -63,7 +63,15 @@ function PostCard({ post, t, links }: { post: PostView; t: Messages; links: Site
           </span>
         )}
       </span>
-      <strong>{post.title}</strong>
+      <strong>
+        {post.pinned && (
+          <>
+            <Icon name="pin" size={15} />
+            <span className="vh">{t.studio.pinned}: </span>
+          </>
+        )}
+        {post.title}
+      </strong>
     </a>
   );
 }
