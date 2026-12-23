@@ -145,7 +145,23 @@ it('löscht die eigene Seite mit, aber nicht mit laufenden Mitgliedschaften', as
   await db.custom_domains.create({
     data: { creator_id: creator.id, hostname: 'noa.example', verification_token: 'x', status: 'active' },
   });
+  await db.imports.create({
+    data: {
+      creator_id: creator.id,
+      source: 'patreon_csv',
+      import_members: { create: { email: 'mitglied@example.com' } },
+    },
+  });
   const { owner: busy, creator: full } = await page('tim');
+  const list = await db.imports.create({
+    data: {
+      creator_id: full.id,
+      source: 'patreon_csv',
+      import_members: {
+        create: [{ email: 'noa@example.com' }, { email: 'bleibt@example.com' }],
+      },
+    },
+  });
   const fan = await db.users.create({ data: { email: 'fan@example.com' } });
   const tier = await db.tiers.create({ data: { creator_id: full.id, name: 'Stufe', rank: 1 } });
   const price = await db.prices.create({
@@ -174,6 +190,10 @@ it('löscht die eigene Seite mit, aber nicht mit laufenden Mitgliedschaften', as
   const gone = await db.creators.findUniqueOrThrow({ where: { id: creator.id } });
   expect(gone).toMatchObject({ name: '', status: 'deleted' });
   expect(gone.handle).toMatch(/^geloescht-/);
+  expect(await db.imports.count({ where: { creator_id: creator.id } })).toBe(0);
+  expect(await db.import_members.findMany({ select: { import_id: true, email: true } })).toEqual([
+    { import_id: list.id, email: 'bleibt@example.com' },
+  ]);
   expect(await db.custom_domains.count({ where: { creator_id: creator.id } })).toBe(0);
   expect((await db.posts.findUniqueOrThrow({ where: { id: post.id } })).deleted_at).not.toBeNull();
   expect(await db.post_blocks.count({ where: { post_id: post.id } })).toBe(0);
