@@ -134,7 +134,7 @@ describe('Buchung', () => {
         where: { creator_id: sponsor.id, account: 'referral_share' },
         _sum: { amount_minor: true },
       });
-      return -Number(_sum.amount_minor);
+      return 0 - Number(_sum.amount_minor);
     };
     // 20 % der Gebühr von 50 Rappen; der Creator selbst erhält gleich viel wie ohne Werbung.
     expect(await share()).toBe(10);
