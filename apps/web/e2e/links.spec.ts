@@ -1,4 +1,14 @@
-import { expect, expectAccessible, openArea, openVisitor, PHOTO, publishPage, shot, test } from './helpers';
+import {
+  expect,
+  expectAccessible,
+  openArea,
+  openVisitor,
+  PHOTO,
+  publishPage,
+  send,
+  shot,
+  test,
+} from './helpers';
 
 test('baut eine Link-Seite aus Bausteinen und zählt ihre Klicks', async ({ page, browser, baseURL }) => {
   test.setTimeout(180_000);
@@ -148,4 +158,31 @@ test('baut eine Link-Seite aus Bausteinen und zählt ihre Klicks', async ({ page
   expect(moved.headers().location).toBe('https://shop.example/heute');
   await saved(() => page.getByRole('button', { name: 'Ausschalten' }).click());
   await expect(page.getByText('Die Umleitung ist an')).toHaveCount(0);
+});
+
+test('stellt die Link-Seite in jeder Ansicht der Creator-Seite in die Mitte', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const handle = await openArea(page);
+  await publishPage(page);
+  const visitor = await openVisitor(browser, baseURL);
+  for (const layout of ['split', 'banner']) {
+    await send(page, 'PATCH', '/creators/me/theme', { layout });
+    for (const width of [375, 640, 1024, 1440]) {
+      await visitor.setViewportSize({ width, height: 800 });
+      await visitor.goto(`http://kurz.test:${new URL(baseURL!).port}/${handle}`);
+      await expect(visitor.locator(`.layout-${layout}`)).toBeVisible();
+      let below = 0;
+      for (const part of ['.cp-ava', '.cp-name', '.cp-act']) {
+        const { x, y, width: size, height } = (await visitor.locator(part).boundingBox())!;
+        expect(Math.abs(x + size / 2 - width / 2), `${part} bei ${width}, ${layout}`).toBeLessThan(2);
+        expect(y, `${part} bei ${width}, ${layout}`).toBeGreaterThanOrEqual(below);
+        below = y + height;
+      }
+      await shot(visitor, `99-links-${layout}-${width}`);
+    }
+  }
+  await visitor.context().close();
 });

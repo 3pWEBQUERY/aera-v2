@@ -42,7 +42,8 @@
   padding: 0 4px;
   background: none;
 }
-.layout-banner .cp-ava {
+/* Nur im Kopf der Creator-Seite: Die Link-Seite trägt dieselbe Klasse, stellt aber alles in die Mitte. */
+.layout-banner .cp-intro > .cp-ava {
   width: 96px;
   height: 96px;
   margin: 0 0 6px 12px;
@@ -69,7 +70,7 @@
     serif;
   color: var(--body);
 }
-.layout-banner .cp-act {
+.layout-banner .cp-intro > .cp-act {
   margin-top: 6px;
 }
 .layout-banner .plain .bbtn {
@@ -165,12 +166,12 @@
   .layout-banner .cp-intro > * {
     grid-column: 1;
   }
-  .layout-banner .cp-act {
+  .layout-banner .cp-intro > .cp-act {
     grid-area: 2 / 2;
     align-self: center;
     margin-top: 0;
   }
-  .layout-banner .cp-ava {
+  .layout-banner .cp-intro > .cp-ava {
     margin-left: 20px;
   }
   .layout-banner :is(.offers, .cp-posts) {
