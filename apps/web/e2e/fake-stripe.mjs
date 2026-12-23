@@ -65,7 +65,9 @@ function subscribe({ price, method, meta }) {
     canceled_at: null,
     ended_at: null,
     default_payment_method: method,
-    items: { data: [{ current_period_start: now(), current_period_end: now() + 30 * 24 * 3600 }] },
+    items: {
+      data: [{ price: find(price), current_period_start: now(), current_period_end: now() + 30 * 24 * 3600 }],
+    },
   });
   const invoice = save('in', {
     object: 'invoice',
@@ -90,6 +92,7 @@ const routes = [
         object: 'price',
         unit_amount: Number(body.unit_amount),
         currency: body.currency,
+        metadata: metadata(body),
       });
     },
   ],
