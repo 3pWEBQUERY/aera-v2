@@ -2,8 +2,12 @@ import 'server-only';
 import { hostname } from '@aera/core/domain';
 import type { ReportTarget } from '@aera/core/moderation';
 import { creatorHost, webOrigin } from './config';
-import { serverApi } from './server';
+import { inboxPath } from './inbox';
+import { getUser, serverApi } from './server';
 import { loadPosts, loadProduct, loadSite } from './site';
+import type { Conversation } from './types';
+
+const UUID = /^[0-9a-f-]{36}$/;
 
 export interface Reported {
   type: ReportTarget;
@@ -34,6 +38,19 @@ async function parseAddress(address: string) {
   const [, handle, kind, slug] =
     path.match(/^\/c\/([a-z0-9-]+)(?:\/links|\/(beitrag|produkt)\/([^/]+))?\/?$/i) ?? [];
   return handle ? { handle, kind, slug: slug && decodeURIComponent(slug) } : null;
+}
+
+/** Findet eine Nachricht aus einem eigenen Gespräch. Ob es sie gibt, prüft die API beim Senden. */
+export async function findMessage(talkId: string, id: string): Promise<Reported | null> {
+  if (!UUID.test(talkId) || !UUID.test(id)) return null;
+  const [talk, user] = await Promise.all([
+    serverApi<Conversation>(`/conversations/${talkId}`).catch(() => null),
+    getUser(),
+  ]);
+  if (!talk || !user) return null;
+  const side = talk.creator.id === user.creator_id ? 'creator' : 'fan';
+  const title = side === 'creator' ? talk.fan_name : talk.creator.name;
+  return { type: 'message', id, title, url: `${inboxPath[side]}/${talkId}` };
 }
 
 /** Findet zu einer Adresse, was gemeldet wird. Null, wenn dort nichts Öffentliches liegt. */

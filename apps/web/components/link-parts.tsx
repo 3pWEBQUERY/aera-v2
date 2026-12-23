@@ -14,6 +14,7 @@ import { Dialog } from './dialog';
 import { useMessages } from './i18n';
 import { Icon } from './icons';
 import { SocialIcon } from './social-icons';
+import { Trap } from './trap';
 import { useAction } from './use-action';
 
 /** Zählt Klicks je Baustein als Tageswert, ohne etwas auf dem Gerät zu speichern (V-8). */
@@ -470,8 +471,7 @@ export function ContactForm({
                 input(`answer-${i}`, t.formOptional(question), { maxLength: ANSWER_MAX }),
               )}
               {!no_message && input('message', t.formMessage, { maxLength: MESSAGE_MAX }, 5)}
-              {/* Für Menschen unsichtbar; wer es ausfüllt, ist ein Programm. */}
-              <input className="trap" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
+              <Trap />
               <p className="sub">{t.formPrivacy(creator)}</p>
               <p className="err" role="alert">
                 {error}

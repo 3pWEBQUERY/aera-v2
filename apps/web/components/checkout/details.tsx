@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useId, useState } from 'react';
 import { includedVat, vatPercent } from '@aera/core/vat';
-import { api, ApiError } from '@/lib/api';
+import { api, apiAsVisitor, ApiError } from '@/lib/api';
 import { formatPrice, parsePrice, priceText } from '@/lib/money';
 import { pagePath } from '@/lib/paths';
 import type { Checkout, CheckoutQuote } from '@/lib/types';
@@ -126,8 +126,7 @@ export function Details({
       setFields({});
       setNeedsSignIn(false);
       try {
-        const checkout = await api<Checkout>(
-          'POST',
+        const checkout = await apiAsVisitor<Checkout>(
           '/checkout',
           {
             ...body,
@@ -330,6 +329,9 @@ export function Details({
         {quote.legal_name && `${t.seller(quote.legal_name, quote.legal_address)} `}
         <a href={`${shop.origin}/nutzungsbedingungen`} target="_blank" rel="noopener">
           {t.terms}
+        </a>{' '}
+        <a href={`${shop.origin}/datenschutz`} target="_blank" rel="noopener">
+          {t.privacy}
         </a>
       </p>
       <p className="err" role="alert">

@@ -166,6 +166,24 @@ test('Creator und Fan schreiben sich, ohne die Seite neu zu laden', async ({ pag
   await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   await shot(page, '78d-bild-vom-fan');
 
+  // Nachrichten der anderen Seite lassen sich melden, eigene nicht.
+  const own = log.getByRole('listitem').filter({ hasText: 'Danke dir!' });
+  await own.hover();
+  await own.getByRole('button', { name: 'Reagieren', exact: true }).click();
+  await expect(own.getByRole('link', { name: 'Melden' })).toBeHidden();
+  await page.keyboard.press('Escape');
+  await said.hover();
+  await said.getByRole('button', { name: 'Reagieren oder melden' }).click();
+  await said.getByRole('link', { name: 'Melden' }).click();
+  await expect(page.getByText('Nachricht von Noah Frei')).toBeVisible();
+  await page.getByText('Belästigung oder Hass').click();
+  await expectAccessible(page);
+  await shot(page, '78f-nachricht-melden', true);
+  await page.getByRole('button', { name: 'Meldung senden' }).click();
+  await expect(page.getByRole('heading', { name: 'Danke für deine Meldung' })).toBeFocused();
+  await page.getByRole('link', { name: 'Zurück zum Gespräch' }).click();
+  await expect(log).toContainText('Super, bis Freitag!');
+
   // Angaben zum Fan stehen am Computer rechts, auf dem Handy hinter einer Schaltfläche.
   const about = page.getByRole('complementary', { name: 'Über Noah Frei' });
   if (phone) await page.getByRole('button', { name: 'Über Noah Frei' }).click();

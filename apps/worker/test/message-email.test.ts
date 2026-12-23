@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { hashToken } from '@aera/core/tokens';
 import { createDb, type Db } from '@aera/db';
 import { createTestDatabase } from '@aera/db/testing';
-import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Mail } from '../src/mailer';
 import { sendMessageEmail } from '../src/message-email';
 
@@ -84,7 +84,6 @@ it('schweigt, wenn die Nachricht gelesen, gelöscht, gesperrt oder abbestellt is
   expect(await sendMessageEmail(deps(), { id })).toBe('obsolete');
   await change({ user_read_at: null });
   expect(await notify({ deleted_at: new Date() })).toBe('obsolete');
-  expect(await notify({ from_creator: false, sender_user_id: lea })).toBe('obsolete');
   await change({ blocked_at: new Date() });
   expect(await notify()).toBe('obsolete');
   await change({ blocked_at: null });
@@ -113,4 +112,57 @@ it('nennt einen Anhang ohne Text, aber weder Namen noch Inhalt', async () => {
   ).toBe('sent');
   expect(sent[0]!.text).toContain('Mit Anhang.');
   expect(sent[0]!.text).not.toContain('geheim');
+});
+
+describe('an den Creator', () => {
+  const ask = (data: object = {}) => write({ from_creator: false, sender_user_id: lea, ...data });
+  const tell = async (id: string) => sendMessageEmail(deps(), { id });
+  beforeEach(() => db.users.update({ where: { id: lea }, data: { display_name: 'Lea' } }));
+
+  it('meldet Nachrichten von Fans einmal, bis er ins Postfach schaut', async () => {
+    expect(await tell(await ask())).toBe('sent');
+    expect(sent[0]).toMatchObject({ to: 'mira@example.com', subject: 'Lea hat dir geschrieben' });
+    expect(sent[0]!.text).toContain(`https://aera.example/studio/postfach/${talk}`);
+
+    // Auch ein anderer Fan löst keine zweite E-Mail aus.
+    const { id: noa } = await db.users.create({ data: { email: `noa-${randomUUID()}@example.com` } });
+    const second = await db.conversations.create({ data: { creator_id, user_id: noa } });
+    const from = { conversation_id: second.id, sender_user_id: noa };
+    expect(await tell(await ask(from))).toBe('obsolete');
+    await change({ creator_read_at: new Date() });
+    expect(await tell(await ask(from))).toBe('sent');
+
+    await db.notification_prefs.create({
+      data: { user_id: mira, creator_id, kind: 'creator_tasks', email_enabled: false },
+    });
+    await db.email_messages.deleteMany();
+    expect(await tell(await ask())).toBe('obsolete');
+  });
+
+  it('meldet jede bezahlte Nachricht mit Betrag und Frist', async () => {
+    const paid = async (more: object = {}) => {
+      const id = await ask({ body: 'Was denkst du?' });
+      const order = await db.orders.create({
+        data: { creator_id, user_id: lea, currency: 'CHF', total_minor: 1200, status: 'paid' },
+      });
+      await db.paid_messages.create({
+        data: {
+          message_id: id,
+          creator_id,
+          order_id: order.id,
+          reply_due_at: new Date('2027-03-01T17:00Z'),
+          ...more,
+        },
+      });
+      return id;
+    };
+    expect(await tell(await ask())).toBe('sent');
+    expect(await tell(await paid())).toBe('sent');
+    expect(sent[1]!.subject).toBe('Bezahlte Nachricht von Lea');
+    expect(sent[1]!.text).toContain('CHF\u00a012.00');
+    expect(sent[1]!.text).toMatch(/1\. März 2027/);
+    expect(await tell(await paid({ status: 'refunded', resolved_at: new Date() }))).toBe('obsolete');
+    await db.paid_messages.deleteMany();
+    await db.orders.deleteMany();
+  });
 });

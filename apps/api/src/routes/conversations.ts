@@ -3,6 +3,7 @@ import { PRICE_MAX, PRICE_MIN } from '@aera/core/onboarding';
 import { notifyUsers, userChannel } from '@aera/core/realtime';
 import type { creators, DbLike } from '@aera/db';
 import { answerPaidMessages, discardPrepared } from '@aera/db/inbox';
+import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
   addMessage,
@@ -79,6 +80,12 @@ async function requirePaidContact(db: DbLike, creator: creators) {
 /** Postfach zwischen Creator und Fan (D-1). Beide Seiten nutzen dieselben Routen. */
 export async function conversationRoutes(app: App) {
   const { db, env, redis, sendMessageEmail } = app.ctx;
+
+  /** Hinweis per E-Mail an die andere Seite. Die Nachricht steht schon; fällt die Warteschlange aus, fehlt nur er. */
+  const tell = (request: FastifyRequest, id: string) =>
+    sendMessageEmail({ id }).catch((err) =>
+      request.log.error({ err, message: id }, 'Nachricht liess sich nicht per E-Mail melden'),
+    );
 
   const view = async (auth: Auth, side: Side, id: string) => {
     const [conversation] = await conversationViews(
@@ -170,17 +177,18 @@ export async function conversationRoutes(app: App) {
       if (!(await writingRules(db, creator, auth.userId)).can_write_free) throw writingNotAllowed();
       // Bremst Werbung an viele Creator auf einmal.
       await rateLimit(redis, `conversation:${auth.userId}`, 20, 3600);
-      const id = await db.$transaction(async (tx) => {
+      const { id, message_id } = await db.$transaction(async (tx) => {
         const key = { creator_id, user_id: auth.userId };
         const conversation = await tx.conversations.upsert({
           where: { creator_id_user_id: key },
           create: key,
           update: {},
         });
-        await addMessage(tx, { conversation, side: 'fan', userId: auth.userId, body });
-        return conversation.id;
+        const message = await addMessage(tx, { conversation, side: 'fan', userId: auth.userId, body });
+        return { id: conversation.id, message_id: message.id };
       });
       await notify(creator, auth.userId, id);
+      await tell(request, message_id);
       return reply.code(201).send(await view(auth, 'fan', id));
     },
   );
@@ -307,12 +315,7 @@ export async function conversationRoutes(app: App) {
         return reply.code(201).send((await messageViews(db, env, side, [message]))[0]);
       }
       await notify(creator, conversation.user_id, conversation.id);
-      if (side === 'creator') {
-        // Die Nachricht steht. Fällt die Warteschlange aus, fehlt nur der Hinweis per E-Mail.
-        await sendMessageEmail({ id: message.id }).catch((err) =>
-          request.log.error({ err, message: message.id }, 'Nachricht liess sich nicht per E-Mail melden'),
-        );
-      }
+      await tell(request, message.id);
       return reply.code(201).send((await messageViews(db, env, side, [message]))[0]);
     },
   );

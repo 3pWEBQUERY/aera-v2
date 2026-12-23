@@ -174,6 +174,112 @@ describe('Melden', () => {
   });
 });
 
+describe('Nachrichten melden', () => {
+  /** Gespräch mit einer Nachricht je Seite; an der des Creators hängt ein Bild. */
+  async function talked() {
+    const place = await published();
+    const { creator, owner, fan } = place;
+    await h.db.users.update({ where: { id: fan.user.id }, data: { display_name: 'Noa' } });
+    const talk = await h.db.conversations.create({ data: { creator_id: creator.id, user_id: fan.user.id } });
+    const write = (from: Client, body: string) =>
+      h.db.messages.create({
+        data: {
+          creator_id: creator.id,
+          conversation_id: talk.id,
+          sender_user_id: from.user.id,
+          from_creator: from === owner,
+          body,
+        },
+      });
+    const [asked, answer, other] = [
+      await write(fan, 'Hallo'),
+      await write(owner, 'Böse Antwort'),
+      await write(owner, 'Etwas Privates'),
+    ];
+    const attach = async (message_id: string) => {
+      const storage_key = `uploads/${randomUUID()}`;
+      const media = await h.db.media_assets.create({
+        data: {
+          creator_id: creator.id,
+          uploaded_by: owner.user.id,
+          kind: 'file',
+          purpose: 'message',
+          status: 'ready',
+          file_name: 'bild.zip',
+          mime_type: 'application/zip',
+          size_bytes: 3,
+          storage_key,
+        },
+      });
+      await h.db.messages.update({
+        where: { id: message_id },
+        data: { message_attachments: { create: { media_id: media.id, position: 0 } } },
+      });
+      return media.id;
+    };
+    return { ...place, talk, asked, answer, file: await attach(answer.id), secret: await attach(other.id) };
+  }
+
+  it('nimmt sie nur von der anderen Seite des Gesprächs an', async () => {
+    const { owner, fan, asked, answer } = await talked();
+    const stranger = await h.signIn(`fremd${++count}@example.com`);
+    const send = async (from: Client, id: string) =>
+      (await from.request('POST', '/v1/reports', report('message', id))).statusCode;
+    expect(await send(stranger, answer.id)).toBe(422);
+    expect(await send(fan, asked.id)).toBe(422);
+    expect(await send(fan, answer.id)).toBe(201);
+    expect(await send(owner, asked.id)).toBe(201);
+    const visitor = await h
+      .browser()
+      .request('POST', '/v1/reports', report('message', answer.id, { email: 'zeugin@example.com' }));
+    expect(visitor.statusCode).toBe(422);
+  });
+
+  it('zeigt der Moderation nur die gemeldete Nachricht und sperrt sie für beide Seiten', async () => {
+    const { owner, fan, talk, asked, answer, file, secret } = await talked();
+    const moderator = await staff('moderator');
+    const open = async (id: string) => (await moderator.request('POST', `/v1/media/${id}/link`)).statusCode;
+    expect(await open(file)).toBe(404);
+    const { id } = (await fan.request('POST', '/v1/reports', report('message', answer.id))).json();
+    expect(await open(file)).toBe(200);
+    expect(await open(secret)).toBe(404);
+
+    const {
+      report: seen,
+      text,
+      media,
+      options,
+    } = (await moderator.request('GET', `/v1/admin/reports/${id}`)).json();
+    expect(seen.target).toMatchObject({ title: 'Mira Vale', url: null });
+    expect(text).toBe('Böse Antwort');
+    expect(media).toMatchObject([{ id: file }]);
+    expect(options.map((o: { target_type: string; action: string }) => [o.target_type, o.action])).toEqual([
+      ['message', 'block_content'],
+      ['creator', 'suspend_account'],
+      ['user', 'suspend_account'],
+    ]);
+
+    const block = { report_id: id, target_type: 'message', target_id: answer.id, action: 'block_content' };
+    const taken = await act(moderator, block);
+    expect(taken.statusCode).toBe(201);
+    expect(h.jobs).toContainEqual(['moderation', taken.json().id]);
+    const shown = async (from: Client) =>
+      (await from.request('GET', `/v1/conversations/${talk.id}/messages`))
+        .json()
+        .items.map((m: { body: string }) => m.body);
+    for (const side of [owner, fan]) expect(await shown(side)).toEqual(['Etwas Privates', 'Hallo']);
+    expect(await open(file)).toBe(200);
+    expect((await lift(moderator, taken.json().id)).statusCode).toBe(200);
+    expect(await shown(fan)).toHaveLength(3);
+
+    // Bei einer Nachricht des Fans geht es um sein Konto, nicht um die Seite.
+    const other = (await owner.request('POST', '/v1/reports', report('message', asked.id))).json();
+    const detail = (await moderator.request('GET', `/v1/admin/reports/${other.id}`)).json();
+    expect(detail.report.target.title).toBe('Noa');
+    expect(detail.options.map((o: { target_type: string }) => o.target_type)).toEqual(['message', 'user']);
+  });
+});
+
 describe('Warteschlange', () => {
   it('ordnet nach Frist, blättert und zeigt den ganzen Inhalt', async () => {
     const { post, creator } = await published();

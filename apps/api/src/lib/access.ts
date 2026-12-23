@@ -10,6 +10,14 @@ export const isFanUpload = (auth: Auth | null, media: { creator_id: string | nul
 /** Zugang zu einem Anhang im eigenen Gespräch (D-3). Wer es nicht führt, erhält undefined. */
 export async function attachmentAccess(db: DbLike, auth: Auth | null, mediaId: string) {
   if (!auth || needsSecondFactor(auth)) return undefined;
+  // Die Moderation öffnet Anhänge nur, wenn jemand aus dem Gespräch genau diese Nachricht gemeldet hat (A-3).
+  if (isStaff(auth)) {
+    const [reported] = await db.$queryRaw<unknown[]>`
+      select 1 from message_attachments a
+      join reports r on r.target_type = 'message' and r.target_id = a.message_id
+      where a.media_id = ${mediaId}::uuid limit 1`;
+    if (reported) return { readable: true, blur: 'medium' };
+  }
   const [row] = await db.$queryRaw<{ readable: boolean; blur: string }[]>`
     select bool_or(c.creator_id = ${auth.creatorId}::uuid or u.id is null or can_access(${auth.userId}::uuid, 'message_unlock', u.id)) as readable,
       coalesce(min(cr.preview_defaults ->> 'blur'), 'medium') as blur
@@ -39,7 +47,7 @@ export async function requirePlayable(db: DbLike, auth: Auth | null, mediaId: st
   if (!media) throw notFound();
   if (media.creator_id !== null && isOwner(auth, media.creator_id)) return media;
   if (isFanUpload(auth, media)) return media;
-  // Anhänge aus Gesprächen sind privat, auch für die Moderation.
+  // Anhänge aus Gesprächen sind privat. Die Moderation sieht nur gemeldete.
   if (media.purpose === 'message') {
     if (!(await attachmentAccess(db, auth, mediaId))?.readable) throw notFound();
     return media;

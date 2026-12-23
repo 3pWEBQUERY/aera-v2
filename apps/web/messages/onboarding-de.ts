@@ -165,6 +165,8 @@ export const onboardingDe = {
     tipText: 'Unterstütze mich einmalig, wenn du magst mit einer Nachricht.',
     month: 'im Monat',
     badge: 'Erstellt mit aera',
+    imprint: 'Impressum',
+    privacy: 'Datenschutz',
   },
   unsubscribe: {
     pageTitle: 'E-Mails abbestellen',
@@ -222,9 +224,5 @@ export const onboardingDe = {
       invalidLead:
         'Öffne den Link aus der neusten E-Mail. Die Person, der du zugestimmt hast, kann dir einen neuen schicken.',
     },
-  },
-  terms: {
-    title: 'Nutzungsbedingungen',
-    lead: 'Die Nutzungsbedingungen sind in Arbeit und stehen vor dem Start hier.',
   },
 };

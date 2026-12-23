@@ -7,7 +7,7 @@ import { useMessages } from './i18n';
 import { useAction } from './use-action';
 
 export function ReportForm({ reported, signedIn }: { reported: Reported; signedIn: boolean }) {
-  const t = useMessages().report;
+  const { report: t, inbox } = useMessages();
   const { run, pending, error } = useAction();
   const [category, setCategory] = useState<ReportCategory | null>(null);
   const [sent, setSent] = useState(false);
@@ -27,7 +27,7 @@ export function ReportForm({ reported, signedIn }: { reported: Reported; signedI
           <p>{t.doneText}</p>
           <div className="actions start">
             <a className="btn" href={reported.url}>
-              {t.back}
+              {reported.type === 'message' ? inbox.aboutClose : t.back}
             </a>
           </div>
         </div>
@@ -92,7 +92,9 @@ export function ReportForm({ reported, signedIn }: { reported: Reported; signedI
       >
         <div>
           <h1>{t.title}</h1>
-          <p className="sub">{t.lead}</p>
+          <p className="sub">
+            {t.lead} {reported.type === 'message' && t.messageNote}
+          </p>
         </div>
         <p className="note">
           <strong>{t.target[reported.type](reported.title)}</strong>

@@ -1,4 +1,4 @@
-import { FAN_NOTIFICATIONS } from '@aera/core/page';
+import { FAN_NOTIFICATIONS, NOTIFICATIONS } from '@aera/core/page';
 import { z } from 'zod';
 import { imageView } from '../lib/images';
 import { libraryCreators } from '../lib/library';
@@ -9,7 +9,7 @@ import type { App } from '../plugins/validation';
 
 const pref = z.strictObject({
   creator_id: z.uuid(),
-  kind: z.enum(FAN_NOTIFICATIONS),
+  kind: z.enum(NOTIFICATIONS),
   email_enabled: z.boolean(),
 });
 
@@ -21,13 +21,13 @@ export async function notificationRoutes(app: App) {
   const { db, env } = app.ctx;
 
   /**
-   * Creator, von denen etwas kommen kann: die der Bibliothek und alle, denen man geschrieben oder bei denen man
+   * Creator, von denen etwas kommen kann: die eigene Seite, die der Bibliothek und alle, denen man geschrieben oder bei denen man
    * kommentiert hat.
    */
   async function load(userId: string) {
     const [creators, saved] = await Promise.all([
       db.$queryRaw<{ id: string }[]>`
-        select c.id from creators c where c.status <> 'deleted' and (c.id in (${libraryCreators(userId)})
+        select c.id from creators c where c.status <> 'deleted' and (c.owner_user_id = ${userId}::uuid or c.id in (${libraryCreators(userId)})
           or exists (select 1 from comments m
             where m.creator_id = c.id and m.user_id = ${userId}::uuid and m.deleted_at is null)
           or exists (select 1 from conversations t
@@ -53,17 +53,21 @@ export async function notificationRoutes(app: App) {
         avatar: imageView(env, c.media_assets_creators_id_avatar_media_idTomedia_assets),
       })),
       prefs: creators.flatMap((c) =>
-        FAN_NOTIFICATIONS.flatMap((kind): z.infer<typeof pref>[] => {
-          const follow = c.follows[0];
-          if (kind === 'new_post')
-            return follow ? [{ creator_id: c.id, kind, email_enabled: follow.email_opt_in_at !== null }] : [];
-          // Ein Gespräch beginnt immer der Fan. Vorher gibt es dazu nichts einzustellen.
-          if (kind === 'message' && !c.conversations.length) return [];
-          const row =
-            saved.find((p) => p.kind === kind && p.creator_id === c.id) ??
-            saved.find((p) => p.kind === kind && p.creator_id === null);
-          return [{ creator_id: c.id, kind, email_enabled: row?.email_enabled ?? true }];
-        }),
+        (c.owner_user_id === userId ? (['creator_tasks'] as const) : FAN_NOTIFICATIONS).flatMap(
+          (kind): z.infer<typeof pref>[] => {
+            const follow = c.follows[0];
+            if (kind === 'new_post')
+              return follow
+                ? [{ creator_id: c.id, kind, email_enabled: follow.email_opt_in_at !== null }]
+                : [];
+            // Ein Gespräch beginnt immer der Fan. Vorher gibt es dazu nichts einzustellen.
+            if (kind === 'message' && !c.conversations.length) return [];
+            const row =
+              saved.find((p) => p.kind === kind && p.creator_id === c.id) ??
+              saved.find((p) => p.kind === kind && p.creator_id === null);
+            return [{ creator_id: c.id, kind, email_enabled: row?.email_enabled ?? true }];
+          },
+        ),
       ),
     };
   }

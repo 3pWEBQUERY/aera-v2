@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Brand } from '@/components/brand';
 import { ReportForm } from '@/components/report-form';
 import type { SearchParams } from '@/lib/paths';
-import { findReported } from '@/lib/report';
+import { findMessage, findReported } from '@/lib/report';
 import { getMessages, getUser } from '@/lib/server';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -12,13 +12,14 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** Meldeweg für alle, auch ohne Konto (A-3) und für Urheberrecht (A-5). */
 export default async function Page({ searchParams }: { searchParams: SearchParams }) {
-  const { adresse, kommentar } = await searchParams;
+  const { adresse, kommentar, gespraech, nachricht } = await searchParams;
   const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined);
   const address = text(adresse);
+  const [talk, message] = [text(gespraech), text(nachricht)];
   const [t, user, reported] = await Promise.all([
     getMessages(),
     getUser(),
-    address ? findReported(address, text(kommentar)) : null,
+    talk && message ? findMessage(talk, message) : address ? findReported(address, text(kommentar)) : null,
   ]);
   const r = t.report;
   return (

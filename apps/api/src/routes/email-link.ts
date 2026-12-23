@@ -3,6 +3,7 @@ import { hashToken } from '@aera/core/tokens';
 import type { DbLike } from '@aera/db';
 import { z } from 'zod';
 import { notFound, Problem } from '../lib/problem';
+import { requireProof } from '../lib/proof';
 import { rateLimit } from '../lib/rate-limit';
 import { normalizeEmail, requestLocale, resolveVerifiedUser, userView } from '../lib/users';
 import { endSession, startSession } from '../plugins/sessions';
@@ -33,11 +34,16 @@ export async function emailLinkRoutes(app: App) {
         body: z.strictObject({
           email: z.string().trim().max(254).pipe(z.email()),
           redirect_path: z.string().optional(),
+          // Für Menschen unsichtbar.
+          website: z.string().max(500).optional(),
           follow: z.strictObject({ handle: z.string().max(60), email_opt_in: z.boolean() }).optional(),
         }),
       },
     },
     async (request, reply) => {
+      // Programme erfahren nicht, dass ihre Anfrage nirgends ankommt.
+      if (request.body.website) return reply.code(202).send();
+      await requireProof(request, '/auth/email-link');
       const email = normalizeEmail(request.body.email);
       const { follow } = request.body;
       const creator = follow && (await db.creators.findUnique({ where: { handle: follow.handle } }));

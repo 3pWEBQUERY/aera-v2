@@ -38,6 +38,14 @@ export async function reportRoutes(app: App) {
 
   /** Melden lässt sich nur, was diese Person auch sieht. Sonst verriete die Antwort, dass es einen Entwurf gibt. */
   async function isVisible(target: Target, userId: string | null) {
+    if (target.type === 'message') {
+      if (!userId || target.user_id === userId || target.status !== 'sent') return false;
+      const taking_part = { OR: [{ user_id: userId }, { creators: { owner_user_id: userId } }] };
+      return (
+        (await db.conversations.count({ where: { ...taking_part, messages: { some: { id: target.id } } } })) >
+        0
+      );
+    }
     if (target.creator?.status !== 'published') return false;
     if (target.post_id) {
       const [post] = await db.$queryRaw<{ visible: boolean }[]>`

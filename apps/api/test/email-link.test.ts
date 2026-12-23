@@ -1,3 +1,4 @@
+import { PROOF_HEADER, solveProof } from '@aera/core/proof';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { code, createHarness, type Harness } from './harness';
 
@@ -30,6 +31,28 @@ describe('Link anfordern', () => {
         { 'accept-language': 'en-GB,de;q=0.5' },
       );
     expect(h.emails.at(-1)).toEqual({ email: 'ziel@example.com', redirect_path: null, locale: 'en' });
+  });
+
+  it('verlangt die Rechenaufgabe und nimmt jede Lösung nur einmal', async () => {
+    const send = (proof?: string, more = {}) =>
+      h
+        .browser()
+        .request(
+          'POST',
+          '/v1/auth/email-link',
+          { email: 'mensch@example.com', ...more },
+          { [PROOF_HEADER]: proof },
+        );
+    expect(code(await send())).toEqual([403, 'proof_missing']);
+    const proof = await solveProof('/auth/email-link');
+    expect((await send(proof)).statusCode).toBe(202);
+    expect(code(await send(proof))).toEqual([403, 'proof_missing']);
+    expect(code(await send(await solveProof('/auth/email-link', Date.now() - 11 * 60_000)))[0]).toBe(403);
+
+    // In die Falle geht nur ein Programm. Es merkt nichts, und es geht keine E-Mail weg.
+    const before = h.emails.length;
+    expect((await send(undefined, { website: 'https://werbung.example' })).statusCode).toBe(202);
+    expect(h.emails).toHaveLength(before);
   });
 
   it('begrenzt Anfragen je Adresse über alle Browser', async () => {

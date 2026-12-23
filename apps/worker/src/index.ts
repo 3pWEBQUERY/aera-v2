@@ -74,6 +74,7 @@ const log = pino();
 const db = createDb(env.DATABASE_URL);
 const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null });
 const emails = new Queue<RowJob>(EMAIL_QUEUE, { connection: redis, defaultJobOptions: jobOptions });
+const postEmails = new Queue(POST_EMAIL_QUEUE, { connection: redis });
 const payments = createPayments(env);
 const deps = {
   db,
@@ -82,6 +83,8 @@ const deps = {
   sendReceipt: (job: RowJob) => emails.add('receipt', job, { jobId: `receipt-${job.id}`, delay: 1000 }),
   notifyMessage: ({ users, conversation_id }: MessageNotice) =>
     notifyUsers(redis, users, { type: 'message', conversation_id }),
+  sendMessageEmail: (job: RowJob) =>
+    postEmails.add('message', job, { ...messageEmailOptions, jobId: `nachricht-${job.id}` }),
   notifyAlert: (creatorId: string, id: string) => notifyAlert(redis, creatorId, id),
   vatFor: (country: string | null) => vatFor(env, country),
   sendMail: createMailer(env),
@@ -160,8 +163,7 @@ async function sendPrepared() {
   for (const notice of await deliverPrepared(db, report)) {
     const { message_id: id } = notice;
     await deps.notifyMessage(notice);
-    if (notice.from_creator)
-      await postEmails.add('message', { id }, { ...messageEmailOptions, jobId: `nachricht-${id}` });
+    await deps.sendMessageEmail({ id });
   }
 }
 async function reportFailedVideo(job: RowJob) {
@@ -172,7 +174,6 @@ async function refreshPrepared(job: RowJob) {
   for (const notice of await preparedNotices(db, job.id)) await deps.notifyMessage(notice);
 }
 const domains = createDomainProbe(env.WEB_ORIGIN);
-const postEmails = new Queue(POST_EMAIL_QUEUE, { connection: redis });
 const workers = [
   start(EMAIL_QUEUE, 10, {
     sign_in: (data) => sendSignInEmail(deps, data),

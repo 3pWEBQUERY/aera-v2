@@ -16,7 +16,10 @@ export const adminEn: typeof adminDe = {
       post: (title) => `Post “${title}”`,
       comment: (title) => `Comment on “${title}”`,
       product: (title) => `Product “${title}”`,
+      message: (title) => `Message from ${title}`,
     },
+    messageNote:
+      'Our moderators only see this message and its attachments, nothing else from your conversation.',
     category: 'What is it about?',
     categories: {
       minor_safety: 'Puts minors at risk',
@@ -120,6 +123,7 @@ export const adminEn: typeof adminDe = {
         post: 'Block post',
         comment: 'Block comment',
         product: 'Block product',
+        message: 'Block message',
         media: 'Block file',
       },
       suspend_account: { creator: 'Suspend the whole page', user: 'Suspend account, no more sign-in' },

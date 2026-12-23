@@ -54,6 +54,7 @@ paths:
       - {}
       - session: []
       parameters:
+      - $ref: '#/components/parameters/Proof'
       - $ref: '#/components/parameters/CsrfToken'
       requestBody:
         required: true
@@ -5695,6 +5696,7 @@ paths:
       - session: []
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Proof'
       - $ref: '#/components/parameters/CsrfToken'
       requestBody:
         required: true
@@ -10776,6 +10778,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
 components:
@@ -10821,6 +10825,13 @@ components:
         type: string
         minLength: 16
         maxLength: 128
+    Proof:
+      name: X-Aera-Proof
+      in: header
+      required: false
+      description: Lösung der Rechenaufgabe gegen Programme (packages/core/src/proof.ts). Nötig ohne Anmeldung, sonst 403 `proof_missing`
+      schema:
+        type: string
     CsrfToken:
       name: X-CSRF-Token
       in: header
@@ -18197,6 +18208,9 @@ components:
           format: email
         redirect_path:
           type: string
+        website:
+          type: string
+          description: Falle für Programme, für Menschen unsichtbar. Ist sie ausgefüllt, geschieht nichts
         follow:
           type: object
           description: Seite, auf der sich die Person registriert; ihr folgt sie, sobald sie den Link einlöst

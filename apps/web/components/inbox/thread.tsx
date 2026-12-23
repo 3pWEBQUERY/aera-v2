@@ -240,6 +240,11 @@ export function Thread({
                           ? undefined
                           : (emoji) => void react(message, emoji)
                       }
+                      report={
+                        fromMe(message) || message.status !== 'sent'
+                          ? undefined
+                          : `/melden?gespraech=${conversation.id}&nachricht=${message.id}`
+                      }
                     />
                     {message.status !== 'sent' && (
                       <div className="preparing">

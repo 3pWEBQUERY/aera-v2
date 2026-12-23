@@ -441,7 +441,7 @@ export async function mediaRoutes(app: App) {
           ) used
           where readable or (status = 'published' and locked_visibility = 'blurred')
           order by readable desc limit 1`;
-        // Die Moderation sieht gemeldete Inhalte ganz (A-3). Gespräche bleiben auch für sie privat.
+        // Die Moderation sieht gemeldete Inhalte ganz (A-3). Anhänge aus Gesprächen nur nach einer Meldung.
         const own =
           (media.creator_id !== null && isOwner(request.auth, media.creator_id)) ||
           isFanUpload(request.auth, media) ||

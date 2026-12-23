@@ -23,7 +23,8 @@ const texts: Record<'de' | 'en', EmailText> = {
 export async function sendSignInEmail(deps: EmailDeps, data: unknown) {
   const { db, webOrigin } = deps;
   const job = signInEmailJob.parse(data);
-  if (await isSuppressed(db, job.email)) return 'suppressed';
+  // Wer eine unserer E-Mails als Spam gemeldet hat, darf sich trotzdem anmelden. Den Link hat die Person selbst verlangt.
+  if (await isSuppressed(db, job.email, ['bounce'])) return 'suppressed';
 
   const token = createToken();
   const user = await db.users.findUnique({ where: { email: job.email }, select: { id: true, locale: true } });

@@ -1,3 +1,5 @@
+import { PROOF_HEADER, solveProof } from '@aera/core/proof';
+
 /** Fehler der API mit stabilem Code; `offline` steht für eine Anfrage ohne Antwort. */
 export class ApiError extends Error {
   constructor(
@@ -53,4 +55,9 @@ export async function api<T = void>(
     throw new ApiError(response.status, data?.code ?? 'internal_error', fields);
   }
   return data as T;
+}
+
+/** Wie `api`, dazu die Rechenaufgabe gegen Programme. Für Anmeldung und Kasse, die auch ohne Konto gehen. */
+export async function apiAsVisitor<T = void>(path: string, body: object, headers?: Record<string, string>) {
+  return api<T>('POST', path, body, { ...headers, [PROOF_HEADER]: await solveProof(path) });
 }

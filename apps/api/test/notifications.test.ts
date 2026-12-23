@@ -87,8 +87,17 @@ it('meldet dem Fan Nachrichten des Creators und lässt sie per Link abbestellen'
   expect(talk.statusCode).toBe(201);
   const path = `/v1/conversations/${talk.json().id}/messages`;
   const answer = await mira.request('POST', path, { body: 'Hallo Lea' });
-  await lea.request('POST', path, { body: 'Danke' });
-  expect(h.jobs.filter(([name]) => name === 'message')).toEqual([['message', answer.json().id]]);
+  const thanks = await lea.request('POST', path, { body: 'Danke' });
+  // Beide Seiten; wer nichts davon will, stellt es ab.
+  expect(h.jobs.filter(([name]) => name === 'message').map(([, id]) => id)).toEqual([
+    talk.json().last_message.id,
+    answer.json().id,
+    thanks.json().id,
+  ]);
+  expect(await prefs(mira)).toEqual({ creator_tasks: true });
+  expect((await set(mira, mira.id, 'creator_tasks', false)).statusCode).toBe(200);
+  expect(await prefs(mira)).toEqual({ creator_tasks: false });
+  expect((await set(lea, mira.id, 'creator_tasks', false)).statusCode).toBe(422);
   expect(await prefs(lea)).toEqual({ message: true, comment_reply: true });
 
   const token = randomUUID();

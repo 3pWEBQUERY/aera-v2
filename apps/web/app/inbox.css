@@ -435,6 +435,12 @@
   border-radius: 50%;
   font-size: 22px;
 }
+.bubble .menu-list > a {
+  align-self: center;
+  padding: 0 14px;
+  font-size: 14px;
+  white-space: nowrap;
+}
 .bubble .menu-list > [aria-pressed='true'] {
   background: var(--press);
 }

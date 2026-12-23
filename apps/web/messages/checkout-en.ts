@@ -45,6 +45,7 @@ export const checkoutEn: typeof checkoutDe = {
     },
     seller: (name, address) => `Sold by ${[name, address].filter(Boolean).join(', ')}.`,
     terms: 'Terms',
+    privacy: 'Privacy',
     toPayment: 'Continue to payment',
     pay: (total) => `Pay ${total}`,
     paying: 'Processing payment …',

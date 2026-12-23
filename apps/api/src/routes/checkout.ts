@@ -22,6 +22,7 @@ import { discountOn, findDiscount, reserveDiscount, stripeCoupon } from '../lib/
 import { methodView } from '../lib/fan-views';
 import { customerFor, registerWallets, savedMethods } from '../lib/payment-methods';
 import { currentPrices, priceView } from '../lib/prices';
+import { requireProof } from '../lib/proof';
 import { invalidField, mfaRequired, notFound, Problem, unauthorized } from '../lib/problem';
 import { checkoutToken } from '../lib/secrets';
 import { accountUnavailable, requestLocale } from '../lib/users';
@@ -105,6 +106,7 @@ export async function checkoutRoutes(app: App) {
     }
     if (!email) throw invalidField('email', 'required', 'Die E-Mail fehlt');
     if (!age_confirmed) throw invalidField('age_confirmed', 'required', 'Das Mindestalter ist 16 Jahre');
+    await requireProof(request, '/checkout');
     const { count } = await db.users.createMany({
       data: { email, is_guest: true, age_confirmed_at: new Date(), locale: requestLocale(request) },
       skipDuplicates: true,

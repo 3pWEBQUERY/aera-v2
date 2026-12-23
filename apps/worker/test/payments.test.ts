@@ -77,12 +77,14 @@ const payments: Payments = {
 };
 let receipts: string[] = [];
 let notices: string[][] = [];
+let mailed: string[] = [];
 let alerts: string[] = [];
 const deps = {
   db: undefined as unknown as Db,
   payments: payments as Payments | null,
   sendReceipt: async ({ id }: { id: string }) => receipts.push(id),
   notifyMessage: async ({ users }: { users: string[] }) => notices.push(users),
+  sendMessageEmail: async ({ id }: { id: string }) => mailed.push(id),
   notifyAlert: async (_creator: string, id: string) => alerts.push(id),
   vatFor: (_country: string | null): Vat | null => null,
 };
@@ -90,6 +92,7 @@ beforeEach(() => {
   deps.db = db;
   receipts = [];
   notices = [];
+  mailed = [];
   alerts = [];
   stripe.moved = [];
   stripe.retried = [];
@@ -1002,6 +1005,7 @@ describe('Bezahlte Nachricht', () => {
     expect((await m.read()).reply_due_at.getTime() - created_at.getTime()).toBe(7 * DAY);
     expect(created_at.getTime()).toBeGreaterThan(Date.now() - 60_000);
     expect(notices).toEqual([[m.fan.id, s.creator.owner_user_id]]);
+    expect(mailed).toEqual([m.message_id]);
     expect(await db.entitlements.count({ where: { user_id: m.fan.id } })).toBe(0);
     await sendTransfers(db, payments, fail);
     expect(stripe.transfers).toHaveLength(0);

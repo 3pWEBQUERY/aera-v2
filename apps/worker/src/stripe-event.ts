@@ -24,6 +24,8 @@ export interface EventDeps {
   sendReceipt(job: RowJob): Promise<unknown>;
   /** Meldet eine bezahlte Nachricht oder einen freigeschalteten Anhang an die offenen Fenster beider Seiten. */
   notifyMessage(notice: MessageNotice): Promise<unknown>;
+  /** Meldet eine bezahlte Nachricht auch per E-Mail. */
+  sendMessageEmail(job: { id: string }): Promise<unknown>;
   /** Meldet einen Stream-Alert an die offenen Quellen des Creators. */
   notifyAlert(creatorId: string, alertId: string): Promise<unknown>;
   /** MWST auf Zahlungen von Fans aus diesem Land. */
@@ -219,7 +221,12 @@ const finishCheckout: Handler = async (deps, tx, id) => {
   const order = await tx.orders.findUniqueOrThrow({ where: { id: reference.order_id } });
   if (await completeOrder(tx, order.id, charge.paidAt)) {
     const notice = await messageNotice(tx, order.id);
-    if (notice) deps.after(() => deps.notifyMessage(notice));
+    if (notice) {
+      deps.after(() => deps.notifyMessage(notice));
+      // Wer nur einen Anhang gekauft hat, hat die Nachricht schon vor sich.
+      if (await tx.paid_messages.count({ where: { order_id: order.id } }))
+        deps.after(() => deps.sendMessageEmail({ id: notice.message_id }));
+    }
   }
   await saveCharge(deps, tx, order, { orderId: order.id }, charge);
 };

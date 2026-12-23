@@ -3,7 +3,7 @@ import type { Db } from '@aera/db';
 import { deliver, isSuppressed, renderEmail, type EmailDeps, type EmailText } from './email';
 import { emailBody } from './post-email';
 
-type Kind = 'post' | 'comment' | 'product' | 'media' | 'creator' | 'user';
+type Kind = 'post' | 'comment' | 'product' | 'message' | 'media' | 'creator' | 'user';
 type What = Kind | 'payouts';
 
 /** Betreff und erster Satz: vor dem Namen, danach bei einer Sperre, danach bei der Freigabe. */
@@ -31,6 +31,13 @@ const lines: Record<
       'Dein Produkt ist wieder frei',
       'Dein Produkt ',
       ' ist gesperrt und nicht mehr erhältlich.',
+      ' ist nicht mehr gesperrt.',
+    ],
+    message: [
+      'Deine Nachricht ist gesperrt',
+      'Deine Nachricht ist wieder frei',
+      'Deine Nachricht an ',
+      ' ist gesperrt und nicht mehr sichtbar.',
       ' ist nicht mehr gesperrt.',
     ],
     media: [
@@ -82,6 +89,13 @@ const lines: Record<
       'Your product is available again',
       'Your product ',
       ' has been blocked and is no longer available.',
+      ' is no longer blocked.',
+    ],
+    message: [
+      'Your message has been blocked',
+      'Your message is available again',
+      'Your message to ',
+      ' has been blocked and is no longer visible.',
       ' is no longer blocked.',
     ],
     media: [
@@ -150,6 +164,19 @@ async function findSubject(db: Db, type: string, id: string) {
     case 'product': {
       const product = await db.products.findUnique({ where: { id }, include: { creators: owner } });
       return product && { user_id: product.creators.owner_user_id, title: product.name };
+    }
+    case 'message': {
+      const message = await db.messages.findUnique({
+        where: { id },
+        include: { conversations: { include: { creators: true, users: true } } },
+      });
+      if (!message) return null;
+      const { creators: creator, users: fan } = message.conversations;
+      // Der Empfänger, und zwar unter dem Namen, den die andere Seite kennt.
+      return {
+        user_id: message.sender_user_id,
+        title: message.from_creator ? (fan.display_name ?? 'Fan') : creator.name,
+      };
     }
     case 'media': {
       const media = await db.media_assets.findUnique({ where: { id } });

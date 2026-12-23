@@ -1,17 +1,7 @@
-import type { Metadata } from 'next';
-import { Gate } from '@/components/gate';
-import { getMessages } from '@/lib/server';
+import { Legal, legalMetadata } from '@/components/legal';
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getMessages()).terms.title };
-}
+export const generateMetadata = legalMetadata('nutzungsbedingungen');
 
-export default async function Page() {
-  const t = (await getMessages()).terms;
-  return (
-    <Gate>
-      <h1>{t.title}</h1>
-      <p className="lead">{t.lead}</p>
-    </Gate>
-  );
+export default function Page() {
+  return <Legal page="nutzungsbedingungen" />;
 }

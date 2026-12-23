@@ -106,7 +106,12 @@ export const fanEn: typeof fanDe = {
   notifications: {
     hint: 'Choose what each creator can email you about. Changes apply right away.',
     always: 'Sign-in links and receipts always arrive.',
-    kinds: { new_post: 'New posts', message: 'Messages', comment_reply: 'Replies to your comments' },
+    kinds: {
+      new_post: 'New posts',
+      message: 'Messages',
+      comment_reply: 'Replies to your comments',
+      creator_tasks: 'Messages from fans',
+    },
     empty: 'Once you follow someone, you can choose here which emails you get.',
   },
   personalData: {

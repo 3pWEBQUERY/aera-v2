@@ -1,5 +1,5 @@
 'use client';
-import { FAN_NOTIFICATIONS } from '@aera/core/page';
+import { NOTIFICATIONS } from '@aera/core/page';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { imagePath } from '@/lib/images';
@@ -57,7 +57,7 @@ export function Notifications({
                   </span>
                   <strong>{creator.name}</strong>
                 </legend>
-                {FAN_NOTIFICATIONS.map((kind) => {
+                {NOTIFICATIONS.map((kind) => {
                   const pref = prefs.find((p) => p.creator_id === creator.id && p.kind === kind);
                   return (
                     pref && (

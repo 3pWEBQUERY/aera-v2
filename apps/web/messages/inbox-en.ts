@@ -42,6 +42,7 @@ export const inboxEn = {
     emoji: 'Emoji',
     emojiGroups: { faces: 'Faces', gestures: 'Gestures', hearts: 'Hearts and symbols', things: 'Things' },
     react: 'React',
+    reactOrReport: 'React or report',
     reactedYou: 'you',
     reactedBy: (names: string[]) => `from ${names.join(' and ')}`,
     seen: 'Read',

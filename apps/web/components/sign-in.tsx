@@ -2,12 +2,13 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
-import { api } from '@/lib/api';
+import { apiAsVisitor } from '@/lib/api';
 import { signInWithPasskey } from '@/lib/passkeys';
 import { JOIN_PATH, REQUESTED_KEY } from '@/lib/paths';
 import type { Providers } from '@/lib/types';
 import { errorText } from '@/messages';
 import { useMessages } from './i18n';
+import { Trap } from './trap';
 import { AppleIcon, GoogleIcon, KeyIcon } from './icons';
 import { MeasureConsent } from './measure-consent';
 import { useAction } from './use-action';
@@ -31,8 +32,8 @@ export function SignIn({ mode, providers, next, failure, sentByProvider }: Props
   const input = useRef<HTMLInputElement>(null);
   const { run, pending, error, setError } = useAction();
 
-  async function sendLink(to: string) {
-    await api('POST', '/auth/email-link', { email: to, redirect_path: next });
+  async function sendLink(to: string, website?: string) {
+    await apiAsVisitor('/auth/email-link', { email: to, redirect_path: next, website });
     localStorage.setItem(REQUESTED_KEY, String(Date.now()));
     setSent(true);
   }
@@ -151,7 +152,7 @@ export function SignIn({ mode, providers, next, failure, sentByProvider }: Props
           setError('');
           const ok = /^\S+@\S+\.\S+$/.test(entered);
           setInvalid(!ok);
-          if (ok) void run('email', () => sendLink(entered));
+          if (ok) void run('email', () => sendLink(entered, String(form.get('website') || '') || undefined));
           else input.current?.focus();
         }}
       >
@@ -176,12 +177,19 @@ export function SignIn({ mode, providers, next, failure, sentByProvider }: Props
             {invalid ? t.signIn.emailInvalid : error}
           </p>
         </div>
+        <Trap />
         <button className="btn primary" aria-disabled={pending !== null}>
           {t.signIn.send}
         </button>
       </form>
       {mode === 'creator' && <MeasureConsent initial={false} />}
-      <small>{t.signIn.age}</small>
+      <small>
+        {t.signIn.age} {t.signIn.legal[0]}
+        <Link href="/nutzungsbedingungen">{t.signIn.legal[1]}</Link>
+        {t.signIn.legal[2]}
+        <Link href="/datenschutz">{t.signIn.legal[3]}</Link>
+        {t.signIn.legal[4]}
+      </small>
     </>
   );
 }

@@ -32,7 +32,8 @@
     "./vat": "./src/vat.ts",
     "./inbox": "./src/inbox.ts",
     "./realtime": "./src/realtime.ts",
-    "./server-report": "./src/server-report.ts"
+    "./server-report": "./src/server-report.ts",
+    "./proof": "./src/proof.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",
@@ -42,6 +43,7 @@
     "@aws-sdk/client-s3": "^3.1196.0",
     "@aws-sdk/lib-storage": "^3.1196.0",
     "@aws-sdk/s3-request-presigner": "^3.1196.0",
+    "@noble/hashes": "^2.4.0",
     "zod": "^4.6.7"
   }
 }

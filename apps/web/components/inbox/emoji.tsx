@@ -32,6 +32,7 @@ export function MessageReactions({
   side,
   other,
   onReact,
+  report,
 }: {
   message: Message;
   side: 'fan' | 'creator';
@@ -39,21 +40,29 @@ export function MessageReactions({
   other: string;
   /** Fehlt, wenn hier gerade niemand reagieren kann. */
   onReact?: (emoji: string | null) => void;
+  /** Wo sich die Nachricht melden lässt (A-3). Fehlt bei eigenen. */
+  report?: string;
 }) {
-  const t = useMessages().inbox;
+  const { inbox: t, report: r } = useMessages();
   const isMine = (reaction: Message['reactions'][number]) => reaction.from_creator === (side === 'creator');
   const mine = message.reactions.find(isMine)?.emoji;
   const given = [...new Set(message.reactions.map((reaction) => reaction.emoji))];
   const toggle = (emoji: string) => onReact?.(emoji === mine ? null : emoji);
   return (
     <>
-      {onReact && (
-        <Menu className="icon-btn react" label={t.react} button={<Icon name="smile" size={18} />}>
-          {MESSAGE_REACTIONS.map((emoji) => (
-            <button key={emoji} type="button" aria-pressed={emoji === mine} onClick={() => toggle(emoji)}>
-              {emoji}
-            </button>
-          ))}
+      {(onReact || report) && (
+        <Menu
+          className="icon-btn react"
+          label={!report ? t.react : onReact ? t.reactOrReport : r.link}
+          button={<Icon name={onReact ? 'smile' : 'more'} size={18} />}
+        >
+          {onReact &&
+            MESSAGE_REACTIONS.map((emoji) => (
+              <button key={emoji} type="button" aria-pressed={emoji === mine} onClick={() => toggle(emoji)}>
+                {emoji}
+              </button>
+            ))}
+          {report && <a href={report}>{r.link}</a>}
         </Menu>
       )}
       {given.length > 0 && (

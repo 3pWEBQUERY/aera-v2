@@ -118,8 +118,8 @@ export async function memberLink(
 }
 
 /** An Adressen mit Rückläufern oder Beschwerden geht nichts mehr, sonst leidet die Zustellung für alle. */
-export const isSuppressed = async (db: Db, email: string) =>
-  (await db.email_suppressions.findUnique({ where: { email } })) !== null;
+export const isSuppressed = async (db: Db, email: string, reasons = ['bounce', 'complaint']) =>
+  (await db.email_suppressions.count({ where: { email, reason: { in: reasons } } })) > 0;
 
 /** Ob jemand diese Art E-Mail will (F-6). Die Einstellung für den Creator geht der Vorgabe für alle vor. */
 export async function wantsEmail(

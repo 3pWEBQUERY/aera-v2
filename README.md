@@ -51,6 +51,7 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - Routen legen ihren Schutz mit `config.access` fest: `user`, `partial` (auch vor dem zweiten Faktor) oder `second_factor` (`x-second-factor` in der API-Beschreibung).
 - Schreibende Anfragen mit Sitzung brauchen das Kopffeld `X-CSRF-Token` mit dem Wert des Cookies `csrf`.
 - Passkeys hängen an der Domain. Wechselt `WEB_ORIGIN` auf eine andere Domain, müssen alle ihre Passkeys neu anlegen.
+- Bot-Schutz: Anmelde-Link und Kauf als Gast verlangen eine kleine Rechenaufgabe (`packages/core/src/proof.ts`), die der Browser unbemerkt löst; dazu kommt ein unsichtbares Feld. Kein fremder Dienst. Fehlt die Lösung, antwortet die API mit 403 `proof_missing`.
 
 ## Konto
 
@@ -86,7 +87,7 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - Kapitel, Untertitel und freier Ausschnitt gehören zum Video, nicht zum Beitrag (`PATCH /v1/media/:id`, `/v1/media/:id/captions`). Untertitel legt der Browser als WebVTT direkt in den Bucket, `.srt` wandelt er vorher um; lesen kann sie nur, wer ein Abspiel-Token hat. Der freie Ausschnitt (M-4) ist eine eigene Datei mit den ersten Sekunden, die der Worker schneidet. Ihn sehen alle, solange der Beitrag hinter Milchglas steht.
 - Grenzen für Videos (S-7) stehen in `plans`. Der Player meldet abgespielte Sekunden; was Käufer und Mitglieder schauen, zählt getrennt und läuft immer. Ist das kostenlose Abspielen aufgebraucht, pausieren Videos für alle anderen bis zum Monatsende (UTC). Bei 80 und 100 % geht je einmal im Monat eine E-Mail an den Creator. Videos, die in keinem Beitrag und keiner Nachricht mehr stehen, löscht der Cron nach einer Woche, jene gelöschter Beiträge nach 31 Tagen.
 - Umrechnungsvorschlag (E-7): Der Worker holt beim ersten Start und danach alle sechs Stunden die Referenzkurse der EZB (`apps/worker/src/exchange-rates.ts`) und braucht dafür Zugang zu `www.ecb.europa.eu`. Die Kurse dienen nur dem Vorschlag im Editor, nie der Abrechnung.
-- Beiträge per E-Mail (I-8): Jede Minute reiht der Worker erschienene Beiträge mit `send_as_email` ein (`apps/worker/src/post-email.ts`). Sie gehen an Follower, die zugestimmt haben und den Beitrag lesen dürfen; beim Versand prüft er beides noch einmal. Eine eigene Warteschlange mit fünf Nachrichten pro Sekunde hält Anmeldungen frei, das Kontingent des E-Mail-Dienstes teilen sich aber beide. Abmelden geht ohne Anmeldung über `/abmelden` und den Knopf im Mailprogramm. Rückläufer und Beschwerden des Dienstes werden noch nicht gelesen.
+- Beiträge per E-Mail (I-8): Jede Minute reiht der Worker erschienene Beiträge mit `send_as_email` ein (`apps/worker/src/post-email.ts`). Sie gehen an Follower, die zugestimmt haben und den Beitrag lesen dürfen; beim Versand prüft er beides noch einmal. Eine eigene Warteschlange mit fünf Nachrichten pro Sekunde hält Anmeldungen frei, das Kontingent des E-Mail-Dienstes teilen sich aber beide. Abmelden geht ohne Anmeldung über `/abmelden` und den Knopf im Mailprogramm. Rückläufer und Beschwerden meldet Resend an `<API>/webhooks/email` (`apps/api/src/routes/email-webhook.ts`); dafür braucht die API `RESEND_WEBHOOK_SECRET` und in Resend ein Ziel für `email.delivered`, `email.bounced` und `email.complained`. Dauerhaft unzustellbare Adressen und Beschwerden kommen in `email_suppressions`. Anmelden bleibt nach einer Beschwerde möglich.
 - Sammlungen und Serien haben eine feste Reihenfolge, auch auf der Seite. Öffentlich nennt die API nur Beiträge, die jemand dort auch sieht. Die Suche findet Titel und frei lesbaren Text, nie Gesperrtes (`search_text`).
 - Preisvorlagen (V-6) und die Startwerte neuer Beiträge halten Zugang, Preis und Sichtbarkeit als Kopie fest: Wer eine Vorlage ändert, ändert keine Beiträge. Die Stärke des Milchglases, die Länge des Anrisses und der gezeigte Umfang (M-7) gelten je Seite; ein Beitrag mit eigener Einstellung (`preview_settings`) weicht davon ab. Das Rohbild bleibt in jeder Stärke gesperrt, `?blur=` wirkt nur für den Creator selbst.
 - Anriss (M-7): Setzt der Creator im Text keine Paywall-Marke, gibt die API ohne Zugang den Anfang frei (`teaserOf` in `@aera/core/rich-text`), nie mehr als die Hälfte des Textes. Am Anfang ist die Länge null. Durchsuchbar ist dieser Teil nicht.
@@ -115,6 +116,8 @@ Creator lesen und schreiben unter `/studio/postfach`, Fans unter `/postfach`. Da
 - Rechts vom Gespräch sieht der Creator Angaben zum Fan und seine Regeln, auf schmalen Bildschirmen hinter der Schaltfläche mit dem «i». Die E-Mail-Adresse steht dort unter denselben Bedingungen wie bei den Mitgliedern.
 - Anhänge: höchstens zehn je Nachricht (Bild, Video, Audio, Datei; `media_assets.purpose = 'message'`). Fans dürfen sie schicken, sobald der Creator im Gespräch geantwortet hat, bis 50 MB je Datei und 3 Minuten je Video; ihre Uploads liegen unter `uploads/fans/` und gehören keinem Creator. Nur der Creator kann einen Preis verlangen. Eine Nachricht mit Video wartet (`messages.status = 'preparing'`), bis es umgewandelt ist; danach stellt der Worker sie von selbst zu (`deliverPrepared`). Bis dahin sieht sie nur, wer sie schreibt, und kann sie verwerfen. Läuft währenddessen eine bezahlte Frist ab, gilt die Antwort trotzdem. Videos des Creators zählen zu seinen Grenzen, jene von Fans zu keiner. Mit einem Preis (`message_unlocks`) sind alle Anhänge der Nachricht gesperrt: Der Fan sieht nur ihre Art und bei Bildern eine unkenntliche Fassung, nie den Dateinamen. Den Zugang entscheidet auch hier `can_access`. Einen Preis gibt es erst mit eingerichteter Auszahlung und ab 18.
 - Eine Nachricht hat höchstens 2000 Zeichen, je Creator gibt es höchstens 50 Vorlagen.
+- Melden (A-3): Jede Seite kann Nachrichten der anderen melden. Die Moderation sieht dann nur diese Nachricht samt Anhängen und kann sie für beide sperren.
+- E-Mail an den Creator: nach fünf Minuten, falls ungelesen, und danach erst wieder, wenn er ins Postfach geschaut hat. Bezahlte Nachrichten melden sich immer, mit Betrag und Frist. Abstellen geht im Link und unter Konto, Benachrichtigungen (`creator_tasks`).
 
 ## Stream-Alerts
 
@@ -248,6 +251,10 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - `/` stammt aus dem Vorgängerprojekt: Komponenten in `apps/web/components/home`, Texte in `messages/home-*.ts`, Bilder und Filme in `public/beispiele`.
 - Die Beispielprofile sind erfunden und überall als «Beispiel» gekennzeichnet (`examples.ts`). Gebühren stehen in `packages/core/src/fees.ts`.
 - Mit reduzierter Bewegung oder ohne Skripte steht jede Szene still und ist trotzdem vollständig.
+
+## Rechtstexte
+
+`/impressum`, `/datenschutz`, `/inhaltsrichtlinie` und `/nutzungsbedingungen` stehen in `apps/web/legal/`, deutsch und englisch. Name und Adresse kommen aus `LEGAL_NAME` und `LEGAL_ADDRESS`, die Kontaktadresse aus `SUPPORT_EMAIL`; alle drei braucht auch das Web. Es sind Entwürfe: Der Hinweis oben auf jeder Seite (`draft`) fällt erst nach der rechtlichen Prüfung weg. Zu klären sind dabei besonders der Widerruf in der EU samt Widerrufsschaltfläche (Pflicht seit 19. Juni 2026), eine Vertretung in der EU nach Art. 27 DSGVO und der Anbieter des Servers. Kommt Shield dazu, braucht die Datenschutzerklärung einen Satz dazu.
 
 ## Betrieb auf Railway
 

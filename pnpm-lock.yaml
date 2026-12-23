@@ -306,6 +306,9 @@ importers:
       '@aws-sdk/s3-request-presigner':
         specifier: ^3.1196.0
         version: 3.1196.0
+      '@noble/hashes':
+        specifier: ^2.4.0
+        version: 2.4.0
       zod:
         specifier: ^4.6.7
         version: 4.6.7
