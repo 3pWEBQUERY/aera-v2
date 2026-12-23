@@ -21,3 +21,13 @@ nginx und Let's Encrypt stellen die Domains der Creator bereit. Die Anwendung pr
 Die Zertifikate heissen `eigene-domain-<Domain>`. Das Skript löscht alle mit diesem Präfix, deren Domain nicht mehr in der Liste steht. Kein anderes Zertifikat darf so beginnen.
 
 Erneuern übernimmt der Timer von certbot. Nach der Umstellung auf Cloudflare entfallen Skript und Timer; die Prüfung im Worker bleibt gleich.
+
+## Kurze Domain für Link-Seiten (S-5)
+
+Sobald es die Domain gibt, sind die Link-Seiten zusätzlich unter `https://<kurze Domain>/<name>` erreichbar. Die bisherigen Adressen gelten weiter.
+
+1. Beim Anbieter der Domain einen A-Eintrag (und AAAA, falls vorhanden) auf den Server setzen.
+2. Zertifikat mit certbot ausstellen. Sein Name darf nicht mit `eigene-domain-` beginnen, sonst löscht es das Skript oben.
+3. In nginx einen `server`-Block für die Domain anlegen, mit diesem Zertifikat und `include /etc/nginx/snippets/aera-seite.conf;`.
+4. `LINK_ORIGIN=https://<kurze Domain>` in die Umgebung von Web und API eintragen und beide neu starten.
+5. Prüfen: `https://<kurze Domain>/<name>` zeigt die Link-Seite, `https://<kurze Domain>/` führt zur Hauptdomain.

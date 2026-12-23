@@ -21,6 +21,7 @@ import { creatorRoutes } from './routes/creator';
 import { certificateRoutes, domainRoutes } from './routes/domains';
 import { emailLinkRoutes } from './routes/email-link';
 import { emailUnsubscribeRoutes } from './routes/email-unsubscribe';
+import { linkPageRoutes } from './routes/links';
 import { growthRoutes, shortLinkRoutes } from './routes/growth';
 import { exportRoutes } from './routes/exports';
 import { guardianRoutes } from './routes/guardian';
@@ -107,6 +108,7 @@ export async function buildApp(ctx: Context) {
       emailUnsubscribeRoutes,
       mediaRoutes,
       creatorRoutes,
+      linkPageRoutes,
       tierRoutes,
       productRoutes,
       priceSuggestionRoutes,

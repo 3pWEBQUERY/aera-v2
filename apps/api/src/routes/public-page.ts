@@ -13,6 +13,7 @@ import {
   themeView,
 } from '../lib/creators';
 import { inboxSettings, paidMessageOffer } from '../lib/inbox';
+import { linkPageView } from '../lib/link-page';
 import { pageInclude, pageView } from '../lib/page';
 import { page as listPage, pageArgs, pageQuery } from '../lib/pagination';
 import { postInclude, postViews, readable, type PostRow, type Viewer } from '../lib/posts';
@@ -121,7 +122,9 @@ export async function publicPageRoutes(app: App) {
         if (who_can_write === 'members' && (member || tiers.length)) return true;
         return (await paidMessageOffer(db, creator)) !== null;
       };
-      const view = pageView(env, page);
+      const following = viewer.kind === 'user' ? follow !== null : viewer.kind !== 'visitor';
+      const view =
+        page.kind === 'links' ? await linkPageView(db, env, page, { following }) : pageView(env, page);
       return {
         creator: {
           id: creator.id,
@@ -129,7 +132,7 @@ export async function publicPageRoutes(app: App) {
           name: creator.name,
           bio: creator.bio,
           ...images,
-          following: viewer.kind === 'user' ? follow !== null : viewer.kind !== 'visitor',
+          following,
           email_opt_in: Boolean(follow?.email_opt_in_at),
           default_currency: creator.default_currency,
           membership_tier_id: viewer.kind === 'tier' ? viewer.tierId : (member?.resource_id ?? null),
