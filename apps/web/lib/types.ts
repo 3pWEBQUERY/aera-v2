@@ -938,6 +938,13 @@ export interface Balance {
   held: Money[];
   next_release_at: string | null;
 }
+/** Abrechnung eines Monats in einer Währung. */
+export interface Statement {
+  id: string;
+  period_start: string;
+  currency: Money['currency'];
+  totals: { net_minor: number; returned_net_minor: number; referral_minor: number };
+}
 export interface BankPayout {
   id: string;
   amount: Money;

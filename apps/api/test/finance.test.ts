@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { applyRefund } from '@aera/db/refunds';
+import { createStatements, type StatementTotals } from '@aera/db/statements';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { BankPayout, Payouts } from '../src/lib/payouts';
 import { ago, fixtures, type Fixtures } from './fixtures';
@@ -227,4 +228,93 @@ it('gibt die Auszahlung frei, auch wenn Stripe den Rhythmus nicht annimmt', asyn
   stubborn = true;
   expect(await c.get('/payout-account')).toMatchObject({ status: 'active', payout_interval: 'daily' });
   stubborn = false;
+});
+
+it('rechnet jeden abgelaufenen Monat einmal ab, je Währung und nur für den Creator selbst', async () => {
+  const c = await f.creator();
+  const lea = await f.fan(c, 'Lea');
+  const id = await payment(c.id, lea.id, await f.subscribe(c, lea.id, await c.tier('Backstage', 1)));
+  const book = (
+    kind: string,
+    at: string,
+    entries: Record<string, number>,
+    currency = 'CHF',
+    of: Record<string, string> = {},
+  ) =>
+    h.db.ledger_transactions.create({
+      data: {
+        kind,
+        payment_id: id,
+        source_key: randomUUID(),
+        ledger_entries: {
+          create: Object.entries(entries).map(([account, amount_minor]) => ({
+            creator_id: of[account] ?? c.id,
+            account,
+            currency,
+            amount_minor,
+            created_at: new Date(at),
+          })),
+        },
+      },
+    });
+  const sale = { gross: 800, processing_fee: -53, platform_fee: -40, creator_balance: -707 };
+  // 23:30 UTC am 31. Januar ist in der Schweiz schon Februar.
+  await book('payment', '2026-01-31T23:30:00Z', sale);
+  await book('payment', '2026-02-10T12:00:00Z', sale);
+  await book('payment', '2026-02-10T12:00:00Z', sale, 'EUR');
+  await book('refund', '2026-02-12T12:00:00Z', {
+    gross: -400,
+    platform_fee: 20,
+    creator_balance: 353,
+    platform_cost: 27,
+  });
+  await book('transfer', '2026-02-20T12:00:00Z', { creator_balance: 707, creator_transferred: -707 });
+  // Der Anteil steht beim Werbenden, die Gebühr beim Geworbenen. Dessen Abrechnung ändert das nicht.
+  const referred = await f.creator();
+  await book('referral_share', '2026-02-21T12:00:00Z', { referral_share: -8, platform_fee: 8 }, 'CHF', {
+    platform_fee: referred.id,
+  });
+  await book('transfer', '2026-02-22T12:00:00Z', { referral_share: 8, creator_transferred: -8 });
+  await book('payment', '2026-03-01T12:00:00Z', sale);
+
+  // Kurz nach Mitternacht könnte noch eine Buchung unterwegs sein.
+  await createStatements(h.db, new Date('2026-02-28T23:30:00Z'));
+  expect((await c.get('/statements')).items).toEqual([]);
+  await createStatements(h.db, new Date('2026-03-01T03:00:00Z'));
+  await createStatements(h.db, new Date('2026-03-02T03:00:00Z'));
+  const { items } = await c.get('/statements');
+  expect(items.map((s: { period_start: string; currency: string }) => [s.period_start, s.currency])).toEqual(
+    expect.arrayContaining([
+      ['2026-02-01', 'CHF'],
+      ['2026-02-01', 'EUR'],
+    ]),
+  );
+  expect(items).toHaveLength(2);
+  const chf = items.find((s: { currency: string }) => s.currency === 'CHF');
+  expect(chf.totals).toEqual({
+    sales: [{ kind: 'subscription', count: 2, gross_minor: 1600 }],
+    gross_minor: 1600,
+    processing_fee_minor: 106,
+    platform_fee_minor: 80,
+    tax_minor: 0,
+    net_minor: 1414,
+    returned_gross_minor: 400,
+    returned_net_minor: 353,
+    referral_minor: 8,
+    transferred_minor: 715,
+  } satisfies StatementTotals);
+
+  const pdf = await c.request('GET', `/v1/statements/${chf.id}/pdf`);
+  expect(pdf.headers['content-type']).toBe('application/pdf');
+  expect(pdf.headers['content-disposition']).toContain('aera-abrechnung-2026-02-CHF.pdf');
+  expect(pdf.rawPayload.subarray(0, 5).toString()).toBe('%PDF-');
+  if (process.env.STATEMENT_FILE) {
+    const { writeFile } = await import('node:fs/promises');
+    await writeFile(process.env.STATEMENT_FILE, pdf.rawPayload);
+  }
+  expect((await referred.get('/statements')).items).toEqual([]);
+  const other = await f.creator();
+  expect((await other.request('GET', `/v1/statements/${chf.id}/pdf`)).statusCode).toBe(404);
+  await createStatements(h.db, new Date('2026-04-02T03:00:00Z'));
+  expect((await c.get('/statements')).items[0].period_start).toBe('2026-03-01');
 });

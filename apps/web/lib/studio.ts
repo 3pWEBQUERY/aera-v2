@@ -14,6 +14,7 @@ import type {
   PostDraft,
   PostStats,
   Segment,
+  Statement,
   StudioPayment,
 } from './types';
 
@@ -66,6 +67,8 @@ export const loadSegments = async () =>
 export const loadBalance = async () => (await serverApi<Balance>('/balance')) ?? redirect('/anmelden');
 export const loadPayouts = async () =>
   ((await serverApi<Page<BankPayout>>('/payouts?limit=10')) ?? redirect('/anmelden')).items;
+export const loadStatements = async () =>
+  ((await serverApi<Page<Statement>>('/statements?limit=100')) ?? redirect('/anmelden')).items;
 export async function loadPayments(query: Record<string, string | undefined>): Promise<Page<StudioPayment>> {
   const given = Object.entries(query).filter((entry): entry is [string, string] => Boolean(entry[1]));
   return (

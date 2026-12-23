@@ -5,10 +5,12 @@ import { startTransition, useOptimistic, useState } from 'react';
 import { api } from '@/lib/api';
 import { incomePath, PAYMENT_KINDS, PERIODS, type IncomeFilter } from '@/lib/income';
 import { formatPrice } from '@/lib/money';
-import type { Balance, BankPayout, PayoutAccount, StudioPayment } from '@/lib/types';
+import { monthName } from '@/lib/post-time';
+import type { Balance, BankPayout, PayoutAccount, Statement, StudioPayment } from '@/lib/types';
 import { useArea } from '../area/area';
 import { Dialog } from '../dialog';
-import { useMessages } from '../i18n';
+import { useLocale, useMessages } from '../i18n';
+import { Icon } from '../icons';
 import { RefundDialog } from '../refund-dialog';
 import { ExportLink, PaymentRow, useDay, useSum } from './member-parts';
 import { Shell } from './shell';
@@ -17,6 +19,7 @@ import { Shell } from './shell';
 export function Income({
   balance,
   payouts,
+  statements,
   payments,
   filter: loaded,
   older,
@@ -24,6 +27,7 @@ export function Income({
 }: {
   balance: Balance;
   payouts: BankPayout[];
+  statements: Statement[];
   payments: StudioPayment[];
   filter: IncomeFilter;
   older: string | null;
@@ -115,7 +119,10 @@ export function Income({
             </nav>
           )}
         </div>
-        <BankPayouts payouts={payouts} />
+        <div className="stack">
+          <BankPayouts payouts={payouts} />
+          <Statements statements={statements} />
+        </div>
       </div>
       {shown && <PaymentDialog payment={shown} onClose={() => setShown(null)} />}
     </Shell>
@@ -214,6 +221,51 @@ function BankPayouts({ payouts }: { payouts: BankPayout[] }) {
         </ul>
       ) : (
         <p className="nothing">{holder === 'guardian' ? t.payoutsNoneGuardian : t.payoutsNone}</p>
+      )}
+    </section>
+  );
+}
+
+function Statements({ statements }: { statements: Statement[] }) {
+  const t = useMessages().payments;
+  const locale = useLocale();
+  return (
+    <section className="panel" aria-labelledby="statements-title">
+      <header>
+        <h2 id="statements-title">{t.statements}</h2>
+      </header>
+      {statements.length ? (
+        <ul className="rows inner-rows">
+          {statements.map(({ id, period_start, currency, totals }) => {
+            const month = monthName(period_start.slice(0, 7), locale);
+            return (
+              <li key={id} className="between">
+                <span>
+                  <strong>{month}</strong>
+                  <small>
+                    {t.statementShare(
+                      formatPrice(
+                        totals.net_minor - totals.returned_net_minor + totals.referral_minor,
+                        currency,
+                      ),
+                    )}
+                  </small>
+                </span>
+                <a
+                  className="btn small"
+                  href={`/v1/statements/${id}/pdf`}
+                  download
+                  aria-label={t.statementLoad(month, currency)}
+                >
+                  <Icon name="download" size={16} />
+                  PDF
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="nothing">{t.statementsNone}</p>
       )}
     </section>
   );
