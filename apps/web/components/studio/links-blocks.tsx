@@ -18,6 +18,7 @@ import {
   type Draft,
   type DraftBlock,
 } from '@/lib/link-blocks';
+import { addFound, removeFound } from '@/lib/link-import';
 import type { LinkPageStats } from '@/lib/types';
 import { useArea } from '../area/area';
 import { initials } from '../creator-page';
@@ -26,6 +27,7 @@ import { useMessages } from '../i18n';
 import { Icon, type IconName } from '../icons';
 import { SocialIcon } from '../social-icons';
 import { BlockForm } from './links-form';
+import { ImportLinks } from './links-import';
 
 export const BLOCK_ICONS: Record<LinkBlockKind, IconName> = {
   header: 'person',
@@ -69,6 +71,7 @@ export function LinkBlocks({
   const [open, setOpen] = useState<string | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [moving, setMoving] = useState(false);
   const [dragged, setDragged] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
 
@@ -279,6 +282,21 @@ export function LinkBlocks({
         <Icon name="plus" size={18} />
         {t.add}
       </button>
+      <button type="button" id="import-links" className="btn quiet" onClick={() => setMoving(true)}>
+        <Icon name="download" size={18} />
+        {t.move.open}
+      </button>
+      {moving && (
+        <ImportLinks
+          blocks={blocks}
+          onClose={() => setMoving(false)}
+          onImport={(found) => {
+            onChange((now) => addFound(now, found));
+            setMoving(false);
+            say(t.move.done(found.length), () => onChange((now) => removeFound(now, blocks, found)));
+          }}
+        />
+      )}
       {adding && (
         <AddBlock
           blocks={blocks}

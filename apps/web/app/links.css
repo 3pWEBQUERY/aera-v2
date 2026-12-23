@@ -738,6 +738,37 @@ dialog:has(.add-blocks) {
   cursor: default;
 }
 
+.import-list {
+  display: grid;
+  max-height: 46dvh;
+  margin-inline: -8px;
+  overflow: auto;
+}
+.import-list .check {
+  align-items: center;
+  padding: 8px;
+  border-radius: var(--r);
+}
+.import-list .check:hover {
+  background: var(--hover);
+}
+.import-list label > span {
+  min-width: 0;
+}
+.import-list :is(strong, small) {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.import-list small {
+  color: var(--secondary);
+}
+.import-steps {
+  display: grid;
+  gap: 8px;
+  padding-left: 20px;
+  list-style: decimal;
+}
+
 /* Studio: Aussehen und Teilen */
 .presets {
   display: grid;

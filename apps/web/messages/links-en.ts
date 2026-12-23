@@ -78,6 +78,28 @@ export const linksEn: typeof linksDe = {
     removed: (name) => `${name} removed`,
     done: 'Done',
 
+    move: {
+      open: 'Bring links from Linktree',
+      title: 'Bring your links',
+      steps: [
+        'Open your current page, for example linktr.ee/yourname.',
+        'Select everything there (Ctrl A, ⌘ A on a Mac) and copy it (Ctrl C or ⌘ C).',
+        'Paste it here.',
+      ],
+      field: 'Copied page',
+      hint: 'A list of addresses works too, one per line. It is easiest on a computer.',
+      search: 'Find links',
+      none: 'There are no links in this. Select everything on your current page and copy again.',
+      found: (n) =>
+        n === 1 ? '1 link found. What should come along?' : `${n} links found. What should come along?`,
+      known: 'Already on your page',
+      pictures: 'Pictures do not come along. You can add them to each link afterwards.',
+      many: (n) => `There is no room for that many. ${n} more fit.`,
+      again: 'Back',
+      take: (n) => (n === 1 ? 'Bring 1 link' : `Bring ${n} links`),
+      done: (n) => (n === 1 ? '1 link added' : `${n} links added`),
+    },
+
     title: 'Title',
     titleOptional: 'Title (optional)',
     titleMissing: 'Enter a title and the block appears on the page.',

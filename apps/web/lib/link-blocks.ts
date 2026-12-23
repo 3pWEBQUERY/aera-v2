@@ -146,7 +146,7 @@ export const newBlock = (kind: LinkBlockKind, draft: Draft = {}): DraftBlock => 
 });
 
 /** Profil zu einer Adresse oder E-Mail, etwa «instagram.com/mira». Ein einzelner Beitrag ist kein Profil. */
-function profileOf(input: string): { network: Network; url: string } | null {
+export function profileOf(input: string): { network: Network; url: string } | null {
   const mail = socialUrl('email', input);
   if (mail) return { network: 'email', url: mail };
   const address = webAddress(input);
