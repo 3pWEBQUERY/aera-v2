@@ -55,6 +55,7 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 ## Konto
 
 - `/konto` zeigt links die Bereiche und rechts den gewählten; auf dem Handy zuerst nur die Liste. Jeder Bereich hat eine Adresse, etwa `/konto/sicherheit`. Liste und Reihenfolge stehen in `apps/web/lib/account.ts`.
+- Der Fokusrahmen ist grau und erscheint nur nach der Tabulatortaste. `components/input-mode.tsx` setzt bei Maus und Finger `data-pointer` am `<html>`, `globals.css` blendet ihn damit aus. Neue Rahmen beim Anklicken oder Auswählen nie in `--accent`.
 - «Darstellung» wählt die Farben (`users.color_mode`) und die Ansicht der eigenen Seite (`themes.layout`). Farben stehen als `light-dark(hell, dunkel)` in `globals.css`, das Attribut `data-theme` am `<html>` legt sie fest. Die Ansicht mit breitem Titelbild ist dasselbe Markup mit der Klasse `layout-banner` (`app/banner.css`).
 
 ## Onboarding
