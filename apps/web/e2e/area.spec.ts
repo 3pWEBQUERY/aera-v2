@@ -134,7 +134,11 @@ test('führt vom Entwurf bis zur öffentlichen Seite', async ({ page, browser })
 
   // Veröffentlichen.
   await page.getByRole('link', { name: 'Seite', exact: true }).click();
-  await page.getByRole('button', { name: 'Seite veröffentlichen' }).click();
+  // Ein Klick vor dem Laden der Skripte geht verloren.
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Seite veröffentlichen' }).click({ timeout: 1000 });
+    await expect(dialog).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
   await shot(page, '37-veroeffentlichen');
   await dialog.getByRole('button', { name: 'Seite veröffentlichen' }).click();
   await expect(page.getByText('Deine Seite ist online.')).toBeVisible();

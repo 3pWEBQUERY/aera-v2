@@ -115,3 +115,7 @@ export const COLLECTION_TEXT_MAX = 500;
 export const COLLECTION_POSTS_MAX = 500;
 export const TEMPLATE_NAME_MAX = 60;
 export const TEMPLATES_MAX = 20;
+
+/** Reaktionen zur Auswahl (I-7), in der Reihenfolge der Anzeige. */
+export const REACTIONS = ['❤️', '👏', '🔥', '😂', '😮'] as const;
+export const COMMENT_MAX = 2000;
