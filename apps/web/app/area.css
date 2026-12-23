@@ -1234,7 +1234,8 @@ dialog .tile + .tile {
 .stage {
   min-height: calc(100dvh - 118px);
 }
-main:not(.stage) > .cpage {
+main:not(.stage) > .cpage,
+.shop > .cpage {
   min-height: 100dvh;
 }
 .stage:not(.narrow) > .cpage {

@@ -178,6 +178,9 @@ test('verkauft ein Produkt an einen Gast und gibt ihm gleich die Datei', async (
   await fan.page.goto(`/c/${shop.handle}/produkt/zeichenheft`);
   await expect(fan.page.getByText('CHF 12')).toBeVisible();
   await expect(fan.page.getByText('Erstellt mit aera')).toBeVisible();
+  // Auch eine kurze Seite füllt den Bildschirm mit ihrem Hintergrund.
+  const { height } = (await fan.page.locator('.cpage').boundingBox())!;
+  expect(height).toBeGreaterThanOrEqual(fan.page.viewportSize()!.height);
   await shot(fan.page, '64-produkt');
   const dialog = await openCheckout(fan.page, 'Kaufen');
   await dialog.getByLabel('E-Mail').fill(email);
