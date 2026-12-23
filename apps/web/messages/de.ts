@@ -1,10 +1,14 @@
+import { alertsDe } from './alerts-de';
 import { adminDe } from './admin-de';
 import { areaDe } from './area-de';
 import { fanDe } from './fan-de';
 import { checkoutDe } from './checkout-de';
 import { paymentMethodsDe } from './payment-methods-de';
 import { homeDe } from './home-de';
+import { membersDe } from './members-de';
+import { inboxDe } from './inbox-de';
 import { onboardingDe } from './onboarding-de';
+import { statsDe } from './stats-de';
 import { studioDe } from './studio-de';
 
 export const de = {
@@ -15,7 +19,11 @@ export const de = {
   ...checkoutDe,
   ...paymentMethodsDe,
   ...homeDe,
+  ...inboxDe,
   ...studioDe,
+  ...membersDe,
+  ...statsDe,
+  ...alertsDe,
   signIn: {
     title: 'Schön, dass du da bist',
     lead: 'Melde dich an oder erstelle ein Konto. Ein Passwort brauchst du nicht.',
@@ -69,6 +77,7 @@ export const de = {
       profil: 'Profil',
       darstellung: 'Darstellung',
       sicherheit: 'Zweiter Faktor',
+      benachrichtigungen: 'Benachrichtigungen',
       geraete: 'Angemeldete Geräte',
       zahlungsarten: 'Zahlungsarten',
       datenschutz: 'Datenschutz',
@@ -152,6 +161,7 @@ export const de = {
     },
   },
   errors: {
+    not_refundable: 'Diese Zahlung lässt sich nicht mehr erstatten. Lade die Seite neu.',
     rates_unavailable: 'Im Moment gibt es keinen aktuellen Kurs. Trag die Preise selbst ein.',
     not_for_sale: 'Dieses Angebot gibt es gerade nicht zu kaufen. Lade die Seite neu.',
     payments_unavailable: 'Zahlungen sind noch nicht möglich. Versuche es später nochmals.',
@@ -169,6 +179,11 @@ export const de = {
     creator_suspended: 'Deine Seite ist gesperrt. Schreib uns, wenn du das klären möchtest.',
     payouts_unavailable:
       'Auszahlungen lassen sich im Moment noch nicht einrichten. Deine Seite kann trotzdem online gehen.',
+    writing_not_allowed: 'Du kannst hier gerade nicht schreiben.',
+    conversation_blocked: 'Du hast diesen Fan gesperrt. Hebe die Sperre auf, um zu antworten.',
+    alert_offline: 'OBS ist nicht verbunden. Öffne dort die Browser-Quelle mit deinem Link.',
+    age_restricted: 'Das geht erst ab 18 Jahren.',
+    recipient_unavailable: 'Dieses Konto gibt es nicht mehr.',
     guardian_consent_required: 'Zuerst muss deine gesetzliche Vertretung zustimmen.',
     payout_active: 'Die Auszahlung ist schon eingerichtet.',
     own_page: 'Das ist deine eigene Seite.',
@@ -176,6 +191,9 @@ export const de = {
     already_reported: 'Das hast du schon gemeldet. Wir schauen es uns an.',
     report_closed: 'Über diese Meldung ist schon entschieden. Lade die Seite neu.',
     already_active: 'Diese Massnahme gilt schon. Lade die Seite neu.',
+    own_review: 'Über deine eigene Seite entscheidet jemand anderes.',
+    review_unchanged: 'So ist schon entschieden. Lade die Seite neu.',
+    not_rejected: 'Deine Seite wird schon geprüft. Lade die Seite neu.',
     already_lifted: 'Diese Massnahme ist schon aufgehoben. Lade die Seite neu.',
     target_is_staff: 'Dieses Konto gehört zum Team. Entzieh ihm zuerst die Rolle.',
     page_still_online: 'Die Seite dieses Kontos ist noch online. Sperr zuerst die Seite.',
@@ -187,6 +205,8 @@ export const de = {
     poll_has_votes: 'In dieser Umfrage wurde schon abgestimmt. Lade die Seite neu.',
     comments_closed: 'Zu diesem Beitrag gibt es keine Kommentare mehr.',
     poll_closed: 'Diese Umfrage ist beendet.',
+    segment_name_taken: 'Ein Segment mit diesem Namen gibt es schon.',
+    access_exists: 'Diesen Zugang hast du schon gegeben.',
     template_name_taken: 'Eine Vorlage mit diesem Namen gibt es schon.',
     handle_taken: 'Diese Adresse ist schon vergeben.',
     upload_failed: 'Die Datei ist nicht angekommen. Versuche es nochmals.',
@@ -199,6 +219,7 @@ export const de = {
     already_decided: 'Über diese Anfrage ist schon entschieden.',
     offline: 'Keine Verbindung. Prüfe dein Internet und versuche es nochmals.',
     internal_error: 'Das hat nicht geklappt. Versuche es in ein paar Minuten nochmals.',
+    export_running: 'Dieser Export wird schon vorbereitet.',
     too_many_requests: 'Zu viele Versuche. Warte ein paar Minuten und versuche es dann nochmals.',
     domain_reserved: 'Diese Domain gehört zu aera. Nimm eine, die dir gehört.',
     domain_exists: 'Diese Domain steht schon in deiner Liste.',

@@ -152,6 +152,7 @@ const icons = {
       <path d="m16 16 5 5" />
     </>
   ),
+  bell: <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.500 2h-15zM10 21h4" />,
   library: <path d="M5 4v16M10 4v16M14.5 5l4.5 15" />,
   collections: <path d="M4 8.500h16V20H4zM6.500 5.500h11M9 2.500h6" />,
   pause: <path d="M8.500 5v14M15.500 5v14" strokeWidth="3.4" />,

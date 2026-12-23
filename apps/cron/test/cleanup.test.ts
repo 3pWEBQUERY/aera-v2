@@ -3,7 +3,7 @@ import { createToken, hashToken } from '@aera/core/tokens';
 import { createDb, type Db } from '@aera/db';
 import { createTestDatabase } from '@aera/db/testing';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { cleanUpLogins, cleanUpUploads } from '../src/cleanup';
+import { cleanUpLogins, cleanUpUploads, expireExports } from '../src/cleanup';
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let db: Db;
@@ -71,4 +71,23 @@ it('räumt liegen gebliebene Uploads auf', async () => {
   expect(await cleanUpUploads(db, storage)).toEqual({ uploads: 2 });
   expect([...files.keys()]).toEqual(['neu', 'in Arbeit']);
   expect(await db.media_assets.count()).toBe(2);
+});
+
+it('entfernt abgelaufene Exporte', async () => {
+  const { files, storage } = createMemoryStorage();
+  const user = await db.users.create({ data: { email: 'c@example.com' } });
+  const add = async (key: string, days: number) => {
+    files.set(key, Buffer.from('x'));
+    const expires_at = new Date(Date.now() + days * 24 * 3600 * 1000);
+    await db.export_jobs.create({
+      data: { requested_by: user.id, kind: 'personal_data', status: 'ready', storage_key: key, expires_at },
+    });
+  };
+  await add('alt', -1);
+  await add('neu', 1);
+  expect(await expireExports(db, storage)).toEqual({ exports: 1 });
+  expect([...files.keys()]).toEqual(['neu']);
+  expect(await db.export_jobs.findFirst({ where: { status: 'expired' } })).toMatchObject({
+    storage_key: null,
+  });
 });

@@ -1,8 +1,12 @@
+import type { MemberFilter, MemberStatus } from '@aera/core/members';
+import type { AlertDesign, AlertEventKind } from '@aera/core/alerts';
+import type { WhoCanWrite } from '@aera/core/inbox';
 import type { ActionTarget, ModerationKind, ReportCategory, ReportTarget } from '@aera/core/moderation';
 import type { TextBlock } from '@aera/core/rich-text';
 import type { Feature } from '@aera/core/onboarding';
 import type { PageFont, PageMode } from '@aera/core/theme';
 import type {
+  FAN_NOTIFICATIONS,
   LinkSectionKind,
   PageEvent,
   PageLayout,
@@ -258,6 +262,7 @@ export interface PostDraft {
   locked_visibility: 'blurred' | 'title_only' | 'hidden';
   lock_message: string | null;
   send_as_email: boolean;
+  comments_enabled: boolean;
   preview_settings: PreviewSettings | null;
   access: { kind: 'public' | 'follower' | 'tier' | 'purchase'; tier_id: string | null }[];
 }
@@ -338,6 +343,11 @@ export interface LibraryCreator extends CreatorRef {
   /** Name der Stufe, falls eine Mitgliedschaft läuft. */
   membership: string | null;
 }
+export type FanNotification = (typeof FAN_NOTIFICATIONS)[number];
+export interface NotificationSettings {
+  creators: CreatorRef[];
+  prefs: { creator_id: string; kind: FanNotification; email_enabled: boolean }[];
+}
 export interface Collection {
   id: string;
   kind: 'collection' | 'series';
@@ -352,7 +362,11 @@ export interface PayoutAccount {
   holder: 'creator' | 'guardian';
   country: string | null;
   requirements_due: string[];
+  payout_interval: 'daily' | 'weekly' | 'monthly';
+  review_status: ReviewStatus;
+  review_reason: string | null;
 }
+export type ReviewStatus = 'pending' | 'approved' | 'rejected';
 export interface Money {
   amount_minor: number;
   currency: string;
@@ -362,7 +376,7 @@ export interface StudioHome {
   revenue_month: Money[];
   new_members_month: number;
   new_followers_month: number;
-  tasks: { kind: string; title: string; target_path: string }[];
+  tasks: { kind: string; title: string; due_at: string | null; target_path: string }[];
 }
 export interface Theme {
   accent_color: string;
@@ -389,6 +403,7 @@ export interface PublicPage {
   tiers: Tier[];
   products: ProductView[];
   tips_enabled: boolean;
+  messages_enabled: boolean;
   show_platform_badge: boolean;
 }
 export interface ModerationTarget {
@@ -434,6 +449,81 @@ export interface AdminReportDetail {
   actions: ModerationAction[];
   options: { target_type: ActionTarget; target_id: string; action: ModerationKind; active: boolean }[];
 }
+export interface AdminCreator {
+  id: string;
+  handle: string;
+  name: string;
+  status: Creator['status'];
+  review_status: ReviewStatus;
+  identity_status: PayoutAccount['status'];
+  payouts_held: boolean;
+  waiting: Money[];
+  is_minor: boolean;
+  plan: string;
+  created_at: string;
+}
+export interface AdminCreatorDetail {
+  creator: AdminCreator;
+  owner_user_id: string;
+  own: boolean;
+  url: string;
+  bio: string | null;
+  published_at: string | null;
+  guardian_consent_status: GuardianStatus;
+  country: string | null;
+  requirements_due: number;
+  verified_at: string | null;
+  reviewed_at: string | null;
+  reviewed_by_name: string | null;
+  review_reason: string | null;
+  counts: { posts: number; tiers: number; products: number; open_reports: number };
+  posts: { id: string; title: string; url: string; published_at: string | null }[];
+  actions: ModerationAction[];
+}
+export interface SupportSession {
+  id: string;
+  subject_user_id: string;
+  expires_at: string;
+}
+/** Nur was die Support-Ansicht zeigt. */
+export interface SupportAccount {
+  session: SupportSession;
+  account_status: string;
+  is_guest: boolean;
+  created_at: string;
+  last_seen_at: string | null;
+  user: User & { email_verified: boolean; country: string | null };
+  creator: (Creator & { plan: string }) | null;
+  subscriptions: {
+    id: string;
+    creator: { name: string };
+    tier: { name: string };
+    price: Price;
+    status: string;
+    current_period_end: string | null;
+    cancel_at_period_end: boolean;
+  }[];
+  orders: {
+    id: string;
+    creator: { name: string };
+    items: { label: string }[];
+    total: Money;
+    status: string;
+    paid_at: string | null;
+  }[];
+  payments: {
+    id: string;
+    creator: { name: string } | null;
+    label: string;
+    amount: Money;
+    status: string;
+    method: string;
+    paid_at: string | null;
+    receipt_number: string | null;
+  }[];
+  emails: { id: string; kind: string; status: string; created_at: string }[];
+  email_suppressed: boolean;
+}
 export interface AuditEntry {
   id: string;
   actor_name: string | null;
@@ -469,6 +559,83 @@ export interface Domain {
   activated_at: string | null;
 }
 
+export interface Message {
+  id: string;
+  conversation_id: string;
+  from_creator: boolean;
+  body: string | null;
+  /** `media` fehlt, solange der Fan den Anhang nicht freigeschaltet hat (D-3). */
+  attachments: {
+    kind: MediaItem['kind'];
+    locked: boolean;
+    media: MediaItem | null;
+    blurred: { url: string } | null;
+  }[];
+  unlock: { id: string; price: Money; unlocked: boolean } | null;
+  /** Bezahlte Nachricht eines Fans (D-2). */
+  paid: { amount: Money; status: 'awaiting_reply' | 'answered' | 'refunded'; reply_due_at: string } | null;
+  created_at: string;
+}
+export interface Conversation {
+  id: string;
+  creator: PublicPage['creator'];
+  /** Leer, wenn der Fan keinen Namen angegeben hat. */
+  fan_name: string;
+  last_message: Message | null;
+  unread: boolean;
+  blocked: boolean;
+  /** Frist der dringendsten bezahlten Nachricht ohne Antwort. */
+  next_reply_due_at: string | null;
+}
+export interface ContactOptions {
+  can_write_free: boolean;
+  needs: 'follow' | 'membership' | null;
+  conversation_id: string | null;
+  paid_messages_enabled: boolean;
+  prices: Money[];
+  reply_deadline_days: number;
+}
+export interface InboxSettings {
+  who_can_write: WhoCanWrite;
+  paid_messages_enabled: boolean;
+  reply_deadline_days: number;
+  prices: Money[];
+}
+export interface MessageTemplate {
+  id: string;
+  kind: 'template' | 'quick_reply';
+  title: string;
+  body: string;
+  position: number;
+}
+
+/** Vorlage eines Alerts je Ereignis (SW-1). */
+export interface AlertRule {
+  event: AlertEventKind;
+  enabled: boolean;
+  message_template: string;
+  sound_media_id: string | null;
+  image_media_id: string | null;
+  duration_ms: number;
+  min_amounts: Money[];
+}
+export interface AlertWidget {
+  id: string;
+  name: string;
+  design: AlertDesign;
+  rules: AlertRule[];
+  last_shown_at: string | null;
+  connected: boolean;
+}
+export interface AlertEvent {
+  id: string;
+  event: AlertEventKind;
+  display_name: string;
+  amount: Money | null;
+  message: string | null;
+  created_at: string;
+}
+
 /** Zahlungsart im Konto. */
 export interface PaymentMethod extends SavedMethod {
   wallet: 'apple_pay' | 'google_pay' | null;
@@ -478,6 +645,122 @@ export interface PaymentMethod extends SavedMethod {
   is_default: boolean;
 }
 
+export interface Member {
+  user_id: string;
+  name: string | null;
+  /** Fehlt bei Followern, die E-Mails nicht zugestimmt haben. */
+  email: string | null;
+  tier_id: string | null;
+  status: MemberStatus;
+  member_since: string;
+  months: number;
+  total_spent: Money[];
+  note_count: number;
+}
+export interface MemberNote {
+  id: string;
+  body: string;
+  created_at: string;
+}
+export interface MemberAccess {
+  id: string;
+  resource_type: 'tier' | 'post' | 'product';
+  resource_id: string;
+  title: string;
+  source_type: 'subscription' | 'order' | 'gift' | 'loyalty' | 'manual';
+  ends_at: string | null;
+}
+export interface StudioPayment {
+  id: string;
+  paid_at: string | null;
+  kind: 'subscription' | 'post' | 'product' | 'tip' | 'paid_message' | 'message_unlock';
+  label: string;
+  fan_name: string | null;
+  currency: string;
+  gross_minor: number;
+  tax_minor: number;
+  processing_fee_minor: number | null;
+  platform_fee_minor: number | null;
+  platform_fee_bps: number | null;
+  creator_net_minor: number | null;
+  refunded_minor: number;
+  refund_pending_minor: number;
+  creator_returned_minor: number;
+  status: 'processing' | 'succeeded' | 'failed' | 'partially_refunded' | 'refunded' | 'disputed';
+  transfer_status:
+    'scheduled' | 'awaiting_delivery' | 'held' | 'sent' | 'reversed' | 'failed' | 'canceled' | null;
+  transfer_release_at: string | null;
+}
+export interface MemberDetail {
+  member: Member;
+  notes: MemberNote[];
+  payments: StudioPayment[];
+  events: { type: string; occurred_at: string }[];
+  access: MemberAccess[];
+}
+export interface Segment {
+  id: string;
+  name: string;
+  filter: MemberFilter;
+  member_count: number;
+}
+
+export interface Balance {
+  /** Null, wenn Stripe gerade nicht antwortet. */
+  available: Money[] | null;
+  pending: Money[];
+  held: Money[];
+  next_release_at: string | null;
+}
+export interface BankPayout {
+  id: string;
+  amount: Money;
+  status: 'pending' | 'in_transit' | 'paid' | 'failed' | 'canceled';
+  arrival_date: string | null;
+}
+
+export interface NamedMoney {
+  key: string;
+  label: string;
+  amount: Money[];
+}
+export interface NamedCount {
+  key: string;
+  count: number;
+}
+export interface AnalyticsSummary {
+  from: string;
+  to: string;
+  mrr: Money[];
+  churn_bps: number | null;
+  new_members: number;
+  canceled_members: number;
+  recovered_payments: number;
+  recovered_amount: Money[];
+  recovery_rate_bps: number | null;
+  revenue_by_kind: NamedMoney[];
+  revenue_by_source: NamedMoney[];
+  visits_by_source: NamedCount[];
+  top_posts: NamedMoney[];
+  cancellation_reasons: NamedCount[];
+  series: { day: string; metric: string; value: number; currency: string | null }[];
+}
+export interface PostStats {
+  views: number;
+  preview_views: number;
+  purchases: number;
+  conversion_bps: number | null;
+  revenue: Money[];
+  sources: { source: string; views: number; purchases: number }[];
+}
+
+export interface Export {
+  id: string;
+  kind: string;
+  status: 'queued' | 'running' | 'ready' | 'failed' | 'expired';
+  expires_at: string | null;
+  created_at: string;
+}
 /** Kasse. */
 export interface SavedMethod {
   id: string;
@@ -501,7 +784,7 @@ export interface Checkout {
 }
 export interface CheckoutStatus {
   status: 'processing' | 'paid' | 'failed' | 'expired';
-  kind: 'tier' | 'post' | 'product' | 'tip';
+  kind: 'tier' | 'post' | 'product' | 'tip' | 'paid_message' | 'message_unlock';
   has_access: boolean;
   access_by_email: boolean;
 }

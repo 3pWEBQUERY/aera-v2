@@ -18,8 +18,7 @@ textarea::placeholder {
 }
 textarea:focus {
   outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  border-color: var(--secondary);
 }
 textarea[aria-invalid='true'] {
   border-color: var(--danger-text);
@@ -387,7 +386,7 @@ a.address:hover {
   color: var(--text);
   box-shadow:
     0 0 0 6px var(--surface),
-    0 0 0 8px var(--accent);
+    0 0 0 7px var(--secondary);
 }
 .cp-bio {
   max-width: 44ch;
@@ -726,7 +725,7 @@ html:has(dialog[open]) {
 }
 .write-title:focus-within + .write-text,
 .write-text:focus-within {
-  border-top-color: var(--accent);
+  border-top-color: var(--secondary);
 }
 .write-text .err {
   padding-top: 12px;
@@ -878,8 +877,7 @@ blockquote.cp-text {
   cursor: text;
 }
 .tag-box:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  border-color: var(--secondary);
 }
 .tag-box ul {
   display: contents;
@@ -1215,7 +1213,7 @@ dialog .tile + .tile {
   background: var(--hover);
 }
 .choices :is([aria-current], [aria-pressed='true']) {
-  border-color: var(--accent);
+  border-color: transparent;
   background: var(--accent-soft);
   color: var(--accent-text);
   font-weight: 600;

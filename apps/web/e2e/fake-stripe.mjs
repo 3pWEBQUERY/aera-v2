@@ -221,6 +221,13 @@ const routes = [
   ],
   [
     'POST',
+    /^\/v1\/balance_settings$/,
+    (body) => (need(body, 'payments[payouts][schedule][interval]'), { object: 'balance_settings' }),
+  ],
+  ['GET', /^\/v1\/balance$/, () => ({ object: 'balance', available: [], pending: [] })],
+  ['GET', /^\/v1\/payouts$/, () => ({ object: 'list', data: [], has_more: false })],
+  [
+    'POST',
     /^\/test\/pay$/,
     async ({ secret, type = 'card' }) => {
       const session = find(secret.replace('_secret_test', ''));

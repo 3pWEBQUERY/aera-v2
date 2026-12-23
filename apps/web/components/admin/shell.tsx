@@ -7,7 +7,9 @@ import { Icon, type IconName } from '../icons';
 
 const ITEMS = [
   { key: 'reports', href: '/admin/meldungen', icon: 'inbox' },
+  { key: 'creators', href: '/admin/creator', icon: 'community' },
   { key: 'actions', href: '/admin/massnahmen', icon: 'lock' },
+  { key: 'support', href: '/admin/support', icon: 'person', admin: true },
   { key: 'log', href: '/admin/protokoll', icon: 'clock', admin: true },
 ] as const satisfies { key: string; href: string; icon: IconName; admin?: true }[];
 export type AdminView = (typeof ITEMS)[number]['key'];

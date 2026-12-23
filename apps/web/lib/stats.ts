@@ -1,0 +1,45 @@
+import { addDays } from '@aera/core/time';
+import type { AnalyticsSummary } from './types';
+
+export const PERIOD_DAYS = [7, 30, 90, 365] as const;
+export type PeriodDays = (typeof PERIOD_DAYS)[number];
+export const METRICS = ['revenue', 'visits', 'new_members'] as const;
+export type Metric = (typeof METRICS)[number];
+
+export interface Bar {
+  /** Erster Tag des Balkens. */
+  day: string;
+  value: number;
+}
+/** Ab so vielen Tagen steht ein Balken für eine Woche; schmaler wären sie auf dem Handy nicht zu treffen. */
+const WEEKLY_FROM = 91;
+export const isWeekly = (days: number) => days >= WEEKLY_FROM;
+
+/** Ein Balken je Tag oder Woche, auch wo nichts war. Die letzte Woche endet mit dem Zeitraum. */
+export function bars({ from, to, series }: AnalyticsSummary, metric: Metric, currency?: string): Bar[] {
+  const values = new Map<string, number>();
+  for (const point of series)
+    if (point.metric === metric && (metric !== 'revenue' || point.currency === currency))
+      values.set(point.day, (values.get(point.day) ?? 0) + point.value);
+  const days: string[] = [];
+  for (let day = from; day <= to; day = addDays(day, 1)) days.push(day);
+  const size = isWeekly(days.length) ? 7 : 1;
+  const list: Bar[] = [];
+  for (let end = days.length; end > 0; end -= size) {
+    const slot = days.slice(Math.max(0, end - size), end);
+    list.unshift({ day: slot[0]!, value: slot.reduce((sum, day) => sum + (values.get(day) ?? 0), 0) });
+  }
+  return list;
+}
+
+/** Runde Werte für die Achse, von null bis über das Maximum. */
+export function ticks(max: number, unit = 1): number[] {
+  const raw = Math.max(max / unit, 1) / 3;
+  const power = 10 ** Math.floor(Math.log10(raw));
+  const step = Math.max(
+    1,
+    [1, 2, 5, 10].map((n) => n * power).find((n) => n >= raw)!,
+  );
+  const count = Math.ceil(Math.max(max / unit, 1) / step);
+  return Array.from({ length: count + 1 }, (_, i) => i * step * unit);
+}
