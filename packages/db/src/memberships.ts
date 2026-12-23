@@ -32,6 +32,39 @@ export async function switchPrice(tx: DbLike, id: string, priceId: string) {
   return updateMembership(tx, id, {});
 }
 
+/**
+ * Macht eine Zahlungsart zum Standard ihrer Währung. Sie gilt für alle Mitgliedschaften in dieser Währung (F-3, B-1).
+ * Das Ergebnis nennt sie, damit auch Stripe umgestellt wird; `open` steht für eine gescheiterte Abbuchung.
+ */
+export async function adoptMethod(tx: DbLike, methodId: string) {
+  const { user_id, currency } = await tx.payment_methods.findUniqueOrThrow({ where: { id: methodId } });
+  await tx.$queryRaw`select id from users where id = ${user_id}::uuid for update`;
+  await tx.payment_methods.updateMany({
+    where: { user_id, currency, is_default: true, id: { not: methodId } },
+    data: { is_default: false },
+  });
+  const method = await tx.payment_methods.update({ where: { id: methodId }, data: { is_default: true } });
+  const rows = await tx.subscriptions.findMany({
+    where: {
+      user_id,
+      currency,
+      status: { in: ['active', 'past_due', 'paused'] },
+      stripe_subscription_id: { not: null },
+    },
+  });
+  await tx.subscriptions.updateMany({
+    where: { id: { in: rows.map((row) => row.id) } },
+    data: { payment_method_id: methodId },
+  });
+  return {
+    method,
+    memberships: rows.map((row) => ({
+      stripeId: row.stripe_subscription_id!,
+      open: row.status === 'past_due',
+    })),
+  };
+}
+
 /** Beendet abgelaufene Pausen. Bei Stripe ist nichts zu tun: Die nächste Abbuchung ist dort schon verschoben. */
 export async function resumeMemberships(db: Db) {
   const due = await db.subscriptions.findMany({

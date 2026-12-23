@@ -522,7 +522,7 @@ export const areaDe = {
     deliveryFrom: (name: string) => `Von ${name}`,
     yourFiles: 'Deine Dateien',
     yourKeys: (n: number): string => (n === 1 ? 'Dein Lizenzschlüssel' : 'Deine Lizenzschlüssel'),
-    keyWaits: 'Dein Schlüssel ist noch nicht da. Lade die Seite in ein paar Minuten neu.',
+    keyWaits: 'Dein Schlüssel ist noch nicht da. Er erscheint hier, sobald es Nachschub gibt.',
     copyKey: 'Kopieren',
     keyCopied: 'Schlüssel kopiert.',
     keyCopyFailed: 'Kopieren ging nicht. Markiere den Schlüssel und kopiere ihn von Hand.',
