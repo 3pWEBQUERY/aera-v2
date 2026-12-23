@@ -15,8 +15,8 @@ import {
 import { pageInclude, pageView } from '../lib/page';
 import { page as listPage, pageArgs, pageQuery } from '../lib/pagination';
 import { postInclude, postViews, readable, type PostRow, type Viewer } from '../lib/posts';
-import { currentPrices, priceView } from '../lib/prices';
 import { notFound, Problem } from '../lib/problem';
+import { productInclude, publicProductViews } from '../lib/products';
 import { byPrice, tierInclude, tierViews } from '../lib/tiers';
 import { requestLocale } from '../lib/users';
 import { requireAuth } from '../plugins/sessions';
@@ -104,7 +104,7 @@ export async function publicPageRoutes(app: App) {
         offers && on.has('shop')
           ? db.products.findMany({
               where: { creator_id, status: 'published', deleted_at: null },
-              include: { prices: currentPrices, _count: { select: { product_files: true } } },
+              include: productInclude,
               orderBy: { id: 'desc' },
             })
           : [],
@@ -125,22 +125,38 @@ export async function publicPageRoutes(app: App) {
         theme: themeView(env, theme),
         page: { ...view, sections: view.sections.filter((s) => s.is_visible) },
         tiers: await tierViews(db, tiers.sort(byPrice(creator.default_currency))),
-        products: products.map((product) => ({
-          id: product.id,
-          kind: product.kind,
-          name: product.name,
-          slug: product.slug,
-          description: product.description,
-          cover: null,
-          prices: product.prices.map(priceView),
-          file_count: product._count.product_files,
-          owned: false,
-        })),
+        products: await publicProductViews(db, env, products, viewer.kind === 'user' ? viewer.userId : null),
         status: creator.status,
         tips_enabled: offers && on.has('tips'),
         show_platform_badge: !(theme.hide_platform_badge && plan?.plan_code === 'pro'),
         system_messages: [],
       };
+    },
+  );
+
+  /** Produktseite. Bis zur bestätigten Auszahlung sieht sie nur der Creator in der Ansicht als Fan. */
+  app.get(
+    '/creators/:handle/products/:slug',
+    {
+      schema: { params: handleParams.extend({ slug: z.string().max(100) }), querystring: z.object(preview) },
+    },
+    async (request) => {
+      const { creator, viewer } = await open(request, request.params.handle, request.query);
+      const [on, paid, product] = await Promise.all([
+        features(db, creator.id),
+        paidOffersVisible(db, creator.id),
+        db.products.findFirst({
+          where: {
+            creator_id: creator.id,
+            slug: request.params.slug,
+            status: 'published',
+            deleted_at: null,
+          },
+          include: productInclude,
+        }),
+      ]);
+      if (!product || !on.has('shop') || (!paid && viewer.kind === 'user')) throw notFound();
+      return (await publicProductViews(db, env, [product], viewer.kind === 'user' ? viewer.userId : null))[0];
     },
   );
 
@@ -241,7 +257,7 @@ export async function publicPageRoutes(app: App) {
     },
   );
 
-  /** Adressen für Suchmaschinen: Startseite, Link-Seite und jeder Beitrag, der ohne Anmeldung zu sehen ist (M-11). */
+  /** Adressen für Suchmaschinen: Startseite, Link-Seite, Produkte und jeder Beitrag, der ohne Anmeldung zu sehen ist (M-11). */
   app.get(
     '/creators/:handle/sitemap',
     { schema: { params: handleParams, querystring: pageQuery } },
@@ -250,8 +266,17 @@ export async function publicPageRoutes(app: App) {
       const { cursor, limit } = request.query;
       const { where, ...args } = pageArgs(request.query);
       const base = await listed(creator, { kind: 'user', userId: null });
-      const [pages, posts] = await Promise.all([
+      const shop =
+        !cursor && (await features(db, creator.id)).has('shop') && (await paidOffersVisible(db, creator.id));
+      const [pages, products, posts] = await Promise.all([
         cursor ? [] : db.pages.findMany({ where: { creator_id: creator.id }, orderBy: { kind: 'asc' } }),
+        shop
+          ? db.products.findMany({
+              where: { creator_id: creator.id, status: 'published', deleted_at: null },
+              select: { slug: true, updated_at: true },
+              orderBy: { id: 'desc' },
+            })
+          : [],
         base
           ? db.posts.findMany({
               where: { ...base, ...where },
@@ -273,6 +298,10 @@ export async function publicPageRoutes(app: App) {
           ...pages.map((page) => ({
             path: page.kind === 'home' ? '/' : '/links',
             updated_at: page.updated_at,
+          })),
+          ...products.map((product) => ({
+            path: `/produkt/${product.slug}`,
+            updated_at: product.updated_at,
           })),
           ...shown
             .filter((post) => post.locked_visibility !== 'hidden' || access.has(post.id))

@@ -1,3 +1,4 @@
+import type { TextBlock } from '@aera/core/rich-text';
 import type { Feature } from '@aera/core/onboarding';
 import type { PageFont, PageMode } from '@aera/core/theme';
 import type {
@@ -172,10 +173,35 @@ export interface Tier {
 }
 export interface Product {
   id: string;
+  kind: 'file' | 'file_bundle' | 'license_key';
   name: string;
+  slug: string;
   description: string | null;
+  cover: ApiImage | null;
   status: 'draft' | 'published' | 'archived' | 'blocked';
   prices: Price[];
+  files: MediaItem[];
+  /** Nur bei Lizenzschlüsseln. */
+  license_keys_left: number | null;
+  license_keys_used: number | null;
+  /** Jemand hat es schon. */
+  sold: boolean;
+}
+/** Was alle vom Produkt sehen. */
+export interface ProductView extends Pick<
+  Product,
+  'id' | 'kind' | 'name' | 'slug' | 'description' | 'cover' | 'prices'
+> {
+  file_count: number;
+  file_types: string[];
+  total_bytes: number;
+  sold_out: boolean;
+  owned: boolean;
+}
+export interface ProductDelivery extends Pick<Product, 'id' | 'kind' | 'name' | 'description' | 'cover'> {
+  creator: { name: string; handle: string };
+  files: MediaItem[];
+  license_keys: string[];
 }
 export interface MediaItem {
   id: string;
@@ -200,7 +226,7 @@ export interface Poll {
 }
 export interface PostBlock {
   kind: string;
-  content: { text?: string };
+  content: Partial<TextBlock['content']>;
 }
 export interface PostDraft {
   id: string;
@@ -243,6 +269,10 @@ export interface PostView {
   media: MediaItem[];
   link_url: string | null;
   poll: Poll | null;
+  reactions: ReactionCount[];
+  /** Fehlt, wenn Kommentare aus sind oder der Creator die Zahl vor Gesperrtem nicht zeigt. */
+  comment_count: number | null;
+  comments_enabled: boolean;
   locked: {
     blurred_images: { media_id: string; blur?: PreviewSettings['blur'] }[];
     cover_media_id: string | null;
@@ -261,6 +291,26 @@ export interface PostView {
     } | null;
   } | null;
 }
+export interface ReactionCount {
+  emoji: string;
+  count: number;
+  mine: boolean;
+}
+export interface Comment {
+  id: string;
+  parent_id: string | null;
+  author: { name: string; avatar: ApiImage | null; is_creator: boolean };
+  body: string;
+  pinned: boolean;
+  hidden: boolean;
+  mine: boolean;
+  reactions: ReactionCount[];
+  created_at: string;
+  edited: boolean;
+}
+export type CommentPage = Page<Comment> & {
+  viewer: { role: 'visitor' | 'fan' | 'creator'; needs_name: boolean };
+};
 export interface Collection {
   id: string;
   kind: 'collection' | 'series';
@@ -308,7 +358,7 @@ export interface PublicPage {
   theme: Theme;
   page: SitePage;
   tiers: Tier[];
-  products: Product[];
+  products: ProductView[];
   tips_enabled: boolean;
   show_platform_badge: boolean;
 }

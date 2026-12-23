@@ -1,3 +1,4 @@
+import { purchasePath } from '@aera/core/page';
 import { rowJob } from '@aera/core/queues';
 import { createToken, hashToken } from '@aera/core/tokens';
 import { deliver, isSuppressed, renderEmail, type EmailDeps, type EmailText } from './email';
@@ -62,7 +63,7 @@ export async function sendReceiptEmail(deps: EmailDeps, data: unknown) {
     include: {
       creators: true,
       users: true,
-      orders: { include: { order_items: { include: { posts: true } } } },
+      orders: { include: { order_items: { include: { posts: true, products: true } } } },
       subscriptions: true,
     },
   });
@@ -77,7 +78,7 @@ export async function sendReceiptEmail(deps: EmailDeps, data: unknown) {
       })
     : 0;
   const kind = membership ? (earlier ? 'renewed' : 'joined') : item?.kind === 'tip' ? 'tip' : 'content';
-  const path = `/c/${creator.handle}${item?.posts ? `/beitrag/${item.posts.slug}` : ''}`;
+  const path = `/c/${creator.handle}${purchasePath(item)}`;
   const guest = user.email_verified_at === null;
   // Wer schon angemeldet ist, kommt von der Anmeldeseite gleich weiter.
   const url = new URL(guest ? '/anmelden/link' : '/anmelden', webOrigin);

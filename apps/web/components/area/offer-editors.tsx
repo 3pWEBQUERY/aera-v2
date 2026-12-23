@@ -1,7 +1,7 @@
 'use client';
 import { afterFee, FEES } from '@aera/core/fees';
-import { NAME_MAX, PRICE_MAX, PRICE_MIN } from '@aera/core/onboarding';
-import { BENEFIT_MAX, BENEFITS_MAX, PRODUCT_TEXT_MAX } from '@aera/core/page';
+import { NAME_MAX } from '@aera/core/onboarding';
+import { BENEFIT_MAX, BENEFITS_MAX } from '@aera/core/page';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { formatPrice, parsePrice, priceText } from '@/lib/money';
@@ -11,6 +11,8 @@ import { Icon } from '../icons';
 import { useAction } from '../use-action';
 import { useArea } from './area';
 import { monthlyPrice } from './offers';
+import { OtherPrices, otherPriceForm, readOtherPrices } from './other-prices';
+import { inRange } from './price-range';
 import { Confirm, Sheet } from './sheet';
 
 type Errors = { name?: string; price?: string; benefits?: string };
@@ -32,10 +34,8 @@ const priceInput = ({
   amount_minor,
   billing_interval,
 });
-export const inRange = (minor: number | null): minor is number =>
-  minor !== null && minor >= PRICE_MIN && minor <= PRICE_MAX;
 
-function NameField({
+export function NameField({
   label,
   value,
   error,
@@ -132,6 +132,10 @@ export function TierEditor({ id }: { id?: string }) {
 
   const [name, setName] = useState(tier?.name ?? '');
   const [price, setPrice] = useState(current ? priceText(current.amount_minor) : '');
+  const [others, setOthers] = useState(() =>
+    otherPriceForm(tier?.prices.filter((p) => p.billing_interval === 'month') ?? [], currency),
+  );
+  const [wrong, setWrong] = useState<string[]>([]);
   const [benefits, setBenefits] = useState(tier?.benefits.length ? tier.benefits : ['']);
   const [dirty, setDirty] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
@@ -143,6 +147,7 @@ export function TierEditor({ id }: { id?: string }) {
       set(value);
       setDirty(true);
       setErrors({});
+      setWrong([]);
     };
 
   function submit(finish: boolean) {
@@ -153,18 +158,26 @@ export function TierEditor({ id }: { id?: string }) {
       ...((finish || price.trim()) && !inRange(amount) && { price: messages.onboarding.priceInvalid }),
       ...(finish && !list.length && { benefits: e.benefitMissing }),
     };
+    const other = readOtherPrices(others);
     setErrors(next);
+    setWrong(other.wrong);
     if (firstError(next)) return;
+    if (other.wrong[0]) {
+      document.getElementById(other.wrong[0])?.focus();
+      return;
+    }
     void run('save', async () => {
-      const others = (tier?.prices ?? []).filter((p) => p !== current && p.model === 'fixed');
+      const yearly = (tier?.prices ?? []).filter((p) => p.billing_interval !== 'month');
       const body = {
         name: name.trim(),
         benefits: list,
         status: finish ? 'published' : 'draft',
         prices: [
-          ...others.map(priceInput),
+          ...yearly.map(priceInput),
           ...(inRange(amount)
-            ? [priceInput({ currency, amount_minor: amount, billing_interval: 'month' })]
+            ? [{ currency, amount_minor: amount }, ...other.prices].map((p) =>
+                priceInput({ ...p, billing_interval: 'month' }),
+              )
             : []),
         ],
       };
@@ -213,6 +226,12 @@ export function TierEditor({ id }: { id?: string }) {
         value={price}
         error={errors.price}
         onChange={change(setPrice)}
+      />
+      <OtherPrices
+        value={others}
+        main={{ price, suggested: '' }}
+        wrong={wrong}
+        onChange={change(setOthers)}
       />
       {live && <p className="sub">{e.priceNote}</p>}
       <fieldset aria-describedby="benefits-hint benefits-error">
@@ -279,114 +298,6 @@ export function TierEditor({ id }: { id?: string }) {
               close();
               refresh();
               say(e.tierDeleted);
-            })
-          }
-        />
-      )}
-    </Sheet>
-  );
-}
-
-export function ProductEditor({ id }: { id?: string }) {
-  const messages = useMessages();
-  const e = messages.area.editor;
-  const { data, close, say, refresh } = useArea();
-  const currency = data.creator.default_currency;
-  const product = data.products.find((x) => x.id === id);
-  const current = product?.prices.find((p) => p.currency === currency);
-
-  const [name, setName] = useState(product?.name ?? '');
-  const [description, setDescription] = useState(product?.description ?? '');
-  const [price, setPrice] = useState(current ? priceText(current.amount_minor) : '');
-  const [dirty, setDirty] = useState(false);
-  const [errors, setErrors] = useState<Errors>({});
-  const [asking, setAsking] = useState(false);
-  const { run, pending, error } = useAction();
-  const change = (set: (value: string) => void) => (value: string) => {
-    set(value);
-    setDirty(true);
-    setErrors({});
-  };
-
-  function submit() {
-    const amount = parsePrice(price);
-    const next: Errors = {
-      ...(!name.trim() && { name: e.productNameMissing }),
-      ...(!inRange(amount) && { price: messages.onboarding.priceInvalid }),
-    };
-    setErrors(next);
-    if (firstError(next) || !inRange(amount)) return;
-    void run('save', async () => {
-      const others = (product?.prices ?? []).filter((p) => p !== current && p.model === 'fixed');
-      const body = {
-        name: name.trim(),
-        description: description.trim() || null,
-        prices: [...others, { currency, amount_minor: amount, billing_interval: 'once' as const }].map(
-          priceInput,
-        ),
-      };
-      await (product
-        ? api('PATCH', `/products/${product.id}`, body)
-        : api('POST', '/products', { kind: 'file', ...body }));
-      close();
-      refresh();
-      say(e.draftSaved);
-    });
-  }
-
-  return (
-    <Sheet
-      title={product ? e.productTitle : e.newProduct}
-      dirty={dirty}
-      onSubmit={submit}
-      footer={
-        <>
-          {product && (
-            <button type="button" className="btn quiet start" onClick={() => setAsking(true)}>
-              {e.deleteProduct}
-            </button>
-          )}
-          <p className="err" role="alert">
-            {!asking && error}
-          </p>
-          <button className="btn primary" aria-disabled={pending !== null}>
-            {e.saveDraft}
-          </button>
-        </>
-      }
-    >
-      <p className="notice">{e.productNote}</p>
-      <NameField label={e.productName} value={name} error={errors.name} onChange={change(setName)} />
-      <div className="field">
-        <label htmlFor="product-text">{e.description}</label>
-        <textarea
-          id="product-text"
-          rows={3}
-          maxLength={PRODUCT_TEXT_MAX}
-          value={description}
-          onChange={({ target }) => change(setDescription)(target.value)}
-        />
-      </div>
-      <PriceField
-        label={e.price}
-        currency={currency}
-        value={price}
-        error={errors.price}
-        onChange={change(setPrice)}
-      />
-      {asking && product && (
-        <Confirm
-          title={e.deleteProductTitle(product.name)}
-          text={error || e.deleteProductText}
-          action={e.deleteProduct}
-          pending={pending !== null}
-          onClose={() => setAsking(false)}
-          onConfirm={() =>
-            run('delete', async () => {
-              await api('DELETE', `/products/${product.id}`);
-              close();
-              refresh();
-              say(e.productDeleted);
             })
           }
         />
