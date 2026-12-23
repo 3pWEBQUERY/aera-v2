@@ -1,20 +1,16 @@
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import type { Locator } from '@playwright/test';
-import { expect, expectAccessible, newEmail, openArea, publishPage, shot, signIn, test } from './helpers';
+import {
+  expect,
+  expectAccessible,
+  film,
+  newEmail,
+  openArea,
+  publishPage,
+  shot,
+  signIn,
+  test,
+} from './helpers';
 
-/** Testbild mit Ton, gross genug für zwei Fassungen. */
-function film(name: string, seconds: number) {
-  const file = join(mkdtempSync(join(tmpdir(), 'aera-film-')), name);
-  execFileSync('ffmpeg', [
-    ...['-v', 'error', '-y', '-f', 'lavfi', '-i', `testsrc2=s=1280x720:r=25:d=${seconds}`],
-    ...['-f', 'lavfi', '-i', `sine=330:d=${seconds}`, '-c:v', 'libx264', '-preset', 'ultrafast'],
-    ...['-pix_fmt', 'yuv420p', '-c:a', 'aac', file],
-  ]);
-  return file;
-}
 const time = (video: Locator) => video.evaluate((v: HTMLVideoElement) => v.currentTime);
 
 test('zeigt ein Video hinter Milchglas und spielt es für Follower in passender Qualität', async ({
