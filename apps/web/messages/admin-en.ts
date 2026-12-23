@@ -170,7 +170,7 @@ export const adminEn: typeof adminDe = {
     flag: {
       creator_sign_up: ['New creators', 'Off: nobody can create a new page.'],
       checkout: ['Checkout', 'Off: nobody can buy anything or join. Existing memberships keep renewing.'],
-      uploads: ['Uploads', 'Off: creators can’t upload images, audio or files.'],
+      uploads: ['Uploads', 'Off: creators can’t upload images, videos, audio or files.'],
       comments: ['Comments', 'Off: nobody can write new comments.'],
     },
     stopTitle: (name: string) => `Turn off ${name.toLowerCase()}?`,
@@ -215,6 +215,20 @@ export const adminEn: typeof adminDe = {
     lastDayWrong: 'The last day is before the first or already over.',
     daysHint: 'Without a first day it appears right away. Without a last day it stays until you end it.',
     publishNotice: 'Publish',
+    uploads: 'Uploads',
+    uploadTabs: { pending: 'To review', clean: 'Fine', flagged: 'Blocked' },
+    uploadsText:
+      'Images, videos, audio and files, oldest first. They’re already online. Attachments in private messages aren’t listed here.',
+    noUploads: { pending: 'Nothing to review.', clean: 'Nothing reviewed yet.', flagged: 'Nothing blocked.' },
+    notShown: 'No longer visible',
+    fine: 'Fine',
+    allFine: (n: number) => `All ${n} are fine`,
+    blockUpload: 'Block',
+    blockUploadTitle: 'Block this file?',
+    blockUploadText: (name: string) =>
+      `“${name}” will no longer be visible anywhere, not even to the creator.`,
+    blockUploadCrime:
+      'Does the file show sexual abuse of children? Don’t save or forward it. Block it and report it to the police.',
     cancel: 'Cancel',
     system: 'System',
     creators: 'Creators',
@@ -342,6 +356,7 @@ export const adminEn: typeof adminDe = {
       failed: 'Failed',
     },
     events: {
+      'scan.approve': 'Upload fine',
       'flag.on': 'Turned on',
       'flag.off': 'Turned off',
       'fee.change': 'Fee changed',

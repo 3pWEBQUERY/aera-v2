@@ -2,6 +2,7 @@
 import { IMAGE_TYPES } from '@aera/core/onboarding';
 import {
   AUDIO_TYPES,
+  VIDEO_TYPES,
   FILE_ENDINGS,
   MEDIA_TITLE_MAX,
   POLL_OPTION_MAX,
@@ -9,11 +10,13 @@ import {
   POLL_QUESTION_MAX,
   titleFrom,
 } from '@aera/core/uploads';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
+import { api } from '@/lib/api';
 import { mediaPath } from '@/lib/images';
 import { duration, fileSize } from '@/lib/files';
 import type { Attachment } from '@/lib/post-content';
 import { useLocale, useMessages } from '../i18n';
+import type { UploadedMedia } from '@/lib/upload';
 import { Icon, type IconName } from '../icons';
 import { useUpload } from '../use-upload';
 
@@ -31,6 +34,11 @@ export interface Extras {
   poll: PollDraft | null;
 }
 const FILES_MAX = 10;
+/** So oft fragt der Editor, ob ein Video umgewandelt ist. */
+const POLL_MS = 4000;
+/** Cover oder Standbild. */
+const picture = (item: Attachment) =>
+  item.cover_media_id ?? (item.kind === 'video' && item.status === 'ready' ? item.id : null);
 const focus = (id: string) => setTimeout(() => document.getElementById(id)?.focus());
 
 /** Audio, Dateien, Link und Umfrage unter dem Text (I-1). */
@@ -43,26 +51,52 @@ export function PostExtras({
   onChange,
   onFile,
   onEdit: edit,
+  live,
+  onConverted,
 }: {
   value: Extras;
   closed: boolean;
   /** Es gibt schon Stimmen: Frage und Antworten stehen fest. */
   voted: boolean;
-  errors: { link?: string; poll?: string; closes?: string };
+  errors: { video?: string; link?: string; poll?: string; closes?: string };
   upload: ReturnType<typeof useUpload>;
   onChange: (change: Partial<Extras>) => void;
   /** Nach dem Hochladen hat sich die Liste vielleicht geändert, darum eigens gemeldet. */
   onFile: (file: Attachment) => void;
   onEdit: (id: string, change: Partial<Attachment>) => void;
+  /** Der Beitrag ist schon erschienen. */
+  live: boolean;
+  /** Der Worker ist mit einem Video fertig, mit oder ohne Erfolg. */
+  onConverted: (id: string, change: Pick<Attachment, 'status' | 'duration_ms'>) => void;
 }) {
   const t = useMessages().area.editor;
   const locale = useLocale();
+  const video = useRef<HTMLInputElement>(null);
   const audio = useRef<HTMLInputElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const image = useRef<HTMLInputElement>(null);
-  /** Audio, für das gerade ein Cover gewählt wird. */
+  /** Audio oder Video, für das gerade ein Cover gewählt wird. */
   const covering = useRef('');
   const { files, link, poll } = value;
+  const converted = useRef(onConverted);
+  useEffect(() => {
+    converted.current = onConverted;
+  });
+  const converting = files
+    .filter((item) => item.status === 'processing')
+    .map((item) => item.id)
+    .join();
+  useEffect(() => {
+    if (!converting) return;
+    const timer = setInterval(async () => {
+      for (const id of converting.split(',')) {
+        // Ohne Verbindung fragt der nächste Durchgang wieder.
+        const media = await api<UploadedMedia>('GET', `/media/${id}`).catch(() => null);
+        if (media && media.status !== 'processing') converted.current(id, media);
+      }
+    }, POLL_MS);
+    return () => clearInterval(timer);
+  }, [converting]);
   const full = files.length >= FILES_MAX;
 
   const add = (icon: IconName, name: string, id: string, onClick: () => void, off = false) => (
@@ -87,6 +121,7 @@ export function PostExtras({
           onFile({
             id: media.id,
             kind,
+            status: media.status,
             file_name: chosen.name,
             title: titleFrom(chosen.name).slice(0, MEDIA_TITLE_MAX),
             cover_media_id: null,
@@ -104,7 +139,7 @@ export function PostExtras({
         <ul className="attachments">
           {files.map((item) => (
             <li key={item.id}>
-              {item.kind === 'audio' ? (
+              {item.kind !== 'file' ? (
                 <button
                   type="button"
                   className="cover-pick"
@@ -116,8 +151,8 @@ export function PostExtras({
                     image.current?.click();
                   }}
                 >
-                  {item.cover_media_id ? (
-                    <img src={mediaPath(item.cover_media_id)} alt="" />
+                  {picture(item) ? (
+                    <img src={mediaPath(picture(item)!)} alt="" />
                   ) : (
                     <>
                       <Icon name="plus" size={16} />
@@ -147,6 +182,12 @@ export function PostExtras({
                   {fileSize(item.size_bytes, locale)}
                   {item.title.trim() !== item.file_name && ` · ${item.file_name}`}
                 </small>
+                {item.kind === 'video' && (
+                  <small role="status" className={item.status === 'failed' ? 'err' : 'sub'}>
+                    {item.status === 'processing' && (live ? t.convertingLive : t.converting)}
+                    {item.status === 'failed' && t.convertFailed}
+                  </small>
+                )}
                 {item.cover_media_id && (
                   <button
                     type="button"
@@ -323,7 +364,11 @@ export function PostExtras({
           )}
         </fieldset>
       )}
+      <p className="err" role="alert">
+        {errors.video}
+      </p>
       <div className="add-row" role="group" aria-label={t.addMore}>
+        {add('film', t.addVideo, 'post-add-video', () => video.current?.click(), upload.busy || full)}
         {add('music', t.addAudio, 'post-add-audio', () => audio.current?.click(), upload.busy || full)}
         {add('file', t.addFile, 'post-add-file', () => file.current?.click(), upload.busy || full)}
         {link === null &&
@@ -364,6 +409,7 @@ export function PostExtras({
           if (media) edit(id, { cover_media_id: media.id });
         }}
       />
+      {picker('video', video, [...VIDEO_TYPES, '.mkv'].join(','))}
       {picker('audio', audio, AUDIO_TYPES.join(','))}
       {picker('file', file, FILE_ENDINGS.map((ending) => `.${ending}`).join(','))}
     </div>

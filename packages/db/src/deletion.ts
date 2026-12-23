@@ -1,3 +1,4 @@
+import { allVideoKeys } from '@aera/core/video';
 import type { DbLike } from './index';
 
 /** Was einer Löschung im Weg steht: eine laufende Mitgliedschaft oder eine Seite, auf der schon Geld geflossen ist. */
@@ -24,7 +25,11 @@ export async function accountFiles(db: DbLike, userId: string) {
     where m.uploaded_by = ${userId}::uuid
     union select e.storage_key from export_jobs e
     where e.requested_by = ${userId}::uuid and e.storage_key is not null`;
-  return rows.map((r) => r.key);
+  // Von einem Video nennt die Zeile nur die beste Fassung.
+  return rows.flatMap(({ key }) => {
+    const [folder, id] = key.split('/');
+    return folder === 'videos' ? allVideoKeys(id!) : [key];
+  });
 }
 
 /**

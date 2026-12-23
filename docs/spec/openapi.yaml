@@ -2865,6 +2865,88 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/media/{mediaId}/stream/{playlist}:
+    get:
+      operationId: getVideoPlaylist
+      tags:
+      - Medien
+      summary: Wiedergabeliste (HLS) eines Videos; die Abschnitte liefert der Bucket über signierte Adressen
+      x-requirements:
+      - I-6
+      x-role: Alle mit gültigem Abspiel-Token
+      security:
+      - {}
+      parameters:
+      - name: mediaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: playlist
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - master.m3u8
+          - high.m3u8
+          - low.m3u8
+      - name: token
+        in: query
+        required: true
+        description: Abspiel-Token aus createMediaLink
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Wiedergabeliste
+          content:
+            application/vnd.apple.mpegurl:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/media/{mediaId}/playback:
+    post:
+      operationId: reportPlayback
+      tags:
+      - Medien
+      summary: Abgespielte Sekunden melden, für die Grenze des Tarifs
+      x-requirements:
+      - S-7
+      - I-6
+      x-role: Alle mit gültigem Abspiel-Token
+      security:
+      - {}
+      parameters:
+      - name: mediaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlaybackReport'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/media/{mediaId}/link:
     post:
       operationId: createMediaLink
@@ -3283,7 +3365,7 @@ paths:
       operationId: publishPost
       tags:
       - Beiträge
-      summary: Veröffentlichen oder planen, wahlweise als E-Mail
+      summary: Veröffentlichen oder planen, wahlweise als E-Mail; wird ein Video noch umgewandelt, erscheint der Beitrag gleich danach (scheduled)
       x-requirements:
       - I-4
       - I-8
@@ -8704,12 +8786,66 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/admin/scans/approve:
+    post:
+      operationId: adminApproveScans
+      tags:
+      - Admin
+      summary: Mehrere gesichtete Uploads auf einmal als in Ordnung ablegen
+      x-requirements:
+      - A-2
+      x-role: Plattform-Moderation
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      x-second-factor: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - ids
+              properties:
+                ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    type: string
+                    format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - approved
+                properties:
+                  approved:
+                    type: integer
+                    description: Wie viele noch offen waren.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/admin/scans/{scanId}/decision:
     post:
       operationId: adminDecideScan
       tags:
       - Admin
-      summary: Prüfung von Hand entscheiden
+      summary: Prüfung von Hand entscheiden; `flagged` sperrt die Datei
       x-requirements:
       - A-2
       x-role: Plattform-Moderation
@@ -11391,7 +11527,22 @@ components:
       - url
       - playback_token
       - expires_at
-      description: Signierter Abruf-Link, höchstens 5 Minuten gültig.
+      description: >-
+        Signierter Abruf-Link, höchstens 5 Minuten gültig. Bei einem Video die Adresse der Wiedergabeliste (HLS) mit
+        Abspiel-Token; beides gilt so lange, dass das Video mit Pausen zu Ende läuft.
+    PlaybackReport:
+      type: object
+      properties:
+        playback_token:
+          type: string
+        seconds:
+          type: integer
+          minimum: 1
+          maximum: 120
+      additionalProperties: false
+      required:
+      - playback_token
+      - seconds
     PostBlock:
       type: object
       properties:
@@ -11946,7 +12097,7 @@ components:
           - string
           - 'null'
           format: uuid
-          description: Cover eines gesperrten Audios. Ohne Zugang gibt es nur die unkenntliche Fassung.
+          description: Cover eines gesperrten Audios oder Videos, bei einem Video ohne Cover dieses selbst. Ohne Zugang gibt es nur die unkenntliche Fassung.
         placeholder_line_lengths:
           type: array
           items:
@@ -15935,6 +16086,34 @@ components:
           - string
           - 'null'
           format: uri
+        media:
+          type:
+          - object
+          - 'null'
+          additionalProperties: false
+          required:
+          - kind
+          - purpose
+          - file_name
+          - status
+          properties:
+            kind:
+              type: string
+            purpose:
+              type: string
+            file_name:
+              type: string
+            status:
+              type: string
+        creator_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        creator_name:
+          type:
+          - string
+          - 'null'
         created_at:
           type: string
           format: date-time
@@ -15948,6 +16127,9 @@ components:
       - result
       - labels
       - preview_url
+      - media
+      - creator_id
+      - creator_name
       - created_at
     ScanDecision:
       type: object
@@ -15957,6 +16139,11 @@ components:
           enum:
           - clean
           - flagged
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Pflicht bei `flagged`; geht an den Creator.
       additionalProperties: false
       required:
       - result

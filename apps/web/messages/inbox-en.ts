@@ -84,6 +84,8 @@ export const inboxEn = {
     notUnlocked: 'Not unlocked yet',
 
     firstTitle: (name: string) => `Write to ${name}`,
+    joins: (name: string) => `Sending this follows ${name}. It’s free.`,
+    joinSend: 'Follow and send',
     firstText: 'You’ll find the reply in your inbox.',
     yourName: 'Your name',
     yourNameHint: (name: string) => `This is how ${name} sees you.`,
@@ -91,6 +93,7 @@ export const inboxEn = {
     textMissing: 'Write a message first.',
 
     rules: 'Who can write?',
+    noTiers: 'Right now, nobody can become a member of your page.',
     rulesShort: 'Rules',
     rule: {
       everyone: ['Everyone', 'Anyone with an account'],

@@ -893,7 +893,7 @@ comment on table content_progress is 'Fortsetzen an letzter Stelle in der Biblio
 
 create table inbox_settings (
   creator_id uuid primary key references creators,
-  who_can_write text not null default 'members' check (who_can_write in ('everyone', 'followers', 'members', 'paid_only', 'nobody')),
+  who_can_write text not null default 'followers' check (who_can_write in ('everyone', 'followers', 'members', 'paid_only', 'nobody')),
   paid_messages_enabled boolean not null default false,
   reply_deadline_days smallint not null default 7 check (reply_deadline_days between 1 and 30),
   updated_at timestamptz not null default now()

@@ -10,8 +10,19 @@ import type { AdminReportDetail, User } from '@/lib/types';
 import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
+import { VideoPlayer } from '../video-player';
 import { ActionList } from './actions';
 import { AdminShell } from './shell';
+
+/** Was die Moderation vom Video nicht erfährt. */
+const NO_DETAILS = {
+  kind: 'video' as const,
+  size_bytes: 0,
+  duration_ms: null,
+  width: null,
+  height: null,
+  alt_text: null,
+};
 
 /** Eine Meldung mit allem, was es für den Entscheid braucht (A-3 bis A-5). */
 export function ReportDetail({ user, detail }: { user: User; detail: AdminReportDetail }) {
@@ -46,6 +57,8 @@ export function ReportDetail({ user, detail }: { user: User; detail: AdminReport
                       <a key={item.id} href={mediaPath(item.id)} target="_blank" rel="noopener">
                         <img src={mediaPath(item.id)} alt={item.title} />
                       </a>
+                    ) : item.kind === 'video' ? (
+                      <OpenVideo key={item.id} id={item.id} name={item.title} />
                     ) : (
                       <OpenFile key={item.id} id={item.id} name={item.title} />
                     ),
@@ -125,7 +138,11 @@ export function ReportDetail({ user, detail }: { user: User; detail: AdminReport
 }
 
 /** Audio und Dateien brauchen einen Link, der nur kurz gilt. */
-function OpenFile({ id, name }: { id: string; name: string }) {
+export const OpenVideo = ({ id, name }: { id: string; name: string }) => (
+  <VideoPlayer media={{ ...NO_DETAILS, id, title: name, file_name: name }} artist="" />
+);
+
+export function OpenFile({ id, name }: { id: string; name: string }) {
   const t = useMessages().admin;
   const { run, error } = useAction();
   return (

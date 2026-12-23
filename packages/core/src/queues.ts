@@ -4,6 +4,8 @@ export const EMAIL_QUEUE = 'email';
 /** Beiträge an Fans. Getrennt, damit ein grosser Versand keine Anmeldung aufhält. */
 export const POST_EMAIL_QUEUE = 'post-email';
 export const MEDIA_QUEUE = 'media';
+/** Videos umwandeln dauert Minuten. Getrennt, damit Bilder nicht darauf warten. */
+export const VIDEO_QUEUE = 'video';
 export const EVENT_QUEUE = 'events';
 /** Exporte dauern länger und laufen darum einzeln. */
 export const EXPORT_QUEUE = 'exports';
@@ -42,6 +44,8 @@ export const jobOptions = {
 };
 /** Name des Auftrags in POST_EMAIL_QUEUE für eine Einladung aus dem Patreon-Import (W-1). */
 export const IMPORT_INVITE = 'import_invite';
+/** Jedes Ausrollen bricht ein laufendes Video ab, und es beginnt von vorn. */
+export const videoOptions = { ...jobOptions, attempts: 10 };
 /** Ist das Tageskontingent des E-Mail-Dienstes aufgebraucht, reichen die Versuche bis über Mitternacht (UTC) hinaus. */
 export const postEmailOptions = {
   ...jobOptions,

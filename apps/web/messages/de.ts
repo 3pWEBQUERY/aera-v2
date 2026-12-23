@@ -151,11 +151,14 @@ export const de = {
   upload: {
     unsupported: {
       image: 'Wähle ein Bild als JPG, PNG oder WebP.',
+      video: 'Wähle ein Video als MP4, MOV, WebM oder MKV.',
       audio: 'Wähle Audio als MP3, M4A, WAV, FLAC oder OGG.',
       file: 'Diese Art von Datei geht nicht. Pack sie in eine ZIP-Datei.',
     },
     too_large: {
       image: 'Das Bild ist zu gross. Erlaubt sind 15 MB.',
+      video:
+        'Das Video ist zu gross. Erlaubt sind 500 MB. Speichere es in kleinerer Qualität, z. B. in 1080p.',
       audio: 'Die Datei ist zu gross. Erlaubt sind 200 MB.',
       file: 'Die Datei ist zu gross. Erlaubt sind 500 MB.',
     },
@@ -187,6 +190,7 @@ export const de = {
     page_not_published: 'Veröffentliche zuerst deine Seite.',
     payouts_missing: 'Richte zuerst die Auszahlung ein.',
     tier_not_published: 'Eine zugeordnete Stufe ist noch ein Entwurf. Veröffentliche sie zuerst.',
+    scan_closed: 'Über diesen Upload ist schon entschieden. Lade die Seite neu.',
     feature_paused: 'Das ist vorübergehend ausgeschaltet. Versuche es später nochmals.',
     not_refundable: 'Diese Zahlung lässt sich nicht mehr erstatten. Lade die Seite neu.',
     rates_unavailable: 'Im Moment gibt es keinen aktuellen Kurs. Trag die Preise selbst ein.',
@@ -248,6 +252,8 @@ export const de = {
     handle_taken: 'Diese Adresse ist schon vergeben.',
     upload_failed: 'Die Datei ist nicht angekommen. Versuche es nochmals.',
     upload_incomplete: 'Die Datei ist nicht vollständig angekommen. Versuche es nochmals.',
+    plan_limit_reached: 'Dein Videospeicher ist voll. Lösche einen Beitrag mit Video, dann ist wieder Platz.',
+    video_paused: 'Dieses Video macht bis zum Monatsende Pause. Für Mitglieder läuft es weiter.',
     image_unreadable: 'Dieses Bild lässt sich nicht öffnen. Nimm ein anderes als JPG, PNG oder WebP.',
     guardian_already_granted: 'Die Zustimmung liegt schon vor.',
     guardian_not_required: 'Du brauchst keine Zustimmung mehr. Lade die Seite neu.',

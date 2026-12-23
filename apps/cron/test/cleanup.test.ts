@@ -1,9 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import { createMemoryStorage } from '@aera/core/testing';
 import { createToken, hashToken } from '@aera/core/tokens';
 import { createDb, type Db } from '@aera/db';
 import { createTestDatabase } from '@aera/db/testing';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { cleanUpLogins, cleanUpUploads, expireExports } from '../src/cleanup';
+import { cleanUpLogins, cleanUpUploads, cleanUpVideos, expireExports } from '../src/cleanup';
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let db: Db;
@@ -90,4 +91,53 @@ it('entfernt abgelaufene Exporte', async () => {
   expect(await db.export_jobs.findFirst({ where: { status: 'expired' } })).toMatchObject({
     storage_key: null,
   });
+});
+
+it('gibt den Platz von Videos frei, die niemand mehr zeigt', async () => {
+  const { files, storage } = createMemoryStorage();
+  const day = (n: number) => new Date(Date.now() - n * 24 * 3600 * 1000);
+  const user = await db.users.create({ data: { email: 'd@example.com' } });
+  const creator = await db.creators.create({ data: { owner_user_id: user.id, handle: 'video', name: 'V' } });
+  const add = async (name: string, age: number, post?: { deleted_at: Date | null }) => {
+    const id = randomUUID();
+    const storage_key = `videos/${id}/high.mp4`;
+    for (const key of [storage_key, `videos/${id}/master.m3u8`, `images/${id}/display.webp`])
+      files.set(key, Buffer.from(name));
+    await db.media_assets.create({
+      data: {
+        id,
+        creator_id: creator.id,
+        uploaded_by: user.id,
+        kind: 'video',
+        purpose: 'content',
+        status: 'ready',
+        storage_key,
+        file_name: name,
+        mime_type: 'video/mp4',
+        size_bytes: 1,
+        created_at: day(age),
+        media_variants: {
+          create: { kind: 'display', storage_key: `images/${id}/display.webp`, mime_type: 'image/webp' },
+        },
+      },
+    });
+    if (post) {
+      const { id: post_id } = await db.posts.create({
+        data: { creator_id: creator.id, type: 'video', title: name, slug: name, ...post },
+      });
+      await db.post_media.create({
+        data: { creator_id: creator.id, post_id, media_id: id, position: 0, is_locked: false },
+      });
+    }
+  };
+  await add('entfernt', 8);
+  await add('eben-geladen', 1);
+  await add('sichtbar', 90, { deleted_at: null });
+  await add('im-papierkorb', 90, { deleted_at: day(5) });
+  await add('endgueltig-weg', 90, { deleted_at: day(40) });
+  expect(await cleanUpVideos(db, storage)).toEqual({ videos: 2 });
+  expect(new Set([...files.values()].map(String))).toEqual(
+    new Set(['eben-geladen', 'sichtbar', 'im-papierkorb']),
+  );
+  expect(await cleanUpVideos(db, storage)).toEqual({ videos: 0 });
 });
