@@ -10,7 +10,8 @@ import {
   POLL_QUESTION_MAX,
   titleFrom,
 } from '@aera/core/uploads';
-import { useEffect, useRef } from 'react';
+import type { Conversion } from '@aera/core/video';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { mediaPath } from '@/lib/images';
 import { duration, fileSize } from '@/lib/files';
@@ -42,6 +43,31 @@ const POLL_MS = 4000;
 const picture = (item: Attachment) =>
   item.cover_media_id ?? (item.kind === 'video' && item.status === 'ready' ? item.id : null);
 const focus = (id: string) => setTimeout(() => document.getElementById(id)?.focus());
+
+/** Wie weit ein Video ist. Bewusst ohne `role="status"`: Sonst läse ein Screenreader alle paar Sekunden eine Zahl vor. */
+function Converting({ state, percent, seconds_left }: Conversion) {
+  const t = useMessages().area.editor.conversion;
+  const left =
+    seconds_left === null ? t.unknown : seconds_left < 60 ? t.soon : t.left(leftText(seconds_left, t));
+  return (
+    <div className="converting">
+      {state !== 'waiting' && <progress aria-label={t.label} max={100} value={percent} />}
+      <small className="sub">
+        {state === 'waiting' ? t.waiting : `${percent} % · ${state === 'paused' ? t.paused : left}`}
+      </small>
+    </div>
+  );
+}
+/** Gerundet, denn das Tempo schwankt: unter einer Stunde auf Minuten, darüber auf Viertelstunden. */
+function leftText(
+  seconds: number,
+  t: { minutes: (n: number) => string; hours: (h: number, m: number) => string },
+) {
+  const minutes = Math.ceil(seconds / 60);
+  if (minutes < 60) return t.minutes(minutes);
+  const quarters = Math.ceil(minutes / 15);
+  return t.hours(Math.floor(quarters / 4), (quarters % 4) * 15);
+}
 
 /** Audio, Dateien, Link und Umfrage unter dem Text (I-1). */
 export function PostExtras({
@@ -88,6 +114,7 @@ export function PostExtras({
   /** Audio oder Video, für das gerade ein Cover gewählt wird. */
   const covering = useRef('');
   const { files, link, poll } = value;
+  const [conversions, setConversions] = useState<Record<string, Conversion>>({});
   const converted = useRef(onConverted);
   useEffect(() => {
     converted.current = onConverted;
@@ -98,13 +125,17 @@ export function PostExtras({
     .join();
   useEffect(() => {
     if (!converting) return;
-    const timer = setInterval(async () => {
+    const ask = async () => {
       for (const id of converting.split(',')) {
         // Ohne Verbindung fragt der nächste Durchgang wieder.
         const media = await api<UploadedMedia>('GET', `/media/${id}`).catch(() => null);
-        if (media && media.status !== 'processing') converted.current(id, media);
+        if (!media) continue;
+        if (media.status !== 'processing') converted.current(id, media);
+        else if (media.conversion) setConversions((all) => ({ ...all, [id]: media.conversion! }));
       }
-    }, POLL_MS);
+    };
+    void ask();
+    const timer = setInterval(ask, POLL_MS);
     return () => clearInterval(timer);
   }, [converting]);
   const full = files.length >= FILES_MAX;
@@ -201,6 +232,9 @@ export function PostExtras({
                     {item.status === 'processing' && (live ? t.convertingLive : t.converting)}
                     {item.status === 'failed' && t.convertFailed}
                   </small>
+                )}
+                {item.status === 'processing' && conversions[item.id] && (
+                  <Converting {...conversions[item.id]!} />
                 )}
                 {item.cover_media_id && (
                   <button

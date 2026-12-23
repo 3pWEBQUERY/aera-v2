@@ -8,6 +8,8 @@ export const MEDIA_QUEUE = 'media';
 export const FILE_QUEUE = 'files';
 /** Videos umwandeln dauert Minuten. Getrennt, damit Bilder nicht darauf warten. */
 export const VIDEO_QUEUE = 'video';
+/** Lange Videos. Kurze kommen dazwischen an die Reihe. */
+export const LONG_VIDEO_QUEUE = 'video-long';
 export const EVENT_QUEUE = 'events';
 /** Exporte dauern länger und laufen darum einzeln. */
 export const EXPORT_QUEUE = 'exports';

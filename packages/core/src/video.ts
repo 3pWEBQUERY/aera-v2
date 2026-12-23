@@ -22,6 +22,16 @@ export const allVideoKeys = (mediaId: string) => {
   return [keys.master, ...RENDITIONS.flatMap((name) => [keys.playlist(name), keys.file(name)])];
 };
 
+/** Wie weit das Umwandeln ist. Der Worker schreibt es nach Redis, der Editor zeigt es. */
+export interface Conversion {
+  /** `paused`: Ein kurzes Video kommt zuerst dran. */
+  state: 'waiting' | 'running' | 'paused';
+  percent: number;
+  /** Aus dem bisherigen Tempo berechnet, null am Anfang. */
+  seconds_left: number | null;
+}
+export const conversionKey = (mediaId: string) => `video:${mediaId}:stand`;
+
 export interface Chapter {
   starts_at_ms: number;
   title: string;

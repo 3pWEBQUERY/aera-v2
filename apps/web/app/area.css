@@ -1086,6 +1086,14 @@ blockquote.cp-text {
   min-width: 120px;
   accent-color: var(--accent);
 }
+.converting progress {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  height: 6px;
+  margin-bottom: 4px;
+  accent-color: var(--accent);
+}
 /* Reihenfolge und Auswahl einer Sammlung */
 .ordered li {
   display: flex;

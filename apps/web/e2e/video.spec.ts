@@ -155,3 +155,35 @@ test('sagt, wenn sich ein Video nicht umwandeln lässt', async ({ page }) => {
   await dialog.getByRole('button', { name: 'kaputt entfernen' }).click();
   await expect(problem).toHaveCount(0);
 });
+
+test('zeigt, wie lange das Umwandeln noch dauert', async ({ page }) => {
+  await openArea(page);
+  await page.goto('/studio');
+  await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
+  await page.getByRole('button', { name: /^Beitrag Text, Bilder/ }).click();
+  const dialog = page.getByRole('dialog');
+  // Der Worker ist hier zu schnell, um jeden Stand zu sehen. Darum antwortet die Prüfung an seiner Stelle.
+  let conversion = { state: 'waiting', percent: 0, seconds_left: null as number | null };
+  let done = false;
+  await page.route(/\/media\/[0-9a-f-]{36}$/, async (route) => {
+    const response = await route.fetch();
+    const media = await response.json();
+    await route.fulfill({ response, json: done ? media : { ...media, status: 'processing', conversion } });
+  });
+  await dialog.getByTestId('post-video-file').setInputFiles(film('kurz.mp4', 2));
+  await expect(dialog.getByText('Wartet, bis die Umwandlung beginnt.')).toBeVisible();
+  conversion = { state: 'running', percent: 1, seconds_left: null };
+  await expect(dialog.getByText('1 % · Die Dauer wird berechnet.')).toBeVisible();
+  conversion = { state: 'running', percent: 35, seconds_left: 230 };
+  await expect(dialog.getByText('35 % · Noch etwa 4 Minuten.')).toBeVisible();
+  await expect(dialog.getByRole('progressbar', { name: 'Umwandeln' })).toHaveJSProperty('value', 35);
+  await expectAccessible(page);
+  await shot(page, '97-video-restzeit');
+  conversion = { state: 'paused', percent: 35, seconds_left: 4000 };
+  await expect(dialog.getByText('35 % · Pause, ein kürzeres Video kommt zuerst dran.')).toBeVisible();
+  conversion = { state: 'running', percent: 36, seconds_left: 4000 };
+  await expect(dialog.getByText('36 % · Noch etwa 1 Std. 15 Min.')).toBeVisible();
+  done = true;
+  await expect(dialog.getByText(/^Wird umgewandelt/)).toBeHidden({ timeout: 30_000 });
+  await expect(dialog.getByRole('progressbar')).toHaveCount(0);
+});
