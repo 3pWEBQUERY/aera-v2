@@ -24,11 +24,17 @@ async function seller() {
   });
   return { client, creator };
 }
-async function upload(client: Client, file_name: string, kind = 'file', mime_type = 'application/pdf') {
+async function upload(
+  client: Client,
+  file_name: string,
+  kind = 'file',
+  mime_type = 'application/pdf',
+  purpose = 'content',
+) {
   const { media_id } = (
     await client.request('POST', '/v1/media', {
       kind,
-      purpose: 'content',
+      purpose,
       file_name,
       mime_type,
       size_bytes: 3,
@@ -115,4 +121,13 @@ it('vergisst offene Uploads, die inzwischen gelöscht sind', async () => {
   expect(await list()).toHaveLength(1);
   await h.db.media_assets.update({ where: { id: media }, data: { deleted_at: new Date() } });
   expect(await list()).toEqual([]);
+});
+
+it('lässt Alarmtöne nur den Creator und die Moderation hören', async () => {
+  const { client } = await seller();
+  const { client: other } = await seller();
+  const id = await upload(client, 'gong.mp3', 'audio', 'audio/mpeg', 'alert_sound');
+  expect((await list()).map((item) => item.media_id)).toEqual([id]);
+  const status = async (who: Client) => (await who.request('POST', `/v1/media/${id}/link`)).statusCode;
+  expect([await status(client), await status(moderator), await status(other)]).toEqual([200, 200, 404]);
 });
