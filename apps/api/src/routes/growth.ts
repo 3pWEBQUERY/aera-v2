@@ -7,10 +7,12 @@ import {
   trafficSource,
   UTM_KEYS,
 } from '@aera/core/source';
+import { deviceOf } from '@aera/core/link-page';
 import { toLocal } from '@aera/core/time';
 import type { DbLike, tracking_links } from '@aera/db';
 import { z } from 'zod';
-import { editing, findPublicCreator, isOwner } from '../lib/creators';
+import { editing, findPublicCreator } from '../lib/creators';
+import { addDaily, countable, STATS_ZONE } from '../lib/daily';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { readable } from '../lib/posts';
 import { invalidField, notFound, Problem } from '../lib/problem';
@@ -39,6 +41,8 @@ const visit = z.strictObject({
   utm: z.object({ utm_source: text }).optional(),
   tracking_code: z.string().max(40).optional(),
   post_id: z.uuid().optional(),
+  /** Aufruf der Link-Seite; sie zählt zusätzlich für sich. */
+  page: z.literal('links').optional(),
 });
 
 /** Mehr verschiedene Kanäle an einem Tag sind erfunden; der Rest zählt gesammelt. */
@@ -46,15 +50,6 @@ const SOURCES_PER_DAY = 100;
 const OTHER = 'other';
 /** Vom Klick auf einer Seite des Creators, nicht von aussen. */
 const INTERNAL = 'page';
-const ROBOTS = /bot\b|crawl|spider|slurp|preview|facebookexternalhit/i;
-
-/** Tageswert um eins erhöhen. */
-const add = (db: DbLike, creatorId: string, day: string, metric: string, dimension = '') =>
-  db.$executeRaw`
-    insert into analytics_daily (creator_id, day, metric, dimension, value)
-    values (${creatorId}::uuid, ${day}::date, ${metric}, ${dimension}, 1)
-    on conflict (coalesce(creator_id, '00000000-0000-0000-0000-000000000000'), day, metric, dimension, coalesce(currency, ''))
-    do update set value = analytics_daily.value + 1`;
 
 /** Klicks, Käufe und Umsatz je Kurzlink. Umsatz ist, was Fans ohne Steuer bezahlt und nicht zurückbekommen haben. */
 async function results(db: DbLike, creatorId: string, ids: string[]) {
@@ -166,24 +161,21 @@ export async function growthRoutes(app: App) {
       const { handle, referrer, tracking_code, post_id } = request.body;
       const creator = await findPublicCreator(db, handle);
       const { auth } = request;
-      // Eigene Besuche und Suchmaschinen verfälschen die Zahlen.
-      if (
-        creator.status !== 'published' ||
-        isOwner(auth, creator.id) ||
-        ROBOTS.test(request.headers['user-agent'] ?? '')
-      )
+      const agent = request.headers['user-agent'];
+      if (creator.status !== 'published' || !countable(creator.id, auth, agent))
         return reply.code(204).send();
 
       const from = referrer && URL.canParse(referrer) ? new URL(referrer).origin : undefined;
       // Die Seite meldet den Aufruf selbst; kommt der Klick von derselben Adresse, war die Person schon da.
-      const internal = from !== undefined && [env.WEB_ORIGIN, request.headers.origin].includes(from);
+      const internal =
+        from !== undefined && [env.WEB_ORIGIN, env.LINK_ORIGIN, request.headers.origin].includes(from);
       const link =
         !internal && tracking_code
           ? await db.tracking_links.findFirst({
               where: { code: tracking_code, creator_id: creator.id, archived_at: null },
             })
           : null;
-      const { day } = toLocal(new Date(), 'Europe/Zurich');
+      const { day } = toLocal(new Date(), STATS_ZONE);
       let source = internal
         ? INTERNAL
         : trafficSource({ utm_source: request.body.utm?.utm_source ?? link?.utm_source, referrer });
@@ -194,10 +186,14 @@ export async function growthRoutes(app: App) {
           db.analytics_daily.count({ where: today }),
         ]);
         if (!known && count >= SOURCES_PER_DAY) source = OTHER;
-        await add(db, creator.id, day, 'visits', source);
+        await addDaily(db, creator.id, day, 'visits', source);
       }
-      await add(db, creator.id, day, 'page_views');
-      if (link) await add(db, creator.id, day, 'link_clicks', link.id);
+      await addDaily(db, creator.id, day, 'page_views');
+      if (request.body.page === 'links') {
+        await addDaily(db, creator.id, day, 'links_views', source);
+        await addDaily(db, creator.id, day, 'links_devices', deviceOf(agent));
+      }
+      if (link) await addDaily(db, creator.id, day, 'link_clicks', link.id);
 
       const post =
         post_id &&

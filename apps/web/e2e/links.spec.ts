@@ -1,0 +1,151 @@
+import { expect, expectAccessible, openArea, openVisitor, PHOTO, publishPage, shot, test } from './helpers';
+
+test('baut eine Link-Seite aus Bausteinen und zählt ihre Klicks', async ({ page, browser, baseURL }) => {
+  test.setTimeout(180_000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  const short = `http://kurz.test:${new URL(baseURL!).port}/${handle}`;
+  const saved = (change: () => Promise<unknown>) =>
+    Promise.all([
+      page.waitForResponse(
+        (r) => r.url().endsWith('/pages/links') && r.request().method() === 'PATCH' && r.ok(),
+      ),
+      change(),
+    ]);
+  const dialog = page.getByRole('dialog');
+  const add = async (kind: RegExp) => {
+    await page.getByRole('button', { name: 'Baustein hinzufügen' }).click();
+    await dialog.getByRole('button', { name: kind }).click();
+    await expect(dialog).toBeHidden();
+  };
+  const paste = async (address: string) => {
+    await page.getByRole('button', { name: 'Baustein hinzufügen' }).click();
+    await dialog.getByLabel('Adresse einfügen').fill(address);
+    await page.keyboard.press('Enter');
+  };
+  const block = (name: string) =>
+    page.locator('.block').filter({ has: page.getByText(name, { exact: true }) });
+
+  await page.goto('/studio/links');
+  await expect(page.getByRole('heading', { level: 1, name: 'Link-Seite' })).toBeVisible();
+
+  // Eine eingefügte Adresse wird zum passenden Baustein.
+  await paste('kein Link');
+  await expect(dialog.getByText('Diese Adresse stimmt noch nicht')).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, '95-links-neu');
+  await dialog.getByLabel('Adresse einfügen').fill('instagram.com/miravale');
+  await saved(() => page.keyboard.press('Enter'));
+  await expect(page.getByLabel('Dienst')).toHaveValue('instagram');
+  await page.getByRole('button', { name: 'Profil hinzufügen' }).click();
+  await page.getByLabel('Dienst').nth(1).selectOption({ label: 'TikTok' });
+  await page.getByLabel('Name oder Adresse').nth(1).fill('@miravale');
+  await saved(() => page.keyboard.press('Tab'));
+  await expect(page.getByLabel('Name oder Adresse').nth(1)).toHaveValue('https://www.tiktok.com/@miravale');
+  await saved(() => paste('https://youtu.be/dQw4w9WgXcQ'));
+  await expect(block('YouTube')).toBeVisible();
+
+  await paste('shop.example/platte');
+  await page.getByLabel('Titel', { exact: true }).fill('Neue Platte');
+  await page.getByTestId('link-image').setInputFiles(PHOTO);
+  await expect(page.getByRole('img', { name: 'Bild', exact: true })).toBeVisible();
+  await saved(() => page.getByRole('radio', { name: 'Grosses Bild' }).check({ force: true }));
+  await expectAccessible(page);
+  await shot(page, '95-links-baustein', true);
+
+  await paste('geheim.example/demo');
+  await page.getByLabel('Titel', { exact: true }).fill('Demo für Eingeweihte');
+  await page.getByRole('radio', { name: 'Code', exact: true }).check({ force: true });
+  await expect(block('Demo für Eingeweihte').getByText('Unvollständig')).toBeVisible();
+  await saved(() => page.getByLabel('Code', { exact: true }).last().fill('Mondlicht'));
+  await expect(block('Demo für Eingeweihte').getByText('Gesperrt')).toBeVisible();
+
+  await add(/^Termine/);
+  await page.getByLabel('Was', { exact: true }).fill('Konzert im Moods');
+  await page.getByLabel('Datum', { exact: true }).first().fill('2099-05-02');
+  await saved(() => page.getByLabel('Wo (freiwillig)').fill('Zürich'));
+  await add(/^Rabattcode/);
+  await page.getByLabel('Titel', { exact: true }).fill('10 % auf alles');
+  await saved(() => page.getByLabel('Code', { exact: true }).fill('MIRA10'));
+  await add(/^Überschrift/);
+  await saved(() => page.getByLabel('Titel', { exact: true }).fill('Später'));
+  await page.getByText('Zeitplan').click();
+  await saved(() => page.getByLabel('Ab Datum').fill('2099-01-01'));
+  await expect(block('Später').getByText('Geplant')).toBeVisible();
+
+  // Ordnen und Entfernen mit Rückgängig.
+  const names = () => page.locator('.block-name strong').allTextContents();
+  const up = page.getByRole('button', { name: 'Später nach oben' });
+  await saved(() => up.click());
+  expect((await names()).slice(-2)).toEqual(['Später', '10 % auf alles']);
+  await saved(() => page.getByRole('button', { name: 'Entfernen', exact: true }).click());
+  await expect(block('Später')).toHaveCount(0);
+  await saved(() => page.getByRole('button', { name: 'Rückgängig' }).click());
+  await expect(block('Später')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Aussehen', exact: true }).click();
+  await saved(() => page.getByRole('button', { name: 'Nacht', exact: true }).click());
+  await expectAccessible(page);
+  await shot(page, '96-links-aussehen', true);
+  await page.getByRole('button', { name: 'Teilen', exact: true }).click();
+  await expect(page.getByText(`kurz.test:${new URL(baseURL!).port}/${handle}`)).toBeVisible();
+  await expect(page.getByRole('img', { name: /^QR-Code zu/ })).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, '96-links-teilen', true);
+
+  // Besuch auf der kurzen Domain.
+  const visitor = await openVisitor(browser, baseURL);
+  await visitor.setViewportSize(page.viewportSize()!);
+  const counted = (path: RegExp) =>
+    visitor.waitForResponse((r) => path.test(r.url()) && r.request().method() === 'POST' && r.ok());
+  await Promise.all([counted(/\/v1\/visits$/), visitor.goto(`${short}?utm_source=instagram`)]);
+  await expect(visitor.getByRole('heading', { level: 1, name: 'Mira Vale' })).toBeVisible();
+  await expect(visitor.getByRole('link', { name: 'TikTok' })).toHaveAttribute(
+    'href',
+    'https://www.tiktok.com/@miravale',
+  );
+  await expect(visitor.getByText('Später')).toHaveCount(0);
+  expect(await visitor.content()).not.toContain('geheim.example');
+  await expectAccessible(visitor);
+  await shot(visitor, '97-links', true);
+
+  // Nichts lädt von YouTube, bevor jemand darauf tippt.
+  await visitor.route(/youtube-nocookie\.com/, (route) => route.fulfill({ body: 'Player' }));
+  await expect(visitor.locator('iframe')).toHaveCount(0);
+  await Promise.all([
+    counted(/\/link-blocks\/[^/]+\/clicks$/),
+    visitor.getByRole('button', { name: /Auf YouTube abspielen/ }).click(),
+  ]);
+  await expect(visitor.frameLocator('iframe').getByText('Player')).toBeVisible();
+
+  await visitor.route(/geheim\.example/, (route) => route.fulfill({ body: 'Willkommen' }));
+  await visitor.getByRole('button', { name: /Demo für Eingeweihte/ }).click();
+  await visitor.getByLabel('Code', { exact: true }).fill('falsch');
+  await visitor.keyboard.press('Enter');
+  await expect(visitor.getByText('Dieser Code stimmt nicht.')).toBeVisible();
+  await expectAccessible(visitor);
+  await visitor.getByLabel('Code', { exact: true }).fill('mondlicht');
+  await visitor.keyboard.press('Enter');
+  await expect(visitor.getByText('Willkommen')).toBeVisible();
+  await visitor.context().close();
+
+  await page.goto('/studio/links?teil=auswertung');
+  await expect(page.getByText('Klicks je Baustein')).toBeVisible();
+  await expect(page.locator('.shares').getByText('Demo für Eingeweihte')).toBeVisible();
+  await expect(page.locator('.shares').getByText('Instagram')).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, '98-links-auswertung', true);
+
+  // Umleiten und wieder ausschalten.
+  await page.getByRole('button', { name: 'Teilen', exact: true }).click();
+  await page.getByRole('switch', { name: /Umleitung/ }).check();
+  await page.getByLabel('Alle Besucher führen zu').fill('shop.example/heute');
+  await saved(() => page.keyboard.press('Tab'));
+  const moved = await page.request.get(`${baseURL}/links`, {
+    headers: { host: `${handle}.localhost:${new URL(baseURL!).port}` },
+    maxRedirects: 0,
+  });
+  expect(moved.headers().location).toBe('https://shop.example/heute');
+  await saved(() => page.getByRole('button', { name: 'Ausschalten' }).click());
+  await expect(page.getByText('Die Umleitung ist an')).toHaveCount(0);
+});

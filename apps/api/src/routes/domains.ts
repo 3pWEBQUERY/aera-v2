@@ -53,7 +53,8 @@ export async function domainRoutes(app: App) {
     },
     async (request, reply) => {
       const { hostname } = request.body;
-      if (hostname === main || hostname.endsWith(`.${main}`))
+      const short = env.LINK_ORIGIN && new URL(env.LINK_ORIGIN).hostname;
+      if (hostname === main || hostname.endsWith(`.${main}`) || hostname === short)
         throw new Problem(409, 'domain_reserved', 'Diese Domain gehört zur Plattform');
       const domain = await editing(request, async (tx, { id: creator_id }) => {
         const known = await tx.custom_domains.findUnique({ where: { hostname } });

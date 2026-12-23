@@ -29,7 +29,7 @@ export function useNumbers() {
   };
 }
 /** Name einer Herkunft: «Direkt», «Instagram» oder die Adresse einer Website. */
-function useSource() {
+export function useSource() {
   const t = useMessages().stats.source;
   return (key: string) =>
     key in t
@@ -192,7 +192,7 @@ export function Figures({ title, numbers }: { title: string; numbers: [string, s
 }
 
 /** Rangliste mit Balken. Die Zahl steht daneben, der Balken trägt nur den Vergleich. */
-function Shares({
+export function Shares({
   title,
   none,
   rows,

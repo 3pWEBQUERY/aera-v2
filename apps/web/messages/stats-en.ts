@@ -43,7 +43,7 @@ export const statsEn: typeof statsDe = {
       technical: 'Technical problems',
       other: 'Something else',
     },
-    source: { direct: 'Direct', page: 'Via your page', other: 'Others' },
+    source: { direct: 'Direct', qr: 'QR code', page: 'Via your page', other: 'Others' },
     post: 'View statistics',
     back: 'All statistics',
     preview: 'Saw only the preview',
