@@ -12441,6 +12441,11 @@ components:
           anyOf:
           - $ref: '#/components/schemas/Money'
           - type: 'null'
+        discount_months:
+          type:
+          - integer
+          - 'null'
+          description: So viele Monate gilt der Rabatt.
         legal_name:
           type:
           - string
@@ -12478,6 +12483,7 @@ components:
       - payment_methods
       - prices
       - discount
+      - discount_months
       - legal_name
       - legal_address
       - buyer
@@ -13434,7 +13440,7 @@ components:
           - integer
           - 'null'
           minimum: 1
-          maximum: 100
+          maximum: 50
         discount_months:
           type:
           - integer

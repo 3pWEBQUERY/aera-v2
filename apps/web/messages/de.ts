@@ -154,6 +154,7 @@ export const de = {
       months === 1
         ? `${percent} % weniger im ersten Monat`
         : `${percent} % weniger in den ersten ${months} Monaten`,
+    join: 'Mitglied werden',
     action: (name: string) => `Zur Seite von ${name}`,
     patreon:
       'Deine Mitgliedschaft bei Patreon läuft weiter, bis du sie dort selbst kündigst. Kündige sie am besten erst, wenn du hier dabei bist.',

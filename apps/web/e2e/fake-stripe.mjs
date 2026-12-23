@@ -55,7 +55,7 @@ function pay(amount, currency, type) {
   });
   return save('pi', { object: 'payment_intent', status: 'succeeded', latest_charge: charge });
 }
-function subscribe({ price, method, meta }) {
+function subscribe({ price, method, meta, coupon }) {
   const { unit_amount, currency } = find(price);
   const subscription = save('sub', {
     object: 'subscription',
@@ -72,7 +72,11 @@ function subscribe({ price, method, meta }) {
   const invoice = save('in', {
     object: 'invoice',
     parent: { subscription_details: { subscription: subscription.id } },
-    intent: pay(unit_amount, currency, method.type),
+    intent: pay(
+      coupon ? unit_amount - Math.round((unit_amount * find(coupon).percent_off) / 100) : unit_amount,
+      currency,
+      method.type,
+    ),
   });
   return { subscription, invoice };
 }
@@ -94,6 +98,14 @@ const routes = [
         currency: body.currency,
         metadata: metadata(body),
       });
+    },
+  ],
+  [
+    'POST',
+    /^\/v1\/coupons$/,
+    (body) => {
+      need(body, 'percent_off', 'duration_in_months', 'max_redemptions');
+      return save('coupon', { object: 'coupon', percent_off: Number(body.percent_off) });
     },
   ],
   ['POST', /^\/v1\/payment_method_domains$/, (body) => (need(body, 'domain_name'), save('pmd', {}))],
@@ -137,6 +149,7 @@ const routes = [
         price: body['items[0][price]'],
         method: find(body.default_payment_method),
         meta: metadata(body),
+        coupon: body['discounts[0][coupon]'],
       });
       setTimeout(() => announce(made), 300);
       return made.subscription;
@@ -214,6 +227,7 @@ const routes = [
         price: body['line_items[0][price]'],
         method: save('pm', { object: 'payment_method', type, ...(type === 'card' && { card }) }),
         meta: metadata(body, 'subscription_data[metadata]'),
+        coupon: body['discounts[0][coupon]'],
       });
       session.subscription = made.subscription.id;
       await announce(made);

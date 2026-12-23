@@ -3,7 +3,7 @@ import { useEffect, useId, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { formatPrice, parsePrice, priceText } from '@/lib/money';
 import type { Checkout, CheckoutQuote, SavedMethod } from '@/lib/types';
-import { purchaseSource } from '@/lib/visit';
+import { inviteToken, purchaseSource } from '@/lib/visit';
 import { errorText } from '@/messages';
 import { useMessages } from '../i18n';
 import { useAction } from '../use-action';
@@ -63,6 +63,7 @@ export function Details({
       item: { ...body.item, ...(tip && { amount_minor: TIPS[1] }) },
       age_confirmed: false,
       withdrawal_waiver: false,
+      ...inviteToken(),
     })
       .then((next) => {
         if (!current) return;
@@ -140,6 +141,7 @@ export function Details({
             age_confirmed: buyer?.age_confirmed || age,
             withdrawal_waiver: waiver,
             ...purchaseSource(),
+            ...inviteToken(),
           },
           { 'idempotency-key': key },
         );
@@ -299,6 +301,11 @@ export function Details({
           </span>
         </label>
       )}
+      {quote.discount && quote.discount_months && (
+        <p className="ok-line">
+          {t.discount(formatPrice(quote.discount.amount_minor, currency), quote.discount_months)}
+        </p>
+      )}
       <div className="sum">
         <span>{t.total}</span>
         <strong>
@@ -308,6 +315,7 @@ export function Details({
       </div>
       <p className="sub fine">
         {interval && `${t.renews[interval]} `}
+        {quote.discount && price && `${t.after(formatPrice(price.amount_minor, currency))} `}
         {quote.legal_name && `${t.seller(quote.legal_name, quote.legal_address)} `}
         <a href={`${shop.origin}/nutzungsbedingungen`} target="_blank" rel="noopener">
           {t.terms}

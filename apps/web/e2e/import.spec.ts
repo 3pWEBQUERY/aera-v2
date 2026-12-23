@@ -1,5 +1,5 @@
 import { Client } from 'pg';
-import { env } from '../playwright.config';
+import { env, STRIPE } from '../playwright.config';
 import { expect, expectAccessible, mailsTo, newEmail, openArea, publishPage, shot, test } from './helpers';
 
 /** Was sonst Stripe meldet, sobald die Auszahlung steht. */
@@ -75,12 +75,33 @@ test('zieht mit der Mitgliederliste von Patreon um und lädt ein', async ({ page
   await expect(fan.getByText('CHF 8 pro Monat')).toBeVisible();
   await expectAccessible(fan);
   await shot(fan, '99c-einladung', true);
-  await fan.getByRole('link', { name: 'Zur Seite von Mira Vale' }).click();
-  await expect(fan.getByRole('heading', { level: 1, name: 'Mira Vale' })).toBeVisible();
+  // «Mitglied werden» öffnet die Kasse der Creator-Seite mit dem Rabatt.
+  await fan.getByRole('link', { name: 'Mitglied werden' }).click();
+  const dialog = fan.getByRole('dialog');
+  await expect(dialog.getByText('Wechselrabatt: CHF 1.60 im Monat, 3 Monate lang')).toBeVisible();
+  await expect(dialog.getByText('Danach CHF 8 im Monat.')).toBeVisible();
+  await expect(dialog.getByText('CHF 6.40')).toBeVisible();
+  await expectAccessible(fan);
+  await shot(fan, '99c-einladung-kasse');
+  await dialog.getByLabel('E-Mail').fill(anna);
+  await dialog.getByLabel('Ich bin mindestens 16 Jahre alt.').check();
+  await dialog.getByLabel(/Ich möchte sofort Zugang/).check();
+  const started = fan.waitForResponse((r) => r.url().endsWith('/v1/checkout') && r.status() === 201);
+  await dialog.getByRole('button', { name: 'Weiter zur Zahlung' }).click();
+  const { client_secret, total } = await (await started).json();
+  expect(total).toEqual({ amount_minor: 640, currency: 'CHF' });
+  const paid = await fetch(`${STRIPE}/test/pay`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ secret: client_secret }),
+  });
+  expect(paid.ok).toBe(true);
   await fan.context().close();
 
-  await page.reload();
-  await expect(page.getByText('2 eingeladen, 0 hier dabei')).toBeVisible();
-  await expect(page.getByText('Angesehen')).toBeVisible();
+  await expect(async () => {
+    await page.reload();
+    await expect(page.getByText('2 eingeladen, 1 hier dabei')).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await expect(page.getByText('Dabei', { exact: true })).toBeVisible();
   await shot(page, '99c-umzug-fertig', true);
 });

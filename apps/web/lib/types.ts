@@ -400,6 +400,8 @@ export interface SavedMethod {
 export interface CheckoutQuote {
   item_label: string;
   total: Money;
+  discount: Money | null;
+  discount_months: number | null;
   prices: Price[];
   legal_name: string | null;
   legal_address: string | null;

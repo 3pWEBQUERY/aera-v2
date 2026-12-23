@@ -1,9 +1,11 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
+import { BUY_PARAM, writeItem } from '@/lib/buy-link';
 import { imagePath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
 import type { ImportInvitation } from '@/lib/types';
+import { INVITE_PARAM } from '@/lib/visit';
 import { initials } from './creator-page';
 import { useMessages } from './i18n';
 import { useAction } from './use-action';
@@ -51,6 +53,7 @@ export function ImportInvite({ host, protocol }: { host: string; protocol: strin
     );
   const { creator, tier, percent_off, duration_months } = invite;
   const price = tier?.prices.find((p) => p.billing_interval === 'month');
+  const page = `${protocol}//${creator.handle}.${host}/?${INVITE_PARAM}=${encodeURIComponent(token)}`;
   return (
     <section className="panel">
       <div className="inner follow">
@@ -84,10 +87,15 @@ export function ImportInvite({ host, protocol }: { host: string; protocol: strin
         <div className="actions start">
           <a
             className="btn primary"
-            href={`${protocol}//${creator.handle}.${host}/?einladung=${encodeURIComponent(token)}`}
+            href={`${page}${price?.id ? `&${BUY_PARAM}=${writeItem({ kind: 'tier', id: tier!.id, price_id: price.id, currency: price.currency })}` : ''}`}
           >
-            {t.action(creator.name)}
+            {price?.id ? t.join : t.action(creator.name)}
           </a>
+          {price?.id && (
+            <a className="btn" href={page}>
+              {t.action(creator.name)}
+            </a>
+          )}
         </div>
         <p className="sub">{t.patreon}</p>
       </div>

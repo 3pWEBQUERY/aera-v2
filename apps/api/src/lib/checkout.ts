@@ -21,7 +21,7 @@ const item = z.discriminatedUnion('kind', [
   }),
 ]);
 
-/** Schema `CheckoutInput`. Bezahlte Nachrichten, Rabatte und Einladungen kommen mit ihren eigenen Teilen. */
+/** Schema `CheckoutInput`. Bezahlte Nachrichten und Rabatte beim Kündigen kommen mit ihren eigenen Teilen. */
 export const checkoutInput = z.strictObject({
   creator_id: z.uuid(),
   item,
@@ -30,6 +30,8 @@ export const checkoutInput = z.strictObject({
   age_confirmed: z.boolean(),
   withdrawal_waiver: z.boolean(),
   payment_method_id: z.uuid().optional(),
+  /** Persönliche Einladung aus dem Patreon-Import; bringt den Wechselrabatt. */
+  invite_token: z.string().max(200).optional(),
   tracking_code: z.string().max(60).optional(),
   utm: z
     .partialRecord(

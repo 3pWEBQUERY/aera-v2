@@ -16,6 +16,7 @@ import {
   type CheckoutInput,
   type Purchase,
 } from '../lib/checkout';
+import { discountOn, findDiscount, reserveDiscount, stripeCoupon } from '../lib/discount';
 import { currentPrices, priceView } from '../lib/prices';
 import { invalidField, mfaRequired, notFound, Problem } from '../lib/problem';
 import { checkoutToken } from '../lib/secrets';
@@ -61,6 +62,7 @@ export async function checkoutRoutes(app: App) {
       const purchase = await findPurchase(db, request.body, requestLocale(request), true);
       if (buyer) await requireNew(db, purchase, buyer.id);
       const { currency, methods } = purchase;
+      const discount = await findDiscount(db, request.body, purchase);
       const { kind } = request.body.item;
       const prices =
         'id' in request.body.item
@@ -72,12 +74,13 @@ export async function checkoutRoutes(app: App) {
       const saved = buyer ? await savedMethods(buyer.id, purchase) : [];
       return {
         item_label: purchase.label,
-        total: { amount_minor: purchase.amount, currency },
+        total: { amount_minor: purchase.amount - (discount?.amount ?? 0), currency },
         // Stripe Tax folgt, sobald die Anmeldung zur Steuer steht.
         tax: { amount_minor: 0, currency },
         payment_methods: methods.flatMap((m) => (m === 'card' ? ['card', 'apple_pay', 'google_pay'] : [m])),
         prices: prices.map(priceView),
-        discount: null,
+        discount: discount && { amount_minor: discount.amount, currency },
+        discount_months: discount && discount.offer.duration_months,
         legal_name: env.LEGAL_NAME ?? null,
         legal_address: env.LEGAL_ADDRESS ?? null,
         buyer: buyer && { email: buyer.email, age_confirmed: buyer.age_confirmed_at !== null },
@@ -153,7 +156,7 @@ export async function checkoutRoutes(app: App) {
       db.orders.findUnique({ where, include: { order_items: { include: { posts: true } } } }),
       db.subscriptions.findUnique({
         where,
-        include: { prices_subscriptions_creator_id_price_idToprices: true },
+        include: { prices_subscriptions_creator_id_price_idToprices: true, offers: true },
       }),
     ]);
     return { order, subscription };
@@ -199,16 +202,20 @@ export async function checkoutRoutes(app: App) {
           throw inProgress();
         }
         const price = subscription?.prices_subscriptions_creator_id_price_idToprices;
+        const full = Number(order?.total_minor ?? price!.amount_minor);
+        const [offer] = subscription?.offers ?? [];
         return answer(
           { kind: order ? 'order' : 'tier', id: known.id },
-          { amount_minor: Number(order?.total_minor ?? price!.amount_minor), currency: known.currency },
+          { amount_minor: full - (offer ? discountOn(offer, full) : 0), currency: known.currency },
           secret,
         );
       }
 
       stripe();
       const purchase = await findPurchase(db, input, requestLocale(request));
-      const { what, creator, currency, amount } = purchase;
+      const { what, creator, currency } = purchase;
+      const discount = await findDiscount(db, input, purchase);
+      const amount = purchase.amount - (discount?.amount ?? 0);
       const tip = what.kind === 'order' && what.line.kind === 'tip';
       if (!tip && !input.withdrawal_waiver) {
         throw invalidField('withdrawal_waiver', 'required', 'Die Zustimmung zum sofortigen Beginn fehlt');
@@ -260,7 +267,7 @@ export async function checkoutRoutes(app: App) {
           });
         }
         await requireSeat(tx, what.tierId);
-        return tx.subscriptions.create({
+        const made = await tx.subscriptions.create({
           data: {
             creator_id: creator.id,
             user_id: user.id,
@@ -274,6 +281,8 @@ export async function checkoutRoutes(app: App) {
             utm: input.utm,
           },
         });
+        if (discount && !(await reserveDiscount(tx, discount, made.id))) throw inProgress();
+        return made;
       });
 
       let secret: string | null = null;
@@ -281,12 +290,14 @@ export async function checkoutRoutes(app: App) {
         const customer = await customerFor(user, purchase);
         const price =
           what.kind === 'tier' ? await stripePrice(db, stripe(), what.price, purchase.label) : null;
+        const coupon = discount ? await stripeCoupon(db, stripe(), discount.offer) : undefined;
         if (method) {
           const id = await stripe().subscribe({
             subscriptionId: row.id,
             customer,
             stripePrice: price!,
             paymentMethod: method.stripe_payment_method_id,
+            coupon,
           });
           await db.subscriptions.update({ where: { id: row.id }, data: { stripe_subscription_id: id } });
         } else {
@@ -299,7 +310,13 @@ export async function checkoutRoutes(app: App) {
           };
           const session = await stripe().startCheckout(
             price
-              ? { ...base, kind: 'recurring', reference: { subscription_id: row.id }, stripePrice: price }
+              ? {
+                  ...base,
+                  kind: 'recurring',
+                  reference: { subscription_id: row.id },
+                  stripePrice: price,
+                  coupon,
+                }
               : {
                   ...base,
                   kind: 'once',
