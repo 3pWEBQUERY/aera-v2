@@ -20,19 +20,25 @@ const pref = z.strictObject({
 export async function notificationRoutes(app: App) {
   const { db, env } = app.ctx;
 
-  /** Creator, von denen etwas kommen kann: die der Bibliothek und alle, bei denen man kommentiert hat. */
+  /**
+   * Creator, von denen etwas kommen kann: die der Bibliothek und alle, denen man geschrieben oder bei denen man
+   * kommentiert hat.
+   */
   async function load(userId: string) {
     const [creators, saved] = await Promise.all([
       db.$queryRaw<{ id: string }[]>`
         select c.id from creators c where c.status <> 'deleted' and (c.id in (${libraryCreators(userId)})
           or exists (select 1 from comments m
-            where m.creator_id = c.id and m.user_id = ${userId}::uuid and m.deleted_at is null))`.then(
+            where m.creator_id = c.id and m.user_id = ${userId}::uuid and m.deleted_at is null)
+          or exists (select 1 from conversations t
+            where t.creator_id = c.id and t.user_id = ${userId}::uuid and t.last_message_at is not null))`.then(
         (rows) =>
           db.creators.findMany({
             where: { id: { in: rows.map((r) => r.id) } },
             include: {
               media_assets_creators_id_avatar_media_idTomedia_assets: true,
               follows: { where: { user_id: userId, unfollowed_at: null } },
+              conversations: { where: { user_id: userId, last_message_at: { not: null } } },
             },
             orderBy: [{ name: 'asc' }, { id: 'asc' }],
           }),
@@ -51,6 +57,8 @@ export async function notificationRoutes(app: App) {
           const follow = c.follows[0];
           if (kind === 'new_post')
             return follow ? [{ creator_id: c.id, kind, email_enabled: follow.email_opt_in_at !== null }] : [];
+          // Ein Gespräch beginnt immer der Fan. Vorher gibt es dazu nichts einzustellen.
+          if (kind === 'message' && !c.conversations.length) return [];
           const row =
             saved.find((p) => p.kind === kind && p.creator_id === c.id) ??
             saved.find((p) => p.kind === kind && p.creator_id === null);
