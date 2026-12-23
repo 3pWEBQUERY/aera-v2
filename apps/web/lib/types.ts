@@ -4,6 +4,7 @@ import type { MemberFilter, MemberStatus } from '@aera/core/members';
 import type { TextBlock } from '@aera/core/rich-text';
 import type { Feature } from '@aera/core/onboarding';
 import type { PageEvent, PageLayout, Question, SectionKind } from '@aera/core/page';
+import type { Messages } from '@/messages';
 
 /** Auszug aus docs/spec/openapi.yaml. */
 export type ColorMode = 'light' | 'dark' | 'auto';
@@ -474,6 +475,28 @@ export interface ContentScan {
   creator_name: string | null;
   created_at: string;
 }
+export interface RiskPayment {
+  payment: StudioPayment;
+  creator_id: string;
+  creator_name: string;
+  receipt_number: string | null;
+  stripe_url: string | null;
+  risk_level: 'normal' | 'elevated' | 'highest' | null;
+  dispute: {
+    id: string;
+    status: 'needs_response' | 'under_review' | 'won' | 'lost';
+    amount: Money;
+    reason: string | null;
+    evidence_due_at: string | null;
+  } | null;
+  refunds: {
+    id: string;
+    amount: Money;
+    reason: string;
+    status: 'pending' | 'succeeded' | 'failed';
+    created_at: string;
+  }[];
+}
 export interface PlatformMetrics {
   from: string;
   to: string;
@@ -522,6 +545,9 @@ export interface AuditEntry {
     item_kind?: FeeRule['item_kind'];
     fee_bps?: number;
     previous_bps?: number | null;
+    amount_minor?: number;
+    currency?: string;
+    refund_reason?: keyof Messages['payments']['refundReasons'];
   };
   created_at: string;
 }

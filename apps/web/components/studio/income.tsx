@@ -2,14 +2,14 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { startTransition, useOptimistic, useState } from 'react';
-import { api, ApiError } from '@/lib/api';
+import { api } from '@/lib/api';
 import { incomePath, PAYMENT_KINDS, PERIODS, type IncomeFilter } from '@/lib/income';
-import { formatPrice, parsePrice, priceText } from '@/lib/money';
+import { formatPrice } from '@/lib/money';
 import type { Balance, BankPayout, PayoutAccount, StudioPayment } from '@/lib/types';
 import { useArea } from '../area/area';
 import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
-import { useAction } from '../use-action';
+import { RefundDialog } from '../refund-dialog';
 import { ExportLink, PaymentRow, useDay, useSum } from './member-parts';
 import { Shell } from './shell';
 
@@ -217,6 +217,7 @@ function BankPayouts({ payouts }: { payouts: BankPayout[] }) {
 /** Eine Zahlung vom Betrag bis zu dem, was beim Creator ankommt. */
 function PaymentDialog({ payment, onClose }: { payment: StudioPayment; onClose: () => void }) {
   const { area, members, payments: t } = useMessages();
+  const { say, refresh } = useArea();
   const day = useDay();
   const [refunding, setRefunding] = useState(false);
   const {
@@ -228,7 +229,19 @@ function PaymentDialog({ payment, onClose }: { payment: StudioPayment; onClose: 
   const rest = payment.gross_minor - payment.refunded_minor - payment.refund_pending_minor;
   if (refunding)
     return (
-      <RefundDialog payment={payment} rest={rest} onBack={() => setRefunding(false)} onClose={onClose} />
+      <RefundDialog
+        path={`/payments/${payment.id}/refund`}
+        text={t.refundText}
+        currency={currency}
+        rest={rest}
+        onDone={() => {
+          onClose();
+          say(t.refundDone);
+          refresh();
+        }}
+        onBack={() => setRefunding(false)}
+        onClose={onClose}
+      />
     );
   const minus = (minor: number) =>
     minor ? `−\u2009${formatPrice(minor, currency)}` : formatPrice(0, currency);
@@ -282,110 +295,6 @@ function PaymentDialog({ payment, onClose }: { payment: StudioPayment; onClose: 
           </button>
         )}
       </div>
-    </Dialog>
-  );
-}
-
-const REASONS = ['requested', 'withdrawal', 'duplicate', 'fraud', 'moderation'] as const;
-
-/** Erstattet eine Zahlung ganz oder teilweise. Der Betrag steht auf der Schaltfläche, darum fragt sie nicht nochmals. */
-function RefundDialog({
-  payment: { id, currency },
-  rest,
-  onBack,
-  onClose,
-}: {
-  payment: StudioPayment;
-  rest: number;
-  onBack: () => void;
-  onClose: () => void;
-}) {
-  const { area, payments: t } = useMessages();
-  const { say, refresh } = useArea();
-  const { run, pending, error } = useAction();
-  const [amount, setAmount] = useState(priceText(rest));
-  const [reason, setReason] = useState<(typeof REASONS)[number]>('requested');
-  // Bleibt bei einer Anfrage ohne Antwort gleich, damit ein zweiter Versuch nicht doppelt erstattet.
-  const [key, setKey] = useState(() => crypto.randomUUID());
-  const minor = parsePrice(amount);
-  const valid = minor !== null && minor > 0 && minor <= rest;
-  const most = formatPrice(rest, currency);
-  const renew = () => setKey(crypto.randomUUID());
-  return (
-    <Dialog title={t.refundTitle} onClose={onClose}>
-      <p>{t.refundText}</p>
-      <form
-        className="stack"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!valid) return;
-          void run('refund', async () => {
-            try {
-              await api(
-                'POST',
-                `/payments/${id}/refund`,
-                { reason, amount_minor: minor },
-                { 'idempotency-key': key },
-              );
-            } catch (err) {
-              if (err instanceof ApiError && err.code !== 'offline') renew();
-              throw err;
-            }
-            onClose();
-            say(t.refundDone);
-            refresh();
-          });
-        }}
-      >
-        <div className="field">
-          <label htmlFor="refund-amount">{t.refundAmount}</label>
-          <span className="affix">
-            <span className="before">{currency}</span>
-            <input
-              id="refund-amount"
-              inputMode="decimal"
-              autoComplete="off"
-              value={amount}
-              onChange={({ target }) => {
-                setAmount(target.value);
-                renew();
-              }}
-              aria-invalid={!valid}
-              aria-describedby="refund-hint"
-            />
-          </span>
-          <p className={valid ? 'sub' : 'err'} id="refund-hint">
-            {valid ? t.refundAll(most) : t.refundInvalid(most)}
-          </p>
-        </div>
-        <div className="field">
-          <label htmlFor="refund-reason">{t.refundReason}</label>
-          <select
-            id="refund-reason"
-            value={reason}
-            onChange={({ target }) => {
-              setReason(target.value as typeof reason);
-              renew();
-            }}
-          >
-            {REASONS.map((key) => (
-              <option key={key} value={key}>
-                {t.refundReasons[key]}
-              </option>
-            ))}
-          </select>
-        </div>
-        {error && <p role="alert">{error}</p>}
-        <div className="actions">
-          <button type="button" className="btn" onClick={onBack}>
-            {area.cancel}
-          </button>
-          <button type="submit" className="btn danger" aria-disabled={!valid || pending !== null}>
-            {valid ? t.refundDo(formatPrice(minor, currency)) : t.refund}
-          </button>
-        </div>
-      </form>
     </Dialog>
   );
 }

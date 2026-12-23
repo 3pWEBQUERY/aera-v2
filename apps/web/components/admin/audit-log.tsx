@@ -1,4 +1,5 @@
 'use client';
+import { formatPrice } from '@/lib/money';
 import { postTime } from '@/lib/post-time';
 import type { AuditEntry, User } from '@/lib/types';
 import { useLocale, useMessages } from '../i18n';
@@ -36,6 +37,12 @@ export function AuditLog({
                       {details.title && ` «${details.title}»`}
                     </small>
                     {note && <p>{note}</p>}
+                    {details.amount_minor !== undefined && (
+                      <p>
+                        {formatPrice(details.amount_minor, details.currency)}
+                        {details.refund_reason && `, ${payments.refundReasons[details.refund_reason]}`}
+                      </p>
+                    )}
                     {details.plan && details.item_kind && (
                       <p>
                         {payments.kind[details.item_kind]}, {t.plans[details.plan]}:{' '}
