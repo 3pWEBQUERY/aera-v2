@@ -24,6 +24,7 @@ export type StudioView =
   | 'design'
   | 'links'
   | 'seo'
+  | 'tracking'
   | 'settings';
 interface Item {
   key: StudioView;
@@ -44,6 +45,7 @@ const ITEMS: Record<StudioView, Item> = {
   design: { key: 'design', href: '/studio/design', icon: 'art' },
   links: { key: 'links', href: '/studio/links', icon: 'link' },
   seo: { key: 'seo', href: '/studio/suche', icon: 'search' },
+  tracking: { key: 'tracking', href: '/studio/kurzlinks', icon: 'external' },
   settings: { key: 'settings', href: '/studio/einstellungen', icon: 'settings' },
 };
 
@@ -59,7 +61,7 @@ function menu({ features }: AreaData): { group?: 'contents' | 'siteGroup'; items
     ...(on('memberships', 'shop', 'tips') ? [{ items: [ITEMS.offers] }] : []),
     { items: [ITEMS.people, ITEMS.income, ITEMS.stats] },
     ...(on('stream_tools') ? [{ items: [ITEMS.alerts] }] : []),
-    { group: 'siteGroup', items: [ITEMS.design, ITEMS.links, ITEMS.seo] },
+    { group: 'siteGroup', items: [ITEMS.design, ITEMS.links, ITEMS.tracking, ITEMS.seo] },
     { items: [ITEMS.settings] },
   ];
 }
@@ -96,7 +98,9 @@ export function Shell({
   const every = groups.flatMap((g) => g.items);
   /** Selten gebraucht, darum auf dem Handy immer unter «Mehr». */
   const second = every.filter((item) =>
-    ['calendar', 'collections', 'alerts', 'design', 'links', 'seo', 'settings'].includes(item.key),
+    ['calendar', 'collections', 'alerts', 'design', 'links', 'seo', 'tracking', 'settings'].includes(
+      item.key,
+    ),
   );
   const all = every.filter((item) => !second.includes(item));
   const dock = all.slice(0, DOCK);

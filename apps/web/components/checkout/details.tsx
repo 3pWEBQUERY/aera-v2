@@ -3,6 +3,7 @@ import { useEffect, useId, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { formatPrice, parsePrice, priceText } from '@/lib/money';
 import type { Checkout, CheckoutQuote } from '@/lib/types';
+import { purchaseSource } from '@/lib/visit';
 import { errorText } from '@/messages';
 import { useMessages } from '../i18n';
 import { useMethodName } from './method-name';
@@ -12,14 +13,6 @@ import { codeOf, type Shop } from './dialog';
 
 const TIPS = [300, 500, 1000, 2000];
 const CURRENCIES = ['CHF', 'EUR', 'USD'];
-
-/** Herkunft aus der Adresse, für die Auswertung des Creators. */
-function utm() {
-  const found = [...new URLSearchParams(location.search)].filter(
-    ([key, value]) => /^utm_(source|medium|campaign|term|content)$/.test(key) && value.length <= 200,
-  );
-  return found.length ? { utm: Object.fromEntries(found) } : {};
-}
 
 /** Erster Schritt: Betrag, Konto und Zustimmungen. */
 export function Details({
@@ -144,7 +137,7 @@ export function Details({
             ...(method && { payment_method_id: method }),
             age_confirmed: buyer?.age_confirmed || age,
             withdrawal_waiver: waiver,
-            ...utm(),
+            ...purchaseSource(),
           },
           { 'idempotency-key': key },
         );

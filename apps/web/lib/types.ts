@@ -612,6 +612,21 @@ export interface AuditEntry {
   created_at: string;
 }
 
+/** Kurzlink mit Ergebnis (W-3). */
+export interface TrackingLink {
+  id: string;
+  code: string;
+  url: string;
+  label: string;
+  target_path: string;
+  utm_source: string | null;
+  utm_medium: string | null;
+  utm_campaign: string | null;
+  clicks: number;
+  purchases: number;
+  revenue: Money[];
+}
+
 export interface Message {
   id: string;
   conversation_id: string;

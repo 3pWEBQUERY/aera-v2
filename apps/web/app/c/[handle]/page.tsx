@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { CheckoutProvider } from '@/components/checkout/context';
 import { Site, SiteList } from '@/components/site';
 import { StructuredData } from '@/components/structured-data';
+import { Visit } from '@/components/visit';
 import type { SearchParams } from '@/lib/paths';
 import { stripeKey, webOrigin } from '@/lib/config';
 import { siteData, siteMetadata } from '@/lib/seo';
@@ -50,6 +51,7 @@ export default async function Page({ params, searchParams }: Props) {
   };
   return (
     <main id="inhalt">
+      <Visit handle={handle} />
       {!filter && <StructuredData data={siteData(page, shared.links.home)} />}
       <CheckoutProvider
         creator={{ id: page.creator.id, handle: page.creator.handle, name: page.creator.name }}

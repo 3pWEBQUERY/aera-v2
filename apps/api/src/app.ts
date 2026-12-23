@@ -20,6 +20,7 @@ import { commentRoutes } from './routes/comments';
 import { creatorRoutes } from './routes/creator';
 import { emailLinkRoutes } from './routes/email-link';
 import { emailUnsubscribeRoutes } from './routes/email-unsubscribe';
+import { growthRoutes, shortLinkRoutes } from './routes/growth';
 import { exportRoutes } from './routes/exports';
 import { guardianRoutes } from './routes/guardian';
 import { healthRoutes } from './routes/health';
@@ -81,6 +82,7 @@ export async function buildApp(ctx: Context) {
   await app.register(healthRoutes);
   await app.register(stripeWebhook);
   await app.register(stripeAccountWebhook);
+  await app.register(shortLinkRoutes);
   await app.register(async (v1) => {
     v1.addHook('onSend', async (_request, reply) => {
       if (!reply.hasHeader('cache-control')) reply.header('cache-control', 'no-store');
@@ -117,6 +119,7 @@ export async function buildApp(ctx: Context) {
       analyticsRoutes,
       exportRoutes,
       studioRoutes,
+      growthRoutes,
       publicPageRoutes,
       conversationRoutes,
       inboxRoutes,

@@ -300,3 +300,30 @@
   border-radius: var(--r);
   object-fit: cover;
 }
+
+/* Kurzlinks */
+.short-link {
+  padding: 12px calc(var(--in) - 8px) 12px var(--in);
+}
+.short-link .post-info {
+  flex: 1;
+}
+.short-result {
+  display: grid;
+  justify-items: end;
+  flex: none;
+  text-align: right;
+}
+.short-result strong {
+  font-weight: 500;
+}
+.short-result small {
+  color: var(--secondary);
+}
+.utm summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+.utm .field {
+  margin-top: 14px;
+}
