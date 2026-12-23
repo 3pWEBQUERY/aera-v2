@@ -78,6 +78,7 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - `/studio` mit Beiträgen, Kalender, Angeboten und Einstellungen. Ein Bereich steht erst in der Seitenleiste, wenn er gebaut und die Funktion eingeschaltet ist (`components/studio/shell.tsx`).
 - Geplante Beiträge veröffentlicht der Worker, er schaut jede Minute nach. Ohne laufenden Worker erscheint keiner. Datum und Uhrzeit gelten in der Zeitzone des Kontos (`packages/core/src/time.ts`).
 - Gesperrt ist, was zwischen den Paywall-Marken steht; ohne Marke der ganze Text (`lockBlocks` in `packages/core/src/page.ts`). Bilder tragen ihre Sperre selbst. Die Ansicht im Editor (`apps/web/lib/post-content.ts`) bildet nach, was `postViews` in der API nach dem Speichern liefert; Änderungen gehören an beide Stellen.
+- Formatierter Text: Der Editor ist Tiptap, gespeichert wird aber kein HTML. Jeder Baustein trägt reinen Text und daneben Auszeichnungen mit Anfang und Ende (`packages/core/src/rich-text.ts`). Seite (`components/rich-text.tsx`) und E-Mail (`emailBody` im Worker) bauen daraus ihre Ausgabe; eine neue Auszeichnung gehört an alle drei Stellen.
 - Audio und Dateien liegen im Bucket und gehen nie über die API: `POST /v1/media/:id/link` prüft den Zugang und gibt einen Link, der fünf Minuten gilt. Dateien kommen immer als Anhang. Erlaubte Arten und Grössen stehen in `packages/core/src/uploads.ts`; auf Viren geprüft werden sie noch nicht. Link und Umfrage sind immer ganz gesperrt. Titel und Cover (nur Audio) gehören zum Anhang im Beitrag (`post_media`); das Cover ist gesperrt wie sein Audio.
 - Beiträge per E-Mail (I-8): Jede Minute reiht der Worker erschienene Beiträge mit `send_as_email` ein (`apps/worker/src/post-email.ts`). Sie gehen an Follower, die zugestimmt haben und den Beitrag lesen dürfen; beim Versand prüft er beides noch einmal. Eine eigene Warteschlange mit fünf Nachrichten pro Sekunde hält Anmeldungen frei, das Kontingent des E-Mail-Dienstes teilen sich aber beide. Abmelden geht ohne Anmeldung über `/abmelden` und den Knopf im Mailprogramm. Rückläufer und Beschwerden des Dienstes werden noch nicht gelesen.
 - Sammlungen und Serien haben eine feste Reihenfolge, auch auf der Seite. Öffentlich nennt die API nur Beiträge, die jemand dort auch sieht. Die Suche findet Titel und frei lesbaren Text, nie Gesperrtes (`search_text`).
@@ -92,6 +93,10 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - `/studio/design` ändert `themes`. Klassen und Farben jeder Creator-Seite kommen aus `pageLook` (`apps/web/lib/color.ts`), Schriften und Logo aus `app/design.css`. Eine neue Schrift braucht einen Eintrag in `PAGE_FONTS` (`packages/core/src/theme.ts`), in `openapi.yaml`, in `design.css` und in den Texten.
 - Mit eigenem Hintergrund leitet `palette` alle Töne aus zwei Farben ab und hält jeden Text über Kontrast 4.5. Ohne ihn gelten die Farben aus `globals.css`; `scheme-light` und `scheme-dark` legen die Helligkeit fest.
 - Der Hinweis «Erstellt mit aera» lässt sich nur im Pro-Tarif ausblenden (`plan_required`). Einen Schalter dafür gibt es erst, wenn der Tarif zu kaufen ist.
+
+## Fans
+
+- Kommentare und Reaktionen (I-7) sieht und schreibt nur, wer Zugang zum Beitrag hat. Es gibt eine Ebene Antworten. Der Creator pinnt höchstens einen Kommentar an und verbirgt andere; Verborgenes sehen nur noch er und wer es geschrieben hat. `blocked` setzt allein die Plattform, dann ist der Kommentar für alle weg. Die Reaktionen zur Auswahl stehen in `packages/core/src/page.ts`.
 
 ## Käufe
 

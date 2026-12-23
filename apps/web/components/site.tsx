@@ -3,12 +3,14 @@ import { pageLook } from '@/lib/color';
 import { duration, fileSize } from '@/lib/files';
 import { glassPath, imagePath, mediaPath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
-import type { Collection, PostDraft, PostView, PublicPage } from '@/lib/types';
+import type { Collection, CommentPage, PostDraft, PostView, PublicPage } from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
 import { BuyButton } from './checkout/context';
 import { initials } from './creator-page';
+import { RichText } from './rich-text';
 import { Icon, type IconName } from './icons';
 import { AudioPlayer } from './audio-player';
+import { Comments, Reactions } from './comments';
 import { FileDownload, PollBox } from './post-media';
 import { Benefits, eventDate, sectionId, TipAmounts } from './page-parts';
 import { SectionTabs } from './section-tabs';
@@ -372,8 +374,17 @@ export function SitePost({
   page,
   post,
   collections = [],
+  comments,
+  signedIn = false,
   ...shared
-}: Shared & { page: PageHead; post: PostView; collections?: Collection[] }) {
+}: Shared & {
+  page: PageHead;
+  post: PostView;
+  collections?: Collection[];
+  /** Fehlt in Ansichten, die nur zeigen, und wo Kommentare aus sind. */
+  comments?: CommentPage | null;
+  signedIn?: boolean;
+}) {
   const { t, locale, links, preview } = shared;
   const offer = post.locked?.cheapest_offer;
   const blurred = behindGlass(post);
@@ -413,11 +424,7 @@ export function SitePost({
         {of('audio').map((media) => (
           <AudioPlayer key={media.id} media={media} artist={page.creator.name} />
         ))}
-        {post.blocks.map((block, i) => (
-          <p key={i} className="cp-text">
-            {block.content.text}
-          </p>
-        ))}
+        <RichText blocks={post.blocks} />
         {post.link_url && (
           <a className="attached link" href={post.link_url} rel="noopener nofollow">
             <Icon name="link" />
@@ -448,6 +455,9 @@ export function SitePost({
               <p>{post.locked.message ?? why[offer?.kind ?? 'tier']}</p>
               {post.locked.hidden_media_count > 0 && post.locked.blurred_images.length > 0 && (
                 <p className="sub">{t.site.hiddenImages(post.locked.blurred_images.length)}</p>
+              )}
+              {post.comment_count !== null && post.comment_count > 0 && (
+                <p className="sub">{t.comments.title(post.comment_count)}</p>
               )}
               {post.locked.duration_ms && (
                 <p className="sub">{t.site.hiddenAudio(duration(post.locked.duration_ms))}</p>
@@ -497,6 +507,21 @@ export function SitePost({
               </a>
             ))}
           </nav>
+        )}
+        {post.has_access && !preview && (
+          <Reactions
+            path={`/posts/${post.id}`}
+            initial={post.reactions}
+            signIn={signedIn ? null : links.signIn(post.slug)}
+          />
+        )}
+        {comments && (
+          <Comments
+            postId={post.id}
+            first={comments}
+            total={post.comment_count ?? 0}
+            signIn={links.signIn(post.slug)}
+          />
         )}
         <Foot page={page} t={t} links={links} />
       </article>

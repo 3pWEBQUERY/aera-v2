@@ -139,7 +139,14 @@ export function Status({ saving }: { saving?: SaveStatus }) {
       <span className={live ? 'tag' : 'tag warn'}>
         {live ? t.live : creator.status === 'suspended' ? t.suspended : t.draft}
       </span>
-      <span className="address">{hostOf(creator.url)}</span>
+      {/* Ein Entwurf ist unter seiner Adresse noch nicht zu sehen. Dann führt sie zur Ansicht als Fan. */}
+      <a
+        className="address"
+        href={live ? creator.url : '/seite/ansicht'}
+        target={live ? '_blank' : undefined}
+      >
+        {hostOf(creator.url)}
+      </a>
       <span className={saving === 'error' ? 'save-note err' : 'save-note'} role="status">
         {saving === 'error' ? t.unsaved : saving === 'saving' ? t.saving : saving ? t.saved : ''}
       </span>
