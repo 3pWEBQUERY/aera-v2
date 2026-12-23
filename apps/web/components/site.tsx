@@ -38,6 +38,8 @@ export interface SiteLinks {
   /** Anmelden und danach zurück zum Beitrag. */
   signIn: (slug: string) => string | null;
   older: string | null;
+  /** Meldet die Seite oder den Beitrag. Fehlt in der Ansicht als Fan. */
+  report?: (path?: string) => string;
   /** Startseite von aera, für den Hinweis im Seitenfuss. */
   platform?: string;
 }
@@ -77,10 +79,19 @@ const Back = ({ page: { creator, theme }, links }: { page: PageHead; links: Site
   </a>
 );
 
-/** Hinweis auf aera (S-7). Ob er erscheint, entscheidet die API nach dem Tarif. */
-const Foot = ({ page, t, links }: { page: PageHead; t: Messages; links: SiteLinks }) =>
-  page.show_platform_badge && (
-    <p className="cp-foot">{links.platform ? <a href={links.platform}>{t.page.badge}</a> : t.page.badge}</p>
+/** Hinweis auf aera (S-7) und Link zum Melden (A-3). Ob der Hinweis erscheint, entscheidet die API nach dem Tarif. */
+const Foot = ({ page, t, links, path }: { page: PageHead; t: Messages; links: SiteLinks; path?: string }) =>
+  (page.show_platform_badge || links.report) && (
+    <p className="cp-foot">
+      {page.show_platform_badge && (
+        <span>{links.platform ? <a href={links.platform}>{t.page.badge}</a> : t.page.badge}</span>
+      )}
+      {links.report && (
+        <a href={links.report(path)} rel="nofollow">
+          {t.report.link}
+        </a>
+      )}
+    </p>
   );
 
 function Follow({ page, t, links, preview }: Shared & { page: Pick<PublicPage, 'creator'> }) {
@@ -558,9 +569,10 @@ export function SitePost({
             first={comments}
             total={post.comment_count ?? 0}
             signIn={links.signIn(post.slug)}
+            report={links.report?.(`/beitrag/${post.slug}`)}
           />
         )}
-        <Foot page={page} t={t} links={links} />
+        <Foot page={page} t={t} links={links} path={`/beitrag/${post.slug}`} />
       </article>
     </div>
   );
@@ -637,7 +649,7 @@ export function SiteProduct({
             )
           )}
         </div>
-        <Foot page={page} t={t} links={links} />
+        <Foot page={page} t={t} links={links} path={`/produkt/${product.slug}`} />
       </article>
     </div>
   );

@@ -97,9 +97,9 @@ Ergebnis: 99 von 99 Anforderungen haben mindestens eine Operation. 96 haben eige
 | SN-3 | Das Abschalten einer Funktion blendet sie aus und löscht keine Daten | `creator_features` | `listFeatures`, `setFeature` |  |
 | A-1 | Creator-Prüfung: Stand der Identitätsprüfung bei Stripe, Sichtung der Seite vor der ersten Auszahlung | `creators`, `payout_accounts`, `transfers` | `createPayoutAccount`, `adminListCreators`, `adminReviewCreator` |  |
 | A-2 | Automatische Prüfung jedes Uploads auf verbotene Inhalte, dazu Stichproben von Hand | `content_scans`, `media_assets` | `createUpload`, `completeUpload`, `adminListScans`, `adminDecideScan` | Prüfdienst für verbotene Inhalte ist noch zu wählen |
-| A-3 | Meldungen von Nutzern in einer Warteschlange mit Fristen | `platform_roles`, `reports` | `createReport`, `adminListReports`, `adminUpdateReport` |  |
+| A-3 | Meldungen von Nutzern in einer Warteschlange mit Fristen | `platform_roles`, `reports` | `createReport`, `adminListReports`, `adminGetReport`, `adminUpdateReport` |  |
 | A-4 | Massnahmen: Inhalt sperren, Konto sperren, Auszahlung anhalten, mit Begründung an den Betroffenen | `audit_log`, `creators`, `moderation_actions`, `platform_roles`, `transfers` | `adminListModerationActions`, `adminCreateModerationAction`, `adminLiftModerationAction` |  |
-| A-5 | Meldeweg für Urheberrechtsverletzungen | `moderation_actions`, `reports` | `createReport`, `adminListReports`, `adminUpdateReport`, `adminCreateModerationAction` |  |
+| A-5 | Meldeweg für Urheberrechtsverletzungen | `moderation_actions`, `reports` | `createReport`, `adminListReports`, `adminGetReport`, `adminUpdateReport`, `adminCreateModerationAction` |  |
 | A-6 | Zahlungsübersicht: Rückbuchungen, Erstattungen, Betrugsverdacht | `disputes`, `payments`, `refunds` | `refundPayment`, `adminListRiskPayments`, `adminRefundPayment`, `receiveStripeWebhook` |  |
 | A-7 | Support-Ansicht: Konto nur lesend einsehen, jeder Zugriff protokolliert | `audit_log`, `support_access_sessions` | `adminStartSupportSession`, `adminViewAccount`, `adminEndSupportSession` |  |
 | A-8 | Plattform-Kennzahlen: Zahlungsvolumen, Plattformerlös, aktive Creator | `analytics_daily`, `ledger_entries` | `adminGetMetrics` |  |

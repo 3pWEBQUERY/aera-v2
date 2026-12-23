@@ -9,6 +9,7 @@ import { saveExchangeRates } from '../src/exchange-rates';
 import { sendGuardianEmail, sendGuardianPayoutEmail } from '../src/guardian-email';
 import { processImage } from '../src/image';
 import type { Mail } from '../src/mailer';
+import { sendModerationEmail } from '../src/moderation-email';
 import { publishDuePosts } from '../src/scheduled-posts';
 import { processStripeEvent } from '../src/stripe-event';
 
@@ -218,5 +219,57 @@ describe('Einwilligung', () => {
       status: 'failed',
       attempts: 1,
     });
+  });
+});
+
+describe('E-Mail zu einer Massnahme', () => {
+  const act = (data: object) =>
+    db.moderation_actions.create({
+      data: {
+        creator_id: creatorId,
+        target_type: 'creator',
+        target_id: creatorId,
+        action: 'suspend_account',
+        reason: 'Verkauft <gefälschte> Tickets',
+        created_by: userId,
+        ...data,
+      },
+    });
+  const run = (id: string, supportEmail?: string) =>
+    sendModerationEmail(
+      {
+        db,
+        webOrigin: 'https://aera.example',
+        supportEmail,
+        sendMail: async (mail) => `m${sent.push(mail)}-${randomUUID()}`,
+      },
+      { id },
+    );
+
+  it('nennt Inhalt und Begründung und geht nur einmal hinaus', async () => {
+    const { id } = await act({});
+    expect(await run(id, 'hilfe@example.com')).toBe('sent');
+    expect(await run(id)).toBe('obsolete');
+    const mail = sent.at(-1)!;
+    expect(mail).toMatchObject({ to: 'lea@example.com', subject: 'Deine Seite ist gesperrt' });
+    expect(mail.text).toContain('«Lea <3»');
+    expect(mail.text).toContain('Begründung: Verkauft <gefälschte> Tickets');
+    expect(mail.text).toContain('hilfe@example.com');
+    expect(mail.html).not.toContain('<gefälschte>');
+  });
+
+  it('meldet auch das Aufheben, und bei einem Kommentar dessen Autor', async () => {
+    const { id: author } = await db.users.create({ data: { email: 'fan@example.com', locale: 'en' } });
+    const post = await db.posts.create({
+      data: { creator_id: creatorId, type: 'text', title: 'Tour', slug: 'tour' },
+    });
+    const comment = await db.comments.create({
+      data: { creator_id: creatorId, post_id: post.id, user_id: author, body: 'Hm' },
+    });
+    const target = { target_type: 'comment', target_id: comment.id };
+    const { id } = await act({ ...target, action: 'block_content' });
+    const lift = await act({ ...target, action: 'lift', lifts_action_id: id });
+    expect(await run(lift.id)).toBe('sent');
+    expect(sent.at(-1)).toMatchObject({ to: 'fan@example.com', subject: 'Your comment is available again' });
   });
 });
