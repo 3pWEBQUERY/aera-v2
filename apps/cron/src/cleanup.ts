@@ -47,6 +47,60 @@ export async function cleanUpUploads(db: Db, storage: Storage, now = new Date())
 }
 
 /**
+ * Entfernt Beiträge, die sich nach 30 Tagen nicht mehr zurückholen lassen. Verkaufte bleiben, weil Bestellungen auf sie
+ * zeigen, gemeldete bis zum Entscheid. Ihre Dateien räumen cleanUpFiles und cleanUpVideos danach auf. Je Lauf höchstens
+ * 200.
+ */
+export async function purgePosts(db: Db, now = new Date()) {
+  const posts = await db.$queryRaw<{ id: string }[]>`
+    select p.id from posts p where p.deleted_at < ${new Date(now.getTime() - 31 * DAY)}
+      and not exists (select from order_items i where i.post_id = p.id)
+      and not exists (select from reports r where r.target_type = 'post' and r.target_id = p.id
+        and r.status in ('open', 'in_review'))
+    order by p.deleted_at limit 200`;
+  const ids = posts.map((post) => post.id);
+  if (!ids.length) return { posts: 0 };
+  await db.$transaction([
+    db.entitlements.deleteMany({ where: { resource_type: 'post', resource_id: { in: ids } } }),
+    db.email_messages.updateMany({ where: { post_id: { in: ids } }, data: { post_id: null } }),
+    db.prices.deleteMany({ where: { post_id: { in: ids } } }),
+    db.posts.deleteMany({ where: { id: { in: ids } } }),
+  ]);
+  return { posts: ids.length };
+}
+
+/**
+ * Löscht Bilder, Audio und Dateien, die seit einer Woche oder länger in keinem Beitrag stehen, je Lauf höchstens 500.
+ * Gesperrte bleiben als Beleg.
+ */
+export async function cleanUpFiles(db: Db, storage: Storage, now = new Date()) {
+  const rows = await db.media_assets.findMany({
+    where: {
+      kind: { not: 'video' },
+      purpose: 'content',
+      status: { in: ['ready', 'failed'] },
+      storage_key: { not: null },
+      created_at: { lt: new Date(now.getTime() - 7 * DAY) },
+      post_media: { none: {} },
+      post_media_post_media_creator_id_cover_media_idTomedia_assets: { none: {} },
+      collections: { none: {} },
+      products: { none: {} },
+      product_files: { none: {} },
+      message_attachments: { none: {} },
+    },
+    include: { media_variants: true, media_captions: true },
+    take: 500,
+  });
+  const keys = rows.flatMap((file) => [
+    file.storage_key!,
+    ...[...file.media_variants, ...file.media_captions].map((part) => part.storage_key),
+  ]);
+  for (let i = 0; i < keys.length; i += 1000) await storage.remove(keys.slice(i, i + 1000));
+  await db.media_assets.deleteMany({ where: { id: { in: rows.map((file) => file.id) } } });
+  return { files: rows.length };
+}
+
+/**
  * Videos brauchen am meisten Platz. Darum gehen jene, die in keinem Beitrag mehr stehen, nach einer Woche weg, und jene
  * gelöschter Beiträge, sobald sich diese nicht mehr zurückholen lassen. Je Lauf höchstens 100.
  */

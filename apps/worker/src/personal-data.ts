@@ -30,6 +30,8 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
     verknuepfte_anbieter: Prisma.sql`select provider, created_at from oauth_accounts where user_id = ${user}`,
     einwilligungen: Prisma.sql`select analytics, policy_version, created_at from privacy_consents where user_id = ${user}`,
     eigene_seite: Prisma.sql`select handle, name, bio, status, created_at, published_at from creators where owner_user_id = ${user}`,
+    tarife: Prisma.sql`select p.plan_code as plan, p.status, p.started_at, p.current_period_end, p.cancel_at_period_end, p.ended_at
+      from creator_plans p join creators c on c.id = p.creator_id where c.owner_user_id = ${user}`,
     gefolgt: Prisma.sql`select c.name as creator, c.handle, f.source, f.email_opt_in_at, f.created_at, f.unfollowed_at
       from follows f join creators c on c.id = f.creator_id where f.user_id = ${user}`,
     benachrichtigungen: Prisma.sql`select c.name as creator, n.kind, n.email_enabled, n.updated_at

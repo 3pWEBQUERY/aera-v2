@@ -15,7 +15,9 @@ export const adminDe = {
       post: (title: string) => `Beitrag «${title}»`,
       comment: (title: string) => `Kommentar zu «${title}»`,
       product: (title: string) => `Produkt «${title}»`,
+      message: (title: string) => `Nachricht von ${title}`,
     },
+    messageNote: 'Die Moderation sieht nur diese Nachricht samt Anhängen, sonst nichts aus eurem Gespräch.',
     category: 'Worum geht es?',
     categories: {
       minor_safety: 'Gefährdet Minderjährige',
@@ -120,6 +122,7 @@ export const adminDe = {
         post: 'Beitrag sperren',
         comment: 'Kommentar sperren',
         product: 'Produkt sperren',
+        message: 'Nachricht sperren',
         media: 'Datei sperren',
       },
       suspend_account: { creator: 'Ganze Seite sperren', user: 'Konto sperren, Anmelden nicht mehr möglich' },

@@ -1,5 +1,5 @@
 import type { deletion_requests } from '@aera/db';
-import { deletionBlocker } from '@aera/db/deletion';
+import { deletionBlocker, pageNeededUntil } from '@aera/db/deletion';
 import { notFound, Problem } from '../lib/problem';
 import { rateLimit } from '../lib/rate-limit';
 import { requireAuth } from '../plugins/sessions';
@@ -34,11 +34,12 @@ export async function personalDataRoutes(app: App) {
       const blocker = await deletionBlocker(tx, userId);
       if (blocker === 'membership')
         throw new Problem(409, 'membership_active', 'Kündige zuerst deine Mitgliedschaften');
-      if (blocker === 'plan') throw new Problem(409, 'plan_active', 'Kündige zuerst den Pro-Tarif');
-      if (blocker === 'sales')
-        throw new Problem(409, 'page_has_sales', 'Auf deiner Seite gab es schon Zahlungen');
+      if (blocker === 'plan') throw new Problem(409, 'plan_active', 'Kündige zuerst deinen Tarif');
+      // Mitglieder der eigenen Seite behalten ihre bezahlte Zeit; ihre Kündigung übernimmt der Worker.
+      const until = await pageNeededUntil(tx, userId);
+      const execute_at = new Date(Math.max(Date.now() + DELETE_AFTER, (until?.getTime() ?? 0) + DAY));
       return tx.deletion_requests.create({
-        data: { user_id: userId, execute_at: new Date(Date.now() + DELETE_AFTER) },
+        data: { user_id: userId, execute_at },
       });
     });
     await sendDeletionEmail({ id: row.id }).catch((err) =>

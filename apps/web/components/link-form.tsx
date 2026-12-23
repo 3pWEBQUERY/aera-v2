@@ -12,6 +12,7 @@ import { Dialog } from './dialog';
 import { useMessages } from './i18n';
 import { Icon } from './icons';
 import { SocialIcon } from './social-icons';
+import { Trap } from './trap';
 import { useAction } from './use-action';
 
 export type GuestError = 'name' | 'email' | 'message';
@@ -64,11 +65,6 @@ export function GuestField({
     </div>
   );
 }
-
-/** Für Menschen unsichtbar; wer es ausfüllt, ist ein Programm. */
-export const Trap = () => (
-  <input className="trap" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
-);
 
 /** Kontaktformular im Dialog. Die Anfrage geht ins Studio des Creators und per E-Mail an ihn. */
 export function ContactForm({

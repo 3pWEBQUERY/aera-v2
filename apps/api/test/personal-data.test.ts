@@ -1,3 +1,4 @@
+import { closeMemberships, isClosing } from '@aera/db/deletion';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { creator, fan } from './fans';
 import { code, createHarness, type Harness } from './harness';
@@ -77,8 +78,42 @@ it('verlangt zuerst die Kündigung laufender Mitgliedschaften', async () => {
     },
   });
   expect(code(await lea.request('POST', '/v1/me/deletion'))).toEqual([409, 'membership_active']);
-  // Wer Mitglieder hat, kann die eigene Seite nicht einfach verschwinden lassen.
-  expect(code(await mira.request('POST', '/v1/me/deletion'))).toEqual([409, 'page_has_sales']);
   await h.db.subscriptions.update({ where: { id }, data: { cancel_at_period_end: true } });
   expect((await lea.request('POST', '/v1/me/deletion')).statusCode).toBe(201);
+
+  // Die eigene Seite verkauft nichts mehr und wartet, bis die bezahlte Zeit ihrer Mitglieder um ist.
+  const end = new Date(Date.now() + 40 * 86_400_000);
+  await h.db.subscriptions.update({
+    where: { id },
+    data: { cancel_at_period_end: false, current_period_end: end },
+  });
+  const planned = await mira.request('POST', '/v1/me/deletion');
+  expect(planned.statusCode).toBe(201);
+  expect(Date.parse(planned.json().execute_at)).toBe(end.getTime() + 86_400_000);
+  expect(await isClosing(h.db, mira.id)).toBe(true);
+  const [canceled, ended]: string[][] = [[], []];
+  const run = () =>
+    closeMemberships(
+      h.db,
+      {
+        cancelMembership: async (stripeId) => void canceled!.push(stripeId),
+        endMembership: async (stripeId) => void ended!.push(stripeId),
+      },
+      (err) => {
+        throw err;
+      },
+    );
+  await run();
+  await run();
+  expect(canceled).toEqual(['sub_1']);
+  expect(await h.db.subscriptions.findUnique({ where: { id } })).toMatchObject({
+    status: 'active',
+    cancel_at_period_end: true,
+  });
+  // Ohne bezahlte Zeit endet sie gleich.
+  await h.db.subscriptions.update({ where: { id }, data: { status: 'past_due' } });
+  await run();
+  expect(ended).toEqual(['sub_1']);
+  expect((await mira.request('DELETE', '/v1/me/deletion')).statusCode).toBe(204);
+  expect(await isClosing(h.db, mira.id)).toBe(false);
 });

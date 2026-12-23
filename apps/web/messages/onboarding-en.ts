@@ -165,6 +165,8 @@ export const onboardingEn: typeof onboardingDe = {
     tipText: 'Support me once, with a message if you like.',
     month: 'per month',
     badge: 'Made with aera',
+    imprint: 'Legal notice',
+    privacy: 'Privacy',
   },
   unsubscribe: {
     pageTitle: 'Unsubscribe from emails',
@@ -219,9 +221,5 @@ export const onboardingEn: typeof onboardingDe = {
       invalidTitle: 'This link no longer works',
       invalidLead: 'Open the link in the most recent email. The person you agreed to can send you a new one.',
     },
-  },
-  terms: {
-    title: 'Terms of use',
-    lead: 'The terms of use are in progress and will be here before launch.',
   },
 };

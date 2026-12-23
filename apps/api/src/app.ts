@@ -56,6 +56,7 @@ import { publicPageRoutes } from './routes/public-page';
 import { importRoutes } from './routes/imports';
 import { referralRoutes } from './routes/referrals';
 import { reportRoutes } from './routes/reports';
+import { emailWebhook } from './routes/email-webhook';
 import { stripeWebhook } from './routes/stripe-webhook';
 import { studioRoutes } from './routes/studio';
 import { supportRoutes } from './routes/support';
@@ -94,6 +95,7 @@ export async function buildApp(ctx: Context) {
   await app.register(healthRoutes);
   await app.register(stripeWebhook);
   await app.register(stripeAccountWebhook);
+  await app.register(emailWebhook);
   await app.register(shortLinkRoutes);
   await app.register(certificateRoutes);
   await app.register(async (v1) => {

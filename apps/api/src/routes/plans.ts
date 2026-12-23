@@ -1,4 +1,5 @@
 import { FEE_KINDS, PLAN_LINK_PAGES, PLAN_NAMES, PLANS, toPlan, type PlanCode } from '@aera/core/flags';
+import { isClosing } from '@aera/db/deletion';
 import { currentPlan, graceEnd, planPriceId, switched } from '@aera/db/plans';
 import type { Currency } from '@aera/db/purchases';
 import type { creator_plans, creators, DbLike } from '@aera/db';
@@ -259,6 +260,9 @@ export async function planRoutes(app: App) {
           const row = await currentPlan(tx, creator.id);
           const id = row?.stripe_subscription_id;
           if (plan !== 'standard') {
+            // Sonst liefe das Abo weiter, während das Konto auf seine Löschung wartet.
+            if (await isClosing(tx, creator.id))
+              throw conflict('account_closing', 'Die Löschung des Kontos ist beantragt');
             if (!id) {
               const client_secret = await start(tx, creator, plan, request.headers['idempotency-key']);
               return { plan: 'standard', client_secret, effective_at: now };

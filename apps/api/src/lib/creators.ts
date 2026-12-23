@@ -1,4 +1,5 @@
 import type { creators, DbLike, Prisma } from '@aera/db';
+import { isClosing } from '@aera/db/deletion';
 import type { FastifyRequest } from 'fastify';
 import type { Env } from '../env';
 import { needsSecondFactor, requireCreator, type Auth } from '../plugins/sessions';
@@ -63,10 +64,10 @@ export async function features(db: DbLike, creatorId: string) {
   return new Set(rows.map((r) => r.feature));
 }
 
-/** Bezahlte Angebote bleiben verborgen, bis Stripe die Auszahlung bestätigt hat (ON-10). */
+/** Bezahlte Angebote bleiben verborgen, bis Stripe die Auszahlung bestätigt hat (ON-10), und vor einer Löschung (F-7). */
 export async function paidOffersVisible(db: DbLike, creatorId: string) {
   const account = await db.payout_accounts.findUnique({ where: { creator_id: creatorId } });
-  return account?.payouts_enabled ?? false;
+  return Boolean(account?.payouts_enabled) && !(await isClosing(db, creatorId));
 }
 
 export async function creatorImages(db: DbLike, env: Env, creator: creators) {

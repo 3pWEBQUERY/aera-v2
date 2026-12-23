@@ -28,6 +28,7 @@ import { createStorage } from '@aera/core/storage';
 import { vatFor } from '@aera/core/vat';
 import { conversionKey } from '@aera/core/video';
 import { createDb } from '@aera/db';
+import { closeMemberships } from '@aera/db/deletion';
 import { endUnpaid, queueDunning } from '@aera/db/dunning';
 import { checkDueDomains } from '@aera/db/domains';
 import { deliverPrepared, preparedNotices, refundUnanswered, type MessageNotice } from '@aera/db/inbox';
@@ -41,6 +42,7 @@ import { sendDeletionEmail } from './deletion-email';
 import { readEnv } from './env';
 import { saveExchangeRates } from './exchange-rates';
 import { sendGuardianEmail, sendGuardianPayoutEmail } from './guardian-email';
+import { ALARM_PAUSE_SECONDS, sendHealthAlarms } from './health-alarm';
 import { processImage } from './image';
 import { giveUpInvite, sendImportInvite } from './import-invite';
 import { createMailer } from './mailer';
@@ -79,6 +81,7 @@ const log = pino();
 const db = createDb(env.DATABASE_URL);
 const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null });
 const emails = new Queue<RowJob>(EMAIL_QUEUE, { connection: redis, defaultJobOptions: jobOptions });
+const postEmails = new Queue(POST_EMAIL_QUEUE, { connection: redis });
 const payments = createPayments(env);
 const deps = {
   db,
@@ -88,6 +91,8 @@ const deps = {
   sendPlanEmail: (job: PlanEmailJob) => emails.add('plan', job),
   notifyMessage: ({ users, conversation_id }: MessageNotice) =>
     notifyUsers(redis, users, { type: 'message', conversation_id }),
+  sendMessageEmail: (job: RowJob) =>
+    postEmails.add('message', job, { ...messageEmailOptions, jobId: `nachricht-${job.id}` }),
   notifyAlert: (creatorId: string, id: string) => notifyAlert(redis, creatorId, id),
   vatFor: (country: string | null) => vatFor(env, country),
   sendMail: createMailer(env),
@@ -166,8 +171,7 @@ async function sendPrepared() {
   for (const notice of await deliverPrepared(db, report)) {
     const { message_id: id } = notice;
     await deps.notifyMessage(notice);
-    if (notice.from_creator)
-      await postEmails.add('message', { id }, { ...messageEmailOptions, jobId: `nachricht-${id}` });
+    await deps.sendMessageEmail({ id });
   }
 }
 async function reportFailedVideo(job: RowJob) {
@@ -178,7 +182,6 @@ async function refreshPrepared(job: RowJob) {
   for (const notice of await preparedNotices(db, job.id)) await deps.notifyMessage(notice);
 }
 const domains = createDomainProbe(env.WEB_ORIGIN);
-const postEmails = new Queue(POST_EMAIL_QUEUE, { connection: redis });
 const workers = [
   start(EMAIL_QUEUE, 10, {
     sign_in: (data) => sendSignInEmail(deps, data),
@@ -286,6 +289,7 @@ const workers = [
         emails.add('payment_failed', { id }, { jobId: `payment-failed-${id}-${notice}` }),
       ).catch((err) => report('dunning')(err, 'queue'));
       await endUnpaid(db, payments.endMembership, report('dunning'));
+      await closeMemberships(db, payments, report('closing'));
       await bookOpenPayments(db, payments, report('booking'));
       await endUnpaidPlans({ ...deps, payments }, report('plan'));
       for (const notice of await refundUnanswered(db, report('unanswered'))) {
@@ -298,6 +302,10 @@ const workers = [
       await reverseTransfers(db, payments, report('reversal'));
       await planReferralShares(db).catch((err) => report('referral_share')(err, 'plan'));
       await sendTransfers(db, payments, report('transfer'));
+      await sendHealthAlarms(
+        deps,
+        async (kind) => (await redis.set(`alarm:${kind}`, '1', 'EX', ALARM_PAUSE_SECONDS, 'NX')) === 'OK',
+      ).catch((err) => report('alarm')(err, 'health'));
     },
   }),
 ];

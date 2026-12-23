@@ -908,11 +908,6 @@ dialog:has(.add-blocks) {
 }
 
 /* Nicht mit «display: none», das erkennen Programme. */
-.trap {
-  position: absolute;
-  left: -9999px;
-}
-
 /* Studio: Aussehen und Teilen */
 .presets {
   display: grid;

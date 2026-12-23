@@ -119,6 +119,45 @@ it('anonymisiert fällige Konten und lässt Bestellungen stehen', async () => {
   expect((await db.users.findUnique({ where: { id: later.id } }))!.status).toBe('active');
 });
 
+it('wartet, bis alles Geld ausbezahlt ist', async () => {
+  const { owner, creator } = await page('ida');
+  const buyer = await db.users.create({ data: { email: 'kauf@example.com' } });
+  const order = await db.orders.create({
+    data: {
+      creator_id: creator.id,
+      user_id: buyer.id,
+      currency: 'CHF',
+      total_minor: 500,
+      status: 'paid',
+      paid_at: new Date(),
+    },
+  });
+  const { id: payment_id } = await db.payments.create({
+    data: {
+      creator_id: creator.id,
+      user_id: buyer.id,
+      order_id: order.id,
+      status: 'succeeded',
+      method: 'card',
+      currency: 'CHF',
+      gross_minor: 500,
+      creator_net_minor: 450,
+    },
+  });
+  const transfer = await db.transfers.create({
+    data: { creator_id: creator.id, payment_id, kind: 'sale', currency: 'CHF', amount_minor: 450 },
+  });
+  await request(owner.id, -1);
+  const { storage } = createMemoryStorage();
+  expect(await deleteAccounts(db, storage)).toEqual({ deleted: 0, blocked: 1 });
+  await db.transfers.update({
+    where: { id: transfer.id },
+    data: { status: 'sent', stripe_transfer_id: 'tr_1' },
+  });
+  expect(await deleteAccounts(db, storage)).toEqual({ deleted: 1, blocked: 0 });
+  expect(await db.payments.count({ where: { id: payment_id } })).toBe(1);
+});
+
 it('löscht die eigene Seite mit, aber nicht mit laufenden Mitgliedschaften', async () => {
   const { owner, creator, post } = await page('noa');
   files.set('bild', Buffer.from('x'));
@@ -216,7 +255,7 @@ it('löscht die eigene Seite mit, aber nicht mit laufenden Mitgliedschaften', as
   expect(await deleteAccounts(db, storage)).toEqual({ deleted: 1, blocked: 1 });
   expect([...files.keys()].filter((key) => key.startsWith('videos/'))).toEqual([]);
   const gone = await db.creators.findUniqueOrThrow({ where: { id: creator.id } });
-  expect(gone).toMatchObject({ name: '', status: 'deleted' });
+  expect(gone).toMatchObject({ name: 'Gelöschte Seite', status: 'deleted' });
   expect(gone.handle).toMatch(/^geloescht-/);
   expect(await db.imports.count({ where: { creator_id: creator.id } })).toBe(0);
   expect(await db.import_members.findMany({ select: { import_id: true, email: true } })).toEqual([

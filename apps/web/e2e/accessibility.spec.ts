@@ -1,0 +1,154 @@
+import { randomInt } from 'node:crypto';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { creatorUrl } from '@aera/core/page';
+import type { Page } from '@playwright/test';
+import { expect, expectAccessible, newEmail, openArea, publishPage, setRole, signIn, test } from './helpers';
+
+/*
+ * Abnahme 16: Jede Seite besteht die automatische Prüfung der Barrierefreiheit. Dieser Test öffnet alle, die ohne
+ * weitere Vorbereitung etwas zeigen. Wer eine neue Seite baut, trägt sie hier ein, sonst scheitert er.
+ */
+const VISITOR = [
+  '/',
+  '/abmelden',
+  '/anmelden',
+  '/datenschutz',
+  '/entdecken',
+  '/impressum',
+  '/inhaltsrichtlinie',
+  '/melden',
+  '/nutzungsbedingungen',
+  '/registrieren',
+];
+const FAN = [
+  '/bibliothek',
+  '/kaeufe',
+  '/konto/profil',
+  '/mitgliedschaften',
+  '/postfach',
+  '/start',
+  '/uebersicht',
+];
+const CREATOR = [
+  '/konto/benachrichtigungen',
+  '/konto/datenschutz',
+  '/konto/sicherheit',
+  '/seite',
+  '/seite/ansicht',
+  '/studio',
+  ...[
+    'angebote',
+    'auswertungen',
+    'beitraege',
+    'design',
+    'domain',
+    'einnahmen',
+    'einstellungen',
+    'exporte',
+    'kalender',
+    'kurzlinks',
+    'links',
+    'mitglieder',
+    'postfach',
+    'sammlungen',
+    'stream-alerts',
+    'suche',
+    'tarif',
+    'umzug',
+    'werben',
+  ].map((page) => `/studio/${page}`),
+];
+const ADMIN = [
+  'creator',
+  'kennzahlen',
+  'massnahmen',
+  'meldungen',
+  'plattform',
+  'plattform/gebuehren',
+  'plattform/hinweise',
+  'protokoll',
+  'server',
+  'support',
+  'uploads',
+  'zahlungen',
+].map((page) => `/admin/${page}`);
+/** Diese Seiten brauchen einen Kauf, einen Link aus einer E-Mail oder einen bestimmten Fall. */
+const ELSEWHERE: Record<string, string> = {
+  '/admin': 'admin.spec.ts',
+  '/admin/creator/[id]': 'admin.spec.ts',
+  '/admin/meldungen/[id]': 'admin.spec.ts',
+  '/admin/support/[id]': 'admin.spec.ts',
+  '/admin/zugang': 'admin.spec.ts',
+  '/anmelden/bestaetigen': 'sign-in.spec.ts',
+  '/anmelden/link': 'sign-in.spec.ts',
+  '/bibliothek/produkt/[productId]': 'products.spec.ts',
+  '/c/[handle]/links/[slug]': 'links-pages.spec.ts',
+  '/c/[handle]/produkt/[slug]': 'products.spec.ts',
+  '/einladung': 'import.spec.ts',
+  '/einwilligung': 'onboarding.spec.ts',
+  '/einwilligung/ausweis': 'guardian-payout.spec.ts',
+  '/einwilligung/auszahlung': 'guardian-payout.spec.ts',
+  '/folgen/[handle]': 'fan.spec.ts',
+  '/nachricht/[handle]': 'inbox.spec.ts',
+  '/stream-alerts': 'alerts.spec.ts',
+  '/studio/auswertungen/[postId]': 'income.spec.ts',
+  '/studio/mitglieder/[userId]': 'members.spec.ts',
+  '/termin': 'links-booking.spec.ts',
+};
+
+/** Eigene IP-Adresse je Seite, sonst zählen alle Aufrufe gegen dieselbe Anfragegrenze. */
+let count = 0;
+const freshAddress = (page: Page) =>
+  page.setExtraHTTPHeaders({ 'x-forwarded-for': `10.250.${randomInt(255)}.${(count++ % 254) + 1}` });
+
+test('kennt jede Seite', () => {
+  const app = join(import.meta.dirname, '../app');
+  const routes = readdirSync(app, { recursive: true, encoding: 'utf8' })
+    .filter((file) => /(^|\/)page\.tsx$/.test(file))
+    .map((file) => `/${file.replace(/\/?page\.tsx$/, '')}`);
+  const visited = [...VISITOR, ...FAN, ...CREATOR, ...ADMIN];
+  const missing = routes.filter((route) => {
+    // [[...bereich]] steht für die Seite selbst und alles darunter.
+    const base = route.replace(/\/\[\[\.\.\.\w+\]\]$/, '');
+    const found = visited.some((path) => path === route || (base !== route && path.startsWith(base)));
+    return (
+      !found &&
+      !ELSEWHERE[route] &&
+      !['/c/[handle]', '/c/[handle]/beitrag/[slug]', '/c/[handle]/links'].includes(route)
+    );
+  });
+  expect(missing).toEqual([]);
+});
+
+test('besteht die Prüfung auf allen Seiten', async ({ page, browser, baseURL }) => {
+  test.setTimeout(240_000);
+  const wrong: string[] = [];
+  const check = async (visitor: Page, paths: string[]) => {
+    for (const path of paths) {
+      await freshAddress(visitor);
+      const response = await visitor.goto(path);
+      if (response!.status() !== 200) wrong.push(`${path} antwortet mit ${response!.status()}`);
+      await expect(visitor.getByRole('heading', { level: 1 }).first()).toBeAttached();
+      await expectAccessible(visitor).catch((error: Error) => wrong.push(`${path}: ${error.message}`));
+    }
+  };
+  await signIn(page, newEmail());
+  await expect(page).toHaveURL('/uebersicht');
+  await check(page, FAN);
+
+  const context = await browser.newContext({ baseURL });
+  const owner = await context.newPage();
+  const handle = await openArea(owner);
+  await publishPage(owner);
+  const site = creatorUrl(baseURL!, handle);
+  const visitor = await (await browser.newContext({ baseURL })).newPage();
+  await check(visitor, [...VISITOR, site, `${site}/beitrag/hallo`, `${site}/links`]);
+  await visitor.context().close();
+
+  const me = (await (await owner.request.get('/v1/me')).json()) as { email: string };
+  setRole('admin', me.email);
+  await check(owner, [...CREATOR, ...ADMIN]);
+  await context.close();
+  expect(wrong).toEqual([]);
+});

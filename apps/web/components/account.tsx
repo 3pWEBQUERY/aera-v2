@@ -142,9 +142,8 @@ export function Account({
         <Brand />
         <div className="mast-tools">
           {user.roles.length > 0 && (
-            <Link className="btn" href="/admin">
-              <Icon name="shield" size={18} />
-              {admin}
+            <Link className="icon-btn" href="/admin" aria-label={admin} title={admin}>
+              <Icon name="shield" />
             </Link>
           )}
           {/* Eine angefangene Seite führt von dort weiter ins Onboarding. */}

@@ -1,3 +1,4 @@
+import { PROOF_HEADER, solveProof } from '@aera/core/proof';
 import { randomUUID } from 'node:crypto';
 import { hashToken } from '@aera/core/tokens';
 import { completeOrder, syncSubscription } from '@aera/db/purchases';
@@ -521,12 +522,22 @@ describe('Wiederholung', () => {
         await h.app.inject({
           method: 'POST',
           url: '/v1/checkout',
-          headers: { 'idempotency-key': randomUUID() },
+          headers: { 'idempotency-key': randomUUID(), [PROOF_HEADER]: await solveProof('/checkout') },
           payload: unlock(c, { email }),
         })
       ).statusCode,
     ).toBe(500);
     billing.startCheckout = startCheckout;
+    // Ohne Rechenaufgabe entsteht kein Gastkonto. Wer angemeldet ist, braucht keine.
+    const bot = { 'idempotency-key': randomUUID(), [PROOF_HEADER]: undefined };
+    const stranger = unlock(c, { email: newEmail() });
+    expect(code(await h.browser().request('POST', '/v1/checkout', stranger, bot))).toEqual([
+      403,
+      'proof_missing',
+    ]);
+    const other = await creator();
+    const known = await h.signIn(newEmail());
+    expect((await known.request('POST', '/v1/checkout', unlock(other), bot)).statusCode).toBe(201);
     expect((await buy(h.browser(), unlock(c, { email }))).statusCode).toBe(201);
     const orders = await h.db.orders.findMany({
       where: { creator_id: c.id },

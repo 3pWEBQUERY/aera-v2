@@ -40,6 +40,7 @@ export const de = {
     emailInvalid: 'Gib eine gültige E-Mail-Adresse ein.',
     send: 'Link schicken',
     age: 'Wenn du fortfährst, bestätigst du, dass du mindestens 16 Jahre alt bist.',
+    legal: ['Es gelten die ', 'Nutzungsbedingungen', ' und die ', 'Datenschutzerklärung', '.'],
     joinAs: 'Womit willst du beginnen?',
     asMember: 'Als Mitglied',
     asCreator: 'Als Creator',
@@ -216,7 +217,6 @@ export const de = {
     offer_expired: 'Dieses Angebot gilt nicht mehr. Lade die Seite neu.',
     deletion_scheduled: 'Die Löschung ist schon beantragt. Lade die Seite neu.',
     membership_active: 'Kündige zuerst deine Mitgliedschaften.',
-    page_has_sales: 'Auf deiner Seite gab es schon Zahlungen. Darum geht das hier noch nicht.',
     not_for_sale: 'Dieses Angebot gibt es gerade nicht zu kaufen. Lade die Seite neu.',
     payments_unavailable: 'Zahlungen sind noch nicht möglich. Versuche es später nochmals.',
     checkout_in_progress:
@@ -227,6 +227,8 @@ export const de = {
     sold_out: 'Alle Plätze sind vergeben.',
     sign_in_first: 'Melde dich mit dieser E-Mail-Adresse an, um weiterzumachen.',
     payment_method_plan: 'Dein Tarif braucht sie noch. Hinterlege zuerst eine andere.',
+    account_closing:
+      'Du hast die Löschung deines Kontos beantragt. Nimm sie zuerst im Konto unter «Datenschutz» zurück.',
     plan_active: 'Kündige zuerst deinen Tarif.',
     payment_method_in_use: 'Eine Mitgliedschaft braucht sie noch. Hinterlege zuerst eine andere.',
     saved_method_failed: 'Diese Zahlungsart hat nicht funktioniert. Wähle eine andere.',
@@ -278,6 +280,7 @@ export const de = {
       'Die Ausweisprüfung ist gerade nicht möglich. Versuche es später mit demselben Link.',
     already_decided: 'Über diese Anfrage ist schon entschieden.',
     offline: 'Keine Verbindung. Prüfe dein Internet und versuche es nochmals.',
+    proof_missing: 'Das hat zu lange gedauert. Lade die Seite neu und versuche es nochmals.',
     internal_error: 'Das hat nicht geklappt. Versuche es in ein paar Minuten nochmals.',
     export_running: 'Dieser Export wird schon vorbereitet.',
     too_many_requests: 'Zu viele Versuche. Warte ein paar Minuten und versuche es dann nochmals.',

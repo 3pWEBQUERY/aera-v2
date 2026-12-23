@@ -48,6 +48,7 @@ export const inboxDe = {
     emoji: 'Smileys',
     emojiGroups: { faces: 'Gesichter', gestures: 'Gesten', hearts: 'Herzen und Zeichen', things: 'Dinge' },
     react: 'Reagieren',
+    reactOrReport: 'Reagieren oder melden',
     reactedYou: 'dir',
     reactedBy: (names: string[]) => `von ${names.join(' und ')}`,
     seen: 'Gelesen',

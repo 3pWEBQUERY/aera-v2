@@ -1,34 +1,139 @@
 import { allVideoKeys } from '@aera/core/video';
-import type { DbLike } from './index';
+import { Prisma, type Db, type DbLike } from './index';
+import { updateMembership } from './memberships';
 
-/** Was einer Löschung im Weg steht: eine laufende Mitgliedschaft, der Pro-Tarif oder eine Seite, auf der schon Geld geflossen ist. */
-export type DeletionBlocker = 'membership' | 'plan' | 'sales';
+/** Offene Geldgeschäfte der eigenen Seite `c`. Erst danach darf das Konto weg, sonst fehlt der Empfänger. */
+const openMoney = Prisma.sql`
+  exists (select 1 from transfers t where t.creator_id = c.id and t.status in ('scheduled', 'awaiting_delivery', 'held'))
+  or exists (select 1 from payments p where p.creator_id = c.id and p.status = 'succeeded' and p.creator_net_minor is null)
+  or exists (select 1 from paid_messages m where m.creator_id = c.id and m.status = 'awaiting_reply')
+  or exists (select 1 from refunds r where r.creator_id = c.id and r.status = 'pending')
+  or exists (select 1 from disputes d where d.creator_id = c.id and d.status in ('needs_response', 'under_review'))`;
 
+export type DeletionBlocker = 'membership' | 'plan';
+
+/** Eigene Mitgliedschaften und den eigenen Tarif kündigt nur, wer sie bezahlt. Sie stehen darum schon dem Antrag im Weg. */
 export async function deletionBlocker(db: DbLike, userId: string): Promise<DeletionBlocker | null> {
-  const [row] = await db.$queryRaw<{ membership: boolean; plan: boolean; sales: boolean }[]>`
-    select
-      exists (select 1 from subscriptions s where s.user_id = ${userId}::uuid
-        and s.status in ('active', 'past_due', 'paused') and not s.cancel_at_period_end) as membership,
-      exists (select 1 from creator_plans p join creators c on c.id = p.creator_id
-        where c.owner_user_id = ${userId}::uuid and p.stripe_subscription_id is not null
-        and p.ended_at is null and not p.cancel_at_period_end) as plan,
-      exists (select 1 from creators c where c.owner_user_id = ${userId}::uuid and c.status <> 'deleted' and (
-        exists (select 1 from payments p where p.creator_id = c.id and p.status <> 'failed')
-        or exists (select 1 from subscriptions s where s.creator_id = c.id
-          and s.status in ('active', 'past_due', 'paused')))) as sales`;
-  const { membership, plan, sales } = row!;
-  return membership ? 'membership' : plan ? 'plan' : sales ? 'sales' : null;
+  const [memberships, plans] = await Promise.all([
+    db.subscriptions.count({
+      where: {
+        user_id: userId,
+        status: { in: ['active', 'past_due', 'paused'] },
+        cancel_at_period_end: false,
+      },
+    }),
+    db.creator_plans.count({
+      where: {
+        creators: { owner_user_id: userId },
+        stripe_subscription_id: { not: null },
+        ended_at: null,
+        cancel_at_period_end: false,
+      },
+    }),
+  ]);
+  return memberships ? 'membership' : plans ? 'plan' : null;
 }
 
-/** Dateien im Bucket, die mit dem Konto verschwinden: eigene Uploads samt Fassungen und angeforderte Exporte. */
+/**
+ * Was am Tag der Löschung noch wartet: eine neue eigene Mitgliedschaft, ein eben noch bezahlter Tarif, Mitglieder der
+ * eigenen Seite mit bezahlter Zeit oder offenes Geld. Der nächste Lauf versucht es wieder.
+ */
+export async function deletionWaits(db: DbLike, userId: string) {
+  if (await deletionBlocker(db, userId)) return true;
+  const [row] = await db.$queryRaw<{ waits: boolean }[]>`
+    select exists (select 1 from creators c where c.owner_user_id = ${userId}::uuid and c.status <> 'deleted' and (
+      exists (select 1 from subscriptions s where s.creator_id = c.id and s.status in ('active', 'past_due', 'paused'))
+      or ${openMoney})) as waits`;
+  return row!.waits;
+}
+
+/** Bis wann die eigene Seite noch gebraucht wird: letzte bezahlte Zeit, letzte Auszahlung, letzte Antwortfrist. */
+export async function pageNeededUntil(db: DbLike, userId: string) {
+  const [row] = await db.$queryRaw<{ until: Date | null }[]>`
+    select greatest(
+      (select max(s.current_period_end) from subscriptions s
+        where s.creator_id = c.id and s.status in ('active', 'paused')),
+      (select max(t.release_at) from transfers t where t.creator_id = c.id and t.status = 'scheduled'),
+      (select max(m.reply_due_at) from paid_messages m where m.creator_id = c.id and m.status = 'awaiting_reply')
+    ) as "until"
+    from creators c where c.owner_user_id = ${userId}::uuid and c.status <> 'deleted'`;
+  return row?.until ?? null;
+}
+
+/** Will der Inhaber sein Konto löschen, verkauft seine Seite nichts mehr. */
+export const isClosing = async (db: DbLike, creatorId: string) =>
+  (await db.deletion_requests.count({
+    where: {
+      status: 'scheduled',
+      users: { creators_creators_owner_user_idTousers: { id: creatorId } },
+    },
+  })) > 0;
+
+/** So viele Mitgliedschaften beendet ein Durchgang. */
+const BATCH = 50;
+
+/**
+ * Kündigt die Mitgliedschaften einer Seite, deren Inhaber sein Konto löscht. Bezahlte Zeit läuft zu Ende; wo keine mehr
+ * ist, endet die Mitgliedschaft sofort, und den neuen Stand meldet Stripe.
+ */
+export async function closeMemberships(
+  db: Db,
+  stripe: { endMembership(id: string): Promise<void>; cancelMembership(id: string): Promise<void> },
+  report: (err: unknown, id: string) => void,
+) {
+  const due = await db.$queryRaw<{ id: string; stripe: string; status: string }[]>`
+    select s.id, s.stripe_subscription_id as stripe, s.status from subscriptions s
+    join creators c on c.id = s.creator_id
+    join deletion_requests d on d.user_id = c.owner_user_id and d.status = 'scheduled'
+    where s.status in ('active', 'past_due', 'paused') and s.stripe_subscription_id is not null
+      and (not s.cancel_at_period_end or s.status = 'past_due')
+    order by s.id limit ${BATCH}`;
+  for (const { id, stripe: stripeId, status } of due) {
+    try {
+      if (status === 'past_due') {
+        await stripe.endMembership(stripeId);
+        continue;
+      }
+      await stripe.cancelMembership(stripeId);
+      await db.$transaction((tx) =>
+        updateMembership(tx, id, { cancel_at_period_end: true, canceled_at: new Date() }, 'cancel_scheduled'),
+      );
+    } catch (err) {
+      report(err, id);
+    }
+  }
+}
+
+/** Was Fans einzeln gekauft haben und behalten, auch wenn der Verkäufer sein Konto löscht (AN-14). */
+const keptItems = (userId: string) => Prisma.sql`
+  select distinct e.resource_type as type, e.resource_id as id from entitlements e
+  join creators c on c.id = e.creator_id
+  join users u on u.id = e.user_id
+  where c.owner_user_id = ${userId}::uuid and e.resource_type in ('post', 'product', 'message_unlock')
+    and e.revoked_at is null and (e.ends_at is null or e.ends_at > now())
+    and u.id <> c.owner_user_id and u.status <> 'deleted'`;
+
+/** Dateien dieser Beiträge, Produkte und Nachrichten. */
+const keptMedia = (userId: string) => Prisma.sql`
+  with kept as (${keptItems(userId)}), used as (
+    select unnest(array[m.media_id, m.cover_media_id]) as id from post_media m
+      join kept on kept.type = 'post' and kept.id = m.post_id
+    union select f.media_id from product_files f join kept on kept.type = 'product' and kept.id = f.product_id
+    union select p.cover_media_id from products p join kept on kept.type = 'product' and kept.id = p.id
+    union select a.media_id from message_attachments a join message_unlocks u on u.message_id = a.message_id
+      join kept on kept.type = 'message_unlock' and kept.id = u.id)
+  select id from used where id is not null`;
+
+/** Dateien im Bucket, die mit dem Konto verschwinden: eigene Uploads samt Fassungen, ausser Verkauftem, und Exporte. */
 export async function accountFiles(db: DbLike, userId: string) {
+  const kept = keptMedia(userId);
   const rows = await db.$queryRaw<{ key: string }[]>`
     select m.storage_key as key from media_assets m
-    where m.uploaded_by = ${userId}::uuid and m.storage_key is not null
+    where m.uploaded_by = ${userId}::uuid and m.storage_key is not null and m.id not in (${kept})
     union select v.storage_key from media_variants v join media_assets m on m.id = v.media_id
-    where m.uploaded_by = ${userId}::uuid
+    where m.uploaded_by = ${userId}::uuid and m.id not in (${kept})
     union select c.storage_key from media_captions c join media_assets m on m.id = c.media_id
-    where m.uploaded_by = ${userId}::uuid
+    where m.uploaded_by = ${userId}::uuid and m.id not in (${kept})
     union select e.storage_key from export_jobs e
     where e.requested_by = ${userId}::uuid and e.storage_key is not null`;
   // Von einem Video nennt die Zeile nur die beste Fassung.
@@ -46,6 +151,10 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
   const user_id = userId;
   const { email } = await tx.users.findUniqueOrThrow({ where: { id: userId }, select: { email: true } });
   const creator = await tx.creators.findUnique({ where: { owner_user_id: userId }, select: { id: true } });
+
+  const kept = await tx.$queryRaw<{ type: string; id: string }[]>(keptItems(userId));
+  const keptIds = (type: string) => kept.filter((item) => item.type === type).map((item) => item.id);
+  const keptFiles = (await tx.$queryRaw<{ id: string }[]>(keptMedia(userId))).map((file) => file.id);
 
   if (email) await tx.login_tokens.deleteMany({ where: { email } });
   // Eine Abmeldung bleibt stehen, damit der Creator die Adresse nicht nochmals anschreibt.
@@ -86,7 +195,10 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     data: { body: '', deleted_at: now, pinned_at: null },
   });
   await tx.messages.updateMany({
-    where: { sender_user_id: userId },
+    where: {
+      sender_user_id: userId,
+      NOT: { message_unlocks: { id: { in: keptIds('message_unlock') } } },
+    },
     data: { body: null, deleted_at: now },
   });
   await tx.cancellation_feedback.updateMany({
@@ -107,20 +219,37 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     where reporter_user_id = ${userId}::uuid and copyright_claim is not null`;
   await tx.reports.updateMany({ where: { reporter_user_id: userId }, data: { reporter_email: null } });
 
-  await tx.media_captions.deleteMany({ where: { media_assets: { uploaded_by: userId } } });
+  await tx.media_captions.deleteMany({
+    where: { media_assets: { uploaded_by: userId }, media_id: { notIn: keptFiles } },
+  });
   await tx.media_variants.deleteMany({
-    where: { media_assets: { uploaded_by: userId } },
+    where: { media_assets: { uploaded_by: userId }, media_id: { notIn: keptFiles } },
   });
   await tx.media_assets.updateMany({
-    where: { uploaded_by: userId },
+    where: { uploaded_by: userId, id: { notIn: keptFiles } },
     data: { storage_key: null, file_name: '', alt_text: null, status: 'failed', deleted_at: now },
   });
   if (creator) {
-    await tx.post_blocks.deleteMany({ where: { creator_id: creator.id } });
+    const posts = keptIds('post');
+    await tx.post_blocks.deleteMany({ where: { creator_id: creator.id, post_id: { notIn: posts } } });
     await tx.posts.updateMany({
-      where: { creator_id: creator.id },
+      where: { creator_id: creator.id, id: { notIn: posts } },
       data: { title: '', deleted_at: now },
     });
+    // Gekauftes steht in keiner Liste mehr, nur noch in der Bibliothek der Käufer.
+    await tx.posts.updateMany({
+      where: { id: { in: posts }, status: 'published' },
+      data: { status: 'archived', pinned_at: null },
+    });
+    await tx.products.updateMany({
+      where: { creator_id: creator.id, id: { notIn: keptIds('product') } },
+      data: { name: '', description: null, status: 'archived', deleted_at: now },
+    });
+    await tx.products.updateMany({
+      where: { id: { in: keptIds('product') }, status: 'published' },
+      data: { status: 'archived' },
+    });
+    await tx.tiers.updateMany({ where: { creator_id: creator.id }, data: { status: 'archived' } });
     await tx.page_sections.deleteMany({ where: { creator_id: creator.id } });
     await tx.pages.updateMany({
       where: { creator_id: creator.id },
@@ -139,12 +268,14 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
       data: {
         // Die Adresse wird wieder frei.
         handle: `geloescht-${creator.id.replaceAll('-', '').slice(-24)}`,
-        name: '',
+        name: 'Gelöschte Seite',
         bio: null,
         avatar_media_id: null,
         cover_media_id: null,
         onboarding_data: {},
         review_reason: null,
+        plan_checkout_session_id: null,
+        plan_checkout_code: null,
         status: 'deleted',
         deleted_at: now,
       },

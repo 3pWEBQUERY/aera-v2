@@ -6,7 +6,7 @@ import type { ActionTarget, ModerationKind, ReportCategory, ReportTarget } from 
 import type { TextBlock } from '@aera/core/rich-text';
 import type { Feature } from '@aera/core/onboarding';
 import type { PageFont, PageMode } from '@aera/core/theme';
-import type { FAN_NOTIFICATIONS, PageEvent, PageLayout, Question, SectionKind } from '@aera/core/page';
+import type { NOTIFICATIONS, PageEvent, PageLayout, Question, SectionKind } from '@aera/core/page';
 import type { LinkBackground, LinkBlockKind, LinkContent, LinkSettings } from '@aera/core/link-page';
 import type { Messages } from '@/messages';
 import type { DomainProblem } from '@aera/core/domain';
@@ -480,9 +480,9 @@ export interface LibraryCreator extends CreatorRef {
 export interface DeletionState {
   request: { id: string; execute_at: string } | null;
   /** Laufende Mitgliedschaft oder Zahlungen auf der eigenen Seite. */
-  blocked_by: 'membership' | 'plan' | 'sales' | null;
+  blocked_by: 'membership' | 'plan' | null;
 }
-export type FanNotification = (typeof FAN_NOTIFICATIONS)[number];
+export type FanNotification = (typeof NOTIFICATIONS)[number];
 export interface NotificationSettings {
   creators: CreatorRef[];
   prefs: { creator_id: string; kind: FanNotification; email_enabled: boolean }[];

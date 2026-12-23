@@ -140,12 +140,23 @@ export async function adminRoutes(app: App) {
               include: { product_files: { orderBy: { position: 'asc' }, include: { media_assets: true } } },
             })
           : null;
+      // Vom Gespräch sieht die Moderation nur diese eine Nachricht.
+      const message =
+        target_type === 'message'
+          ? await db.messages.findUnique({
+              where: { id: target_id },
+              include: {
+                message_attachments: { orderBy: { position: 'asc' }, include: { media_assets: true } },
+              },
+            })
+          : null;
       const text = post
         ? post.post_blocks
             .filter((block) => !isMark(block))
             .map((block) => (block.content as { text?: string }).text ?? '')
             .join('\n\n')
         : (comment?.body ??
+          message?.body ??
           product?.description ??
           (target_type === 'creator' ? target?.creator?.bio : null));
 
@@ -168,7 +179,7 @@ export async function adminRoutes(app: App) {
       return {
         report: await reportView(report),
         text: text || null,
-        media: (post?.post_media ?? product?.product_files ?? []).map((m) => {
+        media: (post?.post_media ?? product?.product_files ?? message?.message_attachments ?? []).map((m) => {
           const file = m.media_assets;
           const title = ('title' in m && m.title) || file.file_name;
           return { id: file.id, kind: file.kind, title, status: file.status };

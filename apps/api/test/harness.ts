@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { ReplyEmailJob, SignInEmailJob } from '@aera/core/queues';
+import { PROOF_HEADER, solveProof } from '@aera/core/proof';
 import { createMemoryStorage } from '@aera/core/testing';
 import { createToken, hashToken } from '@aera/core/tokens';
 import { createDb } from '@aera/db';
@@ -16,6 +17,8 @@ import type { Context } from '../src/context';
 import { SavedMethodFailed, type Billing, type CheckoutRequest } from '../src/lib/billing';
 import { readEnv } from '../src/env';
 
+/** Hier löst jeder Browser zuerst eine kleine Rechenaufgabe. */
+const PROOF_PATHS = ['/v1/auth/email-link', '/v1/checkout'];
 export const ORIGIN = 'https://aera.example';
 export const WEBHOOK_SECRET = 'whsec_beispiel';
 export const DOMAINS_TOKEN = 'a'.repeat(32);
@@ -155,6 +158,7 @@ export async function createHarness(
     STRIPE_SECRET_KEY: 'sk_test_beispiel',
     STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
     STRIPE_ACCOUNT_WEBHOOK_SECRET: WEBHOOK_SECRET,
+    RESEND_WEBHOOK_SECRET: WEBHOOK_SECRET,
   });
   const db = createDb(database.url);
   const redis = new Redis(redisUrl);
@@ -228,6 +232,8 @@ export async function createHarness(
             'x-forwarded-for': ip,
             origin: method === 'GET' ? undefined : ORIGIN,
             'x-csrf-token': cookies.csrf,
+            ...(method === 'POST' &&
+              PROOF_PATHS.includes(url) && { [PROOF_HEADER]: await solveProof(url.replace('/v1', '')) }),
             ...headers,
           }).filter(([, value]) => value !== undefined),
         ),

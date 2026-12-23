@@ -4,7 +4,15 @@ import { createToken, hashToken } from '@aera/core/tokens';
 import { createDb, type Db } from '@aera/db';
 import { createTestDatabase } from '@aera/db/testing';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { cleanUpLogins, cleanUpRequests, cleanUpUploads, cleanUpVideos, expireExports } from '../src/cleanup';
+import {
+  cleanUpFiles,
+  cleanUpLogins,
+  cleanUpRequests,
+  cleanUpUploads,
+  cleanUpVideos,
+  expireExports,
+  purgePosts,
+} from '../src/cleanup';
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let db: Db;
@@ -201,4 +209,79 @@ it('löscht Anfragen aus Kontaktformularen nach einem Jahr', async () => {
   }
   expect(await cleanUpRequests(db)).toEqual({ requests: 1, bookings: 1 });
   expect(await db.link_requests.findMany({ select: { name: true } })).toEqual([{ name: 'neu' }]);
+});
+
+it('entfernt gelöschte Beiträge nach 30 Tagen samt ihren Dateien', async () => {
+  const { files, storage } = createMemoryStorage();
+  await purgePosts(db); // Reste der Tests davor
+  const day = (n: number) => new Date(Date.now() - n * 24 * 3600 * 1000);
+  const user = await db.users.create({ data: { email: 'g@example.com' } });
+  const { id: creator_id } = await db.creators.create({
+    data: { owner_user_id: user.id, handle: 'papierkorb', name: 'P' },
+  });
+  const add = async (title: string, deleted_at: Date | null, status = 'ready') => {
+    const file = await db.media_assets.create({
+      data: {
+        creator_id,
+        uploaded_by: user.id,
+        kind: 'image',
+        purpose: 'content',
+        status,
+        storage_key: `original/${title}`,
+        file_name: title,
+        mime_type: 'image/png',
+        size_bytes: 1,
+        created_at: day(90),
+        media_variants: {
+          create: { kind: 'display', storage_key: `images/${title}`, mime_type: 'image/webp' },
+        },
+      },
+    });
+    for (const key of [`original/${title}`, `images/${title}`]) files.set(key, Buffer.from(title));
+    return db.posts.create({
+      data: {
+        creator_id,
+        type: 'image',
+        title,
+        slug: title,
+        deleted_at,
+        prices: { create: { currency: 'CHF', amount_minor: 500, billing_interval: 'once' } },
+        post_media: { create: { media_id: file.id, position: 0 } },
+      },
+    });
+  };
+  await add('sichtbar', null);
+  await add('im-papierkorb', day(29));
+  await add('weg', day(32));
+  await add('gesperrt', day(32), 'blocked');
+  const reported = await add('gemeldet', day(32));
+  const report = await db.reports.create({
+    data: {
+      target_type: 'post',
+      target_id: reported.id,
+      category: 'spam',
+      reporter_email: 'x@example.com',
+      due_at: new Date(),
+    },
+  });
+  const sold = await add('verkauft', day(32));
+  await db.orders.create({
+    data: {
+      creator_id,
+      user_id: user.id,
+      currency: 'CHF',
+      total_minor: 500,
+      order_items: { create: { kind: 'post', post_id: sold.id, amount_minor: 500 } },
+    },
+  });
+  const left = async () =>
+    (await db.posts.findMany({ where: { creator_id }, orderBy: { title: 'asc' } })).map((p) => p.title);
+
+  expect(await purgePosts(db)).toEqual({ posts: 2 });
+  expect(await cleanUpFiles(db, storage)).toEqual({ files: 1 });
+  expect(await left()).toEqual(['gemeldet', 'im-papierkorb', 'sichtbar', 'verkauft']);
+  expect([...files.keys()].filter((key) => key.endsWith('/weg'))).toEqual([]);
+  expect(files.has('original/gesperrt')).toBe(true);
+  await db.reports.update({ where: { id: report.id }, data: { status: 'dismissed' } });
+  expect(await purgePosts(db)).toEqual({ posts: 1 });
 });

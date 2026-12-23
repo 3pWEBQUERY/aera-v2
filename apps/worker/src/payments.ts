@@ -81,6 +81,8 @@ export interface Payments {
   dispute(id: string): Promise<DisputeState & { charge: string | null }>;
   /** Beendet eine Mitgliedschaft sofort. */
   endMembership(id: string): Promise<void>;
+  /** Kündigt auf das Ende der bezahlten Zeit. */
+  cancelMembership(id: string): Promise<void>;
 }
 
 const date = (seconds: number) => new Date(seconds * 1000);
@@ -312,6 +314,9 @@ export function createPayments(env: {
     async endMembership(id) {
       const subscription = await stripe.subscriptions.retrieve(id);
       if (subscription.status !== 'canceled') await stripe.subscriptions.cancel(id);
+    },
+    async cancelMembership(id) {
+      await stripe.subscriptions.update(id, { cancel_at_period_end: true });
     },
   };
 }

@@ -1,0 +1,526 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import { Prisma } from '@aera/db';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { creator, fan } from './fans';
+import { createHarness, spec, type Harness } from './harness';
+
+/*
+ * Abnahme 15: Kein Creator sieht oder ändert Daten eines anderen. Der Test liest alle Operationen aus openapi.yaml und
+ * ruft sie als fremder Creator mit den Kennungen von «Mira» auf, im Pfad, in der Abfrage und im Text. Alles, was
+ * privat ist, trägt das Wort GEHEIM. Danach darf keine Antwort es enthalten und keine Zeile von Mira anders sein.
+ * Kommt eine Operation mit einer neuen Kennung dazu, scheitert er, bis sie hier ein Beispiel hat.
+ */
+
+const SECRET = 'GEHEIM';
+let h: Harness;
+beforeAll(async () => {
+  h = await createHarness();
+}, 60_000);
+afterAll(() => h?.close());
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Schema = Record<string, any>;
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+const operations = Object.entries<Schema>(spec.paths).flatMap(([path, item]) =>
+  (['get', 'post', 'put', 'patch', 'delete'] as const).flatMap((method) =>
+    item[method]
+      ? [
+          {
+            method: method.toUpperCase() as Method,
+            path,
+            id: item[method].operationId as string,
+            tag: item[method].tags?.[0] as string,
+            parameters: [...(item.parameters ?? []), ...(item[method].parameters ?? [])].map(resolve),
+            body: item[method].requestBody?.content?.['application/json']?.schema as Schema | undefined,
+          },
+        ]
+      : [],
+  ),
+);
+function resolve(schema: Schema): Schema {
+  if (!schema.$ref) return schema;
+  return resolve(
+    (schema.$ref as string)
+      .slice(2)
+      .split('/')
+      .reduce((at: Schema, key) => at[key], spec),
+  );
+}
+
+/** Ob irgendwo darin eine Kennung aus `known` stehen kann. */
+function points(given: Schema, known: Record<string, unknown>, depth = 0): boolean {
+  if (depth > 6) return false;
+  const schema = resolve(given);
+  const parts = [...(schema.oneOf ?? []), ...(schema.anyOf ?? []), ...(schema.allOf ?? []), schema.items];
+  return (
+    Object.entries<Schema>(schema.properties ?? {}).some(
+      ([key, value]) => key in known || points(value, known, depth + 1),
+    ) || parts.some((part) => part && points(part, known, depth + 1))
+  );
+}
+
+/** Kleinster gültiger Wert zu einem Schema. Kennungen und Namen in `known` gehen vor. */
+function example(given: Schema, known: Record<string, unknown>, name = '', depth = 0): unknown {
+  const schema = resolve(given);
+  if (name in known) return schema.type === 'array' ? [known[name]] : known[name];
+  if (schema.const !== undefined) return schema.const;
+  if (schema.enum) return schema.enum.find((value: unknown) => value !== null);
+  const choice: Schema[] | undefined = schema.oneOf ?? schema.anyOf;
+  if (choice) return example(choice.find((part) => points(part, known)) ?? choice[0]!, known, name, depth);
+  const merged: Schema = schema.allOf
+    ? Object.assign({}, schema, ...schema.allOf.map((part: Schema) => resolve(part)))
+    : schema;
+  const type = Array.isArray(merged.type) ? merged.type.find((t: string) => t !== 'null') : merged.type;
+  if (type === 'object' || merged.properties) {
+    const all = Object.entries<Schema>(merged.properties ?? {});
+    // Auch freiwillige Felder, wenn sie auf etwas von Mira zeigen können.
+    const used = all.filter(
+      ([key, value]) => merged.required?.includes(key) || key in known || points(value, known),
+    );
+    return Object.fromEntries(used.map(([key, value]) => [key, example(value, known, key, depth + 1)]));
+  }
+  if (type === 'array')
+    return Array.from({ length: Math.max(merged.minItems ?? 0, points(merged.items, known) ? 1 : 0) }, () =>
+      example(merged.items, known, name, depth + 1),
+    );
+  if (type === 'integer' || type === 'number') return merged.minimum ?? 1;
+  if (type === 'boolean') return true;
+  if (merged.format === 'uuid') return randomUUID();
+  if (merged.format === 'date-time') return new Date(Date.now() + 7 * 86_400_000).toISOString();
+  if (merged.format === 'date') return '2027-01-15';
+  if (merged.format === 'email') return 'angreifer@example.com';
+  if (merged.format === 'uri') return 'https://example.com';
+  return 'x'.repeat(Math.max(merged.minLength ?? 3, 3));
+}
+
+async function seed() {
+  const { db } = h;
+  const c = await creator(h, 'public', { status: 'draft', title: `${SECRET} Entwurf` });
+  const lea = await fan(h, `${SECRET} Lea`);
+  const creator_id = c.id;
+  const user_id = lea.user.id;
+  await db.users.update({ where: { id: user_id }, data: { email: 'geheim-lea@example.com' } });
+  const file = (kind: string, purpose: string) =>
+    db.media_assets.create({
+      data: {
+        creator_id,
+        uploaded_by: c.user.id,
+        kind,
+        purpose,
+        status: 'ready',
+        storage_key: `${SECRET}/${randomUUID()}`,
+        file_name: `${SECRET}.bin`,
+        mime_type: kind === 'image' ? 'image/webp' : 'video/mp4',
+        size_bytes: 1,
+      },
+    });
+  const video = await file('video', 'content');
+  const list = await file('file', 'export');
+  const picture = await file('image', 'public_image');
+  await db.post_media.create({
+    data: { creator_id, post_id: c.postId, media_id: video.id, position: 0, is_locked: true },
+  });
+  const caption = await db.media_captions.create({
+    data: { media_id: video.id, language: 'de', label: SECRET, storage_key: `${SECRET}.vtt` },
+  });
+  const comment = await db.comments.create({
+    data: { creator_id, post_id: c.postId, user_id, body: SECRET },
+  });
+  const tier = await db.tiers.create({ data: { creator_id, name: SECRET, rank: 1 } });
+  const monthly = { creator_id, tier_id: tier.id, currency: 'CHF', amount_minor: 800 };
+  const price = await db.prices.create({ data: { ...monthly, billing_interval: 'month' } });
+  const collection = await db.collections.create({ data: { creator_id, title: SECRET, slug: 'geheim' } });
+  await db.collection_posts.create({
+    data: { creator_id, collection_id: collection.id, post_id: c.postId, position: 0 },
+  });
+  const template = await db.pricing_templates.create({ data: { creator_id, name: SECRET, settings: {} } });
+  const product = await db.products.create({
+    data: { creator_id, kind: 'license_key', name: SECRET, slug: 'geheim' },
+  });
+  await db.license_keys.create({
+    data: { creator_id, product_id: product.id, key_encrypted: randomBytes(8), key_hash: randomBytes(32) },
+  });
+  const order = await db.orders.create({
+    data: { creator_id, user_id, currency: 'CHF', total_minor: 500, status: 'paid', paid_at: new Date() },
+  });
+  const payment = await db.payments.create({
+    data: {
+      creator_id,
+      user_id,
+      order_id: order.id,
+      status: 'succeeded',
+      method: 'card',
+      currency: 'CHF',
+      gross_minor: 500,
+      creator_net_minor: 450,
+      item_name: SECRET,
+      receipt_number: 'A-GEHEIM',
+      paid_at: new Date(),
+    },
+  });
+  const subscription = await db.subscriptions.create({
+    data: {
+      creator_id,
+      user_id,
+      tier_id: tier.id,
+      price_id: price.id,
+      currency: 'CHF',
+      status: 'active',
+      stripe_subscription_id: 'sub_geheim',
+      current_period_end: new Date(Date.now() + 86_400_000),
+    },
+  });
+  const entitlement = await db.entitlements.create({
+    data: {
+      user_id,
+      creator_id,
+      resource_type: 'tier',
+      resource_id: tier.id,
+      source_type: 'subscription',
+      source_id: subscription.id,
+    },
+  });
+  const talk = await db.conversations.create({ data: { creator_id, user_id, last_message_at: new Date() } });
+  const message = await db.messages.create({
+    data: {
+      creator_id,
+      conversation_id: talk.id,
+      sender_user_id: user_id,
+      from_creator: false,
+      body: SECRET,
+    },
+  });
+  const reply = await db.message_templates.create({ data: { creator_id, title: SECRET, body: SECRET } });
+  const widget = await db.alert_widgets.create({
+    data: { creator_id, name: SECRET, token_hash: randomBytes(32) },
+  });
+  const alert = await db.alert_events.create({
+    data: { creator_id, event: 'tip', payment_id: payment.id, display_name: SECRET, message: SECRET },
+  });
+  const imported = await db.imports.create({
+    data: {
+      creator_id,
+      source: 'patreon_csv',
+      import_members: { create: { email: 'geheim@example.com', name: SECRET } },
+    },
+  });
+  const link = await db.tracking_links.create({ data: { creator_id, code: 'geheim1', label: SECRET } });
+  const note = await db.member_notes.create({
+    data: { creator_id, user_id, author_user_id: c.user.id, body: SECRET },
+  });
+  const segment = await db.member_segments.create({ data: { creator_id, name: SECRET, filter: {} } });
+  const statement = await db.creator_statements.create({
+    data: { creator_id, period_start: new Date('2026-11-01'), currency: 'CHF', totals: { note: SECRET } },
+  });
+  const exported = await db.export_jobs.create({
+    data: {
+      requested_by: c.user.id,
+      creator_id,
+      kind: 'members',
+      status: 'ready',
+      storage_key: `${SECRET}.csv`,
+      expires_at: new Date(Date.now() + 86_400_000),
+    },
+  });
+  const domain = await db.custom_domains.create({
+    data: { creator_id, hostname: 'geheim.example', verification_token: SECRET },
+  });
+  const page = await db.pages.create({
+    data: { creator_id, kind: 'links', slug: 'geheim', name: SECRET, settings: {} },
+  });
+  const block = await db.page_sections.create({
+    data: {
+      creator_id,
+      page_id: page.id,
+      kind: 'link',
+      position: 0,
+      is_visible: false,
+      content: { title: SECRET },
+    },
+  });
+  const request = await db.link_requests.create({
+    data: { creator_id, form_title: SECRET, name: SECRET, email: 'geheim@example.com', message: SECRET },
+  });
+  const starts_at = new Date(Date.now() + 86_400_000);
+  const booking = await db.link_bookings.create({
+    data: {
+      creator_id,
+      title: SECRET,
+      name: SECRET,
+      email: 'geheim@example.com',
+      starts_at,
+      ends_at: new Date(starts_at.getTime() + 1_800_000),
+      time_zone: 'Europe/Zurich',
+    },
+  });
+  const session = await db.sessions.findFirstOrThrow({ where: { user_id: c.user.id } });
+  const passkey = await db.passkeys.findFirstOrThrow({ where: { user_id: c.user.id } });
+  await db.stripe_customers.create({ data: { user_id, currency: 'CHF', stripe_customer_id: 'cus_geheim' } });
+  const method = await db.payment_methods.create({
+    data: { user_id, currency: 'CHF', type: 'card', stripe_payment_method_id: 'pm_geheim', brand: SECRET },
+  });
+  const report = await db.reports.create({
+    data: {
+      creator_id,
+      reporter_user_id: user_id,
+      target_type: 'post',
+      target_id: c.postId,
+      category: 'spam',
+      description: SECRET,
+      due_at: new Date(),
+    },
+  });
+  const action = await db.moderation_actions.create({
+    data: { creator_id, target_type: 'post', target_id: c.postId, action: 'block_content', reason: SECRET },
+  });
+  const scan = await db.content_scans.create({
+    data: { media_id: video.id, kind: 'prohibited_content' },
+  });
+  const support = await db.support_access_sessions.create({
+    data: {
+      admin_user_id: c.user.id,
+      subject_user_id: user_id,
+      reason: SECRET,
+      expires_at: new Date(Date.now() + 86_400_000),
+    },
+  });
+  const fee = await db.fee_rules.create({
+    data: { plan_code: 'standard', item_kind: 'post', fee_bps: 500, creator_id },
+  });
+  const notice = await db.system_messages.create({
+    data: {
+      audience: 'creators',
+      severity: 'info',
+      body_de: 'x',
+      body_en: 'x',
+      starts_at: new Date(Date.now() + 86_400_000),
+      created_by: c.user.id,
+    },
+  });
+  const ids = {
+    creator_id,
+    handle: c.handle,
+    post_id: c.postId,
+    media_id: video.id,
+    file_media_id: list.id,
+    ...Object.fromEntries(
+      ['cover', 'logo', 'avatar', 'og_image', 'image', 'sound'].map((use) => [`${use}_media_id`, picture.id]),
+    ),
+    post_ids: c.postId,
+    media_ids: video.id,
+    tier_ids: tier.id,
+    caption_id: caption.id,
+    comment_id: comment.id,
+    parent_id: comment.id,
+    tier_id: tier.id,
+    price_id: price.id,
+    collection_id: collection.id,
+    product_id: product.id,
+    order_id: order.id,
+    payment_id: payment.id,
+    subscription_id: subscription.id,
+    entitlement_id: entitlement.id,
+    conversation_id: talk.id,
+    message_id: message.id,
+    widget_id: widget.id,
+    event_id: alert.id,
+    import_id: imported.id,
+    link_id: link.id,
+    user_id,
+    note_id: note.id,
+    segment_id: segment.id,
+    statement_id: statement.id,
+    export_id: exported.id,
+    domain_id: domain.id,
+    block_id: block.id,
+    request_id: request.id,
+    booking_id: booking.id,
+    session_id: session.id,
+    passkey_id: passkey.id,
+    payment_method_id: method.id,
+    report_id: report.id,
+    action_id: action.id,
+    scan_id: scan.id,
+    support_session_id: support.id,
+    rule_id: fee.id,
+  };
+  return { c, lea, ids, templates: { pricing: template.id, inbox: reply.id }, notice: notice.id };
+}
+
+/** Jede Zeile, die Mira oder ihrem Mitglied gehört, je Tabelle als Prüfsumme. */
+async function snapshot(creatorId: string, userIds: string[]) {
+  const columns = await h.db.$queryRaw<{ table_name: string; column_name: string }[]>`
+    select c.table_name::text, c.column_name::text from information_schema.columns c
+    join information_schema.tables t using (table_schema, table_name)
+    where c.table_schema = 'public' and t.table_type = 'BASE TABLE' and c.column_name in ('creator_id', 'user_id')`;
+  const parts = columns.map(({ table_name: table, column_name: column }) => {
+    const owners = column === 'creator_id' ? [creatorId] : userIds;
+    return Prisma.sql`select ${`${table}.${column}`} as name, md5(coalesce(string_agg(t::text, '' order by t::text), '')) as sum
+      from ${Prisma.raw(`"${table}"`)} t where ${Prisma.raw(`t."${column}"`)}::text = any(${owners})`;
+  });
+  const rows = await h.db.$queryRaw<{ name: string; sum: string }[]>(
+    Prisma.sql`${Prisma.join(parts, ' union all ')}
+      union all select 'creators', md5(string_agg(c::text, '')) from creators c where c.id = ${creatorId}::uuid
+      union all select 'media', md5(string_agg(m::text, '' order by m.id)) from media_assets m where m.creator_id = ${creatorId}::uuid`,
+  );
+  return Object.fromEntries(rows.map(({ name, sum }) => [name, sum]));
+}
+
+/** Was sich aus dem Schema allein nicht gültig bilden lässt. */
+const bodies = (ids: Record<string, unknown>): Record<string, object> => {
+  const guest = { name: 'Tom', email: 'tom@example.com' };
+  const access = [{ kind: 'tier', tier_id: ids.tier_id }];
+  const template = { name: 'Vorlage', access, prices: [] };
+  const filter = { tier_id: ids.tier_id };
+  const item = { kind: 'post', id: ids.post_id };
+  const purchase = {
+    creator_id: ids.creator_id,
+    item,
+    currency: 'CHF',
+    age_confirmed: true,
+    withdrawal_waiver: true,
+  };
+  return {
+    sendLinkRequest: { ...guest, message: 'Hallo' },
+    bookAppointment: {
+      ...guest,
+      start: new Date(Date.now() + 86_400_000).toISOString(),
+      time_zone: 'Europe/Zurich',
+    },
+    addCaption: { language: 'de', label: 'Deutsch', size_bytes: 10 },
+    createPost: { type: 'text', title: 'Neu', access },
+    updatePost: { title: 'Neu', access },
+    bulkUpdatePosts: { post_ids: [ids.post_id], access: [{ kind: 'public' }] },
+    createPricingTemplate: template,
+    updatePricingTemplate: template,
+    updateMyCreator: { post_defaults: { access } },
+    sendMessage: { body: 'Hallo' },
+    createSegment: { name: 'Auswahl', filter },
+    updateSegment: { name: 'Auswahl', filter },
+    createImport: { source: 'patreon_csv', file_media_id: ids.file_media_id },
+    createUpload: {
+      kind: 'image',
+      purpose: 'message',
+      conversation_id: ids.conversation_id,
+      file_name: 'a.png',
+      mime_type: 'image/png',
+      size_bytes: 10,
+    },
+    createReport: { target_type: 'post', target_id: ids.post_id, category: 'spam' },
+    quoteCheckout: purchase,
+    createCheckout: purchase,
+  };
+};
+
+/** Hier handelt jeder als Besucher einer öffentlichen Seite, und die Zeile gehört danach Miras Seite. */
+const AS_VISITOR = ['followCreator', 'unfollowCreator', 'recordVisit'];
+/** Nennt je Beitrag, warum er unverändert blieb; eine gespeicherte Auswahl wirkt nur auf eigene Mitglieder. */
+const HARMLESS = ['bulkUpdatePosts', 'createSegment'];
+/** Beendet die eigene Sitzung oder das eigene Konto des Angreifers und hat keine fremde Kennung. */
+const OWN_SESSION = ['signOut', 'signOutEverywhere', 'requestDeletion', 'revokeOtherSessions'];
+
+it('kennt jede Operation aus openapi.yaml', () => {
+  const missing = operations.filter(
+    ({ method, path }) => !h.app.hasRoute({ method, url: path.replace(/\{(\w+)\}/g, ':$1') }),
+  );
+  expect(missing.map(({ id }) => id)).toEqual([]);
+});
+
+it('trennt die Creator bei jeder Operation', async () => {
+  const mira = await seed();
+  const other = await creator(h);
+  await h.db.payout_accounts.create({
+    data: {
+      creator_id: other.id,
+      stripe_account_id: 'acct_other',
+      account_type: 'express',
+      country: 'CH',
+      payout_currency: 'CHF',
+      payouts_enabled: true,
+    },
+  });
+  await h.db.pages.createMany({
+    data: ['home', 'links'].map((kind) => ({ creator_id: other.id, kind })),
+  });
+  const users = [mira.c.user.id, mira.lea.user.id];
+  const before = await snapshot(mira.ids.creator_id, users);
+
+  /** Werte, die keine Kennung sind, aber gültig sein müssen. */
+  const plain: Record<string, string> = {
+    provider: 'google',
+    step: '1',
+    feature: 'posts',
+    kind: 'home',
+    slug: 'geheim',
+    hostname: 'geheim.example',
+    variant: 'display',
+    playlist: 'high.m3u8',
+    checkoutToken: 'x'.repeat(43),
+    token: 'x'.repeat(43),
+    code: 'geheim2',
+    key: 'signups',
+  };
+  const snake = (name: string) => name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+  const leaks: string[] = [];
+  const reached: string[] = [];
+  const invalid: string[] = [];
+  for (const { method, path, id, body, parameters } of operations) {
+    if (OWN_SESSION.includes(id)) continue;
+    const known: Record<string, unknown> = {
+      ...mira.ids,
+      template_id: path.includes('inbox') ? mira.templates.inbox : mira.templates.pricing,
+      ...(path.includes('system-messages') && { message_id: mira.notice }),
+    };
+    const payload = body && (bodies(known)[id] ?? (example(body, known) as object));
+    const values = Object.values(known).filter((value) => value !== known.handle);
+    let foreign = Boolean(payload) && values.some((value) => JSON.stringify(payload).includes(String(value)));
+    const url = path.replace(/\{(\w+)\}/g, (_, name: string) => {
+      const value = known[snake(name)] ?? plain[name];
+      expect(value, `${id}: kein Beispiel für {${name}}`).toBeTruthy();
+      if (snake(name) in known && name !== 'handle') foreign = true;
+      return encodeURIComponent(String(value));
+    });
+    const query = new URLSearchParams();
+    for (const { in: where, name, required, schema } of parameters) {
+      if (where !== 'query') continue;
+      if (required && !(name in known) && name !== 'emoji')
+        query.set(name, String(example(schema, known, name)));
+      else if (name in known) query.set(name, String(known[name]));
+      else if (name === 'emoji') query.set(name, '❤️');
+    }
+    const response = await h.app.inject({
+      method,
+      url: query.size ? `${url}?${query}` : url,
+      cookies: other.cookies,
+      headers: {
+        'x-forwarded-for': `10.9.${Math.floor(reached.length / 250)}.${(reached.length % 250) + 1}`,
+        'x-csrf-token': other.cookies.csrf,
+        'idempotency-key': randomUUID(),
+        ...(method !== 'GET' && { origin: 'https://aera.example' }),
+      },
+      ...(payload && { payload }),
+    });
+    reached.push(id);
+    const status = response.statusCode;
+    if (/geheim/i.test(response.body.replaceAll(/geheim[12]?(\.example)?"/g, '"')))
+      leaks.push(`${id} zeigt ${SECRET}`);
+    if (status >= 500) leaks.push(`${id} antwortet mit ${status}`);
+    if (foreign && status < 400 && ![...AS_VISITOR, ...HARMLESS].includes(id))
+      leaks.push(`${id} antwortet mit ${status}`);
+    if (foreign && [400, 422].includes(status)) {
+      const errors: { field: string; code: string }[] = response.json().errors ?? [
+        { field: '', code: 'bad' },
+      ];
+      const wrong = errors.filter(({ code }) => code !== 'not_found');
+      if (wrong.length) invalid.push(`${id}: ${JSON.stringify(wrong)}`);
+    }
+    const now = await snapshot(mira.ids.creator_id, users);
+    for (const name of Object.keys(before)) {
+      if (now[name] !== before[name] && !AS_VISITOR.includes(id)) leaks.push(`${id} ändert ${name}`);
+      before[name] = now[name]!;
+    }
+  }
+  expect(leaks).toEqual([]);
+  // Eine ungültige Anfrage beweist nichts. Darum muss jede bis zur Prüfung der Kennung kommen.
+  expect(invalid).toEqual([]);
+}, 120_000);

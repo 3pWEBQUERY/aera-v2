@@ -45,6 +45,7 @@ export const checkoutDe = {
     seller: (name: string, address: string | null) =>
       `Verkauft durch ${[name, address].filter(Boolean).join(', ')}.`,
     terms: 'Nutzungsbedingungen',
+    privacy: 'Datenschutz',
     toPayment: 'Weiter zur Zahlung',
     pay: (total: string) => `${total} bezahlen`,
     paying: 'Zahlung läuft …',

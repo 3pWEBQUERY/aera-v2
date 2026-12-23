@@ -211,5 +211,9 @@ describe('Tarife (S-7)', () => {
     expect((await c.get('/me/deletion')).blocked_by).toBe('plan');
     await c.change('standard');
     expect((await c.get('/me/deletion')).blocked_by).toBeNull();
+
+    // Mit beantragter Löschung beginnt kein Tarif mehr, und die Kündigung bleibt bestehen.
+    expect((await c.request('POST', '/v1/me/deletion')).statusCode).toBe(201);
+    expect(code(await c.change('pro'))).toEqual([409, 'account_closing']);
   });
 });

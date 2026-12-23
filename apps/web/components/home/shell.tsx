@@ -221,7 +221,10 @@ function Footer() {
         </div>
         <div>
           <b>{t.footer.about}</b>
+          <Link href="/impressum">{t.footer.imprint}</Link>
+          <Link href="/datenschutz">{t.footer.privacy}</Link>
           <Link href="/nutzungsbedingungen">{t.footer.terms}</Link>
+          <Link href="/inhaltsrichtlinie">{t.footer.content}</Link>
         </div>
       </div>
       <div className={styles.footBottom}>

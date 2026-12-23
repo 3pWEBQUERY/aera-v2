@@ -29,6 +29,14 @@ export const test = base.extend({
 });
 export { expect };
 
+/** Vergibt eine Rolle auf dem Weg, den auch der Server nimmt. */
+export const setRole = (role: string, email: string) =>
+  execFileSync('node', ['dist/set-role.js', role, email], {
+    cwd: '../api',
+    env: { ...process.env, DATABASE_URL },
+    encoding: 'utf8',
+  });
+
 export const newEmail = () => `e2e-${randomBytes(6).toString('hex')}@example.com`;
 
 /** Wartet auf die n-te Nachricht an diese Adresse und gibt ihren Link zurück. */

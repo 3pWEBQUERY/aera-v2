@@ -1,5 +1,6 @@
 import { rowJob } from '@aera/core/queues';
-import { deliver, isSuppressed, renderEmail, type EmailDeps } from './email';
+import { tellAdmins } from './admins';
+import type { EmailDeps } from './email';
 
 const texts = {
   de: {
@@ -23,7 +24,7 @@ const texts = {
 
 /** Meldet allen Admins einen Treffer von Shield (A-2). Die Datei selbst steht weder in der E-Mail noch als Vorschau. */
 export async function sendScanAlarm(deps: EmailDeps, data: unknown) {
-  const { db, webOrigin } = deps;
+  const { db } = deps;
   const { id } = rowJob.parse(data);
   const media = await db.media_assets.findUnique({
     where: { id },
@@ -37,33 +38,14 @@ export async function sendScanAlarm(deps: EmailDeps, data: unknown) {
     where: { target_type: 'media', target_id: id, action: 'block_content' },
     orderBy: { created_at: 'desc' },
   });
-  const admins = await db.users.findMany({
-    where: {
-      status: 'active',
-      email: { not: null },
-      platform_roles_platform_roles_user_idTousers: { some: { role: 'admin' } },
-    },
-  });
-  let sent = 0;
-  for (const { id: user_id, email, locale: wanted } of admins) {
-    if (await isSuppressed(db, email!)) continue;
-    const locale = wanted === 'en' ? 'en' : 'de';
+  const name = media.creators_media_assets_creator_idTocreators?.name ?? 'aera';
+  return tellAdmins(deps, '/admin/uploads?stand=gesperrt', (locale) => {
     const t = texts[locale];
-    const name = media.creators_media_assets_creator_idTocreators?.name ?? 'aera';
-    await deliver(
-      deps,
-      {
-        to: email!,
-        ...renderEmail(locale, new URL('/admin/uploads?stand=gesperrt', webOrigin).href, {
-          subject: t.subject,
-          intro: [t.before, `«${name}»`, action?.previous_status === 'processing' ? t.after : t.seen],
-          button: t.button,
-          note: t.note,
-        }),
-      },
-      { kind: 'moderation', user_id },
-    );
-    sent++;
-  }
-  return sent;
+    return {
+      subject: t.subject,
+      intro: [t.before, `«${name}»`, action?.previous_status === 'processing' ? t.after : t.seen],
+      button: t.button,
+      note: t.note,
+    };
+  });
 }

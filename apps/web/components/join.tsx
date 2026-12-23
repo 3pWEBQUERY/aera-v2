@@ -1,11 +1,12 @@
 'use client';
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { api } from '@/lib/api';
+import { apiAsVisitor } from '@/lib/api';
 import { pagePath } from '@/lib/paths';
 import type { PublicPage } from '@/lib/types';
 import { Dialog } from './dialog';
 import { useMessages } from './i18n';
+import { Trap } from './trap';
 import { useAction } from './use-action';
 
 type Creator = Pick<PublicPage['creator'], 'handle' | 'name'>;
@@ -87,15 +88,17 @@ function JoinDialog({ creator, href, onClose }: { creator: Creator; href: string
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
+          const website = String(new FormData(event.currentTarget).get('website') || '') || undefined;
           const entered = email.trim();
           const ok = /^\S+@\S+\.\S+$/.test(entered);
           setInvalid(!ok);
           if (!ok) return input.current?.focus();
           void run('join', async () => {
-            await api('POST', '/auth/email-link', {
+            await apiAsVisitor('/auth/email-link', {
               email: entered,
               redirect_path: pagePath(creator.handle, location.pathname),
               follow: { handle: creator.handle, email_opt_in: news },
+              website,
             });
             setEmail(entered);
             setSent(true);
@@ -123,6 +126,7 @@ function JoinDialog({ creator, href, onClose }: { creator: Creator; href: string
             {invalid ? signIn.emailInvalid : error}
           </p>
         </div>
+        <Trap />
         <label className="check">
           <input type="checkbox" checked={news} onChange={({ target }) => setNews(target.checked)} />
           <span>

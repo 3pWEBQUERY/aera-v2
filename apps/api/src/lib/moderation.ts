@@ -87,6 +87,18 @@ export async function findTarget(db: DbLike, env: Env, type: string, id: string)
       });
       return product && found({ type, title: product.name, status: product.status }, product.creators);
     }
+    case 'message': {
+      const message = await db.messages.findFirst({
+        where: { id, deleted_at: null },
+        include: { users: true, conversations: { include: { creators: true } } },
+      });
+      if (!message) return null;
+      const { status, sender_user_id: user_id, from_creator, users: sender } = message;
+      const { creators: creator } = message.conversations;
+      const title = from_creator ? creator.name : (sender.display_name ?? sender.email ?? user_id);
+      // Eine Nachricht hat keine öffentliche Adresse.
+      return found({ type, title, status, user_id, url: null }, creator);
+    }
     case 'media': {
       const media = await db.media_assets.findFirst({ where: { id, deleted_at: null } });
       if (!media) return null;
@@ -142,6 +154,7 @@ const TABLES = {
   post: 'posts',
   comment: 'comments',
   product: 'products',
+  message: 'messages',
   media: 'media_assets',
   creator: 'creators',
   user: 'users',

@@ -130,6 +130,11 @@ small,
   line-height: 1.45;
   color: var(--secondary);
 }
+.trap {
+  position: absolute;
+  left: -9999px;
+}
+
 .skip {
   position: fixed;
   top: -90px;
@@ -410,12 +415,16 @@ input[aria-invalid='true'] {
     padding: 0 11px;
     font-size: 14px;
   }
+  /* Neben dem Weg in den Admin-Bereich bleibt für den in den Mitgliederbereich kein Platz. */
+  .mast-tools .icon-btn + .icon-btn {
+    display: none;
+  }
 }
 @media (max-width: 370px) {
   .mast-tools {
     gap: 6px;
   }
-  .mast-tools .icon {
+  .mast-tools .btn .icon {
     display: none;
   }
 }
@@ -425,6 +434,40 @@ input[aria-invalid='true'] {
   width: min(680px, 100%);
   margin-inline: auto;
   padding: 36px 20px 72px;
+}
+/* Impressum, Datenschutz, Richtlinie und Bedingungen */
+.legal {
+  gap: 28px;
+}
+.legal section {
+  display: grid;
+  gap: 12px;
+}
+.legal ul {
+  display: grid;
+  gap: 8px;
+  padding-left: 20px;
+}
+.legal table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.legal :is(th, td) {
+  width: 50%;
+  padding: 10px 12px 10px 0;
+  border-bottom: 1px solid var(--rule);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.legal thead th {
+  font-weight: 600;
+}
+.legal nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
 }
 .panel {
   min-width: 0;
@@ -1235,7 +1278,10 @@ dialog .phone {
   font-size: 13px;
   color: var(--secondary);
 }
-.cp-foot > a {
+.cp-legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
   margin-left: auto;
 }
 @container (min-width: 840px) {

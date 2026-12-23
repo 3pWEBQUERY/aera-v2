@@ -25,15 +25,15 @@ const DUE_HOURS: Record<ReportCategory, number> = {
 export const reportDueAt = (category: ReportCategory, from = new Date()) =>
   new Date(from.getTime() + DUE_HOURS[category] * 3600 * 1000);
 
-/** Was sich melden lässt. Nachrichten kommen mit dem Postfach; Bilder meldet man mit Seite oder Beitrag. */
-export const REPORT_TARGETS = ['creator', 'post', 'comment', 'product'] as const;
+/** Was sich melden lässt. Bilder meldet man mit der Seite, dem Beitrag oder der Nachricht. */
+export const REPORT_TARGETS = ['creator', 'post', 'comment', 'product', 'message'] as const;
 export type ReportTarget = (typeof REPORT_TARGETS)[number];
 
 export const ACTIONS = ['block_content', 'suspend_account', 'hold_payouts'] as const;
 export type ModerationKind = (typeof ACTIONS)[number];
 /** Welche Massnahme wozu passt. */
 export const ACTION_TARGETS = {
-  block_content: ['post', 'comment', 'product', 'media'],
+  block_content: ['post', 'comment', 'product', 'message', 'media'],
   suspend_account: ['creator', 'user'],
   hold_payouts: ['creator'],
 } as const satisfies Record<ModerationKind, readonly string[]>;

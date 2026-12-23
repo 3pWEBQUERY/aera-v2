@@ -7,7 +7,8 @@ import { api, ApiError } from '@/lib/api';
 import { Dialog } from './dialog';
 import { useLocale, useMessages } from './i18n';
 import { Icon } from './icons';
-import { GuestField, guestErrors, Trap, type GuestError } from './link-form';
+import { GuestField, guestErrors, type GuestError } from './link-form';
+import { Trap } from './trap';
 import { useAction } from './use-action';
 
 /** Schaltfläche, die in einem Dialog freie Zeiten zeigt und eine davon bucht. */
