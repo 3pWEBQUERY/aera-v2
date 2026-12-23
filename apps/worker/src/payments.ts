@@ -50,7 +50,13 @@ export interface Payments {
     subscription: string | null;
   }>;
   membership(id: string): Promise<MembershipState>;
-  invoice(id: string): Promise<{ subscription: string | null; charge: Charge | null }>;
+  invoice(id: string): Promise<{
+    subscription: string | null;
+    charge: Charge | null;
+    attempts: number;
+    /** Fehlt, wenn Stripe die Abbuchung nicht nochmals versucht. */
+    nextAttemptAt: Date | null;
+  }>;
   charge(id: string): Promise<Charge>;
   /** Ohne Zahlung hinterlegte Zahlungsart. `userId` fehlt, wenn sie nicht aus dem Konto stammt. */
   setup(id: string): Promise<{ userId: string | null; currency: string; method: SavedMethod | null }>;
@@ -218,6 +224,8 @@ export function createPayments(env: {
       return {
         subscription: idOf(invoice.parent?.subscription_details?.subscription),
         charge: chargeOf(data[0]?.payment.payment_intent),
+        attempts: invoice.attempt_count,
+        nextAttemptAt: invoice.next_payment_attempt ? date(invoice.next_payment_attempt) : null,
       };
     },
     charge: async (id) => readCharge(await stripe.charges.retrieve(id, { expand: ['balance_transaction'] })),

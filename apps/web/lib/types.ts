@@ -110,7 +110,7 @@ export interface Creator {
   preview_defaults: PreviewSettings;
 }
 export interface SalesSettings {
-  access: { kind: string; tier_id?: string | null }[];
+  access: { kind: string; tier_id?: string | null; available_from?: string | null }[];
   prices: Price[];
   locked_visibility: PostDraft['locked_visibility'] | null;
 }
@@ -328,7 +328,11 @@ export interface PostDraft {
   send_as_email: boolean;
   comments_enabled: boolean;
   preview_settings: PreviewSettings | null;
-  access: { kind: 'public' | 'follower' | 'tier' | 'purchase'; tier_id: string | null }[];
+  access: {
+    kind: 'public' | 'follower' | 'tier' | 'purchase';
+    tier_id: string | null;
+    available_from: string | null;
+  }[];
 }
 export interface PostView {
   excerpt?: string | null;
@@ -360,6 +364,8 @@ export interface PostView {
     duration_ms: number | null;
     files: { name: string | null; size_bytes: number | null }[];
     message: string | null;
+    /** Früherer Zugang für andere: ab wann der Beitrag weiteren offensteht. */
+    opens: { at: string; kind: 'public' | 'follower' | 'tier'; tier_name: string | null } | null;
     cheapest_offer: {
       kind: 'follow' | 'tier' | 'purchase';
       /** Fehlt in der Ansicht des Editors. */

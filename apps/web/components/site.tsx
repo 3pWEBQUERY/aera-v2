@@ -3,6 +3,7 @@ import { pageLook } from '@/lib/color';
 import { duration, fileSize } from '@/lib/files';
 import { glassPath, imagePath, mediaPath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
+import { postDate } from '@/lib/post-time';
 import type { Collection, CommentPage, PostDraft, PostView, ProductView, PublicPage } from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
 import { BuyButton } from './checkout/context';
@@ -600,6 +601,14 @@ export function SitePost({
               <Icon name="lock" />
               <h2>{t.site.locked}</h2>
               <p>{post.locked.message ?? why[offer?.kind ?? 'tier']}</p>
+              {post.locked.opens && (
+                <p className="sub">
+                  {t.site.opens[post.locked.opens.kind](
+                    postDate(post.locked.opens.at, 'Europe/Zurich', locale),
+                    post.locked.opens.tier_name,
+                  )}
+                </p>
+              )}
               {post.locked.hidden_media_count > 0 && post.locked.blurred_images.length > 0 && (
                 <p className="sub">{t.site.hiddenImages(post.locked.blurred_images.length)}</p>
               )}

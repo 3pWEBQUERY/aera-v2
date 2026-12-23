@@ -26,6 +26,7 @@ import { createStorage } from '@aera/core/storage';
 import { vatFor } from '@aera/core/vat';
 import { conversionKey } from '@aera/core/video';
 import { createDb } from '@aera/db';
+import { endUnpaid, queueDunning } from '@aera/db/dunning';
 import { checkDueDomains } from '@aera/db/domains';
 import { deliverPrepared, preparedNotices, refundUnanswered, type MessageNotice } from '@aera/db/inbox';
 import { resumeMemberships } from '@aera/db/memberships';
@@ -43,6 +44,7 @@ import { createMailer } from './mailer';
 import { sendLinkRequestEmail } from './link-request-email';
 import { sendMessageEmail } from './message-email';
 import { sendMessageRefundedEmail } from './message-refunded-email';
+import { sendDunningEmail } from './dunning-email';
 import { sendModerationEmail } from './moderation-email';
 import { createPayments } from './payments';
 import { exportPersonalData } from './personal-data';
@@ -180,6 +182,7 @@ const workers = [
     review: (data) => sendReviewEmail(deps, data),
     guardian_payout: (data) => sendGuardianPayoutEmail(deps, data),
     receipt: (data) => sendReceiptEmail(deps, data),
+    payment_failed: (data) => sendDunningEmail(deps, data),
     video_limit: (data) => sendVideoLimitEmail(deps, data),
     video_failed: (data) => sendVideoFailedEmail(deps, data),
     message_refunded: (data) => sendMessageRefundedEmail(deps, data),
@@ -270,6 +273,10 @@ const workers = [
       for (const event of await stuckEvents(db)) {
         await processStripeEvent(deps, event).catch((err) => report('event')(err, event.id));
       }
+      await queueDunning(db, ({ id, notice }) =>
+        emails.add('payment_failed', { id }, { jobId: `payment-failed-${id}-${notice}` }),
+      ).catch((err) => report('dunning')(err, 'queue'));
+      await endUnpaid(db, payments.endMembership, report('dunning'));
       await bookOpenPayments(db, payments, report('booking'));
       for (const notice of await refundUnanswered(db, report('unanswered'))) {
         const { message_id: id } = notice;

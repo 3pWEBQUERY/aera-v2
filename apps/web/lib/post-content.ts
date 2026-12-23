@@ -1,5 +1,5 @@
-import { isMark, lockBlocks, placeholderLines } from '@aera/core/page';
-import { textBlocks, trimText, type TextBlock } from '@aera/core/rich-text';
+import { isMark, lockBlocks, opensLater, placeholderLines } from '@aera/core/page';
+import { teaserOf, textBlocks, trimText, type TextBlock } from '@aera/core/rich-text';
 import { parseChapters } from '@aera/core/video';
 import type {
   Caption,
@@ -71,7 +71,7 @@ export function previewOf(
     showDetails: boolean;
     link: string | null;
     poll: Poll | null;
-    access: { kind: string; tier_id?: string | null }[];
+    access: { kind: string; tier_id?: string | null; available_from?: string | null }[];
     prices: Price[];
     visibility: 'blurred' | 'title_only' | 'hidden';
     message: string;
@@ -82,7 +82,8 @@ export function previewOf(
   tiers: Tier[],
 ): PostView | null {
   const rule = (kind: string, tier?: string) =>
-    post.access.some((r) => r.kind === kind && (!tier || r.tier_id === tier));
+    post.access.some((r) => r.kind === kind && (!tier || r.tier_id === tier) && !opensLater(r));
+  const next = post.access.find(opensLater);
   const open = rule('public');
   const has_access =
     open || (role !== 'visitor' && rule('follower')) || (typeof role === 'object' && rule('tier', role.tier));
@@ -91,6 +92,8 @@ export function previewOf(
   const glass = post.visibility === 'blurred';
   const count = post.glass.show.includes('media_count');
   const blocks = lockBlocks(toBlocks(post.parts), open);
+  // Ohne Marke ist je nach Einstellung der Anfang des Textes frei (M-7).
+  const teaser = teaserOf(blocks, has_access || blocks.some(isMark) ? 0 : post.glass.teaser_length);
   const shown = <T>(items: T[], locked: (item: T) => boolean) =>
     has_access ? items : glass ? items.filter((item) => !locked(item)) : [];
   const shut = glass ? post.images.filter((image) => image.locked) : [];
@@ -112,10 +115,13 @@ export function previewOf(
     published_at: new Date().toISOString(),
     pinned: false,
     has_access,
-    blocks: shown(
-      blocks.filter((block) => !isMark(block)),
-      (block) => block.is_locked,
-    ),
+    blocks: [
+      ...(glass ? teaser.shown : []),
+      ...shown(
+        blocks.filter((block) => !isMark(block)),
+        (block) => block.is_locked,
+      ),
+    ],
     link_url: has_access ? post.link : null,
     // Reaktionen und Kommentare gibt es erst nach dem Erscheinen.
     reactions: [],
@@ -144,7 +150,11 @@ export function previewOf(
           cover_media_id: shutFiles.map(shines).find(Boolean) ?? null,
           cover_blur: post.glass.blur,
           placeholder_line_lengths: glass
-            ? placeholderLines(blocks.filter((b) => b.is_locked).map((b) => b.content.text?.length ?? 0))
+            ? placeholderLines(
+                blocks.some(isMark)
+                  ? blocks.filter((b) => b.is_locked).map((b) => b.content.text?.length ?? 0)
+                  : teaser.hidden,
+              )
             : [],
           hidden_media_count: count ? shut.length + shutFiles.length : 0,
           duration_ms:
@@ -158,6 +168,15 @@ export function previewOf(
               size_bytes: post.showDetails ? size_bytes : null,
             })),
           message: post.message || null,
+          opens: next
+            ? {
+                at: next.available_from!,
+                kind: next.kind as 'public' | 'follower' | 'tier',
+                tier_name:
+                  tiers.filter((tier) => tier.status === 'published').find((tier) => tier.id === next.tier_id)
+                    ?.name ?? null,
+              }
+            : null,
           cheapest_offer: rule('follower')
             ? { kind: 'follow', price: null }
             : buy

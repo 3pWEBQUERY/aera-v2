@@ -3,6 +3,7 @@ import { hashToken } from '@aera/core/tokens';
 import type { Vat } from '@aera/core/vat';
 import { createDb, type Db } from '@aera/db';
 import { answerPaidMessages, refundUnanswered } from '@aera/db/inbox';
+import { dunningNotice, endUnpaid, queueDunning } from '@aera/db/dunning';
 import { bookPayment, createOrder, type OrderLine } from '@aera/db/purchases';
 import { requestRefund } from '@aera/db/refunds';
 import { createTestDatabase } from '@aera/db/testing';
@@ -17,6 +18,7 @@ import {
   type RefundState,
   type SavedMethod,
 } from '../src/payments';
+import { sendDunningEmail } from '../src/dunning-email';
 import { sendReceiptEmail } from '../src/receipt-email';
 import {
   bookOpenPayments,
@@ -114,6 +116,13 @@ const charge = (data: Partial<Charge> = {}): Charge => ({
   paidAt: new Date(),
   costs: { processingFee: 59, settlementCurrency: 'CHF', settlementRate: 1 },
   ...data,
+});
+
+const invoiceOf = (subscription: string, paid: Charge | null, attempts = 1) => ({
+  subscription,
+  charge: paid,
+  attempts,
+  nextAttemptAt: paid ? null : new Date(Date.now() + 3 * DAY),
 });
 
 async function shop() {
@@ -220,7 +229,7 @@ async function membership(s: Shop, userId: string, method: SavedMethod | null = 
   };
   stripe.memberships.set(stripeId, { id: row.id, state, method });
   const invoice = next('in');
-  stripe.invoices.set(invoice, { subscription: stripeId, charge: charge() });
+  stripe.invoices.set(invoice, invoiceOf(stripeId, charge()));
   return {
     id: row.id,
     stripeId,
@@ -306,7 +315,7 @@ describe('Stream-Alerts', () => {
     const m = await membership(s, fan.id);
     await event('invoice.paid', m.invoice);
     const renewal = next('in');
-    stripe.invoices.set(renewal, { subscription: m.stripeId, charge: charge() });
+    stripe.invoices.set(renewal, invoiceOf(m.stripeId, charge()));
     await event('invoice.paid', renewal);
 
     const rows = await db.alert_events.findMany({ where: { creator_id }, orderBy: { id: 'asc' } });
@@ -400,7 +409,7 @@ describe('Mitgliedschaft', () => {
     m.state.periodStart = m.state.periodEnd;
     m.state.periodEnd = new Date(m.state.periodEnd.getTime() + 30 * DAY);
     const second = next('in');
-    stripe.invoices.set(second, { subscription: m.stripeId, charge: charge() });
+    stripe.invoices.set(second, invoiceOf(m.stripeId, charge()));
     await event('invoice.paid', second);
     expect(receipts).toHaveLength(2);
     const [access] = await db.entitlements.findMany({ where: { user_id: fan.id, resource_type: 'tier' } });
@@ -472,6 +481,120 @@ describe('Mitgliedschaft', () => {
     stripe.memberships.set(m.stripeId, { id: null, state: m.state, method: null });
     await event('customer.subscription.updated', m.stripeId);
     expect((await m.read()).status).toBe('incomplete');
+  });
+});
+
+describe('Zahlungsrettung', () => {
+  /** Verlängerung, deren Abbuchung scheitert. */
+  async function missed(data: object = {}) {
+    const s = await shop();
+    const fan = await s.user(data);
+    const m = await membership(s, fan.id);
+    await event('customer.subscription.created', m.stripeId);
+    await event('invoice.paid', m.invoice);
+    Object.assign(m.state, { status: 'past_due', periodStart: new Date() });
+    const invoice = next('in');
+    stripe.invoices.set(invoice, invoiceOf(m.stripeId, null));
+    await event('invoice.payment_failed', invoice);
+    const read = () => db.dunning_cases.findFirstOrThrow({ where: { subscription_id: m.id } });
+    return { ...m, s, fan, invoice, case: await read(), readCase: read };
+  }
+  /** Eingereihte E-Mails zu diesem Fall, von einem Zeitpunkt aus gesehen. */
+  async function queued(id: string, days: number) {
+    const jobs: number[] = [];
+    await queueDunning(
+      db,
+      async (job) => (job.id === id ? jobs.push(job.notice) : 0),
+      new Date(Date.now() + days * DAY),
+    );
+    return jobs;
+  }
+
+  it('hält jeden Versuch fest und zählt die gelungene Zahlung als gerettet', async () => {
+    const m = await missed();
+    expect(m.case).toMatchObject({ status: 'open', attempts: 1, stripe_invoice_id: m.invoice });
+    expect(m.case.grace_ends_at.getTime()).toBe(m.state.periodStart.getTime() + 7 * DAY);
+    stripe.invoices.set(m.invoice, invoiceOf(m.stripeId, null, 2));
+    await event('invoice.payment_failed', m.invoice);
+    expect(await m.readCase()).toMatchObject({ status: 'open', attempts: 2 });
+
+    m.state.status = 'active';
+    // Dieses Ereignis kommt oft vor der Zahlung an.
+    await event('customer.subscription.updated', m.stripeId);
+    stripe.invoices.set(m.invoice, invoiceOf(m.stripeId, charge(), 3));
+    await event('invoice.paid', m.invoice);
+    expect(await m.readCase()).toMatchObject({ status: 'recovered', closed_at: expect.any(Date) });
+    const paid = await db.payments.findMany({ where: { subscription_id: m.id }, orderBy: { id: 'asc' } });
+    expect(paid.map((p) => p.is_recovered)).toEqual([false, true]);
+  });
+
+  it('rettet nichts, wenn schon die erste Zahlung scheitert', async () => {
+    const s = await shop();
+    const m = await membership(s, (await s.user()).id);
+    m.state.status = 'incomplete';
+    stripe.invoices.set(m.invoice, invoiceOf(m.stripeId, null));
+    await event('invoice.payment_failed', m.invoice);
+    expect(await db.dunning_cases.count({ where: { subscription_id: m.id } })).toBe(0);
+  });
+
+  it('schreibt gleich, vor dem Ende der Karenz und wenn der Zugang ruht', async () => {
+    const { case: c } = await missed();
+    expect(await queued(c.id, 0)).toEqual([1]);
+    expect(await queued(c.id, 1)).toEqual([]);
+    expect(await queued(c.id, 5.5)).toEqual([2]);
+    expect(await queued(c.id, 6)).toEqual([]);
+    expect(await queued(c.id, 7.5)).toEqual([3]);
+    expect(await queued(c.id, 20)).toEqual([]);
+    // War der Worker lange weg, geht nur die neuste hinaus.
+    expect(await queued((await missed()).case.id, 8)).toEqual([3]);
+    expect(dunningNotice({ grace_ends_at: new Date(Date.now() + 5 * DAY) })).toBe(1);
+  });
+
+  it('beendet die Mitgliedschaft nach 21 Tagen', async () => {
+    const m = await missed();
+    const run = (days: number) =>
+      endUnpaid(
+        db,
+        payments.endMembership,
+        (err) => {
+          throw err;
+        },
+        new Date(Date.now() + days * DAY),
+      );
+    await run(20.9);
+    expect(stripe.ended).not.toContain(m.stripeId);
+    await run(21.1);
+    expect(stripe.ended).toContain(m.stripeId);
+    Object.assign(m.state, { status: 'canceled', canceledAt: new Date(), endedAt: new Date() });
+    await event('customer.subscription.deleted', m.stripeId);
+    expect(await m.readCase()).toMatchObject({ status: 'lost' });
+  });
+
+  it('führt mit der E-Mail zur Zahlungsart, Gäste mit einem Link zum Anmelden', async () => {
+    const mails: Mail[] = [];
+    const mail = {
+      db,
+      webOrigin: 'https://aera.test',
+      sendMail: async (m: Mail) => `m_${mails.push(m)}`,
+    };
+    const guest = await missed();
+    expect(await sendDunningEmail(mail, { id: guest.case.id })).toBe('sent');
+    expect(mails[0]).toMatchObject({ to: guest.fan.email, subject: 'Deine Zahlung hat nicht geklappt' });
+    expect(mails[0]!.text).toContain(
+      'https://aera.test/anmelden/link?weiter=%2Fkonto%2Fzahlungsarten%3Fwaehrung%3DCHF#',
+    );
+    const known = await missed({ email_verified_at: new Date(), locale: 'en' });
+    await db.dunning_cases.update({
+      where: { id: known.case.id },
+      data: { grace_ends_at: new Date(Date.now() - DAY) },
+    });
+    await sendDunningEmail(mail, { id: known.case.id });
+    expect(mails[1]!.subject).toBe('Your access to Mira Vale is on hold');
+    expect(mails[1]!.text).toContain('https://aera.test/anmelden?weiter=');
+
+    await db.dunning_cases.update({ where: { id: known.case.id }, data: { status: 'recovered' } });
+    expect(await sendDunningEmail(mail, { id: known.case.id })).toBe('obsolete');
+    expect(mails).toHaveLength(2);
   });
 });
 
@@ -810,10 +933,7 @@ describe('Erstattung und Rückbuchung', () => {
     await event('customer.subscription.created', m.stripeId);
     await event('invoice.paid', m.invoice);
     const later = next('in');
-    stripe.invoices.set(later, {
-      subscription: m.stripeId,
-      charge: charge({ paidAt: new Date(Date.now() + 1000) }),
-    });
+    stripe.invoices.set(later, invoiceOf(m.stripeId, charge({ paidAt: new Date(Date.now() + 1000) })));
     await event('invoice.paid', later);
     const [first, second] = await db.payments.findMany({
       where: { subscription_id: m.id },
@@ -1050,10 +1170,7 @@ describe('Bestätigung per E-Mail', () => {
       `https://aera.example/anmelden?weiter=${encodeURIComponent(`/c/${s.creator.handle}`)}\n`,
     );
     const later = next('in');
-    stripe.invoices.set(later, {
-      subscription: m.stripeId,
-      charge: charge({ paidAt: new Date(Date.now() + 30 * DAY) }),
-    });
+    stripe.invoices.set(later, invoiceOf(m.stripeId, charge({ paidAt: new Date(Date.now() + 30 * DAY) })));
     await event('invoice.paid', later);
     expect((await mail()).subject).toBe('Deine Mitgliedschaft bei Mira Vale läuft weiter');
   });

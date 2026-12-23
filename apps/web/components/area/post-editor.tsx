@@ -2,7 +2,14 @@
 import { IMAGE_TYPES } from '@aera/core/onboarding';
 import { parseChapters } from '@aera/core/video';
 import { addDays, fromLocal, toLocal } from '@aera/core/time';
-import { LOCK_MESSAGE_MAX, POST_TEXT_MAX, POST_TITLE_MAX, TAG_MAX, TAGS_MAX } from '@aera/core/page';
+import {
+  LOCK_MESSAGE_MAX,
+  opensLater,
+  POST_TEXT_MAX,
+  POST_TITLE_MAX,
+  TAG_MAX,
+  TAGS_MAX,
+} from '@aera/core/page';
 import dynamic from 'next/dynamic';
 import { useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
@@ -129,6 +136,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
       post ?? creator.post_defaults,
       tiers.map((tier) => tier.id),
       creator.default_currency,
+      user.time_zone,
     ),
   );
   const { visibility } = sale;
@@ -182,7 +190,11 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
           })),
       ]
     : [];
-  const sales: SalesSettings = { access, prices, locked_visibility: visibility };
+  const sales: SalesSettings = {
+    access: access.filter((rule) => !opensLater(rule)),
+    prices,
+    locked_visibility: visibility,
+  };
   /** Eine Vorlage ohne gültigen Preis oder ohne Stufe hülfe später nicht. */
   function keep() {
     const wrong = salesErrors(true);

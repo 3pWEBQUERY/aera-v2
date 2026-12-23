@@ -82,6 +82,9 @@ export function placeholderLines(counts: number[]) {
 /** Adresse des Gekauften auf der Seite des Creators; leer bei Trinkgeld und Mitgliedschaft. */
 export const purchasePath = (item?: { posts: { slug: string } | null; products: { slug: string } | null }) =>
   item?.posts ? `/beitrag/${item.posts.slug}` : item?.products ? `/produkt/${item.products.slug}` : '';
+/** Eine Zugangsregel mit einem Datum in der Zukunft öffnet noch nichts (I-4). */
+export const opensLater = (rule: { available_from?: Date | string | null }) =>
+  Boolean(rule.available_from && new Date(rule.available_from) > new Date());
 export const LOCK_MESSAGE_MAX = 200;
 
 /** Teil einer Adresse aus einem Titel: «Grüsse aus Zürich» wird zu «gruesse-aus-zuerich». */
