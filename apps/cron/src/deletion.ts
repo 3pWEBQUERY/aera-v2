@@ -1,6 +1,6 @@
 import type { Storage } from '@aera/core/storage';
 import type { Db } from '@aera/db';
-import { accountFiles, anonymizeAccount, deletionBlocker } from '@aera/db/deletion';
+import { accountFiles, anonymizeAccount, deletionWaits } from '@aera/db/deletion';
 
 /** So viele Dateien löscht der Bucket auf einmal. */
 const BATCH = 1000;
@@ -15,8 +15,8 @@ export async function deleteAccounts(db: Db, storage: Storage, now = new Date())
   let deleted = 0;
   let blocked = 0;
   for (const { user_id } of due) {
-    // Seit dem Antrag kann eine Mitgliedschaft dazugekommen sein. Sie würde sonst ohne Konto weiterlaufen.
-    if (await deletionBlocker(db, user_id)) {
+    // Mitgliedschaften würden sonst ohne Konto weiterlaufen, und offenes Geld fände den Creator nicht mehr.
+    if (await deletionWaits(db, user_id)) {
       blocked++;
       continue;
     }

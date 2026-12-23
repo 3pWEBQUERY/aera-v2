@@ -127,17 +127,19 @@ export const fanEn: typeof fanDe = {
     removeStart: 'Delete account …',
     blocked: {
       membership: 'Cancel your memberships first. Then you can delete your account.',
-      sales: 'Your page has already received payments, so this account can’t be deleted here yet.',
     },
     confirmTitle: 'Delete account?',
     confirm: [
       'After 14 days we delete everything that identifies you. This can’t be undone.',
       'You won’t be able to open purchases any more. We keep receipts without your name because the law requires it.',
     ],
-    confirmPage: 'Your page and all its posts will be deleted too.',
+    confirmPage:
+      'Your page will be deleted too. It stops selling right away, and all memberships end after the time already paid for, even if you decide to keep your account. We delete it once the last one has run out and your balance is paid out. Your fans keep what they bought individually.',
     confirmAction: 'Request deletion',
     scheduled: (date: string) => `Your account will be deleted on ${date}`,
     scheduledText: 'Until then, everything works as before.',
+    scheduledPage:
+      'Your page no longer sells anything. If memberships or payouts are still running by then, we wait until they’re done.',
     keep: 'Keep account',
     requested: 'Deletion requested',
     kept: 'Your account stays',

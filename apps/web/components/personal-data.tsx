@@ -101,7 +101,13 @@ export function PersonalData({
             {request ? t.scheduled(date(request.execute_at)) : t.remove}
           </h3>
           <p className="sub">
-            {request ? t.scheduledText : deletion.blocked_by ? t.blocked[deletion.blocked_by] : t.removeText}
+            {request
+              ? user.creator_id
+                ? t.scheduledPage
+                : t.scheduledText
+              : deletion.blocked_by
+                ? t.blocked[deletion.blocked_by]
+                : t.removeText}
           </p>
         </div>
         <p className="err" role="alert">

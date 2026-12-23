@@ -26,6 +26,7 @@ import { createStorage } from '@aera/core/storage';
 import { vatFor } from '@aera/core/vat';
 import { conversionKey } from '@aera/core/video';
 import { createDb } from '@aera/db';
+import { closeMemberships } from '@aera/db/deletion';
 import { endUnpaid, queueDunning } from '@aera/db/dunning';
 import { checkDueDomains } from '@aera/db/domains';
 import { deliverPrepared, preparedNotices, refundUnanswered, type MessageNotice } from '@aera/db/inbox';
@@ -38,6 +39,7 @@ import { sendDeletionEmail } from './deletion-email';
 import { readEnv } from './env';
 import { saveExchangeRates } from './exchange-rates';
 import { sendGuardianEmail, sendGuardianPayoutEmail } from './guardian-email';
+import { ALARM_PAUSE_SECONDS, sendHealthAlarms } from './health-alarm';
 import { processImage } from './image';
 import { giveUpInvite, sendImportInvite } from './import-invite';
 import { createMailer } from './mailer';
@@ -278,6 +280,7 @@ const workers = [
         emails.add('payment_failed', { id }, { jobId: `payment-failed-${id}-${notice}` }),
       ).catch((err) => report('dunning')(err, 'queue'));
       await endUnpaid(db, payments.endMembership, report('dunning'));
+      await closeMemberships(db, payments, report('closing'));
       await bookOpenPayments(db, payments, report('booking'));
       for (const notice of await refundUnanswered(db, report('unanswered'))) {
         const { message_id: id } = notice;
@@ -289,6 +292,10 @@ const workers = [
       await reverseTransfers(db, payments, report('reversal'));
       await planReferralShares(db).catch((err) => report('referral_share')(err, 'plan'));
       await sendTransfers(db, payments, report('transfer'));
+      await sendHealthAlarms(
+        deps,
+        async (kind) => (await redis.set(`alarm:${kind}`, '1', 'EX', ALARM_PAUSE_SECONDS, 'NX')) === 'OK',
+      ).catch((err) => report('alarm')(err, 'health'));
     },
   }),
 ];

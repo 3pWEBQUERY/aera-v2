@@ -132,18 +132,19 @@ export const fanDe = {
     removeStart: 'Konto löschen …',
     blocked: {
       membership: 'Kündige zuerst deine Mitgliedschaften. Danach kannst du dein Konto löschen.',
-      sales:
-        'Auf deiner Seite gab es schon Zahlungen. Darum lässt sich dieses Konto hier noch nicht löschen.',
     },
     confirmTitle: 'Konto löschen?',
     confirm: [
       'Nach 14 Tagen löschen wir alles, was dich erkennbar macht. Das lässt sich dann nicht mehr rückgängig machen.',
       'Gekauftes kannst du danach nicht mehr öffnen. Belege bewahren wir ohne deinen Namen auf, weil das Gesetz es verlangt.',
     ],
-    confirmPage: 'Auch deine Seite mit allen Beiträgen wird gelöscht.',
+    confirmPage:
+      'Auch deine Seite wird gelöscht. Ab sofort verkauft sie nichts mehr, und alle Mitgliedschaften enden nach der bezahlten Zeit, auch wenn du dein Konto doch behältst. Gelöscht wird erst, wenn die letzte abgelaufen und dein Guthaben ausbezahlt ist. Einzeln Gekauftes behalten deine Fans.',
     confirmAction: 'Löschung beantragen',
     scheduled: (date: string) => `Dein Konto wird am ${date} gelöscht`,
     scheduledText: 'Bis dahin funktioniert alles wie bisher.',
+    scheduledPage:
+      'Deine Seite verkauft nichts mehr. Laufen dann noch Mitgliedschaften oder Auszahlungen, warten wir, bis sie abgeschlossen sind.',
     keep: 'Konto behalten',
     requested: 'Löschung beantragt',
     kept: 'Dein Konto bleibt',

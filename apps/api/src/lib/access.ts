@@ -64,7 +64,7 @@ export async function requirePlayable(db: DbLike, auth: Auth | null, mediaId: st
     select coalesce(bool_or((not m.is_locked and p.locked_visibility = 'blurred')
       or can_access(${userId}::uuid, 'post', p.id)), false) as readable
     from post_media m join posts p on p.id = m.post_id join creators c on c.id = p.creator_id
-    where m.media_id = ${mediaId}::uuid and p.deleted_at is null and c.status = 'published'
+    where m.media_id = ${mediaId}::uuid and p.deleted_at is null and c.status in ('published', 'deleted')
       and p.status in ('published', 'archived')
       and (p.status = 'published' or can_access(${userId}::uuid, 'post', p.id))`;
   if (!use?.readable) throw notFound();

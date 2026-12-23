@@ -213,7 +213,6 @@ export const en: Messages = {
     offer_expired: 'This offer is no longer available. Reload the page.',
     deletion_scheduled: 'Deletion has already been requested. Reload the page.',
     membership_active: 'Cancel your memberships first.',
-    page_has_sales: 'Your page has already received payments, so this isn’t possible here yet.',
     not_for_sale: 'This isn’t for sale right now. Reload the page.',
     payments_unavailable: 'Payments aren’t available yet. Try again later.',
     checkout_in_progress: 'A payment for this is already in progress. Wait a moment, then reload the page.',

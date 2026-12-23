@@ -16773,9 +16773,8 @@ components:
           - 'null'
           enum:
           - membership
-          - sales
           - null
-          description: 'Laufende Mitgliedschaft oder Zahlungen auf der eigenen Seite.'
+          description: 'Eine eigene Mitgliedschaft, die noch nicht gekündigt ist.'
       additionalProperties: false
       required:
       - request

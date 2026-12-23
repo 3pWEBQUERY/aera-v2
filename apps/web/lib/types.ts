@@ -428,7 +428,7 @@ export interface LibraryCreator extends CreatorRef {
 export interface DeletionState {
   request: { id: string; execute_at: string } | null;
   /** Laufende Mitgliedschaft oder Zahlungen auf der eigenen Seite. */
-  blocked_by: 'membership' | 'sales' | null;
+  blocked_by: 'membership' | null;
 }
 export type FanNotification = (typeof NOTIFICATIONS)[number];
 export interface NotificationSettings {

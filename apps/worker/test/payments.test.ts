@@ -55,6 +55,7 @@ const stripe = {
   refunds: new Map<string, RefundState>(),
   disputes: new Map<string, Awaited<ReturnType<Payments['dispute']>>>(),
   ended: [] as string[],
+  canceled: [] as string[],
 };
 const payments: Payments = {
   checkout: async (id) => stripe.checkouts.get(id)!,
@@ -74,6 +75,7 @@ const payments: Payments = {
   readRefund: async (id) => stripe.refunds.get(id)!,
   dispute: async (id) => stripe.disputes.get(id)!,
   endMembership: async (id) => void stripe.ended.push(id),
+  cancelMembership: async (id) => void stripe.canceled.push(id),
 };
 let receipts: string[] = [];
 let notices: string[][] = [];
@@ -99,6 +101,7 @@ beforeEach(() => {
   stripe.transfers = [];
   stripe.reversals = [];
   stripe.ended = [];
+  stripe.canceled = [];
 });
 
 let count = 0;

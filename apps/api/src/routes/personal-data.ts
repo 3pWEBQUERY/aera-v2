@@ -1,5 +1,5 @@
 import type { deletion_requests } from '@aera/db';
-import { deletionBlocker } from '@aera/db/deletion';
+import { hasMemberships, pageNeededUntil } from '@aera/db/deletion';
 import { notFound, Problem } from '../lib/problem';
 import { rateLimit } from '../lib/rate-limit';
 import { requireAuth } from '../plugins/sessions';
@@ -17,11 +17,11 @@ export async function personalDataRoutes(app: App) {
 
   app.get('/me/deletion', { config: { access: 'user' } }, async (request) => {
     const { userId } = requireAuth(request);
-    const [open, blocked_by] = await Promise.all([
+    const [open, member] = await Promise.all([
       db.deletion_requests.findFirst({ where: { user_id: userId, status: 'scheduled' } }),
-      deletionBlocker(db, userId),
+      hasMemberships(db, userId),
     ]);
-    return { request: open && deletionView(open), blocked_by };
+    return { request: open && deletionView(open), blocked_by: member ? 'membership' : null };
   });
 
   app.post('/me/deletion', { config: { access: 'user' } }, async (request, reply) => {
@@ -31,13 +31,13 @@ export async function personalDataRoutes(app: App) {
       await tx.$queryRaw`select id from users where id = ${userId}::uuid for update`;
       if (await tx.deletion_requests.count({ where: { user_id: userId, status: 'scheduled' } }))
         throw new Problem(409, 'deletion_scheduled', 'Die Löschung ist schon beantragt');
-      const blocker = await deletionBlocker(tx, userId);
-      if (blocker === 'membership')
+      if (await hasMemberships(tx, userId))
         throw new Problem(409, 'membership_active', 'Kündige zuerst deine Mitgliedschaften');
-      if (blocker === 'sales')
-        throw new Problem(409, 'page_has_sales', 'Auf deiner Seite gab es schon Zahlungen');
+      // Mitglieder der eigenen Seite behalten ihre bezahlte Zeit; ihre Kündigung übernimmt der Worker.
+      const until = await pageNeededUntil(tx, userId);
+      const execute_at = new Date(Math.max(Date.now() + DELETE_AFTER, (until?.getTime() ?? 0) + DAY));
       return tx.deletion_requests.create({
-        data: { user_id: userId, execute_at: new Date(Date.now() + DELETE_AFTER) },
+        data: { user_id: userId, execute_at },
       });
     });
     await sendDeletionEmail({ id: row.id }).catch((err) =>

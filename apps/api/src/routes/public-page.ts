@@ -45,8 +45,20 @@ export async function publicPageRoutes(app: App) {
 
   /** Entwürfe sieht nur der Inhaber, und nur in der Ansicht als Fan (MB-3). */
   async function open(request: FastifyRequest, handle: string, { preview_as, tier_id }: Preview) {
-    const creator = await findPublicCreator(db, handle);
     const { auth } = request;
+    // Von einer gelöschten Seite bleibt, was jemand gekauft hat, und nur für diese Person (AN-14).
+    const gone =
+      auth &&
+      (await db.creators.findFirst({
+        where: {
+          handle,
+          status: 'deleted',
+          entitlements: { some: { user_id: auth.userId, resource_type: 'post', revoked_at: null } },
+        },
+      }));
+    if (gone && !preview_as)
+      return { creator: gone, viewer: { kind: 'user', userId: auth.userId } satisfies Viewer };
+    const creator = await findPublicCreator(db, handle);
     if (preview_as) {
       if (!isOwner(auth, creator.id) || creator.status === 'suspended') throw notFound();
       if (preview_as !== 'tier') return { creator, viewer: { kind: preview_as } satisfies Viewer };
