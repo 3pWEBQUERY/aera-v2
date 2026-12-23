@@ -49,7 +49,10 @@ export async function reserveDiscount(tx: DbLike, { offer }: Discount, subscript
   return true;
 }
 
-/** Der Gutschein entsteht bei Stripe mit dem ersten Versuch und gilt dort genau einmal. */
+/**
+ * Der Gutschein entsteht bei Stripe mit dem ersten Versuch. Dass er nur einmal gilt, sichert `reserveDiscount`: Eine
+ * Grenze bei Stripe könnte schon ein Versuch mit abgelehnter Karte verbrauchen.
+ */
 export async function stripeCoupon(db: DbLike, billing: Billing, offer: offers) {
   if (offer.stripe_coupon_id) return offer.stripe_coupon_id;
   const id = await billing.createCoupon({

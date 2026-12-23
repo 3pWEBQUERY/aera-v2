@@ -104,7 +104,7 @@ const routes = [
     'POST',
     /^\/v1\/coupons$/,
     (body) => {
-      need(body, 'percent_off', 'duration_in_months', 'max_redemptions');
+      need(body, 'percent_off', 'duration_in_months');
       return save('coupon', { object: 'coupon', percent_off: Number(body.percent_off) });
     },
   ],

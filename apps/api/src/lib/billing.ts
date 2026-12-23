@@ -32,7 +32,7 @@ export interface Billing {
     currency: Currency;
     interval: 'month' | 'year';
   }): Promise<string>;
-  /** Gutschein für die ersten Monate einer Mitgliedschaft, einmal einlösbar. */
+  /** Gutschein für die ersten Monate einer Mitgliedschaft. */
   createCoupon(input: { offerId: string; percent: number; months: number }): Promise<string>;
   /** Beginnt eine Zahlung im Browser. */
   startCheckout(input: CheckoutRequest): Promise<{ id: string; clientSecret: string }>;
@@ -123,7 +123,6 @@ export function createBilling(env: Env): Billing | null {
           percent_off: percent,
           duration: 'repeating',
           duration_in_months: months,
-          max_redemptions: 1,
           metadata: { offer_id: offerId },
         },
         { idempotencyKey: `coupon/${offerId}` },
