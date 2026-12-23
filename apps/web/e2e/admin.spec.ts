@@ -193,3 +193,95 @@ test('Seite ablehnen, nochmals prüfen, freigeben und das Konto ansehen', async 
   await staff.goto('/admin/protokoll');
   await expect(staff.getByText('Konto angesehen').first()).toBeVisible();
 });
+
+test('Kennzahlen, Schalter, Gebühren und Hinweise', async ({ page, browser, baseURL }) => {
+  test.setTimeout(150_000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  const visitor = await (await browser.newContext({ baseURL })).newPage();
+  const admin = await (await browser.newContext({ baseURL })).newPage();
+  await openAdmin(admin);
+
+  await admin.goto('/admin/kennzahlen');
+  await expect(admin.getByRole('heading', { name: 'Kennzahlen', level: 1 })).toBeVisible();
+  await expect(admin.getByText('Seiten online')).toBeVisible();
+  await expectAccessible(admin);
+  await shot(admin, 'admin-kennzahlen');
+  await admin.getByRole('link', { name: '1 Jahr' }).click();
+  await expect(admin).toHaveURL('/admin/kennzahlen?tage=365');
+
+  // Nur öffnen, nicht ausschalten: Andere Browser-Tests laufen zur selben Zeit.
+  await admin.goto('/admin/plattform');
+  await expectAccessible(admin);
+  await shot(admin, 'admin-schalter');
+  const toggle = admin.getByRole('switch', { name: /^Neue Creator/ });
+  await expect(toggle).toBeChecked();
+  await toggle.click();
+  const dialog = admin.getByRole('dialog', { name: 'Neue Creator ausschalten?' });
+  await expect(dialog).toBeVisible();
+  await expectAccessible(admin);
+  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(toggle).toBeChecked();
+
+  await admin.getByRole('link', { name: 'Gebühren', exact: true }).click();
+  await expect(admin.getByRole('button', { name: 'Trinkgeld, Standard: 0%, ändern' })).toBeVisible();
+  await expectAccessible(admin);
+  await shot(admin, 'admin-gebuehren');
+  await admin.goto(`/admin/creator?stand=alle&suche=${handle}`);
+  await admin.getByRole('link', { name: new RegExp(handle) }).click();
+  await admin.getByRole('link', { name: 'Eigene Gebühr festlegen' }).click();
+  await expect(admin).toHaveURL(/creator=/);
+  const id = new URL(admin.url()).searchParams.get('creator');
+  await admin.getByRole('button', { name: 'Hinzufügen' }).click();
+  await admin.getByLabel('Gebühr in Prozent').fill('200');
+  await admin.getByRole('button', { name: 'Speichern' }).click();
+  await expect(admin.getByText('Gib eine Zahl von 0 bis 100 ein')).toBeVisible();
+  await expectAccessible(admin);
+  await admin.getByLabel('Gebühr in Prozent').fill('3,5');
+  await admin.getByRole('button', { name: 'Speichern' }).click();
+  const exception = admin
+    .getByRole('listitem')
+    .filter({ has: admin.locator(`a[href="/admin/creator/${id}"]`), hasText: '3.5%' });
+  await expect(exception).toBeVisible();
+  await exception.getByRole('button', { name: /^Beenden/ }).click();
+  await expect(exception).toHaveCount(0);
+
+  await admin.goto('/admin/plattform/hinweise');
+  await admin.getByRole('button', { name: 'Hinweis schreiben' }).click();
+  await admin.getByRole('button', { name: 'Veröffentlichen' }).click();
+  await expect(admin.getByText('Hier fehlt der Text.')).toHaveCount(2);
+  await expectAccessible(admin);
+  const text = `Wartung ${handle}`;
+  await admin.getByLabel('Text auf Deutsch').fill(text);
+  await admin.getByLabel('Text auf Englisch').fill(`Maintenance ${handle}`);
+  await admin.getByLabel('Art').selectOption('Warnung');
+  await shot(admin, 'admin-hinweis-schreiben');
+  await admin.getByRole('button', { name: 'Veröffentlichen' }).click();
+  const row = admin.getByRole('listitem').filter({ hasText: text });
+  await expect(row.getByText('Sichtbar')).toBeVisible();
+  await visitor.goto('/');
+  await expect(visitor.getByRole('complementary', { name: 'Hinweise von aera' })).toContainText(text);
+  await expectAccessible(visitor);
+  // Über einem laufenden Stream hat der Hinweis nichts verloren.
+  await visitor.goto('/stream-alerts');
+  await expect(visitor.locator('.system-messages')).toBeHidden();
+  await page.goto('/studio');
+  await expect(page.getByText(text)).toBeVisible();
+  await shot(page, 'admin-hinweis-studio');
+  await admin.reload();
+  await shot(admin, 'admin-hinweise');
+  await row.getByRole('button', { name: /^Beenden/ }).click();
+  await expect(row.getByText('Beendet')).toBeVisible();
+  await visitor.reload();
+  await expect(visitor.getByText(text)).toHaveCount(0);
+
+  await admin.goto('/admin/protokoll');
+  await expect(admin.getByText('Hinweis beendet').first()).toBeVisible();
+  await expect(admin.getByText('Mitgliedschaft, Standard: 3.5%').first()).toBeVisible();
+
+  await admin.setViewportSize({ width: 360, height: 760 });
+  await admin.getByRole('button', { name: 'Mehr' }).click();
+  await admin.getByRole('dialog').getByRole('link', { name: 'Kennzahlen' }).click();
+  await expect(admin.getByRole('heading', { name: 'Kennzahlen', level: 1 })).toBeVisible();
+  await expect(admin.getByRole('dialog')).toHaveCount(0);
+});

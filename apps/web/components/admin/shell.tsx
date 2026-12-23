@@ -1,7 +1,9 @@
 'use client';
 import Link from 'next/link';
+import { useState } from 'react';
 import type { User } from '@/lib/types';
 import { Brand } from '../brand';
+import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
 import { Icon, type IconName } from '../icons';
 
@@ -10,9 +12,13 @@ const ITEMS = [
   { key: 'creators', href: '/admin/creator', icon: 'community' },
   { key: 'actions', href: '/admin/massnahmen', icon: 'lock' },
   { key: 'support', href: '/admin/support', icon: 'person', admin: true },
+  { key: 'metrics', href: '/admin/kennzahlen', icon: 'poll', admin: true },
+  { key: 'platform', href: '/admin/plattform', icon: 'settings', admin: true },
   { key: 'log', href: '/admin/protokoll', icon: 'clock', admin: true },
 ] as const satisfies { key: string; href: string; icon: IconName; admin?: true }[];
 export type AdminView = (typeof ITEMS)[number]['key'];
+/** So viele Punkte haben auf dem Handy neben «Mehr» Platz. */
+const DOCK = 4;
 
 /** Rahmen wie im Studio: Seitenleiste, auf dem Handy eine untere Leiste. */
 export function AdminShell({
@@ -30,18 +36,21 @@ export function AdminShell({
   const isAdmin = user.roles.includes('admin');
   const name = user.display_name ?? user.email;
   const role = t.role[isAdmin ? 'admin' : 'moderator'];
-  const links = ITEMS.filter((item) => isAdmin || !('admin' in item)).map(({ key, href, icon }) => (
+  const [more, setMore] = useState(false);
+  const items = ITEMS.filter((item) => isAdmin || !('admin' in item));
+  const rest = items.slice(DOCK);
+  const link = ({ key, href, icon }: (typeof ITEMS)[number]) => (
     <Link key={key} href={href} className="nav-item" aria-current={key === view ? 'page' : undefined}>
       <Icon name={icon} />
       {t[key]}
     </Link>
-  ));
+  );
   return (
     <div className="studio admin">
       <header className="side">
         <Brand />
         <nav className="side-nav" aria-label={t.nav}>
-          {links}
+          {items.map(link)}
         </nav>
         <Link className="nav-item side-foot" href="/konto" aria-label={`${t.account}: ${name} ${role}`}>
           <Icon name="person" />
@@ -57,8 +66,26 @@ export function AdminShell({
         {children}
       </main>
       <nav className="dock" aria-label={t.nav}>
-        {links}
+        {items.slice(0, DOCK).map(link)}
+        {rest.length > 0 && (
+          <button
+            type="button"
+            className={rest.some((item) => item.key === view) ? 'nav-item here' : 'nav-item'}
+            aria-haspopup="dialog"
+            onClick={() => setMore(true)}
+          >
+            <Icon name="more" />
+            {t.more}
+          </button>
+        )}
       </nav>
+      {more && (
+        <Dialog title={t.more} onClose={() => setMore(false)}>
+          <nav className="more-list" aria-label={t.more} onClick={() => setMore(false)}>
+            {rest.map(link)}
+          </nav>
+        </Dialog>
+      )}
     </div>
   );
 }
