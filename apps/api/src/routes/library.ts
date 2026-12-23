@@ -76,6 +76,8 @@ export async function libraryRoutes(app: App) {
         const image: media_assets | null = post
           ? (post.post_media.find((m) => m.media_assets.kind === 'image')?.media_assets ??
             covers.find((c) => post.post_media.some((m) => m.cover_media_id === c.id)) ??
+            post.post_media.find((m) => m.media_assets.kind === 'video' && m.media_assets.status === 'ready')
+              ?.media_assets ??
             null)
           : product!.media_assets;
         return {

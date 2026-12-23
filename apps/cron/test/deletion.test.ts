@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { createMemoryStorage } from '@aera/core/testing';
 import { createDb, type Db } from '@aera/db';
 import { createTestDatabase } from '@aera/db/testing';
@@ -134,6 +135,23 @@ it('löscht die eigene Seite mit, aber nicht mit laufenden Mitgliedschaften', as
       size_bytes: 1,
     },
   });
+  const film = randomUUID();
+  for (const name of ['master.m3u8', 'high.m3u8', 'high.mp4', 'low.m3u8', 'low.mp4'])
+    files.set(`videos/${film}/${name}`, Buffer.from('x'));
+  await db.media_assets.create({
+    data: {
+      id: film,
+      creator_id: creator.id,
+      uploaded_by: owner.id,
+      kind: 'video',
+      purpose: 'content',
+      status: 'ready',
+      storage_key: `videos/${film}/high.mp4`,
+      file_name: 'noa.mp4',
+      mime_type: 'video/mp4',
+      size_bytes: 1,
+    },
+  });
   await db.pages.create({
     data: {
       creator_id: creator.id,
@@ -171,6 +189,7 @@ it('löscht die eigene Seite mit, aber nicht mit laufenden Mitgliedschaften', as
   await request(owner.id, -1);
   await request(busy.id, -1);
   expect(await deleteAccounts(db, storage)).toEqual({ deleted: 1, blocked: 1 });
+  expect([...files.keys()].filter((key) => key.startsWith('videos/'))).toEqual([]);
   const gone = await db.creators.findUniqueOrThrow({ where: { id: creator.id } });
   expect(gone).toMatchObject({ name: '', status: 'deleted' });
   expect(gone.handle).toMatch(/^geloescht-/);

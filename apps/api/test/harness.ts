@@ -169,6 +169,7 @@ export async function createHarness(
     sendReviewEmail: collect('review'),
     sendGuardianPayoutEmail: collect('guardian_payout'),
     processMedia: collect('media'),
+    processVideo: collect('video'),
     sendMessageEmail: collect('message'),
     sendReplyEmail: async (job) => {
       replies.push(job);
