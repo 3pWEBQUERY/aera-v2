@@ -238,6 +238,7 @@ export interface PostDraft {
   locked_visibility: 'blurred' | 'title_only' | 'hidden';
   lock_message: string | null;
   send_as_email: boolean;
+  comments_enabled: boolean;
   preview_settings: PreviewSettings | null;
   access: { kind: 'public' | 'follower' | 'tier' | 'purchase'; tier_id: string | null }[];
 }

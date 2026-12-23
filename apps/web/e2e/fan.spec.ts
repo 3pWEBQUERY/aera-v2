@@ -84,6 +84,27 @@ test('lässt Fans reagieren, kommentieren und antworten', async ({ page, browser
   await fan.getByRole('button', { name: 'Löschen' }).click();
   await expect(fan.getByText('Der Schluss gefällt mir.')).toBeHidden();
   await expect(fan.getByRole('heading', { name: 'Kommentare', exact: true })).toBeFocused();
+
+  // Der Creator schaltet die Kommentare zu diesem Beitrag aus.
+  await page.goto('/studio/beitraege');
+  const dialog = page.getByRole('dialog');
+  await expect(async () => {
+    await page
+      .getByRole('button', { name: /^Hallo/ })
+      .first()
+      .click({ timeout: 1000 });
+    await expect(dialog).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  const allowed = dialog.getByLabel('Kommentare erlauben');
+  await expect(allowed).toBeChecked();
+  await allowed.uncheck();
+  await expectAccessible(page);
+  await shot(page, '92-kommentare-aus');
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toBeHidden();
+  await fan.goto(post);
+  await expect(fan.getByRole('heading', { name: 'Hallo' })).toBeVisible();
+  await expect(fan.getByLabel('Schreib einen Kommentar')).toBeHidden();
 });
 
 test('sammelt in der Bibliothek, wem ein Fan folgt, und setzt Angefangenes fort', async ({
