@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { completeOrder } from '@aera/db/purchases';
+import { hashToken } from '@aera/core/tokens';
+import { completeOrder, syncSubscription } from '@aera/db/purchases';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { code, createFakeBilling, createHarness, type Harness } from './harness';
 
@@ -388,6 +389,102 @@ describe('Mitgliedschaft', () => {
       paymentMethod: `pm_${count}`,
     });
     expect((await buy(fan, body, key)).json()).toEqual(made);
+  });
+});
+
+describe('Wechselrabatt (W-1)', () => {
+  /** Mitglied aus dem Patreon-Import mit persönlichem Link und 20 % für drei Monate. */
+  async function invite(c: Creator, invite_token: string, more: object = {}) {
+    const { id: import_id } = await h.db.imports.create({
+      data: { creator_id: c.id, source: 'patreon_csv' },
+    });
+    const offer = await h.db.offers.create({
+      data: {
+        creator_id: c.id,
+        kind: 'switch_from_patreon',
+        tier_id: c.tier.id,
+        percent_off: 2000,
+        duration_months: 3,
+        ...more,
+      },
+    });
+    const member = await h.db.import_members.create({
+      data: {
+        creator_id: c.id,
+        import_id,
+        email: newEmail(),
+        offer_id: offer.id,
+        invite_token_hash: hashToken(invite_token),
+      },
+    });
+    return { offer, member };
+  }
+  const quote = async (c: Creator, invite_token: string) =>
+    (await h.browser().request('POST', '/v1/checkout/quote', join(c, { invite_token }))).json();
+
+  it('gilt für eine Mitgliedschaft und ist danach eingelöst', async () => {
+    const c = await creator();
+    const { offer, member } = await invite(c, 'wechsel');
+    expect(await quote(c, 'wechsel')).toMatchObject({
+      total: { amount_minor: 640 },
+      discount: { amount_minor: 160 },
+      discount_months: 3,
+    });
+    expect(await quote(c, 'unbekannt')).toMatchObject({ total: { amount_minor: 800 }, discount: null });
+
+    const key = randomUUID();
+    const fan = h.browser();
+    const body = join(c, { invite_token: 'wechsel', email: newEmail() });
+    const first = (await buy(fan, body, key)).json();
+    expect(first.total.amount_minor).toBe(640);
+    expect((await buy(fan, body, key)).json()).toEqual(first);
+    expect(stripe.coupons.at(-1)).toEqual({ offerId: offer.id, percent: 20, months: 3 });
+    expect([...stripe.checkouts.values()].at(-1)).toMatchObject({
+      coupon: `coupon_${stripe.coupons.length}`,
+    });
+    // Wer den Link weitergibt, verschafft niemandem einen zweiten Rabatt.
+    expect(code(await buy(h.browser(), join(c, { invite_token: 'wechsel', email: newEmail() })))).toEqual([
+      409,
+      'checkout_in_progress',
+    ]);
+    // Dieselbe Person darf es nach einem Abbruch nochmals versuchen, mit demselben Gutschein.
+    const coupons = stripe.coupons.length;
+    const again = (await buy(fan, body)).json();
+    expect(again.total.amount_minor).toBe(640);
+    expect(stripe.coupons).toHaveLength(coupons);
+
+    await h.db.$transaction((tx) =>
+      syncSubscription(tx, again.subscription_id, {
+        stripeId: 'sub_wechsel',
+        status: 'active',
+        priceId: null,
+        periodStart: new Date(),
+        periodEnd: new Date(Date.now() + 30 * 24 * 3600 * 1000),
+        cancelAtPeriodEnd: false,
+        canceledAt: null,
+        endedAt: null,
+      }),
+    );
+    expect((await h.db.offers.findUniqueOrThrow({ where: { id: offer.id } })).redeemed_at).not.toBeNull();
+    expect(await h.db.import_members.findUnique({ where: { id: member.id } })).toMatchObject({
+      joined_subscription_id: again.subscription_id,
+    });
+    expect(await quote(c, 'wechsel')).toMatchObject({ discount: null });
+  });
+
+  it('gilt weder abgelaufen noch für eine andere Stufe oder Seite', async () => {
+    const c = await creator();
+    await invite(c, 'alt', { expires_at: new Date(0) });
+    expect(await quote(c, 'alt')).toMatchObject({ discount: null });
+    const other = await creator();
+    await invite(other, 'fremd');
+    expect(await quote(c, 'fremd')).toMatchObject({ discount: null });
+    const tier = await h.db.tiers.create({
+      data: { creator_id: other.id, name: 'Crew', rank: 2, status: 'published' },
+    });
+    const price = await other.price({ tier_id: tier.id, amount_minor: 2000 });
+    const crew = { ...other, tier, monthly: price };
+    expect(await quote(crew, 'fremd')).toMatchObject({ total: { amount_minor: 2000 }, discount: null });
   });
 });
 

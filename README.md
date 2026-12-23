@@ -222,7 +222,7 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - `/studio/umzug` liest die Mitgliederliste, die Patreon unter «Audience» als CSV ausgibt (`@aera/core/patreon`). Die Spalten wählt der Creator beim Export, darum sucht das Einlesen nach mehreren Namen. Ehemalige und kostenlose Mitglieder bleiben weg, die Datei wird sofort gelöscht.
 - Je Seite gibt es einen Umzug. Eine neuere Datei ergänzt ihn; wer schon eingeladen ist oder sich abgemeldet hat, behält diesen Stand.
 - Eingeladen wird erst, wenn die Seite online, die Auszahlung aktiv und jede zugeordnete Stufe veröffentlicht ist. Der Worker schickt jede Einladung einmal, über dieselbe Warteschlange wie Beiträge, und legt den Wechselrabatt in `offers` an.
-- `/einladung#<Token>` zeigt Stufe und Rabatt und führt mit `?einladung=<Token>` auf die Seite des Creators. Die Kasse löst den Rabatt ein und setzt danach `import_members.joined_subscription_id` und `offers.redeemed_at`; das ist noch offen.
+- `/einladung#<Token>` zeigt Stufe und Rabatt und führt mit `?einladung=<Token>` auf die Seite des Creators. `apps/api/src/lib/discount.ts` rechnet den Rabatt in der Kasse ab, bei Stripe als Gutschein für die vereinbarten Monate. Er gilt für Monatspreise; eingelöst ist er, sobald die Mitgliedschaft beginnt (`syncSubscription`).
 - Über die Schnittstelle von Patreon geht es nicht: Den Zugang dazu kann nur ein Creator mit gestarteter Kampagne anlegen.
 
 ## Startseite
