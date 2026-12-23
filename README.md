@@ -161,6 +161,11 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Kaufen führt von einer eigenen Domain auf `name.<Domain>` und öffnet dort die Kasse (`?kaufen=…`), damit der Zugang danach gilt.
 - Anmelden und Folgen laufen auf der Hauptdomain und führen danach auf `name.<Domain>` zurück, denn das Sitzungs-Cookie gilt auf einer fremden Domain nicht.
 
+## Creator wirbt Creator
+
+- `/w/<code>` führt zur Registrierung. Der Code reist in der Adresse mit (`?werber=`), auch durch die Anmeldung per E-Mail, und zählt, wenn Schritt 1 den Creator anlegt.
+- Der Anteil steht im Kontobuch (`ledger_entries`, Konto `referral_share`). `bookReferralShare` läuft mit jeder Buchung einer Zahlung, Erstattung oder Rückbuchung in derselben Transaktion. Die Überweisung an den Werbenden (je Monat und Währung) fehlt noch.
+
 ## Fans
 
 - Jedes Konto ist zuerst ein Mitgliedskonto und landet nach dem Anmelden unter `/uebersicht` (F-10); eine eigene Seite kommt freiwillig über `/start` dazu. Dort stehen die neuen Beiträge aller Creator, denen man folgt oder bei denen man Mitglied ist (`GET /v1/feed`), auch gesperrte, aber nur mit dem, was auf der Seite des Creators ebenfalls zu sehen ist.

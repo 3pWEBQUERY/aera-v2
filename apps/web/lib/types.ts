@@ -628,6 +628,16 @@ export interface Domain {
   activated_at: string | null;
 }
 
+/** Creator wirbt Creator (W-2). */
+export interface Referral {
+  code: string;
+  url: string;
+  share_bps: number;
+  referred_count: number;
+  earned: Money[];
+  conversions: { creator_name: string | null; starts_at: string; ends_at: string; earned: Money[] }[];
+}
+
 export interface Message {
   id: string;
   conversation_id: string;

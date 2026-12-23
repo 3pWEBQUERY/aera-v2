@@ -27,6 +27,7 @@ export type StudioView =
   | 'seo'
   | 'tracking'
   | 'domain'
+  | 'referral'
   | 'settings';
 interface Item {
   key: StudioView;
@@ -49,6 +50,7 @@ const ITEMS: Record<StudioView, Item> = {
   seo: { key: 'seo', href: '/studio/suche', icon: 'search' },
   tracking: { key: 'tracking', href: '/studio/kurzlinks', icon: 'external' },
   domain: { key: 'domain', href: '/studio/domain', icon: 'page' },
+  referral: { key: 'referral', href: '/studio/werben', icon: 'community' },
   settings: { key: 'settings', href: '/studio/einstellungen', icon: 'settings' },
 };
 
@@ -65,7 +67,7 @@ function menu({ features }: AreaData): { group?: 'contents' | 'siteGroup'; items
     { items: [ITEMS.people, ITEMS.income, ITEMS.stats] },
     ...(on('stream_tools') ? [{ items: [ITEMS.alerts] }] : []),
     { group: 'siteGroup', items: [ITEMS.design, ITEMS.links, ITEMS.tracking, ITEMS.seo, ITEMS.domain] },
-    { items: [ITEMS.settings] },
+    { items: [ITEMS.referral, ITEMS.settings] },
   ];
 }
 const GROUP_ICONS = { contents: 'writing', siteGroup: 'page' } as const;
@@ -113,6 +115,7 @@ export function Shell({
       'seo',
       'tracking',
       'domain',
+      'referral',
       'settings',
     ].includes(item.key),
   );
