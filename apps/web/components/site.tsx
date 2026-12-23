@@ -5,6 +5,7 @@ import { glassPath, imagePath, mediaPath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
 import type { Collection, PostDraft, PostView, PublicPage } from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
+import { BuyButton } from './checkout/context';
 import { initials } from './creator-page';
 import { Icon, type IconName } from './icons';
 import { AudioPlayer } from './audio-player';
@@ -31,7 +32,7 @@ interface Shared {
   t: Messages;
   locale: Locale;
   links: SiteLinks;
-  /** Ansicht als Fan: zeigt auch Schaltflächen zum Kaufen, die auf der Seite erst mit dem Checkout kommen. */
+  /** Ansicht als Fan: Schaltflächen zeigen sich, bleiben aber ohne Wirkung. */
   preview?: boolean;
 }
 
@@ -177,7 +178,8 @@ export function Site({
       tiers.length || products.length || page.tips_enabled ? (
         <div className="offers">
           {tiers.map((tier) => {
-            const price = tier.prices.find((p) => p.billing_interval === 'month');
+            const months = tier.prices.filter((p) => p.billing_interval === 'month');
+            const price = months.find((p) => p.currency === creator.default_currency) ?? months[0];
             return (
               <div className="offer" key={tier.id}>
                 <h3>{tier.name}</h3>
@@ -187,10 +189,22 @@ export function Site({
                   </p>
                 )}
                 <Benefits list={tier.benefits} />
-                {preview && creator.membership_tier_id !== tier.id && (
-                  <button type="button" className="bbtn">
-                    {t.page.join}
-                  </button>
+                {creator.membership_tier_id === tier.id ? (
+                  <span className="tag">
+                    <Icon name="ok" size={14} /> {t.checkout.yourTier}
+                  </span>
+                ) : (
+                  // Eine laufende Mitgliedschaft wechselt man im Konto, nicht mit einem zweiten Kauf.
+                  (preview || !creator.membership_tier_id) &&
+                  price && (
+                    <BuyButton
+                      preview={preview}
+                      item={{ kind: 'tier', id: tier.id, price_id: price.id ?? '', currency: price.currency }}
+                      label={`${t.page.join}: ${tier.name}`}
+                    >
+                      {t.page.join}
+                    </BuyButton>
+                  )
                 )}
               </div>
             );
@@ -211,12 +225,10 @@ export function Site({
             <div className="offer">
               <h3>{t.page.tip}</h3>
               <p className="sub">{t.page.tipText}</p>
-              <TipAmounts />
-              {preview && (
-                <button type="button" className="bbtn">
-                  {t.page.tip}
-                </button>
-              )}
+              <TipAmounts currency={creator.default_currency} />
+              <BuyButton preview={preview} item={{ kind: 'tip', currency: creator.default_currency }}>
+                {t.page.tip}
+              </BuyButton>
             </div>
           )}
         </div>
@@ -452,15 +464,26 @@ export function SitePost({
                   <small>{offer.kind === 'tier' ? t.page.month : t.site.once}</small>
                 </p>
               )}
-              {preview && offer?.kind === 'purchase' && (
-                <button type="button" className="bbtn">
+              {offer?.kind === 'purchase' && offer.price && (
+                <BuyButton
+                  preview={preview}
+                  item={{ kind: 'post', id: post.id, currency: offer.price.currency }}
+                >
                   {t.site.unlock}
-                </button>
+                </BuyButton>
               )}
-              {preview && offer?.kind === 'tier' && (
-                <button type="button" className="bbtn">
+              {offer?.kind === 'tier' && offer.price && (
+                <BuyButton
+                  preview={preview}
+                  item={{
+                    kind: 'tier',
+                    id: offer.tier_id ?? '',
+                    price_id: offer.price.id ?? '',
+                    currency: offer.price.currency,
+                  }}
+                >
                   {t.page.join}
-                </button>
+                </BuyButton>
               )}
               {offer?.kind === 'follow' && <Follow page={page} {...shared} />}
             </div>

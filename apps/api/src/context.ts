@@ -3,6 +3,7 @@ import type { Storage } from '@aera/core/storage';
 import type { Db } from '@aera/db';
 import type { Redis } from 'ioredis';
 import type { Env } from './env';
+import type { Billing } from './lib/billing';
 import type { IdentityCheck } from './lib/identity';
 import type { OAuthProviders } from './lib/oauth';
 import type { Payouts } from './lib/payouts';
@@ -16,10 +17,14 @@ export interface Context {
   storage: Storage;
   /** Fehlt, solange Stripe nicht eingerichtet ist. */
   identity: IdentityCheck | null;
+  /** Fehlt, solange Stripe nicht eingerichtet ist. */
+  billing: Billing | null;
   /** Fehlt, solange Stripe Connect nicht eingerichtet ist. */
   payouts: Payouts | null;
   sendSignInEmail(job: SignInEmailJob): Promise<unknown>;
   sendGuardianEmail(job: RowJob): Promise<unknown>;
+  /** Link zum Auszahlungskonto an die gesetzliche Vertretung; die Zeile ist ihre Einwilligung. */
+  sendGuardianPayoutEmail(job: RowJob): Promise<unknown>;
   processMedia(job: RowJob): Promise<unknown>;
   processEvent(job: RowJob): Promise<unknown>;
 }

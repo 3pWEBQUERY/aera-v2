@@ -160,7 +160,7 @@ export function Settings() {
           <ul className="rows inner-rows">
             {row(
               t.payout,
-              t.payoutText[payout.status],
+              payout.holder === 'guardian' ? t.payoutGuardian[payout.status] : t.payoutText[payout.status],
               <button
                 type="button"
                 className="btn small"

@@ -71,6 +71,7 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - Was vor dem Veröffentlichen fehlt, entscheidet allein die API (`apps/api/src/lib/publish.ts`): Zustimmung unter 18, zweiter Faktor, erster Beitrag, fertige Stufen. Die Auszahlung ist nicht Pflicht; bis sie bestätigt ist, bleiben bezahlte Angebote verborgen.
 - Öffentliche Seiten liegen unter `name.<Domain>` und brauchen dafür einen DNS-Eintrag und ein Zertifikat für `*.<Domain>`. `proxy.ts` leitet sie auf `/c/name`. Läuft Aera unter einer blossen IP-Adresse, gilt `/c/name` direkt. Damit Fans auch auf diesen Seiten angemeldet sind, muss `COOKIE_DOMAIN` gesetzt sein (`.<Domain>`).
 - Auszahlungskonten legt die API bei Stripe Connect an (Accounts v2). Ereignisziel: `<API>/webhooks/stripe/accounts` mit `v2.core.account[requirements].updated` und `v2.core.account[configuration.recipient].capability_status_updated`. Ohne Stripe-Schlüssel meldet die Seite, dass die Einrichtung gerade nicht möglich ist.
+- Unter 18 lautet das Auszahlungskonto auf die gesetzliche Vertretung (`payout_accounts.holder = guardian`). Voraussetzung ist ihre erteilte Einwilligung. Den Weg zu Stripe bekommt sie per E-Mail auf `/einwilligung/auszahlung`; der Link gilt, bis die Auszahlung bestätigt ist, höchstens 14 Tage. Ab 18 kann der Creator ein eigenes Konto anlegen. Es ersetzt das bisherige sofort, bezahlte Angebote ruhen bis zur Bestätigung.
 
 ## Studio
 
@@ -91,6 +92,37 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - `/studio/design` ändert `themes`. Klassen und Farben jeder Creator-Seite kommen aus `pageLook` (`apps/web/lib/color.ts`), Schriften und Logo aus `app/design.css`. Eine neue Schrift braucht einen Eintrag in `PAGE_FONTS` (`packages/core/src/theme.ts`), in `openapi.yaml`, in `design.css` und in den Texten.
 - Mit eigenem Hintergrund leitet `palette` alle Töne aus zwei Farben ab und hält jeden Text über Kontrast 4.5. Ohne ihn gelten die Farben aus `globals.css`; `scheme-light` und `scheme-dark` legen die Helligkeit fest.
 - Der Hinweis «Erstellt mit aera» lässt sich nur im Pro-Tarif ausblenden (`plan_required`). Einen Schalter dafür gibt es erst, wenn der Tarif zu kaufen ist.
+
+## Käufe
+
+- Bestellung, Freischaltung und Buchung stehen in `packages/db/src/purchases.ts`; API und Worker benutzen nur diese Funktionen. `createOrder` legt eine Bestellung an, `completeOrder` schliesst sie nach der Zahlung ab und schaltet frei, `syncSubscription` übernimmt den Stand einer Mitgliedschaft, `recordPayment` und `bookPayment` halten die Zahlung und ihre Verteilung fest. Alle dürfen mehrmals laufen, ohne doppelt zu wirken.
+- Was nach einem Kauf sonst noch geschieht, gehört in `completeOrder` oder `syncSubscription`, damit es in derselben Transaktion läuft.
+- Eine Bestellung hat genau eine Position. Trinkgeld schaltet nichts frei. Kauf und Abo machen zum Follower (`source = 'checkout'`), ohne Zustimmung zu E-Mails.
+- Gebühren kommen aus `fee_rules`, je Tarif und Erlösart. Die Einträge im Kontobuch ergeben je Zahlung null; das prüft die Datenbank.
+
+## Erstattung und Rückbuchung
+
+- `requestRefund` aus `@aera/db/refunds` merkt eine Erstattung in der laufenden Transaktion vor. Der Worker löst sie innert einer Minute bei Stripe aus. Das gilt auch für automatische Erstattungen, etwa bei unbeantworteten Nachrichten.
+- Der Creator gibt nur seinen Anteil zurück; die Zahlungsgebühr trägt die Plattform (AN-3). Vorgemerkte Überweisungen werden gekürzt, schon überwiesenes Geld holt `reverseTransfers` zurück.
+- Eine volle Erstattung entzieht den Zugriff. Betrifft sie die laufende Zeit einer Mitgliedschaft, endet diese sofort.
+- Eine Rückbuchung belastet den Creator, sobald Stripe das Geld abzieht. Gewinnt er den Streit, erhält er seinen Anteil wieder. Die Bearbeitungsgebühr von Stripe steht noch nicht im Kontobuch.
+
+## Mitgliedschaften
+
+- `apps/api/src/routes/subscriptions.ts`: ansehen, pausieren, wechseln, kündigen. Zuerst ändert die API den Stand bei Stripe, dann hält sie ihn mit `@aera/db/memberships` fest; das Ereignis von Stripe bestätigt ihn.
+- Eine Pause kennt Stripe nicht: Der Zugriff ruht hier, bei Stripe rückt nur die nächste Abbuchung um die Dauer der Pause nach hinten (`trial_end`). So geht keine bezahlte Zeit verloren. Der Worker beendet abgelaufene Pausen jede Minute.
+- Teurer oder von Monat auf Jahr gilt sofort, der Unterschied wird belastet. Alles andere gilt ab der nächsten Abbuchung (`pending_price_id`).
+- Der Grund einer Kündigung ist freiwillig. Angeboten werden Pause, tiefere Stufe oder Jahresabo; einen persönlichen Rabatt gibt es noch nicht.
+- Belege entstehen beim Herunterladen als PDF (`apps/api/src/lib/receipt.ts`).
+
+## Kasse
+
+- Die Kasse ist ein Dialog auf der Creator-Seite (`apps/web/components/checkout`): Angaben, Zahlung, Bestätigung. Seiten umschliesst `CheckoutProvider`, jeder Kaufknopf ist ein `BuyButton` mit `item`. Bezahlt wird mit Stripe Checkout Sessions und dem Payment Element; Kartendaten erreichen Aera nie.
+- Abgeschlossen wird ein Kauf nur durch die Ereignisse von Stripe im Worker (`apps/worker/src/stripe-event.ts`), nie durch die Rückkehr des Browsers. Der Dialog fragt jede Sekunde nach dem Stand und holt den Inhalt dann ohne Neuladen.
+- Gäste brauchen nur eine E-Mail-Adresse. Ist sie neu, entsteht ein Gastkonto mit eigener Sitzung. Gehört sie zu einem bestehenden Konto, kommt der Zugang nur per E-Mail. Gastsitzungen gelten an geschützten Routen nur mit `guests: true`.
+- Ohne eingerichtete Auszahlung erscheint kein bezahltes Angebot. `apps/worker/src/settlement.ts` überweist den Anteil des Creators erst, wenn die Auszahlung aktiv und die Seite geprüft ist.
+- Braucht `STRIPE_SECRET_KEY` in API und Worker, `STRIPE_WEBHOOK_SECRET` in der API und `STRIPE_PUBLISHABLE_KEY` im Web. Vorerst gelten nur Testschlüssel. Die Steuer steht auf null, bis Stripe Tax eingerichtet ist.
+- Die Browser-Tests laufen gegen eine Nachbildung von Stripe (`apps/web/e2e/fake-stripe.mjs`).
 
 ## Startseite
 

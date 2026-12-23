@@ -1,10 +1,13 @@
 import { rowJob } from '@aera/core/queues';
 import { createToken, hashToken } from '@aera/core/tokens';
+import type { creators, guardian_consents } from '@aera/db';
 import { deliver, isSuppressed, renderEmail, type EmailDeps, type EmailText } from './email';
 
 const VALID_DAYS = 14;
 
-const texts: Record<'de' | 'en', (name: string) => EmailText> = {
+type Texts = Record<'de' | 'en', (name: string) => EmailText>;
+
+const consentTexts: Texts = {
   de: (name: string) => ({
     subject: 'Bitte um deine Zustimmung',
     intro: [
@@ -27,29 +30,51 @@ const texts: Record<'de' | 'en', (name: string) => EmailText> = {
   }),
 };
 
-/** Schickt der gesetzlichen Vertretung den Link zur Anfrage. Frühere Links dazu verlieren ihre Gültigkeit. */
-export async function sendGuardianEmail(deps: EmailDeps, data: unknown) {
+const payoutTexts: Texts = {
+  de: (name) => ({
+    subject: 'Auszahlung einrichten',
+    intro: [
+      'Du hast der Seite von ',
+      name,
+      ' zugestimmt. Bis zum 18. Geburtstag geht das Geld daraus an dich. Dafür fragt unser Partner Stripe nach deinen Angaben und deinem Bankkonto.',
+    ],
+    button: 'Auszahlung einrichten',
+    note: `Der Link gilt ${VALID_DAYS} Tage. Halte Ausweis und Bankverbindung bereit. Gib den Link nicht weiter.`,
+  }),
+  en: (name) => ({
+    subject: 'Set up payouts',
+    intro: [
+      'You agreed to the page of ',
+      name,
+      '. Until their 18th birthday, the money from it goes to you. For this, our partner Stripe asks for your details and your bank account.',
+    ],
+    button: 'Set up payouts',
+    note: `The link is valid for ${VALID_DAYS} days. Have your ID and bank details ready. Don’t share this link.`,
+  }),
+};
+
+type Consent = guardian_consents & { creators: creators };
+
+/** Schickt der gesetzlichen Vertretung einen Link. Frühere Links zum selben Zweck verlieren ihre Gültigkeit. */
+async function sendLink(deps: EmailDeps, consent: Consent, purpose: string, path: string, texts: Texts) {
   const { db, webOrigin } = deps;
-  const { id } = rowJob.parse(data);
-  const consent = await db.guardian_consents.findUnique({ where: { id }, include: { creators: true } });
-  if (consent?.status !== 'requested') return 'obsolete';
   if (await isSuppressed(db, consent.guardian_email)) return 'suppressed';
 
   const token = createToken();
   await db.$transaction([
-    db.login_tokens.deleteMany({ where: { guardian_consent_id: id } }),
+    db.login_tokens.deleteMany({ where: { guardian_consent_id: consent.id, purpose } }),
     db.login_tokens.create({
       data: {
         email: consent.guardian_email,
         token_hash: hashToken(token),
-        purpose: 'guardian_consent',
-        guardian_consent_id: id,
+        purpose,
+        guardian_consent_id: consent.id,
         expires_at: new Date(Date.now() + VALID_DAYS * 24 * 3600 * 1000),
       },
     }),
   ]);
 
-  const url = new URL('/einwilligung', webOrigin);
+  const url = new URL(path, webOrigin);
   url.hash = token;
   const locale = consent.creators.locale === 'en' ? 'en' : 'de';
   await deliver(
@@ -58,4 +83,27 @@ export async function sendGuardianEmail(deps: EmailDeps, data: unknown) {
     { kind: 'guardian_consent', creator_id: consent.creator_id },
   );
   return 'sent';
+}
+
+const load = (db: EmailDeps['db'], data: unknown) =>
+  db.guardian_consents.findUnique({
+    where: { id: rowJob.parse(data).id },
+    include: { creators: { include: { payout_accounts: true } } },
+  });
+
+/** Anfrage um Zustimmung (ON-9). */
+export async function sendGuardianEmail(deps: EmailDeps, data: unknown) {
+  const consent = await load(deps.db, data);
+  if (consent?.status !== 'requested') return 'obsolete';
+  return sendLink(deps, consent, 'guardian_consent', '/einwilligung', consentTexts);
+}
+
+/** Weg zum Auszahlungskonto, das unter 18 auf die gesetzliche Vertretung lautet (ON-10). */
+export async function sendGuardianPayoutEmail(deps: EmailDeps, data: unknown) {
+  const consent = await load(deps.db, data);
+  const account = consent?.creators.payout_accounts;
+  if (consent?.status !== 'granted' || account?.holder !== 'guardian' || account.payouts_enabled) {
+    return 'obsolete';
+  }
+  return sendLink(deps, consent, 'guardian_payout', '/einwilligung/auszahlung', payoutTexts);
 }

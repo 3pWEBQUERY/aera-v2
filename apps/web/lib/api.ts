@@ -21,6 +21,7 @@ export async function api<T = void>(
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   body?: object,
+  headers?: Record<string, string>,
 ): Promise<T> {
   const csrf = cookie('csrf');
   let response: Response;
@@ -28,6 +29,7 @@ export async function api<T = void>(
     response = await fetch(`/v1${path}`, {
       method,
       headers: {
+        ...headers,
         ...(body && { 'content-type': 'application/json' }),
         ...(csrf && { 'x-csrf-token': decodeURIComponent(csrf) }),
       },

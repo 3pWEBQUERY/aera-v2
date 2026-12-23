@@ -199,6 +199,25 @@ export const onboardingEn: typeof onboardingDe = {
     checkLead:
       'Your ID is being checked. If everything is in order, your consent takes effect. You can close this window.',
     checkRetry: 'Did you cancel the check? Then open the link in the email again.',
+    payout: {
+      pageTitle: 'Payouts',
+      loading: 'Loading status …',
+      title: (name) => `Payouts for ${name}`,
+      lead: 'Until their 18th birthday, the money from the page goes to you. For this, our partner Stripe asks for your details.',
+      facts: [
+        'Have your ID and bank details ready. It takes about ten minutes.',
+        'The account is in your name, not in the minor’s name.',
+        'You give your ID and bank account directly to Stripe, not to us.',
+      ],
+      start: 'Continue to Stripe',
+      waitTitle: 'Stripe is checking your details',
+      waitLead: 'This usually takes a few minutes, sometimes a few days. You can close this window.',
+      check: 'View details',
+      doneTitle: 'Payouts are confirmed',
+      doneLead: 'There’s nothing else you need to do.',
+      invalidTitle: 'This link no longer works',
+      invalidLead: 'Open the link in the most recent email. The person you agreed to can send you a new one.',
+    },
   },
   terms: {
     title: 'Terms of use',

@@ -7,6 +7,8 @@ export const MEDIA_QUEUE = 'media';
 export const EVENT_QUEUE = 'events';
 /** Aufträge nach der Uhr, die der Worker selbst einplant. */
 export const CLOCK_QUEUE = 'clock';
+/** Abrechnung mit Stripe nach der Uhr. Eigene Warteschlange, damit sie das Veröffentlichen nicht aufhält. */
+export const SETTLEMENT_QUEUE = 'settlement';
 
 export const localeSchema = z.enum(['de', 'en']);
 export type Locale = z.infer<typeof localeSchema>;
