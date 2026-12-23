@@ -20,6 +20,7 @@ import {
 } from '@/lib/link-blocks';
 import { addFound, removeFound } from '@/lib/link-import';
 import type { LinkPageStats } from '@/lib/types';
+import type { Messages } from '@/messages';
 import { useArea } from '../area/area';
 import { initials } from '../creator-page';
 import { Dialog } from '../dialog';
@@ -46,13 +47,20 @@ export const BLOCK_ICONS: Record<LinkBlockKind, IconName> = {
   faq: 'help',
   contact: 'phone',
   form: 'inbox',
+  booking: 'calendar',
 };
 const TONES = { incomplete: 'warn', locked: 'calm', planned: 'plan', over: 'warn' } as const;
 /** Womit ein neuer Baustein beginnt, damit gleich das erste Feld dasteht. */
-const STARTS: Partial<Record<LinkBlockKind, () => Draft>> = {
+const STARTS: Partial<Record<LinkBlockKind, (t: Messages['linkStudio']) => Draft>> = {
   socials: () => ({ items: [{ network: 'instagram', url: '' }] }),
   dates: () => ({ items: [{ title: '', date: '' }] }),
   faq: () => ({ items: [{ question: '', answer: '' }] }),
+  form: (t) => ({ title: t.formTitle }),
+  // Übliche Zeiten, damit der Kalender gleich buchbar ist.
+  booking: (t) => ({
+    title: t.bookingTitle,
+    items: ['1', '2', '3', '4', '5'].map((weekday) => ({ weekday, from: '09:00', to: '17:00' })),
+  }),
 };
 
 /** Bausteine der Link-Seite: ordnen, ein- und ausblenden, bearbeiten, hinzufügen. */
@@ -304,7 +312,7 @@ export function LinkBlocks({
           full={full}
           onClose={() => setAdding(false)}
           onKind={(kind) => {
-            const block = newBlock(kind, kind === 'form' ? { title: t.formTitle } : STARTS[kind]?.());
+            const block = newBlock(kind, STARTS[kind]?.(t));
             onChange((now) => [...now, block]);
             added(block.id);
           }}

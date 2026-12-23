@@ -66,6 +66,8 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
       from import_members m join creators c on c.id = m.creator_id join users u on u.email = m.email where u.id = ${user}`,
     kontaktanfragen: Prisma.sql`select c.name as creator, r.form_title, r.name, r.email, r.phone, r.message, r.answers, r.created_at
       from link_requests r join creators c on c.id = r.creator_id join users u on u.email = r.email where u.id = ${user}`,
+    termine: Prisma.sql`select c.name as creator, b.title, b.place, b.name, b.email, b.message, b.starts_at, b.ends_at, b.created_at, b.canceled_at, b.canceled_by
+      from link_bookings b join creators c on c.id = b.creator_id join users u on u.email = b.email where u.id = ${user}`,
     emails: Prisma.sql`select to_email, kind, status, created_at, sent_at from email_messages where user_id = ${user}`,
     meldungen: Prisma.sql`select target_type, category, description, copyright_claim, status, created_at from reports where reporter_user_id = ${user}`,
   };
