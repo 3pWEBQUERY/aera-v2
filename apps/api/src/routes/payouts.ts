@@ -18,12 +18,17 @@ const SYNC_SECONDS = 20;
 /** Übernimmt den Stand von Stripe. Ob Geld fliessen darf, entscheidet allein diese Abfrage. */
 async function sync(db: Db, payouts: Payouts, account: payout_accounts) {
   const { active, requirements } = await payouts.status(account.stripe_account_id);
-  // Stripe zahlt sonst täglich aus; mit der Freigabe gilt der Rhythmus, den das Studio nennt.
+  // Stripe zahlt sonst täglich aus; mit der Freigabe gilt der Rhythmus, den das Studio nennt. Lässt er sich nicht
+  // einstellen, hält das die Freigabe nicht auf, und das Studio nennt den von Stripe.
+  let payout_interval = account.payout_interval;
   if (active && !account.verified_at)
-    await payouts.setInterval(account.stripe_account_id, account.payout_interval as PayoutInterval);
+    await payouts
+      .setInterval(account.stripe_account_id, payout_interval as PayoutInterval)
+      .catch(() => (payout_interval = 'daily'));
   return db.payout_accounts.update({
     where: { creator_id: account.creator_id },
     data: {
+      payout_interval,
       charges_enabled: active,
       payouts_enabled: active,
       requirements_due: requirements,

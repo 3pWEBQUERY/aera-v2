@@ -1,4 +1,5 @@
 import { areaDe } from './area-de';
+import { checkoutDe } from './checkout-de';
 import { homeDe } from './home-de';
 import { membersDe } from './members-de';
 import { onboardingDe } from './onboarding-de';
@@ -8,6 +9,7 @@ import { studioDe } from './studio-de';
 export const de = {
   ...onboardingDe,
   ...areaDe,
+  ...checkoutDe,
   ...homeDe,
   ...studioDe,
   ...membersDe,
@@ -147,6 +149,16 @@ export const de = {
     },
   },
   errors: {
+    not_refundable: 'Diese Zahlung lässt sich nicht mehr erstatten. Lade die Seite neu.',
+    not_for_sale: 'Dieses Angebot gibt es gerade nicht zu kaufen. Lade die Seite neu.',
+    payments_unavailable: 'Zahlungen sind noch nicht möglich. Versuche es später nochmals.',
+    checkout_in_progress:
+      'Für diesen Kauf läuft schon eine Zahlung. Warte einen Moment und lade die Seite dann neu.',
+    already_owned: 'Das hast du schon freigeschaltet. Lade die Seite neu.',
+    already_member: 'Du bist hier schon Mitglied.',
+    sold_out: 'Alle Plätze sind vergeben.',
+    sign_in_first: 'Melde dich mit dieser E-Mail-Adresse an, um weiterzumachen.',
+    saved_method_failed: 'Diese Zahlungsart hat nicht funktioniert. Wähle eine andere.',
     publish_incomplete:
       'Vor dem Veröffentlichen fehlt noch etwas. Lade die Seite neu und prüfe die Checkliste.',
     creator_suspended: 'Deine Seite ist gesperrt. Schreib uns, wenn du das klären möchtest.',

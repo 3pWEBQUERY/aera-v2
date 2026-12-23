@@ -37,6 +37,20 @@ test('zeigt Saldo, Zahlungen mit Abzügen und Auszahlungen', async ({ page }) =>
   await expect(dialog.getByText('Plattformgebühr, 5 %')).toBeVisible();
   await expectAccessible(page);
   await shot(page, '96-zahlung');
+  await dialog.getByRole('button', { name: 'Erstatten' }).click();
+  await dialog.getByLabel('Betrag').fill('9');
+  await expect(dialog.getByText(/^Gib einen Betrag bis/)).toBeVisible();
+  await dialog.getByLabel('Betrag').fill('3');
+  await dialog.getByLabel('Grund').selectOption('Doppelt bezahlt');
+  await expectAccessible(page);
+  await shot(page, '96b-erstatten');
+  await dialog.getByRole('button', { name: /3 erstatten$/ }).click();
+  await expect(page.getByText(/^Erstattung ausgelöst/)).toBeVisible();
+  await expect(list.getByRole('listitem').first()).toContainText('Erstattung läuft');
+  await list.getByRole('button').first().click();
+  await dialog.getByRole('button', { name: 'Erstatten' }).click();
+  await expect(dialog.getByLabel('Betrag')).toHaveValue(/^5/);
+  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
   await dialog.getByRole('button', { name: 'Schliessen' }).click();
 
   await list.getByLabel('Art').selectOption('Trinkgeld');

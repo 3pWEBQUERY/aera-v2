@@ -10,10 +10,17 @@ export const paymentInclude = {
       },
     },
   },
-  refunds: { where: { status: 'succeeded' }, select: { amount_minor: true } },
-  transfers: { where: { kind: 'sale' }, take: 1 },
+  refunds: { where: { status: { not: 'failed' } }, select: { amount_minor: true, status: true } },
+  // Meist eine; nach einer gewonnenen Rückbuchung kommt eine zweite dazu, dann zählt die neuste.
+  transfers: { where: { kind: 'sale' }, orderBy: { id: 'desc' }, take: 1 },
+  ledger_transactions: {
+    where: { kind: { in: ['refund', 'dispute', 'dispute_won'] } },
+    select: { ledger_entries: { where: { account: 'creator_balance' }, select: { amount_minor: true } } },
+  },
 } satisfies Prisma.paymentsInclude;
 
+const total = (rows: { amount_minor: bigint }[]) =>
+  rows.reduce((sum, row) => sum + Number(row.amount_minor), 0);
 const amount = (value: bigint | null) => (value === null ? null : Number(value));
 
 /** Schema `StudioPayment`. Gebühren und Anteil fehlen, bis Stripe die Kosten der Zahlung nennt. */
@@ -37,9 +44,11 @@ export function paymentView(row: Prisma.paymentsGetPayload<{ include: typeof pay
     platform_fee_minor: amount(row.platform_fee_minor),
     platform_fee_bps: row.platform_fee_bps,
     creator_net_minor: amount(row.creator_net_minor),
-    refunded_minor: row.refunds.reduce((sum, r) => sum + Number(r.amount_minor), 0),
+    refunded_minor: total(row.refunds.filter((refund) => refund.status === 'succeeded')),
+    refund_pending_minor: total(row.refunds.filter((refund) => refund.status === 'pending')),
+    creator_returned_minor: total(row.ledger_transactions.flatMap((booking) => booking.ledger_entries)),
     status: row.status,
     transfer_status: transfer?.status ?? null,
-    transfer_release_at: transfer?.release_at ?? null,
+    transfer_release_at: transfer?.status === 'scheduled' ? transfer.release_at : null,
   };
 }

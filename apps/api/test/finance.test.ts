@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { applyRefund } from '@aera/db/refunds';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { BankPayout, Payouts } from '../src/lib/payouts';
 import { ago, fixtures, type Fixtures } from './fixtures';
@@ -7,6 +8,7 @@ import { code, createHarness, type Harness } from './harness';
 let h: Harness;
 let f: Fixtures;
 let down = false;
+let stubborn = false;
 let list: BankPayout[] = [];
 const intervals: string[] = [];
 const payouts: Payouts = {
@@ -21,7 +23,10 @@ const payouts: Payouts = {
     ];
   },
   recent: async () => [...list],
-  setInterval: async (_id, interval) => void intervals.push(interval),
+  async setInterval(_id, interval) {
+    if (stubborn) throw new Error('abgelehnt');
+    intervals.push(interval);
+  },
   readNotification: () => null,
 };
 beforeAll(async () => {
@@ -161,6 +166,30 @@ it('zeigt Zahlungen mit Abzügen, nach Art und Tag in der Zeitzone des Kontos', 
   expect((await (await f.creator()).get('/payments')).items).toEqual([]);
 });
 
+it('zeigt laufende und gebuchte Erstattungen samt dem Anteil des Creators', async () => {
+  const c = await f.creator();
+  const lea = await f.fan(c, 'Lea');
+  const id = await payment(c.id, lea.id, await f.subscribe(c, lea.id, await c.tier('Backstage', 1)));
+  const refund = await c.request(
+    'POST',
+    `/v1/payments/${id}/refund`,
+    { reason: 'duplicate', amount_minor: 400 },
+    { 'idempotency-key': randomUUID() },
+  );
+  expect(refund.statusCode).toBe(201);
+  const [open] = (await c.get('/payments')).items;
+  expect(open).toMatchObject({ refund_pending_minor: 400, refunded_minor: 0, creator_returned_minor: 0 });
+
+  await applyRefund(h.db, refund.json().id, { stripeId: `re_${id}`, status: 'succeeded' });
+  const [done] = (await c.get('/payments')).items;
+  expect(done).toMatchObject({
+    status: 'partially_refunded',
+    refund_pending_minor: 0,
+    refunded_minor: 400,
+    creator_returned_minor: 354,
+  });
+});
+
 it('holt Auszahlungen bei Stripe und stellt den Rhythmus um', async () => {
   const c = await f.creator();
   const schedule = () => c.request('PATCH', '/v1/payout-account', { payout_interval: 'daily' });
@@ -183,4 +212,16 @@ it('holt Auszahlungen bei Stripe und stellt den Rhythmus um', async () => {
   const { items } = await c.get('/payouts');
   expect(items).toHaveLength(2);
   expect(items[0]).toMatchObject({ status: 'failed', failure_reason: 'account_closed' });
+});
+
+it('gibt die Auszahlung frei, auch wenn Stripe den Rhythmus nicht annimmt', async () => {
+  const c = await f.creator();
+  await account(c.id);
+  await h.db.payout_accounts.update({
+    where: { creator_id: c.id },
+    data: { payouts_enabled: false, verified_at: null },
+  });
+  stubborn = true;
+  expect(await c.get('/payout-account')).toMatchObject({ status: 'active', payout_interval: 'daily' });
+  stubborn = false;
 });

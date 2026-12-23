@@ -1,3 +1,4 @@
+import { stripeConnection } from '@aera/core/env';
 import type { PayoutCountry } from '@aera/core/page';
 import Stripe from 'stripe';
 import type { Env } from '../env';
@@ -48,7 +49,7 @@ export interface Payouts {
 export function createPayouts(env: Env): Payouts | null {
   if (!env.STRIPE_SECRET_KEY || !env.STRIPE_ACCOUNT_WEBHOOK_SECRET) return null;
   const secret = env.STRIPE_ACCOUNT_WEBHOOK_SECRET;
-  const stripe = new Stripe(env.STRIPE_SECRET_KEY, { timeout: 10_000 });
+  const stripe = new Stripe(env.STRIPE_SECRET_KEY, { ...stripeConnection(env), timeout: 10_000 });
   const { accounts, accountLinks } = stripe.v2.core;
   const back = (result: string) => `${env.WEB_ORIGIN}/seite?auszahlung=${result}`;
   return {
