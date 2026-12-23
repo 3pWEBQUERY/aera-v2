@@ -10,12 +10,15 @@ const TASKS = {
     requirements: 'Stripe braucht noch Angaben für die Auszahlung',
     tiers: 'Stufen fertigstellen, damit Fans sie sehen',
     rejected: 'Deine Seite ist noch nicht für Auszahlungen freigegeben',
+    replies: (n: number) =>
+      n === 1 ? 'Eine bezahlte Nachricht beantworten' : `${n} bezahlte Nachrichten beantworten`,
   },
   en: {
     payout: 'Set up payouts so your paid offers appear',
     requirements: 'Stripe needs more details for your payouts',
     tiers: 'Finish your tiers so fans can see them',
     rejected: 'Your page has not been approved for payouts yet',
+    replies: (n: number) => (n === 1 ? 'Reply to a paid message' : `Reply to ${n} paid messages`),
   },
 };
 
@@ -30,7 +33,7 @@ export async function studioRoutes(app: App) {
       db.users.findUniqueOrThrow({ where: { id: userId }, select: { time_zone: true } }),
     ]);
     const zone = user.time_zone;
-    const [revenue, [counts], account, paid, { view }, offers] = await Promise.all([
+    const [revenue, [counts], account, paid, { view }, offers, unanswered] = await Promise.all([
       db.$queryRaw<{ currency: 'CHF' | 'EUR' | 'USD'; today: bigint; month: bigint }[]>`
         select currency::text as currency, sum(gross_minor)::bigint as month,
           coalesce(sum(gross_minor) filter (where paid_at >= date_trunc('day', now(), ${zone})), 0)::bigint as today
@@ -48,21 +51,40 @@ export async function studioRoutes(app: App) {
       paidOffersVisible(db, creatorId),
       publishState(db, creator),
       db.tiers.count({ where: { creator_id: creatorId, status: 'published' } }),
+      db.paid_messages.aggregate({
+        where: {
+          creator_id: creatorId,
+          status: 'awaiting_reply',
+          messages_paid_messages_creator_id_message_idTomessages: { status: 'sent' },
+        },
+        _count: true,
+        _min: { reply_due_at: true },
+      }),
     ]);
     const amounts = (key: 'today' | 'month') => {
       const list = revenue.map((r) => ({ amount_minor: Number(r[key]), currency: r.currency }));
       return list.length ? list : [{ amount_minor: 0, currency: creator.default_currency }];
     };
     const texts = TASKS[requestLocale(request)];
-    const task = (kind: string, title: string, target_path: string) => ({
+    const task = (kind: string, title: string, target_path: string, due_at: Date | null = null) => ({
       kind,
       title,
-      due_at: null,
+      due_at,
       target_path,
     });
     const tasks = [];
     if (creator.review_status === 'rejected') {
       tasks.push(task('review', texts.rejected, '/seite?aufgabe=payout_account'));
+    }
+    if (unanswered._count) {
+      tasks.push(
+        task(
+          'paid_message_due',
+          texts.replies(unanswered._count),
+          '/studio/postfach?filter=paid',
+          unanswered._min.reply_due_at,
+        ),
+      );
     }
     const missing = (account?.requirements_due ?? []) as string[];
     if (missing.length) {

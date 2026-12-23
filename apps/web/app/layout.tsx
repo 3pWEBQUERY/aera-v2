@@ -5,6 +5,8 @@ import './area.css';
 import './comments.css';
 import './studio.css';
 import './banner.css';
+import './inbox.css';
+import './alerts.css';
 import './looks.css';
 import './design.css';
 import './fan.css';

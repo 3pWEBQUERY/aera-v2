@@ -7,6 +7,7 @@ import { z } from 'zod';
 import type { Env } from '../env';
 import type { Billing, ChargeMethod } from './billing';
 import { features, paidOffersVisible } from './creators';
+import { findConversation, messageText, paidMessageOffer } from './inbox';
 import { invalidField, notFound, Problem } from './problem';
 
 const amount = z.number().int().positive();
@@ -19,9 +20,11 @@ const item = z.discriminatedUnion('kind', [
     amount_minor: amount,
     message: z.string().trim().max(300).optional(),
   }),
+  z.strictObject({ kind: z.literal('paid_message'), message: messageText }),
+  z.strictObject({ kind: z.literal('message_unlock'), id: z.uuid() }),
 ]);
 
-/** Schema `CheckoutInput`. Bezahlte Nachrichten, Rabatte und Einladungen kommen mit ihren eigenen Teilen. */
+/** Schema `CheckoutInput`. Rabatte und Einladungen kommen mit ihren eigenen Teilen. */
 export const checkoutInput = z.strictObject({
   creator_id: z.uuid(),
   item,
@@ -48,8 +51,9 @@ export interface Purchase {
   amount: number;
   currency: Currency;
   methods: ChargeMethod[];
-  /** Seite, zu der es nach der Zahlung geht; Pfad auf der Seite des Creators. */
+  /** Seite, zu der es nach der Zahlung geht; Pfad auf der Seite des Creators oder beim Postfach auf der Hauptdomain. */
   path: string;
+  onMainDomain: boolean;
   what: { kind: 'order'; line: OrderLine } | { kind: 'tier'; tierId: string; price: prices };
 }
 
@@ -89,12 +93,18 @@ export async function findPurchase(
   const [on, paid] = await Promise.all([features(db, creator_id), paidOffersVisible(db, creator_id)]);
   if (!paid) throw notForSale();
   const current = { creator_id, currency, valid_until: null };
-  const result = (label: string, total: number, what: Purchase['what'], path = ''): Purchase => {
+  const result = (
+    label: string,
+    total: number,
+    what: Purchase['what'],
+    path = '',
+    onMainDomain = false,
+  ): Purchase => {
     if (creator.max_payment_minor !== null && total > Number(creator.max_payment_minor)) {
       throw invalidField('amount_minor', 'too_large', 'Betrag zu gross');
     }
     const methods = methodsFor(currency, total, what.kind === 'tier');
-    return { creator, label, amount: total, currency, methods, path, what };
+    return { creator, label, amount: total, currency, methods, path, onMainDomain, what };
   };
 
   if (item.kind === 'tip') {
@@ -105,6 +115,32 @@ export async function findPurchase(
     const label = `${locale === 'de' ? 'Trinkgeld für' : 'Tip for'} ${creator.name}`;
     const line = { kind: 'tip', amount: total, message: message || undefined } as const;
     return result(label, total, { kind: 'order', line });
+  }
+  if (item.kind === 'paid_message') {
+    const offer = await paidMessageOffer(db, creator);
+    const total = offer?.prices.find((price) => price.currency === currency)?.amount_minor;
+    if (!offer || !total) throw notForSale();
+    const label = `${locale === 'de' ? 'Nachricht an' : 'Message to'} ${creator.name}`;
+    const line = {
+      kind: 'paid_message',
+      amount: total,
+      text: item.message,
+      replyDays: offer.reply_deadline_days,
+    } as const;
+    return result(label, total, { kind: 'order', line }, `/nachricht/${creator.handle}`, true);
+  }
+  if (item.kind === 'message_unlock') {
+    const lock = await db.message_unlocks.findFirst({
+      where: { id: item.id, creator_id, currency, messages: { status: 'sent', deleted_at: null } },
+    });
+    if (!on.has('inbox') || !lock) throw notForSale();
+    const label = `${locale === 'de' ? 'Anhang von' : 'Attachment from'} ${creator.name}`;
+    const line = {
+      kind: 'message_unlock',
+      messageUnlockId: lock.id,
+      amount: Number(lock.amount_minor),
+    } as const;
+    return result(label, line.amount, { kind: 'order', line }, `/nachricht/${creator.handle}`, true);
   }
   if (item.kind === 'tier') {
     const tier = await db.tiers.findFirst({ where: { id: item.id, creator_id, status: 'published' } });
@@ -154,7 +190,16 @@ export async function findPurchase(
   );
 }
 
-/** Hat die Person das schon? Trinkgeld geht immer. */
+const resourceOf = (line: OrderLine) =>
+  line.kind === 'post'
+    ? line.postId
+    : line.kind === 'product'
+      ? line.productId
+      : line.kind === 'message_unlock'
+        ? line.messageUnlockId
+        : null;
+
+/** Hat die Person das schon? Trinkgeld und Nachrichten gehen mehrmals. */
 export async function requireNew(db: DbLike, { creator, what }: Purchase, userId: string) {
   if (creator.owner_user_id === userId) throw new Problem(409, 'own_page', 'Das ist die eigene Seite');
   if (what.kind === 'tier') {
@@ -165,7 +210,18 @@ export async function requireNew(db: DbLike, { creator, what }: Purchase, userId
     return;
   }
   const { line } = what;
-  const id = line.kind === 'post' ? line.postId : line.kind === 'product' ? line.productId : null;
+  if (line.kind === 'paid_message') {
+    // Gesperrte erfahren nicht, dass sie gesperrt sind.
+    if ((await findConversation(db, creator.id, userId))?.blocked_at) throw notForSale();
+    return;
+  }
+  if (line.kind === 'message_unlock') {
+    const mine = await db.message_unlocks.count({
+      where: { id: line.messageUnlockId, messages: { conversations: { user_id: userId } } },
+    });
+    if (!mine) throw notForSale();
+  }
+  const id = resourceOf(line);
   if (!id) return;
   const [row] = await db.$queryRaw<{ owned: boolean }[]>`
     select can_access(${userId}::uuid, ${line.kind}, ${id}::uuid) as owned`;
@@ -190,13 +246,14 @@ export async function openCheckouts(db: DbLike, { creator, what }: Purchase, use
     }));
   }
   const { line } = what;
-  if (line.kind !== 'post' && line.kind !== 'product') return [];
+  const id = resourceOf(line);
+  if (!id) return [];
   const rows = await db.orders.findMany({
     where: {
       ...mine,
       status: 'pending',
       order_items: {
-        some: line.kind === 'post' ? { post_id: line.postId } : { product_id: line.productId },
+        some: { [`${line.kind}_id`]: id },
       },
     },
   });
@@ -228,6 +285,10 @@ export async function stripePrice(db: DbLike, billing: Billing, price: prices, l
   return id;
 }
 
+/** Auf welcher Adresse die Kasse für diesen Kauf steht. */
+export const checkoutHome = (env: Env, { creator, onMainDomain }: Purchase) =>
+  onMainDomain ? env.WEB_ORIGIN : creatorUrl(env.WEB_ORIGIN, creator.handle);
+
 /** Adresse, an die Stripe nach einer Bestätigung in der Bank oder in TWINT zurückführt. */
-export const returnUrl = (env: Env, { creator, path }: Purchase, token: string) =>
-  `${creatorUrl(env.WEB_ORIGIN, creator.handle)}${path || '/'}?kasse=${token}`;
+export const returnUrl = (env: Env, purchase: Purchase, token: string) =>
+  `${checkoutHome(env, purchase)}${purchase.path || '/'}?kasse=${token}`;

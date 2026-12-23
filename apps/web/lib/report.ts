@@ -11,7 +11,7 @@ export interface Reported {
   url: string;
 }
 
-/** Zerlegt «mira.aera.example/beitrag/hallo» oder «aera.example/c/mira/beitrag/hallo». */
+/** Zerlegt «mira.aera.example/beitrag/hallo» oder «aera.example/c/mira/beitrag/hallo». Die Link-Seite zählt als Seite. */
 function parseAddress(address: string) {
   const text = /^https?:\/\//i.test(address) ? address : `https://${address}`;
   if (!URL.canParse(text)) return null;
@@ -19,7 +19,8 @@ function parseAddress(address: string) {
   const suffix = `.${creatorHost()}`;
   const path = host.endsWith(suffix) ? `/c/${host.slice(0, -suffix.length)}${pathname}` : pathname;
   if (!host.endsWith(suffix) && host !== creatorHost()) return null;
-  const [, handle, kind, slug] = path.match(/^\/c\/([a-z0-9-]+)(?:\/(beitrag|produkt)\/([^/]+))?\/?$/i) ?? [];
+  const [, handle, kind, slug] =
+    path.match(/^\/c\/([a-z0-9-]+)(?:\/links|\/(beitrag|produkt)\/([^/]+))?\/?$/i) ?? [];
   return handle ? { handle, kind, slug: slug && decodeURIComponent(slug) } : null;
 }
 

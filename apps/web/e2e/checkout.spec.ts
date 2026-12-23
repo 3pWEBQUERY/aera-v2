@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { STRIPE } from '../playwright.config';
 import {
   clickUntil,
@@ -8,94 +8,21 @@ import {
   mailsTo,
   newEmail,
   openArea,
+  openCheckout,
   publishPage,
+  send,
+  setUpPayouts,
   shot,
   signIn,
   test,
+  withStripe,
 } from './helpers';
-
-/** Zahlungsfelder und Bestätigung von Stripe.js; bezahlt wird bei der Nachbildung aus fake-stripe.mjs. */
-const STRIPE_JS = `
-window.Stripe = () => ({
-  _registerWrapper() {},
-  elements({ clientSecret }) {
-    const on = {};
-    return {
-      clientSecret,
-      create: () => ({
-        on: (event, handler) => { on[event] = handler; },
-        mount(place) {
-          place.append('Zahlungsfelder von Stripe');
-          setTimeout(() => { on.ready(); on.change({ complete: true }); }, 50);
-        },
-        destroy() {},
-      }),
-    };
-  },
-  confirmSetup: ({ elements }) => window.payAtStripe(elements.clientSecret),
-  initCheckoutElementsSdk({ clientSecret }) {
-    let changed = () => {};
-    return {
-      on: (_event, handler) => { changed = handler; },
-      loadActions: async () => ({ type: 'success', actions: { confirm: () => window.payAtStripe(clientSecret) } }),
-      createPaymentElement: () => ({
-        mount(place) {
-          const fields = document.createElement('p');
-          fields.textContent = 'Zahlungsfelder von Stripe';
-          place.append(fields);
-          setTimeout(() => changed({ canConfirm: true }), 50);
-        },
-        destroy() {},
-      }),
-    };
-  },
-});`;
-
-/** Stripe in diesem Browser. `type` ist die Zahlungsart, `decline` lehnt die Zahlung ab. */
-async function withStripe(context: BrowserContext) {
-  const stripe = { type: 'card', decline: false, secrets: [] as string[] };
-  await context.route('https://js.stripe.com/**', (route) =>
-    route.fulfill({ contentType: 'text/javascript', body: STRIPE_JS }),
-  );
-  await context.exposeFunction('payAtStripe', async (secret: string) => {
-    stripe.secrets.push(secret);
-    if (stripe.decline) return { type: 'error', error: { message: 'Deine Karte wurde abgelehnt.' } };
-    const paid = await fetch(`${STRIPE}/test/${secret.startsWith('seti') ? 'setup' : 'pay'}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ secret, type: stripe.type }),
-    });
-    expect(paid.ok, await paid.text()).toBe(true);
-    return { type: 'success' };
-  });
-  return stripe;
-}
-
-/** Anfrage an die API aus der offenen Seite. */
-const send = (page: Page, method: string, path: string, body: object) =>
-  page.evaluate(
-    async ([method, path, body]) => {
-      const csrf = document.cookie.match(/csrf=([^;]+)/)?.[1] ?? '';
-      const response = await fetch(`/v1${path}`, {
-        method,
-        headers: { 'content-type': 'application/json', 'x-csrf-token': decodeURIComponent(csrf) },
-        body: JSON.stringify(body),
-      });
-      const text = await response.text();
-      if (!response.ok) throw new Error(`${path}: ${response.status} ${text}`);
-      return text ? JSON.parse(text) : null;
-    },
-    [method, path, body] as const,
-  );
 
 /** Seite mit eingerichteter Auszahlung, Stufe zu CHF 8, Trinkgeld und einem Beitrag zu CHF 4.50. */
 async function openShop(page: Page) {
   const handle = await openArea(page);
   await publishPage(page);
-  await page.goto('/seite?aufgabe=payout_account');
-  await page.getByRole('button', { name: 'Weiter zu Stripe' }).click();
-  await expect(page).toHaveURL(/auszahlung=zurueck|\/seite$/);
-  await expect(page.getByText('Deine Auszahlung ist bestätigt')).toBeVisible();
+  await setUpPayouts(page);
   await send(page, 'PATCH', '/creators/me/features/tips', { enabled: true });
   const post = await send(page, 'POST', '/posts', {
     type: 'text',
@@ -115,15 +42,6 @@ async function visitor(page: Page) {
   });
   const stripe = await withStripe(context);
   return { page: await context.newPage(), stripe, context };
-}
-
-/** Öffnet die Kasse. Ein Klick vor dem Laden der Skripte geht verloren, darum notfalls nochmals. */
-async function openCheckout(page: Page, button: string | RegExp) {
-  await expect(async () => {
-    await page.getByRole('button', { name: button }).click({ timeout: 1000 });
-    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 1000 });
-  }).toPass();
-  return page.getByRole('dialog');
 }
 
 test('schaltet einen Beitrag als Gast frei, ohne die Seite neu zu laden', async ({ page }) => {
@@ -198,6 +116,14 @@ test('verkauft ein Produkt an einen Gast und gibt ihm gleich die Datei', async (
   await fan.page.goto(`/c/${shop.handle}/produkt/zeichenheft`);
   await expect(fan.page.getByText('CHF 12')).toBeVisible();
   await expect(fan.page.getByText('Erstellt mit aera')).toBeVisible();
+  const data = await fan.page.locator('script[type="application/ld+json"]').textContent();
+  expect(JSON.parse(data!)).toMatchObject({
+    '@type': 'Product',
+    offers: [
+      { price: 12, priceCurrency: 'CHF' },
+      { price: 13, priceCurrency: 'EUR' },
+    ],
+  });
   // Auch eine kurze Seite füllt den Bildschirm mit ihrem Hintergrund.
   const { height } = (await fan.page.locator('.cpage').boundingBox())!;
   expect(height).toBeGreaterThanOrEqual(fan.page.viewportSize()!.height);

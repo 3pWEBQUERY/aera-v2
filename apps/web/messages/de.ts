@@ -1,9 +1,11 @@
+import { alertsDe } from './alerts-de';
 import { adminDe } from './admin-de';
 import { areaDe } from './area-de';
 import { fanDe } from './fan-de';
 import { checkoutDe } from './checkout-de';
 import { paymentMethodsDe } from './payment-methods-de';
 import { homeDe } from './home-de';
+import { inboxDe } from './inbox-de';
 import { onboardingDe } from './onboarding-de';
 import { studioDe } from './studio-de';
 
@@ -15,7 +17,9 @@ export const de = {
   ...checkoutDe,
   ...paymentMethodsDe,
   ...homeDe,
+  ...inboxDe,
   ...studioDe,
+  ...alertsDe,
   signIn: {
     title: 'Schön, dass du da bist',
     lead: 'Melde dich an oder erstelle ein Konto. Ein Passwort brauchst du nicht.',
@@ -69,6 +73,7 @@ export const de = {
       profil: 'Profil',
       darstellung: 'Darstellung',
       sicherheit: 'Zweiter Faktor',
+      benachrichtigungen: 'Benachrichtigungen',
       geraete: 'Angemeldete Geräte',
       zahlungsarten: 'Zahlungsarten',
       datenschutz: 'Datenschutz',
@@ -169,6 +174,11 @@ export const de = {
     creator_suspended: 'Deine Seite ist gesperrt. Schreib uns, wenn du das klären möchtest.',
     payouts_unavailable:
       'Auszahlungen lassen sich im Moment noch nicht einrichten. Deine Seite kann trotzdem online gehen.',
+    writing_not_allowed: 'Du kannst hier gerade nicht schreiben.',
+    conversation_blocked: 'Du hast diesen Fan gesperrt. Hebe die Sperre auf, um zu antworten.',
+    alert_offline: 'OBS ist nicht verbunden. Öffne dort die Browser-Quelle mit deinem Link.',
+    age_restricted: 'Das geht erst ab 18 Jahren.',
+    recipient_unavailable: 'Dieses Konto gibt es nicht mehr.',
     guardian_consent_required: 'Zuerst muss deine gesetzliche Vertretung zustimmen.',
     payout_active: 'Die Auszahlung ist schon eingerichtet.',
     own_page: 'Das ist deine eigene Seite.',

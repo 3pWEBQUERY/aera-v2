@@ -12,6 +12,7 @@ import {
   themeInclude,
   themeView,
 } from '../lib/creators';
+import { inboxSettings } from '../lib/inbox';
 import { pageInclude, pageView } from '../lib/page';
 import { page as listPage, pageArgs, pageQuery } from '../lib/pagination';
 import { postInclude, postViews, readable, type PostRow, type Viewer } from '../lib/posts';
@@ -79,7 +80,7 @@ export async function publicPageRoutes(app: App) {
     async (request) => {
       const { creator, viewer } = await open(request, request.params.handle, request.query);
       const creator_id = creator.id;
-      const [page, theme, images, on, paid, plan, follow, member] = await Promise.all([
+      const [page, theme, images, on, paid, plan, follow, member, { who_can_write }] = await Promise.all([
         db.pages.findUnique({
           where: { creator_id_kind: { creator_id, kind: request.query.page } },
           include: pageInclude,
@@ -93,6 +94,7 @@ export async function publicPageRoutes(app: App) {
           ? db.follows.findFirst({ where: { creator_id, user_id: viewer.userId, unfollowed_at: null } })
           : null,
         membership(creator, viewer),
+        inboxSettings(db, creator_id),
       ]);
       if (!page) throw notFound();
       // In der Vorschau sieht der Creator seine Angebote schon, bevor Stripe die Auszahlung bestätigt hat.
@@ -128,6 +130,7 @@ export async function publicPageRoutes(app: App) {
         products: await publicProductViews(db, env, products, viewer.kind === 'user' ? viewer.userId : null),
         status: creator.status,
         tips_enabled: offers && on.has('tips'),
+        messages_enabled: on.has('inbox') && who_can_write !== 'nobody',
         show_platform_badge: !(theme.hide_platform_badge && plan?.plan_code === 'pro'),
         system_messages: [],
       };
@@ -271,6 +274,61 @@ export async function publicPageRoutes(app: App) {
         next_cursor: last
           ? Buffer.from(`${last.published_at!.toISOString()}|${last.id}`).toString('base64url')
           : null,
+      };
+    },
+  );
+
+  /** Adressen für Suchmaschinen: Startseite, Link-Seite, Produkte und jeder Beitrag, der ohne Anmeldung zu sehen ist (M-11). */
+  app.get(
+    '/creators/:handle/sitemap',
+    { schema: { params: handleParams, querystring: pageQuery } },
+    async (request) => {
+      const { creator } = await open(request, request.params.handle, {});
+      const { cursor, limit } = request.query;
+      const { where, ...args } = pageArgs(request.query);
+      const base = await listed(creator, { kind: 'user', userId: null });
+      const shop =
+        !cursor && (await features(db, creator.id)).has('shop') && (await paidOffersVisible(db, creator.id));
+      const [pages, products, posts] = await Promise.all([
+        cursor ? [] : db.pages.findMany({ where: { creator_id: creator.id }, orderBy: { kind: 'asc' } }),
+        shop
+          ? db.products.findMany({
+              where: { creator_id: creator.id, status: 'published', deleted_at: null },
+              select: { slug: true, updated_at: true },
+              orderBy: { id: 'desc' },
+            })
+          : [],
+        base
+          ? db.posts.findMany({
+              where: { ...base, ...where },
+              select: {
+                id: true,
+                slug: true,
+                updated_at: true,
+                locked_visibility: true,
+                post_access_rules: true,
+              },
+              ...args,
+            })
+          : [],
+      ]);
+      const shown = posts.slice(0, limit);
+      const access = await readable(db, creator, shown, { kind: 'user', userId: null });
+      return {
+        items: [
+          ...pages.map((page) => ({
+            path: page.kind === 'home' ? '/' : '/links',
+            updated_at: page.updated_at,
+          })),
+          ...products.map((product) => ({
+            path: `/produkt/${product.slug}`,
+            updated_at: product.updated_at,
+          })),
+          ...shown
+            .filter((post) => post.locked_visibility !== 'hidden' || access.has(post.id))
+            .map((post) => ({ path: `/beitrag/${post.slug}`, updated_at: post.updated_at })),
+        ],
+        next_cursor: listPage(posts, limit, () => null).next_cursor,
       };
     },
   );

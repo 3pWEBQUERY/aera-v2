@@ -2,8 +2,15 @@ import { randomBytes, randomInt } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test as base, type Locator, type Page } from '@playwright/test';
-import { MAIL_DIR } from '../playwright.config';
+import {
+  expect,
+  test as base,
+  type Browser,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from '@playwright/test';
+import { MAIL_DIR, STRIPE } from '../playwright.config';
 
 /** Jeder Test hat eine eigene IP-Adresse, damit sich die Anfragegrenzen nicht gegenseitig stören. */
 export const test = base.extend({
@@ -74,10 +81,13 @@ export async function openSection(page: Page, name: string) {
 }
 
 export async function expectAccessible(page: Page) {
-  // Sonst misst axe Farben mitten im Einblenden eines Dialogs.
+  // Sonst misst axe Farben mitten im Einblenden eines Dialogs oder im Wechsel zwischen hell und dunkel.
   await page.evaluate(() =>
-    Promise.all(
-      [...document.querySelectorAll('dialog[open]')].flatMap((d) => d.getAnimations().map((a) => a.finished)),
+    Promise.allSettled(
+      [
+        ...document.getAnimations().filter((a) => a instanceof CSSTransition),
+        ...[...document.querySelectorAll('dialog[open]')].flatMap((d) => d.getAnimations()),
+      ].map((a) => a.finished),
     ),
   );
   const { violations } = await new AxeBuilder({ page })
@@ -211,6 +221,107 @@ export async function publishPage(page: Page) {
   await page.goto('/seite?aufgabe=publish_page');
   await dialog.getByRole('button', { name: 'Seite veröffentlichen' }).click();
   await expect(page.getByText('Deine Seite ist online.')).toBeVisible();
+}
+
+/** Richtet die Auszahlung bei der Nachbildung von Stripe ein. */
+export async function setUpPayouts(page: Page) {
+  await page.goto('/seite?aufgabe=payout_account');
+  await page.getByRole('button', { name: 'Weiter zu Stripe' }).click();
+  await expect(page).toHaveURL(/auszahlung=zurueck|\/seite$/);
+  await expect(page.getByText('Deine Auszahlung ist bestätigt')).toBeVisible();
+}
+
+/** Zahlungsfelder und Bestätigung von Stripe.js; bezahlt wird bei der Nachbildung aus fake-stripe.mjs. */
+const STRIPE_JS = `
+window.Stripe = () => ({
+  _registerWrapper() {},
+  elements({ clientSecret }) {
+    const on = {};
+    return {
+      clientSecret,
+      create: () => ({
+        on: (event, handler) => { on[event] = handler; },
+        mount(place) {
+          place.append('Zahlungsfelder von Stripe');
+          setTimeout(() => { on.ready(); on.change({ complete: true }); }, 50);
+        },
+        destroy() {},
+      }),
+    };
+  },
+  confirmSetup: ({ elements }) => window.payAtStripe(elements.clientSecret),
+  initCheckoutElementsSdk({ clientSecret }) {
+    let changed = () => {};
+    return {
+      on: (_event, handler) => { changed = handler; },
+      loadActions: async () => ({ type: 'success', actions: { confirm: () => window.payAtStripe(clientSecret) } }),
+      createPaymentElement: () => ({
+        mount(place) {
+          const fields = document.createElement('p');
+          fields.textContent = 'Zahlungsfelder von Stripe';
+          place.append(fields);
+          setTimeout(() => changed({ canConfirm: true }), 50);
+        },
+        destroy() {},
+      }),
+    };
+  },
+});`;
+
+/** Stripe in diesem Browser. `type` ist die Zahlungsart, `decline` lehnt die Zahlung ab. */
+export async function withStripe(context: BrowserContext) {
+  const stripe = { type: 'card', decline: false, secrets: [] as string[] };
+  await context.route('https://js.stripe.com/**', (route) =>
+    route.fulfill({ contentType: 'text/javascript', body: STRIPE_JS }),
+  );
+  await context.exposeFunction('payAtStripe', async (secret: string) => {
+    stripe.secrets.push(secret);
+    if (stripe.decline) return { type: 'error', error: { message: 'Deine Karte wurde abgelehnt.' } };
+    const paid = await fetch(`${STRIPE}/test/${secret.startsWith('seti') ? 'setup' : 'pay'}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ secret, type: stripe.type }),
+    });
+    expect(paid.ok, await paid.text()).toBe(true);
+    return { type: 'success' };
+  });
+  return stripe;
+}
+
+/** Anfrage an die API aus der offenen Seite. */
+export const send = (page: Page, method: string, path: string, body: object) =>
+  page.evaluate(
+    async ([method, path, body]) => {
+      const csrf = document.cookie.match(/csrf=([^;]+)/)?.[1] ?? '';
+      const response = await fetch(`/v1${path}`, {
+        method,
+        headers: { 'content-type': 'application/json', 'x-csrf-token': decodeURIComponent(csrf) },
+        body: JSON.stringify(body),
+      });
+      const text = await response.text();
+      if (!response.ok) throw new Error(`${path}: ${response.status} ${text}`);
+      return text ? JSON.parse(text) : null;
+    },
+    [method, path, body] as const,
+  );
+
+/** Öffnet die Kasse. Ein Klick vor dem Laden der Skripte geht verloren, darum notfalls nochmals. */
+export async function openCheckout(page: Page, button: string | RegExp) {
+  await expect(async () => {
+    await page.getByRole('button', { name: button }).click({ timeout: 1000 });
+    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  return page.getByRole('dialog');
+}
+
+/** Zweites Konto in einem eigenen Browser, mit eigener IP-Adresse. */
+export async function openFan(browser: Browser, like: Page, ip: string) {
+  const context = await browser.newContext({
+    baseURL: new URL(like.url()).origin,
+    viewport: like.viewportSize(),
+    extraHTTPHeaders: { 'x-forwarded-for': ip },
+  });
+  return context.newPage();
 }
 
 /**

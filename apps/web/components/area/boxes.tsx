@@ -10,7 +10,7 @@ import { Icon, type IconName } from '../icons';
 import { GuardianForm } from '../onboarding/guardian-form';
 import { useAction } from '../use-action';
 import { taskOf, useArea } from './area';
-import { hostOf } from './head';
+import { hostOf } from '@/lib/images';
 
 export function PublishBox() {
   const t = useMessages().area;
