@@ -18,7 +18,13 @@ import {
   type SavedMethod,
 } from '../src/payments';
 import { sendReceiptEmail } from '../src/receipt-email';
-import { bookOpenPayments, reverseTransfers, sendRefunds, sendTransfers } from '../src/settlement';
+import {
+  bookOpenPayments,
+  planReferralShares,
+  reverseTransfers,
+  sendRefunds,
+  sendTransfers,
+} from '../src/settlement';
 import { processStripeEvent, stuckEvents } from '../src/stripe-event';
 
 const DAY = 24 * 3600_000;
@@ -525,6 +531,103 @@ describe('Überweisung', () => {
     const waiting = await s.transfer();
     expect(waiting.status).toBe('scheduled');
     expect(waiting.release_at!.getTime()).toBeGreaterThan(Date.now());
+  });
+});
+
+describe('Werbeanteil', () => {
+  /** `earn` bucht einen Anteil an der Gebühr aus dem Verkauf eines anderen Creators, wie `bookReferralShare`. */
+  async function referral() {
+    const [sponsor, seller] = [await shop(), await shop()];
+    const creator_id = sponsor.creator.id;
+    const fan = await seller.user();
+    const earn = async (at: string, share: number, rate = 1) => {
+      const o = await order(seller, fan.id);
+      o.state.charge = charge({
+        costs: { processingFee: 59, settlementCurrency: rate === 1 ? 'CHF' : 'EUR', settlementRate: rate },
+      });
+      await event('checkout.session.completed', o.session);
+      const { id: payment_id } = await db.payments.findFirstOrThrow({ where: { order_id: o.id } });
+      const entry = { currency: 'CHF', creator_id };
+      await db.ledger_transactions.create({
+        data: {
+          kind: 'referral_share',
+          payment_id,
+          source_key: next('referral/test'),
+          created_at: new Date(at),
+          ledger_entries: {
+            create: [
+              { ...entry, creator_id: seller.creator.id, account: 'platform_fee', amount_minor: share },
+              { ...entry, account: 'referral_share', amount_minor: -share },
+            ],
+          },
+        },
+      });
+    };
+    const month = async (now: string) => {
+      const errors: unknown[] = [];
+      stripe.transfers = [];
+      await planReferralShares(db, new Date(now));
+      await sendTransfers(db, payments, (err) => errors.push(err));
+      return { errors, sent: stripe.transfers.filter((t) => t.account === `acct_${sponsor.creator.handle}`) };
+    };
+    const planned = () =>
+      db.transfers.findMany({
+        where: { creator_id, kind: 'referral_share' },
+        orderBy: { created_at: 'asc' },
+      });
+    return { sponsor, creator_id, earn, month, planned };
+  }
+
+  it('geht je Monat einmal hinaus, zum Kurs der Zahlungen und um Erstattungen gekürzt', async () => {
+    const r = await referral();
+    await r.earn('2026-10-05T10:00:00Z', 200, 0.9);
+    await r.earn('2026-10-20T10:00:00Z', 600, 1.1);
+    // Schon November in Zürich, obwohl in UTC noch Oktober ist.
+    await r.earn('2026-10-31T23:30:00Z', 100, 1.2);
+    expect((await r.month('2026-10-31T22:00:00Z')).sent).toEqual([]);
+
+    const [first, ...more] = (await r.month('2026-11-01T00:10:00Z')).sent;
+    expect(more).toEqual([]);
+    // CHF 8 zum gewichteten Kurs von 1.05, an keine Zahlung gebunden.
+    expect(first).toMatchObject({ amount: 840, currency: 'EUR', charge: undefined });
+    expect(await balance(r.creator_id)).toEqual({ referral_share: -100, creator_transferred: -800 });
+    expect((await r.month('2026-11-15T10:00:00Z')).sent).toEqual([]);
+
+    // Eine Erstattung kürzt den nächsten Anteil, auch wenn sie erst nach dem Monatsende kommt.
+    await r.earn('2026-11-20T10:00:00Z', 200, 1.2);
+    await r.earn('2026-12-01T10:00:00Z', -100, 1.2);
+    expect((await r.month('2026-12-02T10:00:00Z')).sent).toMatchObject([{ amount: 240 }]);
+    expect((await r.month('2027-01-02T10:00:00Z')).sent).toEqual([]);
+    expect(await balance(r.creator_id)).toEqual({ referral_share: 0, creator_transferred: -1000 });
+    expect(await r.planned()).toMatchObject([
+      { status: 'sent', amount_minor: 800n, payment_id: null },
+      { status: 'sent', amount_minor: 200n },
+    ]);
+  });
+
+  it('sammelt sich an, bis die Auszahlung aktiv und die Seite geprüft ist', async () => {
+    const r = await referral();
+    await r.earn('2026-10-05T10:00:00Z', 200);
+    await db.creators.update({ where: { id: r.creator_id }, data: { review_status: 'pending' } });
+    await r.month('2026-11-02T10:00:00Z');
+    expect(await r.planned()).toEqual([]);
+    await r.earn('2026-11-05T10:00:00Z', 200);
+    await db.creators.update({ where: { id: r.creator_id }, data: { review_status: 'approved' } });
+    expect((await r.month('2026-12-02T10:00:00Z')).sent).toMatchObject([{ amount: 400 }]);
+  });
+
+  it('versucht es bei fehlendem Guthaben später mit demselben Betrag nochmals', async () => {
+    const r = await referral();
+    await r.earn('2026-10-05T10:00:00Z', 200);
+    const { transfer } = payments;
+    payments.transfer = () => Promise.reject(new Error('Guthaben fehlt'));
+    expect((await r.month('2026-11-02T10:00:00Z')).errors).toHaveLength(1);
+    payments.transfer = transfer;
+    const [waiting] = await r.planned();
+    expect(waiting).toMatchObject({ status: 'scheduled' });
+    await db.transfers.update({ where: { id: waiting!.id }, data: { release_at: new Date(0) } });
+    await r.earn('2026-11-05T10:00:00Z', 100);
+    expect((await r.month('2026-12-02T10:00:00Z')).sent.map((t) => t.amount).sort()).toEqual([100, 200]);
   });
 });
 

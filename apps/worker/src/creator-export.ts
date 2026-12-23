@@ -244,19 +244,20 @@ async function ledgerTable(source: Source) {
         coalesce(sum(e.amount_minor) filter (where account = 'tax'), 0)::bigint as tax,
         coalesce(sum(e.amount_minor) filter (where account in ('processing_fee', 'platform_cost')), 0)::bigint as processing_fee,
         coalesce(sum(e.amount_minor) filter (where account = 'platform_fee'), 0)::bigint as platform_fee,
-        coalesce(-sum(e.amount_minor) filter (where account = 'creator_balance'), 0)::bigint as share,
+        coalesce(-sum(e.amount_minor) filter (where account in ('creator_balance', 'referral_share')), 0)::bigint as share,
         0::bigint as payout
       from ledger_entries e join ledger_transactions l on l.id = e.transaction_id
       where e.creator_id = ${creator.id}::uuid and l.kind not in ('transfer', 'transfer_reversal')
         and l.created_at >= ${start} and l.created_at < ${end}
       group by l.id, e.currency
-      having bool_or(account in ('gross', 'creator_balance'))
+      having bool_or(account in ('gross', 'creator_balance', 'referral_share'))
       union all
       select created_at, 'payout', null, currency::text, 0, 0, 0, 0, 0, -amount_minor from payouts
       where creator_id = ${creator.id}::uuid and status not in ('failed', 'canceled')
         and created_at >= ${start} and created_at < ${end}
     ) x
-    left join payments p on p.id = x.payment_id ${sale}
+    -- Ein Werbeanteil stammt aus der Zahlung eines anderen Creators; deren Angaben gehen niemanden etwas an.
+    left join payments p on p.id = x.payment_id and p.creator_id = ${creator.id}::uuid ${sale}
     order by x.at, x.currency`;
   return toCsv(
     t.ledger,

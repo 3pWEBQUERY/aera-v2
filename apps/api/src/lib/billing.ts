@@ -13,7 +13,10 @@ interface CheckoutBase {
   returnUrl: string;
 }
 export type CheckoutRequest = CheckoutBase &
-  ({ kind: 'once'; label: string; amount: number } | { kind: 'recurring'; stripePrice: string });
+  (
+    | { kind: 'once'; label: string; amount: number }
+    | { kind: 'recurring'; stripePrice: string; coupon?: string }
+  );
 
 export type ChargeMethod = 'card' | 'twint' | 'sepa_debit';
 
@@ -29,6 +32,8 @@ export interface Billing {
     currency: Currency;
     interval: 'month' | 'year';
   }): Promise<string>;
+  /** Gutschein für die ersten Monate einer Mitgliedschaft. */
+  createCoupon(input: { offerId: string; percent: number; months: number }): Promise<string>;
   /** Beginnt eine Zahlung im Browser. */
   startCheckout(input: CheckoutRequest): Promise<{ id: string; clientSecret: string }>;
   /** Liest das Geheimnis einer begonnenen Zahlung nochmals, etwa nach einer verlorenen Antwort. */
@@ -41,6 +46,7 @@ export interface Billing {
     customer: string;
     stripePrice: string;
     paymentMethod: string;
+    coupon?: string;
   }): Promise<string>;
   /** Verschiebt die nächste Abbuchung, ohne etwas zu verrechnen. */
   moveRenewal(id: string, to: Date): Promise<void>;
@@ -123,6 +129,18 @@ export function createBilling(env: Env): Billing | null {
       );
       return price.id;
     },
+    async createCoupon({ offerId, percent, months }) {
+      const coupon = await stripe.coupons.create(
+        {
+          percent_off: percent,
+          duration: 'repeating',
+          duration_in_months: months,
+          metadata: { offer_id: offerId },
+        },
+        { idempotencyKey: `coupon/${offerId}` },
+      );
+      return coupon.id;
+    },
     async startCheckout(input) {
       const { reference, customer, currency, methods, returnUrl } = input;
       const session = await sessions.create(
@@ -153,6 +171,7 @@ export function createBilling(env: Env): Billing | null {
             : {
                 mode: 'subscription',
                 line_items: [{ quantity: 1, price: input.stripePrice }],
+                ...(input.coupon && { discounts: [{ coupon: input.coupon }] }),
                 subscription_data: { metadata: reference, billing_mode: BILLING_MODE },
               }),
         },
@@ -176,12 +195,13 @@ export function createBilling(env: Env): Billing | null {
         throw err;
       }
     },
-    async subscribe({ subscriptionId, customer, stripePrice, paymentMethod }) {
+    async subscribe({ subscriptionId, customer, stripePrice, paymentMethod, coupon }) {
       try {
         const subscription = await stripe.subscriptions.create(
           {
             customer,
             items: [{ price: stripePrice }],
+            ...(coupon && { discounts: [{ coupon }] }),
             default_payment_method: paymentMethod,
             off_session: true,
             payment_behavior: 'error_if_incomplete',

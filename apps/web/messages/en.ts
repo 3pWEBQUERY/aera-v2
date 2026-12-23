@@ -176,6 +176,7 @@ export const en: Messages = {
     monthly: (price: string) => `${price} per month`,
     discount: (percent: number, months: number) =>
       months === 1 ? `${percent}% off in the first month` : `${percent}% off for the first ${months} months`,
+    join: 'Become a member',
     action: (name: string) => `Go to ${name}’s page`,
     patreon:
       'Your membership on Patreon continues until you cancel it there yourself. It is best to cancel only once you have joined here.',
