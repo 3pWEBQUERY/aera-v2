@@ -106,6 +106,7 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 ## Fans
 
 - Kommentare und Reaktionen (I-7) sieht und schreibt nur, wer Zugang zum Beitrag hat. Es gibt eine Ebene Antworten. Der Creator pinnt höchstens einen Kommentar an und verbirgt andere; Verborgenes sehen nur noch er und wer es geschrieben hat. `blocked` setzt allein die Plattform, dann ist der Kommentar für alle weg. Die Reaktionen zur Auswahl stehen in `packages/core/src/page.ts`.
+- Die Bibliothek (F-4) liegt unter `/bibliothek` auf der Hauptdomain und zeigt, wem man folgt, wo man Mitglied ist und was man gekauft hat. Einzeln Gekauftes bleibt auch nach dem Archivieren offen. Angemeldete setzen Audio dort fort, wo sie aufgehört haben (`content_progress`). Neue Bereiche für Fans kommen in `components/fan-shell.tsx` dazu.
 
 ## Käufe
 
@@ -128,6 +129,7 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - Teurer oder von Monat auf Jahr gilt sofort, der Unterschied wird belastet. Alles andere gilt ab der nächsten Abbuchung (`pending_price_id`).
 - Der Grund einer Kündigung ist freiwillig. Angeboten werden Pause, tiefere Stufe oder Jahresabo; einen persönlichen Rabatt gibt es noch nicht.
 - Belege entstehen beim Herunterladen als PDF (`apps/api/src/lib/receipt.ts`).
+- Unter `/konto/zahlungsarten` hat jede Währung einen Standard. Wer ihn wechselt oder eine Zahlungsart hinterlegt, stellt alle Mitgliedschaften dieser Währung um. Eingegeben wird sie direkt bei Stripe (SetupIntent). Mit dem Ereignis `setup_intent.succeeded` stellt der Worker alle Mitgliedschaften der Währung um und versucht offene Abbuchungen nochmals. Entfernen geht nur, solange keine Mitgliedschaft die Zahlungsart braucht.
 
 ## Kasse
 
