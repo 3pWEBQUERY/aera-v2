@@ -32,6 +32,7 @@ export const checkoutEn: typeof checkoutDe = {
     },
     otherMethod: 'Another payment method',
     total: 'Total',
+    vat: (rate, amount) => `Includes ${amount} VAT (${rate}).`,
     per: { month: 'per month', year: 'per year' },
     renews: {
       month: 'Renews every month until you cancel.',
