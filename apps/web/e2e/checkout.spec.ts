@@ -1,4 +1,3 @@
-import type { Page } from '@playwright/test';
 import { STRIPE } from '../playwright.config';
 import {
   clickUntil,
@@ -7,42 +6,13 @@ import {
   linkFor,
   mailsTo,
   newEmail,
-  openArea,
   openCheckout,
-  publishPage,
   send,
-  setUpPayouts,
   shot,
   signIn,
   test,
-  withStripe,
 } from './helpers';
-
-/** Seite mit eingerichteter Auszahlung, Stufe zu CHF 8, Trinkgeld und einem Beitrag zu CHF 4.50. */
-async function openShop(page: Page) {
-  const handle = await openArea(page);
-  await publishPage(page);
-  await setUpPayouts(page);
-  await send(page, 'PATCH', '/creators/me/features/tips', { enabled: true });
-  const post = await send(page, 'POST', '/posts', {
-    type: 'text',
-    title: 'Hinter den Kulissen',
-    blocks: [{ kind: 'paragraph', content: { text: 'So ist das Lied entstanden.' } }],
-    access: [{ kind: 'purchase' }],
-    prices: [{ currency: 'CHF', model: 'fixed', amount_minor: 450, billing_interval: 'once' }],
-  });
-  await send(page, 'POST', `/posts/${post.id}/publish`, {});
-  return { handle, home: `http://${handle}.localhost:3100`, slug: post.slug as string };
-}
-
-async function visitor(page: Page) {
-  const context = await page.context().browser()!.newContext({
-    locale: 'de-CH',
-    viewport: page.viewportSize(),
-  });
-  const stripe = await withStripe(context);
-  return { page: await context.newPage(), stripe, context };
-}
+import { openShop, visitor } from './shop';
 
 test('schaltet einen Beitrag als Gast frei, ohne die Seite neu zu laden', async ({ page }) => {
   const shop = await openShop(page);
