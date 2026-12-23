@@ -50,16 +50,18 @@ export interface Billing {
   }): Promise<string>;
   /** Verschiebt die nächste Abbuchung, ohne etwas zu verrechnen. */
   moveRenewal(id: string, to: Date): Promise<void>;
+  /** Der Gutschein gilt ab der nächsten Abbuchung und ersetzt einen früheren. */
+  applyCoupon(id: string, coupon: string): Promise<void>;
   /** Kündigt auf das Ende der bezahlten Zeit oder nimmt das zurück. */
   setCancel(id: string, cancel: boolean): Promise<void>;
   /** Beendet eine Mitgliedschaft sofort. */
   end(id: string): Promise<void>;
   /** Was ein sofortiger Wechsel heute kostet; die Restzeit des alten Preises ist angerechnet. */
-  previewSwitch(id: string, stripePrice: string): Promise<number>;
+  previewSwitch(id: string, stripePrice: string, endDiscount: boolean): Promise<number>;
   /** Wechselt sofort und belastet den Unterschied. */
-  switchNow(id: string, stripePrice: string): Promise<void>;
+  switchNow(id: string, stripePrice: string, endDiscount: boolean): Promise<void>;
   /** Der neue Preis gilt ab `from`, vorher kostet er nichts. */
-  switchLater(id: string, stripePrice: string, from: Date): Promise<void>;
+  switchLater(id: string, stripePrice: string, from: Date, endDiscount: boolean): Promise<void>;
   /** Läuft die Zeit bis zur nächsten Abbuchung ohne bezahlte Rechnung, etwa nach einer Pause? */
   isDeferred(id: string): Promise<boolean>;
   /** Versucht die offene Rechnung nochmals. */
@@ -85,6 +87,8 @@ const OPEN_SECONDS = 31 * 60;
 
 /** Nur so verschiebt `trial_end` den Tag der Abbuchung für immer; Pause und Wechsel bauen darauf. */
 const BILLING_MODE = { type: 'classic' } as const;
+/** Leer nimmt laufende Rabatte weg; ohne Angabe blieben sie. */
+const NO_DISCOUNT = { discounts: '' } as const;
 /** Eine abgelehnte Zahlung, im Unterschied zu einer Störung. */
 function rethrow(err: unknown): never {
   if (err instanceof Stripe.errors.StripeError && err.statusCode === 402) {
@@ -218,6 +222,9 @@ export function createBilling(env: Env): Billing | null {
     async moveRenewal(id, to) {
       await stripe.subscriptions.update(id, { trial_end: seconds(to), proration_behavior: 'none' });
     },
+    async applyCoupon(id, coupon) {
+      await stripe.subscriptions.update(id, { discounts: [{ coupon }] });
+    },
     async setCancel(id, cancel) {
       await stripe.subscriptions.update(id, { cancel_at_period_end: cancel });
     },
@@ -225,9 +232,10 @@ export function createBilling(env: Env): Billing | null {
       const { status } = await stripe.subscriptions.retrieve(id);
       if (status !== 'canceled') await stripe.subscriptions.cancel(id);
     },
-    async previewSwitch(id, stripePrice) {
+    async previewSwitch(id, stripePrice, endDiscount) {
       const invoice = await stripe.invoices.createPreview({
         subscription: id,
+        ...(endDiscount && NO_DISCOUNT),
         subscription_details: {
           items: await itemsWith(id, stripePrice),
           proration_behavior: 'always_invoice',
@@ -235,19 +243,21 @@ export function createBilling(env: Env): Billing | null {
       });
       return invoice.amount_due;
     },
-    async switchNow(id, stripePrice) {
+    async switchNow(id, stripePrice, endDiscount) {
       const items = await itemsWith(id, stripePrice);
       await stripe.subscriptions
         .update(id, {
           items,
+          ...(endDiscount && NO_DISCOUNT),
           proration_behavior: 'always_invoice',
           payment_behavior: 'error_if_incomplete',
         })
         .catch(rethrow);
     },
-    async switchLater(id, stripePrice, from) {
+    async switchLater(id, stripePrice, from, endDiscount) {
       await stripe.subscriptions.update(id, {
         items: await itemsWith(id, stripePrice),
+        ...(endDiscount && NO_DISCOUNT),
         proration_behavior: 'none',
         // Ein anderer Zeitraum begänne sonst sofort.
         trial_end: seconds(from),

@@ -42,6 +42,10 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
       where e.user_id = ${user}`,
     mitgliedschaften: Prisma.sql`select c.name as creator, t.name as tier, s.status, s.currency, s.created_at, s.current_period_end, s.canceled_at, s.ended_at
       from subscriptions s join creators c on c.id = s.creator_id join tiers t on t.id = s.tier_id where s.user_id = ${user}`,
+    kuendigungsgruende: Prisma.sql`select c.name as creator, f.reason, f.comment, f.offered, f.accepted, f.created_at
+      from cancellation_feedback f join subscriptions s on s.id = f.subscription_id join creators c on c.id = s.creator_id where s.user_id = ${user}`,
+    rabatte: Prisma.sql`select c.name as creator, o.kind, o.percent_off / 100.0 as percent, o.duration_months, o.redeemed_at, o.ended_at
+      from offers o join creators c on c.id = o.creator_id where o.user_id = ${user} and o.redeemed_at is not null`,
     bestellungen: Prisma.sql`select o.id, c.name as creator, o.status, o.currency, o.total_minor, o.created_at, o.paid_at,
         (select jsonb_agg(jsonb_build_object('kind', i.kind, 'title', coalesce(p.title, d.name), 'amount_minor', i.amount_minor, 'tip_message', i.tip_message))
           from order_items i left join posts p on p.id = i.post_id left join products d on d.id = i.product_id where i.order_id = o.id) as items
