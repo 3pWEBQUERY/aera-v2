@@ -104,11 +104,17 @@ export const areaEn: typeof areaDe = {
       noneText: 'Time for your next post.',
     },
 
-    cover: { add: 'Add cover image', change: 'Change cover image', remove: 'Remove cover image' },
+    cover: {
+      add: 'Add cover image',
+      change: 'Change cover image',
+      remove: 'Remove cover image',
+      removed: 'Cover image removed.',
+    },
     avatar: {
       add: 'Add profile picture',
       change: 'Change profile picture',
       remove: 'Remove profile picture',
+      removed: 'Profile picture removed.',
     },
     color: 'Change colour',
     uploading: 'Uploading image …',

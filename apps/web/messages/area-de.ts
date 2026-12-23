@@ -103,8 +103,18 @@ export const areaDe = {
       noneText: 'Zeit für den nächsten Beitrag.',
     },
 
-    cover: { add: 'Titelbild hinzufügen', change: 'Titelbild ändern', remove: 'Titelbild entfernen' },
-    avatar: { add: 'Profilbild hinzufügen', change: 'Profilbild ändern', remove: 'Profilbild entfernen' },
+    cover: {
+      add: 'Titelbild hinzufügen',
+      change: 'Titelbild ändern',
+      remove: 'Titelbild entfernen',
+      removed: 'Titelbild entfernt.',
+    },
+    avatar: {
+      add: 'Profilbild hinzufügen',
+      change: 'Profilbild ändern',
+      remove: 'Profilbild entfernen',
+      removed: 'Profilbild entfernt.',
+    },
     color: 'Farbe ändern',
     uploading: 'Bild wird geladen …',
     name: 'Name der Seite',
