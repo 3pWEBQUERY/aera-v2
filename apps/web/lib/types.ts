@@ -343,6 +343,11 @@ export interface LibraryCreator extends CreatorRef {
   /** Name der Stufe, falls eine Mitgliedschaft läuft. */
   membership: string | null;
 }
+export interface DeletionState {
+  request: { id: string; execute_at: string } | null;
+  /** Laufende Mitgliedschaft oder Zahlungen auf der eigenen Seite. */
+  blocked_by: 'membership' | 'sales' | null;
+}
 export type FanNotification = (typeof FAN_NOTIFICATIONS)[number];
 export interface NotificationSettings {
   creators: CreatorRef[];

@@ -165,7 +165,6 @@ export async function createHarness(
     },
     sendSignInEmail: async (job) => emails.push(job),
     sendGuardianEmail: collect('guardian'),
-    runExport: collect('export'),
     sendModerationEmail: collect('moderation'),
     sendReviewEmail: collect('review'),
     sendGuardianPayoutEmail: collect('guardian_payout'),
@@ -175,6 +174,8 @@ export async function createHarness(
       replies.push(job);
       return jobs.push(['reply', job.id]);
     },
+    sendDeletionEmail: collect('deletion'),
+    runExport: async (_name, job) => jobs.push(['export', job.id]),
     processEvent: collect('event'),
   });
   await app.ready();

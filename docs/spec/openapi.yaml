@@ -1053,6 +1053,29 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/me/deletion:
+    get:
+      operationId: getDeletion
+      tags:
+      - Konto
+      summary: Beantragte Löschung und was ihr im Weg steht
+      x-requirements:
+      - F-7
+      x-role: Angemeldet
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletionState'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
     post:
       operationId: requestDeletion
       tags:
@@ -1105,6 +1128,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/privacy-consent:
@@ -8276,6 +8301,18 @@ paths:
       parameters:
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
+      - name: kind
+        in: query
+        description: Nur Exporte dieser Art
+        schema:
+          type: string
+          enum:
+          - creator_full
+          - members
+          - content
+          - revenue
+          - accounting
+          - personal_data
       responses:
         '200':
           description: Erfolg
@@ -8318,6 +8355,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/CsrfToken'
       x-second-factor: true
+      description: Der eigene Datenexport (personal_data) braucht den zweiten Faktor nur, wenn das Konto ihn verlangt.
       requestBody:
         required: true
         content:
@@ -8363,6 +8401,7 @@ paths:
           type: string
           format: uuid
       x-second-factor: true
+      description: Der eigene Datenexport (personal_data) braucht den zweiten Faktor nur, wenn das Konto ihn verlangt.
       responses:
         '200':
           description: Erfolg
@@ -15140,6 +15179,26 @@ components:
       additionalProperties: false
       required:
       - prefs
+    DeletionState:
+      type: object
+      properties:
+        request:
+          oneOf:
+          - $ref: '#/components/schemas/DeletionRequest'
+          - type: 'null'
+        blocked_by:
+          type:
+          - string
+          - 'null'
+          enum:
+          - membership
+          - sales
+          - null
+          description: 'Laufende Mitgliedschaft oder Zahlungen auf der eigenen Seite.'
+      additionalProperties: false
+      required:
+      - request
+      - blocked_by
     DeletionRequest:
       type: object
       properties:
