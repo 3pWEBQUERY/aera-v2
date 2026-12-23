@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { hashToken } from '@aera/core/tokens';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { code, createHarness, type Harness } from './harness';
 
@@ -397,5 +398,81 @@ describe('Weitere Link-Seiten (S-5)', () => {
       expect((await c.request('POST', '/v1/link-pages', { name: `${i}`, slug: `s${i}` })).statusCode).toBe(
         i < 10 ? 201 : 409,
       );
+  });
+});
+
+describe('Termine auf der Link-Seite (S-5)', () => {
+  const booking = () => ({
+    id: randomUUID(),
+    kind: 'booking',
+    content: {
+      title: 'Kennenlernen',
+      place: 'https://meet.example/mira',
+      minutes: 60,
+      notice: 1,
+      ahead: 7,
+      items: ['1', '2', '3', '4', '5', '6', '7'].map((weekday) => ({ weekday, from: '09:00', to: '11:00' })),
+    },
+  });
+  const lea = { name: 'Lea', email: 'lea@example.com', time_zone: 'Europe/London' };
+  const slots = async (id: string) =>
+    (await h.browser().request('GET', `/v1/link-blocks/${id}/slots`)).json();
+  const book = (id: string, start: string, body: object = {}) =>
+    h.browser().request('POST', `/v1/link-blocks/${id}/bookings`, { ...lea, start, ...body });
+
+  it('vergibt jede Zeit einmal und verrät den Ort nicht öffentlich', async () => {
+    const [c, other] = [await creator(), await creator()];
+    const [one, two] = [booking(), booking()];
+    expect((await c.save([HEADER, one, two])).statusCode).toBe(200);
+    expect(JSON.stringify(await c.shown())).not.toContain('meet.example');
+    const free = await slots(one.id);
+    expect(free.minutes).toBe(60);
+    expect(free.slots.length).toBeGreaterThanOrEqual(12);
+    const start = free.slots.at(-1);
+    const codes = (await Promise.all([book(one.id, start), book(two.id, start)])).map((r) => r.statusCode);
+    expect(codes.sort()).toEqual([204, 409]);
+    expect((await slots(two.id)).slots).not.toContain(start);
+    for (const wrong of [{ time_zone: 'Mond' }, { name: '' }, { email: 'x' }])
+      expect((await book(one.id, free.slots[0], wrong)).statusCode).toBe(422);
+    expect((await book(one.id, '2020-01-01T09:00:00Z')).statusCode).toBe(409);
+    expect((await book(one.id, free.slots[0], { website: 'x' })).statusCode).toBe(204);
+
+    const list = async (who = c) => (await who.request('GET', '/v1/link-page/bookings')).json();
+    const [row, ...rest] = await list();
+    expect(rest).toEqual([]);
+    expect(row).toMatchObject({ name: 'Lea', starts_at: start, place: 'https://meet.example/mira' });
+    expect(h.jobs).toContainEqual(['booked_visitor', row.id]);
+    expect(h.jobs).toContainEqual(['booked_creator', row.id]);
+    expect(await list(other)).toEqual([]);
+    const cancel = `/v1/link-page/bookings/${row.id}/cancel`;
+    expect((await other.request('POST', cancel)).statusCode).toBe(404);
+    expect((await c.request('POST', cancel)).statusCode).toBe(204);
+    expect(h.jobs).toContainEqual(['canceled_visitor', row.id]);
+    expect((await slots(two.id)).slots).toContain(start);
+  });
+
+  it('lässt sich mit dem Link aus der E-Mail absagen', async () => {
+    const c = await creator();
+    const block = booking();
+    await c.save([HEADER, block]);
+    const [start] = (await slots(block.id)).slots;
+    await book(block.id, start);
+    const token = randomUUID();
+    const { id } = await h.db.link_bookings.findFirstOrThrow({ where: { creator_id: c.id } });
+    await h.db.link_bookings.update({ where: { id }, data: { cancel_token_hash: hashToken(token) } });
+    const post = (path: string, value: string = token) =>
+      h.browser().request('POST', `/v1/link-bookings/${path}`, { token: value });
+    expect((await post('view')).json()).toMatchObject({
+      creator_name: 'Mira Vale',
+      title: 'Kennenlernen',
+      starts_at: start,
+      time_zone: 'Europe/London',
+      status: 'booked',
+    });
+    expect((await post('view', 'falsch')).statusCode).toBe(404);
+    expect((await post('cancel')).statusCode).toBe(204);
+    expect((await post('cancel')).statusCode).toBe(409);
+    expect((await post('view')).json().status).toBe('canceled');
+    expect(h.jobs).toContainEqual(['canceled_creator', id]);
   });
 });

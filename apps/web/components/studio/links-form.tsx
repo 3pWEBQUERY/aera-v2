@@ -1,5 +1,14 @@
 'use client';
 import {
+  BOOKING_AHEAD,
+  BOOKING_DEFAULTS,
+  BOOKING_GAPS,
+  BOOKING_MINUTES,
+  BOOKING_NOTICE,
+  HOURS_MAX,
+  WEEKDAYS,
+} from '@aera/core/booking';
+import {
   ATTENTION,
   DATES_MAX,
   embedOf,
@@ -316,6 +325,86 @@ export function BlockForm({ block, fresh, onChange, onLink }: Props) {
           </Items>
         </>
       )}
+      {kind === 'booking' && (
+        <>
+          {title(t.titleMissing)}
+          {note}
+          <Field
+            label={t.bookingPlace}
+            value={draft.place as string | undefined}
+            maxLength={300}
+            hint={t.bookingPlaceText}
+            onChange={(place) => onChange({ place })}
+          />
+          <div className="two">
+            {(
+              [
+                ['minutes', BOOKING_MINUTES, t.bookingMinutes],
+                ['gap', BOOKING_GAPS, t.bookingGap],
+                ['notice', BOOKING_NOTICE, t.bookingNotice],
+                ['ahead', BOOKING_AHEAD, t.bookingAhead],
+              ] as const
+            ).map(([key, values, { label, value: name }]) => (
+              <Select
+                key={key}
+                label={label}
+                value={String(draft[key] ?? BOOKING_DEFAULTS[key])}
+                options={values.map((value) => [String(value), name(value)])}
+                onChange={(value) => onChange({ [key]: Number(value) })}
+              />
+            ))}
+          </div>
+          <h3>{t.bookingHours}</h3>
+          <Items
+            kind={kind}
+            items={draft.items ?? []}
+            max={HOURS_MAX}
+            add={t.bookingHoursAdd}
+            blank={{ weekday: '6', from: '09:00', to: '12:00' }}
+            onChange={onChange}
+          >
+            {(item, edit) => (
+              <div className="hours">
+                <Select
+                  label={t.bookingDay}
+                  value={item.weekday as string}
+                  options={WEEKDAYS.map((day, i) => [day, t.weekdays[i]!])}
+                  onChange={(weekday) => edit({ weekday })}
+                />
+                <Field
+                  label={t.from}
+                  type="time"
+                  value={item.from as string}
+                  onChange={(from) => edit({ from })}
+                />
+                <Field
+                  label={t.until}
+                  type="time"
+                  value={item.to as string}
+                  error={!itemComplete(kind, item) && t.planWrong}
+                  onChange={(to) => edit({ to })}
+                />
+              </div>
+            )}
+          </Items>
+          <Zone />
+          <h3>{t.bookingAway}</h3>
+          <div className="two">
+            <Field
+              label={t.from}
+              type="date"
+              value={draft.away_from as string | undefined}
+              onChange={(away_from) => onChange({ away_from })}
+            />
+            <Field
+              label={t.until}
+              type="date"
+              value={draft.away_until as string | undefined}
+              onChange={(away_until) => onChange({ away_until })}
+            />
+          </div>
+        </>
+      )}
       {kind === 'contact' && <Contact draft={draft} fresh={fresh} onChange={onChange} />}
       <Plan draft={draft} onChange={onChange} />
     </>
@@ -348,6 +437,32 @@ function AddressField({
         if (full && full !== value) onChange(full);
       }}
     />
+  );
+}
+
+function Select({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: (readonly [string, string])[];
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <select id={id} value={value} onChange={({ target }) => onChange(target.value)}>
+        {options.map(([key, name]) => (
+          <option key={key} value={key}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </div>
   );
 }
 
