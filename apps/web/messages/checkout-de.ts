@@ -12,6 +12,7 @@ export const checkoutDe = {
     amount: 'Betrag',
     amountHint: (least: string) => `Du bestimmst den Betrag, ab ${least}.`,
     message: 'Nachricht (freiwillig)',
+    messageHint: 'Dein Name und deine Nachricht können in einem Livestream erscheinen.',
     email: 'E-Mail',
     emailHint: 'Dorthin schicken wir die Bestätigung und deinen Zugang. Ein Passwort brauchst du nicht.',
     buyer: (email: string) => `Du kaufst mit ${email}.`,
