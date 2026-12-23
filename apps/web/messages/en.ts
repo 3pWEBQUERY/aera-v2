@@ -159,7 +159,9 @@ export const en: Messages = {
       file: 'The file is too large. The limit is 500 MB.',
     },
   },
+  systemMessages: 'Notices from aera',
   errors: {
+    feature_paused: 'This is turned off for now. Try again later.',
     not_refundable: 'This payment can no longer be refunded. Reload the page.',
     rates_unavailable: 'There is no current exchange rate right now. Enter the prices yourself.',
     deletion_scheduled: 'Deletion has already been requested. Reload the page.',

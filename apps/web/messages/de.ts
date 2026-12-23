@@ -160,7 +160,9 @@ export const de = {
       file: 'Die Datei ist zu gross. Erlaubt sind 500 MB.',
     },
   },
+  systemMessages: 'Hinweise von aera',
   errors: {
+    feature_paused: 'Das ist vorübergehend ausgeschaltet. Versuche es später nochmals.',
     not_refundable: 'Diese Zahlung lässt sich nicht mehr erstatten. Lade die Seite neu.',
     rates_unavailable: 'Im Moment gibt es keinen aktuellen Kurs. Trag die Preise selbst ein.',
     deletion_scheduled: 'Die Löschung ist schon beantragt. Lade die Seite neu.',

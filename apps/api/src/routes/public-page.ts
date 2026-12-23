@@ -20,6 +20,7 @@ import { notFound, Problem } from '../lib/problem';
 import { productInclude, publicProductViews } from '../lib/products';
 import { byPrice, tierInclude, tierViews } from '../lib/tiers';
 import { requestLocale } from '../lib/users';
+import { currentMessages } from '../lib/platform';
 import { requireAuth } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
@@ -140,7 +141,7 @@ export async function publicPageRoutes(app: App) {
         tips_enabled: offers && on.has('tips'),
         messages_enabled: on.has('inbox') && (await writable()),
         show_platform_badge: !(theme.hide_platform_badge && plan?.plan_code === 'pro'),
-        system_messages: [],
+        system_messages: await currentMessages(db, request),
       };
     },
   );

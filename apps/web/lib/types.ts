@@ -1,3 +1,4 @@
+import type { FEE_KINDS, Flag, MESSAGE_AUDIENCES, MESSAGE_SEVERITIES, PLANS } from '@aera/core/flags';
 import type { MemberFilter, MemberStatus } from '@aera/core/members';
 import type { AlertDesign, AlertEventKind } from '@aera/core/alerts';
 import type { WhoCanWrite } from '@aera/core/inbox';
@@ -526,12 +527,55 @@ export interface SupportAccount {
   emails: { id: string; kind: string; status: string; created_at: string }[];
   email_suppressed: boolean;
 }
+export interface PlatformMetrics {
+  from: string;
+  to: string;
+  volume: Money[];
+  platform_revenue: Money[];
+  active_creators: number;
+  creators_online: number;
+  creators_with_payout: number;
+  onboarding: { step: number; entered: number; completed: number; drop_off_bps: number }[];
+  median_seconds_to_draft: number | null;
+  series: AnalyticsSummary['series'];
+}
+export interface FeatureFlag {
+  key: Flag;
+  description: string;
+  enabled: boolean;
+}
+export interface FeeRule {
+  id: string;
+  plan: (typeof PLANS)[number];
+  item_kind: (typeof FEE_KINDS)[number];
+  fee_bps: number;
+  creator_id: string | null;
+  creator_name: string | null;
+  valid_from: string;
+}
+export interface SystemMessage {
+  id: string;
+  audience: (typeof MESSAGE_AUDIENCES)[number];
+  severity: (typeof MESSAGE_SEVERITIES)[number];
+  body: string;
+  starts_at: string;
+  ends_at: string | null;
+}
 export interface AuditEntry {
   id: string;
   actor_name: string | null;
   action: string;
   target_type: string;
-  details: { reason?: string; note?: string; title?: string | null; role?: string };
+  details: {
+    reason?: string;
+    note?: string;
+    title?: string | null;
+    role?: string;
+    plan?: FeeRule['plan'];
+    item_kind?: FeeRule['item_kind'];
+    fee_bps?: number;
+    previous_bps?: number | null;
+  };
   created_at: string;
 }
 
