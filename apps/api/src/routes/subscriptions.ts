@@ -19,6 +19,8 @@ export const subscriptionInclude = {
   payment_methods: true,
   prices_subscriptions_creator_id_price_idToprices: true,
   tiers_subscriptions_creator_id_tier_idTotiers: { include: tierInclude },
+  prices_subscriptions_creator_id_pending_price_idToprices: true,
+  tiers_subscriptions_creator_id_pending_tier_idTotiers: { select: { name: true } },
 } satisfies Prisma.subscriptionsInclude;
 type Row = Prisma.subscriptionsGetPayload<{ include: typeof subscriptionInclude }>;
 
@@ -68,6 +70,10 @@ export async function subscriptionViews(tx: DbLike, env: Env, rows: Row[], userI
         resumes_at: row.resumes_at,
         cancel_at_period_end: row.cancel_at_period_end,
         pending_tier_id: row.pending_tier_id,
+        pending_tier_name: row.tiers_subscriptions_creator_id_pending_tier_idTotiers?.name ?? null,
+        pending_price:
+          row.prices_subscriptions_creator_id_pending_price_idToprices &&
+          priceView(row.prices_subscriptions_creator_id_pending_price_idToprices),
         payment_method: row.payment_methods && methodView(row.payment_methods),
         grace_ends_at:
           row.status === 'past_due' ? new Date(row.current_period_start!.getTime() + GRACE_MS) : null,

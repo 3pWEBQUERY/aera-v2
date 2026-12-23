@@ -108,10 +108,18 @@ export async function mediaRoutes(app: App) {
         if (size !== Number(media.size_bytes)) {
           throw new Problem(409, 'upload_incomplete', 'Die Datei ist nicht vollständig angekommen');
         }
-        media = await db.media_assets.update({
-          where: { id: media.id },
-          // Bilder und Videos bereitet der Worker auf.
-          data: { status: ['image', 'video'].includes(media.kind) ? 'processing' : 'ready' },
+        media = await db.$transaction(async (tx) => {
+          const { id, kind, purpose } = media;
+          const { count } = await tx.media_assets.updateMany({
+            where: { id, status: 'awaiting_upload' },
+            // Bilder und Videos bereitet der Worker auf.
+            data: { status: ['image', 'video'].includes(kind) ? 'processing' : 'ready' },
+          });
+          // Private Nachrichten sieht die Moderation nur, wenn jemand sie meldet.
+          if (count && purpose !== 'message') {
+            await tx.content_scans.create({ data: { media_id: id, kind: 'manual_sample' } });
+          }
+          return tx.media_assets.findUniqueOrThrow({ where: { id } });
         });
       }
       // Auch bei einer Wiederholung: Der erste Versuch kann vor der Warteschlange gescheitert sein.

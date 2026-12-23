@@ -58,11 +58,7 @@ export function ReportDetail({ user, detail }: { user: User; detail: AdminReport
                         <img src={mediaPath(item.id)} alt={item.title} />
                       </a>
                     ) : item.kind === 'video' ? (
-                      <VideoPlayer
-                        key={item.id}
-                        media={{ ...NO_DETAILS, id: item.id, title: item.title, file_name: item.title }}
-                        artist=""
-                      />
+                      <OpenVideo key={item.id} id={item.id} name={item.title} />
                     ) : (
                       <OpenFile key={item.id} id={item.id} name={item.title} />
                     ),
@@ -142,7 +138,11 @@ export function ReportDetail({ user, detail }: { user: User; detail: AdminReport
 }
 
 /** Audio und Dateien brauchen einen Link, der nur kurz gilt. */
-function OpenFile({ id, name }: { id: string; name: string }) {
+export const OpenVideo = ({ id, name }: { id: string; name: string }) => (
+  <VideoPlayer media={{ ...NO_DETAILS, id, title: name, file_name: name }} artist="" />
+);
+
+export function OpenFile({ id, name }: { id: string; name: string }) {
   const t = useMessages().admin;
   const { run, error } = useAction();
   return (
