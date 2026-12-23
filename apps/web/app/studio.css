@@ -924,3 +924,23 @@ strong > .icon {
     display: none;
   }
 }
+
+/* Tarif */
+.plan-lines {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+.plan-lines li {
+  display: flex;
+  gap: 8px;
+}
+.plan-lines .icon {
+  flex: none;
+  margin-top: 3px;
+  color: var(--up);
+}
+.tariff .offer > .btn {
+  margin-top: auto;
+}

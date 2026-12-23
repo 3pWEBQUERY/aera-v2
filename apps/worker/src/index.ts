@@ -18,6 +18,7 @@ import {
   postEmailOptions,
   VIDEO_QUEUE,
   videoOptions,
+  type PlanEmailJob,
   type RowJob,
 } from '@aera/core/queues';
 import { createDomainProbe } from '@aera/core/dns';
@@ -45,6 +46,7 @@ import { sendMessageEmail } from './message-email';
 import { sendMessageRefundedEmail } from './message-refunded-email';
 import { sendModerationEmail } from './moderation-email';
 import { createPayments } from './payments';
+import { endUnpaidPlans, sendPlanEmail } from './plan';
 import { exportPersonalData } from './personal-data';
 import { queuePostEmails, sendPostEmail } from './post-email';
 import { sendReplyEmail } from './reply-email';
@@ -78,6 +80,7 @@ const deps = {
   payments,
   // Der Auftrag entsteht kurz vor dem Ende der Transaktion, darum die kleine Pause.
   sendReceipt: (job: RowJob) => emails.add('receipt', job, { jobId: `receipt-${job.id}`, delay: 1000 }),
+  sendPlanEmail: (job: PlanEmailJob) => emails.add('plan', job),
   notifyMessage: ({ users, conversation_id }: MessageNotice) =>
     notifyUsers(redis, users, { type: 'message', conversation_id }),
   notifyAlert: (creatorId: string, id: string) => notifyAlert(redis, creatorId, id),
@@ -183,6 +186,7 @@ const workers = [
     video_limit: (data) => sendVideoLimitEmail(deps, data),
     video_failed: (data) => sendVideoFailedEmail(deps, data),
     message_refunded: (data) => sendMessageRefundedEmail(deps, data),
+    plan: (data) => sendPlanEmail(deps, data),
     account_deletion: (data) => sendDeletionEmail(deps, data),
   }),
   start(
@@ -271,6 +275,7 @@ const workers = [
         await processStripeEvent(deps, event).catch((err) => report('event')(err, event.id));
       }
       await bookOpenPayments(db, payments, report('booking'));
+      await endUnpaidPlans({ ...deps, payments }, report('plan'));
       for (const notice of await refundUnanswered(db, report('unanswered'))) {
         const { message_id: id } = notice;
         await emails.add('message_refunded', { id }, { jobId: `message-refunded-${id}` });

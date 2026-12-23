@@ -45,6 +45,7 @@ import { paymentMethodRoutes } from './routes/payment-methods';
 import { paymentRoutes } from './routes/payments';
 import { personalDataRoutes } from './routes/personal-data';
 import { payoutRoutes, stripeAccountWebhook } from './routes/payouts';
+import { planRoutes } from './routes/plans';
 import { postRoutes } from './routes/posts';
 import { priceSuggestionRoutes } from './routes/price-suggestions';
 import { pricingTemplateRoutes } from './routes/pricing-templates';
@@ -112,6 +113,7 @@ export async function buildApp(ctx: Context) {
       emailUnsubscribeRoutes,
       mediaRoutes,
       creatorRoutes,
+      planRoutes,
       linkPageRoutes,
       linkPagesRoutes,
       linkRequestRoutes,

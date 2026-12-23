@@ -108,6 +108,15 @@ export function createFakeBilling() {
     },
     useMethod: async (...change) => void state.changes.push(['method', ...change]),
     removeMethod: async (id) => void state.changes.push(['remove', id]),
+    invoices: async (id) => [
+      {
+        id: `in_${id}`,
+        paidAt: new Date(),
+        amount: 3900,
+        currency: 'CHF',
+        url: `https://stripe.example/${id}.pdf`,
+      },
+    ],
     registerWallets: async (host) => void state.wallets.push(host),
   };
   return { state, billing };

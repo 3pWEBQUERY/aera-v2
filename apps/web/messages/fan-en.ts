@@ -122,6 +122,7 @@ export const fanEn: typeof fanDe = {
     removeStart: 'Delete account …',
     blocked: {
       membership: 'Cancel your memberships first. Then you can delete your account.',
+      plan: 'Cancel your Pro plan under “Plan” first. Then you can delete your account.',
       sales: 'Your page has already received payments, so this account can’t be deleted here yet.',
     },
     confirmTitle: 'Delete account?',

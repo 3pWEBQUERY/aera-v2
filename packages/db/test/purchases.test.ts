@@ -213,6 +213,32 @@ describe('Buchung', () => {
     });
     expect(rows.map((r) => r.platform_fee_minor)).toEqual([20n, 10n]);
   });
+
+  it('nimmt den Tarif zur Zeit der Zahlung, nicht der Abrechnung', async () => {
+    const seller = await creator();
+    const post = await lockedPost(seller.id);
+    const at = (days: number) => new Date(Date.now() - days * DAY);
+    await db.creator_plans.create({
+      data: {
+        creator_id: seller.id,
+        plan_code: 'pro',
+        status: 'canceled',
+        stripe_subscription_id: `sub_${randomUUID()}`,
+        started_at: at(20),
+        ended_at: at(10),
+      },
+    });
+    const fees: number[] = [];
+    for (const days of [15, 5]) {
+      const line = { kind: 'post' as const, postId: post.id, amount: 1000 };
+      const payment = await pay(seller.id, line, at(days));
+      await db.fee_rules.updateMany({ data: { valid_from: at(100) } });
+      await book(payment.id, 59);
+      const { platform_fee_minor } = await db.payments.findUniqueOrThrow({ where: { id: payment.id } });
+      fees.push(Number(platform_fee_minor));
+    }
+    expect(fees).toEqual([20, 50]);
+  });
 });
 
 describe('Mitgliedschaft', () => {

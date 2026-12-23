@@ -34,6 +34,7 @@ export async function personalDataRoutes(app: App) {
       const blocker = await deletionBlocker(tx, userId);
       if (blocker === 'membership')
         throw new Problem(409, 'membership_active', 'Kündige zuerst deine Mitgliedschaften');
+      if (blocker === 'plan') throw new Problem(409, 'plan_active', 'Kündige zuerst den Pro-Tarif');
       if (blocker === 'sales')
         throw new Problem(409, 'page_has_sales', 'Auf deiner Seite gab es schon Zahlungen');
       return tx.deletion_requests.create({

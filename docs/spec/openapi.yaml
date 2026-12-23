@@ -9154,12 +9154,83 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/me/plan/invoices:
+    get:
+      operationId: listPlanInvoices
+      tags:
+      - Studio
+      summary: Bezahlte Rechnungen des Pro-Tarifs
+      x-requirements:
+      - S-7
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      x-second-factor: true
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                - next_cursor
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PlanInvoice'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/creators/me/plan:
+    get:
+      operationId: getPlan
+      tags:
+      - Studio
+      summary: Eigener Tarif mit Laufzeit und Zahlungsart
+      x-requirements:
+      - S-7
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: returned
+        in: query
+        description: Nach der Rückkehr von Stripe; fragt dort nach, ob die Zahlung noch offen ist
+        schema:
+          type: boolean
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatorPlan'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
     post:
       operationId: changePlan
       tags:
       - Studio
       summary: Zu Pro wechseln oder auf Periodenende zurück zu Standard
+      description: Mit client_secret beginnt eine Zahlung im Browser; Pro gilt erst, wenn sie eingegangen ist. Ist
+        Pro gekündigt und läuft noch, nimmt plan=pro die Kündigung zurück. Ist eine Abbuchung offen, endet Pro mit
+        plan=standard sofort.
       x-requirements:
       - S-7
       x-role: Creator (Inhaber)
@@ -16587,6 +16658,65 @@ components:
       required:
       - item_kind
       - fee_bps
+    CreatorPlan:
+      type: object
+      properties:
+        plan:
+          type: string
+          enum:
+          - standard
+          - pro
+        payment_failed:
+          type: boolean
+        cancel_at_period_end:
+          type: boolean
+        current_period_end:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        grace_ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Bis dahin bleibt Pro nach einer gescheiterten Abbuchung bestehen.
+        payment_method:
+          anyOf:
+          - $ref: '#/components/schemas/PaymentMethod'
+          - type: 'null'
+        payment_open:
+          type: boolean
+          description: Nur mit returned=true je wahr
+      additionalProperties: false
+      required:
+      - plan
+      - payment_failed
+      - cancel_at_period_end
+      - current_period_end
+      - grace_ends_at
+      - payment_method
+      - payment_open
+    PlanInvoice:
+      type: object
+      properties:
+        id:
+          type: string
+        paid_at:
+          type: string
+          format: date-time
+        total:
+          $ref: '#/components/schemas/Money'
+        url:
+          type: string
+          format: uri
+          description: PDF bei Stripe
+      additionalProperties: false
+      required:
+      - id
+      - paid_at
+      - total
+      - url
     PlanChangeInput:
       type: object
       properties:
@@ -16734,9 +16864,10 @@ components:
           - 'null'
           enum:
           - membership
+          - plan
           - sales
           - null
-          description: 'Laufende Mitgliedschaft oder Zahlungen auf der eigenen Seite.'
+          description: 'Laufende Mitgliedschaft, Pro-Tarif oder Zahlungen auf der eigenen Seite.'
       additionalProperties: false
       required:
       - request

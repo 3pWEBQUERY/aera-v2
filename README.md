@@ -149,7 +149,7 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 
 - `/studio/design` ändert `themes`. Klassen und Farben jeder Creator-Seite kommen aus `pageLook` (`apps/web/lib/color.ts`), Schriften und Logo aus `app/design.css`. Eine neue Schrift braucht einen Eintrag in `PAGE_FONTS` (`packages/core/src/theme.ts`), in `openapi.yaml`, in `design.css` und in den Texten.
 - Mit eigenem Hintergrund leitet `palette` alle Töne aus zwei Farben ab und hält jeden Text über Kontrast 4.5. Ohne ihn gelten die Farben aus `globals.css`; `scheme-light` und `scheme-dark` legen die Helligkeit fest.
-- Der Hinweis «Erstellt mit aera» lässt sich nur im Pro-Tarif ausblenden (`plan_required`). Einen Schalter dafür gibt es erst, wenn der Tarif zu kaufen ist.
+- Der Hinweis «Erstellt mit aera» lässt sich nur im Pro-Tarif ausblenden (`plan_required`). Der Schalter steht im selben Bereich. Endet Pro, erscheint der Hinweis wieder.
 
 ## Link-Seite und Suchmaschinen
 
@@ -230,6 +230,13 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Braucht `STRIPE_SECRET_KEY` in API und Worker, `STRIPE_WEBHOOK_SECRET` in der API und `STRIPE_PUBLISHABLE_KEY` im Web. Vorerst gelten nur Testschlüssel.
 - MWST wird erst ab CHF 100'000 Umsatz ausgewiesen; bis dahin bleibt `VAT_NUMBER` leer, und die Steuer steht überall auf null. Mit einer Nummer in API und Worker ist sie in jedem Preis enthalten (`packages/core/src/vat.ts`, dort stehen auch die Annahmen). Der Worker hält sie dann in `payments.tax_minor`, im Kontobuch (Konto `tax`) und mit Satz und Nummer in `tax_records` fest.
 - Die Browser-Tests laufen gegen eine Nachbildung von Stripe (`apps/web/e2e/fake-stripe.mjs`).
+
+## Pro-Tarif
+
+- Creator wechseln, kündigen und finden ihre Rechnungen unter `/studio/tarif` (S-7). Preis und Grenzen stehen in `plans`, die Gebühren in `fee_rules`. Wer den Preis ändert, leert `plans.stripe_price_id`; laufende Abos behalten ihren Preis. Auch beim Wechsel vom Testmodus auf echtes Geld muss das Feld leer sein.
+- Pro ist ein Abo bei Stripe mit `plan_creator_id` in den Metadaten. Freigeschaltet wird es nur durch die Ereignisse von Stripe (`syncPlan` in `packages/db/src/plans.ts`). Diese Zahlungen gehören der Plattform und stehen nur bei Stripe, nicht in `payments` und nicht in den Kennzahlen im Admin-Bereich. Auch die Rechnungen stellt Stripe aus, mit den Angaben aus dem Stripe-Konto; `VAT_NUMBER` wirkt dort nicht.
+- Welche Gebühr gilt, entscheidet der Tarif zur Zeit der Zahlung. Eine Kündigung gilt auf das Ende des bezahlten Monats. Scheitert eine Abbuchung, bleibt Pro sieben Tage bestehen; danach beendet der Worker das Abo (`endUnpaidPlans`).
+- Die Zahlungsart teilt sich Pro mit den Mitgliedschaften desselben Kontos in Franken, weil TWINT nur eine Ermächtigung je Person erlaubt.
 
 ## Umzug von Patreon
 

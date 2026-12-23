@@ -105,6 +105,7 @@ export interface Creator {
   default_currency: string;
   status: 'draft' | 'published' | 'suspended';
   url: string;
+  plan: 'standard' | 'pro';
   /** Startwerte für neue Beiträge; leer heisst: für alle. */
   post_defaults: Partial<SalesSettings>;
   preview_defaults: PreviewSettings;
@@ -260,6 +261,30 @@ export interface Caption {
   label: string;
 }
 /** Alles in Minuten. */
+export interface PlanOffer {
+  code: 'standard' | 'pro';
+  monthly_price: Money;
+  fees: { item_kind: string; fee_bps: number }[];
+  can_hide_badge: boolean;
+  video_storage_minutes: number;
+  free_video_minutes_per_month: number;
+}
+export interface CreatorPlan {
+  plan: PlanOffer['code'];
+  payment_failed: boolean;
+  cancel_at_period_end: boolean;
+  current_period_end: string | null;
+  grace_ends_at: string | null;
+  payment_method: PaymentMethod | null;
+  /** Nur nach der Rückkehr von Stripe abgefragt: Die Zahlung wurde dort nicht abgeschlossen. */
+  payment_open: boolean;
+}
+export interface PlanInvoice {
+  id: string;
+  paid_at: string;
+  total: Money;
+  url: string;
+}
 export interface VideoUsage {
   stored_minutes: number;
   storage_limit_minutes: number;
@@ -422,7 +447,7 @@ export interface LibraryCreator extends CreatorRef {
 export interface DeletionState {
   request: { id: string; execute_at: string } | null;
   /** Laufende Mitgliedschaft oder Zahlungen auf der eigenen Seite. */
-  blocked_by: 'membership' | 'sales' | null;
+  blocked_by: 'membership' | 'plan' | 'sales' | null;
 }
 export type FanNotification = (typeof FAN_NOTIFICATIONS)[number];
 export interface NotificationSettings {
@@ -469,6 +494,8 @@ export interface Theme {
   logo: ApiImage | null;
   mode: PageMode;
   layout: PageLayout;
+  /** Wirkt nur im Pro-Tarif. */
+  hide_platform_badge: boolean;
 }
 export interface PublicPage {
   creator: Pick<Creator, 'id' | 'handle' | 'name' | 'bio' | 'avatar' | 'cover'> & {

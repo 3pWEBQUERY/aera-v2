@@ -58,6 +58,13 @@ export type RowJob = z.infer<typeof rowJob>;
 export const replyEmailJob = z.object({ id: z.uuid(), user_id: z.uuid() });
 export type ReplyEmailJob = z.infer<typeof replyEmailJob>;
 
+/** Tarif eines Creators und was damit geschehen ist (S-7). */
+export const planEmailJob = z.object({
+  id: z.uuid(),
+  change: z.enum(['started', 'payment_failed', 'ended']),
+});
+export type PlanEmailJob = z.infer<typeof planEmailJob>;
+
 export const jobOptions = {
   attempts: 5,
   backoff: { type: 'exponential', delay: 2_000 },

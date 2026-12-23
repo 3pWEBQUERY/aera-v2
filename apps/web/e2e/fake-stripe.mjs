@@ -79,6 +79,11 @@ function subscribe({ price, method, meta, coupon }) {
   const invoice = save('in', {
     object: 'invoice',
     parent: { subscription_details: { subscription: subscription.id } },
+    created: now(),
+    status_transitions: { paid_at: now() },
+    amount_paid: unit_amount,
+    currency,
+    invoice_pdf: 'https://stripe.example/rechnung.pdf',
     intent: pay(
       coupon ? unit_amount - Math.round((unit_amount * find(coupon).percent_off) / 100) : unit_amount,
       currency,
@@ -209,6 +214,17 @@ const routes = [
       const next = find(body['subscription_details[items][0][price]']);
       return { object: 'invoice', amount_due: next.unit_amount - price.unit_amount };
     },
+  ],
+  [
+    'GET',
+    /^\/v1\/invoices$/,
+    (body) => ({
+      object: 'list',
+      data: [...objects.values()].filter(
+        (o) => o.object === 'invoice' && o.parent.subscription_details.subscription === body.subscription,
+      ),
+      has_more: false,
+    }),
   ],
   ['GET', /^\/v1\/invoices\/(\w+)$/, (_body, id) => find(id)],
   [

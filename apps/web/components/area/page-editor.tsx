@@ -236,7 +236,9 @@ export function PageEditor() {
               <Icon name="plus" size={18} />
               {t.addSection}
             </button>
-            <p className="cp-foot">{messages.page.badge}</p>
+            {!(data.creator.plan === 'pro' && data.theme.hide_platform_badge) && (
+              <p className="cp-foot">{messages.page.badge}</p>
+            )}
           </div>
         </div>
         {adding && (

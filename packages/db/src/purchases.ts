@@ -388,7 +388,15 @@ export async function bookPayment(
   if (payment.creator_net_minor !== null) return false;
   const { creator_id, currency, paid_at } = payment;
   const kind = payment.orders?.order_items[0]?.kind ?? 'subscription';
-  const plan = await tx.creator_plans.findFirst({ where: { creator_id, ended_at: null } });
+  // Die Abrechnung kommt manchmal erst später; es zählt der Tarif zur Zeit der Zahlung.
+  const plan = await tx.creator_plans.findFirst({
+    where: {
+      creator_id,
+      started_at: { lte: paid_at! },
+      OR: [{ ended_at: null }, { ended_at: { gt: paid_at! } }],
+    },
+    orderBy: { started_at: 'desc' },
+  });
   // Die Regel für einen einzelnen Creator geht der allgemeinen vor.
   const rule = await tx.fee_rules.findFirstOrThrow({
     where: {
