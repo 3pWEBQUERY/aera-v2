@@ -7,6 +7,7 @@ export const MEDIA_QUEUE = 'media';
 /** Audio und Dateien. Getrennt, weil das Prüfen grosser Dateien sonst die Bilder aufhält. */
 export const FILE_QUEUE = 'files';
 export const EVENT_QUEUE = 'events';
+/** Exporte dauern länger und laufen darum einzeln. */
 export const EXPORT_QUEUE = 'exports';
 /** Aufträge nach der Uhr, die der Worker selbst einplant. */
 export const CLOCK_QUEUE = 'clock';
