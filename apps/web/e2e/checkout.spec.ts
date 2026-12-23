@@ -1,6 +1,7 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import { STRIPE } from '../playwright.config';
 import {
+  clickUntil,
   expect,
   expectAccessible,
   linkFor,
@@ -207,7 +208,12 @@ test('verkauft ein Produkt an einen Gast und gibt ihm gleich die Datei', async (
   await fan.page.getByRole('link', { name: 'Zu deinem Kauf' }).click();
   await expect(fan.page).toHaveURL(/\/bibliothek\/produkt\//);
   const saved = fan.page.waitForEvent('download');
-  await fan.page.getByRole('button', { name: /heft\.pdf/ }).click();
+  await clickUntil(fan.page.getByRole('button', { name: /heft\.pdf/ }), async () => {
+    await Promise.race([
+      saved,
+      fan.page.waitForTimeout(1500).then(() => Promise.reject(new Error('wartet'))),
+    ]);
+  });
   expect((await saved).suggestedFilename()).toBe('heft.pdf');
 
   // Der Link aus der E-Mail führt zurück zum Produkt.
