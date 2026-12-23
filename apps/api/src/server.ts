@@ -37,6 +37,7 @@ const app = await buildApp({
   sendSignInEmail: (job) => emails.add('sign_in', job),
   sendGuardianEmail: (job) => emails.add('guardian_consent', job),
   sendModerationEmail: (job) => emails.add('moderation', job, { jobId: job.id }),
+  sendGuardianPayoutEmail: (job) => emails.add('guardian_payout', job),
   processMedia: (job) => media.add('image', job, { jobId: job.id }),
   processEvent: (job) => events.add('stripe', job, { jobId: job.id }),
 });

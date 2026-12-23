@@ -71,6 +71,7 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - Was vor dem Veröffentlichen fehlt, entscheidet allein die API (`apps/api/src/lib/publish.ts`): Zustimmung unter 18, zweiter Faktor, erster Beitrag, fertige Stufen. Die Auszahlung ist nicht Pflicht; bis sie bestätigt ist, bleiben bezahlte Angebote verborgen.
 - Öffentliche Seiten liegen unter `name.<Domain>` und brauchen dafür einen DNS-Eintrag und ein Zertifikat für `*.<Domain>`. `proxy.ts` leitet sie auf `/c/name`. Läuft Aera unter einer blossen IP-Adresse, gilt `/c/name` direkt. Damit Fans auch auf diesen Seiten angemeldet sind, muss `COOKIE_DOMAIN` gesetzt sein (`.<Domain>`).
 - Auszahlungskonten legt die API bei Stripe Connect an (Accounts v2). Ereignisziel: `<API>/webhooks/stripe/accounts` mit `v2.core.account[requirements].updated` und `v2.core.account[configuration.recipient].capability_status_updated`. Ohne Stripe-Schlüssel meldet die Seite, dass die Einrichtung gerade nicht möglich ist.
+- Unter 18 lautet das Auszahlungskonto auf die gesetzliche Vertretung (`payout_accounts.holder = guardian`). Voraussetzung ist ihre erteilte Einwilligung. Den Weg zu Stripe bekommt sie per E-Mail auf `/einwilligung/auszahlung`; der Link gilt, bis die Auszahlung bestätigt ist, höchstens 14 Tage. Ab 18 kann der Creator ein eigenes Konto anlegen. Es ersetzt das bisherige sofort, bezahlte Angebote ruhen bis zur Bestätigung.
 
 ## Studio
 

@@ -82,6 +82,8 @@ export const areaEn: typeof areaDe = {
       payoutText: 'Needed before fans can buy anything. Your page can go live before that.',
       payoutDue: 'Stripe needs more details from you.',
       payoutWait: 'Stripe is checking your details.',
+      payoutGuardianDue: 'Stripe needs more details from your legal guardian.',
+      payoutGuardianWait: 'Stripe is checking your legal guardian’s details.',
       payoutDone: 'Confirmed, your money will arrive.',
       view: 'View',
       publish: 'Publish page',
@@ -371,7 +373,20 @@ export const areaEn: typeof areaDe = {
       doneText: 'Paid offers are visible on your page.',
       minorTitle: 'Payouts under 18',
       minorText:
-        'Under 18, payouts go through your legal guardian. We’re setting this up. Your page can already go live without paid offers.',
+        'Until you turn 18, your money goes to your legal guardian. We’ll email them a link. They use it to give our partner Stripe their details and bank account.',
+      consentFirst:
+        'Until you turn 18, your money goes to your legal guardian. First they need to agree to your page and verify their identity. Then you can continue here.',
+      minorCountry: 'Which country does your legal guardian live in?',
+      send: 'Send link',
+      sendAgain: 'Send link again',
+      sentTitle: 'Link sent',
+      sentText: (email) =>
+        `We sent it to ${email}. Your paid offers appear once Stripe has confirmed the details.`,
+      minorDueText: 'Your legal guardian adds them at Stripe. They received the link by email.',
+      minorWaitTitle: 'Stripe is checking the details',
+      grownUpTitle: 'Set up your own payouts',
+      grownUpText:
+        'You’re 18 now and can have your money paid out to you. Your paid offers are hidden until Stripe has checked you. After that, nothing more goes to your legal guardian.',
       factor: 'Set up your second factor first. It protects your money.',
       factorAction: 'Go to account',
     },
