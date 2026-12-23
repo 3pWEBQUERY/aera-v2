@@ -3,14 +3,24 @@ import { pageLook } from '@/lib/color';
 import { duration, fileSize } from '@/lib/files';
 import { glassPath, imagePath, mediaPath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
-import type { Collection, PostDraft, PostView, PublicPage } from '@/lib/types';
+import type { Collection, CommentPage, PostDraft, PostView, ProductView, PublicPage } from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
 import { BuyButton } from './checkout/context';
 import { initials } from './creator-page';
+import { RichText } from './rich-text';
 import { Icon, type IconName } from './icons';
 import { AudioPlayer } from './audio-player';
+import { Comments, Reactions } from './comments';
 import { FileDownload, PollBox } from './post-media';
-import { Benefits, eventDate, sectionId, TipAmounts } from './page-parts';
+import {
+  Benefits,
+  eventDate,
+  priceIn,
+  PriceLine,
+  sectionId,
+  TipAmounts,
+  type SiteSection,
+} from './page-parts';
 import { SectionTabs } from './section-tabs';
 
 /** Wohin die Links der Seite führen; in der Ansicht als Fan bleiben sie dort. */
@@ -19,6 +29,9 @@ export interface SiteLinks {
   /** Kompakte Link-Seite. */
   links?: string;
   post: (slug: string) => string;
+  product: (slug: string) => string;
+  /** Dateien und Schlüssel nach dem Kauf. */
+  delivery: (id: string) => string;
   /** Liste nach einem Suchwort, Schlagwort oder einer Sammlung. */
   list: (chosen: { suche: string } | { schlagwort: string } | { sammlung: string }) => string;
   /** Was die Suche an der Adresse stehen lassen muss. */
@@ -169,6 +182,37 @@ const PostGrid = ({ posts, t, links }: { posts: PostView[]; t: Messages; links: 
   </>
 );
 
+const Shelf = ({
+  products,
+  currency,
+  t,
+  links,
+}: {
+  products: ProductView[];
+  currency: string;
+  t: Messages;
+  links: SiteLinks;
+}) => (
+  <div className="cp-posts shelf">
+    {products.map((product) => (
+      <a className="post" key={product.id} href={links.product(product.slug)}>
+        <span className="art">
+          {product.cover ? (
+            <img src={imagePath(product.cover)} alt="" />
+          ) : (
+            <Icon name={product.kind === 'license_key' ? 'key' : 'file'} size={26} />
+          )}
+          {(product.owned || product.sold_out) && (
+            <span className="lock">{product.owned ? t.site.owned : t.site.soldOut}</span>
+          )}
+        </span>
+        <strong>{product.name}</strong>
+        <PriceLine prices={product.prices} currency={currency} t={t} />
+      </a>
+    ))}
+  </div>
+);
+
 /** Seite eines Creators, wie Fans sie sehen. */
 export function Site({
   page,
@@ -182,7 +226,7 @@ export function Site({
     header: () => null,
     about: ({ text }: { text?: string }) => (text?.trim() ? <p className="cp-text">{text}</p> : null),
     offers: () =>
-      tiers.length || products.length || page.tips_enabled ? (
+      tiers.length || page.tips_enabled ? (
         <div className="offers">
           {tiers.map((tier) => {
             const months = tier.prices.filter((p) => p.billing_interval === 'month');
@@ -216,18 +260,6 @@ export function Site({
               </div>
             );
           })}
-          {products.map((product) => (
-            <div className="offer" key={product.id}>
-              <h3>{product.name}</h3>
-              {product.prices[0] && (
-                <p className="price-line">
-                  {formatPrice(product.prices[0].amount_minor, product.prices[0].currency)}{' '}
-                  <small>{t.site.once}</small>
-                </p>
-              )}
-              {product.description && <p className="sub">{product.description}</p>}
-            </div>
-          ))}
           {page.tips_enabled && (
             <div className="offer">
               <h3>{t.page.tip}</h3>
@@ -286,8 +318,20 @@ export function Site({
   };
   // Leere Abschnitte sieht nur der Creator.
   const sections = page.page.sections.flatMap((section) => {
-    const content = body[section.kind](section.content);
-    return content ? [{ ...section, body: content }] : [];
+    const { kind, content } = section;
+    const main = body[kind](content);
+    const own = content.title;
+    const parts: { kind: SiteSection; title: string; body: React.ReactNode }[] = main
+      ? [{ kind, title: own || t.area.sections[kind], body: main }]
+      : [];
+    // Produkte folgen den übrigen Angeboten. Stehen sie allein, gilt der Titel des Abschnitts für sie.
+    if (kind === 'offers' && products.length)
+      parts.push({
+        kind: 'shop',
+        title: (!main && own) || t.site.shop,
+        body: <Shelf products={products} currency={creator.default_currency} t={t} links={links} />,
+      });
+    return parts;
   });
   return (
     <div {...pageLook(page.theme)}>
@@ -311,17 +355,12 @@ export function Site({
           </div>
         </div>
         {page.theme.layout === 'banner' && sections.length > 0 && (
-          <SectionTabs
-            items={sections.map(({ kind, content }) => ({
-              kind,
-              title: content.title || t.area.sections[kind],
-            }))}
-          />
+          <SectionTabs items={sections.map(({ kind, title }) => ({ kind, title }))} />
         )}
         <div className="cp-main">
-          {sections.map(({ kind, content, body }) => (
+          {sections.map(({ kind, title, body }) => (
             <section key={kind} id={sectionId(kind)}>
-              <h2>{content.title || t.area.sections[kind]}</h2>
+              <h2>{title}</h2>
               {body}
             </section>
           ))}
@@ -379,8 +418,17 @@ export function SitePost({
   page,
   post,
   collections = [],
+  comments,
+  signedIn = false,
   ...shared
-}: Shared & { page: PageHead; post: PostView; collections?: Collection[] }) {
+}: Shared & {
+  page: PageHead;
+  post: PostView;
+  collections?: Collection[];
+  /** Fehlt in Ansichten, die nur zeigen, und wo Kommentare aus sind. */
+  comments?: CommentPage | null;
+  signedIn?: boolean;
+}) {
   const { t, locale, links, preview } = shared;
   const offer = post.locked?.cheapest_offer;
   const blurred = behindGlass(post);
@@ -420,11 +468,7 @@ export function SitePost({
         {of('audio').map((media) => (
           <AudioPlayer key={media.id} media={media} artist={page.creator.name} />
         ))}
-        {post.blocks.map((block, i) => (
-          <p key={i} className="cp-text">
-            {block.content.text}
-          </p>
-        ))}
+        <RichText blocks={post.blocks} />
         {post.link_url && (
           <a className="attached link" href={post.link_url} rel="noopener nofollow">
             <Icon name="link" />
@@ -455,6 +499,9 @@ export function SitePost({
               <p>{post.locked.message ?? why[offer?.kind ?? 'tier']}</p>
               {post.locked.hidden_media_count > 0 && post.locked.blurred_images.length > 0 && (
                 <p className="sub">{t.site.hiddenImages(post.locked.blurred_images.length)}</p>
+              )}
+              {post.comment_count !== null && post.comment_count > 0 && (
+                <p className="sub">{t.comments.title(post.comment_count)}</p>
               )}
               {post.locked.duration_ms && (
                 <p className="sub">{t.site.hiddenAudio(duration(post.locked.duration_ms))}</p>
@@ -505,6 +552,100 @@ export function SitePost({
             ))}
           </nav>
         )}
+        {post.has_access && !preview && (
+          <Reactions
+            path={`/posts/${post.id}`}
+            initial={post.reactions}
+            signIn={signedIn ? null : links.signIn(post.slug)}
+          />
+        )}
+        {comments && (
+          <Comments
+            postId={post.id}
+            first={comments}
+            total={post.comment_count ?? 0}
+            signIn={links.signIn(post.slug)}
+          />
+        )}
+        <Foot page={page} t={t} links={links} />
+      </article>
+    </div>
+  );
+}
+
+/** Produkt auf eigener Adresse. Was darin steckt, nennt die API nur nach Art und Grösse. */
+export function SiteProduct({
+  page,
+  product,
+  t,
+  locale,
+  links,
+  preview,
+}: Shared & { page: PageHead; product: ProductView }) {
+  const currency = page.creator.default_currency;
+  const price = priceIn(product.prices, currency);
+  const { goods } = t.site;
+  return (
+    <div {...pageLook(page.theme)}>
+      <article className="article product">
+        <Back page={page} links={links} />
+        <div className="art">
+          {product.cover ? (
+            <img src={imagePath(product.cover)} alt={product.cover.alt ?? ''} />
+          ) : (
+            <Icon name={product.kind === 'license_key' ? 'key' : 'file'} size={40} />
+          )}
+        </div>
+        <div className="product-text">
+          <h1>{product.name}</h1>
+          <PriceLine prices={product.prices} currency={currency} t={t} />
+          {price?.model === 'pay_what_you_want' && (
+            <p className="sub">
+              {t.site.minimum}
+              {price.suggested_minor
+                ? `. ${t.site.suggestion(formatPrice(price.suggested_minor, price.currency))}`
+                : ''}
+            </p>
+          )}
+          {product.description && <p className="cp-text">{product.description}</p>}
+          <ul className="benefits">
+            {product.kind === 'license_key' && (
+              <li>
+                <Icon name="key" size={16} />
+                {goods.key}
+              </li>
+            )}
+            {product.file_count > 0 && (
+              <li>
+                <Icon name="file" size={16} />
+                {goods.files(product.file_count, product.file_types.join(', '))},{' '}
+                {fileSize(product.total_bytes, locale)}
+              </li>
+            )}
+            <li>
+              <Icon name="download" size={16} />
+              {goods.after}
+            </li>
+          </ul>
+          {product.owned ? (
+            <a className="bbtn" href={links.delivery(product.id)}>
+              {t.site.toDelivery}
+            </a>
+          ) : product.sold_out ? (
+            <p className="tag warn">{t.site.soldOut}</p>
+          ) : (
+            // Lizenzschlüssel verkauft die Kasse erst, wenn sie auch einen zuteilt.
+            price &&
+            (preview || product.kind !== 'license_key') && (
+              <BuyButton
+                preview={preview}
+                item={{ kind: 'product', id: product.id, currency: price.currency }}
+              >
+                {t.site.buy}
+              </BuyButton>
+            )
+          )}
+        </div>
         <Foot page={page} t={t} links={links} />
       </article>
     </div>

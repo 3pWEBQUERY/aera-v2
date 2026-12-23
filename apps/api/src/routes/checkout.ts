@@ -1,4 +1,4 @@
-import { creatorUrl } from '@aera/core/page';
+import { creatorUrl, purchasePath } from '@aera/core/page';
 import { hashToken } from '@aera/core/tokens';
 import type { DbLike } from '@aera/db';
 import { abandonCheckout, createOrder } from '@aera/db/purchases';
@@ -150,7 +150,7 @@ export async function checkoutRoutes(app: App) {
   const byToken = async (hash: Uint8Array<ArrayBuffer>) => {
     const where = { checkout_token_hash: hash };
     const [order, subscription] = await Promise.all([
-      db.orders.findUnique({ where, include: { order_items: { include: { posts: true } } } }),
+      db.orders.findUnique({ where, include: { order_items: { include: { posts: true, products: true } } } }),
       db.subscriptions.findUnique({
         where,
         include: { prices_subscriptions_creator_id_price_idToprices: true },
@@ -349,7 +349,6 @@ export async function checkoutRoutes(app: App) {
       const canceled =
         pending && request.query.returned && session && (await stripe().clientSecret(session)) !== null;
       const mine = request.auth?.userId === row.user_id;
-      const post = order?.order_items[0]?.posts;
       return {
         status: paid
           ? 'paid'
@@ -361,7 +360,7 @@ export async function checkoutRoutes(app: App) {
         kind: order ? order.order_items[0]!.kind : 'tier',
         has_access: paid && mine,
         access_by_email: !mine,
-        target_path: `/c/${creator.handle}${post ? `/beitrag/${post.slug}` : ''}`,
+        target_path: `/c/${creator.handle}${purchasePath(order?.order_items[0])}`,
         failure_code: canceled ? 'canceled' : null,
       };
     },
