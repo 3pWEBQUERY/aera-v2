@@ -172,6 +172,26 @@ export type LinkLook = Omit<LinkSettings, 'background'> & {
 /** Kompakte Link-Seite (S-5). */
 export type LinkPage = Omit<SitePage, 'sections'> & { sections: LinkBlock[]; settings: LinkLook };
 export type PublicLinkPage = Omit<PublicPage, 'page'> & { page: LinkPage };
+/** Termin, den jemand auf der Link-Seite gebucht hat. */
+export interface LinkBooking {
+  id: string;
+  title: string;
+  place: string | null;
+  name: string;
+  email: string;
+  message: string | null;
+  starts_at: string;
+  ends_at: string;
+}
+/** Derselbe Termin für die Person, die ihn gebucht hat. */
+export interface BookedView {
+  creator_name: string;
+  title: string;
+  starts_at: string;
+  ends_at: string;
+  time_zone: string;
+  status: 'booked' | 'canceled' | 'past';
+}
 /** Weitere Link-Seite neben der ersten. */
 export interface LinkPageName {
   name: string;

@@ -5,6 +5,7 @@ import {
   EXPORT_QUEUE,
   FILE_QUEUE,
   IMPORT_INVITE,
+  LINK_BOOKING,
   LINK_REQUEST,
   jobOptions,
   MEDIA_QUEUE,
@@ -67,6 +68,7 @@ const app = await buildApp({
     postEmails.add('comment_reply', job, { ...replyEmailOptions, jobId: `antwort-${job.id}` }),
   sendLinkRequestEmail: (job) =>
     postEmails.add(LINK_REQUEST, job, { ...postEmailOptions, jobId: `anfrage-${job.id}` }),
+  sendLinkBookingEmail: (job) => emails.add(LINK_BOOKING, job),
   sendDeletionEmail: (job) => emails.add('account_deletion', job),
   runExport: (name, job) => exportJobs.add(name, job, { jobId: job.id }),
   processMedia: (job) => media.add('image', job, { jobId: job.id }),

@@ -185,6 +185,20 @@ it('löscht Anfragen aus Kontaktformularen nach einem Jahr', async () => {
         created_at: new Date(Date.now() - days * 24 * 3600 * 1000),
       },
     });
-  expect(await cleanUpRequests(db)).toEqual({ requests: 1 });
+  for (const days of [366, 364]) {
+    const starts_at = new Date(Date.now() - days * 24 * 3600 * 1000);
+    await db.link_bookings.create({
+      data: {
+        creator_id: creator.id,
+        title: 'Gespräch',
+        name: 'Lea',
+        email: 'lea@example.com',
+        starts_at,
+        ends_at: new Date(starts_at.getTime() + 60_000),
+        time_zone: 'Europe/Zurich',
+      },
+    });
+  }
+  expect(await cleanUpRequests(db)).toEqual({ requests: 1, bookings: 1 });
   expect(await db.link_requests.findMany({ select: { name: true } })).toEqual([{ name: 'neu' }]);
 });

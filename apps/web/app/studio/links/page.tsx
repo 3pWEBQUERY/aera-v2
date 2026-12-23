@@ -10,6 +10,7 @@ import { LINK_PARTS, type LinkPart } from '@/lib/link-blocks';
 import type { SearchParams } from '@/lib/paths';
 import { getMessages, serverApi } from '@/lib/server';
 import type {
+  LinkBooking,
   LinkPage,
   LinkPageName,
   LinkPageStats,
@@ -31,15 +32,16 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   const query = new URLSearchParams({ slug }).toString();
   const path = `/creators/${handle}`;
   const to = toLocal(new Date(), data.user.time_zone).day;
-  const [view, page, posts, stats, requests, pages] = await Promise.all([
+  const [view, page, posts, stats, requests, pages, bookings] = await Promise.all([
     serverApi<Omit<PublicPage, 'page'>>(`${path}?${query}&page=links&preview_as=visitor`),
     serverApi<LinkPage>(`/pages/links?${query}`),
     serverApi<ApiPage<PostView>>(`${path}/posts?preview_as=visitor&limit=3`),
     serverApi<LinkPageStats>(`/link-page/stats?from=${addDays(to, -29)}&to=${to}&${query}`),
     serverApi<LinkRequests>('/link-page/requests'),
     serverApi<LinkPageName[]>('/link-pages'),
+    serverApi<LinkBooking[]>('/link-page/bookings'),
   ]);
-  if (!view || !page || !posts || !stats || !requests || !pages) notFound();
+  if (!view || !page || !posts || !stats || !requests || !pages || !bookings) notFound();
   const start = (Object.keys(LINK_PARTS) as LinkPart[]).find((key) => LINK_PARTS[key] === teil) ?? 'blocks';
   return (
     <AreaProvider data={data}>
@@ -52,6 +54,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
         posts={posts.items}
         stats={stats}
         requests={requests}
+        bookings={bookings}
         address={linkPageUrl(linkOrigin(), handle, url)}
         start={start}
       />
