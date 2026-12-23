@@ -258,13 +258,17 @@
 .bubble p + .sent-files {
   margin-top: 4px;
 }
-.sent-files img {
+.sent-files :is(a, .sealed) > img {
   display: block;
   width: 100%;
   height: auto;
   max-height: 420px;
   border-radius: 16px;
   object-fit: cover;
+}
+.sent-files .player.film {
+  max-height: min(480px, 60dvh);
+  border-radius: 16px;
 }
 .sent-files > a {
   border-radius: 16px;

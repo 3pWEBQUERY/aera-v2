@@ -30,6 +30,11 @@ export const checkoutDe = {
       sepa_debit: (last4: string) => `Konto •••• ${last4}`,
     },
     otherMethod: 'Andere Zahlungsart',
+    discount: (amount: string, months: number) =>
+      months === 1
+        ? `Wechselrabatt: ${amount} im ersten Monat`
+        : `Wechselrabatt: ${amount} im Monat, ${months} Monate lang`,
+    after: (price: string) => `Danach ${price} im Monat.`,
     total: 'Total',
     vat: (rate: string, amount: string) => `Darin enthalten: ${amount} MWST (${rate}).`,
     per: { month: 'im Monat', year: 'im Jahr' },

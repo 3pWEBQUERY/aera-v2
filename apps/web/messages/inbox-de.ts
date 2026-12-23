@@ -104,6 +104,7 @@ export const inboxDe = {
     attached: 'Anhänge',
     detach: (name: string) => `${name} entfernen`,
     uploading: (name: string, part: number) => `${name} wird hochgeladen, ${part} %`,
+    converting: (name: string) => `${name} wird umgewandelt. Schreib ruhig schon weiter.`,
     uploadStop: 'Abbrechen',
     sell: 'Gegen Bezahlung',
     sellText: 'Der Fan sieht deinen Text, die Anhänge erst nach dem Kauf.',

@@ -1,3 +1,4 @@
+import { fromLocal, toLocal } from '@aera/core/time';
 import type { Db, DbLike } from '@aera/db';
 import { bookPayment } from '@aera/db/purchases';
 import { applyRefund, creatorOwes } from '@aera/db/refunds';
@@ -5,6 +6,7 @@ import { RefundRefused, type Payments } from './payments';
 
 const BATCH = 50;
 const HOUR = 3600_000;
+const ZONE = 'Europe/Zurich';
 type Report = (err: unknown, id: string) => void;
 
 /** Bucht Zahlungen, deren Abrechnung mit keinem Ereignis angekommen ist. */
@@ -37,6 +39,67 @@ const CALL = { timeout: 30_000 };
 const lock = (tx: DbLike, paymentId: string) =>
   tx.$queryRaw`select id from payments where id = ${paymentId}::uuid for update`;
 
+const monthStart = (at: Date) => fromLocal(`${toLocal(at, ZONE).day.slice(0, 7)}-01`, '00:00', ZONE);
+
+/**
+ * Merkt am Monatsanfang vor, was Creator im Vormonat mit dem Werben verdient haben (W-2), je Creator und Währung eine
+ * Überweisung. Konnte sie einmal nicht hinaus, enthält die nächste alles Offene. Erstattungen kürzen den Anteil, auch
+ * wenn er schon überwiesen ist: Dann fällt der nächste kleiner aus.
+ */
+export async function planReferralShares(db: Db, now = new Date()) {
+  const month = monthStart(now);
+  await db.$transaction(async (tx) => {
+    // Zwei Worker dürfen denselben Monat nicht zweimal vormerken.
+    await tx.$executeRaw`select pg_advisory_xact_lock(hashtext('referral_shares'))`;
+    await tx.$executeRaw`
+      insert into transfers (creator_id, kind, currency, amount_minor, release_at, created_at)
+      select creator_id, 'referral_share', currency, due, ${now}, ${now}
+      from (
+        select e.creator_id, e.currency,
+          least(
+            -coalesce(sum(e.amount_minor) filter (where l.created_at < ${month} or l.kind = 'transfer'), 0),
+            -sum(e.amount_minor)
+          ) - (select coalesce(sum(t.amount_minor), 0) from transfers t where t.creator_id = e.creator_id
+            and t.currency = e.currency and t.kind = 'referral_share' and t.status = 'scheduled') as due
+        from ledger_entries e
+        join ledger_transactions l on l.id = e.transaction_id
+        join creators c on c.id = e.creator_id
+        join payout_accounts a on a.creator_id = c.id
+        where e.account = 'referral_share' and c.status not in ('suspended', 'deleted')
+          and c.review_status = 'approved' and c.payouts_held_at is null and a.payouts_enabled
+          and not exists (select 1 from transfers t where t.creator_id = e.creator_id and t.currency = e.currency
+            and t.kind = 'referral_share' and t.created_at >= ${month})
+        group by e.creator_id, e.currency
+      ) shares
+      where due > 0`;
+  });
+}
+
+/**
+ * Währung und Kurs für einen Werbeanteil. Er stammt aus vielen Zahlungen; es gilt ihr Durchschnitt seit der vorigen
+ * Überweisung, gewichtet nach Betrag. Das Ergebnis bleibt bei jedem Versuch gleich, wie Stripe es verlangt.
+ */
+async function referralRate(
+  tx: DbLike,
+  transfer: { creator_id: string; currency: string; created_at: Date },
+) {
+  const { creator_id, currency, created_at } = transfer;
+  const before = await tx.transfers.findFirst({
+    where: { creator_id, currency, kind: 'referral_share', created_at: { lt: created_at } },
+    orderBy: { created_at: 'desc' },
+  });
+  const [row] = await tx.$queryRaw<{ settlement_currency: string; settlement_rate: number }[]>`
+    select p.settlement_currency,
+      (sum(abs(e.amount_minor) * p.settlement_rate) / sum(abs(e.amount_minor)))::float8 as settlement_rate
+    from ledger_entries e
+    join ledger_transactions l on l.id = e.transaction_id
+    join payments p on p.id = l.payment_id
+    where e.account = 'referral_share' and e.creator_id = ${creator_id}::uuid and e.currency = ${currency}
+      and l.created_at >= ${before ? monthStart(before.created_at) : new Date(0)} and l.created_at < ${monthStart(created_at)}
+    group by 1 order by sum(abs(e.amount_minor)) desc limit 1`;
+  return row!;
+}
+
 /**
  * Überweist fällige Anteile an die Creator. Geld fliesst nur auf ein aktives Auszahlungskonto, nach der ersten Prüfung
  * der Seite (A-1) und solange niemand die Auszahlung angehalten hat.
@@ -44,11 +107,10 @@ const lock = (tx: DbLike, paymentId: string) =>
 export async function sendTransfers(db: Db, payments: Payments, report: Report) {
   const due = await db.transfers.findMany({
     where: {
-      kind: 'sale',
       status: 'scheduled',
       release_at: { lte: new Date() },
       creators: {
-        status: { not: 'suspended' },
+        status: { notIn: ['suspended', 'deleted'] },
         review_status: 'approved',
         payouts_held_at: null,
         payout_accounts: { payouts_enabled: true },
@@ -61,24 +123,26 @@ export async function sendTransfers(db: Db, payments: Payments, report: Report) 
     try {
       await db.$transaction(async (tx) => {
         // Eine Erstattung ändert den Betrag; sie wartet, bis die Überweisung steht, und umgekehrt.
-        await lock(tx, payment_id!);
+        if (payment_id) await lock(tx, payment_id);
+        else await tx.$queryRaw`select id from transfers where id = ${id}::uuid for update`;
         const transfer = await tx.transfers.findUniqueOrThrow({
           where: { id },
           include: { payments: true, creators: { include: { payout_accounts: true } } },
         });
         if (transfer.status !== 'scheduled') return;
         const { creator_id, currency } = transfer;
-        const payment = transfer.payments!;
+        const payment = transfer.payments;
+        const rate = payment ?? (await referralRate(tx, transfer));
         const amount = Number(transfer.amount_minor);
-        const again = await tx.transfers.count({
-          where: { payment_id, stripe_transfer_id: { not: null } },
-        });
+        const again =
+          payment && (await tx.transfers.count({ where: { payment_id, stripe_transfer_id: { not: null } } }));
         const stripeId = await payments.transfer({
           transferId: id,
-          amount: Math.max(1, settled(amount, payment)),
-          currency: payment.settlement_currency!,
+          amount: Math.max(1, settled(amount, rate)),
+          currency: rate.settlement_currency!,
           account: transfer.creators.payout_accounts!.stripe_account_id,
-          charge: again ? undefined : payment.stripe_charge_id!,
+          // Ein Werbeanteil gehört zu keiner einzelnen Zahlung und braucht verfügbares Guthaben der Plattform.
+          charge: !payment || again ? undefined : payment.stripe_charge_id!,
         });
         await tx.transfers.update({ where: { id }, data: { status: 'sent', stripe_transfer_id: stripeId } });
         await tx.ledger_transactions.create({
@@ -88,7 +152,12 @@ export async function sendTransfers(db: Db, payments: Payments, report: Report) 
             source_key: `transfer/${stripeId}`,
             ledger_entries: {
               create: [
-                { creator_id, account: 'creator_balance', currency, amount_minor: amount },
+                {
+                  creator_id,
+                  account: payment ? 'creator_balance' : 'referral_share',
+                  currency,
+                  amount_minor: amount,
+                },
                 { creator_id, account: 'creator_transferred', currency, amount_minor: -amount },
               ],
             },

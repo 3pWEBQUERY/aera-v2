@@ -176,6 +176,7 @@ export const en: Messages = {
     monthly: (price: string) => `${price} per month`,
     discount: (percent: number, months: number) =>
       months === 1 ? `${percent}% off in the first month` : `${percent}% off for the first ${months} months`,
+    join: 'Become a member',
     action: (name: string) => `Go to ${name}’s page`,
     patreon:
       'Your membership on Patreon continues until you cancel it there yourself. It is best to cancel only once you have joined here.',
@@ -184,6 +185,8 @@ export const en: Messages = {
   },
   systemMessages: 'Notices from aera',
   errors: {
+    video_too_long: 'The video is too long. The limit is 3 minutes.',
+    video_unreadable: 'This video can’t be converted. Try another version.',
     import_not_csv: 'This is not a CSV file. Export the list from Patreon again.',
     import_no_email: 'The file has no “Email” column. Select it when exporting.',
     import_no_members: 'The file contains no active member with an email.',

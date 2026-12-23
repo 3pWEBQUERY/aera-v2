@@ -2555,7 +2555,7 @@ paths:
       operationId: createUpload
       tags:
       - Medien
-      summary: Upload anmelden, liefert signierten Link in Bucket oder Video-Dienst; 403 plan_limit_reached, wenn der Videospeicher voll ist
+      summary: Upload anmelden, liefert signierten Link in Bucket oder Video-Dienst; 403 plan_limit_reached, wenn der Videospeicher voll ist; 422 video_too_long bei Videos von Fans über 3 Minuten
       x-requirements:
       - I-1
       - I-6
@@ -13516,6 +13516,11 @@ components:
           anyOf:
           - $ref: '#/components/schemas/Money'
           - type: 'null'
+        discount_months:
+          type:
+          - integer
+          - 'null'
+          description: So viele Monate gilt der Rabatt.
         legal_name:
           type:
           - string
@@ -13554,6 +13559,7 @@ components:
       - payment_methods
       - prices
       - discount
+      - discount_months
       - legal_name
       - legal_address
       - buyer
@@ -14761,7 +14767,7 @@ components:
           - integer
           - 'null'
           minimum: 1
-          maximum: 100
+          maximum: 50
         discount_months:
           type:
           - integer

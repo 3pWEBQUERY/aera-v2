@@ -317,16 +317,12 @@ function Hero({ children }: { children: React.ReactNode }) {
 
 function useImage(kind: 'cover' | 'avatar') {
   const t = useMessages().area;
-  const { data, refresh } = useArea();
+  const { data, refresh, act } = useArea();
   const input = useRef<HTMLInputElement>(null);
   const picture = useUpload('public_image');
   const { run, error } = useAction();
   const image = data.creator[kind];
-  const save = (id: string | null) =>
-    run('save', async () => {
-      await api('PATCH', '/creators/me', { [`${kind}_media_id`]: id });
-      refresh();
-    });
+  const save = (id: string | null) => api('PATCH', '/creators/me', { [`${kind}_media_id`]: id });
   const label = picture.busy ? t.uploading : image ? t[kind].change : t[kind].add;
   const small = kind === 'avatar';
   return {
@@ -350,7 +346,13 @@ function useImage(kind: 'cover' | 'avatar') {
             className={small ? 'round-btn second' : 'btn small'}
             aria-label={t[kind].remove}
             title={t[kind].remove}
-            onClick={() => save(null)}
+            onClick={() =>
+              act(
+                () => save(null),
+                t[kind].removed,
+                () => save(image.media_id),
+              )
+            }
           >
             <Icon name="trash" size={16} />
           </button>
@@ -366,7 +368,11 @@ function useImage(kind: 'cover' | 'avatar') {
             target.value = '';
             if (!file || !picture.valid(file)) return;
             const media = await picture.upload(file);
-            if (media) await save(media.id);
+            if (!media) return;
+            await run('save', async () => {
+              await save(media.id);
+              refresh();
+            });
           }}
         />
       </>
