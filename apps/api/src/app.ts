@@ -7,6 +7,7 @@ import { protection } from './plugins/protection';
 import { realtime } from './plugins/realtime';
 import { sessions } from './plugins/sessions';
 import { zodValidation } from './plugins/validation';
+import { adminPlatformRoutes } from './routes/admin-platform';
 import { analyticsRoutes } from './routes/analytics';
 import { adminRoutes } from './routes/admin';
 import { adminCreatorRoutes } from './routes/admin-creators';
@@ -35,6 +36,7 @@ import { onboardingRoutes } from './routes/onboarding';
 import { passkeyRoutes } from './routes/passkeys';
 import { paymentMethodRoutes } from './routes/payment-methods';
 import { paymentRoutes } from './routes/payments';
+import { personalDataRoutes } from './routes/personal-data';
 import { payoutRoutes, stripeAccountWebhook } from './routes/payouts';
 import { postRoutes } from './routes/posts';
 import { priceSuggestionRoutes } from './routes/price-suggestions';
@@ -108,6 +110,7 @@ export async function buildApp(ctx: Context) {
       commentRoutes,
       libraryRoutes,
       notificationRoutes,
+      personalDataRoutes,
       collectionRoutes,
       pricingTemplateRoutes,
       paymentRoutes,
@@ -129,6 +132,7 @@ export async function buildApp(ctx: Context) {
       reportRoutes,
       adminRoutes,
       adminCreatorRoutes,
+      adminPlatformRoutes,
       supportRoutes,
       checkoutRoutes,
     ]) {

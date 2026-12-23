@@ -32,8 +32,9 @@ export interface Context {
   /** Hinweis an den Fan auf eine Nachricht des Creators. */
   sendMessageEmail(job: RowJob): Promise<unknown>;
   sendReplyEmail(job: ReplyEmailJob): Promise<unknown>;
+  sendDeletionEmail(job: RowJob): Promise<unknown>;
+  /** Baut den Export eines Creators oder den Datenexport eines Kontos. */
+  runExport(name: 'creator' | 'personal_data', job: RowJob): Promise<unknown>;
   processMedia(job: RowJob): Promise<unknown>;
-  /** Baut den Export eines Creators. */
-  runExport(job: RowJob): Promise<unknown>;
   processEvent(job: RowJob): Promise<unknown>;
 }

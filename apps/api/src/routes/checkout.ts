@@ -23,6 +23,7 @@ import { currentPrices, priceView } from '../lib/prices';
 import { invalidField, mfaRequired, notFound, Problem, unauthorized } from '../lib/problem';
 import { checkoutToken } from '../lib/secrets';
 import { accountUnavailable, requestLocale } from '../lib/users';
+import { requireFlag } from '../lib/platform';
 import { needsSecondFactor, startSession } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
@@ -129,6 +130,7 @@ export async function checkoutRoutes(app: App) {
       },
     },
     async (request, reply) => {
+      await requireFlag(db, 'checkout');
       const input = request.body;
       const token = checkoutToken(env, request.headers['idempotency-key'], input);
       const hash = hashToken(token);

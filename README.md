@@ -126,6 +126,10 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Massnahmen setzen den Status des Inhalts auf `blocked`, den von Seite oder Konto auf `suspended`. Beim Aufheben gilt wieder der Stand von vorher (`previous_status`). Wer neue Wege baut, einen Status zu ändern, darf `blocked` und `suspended` nicht überschreiben.
 - Unter «Creator» wird jede Seite vor der ersten Auszahlung gesichtet. Ohne `review_status = 'approved'` überweist der Worker nichts. In der Warteschlange stehen Seiten, die online sind oder auf Geld warten. Nach einer Ablehnung kann der Creator um eine neue Sichtung bitten.
 - Die Support-Ansicht zeigt nur Admins ein Konto, nur lesend, 30 Minuten lang und nur mit Grund. Jeder Abruf steht im Protokoll.
+- Kennzahlen rechnen direkt aus Zahlungen und Kontobuch, Tage beginnen um Mitternacht in Zürich. Der Trichter zum Einrichten zählt nur, wer der Messung zugestimmt hat.
+- Schalter stehen in `packages/core/src/flags.ts` und in der Tabelle `feature_flags`; eine Route fragt mit `requireFlag` nach. Fehlt der Eintrag, gilt die Funktion als eingeschaltet.
+- Eine Gebührenregel wird nie geändert, sondern durch eine neue abgelöst. Welche gilt, entscheidet der Zeitpunkt der Zahlung; eine Regel für einen Creator geht der allgemeinen vor.
+- Hinweise (`system_messages`) stehen über jeder Seite, auch über den Seiten der Creator.
 - Die betroffene Person erhält eine E-Mail mit der Begründung. Ist `SUPPORT_EMAIL` beim Worker gesetzt, steht darin auch, wohin sie sich wenden kann.
 
 ## Design der Creator-Seite
@@ -166,6 +170,7 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Kommentare und Reaktionen (I-7) sieht und schreibt nur, wer Zugang zum Beitrag hat. Es gibt eine Ebene Antworten. Der Creator pinnt höchstens einen Kommentar an und verbirgt andere; Verborgenes sehen nur noch er und wer es geschrieben hat. `blocked` setzt allein die Plattform, dann ist der Kommentar für alle weg. Die Reaktionen zur Auswahl stehen in `packages/core/src/page.ts`.
 - Die Bibliothek (F-4) liegt unter `/bibliothek` auf der Hauptdomain und zeigt, wem man folgt, wo man Mitglied ist und was man gekauft hat. Einzeln Gekauftes bleibt auch nach dem Archivieren offen. Angemeldete setzen Audio dort fort, wo sie aufgehört haben (`content_progress`). Neue Bereiche für Fans kommen in `components/fan-shell.tsx` dazu.
 - Benachrichtigungen (F-6) stehen im Konto je Creator und Art. Neue Beiträge hängen allein an `follows.email_opt_in_at`, alle anderen Arten an `notification_prefs`. Eine weitere Art kommt in `FAN_NOTIFICATIONS` dazu, sobald der Worker sie verschickt. Antworten auf Kommentare gehen eine Minute später hinaus, damit man sie noch ändern oder löschen kann.
+- Datenexport und Löschung (F-7) stehen im Konto unter «Datenschutz». Der Worker legt den Export als JSON in den Bucket, der Cron entfernt ihn nach 7 Tagen. Eine Löschung führt der Cron 14 Tage nach dem Antrag aus: Er entfernt Dateien und Angaben zur Person, die Zeile in `users` bleibt für Bestellungen und Buchungen stehen (`packages/db/src/deletion.ts`). Wer eine neue Tabelle mit Angaben zu Personen anlegt, ergänzt sie dort und in `apps/worker/src/personal-data.ts`. Laufende Mitgliedschaften und Zahlungen auf der eigenen Seite verhindern die Löschung.
 
 ## Käufe
 
