@@ -29,6 +29,7 @@ export type StudioView =
   | 'domain'
   | 'referral'
   | 'import'
+  | 'tariff'
   | 'settings';
 interface Item {
   key: StudioView;
@@ -53,6 +54,7 @@ const ITEMS: Record<StudioView, Item> = {
   domain: { key: 'domain', href: '/studio/domain', icon: 'page' },
   referral: { key: 'referral', href: '/studio/werben', icon: 'community' },
   import: { key: 'import', href: '/studio/umzug', icon: 'upload' },
+  tariff: { key: 'tariff', href: '/studio/tarif', icon: 'card' },
   settings: { key: 'settings', href: '/studio/einstellungen', icon: 'settings' },
 };
 
@@ -69,7 +71,7 @@ function menu({ features }: AreaData): { group?: 'contents' | 'siteGroup'; items
     { items: [ITEMS.people, ITEMS.income, ITEMS.stats] },
     ...(on('stream_tools') ? [{ items: [ITEMS.alerts] }] : []),
     { group: 'siteGroup', items: [ITEMS.design, ITEMS.links, ITEMS.tracking, ITEMS.seo, ITEMS.domain] },
-    { items: [ITEMS.import, ITEMS.referral, ITEMS.settings] },
+    { items: [ITEMS.import, ITEMS.referral, ITEMS.tariff, ITEMS.settings] },
   ];
 }
 const GROUP_ICONS = { contents: 'writing', siteGroup: 'page' } as const;
@@ -104,6 +106,7 @@ export function Shell({
     data.unread,
     data.features.some((f) => f.key === 'inbox' && f.enabled),
   );
+  const nameOf = (key: StudioView) => (key === 'tariff' ? t.tariff.title : t[key]);
   const groups = menu(data);
   const every = groups.flatMap((g) => g.items);
   /** Selten gebraucht, darum auf dem Handy immer unter «Mehr». */
@@ -119,6 +122,7 @@ export function Shell({
       'domain',
       'referral',
       'import',
+      'tariff',
       'settings',
     ].includes(item.key),
   );
@@ -133,7 +137,7 @@ export function Shell({
       aria-current={item.key === view ? 'page' : undefined}
     >
       {icon && <Icon name={item.icon} />}
-      {t[item.key]}
+      {nameOf(item.key)}
       {item.key === 'inbox' && unread && (
         <i className="news">
           <span className="vh">{t.unread}</span>
@@ -177,7 +181,7 @@ export function Shell({
           </Link>
         )}
         <div className="heading">
-          <h1>{title ?? t[view]}</h1>
+          <h1>{title ?? nameOf(view)}</h1>
           <div className="heading-actions">
             {actions}
             <CreateMenu primary />

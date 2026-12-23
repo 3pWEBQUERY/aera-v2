@@ -73,7 +73,7 @@ function chosenAmount(price: prices, wanted: number | undefined, suggest: boolea
 }
 
 /** Zahlungsarten von Stripe für diesen Betrag: TWINT nur in Franken, Lastschrift nur für Mitgliedschaften in Euro. */
-function methodsFor(currency: Currency, total: number, recurring: boolean): ChargeMethod[] {
+export function methodsFor(currency: Currency, total: number, recurring: boolean): ChargeMethod[] {
   return [
     'card',
     ...(currency === 'CHF' && total <= 500_000 ? (['twint'] as const) : []),

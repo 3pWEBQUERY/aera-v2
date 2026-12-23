@@ -2,6 +2,7 @@ import { splitPayment } from '@aera/core/fees';
 import type { Vat } from '@aera/core/vat';
 import { deliverPaidMessage, draftPaidMessage } from './inbox';
 import type { DbLike, orders, payments, prices, Prisma, subscriptions } from './index';
+import { planAt } from './plans';
 import { bookReferralShare } from './referrals';
 import { assignLicenseKey } from './license-keys';
 
@@ -398,11 +399,19 @@ export async function bookPayment(
   if (payment.creator_net_minor !== null) return false;
   const { creator_id, currency, paid_at } = payment;
   const kind = payment.orders?.order_items[0]?.kind ?? 'subscription';
-  const plan = await tx.creator_plans.findFirst({ where: { creator_id, ended_at: null } });
+  // Die Abrechnung kommt manchmal erst später; es zählt der Tarif zur Zeit der Zahlung.
+  const plan = await tx.creator_plans.findFirst({
+    where: {
+      creator_id,
+      started_at: { lte: paid_at! },
+      OR: [{ ended_at: null }, { ended_at: { gt: paid_at! } }],
+    },
+    orderBy: { started_at: 'desc' },
+  });
   // Die Regel für einen einzelnen Creator geht der allgemeinen vor.
   const rule = await tx.fee_rules.findFirstOrThrow({
     where: {
-      plan_code: plan?.plan_code ?? 'standard',
+      plan_code: planAt(plan, paid_at!),
       item_kind: kind,
       valid_from: { lte: paid_at! },
       AND: [

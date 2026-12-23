@@ -7,10 +7,12 @@ import type {
   AnalyticsSummary,
   Balance,
   BankPayout,
+  CreatorPlan,
   Export,
   Member,
   MemberDetail,
   Page,
+  PlanOffer,
   PostDraft,
   PostStats,
   Segment,
@@ -86,6 +88,11 @@ export async function loadPostStats(id: string) {
   ]);
   return post && stats ? { post, stats } : redirect('/anmelden');
 }
+
+export const loadPlan = async () =>
+  (await serverApi<CreatorPlan>('/creators/me/plan')) ?? redirect('/anmelden');
+export const loadPlanOffers = async () =>
+  ((await serverApi<Page<PlanOffer>>('/plans')) ?? redirect('/anmelden')).items;
 
 export const loadExports = async () =>
   ((await serverApi<Page<Export>>('/exports?limit=100')) ?? redirect('/anmelden')).items;

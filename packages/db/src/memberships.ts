@@ -33,8 +33,8 @@ export async function switchPrice(tx: DbLike, id: string, priceId: string) {
 }
 
 /**
- * Macht eine Zahlungsart zum Standard ihrer Währung. Sie gilt für alle Mitgliedschaften in dieser Währung (F-3, B-1).
- * Das Ergebnis nennt sie, damit auch Stripe umgestellt wird; `open` steht für eine gescheiterte Abbuchung.
+ * Macht eine Zahlungsart zum Standard ihrer Währung. Sie gilt für alle Mitgliedschaften in dieser Währung (F-3, B-1)
+ * und für den eigenen Pro-Tarif. Das Ergebnis nennt sie, damit auch Stripe umgestellt wird; `open` steht für eine gescheiterte Abbuchung.
  */
 export async function adoptMethod(tx: DbLike, methodId: string) {
   const { user_id, currency } = await tx.payment_methods.findUniqueOrThrow({ where: { id: methodId } });
@@ -56,9 +56,21 @@ export async function adoptMethod(tx: DbLike, methodId: string) {
     where: { id: { in: rows.map((row) => row.id) } },
     data: { payment_method_id: methodId },
   });
+  const plans = await tx.creator_plans.findMany({
+    where: {
+      creators: { owner_user_id: user_id },
+      plans: { currency },
+      ended_at: null,
+      stripe_subscription_id: { not: null },
+    },
+  });
+  await tx.creator_plans.updateMany({
+    where: { id: { in: plans.map((row) => row.id) } },
+    data: { payment_method_id: methodId },
+  });
   return {
     method,
-    memberships: rows.map((row) => ({
+    memberships: [...rows, ...plans].map((row) => ({
       stripeId: row.stripe_subscription_id!,
       open: row.status === 'past_due',
     })),

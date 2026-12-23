@@ -15,4 +15,21 @@ export const FEE_KINDS = [
   'paid_message',
   'message_unlock',
 ] as const;
-export const PLANS = ['standard', 'pro'] as const;
+/** Tarife der Creator, der kleinste zuerst (S-7). */
+export const PLANS = ['standard', 'pro', 'premium', 'business'] as const;
+export type PlanCode = (typeof PLANS)[number];
+export const PLAN_NAMES: Record<PlanCode, string> = {
+  standard: 'Standard',
+  pro: 'Pro',
+  premium: 'Premium',
+  business: 'Business',
+};
+/** Link-Seiten neben der ersten. Nach einem Wechsel nach unten bleiben alle, nur neue gehen nicht mehr. */
+export const PLAN_LINK_PAGES: Record<PlanCode, number> = {
+  standard: 10,
+  pro: 10,
+  premium: 50,
+  business: 100,
+};
+export const toPlan = (code: string | null | undefined): PlanCode =>
+  PLANS.find((plan) => plan === code) ?? 'standard';

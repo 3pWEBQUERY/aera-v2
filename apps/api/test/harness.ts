@@ -70,7 +70,7 @@ export function createFakeBilling() {
   };
   const billing: Billing = {
     createCustomer: async () => `cus_${++state.customers}`,
-    createPrice: async () => `price_${++state.prices}`,
+    createPrice: async ({ priceId }) => `price_${priceId}_${++state.prices}`,
     createCoupon: async (input) => `coupon_${state.coupons.push(input)}`,
     async startCheckout(input) {
       const id = `cs_${checkouts.size + 1}`;
@@ -109,6 +109,15 @@ export function createFakeBilling() {
     },
     useMethod: async (...change) => void state.changes.push(['method', ...change]),
     removeMethod: async (id) => void state.changes.push(['remove', id]),
+    invoices: async (id) => [
+      {
+        id: `in_${id}`,
+        paidAt: new Date(),
+        amount: 3900,
+        currency: 'CHF',
+        url: `https://stripe.example/${id}.pdf`,
+      },
+    ],
     registerWallets: async (host) => void state.wallets.push(host),
   };
   return { state, billing };

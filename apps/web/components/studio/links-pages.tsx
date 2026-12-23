@@ -1,5 +1,6 @@
 'use client';
-import { LINK_PAGES_MAX, linkSlug } from '@aera/core/link-page';
+import { PLAN_LINK_PAGES } from '@aera/core/flags';
+import { linkSlug } from '@aera/core/link-page';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
@@ -40,6 +41,7 @@ export function LinkPages({
   settle: () => Promise<unknown>;
 }) {
   const t = useMessages().linkStudio.pages;
+  const { data } = useArea();
   const [form, setForm] = useState<'new' | 'edit' | null>(null);
   const page = pages.find(({ slug }) => slug === current);
   return (
@@ -64,7 +66,7 @@ export function LinkPages({
           <Icon name="settings" size={18} />
         </button>
       )}
-      {pages.length < LINK_PAGES_MAX && (
+      {pages.length < PLAN_LINK_PAGES[data.creator.plan] && (
         <button type="button" className="btn small quiet" onClick={() => setForm('new')}>
           <Icon name="plus" size={16} />
           {t.add}

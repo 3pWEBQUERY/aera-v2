@@ -1,19 +1,23 @@
 import { allVideoKeys } from '@aera/core/video';
 import type { DbLike } from './index';
 
-/** Was einer Löschung im Weg steht: eine laufende Mitgliedschaft oder eine Seite, auf der schon Geld geflossen ist. */
-export type DeletionBlocker = 'membership' | 'sales';
+/** Was einer Löschung im Weg steht: eine laufende Mitgliedschaft, der Pro-Tarif oder eine Seite, auf der schon Geld geflossen ist. */
+export type DeletionBlocker = 'membership' | 'plan' | 'sales';
 
 export async function deletionBlocker(db: DbLike, userId: string): Promise<DeletionBlocker | null> {
-  const [row] = await db.$queryRaw<{ membership: boolean; sales: boolean }[]>`
+  const [row] = await db.$queryRaw<{ membership: boolean; plan: boolean; sales: boolean }[]>`
     select
       exists (select 1 from subscriptions s where s.user_id = ${userId}::uuid
         and s.status in ('active', 'past_due', 'paused') and not s.cancel_at_period_end) as membership,
+      exists (select 1 from creator_plans p join creators c on c.id = p.creator_id
+        where c.owner_user_id = ${userId}::uuid and p.stripe_subscription_id is not null
+        and p.ended_at is null and not p.cancel_at_period_end) as plan,
       exists (select 1 from creators c where c.owner_user_id = ${userId}::uuid and c.status <> 'deleted' and (
         exists (select 1 from payments p where p.creator_id = c.id and p.status <> 'failed')
         or exists (select 1 from subscriptions s where s.creator_id = c.id
           and s.status in ('active', 'past_due', 'paused')))) as sales`;
-  return row!.membership ? 'membership' : row!.sales ? 'sales' : null;
+  const { membership, plan, sales } = row!;
+  return membership ? 'membership' : plan ? 'plan' : sales ? 'sales' : null;
 }
 
 /** Dateien im Bucket, die mit dem Konto verschwinden: eigene Uploads samt Fassungen und angeforderte Exporte. */
@@ -60,7 +64,7 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
   await tx.mfa_factors.deleteMany({ where: { user_id } });
   await tx.platform_roles.deleteMany({ where: { user_id } });
   await tx.payment_methods.deleteMany({
-    where: { user_id, subscriptions: { none: {} } },
+    where: { user_id, subscriptions: { none: {} }, creator_plans: { none: {} } },
   });
   await tx.payment_methods.updateMany({
     where: { user_id },

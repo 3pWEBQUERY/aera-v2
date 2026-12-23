@@ -1,3 +1,4 @@
+import { PLAN_NAMES } from '@aera/core/flags';
 import type { adminDe } from './admin-de';
 
 export const adminEn: typeof adminDe = {
@@ -154,7 +155,7 @@ export const adminEn: typeof adminDe = {
     creatorsStarted: 'Started a page',
     today: 'As of today',
     metricsNote:
-      'Paid includes amounts refunded later. Revenue is the platform fee after refunds, before Stripe’s costs for chargebacks. A creator is active if they published or sold something in this period.',
+      'Paid includes amounts refunded later. Revenue is the platform fee plus income from paid plans, after refunds. Stripe’s costs for plan payments and chargebacks are not deducted. A creator is active if they published or sold something in this period.',
     funnel: 'Setting up a page',
     funnelNote: 'Who started a step in this period and has finished it by today. Counted only with consent.',
     ofEntered: (done: string, all: string) => `${done} of ${all}`,
@@ -182,7 +183,7 @@ export const adminEn: typeof adminDe = {
     feesText:
       'Share of the amount without tax. A change applies only to new payments. The texts on the home page don’t change with it.',
     feeKind: 'Type',
-    plans: { standard: 'Standard', pro: 'Pro' },
+    plans: PLAN_NAMES,
     changeFee: (kind: string, plan: string, value: string) => `${kind}, ${plan}: ${value}, change`,
     feeTitle: (kind: string, plan: string) => `${kind} on the ${plan} plan`,
     feeText: 'Applies from now on to new payments, including renewals of existing memberships.',

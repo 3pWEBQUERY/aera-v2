@@ -112,9 +112,9 @@ select pg_temp.must_fail($$insert into post_access_rules (creator_id, post_id, k
 select pg_temp.must_fail($$insert into prices (creator_id, post_id, currency, billing_interval, amount_minor) values ('00000000-0000-7000-8000-00000000000b', '00000000-0000-7000-8000-0000000000f1', 'CHF', 'once', 700)$$, 'Preis auf fremdem Beitrag');
 
 -- Tarife und Gebühren wie entschieden
-select pg_temp.must_be((select array_agg(fee_bps::int order by plan_code desc) from fee_rules where item_kind = 'subscription'), array[500, 200], 'Gebühr 5 % Standard, 2 % Pro');
+select pg_temp.must_be((select array_agg(fee_bps::int order by plan_code desc) from fee_rules where item_kind = 'subscription'), array[500, 200, 100, 0], 'Gebühr 5 % Standard, 2 % Pro, 1 % Premium, 0 % Business');
 select pg_temp.must_be((select max(fee_bps::int) from fee_rules where item_kind = 'tip'), 0, 'Trinkgeld ohne Plattformgebühr');
-select pg_temp.must_be((select array_agg(video_storage_minutes order by code desc) from plans), array[300, 2400], 'Video: 5 Stunden Standard, 40 Stunden Pro');
-select pg_temp.must_be((select array_agg(free_video_minutes_per_month order by code desc) from plans), array[5000, 20000], 'Kostenloses Abspielen: 5000 und 20000 Minuten');
+select pg_temp.must_be((select array_agg(video_storage_minutes order by code desc) from plans), array[300, 2400, 6000, 12000], 'Video: 5, 40, 100 und 200 Stunden');
+select pg_temp.must_be((select array_agg(free_video_minutes_per_month order by code desc) from plans), array[5000, 20000, 60000, 150000], 'Kostenloses Abspielen: 5000, 20000, 60000 und 150000 Minuten');
 
 rollback;

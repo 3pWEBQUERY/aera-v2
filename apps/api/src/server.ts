@@ -21,6 +21,7 @@ import {
   type VideoLimitJob,
 } from '@aera/core/queues';
 import { createStorage } from '@aera/core/storage';
+import { videoPriority } from '@aera/db/plans';
 import { createDb } from '@aera/db';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
@@ -77,7 +78,8 @@ const app = await buildApp({
     postEmails.addBulk(ids.map((id) => ({ name: IMPORT_INVITE, data: { id }, opts: postEmailOptions }))),
   makeVideoClip: (job) => videos.add('clip', job),
   sendVideoLimitEmail: (job) => emails.add('video_limit', job),
-  processVideo: (job) => videos.add('convert', job, { jobId: job.id }),
+  processVideo: async (job) =>
+    videos.add('convert', job, { jobId: job.id, priority: await videoPriority(db, job.id) }),
   processEvent: (job) => events.add('stripe', job, { jobId: job.id }),
 });
 redis.on('error', (err) => app.log.error({ err }, 'Redis ist nicht erreichbar'));

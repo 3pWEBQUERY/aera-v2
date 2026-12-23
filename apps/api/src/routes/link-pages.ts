@@ -1,4 +1,6 @@
-import { FIRST_BLOCKS, LINK_PAGES_MAX, linkSlug } from '@aera/core/link-page';
+import { PLAN_LINK_PAGES, toPlan } from '@aera/core/flags';
+import { FIRST_BLOCKS, linkSlug } from '@aera/core/link-page';
+import { currentPlan } from '@aera/db/plans';
 import type { DbLike, Prisma } from '@aera/db';
 import { z } from 'zod';
 import { editing } from '../lib/creators';
@@ -43,7 +45,7 @@ export async function linkPagesRoutes(app: App) {
         await requireFree(tx, creator_id, slug);
         if (
           (await tx.pages.count({ where: { creator_id, kind: 'links', slug: { not: '' } } })) >=
-          LINK_PAGES_MAX
+          PLAN_LINK_PAGES[toPlan((await currentPlan(tx, creator_id))?.plan_code)]
         )
           throw new Problem(409, 'too_many_pages', 'Mehr Link-Seiten gehen nicht');
         const source = copy_from === undefined ? null : await find(tx, creator_id, copy_from);

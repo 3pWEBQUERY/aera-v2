@@ -113,6 +113,8 @@ export async function paymentMethodRoutes(app: App) {
         const used = await tx.subscriptions.count({
           where: { payment_method_id: ids, status: { in: ['active', 'past_due', 'paused'] } },
         });
+        const plan = await tx.creator_plans.count({ where: { payment_method_id: ids, ended_at: null } });
+        if (plan) throw new Problem(409, 'payment_method_plan', 'Der Pro-Tarif braucht sie noch');
         if (used) throw new Problem(409, 'payment_method_in_use', 'Eine Mitgliedschaft braucht sie noch');
         await tx.payment_methods.updateMany({
           where: { id: ids },

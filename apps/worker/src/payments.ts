@@ -25,6 +25,8 @@ export interface Charge {
 export interface MembershipState {
   /** Unsere Zeile; fehlt bei Mitgliedschaften, die nicht aus der Kasse stammen. */
   id: string | null;
+  /** Creator, der damit seinen Pro-Tarif bezahlt (S-7). */
+  planCreatorId?: string | null;
   state: SubscriptionState;
   method: SavedMethod | null;
 }
@@ -201,6 +203,7 @@ export function createPayments(env: {
       const method = subscription.default_payment_method;
       return {
         id: subscription.metadata.subscription_id ?? null,
+        planCreatorId: subscription.metadata.plan_creator_id ?? null,
         state: {
           stripeId: subscription.id,
           status,

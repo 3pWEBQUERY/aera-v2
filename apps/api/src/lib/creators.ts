@@ -16,6 +16,7 @@ export const isOwner = (auth: Auth | null, creatorId: string) =>
 export function editing<T>(
   request: FastifyRequest,
   action: (tx: DbLike, creator: creators, auth: Auth) => Promise<T>,
+  options?: { timeout: number },
 ): Promise<T> {
   const auth = requireCreator(request);
   return request.server.ctx.db.$transaction(async (tx) => {
@@ -25,7 +26,7 @@ export function editing<T>(
       throw new Problem(409, 'onboarding_incomplete', 'Zuerst kommt das Einrichten der Seite');
     }
     return action(tx, creator, auth);
-  });
+  }, options);
 }
 
 export async function requireOwnImage(

@@ -226,6 +226,8 @@ export const de = {
     already_member: 'Du bist hier schon Mitglied.',
     sold_out: 'Alle Plätze sind vergeben.',
     sign_in_first: 'Melde dich mit dieser E-Mail-Adresse an, um weiterzumachen.',
+    payment_method_plan: 'Dein Tarif braucht sie noch. Hinterlege zuerst eine andere.',
+    plan_active: 'Kündige zuerst deinen Tarif.',
     payment_method_in_use: 'Eine Mitgliedschaft braucht sie noch. Hinterlege zuerst eine andere.',
     saved_method_failed: 'Diese Zahlungsart hat nicht funktioniert. Wähle eine andere.',
     publish_incomplete:

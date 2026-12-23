@@ -275,8 +275,10 @@ export async function creatorRoutes(app: App) {
       }
       if (data.logo_media_id) await requireOwnImage(tx, creator_id, 'logo_media_id', data.logo_media_id);
       if (data.hide_platform_badge) {
-        const pro = await tx.creator_plans.count({ where: { creator_id, ended_at: null, plan_code: 'pro' } });
-        if (!pro) throw new Problem(403, 'plan_required', 'Den Hinweis blendet nur der Pro-Tarif aus');
+        const allowed = await tx.creator_plans.count({
+          where: { creator_id, ended_at: null, plans: { can_hide_badge: true } },
+        });
+        if (!allowed) throw new Problem(403, 'plan_required', 'Dafür braucht es mindestens den Pro-Tarif');
       }
       return themeView(env, await tx.themes.update({ where: { creator_id }, data, include: themeInclude }));
     }),

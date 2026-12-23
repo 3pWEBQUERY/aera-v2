@@ -175,6 +175,17 @@ export function Settings() {
               </button>,
             )}
             {row(
+              t.tariff.title,
+              t.tariff.settings[creator.plan],
+              <Link
+                className="btn small"
+                href="/studio/tarif"
+                aria-label={`${t.tariff.title}: ${area.overview.open}`}
+              >
+                {area.overview.open}
+              </Link>,
+            )}
+            {row(
               data.user.email,
               t.accountText,
               <Link className="btn small" href="/konto">
