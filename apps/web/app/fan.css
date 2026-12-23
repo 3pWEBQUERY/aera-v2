@@ -220,3 +220,202 @@
     display: none;
   }
 }
+
+/* Mitgliederbereich: Übersicht und Entdecken */
+.creators {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.creator {
+  position: relative;
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 4px;
+  padding: 0 18px 18px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+  background: var(--surface);
+  box-shadow: var(--shadow-s);
+  overflow-wrap: anywhere;
+}
+.creator:hover {
+  background: var(--hover);
+}
+.creator-cover {
+  justify-self: stretch;
+  height: 104px;
+  margin: 0 -18px;
+  overflow: hidden;
+  background: var(--brand);
+}
+.creator-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.creator .face {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  margin: -34px 0 6px -3px;
+  border: 3px solid var(--surface);
+  font-size: 17px;
+}
+.creator :is(h2, h3) {
+  font-size: 17px;
+  line-height: 1.3;
+}
+/* Ein Link, der die ganze Karte füllt. */
+.creator :is(h2, h3) a,
+.feed-text h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+.creator :is(h2, h3) a::after,
+.feed-text h3 a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-l);
+}
+.creator :is(h2, h3) a:focus-visible,
+.feed-text h3 a:focus-visible {
+  outline: none;
+}
+.creator :is(h2, h3) a:focus-visible::after,
+.feed-text h3 a:focus-visible::after {
+  outline: 2px solid var(--secondary);
+  outline-offset: -3px;
+}
+.creator p,
+.feed-text p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--body);
+}
+.creator .tag {
+  margin-top: 8px;
+}
+.found {
+  overflow-wrap: anywhere;
+}
+.search.wide {
+  width: min(520px, 100%);
+}
+.discover {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  width: min(1120px, 100%);
+  margin-inline: auto;
+  padding: 36px var(--pad) 72px;
+}
+.feed {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  width: min(680px, 100%);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.feed-post {
+  position: relative;
+}
+.feed-post:hover {
+  background: var(--hover);
+}
+.feed-by {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px var(--in);
+}
+.feed-by > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.feed-by a {
+  /* Über dem Link, der den ganzen Beitrag füllt. */
+  position: relative;
+  z-index: 1;
+  font-weight: 600;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.feed-by a:hover {
+  text-decoration: underline;
+}
+.feed-by small {
+  display: block;
+}
+.feed-by > .icon {
+  color: var(--secondary);
+}
+.feed-post .art {
+  aspect-ratio: 16 / 9;
+  border-radius: 0;
+}
+.feed-text {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 4px var(--in) 18px;
+}
+.art + .feed-text {
+  padding-top: 16px;
+}
+.feed-text h3 {
+  font-size: 19px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.feed-text p {
+  -webkit-line-clamp: 3;
+  overflow-wrap: anywhere;
+}
+.owned {
+  display: none;
+}
+@media (max-width: 1020px) {
+  .owned {
+    display: flex;
+  }
+  .owned a {
+    flex: 1 1 auto;
+    padding: 0 8px;
+  }
+  .fan .fan-page {
+    grid-column: 2;
+    margin: 0;
+  }
+}
+
+/* Anmelden, Registrieren und der Weg in den eigenen Bereich auf der Seite eines Creators */
+.cp-member {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+.cp-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.product > .cp-top {
+  grid-column: 1 / -1;
+}
+.join-as a {
+  flex: 1;
+}

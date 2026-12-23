@@ -112,8 +112,8 @@ test('wechselt die Sprache und zeigt Angemeldeten ihr Konto', async ({ page }) =
   await expect(page.locator('h1')).toContainText('Verdiene mit');
 
   await signIn(page, newEmail());
-  await expect(page).toHaveURL('/konto');
+  await expect(page).toHaveURL('/uebersicht');
   await page.goto('/');
-  await page.getByRole('contentinfo').getByRole('link', { name: 'Mein Konto' }).click();
-  await expect(page).toHaveURL('/konto');
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Mein Bereich' }).click();
+  await expect(page).toHaveURL('/uebersicht');
 });

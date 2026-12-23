@@ -178,7 +178,7 @@ export const adminDe = {
         'Kasse',
         'Aus: Niemand kann etwas kaufen oder Mitglied werden. Laufende Mitgliedschaften verlängern sich weiter.',
       ],
-      uploads: ['Uploads', 'Aus: Creator können keine Bilder, Audio oder Dateien hochladen.'],
+      uploads: ['Uploads', 'Aus: Creator können keine Bilder, Videos, Audio oder Dateien hochladen.'],
       comments: ['Kommentare', 'Aus: Niemand kann neue Kommentare schreiben.'],
     },
     stopTitle: (name: string) => `${name} ausschalten?`,
@@ -226,7 +226,7 @@ export const adminDe = {
     uploads: 'Uploads',
     uploadTabs: { pending: 'Zu prüfen', clean: 'In Ordnung', flagged: 'Gesperrt' },
     uploadsText:
-      'Bilder, Audio und Dateien, die ältesten zuerst. Sie sind schon online. Anhänge in privaten Nachrichten stehen hier nicht.',
+      'Bilder, Videos, Audio und Dateien, die ältesten zuerst. Sie sind schon online. Anhänge in privaten Nachrichten stehen hier nicht.',
     noUploads: { pending: 'Nichts zu prüfen.', clean: 'Noch nichts geprüft.', flagged: 'Nichts gesperrt.' },
     scanHits: { virus: 'Virus gefunden', prohibited_content: 'Verbotener Inhalt erkannt' },
     scanHitText:
@@ -512,7 +512,8 @@ export const adminDe = {
       email: 'E-Mails: Anmeldung, Belege, Hinweise',
       'post-email': 'E-Mails: Beiträge und Nachrichten',
       media: 'Bilder',
-      files: 'Audios und Dateien',
+      files: 'Audio und Dateien',
+      video: 'Videos umwandeln',
       exports: 'Exporte',
       events: 'Meldungen von Stripe',
       settlement: 'Abrechnung und Überweisungen',

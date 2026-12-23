@@ -8,6 +8,8 @@ export interface UploadedMedia {
 }
 export interface UploadOptions {
   kind: UploadKind;
+  /** Gespräch, in das ein Fan die Datei schickt. */
+  conversationId?: string;
   purpose: 'public_image' | 'content' | 'product' | 'message' | 'alert_sound';
   signal?: AbortSignal;
   /** Anteil, der schon angekommen ist, von 0 bis 1. */
@@ -36,38 +38,45 @@ const send = (
   });
 
 /** Dauer in Millisekunden, wenn der Browser sie kennt. */
-function durationOf(file: File) {
-  const audio = new Audio();
+function durationOf(file: File, kind: 'audio' | 'video') {
+  const element = document.createElement(kind);
   const url = URL.createObjectURL(file);
   return new Promise<number | undefined>((resolve) => {
-    audio.onloadedmetadata = () =>
-      resolve(Number.isFinite(audio.duration) ? Math.round(audio.duration * 1000) || undefined : undefined);
-    audio.onerror = () => resolve(undefined);
+    element.onloadedmetadata = () =>
+      resolve(
+        Number.isFinite(element.duration) ? Math.round(element.duration * 1000) || undefined : undefined,
+      );
+    element.onerror = () => resolve(undefined);
     setTimeout(resolve, 5000);
-    audio.preload = 'metadata';
-    audio.src = url;
+    element.preload = 'metadata';
+    element.src = url;
   }).finally(() => URL.revokeObjectURL(url));
 }
 
-/** Lädt eine Datei hoch und wartet, bis der Worker sie geprüft und Bilder aufbereitet hat. Ergibt den Eintrag dazu. */
+/**
+ * Lädt eine Datei hoch und wartet, bis der Worker sie geprüft und Bilder aufbereitet hat. Ein Video umzuwandeln dauert
+ * Minuten, sein Eintrag kommt darum schon vorher zurück.
+ */
 export async function uploadMedia(file: File, options: UploadOptions): Promise<UploadedMedia> {
-  const { kind, purpose, signal } = options;
+  const { kind, purpose, conversationId, signal } = options;
   const upload = await api<{ media_id: string; upload_url: string; headers: Record<string, string> }>(
     'POST',
     '/media',
     {
       kind,
       purpose,
+      conversation_id: conversationId,
       file_name: file.name.slice(-200) || 'bild',
       mime_type: file.type || 'application/octet-stream',
       size_bytes: file.size,
-      duration_ms: kind === 'audio' ? await durationOf(file) : undefined,
+      duration_ms: kind === 'audio' || kind === 'video' ? await durationOf(file, kind) : undefined,
     },
   );
   signal?.throwIfAborted();
   await send(upload.upload_url, upload.headers, file, options);
 
   let media = await api<UploadedMedia>('POST', `/media/${upload.media_id}/complete`);
+  if (kind === 'video') return media;
   const deadline = Date.now() + (kind === 'image' ? 60_000 : 10 * 60_000);
   for (
     let pause = 300;

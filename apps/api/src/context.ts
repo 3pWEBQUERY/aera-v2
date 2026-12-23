@@ -40,5 +40,6 @@ export interface Context {
   processMedia(job: RowJob): Promise<unknown>;
   /** Audio und Dateien: prüfen und freigeben. */
   processFile(job: RowJob): Promise<unknown>;
+  processVideo(job: RowJob): Promise<unknown>;
   processEvent(job: RowJob): Promise<unknown>;
 }

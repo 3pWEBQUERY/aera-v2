@@ -6,20 +6,21 @@ import { Gate } from './gate';
 import { SignIn } from './sign-in';
 
 export async function SignInPage({
-  creator,
+  register,
   searchParams,
 }: {
-  creator?: boolean;
+  register?: boolean;
   searchParams: SearchParams;
 }) {
   const query = await searchParams;
-  const next = nextPath(query.weiter, creator ? '/start' : '/konto');
+  const mode = !register ? 'signIn' : query.als === 'mitglied' ? 'member' : 'creator';
+  const next = nextPath(query.weiter, mode === 'creator' ? '/start' : undefined);
   const [user, providers] = await Promise.all([getUser(), serverApi<Providers>('/auth/providers')]);
   if (user) redirect(user.mfa_required ? confirmPath(next) : next);
   return (
     <Gate>
       <SignIn
-        creator={creator}
+        mode={mode}
         providers={providers ?? { apple: false, google: false }}
         next={next}
         failure={typeof query.fehler === 'string' ? query.fehler : undefined}

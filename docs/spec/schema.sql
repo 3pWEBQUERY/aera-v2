@@ -589,13 +589,15 @@ create table reactions (
   comment_id uuid references comments on delete cascade,
   emoji text not null,
   created_at timestamptz not null default now(),
-  check (num_nonnulls(post_id, comment_id) = 1)
+  message_id uuid references messages on delete cascade,
+  check (num_nonnulls(post_id, comment_id, message_id) = 1)
 );
 create unique index reactions_post on reactions (user_id, post_id, emoji) where post_id is not null;
 create unique index reactions_comment on reactions (user_id, comment_id, emoji) where comment_id is not null;
+create unique index reactions_message on reactions (message_id, user_id) where message_id is not null;
 create index on reactions (post_id);
 create index on reactions (comment_id);
-comment on table reactions is 'Reaktionen auf Beiträge und Kommentare. [I-7]';
+comment on table reactions is 'Reaktionen auf Beiträge, Kommentare und Nachrichten. [I-7, D-1]';
 
 create table polls (
   post_id uuid primary key,

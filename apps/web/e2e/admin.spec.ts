@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { rename, writeFile } from 'node:fs/promises';
 import type { ServerReport } from '@aera/core/server-report';
 import type { Page } from '@playwright/test';
@@ -7,8 +8,10 @@ import { DATABASE_URL, REPORT_FILE } from '../playwright.config';
 import {
   addAuthenticator,
   chargeback,
+  clickUntil,
   expect,
   expectAccessible,
+  film,
   linkFor,
   newEmail,
   openArea,
@@ -32,7 +35,7 @@ const setRole = (role: string, email: string) =>
 async function openAdmin(page: Page) {
   const email = newEmail();
   await signIn(page, email);
-  await expect(page).toHaveURL('/konto');
+  await expect(page).toHaveURL('/uebersicht');
   expect((await page.goto('/admin'))!.status()).toBe(404);
   setRole('admin', email);
   await page.goto('/admin');
@@ -59,7 +62,7 @@ test('melden, sperren, aufheben und nachlesen', async ({ page, browser, baseURL 
   const visitor = await openVisitor(browser, baseURL);
   const address = `/c/${handle}/beitrag/hallo`;
   await visitor.goto(address);
-  await visitor.getByRole('link', { name: 'Melden' }).click();
+  await visitor.getByRole('link', { name: 'Melden', exact: true }).click();
   await expect(visitor.getByText('Beitrag «Hallo»')).toBeVisible();
   await visitor.getByLabel('Verletzt mein Urheberrecht').check();
   await expectAccessible(visitor);
@@ -303,7 +306,7 @@ const mediaApi = (page: Page) => async (path: string, data?: object) => {
 };
 
 test('Uploads ansehen, freigeben und sperren', async ({ page, browser, baseURL }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   await openArea(page);
   const name = `bild-${Date.now()}-${test.info().project.name}.png`;
   // Direkt über die API: Die Oberfläche zum Hochladen prüft area.spec.ts.
@@ -318,19 +321,53 @@ test('Uploads ansehen, freigeben und sperren', async ({ page, browser, baseURL }
   });
   await page.request.put(upload.upload_url, { headers: upload.headers, data: buffer });
   await send(`/${upload.media_id}/complete`);
+  const movie = readFileSync(film('film.mp4', 4));
+  const filmName = name.replace('bild', 'film').replace('png', 'mp4');
+  const video = await send('', {
+    kind: 'video',
+    purpose: 'content',
+    file_name: filmName,
+    mime_type: 'video/mp4',
+    size_bytes: movie.length,
+  });
+  await page.request.put(video.upload_url, { headers: video.headers, data: movie });
+  await send(`/${video.media_id}/complete`);
   const admin = await openVisitor(browser, baseURL);
   await openAdmin(admin);
   // Andere Tests laden zur selben Zeit hoch; gesucht wird darum über alle Seiten.
-  const card = admin.getByRole('listitem').filter({ hasText: name });
-  await expect(async () => {
-    await admin.goto('/admin/uploads');
-    while (!(await card.count()) && (await admin.getByRole('link', { name: 'Weitere' }).count())) {
-      const url = admin.url();
-      await admin.getByRole('link', { name: 'Weitere' }).click();
-      await expect(admin).not.toHaveURL(url);
-    }
-    await expect(card).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 30_000, intervals: [2000] });
+  const find = async (file: string) => {
+    const card = admin.getByRole('listitem').filter({ hasText: file });
+    await expect(async () => {
+      await admin.goto('/admin/uploads');
+      while (!(await card.count()) && (await admin.getByRole('link', { name: 'Weitere' }).count())) {
+        const url = admin.url();
+        await admin.getByRole('link', { name: 'Weitere' }).click();
+        await expect(admin).not.toHaveURL(url);
+      }
+      await expect(card).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 90_000, intervals: [2000] });
+    return card;
+  };
+  // Die erfundene IP-Adresse gilt nur der API. Beim Bucket löste sie eine Rückfrage des Browsers (CORS) aus.
+  await admin.route('**/videos/**', (route) => {
+    const { 'x-forwarded-for': _, ...headers } = route.request().headers();
+    return route.continue({ headers });
+  });
+  const movieCard = await find(filmName);
+  const play = movieCard.getByRole('button', { name: /^Abspielen/ });
+  await clickUntil(play, () =>
+    expect
+      .poll(() => movieCard.locator('video').evaluate((v: HTMLVideoElement) => v.currentTime), {
+        timeout: 3000,
+      })
+      .toBeGreaterThan(0.5),
+  );
+  await expect(movieCard.getByRole('button', { name: 'Vollbild' })).toBeInViewport({ ratio: 1 });
+  await shot(admin, 'admin-uploads-video');
+  await movieCard.getByRole('button', { name: /^In Ordnung/ }).click();
+  await expect(movieCard).toHaveCount(0);
+
+  const card = await find(name);
   await card.scrollIntoViewIfNeeded();
   await expect(card.getByRole('img')).toHaveJSProperty('complete', true);
   await expect(card.getByText('Kein Virus')).toBeVisible();

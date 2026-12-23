@@ -132,6 +132,12 @@ const icons = {
       <circle cx="12" cy="12" r="3" />
     </>
   ),
+  discover: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m15.500 8.500-2 5-5 2 2-5z" />
+    </>
+  ),
   home: (
     <>
       <rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.5" />
@@ -157,6 +163,14 @@ const icons = {
   library: <path d="M5 4v16M10 4v16M14.5 5l4.5 15" />,
   collections: <path d="M4 8.500h16V20H4zM6.500 5.500h11M9 2.500h6" />,
   pause: <path d="M8.500 5v14M15.500 5v14" strokeWidth="3.4" />,
+  film: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2.5" />
+      <path d="M10.200 9v6l5-3z" />
+    </>
+  ),
+  expand: <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />,
+  shrink: <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />,
   rewind: <path d="M5 4v4.500h4.500M5.200 8.300a8.500 8.500 0 1 1-1.600 5.700" strokeWidth="1.5" />,
   forward: <path d="M19 4v4.500h-4.500M18.800 8.300a8.500 8.500 0 1 0 1.600 5.700" strokeWidth="1.5" />,
   volume: (
@@ -235,6 +249,20 @@ const icons = {
     <>
       <rect x="3" y="5" width="18" height="16" rx="2.5" />
       <path d="M3 10h18M8 2.500V7m8-4.500V7" />
+    </>
+  ),
+  smile: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M8 14.500c1 1.500 2.400 2.200 4 2.200s3-.7 4-2.200" />
+      <path d="M9 9.500h.1M15 9.500h.1" strokeWidth="2.8" />
+    </>
+  ),
+  info: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5.500" />
+      <path d="M12 7.800h.1" strokeWidth="2.8" />
     </>
   ),
   person: (

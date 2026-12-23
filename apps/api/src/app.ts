@@ -29,6 +29,7 @@ import { healthRoutes } from './routes/health';
 import { alertRoutes } from './routes/alerts';
 import { inboxRoutes } from './routes/inbox';
 import { meRoutes } from './routes/me';
+import { discoverRoutes } from './routes/discover';
 import { libraryRoutes } from './routes/library';
 import { notificationRoutes } from './routes/notifications';
 import { mediaRoutes } from './routes/media';
@@ -47,6 +48,7 @@ import { pricingTemplateRoutes } from './routes/pricing-templates';
 import { privacyRoutes } from './routes/privacy';
 import { productRoutes } from './routes/products';
 import { publicPageRoutes } from './routes/public-page';
+import { referralRoutes } from './routes/referrals';
 import { reportRoutes } from './routes/reports';
 import { stripeWebhook } from './routes/stripe-webhook';
 import { studioRoutes } from './routes/studio';
@@ -110,6 +112,7 @@ export async function buildApp(ctx: Context) {
       priceSuggestionRoutes,
       postRoutes,
       commentRoutes,
+      discoverRoutes,
       libraryRoutes,
       notificationRoutes,
       personalDataRoutes,
@@ -126,6 +129,7 @@ export async function buildApp(ctx: Context) {
       studioRoutes,
       growthRoutes,
       domainRoutes,
+      referralRoutes,
       publicPageRoutes,
       conversationRoutes,
       inboxRoutes,

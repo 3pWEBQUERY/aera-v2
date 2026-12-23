@@ -177,6 +177,7 @@ export async function createHarness(
     sendGuardianPayoutEmail: collect('guardian_payout'),
     processMedia: collect('media'),
     processFile: collect('file'),
+    processVideo: collect('video'),
     sendMessageEmail: collect('message'),
     sendReplyEmail: async (job) => {
       replies.push(job);
@@ -225,7 +226,13 @@ export async function createHarness(
 
   async function createLink(
     email: string,
-    data: { purpose?: string; expires_at?: Date; guardian_consent_id?: string } = {},
+    data: {
+      purpose?: string;
+      expires_at?: Date;
+      guardian_consent_id?: string;
+      follow_creator_id?: string;
+      follow_email_opt_in?: boolean;
+    } = {},
   ) {
     const token = createToken();
     await db.login_tokens.create({

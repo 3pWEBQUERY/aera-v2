@@ -2,6 +2,7 @@ import { splitPayment } from '@aera/core/fees';
 import type { Vat } from '@aera/core/vat';
 import { deliverPaidMessage, draftPaidMessage } from './inbox';
 import type { DbLike, orders, payments, prices, Prisma, subscriptions } from './index';
+import { bookReferralShare } from './referrals';
 import { assignLicenseKey } from './license-keys';
 
 /*
@@ -414,6 +415,11 @@ export async function bookPayment(
           .map(([account, amount_minor]) => ({ creator_id, account, currency, amount_minor })),
       },
     },
+  });
+  await bookReferralShare(tx, {
+    paymentId,
+    platformFee,
+    sourceKey: `payment/${payment.stripe_charge_id}`,
   });
   if (creatorNet > 0) {
     const first = await tx.payments.aggregate({

@@ -8,6 +8,7 @@ import { Brand } from '../brand';
 import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
 import { Icon, type IconName } from '../icons';
+import { MEMBER_HOME } from '@/lib/paths';
 import { useUnread } from '../inbox/use-unread';
 
 export type StudioView =
@@ -26,6 +27,7 @@ export type StudioView =
   | 'seo'
   | 'tracking'
   | 'domain'
+  | 'referral'
   | 'settings';
 interface Item {
   key: StudioView;
@@ -48,6 +50,7 @@ const ITEMS: Record<StudioView, Item> = {
   seo: { key: 'seo', href: '/studio/suche', icon: 'search' },
   tracking: { key: 'tracking', href: '/studio/kurzlinks', icon: 'external' },
   domain: { key: 'domain', href: '/studio/domain', icon: 'page' },
+  referral: { key: 'referral', href: '/studio/werben', icon: 'community' },
   settings: { key: 'settings', href: '/studio/einstellungen', icon: 'settings' },
 };
 
@@ -64,7 +67,7 @@ function menu({ features }: AreaData): { group?: 'contents' | 'siteGroup'; items
     { items: [ITEMS.people, ITEMS.income, ITEMS.stats] },
     ...(on('stream_tools') ? [{ items: [ITEMS.alerts] }] : []),
     { group: 'siteGroup', items: [ITEMS.design, ITEMS.links, ITEMS.tracking, ITEMS.seo, ITEMS.domain] },
-    { items: [ITEMS.settings] },
+    { items: [ITEMS.referral, ITEMS.settings] },
   ];
 }
 const GROUP_ICONS = { contents: 'writing', siteGroup: 'page' } as const;
@@ -87,7 +90,10 @@ export function Shell({
   actions?: React.ReactNode;
   children: React.ReactNode;
 }) {
-  const t = useMessages().studio;
+  const {
+    studio: t,
+    library: { memberArea },
+  } = useMessages();
   const { data } = useArea();
   const { creator } = data;
   const [more, setMore] = useState(false);
@@ -109,6 +115,7 @@ export function Shell({
       'seo',
       'tracking',
       'domain',
+      'referral',
       'settings',
     ].includes(item.key),
   );
@@ -191,6 +198,10 @@ export function Shell({
         <Dialog title={t.more} onClose={() => setMore(false)}>
           <nav className="more-list" aria-label={t.more} onClick={() => setMore(false)}>
             {rest.map((item) => link(item))}
+            <Link href={MEMBER_HOME} className="nav-item">
+              <Icon name="memberships" />
+              {memberArea}
+            </Link>
             <Link href="/konto" className="nav-item">
               <Icon name="person" />
               {t.account}

@@ -7,7 +7,7 @@ import type { SiteLinks } from '@/components/site';
 import { headers } from 'next/headers';
 import { OWN_DOMAIN_HEADER, webOrigin } from './config';
 import { serverApi } from './server';
-import type { SearchParams } from './paths';
+import { MEMBER_HOME, type SearchParams } from './paths';
 import type { Collection, CommentPage, LinkPage, Page, PostView, ProductView, PublicPage } from './types';
 
 const load = async <T>(path: string) => (await serverApi<T>(path)) ?? notFound();
@@ -86,6 +86,8 @@ export async function siteLinks(
     list: (chosen) => `${home}?${new URLSearchParams(chosen)}`,
     follow: `${webOrigin()}/folgen/${handle}`,
     message: `${webOrigin()}/nachricht/${handle}`,
+    members: webOrigin() + MEMBER_HOME,
+    enter: (path = '') => `${webOrigin()}/anmelden?weiter=${encodeURIComponent(`/c/${handle}${path}`)}`,
     report: (path = '') => reportUrl(home + path),
     signIn: (slug) => `${webOrigin()}/anmelden?weiter=${encodeURIComponent(`/c/${handle}/beitrag/${slug}`)}`,
     platform: webOrigin(),

@@ -74,7 +74,7 @@ test('meldet mit einem Passkey an und entfernt ihn wieder', async ({ page }) => 
   await addAuthenticator(page);
   const email = newEmail();
   await signIn(page, email);
-  await expect(page).toHaveURL('/konto');
+  await expect(page).toHaveURL('/uebersicht');
   await openSection(page, 'Zweiter Faktor');
   await page.getByRole('button', { name: 'Passkey hinzufügen' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Passkey hinzugefügt' })).toBeVisible();
@@ -83,7 +83,7 @@ test('meldet mit einem Passkey an und entfernt ihn wieder', async ({ page }) => 
   await page.getByRole('button', { name: 'Abmelden', exact: true }).first().click();
   await expect(page).toHaveURL('/anmelden');
   await clickUntil(page.getByRole('button', { name: 'Mit Passkey anmelden' }), () =>
-    expect(page).toHaveURL('/konto', { timeout: 2000 }),
+    expect(page).toHaveURL('/uebersicht', { timeout: 2000 }),
   );
   await openSection(page, 'Profil');
   await expect(page.getByText(email)).toBeVisible();
@@ -139,7 +139,7 @@ test('richtet die Authenticator-App ein und fragt danach bei jeder Anmeldung', a
   );
   await field.fill(recovery[0]!);
   await page.getByRole('button', { name: 'Bestätigen', exact: true }).click();
-  await expect(page).toHaveURL('/konto');
+  await expect(page).toHaveURL('/uebersicht');
 });
 
 test('speichert das Profil und wechselt die Sprache', async ({ page }) => {
@@ -158,7 +158,8 @@ test('zeigt im Konto immer nur den gewählten Bereich', async ({ page, isMobile 
   await page.goto('/konto/geraete');
   await expect(page).toHaveURL('/anmelden?weiter=%2Fkonto%2Fgeraete');
   await signIn(page, newEmail());
-  await expect(page).toHaveURL('/konto');
+  await expect(page).toHaveURL('/uebersicht');
+  await page.goto('/konto');
   const heading = (name: string) => page.getByRole('heading', { level: 2, name });
   const list = page.getByRole('navigation', { name: 'Dein Konto' });
   await expect(heading('Profil')).toBeVisible({ visible: !isMobile });
@@ -203,10 +204,10 @@ test('zeigt im Konto immer nur den gewählten Bereich', async ({ page, isMobile 
 test('meldet ein anderes Gerät ab', async ({ page, browser }) => {
   const email = newEmail();
   await signIn(page, email);
-  await expect(page).toHaveURL('/konto');
+  await expect(page).toHaveURL('/uebersicht');
   const other = await (await browser.newContext({ locale: 'de-CH' })).newPage();
   await signIn(other, email, 2);
-  await expect(other).toHaveURL('/konto');
+  await expect(other).toHaveURL('/uebersicht');
   await openSection(other, 'Angemeldete Geräte');
   await other.getByRole('button', { name: /^Chrome.* abmelden$/ }).click();
   await expect(other.getByRole('status').filter({ hasText: 'Gerät abgemeldet' })).toBeVisible();
@@ -232,7 +233,7 @@ test.describe('im dunklen Modus', () => {
     await page.goto('/anmelden?fehler=anbieter');
     await expectAccessible(page);
     await signIn(page, newEmail());
-    await expect(page).toHaveURL('/konto');
+    await expect(page).toHaveURL('/uebersicht');
     await expectAccessible(page);
   });
 });

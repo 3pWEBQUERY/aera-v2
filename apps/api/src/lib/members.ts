@@ -66,8 +66,42 @@ export async function findMember(db: DbLike, creatorId: string, userId: string) 
   return (await withTotals(db, creatorId, rows))[0] ?? null;
 }
 
+/** Was der Creator neben einem Gespräch über den Fan sieht. Auch für Fans, die weder folgen noch Mitglied sind. */
+export async function fanDetail(
+  db: DbLike,
+  { creator_id, user_id }: { creator_id: string; user_id: string },
+  { withEmail }: { withEmail: boolean },
+) {
+  const [member, person, purchases] = await Promise.all([
+    findMember(db, creator_id, user_id),
+    db.users.findUniqueOrThrow({ where: { id: user_id }, select: { display_name: true } }),
+    db.orders.count({ where: { creator_id, user_id, status: { in: ['paid', 'partially_refunded'] } } }),
+  ]);
+  const [totals] = member ? [member] : await withTotals(db, creator_id, [{ user_id, since: '' }]);
+  const tier = member?.tier_id
+    ? await db.tiers.findUnique({ where: { id: member.tier_id }, select: { name: true } })
+    : null;
+  return {
+    user_id,
+    name: person.display_name,
+    // Adressen zeigt das Studio nur nach dem zweiten Faktor, wie bei den Mitgliedern.
+    email: withEmail ? (member?.email ?? null) : null,
+    status: member?.status ?? null,
+    tier_name: tier?.name ?? null,
+    member_since: member?.member_since ?? null,
+    months: member?.months ?? 0,
+    total_spent: totals!.total_spent,
+    purchases,
+    note_count: totals!.note_count,
+  };
+}
+
 /** Ergänzt, was jemand insgesamt bezahlt hat (nach Rückerstattungen, vor Gebühren), und die Zahl der Notizen. */
-async function withTotals(db: DbLike, creator_id: string, rows: MemberRow[]) {
+async function withTotals<T extends Pick<MemberRow, 'user_id' | 'since'>>(
+  db: DbLike,
+  creator_id: string,
+  rows: T[],
+) {
   const ids = rows.map((row) => row.user_id);
   const [spent, notes] = ids.length
     ? await Promise.all([
