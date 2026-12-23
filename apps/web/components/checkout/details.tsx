@@ -3,6 +3,7 @@ import { useEffect, useId, useState } from 'react';
 import { includedVat, vatPercent } from '@aera/core/vat';
 import { api, ApiError } from '@/lib/api';
 import { formatPrice, parsePrice, priceText } from '@/lib/money';
+import { pagePath } from '@/lib/paths';
 import type { Checkout, CheckoutQuote } from '@/lib/types';
 import { purchaseSource } from '@/lib/visit';
 import { errorText } from '@/messages';
@@ -331,7 +332,7 @@ export function Details({
           <a
             className="btn"
             href={`${shop.origin}/anmelden?weiter=${encodeURIComponent(
-              `/c/${shop.creator.handle}${location.pathname.replace(`/c/${shop.creator.handle}`, '').replace(/^\/$/, '')}`,
+              pagePath(shop.creator.handle, location.pathname),
             )}`}
           >
             {t.signIn}

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { unreadPath } from '@/lib/inbox';
+import { MEMBER_HOME } from '@/lib/paths';
 import { getMessages, serverApi } from '@/lib/server';
 import type { Conversation, Page, User } from '@/lib/types';
 import { Brand } from './brand';
@@ -8,15 +9,20 @@ import { initials } from './creator-page';
 import { Icon, type IconName } from './icons';
 import { FanUnread } from './inbox/fan-unread';
 
-export type FanView = 'library' | 'inbox' | 'memberships' | 'purchases' | 'account';
+export type FanView = 'home' | 'discover' | 'library' | 'inbox' | 'memberships' | 'purchases' | 'account';
 /** Bereiche der Fans. Einer kommt erst dazu, wenn es ihn gibt. */
 const ITEMS: { key: FanView; href: string; icon: IconName }[] = [
+  { key: 'home', href: MEMBER_HOME, icon: 'home' },
+  { key: 'discover', href: '/entdecken', icon: 'discover' },
   { key: 'library', href: '/bibliothek', icon: 'library' },
   { key: 'inbox', href: '/postfach', icon: 'inbox' },
   { key: 'memberships', href: '/mitgliedschaften', icon: 'card' },
   { key: 'purchases', href: '/kaeufe', icon: 'receipt' },
   { key: 'account', href: '/konto', icon: 'person' },
 ];
+
+/** Auf dem Handy teilen sich diese drei einen Platz in der unteren Leiste und haben oben eine Auswahl. */
+const OWNED: FanView[] = ['library', 'memberships', 'purchases'];
 
 /** Rahmen des Fan-Bereichs: Seitenleiste wie im Studio, auf dem Handy eine untere Leiste. */
 export async function FanShell({
@@ -38,32 +44,25 @@ export async function FanShell({
     serverApi<Page<Conversation>>(unreadPath('fan')),
   ]);
   const t = messages.library;
-  const links = ITEMS.map((item) => (
-    <Link
-      key={item.key}
-      href={item.href}
-      className="nav-item"
-      aria-current={item.key === view ? 'page' : undefined}
-    >
+  const link = (item: (typeof ITEMS)[number], here = item.key === view) => (
+    <Link key={item.key} href={item.href} className="nav-item" aria-current={here ? 'page' : undefined}>
       <Icon name={item.icon} />
       {t[item.key]}
       {item.key === 'inbox' && <FanUnread initial={Boolean(unread?.items.length)} />}
     </Link>
-  ));
+  );
   const name = user.display_name ?? user.email;
   return (
     <div className="studio fan">
       <header className="side">
         <Brand />
         <nav className="side-nav" aria-label={t.nav}>
-          {links}
+          {ITEMS.map((item) => link(item))}
         </nav>
-        {user.creator_id && (
-          <Link className="btn small fan-page" href="/seite">
-            <Icon name="page" size={18} />
-            {t.page}
-          </Link>
-        )}
+        <Link className="btn small fan-page" href={user.creator_id ? '/seite' : '/start'}>
+          <Icon name="page" size={18} />
+          {user.creator_id ? t.page : t.createPage}
+        </Link>
         <div className="side-foot">
           <span className="face" aria-hidden="true">
             {initials(name)}
@@ -75,6 +74,15 @@ export async function FanShell({
         </div>
       </header>
       <main id="inhalt">
+        {OWNED.includes(view) && (
+          <nav className="segments owned" aria-label={t.owned}>
+            {ITEMS.filter((item) => OWNED.includes(item.key)).map((item) => (
+              <Link key={item.key} href={item.href} aria-current={item.key === view ? 'page' : undefined}>
+                {t[item.key]}
+              </Link>
+            ))}
+          </nav>
+        )}
         <div className="heading">
           <h1>{title ?? t[view]}</h1>
           {actions && <div className="heading-actions">{actions}</div>}
@@ -82,7 +90,9 @@ export async function FanShell({
         {children}
       </main>
       <nav className="dock" aria-label={t.nav}>
-        {links}
+        {ITEMS.filter((item) => item.key === 'library' || !OWNED.includes(item.key)).map((item) =>
+          link(item, item.key === view || (item.key === 'library' && OWNED.includes(view))),
+        )}
       </nav>
     </div>
   );

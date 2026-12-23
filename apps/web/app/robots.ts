@@ -13,6 +13,7 @@ export default function robots(): MetadataRoute.Robots {
         '/admin',
         '/melden',
         '/konto',
+        '/uebersicht',
         '/bibliothek',
         '/postfach',
         '/nachricht/',

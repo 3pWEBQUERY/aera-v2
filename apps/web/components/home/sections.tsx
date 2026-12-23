@@ -2,6 +2,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { Fragment, useRef, type CSSProperties } from 'react';
+import { JOIN_PATH, MEMBER_HOME } from '@/lib/paths';
 import { useLocale, useMessages } from '../i18n';
 import { ExampleMark } from './dialogs';
 import { examples, WAY_IDS } from './examples';
@@ -98,9 +99,14 @@ export function Fans() {
         <div className={styles.fansCopy}>
           <Title id="fans-title" first={t.title} second={t.titleSecond} />
           <p className={base.lede}>{t.lede}</p>
-          <Link className={cx(base.pill, base.black)} href={guest ? '/anmelden' : '/konto'}>
-            {guest ? t.create : t.account}
-          </Link>
+          <div className={styles.fansActions}>
+            <Link className={cx(base.pill, base.black)} href={guest ? JOIN_PATH : MEMBER_HOME}>
+              {guest ? t.create : t.account}
+            </Link>
+            <Link className={styles.textLink} href="/entdecken">
+              {t.discover}
+            </Link>
+          </div>
         </div>
         <div className={styles.fansImage}>
           <Image src={fan.image} alt={fan.alt} fill sizes="(max-width: 900px) 92vw, 52vw" />

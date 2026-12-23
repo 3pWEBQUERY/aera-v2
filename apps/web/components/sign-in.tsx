@@ -1,9 +1,10 @@
 'use client';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { signInWithPasskey } from '@/lib/passkeys';
-import { REQUESTED_KEY } from '@/lib/paths';
+import { JOIN_PATH, REQUESTED_KEY } from '@/lib/paths';
 import type { Providers } from '@/lib/types';
 import { errorText } from '@/messages';
 import { useMessages } from './i18n';
@@ -12,14 +13,15 @@ import { MeasureConsent } from './measure-consent';
 import { useAction } from './use-action';
 
 interface Props {
-  creator?: boolean;
+  /** Anmelden, als Mitglied registrieren oder eine eigene Seite beginnen. */
+  mode: 'signIn' | 'member' | 'creator';
   providers: Providers;
   next: string;
   failure?: string;
   sentByProvider: boolean;
 }
 
-export function SignIn({ creator = false, providers, next, failure, sentByProvider }: Props) {
+export function SignIn({ mode, providers, next, failure, sentByProvider }: Props) {
   const t = useMessages();
   const router = useRouter();
   const [email, setEmail] = useState('');
@@ -66,10 +68,9 @@ export function SignIn({ creator = false, providers, next, failure, sentByProvid
               setSent(false);
               setResent(false);
               setError('');
-              router.replace(
-                location.pathname +
-                  (next === (creator ? '/start' : '/konto') ? '' : `?weiter=${encodeURIComponent(next)}`),
-              );
+              const url = new URL(location.href);
+              for (const key of ['gesendet', 'fehler']) url.searchParams.delete(key);
+              router.replace(url.pathname + url.search);
             }}
           >
             {t.sent.other}
@@ -83,12 +84,27 @@ export function SignIn({ creator = false, providers, next, failure, sentByProvid
     );
   }
 
+  const [title, lead] = {
+    signIn: [t.signIn.title, t.signIn.lead],
+    member: [t.signIn.memberTitle, t.signIn.memberLead],
+    creator: [t.signIn.creatorTitle, t.signIn.creatorLead],
+  }[mode];
   const start = (provider: string) =>
     `/v1/auth/oauth/${provider}/start?redirect_path=${encodeURIComponent(next)}`;
   return (
     <>
-      <h1>{creator ? t.signIn.creatorTitle : t.signIn.title}</h1>
-      <p className="lead">{creator ? t.signIn.creatorLead : t.signIn.lead}</p>
+      {mode !== 'signIn' && (
+        <nav className="segments join-as" aria-label={t.signIn.joinAs}>
+          <Link href={JOIN_PATH} replace aria-current={mode === 'member' ? 'page' : undefined}>
+            {t.signIn.asMember}
+          </Link>
+          <Link href="/registrieren" replace aria-current={mode === 'creator' ? 'page' : undefined}>
+            {t.signIn.asCreator}
+          </Link>
+        </nav>
+      )}
+      <h1>{title}</h1>
+      <p className="lead">{lead}</p>
       {failure && (
         <p className="notice" role="alert">
           {errorText(t, failure)}
@@ -164,7 +180,7 @@ export function SignIn({ creator = false, providers, next, failure, sentByProvid
           {t.signIn.send}
         </button>
       </form>
-      {creator && <MeasureConsent initial={false} />}
+      {mode === 'creator' && <MeasureConsent initial={false} />}
       <small>{t.signIn.age}</small>
     </>
   );

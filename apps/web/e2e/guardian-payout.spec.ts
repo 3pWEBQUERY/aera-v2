@@ -15,7 +15,7 @@ import {
 test('zahlt unter 18 an die gesetzliche Vertretung aus', async ({ page, browser }) => {
   const guardian = newEmail();
   await signIn(page, newEmail());
-  await expect(page).toHaveURL('/konto');
+  await expect(page).toHaveURL('/uebersicht');
   await page.goto('/start');
   await fillAddress(page, newHandle(), ['01', '01', String(new Date().getFullYear() - 17)]);
   await page.getByRole('button', { name: 'Weiter', exact: true }).click();

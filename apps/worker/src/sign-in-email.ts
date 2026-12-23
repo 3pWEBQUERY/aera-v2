@@ -33,6 +33,8 @@ export async function sendSignInEmail(deps: EmailDeps, data: unknown) {
       token_hash: hashToken(token),
       purpose: 'sign_in',
       redirect_path: job.redirect_path,
+      follow_creator_id: job.follow?.creator_id,
+      follow_email_opt_in: job.follow?.email_opt_in,
       expires_at: new Date(Date.now() + VALID_MINUTES * 60_000),
     },
   });
