@@ -6,6 +6,7 @@ import { errorHandling } from './plugins/errors';
 import { protection } from './plugins/protection';
 import { sessions } from './plugins/sessions';
 import { zodValidation } from './plugins/validation';
+import { analyticsRoutes } from './routes/analytics';
 import { collectionRoutes } from './routes/collections';
 import { creatorRoutes } from './routes/creator';
 import { emailLinkRoutes } from './routes/email-link';
@@ -85,6 +86,7 @@ export async function buildApp(ctx: Context) {
       payoutRoutes,
       memberRoutes,
       paymentRoutes,
+      analyticsRoutes,
       studioRoutes,
       publicPageRoutes,
     ]) {

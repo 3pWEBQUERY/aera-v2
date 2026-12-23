@@ -3452,6 +3452,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/posts/{postId}/vote:
@@ -6851,6 +6853,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -6922,6 +6926,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/members:
@@ -11633,7 +11639,10 @@ components:
         purchases:
           type: integer
         conversion_bps:
-          type: integer
+          description: Käufe je Aufruf, der nur die Vorschau zeigte
+          type:
+          - integer
+          - 'null'
         revenue:
           type: array
           items:
@@ -13466,7 +13475,10 @@ components:
           items:
             $ref: '#/components/schemas/Money'
         churn_bps:
-          type: integer
+          description: Null, wenn es im Zeitraum niemanden gab, auf den sich der Anteil bezieht
+          type:
+          - integer
+          - 'null'
         new_members:
           type: integer
         canceled_members:
@@ -13478,7 +13490,10 @@ components:
           items:
             $ref: '#/components/schemas/Money'
         recovery_rate_bps:
-          type: integer
+          description: Null, wenn es im Zeitraum niemanden gab, auf den sich der Anteil bezieht
+          type:
+          - integer
+          - 'null'
         revenue_by_kind:
           type: array
           items:
@@ -13487,6 +13502,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/NamedMoney'
+        visits_by_source:
+          type: array
+          items:
+            $ref: '#/components/schemas/NamedCount'
         top_posts:
           type: array
           items:
@@ -13512,6 +13531,7 @@ components:
       - recovery_rate_bps
       - revenue_by_kind
       - revenue_by_source
+      - visits_by_source
       - top_posts
       - cancellation_reasons
       - series
