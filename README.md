@@ -87,6 +87,10 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - Kennzahlen kommen aus der Datenbank. Bis Zahlungen möglich sind, stehen sie auf null.
 - Die API zählt je IP und Minute 1200 lesende und 300 ändernde Anfragen, weil eine Ansicht über zehn Adressen liest.
 
+## Fans
+
+- Kommentare und Reaktionen (I-7) sieht und schreibt nur, wer Zugang zum Beitrag hat. Es gibt eine Ebene Antworten. Der Creator pinnt höchstens einen Kommentar an und verbirgt andere; Verborgenes sehen nur noch er und wer es geschrieben hat. `blocked` setzt allein die Plattform, dann ist der Kommentar für alle weg. Die Reaktionen zur Auswahl stehen in `packages/core/src/page.ts`.
+
 ## Käufe
 
 - Bestellung, Freischaltung und Buchung stehen in `packages/db/src/purchases.ts`; API und Worker benutzen nur diese Funktionen. `createOrder` legt eine Bestellung an, `completeOrder` schliesst sie nach der Zahlung ab und schaltet frei, `syncSubscription` übernimmt den Stand einer Mitgliedschaft, `recordPayment` und `bookPayment` halten die Zahlung und ihre Verteilung fest. Alle dürfen mehrmals laufen, ohne doppelt zu wirken.
