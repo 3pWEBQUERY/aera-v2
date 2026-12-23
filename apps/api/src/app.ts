@@ -13,8 +13,6 @@ import { adminPaymentRoutes } from './routes/admin-payments';
 import { adminPlatformRoutes } from './routes/admin-platform';
 import { adminScanRoutes } from './routes/admin-scans';
 import { analyticsRoutes } from './routes/analytics';
-import { adminRoutes } from './routes/admin';
-import { adminCreatorRoutes } from './routes/admin-creators';
 import { checkoutRoutes } from './routes/checkout';
 import { collectionRoutes } from './routes/collections';
 import { conversationRoutes } from './routes/conversations';

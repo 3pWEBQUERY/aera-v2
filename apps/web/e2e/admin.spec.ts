@@ -10,6 +10,7 @@ import {
   newEmail,
   openArea,
   payingFan,
+  openVisitor,
   portrait,
   publishPage,
   shot,
@@ -52,7 +53,7 @@ test('melden, sperren, aufheben und nachlesen', async ({ page, browser, baseURL 
   const owner = await (await page.request.get('/v1/me')).json();
 
   // Ohne Konto, von der öffentlichen Seite aus.
-  const visitor = await (await browser.newContext({ baseURL })).newPage();
+  const visitor = await openVisitor(browser, baseURL);
   const address = `/c/${handle}/beitrag/hallo`;
   await visitor.goto(address);
   await visitor.getByRole('link', { name: 'Melden' }).click();
@@ -68,7 +69,7 @@ test('melden, sperren, aufheben und nachlesen', async ({ page, browser, baseURL 
   await visitor.getByRole('button', { name: 'Meldung senden' }).click();
   await expect(visitor.getByRole('heading', { name: 'Danke für deine Meldung' })).toBeFocused();
 
-  const staff = await (await browser.newContext({ baseURL })).newPage();
+  const staff = await openVisitor(browser, baseURL);
   await openAdmin(staff);
   // Andere Tests melden auch; diese Meldung findet sich über den Namen der Seite nicht eindeutig.
   const { items } = await (await staff.request.get('/v1/admin/reports?limit=100&category=copyright')).json();
@@ -134,7 +135,7 @@ test('Seite ablehnen, nochmals prüfen, freigeben und das Konto ansehen', async 
   await publishPage(page);
   const owner = await (await page.request.get('/v1/me')).json();
 
-  const staff = await (await browser.newContext({ baseURL })).newPage();
+  const staff = await openVisitor(browser, baseURL);
   await openAdmin(staff);
   await staff.goto('/admin/creator');
   await expectAccessible(staff);
@@ -201,8 +202,8 @@ test('Kennzahlen, Schalter, Gebühren und Hinweise', async ({ page, browser, bas
   test.setTimeout(150_000);
   const handle = await openArea(page);
   await publishPage(page);
-  const visitor = await (await browser.newContext({ baseURL })).newPage();
-  const admin = await (await browser.newContext({ baseURL })).newPage();
+  const visitor = await openVisitor(browser, baseURL);
+  const admin = await openVisitor(browser, baseURL);
   await openAdmin(admin);
 
   await admin.goto('/admin/kennzahlen');
@@ -314,7 +315,7 @@ test('Uploads ansehen, freigeben und sperren', async ({ page, browser, baseURL }
   });
   await page.request.put(upload.upload_url, { headers: upload.headers, data: buffer });
   await send(`/${upload.media_id}/complete`);
-  const admin = await (await browser.newContext({ baseURL })).newPage();
+  const admin = await openVisitor(browser, baseURL);
   await openAdmin(admin);
   // Andere Tests laden zur selben Zeit hoch; gesucht wird darum über alle Seiten.
   const card = admin.getByRole('listitem').filter({ hasText: name });
@@ -352,7 +353,7 @@ test('Rückbuchung sehen und eine Zahlung erstatten', async ({ page, browser, ba
   await publishPage(page);
   const fan = `Lea ${handle}`;
   await chargeback(await payingFan(handle, fan, { months: 1 }));
-  const admin = await (await browser.newContext({ baseURL })).newPage();
+  const admin = await openVisitor(browser, baseURL);
   await openAdmin(admin);
   await admin.goto('/admin/zahlungen');
   const row = admin.getByRole('listitem').filter({ hasText: fan });
@@ -408,7 +409,7 @@ test('Automatische Prüfung sperrt Viren und verbotene Bilder', async ({ page, b
       .poll(async () => (await (await page.request.get(`/v1/media/${upload.media_id}`)).json()).status)
       .toBe('blocked');
   }
-  const admin = await (await browser.newContext({ baseURL })).newPage();
+  const admin = await openVisitor(browser, baseURL);
   await openAdmin(admin);
   await admin.goto('/admin/uploads?stand=gesperrt');
   const card = (item: (typeof cases)[number]) => admin.getByRole('listitem').filter({ hasText: item.name });

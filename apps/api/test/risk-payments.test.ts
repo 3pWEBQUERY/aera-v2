@@ -64,6 +64,7 @@ it('trennt Rückbuchungen, Erstattungen und Verdacht vom Rest', async () => {
     reason: 'fraudulent',
     status: 'needs_response',
     withdrawn: true,
+    fee: 0,
     evidenceDueAt: due,
   });
   expect(await ids('')).toEqual([disputed, risky, normal]);
