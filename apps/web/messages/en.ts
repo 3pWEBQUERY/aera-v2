@@ -153,6 +153,7 @@ export const en: Messages = {
     not_for_sale: 'This isn’t for sale right now. Reload the page.',
     payments_unavailable: 'Payments aren’t available yet. Try again later.',
     checkout_in_progress: 'A payment for this is already in progress. Wait a moment, then reload the page.',
+    product_sold_out: 'This has just sold out. You haven’t been charged.',
     already_owned: 'You’ve already unlocked this. Reload the page.',
     already_member: 'You’re already a member here.',
     sold_out: 'All spots are taken.',

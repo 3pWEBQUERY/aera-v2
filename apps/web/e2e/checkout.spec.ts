@@ -218,6 +218,44 @@ test('verkauft ein Produkt an einen Gast und gibt ihm gleich die Datei', async (
   await expect(other.page.getByRole('link', { name: 'Zu deinem Kauf' })).toBeVisible();
 });
 
+test('verkauft Lizenzschlüssel, bis keiner mehr da ist', async ({ page }) => {
+  const shop = await openShop(page);
+  await send(page, 'PATCH', '/creators/me/features/shop', { enabled: true });
+  const product = await send(page, 'POST', '/products', {
+    kind: 'license_key',
+    name: 'Plugin',
+    prices: [{ currency: 'CHF', model: 'fixed', amount_minor: 2900, billing_interval: 'once' }],
+  });
+  await send(page, 'POST', `/products/${product.id}/license-keys`, { keys: ['AAA-111'] });
+  await send(page, 'PATCH', `/products/${product.id}`, { status: 'published' });
+
+  const [fan, late] = [await visitor(page), await visitor(page)];
+  const address = `/c/${shop.handle}/produkt/plugin`;
+  await late.page.goto(address);
+  await fan.page.goto(address);
+  const dialog = await openCheckout(fan.page, 'Kaufen');
+  await dialog.getByLabel('E-Mail').fill(newEmail());
+  await dialog.getByLabel('Ich bin mindestens 16 Jahre alt.').check();
+  await dialog.getByLabel(/Ich möchte sofort Zugang/).check();
+  await dialog.getByRole('button', { name: 'Weiter zur Zahlung' }).click();
+  await dialog.getByRole('button', { name: 'CHF 29 bezahlen' }).click();
+  await expect(dialog.getByRole('heading', { name: 'Gekauft' })).toBeVisible({ timeout: 5000 });
+  await dialog.getByRole('button', { name: 'Schliessen' }).click();
+  await fan.page.getByRole('link', { name: 'Zu deinem Kauf' }).click();
+  await expect(fan.page.getByRole('code')).toHaveText('AAA-111');
+  await expectAccessible(fan.page);
+  await shot(fan.page, '66-lizenzschluessel');
+
+  // Wer die Seite noch von vorher offen hat, erfährt es vor der Zahlung.
+  await openCheckout(late.page, 'Kaufen');
+  await expect(
+    late.page.getByText('Das ist inzwischen ausverkauft. Dir wurde nichts belastet.'),
+  ).toBeVisible();
+  await late.page.reload();
+  await expect(late.page.getByText('Ausverkauft')).toBeVisible();
+  await expect(late.page.getByRole('button', { name: 'Kaufen' })).toHaveCount(0);
+});
+
 test('nimmt Mitglieder auf und Trinkgeld an, in beiden Ansichten der Seite', async ({ page }) => {
   const shop = await openShop(page);
   const fan = await visitor(page);
