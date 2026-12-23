@@ -34,14 +34,15 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       # Ein Paketserver, der nicht antwortet, soll den Lauf nicht aufhalten. Gilt auch für Playwright weiter unten.
+      # Manchmal ist er nur langsam. Darum reichlich Zeit je Versuch; was schon geladen ist, bleibt liegen.
       - name: ffmpeg installieren
-        timeout-minutes: 8
+        timeout-minutes: 14
         run: |
           echo 'Acquire::Retries "3"; Acquire::http::Timeout "15"; Acquire::https::Timeout "15"; DPkg::Lock::Timeout "60";' |
             sudo tee /etc/apt/apt.conf.d/80-netz
           for versuch in 1 2 3; do
             sudo timeout -k 10 60 apt-get update || true
-            sudo timeout -k 10 90 apt-get install -y --no-install-recommends ffmpeg && break
+            sudo timeout -k 10 240 apt-get install -y --no-install-recommends ffmpeg && break
           done
           ffmpeg -version && ffprobe -version
       - run: pnpm test

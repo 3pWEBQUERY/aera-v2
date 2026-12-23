@@ -55,6 +55,7 @@ import { reportRoutes } from './routes/reports';
 import { stripeWebhook } from './routes/stripe-webhook';
 import { studioRoutes } from './routes/studio';
 import { supportRoutes } from './routes/support';
+import { statementRoutes } from './routes/statements';
 import { purchaseRoutes } from './routes/purchases';
 import { subscriptionRoutes } from './routes/subscriptions';
 import { tierRoutes } from './routes/tiers';
@@ -122,6 +123,7 @@ export async function buildApp(ctx: Context) {
       collectionRoutes,
       pricingTemplateRoutes,
       paymentRoutes,
+      statementRoutes,
       paymentMethodRoutes,
       purchaseRoutes,
       subscriptionRoutes,

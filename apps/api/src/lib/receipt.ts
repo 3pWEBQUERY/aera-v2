@@ -1,11 +1,5 @@
 import { vatPercent } from '@aera/core/vat';
-import { createRequire } from 'node:module';
-import PDFDocument from 'pdfkit';
-
-const { resolve } = createRequire(import.meta.url);
-/** Enthält auch Griechisch und Kyrillisch; ins PDF kommen nur die benutzten Zeichen. */
-const FONT = resolve('dejavu-fonts-ttf/ttf/DejaVuSans.ttf');
-const BOLD = resolve('dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf');
+import { BOLD, createSheet, FONT, pdfMoney, TAGS } from './pdf';
 
 export interface Receipt {
   locale: 'de' | 'en';
@@ -64,43 +58,15 @@ const METHODS: Record<string, { de: string; en: string }> = {
 export function renderReceipt(receipt: Receipt): Promise<Buffer> {
   const { locale, seller, vat, gross } = receipt;
   const t = texts[locale];
-  const tag = locale === 'de' ? 'de-CH' : 'en-GB';
+  const tag = TAGS[locale];
   const date = (at: Date) =>
     new Intl.DateTimeFormat(tag, { dateStyle: 'long', timeZone: 'Europe/Zurich' }).format(at);
-  const money = (minor: number) =>
-    `${receipt.currency} ${new Intl.NumberFormat('de-CH', { minimumFractionDigits: 2 }).format(minor / 100)}`;
-
-  const pdf = new PDFDocument({
-    size: 'A4',
-    margin: 56,
+  const money = pdfMoney(receipt.currency);
+  const { pdf, row, line, finish } = createSheet({
     lang: tag,
-    info: { Title: `${t.title} ${receipt.number}`, Author: seller.name },
+    title: `${t.title} ${receipt.number}`,
+    author: seller.name,
   });
-  const chunks: Buffer[] = [];
-  const done = new Promise<Buffer>((resolve, reject) => {
-    pdf.on('data', (chunk: Buffer) => chunks.push(chunk));
-    pdf.on('end', () => resolve(Buffer.concat(chunks)));
-    pdf.on('error', reject);
-  });
-  const left = 56;
-  const width = pdf.page.width - 2 * left;
-  /** Text links, Wert rechts; lange Namen brechen um. */
-  const row = (label: string, value: string, bold = false) => {
-    const { y } = pdf;
-    pdf.font(bold ? BOLD : FONT).fontSize(bold ? 12 : 10);
-    pdf.text(value, left + width * 0.45, y, { width: width * 0.55, align: 'right' });
-    const end = pdf.y;
-    pdf.text(label, left, y, { width: width * 0.42 });
-    pdf.y = Math.max(end, pdf.y) + 8;
-  };
-  const line = () => {
-    pdf
-      .moveTo(left, pdf.y + 4)
-      .lineTo(left + width, pdf.y + 4)
-      .lineWidth(0.5)
-      .stroke('#c8ccd4');
-    pdf.y += 18;
-  };
 
   pdf.font(BOLD).fontSize(12).text(seller.name);
   if (seller.address) pdf.font(FONT).fontSize(10).text(seller.address);
@@ -129,6 +95,5 @@ export function renderReceipt(receipt: Receipt): Promise<Buffer> {
       row(t.restVat(vatPercent(vat.rateBps)), money(left));
     }
   }
-  pdf.end();
-  return done;
+  return finish();
 }

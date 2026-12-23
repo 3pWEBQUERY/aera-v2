@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import {
+  addStatement,
   countedVisits,
   expect,
   expectAccessible,
@@ -21,15 +22,23 @@ test('zeigt Saldo, Zahlungen mit Abzügen und Auszahlungen', async ({ page }) =>
   await page.goto('/studio/einnahmen');
   await expect(page.getByText(/^Noch keine Zahlungen/)).toBeVisible();
   await expect(page.getByText('Noch keine Auszahlung auf dein Bankkonto.')).toBeVisible();
+  await expect(page.getByText(/^Die erste kommt nach dem ersten Monat/)).toBeVisible();
   await expectAccessible(page);
 
   await payingFan(handle, 'Lea Brunner', { months: 3 });
+  await addStatement(handle);
   await page.reload();
   const list = page.getByRole('region', { name: 'Zahlungen', exact: true });
   await expect(list.getByRole('listitem')).toHaveCount(4);
   await expect(page.getByText('CHF 7.07', { exact: false }).first()).toBeVisible();
   await expectAccessible(page);
   await shot(page, '95-einnahmen', true);
+  await expect(page.getByText(/^Dein Anteil: CHF.14\.14$/)).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'PDF laden: Januar 2026, CHF' }).click();
+  const statement = await download;
+  expect(statement.suggestedFilename()).toBe('aera-abrechnung-2026-01-CHF.pdf');
+  expect((await readFile(await statement.path())).subarray(0, 5).toString()).toBe('%PDF-');
 
   await list.getByRole('button').first().click();
   const dialog = page.getByRole('dialog');

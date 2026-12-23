@@ -1,6 +1,7 @@
 import { loadEnv } from '@aera/core/env';
 import { bucketEnv, createStorage } from '@aera/core/storage';
 import { createDb } from '@aera/db';
+import { createStatements } from '@aera/db/statements';
 import { z } from 'zod';
 import { cleanUpLogins, cleanUpUploads, cleanUpVideos, expireExports } from './cleanup';
 import { deleteAccounts } from './deletion';
@@ -14,6 +15,7 @@ const tasks = {
   cleanUpUploads: () => cleanUpUploads(db, storage),
   cleanUpVideos: () => cleanUpVideos(db, storage),
   expireExports: () => expireExports(db, storage),
+  createStatements: () => createStatements(db),
   deleteAccounts: () => deleteAccounts(db, storage),
 };
 try {

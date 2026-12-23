@@ -413,6 +413,35 @@ export async function payingFan(
   return email;
 }
 
+/** Abrechnung für Januar 2026, wie der Cron sie nach dem Monat anlegt. */
+export async function addStatement(handle: string) {
+  const db = new Client({ connectionString: DATABASE_URL });
+  await db.connect();
+  try {
+    await db.query(
+      `insert into creator_statements (creator_id, period_start, currency, totals)
+      select id, '2026-01-01', 'CHF', $2 from creators where handle = $1`,
+      [
+        handle,
+        {
+          sales: [{ kind: 'subscription', count: 2, gross_minor: 1600 }],
+          gross_minor: 1600,
+          processing_fee_minor: 106,
+          platform_fee_minor: 80,
+          tax_minor: 0,
+          net_minor: 1414,
+          returned_gross_minor: 0,
+          returned_net_minor: 0,
+          referral_minor: 0,
+          transferred_minor: 707,
+        },
+      ],
+    );
+  } finally {
+    await db.end();
+  }
+}
+
 /** Besuche von heute, wie das Zählen auf den Creator-Seiten sie als Tageswerte ablegt; einer davon beim Beitrag «Hallo». */
 export async function countedVisits(handle: string, source: string, count: number) {
   const db = new Client({ connectionString: DATABASE_URL });
