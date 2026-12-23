@@ -1,3 +1,4 @@
+import type { TextBlock } from '@aera/core/rich-text';
 import type { Feature } from '@aera/core/onboarding';
 import type { PageFont, PageMode } from '@aera/core/theme';
 import type {
@@ -200,7 +201,7 @@ export interface Poll {
 }
 export interface PostBlock {
   kind: string;
-  content: { text?: string };
+  content: Partial<TextBlock['content']>;
 }
 export interface PostDraft {
   id: string;
@@ -243,6 +244,10 @@ export interface PostView {
   media: MediaItem[];
   link_url: string | null;
   poll: Poll | null;
+  reactions: ReactionCount[];
+  /** Fehlt, wenn Kommentare aus sind oder der Creator die Zahl vor Gesperrtem nicht zeigt. */
+  comment_count: number | null;
+  comments_enabled: boolean;
   locked: {
     blurred_images: { media_id: string; blur?: PreviewSettings['blur'] }[];
     cover_media_id: string | null;
@@ -261,6 +266,26 @@ export interface PostView {
     } | null;
   } | null;
 }
+export interface ReactionCount {
+  emoji: string;
+  count: number;
+  mine: boolean;
+}
+export interface Comment {
+  id: string;
+  parent_id: string | null;
+  author: { name: string; avatar: ApiImage | null; is_creator: boolean };
+  body: string;
+  pinned: boolean;
+  hidden: boolean;
+  mine: boolean;
+  reactions: ReactionCount[];
+  created_at: string;
+  edited: boolean;
+}
+export type CommentPage = Page<Comment> & {
+  viewer: { role: 'visitor' | 'fan' | 'creator'; needs_name: boolean };
+};
 export interface Collection {
   id: string;
   kind: 'collection' | 'series';

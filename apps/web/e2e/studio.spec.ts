@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import {
   addAuthenticator,
   expect,
@@ -189,21 +189,19 @@ test('sperrt einen Teil des Beitrags, verkauft ihn einzeln und zeigt die Ansicht
 
   // Paywall dort, wo der Cursor steht.
   await dialog.getByText('Wer ihn einzeln kauft').click();
-  await text.evaluate((field: HTMLTextAreaElement) => {
-    field.focus();
-    field.setSelectionRange(16, 16);
-  });
+  await text.getByText('Geheimer Rest').click();
+  await page.keyboard.press('Home');
   await dialog.getByRole('button', { name: 'Paywall hier setzen' }).click();
-  await expect(text).toHaveValue('Offener Anriss');
+  await expect(text).toHaveText('Offener Anriss');
   const locked = dialog.getByRole('textbox', { name: 'Gesperrter Text' });
-  await expect(locked).toHaveValue('Geheimer Rest');
+  await expect(locked).toHaveText('Geheimer Rest');
   await expect(locked).toBeFocused();
   await shot(page, '59-paywall');
   // Im gesperrten Teil öffnet dieselbe Schaltfläche den Text wieder.
   await dialog.getByRole('button', { name: 'Ab hier wieder für alle' }).click();
   await expect(dialog.getByRole('textbox', { name: 'Text für alle' })).toBeVisible();
   await dialog.getByRole('button', { name: 'Ende der Paywall entfernen' }).click();
-  await expect(locked).toHaveValue('Geheimer Rest');
+  await expect(locked).toHaveText('Geheimer Rest');
 
   // Ohne Preis geht es nicht weiter, ein zu tiefer Vorschlag auch nicht.
   await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
@@ -239,7 +237,7 @@ test('sperrt einen Teil des Beitrags, verkauft ihn einzeln und zeigt die Ansicht
   // Gespeichert ist alles so, wie es eingegeben wurde.
   await page.goto('/studio/beitraege');
   await page.getByRole('button', { name: /^Demo/ }).click();
-  await expect(locked).toHaveValue('Geheimer Rest');
+  await expect(locked).toHaveText('Geheimer Rest');
   await expect(dialog.getByLabel('Mindestpreis')).toHaveValue('5');
   await expect(dialog.getByLabel('Vorschlag, freiwillig')).toHaveValue('9.50');
   await expect(dialog.getByRole('button', { name: 'Bild 1 gesperrt' })).toHaveAttribute(
@@ -247,7 +245,7 @@ test('sperrt einen Teil des Beitrags, verkauft ihn einzeln und zeigt die Ansicht
     'false',
   );
   await dialog.getByRole('button', { name: 'Paywall entfernen' }).click();
-  await expect(text).toHaveValue('Offener Anriss\n\nGeheimer Rest');
+  await expect(text.locator('p')).toHaveText(['Offener Anriss', 'Geheimer Rest']);
 });
 
 test('verbindet Audio, Datei, Link und Umfrage in einem Beitrag und zählt Stimmen', async ({
@@ -294,6 +292,10 @@ test('verbindet Audio, Datei, Link und Umfrage in einem Beitrag und zählt Stimm
   await expect(dialog.getByLabel('Link', { exact: true })).toBeFocused();
   await dialog.getByLabel('Link', { exact: true }).fill('kein link');
   await dialog.getByRole('button', { name: 'Umfrage', exact: true }).click();
+  const more = await dialog.getByRole('button', { name: 'Weitere Antwort' }).boundingBox();
+  const multiple = await dialog.getByText('Mehrere Antworten erlaubt').boundingBox();
+  expect(Math.abs(more!.y + more!.height / 2 - multiple!.y - multiple!.height / 2)).toBeLessThan(3);
+  expect(multiple!.x).toBeGreaterThan(more!.x + more!.width);
   await expect(dialog.getByLabel('Frage')).toBeFocused();
   await dialog.getByLabel('Frage').fill('Welche Fassung?');
   await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
@@ -448,10 +450,23 @@ test('ordnet Beiträge als Serie und führt Fans über Schlagworte und Suche', a
   await page.getByRole('button', { name: /^Beitrag Text, Bilder/ }).click();
   await dialog.getByRole('textbox', { name: 'Titel' }).fill('Zweite Folge');
   await dialog.getByRole('textbox', { name: 'Text', exact: true }).fill('Heute mit Gitarre');
-  await dialog.getByLabel('Schlagworte').fill('Studio, #Gitarre, studio');
+  // Enter übernimmt ein Schlagwort, statt den Beitrag zu veröffentlichen. Ein Komma tut dasselbe.
+  const tags = dialog.getByLabel('Schlagworte', { exact: true });
+  await tags.fill('Studio');
+  await tags.press('Enter');
+  await expect(tags).toHaveValue('');
+  await expect(tags).toBeFocused();
+  await tags.pressSequentially('#Gitarre,studio');
+  await tags.press('Enter');
+  const chosen = dialog.getByRole('list', { name: 'Gewählte Schlagworte' }).getByRole('listitem');
+  await expect(chosen).toHaveText(['Studio', 'Gitarre']);
+  await tags.fill('Falsch');
+  await tags.press('Enter');
+  await dialog.getByRole('button', { name: 'Schlagwort Falsch entfernen' }).click();
+  await expect(chosen).toHaveText(['Studio', 'Gitarre']);
   await dialog.getByRole('checkbox', { name: 'Aus dem Studio' }).check();
   await expectAccessible(page);
-  await dialog.getByLabel('Schlagworte').scrollIntoViewIfNeeded();
+  await tags.scrollIntoViewIfNeeded();
   await shot(page, '70-schlagworte');
   await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
   await expect(dialog).toBeHidden();
@@ -705,4 +720,83 @@ test('schickt einen Beitrag per E-Mail an Follower, die das möchten', async ({ 
   await fan.reload();
   await expect(fan.getByRole('heading', { name: 'Du folgst Mira Vale' })).toBeVisible();
   await expect(wish).not.toBeChecked();
+});
+
+test('formatiert den Text und zeigt ihn auf der Seite gleich', async ({ page, isMobile }) => {
+  test.setTimeout(120_000);
+  const handle = await openArea(page);
+  // Die Adresse führt beim Entwurf zur Ansicht als Fan, danach auf die Seite. Auf dem Handy fehlt ihr der Platz.
+  const address = page.getByRole('link', { name: new RegExp(`^${handle}\\.`) });
+  if (!isMobile) await expect(address).toHaveAttribute('href', '/seite/ansicht');
+  await publishPage(page);
+  if (!isMobile) {
+    await page.goto('/seite');
+    const [site] = await Promise.all([page.waitForEvent('popup'), address.click()]);
+    await expect(site).toHaveURL(`http://${handle}.localhost:3100/`);
+    await site.close();
+  }
+
+  await page.goto('/studio');
+  const dialog = page.getByRole('dialog');
+  await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
+  await page.getByRole('button', { name: /^Beitrag Text, Bilder/ }).click();
+  await dialog.getByLabel('Titel').fill('Tourtagebuch');
+  const text = dialog.getByRole('textbox', { name: 'Text', exact: true });
+  const tool = (name: string) => dialog.getByRole('button', { name, exact: true });
+  await text.click();
+  await tool('Überschrift').click();
+  await expect(tool('Überschrift')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.type('Bern');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Der Abend war ');
+  await page.keyboard.press('ControlOrMeta+b');
+  await page.keyboard.type('laut');
+  await page.keyboard.press('ControlOrMeta+b');
+  await page.keyboard.type(' und lang.');
+  await page.keyboard.press('Enter');
+  await tool('Liste').click();
+  await page.keyboard.type('Erstes Lied');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Zugabe');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await tool('Zitat').click();
+  await page.keyboard.type('Nochmals!');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Tickets: ');
+  await tool('Link im Text').click();
+  const link = dialog.getByLabel('Adresse des Links im Text');
+  await link.fill('javascript:alert(1)');
+  await link.press('Enter');
+  await expect(dialog.getByText('Gib eine gültige Adresse ein.')).toBeVisible();
+  await link.fill('example.com/tour');
+  await expectAccessible(page);
+  await link.press('Enter');
+  await expect(text.getByRole('link', { name: 'example.com/tour' })).toBeVisible();
+  await expect(text).toBeFocused();
+  await expectAccessible(page);
+  await shot(page, '90-formatieren');
+  await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
+  await expect(dialog).toBeHidden();
+
+  const shown = async (root: Locator) => {
+    await expect(root.getByRole('heading', { level: 2, name: 'Bern' })).toBeVisible();
+    await expect(root.locator('strong', { hasText: 'laut' })).toBeVisible();
+    await expect(root.locator('ul:not([aria-label]) > li')).toHaveText(['Erstes Lied', 'Zugabe']);
+    await expect(root.locator('ul').last()).toHaveCSS('list-style-type', 'disc');
+    await expect(root.locator('blockquote')).toHaveText('Nochmals!');
+    await expect(root.getByRole('link', { name: 'example.com/tour' })).toHaveAttribute(
+      'href',
+      'https://example.com/tour',
+    );
+  };
+  // Nach dem Speichern steht im Editor dasselbe wie auf der Seite.
+  await page.goto('/studio/beitraege');
+  await page.getByRole('button', { name: /^Tourtagebuch/ }).click();
+  await shown(text);
+  await page.goto(`http://${handle}.localhost:3100/beitrag/tourtagebuch`);
+  await shown(page.getByRole('article'));
+  await expectAccessible(page);
+  await shot(page, '91-formatiert', true);
 });

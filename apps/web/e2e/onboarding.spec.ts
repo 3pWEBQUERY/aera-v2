@@ -3,6 +3,7 @@ import {
   PHOTO,
   portrait,
   addAuthenticator,
+  addPasskey,
   expect,
   expectAccessible,
   expectRound,
@@ -228,8 +229,7 @@ test('verlangt den vorhandenen zweiten Faktor vor dem Erstellen der Seite', asyn
   const email = newEmail();
   await signIn(page, email);
   await openSection(page, 'Zweiter Faktor');
-  await page.getByRole('button', { name: 'Passkey hinzufügen' }).click();
-  await expect(page.getByText('Dein Konto ist mit einem zweiten Faktor geschützt.')).toBeVisible();
+  await addPasskey(page);
   await page.getByRole('button', { name: 'Abmelden', exact: true }).first().click();
   await expect(page).toHaveURL('/anmelden');
   await signIn(page, email, 2);

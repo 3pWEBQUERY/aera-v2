@@ -6,7 +6,7 @@ import type { SiteLinks } from '@/components/site';
 import { webOrigin } from './config';
 import { serverApi } from './server';
 import type { SearchParams } from './paths';
-import type { Collection, LinkPage, Page, PostView, PublicPage } from './types';
+import type { Collection, CommentPage, LinkPage, Page, PostView, PublicPage } from './types';
 
 const load = async <T>(path: string) => (await serverApi<T>(path)) ?? notFound();
 
@@ -24,6 +24,8 @@ export const loadPosts = cache((handle: string, query: string) =>
 export const loadCollections = cache((handle: string) =>
   load<Page<Collection>>(`/creators/${encodeURIComponent(handle)}/collections?limit=100`),
 );
+
+export const loadComments = (postId: string) => load<CommentPage>(`/posts/${postId}/comments`);
 
 /** Auswahl auf der Seite: höchstens eine auf einmal. */
 export type SiteFilter = { suche: string } | { schlagwort: string } | { sammlung: string } | null;

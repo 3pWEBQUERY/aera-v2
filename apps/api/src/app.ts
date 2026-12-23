@@ -8,6 +8,7 @@ import { sessions } from './plugins/sessions';
 import { zodValidation } from './plugins/validation';
 import { checkoutRoutes } from './routes/checkout';
 import { collectionRoutes } from './routes/collections';
+import { commentRoutes } from './routes/comments';
 import { creatorRoutes } from './routes/creator';
 import { emailLinkRoutes } from './routes/email-link';
 import { emailUnsubscribeRoutes } from './routes/email-unsubscribe';
@@ -82,6 +83,7 @@ export async function buildApp(ctx: Context) {
       tierRoutes,
       productRoutes,
       postRoutes,
+      commentRoutes,
       collectionRoutes,
       pricingTemplateRoutes,
       paymentRoutes,

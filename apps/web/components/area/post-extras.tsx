@@ -271,11 +271,11 @@ export function PostExtras({
           {voted ? (
             <p className="sub">{t.pollFixed}</p>
           ) : (
-            <>
+            <div className="poll-tools">
               {poll.options.length < POLL_OPTIONS_MAX && (
                 <button
                   type="button"
-                  className="btn small self-start"
+                  className="btn small"
                   onClick={() => {
                     setPoll({ options: [...poll.options, ''] });
                     focus(`post-option-${poll.options.length}`);
@@ -293,7 +293,7 @@ export function PostExtras({
                 />
                 <span>{t.multiple}</span>
               </label>
-            </>
+            </div>
           )}
           <div className="field">
             <label htmlFor="post-closes">{t.closes}</label>
