@@ -19,7 +19,8 @@
     "./theme": "./src/theme.ts",
     "./source": "./src/source.ts",
     "./domain": "./src/domain.ts",
-    "./dns": "./src/dns.ts"
+    "./dns": "./src/dns.ts",
+    "./moderation": "./src/moderation.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",

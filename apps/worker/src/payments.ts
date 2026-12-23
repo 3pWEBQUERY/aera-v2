@@ -290,6 +290,11 @@ export function createPayments(env: {
         reason: dispute.reason,
         status,
         withdrawn: status !== 'won' && !dispute.status.startsWith('warning_'),
+        // Wie bei der Zahlung: Abgerechnet wird in der Währung des Plattformkontos.
+        fee: dispute.balance_transactions.reduce(
+          (sum, booked) => sum + Math.round(booked.fee / (booked.exchange_rate ?? 1)),
+          0,
+        ),
         evidenceDueAt: due ? date(due) : null,
       };
     },
