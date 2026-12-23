@@ -26,6 +26,11 @@ export function requestLocale(request: FastifyRequest): Locale {
  * volles Konto (AN-8). Die Anmeldeseite nennt das Mindestalter von 16; wer fortfährt, bestätigt es (AN-7).
  */
 export async function resolveVerifiedUser(db: DbLike, email: string, locale: Locale): Promise<string> {
+  // Ein Gast kann eine fremde Adresse angegeben haben. Sobald sie jemand belegt, enden darum seine Sitzungen.
+  await db.sessions.updateMany({
+    where: { revoked_at: null, users: { email: normalizeEmail(email), is_guest: true } },
+    data: { revoked_at: new Date() },
+  });
   const [user] = await db.$queryRaw<{ id: string; status: string }[]>`
     insert into users (email, email_verified_at, age_confirmed_at, locale)
     values (${normalizeEmail(email)}, now(), now(), ${locale})

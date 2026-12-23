@@ -6,7 +6,10 @@
   "exports": {
     ".": "./src/index.ts",
     "./testing": "./src/testing.ts",
-    "./domains": "./src/domains.ts"
+    "./domains": "./src/domains.ts",
+    "./purchases": "./src/purchases.ts",
+    "./memberships": "./src/memberships.ts",
+    "./refunds": "./src/refunds.ts"
   },
   "scripts": {
     "postinstall": "prisma generate",

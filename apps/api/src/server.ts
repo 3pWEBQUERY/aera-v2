@@ -13,6 +13,7 @@ import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { buildApp } from './app';
 import { readEnv } from './env';
+import { createBilling } from './lib/billing';
 import { createIdentityCheck } from './lib/identity';
 import { createOAuthProviders } from './lib/oauth';
 import { createPayouts } from './lib/payouts';
@@ -32,10 +33,12 @@ const app = await buildApp({
   oauth: createOAuthProviders(env),
   storage: createStorage(env),
   identity: createIdentityCheck(env),
+  billing: createBilling(env),
   payouts: createPayouts(env),
   domains: createDomainProbe(env.WEB_ORIGIN),
   sendSignInEmail: (job) => emails.add('sign_in', job),
   sendGuardianEmail: (job) => emails.add('guardian_consent', job),
+  sendGuardianPayoutEmail: (job) => emails.add('guardian_payout', job),
   processMedia: (job) => media.add('image', job, { jobId: job.id }),
   processEvent: (job) => events.add('stripe', job, { jobId: job.id }),
 });

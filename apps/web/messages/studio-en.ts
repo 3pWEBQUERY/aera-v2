@@ -294,6 +294,12 @@ export const studioEn: typeof studioDe = {
       verifying: 'Stripe is checking your details.',
       active: 'Confirmed, your money will arrive.',
     },
+    payoutGuardian: {
+      not_started: 'Not set up yet. Until then, paid offers stay hidden.',
+      requirements_due: 'Stripe needs more details from your legal guardian.',
+      verifying: 'Stripe is checking your legal guardian’s details.',
+      active: 'Confirmed, the money goes to your legal guardian.',
+    },
     select: 'Select',
     selectEnd: 'Done',
     selected: (n) => (n === 1 ? 'One post selected' : `${n} posts selected`),

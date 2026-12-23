@@ -1,11 +1,13 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { CheckoutProvider } from '@/components/checkout/context';
 import { SitePost } from '@/components/site';
 import { StructuredData } from '@/components/structured-data';
 import { Visit } from '@/components/visit';
+import { stripeKey, webOrigin } from '@/lib/config';
 import { postData, postMetadata } from '@/lib/seo';
 import { getLocale, getMessages } from '@/lib/server';
-import { loadCollections, loadPosts, loadSite, siteLinks } from '@/lib/site';
+import { checkoutSite, loadCollections, loadPosts, loadSite, siteLinks } from '@/lib/site';
 
 interface Props {
   params: Promise<{ handle: string; slug: string }>;
@@ -38,7 +40,14 @@ export default async function Page({ params }: Props) {
       <StructuredData
         data={postData(data.page, data.post, data.page.url, `${data.page.url}/beitrag/${data.post.slug}`)}
       />
-      <SitePost {...data} t={t} locale={locale} />
+      <CheckoutProvider
+        creator={{ id: data.page.creator.id, handle: data.page.creator.handle, name: data.page.creator.name }}
+        stripeKey={stripeKey()}
+        origin={webOrigin()}
+        elsewhere={await checkoutSite(data.page.creator.handle)}
+      >
+        <SitePost {...data} t={t} locale={locale} />
+      </CheckoutProvider>
     </main>
   );
 }
