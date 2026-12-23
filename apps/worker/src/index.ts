@@ -9,6 +9,7 @@ import {
   IMPORT_INVITE,
   jobOptions,
   LONG_VIDEO_QUEUE,
+  messageEmailOptions,
   MEDIA_QUEUE,
   POST_EMAIL_QUEUE,
   SCAN_QUEUE,
@@ -25,7 +26,7 @@ import { vatFor } from '@aera/core/vat';
 import { conversionKey } from '@aera/core/video';
 import { createDb } from '@aera/db';
 import { checkDueDomains } from '@aera/db/domains';
-import { refundUnanswered, type MessageNotice } from '@aera/db/inbox';
+import { deliverPrepared, preparedNotices, refundUnanswered, type MessageNotice } from '@aera/db/inbox';
 import { resumeMemberships } from '@aera/db/memberships';
 import { Queue, Worker, type Job, type RateLimiterOptions } from 'bullmq';
 import { Redis } from 'ioredis';
@@ -136,14 +137,36 @@ const videoTools: ConvertTools = {
 };
 const convertVideo = async (tools: ConvertTools, data: unknown) => {
   const result = await processVideo(tools, data);
-  if (result === 'failed') await emails.add('video_failed', data as RowJob);
+  if (result === 'failed') await reportFailedVideo(data as RowJob);
+  // Gesperrt: Die E-Mail dazu verschickt die Prüfung.
+  if (result === 'blocked') await refreshPrepared(data as RowJob);
+  if (result === 'ready')
+    await sendPrepared().catch((err) => log.error({ err }, 'Nachrichten warten weiter'));
   return result;
 };
 const giveUpVideo = async (job: Job) => {
   if (job.name !== 'convert') return;
   await giveUpMedia(job);
-  await emails.add('video_failed', job.data);
+  await reportFailedVideo(job.data);
 };
+/** Nachrichten, die auf ein Video gewartet haben. Der Minutentakt holt nach, was hier scheitert. */
+async function sendPrepared() {
+  const report = (err: unknown, id: string) =>
+    log.error({ err, message: id }, 'Nachricht liess sich nicht zustellen');
+  for (const notice of await deliverPrepared(db, report)) {
+    const { message_id: id } = notice;
+    await deps.notifyMessage(notice);
+    if (notice.from_creator)
+      await postEmails.add('message', { id }, { ...messageEmailOptions, jobId: `nachricht-${id}` });
+  }
+}
+async function reportFailedVideo(job: RowJob) {
+  await emails.add('video_failed', job);
+  await refreshPrepared(job);
+}
+async function refreshPrepared(job: RowJob) {
+  for (const notice of await preparedNotices(db, job.id)) await deps.notifyMessage(notice);
+}
 const domains = createDomainProbe(env.WEB_ORIGIN);
 const postEmails = new Queue(POST_EMAIL_QUEUE, { connection: redis });
 const workers = [
@@ -227,6 +250,7 @@ const workers = [
     exchange_rates: () => saveExchangeRates(db),
     publish_posts: async () => {
       await publishDuePosts(db);
+      await sendPrepared();
       await resumeMemberships(db);
       await queuePostEmails(db, (ids) =>
         postEmails.addBulk(

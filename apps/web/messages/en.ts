@@ -185,6 +185,7 @@ export const en: Messages = {
   },
   systemMessages: 'Notices from aera',
   errors: {
+    message_sent: 'The message has already been sent.',
     video_too_long: 'The video is too long. The limit is 3 minutes.',
     video_unreadable: 'This video can’t be converted. Try another version.',
     import_not_csv: 'This is not a CSV file. Export the list from Patreon again.',

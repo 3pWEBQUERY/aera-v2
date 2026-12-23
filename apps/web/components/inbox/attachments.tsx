@@ -1,6 +1,13 @@
 'use client';
 import { ATTACHMENTS_MAX, FAN_FILE_MAX_BYTES } from '@aera/core/inbox';
-import { AUDIO_TYPES, FILE_ENDINGS, uploadProblem, VIDEO_TYPES, type UploadKind } from '@aera/core/uploads';
+import {
+  AUDIO_TYPES,
+  FILE_ENDINGS,
+  titleFrom,
+  uploadProblem,
+  VIDEO_TYPES,
+  type UploadKind,
+} from '@aera/core/uploads';
 import { IMAGE_TYPES } from '@aera/core/onboarding';
 import { useRef, useState } from 'react';
 import { imagePath, mediaPath } from '@/lib/images';
@@ -43,6 +50,13 @@ export function Attachments({ message, mine, artist }: { message: Message; mine:
               height={media.height ?? undefined}
             />
           </a>
+        ) : kind === 'video' && media.status !== 'ready' ? (
+          <div className="sealed" key={media.id}>
+            <span>
+              <Icon name="film" size={16} />
+              {titleFrom(media.file_name)}
+            </span>
+          </div>
         ) : kind === 'video' ? (
           <VideoPlayer key={media.id} media={media} artist={artist} />
         ) : kind === 'audio' ? (
@@ -110,7 +124,7 @@ export function useAttach(
   const { inbox: t, onboarding } = useMessages();
   const upload = useUpload('message', conversationId);
   const input = useRef<HTMLInputElement>(null);
-  const [current, setCurrent] = useState<{ name: string; kind: UploadKind }>({ name: '', kind: 'file' });
+  const [name, setName] = useState('');
   const [invalid, setInvalid] = useState(false);
   const [problem, setProblem] = useState('');
   const full = value.files.length >= ATTACHMENTS_MAX;
@@ -120,7 +134,7 @@ export function useAttach(
       setProblem(conversationId && file.size > FAN_FILE_MAX_BYTES ? t.attachTooLarge : '');
       if (conversationId && file.size > FAN_FILE_MAX_BYTES) return;
       if (!upload.valid(file, kind)) return;
-      setCurrent({ name: file.name, kind });
+      setName(file.name);
       const media = await upload.upload(file, kind);
       if (!media) return;
       change((old) => ({ ...old, files: [...old.files, { id: media.id, name: file.name, kind }] }));
@@ -170,10 +184,13 @@ export function useAttach(
           <ul className="chosen-files" aria-label={t.attached}>
             {value.files.map((file) => (
               <li key={file.id}>
-                {file.kind === 'image' || file.kind === 'video' ? (
+                {file.kind === 'image' ? (
                   <img src={mediaPath(file.id)} alt="" />
                 ) : (
-                  <Icon name={file.kind === 'audio' ? 'music' : 'file'} size={18} />
+                  <Icon
+                    name={({ audio: 'music', video: 'film' } as const)[file.kind as string] ?? 'file'}
+                    size={18}
+                  />
                 )}
                 <span className="clip">{file.name}</span>
                 <button
@@ -192,11 +209,7 @@ export function useAttach(
         )}
         {upload.busy && (
           <div className="between">
-            <span className="clip sub">
-              {current.kind === 'video' && upload.progress === 1
-                ? t.converting(current.name)
-                : t.uploading(current.name, Math.round(upload.progress * 100))}
-            </span>
+            <span className="clip sub">{t.uploading(name, Math.round(upload.progress * 100))}</span>
             <button type="button" className="btn small" onClick={upload.cancel}>
               {t.uploadStop}
             </button>

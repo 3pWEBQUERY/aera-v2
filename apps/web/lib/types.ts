@@ -731,6 +731,8 @@ export interface Message {
   conversation_id: string;
   from_creator: boolean;
   body: string | null;
+  /** `preparing` wartet auf ein Video, bei `failed` liess es sich nicht umwandeln. Beides sieht nur, wer schreibt. */
+  status: 'sent' | 'preparing' | 'failed';
   /** `media` fehlt, solange der Fan den Anhang nicht freigeschaltet hat (D-3). */
   attachments: {
     kind: MediaItem['kind'];

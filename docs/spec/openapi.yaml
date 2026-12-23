@@ -6396,6 +6396,48 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/conversations/{conversationId}/messages/{messageId}:
+    delete:
+      operationId: discardMessage
+      tags:
+      - Postfach
+      summary: Eigene Nachricht verwerfen, die noch auf ihr Video wartet; 409 message_sent, wenn sie schon draussen ist
+      x-requirements:
+      - D-1
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/conversations/{conversationId}/messages/{messageId}/reaction:
     put:
       operationId: reactToMessage
@@ -14313,6 +14355,13 @@ components:
           type:
           - string
           - 'null'
+        status:
+          type: string
+          enum:
+          - sent
+          - preparing
+          - failed
+          description: Wartet eine eigene Nachricht auf ihr Video, geht sie danach von selbst raus. Bei failed liess es sich nicht umwandeln oder ist gesperrt. Das Gegenüber sieht nur gesendete.
         attachments:
           type: array
           items:
@@ -14338,6 +14387,7 @@ components:
       - conversation_id
       - from_creator
       - body
+      - status
       - attachments
       - unlock
       - paid

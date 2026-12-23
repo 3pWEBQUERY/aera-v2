@@ -66,9 +66,7 @@ test('Ein Fan schaltet einen gesperrten Anhang frei', async ({ page, browser }) 
   await files.setInputFiles(sound('demo.wav', 2));
   await expect(page.getByRole('button', { name: 'demo.wav entfernen' })).toBeVisible({ timeout: 30_000 });
   await files.setInputFiles(film('probe.mp4', 8));
-  await expect(page.getByText(/^probe.mp4 wird umgewandelt/)).toBeVisible();
-  await shot(page, '89-video-wird-umgewandelt');
-  await expect(page.getByRole('button', { name: 'probe.mp4 entfernen' })).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByRole('button', { name: 'probe.mp4 entfernen' })).toBeVisible({ timeout: 30_000 });
   await page.getByRole('textbox', { name: 'Nachricht' }).fill('Die ungekürzte Fassung');
   await page.getByLabel('Gegen Bezahlung').check();
   await page.getByRole('button', { name: 'Senden' }).click();
@@ -79,6 +77,15 @@ test('Ein Fan schaltet einen gesperrten Anhang frei', async ({ page, browser }) 
   await page.getByRole('button', { name: 'Senden' }).click();
   await expect(own).toContainText(/CHF.5 · Noch nicht freigeschaltet/);
   await expect(page.getByLabel('Gegen Bezahlung')).toBeHidden();
+  // Das Video wird noch umgewandelt. Die Nachricht geht auch dann raus, wenn der Creator die Seite schliesst.
+  await expect(own.getByText(/^Dein Video wird vorbereitet/)).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, '89-video-wird-vorbereitet');
+  const inbox = page.url();
+  await page.goto('/studio');
+  await expect(fan.getByRole('log')).toContainText('Die ungekürzte Fassung', { timeout: 90_000 });
+  await page.goto(inbox);
+  await expect(own.getByText(/^Dein Video wird vorbereitet/)).toHaveCount(0);
   await shot(page, '91-anhang-gesendet');
 
   // Der Fan sieht Text, Preis und ein unkenntliches Bild. Ein angefangener Text überlebt den Kauf.

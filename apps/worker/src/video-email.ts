@@ -32,6 +32,12 @@ const texts = {
       button: 'Zu deinen Beiträgen',
       note: 'Öffne den Beitrag, entferne das Video und lade es nochmals hoch, am besten als MP4.',
     }),
+    message: (name: string): Text => ({
+      subject: 'Dein Video liess sich nicht umwandeln',
+      intro: ['Mit der Datei ', `«${name}»`, ' stimmt etwas nicht. Deine Nachricht ging darum nicht raus.'],
+      button: 'Zum Postfach',
+      note: 'Verwirf die Nachricht und schick das Video nochmals, am besten als MP4.',
+    }),
   },
   en: {
     80: (minutes: string): Text => ({
@@ -65,6 +71,12 @@ const texts = {
       intro: ['Something is wrong with the file ', `“${name}”`, ', so it doesn’t appear in the post.'],
       button: 'Go to your posts',
       note: 'Open the post, remove the video and upload it again, ideally as MP4.',
+    }),
+    message: (name: string): Text => ({
+      subject: 'Your video couldn’t be converted',
+      intro: ['Something is wrong with the file ', `“${name}”`, ', so your message wasn’t sent.'],
+      button: 'Go to your inbox',
+      note: 'Discard the message and send the video again, ideally as MP4.',
     }),
   },
 };
@@ -108,7 +120,15 @@ export async function sendVideoFailedEmail(deps: EmailDeps, data: unknown) {
     where: { media_id: id, posts: { deleted_at: null } },
     include: { posts: true },
   });
-  if (media?.status !== 'failed' || !media.creator_id || !used) return 'obsolete';
+  if (media?.status !== 'failed' || !media.creator_id) return 'obsolete';
+  const message = await deps.db.messages.findFirst({
+    where: { status: 'preparing', message_attachments: { some: { media_id: id } } },
+  });
+  if (message)
+    return send(deps, media.creator_id, `/studio/postfach/${message.conversation_id}`, (t) =>
+      t.message(media.file_name),
+    );
+  if (!used) return 'obsolete';
   return send(deps, media.creator_id, '/studio/beitraege', (t) =>
     t[used.posts.published_at ? 'live' : 'failed'](media.file_name),
   );
