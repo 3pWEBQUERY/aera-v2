@@ -21,11 +21,11 @@
   background: var(--hover);
 }
 .look:has(:checked) {
-  border-color: var(--accent);
+  border-color: transparent;
   background: var(--accent-soft);
 }
 .look:has(:focus-visible) {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--secondary);
   outline-offset: 2px;
 }
 .look input {
