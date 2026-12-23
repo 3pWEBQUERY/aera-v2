@@ -11,7 +11,9 @@ SITE=${SITE:-/etc/nginx/snippets/aera-seite.conf}
 LIVE=${LIVE:-/etc/letsencrypt/live}
 STATE=${STATE:-/var/lib/aera-domains}
 WEBROOT=$STATE/webroot
-PREFIX=aera-domain-
+# Nicht mit «aera-» beginnen: So heissen die Zertifikate der Creator-Seiten (aera-<Name>), und das Aufräumen unten
+# würde das einer Seite namens «domain-…» löschen.
+PREFIX=eigene-domain-
 # Auf Servern ohne IPv6 auf 0 setzen, sonst startet nginx nicht.
 IPV6=${IPV6:-1}
 # Let's Encrypt erlaubt fünf Fehlversuche je Domain und Stunde.

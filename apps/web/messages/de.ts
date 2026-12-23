@@ -170,8 +170,33 @@ export const de = {
       file: 'Die Datei ist zu gross. Erlaubt sind 500 MB.',
     },
   },
+  importInvite: {
+    pageTitle: 'Einladung',
+    loading: 'Einladung wird geladen …',
+    title: (name: string) => `${name} lädt dich ein`,
+    text: (name: string) => `${name} zieht von Patreon hierher um und möchte dich gern dabeihaben.`,
+    monthly: (price: string) => `${price} pro Monat`,
+    discount: (percent: number, months: number) =>
+      months === 1
+        ? `${percent} % weniger im ersten Monat`
+        : `${percent} % weniger in den ersten ${months} Monaten`,
+    action: (name: string) => `Zur Seite von ${name}`,
+    patreon:
+      'Deine Mitgliedschaft bei Patreon läuft weiter, bis du sie dort selbst kündigst. Kündige sie am besten erst, wenn du hier dabei bist.',
+    missing: 'Diese Einladung gibt es nicht',
+    missingText: 'Prüfe, ob du den ganzen Link aus der E-Mail geöffnet hast.',
+  },
   systemMessages: 'Hinweise von aera',
   errors: {
+    import_not_csv: 'Das ist keine CSV-Datei. Exportiere die Liste bei Patreon nochmals.',
+    import_no_email: 'In der Datei fehlt die Spalte «Email». Wähle sie beim Export aus.',
+    import_no_members: 'In der Datei steht kein aktives Mitglied mit E-Mail.',
+    import_too_many: 'Mehr als 20 000 Mitglieder gehen nicht auf einmal. Schreib uns.',
+    import_too_large: 'Die Datei ist grösser als 10 MB.',
+    import_not_mapped: 'Speichere zuerst die Zuordnung der Stufen.',
+    page_not_published: 'Veröffentliche zuerst deine Seite.',
+    payouts_missing: 'Richte zuerst die Auszahlung ein.',
+    tier_not_published: 'Eine zugeordnete Stufe ist noch ein Entwurf. Veröffentliche sie zuerst.',
     scan_closed: 'Über diesen Upload ist schon entschieden. Lade die Seite neu.',
     feature_paused: 'Das ist vorübergehend ausgeschaltet. Versuche es später nochmals.',
     not_refundable: 'Diese Zahlung lässt sich nicht mehr erstatten. Lade die Seite neu.',

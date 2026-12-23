@@ -36,6 +36,8 @@ export interface Context {
   /** Baut den Export eines Creators oder den Datenexport eines Kontos. */
   runExport(name: 'creator' | 'personal_data', job: RowJob): Promise<unknown>;
   processMedia(job: RowJob): Promise<unknown>;
+  /** Einladungen aus dem Patreon-Import, je Zeile in import_members ein Auftrag. */
+  sendImportInvites(memberIds: string[]): Promise<unknown>;
   processVideo(job: RowJob): Promise<unknown>;
   /** Freier Ausschnitt eines gesperrten Videos. */
   makeVideoClip(job: RowJob): Promise<unknown>;

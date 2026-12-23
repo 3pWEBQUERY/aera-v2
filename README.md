@@ -217,6 +217,14 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - MWST wird erst ab CHF 100'000 Umsatz ausgewiesen; bis dahin bleibt `VAT_NUMBER` leer, und die Steuer steht überall auf null. Mit einer Nummer in API und Worker ist sie in jedem Preis enthalten (`packages/core/src/vat.ts`, dort stehen auch die Annahmen). Der Worker hält sie dann in `payments.tax_minor`, im Kontobuch (Konto `tax`) und mit Satz und Nummer in `tax_records` fest.
 - Die Browser-Tests laufen gegen eine Nachbildung von Stripe (`apps/web/e2e/fake-stripe.mjs`).
 
+## Umzug von Patreon
+
+- `/studio/umzug` liest die Mitgliederliste, die Patreon unter «Audience» als CSV ausgibt (`@aera/core/patreon`). Die Spalten wählt der Creator beim Export, darum sucht das Einlesen nach mehreren Namen. Ehemalige und kostenlose Mitglieder bleiben weg, die Datei wird sofort gelöscht.
+- Je Seite gibt es einen Umzug. Eine neuere Datei ergänzt ihn; wer schon eingeladen ist oder sich abgemeldet hat, behält diesen Stand.
+- Eingeladen wird erst, wenn die Seite online, die Auszahlung aktiv und jede zugeordnete Stufe veröffentlicht ist. Der Worker schickt jede Einladung einmal, über dieselbe Warteschlange wie Beiträge, und legt den Wechselrabatt in `offers` an.
+- `/einladung#<Token>` zeigt Stufe und Rabatt und führt mit `?einladung=<Token>` auf die Seite des Creators. Die Kasse löst den Rabatt ein und setzt danach `import_members.joined_subscription_id` und `offers.redeemed_at`; das ist noch offen.
+- Über die Schnittstelle von Patreon geht es nicht: Den Zugang dazu kann nur ein Creator mit gestarteter Kampagne anlegen.
+
 ## Startseite
 
 - `/` stammt aus dem Vorgängerprojekt: Komponenten in `apps/web/components/home`, Texte in `messages/home-*.ts`, Bilder und Filme in `public/beispiele`.

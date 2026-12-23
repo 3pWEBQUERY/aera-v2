@@ -5,6 +5,7 @@ import {
   EMAIL_QUEUE,
   EVENT_QUEUE,
   EXPORT_QUEUE,
+  IMPORT_INVITE,
   jobOptions,
   MEDIA_QUEUE,
   POST_EMAIL_QUEUE,
@@ -30,6 +31,7 @@ import { readEnv } from './env';
 import { saveExchangeRates } from './exchange-rates';
 import { sendGuardianEmail, sendGuardianPayoutEmail } from './guardian-email';
 import { processImage } from './image';
+import { giveUpInvite, sendImportInvite } from './import-invite';
 import { createMailer } from './mailer';
 import { sendMessageEmail } from './message-email';
 import { sendMessageRefundedEmail } from './message-refunded-email';
@@ -124,14 +126,19 @@ const workers = [
     {
       new_post: (data) => sendPostEmail(deps, data),
       comment_reply: (data) => sendReplyEmail(deps, data),
+      [IMPORT_INVITE]: (data) => sendImportInvite(deps, data),
       message: (data) => sendMessageEmail(deps, data),
     },
-    async (job) =>
-      job.name === 'new_post' &&
-      db.email_messages.updateMany({
-        where: { id: job.data.id, status: 'queued' },
-        data: { status: 'failed' },
-      }),
+    async (job) => {
+      if (job.name === IMPORT_INVITE) return giveUpInvite(db, job.data);
+      return (
+        job.name === 'new_post' &&
+        db.email_messages.updateMany({
+          where: { id: job.data.id, status: 'queued' },
+          data: { status: 'failed' },
+        })
+      );
+    },
     // Resend nimmt je Konto zehn Anfragen pro Sekunde an. Die Hälfte bleibt für Anmeldungen frei.
     { limiter: { max: 5, duration: 1000 } },
   ),
