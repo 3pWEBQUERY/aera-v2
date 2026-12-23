@@ -2,13 +2,13 @@
 import { ABOUT_MAX, EVENTS_MAX, FAQ_MAX, type PageEvent, type Question } from '@aera/core/page';
 import { useState } from 'react';
 import { api } from '@/lib/api';
-import { mediaPath } from '@/lib/images';
+import { imagePath, mediaPath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
 import type { Section } from '@/lib/types';
 import { Dialog } from '../dialog';
 import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
-import { Benefits, eventDate, TipAmounts } from '../page-parts';
+import { Benefits, eventDate, PriceLine, TipAmounts } from '../page-parts';
 import { useAction } from '../use-action';
 import { useArea } from './area';
 import { Editable } from './editable';
@@ -147,16 +147,20 @@ export function Offers({ only }: { only?: 'tiers' | 'products' | 'tips' }) {
         })}
         {products.map((product) => (
           <div className="offer" key={product.id}>
-            <span className="tag warn">{t.isDraft}</span>
-            <h3>{product.name}</h3>
-            {product.prices[0] && (
-              <p className="price-line">
-                {formatPrice(product.prices[0].amount_minor, product.prices[0].currency)}{' '}
-                <small>{messages.site.once}</small>
-              </p>
+            {product.cover && <img className="pic" src={imagePath(product.cover)} alt="" />}
+            {product.status !== 'published' && (
+              <span className="tag warn">{product.status === 'blocked' ? t.suspended : t.isDraft}</span>
             )}
-            {product.description && <p className="sub">{product.description}</p>}
-            <p className="sub">{t.productDraft}</p>
+            <h3>{product.name}</h3>
+            <PriceLine prices={product.prices} currency={currency} t={messages} />
+            {product.description && <p className="sub clamp">{product.description}</p>}
+            <p className={product.license_keys_left === 0 ? 'todo' : 'sub'}>
+              {product.license_keys_left !== null
+                ? t.keysLeft(product.license_keys_left)
+                : product.files.length
+                  ? t.files(product.files.length)
+                  : t.noFiles}
+            </p>
             <button
               type="button"
               className="btn small"

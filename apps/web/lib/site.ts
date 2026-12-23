@@ -6,7 +6,7 @@ import type { SiteLinks } from '@/components/site';
 import { webOrigin } from './config';
 import { serverApi } from './server';
 import type { SearchParams } from './paths';
-import type { Collection, CommentPage, Page, PostView, PublicPage } from './types';
+import type { Collection, CommentPage, Page, PostView, ProductView, PublicPage } from './types';
 
 const load = async <T>(path: string) => (await serverApi<T>(path)) ?? notFound();
 
@@ -16,6 +16,10 @@ export const loadSite = cache((handle: string) =>
 );
 export const loadPosts = cache((handle: string, query: string) =>
   load<Page<PostView>>(`/creators/${encodeURIComponent(handle)}/posts?${query}`),
+);
+
+export const loadProduct = cache((handle: string, slug: string) =>
+  load<ProductView>(`/creators/${encodeURIComponent(handle)}/products/${encodeURIComponent(slug)}`),
 );
 
 export const loadCollections = cache((handle: string) =>
@@ -54,6 +58,8 @@ export function siteLinks(handle: string, older: string | null = null, filter: S
   return {
     home,
     post: (slug) => `${home}/beitrag/${slug}`,
+    product: (slug) => `${home}/produkt/${slug}`,
+    delivery: (id) => `${webOrigin()}/bibliothek/produkt/${id}`,
     list: (chosen) => `${home}?${new URLSearchParams(chosen)}`,
     follow: `${webOrigin()}/folgen/${handle}`,
     signIn: (slug) => `${webOrigin()}/anmelden?weiter=${encodeURIComponent(`/c/${handle}/beitrag/${slug}`)}`,
