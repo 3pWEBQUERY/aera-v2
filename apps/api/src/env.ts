@@ -1,4 +1,4 @@
-import { isSecureOrigin, loadEnv, nodeEnv, webOrigin } from '@aera/core/env';
+import { isSecureOrigin, loadEnv, nodeEnv, stripeEnv, webOrigin } from '@aera/core/env';
 import { bucketEnv } from '@aera/core/storage';
 import { z } from 'zod';
 
@@ -25,14 +25,13 @@ const schema = z
       .transform((v) => v.replaceAll('\\n', '\n'))
       .optional(),
     ...bucketEnv,
-    // Bis Stripe die Plattform freigegeben hat, sind nur Schlüssel des Testmodus zulässig (PRD Abschnitt 13, Tore).
-    STRIPE_SECRET_KEY: z
-      .string()
-      .regex(/^(sk|rk)_test_/, 'muss ein Schlüssel aus dem Testmodus sein')
-      .optional(),
+    ...stripeEnv,
     STRIPE_WEBHOOK_SECRET: z.string().optional(),
     /** Eigener Endpunkt für Meldungen zu Auszahlungskonten; ohne ihn bleibt die Auszahlung ausgeschaltet. */
     STRIPE_ACCOUNT_WEBHOOK_SECRET: z.string().optional(),
+    /** Vertragspartnerin der Fans; steht in der Kasse. */
+    LEGAL_NAME: z.string().optional(),
+    LEGAL_ADDRESS: z.string().optional(),
   })
   .refine((env) => !env.STRIPE_SECRET_KEY === !env.STRIPE_WEBHOOK_SECRET, {
     path: ['STRIPE_WEBHOOK_SECRET'],

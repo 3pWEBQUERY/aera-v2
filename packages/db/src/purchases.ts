@@ -1,0 +1,395 @@
+import { splitPayment } from '@aera/core/fees';
+import type { DbLike, orders, payments, prices, Prisma, subscriptions } from './index';
+
+/*
+ * Bestellung, Freischaltung und Buchung an einer Stelle. API und Worker rufen diese Funktionen in ihrer Transaktion auf;
+ * was nach einem Kauf sonst noch geschieht (Lizenzschlüssel, bezahlte Nachricht, Stream-Alert), hängt an `completeOrder`
+ * und `syncSubscription`. Jede Funktion darf mehrmals mit denselben Angaben laufen.
+ */
+
+const DAY = 24 * 3600 * 1000;
+/** So lange bleibt der Zugang nach einer gescheiterten Abbuchung bestehen (AN-5). */
+export const GRACE_MS = 7 * DAY;
+/** So lange gilt ein Creator nach der ersten Zahlung als neu; bis dahin folgt die Überweisung verzögert (AN-9). */
+const NEW_CREATOR_MS = 90 * DAY;
+
+export type Currency = 'CHF' | 'EUR' | 'USD';
+/** Eine Position der Bestellung. `amount` steht in der kleinsten Einheit der Währung. */
+export type OrderLine = { amount: number; priceId?: string } & (
+  | { kind: 'post'; postId: string }
+  | { kind: 'product'; productId: string }
+  | { kind: 'tip'; message?: string }
+  | { kind: 'paid_message' }
+  | { kind: 'message_unlock'; messageUnlockId: string }
+);
+
+export function createOrder(
+  tx: DbLike,
+  order: {
+    creatorId: string;
+    userId: string;
+    currency: Currency;
+    line: OrderLine;
+    checkoutTokenHash: Uint8Array<ArrayBuffer>;
+    withdrawalWaiverAt: Date | null;
+    /** Herkunft des Kaufs (W-3). */
+    trackingLinkId?: string;
+    utm?: Prisma.InputJsonObject;
+  },
+) {
+  const { creatorId: creator_id, line } = order;
+  return tx.orders.create({
+    data: {
+      creator_id,
+      user_id: order.userId,
+      currency: order.currency,
+      total_minor: line.amount,
+      checkout_token_hash: order.checkoutTokenHash,
+      withdrawal_waiver_at: order.withdrawalWaiverAt,
+      tracking_link_id: order.trackingLinkId,
+      utm: order.utm,
+      order_items: {
+        create: {
+          kind: line.kind,
+          amount_minor: line.amount,
+          price_id: line.priceId,
+          post_id: line.kind === 'post' ? line.postId : undefined,
+          product_id: line.kind === 'product' ? line.productId : undefined,
+          message_unlock_id: line.kind === 'message_unlock' ? line.messageUnlockId : undefined,
+          tip_message: line.kind === 'tip' ? line.message : undefined,
+        },
+      },
+    },
+  });
+}
+
+/** Welche Zeile zu einer Zahlung gehört; Stripe trägt diese Angabe in jedem Ereignis. */
+export type CheckoutReference = { order_id: string } | { subscription_id: string };
+
+/** Schliesst einen Kauf, der nie bezahlt wurde. Ein bezahlter bleibt, wie er ist. */
+export async function abandonCheckout(
+  tx: DbLike,
+  reference: CheckoutReference,
+  status: 'expired' | 'failed',
+) {
+  if ('order_id' in reference) {
+    await tx.orders.updateMany({ where: { id: reference.order_id, status: 'pending' }, data: { status } });
+  } else {
+    await tx.subscriptions.updateMany({
+      where: { id: reference.subscription_id, status: 'incomplete' },
+      data: { status: 'canceled', ended_at: new Date() },
+    });
+  }
+}
+
+/** Kauf und Abo machen zum Follower, ohne Zustimmung zu E-Mails. */
+const follow = (tx: DbLike, creator_id: string, user_id: string) =>
+  tx.follows.upsert({
+    where: { creator_id_user_id: { creator_id, user_id } },
+    create: { creator_id, user_id, source: 'checkout' },
+    update: { unfollowed_at: null },
+  });
+
+/**
+ * Die Zahlung ist eingegangen: Bestellung abschliessen und freischalten. Ergibt null, wenn das schon geschehen ist.
+ * `failed` und `expired` sind kein Hindernis, denn das Geld ist da.
+ */
+export async function completeOrder(tx: DbLike, orderId: string, paidAt: Date): Promise<orders | null> {
+  const { count } = await tx.orders.updateMany({
+    where: { id: orderId, status: { in: ['pending', 'failed', 'expired'] } },
+    data: { status: 'paid', paid_at: paidAt },
+  });
+  if (!count) return null;
+  const order = await tx.orders.findUniqueOrThrow({
+    where: { id: orderId },
+    include: { order_items: true },
+  });
+  const access = order.order_items.flatMap((item) => {
+    const resource_id = item.post_id ?? item.product_id ?? item.message_unlock_id;
+    return resource_id ? [{ resource_type: item.kind, resource_id }] : [];
+  });
+  if (access.length) {
+    await tx.entitlements.createMany({
+      data: access.map((item) => ({
+        ...item,
+        user_id: order.user_id,
+        creator_id: order.creator_id,
+        source_type: 'order',
+        source_id: order.id,
+      })),
+    });
+    await follow(tx, order.creator_id, order.user_id);
+  }
+  return order;
+}
+
+/** Stand einer Mitgliedschaft bei Stripe, in unserer Sprache. */
+export interface SubscriptionState {
+  stripeId: string;
+  status: 'incomplete' | 'active' | 'past_due' | 'canceled';
+  periodStart: Date;
+  periodEnd: Date;
+  cancelAtPeriodEnd: boolean;
+  canceledAt: Date | null;
+  endedAt: Date | null;
+  /** Unser Preis, auf dem Stripe die nächste Rechnung stellt. */
+  priceId?: string | null;
+}
+
+const monthly = (price: { amount_minor: bigint; billing_interval: string }) =>
+  Math.round(Number(price.amount_minor) / (price.billing_interval === 'year' ? 12 : 1));
+
+/** Was sich zwischen zwei Ständen ereignet hat (Tabelle `subscription_events`). */
+function changes(before: subscriptions, now: SubscriptionState): string[] {
+  const from = before.status;
+  if (now.status === 'incomplete') return [];
+  if (now.status === 'canceled') return from === 'canceled' || from === 'incomplete' ? [] : ['canceled'];
+  // Auch nach einem abgebrochenen Beginn, wenn Stripe die Mitgliedschaft doch angelegt hat.
+  if (from === 'incomplete' || !before.current_period_start) return ['started'];
+  const events: string[] = [];
+  if (now.status === 'past_due' && from === 'active') events.push('payment_failed');
+  if (now.status === 'active' && from === 'past_due') events.push('payment_recovered');
+  else if (now.status === 'active' && before.current_period_end && now.periodEnd > before.current_period_end)
+    events.push('renewed');
+  if (now.cancelAtPeriodEnd !== before.cancel_at_period_end)
+    events.push(now.cancelAtPeriodEnd ? 'cancel_scheduled' : 'cancel_reverted');
+  return events;
+}
+
+/** Wie sich ein Wechsel in den Auswertungen nennt: nach dem Wert je Monat, bei gleicher Stufe nach dem Zeitraum. */
+function changeType(from: prices, to: prices) {
+  if (from.tier_id === to.tier_id && from.billing_interval !== to.billing_interval) return 'interval_changed';
+  return monthly(to) > monthly(from) ? 'upgraded' : 'downgraded';
+}
+
+/** Stellt die Mitgliedschaft auf einen anderen Preis um, samt Stufe. Der Zugang folgt mit `alignAccess`. */
+export async function applyPrice(tx: DbLike, subscriptionId: string, priceId: string) {
+  const row = await tx.subscriptions.findUniqueOrThrow({
+    where: { id: subscriptionId },
+    include: { prices_subscriptions_creator_id_price_idToprices: true },
+  });
+  const from = row.prices_subscriptions_creator_id_price_idToprices;
+  const to = await tx.prices.findUniqueOrThrow({ where: { id: priceId } });
+  await tx.subscriptions.update({
+    where: { id: row.id },
+    data: { tier_id: to.tier_id!, price_id: to.id, pending_tier_id: null, pending_price_id: null },
+  });
+  if (from.id === to.id) return;
+  await tx.subscription_events.create({
+    data: {
+      creator_id: row.creator_id,
+      subscription_id: row.id,
+      type: changeType(from, to),
+      mrr_delta_minor: monthly(to) - monthly(from),
+    },
+  });
+}
+
+/**
+ * Richtet den Zugang nach der Mitgliedschaft. Er reicht bis zum Ende der bezahlten Zeit plus Karenz; nach einer
+ * gescheiterten Abbuchung beginnt die Karenz mit der neuen, unbezahlten Zeit. In einer Pause ruht er (AN-4).
+ */
+export async function alignAccess(tx: DbLike, row: subscriptions) {
+  const source = { source_type: 'subscription', source_id: row.id, resource_type: 'tier' };
+  const paidUntil = row.status === 'past_due' ? row.current_period_start : row.current_period_end;
+  const ends_at = new Date((paidUntil?.getTime() ?? 0) + (row.cancel_at_period_end ? 0 : GRACE_MS));
+  // Kommt ein Ereignis sehr spät, ist die Zeit schon um.
+  const live = ['active', 'past_due'].includes(row.status) && ends_at > new Date();
+  // Endet die Mitgliedschaft oder wechselt die Stufe, endet der bisherige Zugang.
+  await tx.entitlements.updateMany({
+    where: { ...source, revoked_at: null, ...(live && { resource_id: { not: row.tier_id } }) },
+    data: { revoked_at: new Date(), revoke_reason: 'ended' },
+  });
+  if (!live) return;
+  const { count } = await tx.entitlements.updateMany({
+    where: { ...source, resource_id: row.tier_id, revoked_at: null },
+    data: { ends_at },
+  });
+  if (!count) {
+    await tx.entitlements.create({
+      data: {
+        ...source,
+        resource_id: row.tier_id,
+        user_id: row.user_id,
+        creator_id: row.creator_id,
+        ends_at,
+      },
+    });
+  }
+}
+
+/** Übernimmt den Stand einer Mitgliedschaft von Stripe und richtet den Zugang danach. */
+export async function syncSubscription(tx: DbLike, subscriptionId: string, now: SubscriptionState) {
+  await tx.$queryRaw`select id from subscriptions where id = ${subscriptionId}::uuid for update`;
+  const before = await tx.subscriptions.findUniqueOrThrow({ where: { id: subscriptionId } });
+  const events = changes(before, now);
+  // Ein Wechsel auf später gilt ab der neuen Zeit. Einen unbekannten Preis hat Stripe schon, wir noch nicht.
+  const renewed = before.current_period_end && now.periodEnd > before.current_period_end;
+  const price =
+    before.pending_price_id && renewed
+      ? before.pending_price_id
+      : now.priceId && ![before.price_id, before.pending_price_id].includes(now.priceId)
+        ? now.priceId
+        : null;
+  if (price) await applyPrice(tx, subscriptionId, price);
+  // Von einer Pause weiss Stripe nichts; dort ist nur die nächste Abbuchung verschoben.
+  const paused = before.status === 'paused' && now.status !== 'canceled';
+  const subscription = await tx.subscriptions.update({
+    where: { id: subscriptionId },
+    data: {
+      stripe_subscription_id: now.stripeId,
+      status: paused ? 'paused' : now.status,
+      current_period_start: now.periodStart,
+      current_period_end: now.periodEnd,
+      cancel_at_period_end: now.cancelAtPeriodEnd,
+      canceled_at: now.canceledAt,
+      ended_at: now.endedAt,
+    },
+    include: { prices_subscriptions_creator_id_price_idToprices: true },
+  });
+  const { creator_id, user_id } = subscription;
+  const value = monthly(subscription.prices_subscriptions_creator_id_price_idToprices);
+  if (events.length) {
+    await tx.subscription_events.createMany({
+      data: events.map((type) => ({
+        creator_id,
+        subscription_id: subscription.id,
+        type,
+        mrr_delta_minor: type === 'started' ? value : type === 'canceled' ? -value : 0,
+      })),
+    });
+  }
+  await alignAccess(tx, subscription);
+  if (events.includes('started')) await follow(tx, creator_id, user_id);
+  return { subscription, events };
+}
+
+export type PaymentMethod = 'card' | 'apple_pay' | 'google_pay' | 'twint' | 'sepa_debit';
+
+/** Hält eine eingegangene Zahlung fest, je Belastung bei Stripe genau einmal. Verteilt wird sie mit `bookPayment`. */
+export async function recordPayment(
+  tx: DbLike,
+  payment: {
+    creatorId: string;
+    userId: string;
+    for: { orderId: string } | { subscriptionId: string };
+    method: PaymentMethod;
+    currency: Currency;
+    gross: number;
+    tax: number;
+    chargeId: string;
+    invoiceId?: string;
+    riskLevel?: 'normal' | 'elevated' | 'highest';
+    paidAt: Date;
+  },
+): Promise<payments> {
+  const known = await tx.payments.findUnique({ where: { stripe_charge_id: payment.chargeId } });
+  if (known) return known;
+  const [receipt] = await tx.$queryRaw<{ n: bigint }[]>`select nextval('receipt_numbers') as n`;
+  return tx.payments.create({
+    data: {
+      creator_id: payment.creatorId,
+      user_id: payment.userId,
+      order_id: 'orderId' in payment.for ? payment.for.orderId : null,
+      subscription_id: 'subscriptionId' in payment.for ? payment.for.subscriptionId : null,
+      status: 'succeeded',
+      method: payment.method,
+      currency: payment.currency,
+      gross_minor: payment.gross,
+      tax_minor: payment.tax,
+      stripe_charge_id: payment.chargeId,
+      stripe_invoice_id: payment.invoiceId,
+      risk_level: payment.riskLevel,
+      receipt_number: `${payment.paidAt.getUTCFullYear()}-${String(receipt!.n).padStart(6, '0')}`,
+      paid_at: payment.paidAt,
+    },
+  });
+}
+
+/**
+ * Bucht eine Zahlung, sobald Stripe ihre Kosten nennt: Gebühren und Anteil festhalten, Kontobuch schreiben und die
+ * Überweisung an den Creator vormerken. Ergibt false, wenn die Zahlung schon gebucht ist.
+ */
+export async function bookPayment(
+  tx: DbLike,
+  paymentId: string,
+  costs: { processingFee: number; settlementCurrency: string; settlementRate: number },
+): Promise<boolean> {
+  await tx.$queryRaw`select id from payments where id = ${paymentId}::uuid for update`;
+  const payment = await tx.payments.findUniqueOrThrow({
+    where: { id: paymentId },
+    include: { creators: true, orders: { include: { order_items: true } } },
+  });
+  if (payment.creator_net_minor !== null) return false;
+  const { creator_id, currency, paid_at } = payment;
+  const kind = payment.orders?.order_items[0]?.kind ?? 'subscription';
+  const plan = await tx.creator_plans.findFirst({ where: { creator_id, ended_at: null } });
+  // Die Regel für einen einzelnen Creator geht der allgemeinen vor.
+  const rule = await tx.fee_rules.findFirstOrThrow({
+    where: {
+      plan_code: plan?.plan_code ?? 'standard',
+      item_kind: kind,
+      valid_from: { lte: paid_at! },
+      AND: [
+        { OR: [{ creator_id }, { creator_id: null }] },
+        { OR: [{ valid_until: null }, { valid_until: { gt: paid_at! } }] },
+      ],
+    },
+    orderBy: { creator_id: { sort: 'asc', nulls: 'last' } },
+  });
+  const gross = Number(payment.gross_minor);
+  const tax = Number(payment.tax_minor);
+  const { processingFee } = costs;
+  const { platformFee, creatorNet } = splitPayment({ gross, tax, processingFee, feeBps: rule.fee_bps });
+  await tx.payments.update({
+    where: { id: paymentId },
+    data: {
+      processing_fee_minor: processingFee,
+      platform_fee_bps: rule.fee_bps,
+      platform_fee_minor: platformFee,
+      creator_net_minor: creatorNet,
+      settlement_currency: costs.settlementCurrency,
+      settlement_rate: costs.settlementRate,
+    },
+  });
+  await tx.ledger_transactions.create({
+    data: {
+      kind: 'payment',
+      payment_id: paymentId,
+      source_key: `payment/${payment.stripe_charge_id}`,
+      ledger_entries: {
+        create: (
+          [
+            ['gross', gross],
+            ['tax', -tax],
+            ['processing_fee', -processingFee],
+            ['platform_fee', -platformFee],
+            ['creator_balance', -creatorNet],
+          ] as const
+        )
+          .filter(([, amount]) => amount !== 0)
+          .map(([account, amount_minor]) => ({ creator_id, account, currency, amount_minor })),
+      },
+    },
+  });
+  if (creatorNet > 0) {
+    const first = await tx.payments.aggregate({
+      where: { creator_id, paid_at: { not: null } },
+      _min: { paid_at: true },
+    });
+    const isNew = paid_at!.getTime() - first._min.paid_at!.getTime() < NEW_CREATOR_MS;
+    await tx.transfers.create({
+      data: {
+        creator_id,
+        payment_id: paymentId,
+        kind: 'sale',
+        currency,
+        amount_minor: creatorNet,
+        // Bei bezahlten Nachrichten fliesst das Geld erst nach der Antwort (D-2).
+        status: kind === 'paid_message' ? 'awaiting_delivery' : 'scheduled',
+        release_at: new Date(paid_at!.getTime() + (isNew ? payment.creators.transfer_delay_days * DAY : 0)),
+      },
+    });
+  }
+  return true;
+}
