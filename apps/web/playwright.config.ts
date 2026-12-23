@@ -38,6 +38,7 @@ export const env = {
   SERVER_REPORT_FILE: REPORT_FILE,
   STRIPE_API_URL: STRIPE,
   LEGAL_NAME: 'aera',
+  LINK_ORIGIN: `http://kurz.test:${WEB}`,
 };
 
 export default defineConfig({
@@ -50,7 +51,7 @@ export default defineConfig({
     baseURL: env.WEB_ORIGIN,
     locale: 'de-CH',
     trace: process.env.CI ? 'retain-on-failure' : 'off',
-    // Unter .test liegen im Browser die eigenen Domains der Creator.
+    // Unter .test liegen im Browser die eigenen Domains der Creator und die kurze Domain der Link-Seiten.
     launchOptions: {
       executablePath: process.env.CHROMIUM_PATH,
       args: ['--host-resolver-rules=MAP *.test 127.0.0.1'],

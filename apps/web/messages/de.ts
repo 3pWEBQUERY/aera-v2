@@ -5,6 +5,7 @@ import { fanDe } from './fan-de';
 import { checkoutDe } from './checkout-de';
 import { paymentMethodsDe } from './payment-methods-de';
 import { homeDe } from './home-de';
+import { linksDe } from './links-de';
 import { membersDe } from './members-de';
 import { inboxDe } from './inbox-de';
 import { onboardingDe } from './onboarding-de';
@@ -21,6 +22,7 @@ export const de = {
   ...homeDe,
   ...inboxDe,
   ...studioDe,
+  ...linksDe,
   ...membersDe,
   ...statsDe,
   ...alertsDe,
@@ -280,6 +282,7 @@ export const de = {
     domain_exists: 'Diese Domain steht schon in deiner Liste.',
     domain_taken: 'Diese Domain ist mit einer anderen Seite verbunden.',
     too_many_domains: 'Mehr als fünf Domains gehen nicht. Entferne zuerst eine.',
+    follow_required: 'Dieser Link ist für Follower. Folge zuerst, dann öffnet er sich.',
     too_many_links: 'Mehr Kurzlinks gehen nicht auf einmal. Archiviere zuerst einen alten.',
     unauthorized: 'Du bist nicht mehr angemeldet. Lade die Seite neu und melde dich an.',
     csrf_token_invalid: 'Deine Anmeldung hat sich geändert. Lade die Seite neu.',

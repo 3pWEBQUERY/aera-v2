@@ -45,7 +45,8 @@ export const protection = fp(async (app) => {
     const { origin } = request.headers;
     const known = async () =>
       origin === env.WEB_ORIGIN ||
-      (fromPages && (isPage(origin, env.WEB_ORIGIN) || (await isOwnDomain(origin))));
+      (fromPages &&
+        (origin === env.LINK_ORIGIN || isPage(origin, env.WEB_ORIGIN) || (await isOwnDomain(origin))));
     if (isWrite(request.method) && !crossSite && origin && !(await known())) {
       throw new Problem(403, 'origin_mismatch', 'Anfrage kommt von einer fremden Seite');
     }

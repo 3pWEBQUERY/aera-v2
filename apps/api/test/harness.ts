@@ -132,6 +132,7 @@ export async function createHarness(
     DATABASE_URL: database.url,
     REDIS_URL: redisUrl,
     WEB_ORIGIN: ORIGIN,
+    LINK_ORIGIN: 'https://kurz.example',
     DOMAINS_TOKEN,
     SERVER_REPORT_FILE: options.reportFile,
     APP_SECRET: Buffer.alloc(32, 7).toString('base64'),

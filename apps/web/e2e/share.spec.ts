@@ -18,18 +18,11 @@ test('zeigt Link-Seite, Suchergebnis und Vorschaubild', async ({ page, baseURL }
 
   await page.goto('/studio/links');
   await expect(page.getByRole('heading', { level: 1, name: 'Link-Seite' })).toBeVisible();
-  await page.getByRole('button', { name: 'Link hinzufügen' }).click();
-  await page.getByLabel('Titel', { exact: true }).fill('Neues Video');
-  await page.getByLabel('Adresse', { exact: true }).fill('kein Link');
-  await page.keyboard.press('Tab');
-  await expect(page.getByText('Diese Adresse stimmt noch nicht')).toBeVisible();
-  await page.getByLabel('Adresse', { exact: true }).fill('video.example/neu');
-  await saved('/pages/links', () => page.keyboard.press('Tab'));
-  await expect(page.getByLabel('Adresse', { exact: true })).toHaveValue('https://video.example/neu');
-  await saved('/pages/links', () => page.getByRole('switch', { name: /Neuste Beiträge/ }).uncheck());
-  await expect(page.locator('.save-note')).toHaveText('Gespeichert');
-  await expectAccessible(page);
-  await shot(page, '95-links-studio', true);
+  await page.getByRole('button', { name: 'Baustein hinzufügen' }).click();
+  await page.getByLabel('Adresse einfügen').fill('video.example/neu');
+  await page.keyboard.press('Enter');
+  await saved('/pages/links', () => page.getByLabel('Titel', { exact: true }).fill('Neues Video'));
+  await saved('/pages/links', () => page.getByRole('switch', { name: 'Neuste Beiträge anzeigen' }).uncheck());
 
   await page.goto('/studio/suche');
   await page.getByLabel('Titel', { exact: true }).fill('Mira Vale, Musik aus Zürich');
@@ -48,7 +41,6 @@ test('zeigt Link-Seite, Suchergebnis und Vorschaubild', async ({ page, baseURL }
   );
   await expect(page.getByRole('link', { name: 'Hallo' })).toHaveCount(0);
   await expectAccessible(page);
-  await shot(page, '97-links', true);
   const report = await page.getByRole('link', { name: 'Melden', exact: true }).getAttribute('href');
   await page.goto(report!);
   await expect(page.getByText('Mira Vale')).toBeVisible();

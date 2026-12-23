@@ -6,15 +6,8 @@ import type { ActionTarget, ModerationKind, ReportCategory, ReportTarget } from 
 import type { TextBlock } from '@aera/core/rich-text';
 import type { Feature } from '@aera/core/onboarding';
 import type { PageFont, PageMode } from '@aera/core/theme';
-import type {
-  FAN_NOTIFICATIONS,
-  LinkSectionKind,
-  PageEvent,
-  PageLayout,
-  PageLink,
-  Question,
-  SectionKind,
-} from '@aera/core/page';
+import type { FAN_NOTIFICATIONS, PageEvent, PageLayout, Question, SectionKind } from '@aera/core/page';
+import type { LinkBackground, LinkBlockKind, LinkContent, LinkSettings } from '@aera/core/link-page';
 import type { Messages } from '@/messages';
 import type { DomainProblem } from '@aera/core/domain';
 import type { QueueName } from '@aera/core/queues';
@@ -157,14 +150,43 @@ export interface SitePage {
   og_image: ApiImage | null;
   updated_at: string;
 }
-export interface LinkSection {
-  id?: string;
-  kind: LinkSectionKind;
-  is_visible: boolean;
-  content: { items?: PageLink[] };
-}
+/** Bilder nennt die API zusätzlich zu ihrer Kennung. */
+type Pictured<T> = T extends { image_media_id?: string } ? T & { image?: ApiImage | null } : T;
+type BlockView<T> = Pictured<
+  T extends { items?: (infer I)[] } ? Omit<T, 'items'> & { items?: Pictured<I>[] } : T
+>;
+/** Baustein der Link-Seite. In der öffentlichen Fassung fehlt bei gesperrten Links die Adresse. */
+export type LinkBlock = {
+  [K in LinkBlockKind]: {
+    id: string;
+    kind: K;
+    is_visible: boolean;
+    content: K extends 'link'
+      ? Omit<BlockView<LinkContent<'link'>>, 'url'> & { url?: string }
+      : BlockView<LinkContent<K>>;
+  };
+}[LinkBlockKind];
+export type LinkLook = Omit<LinkSettings, 'background'> & {
+  background?: LinkBackground & { image?: ApiImage | null };
+};
 /** Kompakte Link-Seite (S-5). */
-export type LinkPage = Omit<SitePage, 'sections'> & { sections: LinkSection[] };
+export type LinkPage = Omit<SitePage, 'sections'> & { sections: LinkBlock[]; settings: LinkLook };
+export type PublicLinkPage = Omit<PublicPage, 'page'> & { page: LinkPage };
+export interface KeyCount {
+  key: string;
+  count: number;
+}
+export interface LinkPageStats {
+  from: string;
+  to: string;
+  views: number;
+  clicks: number;
+  series: { day: string; metric: 'views' | 'clicks'; value: number }[];
+  views_by_source: KeyCount[];
+  views_by_device: KeyCount[];
+  clicks_by_block: KeyCount[];
+  clicks_by_network: KeyCount[];
+}
 export interface Price {
   /** Fehlt, solange der Preis erst eingegeben ist. */
   id?: string;

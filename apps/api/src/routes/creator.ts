@@ -1,9 +1,8 @@
 import { isAvailable, FEATURES, NAME_MAX } from '@aera/core/onboarding';
+import { LINK_BLOCKS, LINK_BLOCKS_MAX, linkSettings } from '@aera/core/link-page';
 import {
   BIO_MAX,
   HOME_SECTIONS,
-  LINK_SECTIONS,
-  linkSectionContent,
   PAGE_LAYOUTS,
   sectionContent,
   SEO_TEXT_MAX,
@@ -13,6 +12,7 @@ import { contrast, MIN_CONTRAST, PAGE_FONTS, PAGE_MODES } from '@aera/core/theme
 import type { creators, DbLike, Prisma } from '@aera/db';
 import { z } from 'zod';
 import { creatorImages, editing, requireOwnImage, themeInclude, themeView } from '../lib/creators';
+import { checkedBlocks, linkPageView, requireImages, usableIds } from '../lib/link-page';
 import { enableFeature, pageInclude, pageView, touchPage } from '../lib/page';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { publishState } from '../lib/publish';
@@ -72,12 +72,14 @@ const pageBody = z
       .array(
         z.strictObject({
           id: z.uuid().optional(),
-          kind: z.enum([...HOME_SECTIONS, ...LINK_SECTIONS]),
+          kind: z.enum([...new Set([...HOME_SECTIONS, ...LINK_BLOCKS])]),
           is_visible: z.boolean(),
           content: z.record(z.string(), z.unknown()),
         }),
       )
-      .max(HOME_SECTIONS.length),
+      .max(LINK_BLOCKS_MAX),
+    /** Aussehen und Umleitung der Link-Seite. */
+    settings: linkSettings,
     updated_at: z.iso.datetime(),
   })
   .partial();
@@ -105,8 +107,8 @@ export async function creatorView(app: App, db: DbLike, creator: creators) {
 }
 
 /** Der Kopf steht immer zuoberst, jeder Abschnitt kommt höchstens einmal vor. */
-function checkedSections(page: 'home' | 'links', sections: { kind: string; content: unknown }[]) {
-  const allowed: Record<string, z.ZodType> = page === 'home' ? sectionContent : linkSectionContent;
+function checkedSections(sections: { kind: string; content: unknown }[]) {
+  const allowed: Record<string, z.ZodType> = sectionContent;
   const kinds = sections.map((s) => s.kind);
   if (kinds[0] !== 'header' || new Set(kinds).size !== kinds.length) {
     throw invalidField('sections', 'invalid_order', 'Der Kopf steht zuoberst, jeder Abschnitt einmal');
@@ -270,7 +272,7 @@ export async function creatorRoutes(app: App) {
       include: pageInclude,
     });
     if (!page) throw notFound();
-    return pageView(env, page);
+    return page.kind === 'links' ? linkPageView(db, env, page) : pageView(env, page);
   });
 
   app.patch(
@@ -278,27 +280,35 @@ export async function creatorRoutes(app: App) {
     { config: { access: 'user' }, schema: { params: kindParams, body: pageBody } },
     (request) =>
       editing(request, async (tx, { id: creator_id }) => {
-        const { sections, updated_at, ...data } = request.body;
+        const { sections, settings, updated_at, ...data } = request.body;
+        const { kind } = request.params;
         const page = await tx.pages.findUnique({
-          where: { creator_id_kind: { creator_id, kind: request.params.kind } },
+          where: { creator_id_kind: { creator_id, kind } },
           include: pageInclude,
         });
         if (!page) throw notFound();
+        if (settings && kind !== 'links')
+          throw invalidField('settings', 'unsupported', 'Gehört zur Link-Seite');
         if (updated_at && new Date(updated_at).getTime() !== page.updated_at.getTime()) {
           throw new Problem(409, 'page_changed', 'Die Seite wurde inzwischen an anderer Stelle geändert');
         }
         if (data.og_image_media_id) {
           await requireOwnImage(tx, creator_id, 'og_image_media_id', data.og_image_media_id);
         }
-        await tx.pages.update({ where: { id: page.id }, data });
+        if (settings?.background?.kind === 'image')
+          await requireImages(tx, creator_id, 'settings', [settings.background.image_media_id]);
+        await tx.pages.update({ where: { id: page.id }, data: { ...data, ...(settings && { settings }) } });
         if (sections) {
-          const contents = checkedSections(request.params.kind, sections);
+          const links = kind === 'links';
+          const contents = links ? await checkedBlocks(tx, creator_id, sections) : checkedSections(sections);
           const known = new Map(page.page_sections.map((s) => [s.id, s.kind]));
+          // Klicks zählen je Kennung. Der Editor vergibt sie darum selbst, noch bevor er zum ersten Mal sichert.
+          const fresh = links ? await usableIds(tx, page.id, sections) : new Set<string>();
           await tx.page_sections.deleteMany({ where: { page_id: page.id } });
           await tx.page_sections.createMany({
             data: sections.map(({ id, kind, is_visible }, position) => ({
               // Nur eigene Kennungen bleiben bestehen.
-              ...(id && known.get(id) === kind && { id }),
+              ...(id && (known.get(id) === kind || fresh.has(id)) && { id }),
               creator_id,
               page_id: page.id,
               kind,
@@ -309,10 +319,8 @@ export async function creatorRoutes(app: App) {
           });
           await touchPage(tx, page.id);
         }
-        return pageView(
-          env,
-          await tx.pages.findUniqueOrThrow({ where: { id: page.id }, include: pageInclude }),
-        );
+        const saved = await tx.pages.findUniqueOrThrow({ where: { id: page.id }, include: pageInclude });
+        return kind === 'links' ? linkPageView(tx, env, saved) : pageView(env, saved);
       }),
   );
 }

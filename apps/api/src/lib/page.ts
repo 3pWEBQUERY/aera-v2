@@ -21,6 +21,7 @@ export const pageView = (env: Env, page: Prisma.pagesGetPayload<{ include: typeo
     is_visible,
     content,
   })),
+  settings: page.settings,
   updated_at: page.updated_at,
 });
 

@@ -10,6 +10,8 @@ const schema = z
     DATABASE_URL: z.url(),
     REDIS_URL: z.url(),
     WEB_ORIGIN: webOrigin,
+    /** Kurze Domain nur für Link-Seiten: <LINK_ORIGIN>/<name>. */
+    LINK_ORIGIN: webOrigin.optional(),
     APP_SECRET: z
       .string()
       .refine((v) => Buffer.from(v, 'base64').length === 32, 'braucht 32 Bytes in Base64'),

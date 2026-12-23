@@ -1,6 +1,15 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { hostname as readHostname, domainUrl } from '@aera/core/domain';
-import { API_URL, bucketOrigin, creatorHost, OWN_DOMAIN_HEADER, stripeKey, webOrigin } from './lib/config';
+import { EMBED_ORIGINS } from '@aera/core/link-page';
+import {
+  API_URL,
+  bucketOrigin,
+  creatorHost,
+  linkOrigin,
+  OWN_DOMAIN_HEADER,
+  stripeKey,
+  webOrigin,
+} from './lib/config';
 
 /** Was ausser Startseite und Beiträgen auf der Domain eines Creators liegt. */
 const OWN = ['/links', '/vorschaubild', '/sitemap.xml', '/robots.txt'];
@@ -44,6 +53,12 @@ function creatorPath(handle: string, pathname: string) {
   return own ? `/c/${handle}${pathname}` : null;
 }
 
+/** Kurze Domain: «kurz.example/mira» zeigt die Link-Seite, alles andere liegt auf der Hauptdomain. */
+function shortPath(pathname: string) {
+  const [, handle] = pathname.match(/^\/@?([a-z0-9-]+)\/?$/i) ?? [];
+  return handle ? `/c/${handle.toLowerCase()}/links` : null;
+}
+
 /**
  * Leitet /v1 an die API weiter. Browser, Web und API teilen sich so eine Adresse, und das Sitzungs-Cookie
  * braucht keine Freigabe über Domains hinweg. Alle Seiten erhalten eine strenge Content-Security-Policy.
@@ -54,9 +69,11 @@ export async function proxy(request: NextRequest) {
 
   const host = (request.headers.get('host') ?? '').toLowerCase();
   const sub = subdomain(host);
-  const own = sub ? null : await ownDomain(host);
+  const short = linkOrigin();
+  const isShort = short !== undefined && host === new URL(short).host;
+  const own = sub || isShort ? null : await ownDomain(host);
   const handle = sub || own?.handle;
-  const site = handle ? creatorPath(handle, pathname) : '';
+  const site = isShort ? shortPath(pathname) : handle ? creatorPath(handle, pathname) : '';
   if (own && domainUrl(webOrigin(), own.primary) !== domainUrl(webOrigin(), host.replace(/:\d+$/, '')))
     return NextResponse.redirect(new URL(pathname + search, domainUrl(webOrigin(), own.primary)), 308);
   if (site === null) return NextResponse.redirect(new URL(pathname + search, webOrigin()));
@@ -66,6 +83,12 @@ export async function proxy(request: NextRequest) {
   // Zahlungsfelder kommen in Rahmen von Stripe. Die Regel gilt überall, denn sie bleibt beim Wechsel der Seite ohne
   // Neuladen bestehen, etwa auf dem Weg ins Konto.
   const pay = Boolean(stripeKey());
+  // Player anderer Dienste gibt es nur auf Link-Seiten.
+  const embeds = /^\/c\/[^/]+\/links$/.test(site || pathname);
+  const frames = [
+    ...(pay ? ['https://js.stripe.com', 'https://*.js.stripe.com', 'https://hooks.stripe.com'] : []),
+    ...(embeds ? EMBED_ORIGINS : []),
+  ];
   const policy = [
     `default-src 'self'`,
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? ` 'unsafe-eval'` : ''}`,
@@ -73,7 +96,7 @@ export async function proxy(request: NextRequest) {
     `img-src 'self' data: blob:${pay ? ' https://*.stripe.com' : ''}`,
     `media-src 'self' blob: ${bucketOrigin()}`,
     `connect-src 'self' ${bucketOrigin()}${pay ? ' https://api.stripe.com' : ''}`,
-    ...(pay ? [`frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com`] : []),
+    ...(frames.length ? [`frame-src ${frames.join(' ')}`] : []),
     `object-src 'none'`,
     `base-uri 'self'`,
     `form-action 'self'`,

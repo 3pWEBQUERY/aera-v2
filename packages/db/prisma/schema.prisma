@@ -1107,6 +1107,7 @@ model pages {
   seo_description   String?
   og_image_media_id String?         @db.Uuid
   updated_at        DateTime        @default(now()) @db.Timestamptz(6)
+  settings          Json            @default("{}")
   page_sections     page_sections[]
   creators          creators        @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   media_assets      media_assets?   @relation(fields: [creator_id, og_image_media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)

@@ -9,6 +9,7 @@ import './inbox.css';
 import './alerts.css';
 import './looks.css';
 import './design.css';
+import './links.css';
 import './fan.css';
 import type { Metadata, Viewport } from 'next';
 import { I18nProvider } from '@/components/i18n';

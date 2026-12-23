@@ -152,7 +152,12 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 
 ## Link-Seite und Suchmaschinen
 
-- `/studio/links` und `/studio/suche` ändern die Seiten `links` und `home` eines Creators. Besucher sehen die Link-Seite unter `name.<Domain>/links`.
+- `/studio/links` und `/studio/suche` ändern die Seiten `links` und `home` eines Creators. Besucher sehen die Link-Seite unter `name.<Domain>/links`, mit `LINK_ORIGIN` zusätzlich unter `<kurze Domain>/name`.
+- Die Link-Seite besteht aus Bausteinen (`packages/core/src/link-page.ts`), je einer Zeile in `page_sections`; ihr Aussehen steht in `pages.settings`. Was dort fehlt, folgt dem Design der ganzen Seite.
+- Der Editor sichert nur vollständige Bausteine. Fehlt etwas, bleibt der letzte vollständige Stand auf der Seite.
+- Bei gesperrten Links (Code, ab 18, Follower) nennt die öffentliche Seite die Adresse nicht; erst `POST /v1/link-blocks/:id/open` gibt sie heraus. «Ab 18» ist eine Angabe der Besucher, keine Prüfung.
+- Player von YouTube, Spotify und anderen laden erst nach einem Klick, vorher erfährt der Dienst nichts.
+- Aufrufe und Klicks zählen als Tageswerte in `analytics_daily` (`links_views`, `links_devices`, `links_clicks`), ohne Cookies und ohne Angaben zu einzelnen Besuchern.
 - Titel, Vorschaubild und strukturierte Daten kommen aus `apps/web/lib/seo.ts`. Seiten im Entwurf sind nicht öffentlich und stehen in keiner Sitemap; von bezahlten Inhalten erscheint nur, was auch ohne Kauf zu lesen ist.
 - Ohne eigenes Bild zeichnet `/vorschaubild` eine Karte in den Farben der Seite. Neue öffentliche Bilder bekommen die Fassung `og_image` (JPEG, 1200 × 630), ältere fallen auf `display` zurück.
 - Jede Creator-Adresse hat ihre eigene `sitemap.xml` und `robots.txt`. Die Hauptdomain nennt nur ihre eigenen Seiten.
