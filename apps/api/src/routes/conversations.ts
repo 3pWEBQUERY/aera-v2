@@ -2,7 +2,7 @@ import { ATTACHMENTS_MAX, MESSAGE_REACTIONS } from '@aera/core/inbox';
 import { PRICE_MAX, PRICE_MIN } from '@aera/core/onboarding';
 import { notifyUsers, userChannel } from '@aera/core/realtime';
 import type { creators, DbLike } from '@aera/db';
-import { answerPaidMessages } from '@aera/db/inbox';
+import { answerPaidMessages, discardPrepared } from '@aera/db/inbox';
 import { z } from 'zod';
 import {
   addMessage,
@@ -18,6 +18,7 @@ import {
   messageViews,
   openConversation,
   paidMessageOffer,
+  visibleTo,
   attachmentsNotAllowed,
   writingNotAllowed,
   writingRules,
@@ -208,10 +209,12 @@ export async function conversationRoutes(app: App) {
       const rows = await db.messages.findMany({
         where: {
           conversation_id: conversation.id,
-          ...delivered,
-          ...(before && {
-            OR: [{ created_at: { lt: before[0] } }, { created_at: before[0], id: { lt: before[1] } }],
-          }),
+          AND: [
+            visibleTo(side),
+            before
+              ? { OR: [{ created_at: { lt: before[0] } }, { created_at: before[0], id: { lt: before[1] } }] }
+              : {},
+          ],
         },
         include: messageInclude,
         orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
@@ -255,18 +258,24 @@ export async function conversationRoutes(app: App) {
         if (!reachable) throw new Problem(409, 'recipient_unavailable', 'Dieses Konto gibt es nicht mehr');
         if (price) await requirePaidContact(db, creator);
       }
-      const usable = await db.media_assets.count({
+      const files = await db.media_assets.findMany({
         where: {
           id: { in: mediaIds },
           ...(side === 'creator'
             ? { creator_id: creator.id }
             : { creator_id: null, uploaded_by: auth.userId }),
           purpose: 'message',
-          status: 'ready',
           deleted_at: null,
+          OR: [{ status: 'ready' }, { kind: 'video', status: { in: ['processing', 'failed', 'blocked'] } }],
         },
+        select: { status: true },
       });
-      if (usable !== mediaIds.length) {
+      if (files.some(({ status }) => status === 'failed'))
+        throw new Problem(422, 'video_unreadable', 'Dieses Video lässt sich nicht umwandeln');
+      if (files.some(({ status }) => status === 'blocked'))
+        throw new Problem(422, 'file_blocked', 'Diese Datei wurde gesperrt');
+      const preparing = files.some(({ status }) => status === 'processing');
+      if (files.length !== mediaIds.length) {
         throw invalidField('media_ids', 'not_found', 'Diese Datei gibt es nicht');
       }
       if (
@@ -287,10 +296,16 @@ export async function conversationRoutes(app: App) {
           replyTo,
           mediaIds,
           price,
+          preparing,
         });
-        if (side === 'creator') await answerPaidMessages(tx, conversation.id, added.id);
+        if (side === 'creator' && !preparing) await answerPaidMessages(tx, conversation.id, added.id);
         return added;
       });
+      if (preparing) {
+        // Nur die anderen Fenster derselben Person. Das Gegenüber erfährt erst beim Zustellen davon.
+        await notifyUsers(redis, [auth.userId], { type: 'message', conversation_id: conversation.id });
+        return reply.code(201).send((await messageViews(db, env, side, [message]))[0]);
+      }
       await notify(creator, conversation.user_id, conversation.id);
       if (side === 'creator') {
         // Die Nachricht steht. Fällt die Warteschlange aus, fehlt nur der Hinweis per E-Mail.
@@ -320,6 +335,30 @@ export async function conversationRoutes(app: App) {
         type: 'seen',
         conversation_id: conversation.id,
       });
+      return reply.code(204).send();
+    },
+  );
+
+  /** Verwirft eine eigene Nachricht, die noch auf ihr Video wartet. Gesendete bleiben stehen. */
+  app.delete(
+    '/conversations/:conversationId/messages/:messageId',
+    { config: { access: 'user' }, schema: { params: params.extend({ messageId: z.uuid() }) } },
+    async (request, reply) => {
+      const auth = requireAuth(request);
+      const { conversationId, messageId } = request.params;
+      const { conversation, side } = await openConversation(db, auth, conversationId);
+      const known = await db.messages.count({
+        where: {
+          id: messageId,
+          conversation_id: conversation.id,
+          from_creator: side === 'creator',
+          ...visibleTo(side),
+        },
+      });
+      if (!known) throw notFound();
+      if (!(await db.$transaction((tx) => discardPrepared(tx, messageId))))
+        throw new Problem(409, 'message_sent', 'Die Nachricht ist schon gesendet');
+      await notifyUsers(redis, [auth.userId], { type: 'message', conversation_id: conversation.id });
       return reply.code(204).send();
     },
   );

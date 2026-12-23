@@ -249,6 +249,20 @@
 .bubble.mine :is(.when, .paid) {
   text-align: right;
 }
+.preparing {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  max-width: 420px;
+  margin-top: 6px;
+  padding-inline: 4px;
+  color: var(--secondary);
+}
+.bubble.mine .preparing {
+  justify-items: end;
+  margin-left: auto;
+  text-align: right;
+}
 .sent-files {
   --brand: var(--accent);
   display: grid;

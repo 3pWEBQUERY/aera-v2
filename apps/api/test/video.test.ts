@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { videoKeys } from '@aera/core/video';
+import { deliverPrepared } from '@aera/db/inbox';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { fixtures } from './fixtures';
 import { code, createHarness, type Harness } from './harness';
@@ -251,11 +252,47 @@ it('spielt Videos im Gespräch, gegen Bezahlung erst nach dem Kauf', async () =>
   h.files.set(storage_key!, Buffer.from('abc'));
   await fan.request('POST', `/v1/media/${media_id}/complete`);
   expect(h.jobs.at(-1)).toEqual(['video', media_id]);
-  expect(code(await fan.request('POST', path, { media_ids: [media_id] }))[0]).toBe(422);
+  const deliver = () =>
+    deliverPrepared(h.db, (err) => {
+      throw err;
+    });
+  // Umgewandelt ist es noch nicht: Bis dahin sieht die Nachricht nur, wer sie schreibt.
+  const post = async () => (await fan.request('POST', path, { media_ids: [media_id] })).json();
+  const waiting = await post();
+  expect(waiting.status).toBe('preparing');
+  const states = async (from: Pick<Creator, 'request'>) =>
+    (await from.request('GET', path)).json().items.map((m: { status: string }) => m.status);
+  expect(await states(fan)).toEqual(['preparing', 'sent', 'sent']);
+  expect(await states(c)).toEqual(['sent', 'sent']);
+  expect((await link(c, media_id)).statusCode).toBe(404);
+  expect(await deliver()).toEqual([]);
+  const drop = (from: Pick<Creator, 'request'>, id: string) => from.request('DELETE', `${path}/${id}`);
+  expect((await drop(c, waiting.id)).statusCode).toBe(404);
+  expect((await drop(fan, waiting.id)).statusCode).toBe(204);
+  expect(await states(fan)).toEqual(['sent', 'sent']);
+
+  const again = await post();
+  await h.db.media_assets.update({ where: { id: media_id }, data: { status: 'failed' } });
+  expect(await states(fan)).toEqual(['failed', 'sent', 'sent']);
+  expect(code(await fan.request('POST', path, { media_ids: [media_id] }))).toEqual([422, 'video_unreadable']);
+  await h.db.media_assets.update({ where: { id: media_id }, data: { status: 'blocked' } });
+  expect(await states(fan)).toEqual(['failed', 'sent', 'sent']);
+  expect(code(await fan.request('POST', path, { media_ids: [media_id] }))).toEqual([422, 'file_blocked']);
   await h.db.media_assets.update({ where: { id: media_id }, data: { status: 'ready' } });
-  expect((await fan.request('POST', path, { media_ids: [media_id] })).statusCode).toBe(201);
+  expect(await deliver()).toMatchObject([{ message_id: again.id, from_creator: false }]);
+  expect(await deliver()).toEqual([]);
+  expect(await states(c)).toEqual(['sent', 'sent', 'sent']);
+  expect(code(await drop(fan, again.id))).toEqual([409, 'message_sent']);
   expect((await link(c, media_id)).statusCode).toBe(200);
   expect(await c.get('/creators/me/video-usage')).toMatchObject({ stored_minutes: 3 });
+
+  // Nach einer Sperre geht nichts mehr raus.
+  await h.db.media_assets.update({ where: { id: media_id }, data: { status: 'processing' } });
+  await post();
+  await h.db.conversations.update({ where: { id: talk.id }, data: { blocked_at: new Date() } });
+  await h.db.media_assets.update({ where: { id: media_id }, data: { status: 'ready' } });
+  await deliver();
+  expect(await states(fan)).toEqual(['sent', 'sent', 'sent']);
 });
 
 it('nimmt Kapitel und Untertitel an und zeigt sie nur mit Zugang', async () => {

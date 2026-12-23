@@ -935,7 +935,7 @@ create table messages (
   sender_user_id uuid not null references users,
   from_creator boolean not null,
   body text,
-  status text not null default 'sent' check (status in ('awaiting_payment', 'sent', 'blocked')),
+  status text not null default 'sent' check (status in ('awaiting_payment', 'preparing', 'sent', 'blocked')),
   reply_to_id uuid references messages,
   deleted_at timestamptz,
   created_at timestamptz not null default now(),
@@ -943,6 +943,7 @@ create table messages (
   foreign key (creator_id, conversation_id) references conversations (creator_id, id)
 );
 create index on messages (conversation_id, created_at);
+create index messages_preparing on messages (created_at) where status = 'preparing';
 comment on table messages is 'Nachrichten im Postfach. [D-1]';
 
 create table paid_messages (

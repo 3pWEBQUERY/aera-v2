@@ -916,6 +916,32 @@ describe('Bezahlte Nachricht', () => {
     await event('checkout.session.completed', m.session);
     expect(await refundUnanswered(db, fail)).toEqual([]);
     await m.expire();
+    // Die Antwort steht, ihr Video wird noch umgewandelt. Erst wenn das scheitert, gilt die Frist als verpasst.
+    const video = await db.media_assets.create({
+      data: {
+        creator_id: s.creator.id,
+        uploaded_by: s.creator.owner_user_id,
+        kind: 'video',
+        purpose: 'message',
+        file_name: 'antwort.mp4',
+        mime_type: 'video/mp4',
+        size_bytes: 1n,
+        status: 'processing',
+      },
+    });
+    await db.messages.create({
+      data: {
+        creator_id: s.creator.id,
+        conversation_id: m.conversation_id,
+        sender_user_id: s.creator.owner_user_id,
+        from_creator: true,
+        status: 'preparing',
+        created_at: new Date(0),
+        message_attachments: { create: { media_id: video.id, position: 0 } },
+      },
+    });
+    expect(await refundUnanswered(db, fail)).toEqual([]);
+    await db.media_assets.update({ where: { id: video.id }, data: { status: 'failed' } });
     expect(await refundUnanswered(db, fail)).toEqual([
       {
         message_id: m.message_id,

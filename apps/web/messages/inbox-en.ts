@@ -95,7 +95,11 @@ export const inboxEn = {
     attached: 'Attachments',
     detach: (name: string) => `Remove ${name}`,
     uploading: (name: string, part: number) => `Uploading ${name}, ${part}%`,
-    converting: (name: string) => `Converting ${name}. You can keep writing.`,
+    videoPreparing:
+      'Your video is being prepared. The message then goes out by itself, so you can close this page.',
+    fileBlocked: 'This file has been blocked. Discard the message and choose another one.',
+    videoFailed: 'This video can’t be converted. Discard the message and try another version.',
+    discard: 'Discard',
     uploadStop: 'Cancel',
     sell: 'For a price',
     sellText: 'The fan sees your text, and the attachments once they’ve paid.',

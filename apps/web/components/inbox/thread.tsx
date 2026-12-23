@@ -133,6 +133,12 @@ export function Thread({
     return sent;
   };
 
+  const discard = (message: Message) =>
+    run('discard', async () => {
+      await api('DELETE', `${path}/messages/${message.id}`);
+      setPage((old) => ({ ...old, items: old.items.filter((m) => m.id !== message.id) }));
+    });
+
   const react = (message: Message, emoji: string | null) => {
     const from_creator = side === 'creator';
     const show = (reactions: Message['reactions']) => {
@@ -155,7 +161,7 @@ export function Thread({
   };
 
   const items = [...page.items].reverse();
-  const lastMine = page.items.find(fromMe)?.id;
+  const lastMine = page.items.find((m) => fromMe(m) && m.status === 'sent')?.id;
   const answered = page.items.some((m) => m.from_creator);
   return (
     <>
@@ -229,9 +235,32 @@ export function Thread({
                       message={message}
                       side={side}
                       other={name}
-                      onReact={blocked ? undefined : (emoji) => void react(message, emoji)}
+                      onReact={
+                        blocked || message.status !== 'sent'
+                          ? undefined
+                          : (emoji) => void react(message, emoji)
+                      }
                     />
-                    {last && (
+                    {message.status !== 'sent' && (
+                      <div className="preparing">
+                        <small role="status">
+                          {message.status === 'preparing'
+                            ? t.videoPreparing
+                            : message.attachments.some((a) => a.media?.status === 'blocked')
+                              ? t.fileBlocked
+                              : t.videoFailed}
+                        </small>
+                        <button
+                          type="button"
+                          className="btn small"
+                          aria-disabled={pending === 'discard'}
+                          onClick={() => void discard(message)}
+                        >
+                          {t.discard}
+                        </button>
+                      </div>
+                    )}
+                    {last && message.status === 'sent' && (
                       <small className="when">
                         <time dateTime={message.created_at}>{time}</time>
                         {message.id === lastMine &&

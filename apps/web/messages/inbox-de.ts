@@ -104,7 +104,12 @@ export const inboxDe = {
     attached: 'Anhänge',
     detach: (name: string) => `${name} entfernen`,
     uploading: (name: string, part: number) => `${name} wird hochgeladen, ${part} %`,
-    converting: (name: string) => `${name} wird umgewandelt. Schreib ruhig schon weiter.`,
+    videoPreparing:
+      'Dein Video wird vorbereitet. Die Nachricht geht danach von selbst raus, du kannst die Seite schliessen.',
+    fileBlocked: 'Diese Datei ist gesperrt. Verwirf die Nachricht und nimm eine andere.',
+    videoFailed:
+      'Dieses Video lässt sich nicht umwandeln. Verwirf die Nachricht und nimm eine andere Fassung.',
+    discard: 'Verwerfen',
     uploadStop: 'Abbrechen',
     sell: 'Gegen Bezahlung',
     sellText: 'Der Fan sieht deinen Text, die Anhänge erst nach dem Kauf.',
