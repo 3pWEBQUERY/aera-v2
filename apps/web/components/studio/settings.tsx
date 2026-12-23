@@ -165,7 +165,7 @@ export function Settings() {
           <ul className="rows inner-rows">
             {row(
               t.payout,
-              t.payoutText[payout.status],
+              t.payoutText[payout.review_status === 'rejected' ? 'rejected' : payout.status],
               <button
                 type="button"
                 className="btn small"

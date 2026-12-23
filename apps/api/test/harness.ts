@@ -151,6 +151,7 @@ export async function createHarness(
     sendSignInEmail: async (job) => emails.push(job),
     sendGuardianEmail: collect('guardian'),
     sendModerationEmail: collect('moderation'),
+    sendReviewEmail: collect('review'),
     processMedia: collect('media'),
     processEvent: collect('event'),
   });

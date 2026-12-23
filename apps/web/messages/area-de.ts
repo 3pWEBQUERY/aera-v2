@@ -82,6 +82,7 @@ export const areaDe = {
       payoutDue: 'Stripe braucht noch Angaben von dir.',
       payoutWait: 'Stripe prüft deine Angaben.',
       payoutDone: 'Bestätigt, dein Geld kommt an.',
+      payoutRejected: 'Deine Seite ist noch nicht freigegeben.',
       view: 'Ansehen',
       publish: 'Seite veröffentlichen',
       publishText: 'Danach ist sie für alle sichtbar.',
@@ -384,6 +385,9 @@ export const areaDe = {
       check: 'Angaben ansehen',
       doneTitle: 'Deine Auszahlung ist bestätigt',
       doneText: 'Bezahlte Angebote sind auf deiner Seite sichtbar.',
+      reviewing: 'Vor der ersten Überweisung schauen wir uns deine Seite kurz an. Verkaufen kannst du schon.',
+      rejected: 'Deine Seite ist noch nicht freigegeben, darum überweisen wir noch nichts. Der Grund:',
+      reviewAgain: 'Nochmals prüfen lassen',
       minorTitle: 'Auszahlung unter 18',
       minorText:
         'Unter 18 läuft die Auszahlung über deine gesetzliche Vertretung. Das richten wir gerade ein. Deine Seite kann schon ohne bezahlte Angebote online gehen.',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { creatorUrl, fromParagraphs, sectionContent, toParagraphs, toSlug } from './page';
+import { creatorUrl, fromParagraphs, handleOf, sectionContent, toParagraphs, toSlug } from './page';
 
 describe('toSlug', () => {
   it('macht aus Titeln lesbare Adressen', () => {
@@ -34,4 +34,15 @@ it('bildet die Adresse der Seite, auch ohne Domain', () => {
   expect(creatorUrl('https://aera.example', 'mira')).toBe('https://mira.aera.example');
   expect(creatorUrl('http://localhost:3000', 'mira')).toBe('http://mira.localhost:3000');
   expect(creatorUrl('http://203.0.113.7:3000', 'mira')).toBe('http://203.0.113.7:3000/c/mira');
+});
+
+it('erkennt den Creator in einer eingegebenen Adresse', () => {
+  const origin = 'https://aera.example';
+  for (const text of ['mira', ' @Mira ', 'mira.aera.example', 'https://mira.aera.example/beitrag/x']) {
+    expect(handleOf(origin, text)).toBe('mira');
+  }
+  expect(handleOf('http://203.0.113.7:3000', 'http://203.0.113.7:3000/c/mira')).toBe('mira');
+  for (const text of ['https://mira.example', 'aera.example', 'https://aera.example/konto', 'zwei Wörter']) {
+    expect(handleOf(origin, text)).toBeNull();
+  }
 });

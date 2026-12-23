@@ -37,6 +37,8 @@ const app = await buildApp({
   sendSignInEmail: (job) => emails.add('sign_in', job),
   sendGuardianEmail: (job) => emails.add('guardian_consent', job),
   sendModerationEmail: (job) => emails.add('moderation', job, { jobId: job.id }),
+  // Über dieselbe Seite wird unter Umständen mehrmals entschieden, darum ohne feste Kennung.
+  sendReviewEmail: (job) => emails.add('review', job),
   processMedia: (job) => media.add('image', job, { jobId: job.id }),
   processEvent: (job) => events.add('stripe', job, { jobId: job.id }),
 });

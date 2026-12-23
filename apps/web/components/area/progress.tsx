@@ -43,12 +43,14 @@ function describe({ key, done }: Item, data: AreaData, area: Messages['area']): 
     case 'payout_account':
       return [
         t.payout,
-        {
-          not_started: t.payoutText,
-          requirements_due: t.payoutDue,
-          verifying: t.payoutWait,
-          active: t.payoutDone,
-        }[payout.status],
+        payout.review_status === 'rejected'
+          ? t.payoutRejected
+          : {
+              not_started: t.payoutText,
+              requirements_due: t.payoutDue,
+              verifying: t.payoutWait,
+              active: t.payoutDone,
+            }[payout.status],
         payout.status === 'verifying' ? t.view : area.setUp,
       ];
     case 'publish_page':

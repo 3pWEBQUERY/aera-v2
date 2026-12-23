@@ -101,8 +101,9 @@ export function PublishBox() {
 export function PayoutBox() {
   const t = useMessages().area;
   const b = t.payoutBox;
-  const { data, close } = useArea();
+  const { data, close, refresh } = useArea();
   const { payout, user, guardian } = data;
+  const rejected = payout.review_status === 'rejected';
   const [country, setCountry] = useState<PayoutCountry>('CH');
   const { run, pending, error } = useAction();
   const go = (path: string, body?: object) =>
@@ -120,6 +121,14 @@ export function PayoutBox() {
   return (
     <Dialog title={title!} onClose={close}>
       <p>{text}</p>
+      {rejected ? (
+        <p className="notice">
+          {b.rejected} {payout.review_reason}
+        </p>
+      ) : (
+        payout.status === 'active' &&
+        payout.review_status === 'pending' && <p className="sub">{b.reviewing}</p>
+      )}
       {payout.status === 'requirements_due' && <p className="sub">{b.due(payout.requirements_due.length)}</p>}
       {acts && !user.mfa_enabled && <p className="notice">{b.factor}</p>}
       {acts && user.mfa_enabled && payout.status === 'not_started' && (
@@ -145,6 +154,21 @@ export function PayoutBox() {
         <button type="button" className="btn" onClick={close}>
           {t.close}
         </button>
+        {rejected && (
+          <button
+            type="button"
+            className="btn"
+            aria-disabled={pending !== null}
+            onClick={() =>
+              run('review', async () => {
+                await api('POST', '/creators/me/review-request');
+                refresh();
+              })
+            }
+          >
+            {b.reviewAgain}
+          </button>
+        )}
         {acts && !user.mfa_enabled && (
           <a className="btn primary" href="/konto/sicherheit">
             {b.factorAction}

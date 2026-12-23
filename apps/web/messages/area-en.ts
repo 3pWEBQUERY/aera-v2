@@ -83,6 +83,7 @@ export const areaEn: typeof areaDe = {
       payoutDue: 'Stripe needs more details from you.',
       payoutWait: 'Stripe is checking your details.',
       payoutDone: 'Confirmed, your money will arrive.',
+      payoutRejected: 'Your page has not been approved yet.',
       view: 'View',
       publish: 'Publish page',
       publishText: 'After that, everyone can see it.',
@@ -369,6 +370,9 @@ export const areaEn: typeof areaDe = {
       check: 'View details',
       doneTitle: 'Your payouts are confirmed',
       doneText: 'Paid offers are visible on your page.',
+      reviewing: 'Before the first transfer we take a quick look at your page. You can already sell.',
+      rejected: 'Your page has not been approved yet, so we are not transferring anything. The reason:',
+      reviewAgain: 'Ask for another review',
       minorTitle: 'Payouts under 18',
       minorText:
         'Under 18, payouts go through your legal guardian. We’re setting this up. Your page can already go live without paid offers.',

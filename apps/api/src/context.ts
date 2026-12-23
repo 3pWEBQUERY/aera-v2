@@ -24,6 +24,7 @@ export interface Context {
   sendSignInEmail(job: SignInEmailJob): Promise<unknown>;
   sendGuardianEmail(job: RowJob): Promise<unknown>;
   sendModerationEmail(job: RowJob): Promise<unknown>;
+  sendReviewEmail(job: RowJob): Promise<unknown>;
   processMedia(job: RowJob): Promise<unknown>;
   processEvent(job: RowJob): Promise<unknown>;
 }

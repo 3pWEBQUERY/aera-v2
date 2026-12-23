@@ -9,11 +9,13 @@ const TASKS = {
     payout: 'Auszahlung einrichten, damit bezahlte Angebote erscheinen',
     requirements: 'Stripe braucht noch Angaben für die Auszahlung',
     tiers: 'Stufen fertigstellen, damit Fans sie sehen',
+    rejected: 'Deine Seite ist noch nicht für Auszahlungen freigegeben',
   },
   en: {
     payout: 'Set up payouts so your paid offers appear',
     requirements: 'Stripe needs more details for your payouts',
     tiers: 'Finish your tiers so fans can see them',
+    rejected: 'Your page has not been approved for payouts yet',
   },
 };
 
@@ -59,6 +61,9 @@ export async function studioRoutes(app: App) {
       target_path,
     });
     const tasks = [];
+    if (creator.review_status === 'rejected') {
+      tasks.push(task('review', texts.rejected, '/seite?aufgabe=payout_account'));
+    }
     const missing = (account?.requirements_due ?? []) as string[];
     if (missing.length) {
       tasks.push(task('payout_requirements', texts.requirements, '/seite?aufgabe=payout_account'));

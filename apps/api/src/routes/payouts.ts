@@ -28,24 +28,28 @@ async function sync(db: Db, payouts: Payouts, account: payout_accounts) {
   });
 }
 
+const missing = (account: payout_accounts | null) => (account?.requirements_due ?? []) as string[];
+
+/** Wie weit Stripe mit der Prüfung der Person ist. */
+export function identityStatus(account: payout_accounts | null) {
+  if (!account) return 'not_started';
+  if (account.payouts_enabled) return 'active';
+  return missing(account).length ? 'requirements_due' : 'verifying';
+}
+
 /** Schema `PayoutAccount` aus openapi.yaml. */
 function payoutView(creator: creators, account: payout_accounts | null) {
-  const requirements_due = (account?.requirements_due ?? []) as string[];
   return {
-    status: !account
-      ? 'not_started'
-      : account.payouts_enabled
-        ? 'active'
-        : requirements_due.length
-          ? 'requirements_due'
-          : 'verifying',
+    status: identityStatus(account),
     holder: account?.holder ?? 'creator',
     country: account?.country ?? null,
     payout_currency: account?.payout_currency ?? null,
     payout_interval: account?.payout_interval ?? 'weekly',
-    requirements_due,
+    requirements_due: missing(account),
     payouts_held: creator.payouts_held_at !== null,
     hold_reason: null,
+    review_status: creator.review_status,
+    review_reason: creator.review_reason,
   };
 }
 

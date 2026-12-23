@@ -133,6 +133,7 @@ export const studioEn: typeof studioDe = {
       requirements_due: 'Stripe needs more details from you.',
       verifying: 'Stripe is checking your details.',
       active: 'Confirmed, your money will arrive.',
+      rejected: 'Your page has not been approved yet.',
     },
     select: 'Select',
     selectEnd: 'Done',

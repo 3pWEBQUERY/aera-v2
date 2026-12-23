@@ -9,6 +9,7 @@ import { sendGuardianEmail } from '../src/guardian-email';
 import { processImage } from '../src/image';
 import type { Mail } from '../src/mailer';
 import { sendModerationEmail } from '../src/moderation-email';
+import { sendReviewEmail } from '../src/review-email';
 import { publishDuePosts } from '../src/scheduled-posts';
 import { processStripeEvent } from '../src/stripe-event';
 
@@ -228,5 +229,40 @@ describe('E-Mail zu einer Massnahme', () => {
     const lift = await act({ ...target, action: 'lift', lifts_action_id: id });
     expect(await run(lift.id)).toBe('sent');
     expect(sent.at(-1)).toMatchObject({ to: 'fan@example.com', subject: 'Your comment is available again' });
+  });
+});
+
+describe('Nachricht zur Sichtung', () => {
+  const decide = (review_status: string, review_reason: string | null = null) =>
+    db.creators.update({
+      where: { id: creatorId },
+      data: { review_status, review_reason, review_notified_at: null },
+    });
+  const run = () =>
+    sendReviewEmail(
+      {
+        db,
+        webOrigin: 'https://aera.example',
+        sendMail: async (mail) => `m${sent.push(mail)}-${randomUUID()}`,
+      },
+      { id: creatorId },
+    );
+
+  it('nennt bei einer Ablehnung den Grund und den nächsten Schritt, je Entscheid einmal', async () => {
+    await decide('rejected', 'Das Titelbild gehört jemand anderem');
+    expect(await run()).toBe('sent');
+    expect(await run()).toBe('obsolete');
+    const mail = sent.at(-1)!;
+    expect(mail).toMatchObject({ to: 'lea@example.com', subject: 'Deine Seite ist noch nicht freigegeben' });
+    expect(mail.text).toContain('Begründung: Das Titelbild gehört jemand anderem');
+    expect(mail.text).toContain('https://aera.example/seite?aufgabe=payout_account');
+    await decide('approved');
+    expect(await run()).toBe('sent');
+    expect(sent.at(-1)!.subject).toBe('Deine Seite ist freigegeben');
+  });
+
+  it('schweigt, wenn die Seite schon wieder zur Sichtung ansteht', async () => {
+    await decide('pending');
+    expect(await run()).toBe('obsolete');
   });
 });

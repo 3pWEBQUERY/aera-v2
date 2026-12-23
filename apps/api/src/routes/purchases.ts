@@ -1,6 +1,7 @@
 import type { Locale } from '@aera/core/queues';
-import type { Prisma } from '@aera/db';
+import type { DbLike, Prisma } from '@aera/db';
 import { z } from 'zod';
+import type { Env } from '../env';
 import { money, publicCreators } from '../lib/fan-views';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { notFound } from '../lib/problem';
@@ -9,13 +10,13 @@ import { requestLocale } from '../lib/users';
 import { requireAuth } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
-const orderInclude = {
+export const orderInclude = {
   creators: true,
   payments: true,
   order_items: { include: { posts: true, products: true } },
 } satisfies Prisma.ordersInclude;
 type OrderRow = Prisma.ordersGetPayload<{ include: typeof orderInclude }>;
-const paymentInclude = {
+export const paymentInclude = {
   creators: true,
   orders: { include: { order_items: { include: { posts: true, products: true } } } },
   subscriptions: { include: { tiers_subscriptions_creator_id_tier_idTotiers: true } },
@@ -35,40 +36,67 @@ const paymentLabel = (payment: PaymentRow, locale: Locale) =>
   payment.subscriptions?.tiers_subscriptions_creator_id_tier_idTotiers.name ??
   itemLabel(payment.orders?.order_items[0], locale);
 
+/** Begonnenes, das nie bezahlt wurde, ist kein Kauf. */
+export const paid = { status: { in: ['paid', 'refunded', 'partially_refunded', 'disputed'] } };
+
+/** Schema `Order`, je Kennung. */
+export async function orderViews(db: DbLike, env: Env, rows: OrderRow[], userId: string, locale: Locale) {
+  const creators = await publicCreators(
+    db,
+    env,
+    rows.map((row) => row.creators),
+    userId,
+  );
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      {
+        id: row.id,
+        creator: creators.get(row.creator_id)!,
+        items: row.order_items.map((item) => ({
+          kind: item.kind,
+          label: itemLabel(item, locale),
+          amount: money(item.amount_minor, row.currency),
+          license_key: null,
+        })),
+        total: money(row.total_minor, row.currency),
+        status: row.status,
+        paid_at: row.paid_at,
+        receipt_available: row.payments.some((payment) => payment.receipt_number !== null),
+      },
+    ]),
+  );
+}
+
+/** Schema `Payment`, je Kennung. */
+export async function paymentViews(db: DbLike, env: Env, rows: PaymentRow[], userId: string, locale: Locale) {
+  const creators = await publicCreators(
+    db,
+    env,
+    rows.map((row) => row.creators),
+    userId,
+  );
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      {
+        id: row.id,
+        creator: creators.get(row.creator_id)!,
+        label: paymentLabel(row, locale),
+        amount: money(row.gross_minor, row.currency),
+        status: row.status,
+        method: row.method,
+        paid_at: row.paid_at,
+        receipt_number: row.receipt_number,
+      },
+    ]),
+  );
+}
+
 /** Eigene Käufe, Zahlungen und Belege (F-5). Auch Gäste sehen sie. */
 export async function purchaseRoutes(app: App) {
   const { db, env } = app.ctx;
   const config = { access: 'user', guests: true } as const;
-  /** Begonnenes, das nie bezahlt wurde, ist kein Kauf. */
-  const paid = { status: { in: ['paid', 'refunded', 'partially_refunded', 'disputed'] } };
-
-  async function orderViews(rows: OrderRow[], userId: string, locale: Locale) {
-    const creators = await publicCreators(
-      db,
-      env,
-      rows.map((row) => row.creators),
-      userId,
-    );
-    return new Map(
-      rows.map((row) => [
-        row.id,
-        {
-          id: row.id,
-          creator: creators.get(row.creator_id)!,
-          items: row.order_items.map((item) => ({
-            kind: item.kind,
-            label: itemLabel(item, locale),
-            amount: money(item.amount_minor, row.currency),
-            license_key: null,
-          })),
-          total: money(row.total_minor, row.currency),
-          status: row.status,
-          paid_at: row.paid_at,
-          receipt_available: row.payments.some((payment) => payment.receipt_number !== null),
-        },
-      ]),
-    );
-  }
 
   app.get('/orders', { config, schema: { querystring: pageQuery } }, async (request) => {
     const { userId: user_id } = requireAuth(request);
@@ -78,7 +106,7 @@ export async function purchaseRoutes(app: App) {
       ...args,
       include: orderInclude,
     });
-    const items = await orderViews(rows, user_id, requestLocale(request));
+    const items = await orderViews(db, env, rows, user_id, requestLocale(request));
     return page(rows, request.query.limit, (row) => items.get(row.id)!);
   });
 
@@ -90,7 +118,7 @@ export async function purchaseRoutes(app: App) {
       const { orderId: id } = request.params;
       const row = await db.orders.findFirst({ where: { ...paid, id, user_id }, include: orderInclude });
       if (!row) throw notFound();
-      return (await orderViews([row], user_id, requestLocale(request))).get(id);
+      return (await orderViews(db, env, [row], user_id, requestLocale(request))).get(id);
     },
   );
 
@@ -102,22 +130,8 @@ export async function purchaseRoutes(app: App) {
       ...args,
       include: paymentInclude,
     });
-    const creators = await publicCreators(
-      db,
-      env,
-      rows.map((row) => row.creators),
-      user_id,
-    );
-    return page(rows, request.query.limit, (row) => ({
-      id: row.id,
-      creator: creators.get(row.creator_id)!,
-      label: paymentLabel(row, requestLocale(request)),
-      amount: money(row.gross_minor, row.currency),
-      status: row.status,
-      method: row.method,
-      paid_at: row.paid_at,
-      receipt_number: row.receipt_number,
-    }));
+    const items = await paymentViews(db, env, rows, user_id, requestLocale(request));
+    return page(rows, request.query.limit, (row) => items.get(row.id)!);
   });
 
   app.get(
