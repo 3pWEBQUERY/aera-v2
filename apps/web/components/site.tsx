@@ -466,7 +466,7 @@ export function SitePost({
           />
         ))}
         {of('audio').map((media) => (
-          <AudioPlayer key={media.id} media={media} artist={page.creator.name} />
+          <AudioPlayer key={media.id} media={media} artist={page.creator.name} remember={signedIn} />
         ))}
         <RichText blocks={post.blocks} />
         {post.link_url && (
@@ -634,9 +634,7 @@ export function SiteProduct({
           ) : product.sold_out ? (
             <p className="tag warn">{t.site.soldOut}</p>
           ) : (
-            // Lizenzschlüssel verkauft die Kasse erst, wenn sie auch einen zuteilt.
-            price &&
-            (preview || product.kind !== 'license_key') && (
+            price && (
               <BuyButton
                 preview={preview}
                 item={{ kind: 'product', id: product.id, currency: price.currency }}
