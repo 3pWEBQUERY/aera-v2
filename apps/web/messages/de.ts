@@ -1,4 +1,5 @@
 import { areaDe } from './area-de';
+import { fanDe } from './fan-de';
 import { checkoutDe } from './checkout-de';
 import { homeDe } from './home-de';
 import { onboardingDe } from './onboarding-de';
@@ -7,6 +8,7 @@ import { studioDe } from './studio-de';
 export const de = {
   ...onboardingDe,
   ...areaDe,
+  ...fanDe,
   ...checkoutDe,
   ...homeDe,
   ...studioDe,
@@ -171,6 +173,7 @@ export const de = {
     page_not_published: 'Veröffentliche zuerst deine Seite.',
     payouts_missing: 'Richte zuerst die Auszahlung ein.',
     tier_not_published: 'Eine zugeordnete Stufe ist noch ein Entwurf. Veröffentliche sie zuerst.',
+    rates_unavailable: 'Im Moment gibt es keinen aktuellen Kurs. Trag die Preise selbst ein.',
     not_for_sale: 'Dieses Angebot gibt es gerade nicht zu kaufen. Lade die Seite neu.',
     payments_unavailable: 'Zahlungen sind noch nicht möglich. Versuche es später nochmals.',
     checkout_in_progress:
@@ -193,6 +196,7 @@ export const de = {
     post_not_published: 'Dieser Beitrag ist nicht mehr veröffentlicht. Lade die Seite neu.',
     already_sold: 'Diesen Beitrag hat jemand gekauft. Er lässt sich nicht löschen.',
     poll_has_votes: 'In dieser Umfrage wurde schon abgestimmt. Lade die Seite neu.',
+    comments_closed: 'Zu diesem Beitrag gibt es keine Kommentare mehr.',
     poll_closed: 'Diese Umfrage ist beendet.',
     template_name_taken: 'Eine Vorlage mit diesem Namen gibt es schon.',
     handle_taken: 'Diese Adresse ist schon vergeben.',

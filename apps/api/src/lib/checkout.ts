@@ -1,5 +1,5 @@
 import { PRICE_MAX, PRICE_MIN } from '@aera/core/onboarding';
-import { creatorUrl } from '@aera/core/page';
+import { creatorUrl, purchasePath } from '@aera/core/page';
 import type { Locale } from '@aera/core/queues';
 import type { creators, DbLike, prices } from '@aera/db';
 import type { Currency, OrderLine } from '@aera/db/purchases';
@@ -134,7 +134,7 @@ export async function findPurchase(
     if (!on.has('posts') || !post || !price) throw notForSale();
     const total = chosenAmount(price, item.amount_minor, suggest);
     const line = { kind: 'post', postId: post.id, amount: total, priceId: price.id } as const;
-    return result(post.title, total, { kind: 'order', line }, `/beitrag/${post.slug}`);
+    return result(post.title, total, { kind: 'order', line }, purchasePath({ posts: post, products: null }));
   }
   // Lizenzschlüssel lassen sich erst verkaufen, wenn die Kasse sie auch zuteilt.
   const product = await db.products.findFirst({
@@ -144,7 +144,12 @@ export async function findPurchase(
   if (!on.has('shop') || !product || !price) throw notForSale();
   const total = chosenAmount(price, item.amount_minor, suggest);
   const line = { kind: 'product', productId: product.id, amount: total, priceId: price.id } as const;
-  return result(product.name, total, { kind: 'order', line });
+  return result(
+    product.name,
+    total,
+    { kind: 'order', line },
+    purchasePath({ posts: null, products: product }),
+  );
 }
 
 /** Hat die Person das schon? Trinkgeld geht immer. */
