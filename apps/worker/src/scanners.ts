@@ -98,8 +98,13 @@ export async function scanWithShield(
     body.destroy();
     throw new ScannerUnavailable('Shield ist nicht erreichbar', { cause: err });
   }
-  // Anmeldung, zu viele Anfragen und Störungen betreffen den Dienst, alles andere diese Datei.
-  if (status >= 500 || status < 200 || [401, 403, 404, 408, 429].includes(status)) {
+  // Umleitung, Anmeldung, zu viele Anfragen und Störungen betreffen den Dienst, alles andere diese Datei.
+  if (
+    status >= 500 ||
+    status < 200 ||
+    (status >= 300 && status < 400) ||
+    [401, 403, 404, 408, 429].includes(status)
+  ) {
     throw new ScannerUnavailable(`Shield antwortet mit ${status}`);
   }
   if (status >= 300) return { result: 'error', labels: [`Shield ${status}`] };

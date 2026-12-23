@@ -103,7 +103,7 @@ it('fragt Shield mit Anmeldung, Art und Inhalt der Datei', async () => {
   expect(await scan()).toMatchObject({ result: 'flagged' });
   answer = [415, { detail: 'unsupported' }];
   expect(await scan()).toEqual({ result: 'error', labels: ['Shield 415'] });
-  for (const status of [401, 429, 503]) {
+  for (const status of [307, 401, 429, 503]) {
     answer = [status, {}];
     await expect(scan()).rejects.toThrow(ScannerUnavailable);
   }
