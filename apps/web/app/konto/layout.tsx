@@ -2,7 +2,15 @@ import type { ReactNode } from 'react';
 import { Account } from '@/components/account';
 import { stripeKey } from '@/lib/config';
 import { getUser, serverApi } from '@/lib/server';
-import type { Page as ApiPage, Onboarding, Passkey, PaymentMethod, Session, Theme } from '@/lib/types';
+import type {
+  Page as ApiPage,
+  NotificationSettings,
+  Onboarding,
+  Passkey,
+  PaymentMethod,
+  Session,
+  Theme,
+} from '@/lib/types';
 import './account.css';
 
 /** Das Konto liegt im Layout, damit Eingaben beim Wechsel des Bereichs stehen bleiben. */
@@ -14,11 +22,12 @@ export default async function Layout({ children }: { children: ReactNode }) {
     user.creator_id && (await serverApi<Onboarding>('/onboarding'))?.completed
       ? serverApi<Theme>('/creators/me/theme')
       : null;
-  const [passkeys, sessions, methods, theme] = await Promise.all([
+  const [passkeys, sessions, methods, theme, notifications] = await Promise.all([
     serverApi<ApiPage<Passkey>>('/me/passkeys?limit=100'),
     serverApi<ApiPage<Session>>('/me/sessions?limit=10'),
     serverApi<ApiPage<PaymentMethod>>('/me/payment-methods?limit=100'),
     loadTheme(),
+    serverApi<NotificationSettings>('/me/notification-prefs'),
   ]);
   const empty = { items: [], next_cursor: null };
   return (
@@ -30,6 +39,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
         methods={(methods ?? empty).items}
         stripeKey={stripeKey()}
         theme={theme}
+        notifications={notifications ?? { creators: [], prefs: [] }}
         now={Date.now()}
       />
       {children}

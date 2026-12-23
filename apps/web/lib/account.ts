@@ -2,6 +2,7 @@
 export const ACCOUNT_SECTIONS = [
   'profil',
   'darstellung',
+  'benachrichtigungen',
   'sicherheit',
   'geraete',
   'zahlungsarten',

@@ -4,7 +4,8 @@ import type { creators, Db, payout_accounts } from '@aera/db';
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { isMinor } from '../lib/birth-date';
-import type { Holder, Payouts } from '../lib/payouts';
+import { page, pageArgs, pageQuery } from '../lib/pagination';
+import type { Holder, PayoutInterval, Payouts } from '../lib/payouts';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { rateLimit } from '../lib/rate-limit';
 import { requireCreator } from '../plugins/sessions';
@@ -21,9 +22,17 @@ const syncKey = (account: { stripe_account_id: string }) => `payout-sync:${accou
 /** Übernimmt den Stand von Stripe. Ob Geld fliessen darf, entscheidet allein diese Abfrage. */
 async function sync(db: Db, payouts: Payouts, account: payout_accounts) {
   const { active, requirements } = await payouts.status(account.stripe_account_id);
+  // Stripe zahlt sonst täglich aus; mit der Freigabe gilt der Rhythmus, den das Studio nennt. Lässt er sich nicht
+  // einstellen, hält das die Freigabe nicht auf, und das Studio nennt den von Stripe.
+  let payout_interval = account.payout_interval;
+  if (active && !account.verified_at)
+    await payouts
+      .setInterval(account.stripe_account_id, payout_interval as PayoutInterval)
+      .catch(() => (payout_interval = 'daily'));
   return db.payout_accounts.update({
     where: { creator_id: account.creator_id },
     data: {
+      payout_interval,
       charges_enabled: active,
       payouts_enabled: active,
       requirements_due: requirements,
@@ -32,23 +41,28 @@ async function sync(db: Db, payouts: Payouts, account: payout_accounts) {
   });
 }
 
-function statusOf(account: payout_accounts | null) {
+const missing = (account: payout_accounts | null) => (account?.requirements_due ?? []) as string[];
+
+/** Wie weit Stripe mit der Prüfung der Person ist. */
+export function identityStatus(account: payout_accounts | null) {
   if (!account) return 'not_started';
   if (account.payouts_enabled) return 'active';
-  return (account.requirements_due as string[]).length ? 'requirements_due' : 'verifying';
+  return missing(account).length ? 'requirements_due' : 'verifying';
 }
 
 /** Schema `PayoutAccount` aus openapi.yaml. */
 function payoutView(creator: creators, account: payout_accounts | null) {
   return {
-    status: statusOf(account),
+    status: identityStatus(account),
     holder: account?.holder ?? 'creator',
     country: account?.country ?? null,
     payout_currency: account?.payout_currency ?? null,
     payout_interval: account?.payout_interval ?? 'weekly',
-    requirements_due: (account?.requirements_due ?? []) as string[],
+    requirements_due: missing(account),
     payouts_held: creator.payouts_held_at !== null,
     hold_reason: null,
+    review_status: creator.review_status,
+    review_reason: creator.review_reason,
   };
 }
 
@@ -172,6 +186,116 @@ export async function payoutRoutes(app: App) {
     },
   );
 
+  app.patch(
+    '/payout-account',
+    {
+      config: { access: 'second_factor' },
+      schema: { body: z.strictObject({ payout_interval: z.enum(['daily', 'weekly', 'monthly']) }) },
+    },
+    async (request) => {
+      const { payout_interval } = request.body;
+      const { creator, account } = await load(requireCreator(request).creatorId);
+      if (!account) throw new Problem(409, 'payout_not_started', 'Es gibt noch kein Auszahlungskonto');
+      // Vor der Freigabe nimmt Stripe die Einstellung noch nicht an; sync holt sie dann nach.
+      if (account.verified_at) await provider().setInterval(account.stripe_account_id, payout_interval);
+      return payoutView(
+        creator,
+        await db.payout_accounts.update({ where: { creator_id: creator.id }, data: { payout_interval } }),
+      );
+    },
+  );
+
+  app.get('/balance', { config: { access: 'second_factor' } }, async (request) => {
+    const { creator, account } = await load(requireCreator(request).creatorId);
+    const [transfers, available] = await Promise.all([
+      db.transfers.findMany({
+        where: { creator_id: creator.id, status: { in: ['scheduled', 'awaiting_delivery', 'held'] } },
+        select: {
+          currency: true,
+          amount_minor: true,
+          reversed_minor: true,
+          status: true,
+          release_at: true,
+        },
+      }),
+      account && payouts
+        ? payouts.balance(account.stripe_account_id).catch((err: unknown) => {
+            request.log.warn({ err }, 'Guthaben bei Stripe liess sich nicht abfragen');
+            return null;
+          })
+        : [],
+    ]);
+    const isHeld = (t: { status: string }) => creator.payouts_held_at !== null || t.status === 'held';
+    const sum = (rows: typeof transfers) => {
+      const sums = new Map<string, number>();
+      for (const row of rows)
+        sums.set(row.currency, (sums.get(row.currency) ?? 0) + Number(row.amount_minor - row.reversed_minor));
+      return [...sums]
+        .filter(([, amount]) => amount)
+        .map(([currency, amount_minor]) => ({ amount_minor, currency }));
+    };
+    const waiting = transfers.filter((t) => !isHeld(t));
+    // Was schon fällig ist, wartet auf etwas anderes, etwa auf die Prüfung der Seite; dann ist der Tag keine Auskunft.
+    const next = waiting
+      .flatMap((t) => (t.status === 'scheduled' && t.release_at ? [t.release_at.getTime()] : []))
+      .filter((time) => time > Date.now())
+      .sort((a, b) => a - b)[0];
+    return {
+      available:
+        available &&
+        available
+          .filter(({ amount }) => amount)
+          .map(({ amount, currency }) => ({ amount_minor: amount, currency })),
+      pending: sum(waiting),
+      held: sum(transfers.filter(isHeld)),
+      next_release_at: next === undefined ? null : new Date(next),
+    };
+  });
+
+  app.get(
+    '/payouts',
+    { config: { access: 'second_factor' }, schema: { querystring: pageQuery } },
+    async (request) => {
+      const { creatorId: creator_id } = requireCreator(request);
+      const { account } = await load(creator_id);
+      if (
+        account &&
+        payouts &&
+        (await redis.set(`payout-list:${creator_id}`, '1', 'EX', SYNC_SECONDS, 'NX'))
+      ) {
+        try {
+          // Von alt nach neu, damit die Reihenfolge der IDs stimmt.
+          for (const p of (await payouts.recent(account.stripe_account_id)).reverse()) {
+            const data = { status: p.status, arrival_date: p.arrivalDate, failure_reason: p.failure };
+            await db.payouts.upsert({
+              where: { stripe_payout_id: p.id },
+              create: {
+                ...data,
+                creator_id,
+                stripe_payout_id: p.id,
+                currency: p.currency,
+                amount_minor: p.amount,
+                created_at: p.createdAt,
+              },
+              update: data,
+            });
+          }
+        } catch (err) {
+          request.log.warn({ err }, 'Auszahlungen liessen sich nicht abfragen');
+        }
+      }
+      const { where, ...args } = pageArgs(request.query);
+      const rows = await db.payouts.findMany({ where: { ...where, creator_id }, ...args });
+      return page(rows, request.query.limit, (row) => ({
+        id: row.id,
+        amount: { amount_minor: Number(row.amount_minor), currency: row.currency },
+        status: row.status,
+        arrival_date: row.arrival_date?.toISOString().slice(0, 10) ?? null,
+        failure_reason: row.failure_reason,
+      }));
+    },
+  );
+
   app.post('/payout-account/link', { config: { access: 'second_factor' } }, async (request) => {
     const { creatorId } = requireCreator(request);
     const { account } = await load(creatorId);
@@ -184,7 +308,7 @@ export async function payoutRoutes(app: App) {
     { config: { perMinute: 20 }, schema: { body: tokenBody } },
     async (request) => {
       const { creator, account } = await findGuardianAccount(request.body.token);
-      return { creator_name: creator.name, status: statusOf(await refresh(account, request.log)) };
+      return { creator_name: creator.name, status: identityStatus(await refresh(account, request.log)) };
     },
   );
 

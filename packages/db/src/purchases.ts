@@ -1,4 +1,5 @@
 import { splitPayment } from '@aera/core/fees';
+import { deliverPaidMessage, draftPaidMessage } from './inbox';
 import type { DbLike, orders, payments, prices, Prisma, subscriptions } from './index';
 import { bookReferralShare } from './referrals';
 import { assignLicenseKey } from './license-keys';
@@ -21,11 +22,11 @@ export type OrderLine = { amount: number; priceId?: string } & (
   | { kind: 'post'; postId: string }
   | { kind: 'product'; productId: string }
   | { kind: 'tip'; message?: string }
-  | { kind: 'paid_message' }
+  | { kind: 'paid_message'; text: string; replyDays: number }
   | { kind: 'message_unlock'; messageUnlockId: string }
 );
 
-export function createOrder(
+export async function createOrder(
   tx: DbLike,
   order: {
     creatorId: string;
@@ -40,7 +41,7 @@ export function createOrder(
   },
 ) {
   const { creatorId: creator_id, line } = order;
-  return tx.orders.create({
+  const row = await tx.orders.create({
     data: {
       creator_id,
       user_id: order.userId,
@@ -63,6 +64,8 @@ export function createOrder(
       },
     },
   });
+  if (line.kind === 'paid_message') await draftPaidMessage(tx, row, line);
+  return row;
 }
 
 /** Welche Zeile zu einer Zahlung gehört; Stripe trägt diese Angabe in jedem Ereignis. */
@@ -122,6 +125,7 @@ export async function completeOrder(tx: DbLike, orderId: string, paidAt: Date): 
     });
     await follow(tx, order.creator_id, order.user_id);
   }
+  if (order.order_items.some((item) => item.kind === 'paid_message')) await deliverPaidMessage(tx, order.id);
   for (const item of order.order_items) {
     // Ist der letzte Schlüssel während der Zahlung weggegangen, wartet der Kauf auf Nachschub.
     if (item.products?.kind === 'license_key') await assignLicenseKey(tx, item.product_id!, item.id);
@@ -406,6 +410,10 @@ export async function bookPayment(
       where: { creator_id, paid_at: { not: null } },
       _min: { paid_at: true },
     });
+    // Bei bezahlten Nachrichten fliesst das Geld erst nach der Antwort (D-2). Sie kann vor der Abrechnung da sein.
+    const waiting =
+      kind === 'paid_message' &&
+      !(await tx.paid_messages.count({ where: { order_id: payment.order_id!, status: 'answered' } }));
     const isNew = paid_at!.getTime() - first._min.paid_at!.getTime() < NEW_CREATOR_MS;
     await tx.transfers.create({
       data: {
@@ -414,8 +422,7 @@ export async function bookPayment(
         kind: 'sale',
         currency,
         amount_minor: creatorNet,
-        // Bei bezahlten Nachrichten fliesst das Geld erst nach der Antwort (D-2).
-        status: kind === 'paid_message' ? 'awaiting_delivery' : 'scheduled',
+        status: waiting ? 'awaiting_delivery' : 'scheduled',
         release_at: new Date(paid_at!.getTime() + (isNew ? payment.creators.transfer_delay_days * DAY : 0)),
       },
     });

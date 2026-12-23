@@ -120,3 +120,76 @@ test('findet den Inhalt auch über eine eingegebene Adresse', async ({ page }) =
   await page.getByRole('button', { name: 'Weiter' }).click();
   await expect(page.getByText('Unter dieser Adresse gibt es bei aera nichts Öffentliches.')).toBeVisible();
 });
+
+test('Seite ablehnen, nochmals prüfen, freigeben und das Konto ansehen', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(120_000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  const owner = await (await page.request.get('/v1/me')).json();
+
+  const staff = await (await browser.newContext({ baseURL })).newPage();
+  await openAdmin(staff);
+  await staff.goto('/admin/creator');
+  await expectAccessible(staff);
+  await shot(staff, '95-creator');
+  await staff.goto(`/admin/creator?suche=${handle}`);
+  await staff.locator('.post-open').click();
+  await expect(staff.getByRole('heading', { name: 'Sichtung vor der ersten Auszahlung' })).toBeVisible();
+  const dialog = staff.getByRole('dialog');
+  await expect(async () => {
+    await staff.getByRole('button', { name: 'Ablehnen' }).click();
+    await expect(dialog).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  await dialog.getByRole('button', { name: 'Ablehnen' }).click();
+  await expect(dialog.getByText('Schreib eine Begründung.')).toBeVisible();
+  await expectAccessible(staff);
+  await dialog.getByLabel('Begründung').fill('Das Titelbild gehört jemand anderem.');
+  await dialog.getByRole('button', { name: 'Ablehnen' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(staff.getByText('Abgelehnt', { exact: true })).toBeVisible();
+
+  // Der Creator erfährt den Grund und bittet um eine neue Sichtung.
+  await linkFor(owner.email, 2);
+  await page.goto('/seite?aufgabe=payout_account');
+  await expect(page.getByText('Das Titelbild gehört jemand anderem.')).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, '96-abgelehnt');
+  const again = page.getByRole('button', { name: 'Nochmals prüfen lassen' });
+  await again.click();
+  await expect(again).toBeHidden();
+
+  await staff.reload();
+  await expect(staff.getByText('Zu prüfen', { exact: true })).toBeVisible();
+  await expect(async () => {
+    await staff.getByRole('button', { name: 'Freigeben' }).click({ timeout: 2000 });
+    await expect(staff.getByText('Freigegeben', { exact: true })).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  await expectAccessible(staff);
+  await shot(staff, '97-freigegeben', true);
+
+  await staff.getByRole('link', { name: 'Support-Ansicht öffnen' }).click();
+  await expect(staff.getByLabel('E-Mail oder Adresse der Seite')).toHaveValue(handle);
+  await expect(async () => {
+    await staff.getByRole('button', { name: 'Konto ansehen' }).click();
+    await expect(staff.getByText('Schreib, warum du das Konto ansiehst.')).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  await expectAccessible(staff);
+  await staff.getByLabel('Grund').fill('Fragt nach einem Beleg.');
+  await staff.getByRole('button', { name: 'Konto ansehen' }).click();
+  await expect(staff.getByText(/^Nur lesend, offen bis/)).toBeVisible();
+  await expect(staff.getByRole('heading', { name: owner.email })).toBeVisible();
+  await expect(staff.getByText('Entscheid der Plattform').first()).toBeVisible();
+  await expectAccessible(staff);
+  await shot(staff, '98-support', true);
+  const address = staff.url();
+  await staff.getByRole('button', { name: 'Ansicht schliessen' }).click();
+  await expect(staff).toHaveURL('/admin/support');
+  await staff.goto(address);
+  await expect(staff.getByRole('heading', { name: 'Diese Ansicht ist geschlossen' })).toBeVisible();
+  await staff.goto('/admin/protokoll');
+  await expect(staff.getByText('Konto angesehen').first()).toBeVisible();
+});

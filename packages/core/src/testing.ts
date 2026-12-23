@@ -1,3 +1,5 @@
+import { Readable } from 'node:stream';
+import { buffer } from 'node:stream/consumers';
 import type { Storage } from './storage';
 
 /** Bucket im Arbeitsspeicher. Nur für Tests. */
@@ -13,6 +15,8 @@ export function createMemoryStorage() {
       if (!file) throw new Error(`${key} fehlt`);
       return file;
     },
+    getStream: async (key) => Readable.from([await storage.get(key)]),
+    putStream: async (key, body) => void files.set(key, await buffer(body)),
     put: async (key, body) => void files.set(key, body),
     remove: async (keys) => keys.forEach((key) => files.delete(key)),
     setUp: async () => {},

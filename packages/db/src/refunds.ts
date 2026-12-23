@@ -182,6 +182,11 @@ async function settle(tx: DbLike, paymentId: string) {
         where: { ...access, revoked_at: null },
         data: { revoked_at: new Date(), revoke_reason: disputed ? 'dispute' : 'refund' },
       });
+      // Auf eine erstattete Nachricht schuldet der Creator keine Antwort mehr.
+      await tx.paid_messages.updateMany({
+        where: { order_id: payment.order_id, status: 'awaiting_reply' },
+        data: { status: 'refunded', resolved_at: new Date() },
+      });
     } else {
       await tx.entitlements.updateMany({
         where: { ...access, revoke_reason: { in: ['refund', 'dispute'] } },

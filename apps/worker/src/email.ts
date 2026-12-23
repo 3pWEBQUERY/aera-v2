@@ -100,6 +100,7 @@ export async function deliver(
     kind: string;
     user_id?: string | null;
     creator_id?: string;
+    post_id?: string;
     unsubscribe_token_hash?: Uint8Array<ArrayBuffer>;
   },
 ) {

@@ -39,6 +39,7 @@ export const fanEn: typeof fanDe = {
   library: {
     nav: 'Your area',
     library: 'Library',
+    inbox: 'Inbox',
     account: 'Account',
     page: 'Your page',
     goOn: 'Continue listening',
@@ -63,5 +64,11 @@ export const fanEn: typeof fanDe = {
     empty: 'Everything you own and everyone you follow, in one place',
     emptyText:
       'Open a creator’s page and follow for free. New posts will show up here, and so will purchases.',
+  },
+  notifications: {
+    hint: 'Choose what each creator can email you about. Changes apply right away.',
+    always: 'Sign-in links and receipts always arrive.',
+    kinds: { new_post: 'New posts', comment_reply: 'Replies to your comments' },
+    empty: 'Once you follow someone, you can choose here which emails you get.',
   },
 };

@@ -13,7 +13,7 @@ import { useMessages } from '../i18n';
 import { Shell } from './shell';
 
 export function Settings() {
-  const { area, studio: t } = useMessages();
+  const { area, exports, studio: t } = useMessages();
   const { data, open, act } = useArea();
   const { creator, payout } = data;
   const row = (title: React.ReactNode, text: string, action: React.ReactNode) => (
@@ -160,7 +160,9 @@ export function Settings() {
           <ul className="rows inner-rows">
             {row(
               t.payout,
-              payout.holder === 'guardian' ? t.payoutGuardian[payout.status] : t.payoutText[payout.status],
+              payout.review_status === 'rejected'
+                ? t.payoutText.rejected
+                : (payout.holder === 'guardian' ? t.payoutGuardian : t.payoutText)[payout.status],
               <button
                 type="button"
                 className="btn small"
@@ -175,6 +177,13 @@ export function Settings() {
               t.accountText,
               <Link className="btn small" href="/konto">
                 {t.accountAction}
+              </Link>,
+            )}
+            {row(
+              t.exports,
+              exports.settings,
+              <Link className="btn small" href="/studio/exporte" aria-label={`${t.exports}: ${exports.open}`}>
+                {exports.open}
               </Link>,
             )}
           </ul>
