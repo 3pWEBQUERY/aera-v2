@@ -662,7 +662,7 @@ model inbox_prices {
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model inbox_settings {
   creator_id            String         @id @db.Uuid
-  who_can_write         String         @default("members")
+  who_can_write         String         @default("followers")
   paid_messages_enabled Boolean        @default(false)
   reply_deadline_days   Int            @default(7) @db.SmallInt
   updated_at            DateTime       @default(now()) @db.Timestamptz(6)

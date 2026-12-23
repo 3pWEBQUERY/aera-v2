@@ -239,7 +239,9 @@ function FirstForm({
   // Nach einer Zahlung, die ausserhalb der Seite scheiterte, steht der Text wieder da.
   useEffect(() => setText((now) => now || drafts.restore(creator.id)), [creator.id]);
   const paid = usePaid(creator, contact);
-  const open = contact.can_write_free || paid;
+  /** Folgen ist kostenlos und geschieht mit dem Senden. */
+  const joins = contact.needs === 'follow' && !paid;
+  const open = contact.can_write_free || paid || joins;
   const [checked, setChecked] = useState(false);
   const missing = { name: !named && !name.trim(), text: !text.trim() };
   const send = () => {
@@ -252,6 +254,7 @@ function FirstForm({
         drafts.keep(creator.id, text.trim());
         return paid.start(text.trim());
       }
+      if (joins) await api('POST', `/creators/${creator.handle}/follow`, { email_opt_in: false });
       const { id } = await api<Conversation>('POST', '/conversations', {
         creator_id: creator.id,
         body: text.trim(),
@@ -321,12 +324,13 @@ function FirstForm({
                 handle={creator.handle}
               />
             )}
+            {joins && <p className="sub">{t.joins(creator.name)}</p>}
             <p className="err" role="alert">
               {error}
             </p>
             <div className="actions start">
               <button className="btn primary" aria-disabled={pending !== null}>
-                {paid?.active ? t.toPayment : t.send}
+                {paid?.active ? t.toPayment : joins ? t.joinSend : t.send}
               </button>
               <a className="btn" href={home}>
                 {t.toPage(creator.name)}

@@ -12,7 +12,7 @@ import {
   themeInclude,
   themeView,
 } from '../lib/creators';
-import { inboxSettings } from '../lib/inbox';
+import { inboxSettings, paidMessageOffer } from '../lib/inbox';
 import { pageInclude, pageView } from '../lib/page';
 import { page as listPage, pageArgs, pageQuery } from '../lib/pagination';
 import { postInclude, postViews, readable, type PostRow, type Viewer } from '../lib/posts';
@@ -111,6 +111,14 @@ export async function publicPageRoutes(app: App) {
             })
           : [],
       ]);
+      /** «Nachricht» erscheint nur, wenn dahinter jemand schreiben kann: frei, als Mitglied oder gegen Bezahlung. */
+      const writable = async () => {
+        if (who_can_write === 'nobody') return false;
+        if (who_can_write === 'everyone' || who_can_write === 'followers' || viewer.kind !== 'user')
+          return true;
+        if (who_can_write === 'members' && (member || tiers.length)) return true;
+        return (await paidMessageOffer(db, creator)) !== null;
+      };
       const view = pageView(env, page);
       return {
         creator: {
@@ -130,7 +138,7 @@ export async function publicPageRoutes(app: App) {
         products: await publicProductViews(db, env, products, viewer.kind === 'user' ? viewer.userId : null),
         status: creator.status,
         tips_enabled: offers && on.has('tips'),
-        messages_enabled: on.has('inbox') && who_can_write !== 'nobody',
+        messages_enabled: on.has('inbox') && (await writable()),
         show_platform_badge: !(theme.hide_platform_badge && plan?.plan_code === 'pro'),
         system_messages: [],
       };
