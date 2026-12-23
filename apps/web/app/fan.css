@@ -1,0 +1,134 @@
+/* Fan-Bereich. Der Rahmen kommt vom Studio, hier stehen nur die eigenen Teile. */
+.fan-page {
+  margin-top: auto;
+}
+.fan-page + .side-foot {
+  margin-top: 0;
+}
+.people {
+  display: flex;
+  gap: 6px;
+  margin: 0 calc(-1 * var(--pad));
+  /* Die Kreise beginnen dort, wo auch die Überschrift beginnt. */
+  padding: 4px var(--pad) 4px calc(var(--pad) - 14px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.people a {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  align-content: start;
+  gap: 7px;
+  width: 84px;
+  padding: 10px 4px;
+  border-radius: 14px;
+  font-size: 13px;
+  line-height: 1.3;
+  font-weight: 500;
+  text-align: center;
+  text-decoration: none;
+  color: var(--secondary);
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+.people a:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.people a[aria-current] {
+  color: var(--text);
+  font-weight: 600;
+}
+.people .face {
+  width: 52px;
+  height: 52px;
+  font-size: 15px;
+}
+.people a[aria-current] .face {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.person {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px var(--in);
+}
+.person > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.person :is(strong, small) {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.person strong {
+  font-weight: 600;
+}
+.resumes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 14px;
+}
+.resume {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+  background: var(--surface);
+  box-shadow: var(--shadow-s);
+  text-decoration: none;
+}
+.resume:hover {
+  background: var(--hover);
+}
+.resume .art {
+  border-radius: 9px;
+}
+.resume :is(strong, small, i) {
+  display: block;
+}
+.resume strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.resume i {
+  height: 4px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--press);
+}
+.resume b {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.library-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.library-head h2 {
+  flex: 1 1 200px;
+  overflow-wrap: anywhere;
+}
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 24px 18px;
+}
+@media (max-width: 640px) {
+  .shelf {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 12px;
+  }
+  .library-head .search {
+    width: 100%;
+  }
+}

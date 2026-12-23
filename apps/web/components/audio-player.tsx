@@ -1,6 +1,7 @@
 'use client';
 import { titleFrom } from '@aera/core/uploads';
 import { useEffect, useRef, useState } from 'react';
+import { api } from '@/lib/api';
 import { duration, linkTo } from '@/lib/files';
 import { mediaPath } from '@/lib/images';
 import type { MediaItem } from '@/lib/types';
@@ -13,12 +14,23 @@ const RETRY_MS = 60_000;
 const SPEEDS = [1, 1.25, 1.5, 2, 0.75];
 const BACK = 15;
 const AHEAD = 30;
+/** So oft merkt sich das Konto beim Hören die Stelle. */
+const SAVE_MS = 15_000;
 
 /**
  * Player im Querformat mit dem Cover als Bild. Holt den Link zum Bucket erst beim Abspielen. Er gilt nur kurz; läuft er
  * unterwegs ab, geht es mit einem neuen an derselben Stelle weiter.
  */
-export function AudioPlayer({ media, artist }: { media: MediaItem; artist: string }) {
+export function AudioPlayer({
+  media,
+  artist,
+  remember = false,
+}: {
+  media: MediaItem;
+  artist: string;
+  /** Merkt sich die Stelle im Konto (F-4). Nur für Angemeldete. */
+  remember?: boolean;
+}) {
   const t = useMessages().site;
   const p = t.player;
   const title = media.title ?? titleFrom(media.file_name);
@@ -29,11 +41,20 @@ export function AudioPlayer({ media, artist }: { media: MediaItem; artist: strin
   const [src, setSrc] = useState('');
   const [playing, setPlaying] = useState(false);
   const [waiting, setWaiting] = useState(false);
-  const [time, setTime] = useState(0);
+  const [time, setTime] = useState(remember ? (media.progress_ms ?? 0) / 1000 : 0);
   const [length, setLength] = useState((media.duration_ms ?? 0) / 1000);
   const [speed, setSpeed] = useState(1);
   const [volume, setVolume] = useState(1);
   const [muted, setMuted] = useState(false);
+
+  const savedAt = useRef(0);
+  /** Geht das Sichern schief, hört man trotzdem weiter; beim nächsten Mal beginnt es dann etwas früher. */
+  const save = (seconds: number, completed = false) => {
+    if (!remember) return;
+    savedAt.current = Date.now();
+    const body = { position_ms: Math.round(seconds * 1000), completed };
+    api('PUT', `/library/progress/${media.id}`, body).catch(() => {});
+  };
 
   const load = () =>
     run('play', async () => {
@@ -89,17 +110,24 @@ export function AudioPlayer({ media, artist }: { media: MediaItem; artist: strin
           if (Number.isFinite(currentTarget.duration)) setLength(currentTarget.duration);
         }}
         onTimeUpdate={({ currentTarget }) => {
-          if (currentTarget.currentTime) setTime(currentTarget.currentTime);
+          if (!currentTarget.currentTime) return;
+          setTime(currentTarget.currentTime);
+          if (!currentTarget.paused && Date.now() - savedAt.current > SAVE_MS)
+            save(currentTarget.currentTime);
         }}
         onPlay={({ currentTarget }) => {
           setPlaying(true);
           // Zwei Stücke zugleich will niemand hören.
           for (const other of document.querySelectorAll('audio')) if (other !== currentTarget) other.pause();
         }}
-        onPause={() => setPlaying(false)}
+        onPause={({ currentTarget }) => {
+          setPlaying(false);
+          if (currentTarget.currentTime && !currentTarget.ended) save(currentTarget.currentTime);
+        }}
         onWaiting={() => setWaiting(true)}
         onPlaying={() => setWaiting(false)}
         onEnded={() => {
+          save(0, true);
           setPlaying(false);
           setTime(0);
           if (audio.current) audio.current.currentTime = 0;
