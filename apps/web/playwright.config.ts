@@ -5,6 +5,8 @@ import { defineConfig, devices } from '@playwright/test';
 // Prüft die gebauten Dienste zusammen: Web, API, Worker, Postgres, Redis und Bucket. Vorher «pnpm build» ausführen.
 const WEB = 3100;
 const API = 4100;
+/** Nachbildung von Stripe, siehe e2e/fake-stripe.mjs. */
+export const STRIPE = 'http://localhost:4200';
 export const MAIL_DIR = join(tmpdir(), 'aera-e2e-mail');
 export const env = {
   NODE_ENV: 'production',
@@ -21,6 +23,12 @@ export const env = {
   BUCKET_ACCESS_KEY_ID: 'aera',
   BUCKET_SECRET_ACCESS_KEY: 'aera-lokal',
   BUCKET_URL_STYLE: 'path',
+  STRIPE_SECRET_KEY: 'sk_test_e2e',
+  STRIPE_PUBLISHABLE_KEY: 'pk_test_e2e',
+  STRIPE_WEBHOOK_SECRET: 'whsec_e2e',
+  STRIPE_ACCOUNT_WEBHOOK_SECRET: 'whsec_e2e_konten',
+  STRIPE_API_URL: STRIPE,
+  LEGAL_NAME: 'aera',
 };
 
 export default defineConfig({
@@ -44,6 +52,7 @@ export default defineConfig({
     { name: 'handy', use: devices['Pixel 7'] },
   ],
   webServer: [
+    { command: 'node e2e/fake-stripe.mjs', url: `${STRIPE}/health`, env: { ...env, PORT: '4200' } },
     {
       command: 'node dist/setup-bucket.js && node dist/server.js',
       cwd: '../api',

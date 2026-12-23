@@ -2,6 +2,18 @@ import { Client } from 'pg';
 import { env } from '../playwright.config';
 import { expect, expectAccessible, newHandle, openArea, publishPage, shot, test } from './helpers';
 
+/** Was sonst Stripe meldet, sobald die Auszahlung steht. */
+async function enablePayouts(handle: string) {
+  const db = new Client({ connectionString: env.DATABASE_URL });
+  await db.connect();
+  await db.query(
+    `insert into payout_accounts (creator_id, stripe_account_id, account_type, country, payout_currency, payouts_enabled)
+     select id, 'acct_' || handle, 'express', 'CH', 'CHF', true from creators where handle = $1`,
+    [handle],
+  );
+  await db.end();
+}
+
 /** Was draussen das DNS und Let's Encrypt erledigen. */
 async function activate(hostname: string) {
   const db = new Client({ connectionString: env.DATABASE_URL });
@@ -63,6 +75,12 @@ test('verbindet eine eigene Domain und zeigt die Seite darunter', async ({ page,
     'href',
     `${baseURL}/folgen/${handle}`,
   );
+  // Die Kasse öffnet sich unter name.<Domain>, denn nur dort gilt der Zugang danach.
+  await enablePayouts(handle);
+  await visitor.goto(`${site}/?utm_source=x`);
+  await visitor.getByRole('button', { name: 'Mitglied werden: Backstage' }).click();
+  await expect(visitor.getByRole('dialog').getByText('CHF 8')).toBeVisible();
+  expect(visitor.url()).toBe(`http://${handle}.localhost:${port}/?utm_source=x`);
   await visitor.context().close();
 
   await panel.getByRole('button', { name: 'Domain entfernen' }).click();

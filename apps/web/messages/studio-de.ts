@@ -306,6 +306,12 @@ export const studioDe = {
       verifying: 'Stripe prüft deine Angaben.',
       active: 'Bestätigt, dein Geld kommt an.',
     },
+    payoutGuardian: {
+      not_started: 'Noch nicht eingerichtet. Bis dahin bleiben bezahlte Angebote verborgen.',
+      requirements_due: 'Stripe braucht noch Angaben deiner gesetzlichen Vertretung.',
+      verifying: 'Stripe prüft die Angaben deiner gesetzlichen Vertretung.',
+      active: 'Bestätigt, das Geld geht an deine gesetzliche Vertretung.',
+    },
     select: 'Auswählen',
     selectEnd: 'Fertig',
     selected: (n: number) => (n === 1 ? 'Ein Beitrag ausgewählt' : `${n} Beiträge ausgewählt`),

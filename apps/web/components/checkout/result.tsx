@@ -1,0 +1,102 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+import { api } from '@/lib/api';
+import type { CheckoutStatus } from '@/lib/types';
+import { Icon } from '../icons';
+import { useMessages } from '../i18n';
+
+const EVERY_MS = 1000;
+/** Danach übernimmt die E-Mail. */
+const GIVE_UP_MS = 60_000;
+
+/** Dritter Schritt: wartet auf die Bestätigung von Stripe und zeigt, wie es weitergeht. */
+export function Result({
+  token,
+  returned,
+  onBought,
+  onAgain,
+  onClose,
+}: {
+  token: string;
+  returned: boolean;
+  onBought: () => void;
+  onAgain: (() => void) | null;
+  onClose: () => void;
+}) {
+  const t = useMessages().checkout;
+  const [state, setState] = useState<CheckoutStatus | 'slow' | null>(null);
+  const bought = useRef(onBought);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    let current = true;
+    const until = Date.now() + GIVE_UP_MS;
+    async function ask() {
+      // Eine verlorene Anfrage ist kein Ergebnis; die nächste fragt nochmals.
+      const status = await api<CheckoutStatus>(
+        'GET',
+        `/checkout/${encodeURIComponent(token)}${returned ? '?returned=true' : ''}`,
+      ).catch(() => null);
+      if (!current) return;
+      if (status && status.status !== 'processing') {
+        setState(status);
+        if (status.has_access) bought.current();
+      } else if (Date.now() > until) setState('slow');
+      else timer = setTimeout(ask, EVERY_MS);
+    }
+    void ask();
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [token, returned]);
+
+  const close = (label: string, primary = true) => (
+    <button type="button" className={primary ? 'btn primary' : 'btn'} onClick={onClose}>
+      {label}
+    </button>
+  );
+  if (state === null) {
+    return (
+      <p aria-live="polite" className="waiting">
+        {t.confirming}
+      </p>
+    );
+  }
+  if (state === 'slow') {
+    return (
+      <>
+        <p role="status">{t.slow}</p>
+        <div className="actions">{close(t.close)}</div>
+      </>
+    );
+  }
+  if (state.status !== 'paid') {
+    return (
+      <>
+        <div role="alert">
+          <h3>{t.failed}</h3>
+          <p>{t.failedText}</p>
+        </div>
+        <div className="actions">
+          {close(t.close, !onAgain)}
+          {onAgain && (
+            <button type="button" className="btn primary" onClick={onAgain}>
+              {t.again}
+            </button>
+          )}
+        </div>
+      </>
+    );
+  }
+  const { kind } = state;
+  return (
+    <>
+      <div role="status" className="bought">
+        <Icon name="ok" size={28} />
+        <h3>{t.done[kind]}</h3>
+        <p>{state.access_by_email && kind !== 'tip' ? t.byEmail : `${t.doneText[kind]} ${t.mailed}`}</p>
+      </div>
+      <div className="actions">{close(kind === 'post' && state.has_access ? t.view : t.close)}</div>
+    </>
+  );
+}

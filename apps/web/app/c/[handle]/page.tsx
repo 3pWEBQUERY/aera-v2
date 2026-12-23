@@ -1,11 +1,21 @@
 import type { Metadata } from 'next';
+import { CheckoutProvider } from '@/components/checkout/context';
 import { Site, SiteList } from '@/components/site';
 import { StructuredData } from '@/components/structured-data';
 import { Visit } from '@/components/visit';
 import type { SearchParams } from '@/lib/paths';
+import { stripeKey, webOrigin } from '@/lib/config';
 import { siteData, siteMetadata } from '@/lib/seo';
 import { getLocale, getMessages } from '@/lib/server';
-import { filterQuery, loadCollections, loadPosts, loadSite, readFilter, siteLinks } from '@/lib/site';
+import {
+  checkoutSite,
+  filterQuery,
+  loadCollections,
+  loadPosts,
+  loadSite,
+  readFilter,
+  siteLinks,
+} from '@/lib/site';
 
 interface Props {
   params: Promise<{ handle: string }>;
@@ -49,14 +59,19 @@ export default async function Page({ params, searchParams }: Props) {
   return (
     <main id="inhalt">
       <Visit handle={handle} />
-      {filter ? (
-        <SiteList {...shared} filter={filter} collection={collection} />
-      ) : (
-        <>
-          <StructuredData data={siteData(page, page.url)} />
+      {!filter && <StructuredData data={siteData(page, page.url)} />}
+      <CheckoutProvider
+        creator={{ id: page.creator.id, handle: page.creator.handle, name: page.creator.name }}
+        stripeKey={stripeKey()}
+        origin={webOrigin()}
+        elsewhere={await checkoutSite(handle)}
+      >
+        {filter ? (
+          <SiteList {...shared} filter={filter} collection={collection} />
+        ) : (
           <Site {...shared} collections={collections} />
-        </>
-      )}
+        )}
+      </CheckoutProvider>
     </main>
   );
 }

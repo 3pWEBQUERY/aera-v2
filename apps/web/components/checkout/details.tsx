@@ -1,0 +1,336 @@
+'use client';
+import { useEffect, useId, useState } from 'react';
+import { api, ApiError } from '@/lib/api';
+import { formatPrice, parsePrice, priceText } from '@/lib/money';
+import type { Checkout, CheckoutQuote, SavedMethod } from '@/lib/types';
+import { purchaseSource } from '@/lib/visit';
+import { errorText } from '@/messages';
+import { useMessages } from '../i18n';
+import { useAction } from '../use-action';
+import type { BuyItem } from './context';
+import { codeOf, type Shop } from './dialog';
+
+const TIPS = [300, 500, 1000, 2000];
+const CURRENCIES = ['CHF', 'EUR', 'USD'];
+
+/** Erster Schritt: Betrag, Konto und Zustimmungen. */
+export function Details({
+  shop,
+  item: initial,
+  onLabel,
+  onStart,
+  onClose,
+}: {
+  shop: Shop;
+  item: BuyItem;
+  onLabel: (label: string) => void;
+  onStart: (checkout: Checkout) => void;
+  onClose: () => void;
+}) {
+  const messages = useMessages();
+  const t = messages.checkout;
+  const id = useId();
+  const [item, setItem] = useState(initial);
+  const [quote, setQuote] = useState<CheckoutQuote | null>(null);
+  const [failure, setFailure] = useState('');
+  const [amount, setAmount] = useState('');
+  const [message, setMessage] = useState('');
+  const [email, setEmail] = useState('');
+  const [age, setAge] = useState(false);
+  const [waiver, setWaiver] = useState(false);
+  const [method, setMethod] = useState<string | null>(null);
+  const [fields, setFields] = useState<Record<string, string>>({});
+  const [key, setKey] = useState<string>(() => crypto.randomUUID());
+  const { run, pending, error } = useAction();
+  const [needsSignIn, setNeedsSignIn] = useState(false);
+
+  const { currency } = item;
+  const tip = item.kind === 'tip';
+  const body = {
+    creator_id: shop.creator.id,
+    currency,
+    item: {
+      kind: item.kind,
+      ...('id' in item && { id: item.id }),
+      ...('price_id' in item && { price_id: item.price_id }),
+    },
+  };
+
+  useEffect(() => {
+    let current = true;
+    api<CheckoutQuote>('POST', '/checkout/quote', {
+      ...body,
+      item: { ...body.item, ...(tip && { amount_minor: TIPS[1] }) },
+      age_confirmed: false,
+      withdrawal_waiver: false,
+    })
+      .then((next) => {
+        if (!current) return;
+        setQuote(next);
+        setAmount(priceText(next.total.amount_minor));
+        setMethod(next.saved_methods[0]?.id ?? null);
+        onLabel(next.item_label);
+      })
+      .catch((err: unknown) => {
+        if (current) setFailure(errorText(messages, codeOf(err)));
+      });
+    return () => {
+      current = false;
+    };
+    // Nur eine andere Währung oder Zahlweise ändert das Angebot.
+  }, [item]);
+
+  if (failure) {
+    return (
+      <>
+        <p role="alert">{failure}</p>
+        <div className="actions">
+          <button type="button" className="btn" onClick={onClose}>
+            {t.close}
+          </button>
+        </div>
+      </>
+    );
+  }
+  if (!quote) return <p aria-live="polite">{t.loading}</p>;
+
+  const { prices, buyer, saved_methods } = quote;
+  const price = prices.find(
+    (p) => p.currency === currency && (!('price_id' in item) || p.id === item.price_id),
+  );
+  const interval =
+    price?.billing_interval === 'year' ? 'year' : price?.billing_interval === 'month' ? 'month' : null;
+  const free = tip || price?.model === 'pay_what_you_want';
+  const total = free ? parsePrice(amount) : quote.total.amount_minor;
+  const currencies = tip ? CURRENCIES : [...new Set(prices.map((p) => p.currency))];
+  const intervals = prices.filter((p) => p.currency === currency && p.billing_interval !== 'once');
+  const chooseCurrency = (next: string) => {
+    if (item.kind !== 'tier') return setItem({ ...item, currency: next });
+    const same = prices.filter((p) => p.currency === next);
+    const match = same.find((p) => p.billing_interval === price?.billing_interval) ?? same[0];
+    if (match?.id) setItem({ ...item, currency: next, price_id: match.id });
+  };
+  const methodName = (saved: SavedMethod) =>
+    saved.type === 'twint'
+      ? t.saved.twint
+      : saved.type === 'card'
+        ? t.saved.card(
+            (saved.brand ?? '').replace(/^./, (c) => c.toUpperCase()),
+            saved.last4 ?? '',
+          )
+        : t.saved.sepa_debit(saved.last4 ?? '');
+
+  const start = () =>
+    run('start', async () => {
+      setFields({});
+      setNeedsSignIn(false);
+      try {
+        const checkout = await api<Checkout>(
+          'POST',
+          '/checkout',
+          {
+            ...body,
+            item: {
+              ...body.item,
+              ...(free && { amount_minor: total ?? undefined }),
+              ...(tip && message.trim() && { message: message.trim() }),
+            },
+            ...(!buyer && { email: email.trim() }),
+            ...(method && { payment_method_id: method }),
+            age_confirmed: buyer?.age_confirmed || age,
+            withdrawal_waiver: waiver,
+            ...purchaseSource(),
+          },
+          { 'idempotency-key': key },
+        );
+        setKey(crypto.randomUUID());
+        onStart(checkout);
+      } catch (err) {
+        // Ohne Antwort zählt der nächste Versuch als derselbe Kauf, sonst als neuer.
+        if (err instanceof ApiError && err.code !== 'offline') setKey(crypto.randomUUID());
+        if (err instanceof ApiError && err.code === 'sign_in_first') setNeedsSignIn(true);
+        if (err instanceof ApiError && Object.keys(err.fields).length) setFields(err.fields);
+        throw err;
+      }
+    });
+  const invalid = (...names: string[]) =>
+    names.some((name) => Object.keys(fields).some((field) => field.endsWith(name))) || undefined;
+
+  return (
+    <form
+      className="stack"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void start();
+      }}
+    >
+      {intervals.length > 1 && (
+        <div className="segments" role="group" aria-label={t.interval}>
+          {intervals.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              aria-pressed={option.id === price?.id}
+              onClick={() => item.kind === 'tier' && option.id && setItem({ ...item, price_id: option.id })}
+            >
+              {option.billing_interval === 'year' ? t.year : t.month}
+            </button>
+          ))}
+        </div>
+      )}
+      {currencies.length > 1 && (
+        <div className="segments" role="group" aria-label={t.currency}>
+          {currencies.map((option) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={option === currency}
+              onClick={() => chooseCurrency(option)}
+            >
+              {option}
+            </button>
+          ))}
+        </div>
+      )}
+      {free && (
+        <div className="field">
+          <label htmlFor={`${id}-amount`}>
+            {t.amount} ({currency})
+          </label>
+          {tip && (
+            <div className="choices">
+              {TIPS.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={total === value}
+                  onClick={() => setAmount(priceText(value))}
+                >
+                  {formatPrice(value, currency)}
+                </button>
+              ))}
+            </div>
+          )}
+          <input
+            id={`${id}-amount`}
+            inputMode="decimal"
+            autoComplete="off"
+            required
+            value={amount}
+            aria-invalid={invalid('amount_minor')}
+            aria-describedby={price ? `${id}-least` : undefined}
+            onChange={({ target }) => setAmount(target.value)}
+          />
+          {price && (
+            <small id={`${id}-least`}>{t.amountHint(formatPrice(price.amount_minor, currency))}</small>
+          )}
+        </div>
+      )}
+      {tip && (
+        <div className="field">
+          <label htmlFor={`${id}-message`}>{t.message}</label>
+          <textarea
+            id={`${id}-message`}
+            rows={2}
+            maxLength={300}
+            value={message}
+            onChange={({ target }) => setMessage(target.value)}
+          />
+        </div>
+      )}
+      {buyer ? (
+        <p className="sub">{t.buyer(buyer.email)}</p>
+      ) : (
+        <div className="field">
+          <label htmlFor={`${id}-email`}>{t.email}</label>
+          <input
+            id={`${id}-email`}
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            aria-invalid={invalid('email')}
+            aria-describedby={`${id}-email-hint`}
+            onChange={({ target }) => setEmail(target.value)}
+          />
+          <small id={`${id}-email-hint`}>{t.emailHint}</small>
+        </div>
+      )}
+      {saved_methods.length > 0 && (
+        <fieldset className="field">
+          <legend>{t.method}</legend>
+          {[...saved_methods, null].map((saved) => (
+            <label className="check" key={saved?.id ?? 'other'}>
+              <input
+                type="radio"
+                name={`${id}-method`}
+                checked={method === (saved?.id ?? null)}
+                onChange={() => setMethod(saved?.id ?? null)}
+              />
+              <span>{saved ? methodName(saved) : t.otherMethod}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {!buyer?.age_confirmed && (
+        <label className="check">
+          <input
+            type="checkbox"
+            required
+            checked={age}
+            aria-invalid={invalid('age_confirmed')}
+            onChange={({ target }) => setAge(target.checked)}
+          />
+          <span>{t.age}</span>
+        </label>
+      )}
+      {!tip && (
+        <label className="check">
+          <input
+            type="checkbox"
+            required
+            checked={waiver}
+            aria-invalid={invalid('withdrawal_waiver')}
+            onChange={({ target }) => setWaiver(target.checked)}
+          />
+          <span>
+            <strong>{t.waiver}</strong>
+            <small>{t.waiverText}</small>
+          </span>
+        </label>
+      )}
+      <div className="sum">
+        <span>{t.total}</span>
+        <strong>
+          {total === null ? '' : formatPrice(total, currency)}
+          {interval && <small> {t.per[interval]}</small>}
+        </strong>
+      </div>
+      <p className="sub fine">
+        {interval && `${t.renews[interval]} `}
+        {quote.legal_name && `${t.seller(quote.legal_name, quote.legal_address)} `}
+        <a href={`${shop.origin}/nutzungsbedingungen`} target="_blank" rel="noopener">
+          {t.terms}
+        </a>
+      </p>
+      <p className="err" role="alert">
+        {error}
+      </p>
+      <div className="actions">
+        {needsSignIn && (
+          <a
+            className="btn"
+            href={`${shop.origin}/anmelden?weiter=${encodeURIComponent(
+              `/c/${shop.creator.handle}${location.pathname.replace(`/c/${shop.creator.handle}`, '').replace(/^\/$/, '')}`,
+            )}`}
+          >
+            {t.signIn}
+          </a>
+        )}
+        <button className="btn primary" aria-disabled={pending !== null}>
+          {method && total !== null ? t.pay(formatPrice(total, currency)) : t.toPayment}
+        </button>
+      </div>
+    </form>
+  );
+}

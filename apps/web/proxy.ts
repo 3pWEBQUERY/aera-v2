@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { hostname as readHostname, domainUrl } from '@aera/core/domain';
-import { API_URL, bucketOrigin, creatorHost, OWN_DOMAIN_HEADER, webOrigin } from './lib/config';
+import { API_URL, bucketOrigin, creatorHost, OWN_DOMAIN_HEADER, stripeKey, webOrigin } from './lib/config';
 
 /** Was ausser Startseite und Beiträgen auf der Domain eines Creators liegt. */
 const OWN = ['/links', '/vorschaubild', '/sitemap.xml', '/robots.txt'];
@@ -63,13 +63,16 @@ export async function proxy(request: NextRequest) {
 
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
   const dev = process.env.NODE_ENV === 'development';
+  // Nur auf den Seiten der Creator steht eine Kasse; ihre Zahlungsfelder kommen in Rahmen von Stripe.
+  const pay = Boolean(stripeKey()) && (Boolean(site) || pathname.startsWith('/c/'));
   const policy = [
     `default-src 'self'`,
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? ` 'unsafe-eval'` : ''}`,
     `style-src 'self' 'unsafe-inline'`,
-    `img-src 'self' data: blob:`,
+    `img-src 'self' data: blob:${pay ? ' https://*.stripe.com' : ''}`,
     `media-src 'self' blob: ${bucketOrigin()}`,
-    `connect-src 'self' ${bucketOrigin()}`,
+    `connect-src 'self' ${bucketOrigin()}${pay ? ' https://api.stripe.com' : ''}`,
+    ...(pay ? [`frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com`] : []),
     `object-src 'none'`,
     `base-uri 'self'`,
     `form-action 'self'`,
