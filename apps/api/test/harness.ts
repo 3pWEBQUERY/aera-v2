@@ -219,7 +219,13 @@ export async function createHarness(
 
   async function createLink(
     email: string,
-    data: { purpose?: string; expires_at?: Date; guardian_consent_id?: string } = {},
+    data: {
+      purpose?: string;
+      expires_at?: Date;
+      guardian_consent_id?: string;
+      follow_creator_id?: string;
+      follow_email_opt_in?: boolean;
+    } = {},
   ) {
     const token = createToken();
     await db.login_tokens.create({

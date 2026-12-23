@@ -1,0 +1,114 @@
+import { CREATOR_TYPES, DEFAULT_COLOR } from '@aera/core/onboarding';
+import { z } from 'zod';
+import { discoverRows, discoverTypes, feedRows } from '../lib/discover';
+import { publicCreators } from '../lib/fan-views';
+import { pageQuery } from '../lib/pagination';
+import { postInclude, postViews } from '../lib/posts';
+import { Problem } from '../lib/problem';
+import { timeCursor, timeCursorOf } from '../lib/time-cursor';
+import { requestLocale } from '../lib/users';
+import { requireAuth } from '../plugins/sessions';
+import type { App } from '../plugins/validation';
+
+function readCursor(cursor: string | undefined) {
+  if (cursor === undefined) return undefined;
+  const after = timeCursor.safeParse(cursor);
+  if (!after.success) throw new Problem(400, 'bad_request', 'Cursor ist ungültig');
+  return { time: after.data[0], id: after.data[1] };
+}
+function cut(rows: { id: string; at: Date }[], limit: number) {
+  const shown = rows.slice(0, limit);
+  const last = rows.length > limit ? shown.at(-1) : undefined;
+  return { ids: shown.map((row) => row.id), next_cursor: last ? timeCursorOf(last.at, last.id) : null };
+}
+
+/** Mitgliederbereich: Neues von gefolgten Creatorn und die Suche nach weiteren. */
+export async function discoverRoutes(app: App) {
+  const { db, env } = app.ctx;
+
+  /** Auch ohne Konto. Zahlen zu Followern oder Mitgliedern nennt die Liste nicht. */
+  app.get(
+    '/creators',
+    {
+      schema: {
+        querystring: pageQuery.extend({
+          query: z.string().trim().max(100).optional(),
+          /** Mehrere Tätigkeiten, mit Komma getrennt. */
+          types: z
+            .string()
+            .max(200)
+            .transform((value) => value.split(','))
+            .pipe(z.array(z.enum(CREATOR_TYPES)))
+            .optional(),
+          /** Nur Creator, denen man noch nicht folgt. */
+          suggested: z.enum(['true']).optional(),
+        }),
+      },
+    },
+    async (request) => {
+      const { cursor, limit, query, types, suggested } = request.query;
+      const userId = request.auth?.userId ?? null;
+      const [rows, all] = await Promise.all([
+        discoverRows(db, {
+          query,
+          types,
+          unknownTo: (suggested && userId) || undefined,
+          after: readCursor(cursor),
+          limit: limit + 1,
+        }),
+        discoverTypes(db),
+      ]);
+      const { ids, next_cursor } = cut(rows, limit);
+      const creators = await db.creators.findMany({
+        where: { id: { in: ids } },
+        include: { themes: { select: { accent_color: true } } },
+      });
+      const views = await publicCreators(db, env, creators, userId);
+      return {
+        items: ids.map((id) => {
+          const { creator_types, themes } = creators.find((c) => c.id === id)!;
+          return { ...views.get(id)!, creator_types, accent_color: themes?.accent_color ?? DEFAULT_COLOR };
+        }),
+        next_cursor,
+        types: all,
+      };
+    },
+  );
+
+  app.get('/feed', { config: { access: 'user' }, schema: { querystring: pageQuery } }, async (request) => {
+    const { userId } = requireAuth(request);
+    const { cursor, limit } = request.query;
+    const { ids, next_cursor } = cut(
+      await feedRows(db, userId, { after: readCursor(cursor), limit: limit + 1 }),
+      limit,
+    );
+    const posts = await db.posts.findMany({ where: { id: { in: ids } }, include: postInclude });
+    const creators = await db.creators.findMany({
+      where: { id: { in: posts.map((post) => post.creator_id) } },
+    });
+    const [views, people] = await Promise.all([
+      Promise.all(
+        creators.map((creator) =>
+          postViews(
+            db,
+            env,
+            creator,
+            posts.filter((post) => post.creator_id === creator.id),
+            { kind: 'user', userId },
+            requestLocale(request),
+          ),
+        ),
+      ),
+      publicCreators(db, env, creators, userId),
+    ]);
+    const byId = new Map(views.flat().map((view) => [view.id, view]));
+    return {
+      items: ids.map((id) => {
+        const post = byId.get(id)!;
+        const { handle, name, avatar } = people.get(post.creator_id)!;
+        return { creator: { id: post.creator_id, handle, name, avatar }, post };
+      }),
+      next_cursor,
+    };
+  });
+}

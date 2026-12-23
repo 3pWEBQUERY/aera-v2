@@ -48,6 +48,7 @@ paths:
       x-requirements:
       - F-1
       - ON-1
+      - F-12
       x-role: Alle
       security:
       - {}
@@ -67,6 +68,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -2094,6 +2097,70 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/creators:
+    get:
+      operationId: discoverCreators
+      tags:
+      - Creator und Seite
+      summary: Veröffentlichte Seiten entdecken und durchsuchen, die neusten zuerst
+      x-requirements:
+      - F-11
+      x-role: Alle
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: query
+        in: query
+        required: false
+        description: Name, Adresse oder Beschreibung
+        schema:
+          type: string
+      - name: types
+        in: query
+        required: false
+        description: Tätigkeiten, mit Komma getrennt; eine davon genügt
+        schema:
+          type: string
+      - name: suggested
+        in: query
+        required: false
+        description: Nur Creator, denen man noch nicht folgt; ohne Anmeldung ohne Wirkung
+        schema:
+          type: string
+          enum:
+          - 'true'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                - next_cursor
+                - types
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DiscoveredCreator'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                  types:
+                    type: array
+                    description: Tätigkeiten, zu denen es Seiten gibt
+                    items:
+                      type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/hosts/{hostname}:
@@ -5723,6 +5790,47 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/feed:
+    get:
+      operationId: listFeed
+      tags:
+      - Bibliothek
+      summary: Neue Beiträge der Creator, denen man folgt oder bei denen man Mitglied ist, auch gesperrte als Vorschau
+      x-requirements:
+      - F-10
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                - next_cursor
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/FeedItem'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/library:
@@ -11255,6 +11363,77 @@ components:
       - email_opt_in
       - default_currency
       - membership_tier_id
+    DiscoveredCreator:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        handle:
+          type: string
+        name:
+          type: string
+        bio:
+          type:
+          - string
+          - 'null'
+        avatar:
+          anyOf:
+          - $ref: '#/components/schemas/Image'
+          - type: 'null'
+        cover:
+          anyOf:
+          - $ref: '#/components/schemas/Image'
+          - type: 'null'
+        following:
+          type: boolean
+        email_opt_in:
+          type: boolean
+          description: Bekommt neue Beiträge per E-Mail
+        default_currency:
+          type: string
+          enum:
+          - CHF
+          - EUR
+          - USD
+        membership_tier_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        creator_types:
+          type: array
+          items:
+            type: string
+          description: Tätigkeiten aus dem Onboarding
+        accent_color:
+          type: string
+          description: Farbe der Seite, für die Karte ohne Titelbild
+      additionalProperties: false
+      required:
+      - id
+      - handle
+      - name
+      - bio
+      - avatar
+      - cover
+      - following
+      - email_opt_in
+      - default_currency
+      - membership_tier_id
+      - creator_types
+      - accent_color
+    FeedItem:
+      type: object
+      properties:
+        creator:
+          $ref: '#/components/schemas/CreatorRef'
+        post:
+          $ref: '#/components/schemas/PostView'
+      additionalProperties: false
+      required:
+      - creator
+      - post
     Domain:
       type: object
       properties:
@@ -16599,6 +16778,18 @@ components:
           format: email
         redirect_path:
           type: string
+        follow:
+          type: object
+          description: Seite, auf der sich die Person registriert; ihr folgt sie, sobald sie den Link einlöst
+          properties:
+            handle:
+              type: string
+            email_opt_in:
+              type: boolean
+          additionalProperties: false
+          required:
+          - handle
+          - email_opt_in
       additionalProperties: false
       required:
       - email

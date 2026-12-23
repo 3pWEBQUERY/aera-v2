@@ -8,6 +8,7 @@ import { Brand } from '../brand';
 import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
 import { Icon, type IconName } from '../icons';
+import { MEMBER_HOME } from '@/lib/paths';
 import { useUnread } from '../inbox/use-unread';
 
 export type StudioView =
@@ -91,7 +92,10 @@ export function Shell({
   actions?: React.ReactNode;
   children: React.ReactNode;
 }) {
-  const t = useMessages().studio;
+  const {
+    studio: t,
+    library: { memberArea },
+  } = useMessages();
   const { data } = useArea();
   const { creator } = data;
   const [more, setMore] = useState(false);
@@ -197,6 +201,10 @@ export function Shell({
         <Dialog title={t.more} onClose={() => setMore(false)}>
           <nav className="more-list" aria-label={t.more} onClick={() => setMore(false)}>
             {rest.map((item) => link(item))}
+            <Link href={MEMBER_HOME} className="nav-item">
+              <Icon name="memberships" />
+              {memberArea}
+            </Link>
             <Link href="/konto" className="nav-item">
               <Icon name="person" />
               {t.account}

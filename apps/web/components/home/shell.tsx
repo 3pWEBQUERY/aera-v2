@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
+import { MEMBER_HOME } from '@/lib/paths';
 import { setLocaleCookie, useLocale, useMessages } from '../i18n';
 import { ExampleView, MenuView } from './dialogs';
 import type { ExampleId } from './examples';
@@ -141,6 +142,7 @@ export function SectionLinks({ onClick }: { onClick?: () => void }) {
       <a href="#preise" onClick={onClick}>
         {t.prices}
       </a>
+      <Link href="/entdecken">{t.discover}</Link>
     </>
   );
 }
@@ -149,7 +151,7 @@ export function AccountLink({ className }: { className?: string }) {
   const t = useMessages().home.nav;
   const { visitor } = useShell();
   return (
-    <Link className={className} href={visitor === 'guest' ? '/anmelden' : '/konto'}>
+    <Link className={className} href={visitor === 'guest' ? '/anmelden' : MEMBER_HOME}>
       {visitor === 'guest' ? t.signIn : t.account}
     </Link>
   );
@@ -214,6 +216,7 @@ function Footer() {
         <div>
           <b>{t.footer.fans}</b>
           <a href="#fuer-fans">{t.nav.forFans}</a>
+          <Link href="/entdecken">{t.nav.discover}</Link>
           <AccountLink />
         </div>
         <div>
