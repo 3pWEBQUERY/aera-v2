@@ -9,6 +9,8 @@ export const EVENT_QUEUE = 'events';
 export const CLOCK_QUEUE = 'clock';
 /** Prüft eigene Domains (S-2), ebenfalls nach der Uhr. */
 export const DOMAIN_QUEUE = 'domains';
+/** Abrechnung mit Stripe nach der Uhr. Eigene Warteschlange, damit sie das Veröffentlichen nicht aufhält. */
+export const SETTLEMENT_QUEUE = 'settlement';
 
 export const localeSchema = z.enum(['de', 'en']);
 export type Locale = z.infer<typeof localeSchema>;

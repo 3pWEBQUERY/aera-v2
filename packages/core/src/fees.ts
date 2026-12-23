@@ -17,3 +17,10 @@ export const REFERRAL_MONTHS = 12;
 
 /** Was von einem Betrag in Rappen nach der Plattformgebühr bleibt; die Gebühr wird kaufmännisch gerundet. */
 export const afterFee = (minor: number, bps: number) => minor - Math.round((minor * bps) / 10_000);
+
+/** Verteilt eine Zahlung. Die Plattformgebühr rechnet auf dem Betrag ohne Steuer (AN-1), der Rest gehört dem Creator. */
+export function splitPayment(payment: { gross: number; tax: number; processingFee: number; feeBps: number }) {
+  const { gross, tax, processingFee, feeBps } = payment;
+  const platformFee = Math.round(((gross - tax) * feeBps) / 10_000);
+  return { platformFee, creatorNet: gross - tax - processingFee - platformFee };
+}

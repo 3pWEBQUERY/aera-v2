@@ -52,6 +52,13 @@ export function filterQuery(
   return { query: { collection: collection.id }, collection };
 }
 
+/**
+ * Adresse der Kasse, wenn die Seite unter einer eigenen Domain offen ist. Dort gilt das Sitzungs-Cookie nicht, wer
+ * kauft, hätte danach keinen Zugang. Unter name.<Domain> steht die Kasse auf der Seite selbst.
+ */
+export const checkoutSite = async (handle: string) =>
+  (await headers()).get(OWN_DOMAIN_HEADER) ? creatorUrl(webOrigin(), handle) : undefined;
+
 /** Links bleiben auf der Adresse, unter der die Seite gerade offen ist: eigene Domain oder name.<Domain>. */
 export async function siteLinks(
   handle: string,

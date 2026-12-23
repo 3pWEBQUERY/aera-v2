@@ -8,6 +8,12 @@ export const OWN_DOMAIN_HEADER = 'x-aera-own-domain';
 /** Unter dieser Domain liegen die Seiten der Creator: name.<host>. */
 export const creatorHost = () => new URL(webOrigin()).host;
 
+/** Öffentlicher Schlüssel von Stripe für die Kasse, vor der Freigabe nur aus dem Testmodus. Ohne ihn fehlen die Knöpfe zum Kaufen. */
+export function stripeKey() {
+  const key = process.env.STRIPE_PUBLISHABLE_KEY;
+  return key?.startsWith('pk_test_') ? key : null;
+}
+
 /** Adresse, an die der Browser Dateien hochlädt. */
 export function bucketOrigin() {
   const { BUCKET_ENDPOINT, BUCKET_NAME, BUCKET_URL_STYLE } = process.env;

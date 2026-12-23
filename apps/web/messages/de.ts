@@ -1,4 +1,5 @@
 import { areaDe } from './area-de';
+import { checkoutDe } from './checkout-de';
 import { homeDe } from './home-de';
 import { onboardingDe } from './onboarding-de';
 import { studioDe } from './studio-de';
@@ -6,6 +7,7 @@ import { studioDe } from './studio-de';
 export const de = {
   ...onboardingDe,
   ...areaDe,
+  ...checkoutDe,
   ...homeDe,
   ...studioDe,
   signIn: {
@@ -168,12 +170,22 @@ export const de = {
     page_not_published: 'Veröffentliche zuerst deine Seite.',
     payouts_missing: 'Richte zuerst die Auszahlung ein.',
     tier_not_published: 'Eine zugeordnete Stufe ist noch ein Entwurf. Veröffentliche sie zuerst.',
+    not_for_sale: 'Dieses Angebot gibt es gerade nicht zu kaufen. Lade die Seite neu.',
+    payments_unavailable: 'Zahlungen sind noch nicht möglich. Versuche es später nochmals.',
+    checkout_in_progress:
+      'Für diesen Kauf läuft schon eine Zahlung. Warte einen Moment und lade die Seite dann neu.',
+    already_owned: 'Das hast du schon freigeschaltet. Lade die Seite neu.',
+    already_member: 'Du bist hier schon Mitglied.',
+    sold_out: 'Alle Plätze sind vergeben.',
+    sign_in_first: 'Melde dich mit dieser E-Mail-Adresse an, um weiterzumachen.',
+    saved_method_failed: 'Diese Zahlungsart hat nicht funktioniert. Wähle eine andere.',
     publish_incomplete:
       'Vor dem Veröffentlichen fehlt noch etwas. Lade die Seite neu und prüfe die Checkliste.',
     creator_suspended: 'Deine Seite ist gesperrt. Schreib uns, wenn du das klären möchtest.',
     payouts_unavailable:
       'Auszahlungen lassen sich im Moment noch nicht einrichten. Deine Seite kann trotzdem online gehen.',
-    payout_minor_unavailable: 'Unter 18 geht das noch nicht. Deine Seite kann trotzdem online gehen.',
+    guardian_consent_required: 'Zuerst muss deine gesetzliche Vertretung zustimmen.',
+    payout_active: 'Die Auszahlung ist schon eingerichtet.',
     own_page: 'Das ist deine eigene Seite.',
     post_not_draft: 'Dieser Beitrag ist inzwischen erschienen. Lade die Seite neu.',
     post_not_scheduled: 'Dieser Beitrag ist inzwischen erschienen. Lade die Seite neu.',

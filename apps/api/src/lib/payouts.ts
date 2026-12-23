@@ -1,3 +1,4 @@
+import { stripeConnection } from '@aera/core/env';
 import type { PayoutCountry } from '@aera/core/page';
 import Stripe from 'stripe';
 import type { Env } from '../env';
@@ -9,15 +10,19 @@ export interface PayoutStatus {
   requirements: string[];
 }
 
+/** Auf wen das Konto lautet: auf den Creator oder, unter 18, auf die gesetzliche Vertretung. */
+export type Holder = 'creator' | 'guardian';
+
 export interface Payouts {
   createAccount(input: {
     creatorId: string;
+    holder: Holder;
     name: string;
     email: string;
     country: PayoutCountry;
     currency: string;
   }): Promise<string>;
-  onboardingUrl(accountId: string): Promise<string>;
+  onboardingUrl(accountId: string, holder: Holder): Promise<string>;
   status(accountId: string): Promise<PayoutStatus>;
   /** Prüft die Signatur und nennt das Konto, um das es geht. Wirft bei falscher Signatur. */
   readNotification(body: Buffer, signature: string): string | null;
@@ -30,11 +35,11 @@ export interface Payouts {
 export function createPayouts(env: Env): Payouts | null {
   if (!env.STRIPE_SECRET_KEY || !env.STRIPE_ACCOUNT_WEBHOOK_SECRET) return null;
   const secret = env.STRIPE_ACCOUNT_WEBHOOK_SECRET;
-  const stripe = new Stripe(env.STRIPE_SECRET_KEY, { timeout: 10_000 });
+  const stripe = new Stripe(env.STRIPE_SECRET_KEY, { ...stripeConnection(env), timeout: 10_000 });
   const { accounts, accountLinks } = stripe.v2.core;
-  const back = (result: string) => `${env.WEB_ORIGIN}/seite?auszahlung=${result}`;
+  const pages = { creator: '/seite', guardian: '/einwilligung/auszahlung' };
   return {
-    async createAccount({ creatorId, name, email, country, currency }) {
+    async createAccount({ creatorId, holder, name, email, country, currency }) {
       const account = await accounts.create(
         {
           contact_email: email,
@@ -51,11 +56,14 @@ export function createPayouts(env: Env): Payouts | null {
           metadata: { creator_id: creatorId },
         },
         // Ein zweiter Klick legt kein zweites Konto an.
-        { idempotencyKey: `payout-account/${creatorId}/${country}/${currency}` },
+        {
+          idempotencyKey: `payout-account/${creatorId}/${country}/${currency}${holder === 'guardian' ? '/guardian' : ''}`,
+        },
       );
       return account.id;
     },
-    async onboardingUrl(account) {
+    async onboardingUrl(account, holder) {
+      const back = (result: string) => `${env.WEB_ORIGIN}${pages[holder]}?auszahlung=${result}`;
       const { url } = await accountLinks.create({
         account,
         use_case: {

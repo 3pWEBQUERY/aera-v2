@@ -13,6 +13,7 @@ import { expect } from 'vitest';
 import { parse } from 'yaml';
 import { buildApp } from '../src/app';
 import type { Context } from '../src/context';
+import { SavedMethodFailed, type Billing, type CheckoutRequest } from '../src/lib/billing';
 import { readEnv } from '../src/env';
 
 export const ORIGIN = 'https://aera.example';
@@ -51,11 +52,65 @@ function checkContract(method: string, url: string, response: LightMyRequestResp
   expect(validate(response.json()), JSON.stringify(validate.errors)).toBe(true);
 }
 
+/** Nachbildung der Zahlungen bei Stripe. */
+export function createFakeBilling() {
+  const checkouts = new Map<string, CheckoutRequest & { status: 'open' | 'complete' | 'expired' }>();
+  const subscriptions: Parameters<Billing['subscribe']>[0][] = [];
+  const state = {
+    checkouts,
+    subscriptions,
+    prices: 0,
+    customers: 0,
+    wallets: [] as string[],
+    /** Änderungen an Mitgliedschaften, in der Reihenfolge der Aufrufe. */
+    changes: [] as unknown[][],
+    deferred: false,
+    decline: false,
+  };
+  const billing: Billing = {
+    createCustomer: async () => `cus_${++state.customers}`,
+    createPrice: async () => `price_${++state.prices}`,
+    async startCheckout(input) {
+      const id = `cs_${checkouts.size + 1}`;
+      checkouts.set(id, { ...input, status: 'open' });
+      return { id, clientSecret: `${id}_secret` };
+    },
+    clientSecret: async (id) => (checkouts.get(id)?.status === 'open' ? `${id}_secret` : null),
+    async closeCheckout(id) {
+      const session = checkouts.get(id)!;
+      if (session.status === 'open') session.status = 'expired';
+      return session.status === 'expired';
+    },
+    async subscribe(input) {
+      if (state.decline) throw new SavedMethodFailed('card_declined');
+      subscriptions.push(input);
+      return `sub_${subscriptions.length}`;
+    },
+    moveRenewal: async (...change) => void state.changes.push(['move', ...change]),
+    setCancel: async (...change) => void state.changes.push(['cancel', ...change]),
+    end: async (id) => void state.changes.push(['end', id]),
+    previewSwitch: async () => 350,
+    async switchNow(...change) {
+      if (state.decline) throw new SavedMethodFailed('card_declined');
+      state.changes.push(['now', ...change]);
+    },
+    switchLater: async (...change) => void state.changes.push(['later', ...change]),
+    isDeferred: async () => state.deferred,
+    async retryInvoice(id) {
+      if (state.decline) throw new SavedMethodFailed('card_declined');
+      state.changes.push(['retry', id]);
+    },
+    registerWallets: async (host) => void state.wallets.push(host),
+  };
+  return { state, billing };
+}
+
 export async function createHarness(
   options: {
     oauth?: (env: Context['env']) => Context['oauth'];
     identity?: Context['identity'];
     domains?: Context['domains'];
+    billing?: Context['billing'];
     payouts?: (env: Context['env']) => Context['payouts'];
   } = {},
 ) {
@@ -94,6 +149,7 @@ export async function createHarness(
     oauth: options.oauth?.(env) ?? {},
     storage,
     identity: options.identity ?? null,
+    billing: options.billing ?? null,
     payouts: options.payouts?.(env) ?? null,
     domains: options.domains ?? {
       addresses: async () => ['203.0.113.7'],
@@ -102,6 +158,7 @@ export async function createHarness(
     },
     sendSignInEmail: async (job) => emails.push(job),
     sendGuardianEmail: collect('guardian'),
+    sendGuardianPayoutEmail: collect('guardian_payout'),
     processMedia: collect('media'),
     sendImportInvites: async (ids) => ids.forEach((id) => jobs.push(['invite', id])),
     processEvent: collect('event'),
@@ -143,7 +200,10 @@ export async function createHarness(
     return { cookies, request };
   }
 
-  async function createLink(email: string, data: { purpose?: string; expires_at?: Date } = {}) {
+  async function createLink(
+    email: string,
+    data: { purpose?: string; expires_at?: Date; guardian_consent_id?: string } = {},
+  ) {
     const token = createToken();
     await db.login_tokens.create({
       data: {
