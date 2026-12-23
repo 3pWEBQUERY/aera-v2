@@ -172,6 +172,13 @@ paths:
         in: query
         schema:
           type: string
+      - name: popup
+        in: query
+        description: Die Anmeldung läuft in einem Popup und endet auf /anmelden/fertig
+        schema:
+          type: string
+          enum:
+          - '1'
       responses:
         '302':
           description: Weiterleitung

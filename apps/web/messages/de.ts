@@ -61,6 +61,12 @@ export const de = {
     done: 'Der neue Link ist unterwegs.',
     other: 'Andere E-Mail verwenden',
   },
+  popup: {
+    title: 'Einen Moment',
+    lead: 'Gleich geht es im ersten Fenster weiter.',
+    next: 'Hier weitermachen',
+    done: 'Du kannst dieses Fenster schliessen.',
+  },
   link: {
     title: 'Fast geschafft',
     lead: 'Bestätige, dass du dich auf diesem Gerät anmelden willst.',

@@ -159,6 +159,28 @@ it('nimmt das Formular von Apple an, obwohl es von aussen kommt', async () => {
   });
 });
 
+it('führt aus dem Popup auf die Seite, die es schliesst', async () => {
+  const client = h.browser();
+  const begin = async () => {
+    const { headers } = await client.request('GET', '/v1/auth/oauth/apple/start?redirect_path=/ziel&popup=1');
+    const sent = new URL(headers.location!).searchParams;
+    return { state: sent.get('state')!, nonce: sent.get('nonce')! };
+  };
+  const callback = async (query: Record<string, string>) =>
+    (await client.request('GET', `/v1/auth/oauth/apple/callback?${new URLSearchParams(query).toString()}`))
+      .headers.location;
+  const { state, nonce } = await begin();
+  claims = { sub: 'a-popup', nonce, email: 'popup@icloud.com', email_verified: 'true' };
+  expect(await callback({ state, code: 'c' })).toBe(`${ORIGIN}/anmelden/fertig?weiter=%2Fziel`);
+  const failed = (code: string) =>
+    `${ORIGIN}/anmelden/fertig?weiter=${encodeURIComponent(`/anmelden?fehler=${code}`)}`;
+  expect(await callback({ state, code: 'c' })).toBe(failed('abgelaufen'));
+  const cancelled = await begin();
+  expect(await callback({ state: cancelled.state, error: 'user_cancelled_authorize' })).toBe(
+    failed('abgebrochen'),
+  );
+});
+
 async function apple(identity: Record<string, unknown>) {
   const { client, state, nonce } = await start('apple');
   claims = { nonce, email_verified: 'true', ...identity };

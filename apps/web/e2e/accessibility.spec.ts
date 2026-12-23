@@ -81,6 +81,7 @@ const ELSEWHERE: Record<string, string> = {
   '/admin/support/[id]': 'admin.spec.ts',
   '/admin/zugang': 'admin.spec.ts',
   '/anmelden/bestaetigen': 'sign-in.spec.ts',
+  '/anmelden/fertig': 'sign-in.spec.ts',
   '/anmelden/link': 'sign-in.spec.ts',
   '/bibliothek/produkt/[productId]': 'products.spec.ts',
   '/c/[handle]/links/[slug]': 'links-pages.spec.ts',

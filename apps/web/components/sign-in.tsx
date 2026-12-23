@@ -1,8 +1,9 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useRef, useState, type MouseEvent } from 'react';
 import { apiAsVisitor } from '@/lib/api';
+import { openSignInPopup } from '@/lib/sign-in-popup';
 import { signInWithPasskey } from '@/lib/passkeys';
 import { JOIN_PATH, REQUESTED_KEY } from '@/lib/paths';
 import type { Providers } from '@/lib/types';
@@ -92,6 +93,11 @@ export function SignIn({ mode, providers, next, failure, sentByProvider }: Props
   }[mode];
   const start = (provider: string) =>
     `/v1/auth/oauth/${provider}/start?redirect_path=${encodeURIComponent(next)}`;
+  const inPopup = (provider: string) => (event: MouseEvent) => {
+    // Mit Zusatztaste gewählt, soll der Link einen Tab öffnen wie jeder andere.
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (openSignInPopup(`${start(provider)}&popup=1`)) event.preventDefault();
+  };
   return (
     <>
       {mode !== 'signIn' && (
@@ -114,13 +120,13 @@ export function SignIn({ mode, providers, next, failure, sentByProvider }: Props
       <div className="stack" style={{ gap: 10 }}>
         {/* Eigene Adresse, aber keine Seite der App: Hier braucht es einen echten Seitenwechsel. */}
         {providers.apple && (
-          <a className="btn" href={start('apple')}>
+          <a className="btn" href={start('apple')} onClick={inPopup('apple')}>
             <AppleIcon />
             {t.signIn.apple}
           </a>
         )}
         {providers.google && (
-          <a className="btn" href={start('google')}>
+          <a className="btn" href={start('google')} onClick={inPopup('google')}>
             <GoogleIcon />
             {t.signIn.google}
           </a>

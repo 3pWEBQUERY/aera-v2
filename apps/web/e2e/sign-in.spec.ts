@@ -1,4 +1,5 @@
 import { TOTP } from 'otpauth';
+import type { Page } from '@playwright/test';
 import {
   addAuthenticator,
   clickUntil,
@@ -236,4 +237,66 @@ test.describe('im dunklen Modus', () => {
     await expect(page).toHaveURL('/uebersicht');
     await expectAccessible(page);
   });
+});
+
+/** Zeigt statt der Weiterleitung zum Anbieter eine eigene Seite: Wer dort abbricht, kommt so zurück. */
+async function fakeProvider(page: Page, name: string, host: string) {
+  await page.context().route('**/v1/auth/oauth/*/start?**', async (route) => {
+    const response = await route.fetch({ maxRedirects: 0 });
+    const target = new URL(response.headers().location!);
+    expect(target.host).toBe(host);
+    const back = new URL(target.searchParams.get('redirect_uri')!);
+    back.searchParams.set('state', target.searchParams.get('state')!);
+    back.searchParams.set('error', 'access_denied');
+    await route.fulfill({
+      status: 200,
+      headers: { 'set-cookie': response.headers()['set-cookie']!, 'content-type': 'text/html' },
+      body: `<h1>${name}</h1><a href="${back.href.replace('&', '&amp;')}">Abbrechen</a>`,
+    });
+  });
+}
+
+for (const [name, host] of [
+  ['Apple', 'appleid.apple.com'],
+  ['Google', 'accounts.google.com'],
+] as const) {
+  test(`öffnet ${name} am Computer in einem Popup und geht im ersten Fenster weiter`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'Auf dem Handy läuft die Anmeldung im ganzen Fenster');
+    await page.goto('/anmelden?weiter=/konto', { waitUntil: 'networkidle' });
+    await fakeProvider(page, name, host);
+    const [popup] = await Promise.all([
+      page.waitForEvent('popup'),
+      page.getByRole('link', { name: `Mit ${name}` }).click(),
+    ]);
+    await expect(popup.getByRole('heading', { name })).toBeVisible();
+    await expect(page).toHaveURL('/anmelden?weiter=/konto');
+    await Promise.all([popup.waitForEvent('close'), popup.getByRole('link', { name: 'Abbrechen' }).click()]);
+    await expect(page).toHaveURL('/anmelden?fehler=abgebrochen');
+    await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible();
+  });
+
+  test(`bleibt für ${name} im ganzen Fenster, wenn kein Popup aufgeht`, async ({ page, isMobile }) => {
+    // Auf dem Handy versucht es die Seite gar nicht erst.
+    if (!isMobile) await page.addInitScript(() => (window.open = () => null));
+    await page.goto('/anmelden', { waitUntil: 'networkidle' });
+    await fakeProvider(page, name, host);
+    await page.getByRole('link', { name: `Mit ${name}` }).click();
+    await expect(page.getByRole('heading', { name })).toBeVisible();
+    expect(page.context().pages()).toHaveLength(1);
+    await page.getByRole('link', { name: 'Abbrechen' }).click();
+    await expect(page).toHaveURL('/anmelden?fehler=abgebrochen');
+  });
+}
+
+test('geht im Popup weiter, wenn das erste Fenster zu ist', async ({ page }) => {
+  await page.goto('/anmelden/fertig?weiter=/datenschutz');
+  await expect(page).toHaveURL('/datenschutz');
+  // Ohne Skripte bleibt die Seite stehen. Ein fremdes Ziel nimmt sie nicht an.
+  await page.route('**/_next/static/**/*.js', (route) => route.abort());
+  await page.goto('/anmelden/fertig?weiter=//fremd.example');
+  await expect(page.getByRole('link', { name: 'Hier weitermachen' })).toHaveAttribute('href', '/uebersicht');
+  await expectAccessible(page);
 });

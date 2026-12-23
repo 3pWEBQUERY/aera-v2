@@ -12,6 +12,8 @@ import type { App } from '../plugins/validation';
 const STATE_SECONDS = 10 * 60;
 const COOKIE = 'oauth_state';
 const DEFAULT_PATH = '/konto';
+/** Steht im «state» selbst, damit auch eine abgelaufene Anmeldung noch weiss, dass sie in einem Popup läuft. */
+const POPUP = 'popup.';
 
 const params = z.object({ provider: providerName });
 const callbackInput = z.object({
@@ -41,13 +43,16 @@ export async function oauthRoutes(app: App) {
     '/auth/oauth/:provider/start',
     {
       config: { perMinute: 20 },
-      schema: { params, querystring: z.object({ redirect_path: z.string().optional() }) },
+      schema: {
+        params,
+        querystring: z.object({ redirect_path: z.string().optional(), popup: z.literal('1').optional() }),
+      },
     },
     async (request, reply) => {
       const name = request.params.provider;
       const provider = oauth[name];
       if (!provider) throw notFound();
-      const state = createToken();
+      const state = (request.query.popup ? POPUP : '') + createToken();
       const pending: PendingLogin = {
         provider: name,
         nonce: createToken(),
@@ -82,7 +87,13 @@ export async function oauthRoutes(app: App) {
     name: ProviderName,
     input: z.infer<typeof callbackInput>,
   ) {
-    const back = (path: string) => reply.redirect(env.WEB_ORIGIN + path, 302);
+    // Im Popup gibt eine eigene Seite das Ziel an das erste Fenster weiter und schliesst sich.
+    const popup = input.state?.startsWith(POPUP);
+    const back = (path: string) =>
+      reply.redirect(
+        env.WEB_ORIGIN + (popup ? `/anmelden/fertig?weiter=${encodeURIComponent(path)}` : path),
+        302,
+      );
     const fail = (code: string) => back(`/anmelden?fehler=${code}`);
     const provider = oauth[name];
     if (!provider) throw notFound();
