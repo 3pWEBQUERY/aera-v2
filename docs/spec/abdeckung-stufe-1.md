@@ -13,17 +13,17 @@ Ergebnis: 99 von 99 Anforderungen haben mindestens eine Operation. 96 haben eige
 | S-5 | Kompakte Link-Seite für das Profil in sozialen Netzwerken, mit allen Angeboten | `page_sections`, `pages` | `getPage`, `updatePage`, `getPublicPage` |  |
 | S-6 | Suchmaschinen: eigene Titel und Beschreibungen, strukturierte Daten, Sitemap, Vorschaubilder | `media_variants`, `pages`, `posts` | `getPage`, `updatePage`, `getPublicPage`, `getSitemapEntries` | Strukturierte Daten und Sitemap rendert das Web |
 | S-7 | Hinweis «Erstellt mit …» im Seitenfuss, im Pro-Tarif abschaltbar | `creator_plans`, `plans`, `themes`, `video_usage_monthly` | `updateTheme`, `getPublicPage`, `listPlans`, `getVideoUsage`, `changePlan` | Prüfung des Tarifs in der API |
-| I-1 | Beitragstypen: Text, Bild und Galerie, Video, Audio, Datei, Umfrage, Link | `media_assets`, `poll_options`, `poll_votes`, `polls`, `post_blocks`, `post_media`, `posts` | `createUpload`, `listMedia`, `completeUpload`, `getMedia`, `deleteMedia`, `createPost`, `getPostDraft`, `votePoll` |  |
-| I-2 | Zugriff und Preis je Beitrag einzeln einstellbar | `entitlements`, `post_access_rules` | `createPost`, `updatePost`, `checkAccess` |  |
-| I-3 | Vorschau für Gesperrtes hinter Milchglas | `post_access_rules` | `listPublicPosts`, `getPost` |  |
+| I-1 | Beitragstypen: Text, Bild und Galerie, Video, Audio, Datei, Umfrage, Link | `media_assets`, `poll_options`, `poll_votes`, `polls`, `post_blocks`, `post_media`, `posts` | `createUpload`, `completeUpload`, `getMedia`, `createPost`, `getPostDraft`, `votePoll` |  |
+| I-2 | Zugriff und Preis je Beitrag einzeln einstellbar | `entitlements`, `post_access_rules` | `createPost`, `updatePost` |  |
+| I-3 | Vorschau für Gesperrtes hinter Milchglas | `post_access_rules` | `listPublicPosts` |  |
 | I-4 | Entwürfe, Zeitplanung, früherer Zugang für höhere Stufen über ein Startdatum je Zugangsregel | `post_access_rules`, `posts` | `listMyPosts`, `createPost`, `deletePost`, `restorePost`, `publishPost`, `unschedulePost` | Worker veröffentlicht geplante Beiträge jede Minute; spätere Regeln öffnet `can_access` von selbst |
 | I-5 | Sammlungen, Serien, Schlagworte, Suche | `collection_posts`, `collections`, `post_tags`, `posts`, `tags` | `listPublicPosts`, `listPublicCollections`, `listMyPosts`, `listCollections`, `createCollection`, `updateCollection`, `deleteCollection`, `listTags` |  |
-| I-6 | Video mit adaptivem Streaming, Kapiteln und Untertiteln | `media_assets`, `media_captions`, `plans`, `video_usage_monthly`, `webhook_events` | `createUpload`, `getMedia`, `updateMedia`, `addCaption`, `deleteCaption`, `createMediaLink`, `getVideoUsage`, `receiveVideoWebhook` | Umwandlung beim Video-Dienst |
+| I-6 | Video mit adaptivem Streaming, Kapiteln und Untertiteln | `media_assets`, `media_captions`, `plans`, `video_usage_monthly`, `webhook_events` | `createUpload`, `getMedia`, `updateMedia`, `addCaption`, `deleteCaption`, `createMediaLink`, `getVideoUsage` | Umwandlung im Worker auf dem eigenen Server |
 | I-7 | Kommentare, Reaktionen, Anpinnen | `comments`, `posts`, `reactions` | `pinPost`, `unpinPost`, `listComments`, `createComment`, `updateComment`, `deleteComment`, `reactToPost`, `removePostReaction`, `reactToComment`, `removeCommentReaction` |  |
 | I-8 | Jeder Beitrag geht auf Wunsch als E-Mail an die berechtigten Fans | `email_messages`, `email_suppressions`, `follows`, `posts`, `webhook_events` | `unsubscribeEmail`, `publishPost`, `receiveEmailWebhook` | Versand im Worker |
 | E-1 | Mitgliedschaftsstufen, monatlich und jährlich, mit Platzlimit und Vorteilsliste | `prices`, `subscriptions`, `tiers` | `listTiers`, `createTier`, `updateTier`, `archiveTier`, `createCheckout`, `changeSubscription` | Platzlimit prüft die API beim Checkout unter Sperre |
 | E-2 | Kostenlose Follower-Stufe als E-Mail-Liste | `follows` | `followCreator`, `unfollowCreator`, `listMembers` |  |
-| E-3 | Einzelfreischaltung eines Beitrags zum Festpreis | `order_items`, `orders`, `post_access_rules`, `prices` | `createPost`, `getPost`, `createCheckout` |  |
+| E-3 | Einzelfreischaltung eines Beitrags zum Festpreis | `order_items`, `orders`, `post_access_rules`, `prices` | `createPost`, `listPublicPosts`, `createCheckout` |  |
 | E-4 | Freie Preiswahl mit Mindestpreis für Beiträge und Produkte | `order_items`, `prices`, `products` | `createPost`, `createProduct`, `updateProduct`, `getPublicProduct`, `createCheckout` |  |
 | E-5 | Trinkgeld, einmalig, mit Nachricht | `order_items`, `orders` | `createCheckout` |  |
 | E-6 | Digitale Produkte: Datei, Dateipaket, Lizenzschlüssel | `license_keys`, `media_assets`, `order_items`, `orders`, `product_files`, `products` | `createUpload`, `createMediaLink`, `listProducts`, `createProduct`, `getProduct`, `updateProduct`, `archiveProduct`, `addLicenseKeys`, `removeLicenseKeys`, `getProductDelivery`, `getPublicProduct`, `createCheckout`, `getOrder` |  |
@@ -32,22 +32,22 @@ Ergebnis: 99 von 99 Anforderungen haben mindestens eine Operation. 96 haben eige
 | V-2 | Preisart: Festpreis oder freie Preiswahl mit Mindest- und Vorschlagspreis | `prices` | `createPost`, `updatePost` |  |
 | V-3 | Paywall-Marke im Editor: Alles darüber ist frei, alles darunter gesperrt | `post_blocks` | `createPost`, `updatePost` |  |
 | V-4 | Sperre je Medium: einzelne Bilder einer Galerie, einzelne Dateien oder Tonspuren frei oder gesperrt | `post_media` | `createPost`, `updatePost` |  |
-| V-5 | Ansicht «als Nicht-Mitglied», «als Follower» und «als Stufe X» direkt im Editor | `post_access_rules` | `previewPost` | Im Editor rechnet das Web die Sicht aus dem ungespeicherten Stand; `previewPost` ist noch nicht gebaut |
+| V-5 | Ansicht «als Nicht-Mitglied», «als Follower» und «als Stufe X» direkt im Editor | `post_access_rules` | `getPostDraft` | Im Editor rechnet das Web die Sicht aus dem ungespeicherten Stand |
 | V-6 | Standardwerte je Seite, speicherbare Preisvorlagen, Massenänderung für mehrere Beiträge | `creators`, `pricing_templates` | `getMyCreator`, `updateMyCreator`, `createPost`, `bulkUpdatePosts`, `listPricingTemplates`, `createPricingTemplate`, `updatePricingTemplate`, `deletePricingTemplate` |  |
-| V-7 | Preis und Zugang jederzeit änderbar | `entitlements`, `prices`, `sales_settings_log` | `updatePost`, `archivePost`, `listPostChanges` |  |
+| V-7 | Preis und Zugang jederzeit änderbar | `entitlements`, `prices`, `sales_settings_log` | `updatePost`, `archivePost` |  |
 | V-8 | Auswertung je Beitrag: Aufrufe, Anteil der Vorschau-Besucher, die kaufen, Umsatz, Herkunft | `order_items`, `post_stats_daily` | `getPostStats`, `recordVisit` |  |
-| M-1 | Milchglas-Darstellung für gesperrten Text, Bilder, Galerien, Video, Audio und Dateien | `media_variants`, `post_blocks` | `listPublicPosts`, `getPost` | Darstellung im Web |
-| M-2 | Text: frei lesbarer Anriss bis zur Paywall-Marke | `post_blocks` | `getPost` | Fülltext erzeugt das Web aus den Längen |
-| M-3 | Bilder: vom Server erzeugte, stark weichgezeichnete Kleinfassung | `media_variants`, `post_media` | `completeUpload`, `getPost` | Fassungen erzeugt der Worker |
-| M-4 | Video und Audio: weichgezeichnetes Standbild mit Dauer | `media_assets`, `media_variants` | `updateMedia`, `getPost` |  |
-| M-5 | Galerien: Der Creator bestimmt, wie viele Bilder frei sichtbar sind | `post_media` | `createPost`, `updatePost`, `getPost` |  |
-| M-6 | Dateien: Name, Typ und Grösse wahlweise sichtbar oder verborgen | `post_media`, `posts` | `createPost`, `updatePost`, `getPost` |  |
+| M-1 | Milchglas-Darstellung für gesperrten Text, Bilder, Galerien, Video, Audio und Dateien | `media_variants`, `post_blocks` | `listPublicPosts` | Darstellung im Web |
+| M-2 | Text: frei lesbarer Anriss bis zur Paywall-Marke | `post_blocks` | `listPublicPosts` | Fülltext erzeugt das Web aus den Längen |
+| M-3 | Bilder: vom Server erzeugte, stark weichgezeichnete Kleinfassung | `media_variants`, `post_media` | `completeUpload`, `listPublicPosts` | Fassungen erzeugt der Worker |
+| M-4 | Video und Audio: weichgezeichnetes Standbild mit Dauer | `media_assets`, `media_variants` | `updateMedia`, `listPublicPosts` |  |
+| M-5 | Galerien: Der Creator bestimmt, wie viele Bilder frei sichtbar sind | `post_media` | `createPost`, `updatePost`, `listPublicPosts` |  |
+| M-6 | Dateien: Name, Typ und Grösse wahlweise sichtbar oder verborgen | `post_media`, `posts` | `createPost`, `updatePost`, `listPublicPosts` |  |
 | M-7 | Einstellung je Seite und je Beitrag: Stärke des Milchglases in drei Stufen, Länge des Anrisses, sichtbare Angaben (Titel, Datum, Medienzahl, Dauer, Kommentarzahl) | `creators`, `media_variants`, `posts` | `getMyCreator`, `updateMyCreator`, `createPost`, `updatePost` | Ohne Paywall-Marke gibt `teaser_length` den Anfang des Textes frei; Titel und Datum sind immer zu sehen |
-| M-8 | Sichtbarkeit je Beitrag wählbar: hinter Milchglas, nur Titel sichtbar oder für Nicht-Mitglieder ganz verborgen | `posts` | `listPublicPosts`, `createPost`, `updatePost`, `getPost` |  |
-| M-9 | Fläche über dem Milchglas: Schloss-Symbol, eigener Text des Creators, Preis und Schaltfläche «Freischalten» oder «Mitglied werden» | `posts` | `createPost`, `updatePost`, `getPost` |  |
-| M-10 | Nach dem Kauf löst sich das Milchglas ohne Neuladen der Seite auf | `entitlements` | `getPost`, `getCheckoutStatus`, `checkAccess`, `openRealtime` | Web hört auf /v1/realtime, Ausweichweg ist die Statusabfrage |
-| M-11 | Suchmaschinen und Link-Vorschauen erhalten nur den freien Anriss | `posts` | `getSitemapEntries`, `getPost` | Auszeichnung als kostenpflichtig im Web |
-| M-12 | Screenreader erhalten statt der Platzhalter den Hinweis «gesperrter Inhalt» mit Preis und Aktion | `post_blocks` | `getPost` | Text kommt aus accessible_label |
+| M-8 | Sichtbarkeit je Beitrag wählbar: hinter Milchglas, nur Titel sichtbar oder für Nicht-Mitglieder ganz verborgen | `posts` | `listPublicPosts`, `createPost`, `updatePost` |  |
+| M-9 | Fläche über dem Milchglas: Schloss-Symbol, eigener Text des Creators, Preis und Schaltfläche «Freischalten» oder «Mitglied werden» | `posts` | `createPost`, `updatePost`, `listPublicPosts` |  |
+| M-10 | Nach dem Kauf löst sich das Milchglas ohne Neuladen der Seite auf | `entitlements` | `listPublicPosts`, `getCheckoutStatus`, `openRealtime` | Web hört auf /v1/realtime, Ausweichweg ist die Statusabfrage |
+| M-11 | Suchmaschinen und Link-Vorschauen erhalten nur den freien Anriss | `posts` | `getSitemapEntries`, `listPublicPosts` | Auszeichnung als kostenpflichtig im Web |
+| M-12 | Screenreader erhalten statt der Platzhalter den Hinweis «gesperrter Inhalt» mit Preis und Aktion | `post_blocks` | `listPublicPosts` | Text kommt aus accessible_label |
 | D-1 | Postfach zwischen Creator und Fan | `conversations`, `inbox_settings`, `messages` | `getContactOptions`, `listConversations`, `startConversation`, `getConversation`, `listMessages`, `sendMessage`, `discardMessage`, `reactToMessage`, `getConversationFan`, `blockConversation`, `unblockConversation`, `getInboxSettings`, `updateInboxSettings`, `openRealtime` |  |
 | D-2 | Bezahlte Nachricht: Der Fan zahlt für eine Nachricht mit Antwortfrist | `inbox_prices`, `inbox_settings`, `order_items`, `orders`, `paid_messages`, `refunds`, `transfers` | `createCheckout`, `getContactOptions`, `sendMessage`, `getInboxSettings`, `updateInboxSettings` | Cron erstattet nach Fristablauf |
 | D-3 | Bezahlter Anhang: Der Creator sendet Bild, Video oder Datei gesperrt, der Fan schaltet gegen Preis frei | `entitlements`, `message_attachments`, `message_unlocks`, `order_items`, `orders` | `createMediaLink`, `createCheckout`, `listMessages`, `sendMessage` |  |
@@ -62,7 +62,7 @@ Ergebnis: 99 von 99 Anforderungen haben mindestens eine Operation. 96 haben eige
 | F-1 | Ein Konto für alle Creator | `login_tokens`, `mfa_factors`, `oauth_accounts`, `passkeys`, `sessions`, `users` | `sendEmailLink`, `verifyEmailLink`, `listAuthProviders`, `startOauth`, `finishOauth`, `finishOauthForm`, `createPasskeyChallenge`, `verifyPasskey`, `verifyMfa`, `signOut`, `getMe`, `updateMe`, `listSessions`, `revokeSession`, `listPasskeys`, `addPasskey`, `createPasskeyRegistration`, `deletePasskey`, `startMfaSetup`, `confirmMfa` | Apple und Google über OAuth |
 | F-2 | Checkout in höchstens drei Schritten, Gastkauf nur mit E-Mail möglich | `idempotency_keys`, `login_tokens`, `orders`, `users` | `verifyEmailLink`, `quoteCheckout`, `createCheckout`, `getCheckoutStatus` | Drei Schritte sind Aufgabe der Oberfläche |
 | F-3 | Zahlungsarten: Karte, Apple Pay, Google Pay, TWINT, SEPA-Lastschrift | `orders`, `payment_methods`, `payments`, `stripe_customers`, `webhook_events` | `listPaymentMethods`, `addPaymentMethod`, `updatePaymentMethod`, `deletePaymentMethod`, `quoteCheckout`, `createCheckout`, `receiveStripeWebhook` | Eingabe direkt bei Stripe |
-| F-4 | Bibliothek mit allen gekauften und abonnierten Inhalten, Fortsetzen an letzter Stelle | `content_progress`, `entitlements` | `createMediaLink`, `listOrders`, `getOrder`, `listLibrary`, `saveProgress`, `listEntitlements` |  |
+| F-4 | Bibliothek mit allen gekauften und abonnierten Inhalten, Fortsetzen an letzter Stelle | `content_progress`, `entitlements` | `createMediaLink`, `listOrders`, `getOrder`, `listLibrary`, `saveProgress` |  |
 | F-5 | Mitgliedschaft in zwei Klicks pausieren, wechseln oder kündigen | `payments`, `subscriptions`, `tax_records` | `listOrders`, `listMyPayments`, `getReceipt`, `listSubscriptions`, `getSubscription`, `previewSubscriptionChange`, `changeSubscription`, `pauseSubscription`, `resumeSubscription`, `cancelSubscription` |  |
 | F-6 | Benachrichtigungen per E-Mail, je Creator und Art einstellbar | `email_messages`, `notification_prefs` | `getNotificationPrefs`, `updateNotificationPrefs`, `unsubscribeEmail` |  |
 | F-7 | Datenexport und Kontolöschung im Konto | `deletion_requests`, `export_jobs`, `users` | `requestDeletion`, `cancelDeletion`, `listExports`, `createExport`, `downloadExport` |  |
@@ -88,7 +88,7 @@ Ergebnis: 99 von 99 Anforderungen haben mindestens eine Operation. 96 haben eige
 | ON-11 | Messung: Abbruchquote je Schritt und Zeit bis zum Entwurf | `analytics_daily`, `onboarding_events`, `privacy_consents` | `setPrivacyConsent`, `saveOnboardingStep`, `adminGetMetrics` |  |
 | MB-1 | Die Seite öffnet im Bearbeitungsmodus mit dem Status «Entwurf, noch nicht öffentlich» | `creators` | `getPublishState`, `unpublishCreator`, `getPage` |  |
 | MB-2 | Bearbeiten direkt auf der Seite: Texte und Bilder ändern, Abschnitte verschieben, hinzufügen, entfernen | `page_sections` | `updateMyCreator`, `getPage`, `updatePage` |  |
-| MB-3 | Umschalter in der Kopfleiste: Seite, Studio, Als Fan ansehen | – | `getPublicPage`, `previewPost` | Umschalter ist reine Oberfläche, keine eigene Tabelle |
+| MB-3 | Umschalter in der Kopfleiste: Seite, Studio, Als Fan ansehen | – | `getPublicPage`, `listPublicPosts` | Umschalter ist reine Oberfläche, keine eigene Tabelle |
 | MB-4 | Knopf «Erstellen» in jeder Ansicht: Beitrag, Produkt, Stufe | – | `createPost`, `createTier`, `createProduct` | Knopf ist reine Oberfläche, nutzt posts, products und tiers |
 | MB-5 | Checkliste bis zum Livegang: zweiten Faktor einrichten, Auszahlung einrichten (nur für bezahlte Angebote nötig), ersten Beitrag veröffentlichen, Stufen fertigstellen, Seite veröffentlichen | `payout_accounts`, `tiers` | `getPublishState`, `publishPost`, `createTier`, `getPayoutAccount` |  |
 | MB-6 | Was im Onboarding erledigt wurde, ist in der Checkliste bereits abgehakt | – | `getPublishState` | Checkliste wird aus den vorhandenen Daten berechnet, keine eigene Tabelle |
@@ -114,19 +114,19 @@ Ergebnis: 99 von 99 Anforderungen haben mindestens eine Operation. 96 haben eige
 
 | Nr. | Kriterium | Operationen | Stand |
 | --- | --- | --- | --- |
-| 1 | Seite mit Stufe und Beitrag in unter 15 Minuten | `saveOnboardingStep`, `createTier`, `createPost`, `createPayoutAccount`, `publishCreator` | Ende-zu-Ende-Test im Bau |
-| 2 | Mitgliedschaft mit Karte und TWINT | `createCheckout`, `getCheckoutStatus`, `receiveStripeWebhook` | Ende-zu-Ende-Test im Bau |
-| 3 | Zweites TWINT-Abo nutzt dieselbe Ermächtigung | `createCheckout` | Im Schema geprüft |
-| 4 | Einzelpreis sperrt Nicht-Käufer | `getPost`, `createMediaLink` | Zugriff im Schema geprüft, signierter Link im Bau |
-| 5 | Zahlungsrettung ohne Unterbruch | `addPaymentMethod`, `retryPayment`, `receiveStripeWebhook` | Ende-zu-Ende-Test im Bau |
-| 6 | Pause für einen Monat | `pauseSubscription` | Höchstdauer im Schema geprüft, Ablauf im Bau |
-| 7 | Unbeantwortete bezahlte Nachricht wird erstattet | `createCheckout`, `sendMessage` | Cron-Ablauf im Bau |
-| 8 | Beträge je Zahlung, Kontobuch ergibt null | `listCreatorPayments` | Im Schema geprüft |
-| 9 | Erstattung entzieht den Zugriff | `refundPayment`, `adminRefundPayment` | Im Schema geprüft |
-| 10 | Doppelter Webhook bucht nur einmal | `receiveStripeWebhook` | Im Schema geprüft |
-| 11 | Patreon-Import mit Einladungen | `createImport`, `updateImport`, `inviteImportMembers`, `getInvite` | Schnittstelle zu prüfen |
-| 12 | Eigene Domain in 10 Minuten | `addDomain`, `checkDomain` | Test im Bau |
-| 13 | Meldung, Sperre, Audit-Protokoll | `createReport`, `adminListReports`, `adminCreateModerationAction`, `adminListAuditLog` | Sperre im Schema geprüft |
-| 14 | Vollständiger Export | `createExport`, `downloadExport` | Test im Bau |
-| 15 | Trennung zwischen Creatorn | – | Verknüpfungen im Schema geprüft, Test je Route im Bau |
-| 16 | Barrierefreiheit | – | Aufgabe der Oberfläche |
+| 1 | Seite mit Stufe und Beitrag in unter 15 Minuten | `saveOnboardingStep`, `createTier`, `createPost`, `createPayoutAccount`, `publishCreator` | Ende-zu-Ende-Test (`onboarding.spec.ts`, `area.spec.ts`), Auszahlung gegen eine Nachbildung; mit echtem Stripe im Testmodus offen |
+| 2 | Mitgliedschaft mit Karte und TWINT | `createCheckout`, `getCheckoutStatus`, `receiveStripeWebhook` | Ende-zu-Ende-Test (`checkout.spec.ts`) gegen eine Nachbildung; Testkauf mit echtem Stripe offen |
+| 3 | Zweites TWINT-Abo nutzt dieselbe Ermächtigung | `createCheckout` | Test (`checkout.test.ts`); Testkauf mit echtem Stripe offen |
+| 4 | Einzelpreis sperrt Nicht-Käufer | `listPublicPosts`, `createMediaLink` | Tests (`media.test.ts`, `library.test.ts`, `checkout.spec.ts`) |
+| 5 | Zahlungsrettung ohne Unterbruch | `addPaymentMethod`, `retryPayment`, `receiveStripeWebhook` | Tests (`payments.test.ts`, `memberships.test.ts`) |
+| 6 | Pause für einen Monat | `pauseSubscription` | Test (`memberships.test.ts`) |
+| 7 | Unbeantwortete bezahlte Nachricht wird erstattet | `createCheckout`, `sendMessage` | Tests (`payments.test.ts`, `paid-messages.test.ts`) |
+| 8 | Beträge je Zahlung, Kontobuch ergibt null | `listCreatorPayments` | Tests (`payments.test.ts`, `finance.test.ts`), die Datenbank erzwingt die Summe null |
+| 9 | Erstattung entzieht den Zugriff | `refundPayment`, `adminRefundPayment` | Tests (`payments.test.ts`, `refunds.test.ts`) |
+| 10 | Doppelter Webhook bucht nur einmal | `receiveStripeWebhook` | Test (`payments.test.ts`) |
+| 11 | Patreon-Import mit Einladungen | `createImport`, `updateImport`, `inviteImportMembers`, `getInvite` | Tests (`imports.test.ts`, `import.spec.ts`); mit einer echten Liste offen |
+| 12 | Eigene Domain in 10 Minuten | `addDomain`, `checkDomain` | Tests (`domains.test.ts`, `domain.spec.ts`); mit einer echten Domain offen |
+| 13 | Meldung, Sperre, Audit-Protokoll | `createReport`, `adminListReports`, `adminCreateModerationAction`, `adminListAuditLog` | Tests (`admin.test.ts`, `admin.spec.ts`) |
+| 14 | Vollständiger Export | `createExport`, `downloadExport` | Tests (`creator-export.test.ts`, `exports.test.ts`) |
+| 15 | Trennung zwischen Creatorn | alle | Test je Operation (`isolation.test.ts`); eine neue Operation ohne Beispieldaten lässt ihn scheitern |
+| 16 | Barrierefreiheit | – | Prüfung mit axe in den Ende-zu-Ende-Tests aller Seiten |

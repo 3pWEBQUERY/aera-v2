@@ -3352,51 +3352,6 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-    get:
-      operationId: listMedia
-      tags:
-      - Medien
-      summary: Eigene Medien
-      x-requirements:
-      - I-1
-      x-role: Creator (Inhaber)
-      security:
-      - session: []
-      parameters:
-      - name: kind
-        in: query
-        required: false
-        schema:
-          type: string
-      - $ref: '#/components/parameters/Cursor'
-      - $ref: '#/components/parameters/Limit'
-      responses:
-        '200':
-          description: Erfolg
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - items
-                - next_cursor
-                properties:
-                  items:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Media'
-                  next_cursor:
-                    type:
-                    - string
-                    - 'null'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
   /v1/media/{mediaId}/complete:
     post:
       operationId: completeUpload
@@ -3517,39 +3472,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-    delete:
-      operationId: deleteMedia
-      tags:
-      - Medien
-      summary: Medium in den Papierkorb legen; 409, wenn es verkauft wurde
-      x-requirements:
-      - I-1
-      x-role: Creator (Inhaber)
-      security:
-      - session: []
-      parameters:
-      - name: mediaId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/CsrfToken'
-      responses:
-        '204':
-          description: Erledigt, ohne Inhalt
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/media/{mediaId}/captions:
@@ -4175,49 +4097,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-    get:
-      operationId: getPost
-      tags:
-      - Beiträge
-      summary: Beitrag lesen; liefert Inhalt oder Milchglas-Vorschau
-      x-requirements:
-      - I-3
-      - E-3
-      - M-1
-      - M-2
-      - M-3
-      - M-4
-      - M-5
-      - M-6
-      - M-8
-      - M-9
-      - M-10
-      - M-11
-      - M-12
-      x-role: Alle
-      security:
-      - {}
-      - session: []
-      parameters:
-      - name: postId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        '200':
-          description: Erfolg
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PostView'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
   /v1/posts/{postId}/restore:
     post:
       operationId: restorePost
@@ -4445,106 +4324,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-  /v1/posts/{postId}/preview:
-    get:
-      operationId: previewPost
-      tags:
-      - Beiträge
-      summary: Ansicht als Nicht-Mitglied, Follower oder Stufe
-      x-requirements:
-      - V-5
-      - MB-3
-      x-role: Creator (Inhaber)
-      security:
-      - session: []
-      parameters:
-      - name: postId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - name: as
-        in: query
-        required: true
-        schema:
-          type: string
-          enum:
-          - visitor
-          - follower
-          - tier
-      - name: tier_id
-        in: query
-        required: false
-        schema:
-          type: string
-          format: uuid
-      responses:
-        '200':
-          description: Erfolg
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PostView'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-  /v1/posts/{postId}/changes:
-    get:
-      operationId: listPostChanges
-      tags:
-      - Beiträge
-      summary: Verlauf von Zugang und Preis
-      x-requirements:
-      - V-7
-      x-role: Creator (Inhaber)
-      security:
-      - session: []
-      parameters:
-      - name: postId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Cursor'
-      - $ref: '#/components/parameters/Limit'
-      responses:
-        '200':
-          description: Erfolg
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - items
-                - next_cursor
-                properties:
-                  items:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/SalesChange'
-                  next_cursor:
-                    type:
-                    - string
-                    - 'null'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/posts/{postId}/stats:
@@ -6803,93 +6582,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-  /v1/entitlements:
-    get:
-      operationId: listEntitlements
-      tags:
-      - Bibliothek
-      summary: Eigene Zugriffsrechte
-      x-requirements:
-      - F-4
-      x-role: Angemeldet
-      security:
-      - session: []
-      parameters:
-      - name: creator_id
-        in: query
-        required: false
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Cursor'
-      - $ref: '#/components/parameters/Limit'
-      responses:
-        '200':
-          description: Erfolg
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - items
-                - next_cursor
-                properties:
-                  items:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Entitlement'
-                  next_cursor:
-                    type:
-                    - string
-                    - 'null'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-  /v1/entitlements/check:
-    get:
-      operationId: checkAccess
-      tags:
-      - Bibliothek
-      summary: Zugriff auf eine Ressource prüfen
-      x-requirements:
-      - I-2
-      - M-10
-      x-role: Alle
-      security:
-      - {}
-      - session: []
-      parameters:
-      - name: resource_type
-        in: query
-        required: true
-        schema:
-          type: string
-          enum:
-          - post
-          - product
-          - message_unlock
-      - name: resource_id
-        in: query
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        '200':
-          description: Erfolg
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AccessCheck'
-        '400':
-          $ref: '#/components/responses/BadRequest'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/creators/{handle}/contact:
@@ -10993,32 +10685,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-  /webhooks/video:
-    post:
-      operationId: receiveVideoWebhook
-      tags:
-      - Eingehend
-      summary: Umwandlung fertig oder fehlgeschlagen
-      x-requirements:
-      - I-6
-      x-role: Externer Dienst
-      security:
-      - webhookSignature: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/WebhookEvent'
-      responses:
-        '200':
-          description: Erfolg
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
   /webhooks/email:
     post:
       operationId: receiveEmailWebhook
@@ -13874,29 +13540,6 @@ components:
       - name
       - access
       - prices
-    SalesChange:
-      type: object
-      properties:
-        changed_by:
-          type: string
-          format: uuid
-        before:
-          type:
-          - object
-          - 'null'
-          additionalProperties: true
-        after:
-          type: object
-          additionalProperties: true
-        created_at:
-          type: string
-          format: date-time
-      additionalProperties: false
-      required:
-      - changed_by
-      - before
-      - after
-      - created_at
     PostStats:
       type: object
       properties:
@@ -13992,11 +13635,6 @@ components:
           type:
           - string
           - 'null'
-        cover_media_id:
-          type:
-          - string
-          - 'null'
-          format: uuid
         post_ids:
           type: array
           items:
@@ -15182,14 +14820,6 @@ components:
       - source_type
       - starts_at
       - ends_at
-    AccessCheck:
-      type: object
-      properties:
-        has_access:
-          type: boolean
-      additionalProperties: false
-      required:
-      - has_access
     InboxSettings:
       type: object
       properties:

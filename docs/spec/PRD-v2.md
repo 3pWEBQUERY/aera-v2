@@ -814,7 +814,7 @@ Die Pfade der Stufe 1 beschreibt `openapi.yaml` vollständig. In der letzten Spa
 | Inhalte | /v1/posts, /v1/comments, /v1/media, /v1/collections, /v1/tags | Beiträge, Kommentare, Uploads, signierte Abruf-Links | |
 | Angebote | /v1/tiers, /v1/products, /v1/pricing-templates, /v1/price-suggestions | Stufen, Produkte, Preise, Vorlagen | /v1/bundles, /v1/promo-codes |
 | Kauf | /v1/checkout, /v1/orders, /v1/subscriptions | Checkout, Pause, Wechsel, Kündigung | |
-| Bibliothek | /v1/library, /v1/entitlements | Gekaufte Inhalte des Fans | |
+| Bibliothek | /v1/library | Gekaufte Inhalte des Fans | |
 | Direktkontakt | /v1/conversations, /v1/inbox | Postfach, bezahlte Nachrichten, Vorlagen | /v1/requests, /v1/bookings |
 | Streaming-Werkzeuge | /v1/alert-widgets, /v1/alert-events, /v1/alert-stream | Stream-Alerts | |
 | Anbindungen | | | /v1/integrations |
@@ -826,7 +826,7 @@ Die Pfade der Stufe 1 beschreibt `openapi.yaml` vollständig. In der letzten Spa
 | Meldungen | /v1/reports | Inhalte melden | |
 | Admin | /v1/admin | Prüfung, Meldungen, Sperren, Schalter | |
 | Echtzeit | /v1/realtime | WebSocket für Postfach und Kaufbestätigung | Chat, Live-Chat |
-| Eingehend | /webhooks/stripe, /webhooks/video, /webhooks/email | Signatur prüfen, speichern, im Worker verarbeiten | /webhooks/twitch, /webhooks/kick |
+| Eingehend | /webhooks/stripe, /webhooks/email | Signatur prüfen, speichern, im Worker verarbeiten | /webhooks/twitch, /webhooks/kick |
 
 Eingehende Webhooks werden mit ihrer Ereignis-ID gespeichert. Ein doppelt zugestelltes Ereignis löst keine zweite Buchung aus.
 
