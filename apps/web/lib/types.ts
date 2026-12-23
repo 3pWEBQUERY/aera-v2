@@ -173,10 +173,35 @@ export interface Tier {
 }
 export interface Product {
   id: string;
+  kind: 'file' | 'file_bundle' | 'license_key';
   name: string;
+  slug: string;
   description: string | null;
+  cover: ApiImage | null;
   status: 'draft' | 'published' | 'archived' | 'blocked';
   prices: Price[];
+  files: MediaItem[];
+  /** Nur bei Lizenzschlüsseln. */
+  license_keys_left: number | null;
+  license_keys_used: number | null;
+  /** Jemand hat es schon. */
+  sold: boolean;
+}
+/** Was alle vom Produkt sehen. */
+export interface ProductView extends Pick<
+  Product,
+  'id' | 'kind' | 'name' | 'slug' | 'description' | 'cover' | 'prices'
+> {
+  file_count: number;
+  file_types: string[];
+  total_bytes: number;
+  sold_out: boolean;
+  owned: boolean;
+}
+export interface ProductDelivery extends Pick<Product, 'id' | 'kind' | 'name' | 'description' | 'cover'> {
+  creator: { name: string; handle: string };
+  files: MediaItem[];
+  license_keys: string[];
 }
 export interface MediaItem {
   id: string;
@@ -333,7 +358,7 @@ export interface PublicPage {
   theme: Theme;
   page: SitePage;
   tiers: Tier[];
-  products: Product[];
+  products: ProductView[];
   tips_enabled: boolean;
   show_platform_badge: boolean;
 }

@@ -53,8 +53,8 @@ export function LinkSite({
           price && `${formatPrice(price.amount_minor, price.currency)} ${t.page.month}`,
         );
       }),
-      ...products.map(({ id, name, prices: [price] }) =>
-        row(id, 'shop', name, offers, price && formatPrice(price.amount_minor, price.currency)),
+      ...products.map(({ id, name, slug, prices: [price] }) =>
+        row(id, 'shop', name, links.product(slug), price && formatPrice(price.amount_minor, price.currency)),
       ),
       ...(page.tips_enabled ? [row('tip', 'tips', t.page.tip, offers)] : []),
     ],

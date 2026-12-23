@@ -7,6 +7,8 @@ import type { SiteLinks } from '../site';
 export const NOWHERE: SiteLinks = {
   home: '#',
   post: () => '#',
+  product: () => '#',
+  delivery: () => '#',
   list: () => '#',
   follow: null,
   signIn: () => null,
