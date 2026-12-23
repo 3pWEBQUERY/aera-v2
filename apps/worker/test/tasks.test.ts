@@ -144,7 +144,7 @@ describe('Einwilligung', () => {
           payload: { data: { object: { id: session, metadata: { guardian_consent_id: consent.id } } } },
         },
       });
-      await processStripeEvent({ db }, { id });
+      await processStripeEvent({ db, payments: null, sendReceipt: async () => undefined }, { id });
       expect((await db.webhook_events.findUniqueOrThrow({ where: { id } })).status).toBe('processed');
       return (await db.guardian_consents.findUniqueOrThrow({ where: { id: consent.id } })).status;
     };
@@ -168,7 +168,9 @@ describe('Einwilligung', () => {
         payload: {},
       },
     });
-    await expect(processStripeEvent({ db }, { id })).rejects.toThrow();
+    await expect(
+      processStripeEvent({ db, payments: null, sendReceipt: async () => undefined }, { id }),
+    ).rejects.toThrow();
     expect(await db.webhook_events.findUniqueOrThrow({ where: { id } })).toMatchObject({
       status: 'failed',
       attempts: 1,

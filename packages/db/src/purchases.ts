@@ -1,5 +1,5 @@
 import { splitPayment } from '@aera/core/fees';
-import type { DbLike, orders, payments, Prisma, subscriptions } from './index';
+import type { DbLike, orders, payments, prices, Prisma, subscriptions } from './index';
 
 /*
  * Bestellung, Freischaltung und Buchung an einer Stelle. API und Worker rufen diese Funktionen in ihrer Transaktion auf;
@@ -63,6 +63,25 @@ export function createOrder(
   });
 }
 
+/** Welche Zeile zu einer Zahlung gehört; Stripe trägt diese Angabe in jedem Ereignis. */
+export type CheckoutReference = { order_id: string } | { subscription_id: string };
+
+/** Schliesst einen Kauf, der nie bezahlt wurde. Ein bezahlter bleibt, wie er ist. */
+export async function abandonCheckout(
+  tx: DbLike,
+  reference: CheckoutReference,
+  status: 'expired' | 'failed',
+) {
+  if ('order_id' in reference) {
+    await tx.orders.updateMany({ where: { id: reference.order_id, status: 'pending' }, data: { status } });
+  } else {
+    await tx.subscriptions.updateMany({
+      where: { id: reference.subscription_id, status: 'incomplete' },
+      data: { status: 'canceled', ended_at: new Date() },
+    });
+  }
+}
+
 /** Kauf und Abo machen zum Follower, ohne Zustimmung zu E-Mails. */
 const follow = (tx: DbLike, creator_id: string, user_id: string) =>
   tx.follows.upsert({
@@ -113,6 +132,8 @@ export interface SubscriptionState {
   cancelAtPeriodEnd: boolean;
   canceledAt: Date | null;
   endedAt: Date | null;
+  /** Unser Preis, auf dem Stripe die nächste Rechnung stellt. */
+  priceId?: string | null;
 }
 
 const monthly = (price: { amount_minor: bigint; billing_interval: string }) =>
@@ -123,7 +144,8 @@ function changes(before: subscriptions, now: SubscriptionState): string[] {
   const from = before.status;
   if (now.status === 'incomplete') return [];
   if (now.status === 'canceled') return from === 'canceled' || from === 'incomplete' ? [] : ['canceled'];
-  if (from === 'incomplete') return ['started'];
+  // Auch nach einem abgebrochenen Beginn, wenn Stripe die Mitgliedschaft doch angelegt hat.
+  if (from === 'incomplete' || !before.current_period_start) return ['started'];
   const events: string[] = [];
   if (now.status === 'past_due' && from === 'active') events.push('payment_failed');
   if (now.status === 'active' && from === 'past_due') events.push('payment_recovered');
@@ -134,31 +156,99 @@ function changes(before: subscriptions, now: SubscriptionState): string[] {
   return events;
 }
 
-/**
- * Übernimmt den Stand einer Mitgliedschaft und richtet den Zugang danach. Der Zugang reicht bis zum Ende der bezahlten
- * Zeit plus Karenz; nach einer gescheiterten Abbuchung beginnt die Karenz mit der neuen, unbezahlten Zeit.
- */
-export async function syncSubscription(tx: DbLike, subscriptionId: string, now: SubscriptionState) {
-  await tx.$queryRaw`select id from subscriptions where id = ${subscriptionId}::uuid for update`;
-  const before = await tx.subscriptions.findUniqueOrThrow({
+/** Wie sich ein Wechsel in den Auswertungen nennt: nach dem Wert je Monat, bei gleicher Stufe nach dem Zeitraum. */
+function changeType(from: prices, to: prices) {
+  if (from.tier_id === to.tier_id && from.billing_interval !== to.billing_interval) return 'interval_changed';
+  return monthly(to) > monthly(from) ? 'upgraded' : 'downgraded';
+}
+
+/** Stellt die Mitgliedschaft auf einen anderen Preis um, samt Stufe. Der Zugang folgt mit `alignAccess`. */
+export async function applyPrice(tx: DbLike, subscriptionId: string, priceId: string) {
+  const row = await tx.subscriptions.findUniqueOrThrow({
     where: { id: subscriptionId },
     include: { prices_subscriptions_creator_id_price_idToprices: true },
   });
+  const from = row.prices_subscriptions_creator_id_price_idToprices;
+  const to = await tx.prices.findUniqueOrThrow({ where: { id: priceId } });
+  await tx.subscriptions.update({
+    where: { id: row.id },
+    data: { tier_id: to.tier_id!, price_id: to.id, pending_tier_id: null, pending_price_id: null },
+  });
+  if (from.id === to.id) return;
+  await tx.subscription_events.create({
+    data: {
+      creator_id: row.creator_id,
+      subscription_id: row.id,
+      type: changeType(from, to),
+      mrr_delta_minor: monthly(to) - monthly(from),
+    },
+  });
+}
+
+/**
+ * Richtet den Zugang nach der Mitgliedschaft. Er reicht bis zum Ende der bezahlten Zeit plus Karenz; nach einer
+ * gescheiterten Abbuchung beginnt die Karenz mit der neuen, unbezahlten Zeit. In einer Pause ruht er (AN-4).
+ */
+export async function alignAccess(tx: DbLike, row: subscriptions) {
+  const source = { source_type: 'subscription', source_id: row.id, resource_type: 'tier' };
+  const paidUntil = row.status === 'past_due' ? row.current_period_start : row.current_period_end;
+  const ends_at = new Date((paidUntil?.getTime() ?? 0) + (row.cancel_at_period_end ? 0 : GRACE_MS));
+  // Kommt ein Ereignis sehr spät, ist die Zeit schon um.
+  const live = ['active', 'past_due'].includes(row.status) && ends_at > new Date();
+  // Endet die Mitgliedschaft oder wechselt die Stufe, endet der bisherige Zugang.
+  await tx.entitlements.updateMany({
+    where: { ...source, revoked_at: null, ...(live && { resource_id: { not: row.tier_id } }) },
+    data: { revoked_at: new Date(), revoke_reason: 'ended' },
+  });
+  if (!live) return;
+  const { count } = await tx.entitlements.updateMany({
+    where: { ...source, resource_id: row.tier_id, revoked_at: null },
+    data: { ends_at },
+  });
+  if (!count) {
+    await tx.entitlements.create({
+      data: {
+        ...source,
+        resource_id: row.tier_id,
+        user_id: row.user_id,
+        creator_id: row.creator_id,
+        ends_at,
+      },
+    });
+  }
+}
+
+/** Übernimmt den Stand einer Mitgliedschaft von Stripe und richtet den Zugang danach. */
+export async function syncSubscription(tx: DbLike, subscriptionId: string, now: SubscriptionState) {
+  await tx.$queryRaw`select id from subscriptions where id = ${subscriptionId}::uuid for update`;
+  const before = await tx.subscriptions.findUniqueOrThrow({ where: { id: subscriptionId } });
   const events = changes(before, now);
+  // Ein Wechsel auf später gilt ab der neuen Zeit. Einen unbekannten Preis hat Stripe schon, wir noch nicht.
+  const renewed = before.current_period_end && now.periodEnd > before.current_period_end;
+  const price =
+    before.pending_price_id && renewed
+      ? before.pending_price_id
+      : now.priceId && ![before.price_id, before.pending_price_id].includes(now.priceId)
+        ? now.priceId
+        : null;
+  if (price) await applyPrice(tx, subscriptionId, price);
+  // Von einer Pause weiss Stripe nichts; dort ist nur die nächste Abbuchung verschoben.
+  const paused = before.status === 'paused' && now.status !== 'canceled';
   const subscription = await tx.subscriptions.update({
     where: { id: subscriptionId },
     data: {
       stripe_subscription_id: now.stripeId,
-      status: now.status,
+      status: paused ? 'paused' : now.status,
       current_period_start: now.periodStart,
       current_period_end: now.periodEnd,
       cancel_at_period_end: now.cancelAtPeriodEnd,
       canceled_at: now.canceledAt,
       ended_at: now.endedAt,
     },
+    include: { prices_subscriptions_creator_id_price_idToprices: true },
   });
-  const { creator_id, user_id, tier_id } = subscription;
-  const value = monthly(before.prices_subscriptions_creator_id_price_idToprices);
+  const { creator_id, user_id } = subscription;
+  const value = monthly(subscription.prices_subscriptions_creator_id_price_idToprices);
   if (events.length) {
     await tx.subscription_events.createMany({
       data: events.map((type) => ({
@@ -169,27 +259,7 @@ export async function syncSubscription(tx: DbLike, subscriptionId: string, now: 
       })),
     });
   }
-
-  const source = { source_type: 'subscription', source_id: subscription.id, resource_type: 'tier' };
-  const live = now.status === 'active' || now.status === 'past_due';
-  // Endet die Mitgliedschaft oder wechselt die Stufe, endet der bisherige Zugang.
-  await tx.entitlements.updateMany({
-    where: { ...source, revoked_at: null, ...(live && { resource_id: { not: tier_id } }) },
-    data: { revoked_at: new Date(), revoke_reason: 'ended' },
-  });
-  if (live) {
-    const paidUntil = now.status === 'active' ? now.periodEnd : now.periodStart;
-    const ends_at = new Date(paidUntil.getTime() + (now.cancelAtPeriodEnd ? 0 : GRACE_MS));
-    const { count } = await tx.entitlements.updateMany({
-      where: { ...source, resource_id: tier_id, revoked_at: null },
-      data: { ends_at },
-    });
-    if (!count) {
-      await tx.entitlements.create({
-        data: { ...source, resource_id: tier_id, user_id, creator_id, ends_at },
-      });
-    }
-  }
+  await alignAccess(tx, subscription);
   if (events.includes('started')) await follow(tx, creator_id, user_id);
   return { subscription, events };
 }
