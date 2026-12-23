@@ -3,7 +3,15 @@ import { isMark } from '@aera/core/page';
 import { Prisma } from '@aera/db';
 import { z } from 'zod';
 import { audit } from '../lib/audit';
-import { actionView, findActions, findTarget, liftAction, takeAction, targetView } from '../lib/moderation';
+import {
+  actionView,
+  findActions,
+  findTarget,
+  liftAction,
+  notifyModeration,
+  takeAction,
+  targetView,
+} from '../lib/moderation';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { hasRole, requireAuth, type Auth } from '../plugins/sessions';
@@ -291,7 +299,7 @@ export async function adminRoutes(app: App) {
         });
         return row;
       });
-      await notify(request, row.id);
+      await notifyModeration(request, sendModerationEmail, row.id);
       return reply.code(201).send(await actionView(db, env, row));
     },
   );
@@ -324,19 +332,10 @@ export async function adminRoutes(app: App) {
         });
         return done;
       });
-      await notify(request, lift.id);
+      await notifyModeration(request, sendModerationEmail, lift.id);
       return actionView(db, env, row);
     },
   );
-
-  /** Die Massnahme gilt schon. Fällt die Warteschlange aus, darf das den Entscheid nicht als gescheitert zeigen. */
-  async function notify(request: { log: { error(data: object, text: string): void } }, id: string) {
-    try {
-      await sendModerationEmail({ id });
-    } catch (err) {
-      request.log.error({ err, action: id }, 'Benachrichtigung über eine Massnahme nicht eingereiht');
-    }
-  }
 
   app.get(
     '/admin/audit-log',
