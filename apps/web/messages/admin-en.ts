@@ -154,7 +154,7 @@ export const adminEn: typeof adminDe = {
     creatorsStarted: 'Started a page',
     today: 'As of today',
     metricsNote:
-      'Paid includes amounts refunded later. Revenue is the platform fee after refunds, before Stripe’s costs for chargebacks. A creator is active if they published or sold something in this period.',
+      'Paid includes amounts refunded later. Revenue is the platform fee plus income from the Pro plan, after refunds. Stripe’s costs for Pro payments and chargebacks are not deducted. A creator is active if they published or sold something in this period.',
     funnel: 'Setting up a page',
     funnelNote: 'Who started a step in this period and has finished it by today. Counted only with consent.',
     ofEntered: (done: string, all: string) => `${done} of ${all}`,

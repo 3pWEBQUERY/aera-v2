@@ -19,7 +19,7 @@ export async function platformMetrics(db: DbLike, from: string, to: string) {
       from payments
       where paid_at >= ${start} and paid_at < ${end} and status not in ('processing', 'failed')
       group by 1, 2 order by 1, 2`,
-    // Anteile stehen negativ im Kontobuch; Erstattungen kürzen den Erlös.
+    // Anteile stehen negativ im Kontobuch; Erstattungen kürzen den Erlös. Einnahmen aus Pro sind dabei.
     db.$queryRaw<{ currency: Currency; value: bigint }[]>`
       select currency::text as currency, -sum(amount_minor)::bigint as value
       from ledger_entries

@@ -4,7 +4,7 @@ import type { Db, DbLike, payment_methods } from '@aera/db';
 import { recordAlert, type NewAlert } from '@aera/db/alerts';
 import { messageNotice, type MessageNotice } from '@aera/db/inbox';
 import { adoptMethod } from '@aera/db/memberships';
-import { syncPlan, type PlanChange } from '@aera/db/plans';
+import { bookPlanDispute, bookPlanPayment, bookPlanRefund, syncPlan, type PlanChange } from '@aera/db/plans';
 import {
   abandonCheckout,
   bookPayment,
@@ -193,7 +193,7 @@ async function moveTwint(tx: DbLike, user_id: string, known: payment_methods) {
   return [...others, ...plans].map((other) => other.stripe_subscription_id!);
 }
 
-/** Pro-Tarif eines Creators (S-7). Seine Zahlungen gehören der Plattform und stehen nur bei Stripe. */
+/** Pro-Tarif eines Creators (S-7). Seine Zahlungen gehören der Plattform; davon steht nur der Erlös im Kontobuch. */
 async function updatePlan(deps: Live, tx: DbLike, creatorId: string, { state, method }: MembershipState) {
   const { owner_user_id: user_id } = await tx.creators.findUniqueOrThrow({ where: { id: creatorId } });
   const known =
@@ -269,6 +269,7 @@ const payInvoice: Handler = async (deps, tx, id) => {
   const row = subscription ? await updateMembership(deps, tx, subscription) : null;
   // Eine Rechnung über null, etwa mit einem vollen Rabatt, hat keine Belastung.
   if (row && charge) await saveCharge(deps, tx, row, { subscriptionId: row.id }, charge, id);
+  else if (subscription && charge) await bookPlanPayment(tx, subscription, charge);
 };
 
 const missInvoice: Handler = async (deps, tx, id) => {
@@ -297,7 +298,7 @@ async function bookedPayment(payments: Payments, tx: DbLike, chargeId: string | 
 const syncRefund: Handler = async ({ payments }, tx, id) => {
   const refund = await payments.readRefund(id);
   const payment = await bookedPayment(payments, tx, refund.charge);
-  if (!payment) return;
+  if (!payment) return bookPlanRefund(tx, refund);
   await tx.$queryRaw`select id from payments where id = ${payment.id}::uuid for update`;
   let row = await tx.refunds.findFirst({
     where: refund.id ? { id: refund.id } : { stripe_refund_id: refund.stripeId },
@@ -319,7 +320,7 @@ const syncRefund: Handler = async ({ payments }, tx, id) => {
 const syncDispute: Handler = async ({ payments }, tx, id) => {
   const dispute = await payments.dispute(id);
   const payment = await bookedPayment(payments, tx, dispute.charge);
-  if (!payment) return;
+  if (!payment) return bookPlanDispute(tx, dispute);
   const ended = await applyDispute(tx, payment.id, dispute);
   if (ended) await payments.endMembership(ended);
 };

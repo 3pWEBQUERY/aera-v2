@@ -157,7 +157,7 @@ export const adminDe = {
     creatorsStarted: 'Seite begonnen',
     today: 'Stand heute',
     metricsNote:
-      'Bezahlt zählt auch, was später erstattet wurde. Der Erlös ist die Gebühr der Plattform nach Erstattungen, vor den Kosten von Stripe für Rückbuchungen. Aktiv ist, wer im Zeitraum etwas veröffentlicht oder verkauft hat.',
+      'Bezahlt zählt auch, was später erstattet wurde. Der Erlös ist die Gebühr der Plattform samt den Einnahmen aus dem Pro-Tarif, nach Erstattungen. Nicht abgezogen sind die Kosten von Stripe für Pro-Zahlungen und Rückbuchungen. Aktiv ist, wer im Zeitraum etwas veröffentlicht oder verkauft hat.',
     funnel: 'Seite einrichten',
     funnelNote:
       'Wer im Zeitraum einen Schritt begonnen und ihn bis heute beendet hat. Nur mit Einwilligung gezählt.',

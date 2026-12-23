@@ -1149,6 +1149,56 @@ describe('Pro-Tarif (S-7)', () => {
     expect((await mail(planMails[0]!))!.subject).toBe('Du bist jetzt im Pro-Tarif');
   });
 
+  it('bucht den Erlös aus Pro einmal, ohne Creator und nach Erstattung und Rückbuchung', async () => {
+    const p = await pro();
+    const invoice = next('in');
+    const paid = charge({ amount: 3900 });
+    stripe.invoices.set(invoice, { subscription: p.id, charge: paid });
+    await event('invoice.paid', invoice);
+    await event('invoice.paid', invoice);
+    /** Alles, was zu dieser Zahlung im Kontobuch steht. */
+    const booked = async (...ids: string[]) => {
+      const rows = await db.ledger_entries.findMany({
+        where: { OR: ids.map((id) => ({ ledger_transactions: { source_key: { contains: id } } })) },
+      });
+      expect(rows.every((row) => row.creator_id === null)).toBe(true);
+      const sum = (account: string) =>
+        rows.filter((row) => row.account === account).reduce((n, row) => n + Number(row.amount_minor), 0);
+      expect(sum('gross') + sum('platform_fee')).toBe(0);
+      return sum('gross');
+    };
+    expect(await booked(paid.id)).toBe(3900);
+
+    const refund = { stripeId: next('re'), id: null, charge: paid.id, amount: 900 };
+    stripe.refunds.set(refund.stripeId, { ...refund, status: 'succeeded' });
+    await event('refund.created', refund.stripeId);
+    await event('refund.updated', refund.stripeId);
+    expect(await booked(paid.id, refund.stripeId)).toBe(3000);
+    stripe.refunds.set(refund.stripeId, { ...refund, status: 'failed' });
+    await event('refund.failed', refund.stripeId);
+    expect(await booked(paid.id, refund.stripeId)).toBe(3900);
+
+    const dispute = next('dp');
+    const set = (status: 'needs_response' | 'won', withdrawn: boolean) =>
+      stripe.disputes.set(dispute, {
+        stripeId: dispute,
+        charge: paid.id,
+        amount: 3900,
+        reason: 'fraudulent',
+        status,
+        withdrawn,
+        fee: 0,
+        evidenceDueAt: null,
+      });
+    set('needs_response', true);
+    await event('charge.dispute.created', dispute);
+    expect(await booked(paid.id, dispute)).toBe(0);
+    set('won', false);
+    await event('charge.dispute.closed', dispute);
+    await event('charge.dispute.updated', dispute);
+    expect(await booked(paid.id, dispute)).toBe(3900);
+  });
+
   it('legt für einen nie bezahlten Anlauf nichts an', async () => {
     const p = await pro();
     p.set({ status: 'incomplete' });

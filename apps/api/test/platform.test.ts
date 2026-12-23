@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { addDays, toLocal } from '@aera/core/time';
+import { bookPlanPayment } from '@aera/db/plans';
 import { bookPayment, completeOrder, createOrder, recordPayment } from '@aera/db/purchases';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { code, createHarness, type Harness } from './harness';
@@ -81,11 +82,18 @@ describe('Kennzahlen', () => {
       creator_id: creator.id,
     });
     await tip(creator.id, client.user.id);
+    // Ein Creator bezahlt seinen Pro-Tarif: Erlös der Plattform, aber kein Volumen (S-7).
+    const stripe_subscription_id = `sub_${creator.id}`;
+    await h.db.creator_plans.create({
+      data: { creator_id: creator.id, plan_code: 'pro', status: 'active', stripe_subscription_id },
+    });
+    const charge = { id: `ch_${creator.id}`, amount: 3900, currency: 'CHF' };
+    await bookPlanPayment(h.db, stripe_subscription_id, charge);
     const day = today();
     const result = (await metrics(day, day)).json();
     expect(result).toMatchObject({
       volume: [{ amount_minor: 1000, currency: 'CHF' }],
-      platform_revenue: [{ amount_minor: 100, currency: 'CHF' }],
+      platform_revenue: [{ amount_minor: 4000, currency: 'CHF' }],
       active_creators: 1,
       creators_online: 2,
       creators_with_payout: 0,

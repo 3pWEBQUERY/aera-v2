@@ -234,7 +234,7 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 ## Pro-Tarif
 
 - Creator wechseln, kündigen und finden ihre Rechnungen unter `/studio/tarif` (S-7). Preis und Grenzen stehen in `plans`, die Gebühren in `fee_rules`. Wer den Preis ändert, leert `plans.stripe_price_id`; laufende Abos behalten ihren Preis. Auch beim Wechsel vom Testmodus auf echtes Geld muss das Feld leer sein.
-- Pro ist ein Abo bei Stripe mit `plan_creator_id` in den Metadaten. Freigeschaltet wird es nur durch die Ereignisse von Stripe (`syncPlan` in `packages/db/src/plans.ts`). Diese Zahlungen gehören der Plattform und stehen nur bei Stripe, nicht in `payments` und nicht in den Kennzahlen im Admin-Bereich. Auch die Rechnungen stellt Stripe aus, mit den Angaben aus dem Stripe-Konto; `VAT_NUMBER` wirkt dort nicht.
+- Pro ist ein Abo bei Stripe mit `plan_creator_id` in den Metadaten. Freigeschaltet wird es nur durch die Ereignisse von Stripe (`syncPlan` in `packages/db/src/plans.ts`). Diese Zahlungen gehören der Plattform und stehen nicht in `payments`. Im Kontobuch steht ihr Erlös ohne Creator (`plan/…` in `source_key`), nach Erstattungen und Rückbuchungen; so zählt er in den Kennzahlen mit (A-8). Auch die Rechnungen stellt Stripe aus, mit den Angaben aus dem Stripe-Konto; `VAT_NUMBER` wirkt dort nicht.
 - Welche Gebühr gilt, entscheidet der Tarif zur Zeit der Zahlung. Eine Kündigung gilt auf das Ende des bezahlten Monats. Scheitert eine Abbuchung, bleibt Pro sieben Tage bestehen; danach beendet der Worker das Abo (`endUnpaidPlans`).
 - Die Zahlungsart teilt sich Pro mit den Mitgliedschaften desselben Kontos in Franken, weil TWINT nur eine Ermächtigung je Person erlaubt.
 
