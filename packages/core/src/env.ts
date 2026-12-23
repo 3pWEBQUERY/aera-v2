@@ -22,6 +22,17 @@ export const stripeEnv = {
   /** Nur für Tests: Adresse einer Nachbildung von Stripe. */
   STRIPE_API_URL: z.url().optional(),
 };
+/** MWST in Kasse, Kontobuch und Beleg, siehe vat.ts. */
+export const vatEnv = {
+  /** Mit Zusatz, wie sie auf dem Beleg steht. Leer: Es gibt keine MWST. */
+  VAT_NUMBER: z
+    .string()
+    .regex(/^CHE-\d{3}\.\d{3}\.\d{3} (MWST|TVA|IVA)$/, 'sieht so aus: CHE-123.456.789 MWST')
+    .optional(),
+  /** Normalsatz in Basispunkten. */
+  VAT_RATE_BPS: z.coerce.number().int().min(1).max(3000).default(810),
+};
+
 /** Verbindung für den Client von Stripe. */
 export function stripeConnection(env: { STRIPE_API_URL?: string }) {
   if (!env.STRIPE_API_URL) return {};

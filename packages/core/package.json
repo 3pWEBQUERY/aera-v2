@@ -21,9 +21,12 @@
     "./uploads": "./src/uploads.ts",
     "./theme": "./src/theme.ts",
     "./source": "./src/source.ts",
+    "./domain": "./src/domain.ts",
+    "./dns": "./src/dns.ts",
     "./moderation": "./src/moderation.ts",
     "./alerts": "./src/alerts.ts",
     "./money": "./src/money.ts",
+    "./vat": "./src/vat.ts",
     "./inbox": "./src/inbox.ts",
     "./realtime": "./src/realtime.ts"
   },

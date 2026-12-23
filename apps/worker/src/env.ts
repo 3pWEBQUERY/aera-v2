@@ -1,4 +1,4 @@
-import { isSecureOrigin, loadEnv, nodeEnv, stripeEnv, webOrigin } from '@aera/core/env';
+import { isSecureOrigin, loadEnv, nodeEnv, stripeEnv, vatEnv, webOrigin } from '@aera/core/env';
 import { bucketEnv } from '@aera/core/storage';
 import { z } from 'zod';
 
@@ -22,6 +22,7 @@ const schema = z
     SHIELD_URL: z.url().default('https://shield.projectarachnid.com/'),
     ...bucketEnv,
     ...stripeEnv,
+    ...vatEnv,
   })
   .refine(isSecureOrigin, { path: ['WEB_ORIGIN'], message: 'muss in Produktion mit https:// beginnen' })
   .refine((env) => Boolean(env.SHIELD_USERNAME) === Boolean(env.SHIELD_PASSWORD), {

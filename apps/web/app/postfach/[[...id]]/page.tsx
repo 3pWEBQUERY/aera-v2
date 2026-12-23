@@ -31,7 +31,7 @@ export default async function Page({ params }: Props) {
       key={talk.conversation.id}
       {...talk}
       contact={contact}
-      home={siteLinks(creator.handle).home}
+      home={(await siteLinks(creator.handle)).home}
       zone={user.time_zone}
       stripeKey={stripeKey()}
       origin={webOrigin()}

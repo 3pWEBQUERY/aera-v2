@@ -176,7 +176,7 @@ export function ShortLinks({ first, posts }: { first: Page<TrackingLink>; posts:
                   aria-label={t.copy(link.label)}
                   onClick={() => void copy(link)}
                 >
-                  <Icon name="link" size={18} />
+                  <Icon name="copy" size={18} />
                 </button>
                 <button
                   type="button"

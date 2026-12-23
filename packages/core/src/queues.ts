@@ -13,6 +13,8 @@ export const EXPORT_QUEUE = 'exports';
 export const CLOCK_QUEUE = 'clock';
 /** Holt die automatische Prüfung von Uploads nach. */
 export const SCAN_QUEUE = 'scans';
+/** Prüft eigene Domains (S-2), ebenfalls nach der Uhr. */
+export const DOMAIN_QUEUE = 'domains';
 /** Abrechnung mit Stripe nach der Uhr. Eigene Warteschlange, damit sie das Veröffentlichen nicht aufhält. */
 export const SETTLEMENT_QUEUE = 'settlement';
 

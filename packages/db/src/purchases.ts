@@ -1,4 +1,5 @@
 import { splitPayment } from '@aera/core/fees';
+import type { Vat } from '@aera/core/vat';
 import { deliverPaidMessage, draftPaidMessage } from './inbox';
 import type { DbLike, orders, payments, prices, Prisma, subscriptions } from './index';
 import { assignLicenseKey } from './license-keys';
@@ -302,6 +303,8 @@ export async function recordPayment(
     currency: Currency;
     gross: number;
     tax: number;
+    /** Woraus `tax` entstand; steht so auf dem Beleg. */
+    vat?: Vat | null;
     chargeId: string;
     invoiceId?: string;
     riskLevel?: 'normal' | 'elevated' | 'highest';
@@ -329,6 +332,19 @@ export async function recordPayment(
       risk_level: payment.riskLevel,
       receipt_number: `${payment.paidAt.getUTCFullYear()}-${String(receipt!.n).padStart(6, '0')}`,
       paid_at: payment.paidAt,
+      ...(payment.vat &&
+        payment.tax > 0 && {
+          tax_records: {
+            create: {
+              country: payment.vat.country,
+              rate_bps: payment.vat.rateBps,
+              taxable_minor: payment.gross - payment.tax,
+              tax_minor: payment.tax,
+              currency: payment.currency,
+              vat_number: payment.vat.number,
+            },
+          },
+        }),
     },
   });
 }

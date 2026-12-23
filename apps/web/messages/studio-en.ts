@@ -21,6 +21,7 @@ export const studioEn: typeof studioDe = {
     links: 'Link page',
     seo: 'Search engines',
     tracking: 'Short links',
+    domain: 'Custom domain',
     siteGroup: 'Your page',
     settings: 'Settings',
     pageStatus: { draft: 'Draft', published: 'Public', suspended: 'Suspended' },
@@ -174,6 +175,60 @@ export const studioEn: typeof studioDe = {
       archived: 'Short link archived',
       more: 'Load more',
       privacy: 'We count clicks per day and store nothing about the person.',
+    },
+    domains: {
+      add: 'Connect a domain',
+      addText: (now: string) =>
+        `Your page is currently at ${now}. With your own domain, people find it under your name. You buy the domain from any provider you like.`,
+      host: 'Your domain',
+      hostWrong: 'That is not a valid domain. Example: yourname.com or www.yourname.com.',
+      addAction: 'Connect',
+      factor: 'Set up your second factor first. It stops anyone from redirecting your page.',
+      factorAction: 'Go to account',
+      confirm: 'First confirm with your second factor that it’s you.',
+      confirmAction: 'Confirm',
+      status: {
+        pending_dns: 'Waiting for DNS',
+        issuing_certificate: 'Certificate in progress',
+        active: 'Active',
+        failed: 'Not connected',
+      },
+      next: {
+        pending_dns:
+          'Add these records at your domain provider. We check every minute whether they are there; you can close this page.',
+        issuing_certificate:
+          'The records are correct. We are now getting the certificate for the secure connection. This usually takes just a few minutes.',
+        failed:
+          'We could not find the records for a week and have stopped looking. Check them, then click “Check now”.',
+      },
+      primary: 'This is the main address of your page. Links and search engines lead here.',
+      secondary: 'This domain redirects to your main address.',
+      records: 'DNS records',
+      type: 'Type',
+      name: 'Name',
+      value: 'Value',
+      copy: (type: string, field: string) => `Copy ${field.toLowerCase()} of the ${type} record`,
+      recordsHint:
+        'Some providers add the domain to the name for you. In that case enter only the part before it, or “@” for the domain itself.',
+      problems: {
+        no_record: 'The domain has no record pointing to us yet.',
+        wrong_target:
+          'The domain points to a different address. Remove old A and CNAME records. If you use Cloudflare, turn off the proxy for this record.',
+        ipv6: 'There is still an old AAAA record pointing somewhere else. Remove it.',
+        no_txt:
+          'The domain points to us, but the TXT record is still missing. It proves the domain is yours.',
+        caa: 'A CAA record forbids us from getting a certificate. Allow “letsencrypt.org” there.',
+        certificate: 'The certificate is no longer valid. We are trying to renew it.',
+      },
+      check: 'Check now',
+      checking: 'Checking …',
+      checked: (status: string) => `Checked: ${status}`,
+      remove: 'Remove domain',
+      removeTitle: (host: string) => `Remove ${host}?`,
+      removeText:
+        'Your page will no longer be available at this domain. Shared links with this domain will stop working.',
+      removeWaiting: 'You can connect it again later, but you will need a new TXT record.',
+      removed: 'Domain removed',
     },
     searchPage: {
       texts: 'Title and description',

@@ -7,7 +7,7 @@ Ergebnis: 99 von 99 Anforderungen haben mindestens eine Operation. 96 haben eige
 | ID | Anforderung | Tabellen | API-Operationen | Ausserhalb |
 | --- | --- | --- | --- | --- |
 | S-1 | Seite unter eigener Subdomain direkt nach der Registrierung (https://creatorX.domain.com) | `creators`, `pages` | `checkHandle`, `getMyCreator`, `updateMyCreator`, `publishCreator`, `getPublicPage` | Subdomain-Zuordnung im Web |
-| S-2 | Eigene Domain mit automatischem TLS-Zertifikat | `custom_domains` | `listDomains`, `addDomain`, `getDomain`, `deleteDomain`, `checkDomain` | Zertifikat stellt Cloudflare aus; Worker prüft den DNS-Eintrag |
+| S-2 | Eigene Domain mit automatischem TLS-Zertifikat | `custom_domains` | `listDomains`, `addDomain`, `getDomain`, `deleteDomain`, `checkDomain`, `resolveHost`, `listCertificateDomains` | Zertifikat holt der eigene Server bei Let's Encrypt, später Cloudflare; Worker prüft DNS und Zertifikat |
 | S-3 | Baukasten mit Abschnitten (Kopf, Über mich, Angebote, Beiträge, Kurse, Termine, FAQ), frei anzuordnen | `page_sections` | `getPage`, `updatePage`, `getPublicPage` |  |
 | S-4 | Design: Farben, Schrift, Logo, heller und dunkler Modus | `themes` | `getTheme`, `updateTheme`, `getPublicPage` |  |
 | S-5 | Kompakte Link-Seite für das Profil in sozialen Netzwerken, mit allen Angeboten | `page_sections`, `pages` | `getPage`, `updatePage`, `getPublicPage` |  |

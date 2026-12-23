@@ -9,7 +9,7 @@ const API = 4100;
 export const STRIPE = 'http://localhost:4200';
 export const MAIL_DIR = join(tmpdir(), 'aera-e2e-mail');
 export const DATABASE_URL = process.env.DATABASE_URL ?? 'postgresql://aera:aera@localhost:5432/aera';
-const env = {
+export const env = {
   NODE_ENV: 'production',
   DATABASE_URL,
   REDIS_URL: process.env.REDIS_URL ?? 'redis://localhost:6379',
@@ -47,7 +47,11 @@ export default defineConfig({
     baseURL: env.WEB_ORIGIN,
     locale: 'de-CH',
     trace: process.env.CI ? 'retain-on-failure' : 'off',
-    launchOptions: { executablePath: process.env.CHROMIUM_PATH },
+    // Unter .test liegen im Browser die eigenen Domains der Creator.
+    launchOptions: {
+      executablePath: process.env.CHROMIUM_PATH,
+      args: ['--host-resolver-rules=MAP *.test 127.0.0.1'],
+    },
   },
   projects: [
     { name: 'desktop', use: devices['Desktop Chrome'] },

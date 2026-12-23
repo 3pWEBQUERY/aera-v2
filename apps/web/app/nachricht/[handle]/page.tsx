@@ -39,7 +39,7 @@ export default async function Page({ params, searchParams }: Props) {
         <FirstMessage
           creator={creator}
           contact={contact}
-          home={siteLinks(creator.handle).home}
+          home={(await siteLinks(creator.handle)).home}
           named={Boolean(user.display_name)}
           stripeKey={stripeKey()}
           origin={webOrigin()}

@@ -1194,10 +1194,11 @@ create table tax_records (
   tax_minor bigint not null,
   currency currency_code not null,
   stripe_tax_transaction_id text,
+  vat_number text,
   created_at timestamptz not null default now()
 );
 create index on tax_records (payment_id);
-comment on table tax_records is 'Steuer je Zahlung und Land des Fans, aus Stripe Tax. [F-5, ST-5]';
+comment on table tax_records is 'Steuer je Zahlung und Land des Fans. [F-5, ST-5]';
 
 create table creator_statements (
   id uuid primary key default uuid_v7(),
