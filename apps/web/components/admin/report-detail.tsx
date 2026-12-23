@@ -125,7 +125,7 @@ export function ReportDetail({ user, detail }: { user: User; detail: AdminReport
 }
 
 /** Audio und Dateien brauchen einen Link, der nur kurz gilt. */
-function OpenFile({ id, name }: { id: string; name: string }) {
+export function OpenFile({ id, name }: { id: string; name: string }) {
   const t = useMessages().admin;
   const { run, error } = useAction();
   return (

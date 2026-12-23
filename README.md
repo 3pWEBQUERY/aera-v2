@@ -126,6 +126,7 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Massnahmen setzen den Status des Inhalts auf `blocked`, den von Seite oder Konto auf `suspended`. Beim Aufheben gilt wieder der Stand von vorher (`previous_status`). Wer neue Wege baut, einen Status zu ändern, darf `blocked` und `suspended` nicht überschreiben.
 - Unter «Creator» wird jede Seite vor der ersten Auszahlung gesichtet. Ohne `review_status = 'approved'` überweist der Worker nichts. In der Warteschlange stehen Seiten, die online sind oder auf Geld warten. Nach einer Ablehnung kann der Creator um eine neue Sichtung bitten.
 - Die Support-Ansicht zeigt nur Admins ein Konto, nur lesend, 30 Minuten lang und nur mit Grund. Jeder Abruf steht im Protokoll.
+- Jeder fertige Upload kommt in die Warteschlange unter `/admin/uploads` (`content_scans`, Art `manual_sample`), bis ein Prüfdienst angebunden ist. Er ist in dieser Zeit schon sichtbar. Anhänge privater Nachrichten bleiben aussen vor.
 - Kennzahlen rechnen direkt aus Zahlungen und Kontobuch, Tage beginnen um Mitternacht in Zürich. Der Trichter zum Einrichten zählt nur, wer der Messung zugestimmt hat.
 - Schalter stehen in `packages/core/src/flags.ts` und in der Tabelle `feature_flags`; eine Route fragt mit `requireFlag` nach. Fehlt der Eintrag, gilt die Funktion als eingeschaltet.
 - Eine Gebührenregel wird nie geändert, sondern durch eine neue abgelöst. Welche gilt, entscheidet der Zeitpunkt der Zahlung; eine Regel für einen Creator geht der allgemeinen vor.

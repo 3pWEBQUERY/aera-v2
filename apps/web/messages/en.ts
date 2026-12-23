@@ -168,6 +168,7 @@ export const en: Messages = {
   },
   systemMessages: 'Notices from aera',
   errors: {
+    scan_closed: 'This upload has already been decided. Reload the page.',
     feature_paused: 'This is turned off for now. Try again later.',
     not_refundable: 'This payment can no longer be refunded. Reload the page.',
     rates_unavailable: 'There is no current exchange rate right now. Enter the prices yourself.',

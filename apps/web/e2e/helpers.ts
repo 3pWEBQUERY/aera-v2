@@ -319,6 +319,13 @@ export async function openCheckout(page: Page, button: string | RegExp) {
   return page.getByRole('dialog');
 }
 
+/** Weitere Person in einem eigenen Browser, mit eigener IP-Adresse. */
+export async function openVisitor(browser: Browser, baseURL: string | undefined) {
+  const ip = `10.${randomInt(255)}.${randomInt(255)}.${randomInt(1, 255)}`;
+  const context = await browser.newContext({ baseURL, extraHTTPHeaders: { 'x-forwarded-for': ip } });
+  return context.newPage();
+}
+
 /** Zweites Konto in einem eigenen Browser, mit eigener IP-Adresse. */
 export async function openFan(browser: Browser, like: Page, ip: string) {
   const context = await browser.newContext({
