@@ -1,5 +1,6 @@
 import type { Messages } from '.';
 import { areaEn } from './area-en';
+import { fanEn } from './fan-en';
 import { checkoutEn } from './checkout-en';
 import { homeEn } from './home-en';
 import { membersEn } from './members-en';
@@ -10,6 +11,7 @@ import { studioEn } from './studio-en';
 export const en: Messages = {
   ...onboardingEn,
   ...areaEn,
+  ...fanEn,
   ...checkoutEn,
   ...homeEn,
   ...studioEn,
@@ -169,6 +171,7 @@ export const en: Messages = {
     post_not_published: 'This post is no longer published. Reload the page.',
     already_sold: 'Someone bought this post, so it can’t be deleted.',
     poll_has_votes: 'Someone has already voted in this poll. Reload the page.',
+    comments_closed: 'Comments are closed for this post.',
     poll_closed: 'This poll has ended.',
     segment_name_taken: 'There is already a segment with this name.',
     access_exists: 'You have already given this access.',

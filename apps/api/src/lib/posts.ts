@@ -2,6 +2,7 @@ import type { creators, DbLike, posts, Prisma } from '@aera/db';
 import { isMark, placeholderLines } from '@aera/core/page';
 import type { Locale } from '@aera/core/queues';
 import type { Env } from '../env';
+import { commentCounts, reactionCounts } from './comments';
 import { mediaView } from './media';
 import type { PreviewSettings } from './sales';
 import { currentPrices, priceView } from './prices';
@@ -157,6 +158,13 @@ export async function postViews(
   locale: Locale,
 ) {
   const access = await readable(db, creator, rows, viewer);
+  const [reactions, comments] = await Promise.all([
+    reactionCounts(db, 'post_id', [...access.keys()], viewer.kind === 'user' ? viewer.userId : null),
+    commentCounts(
+      db,
+      rows.filter((r) => r.comments_enabled).map((r) => r.id),
+    ),
+  ]);
   const votes =
     viewer.kind === 'user' && viewer.userId && rows.some((r) => r.polls)
       ? await db.poll_votes.findMany({
@@ -173,6 +181,12 @@ export async function postViews(
       ).sort(byPrice(creator.default_currency))
     : [];
 
+  const previewOf = (post: PostRow) => (post.preview_settings ?? creator.preview_defaults) as PreviewSettings;
+  /** Vor dem Milchglas zählt, was der Creator zeigen will (M-7). */
+  const countShown = (post: PostRow) =>
+    access.has(post.id) ||
+    (post.locked_visibility === 'blurred' && previewOf(post).show.includes('comment_count'));
+
   const locked = (post: PostRow) => {
     const media = post.post_media.filter((m) => m.is_locked);
     const follow = post.post_access_rules.some((r) => r.kind === 'follower');
@@ -183,7 +197,7 @@ export async function postViews(
     const buy = single && (!monthly || single.amount_minor <= monthly.amount_minor);
     // «Nur Titel» verrät weder Bild noch Umfang (M-8).
     const glass = post.locked_visibility === 'blurred';
-    const { show } = (post.preview_settings ?? creator.preview_defaults) as PreviewSettings;
+    const { show } = previewOf(post);
     const count = glass && show.includes('media_count');
     return {
       blurred_images: media
@@ -261,8 +275,8 @@ export async function postViews(
         : null,
       locked: reason ? null : locked(post),
       tags: tagNames(post),
-      reactions: [],
-      comment_count: null,
+      reactions: reactions.get(post.id) ?? [],
+      comment_count: post.comments_enabled && countShown(post) ? (comments.get(post.id) ?? 0) : null,
       comments_enabled: post.comments_enabled,
     };
   });

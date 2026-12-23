@@ -1,4 +1,5 @@
 import { areaDe } from './area-de';
+import { fanDe } from './fan-de';
 import { checkoutDe } from './checkout-de';
 import { homeDe } from './home-de';
 import { membersDe } from './members-de';
@@ -9,6 +10,7 @@ import { studioDe } from './studio-de';
 export const de = {
   ...onboardingDe,
   ...areaDe,
+  ...fanDe,
   ...checkoutDe,
   ...homeDe,
   ...studioDe,
@@ -172,6 +174,7 @@ export const de = {
     post_not_published: 'Dieser Beitrag ist nicht mehr veröffentlicht. Lade die Seite neu.',
     already_sold: 'Diesen Beitrag hat jemand gekauft. Er lässt sich nicht löschen.',
     poll_has_votes: 'In dieser Umfrage wurde schon abgestimmt. Lade die Seite neu.',
+    comments_closed: 'Zu diesem Beitrag gibt es keine Kommentare mehr.',
     poll_closed: 'Diese Umfrage ist beendet.',
     segment_name_taken: 'Ein Segment mit diesem Namen gibt es schon.',
     access_exists: 'Diesen Zugang hast du schon gegeben.',
