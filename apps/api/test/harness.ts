@@ -89,6 +89,7 @@ export function createFakeBilling() {
       return `sub_${subscriptions.length}`;
     },
     moveRenewal: async (...change) => void state.changes.push(['move', ...change]),
+    applyCoupon: async (...change) => void state.changes.push(['coupon', ...change]),
     setCancel: async (...change) => void state.changes.push(['cancel', ...change]),
     end: async (id) => void state.changes.push(['end', id]),
     previewSwitch: async () => 350,

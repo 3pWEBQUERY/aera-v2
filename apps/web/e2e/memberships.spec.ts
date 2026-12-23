@@ -23,6 +23,18 @@ test('wechselt, pausiert und kündigt eine Mitgliedschaft und zeigt die Belege',
     prices: [price(1500)],
   });
 
+  // Im Studio den Rabatt festlegen, den Mitglieder beim Kündigen sehen.
+  await page.goto('/studio/angebote');
+  const discount = page.getByRole('region', { name: 'Rabatt beim Kündigen' });
+  await discount.getByLabel('Rabatt', { exact: true }).selectOption('20');
+  await expect(async () => {
+    await discount.getByRole('button', { name: 'Rabatt speichern' }).click({ timeout: 1000 });
+    await expect(page.getByText('Rabatt gespeichert')).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  await expectAccessible(page);
+  await discount.scrollIntoViewIfNeeded();
+  await shot(page, '69-rabatt-beim-kuendigen');
+
   const { page: fan } = await visitor(page);
   const email = newEmail();
   await fan.goto(shop.home);
@@ -93,9 +105,21 @@ test('wechselt, pausiert und kündigt eine Mitgliedschaft und zeigt die Belege',
   await shot(fan, '73-kuendigen-dunkel');
   await fan.emulateMedia({ colorScheme: 'light', reducedMotion: null });
   await dialog.getByRole('button', { name: 'Kündigen' }).click();
-  await expect(dialog.getByRole('heading', { name: /^Lieber/ })).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Lieber günstiger bleiben?' })).toBeVisible();
+  await expect(dialog.getByText(/20 % Rabatt auf die nächsten 3 Zahlungen.*zahlst du CHF.12/)).toBeVisible();
   await expectAccessible(fan);
   await shot(fan, '74-angebot');
+  await dialog.getByRole('button', { name: 'Rabatt annehmen' }).click();
+  await expect(card.getByText(/^20 % Rabatt bis/)).toBeVisible();
+  await shot(fan, '74-rabatt-laeuft');
+
+  // Den Rabatt gibt es nur einmal, danach kommt die tiefere Stufe samt Preis.
+  await card.getByRole('button', { name: /^Kündigen/ }).click();
+  await dialog.getByRole('radio', { name: 'Zu teuer' }).check();
+  await dialog.getByRole('button', { name: 'Kündigen' }).click();
+  await expect(dialog.getByRole('heading', { name: 'Lieber eine tiefere Stufe?' })).toBeVisible();
+  await expect(dialog.getByText(/Danach zahlst du CHF.8/)).toBeVisible();
+  await shot(fan, '74-tiefere-stufe');
   await dialog.getByRole('button', { name: 'Trotzdem kündigen' }).click();
   await expect(card.getByText(/^Gekündigt, dein Zugang bleibt bis/)).toBeVisible();
   await card.getByRole('button', { name: /^Kündigung zurücknehmen/ }).click();

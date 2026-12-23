@@ -11545,6 +11545,11 @@ components:
           $ref: '#/components/schemas/SalesDefaults'
         preview_defaults:
           $ref: '#/components/schemas/PreviewSettings'
+        retention_discount:
+          anyOf:
+          - $ref: '#/components/schemas/RetentionDiscount'
+          - type: 'null'
+          description: 'Persönlicher Rabatt im Kündigungsablauf. Leer: Es gibt keinen.'
         published_at:
           type:
           - string
@@ -11566,7 +11571,24 @@ components:
       - plan
       - post_defaults
       - preview_defaults
+      - retention_discount
       - published_at
+    RetentionDiscount:
+      type: object
+      properties:
+        percent:
+          type: integer
+          minimum: 1
+          maximum: 50
+        months:
+          type: integer
+          minimum: 1
+          maximum: 12
+          description: So viele monatliche Zahlungen werden günstiger.
+      additionalProperties: false
+      required:
+      - percent
+      - months
     CreatorUpdate:
       type: object
       properties:
@@ -11603,6 +11625,10 @@ components:
           $ref: '#/components/schemas/SalesDefaults'
         preview_defaults:
           $ref: '#/components/schemas/PreviewSettings'
+        retention_discount:
+          anyOf:
+          - $ref: '#/components/schemas/RetentionDiscount'
+          - type: 'null'
       additionalProperties: false
     SalesDefaults:
       type: object
@@ -14804,6 +14830,22 @@ components:
           - $ref: '#/components/schemas/Price'
           - type: 'null'
           description: 'Preis ab der nächsten Abbuchung, falls ein Wechsel vorgemerkt ist.'
+        discount:
+          anyOf:
+          - type: object
+            properties:
+              percent_off:
+                type: integer
+                description: In Prozent.
+              ends_at:
+                type: string
+                format: date-time
+            additionalProperties: false
+            required:
+            - percent_off
+            - ends_at
+          - type: 'null'
+          description: 'Laufender Rabatt, zum Beispiel aus dem Kündigungsablauf.'
         payment_method:
           anyOf:
           - $ref: '#/components/schemas/PaymentMethod'
@@ -14826,6 +14868,7 @@ components:
       - pending_tier_id
       - pending_tier_name
       - pending_price
+      - discount
       - payment_method
       - grace_ends_at
     SubscriptionChange:
@@ -14917,6 +14960,7 @@ components:
           type:
           - integer
           - 'null'
+          description: Rabatt in Prozent.
         duration_months:
           type:
           - integer

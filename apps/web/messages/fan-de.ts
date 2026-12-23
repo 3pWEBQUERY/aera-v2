@@ -175,6 +175,7 @@ export const fanDe = {
       changed: 'Stufe gewechselt',
       scheduled: 'Wechsel vorgemerkt',
       paused: 'Mitgliedschaft pausiert',
+      discount: 'Rabatt gilt ab der nächsten Abbuchung',
       resumed: 'Deine Mitgliedschaft läuft weiter',
       canceled: 'Mitgliedschaft gekündigt',
       retried: 'Zahlung ausgelöst. Der neue Stand erscheint gleich hier.',
@@ -211,22 +212,24 @@ export const fanDe = {
     offer: {
       pause: [
         'Lieber einen Monat pausieren?',
-        'In dieser Zeit zahlst du nichts. Danach geht es von selbst weiter.',
+        'In dieser Zeit zahlst du nichts und hast keinen Zugang. Danach geht es von selbst weiter.',
       ],
-      lower_tier: [
-        'Lieber eine tiefere Stufe?',
-        'Du bleibst Mitglied und zahlst ab der nächsten Abbuchung weniger.',
-      ],
-      annual: [
-        'Lieber jährlich zahlen?',
-        'Auf den Monat gerechnet zahlst du weniger. Der Unterschied wird heute abgebucht.',
-      ],
+      lower_tier: ['Lieber eine tiefere Stufe?', 'Du bleibst Mitglied und zahlst weniger.'],
+      annual: ['Lieber jährlich zahlen?', 'Auf den Monat gerechnet zahlst du weniger.'],
+      discount: ['Lieber günstiger bleiben?', ''],
     },
     accept: {
       pause: '1 Monat pausieren',
       lower_tier: (name: string) => `Zu ${name} wechseln`,
       annual: 'Jährlich zahlen',
+      discount: 'Rabatt annehmen',
     },
+    discountText: (name: string, percent: number, payments: number) =>
+      `${name} gibt dir ${percent} % Rabatt auf ${payments === 1 ? 'die nächste Zahlung' : `die nächsten ${payments} Zahlungen`}.`,
+    discountDue: (date: string, amount: string, before: string) =>
+      `Am ${date} zahlst du ${amount} statt ${before}.`,
+    discounted: (percent: number, date: string, amount: string) =>
+      `${percent} % Rabatt bis ${date}: ${amount}`,
     cancelAnyway: 'Trotzdem kündigen',
     close: 'Abbrechen',
   },
