@@ -226,7 +226,34 @@ export interface DisputeState {
   status: 'needs_response' | 'under_review' | 'won' | 'lost';
   /** Bei einer blossen Anfrage der Bank bleibt das Geld vorerst da. */
   withdrawn: boolean;
+  /** Gebühren von Stripe für den Streitfall bis jetzt, in der Währung der Zahlung. */
+  fee: number;
   evidenceDueAt: Date | null;
+}
+
+/** Die Gebühr trägt die Plattform (AN-3). Stripe kann sie später ergänzen oder zurückgeben, darum zählt der Unterschied. */
+async function bookDisputeFee(tx: DbLike, paymentId: string, disputeId: string, fee: number) {
+  const key = `dispute/${disputeId}/fee/`;
+  const booked = await tx.ledger_transactions.findMany({
+    where: { source_key: { startsWith: key } },
+    include: { ledger_entries: { where: { account: 'platform_cost' } } },
+  });
+  const known = booked
+    .flatMap((row) => row.ledger_entries)
+    .reduce((sum, e) => sum + Number(e.amount_minor), 0);
+  if (fee === known) return;
+  const { creator_id, currency } = await tx.payments.findUniqueOrThrow({ where: { id: paymentId } });
+  const entry = (account: string, amount_minor: number) => ({ creator_id, account, currency, amount_minor });
+  await tx.ledger_transactions.create({
+    data: {
+      kind: 'adjustment',
+      payment_id: paymentId,
+      source_key: `${key}${booked.length + 1}`,
+      ledger_entries: {
+        create: [entry('processing_fee', known - fee), entry('platform_cost', fee - known)],
+      },
+    },
+  });
 }
 
 /** Übernimmt den Stand einer Rückbuchung. Sie belastet den Creator sofort; gewinnt er, kommt sein Anteil zurück. */
@@ -251,5 +278,6 @@ export async function applyDispute(tx: DbLike, paymentId: string, now: DisputeSt
   else if (now.status === 'won' && (await tx.ledger_transactions.count({ where: { source_key: key } }))) {
     await book(tx, paymentId, 'dispute_won', `${key}/won`, -now.amount);
   }
+  await bookDisputeFee(tx, paymentId, now.stripeId, now.fee);
   return settle(tx, paymentId);
 }

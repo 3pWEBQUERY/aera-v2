@@ -20,7 +20,8 @@
     "./source": "./src/source.ts",
     "./domain": "./src/domain.ts",
     "./dns": "./src/dns.ts",
-    "./patreon": "./src/patreon.ts"
+    "./patreon": "./src/patreon.ts",
+    "./moderation": "./src/moderation.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",

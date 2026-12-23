@@ -65,6 +65,10 @@ export function filterQuery(
 export const checkoutSite = async (handle: string) =>
   (await headers()).get(OWN_DOMAIN_HEADER) ? creatorUrl(webOrigin(), handle) : undefined;
 
+/** Meldeformular zu einer Seite, einem Beitrag oder etwas darauf (A-3). Es liegt auf der Hauptdomain. */
+export const reportUrl = (address: string, part?: { kommentar: string }) =>
+  `${webOrigin()}/melden?${new URLSearchParams({ adresse: address, ...part })}`;
+
 /** Links bleiben auf der Adresse, unter der die Seite gerade offen ist: eigene Domain oder name.<Domain>. */
 export async function siteLinks(
   handle: string,
@@ -81,6 +85,7 @@ export async function siteLinks(
     delivery: (id) => `${webOrigin()}/bibliothek/produkt/${id}`,
     list: (chosen) => `${home}?${new URLSearchParams(chosen)}`,
     follow: `${webOrigin()}/folgen/${handle}`,
+    report: (path = '') => reportUrl(home + path),
     signIn: (slug) => `${webOrigin()}/anmelden?weiter=${encodeURIComponent(`/c/${handle}/beitrag/${slug}`)}`,
     platform: webOrigin(),
     older: older && `${home}?${new URLSearchParams({ ...filter, cursor: older })}`,

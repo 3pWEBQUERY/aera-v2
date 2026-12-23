@@ -75,6 +75,11 @@ test('verbindet eine eigene Domain und zeigt die Seite darunter', async ({ page,
     'href',
     `${baseURL}/folgen/${handle}`,
   );
+  // Auch von hier führt «Melden» zum Formular auf der Hauptdomain, das die eigene Domain kennt.
+  const report = await visitor.getByRole('link', { name: 'Melden' }).getAttribute('href');
+  expect(report).toContain(baseURL!);
+  await visitor.goto(report!);
+  await expect(visitor.getByRole('main').getByText('Mira Vale')).toBeVisible();
   // Die Kasse öffnet sich unter name.<Domain>, denn nur dort gilt der Zugang danach.
   await enablePayouts(handle);
   await visitor.goto(`${site}/?utm_source=x`);
