@@ -266,6 +266,22 @@ export async function syncSubscription(tx: DbLike, subscriptionId: string, now: 
 
 export type PaymentMethod = 'card' | 'apple_pay' | 'google_pay' | 'twint' | 'sepa_debit';
 
+/** Was bezahlt wurde, mit dem Namen von heute. Trinkgeld und Nachrichten haben keinen eigenen Namen. */
+async function itemName(tx: DbLike, target: { orderId: string } | { subscriptionId: string }) {
+  if ('subscriptionId' in target) {
+    const { tiers_subscriptions_creator_id_tier_idTotiers: tier } = await tx.subscriptions.findUniqueOrThrow({
+      where: { id: target.subscriptionId },
+      include: { tiers_subscriptions_creator_id_tier_idTotiers: true },
+    });
+    return tier.name;
+  }
+  const item = await tx.order_items.findFirst({
+    where: { order_id: target.orderId },
+    include: { posts: true, products: true },
+  });
+  return item?.posts?.title ?? item?.products?.name ?? null;
+}
+
 /** Hält eine eingegangene Zahlung fest, je Belastung bei Stripe genau einmal. Verteilt wird sie mit `bookPayment`. */
 export async function recordPayment(
   tx: DbLike,
@@ -292,6 +308,8 @@ export async function recordPayment(
       user_id: payment.userId,
       order_id: 'orderId' in payment.for ? payment.for.orderId : null,
       subscription_id: 'subscriptionId' in payment.for ? payment.for.subscriptionId : null,
+      // Bleibt so auf dem Beleg, auch nach einem Wechsel der Stufe oder einem neuen Namen.
+      item_name: await itemName(tx, payment.for),
       status: 'succeeded',
       method: payment.method,
       currency: payment.currency,

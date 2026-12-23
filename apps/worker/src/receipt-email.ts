@@ -62,8 +62,8 @@ export async function sendReceiptEmail(deps: EmailDeps, data: unknown) {
     include: {
       creators: true,
       users: true,
-      orders: { include: { order_items: { include: { posts: true, products: true } } } },
-      subscriptions: { include: { tiers_subscriptions_creator_id_tier_idTotiers: true } },
+      orders: { include: { order_items: { include: { posts: true } } } },
+      subscriptions: true,
     },
   });
   const { users: user, creators: creator, orders: order, subscriptions: membership } = payment;
@@ -97,11 +97,7 @@ export async function sendReceiptEmail(deps: EmailDeps, data: unknown) {
   }
   const locale = user.locale === 'en' ? 'en' : 'de';
   const text = texts[locale](kind, {
-    item:
-      item?.posts?.title ??
-      item?.products?.name ??
-      membership?.tiers_subscriptions_creator_id_tier_idTotiers.name ??
-      '',
+    item: payment.item_name ?? '',
     creator: creator.name,
     total: money(payment.gross_minor, payment.currency),
     receipt: payment.receipt_number!,
