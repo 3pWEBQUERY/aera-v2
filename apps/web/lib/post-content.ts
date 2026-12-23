@@ -1,4 +1,5 @@
-import { fromParagraphs, isMark, lockBlocks, placeholderLines, toParagraphs } from '@aera/core/page';
+import { isMark, lockBlocks, placeholderLines } from '@aera/core/page';
+import { textBlocks, trimText, type TextBlock } from '@aera/core/rich-text';
 import type {
   Creator,
   MediaItem,
@@ -13,19 +14,19 @@ import type {
 import { monthlyPrice } from '@/components/area/offers';
 
 /** Der Text zwischen den Paywall-Marken, abwechselnd frei und gesperrt. Ohne Marke ist es ein Teil. */
-export function toParts(blocks: PostBlock[]): string[] {
-  const parts: string[][] = [[]];
+export function toParts(blocks: PostBlock[]): TextBlock[][] {
+  const parts: PostBlock[][] = [[]];
   for (const block of blocks) {
     if (isMark(block)) parts.push([]);
-    else parts.at(-1)!.push(block.content.text ?? '');
+    else parts.at(-1)!.push(block);
   }
-  return parts.map(fromParagraphs);
+  return parts.map(textBlocks);
 }
 
-export const toBlocks = (parts: string[]): PostBlock[] =>
+export const toBlocks = (parts: TextBlock[][]): PostBlock[] =>
   parts.flatMap((part, i) => [
     ...(i ? [{ kind: i % 2 ? 'paywall_start' : 'paywall_end', content: {} }] : []),
-    ...toParagraphs(part).map((text) => ({ kind: 'paragraph', content: { text } })),
+    ...part.map(({ kind, content }) => ({ kind, content: trimText(content) })),
   ]);
 
 export interface EditedImage {
@@ -47,7 +48,7 @@ export function previewOf(
     type: PostDraft['type'];
     title: string;
     tags: string[];
-    parts: string[];
+    parts: TextBlock[][];
     images: EditedImage[];
     files: Attachment[];
     showDetails: boolean;
@@ -97,6 +98,10 @@ export function previewOf(
       (block) => block.is_locked,
     ),
     link_url: has_access ? post.link : null,
+    // Reaktionen und Kommentare gibt es erst nach dem Erscheinen.
+    reactions: [],
+    comment_count: null,
+    comments_enabled: true,
     poll: has_access ? post.poll : null,
     media: [
       ...shown(post.images, (image) => image.locked).map(({ id }) => ({

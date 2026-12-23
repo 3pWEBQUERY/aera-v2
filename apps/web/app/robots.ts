@@ -9,7 +9,16 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: '*',
       allow: '/',
-      disallow: ['/konto', '/studio', '/seite', '/start', '/anmelden/', '/einwilligung', '/folgen/'],
+      disallow: [
+        '/konto',
+        '/bibliothek',
+        '/studio',
+        '/seite',
+        '/start',
+        '/anmelden/',
+        '/einwilligung',
+        '/folgen/',
+      ],
     },
     sitemap: `${webOrigin()}/sitemap.xml`,
   };

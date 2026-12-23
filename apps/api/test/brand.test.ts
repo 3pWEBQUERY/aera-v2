@@ -185,6 +185,38 @@ describe('Suchmaschinen (S-6)', () => {
     expect(paths).toEqual(all.items.map((i: { path: string }) => i.path));
   });
 
+  it('nennt Produkte, sobald sie zu kaufen sind', async () => {
+    const c = await creator({ published: true });
+    await h.db.creator_features.upsert({
+      where: { creator_id_feature: { creator_id: c.id, feature: 'shop' } },
+      create: { creator_id: c.id, feature: 'shop', enabled: true },
+      update: { enabled: true },
+    });
+    for (const [slug, status] of [
+      ['heft', 'published'],
+      ['entwurf', 'draft'],
+    ] as const)
+      await h.db.products.create({ data: { creator_id: c.id, kind: 'file', name: slug, slug, status } });
+    const products = async () => {
+      const { items } = (await h.browser().request('GET', `/v1/creators/${c.handle}/sitemap`)).json();
+      return items
+        .map((i: { path: string }) => i.path)
+        .filter((path: string) => path.startsWith('/produkt/'));
+    };
+    expect(await products()).toEqual([]);
+    await h.db.payout_accounts.create({
+      data: {
+        creator_id: c.id,
+        stripe_account_id: `acct_${c.handle}`,
+        account_type: 'express',
+        country: 'CH',
+        payout_currency: 'CHF',
+        payouts_enabled: true,
+      },
+    });
+    expect(await products()).toEqual(['/produkt/heft']);
+  });
+
   it('hat für Entwürfe keine Sitemap', async () => {
     const c = await creator();
     expect((await c.request('GET', `/v1/creators/${c.handle}/sitemap`)).statusCode).toBe(404);

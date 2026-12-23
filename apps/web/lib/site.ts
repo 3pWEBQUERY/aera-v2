@@ -8,7 +8,7 @@ import { headers } from 'next/headers';
 import { OWN_DOMAIN_HEADER, webOrigin } from './config';
 import { serverApi } from './server';
 import type { SearchParams } from './paths';
-import type { Collection, LinkPage, Page, PostView, PublicPage } from './types';
+import type { Collection, CommentPage, LinkPage, Page, PostView, ProductView, PublicPage } from './types';
 
 const load = async <T>(path: string) => (await serverApi<T>(path)) ?? notFound();
 
@@ -23,9 +23,15 @@ export const loadPosts = cache((handle: string, query: string) =>
   load<Page<PostView>>(`/creators/${encodeURIComponent(handle)}/posts?${query}`),
 );
 
+export const loadProduct = cache((handle: string, slug: string) =>
+  load<ProductView>(`/creators/${encodeURIComponent(handle)}/products/${encodeURIComponent(slug)}`),
+);
+
 export const loadCollections = cache((handle: string) =>
   load<Page<Collection>>(`/creators/${encodeURIComponent(handle)}/collections?limit=100`),
 );
+
+export const loadComments = (postId: string) => load<CommentPage>(`/posts/${postId}/comments`);
 
 /** Auswahl auf der Seite: höchstens eine auf einmal. */
 export type SiteFilter = { suche: string } | { schlagwort: string } | { sammlung: string } | null;
@@ -71,6 +77,8 @@ export async function siteLinks(
     home,
     links: `${home}/links`,
     post: (slug) => `${home}/beitrag/${slug}`,
+    product: (slug) => `${home}/produkt/${slug}`,
+    delivery: (id) => `${webOrigin()}/bibliothek/produkt/${id}`,
     list: (chosen) => `${home}?${new URLSearchParams(chosen)}`,
     follow: `${webOrigin()}/folgen/${handle}`,
     signIn: (slug) => `${webOrigin()}/anmelden?weiter=${encodeURIComponent(`/c/${handle}/beitrag/${slug}`)}`,

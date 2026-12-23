@@ -20,6 +20,7 @@ import { Queue, Worker, type Job, type RateLimiterOptions } from 'bullmq';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
 import { readEnv } from './env';
+import { saveExchangeRates } from './exchange-rates';
 import { sendGuardianEmail, sendGuardianPayoutEmail } from './guardian-email';
 import { processImage } from './image';
 import { giveUpInvite, sendImportInvite } from './import-invite';
@@ -111,6 +112,7 @@ const workers = [
   // Eigene Schlange: Auf fremde Nameserver zu warten, darf keinen geplanten Beitrag aufhalten.
   start(DOMAIN_QUEUE, 1, { check_domains: () => checkDueDomains(db, domains) }),
   start(CLOCK_QUEUE, 1, {
+    exchange_rates: () => saveExchangeRates(db),
     publish_posts: async () => {
       await publishDuePosts(db);
       await resumeMemberships(db);
@@ -150,6 +152,11 @@ for (const { name, queue } of clocks) {
     { name, opts: { removeOnComplete: true, removeOnFail: { age: 7 * 24 * 3600 } } },
   );
 }
+await clocks[0]!.queue.upsertJobScheduler(
+  'exchange_rates',
+  { every: 6 * 3600_000 },
+  { name: 'exchange_rates', opts: { ...jobOptions, backoff: { type: 'exponential', delay: 60_000 } } },
+);
 log.info('Worker läuft');
 
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {

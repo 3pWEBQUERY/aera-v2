@@ -1,7 +1,7 @@
 import 'server-only';
 import type { Metadata } from 'next';
 import { imagePath, mediaPath } from './images';
-import type { ApiImage, LinkPage, PostView, PublicPage, SitePage } from './types';
+import type { ApiImage, LinkPage, PostView, ProductView, PublicPage, SitePage } from './types';
 
 type Head = Pick<PublicPage, 'creator' | 'theme'> & { page: SitePage | LinkPage };
 
@@ -36,15 +36,14 @@ export function siteMetadata(head: Head, home: string, url: string): Metadata {
   };
 }
 
-/** Anfang des frei lesbaren Textes. Gesperrtes liefert die API hier gar nicht. */
-function excerpt(post: PostView) {
-  const text = post.blocks
-    .map((block) => block.content.text ?? '')
-    .join(' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+/** Anfang eines Textes, am Wortende gekürzt. */
+function shorten(full: string) {
+  const text = full.replace(/\s+/g, ' ').trim();
   return text.length > 160 ? `${text.slice(0, 159).replace(/\s\S*$/, '')} …` : text || undefined;
 }
+
+/** Anfang des frei lesbaren Textes. Gesperrtes liefert die API hier gar nicht. */
+const excerpt = (post: PostView) => shorten(post.blocks.map((block) => block.content.text ?? '').join(' '));
 
 export function postMetadata(head: Head, post: PostView, home: string, url: string): Metadata {
   const { creator } = head;
@@ -67,6 +66,30 @@ export function postMetadata(head: Head, post: PostView, home: string, url: stri
       images,
       publishedTime: post.published_at,
       authors: [home],
+    },
+  };
+}
+
+export function productMetadata(head: Head, product: ProductView, home: string, url: string): Metadata {
+  const { creator } = head;
+  const base = siteMetadata(head, home, url);
+  const description = shorten(product.description ?? '') ?? base.description ?? undefined;
+  const { cover } = product;
+  return {
+    ...base,
+    title: { absolute: `${product.name} · ${creator.name}` },
+    description,
+    openGraph: {
+      type: 'website',
+      siteName: creator.name,
+      title: product.name,
+      description,
+      url,
+      images: [
+        cover
+          ? { url: new URL(mediaPath(cover.media_id, 'og_image'), home).href, alt: cover.alt ?? product.name }
+          : shareImage(head, home),
+      ],
     },
   };
 }
@@ -100,4 +123,20 @@ export const postData = (head: Head, post: PostView, home: string, url: string) 
   ...(post.locked && {
     hasPart: { '@type': 'WebPageElement', isAccessibleForFree: false, cssSelector: '.locked' },
   }),
+});
+export const productData = (head: Head, product: ProductView, home: string, url: string) => ({
+  '@context': 'https://schema.org',
+  '@type': 'Product',
+  name: product.name,
+  url,
+  ...(product.description && { description: product.description }),
+  ...(product.cover && { image: new URL(imagePath(product.cover), home).href }),
+  brand: person(head, home),
+  offers: product.prices.map((price) => ({
+    '@type': 'Offer',
+    url,
+    price: price.amount_minor / 100,
+    priceCurrency: price.currency,
+    availability: `https://schema.org/${product.sold_out ? 'SoldOut' : 'InStock'}`,
+  })),
 });
