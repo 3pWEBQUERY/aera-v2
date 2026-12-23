@@ -188,8 +188,16 @@ describe('Wechsel', () => {
     const m = await member();
     const later = await m.post('change', target(m.low));
     expect(later.json()).toMatchObject({ tier: { name: 'Backstage' }, pending_tier_id: m.low.id });
+    expect(later.json()).toMatchObject({
+      pending_tier_name: 'Fan',
+      pending_price: { id: m.low.month.id, billing_interval: 'month' },
+    });
     expect(stripe.changes).toEqual([['later', m.stripeId, expect.any(String), m.state.periodEnd]]);
-    expect((await m.post('change', target(m.middle))).json().pending_tier_id).toBeNull();
+    expect((await m.post('change', target(m.middle))).json()).toMatchObject({
+      pending_tier_id: null,
+      pending_tier_name: null,
+      pending_price: null,
+    });
     await m.post('change', target(m.low));
     await m.sync({ priceId: m.low.month.id });
     expect(await m.access()).toEqual([m.middle.id]);

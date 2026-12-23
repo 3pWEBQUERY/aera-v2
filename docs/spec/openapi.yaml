@@ -13028,6 +13028,15 @@ components:
           - string
           - 'null'
           format: uuid
+        pending_tier_name:
+          type:
+          - string
+          - 'null'
+        pending_price:
+          anyOf:
+          - $ref: '#/components/schemas/Price'
+          - type: 'null'
+          description: 'Preis ab der nächsten Abbuchung, falls ein Wechsel vorgemerkt ist.'
         payment_method:
           anyOf:
           - $ref: '#/components/schemas/PaymentMethod'
@@ -13048,6 +13057,8 @@ components:
       - resumes_at
       - cancel_at_period_end
       - pending_tier_id
+      - pending_tier_name
+      - pending_price
       - payment_method
       - grace_ends_at
     SubscriptionChange:
