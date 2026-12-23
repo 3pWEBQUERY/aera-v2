@@ -28,5 +28,7 @@ export interface Context {
   /** Link zum Auszahlungskonto an die gesetzliche Vertretung; die Zeile ist ihre Einwilligung. */
   sendGuardianPayoutEmail(job: RowJob): Promise<unknown>;
   processMedia(job: RowJob): Promise<unknown>;
+  /** Baut den Export eines Creators. */
+  runExport(job: RowJob): Promise<unknown>;
   processEvent(job: RowJob): Promise<unknown>;
 }

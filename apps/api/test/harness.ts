@@ -152,6 +152,7 @@ export async function createHarness(
     sendGuardianEmail: collect('guardian'),
     sendModerationEmail: collect('moderation'),
     sendReviewEmail: collect('review'),
+    runExport: collect('export'),
     sendGuardianPayoutEmail: collect('guardian_payout'),
     processMedia: collect('media'),
     processEvent: collect('event'),

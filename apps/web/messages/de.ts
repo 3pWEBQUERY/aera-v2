@@ -3,7 +3,9 @@ import { areaDe } from './area-de';
 import { fanDe } from './fan-de';
 import { checkoutDe } from './checkout-de';
 import { homeDe } from './home-de';
+import { membersDe } from './members-de';
 import { onboardingDe } from './onboarding-de';
+import { statsDe } from './stats-de';
 import { studioDe } from './studio-de';
 
 export const de = {
@@ -14,6 +16,8 @@ export const de = {
   ...checkoutDe,
   ...homeDe,
   ...studioDe,
+  ...membersDe,
+  ...statsDe,
   signIn: {
     title: 'Schön, dass du da bist',
     lead: 'Melde dich an oder erstelle ein Konto. Ein Passwort brauchst du nicht.',
@@ -150,6 +154,7 @@ export const de = {
   },
   errors: {
     rates_unavailable: 'Im Moment gibt es keinen aktuellen Kurs. Trag die Preise selbst ein.',
+    not_refundable: 'Diese Zahlung lässt sich nicht mehr erstatten. Lade die Seite neu.',
     not_for_sale: 'Dieses Angebot gibt es gerade nicht zu kaufen. Lade die Seite neu.',
     payments_unavailable: 'Zahlungen sind noch nicht möglich. Versuche es später nochmals.',
     checkout_in_progress:
@@ -185,6 +190,8 @@ export const de = {
     poll_has_votes: 'In dieser Umfrage wurde schon abgestimmt. Lade die Seite neu.',
     comments_closed: 'Zu diesem Beitrag gibt es keine Kommentare mehr.',
     poll_closed: 'Diese Umfrage ist beendet.',
+    segment_name_taken: 'Ein Segment mit diesem Namen gibt es schon.',
+    access_exists: 'Diesen Zugang hast du schon gegeben.',
     template_name_taken: 'Eine Vorlage mit diesem Namen gibt es schon.',
     handle_taken: 'Diese Adresse ist schon vergeben.',
     upload_failed: 'Die Datei ist nicht angekommen. Versuche es nochmals.',
@@ -197,6 +204,7 @@ export const de = {
     already_decided: 'Über diese Anfrage ist schon entschieden.',
     offline: 'Keine Verbindung. Prüfe dein Internet und versuche es nochmals.',
     internal_error: 'Das hat nicht geklappt. Versuche es in ein paar Minuten nochmals.',
+    export_running: 'Dieser Export wird schon vorbereitet.',
     too_many_requests: 'Zu viele Versuche. Warte ein paar Minuten und versuche es dann nochmals.',
     unauthorized: 'Du bist nicht mehr angemeldet. Lade die Seite neu und melde dich an.',
     csrf_token_invalid: 'Deine Anmeldung hat sich geändert. Lade die Seite neu.',

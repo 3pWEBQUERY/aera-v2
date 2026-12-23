@@ -9,16 +9,19 @@ import { zodValidation } from './plugins/validation';
 import { adminRoutes } from './routes/admin';
 import { adminCreatorRoutes } from './routes/admin-creators';
 import { adminPlatformRoutes } from './routes/admin-platform';
+import { analyticsRoutes } from './routes/analytics';
 import { checkoutRoutes } from './routes/checkout';
 import { collectionRoutes } from './routes/collections';
 import { commentRoutes } from './routes/comments';
 import { creatorRoutes } from './routes/creator';
 import { emailLinkRoutes } from './routes/email-link';
 import { emailUnsubscribeRoutes } from './routes/email-unsubscribe';
+import { exportRoutes } from './routes/exports';
 import { guardianRoutes } from './routes/guardian';
 import { healthRoutes } from './routes/health';
 import { meRoutes } from './routes/me';
 import { mediaRoutes } from './routes/media';
+import { memberRoutes } from './routes/members';
 import { mfaRoutes } from './routes/mfa';
 import { oauthRoutes } from './routes/oauth';
 import { onboardingRoutes } from './routes/onboarding';
@@ -97,6 +100,9 @@ export async function buildApp(ctx: Context) {
       purchaseRoutes,
       subscriptionRoutes,
       payoutRoutes,
+      memberRoutes,
+      analyticsRoutes,
+      exportRoutes,
       studioRoutes,
       publicPageRoutes,
       reportRoutes,

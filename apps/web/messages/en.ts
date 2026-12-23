@@ -4,7 +4,9 @@ import { areaEn } from './area-en';
 import { fanEn } from './fan-en';
 import { checkoutEn } from './checkout-en';
 import { homeEn } from './home-en';
+import { membersEn } from './members-en';
 import { onboardingEn } from './onboarding-en';
+import { statsEn } from './stats-en';
 import { studioEn } from './studio-en';
 
 export const en: Messages = {
@@ -15,6 +17,8 @@ export const en: Messages = {
   ...checkoutEn,
   ...homeEn,
   ...studioEn,
+  ...membersEn,
+  ...statsEn,
   signIn: {
     title: 'Good to see you',
     lead: 'Sign in or create an account. You don’t need a password.',
@@ -149,6 +153,7 @@ export const en: Messages = {
   },
   errors: {
     rates_unavailable: 'There is no current exchange rate right now. Enter the prices yourself.',
+    not_refundable: 'This payment can no longer be refunded. Reload the page.',
     not_for_sale: 'This isn’t for sale right now. Reload the page.',
     payments_unavailable: 'Payments aren’t available yet. Try again later.',
     checkout_in_progress: 'A payment for this is already in progress. Wait a moment, then reload the page.',
@@ -182,6 +187,8 @@ export const en: Messages = {
     poll_has_votes: 'Someone has already voted in this poll. Reload the page.',
     comments_closed: 'Comments are closed for this post.',
     poll_closed: 'This poll has ended.',
+    segment_name_taken: 'There is already a segment with this name.',
+    access_exists: 'You have already given this access.',
     template_name_taken: 'There’s already a template with this name.',
     handle_taken: 'This address is already taken.',
     upload_failed: 'The file didn’t arrive. Try again.',
@@ -193,6 +200,7 @@ export const en: Messages = {
     already_decided: 'This request has already been decided.',
     offline: 'No connection. Check your internet and try again.',
     internal_error: 'That didn’t work. Try again in a few minutes.',
+    export_running: 'This export is already being prepared.',
     too_many_requests: 'Too many attempts. Wait a few minutes, then try again.',
     unauthorized: 'You are no longer signed in. Reload the page and sign in.',
     csrf_token_invalid: 'Your sign-in has changed. Reload the page.',

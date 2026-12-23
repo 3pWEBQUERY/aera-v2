@@ -7,7 +7,9 @@ import {
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
+import { Upload } from '@aws-sdk/lib-storage';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import type { Readable } from 'node:stream';
 import { z } from 'zod';
 
 /** Zugang zum Bucket. Namen und Werte entsprechen den Angaben im Railway-Bucket. */
@@ -30,6 +32,9 @@ export interface Storage {
   size(key: string): Promise<number | null>;
   get(key: string): Promise<Buffer>;
   put(key: string, body: Buffer, type: string): Promise<void>;
+  /** Für grosse Dateien: liest und schreibt stückweise, ohne sie ganz im Speicher zu halten. */
+  getStream(key: string): Promise<Readable>;
+  putStream(key: string, body: Readable, type: string): Promise<void>;
   remove(keys: string[]): Promise<void>;
   /** Erlaubt dem Browser Uploads von dieser Adresse und legt einen lokalen Bucket bei Bedarf an. */
   setUp(origin: string): Promise<void>;
@@ -80,6 +85,20 @@ export function createStorage(env: BucketEnv): Storage {
     },
     async put(key, body, type) {
       await s3.send(new PutObjectCommand({ Bucket, Key: key, Body: body, ContentType: type }));
+    },
+    async getStream(key) {
+      const { Body } = await s3.send(new GetObjectCommand({ Bucket, Key: key }));
+      if (!Body) throw new Error('Datei ist leer');
+      return Body as Readable;
+    },
+    async putStream(key, body, type) {
+      await new Upload({
+        client: s3,
+        params: { Bucket, Key: key, Body: body, ContentType: type },
+        // Höchstens 10 000 Teile je Datei, das reicht so für 160 GB.
+        partSize: 16 * 1024 * 1024,
+        queueSize: 2,
+      }).done();
     },
     async remove(keys) {
       if (keys.length === 0) return;

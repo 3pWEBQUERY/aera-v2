@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./license-keys": "./src/license-keys.ts",
     "./testing": "./src/testing.ts",
+    "./members": "./src/members.ts",
     "./purchases": "./src/purchases.ts",
     "./memberships": "./src/memberships.ts",
     "./refunds": "./src/refunds.ts"

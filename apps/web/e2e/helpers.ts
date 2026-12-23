@@ -3,7 +3,8 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test as base, type Locator, type Page } from '@playwright/test';
-import { MAIL_DIR } from '../playwright.config';
+import { Client } from 'pg';
+import { DATABASE_URL, MAIL_DIR } from '../playwright.config';
 
 /** Jeder Test hat eine eigene IP-Adresse, damit sich die Anfragegrenzen nicht gegenseitig stören. */
 export const test = base.extend({
@@ -74,10 +75,14 @@ export async function openSection(page: Page, name: string) {
 }
 
 export async function expectAccessible(page: Page) {
-  // Sonst misst axe Farben mitten im Einblenden eines Dialogs.
+  // Sonst misst axe Farben mitten im Einblenden eines Dialogs oder in einem Farbwechsel.
   await page.evaluate(() =>
-    Promise.all(
-      [...document.querySelectorAll('dialog[open]')].flatMap((d) => d.getAnimations().map((a) => a.finished)),
+    Promise.allSettled(
+      document
+        .getAnimations()
+        .filter((a) => a instanceof CSSTransition || a.effect?.getComputedTiming().iterations !== Infinity)
+        .filter((a) => a.playState === 'running' && a.timeline === document.timeline)
+        .map((a) => a.finished),
     ),
   );
   const { violations } = await new AxeBuilder({ page })
@@ -231,3 +236,79 @@ export const addPasskey = (page: Page) =>
       timeout: 2000,
     }),
   );
+
+/**
+ * Zahlendes Mitglied der Stufe «Backstage», direkt in der Datenbank: Ein echter Kauf bräuchte Stripe.
+ * Ergibt die E-Mail-Adresse.
+ */
+export async function payingFan(
+  handle: string,
+  name: string,
+  { months, status = 'active' }: { months: number; status?: string },
+) {
+  const email = newEmail();
+  const db = new Client({ connectionString: DATABASE_URL });
+  await db.connect();
+  try {
+    const { rows } = await db.query(
+      `with fan as (insert into users (email, display_name) values ($2, $3) returning id),
+        offer as (
+          select t.creator_id, t.id as tier_id, p.id as price_id, p.amount_minor
+          from tiers t join creators c on c.id = t.creator_id
+          join prices p on p.tier_id = t.id and p.billing_interval = 'month' and p.currency = 'CHF' and p.valid_until is null
+          where c.handle = $1 limit 1),
+        sub as (
+          insert into subscriptions (creator_id, user_id, tier_id, price_id, currency, status, stripe_subscription_id, created_at)
+          select creator_id, fan.id, tier_id, price_id, 'CHF', $5, 'sub_' || gen_random_uuid(),
+            now() - make_interval(months => $4::int, hours => 1)
+          from offer, fan returning *),
+        follow as (
+          insert into follows (creator_id, user_id, source, created_at)
+          select creator_id, user_id, 'checkout', created_at from sub),
+        event as (
+          insert into subscription_events (creator_id, subscription_id, type, mrr_delta_minor, occurred_at)
+          select sub.creator_id, sub.id, 'started', offer.amount_minor, sub.created_at from sub, offer)
+      select id from sub`,
+      [handle, email, name, months, status],
+    );
+    // Einzeln, damit die Zahlungen wie im Betrieb nacheinander entstehen.
+    for (let month = 0; month <= months; month++)
+      await db.query(
+        `with paid as (
+          insert into payments (creator_id, user_id, subscription_id, status, method, currency, gross_minor,
+            processing_fee_minor, platform_fee_bps, platform_fee_minor, creator_net_minor, paid_at)
+          select s.creator_id, s.user_id, s.id, 'succeeded', 'card', 'CHF', p.amount_minor,
+            53, 500, 40, p.amount_minor - 93, s.created_at + make_interval(months => $2)
+          from subscriptions s join prices p on p.id = s.price_id where s.id = $1 returning *)
+        insert into transfers (creator_id, payment_id, kind, currency, amount_minor, status, release_at)
+        select creator_id, id, 'sale', currency, creator_net_minor,
+          case when paid_at < now() - interval '7 days' then 'sent' else 'scheduled' end, paid_at + interval '7 days'
+        from paid`,
+        [rows[0].id, month],
+      );
+  } finally {
+    await db.end();
+  }
+  return email;
+}
+
+/** Besuche von heute, wie das Zählen auf den Creator-Seiten sie als Tageswerte ablegt; einer davon beim Beitrag «Hallo». */
+export async function countedVisits(handle: string, source: string, count: number) {
+  const db = new Client({ connectionString: DATABASE_URL });
+  await db.connect();
+  try {
+    await db.query(
+      `insert into analytics_daily (creator_id, day, metric, dimension, value)
+      select id, current_date, 'visits', $2, $3 from creators where handle = $1`,
+      [handle, source, count],
+    );
+    await db.query(
+      `insert into post_stats_daily (creator_id, post_id, day, source, views)
+      select c.id, p.id, current_date, $2, 1 from creators c join posts p on p.creator_id = c.id and p.title = 'Hallo'
+      where c.handle = $1`,
+      [handle, source],
+    );
+  } finally {
+    await db.end();
+  }
+}
