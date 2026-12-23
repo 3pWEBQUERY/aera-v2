@@ -132,7 +132,7 @@ export async function findPurchase(
     if (!on.has('posts') || !post || !price) throw notForSale();
     const total = chosenAmount(price, item.amount_minor, suggest);
     const line = { kind: 'post', postId: post.id, amount: total, priceId: price.id } as const;
-    return result(post.title, total, { kind: 'order', line }, purchasePath({ posts: post }));
+    return result(post.title, total, { kind: 'order', line }, purchasePath({ posts: post, products: null }));
   }
   // Lizenzschlüssel lassen sich erst verkaufen, wenn die Kasse sie auch zuteilt.
   const product = await db.products.findFirst({
@@ -142,7 +142,12 @@ export async function findPurchase(
   if (!on.has('shop') || !product || !price) throw notForSale();
   const total = chosenAmount(price, item.amount_minor, suggest);
   const line = { kind: 'product', productId: product.id, amount: total, priceId: price.id } as const;
-  return result(product.name, total, { kind: 'order', line }, purchasePath({ products: product }));
+  return result(
+    product.name,
+    total,
+    { kind: 'order', line },
+    purchasePath({ posts: null, products: product }),
+  );
 }
 
 /** Hat die Person das schon? Trinkgeld geht immer. */

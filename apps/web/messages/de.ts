@@ -160,7 +160,8 @@ export const de = {
     creator_suspended: 'Deine Seite ist gesperrt. Schreib uns, wenn du das klären möchtest.',
     payouts_unavailable:
       'Auszahlungen lassen sich im Moment noch nicht einrichten. Deine Seite kann trotzdem online gehen.',
-    payout_minor_unavailable: 'Unter 18 geht das noch nicht. Deine Seite kann trotzdem online gehen.',
+    guardian_consent_required: 'Zuerst muss deine gesetzliche Vertretung zustimmen.',
+    payout_active: 'Die Auszahlung ist schon eingerichtet.',
     own_page: 'Das ist deine eigene Seite.',
     post_not_draft: 'Dieser Beitrag ist inzwischen erschienen. Lade die Seite neu.',
     post_not_scheduled: 'Dieser Beitrag ist inzwischen erschienen. Lade die Seite neu.',

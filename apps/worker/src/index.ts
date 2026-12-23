@@ -17,7 +17,7 @@ import { Redis } from 'ioredis';
 import { pino } from 'pino';
 import { readEnv } from './env';
 import { saveExchangeRates } from './exchange-rates';
-import { sendGuardianEmail } from './guardian-email';
+import { sendGuardianEmail, sendGuardianPayoutEmail } from './guardian-email';
 import { processImage } from './image';
 import { createMailer } from './mailer';
 import { createPayments } from './payments';
@@ -75,6 +75,7 @@ const workers = [
   start(EMAIL_QUEUE, 10, {
     sign_in: (data) => sendSignInEmail(deps, data),
     guardian_consent: (data) => sendGuardianEmail(deps, data),
+    guardian_payout: (data) => sendGuardianPayoutEmail(deps, data),
     receipt: (data) => sendReceiptEmail(deps, data),
   }),
   start(
