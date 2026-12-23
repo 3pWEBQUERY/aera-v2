@@ -99,6 +99,12 @@ export function createFakeBilling() {
       if (state.decline) throw new SavedMethodFailed('card_declined');
       state.changes.push(['retry', id]);
     },
+    async startSetup({ customer, type }) {
+      state.changes.push(['setup', customer, type]);
+      return `seti_${state.changes.length}_secret`;
+    },
+    useMethod: async (...change) => void state.changes.push(['method', ...change]),
+    removeMethod: async (id) => void state.changes.push(['remove', id]),
     registerWallets: async (host) => void state.wallets.push(host),
   };
   return { state, billing };

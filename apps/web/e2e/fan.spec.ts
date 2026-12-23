@@ -1,4 +1,14 @@
-import { expect, expectAccessible, newEmail, openArea, publishPage, shot, signIn, test } from './helpers';
+import {
+  expect,
+  expectAccessible,
+  newEmail,
+  openArea,
+  publishPage,
+  shot,
+  signIn,
+  sound,
+  test,
+} from './helpers';
 
 test('lässt Fans reagieren, kommentieren und antworten', async ({ page, browser }) => {
   test.setTimeout(120_000);
@@ -77,4 +87,76 @@ test('lässt Fans reagieren, kommentieren und antworten', async ({ page, browser
   await fan.getByRole('button', { name: 'Löschen' }).click();
   await expect(fan.getByText('Der Schluss gefällt mir.')).toBeHidden();
   await expect(fan.getByRole('heading', { name: 'Kommentare', exact: true })).toBeFocused();
+});
+
+test('sammelt in der Bibliothek, wem ein Fan folgt, und setzt Angefangenes fort', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  const dialog = page.getByRole('dialog');
+  await page.goto('/studio');
+  await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
+  await page.getByRole('button', { name: /^Beitrag Text, Bilder/ }).click();
+  await dialog.getByRole('textbox', { name: 'Titel' }).fill('Nachtfahrt');
+  await dialog.getByTestId('post-audio-file').setInputFiles(sound('demo.wav', 20));
+  await expect(dialog.getByText(/0:20 · /)).toBeVisible();
+  await dialog.getByText('Follower, kostenlos').click();
+  await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
+  await expect(dialog).toBeHidden();
+
+  const fan = await (
+    await browser.newContext({
+      locale: 'de-CH',
+      baseURL: 'http://localhost:3100',
+      viewport: page.viewportSize(),
+    })
+  ).newPage();
+  await signIn(fan, newEmail());
+  await expect(fan).toHaveURL('/konto');
+  await fan.goto('/bibliothek');
+  await expect(fan.getByText('Hier sammelt sich, was dir gehört')).toBeVisible();
+  await expectAccessible(fan);
+  await fan.goto(`/folgen/${handle}`);
+  await fan.getByRole('button', { name: 'Kostenlos folgen' }).click();
+  await expect(fan.getByRole('button', { name: 'Nicht mehr folgen' })).toBeVisible();
+
+  await fan.goto('/bibliothek');
+  await expect(fan.getByRole('heading', { name: 'Neu für dich' })).toBeVisible();
+  await expect(fan.getByRole('link', { name: /Hallo/ })).toBeVisible();
+  await expect(fan.getByRole('heading', { name: 'Weiterhören' })).toBeHidden();
+  await fan.getByRole('link', { name: /Nachtfahrt/ }).click();
+  await expect(fan).toHaveURL(/\/beitrag\/nachtfahrt$/);
+  await fan.goto(`/c/${handle}/beitrag/nachtfahrt`);
+  const player = fan.getByRole('region', { name: /^Audio/ });
+  const saved = fan.waitForResponse((r) => r.url().includes('/library/progress/') && r.ok());
+  await player.getByRole('button', { name: /^Abspielen/ }).click();
+  const audio = fan.locator('audio');
+  await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.currentTime)).toBeGreaterThan(0);
+  await player.getByRole('slider', { name: 'Stelle im Audio' }).fill('12');
+  await player.getByRole('button', { name: /^Pause/ }).click();
+  await saved;
+  await fan.reload();
+  await expect(player.getByText(/^0:1[1-4] \/ 0:20$/)).toBeVisible();
+  await player.getByRole('button', { name: /^Abspielen/ }).click();
+  await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.currentTime)).toBeGreaterThan(11);
+  await player.getByRole('button', { name: /^Pause/ }).click();
+
+  await fan.goto('/bibliothek');
+  await expect(fan.getByRole('heading', { name: 'Weiterhören' })).toBeVisible();
+  await expect(fan.getByText(/noch 0:0\d/)).toBeVisible();
+  await expectAccessible(fan);
+  await shot(fan, '92-bibliothek', true);
+  await fan.getByRole('navigation', { name: 'Creator' }).getByRole('link', { name: 'Mira Vale' }).click();
+  await expect(fan.getByRole('heading', { name: 'Von Mira Vale' })).toBeVisible();
+  await expect(fan.getByRole('link', { name: 'Zur Seite' })).toBeVisible();
+  await fan.getByRole('searchbox', { name: 'Bibliothek durchsuchen' }).fill('hallo');
+  await fan.keyboard.press('Enter');
+  await expect(fan.getByRole('heading', { name: 'Suche nach «hallo»' })).toBeVisible();
+  await expect(fan.getByRole('link', { name: /Nachtfahrt/ })).toBeHidden();
+  await fan.emulateMedia({ colorScheme: 'dark' });
+  await expectAccessible(fan);
+  await shot(fan, '93-bibliothek-creator-dunkel', true);
 });

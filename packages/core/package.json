@@ -16,7 +16,8 @@
     "./storage": "./src/storage.ts",
     "./testing": "./src/testing.ts",
     "./uploads": "./src/uploads.ts",
-    "./moderation": "./src/moderation.ts"
+    "./moderation": "./src/moderation.ts",
+    "./theme": "./src/theme.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",

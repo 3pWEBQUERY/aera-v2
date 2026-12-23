@@ -36,6 +36,8 @@ const stripe = {
   memberships: new Map<string, MembershipState>(),
   invoices: new Map<string, Awaited<ReturnType<Payments['invoice']>>>(),
   charges: new Map<string, Charge>(),
+  setups: new Map<string, Awaited<ReturnType<Payments['setup']>>>(),
+  retried: [] as string[],
   moved: [] as [string, string][],
   transfers: [] as Parameters<Payments['transfer']>[0][],
   reversals: [] as Parameters<Payments['reverse']>[0][],
@@ -48,6 +50,8 @@ const payments: Payments = {
   membership: async (id) => stripe.memberships.get(id)!,
   invoice: async (id) => stripe.invoices.get(id)!,
   charge: async (id) => stripe.charges.get(id)!,
+  setup: async (id) => stripe.setups.get(id)!,
+  retryInvoice: async (id) => stripe.retried.push(id) > 0,
   useMethod: async (...move) => void stripe.moved.push(move),
   transfer: async (input) => `tr_${stripe.transfers.push(input)}_${++count}`,
   reverse: async (input) => void stripe.reversals.push(input),
@@ -70,6 +74,7 @@ beforeEach(() => {
   deps.db = db;
   receipts = [];
   stripe.moved = [];
+  stripe.retried = [];
   stripe.transfers = [];
   stripe.reversals = [];
   stripe.ended = [];
@@ -330,6 +335,38 @@ describe('Mitgliedschaft', () => {
     expect(methods).toMatchObject([{ stripe_payment_method_id: fresh.stripeId, is_default: true }]);
     expect((await first.read()).payment_method_id).toBe(methods[0]!.id);
     expect((await second.read()).payment_method_id).toBe(methods[0]!.id);
+  });
+
+  it('stellt mit einer neuen Zahlungsart alle Mitgliedschaften um und versucht offene Abbuchungen nochmals', async () => {
+    const [a, b] = [await shop(), await shop()];
+    const fan = await a.user();
+    const [first, second] = [await membership(a, fan.id), await membership(b, fan.id)];
+    await event('customer.subscription.created', first.stripeId);
+    second.state.status = 'past_due';
+    await event('customer.subscription.created', second.stripeId);
+
+    const card: SavedMethod = { ...twint(), type: 'card', brand: 'visa', last4: '4242' };
+    const setup = async (userId: string | null, method: SavedMethod | null) => {
+      const id = next('seti');
+      stripe.setups.set(id, { userId, currency: 'CHF', method });
+      await event('setup_intent.succeeded', id);
+    };
+    await setup(fan.id, card);
+    expect(new Set(stripe.moved)).toEqual(
+      new Set([
+        [first.stripeId, card.stripeId],
+        [second.stripeId, card.stripeId],
+      ]),
+    );
+    expect(stripe.retried).toEqual([second.stripeId]);
+    const saved = await db.payment_methods.findMany({ where: { user_id: fan.id } });
+    expect(saved).toMatchObject([{ stripe_payment_method_id: card.stripeId, is_default: true }]);
+    expect((await first.read()).payment_method_id).toBe(saved[0]!.id);
+
+    // Fremde und gescheiterte Vorgänge ändern nichts.
+    await setup(null, twint());
+    await setup(fan.id, null);
+    expect(await db.payment_methods.count({ where: { user_id: fan.id } })).toBe(1);
   });
 
   it('übergeht Mitgliedschaften, die nicht aus der Kasse stammen', async () => {

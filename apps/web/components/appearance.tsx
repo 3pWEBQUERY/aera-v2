@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { api } from '@/lib/api';
 import type { ColorMode } from '@/lib/types';
 import { useMessages } from './i18n';
+import { Looks } from './looks';
 import { useAction } from './use-action';
 
 const MODES = ['auto', 'light', 'dark'] as const satisfies ColorMode[];
@@ -48,74 +49,34 @@ export function Appearance({
   return (
     <>
       <div className="inner">
-        <fieldset aria-describedby="colors-hint">
-          <legend>{t.colors}</legend>
-          <p className="sub" id="colors-hint">
-            {t.colorsHint}
-          </p>
-          <div className="looks three">
-            {MODES.map((value) => (
-              <label className="look" key={value}>
-                <span className={`mini mini-${value}`} aria-hidden="true">
-                  <i />
-                  <i />
-                  <i />
-                </span>
-                <span className="look-name">
-                  <input
-                    type="radio"
-                    name="color-mode"
-                    checked={chosen.mode === value}
-                    onChange={() =>
-                      choose({ ...chosen, mode: value }, () => api('PATCH', '/me', { color_mode: value }))
-                    }
-                  />
-                  <strong>{t.modes[value]}</strong>
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <Looks
+          title={t.colors}
+          hint={t.colorsHint}
+          options={MODES.map((value) => [value, t.modes[value]] as const)}
+          value={chosen.mode}
+          onChange={(value) =>
+            choose({ ...chosen, mode: value }, () => api('PATCH', '/me', { color_mode: value }))
+          }
+        />
         {!layout && error && (
           <p className="err" role="alert">
             {error}
           </p>
         )}
       </div>
-      {layout && (
+      {chosen.layout && (
         <div className="inner">
-          <fieldset aria-describedby="layout-hint">
-            <legend>{t.layout}</legend>
-            <p className="sub" id="layout-hint">
-              {t.layoutHint}
-            </p>
-            <div className="looks">
-              {PAGE_LAYOUTS.map((value) => (
-                <label className="look" key={value}>
-                  <span className={`mini mini-${value}`} aria-hidden="true">
-                    <i />
-                    <i />
-                    <i />
-                  </span>
-                  <span className="look-name">
-                    <input
-                      type="radio"
-                      name="page-layout"
-                      checked={chosen.layout === value}
-                      aria-describedby={`layout-${value}`}
-                      onChange={() =>
-                        choose({ ...chosen, layout: value }, () =>
-                          api('PATCH', '/creators/me/theme', { layout: value }),
-                        )
-                      }
-                    />
-                    <strong>{t.layouts[value][0]}</strong>
-                  </span>
-                  <small id={`layout-${value}`}>{t.layouts[value][1]}</small>
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <Looks
+            title={t.layout}
+            hint={t.layoutHint}
+            options={PAGE_LAYOUTS.map((value) => [value, t.layouts[value][0]!, t.layouts[value][1]] as const)}
+            value={chosen.layout}
+            onChange={(value) =>
+              choose({ ...chosen, layout: value }, () =>
+                api('PATCH', '/creators/me/theme', { layout: value }),
+              )
+            }
+          />
           <p className="err" role="alert">
             {error}
           </p>

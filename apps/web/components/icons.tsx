@@ -152,6 +152,7 @@ const icons = {
       <path d="m16 16 5 5" />
     </>
   ),
+  library: <path d="M5 4v16M10 4v16M14.5 5l4.5 15" />,
   collections: <path d="M4 8.500h16V20H4zM6.500 5.500h11M9 2.500h6" />,
   pause: <path d="M8.500 5v14M15.500 5v14" strokeWidth="3.4" />,
   rewind: <path d="M5 4v4.500h4.500M5.200 8.300a8.500 8.500 0 1 1-1.600 5.700" strokeWidth="1.5" />,
@@ -238,6 +239,12 @@ const icons = {
     <>
       <rect x="4" y="4.5" width="16" height="11.5" rx="2" />
       <path d="M2 19.5h20" />
+    </>
+  ),
+  card: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2.5" />
+      <path d="M3 10h18M7 15h3" />
     </>
   ),
   shield: (
