@@ -1,3 +1,4 @@
+import { vatPercent } from '@aera/core/vat';
 import { createRequire } from 'node:module';
 import PDFDocument from 'pdfkit';
 
@@ -17,7 +18,7 @@ export interface Receipt {
   method: string;
   currency: string;
   gross: number;
-  tax: number;
+  vat: { amount: number; rateBps: number; number: string | null } | null;
   refunds: { amount: number; at: Date }[];
 }
 
@@ -29,7 +30,9 @@ const texts = {
     buyer: 'Käufer',
     creator: 'Angebot von',
     method: 'Zahlungsart',
-    tax: 'Darin enthaltene Steuer',
+    net: 'Betrag ohne MWST',
+    vat: (rate: string) => `MWST ${rate}`,
+    restVat: (rate: string) => `Darin enthalten: MWST ${rate}`,
     total: 'Total',
     refund: (date: string) => `Erstattet am ${date}`,
     rest: 'Verbleibender Betrag',
@@ -41,7 +44,9 @@ const texts = {
     buyer: 'Buyer',
     creator: 'Offered by',
     method: 'Payment method',
-    tax: 'Tax included',
+    net: 'Amount excluding VAT',
+    vat: (rate: string) => `VAT ${rate}`,
+    restVat: (rate: string) => `Includes VAT ${rate}`,
     total: 'Total',
     refund: (date: string) => `Refunded on ${date}`,
     rest: 'Remaining amount',
@@ -57,7 +62,7 @@ const METHODS: Record<string, { de: string; en: string }> = {
 
 /** Beleg zu einer Zahlung als PDF, eine Seite A4 (F-5). */
 export function renderReceipt(receipt: Receipt): Promise<Buffer> {
-  const { locale, seller } = receipt;
+  const { locale, seller, vat, gross } = receipt;
   const t = texts[locale];
   const tag = locale === 'de' ? 'de-CH' : 'en-GB';
   const date = (at: Date) =>
@@ -99,6 +104,7 @@ export function renderReceipt(receipt: Receipt): Promise<Buffer> {
 
   pdf.font(BOLD).fontSize(12).text(seller.name);
   if (seller.address) pdf.font(FONT).fontSize(10).text(seller.address);
+  if (vat?.number) pdf.font(FONT).fontSize(10).text(vat.number);
   pdf.moveDown(3).font(BOLD).fontSize(22).text(t.title).moveDown(1);
   row(t.number, receipt.number);
   row(t.date, date(receipt.paidAt));
@@ -106,13 +112,22 @@ export function renderReceipt(receipt: Receipt): Promise<Buffer> {
   row(t.creator, receipt.creator);
   row(t.method, METHODS[receipt.method]?.[locale] ?? receipt.method);
   line();
-  row(receipt.item, money(receipt.gross));
-  if (receipt.tax) row(t.tax, money(receipt.tax));
+  row(receipt.item, money(gross));
   line();
-  row(t.total, money(receipt.gross), true);
+  if (vat) {
+    row(t.net, money(gross - vat.amount));
+    row(t.vat(vatPercent(vat.rateBps)), money(vat.amount));
+  }
+  row(t.total, money(gross), true);
   if (receipt.refunds.length) {
     for (const refund of receipt.refunds) row(t.refund(date(refund.at)), `-${money(refund.amount)}`);
-    row(t.rest, money(receipt.gross - receipt.refunds.reduce((sum, r) => sum + r.amount, 0)), true);
+    const back = receipt.refunds.reduce((sum, r) => sum + r.amount, 0);
+    row(t.rest, money(gross - back), true);
+    if (vat && back < gross) {
+      // Gerundet wie im Kontobuch.
+      const left = vat.amount - Math.round((vat.amount * back) / gross);
+      row(t.restVat(vatPercent(vat.rateBps)), money(left));
+    }
   }
   pdf.end();
   return done;

@@ -1,4 +1,5 @@
 import { rowJob, type RowJob } from '@aera/core/queues';
+import { includedVat, type Vat } from '@aera/core/vat';
 import type { Db, DbLike } from '@aera/db';
 import { recordAlert, type NewAlert } from '@aera/db/alerts';
 import { messageNotice, type MessageNotice } from '@aera/db/inbox';
@@ -24,6 +25,8 @@ export interface EventDeps {
   notifyMessage(notice: MessageNotice): Promise<unknown>;
   /** Meldet einen Stream-Alert an die offenen Quellen des Creators. */
   notifyAlert(creatorId: string, alertId: string): Promise<unknown>;
+  /** MWST auf Zahlungen von Fans aus diesem Land. */
+  vatFor(country: string | null): Vat | null;
 }
 
 const verifiedSession = z.object({ id: z.string(), metadata: z.object({ guardian_consent_id: z.uuid() }) });
@@ -79,6 +82,8 @@ async function saveCharge(
   invoiceId?: string,
 ) {
   const isNew = !(await tx.payments.count({ where: { stripe_charge_id: charge.id } }));
+  const fan = await tx.users.findUniqueOrThrow({ where: { id: owner.user_id } });
+  const vat = deps.vatFor(fan.country);
   const payment = await recordPayment(tx, {
     creatorId: owner.creator_id,
     userId: owner.user_id,
@@ -86,8 +91,8 @@ async function saveCharge(
     method: charge.method,
     currency: charge.currency,
     gross: charge.amount,
-    // Stripe Tax folgt, sobald die Anmeldung zur Steuer steht.
-    tax: 0,
+    tax: vat ? includedVat(charge.amount, vat.rateBps) : 0,
+    vat,
     chargeId: charge.id,
     invoiceId,
     riskLevel: charge.riskLevel,
@@ -97,7 +102,6 @@ async function saveCharge(
   const alert = isNew && (await alertFor(tx, target));
   if (alert) {
     const { creator_id, gross_minor: amount_minor, currency } = payment;
-    const fan = await tx.users.findUniqueOrThrow({ where: { id: owner.user_id } });
     const display_name = fan.display_name ?? '';
     const id = await recordAlert(tx, {
       ...alert,

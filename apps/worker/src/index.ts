@@ -15,6 +15,7 @@ import {
 import { createDomainProbe } from '@aera/core/dns';
 import { notifyUsers } from '@aera/core/realtime';
 import { createStorage } from '@aera/core/storage';
+import { vatFor } from '@aera/core/vat';
 import { createDb } from '@aera/db';
 import { checkDueDomains } from '@aera/db/domains';
 import { refundUnanswered, type MessageNotice } from '@aera/db/inbox';
@@ -57,6 +58,7 @@ const deps = {
   notifyMessage: ({ users, conversation_id }: MessageNotice) =>
     notifyUsers(redis, users, { type: 'message', conversation_id }),
   notifyAlert: (creatorId: string, id: string) => notifyAlert(redis, creatorId, id),
+  vatFor: (country: string | null) => vatFor(env, country),
   sendMail: createMailer(env),
   webOrigin: env.WEB_ORIGIN,
   supportEmail: env.SUPPORT_EMAIL,

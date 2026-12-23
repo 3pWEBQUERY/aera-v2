@@ -1,4 +1,4 @@
-import { isSecureOrigin, loadEnv, nodeEnv, stripeEnv, webOrigin } from '@aera/core/env';
+import { isSecureOrigin, loadEnv, nodeEnv, stripeEnv, vatEnv, webOrigin } from '@aera/core/env';
 import { bucketEnv } from '@aera/core/storage';
 import { z } from 'zod';
 
@@ -15,6 +15,7 @@ const schema = z
     MAIL_DIR: z.string().optional(),
     ...bucketEnv,
     ...stripeEnv,
+    ...vatEnv,
   })
   .refine(isSecureOrigin, { path: ['WEB_ORIGIN'], message: 'muss in Produktion mit https:// beginnen' })
   .refine((env) => env.SMTP_URL || env.MAIL_DIR, {

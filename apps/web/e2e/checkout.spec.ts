@@ -55,6 +55,7 @@ test('schaltet einen Beitrag als Gast frei, ohne die Seite neu zu laden', async 
   const dialog = await openCheckout(fan.page, 'Freischalten');
   await expect(dialog.getByRole('heading', { name: 'Hinter den Kulissen' })).toBeVisible();
   await expect(dialog.getByText('CHF 4.50')).toBeVisible();
+  await expect(dialog.getByText(/MWST/)).toHaveCount(0);
   await expectAccessible(fan.page);
   await shot(fan.page, '60-kasse-angaben');
   await dialog.getByLabel('E-Mail').fill(email);
