@@ -10859,6 +10859,10 @@ components:
           - paywall_end
         content:
           type: object
+          description: >-
+            Absatz, Überschrift, Liste und Zitat tragen reinen Text in text und Auszeichnungen in styles (type bold,
+            italic, strike oder link mit href, from, to). Überschriften haben level 2 oder 3, Listen ordered; jede Zeile
+            ist ein Punkt. Marken sind leer.
           additionalProperties: true
         is_locked:
           type: boolean

@@ -1,7 +1,8 @@
 'use client';
 import { IMAGE_TYPES } from '@aera/core/onboarding';
 import { addDays, fromLocal, toLocal } from '@aera/core/time';
-import { LOCK_MESSAGE_MAX, POST_TITLE_MAX, TAG_MAX, TAGS_MAX } from '@aera/core/page';
+import { LOCK_MESSAGE_MAX, POST_TEXT_MAX, POST_TITLE_MAX, TAG_MAX, TAGS_MAX } from '@aera/core/page';
+import dynamic from 'next/dynamic';
 import { useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { mediaPath } from '@/lib/images';
@@ -17,12 +18,16 @@ import { useUpload } from '../use-upload';
 import { useArea } from './area';
 import { SitePost } from '../site';
 import { PostExtras, type Extras } from './post-extras';
-import { PostText } from './post-text';
 import { GlassFields } from './glass';
 import { SALES_FIELDS, SalesFields, useSales, VisibilityField, type SalesErrors } from './sales-fields';
 import { Sheet } from './sheet';
+import { TagField, withTags } from './tag-field';
 import { TemplateDialog } from './template-dialog';
 
+/** Der Editor ist gross und kommt erst, wenn jemand schreibt. */
+const PostText = dynamic(() => import('./post-text').then((module) => module.PostText), {
+  loading: () => <div className="write-text" />,
+});
 const IMAGES_MAX = 10;
 interface Errors extends SalesErrors {
   title?: string;
@@ -117,7 +122,8 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
   const emailable = access.some((rule) => rule.kind !== 'purchase');
   const [glass, setGlass] = useState(post?.preview_settings ?? creator.preview_defaults);
   const [saving, setSaving] = useState(false);
-  const [tags, setTags] = useState(post?.tags.join(', ') ?? '');
+  const [tags, setTags] = useState(post?.tags ?? []);
+  const [typedTag, setTypedTag] = useState('');
   const [inside, setInside] = useState(post?.collection_ids ?? []);
   const [message, setMessage] = useState(post?.lock_message ?? '');
   /** Wessen Ansicht der Editor zeigt; null beim Schreiben. */
@@ -185,13 +191,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
   /** Die Umfrage endet mit dem gewählten Tag. */
   const closesAt = poll?.closes ? fromLocal(poll.closes, '23:59', user.time_zone).toISOString() : null;
   const answers = poll?.options.map((option) => option.trim()).filter(Boolean) ?? [];
-  const tagList = tags
-    .split(',')
-    .map((tag) => tag.trim().replace(/^#/, ''))
-    .filter((tag, i, all) => tag && all.findIndex((x) => x.toLowerCase() === tag.toLowerCase()) === i);
-  const suggestions = data.tags
-    .filter((tag) => !tagList.some((x) => x.toLowerCase() === tag.toLowerCase()))
-    .slice(0, 6);
+  const tagList = withTags(tags, typedTag);
   const body = () => ({
     tags: tagList,
     collection_ids: inside,
@@ -272,13 +272,14 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
     if (busy) return;
     const time = publish && !live && later;
     const at = plan.day && plan.time ? fromLocal(plan.day, plan.time, user.time_zone) : null;
-    const written = parts.some((part) => part.trim());
+    const written = parts.some((part) => part.length);
+    const length = parts.flat().reduce((sum, block) => sum + block.content.text.length, 0);
     // Link und Umfrage sind immer ganz gesperrt.
     const locked =
       link !== null ||
       poll !== null ||
       [...images, ...files].some((item) => item.locked) ||
-      parts.some((part, i) => part.trim() && (parts.length === 1 || i % 2));
+      parts.some((part, i) => part.length > 0 && (parts.length === 1 || i % 2));
     const missing: Errors = {
       ...(publish && !title.trim() && { title: e.postTitleMissing }),
       ...(publish && closed && !locked && { text: e.nothingLocked }),
@@ -288,6 +289,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
         !files.length &&
         link === null &&
         !poll && { text: e.contentMissing }),
+      ...(length > POST_TEXT_MAX && { text: e.textLong(POST_TEXT_MAX) }),
       ...(link !== null && !address && { link: e.linkInvalid }),
       ...(poll &&
         (!poll.question.trim() || new Set(answers).size < 2 || new Set(answers).size < answers.length) && {
@@ -531,37 +533,19 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
               }}
             />
           </fieldset>
-          <div className="field">
-            <label htmlFor="post-tags">{e.tags}</label>
-            <input
-              id="post-tags"
-              autoComplete="off"
-              placeholder={e.tagsHint}
-              value={tags}
-              onChange={({ target }) => change(setTags)(target.value)}
-              aria-invalid={Boolean(errors.tags)}
-              aria-describedby="post-tags-error"
-            />
-            <p className="err" id="post-tags-error">
-              {errors.tags}
-            </p>
-            {suggestions.length > 0 && (
-              <div className="choices" role="group" aria-label={e.tagsKnown}>
-                {suggestions.map((tag) => (
-                  <button
-                    key={tag}
-                    type="button"
-                    onClick={() => {
-                      change(setTags)([...tagList, tag].join(', '));
-                      document.getElementById('post-tags')?.focus();
-                    }}
-                  >
-                    {tag}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          <TagField
+            id="post-tags"
+            tags={tags}
+            typed={typedTag}
+            known={data.tags}
+            error={errors.tags}
+            onChange={(next, typed) => {
+              setTags(next);
+              setTypedTag(typed);
+              setDirty(true);
+              setErrors({});
+            }}
+          />
           {data.collections.length > 0 && (
             <fieldset>
               <legend>{e.collections}</legend>

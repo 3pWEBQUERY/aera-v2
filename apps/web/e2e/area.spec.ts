@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import {
   addAuthenticator,
+  addPasskey,
   expect,
   expectAccessible,
   expectRound,
@@ -114,8 +115,7 @@ test('führt vom Entwurf bis zur öffentlichen Seite', async ({ page, browser })
 
   // Zweiter Faktor im Konto.
   await page.goto('/konto/sicherheit');
-  await page.getByRole('button', { name: 'Passkey hinzufügen' }).click();
-  await expect(page.getByText('Dein Konto ist mit einem zweiten Faktor geschützt.')).toBeVisible();
+  await addPasskey(page);
 
   // MB-3: Als Fan ansehen, mit Rolle und Breite.
   await page.goto('/seite');
@@ -187,8 +187,7 @@ test('lässt einen Fan folgen und wieder aufhören', async ({ page, browser }) =
   await page.getByRole('dialog').getByRole('button', { name: 'Veröffentlichen' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
   await page.goto('/konto/sicherheit');
-  await page.getByRole('button', { name: 'Passkey hinzufügen' }).click();
-  await expect(page.getByText('Dein Konto ist mit einem zweiten Faktor geschützt.')).toBeVisible();
+  await addPasskey(page);
   await page.goto('/seite?aufgabe=publish_page');
   await page.getByRole('dialog').getByRole('button', { name: 'Seite veröffentlichen' }).click();
   await expect(page.getByText('Deine Seite ist online.')).toBeVisible();
