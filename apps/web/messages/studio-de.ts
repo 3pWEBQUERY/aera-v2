@@ -239,7 +239,8 @@ export const studioDe = {
       unpublished: 'Seite noch nicht veröffentlicht',
       until: (day: string) => `Anteil bis ${day}`,
       ended: (day: string) => `Anteil bis ${day}, abgelaufen`,
-      terms: 'Bei Erstattungen fällt auch dein Anteil an dieser Zahlung weg.',
+      terms:
+        'Deinen Anteil überweisen wir am Anfang des nächsten Monats auf dein Auszahlungskonto, sobald die Auszahlung eingerichtet und deine Seite geprüft ist. Bei Erstattungen fällt auch dein Anteil an dieser Zahlung weg.',
     },
     searchPage: {
       texts: 'Titel und Beschreibung',

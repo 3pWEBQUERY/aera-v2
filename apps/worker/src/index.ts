@@ -41,7 +41,13 @@ import { sendReplyEmail } from './reply-email';
 import { publishDuePosts } from './scheduled-posts';
 import { sendReceiptEmail } from './receipt-email';
 import { sendReviewEmail } from './review-email';
-import { bookOpenPayments, reverseTransfers, sendRefunds, sendTransfers } from './settlement';
+import {
+  bookOpenPayments,
+  planReferralShares,
+  reverseTransfers,
+  sendRefunds,
+  sendTransfers,
+} from './settlement';
 import { sendSignInEmail } from './sign-in-email';
 import { processStripeEvent, stuckEvents } from './stripe-event';
 import { processVideo } from './video';
@@ -187,6 +193,7 @@ const workers = [
       // Zuerst zurück, dann hinaus: So geht kein Geld an den Creator, das dem Fan zusteht.
       await sendRefunds(db, payments, report('refund'));
       await reverseTransfers(db, payments, report('reversal'));
+      await planReferralShares(db).catch((err) => report('referral_share')(err, 'plan'));
       await sendTransfers(db, payments, report('transfer'));
     },
   }),

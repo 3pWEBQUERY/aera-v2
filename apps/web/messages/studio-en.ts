@@ -241,7 +241,8 @@ export const studioEn: typeof studioDe = {
       unpublished: 'Page not published yet',
       until: (day: string) => `Share until ${day}`,
       ended: (day: string) => `Share until ${day}, ended`,
-      terms: 'If a payment is refunded, your share of it is reversed as well.',
+      terms:
+        'We transfer your share to your payout account at the start of the following month, once payouts are set up and your page has been reviewed. If a payment is refunded, your share of it is reversed as well.',
     },
     searchPage: {
       texts: 'Title and description',
