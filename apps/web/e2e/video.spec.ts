@@ -50,7 +50,7 @@ test('zeigt ein Video hinter Milchglas und spielt es für Follower in passender 
   await shot(visitor, '95-video-gesperrt', true);
 
   await signIn(visitor, newEmail());
-  await expect(visitor).toHaveURL('/konto');
+  await expect(visitor).toHaveURL('/uebersicht');
   await visitor.goto(`/folgen/${handle}`);
   await visitor.getByRole('button', { name: 'Kostenlos folgen' }).click();
   await expect(visitor.getByRole('button', { name: 'Nicht mehr folgen' })).toBeVisible();

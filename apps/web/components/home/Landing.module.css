@@ -672,8 +672,17 @@
   max-width: 27em;
   margin-top: clamp(20px, 2.4vw, 34px);
 }
-.fansCopy > a {
+.fansActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
   margin-top: clamp(22px, 2.6vw, 38px);
+}
+.textLink {
+  padding: 12px 0;
+  font-weight: 550;
+  text-underline-offset: 4px;
 }
 .fansImage {
   position: relative;

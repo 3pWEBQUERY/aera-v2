@@ -32,7 +32,7 @@ const setRole = (role: string, email: string) =>
 async function openAdmin(page: Page) {
   const email = newEmail();
   await signIn(page, email);
-  await expect(page).toHaveURL('/konto');
+  await expect(page).toHaveURL('/uebersicht');
   expect((await page.goto('/admin'))!.status()).toBe(404);
   setRole('admin', email);
   await page.goto('/admin');
@@ -59,7 +59,7 @@ test('melden, sperren, aufheben und nachlesen', async ({ page, browser, baseURL 
   const visitor = await openVisitor(browser, baseURL);
   const address = `/c/${handle}/beitrag/hallo`;
   await visitor.goto(address);
-  await visitor.getByRole('link', { name: 'Melden' }).click();
+  await visitor.getByRole('link', { name: 'Melden', exact: true }).click();
   await expect(visitor.getByText('Beitrag «Hallo»')).toBeVisible();
   await visitor.getByLabel('Verletzt mein Urheberrecht').check();
   await expectAccessible(visitor);

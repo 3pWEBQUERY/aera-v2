@@ -28,7 +28,7 @@ test('lässt Fans reagieren, kommentieren und antworten', async ({ page, browser
   await fan.goto(post);
   await expect(fan.getByRole('link', { name: 'Melde dich an,' })).toHaveAttribute('href', /anmelden/);
   await signIn(fan, newEmail());
-  await expect(fan).toHaveURL('/konto');
+  await expect(fan).toHaveURL('/uebersicht');
   await fan.goto(post);
   const like = fan
     .getByRole('group', { name: 'Reaktionen' })
@@ -139,7 +139,7 @@ test('sammelt in der Bibliothek, wem ein Fan folgt, und setzt Angefangenes fort'
     })
   ).newPage();
   await signIn(fan, newEmail());
-  await expect(fan).toHaveURL('/konto');
+  await expect(fan).toHaveURL('/uebersicht');
   await fan.goto('/bibliothek');
   await expect(fan.getByText('Hier sammelt sich, was dir gehört')).toBeVisible();
   await expectAccessible(fan);
@@ -197,7 +197,7 @@ test('stellt E-Mails je Creator und Art ein', async ({ page, browser }) => {
     })
   ).newPage();
   await signIn(fan, newEmail());
-  await expect(fan).toHaveURL('/konto');
+  await expect(fan).toHaveURL('/uebersicht');
   await openSection(fan, 'Benachrichtigungen');
   await expect(fan.getByText('Sobald du jemandem folgst')).toBeVisible();
   await fan.goto(`/folgen/${handle}`);
@@ -223,7 +223,7 @@ test('stellt E-Mails je Creator und Art ein', async ({ page, browser }) => {
 
 test('gibt die eigenen Daten heraus und plant die Löschung des Kontos', async ({ page }) => {
   await signIn(page, newEmail());
-  await expect(page).toHaveURL('/konto');
+  await expect(page).toHaveURL('/uebersicht');
   await page.goto('/konto/datenschutz');
   const start = page.getByRole('button', { name: 'Datei anfordern' });
   await expect(async () => {

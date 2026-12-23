@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import {
   addAuthenticator,
   addPasskey,
+  clickUntil,
   expect,
   expectAccessible,
   expectRound,
@@ -168,9 +169,13 @@ test('führt vom Entwurf bis zur öffentlichen Seite', async ({ page, browser })
   await expectAccessible(fan);
   await shot(fan, '40-beitrag', true);
 
-  // Folgen läuft über die Anmeldung auf der Hauptdomain und führt zurück.
+  // Folgen öffnet die Registrierung auf der Seite selbst. Wer schon ein Konto hat, kommt von dort zur Anmeldung.
   await fan.goBack();
-  await fan.getByRole('link', { name: 'Kostenlos folgen' }).click();
+  const join = fan.getByRole('dialog', { name: 'Mira Vale' });
+  await clickUntil(fan.getByRole('link', { name: 'Kostenlos folgen' }), () =>
+    expect(join).toBeVisible({ timeout: 2000 }),
+  );
+  await join.getByRole('link').click();
   await expect(fan).toHaveURL(/localhost:3100\/anmelden/);
   await fan.close();
   expect(problems.filter((p) => !p.includes('422'))).toEqual([]);
@@ -200,7 +205,7 @@ test('lässt einen Fan folgen und wieder aufhören', async ({ page, browser }) =
     await browser.newContext({ locale: 'de-CH', baseURL: 'http://localhost:3100' })
   ).newPage();
   await signIn(fan, newEmail());
-  await expect(fan).toHaveURL('/konto');
+  await expect(fan).toHaveURL('/uebersicht');
   await fan.goto(`/folgen/${handle}`);
   await expectAccessible(fan);
   await shot(fan, '41-folgen');

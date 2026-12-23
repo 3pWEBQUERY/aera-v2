@@ -116,21 +116,3 @@
 }
 
 /* Darstellung */
-.mast-tools {
-  display: flex;
-  gap: 8px;
-}
-@media (max-width: 480px) {
-  .mast-tools .btn {
-    padding: 0 11px;
-    font-size: 14px;
-  }
-}
-@media (max-width: 370px) {
-  .mast-tools {
-    gap: 6px;
-  }
-  .mast-tools .icon {
-    display: none;
-  }
-}

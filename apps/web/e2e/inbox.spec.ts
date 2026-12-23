@@ -44,7 +44,7 @@ test('Creator und Fan schreiben sich, ohne die Seite neu zu laden', async ({ pag
   await expect(page.getByText('Im Moment kann bei dir niemand Mitglied werden.')).toBeVisible();
   const fan = await openFan(browser, page, '10.77.1.2');
   await signIn(fan, newEmail());
-  await expect(fan).toHaveURL('/konto');
+  await expect(fan).toHaveURL('/uebersicht');
   await fan.goto(`/c/${handle}`);
   await expect(fan.getByRole('heading', { level: 1, name: 'Mira Vale' })).toBeVisible();
   await expect(fan.getByRole('link', { name: 'Nachricht', exact: true })).toBeHidden();
@@ -152,7 +152,7 @@ test('Creator und Fan schreiben sich, ohne die Seite neu zu laden', async ({ pag
   // Fremde Gespräche gibt es nicht.
   const other = await openFan(browser, page, '10.77.1.3');
   await signIn(other, newEmail());
-  await expect(other).toHaveURL('/konto');
+  await expect(other).toHaveURL('/uebersicht');
   await other.goto(new URL(fan.url()).pathname);
   await expect(other.getByRole('log')).toHaveCount(0);
   await expect(other.getByText('Noah Frei')).toHaveCount(0);
