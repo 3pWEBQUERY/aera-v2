@@ -681,6 +681,8 @@ export interface Message {
   unlock: { id: string; price: Money; unlocked: boolean } | null;
   /** Bezahlte Nachricht eines Fans (D-2). */
   paid: { amount: Money; status: 'awaiting_reply' | 'answered' | 'refunded'; reply_due_at: string } | null;
+  /** Je Person höchstens eine. */
+  reactions: { emoji: string; from_creator: boolean }[];
   created_at: string;
 }
 export interface Conversation {
@@ -693,8 +695,26 @@ export interface Conversation {
   blocked: boolean;
   /** Frist der dringendsten bezahlten Nachricht ohne Antwort. */
   next_reply_due_at: string | null;
+  /** Bis wann das Gegenüber gelesen hat. */
+  seen_at: string | null;
+}
+/** Angaben zum Fan neben dem Gespräch. */
+export interface ConversationFan {
+  user_id: string;
+  name: string | null;
+  email: string | null;
+  /** Null: folgt nicht und ist nicht Mitglied. */
+  status: MemberStatus | null;
+  tier_name: string | null;
+  member_since: string | null;
+  months: number;
+  total_spent: Money[];
+  purchases: number;
+  note_count: number;
 }
 export interface ContactOptions {
+  /** Dateien gehen, sobald der Creator geantwortet hat. */
+  can_attach: boolean;
   can_write_free: boolean;
   needs: 'follow' | 'membership' | null;
   conversation_id: string | null;

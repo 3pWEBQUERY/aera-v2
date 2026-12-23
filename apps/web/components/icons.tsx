@@ -251,6 +251,20 @@ const icons = {
       <path d="M3 10h18M8 2.500V7m8-4.500V7" />
     </>
   ),
+  smile: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M8 14.500c1 1.500 2.400 2.200 4 2.200s3-.7 4-2.200" />
+      <path d="M9 9.500h.1M15 9.500h.1" strokeWidth="2.8" />
+    </>
+  ),
+  info: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5.500" />
+      <path d="M12 7.800h.1" strokeWidth="2.8" />
+    </>
+  ),
   person: (
     <>
       <circle cx="12" cy="8" r="4" />

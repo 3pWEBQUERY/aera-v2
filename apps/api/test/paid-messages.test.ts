@@ -339,7 +339,7 @@ describe('Bezahlter Anhang (D-3)', () => {
     ]) {
       expect(code(await post(c, body))).toEqual([422, 'invalid_input']);
     }
-    expect(code(await post(f, { media_ids: [own] }))).toEqual([422, 'invalid_input']);
+    expect(code(await post(f, { media_ids: [own] }))).toEqual([403, 'attachments_not_allowed']);
 
     await h.db.payout_accounts.update({ where: { creator_id: c.id }, data: { payouts_enabled: false } });
     expect(code(await post(c, { media_ids: [own], unlock_price: price }))).toEqual([409, 'payout_missing']);
