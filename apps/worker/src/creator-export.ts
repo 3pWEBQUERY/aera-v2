@@ -181,7 +181,7 @@ async function paymentsTable(source: Source) {
       creator_net_minor: bigint | null;
     }[]
   >`
-    select p.paid_at, p.receipt_number, coalesce(i.kind, 'subscription') as kind, coalesce(i.title, t.name) as title,
+    select p.paid_at, p.receipt_number, coalesce(i.kind, 'subscription') as kind, coalesce(p.item_name, i.title, t.name) as title,
       u.display_name as fan, p.status, p.currency::text as currency, p.gross_minor, p.tax_minor,
       p.processing_fee_minor, p.platform_fee_minor, p.creator_net_minor,
       coalesce((select sum(r.amount_minor) from refunds r where r.payment_id = p.id and r.status = 'succeeded'), 0)::bigint as refunded
@@ -234,7 +234,7 @@ async function ledgerTable(source: Source) {
       payout: bigint;
     }[]
   >`
-    select x.at, x.kind, p.receipt_number, coalesce(i.title, t.name) as title, x.currency, x.gross, x.tax,
+    select x.at, x.kind, p.receipt_number, coalesce(p.item_name, i.title, t.name) as title, x.currency, x.gross, x.tax,
       x.processing_fee, x.platform_fee, x.share, x.payout
     from (
       select l.created_at as at, l.kind, l.payment_id, e.currency::text as currency,

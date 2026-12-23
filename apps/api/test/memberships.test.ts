@@ -305,6 +305,11 @@ it('listet Zahlungen und gibt Belege als PDF heraus, nur der eigenen Person', as
   expect(list.items).toMatchObject([
     { id: payment.id, label: 'Backstage', method: 'twint', receipt_number: payment.receipt_number },
   ]);
+  // Der Beleg nennt die bezahlte Stufe, auch nach einem Wechsel oder einem neuen Namen.
+  const { tier_id } = await h.db.subscriptions.findUniqueOrThrow({ where: { id: m.id } });
+  await h.db.tiers.update({ where: { id: tier_id }, data: { name: 'Neuer Name' } });
+  const later = (await m.fan.request('GET', '/v1/me/payments')).json();
+  expect(later.items).toMatchObject([{ id: payment.id, label: 'Backstage' }]);
   const refund = await requestRefund(h.db, { paymentId: payment.id, reason: 'requested', amount: 200 });
   await applyRefund(h.db, refund.id, { stripeId: `re_${refund.id}`, status: 'succeeded' });
   const receipt = await m.fan.request('GET', `/v1/me/payments/${payment.id}/receipt`);

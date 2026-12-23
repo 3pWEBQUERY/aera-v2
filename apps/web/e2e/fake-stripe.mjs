@@ -3,7 +3,7 @@
 import { createHmac } from 'node:crypto';
 import { createServer } from 'node:http';
 
-const { PORT, STRIPE_WEBHOOK_SECRET, API_INTERNAL_URL, WEB_ORIGIN } = process.env;
+const { PORT, STRIPE_WEBHOOK_SECRET, API_INTERNAL_URL } = process.env;
 const now = () => Math.floor(Date.now() / 1000);
 let count = 0;
 const run = now().toString(36);
@@ -154,17 +154,45 @@ const routes = [
   ],
   ['GET', /^\/v1\/charges\/(\w+)$/, (_body, id) => find(id)],
   ['POST', /^\/v1\/transfers$/, (body) => (need(body, 'destination', 'source_transaction'), save('tr', {}))],
-  ['POST', /^\/v2\/core\/accounts$/, () => save('acct', { object: 'v2.core.account' })],
+  ['POST', /^\/v2\/core\/accounts$/, () => save('acct', { object: 'v2.core.account', complete: false })],
   [
     'GET',
     /^\/v2\/core\/accounts\/(\w+)$/,
-    (_body, id) => ({
-      ...find(id),
-      configuration: {
-        recipient: { capabilities: { stripe_balance: { stripe_transfers: { status: 'active' } } } },
-      },
-      requirements: { entries: [] },
-    }),
+    (_body, id) => {
+      const { complete, ...account } = find(id);
+      const status = complete ? 'active' : 'restricted';
+      return {
+        ...account,
+        configuration: { recipient: { capabilities: { stripe_balance: { stripe_transfers: { status } } } } },
+        requirements: {
+          entries: complete ? [] : [{ awaiting_action_from: 'user', description: 'Bankkonto' }],
+        },
+      };
+    },
+  ],
+  [
+    'POST',
+    /^\/v2\/core\/account_links$/,
+    // Wer den Link öffnet, hat gleich alles angegeben und kommt zurück.
+    ({ account, use_case }) => {
+      find(account).complete = true;
+      return { url: use_case.account_onboarding.return_url };
+    },
+  ],
+  [
+    'POST',
+    /^\/v1\/identity\/verification_sessions$/,
+    (body) => {
+      need(body, 'type', 'return_url', 'metadata[guardian_consent_id]');
+      const session = save('vs', {
+        object: 'identity.verification_session',
+        status: 'requires_input',
+        metadata: metadata(body),
+        url: body.return_url,
+      });
+      setTimeout(() => notify('identity.verification_session.verified', session), 300);
+      return session;
+    },
   ],
   [
     'POST',
@@ -173,7 +201,6 @@ const routes = [
   ],
   ['GET', /^\/v1\/balance$/, () => ({ object: 'balance', available: [], pending: [] })],
   ['GET', /^\/v1\/payouts$/, () => ({ object: 'list', data: [], has_more: false })],
-  ['POST', /^\/v2\/core\/account_links$/, () => ({ url: `${WEB_ORIGIN}/seite?auszahlung=zurueck` })],
   [
     'POST',
     /^\/test\/pay$/,

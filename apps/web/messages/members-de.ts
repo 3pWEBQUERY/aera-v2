@@ -153,6 +153,7 @@ export const membersDe = {
     balance: 'Saldo',
     available: 'Bei Stripe bereit',
     availableNote: 'geht mit der nächsten Auszahlung auf dein Bankkonto',
+    availableGuardian: 'geht mit der nächsten Auszahlung an deine gesetzliche Vertretung',
     availableUnknown: 'Gerade nicht abrufbar',
     availableUnknownNote: 'Stripe antwortet nicht. Versuche es später nochmals.',
     pending: 'Noch unterwegs',
@@ -163,6 +164,7 @@ export const membersDe = {
 
     payouts: 'Auszahlungen',
     payoutsNone: 'Noch keine Auszahlung auf dein Bankkonto.',
+    payoutsNoneGuardian: 'Noch keine Auszahlung an deine gesetzliche Vertretung.',
     interval: 'Rhythmus',
     intervals: { daily: 'Täglich', weekly: 'Wöchentlich, am Montag', monthly: 'Monatlich, am 1.' },
     intervalSaved: 'Rhythmus geändert.',
@@ -173,7 +175,7 @@ export const membersDe = {
       failed: 'Gescheitert',
       canceled: 'Abgebrochen',
     },
-    payoutFailed: 'Deine Bank hat sie abgelehnt. Prüfe dein Bankkonto bei Stripe.',
+    payoutFailed: 'Die Bank hat sie abgelehnt. Das Bankkonto lässt sich bei Stripe prüfen.',
 
     open: (label: string) => `Zahlung ansehen: ${label}`,
     from: 'Von',

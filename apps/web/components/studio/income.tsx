@@ -126,10 +126,11 @@ function Saldo({ balance }: { balance: Balance }) {
   const t = useMessages().payments;
   const sum = useSum();
   const day = useDay();
+  const viaGuardian = useArea().data.payout.holder === 'guardian';
   const { available, pending, held, next_release_at } = balance;
   const cards: [string, string, string][] = [
     available
-      ? [t.available, sum(available), t.availableNote]
+      ? [t.available, sum(available), viaGuardian ? t.availableGuardian : t.availableNote]
       : [t.available, t.availableUnknown, t.availableUnknownNote],
     [
       t.pending,
@@ -162,7 +163,7 @@ function BankPayouts({ payouts }: { payouts: BankPayout[] }) {
   const t = useMessages().payments;
   const { data, act } = useArea();
   const day = useDay();
-  const { status, payout_interval } = data.payout;
+  const { status, holder, payout_interval } = data.payout;
   return (
     <section className="panel" aria-labelledby="payouts-title">
       <header>
@@ -207,7 +208,7 @@ function BankPayouts({ payouts }: { payouts: BankPayout[] }) {
           ))}
         </ul>
       ) : (
-        <p className="nothing">{t.payoutsNone}</p>
+        <p className="nothing">{holder === 'guardian' ? t.payoutsNoneGuardian : t.payoutsNone}</p>
       )}
     </section>
   );

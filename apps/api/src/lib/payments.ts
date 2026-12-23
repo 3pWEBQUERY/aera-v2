@@ -32,6 +32,7 @@ export function paymentView(row: Prisma.paymentsGetPayload<{ include: typeof pay
     paid_at: row.paid_at,
     kind: item?.kind ?? 'subscription',
     label:
+      row.item_name ??
       item?.posts?.title ??
       item?.products?.name ??
       row.subscriptions?.tiers_subscriptions_creator_id_tier_idTotiers.name ??

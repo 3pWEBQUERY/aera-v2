@@ -397,7 +397,7 @@ strong > .icon {
 :is(.pairs dd, .rows .between) small {
   display: block;
 }
-.rows .sum {
+.rows .worth {
   flex: none;
   text-align: right;
   font-variant-numeric: tabular-nums;

@@ -87,7 +87,7 @@ export function PaymentRow({ payment, onOpen }: { payment: StudioPayment; onOpen
         <strong>{payment.label || kind}</strong>
         <small>{facts.filter(Boolean).join(' · ')}</small>
       </span>
-      <span className="sum">
+      <span className="worth">
         <strong>{formatPrice(payment.gross_minor, currency)}</strong>
         <small>
           {payment.refund_pending_minor

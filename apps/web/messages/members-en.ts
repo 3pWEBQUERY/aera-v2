@@ -153,6 +153,7 @@ export const membersEn: typeof membersDe = {
     balance: 'Balance',
     available: 'Ready at Stripe',
     availableNote: 'goes to your bank account with the next payout',
+    availableGuardian: 'goes to your legal guardian with the next payout',
     availableUnknown: 'Not available right now',
     availableUnknownNote: 'Stripe is not responding. Try again later.',
     pending: 'On its way',
@@ -163,6 +164,7 @@ export const membersEn: typeof membersDe = {
 
     payouts: 'Payouts',
     payoutsNone: 'No payout to your bank account yet.',
+    payoutsNoneGuardian: 'No payout to your legal guardian yet.',
     interval: 'Schedule',
     intervals: { daily: 'Daily', weekly: 'Weekly, on Monday', monthly: 'Monthly, on the 1st' },
     intervalSaved: 'Schedule changed.',
@@ -173,7 +175,7 @@ export const membersEn: typeof membersDe = {
       failed: 'Failed',
       canceled: 'Canceled',
     },
-    payoutFailed: 'Your bank rejected it. Check your bank account at Stripe.',
+    payoutFailed: 'The bank rejected it. The bank account can be checked at Stripe.',
 
     open: (label) => `View payment: ${label}`,
     from: 'From',

@@ -75,10 +75,14 @@ export async function openSection(page: Page, name: string) {
 }
 
 export async function expectAccessible(page: Page) {
-  // Sonst misst axe Farben mitten im Einblenden eines Dialogs.
+  // Sonst misst axe Farben mitten im Einblenden eines Dialogs oder in einem Farbwechsel.
   await page.evaluate(() =>
-    Promise.all(
-      [...document.querySelectorAll('dialog[open]')].flatMap((d) => d.getAnimations().map((a) => a.finished)),
+    Promise.allSettled(
+      document
+        .getAnimations()
+        .filter((a) => a instanceof CSSTransition || a.effect?.getComputedTiming().iterations !== Infinity)
+        .filter((a) => a.playState === 'running' && a.timeline === document.timeline)
+        .map((a) => a.finished),
     ),
   );
   const { violations } = await new AxeBuilder({ page })
