@@ -11,6 +11,7 @@ import { allVideoKeys, RENDITIONS, VIDEO_MAX_MS, videoKeys, type Rendition } fro
 import type { Db } from '@aera/db';
 import { z } from 'zod';
 import { imageFiles, variantRows } from './image';
+import { scanMedia, type ScanDeps } from './scan';
 
 export interface VideoTools {
   db: Db;
@@ -20,6 +21,9 @@ export interface VideoTools {
   /** Bricht beim Beenden des Workers ab. Der Auftrag beginnt danach von vorn. */
   signal?: AbortSignal;
 }
+
+/** Zum Umwandeln braucht es dazu die Prüfung des Originals. */
+type ConvertTools = VideoTools & ScanDeps;
 
 /** Kurze Seite des Bildes und Datenrate, höchstens. Weniger braucht es bei ruhigen Bildern von selbst. */
 const SIZES: Record<Rendition, { side: number; crf: number; kbits: number; fps: number }> = {
@@ -146,13 +150,15 @@ function convertArgs(
  * Wandelt ein hochgeladenes Video auf dem eigenen Server in zwei Fassungen um und nimmt ein Standbild daraus. Das Original
  * wird danach gelöscht.
  */
-export async function processVideo(tools: VideoTools, data: unknown) {
+export async function processVideo(tools: ConvertTools, data: unknown) {
   const { db, storage, threads, signal } = tools;
   const { id } = rowJob.parse(data);
   const media = await db.media_assets.findUnique({ where: { id } });
   // Umgewandelt, aber am Ausschnitt gescheitert: Der neue Versuch holt nur ihn nach.
   if (media?.status === 'ready') return makeClip(tools, data);
   if (media?.status !== 'processing' || !media.storage_key) return 'obsolete';
+  // Vor dem Umwandeln, denn danach ist das Original weg. Bei einem Treffer bleibt es als Beleg.
+  if ((await scanMedia(tools, media, media.storage_key)) === 'blocked') return 'blocked';
   // Ohne Creator stammt es von einem Fan aus einem Gespräch. Gerundete Dauern sollen nicht daran scheitern.
   const longest = media.creator_id ? VIDEO_MAX_MS : FAN_VIDEO_MAX_MS + 1000;
   const folder = await mkdtemp(join(tmpdir(), 'aera-video-'));

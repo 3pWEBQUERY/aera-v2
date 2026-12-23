@@ -5,10 +5,12 @@ import {
   EMAIL_QUEUE,
   EVENT_QUEUE,
   EXPORT_QUEUE,
+  FILE_QUEUE,
   IMPORT_INVITE,
   jobOptions,
   MEDIA_QUEUE,
   POST_EMAIL_QUEUE,
+  SCAN_QUEUE,
   SETTLEMENT_QUEUE,
   postEmailOptions,
   VIDEO_QUEUE,
@@ -42,6 +44,9 @@ import { queuePostEmails, sendPostEmail } from './post-email';
 import { sendReplyEmail } from './reply-email';
 import { publishDuePosts } from './scheduled-posts';
 import { sendReceiptEmail } from './receipt-email';
+import { processFile, scanMissing } from './scan';
+import { sendScanAlarm } from './scan-alarm';
+import { createScanners } from './scanners';
 import { sendReviewEmail } from './review-email';
 import {
   bookOpenPayments,
@@ -74,6 +79,10 @@ const deps = {
   webOrigin: env.WEB_ORIGIN,
   supportEmail: env.SUPPORT_EMAIL,
   storage: createStorage(env),
+  scanners: createScanners(env),
+  sendModeration: (job: RowJob) => emails.add('moderation', job, { jobId: job.id }),
+  sendAlarm: (job: RowJob) => emails.add('scan_alarm', job, { jobId: `alarm-${job.id}` }),
+  report: (err: unknown, media: string) => log.error({ err, media }, 'Prüfung eines Uploads'),
 };
 
 function start(
@@ -118,6 +127,7 @@ const workers = [
     sign_in: (data) => sendSignInEmail(deps, data),
     guardian_consent: (data) => sendGuardianEmail(deps, data),
     moderation: (data) => sendModerationEmail(deps, data),
+    scan_alarm: (data) => sendScanAlarm(deps, data),
     review: (data) => sendReviewEmail(deps, data),
     guardian_payout: (data) => sendGuardianPayoutEmail(deps, data),
     receipt: (data) => sendReceiptEmail(deps, data),
@@ -149,6 +159,8 @@ const workers = [
     { limiter: { max: 5, duration: 1000 } },
   ),
   start(MEDIA_QUEUE, 2, { image: (data) => processImage(deps, data) }, giveUpMedia),
+  start(FILE_QUEUE, 2, { file: (data) => processFile(deps, data) }, giveUpMedia),
+  start(SCAN_QUEUE, 1, { scan_missing: () => scanMissing(deps) }),
   // Eines nach dem anderen: Umwandeln braucht viel Rechenzeit. Stürzt der Worker dabei ab, beginnt es von vorn.
   start(
     VIDEO_QUEUE,
@@ -222,6 +234,7 @@ const workers = [
 const clocks = Object.entries({
   publish_posts: CLOCK_QUEUE,
   settle_payments: SETTLEMENT_QUEUE,
+  scan_missing: SCAN_QUEUE,
   check_domains: DOMAIN_QUEUE,
 }).map(([name, queue]) => ({ name, queue: new Queue(queue, { connection: redis }) }));
 for (const { name, queue } of clocks) {

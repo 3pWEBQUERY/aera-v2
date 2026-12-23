@@ -566,7 +566,9 @@ export interface SupportAccount {
 export interface ContentScan {
   id: string;
   media_id: string | null;
+  kind: 'virus' | 'prohibited_content' | 'manual_sample';
   result: 'pending' | 'clean' | 'flagged' | 'error';
+  checks: { kind: 'virus' | 'prohibited_content'; result: 'clean' | 'flagged' | 'error' }[];
   preview_url: string | null;
   media: { kind: MediaItem['kind']; purpose: string; file_name: string; status: string } | null;
   creator_id: string | null;

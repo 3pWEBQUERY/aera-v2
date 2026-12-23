@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { attachmentAccess, isFanUpload, requirePlayable } from '../lib/access';
 import { isOwner } from '../lib/creators';
 import { attachmentsNotAllowed, fanMayAttach, openConversation } from '../lib/inbox';
-import { mediaView } from '../lib/media';
+import { mediaView, prepareUpload } from '../lib/media';
 import { requireFlag } from '../lib/platform';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { ipKey, rateLimit } from '../lib/rate-limit';
@@ -70,9 +70,7 @@ const captionBody = z.strictObject({
  * Bilder der Seite, Dateien von Produkten sowie Bilder, Videos, Audio und Dateien in Beiträgen und Nachrichten.
  */
 export async function mediaRoutes(app: App) {
-  const { db, env, redis, storage, processMedia, processVideo, makeVideoClip } = app.ctx;
-  const prepare = (media: { id: string; kind: string }) =>
-    (media.kind === 'video' ? processVideo : processMedia)({ id: media.id });
+  const { db, env, redis, storage, makeVideoClip } = app.ctx;
 
   const withCaptions = { media_captions: { orderBy: { created_at: 'asc' } } } as const;
 
@@ -166,11 +164,11 @@ export async function mediaRoutes(app: App) {
           throw new Problem(409, 'upload_incomplete', 'Die Datei ist nicht vollständig angekommen');
         }
         media = await db.$transaction(async (tx) => {
-          const { id, kind, purpose } = media;
+          const { id, purpose } = media;
           const { count } = await tx.media_assets.updateMany({
             where: { id, status: 'awaiting_upload' },
-            // Bilder und Videos bereitet der Worker auf.
-            data: { status: ['image', 'video'].includes(kind) ? 'processing' : 'ready' },
+            // Der Worker prüft jede Datei und gibt sie frei; Bilder und Videos bereitet er dabei auf.
+            data: { status: 'processing' },
           });
           // Private Nachrichten sieht die Moderation nur, wenn jemand sie meldet.
           if (count && purpose !== 'message') {
@@ -180,7 +178,7 @@ export async function mediaRoutes(app: App) {
         });
       }
       // Auch bei einer Wiederholung: Der erste Versuch kann vor der Warteschlange gescheitert sein.
-      if (media.status === 'processing') await prepare(media);
+      if (media.status === 'processing') await prepareUpload(app.ctx, media);
       return reply.code(202).send(mediaView(media));
     },
   );

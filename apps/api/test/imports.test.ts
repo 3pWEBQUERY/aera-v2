@@ -39,6 +39,8 @@ async function creator(handle: string) {
     const { storage_key } = await h.db.media_assets.findUniqueOrThrow({ where: { id: media_id } });
     h.files.set(storage_key!, Buffer.from(text));
     await client.request('POST', `/v1/media/${media_id}/complete`);
+    // Geprüft und freigegeben hat sie der Worker.
+    await h.db.media_assets.update({ where: { id: media_id }, data: { status: 'ready' } });
     const response = await client.request('POST', '/v1/imports', {
       source: 'patreon_csv',
       file_media_id: media_id,

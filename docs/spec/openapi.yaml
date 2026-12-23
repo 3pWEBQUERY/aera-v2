@@ -16291,7 +16291,10 @@ components:
         reason:
           type: string
         created_by:
-          type: string
+          description: Leer, wenn die automatische Prüfung gesperrt hat
+          type:
+          - string
+          - 'null'
           format: uuid
         created_at:
           type: string
@@ -16567,6 +16570,27 @@ components:
               type: string
             status:
               type: string
+        checks:
+          description: Was die Dienste zu dieser Datei gesagt haben
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - kind
+            - result
+            properties:
+              kind:
+                type: string
+                enum:
+                - virus
+                - prohibited_content
+              result:
+                type: string
+                enum:
+                - clean
+                - flagged
+                - error
         creator_id:
           type:
           - string

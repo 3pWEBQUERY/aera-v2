@@ -44,6 +44,9 @@ async function upload(
   h.files.set(storage_key!, Buffer.from('abc'));
   const complete = () => client.request('POST', `/v1/media/${media_id}/complete`);
   expect((await Promise.all([complete(), complete()])).map((r) => r.statusCode)).toEqual([202, 202]);
+  // Freigeben tut der Worker; Bilder und Videos bereitet er zuerst noch auf.
+  if (kind !== 'image' && kind !== 'video')
+    await h.db.media_assets.update({ where: { id: media_id }, data: { status: 'ready' } });
   return media_id as string;
 }
 const list = async (query = '') =>
@@ -133,6 +136,25 @@ it('sperrt eine Datei sofort, nur mit Begründung, und benachrichtigt', async ()
   expect(action).toMatchObject({ action: 'block_content', reason });
   expect(h.jobs).toContainEqual(['moderation', action.id]);
   expect((await decide(randomUUID(), { result: 'clean' })).statusCode).toBe(404);
+});
+
+it('bereitet einen Upload nach einer irrtümlichen Sperre doch noch auf', async () => {
+  const { client } = await seller();
+  const id = await upload(client, 'film.mp4', 'video', 'video/mp4');
+  await h.db.media_assets.update({ where: { id }, data: { status: 'blocked' } });
+  const action = await h.db.moderation_actions.create({
+    data: {
+      target_type: 'media',
+      target_id: id,
+      action: 'block_content',
+      reason: 'Die automatische Prüfung hat ein Schadprogramm gefunden.',
+      previous_status: 'processing',
+    },
+  });
+  h.jobs.length = 0;
+  const path = `/v1/admin/moderation-actions/${action.id}/lift`;
+  expect((await moderator.request('POST', path, { reason: 'Fehlalarm' })).statusCode).toBe(200);
+  expect(h.jobs).toContainEqual(['video', id]);
 });
 
 it('vergisst offene Uploads, die inzwischen gelöscht sind', async () => {

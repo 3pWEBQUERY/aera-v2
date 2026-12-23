@@ -55,10 +55,12 @@ function durationOf(file: File, kind: 'audio' | 'video') {
 
 /** So lange wartet eine Nachricht auf ihr Video. Vielleicht kommen andere zuerst dran. */
 const CONVERT_MS = 60 * 60_000;
+/** Grosse Dateien auf Viren zu prüfen, dauert. */
+const CHECK_MS = 10 * 60_000;
 
 /**
- * Lädt eine Datei hoch und wartet, bis der Worker sie aufbereitet hat. Ein Video umzuwandeln dauert Minuten; für einen
- * Beitrag kommt sein Eintrag darum schon vorher zurück. Eine Nachricht geht erst mit fertigem Video raus.
+ * Lädt eine Datei hoch und wartet, bis der Worker sie geprüft und aufbereitet hat. Ein Video umzuwandeln dauert Minuten;
+ * für einen Beitrag kommt sein Eintrag darum schon vorher zurück. Eine Nachricht geht erst mit fertigem Video raus.
  */
 export async function uploadMedia(file: File, options: UploadOptions): Promise<UploadedMedia> {
   const { kind, purpose, conversationId, signal } = options;
@@ -80,7 +82,7 @@ export async function uploadMedia(file: File, options: UploadOptions): Promise<U
 
   let media = await api<UploadedMedia>('POST', `/media/${upload.media_id}/complete`);
   if (kind === 'video' && purpose !== 'message') return media;
-  const deadline = Date.now() + (kind === 'video' ? CONVERT_MS : 60_000);
+  const deadline = Date.now() + { image: 60_000, video: CONVERT_MS, audio: CHECK_MS, file: CHECK_MS }[kind];
   for (
     let pause = 300;
     media.status === 'processing' && Date.now() < deadline;
@@ -91,8 +93,11 @@ export async function uploadMedia(file: File, options: UploadOptions): Promise<U
     media = await api<UploadedMedia>('GET', `/media/${media.id}`);
   }
   if (media.status === 'processing') throw new ApiError(0, 'upload_failed');
-  if (media.status !== 'ready')
-    throw new ApiError(422, kind === 'video' ? 'video_unreadable' : 'image_unreadable');
+  if (media.status !== 'ready') {
+    if (media.status === 'blocked') throw new ApiError(422, 'file_blocked');
+    const unreadable = kind === 'image' || kind === 'video';
+    throw new ApiError(422, unreadable ? `${kind}_unreadable` : 'upload_failed');
+  }
   signal?.throwIfAborted();
   return media;
 }
