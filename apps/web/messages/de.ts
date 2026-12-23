@@ -189,6 +189,8 @@ export const de = {
   },
   systemMessages: 'Hinweise von aera',
   errors: {
+    video_too_long: 'Das Video ist zu lang. Erlaubt sind 3 Minuten.',
+    video_unreadable: 'Dieses Video lässt sich nicht umwandeln. Nimm eine andere Fassung.',
     import_not_csv: 'Das ist keine CSV-Datei. Exportiere die Liste bei Patreon nochmals.',
     import_no_email: 'In der Datei fehlt die Spalte «Email». Wähle sie beim Export aus.',
     import_no_members: 'In der Datei steht kein aktives Mitglied mit E-Mail.',

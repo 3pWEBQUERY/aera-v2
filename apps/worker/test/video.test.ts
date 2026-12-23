@@ -44,7 +44,7 @@ function sample(name: string, size: string, seconds: number, args: string[] = []
   ]);
   return readFileSync(file);
 }
-async function upload(body: Buffer) {
+async function upload(body: Buffer, data: object = {}) {
   const storage_key = `uploads/${randomUUID()}`;
   files.set(storage_key, body);
   const media = await db.media_assets.create({
@@ -57,6 +57,7 @@ async function upload(body: Buffer) {
       file_name: 'film.mov',
       mime_type: 'video/quicktime',
       size_bytes: body.length,
+      ...data,
     },
   });
   return { id: media.id, storage_key };
@@ -154,6 +155,15 @@ it('prüft das Original vor dem Umwandeln und behält es bei einem Treffer', asy
   expect(files.has(videoKeys(id).master)).toBe(false);
 });
 
+it('prüft Videos in Nachrichten nur auf Viren, auch jene von Fans', async () => {
+  const { id } = await upload(Buffer.from('befallen'));
+  await db.media_assets.update({ where: { id }, data: { purpose: 'message', creator_id: null } });
+  const never = async () => expect.unreachable('Private Nachrichten gehen nicht an Shield');
+  const virus: Scanners['virus'] = async () => ({ result: 'flagged', labels: ['Eicar'] });
+  expect(await convert(id, undefined, { virus, prohibited_content: never })).toBe('blocked');
+  expect(await db.moderation_actions.count({ where: { target_id: id, creator_id: null } })).toBe(1);
+});
+
 it('fragt bei fertigen Videos nur noch nach verbotenen Inhalten', async () => {
   const { id } = await upload(sample('frei.mp4', '320x240', 1));
   expect(await convert(id)).toBe('ready');
@@ -191,6 +201,15 @@ it('beginnt nach einem Abbruch von vorn, und geplante Beiträge warten darauf', 
   expect(await publishDuePosts(db)).toBe(1);
   expect(await db.posts.findUnique({ where: { id: post.id } })).toMatchObject({ status: 'published' });
 }, 60_000);
+
+it('nimmt von Fans nur kurze Videos an', async () => {
+  const fan = { creator_id: null, purpose: 'message' };
+  const long = await upload(sample('lang.mp4', '64x48', 185, ['-r', '1'], false), fan);
+  expect(await convert(long.id)).toBe('failed');
+  const short = await upload(sample('kurz.mp4', '64x48', 2, [], false), fan);
+  expect(await convert(short.id)).toBe('ready');
+  expect(files.has(`images/${short.id}/blur_medium.webp`)).toBe(true);
+});
 
 it('schneidet den freien Ausschnitt so kurz wie gewünscht', async () => {
   const { id } = await upload(sample('ausschnitt.mp4', '640x360', 14));
