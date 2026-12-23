@@ -19,14 +19,21 @@ services:
       ROOT_SECRET_KEY: aera-lokal
     ports: ['127.0.0.1:7070:7070']
     volumes: ['bucket:/data']
-  # Nur mit «docker compose --profile virenschutz up -d», denn ClamAV braucht 3 bis 4 GB Arbeitsspeicher.
+  # Nur mit «docker compose --profile virenschutz up -d», denn ClamAV braucht rund 2 GB Arbeitsspeicher.
+  # «clamav-debian» gibt es auch für ARM. clamd kennt keine Anmeldung: den Port nie nach aussen öffnen.
   clamav:
-    image: clamav/clamav:stable
+    image: clamav/clamav-debian:stable
     profiles: [virenschutz]
+    mem_limit: 4g
+    environment:
+      # Die grössten Uploads haben 500 MB. Ohne diese Werte endet die Prüfung bei 100 MB.
+      CLAMD_CONF_StreamMaxLength: 512M
+      CLAMD_CONF_MaxFileSize: 512M
+      CLAMD_CONF_MaxScanSize: 1024M
+      # Sonst liegen die Signaturen beim Aktualisieren doppelt im Speicher. Uploads warten so lange.
+      CLAMD_CONF_ConcurrentDatabaseReload: 'no'
     ports: ['127.0.0.1:3310:3310']
-    volumes:
-      - clamav:/var/lib/clamav
-      - ./docker/clamav/clamd.conf:/etc/clamav/clamd.conf:ro
+    volumes: ['clamav:/var/lib/clamav']
 volumes:
   bucket:
   clamav:
