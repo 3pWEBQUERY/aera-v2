@@ -5,6 +5,7 @@ export const EMAIL_QUEUE = 'email';
 export const POST_EMAIL_QUEUE = 'post-email';
 export const MEDIA_QUEUE = 'media';
 export const EVENT_QUEUE = 'events';
+/** Exporte dauern länger und laufen darum einzeln. */
 export const EXPORT_QUEUE = 'exports';
 /** Aufträge nach der Uhr, die der Worker selbst einplant. */
 export const CLOCK_QUEUE = 'clock';
