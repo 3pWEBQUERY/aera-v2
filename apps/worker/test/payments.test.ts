@@ -1252,7 +1252,7 @@ describe('Pro-Tarif (S-7)', () => {
     const p = await pro();
     await db.creators.update({ where: { id: p.creator.id }, data: { plan_checkout_session_id: next('cs') } });
     const invoice = next('in');
-    stripe.invoices.set(invoice, { subscription: p.id, charge: charge({ amount: 3900 }) });
+    stripe.invoices.set(invoice, invoiceOf(p.id, charge({ amount: 3900 })));
     await event('customer.subscription.created', p.id);
     await event('invoice.paid', invoice);
     const rows = await p.rows();
@@ -1270,7 +1270,7 @@ describe('Pro-Tarif (S-7)', () => {
     const p = await pro();
     const invoice = next('in');
     const paid = charge({ amount: 3900 });
-    stripe.invoices.set(invoice, { subscription: p.id, charge: paid });
+    stripe.invoices.set(invoice, invoiceOf(p.id, paid));
     await event('invoice.paid', invoice);
     await event('invoice.paid', invoice);
     /** Alles, was zu dieser Zahlung im Kontobuch steht. */
