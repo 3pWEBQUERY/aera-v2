@@ -3,7 +3,7 @@ import { IMAGE_TYPES, NAME_MAX } from '@aera/core/onboarding';
 import { BIO_MAX, HOME_SECTIONS, SECTION_TITLE_MAX, type SectionKind } from '@aera/core/page';
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
-import { brandColors } from '@/lib/color';
+import { pageLook } from '@/lib/color';
 import { imagePath } from '@/lib/images';
 import type { Section, SitePage } from '@/lib/types';
 import { initials } from '../creator-page';
@@ -100,6 +100,7 @@ export function PageEditor() {
     });
     document.getElementById('add-section')?.focus();
   }
+  const look = pageLook(data.theme);
   const missing = HOME_SECTIONS.filter((kind) => !sections.some((s) => s.kind === kind));
 
   return (
@@ -107,7 +108,7 @@ export function PageEditor() {
       <Head view="page">
         <Status saving={saving} />
       </Head>
-      <main id="inhalt" className={`cpage editing layout-${data.layout}`} style={brandColors(data.color)}>
+      <main id="inhalt" className={`${look.className} editing`} style={look.style}>
         <h1 className="vh">{t.title}</h1>
         <div className="cp">
           <Hero>
@@ -132,7 +133,7 @@ export function PageEditor() {
               onDone={settle}
             />
           </Hero>
-          {data.layout === 'banner' && sections.length > 1 && (
+          {data.theme.layout === 'banner' && sections.length > 1 && (
             <SectionTabs
               items={sections
                 .filter((section) => section.kind !== 'header')
@@ -296,6 +297,7 @@ function Hero({ children }: { children: React.ReactNode }) {
           <Icon name="edit" size={16} />
           {t.color}
         </button>
+        {data.theme.logo && <img className="cp-logo" src={imagePath(data.theme.logo)} alt="" />}
         {error && (
           <p className="notice" role="alert">
             {error}

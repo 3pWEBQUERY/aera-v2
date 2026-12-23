@@ -2,12 +2,12 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { AreaProvider } from '@/components/area/area';
 import { FanView } from '@/components/area/fan-view';
-import { Site, SiteList, SitePost, type SiteLinks } from '@/components/site';
+import { Site, SiteList, SitePost, SiteProduct, type SiteLinks } from '@/components/site';
 import { loadArea } from '@/lib/area';
 import type { SearchParams } from '@/lib/paths';
 import { getLocale, getMessages, serverApi } from '@/lib/server';
 import { filterQuery, readFilter } from '@/lib/site';
-import type { Collection, Page as ApiPage, PostView, PublicPage } from '@/lib/types';
+import type { Collection, Page as ApiPage, PostView, ProductView, PublicPage } from '@/lib/types';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getMessages()).area.asFan };
@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Als Fan ansehen. Rolle, Breite und Beitrag stehen in der Adresse. */
 export default async function Page({ searchParams }: { searchParams: SearchParams }) {
   const search = await searchParams;
-  const { als, breite, beitrag, cursor } = search;
+  const { als, breite, beitrag, produkt, cursor } = search;
   const chosen = readFilter(search);
   const data = await loadArea('/seite/ansicht');
   const tier = data.tiers.find((x) => x.id === als && x.status === 'published');
@@ -32,11 +32,14 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
       ? { slug: beitrag }
       : { ...selection, ...(typeof cursor === 'string' && { cursor }) },
   );
-  const [t, locale, page, posts] = await Promise.all([
+  const [t, locale, page, posts, product] = await Promise.all([
     getMessages(),
     getLocale(),
     serverApi<PublicPage>(`${path}?${query}`),
     serverApi<ApiPage<PostView>>(`${path}/posts?${query}&${filter}`),
+    typeof produkt === 'string'
+      ? serverApi<ProductView>(`${path}/products/${encodeURIComponent(produkt)}?${query}`)
+      : null,
   ]);
   if (!page || !posts) notFound();
 
@@ -50,6 +53,8 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   const links: SiteLinks = {
     home: href({}),
     post: (slug) => href({ beitrag: slug }),
+    product: (slug) => href({ produkt: slug }),
+    delivery: () => href({}),
     list: (selected) => href(selected),
     keep: { als: role, ...(phone && { breite: 'handy' }) },
     follow: null,
@@ -59,7 +64,8 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   };
   const post = beitrag ? posts.items[0] : undefined;
   if (beitrag && !post) notFound();
-  const keep = typeof beitrag === 'string' ? { beitrag } : { ...chosen };
+  const keep =
+    typeof beitrag === 'string' ? { beitrag } : typeof produkt === 'string' ? { produkt } : { ...chosen };
   const roles = ['visitor', 'follower', ...data.tiers.map((x) => x.id)];
   const shared = { page, t, locale, links, preview: true };
   return (
@@ -75,6 +81,8 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
       >
         {post ? (
           <SitePost post={post} collections={collections} {...shared} />
+        ) : product ? (
+          <SiteProduct product={product} {...shared} />
         ) : chosen ? (
           <SiteList posts={posts.items} filter={chosen} collection={collection} {...shared} />
         ) : (

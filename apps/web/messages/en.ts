@@ -1,7 +1,9 @@
 import { alertsEn } from './alerts-en';
 import type { Messages } from '.';
 import { areaEn } from './area-en';
+import { fanEn } from './fan-en';
 import { checkoutEn } from './checkout-en';
+import { paymentMethodsEn } from './payment-methods-en';
 import { homeEn } from './home-en';
 import { inboxEn } from './inbox-en';
 import { onboardingEn } from './onboarding-en';
@@ -10,7 +12,9 @@ import { studioEn } from './studio-en';
 export const en: Messages = {
   ...onboardingEn,
   ...areaEn,
+  ...fanEn,
   ...checkoutEn,
+  ...paymentMethodsEn,
   ...homeEn,
   ...inboxEn,
   ...studioEn,
@@ -69,11 +73,12 @@ export const en: Messages = {
       darstellung: 'Appearance',
       sicherheit: 'Second factor',
       geraete: 'Signed-in devices',
+      zahlungsarten: 'Payment methods',
       datenschutz: 'Privacy',
       seite: 'Your page',
     },
     toPage: 'Go to your page',
-    toHome: 'Go to homepage',
+    toLibrary: 'Go to library',
     colors: 'Colours',
     colorsHint: 'Applies wherever you’re signed in.',
     modes: { auto: 'System', light: 'Light', dark: 'Dark' },
@@ -148,13 +153,16 @@ export const en: Messages = {
     },
   },
   errors: {
+    rates_unavailable: 'There is no current exchange rate right now. Enter the prices yourself.',
     not_for_sale: 'This isn’t for sale right now. Reload the page.',
     payments_unavailable: 'Payments aren’t available yet. Try again later.',
     checkout_in_progress: 'A payment for this is already in progress. Wait a moment, then reload the page.',
+    product_sold_out: 'This has just sold out. You haven’t been charged.',
     already_owned: 'You’ve already unlocked this. Reload the page.',
     already_member: 'You’re already a member here.',
     sold_out: 'All spots are taken.',
     sign_in_first: 'Sign in with this email address to continue.',
+    payment_method_in_use: 'A membership still needs it. Add another one first.',
     saved_method_failed: 'That payment method didn’t work. Choose another one.',
     publish_incomplete:
       'Something is still missing before you can publish. Reload the page and check the list.',
@@ -173,6 +181,7 @@ export const en: Messages = {
     post_not_published: 'This post is no longer published. Reload the page.',
     already_sold: 'Someone bought this post, so it can’t be deleted.',
     poll_has_votes: 'Someone has already voted in this poll. Reload the page.',
+    comments_closed: 'Comments are closed for this post.',
     poll_closed: 'This poll has ended.',
     template_name_taken: 'There’s already a template with this name.',
     handle_taken: 'This address is already taken.',

@@ -1,6 +1,7 @@
 import { splitPayment } from '@aera/core/fees';
 import { deliverPaidMessage, draftPaidMessage } from './inbox';
 import type { DbLike, orders, payments, prices, Prisma, subscriptions } from './index';
+import { assignLicenseKey } from './license-keys';
 
 /*
  * Bestellung, Freischaltung und Buchung an einer Stelle. API und Worker rufen diese Funktionen in ihrer Transaktion auf;
@@ -105,7 +106,7 @@ export async function completeOrder(tx: DbLike, orderId: string, paidAt: Date): 
   if (!count) return null;
   const order = await tx.orders.findUniqueOrThrow({
     where: { id: orderId },
-    include: { order_items: true },
+    include: { order_items: { include: { products: { select: { kind: true } } } } },
   });
   const access = order.order_items.flatMap((item) => {
     const resource_id = item.post_id ?? item.product_id ?? item.message_unlock_id;
@@ -124,6 +125,10 @@ export async function completeOrder(tx: DbLike, orderId: string, paidAt: Date): 
     await follow(tx, order.creator_id, order.user_id);
   }
   if (order.order_items.some((item) => item.kind === 'paid_message')) await deliverPaidMessage(tx, order.id);
+  for (const item of order.order_items) {
+    // Ist der letzte Schlüssel während der Zahlung weggegangen, wartet der Kauf auf Nachschub.
+    if (item.products?.kind === 'license_key') await assignLicenseKey(tx, item.product_id!, item.id);
+  }
   return order;
 }
 

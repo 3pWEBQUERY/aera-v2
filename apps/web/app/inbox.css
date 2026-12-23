@@ -25,13 +25,6 @@
 .first > form {
   width: 100%;
 }
-.fan-inbox {
-  display: grid;
-  gap: 20px;
-  width: min(1240px, 100%);
-  margin-inline: auto;
-  padding: 26px var(--pad);
-}
 .inbox {
   display: grid;
   grid-template: minmax(0, 1fr) / 340px minmax(0, 1fr);
@@ -42,9 +35,6 @@
   border-radius: var(--r-l);
   background: var(--surface);
   box-shadow: var(--shadow-s);
-}
-.fan-inbox .inbox {
-  height: calc(100dvh - 184px);
 }
 .inbox-list {
   display: flex;
@@ -363,8 +353,7 @@
 
 /* Auf dem Handy füllt das gewählte Gespräch den ganzen Bildschirm. */
 @media (max-width: 860px) {
-  .inbox,
-  .fan-inbox .inbox {
+  .inbox {
     display: block;
     height: auto;
     min-height: 0;

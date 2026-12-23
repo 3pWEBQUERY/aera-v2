@@ -1,16 +1,15 @@
 'use client';
-import type { SectionKind } from '@aera/core/page';
 import { useEffect, useRef, useState } from 'react';
 import { useMessages } from './i18n';
-import { sectionId } from './page-parts';
+import { sectionId, type SiteSection } from './page-parts';
 
 /** Reiter unter dem breiten Titelbild. Sie springen zum Abschnitt und zeigen, welcher gerade zu lesen ist. */
-export function SectionTabs({ items }: { items: { kind: SectionKind; title: string }[] }) {
+export function SectionTabs({ items }: { items: { kind: SiteSection; title: string }[] }) {
   const t = useMessages().area;
   const nav = useRef<HTMLElement>(null);
   /** Nach einem Klick bleibt der gewählte Reiter markiert, auch wenn die Seite zu kurz ist, um ganz hinzurollen. */
   const clicked = useRef(0);
-  const [current, setCurrent] = useState<SectionKind | null>(null);
+  const [current, setCurrent] = useState<SiteSection | null>(null);
   const kinds = items.map((item) => item.kind).join();
 
   useEffect(() => {
@@ -21,7 +20,7 @@ export function SectionTabs({ items }: { items: { kind: SectionKind; title: stri
     const follow = () => {
       if (performance.now() - clicked.current < 300) return;
       const line = element.getBoundingClientRect().bottom + 48;
-      const passed = (kinds.split(',') as SectionKind[]).filter(
+      const passed = (kinds.split(',') as SiteSection[]).filter(
         (kind) => (document.getElementById(sectionId(kind))?.getBoundingClientRect().top ?? Infinity) <= line,
       );
       setCurrent(window.scrollY > 0 ? (passed.at(-1) ?? null) : null);
@@ -36,7 +35,7 @@ export function SectionTabs({ items }: { items: { kind: SectionKind; title: stri
     };
   }, [kinds]);
 
-  const tab = (kind: SectionKind | null, title: string) => (
+  const tab = (kind: SiteSection | null, title: string) => (
     <a
       key={kind}
       href={kind ? `#${sectionId(kind)}` : '#top'}

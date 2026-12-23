@@ -10,7 +10,7 @@ function creatorPath(host: string, pathname: string) {
   const handle = host.toLowerCase().endsWith(suffix) ? host.slice(0, -suffix.length).toLowerCase() : '';
   if (!/^[a-z0-9-]+$/.test(handle)) return '';
   if (pathname === '/') return `/c/${handle}`;
-  return pathname.startsWith('/beitrag/') ? `/c/${handle}${pathname}` : null;
+  return /^\/(beitrag|produkt)\//.test(pathname) ? `/c/${handle}${pathname}` : null;
 }
 
 /**
@@ -26,8 +26,8 @@ export function proxy(request: NextRequest) {
 
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
   const dev = process.env.NODE_ENV === 'development';
-  // Die Zahlungsfelder kommen in Rahmen von Stripe. Die Kasse steht auf den Seiten der Creator und im Postfach; dorthin
-  // führt auch ein Link ohne neues Laden, und dann gilt weiter die Policy der ersten Seite.
+  // Zahlungsfelder kommen in Rahmen von Stripe. Die Regel gilt überall, denn sie bleibt beim Wechsel der Seite ohne
+  // Neuladen bestehen, etwa auf dem Weg ins Konto.
   const pay = Boolean(stripeKey());
   const policy = [
     `default-src 'self'`,

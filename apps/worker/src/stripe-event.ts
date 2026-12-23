@@ -1,6 +1,7 @@
 import { rowJob, type RowJob } from '@aera/core/queues';
 import type { Db, DbLike } from '@aera/db';
 import { messageNotice, type MessageNotice } from '@aera/db/inbox';
+import { adoptMethod } from '@aera/db/memberships';
 import {
   abandonCheckout,
   bookPayment,
@@ -80,41 +81,49 @@ async function saveCharge(
   if (isNew) await deps.sendReceipt({ id: payment.id });
 }
 
+/** Merkt sich eine Zahlungsart als Standard ihrer Währung. Von TWINT gilt je Fan nur die neueste Ermächtigung. */
+async function rememberMethod(
+  tx: DbLike,
+  { user_id, currency }: { user_id: string; currency: string },
+  method: SavedMethod,
+) {
+  const known = await tx.payment_methods.findUnique({ where: { stripe_payment_method_id: method.stripeId } });
+  if (known) return known;
+  const older = { user_id, revoked_at: null, NOT: { stripe_payment_method_id: method.stripeId } };
+  await tx.payment_methods.updateMany({ where: { ...older, currency }, data: { is_default: false } });
+  if (method.type === 'twint') {
+    await tx.payment_methods.updateMany({
+      where: { ...older, type: 'twint' },
+      data: { revoked_at: new Date() },
+    });
+  }
+  return tx.payment_methods.create({
+    data: {
+      user_id,
+      currency,
+      type: method.type,
+      wallet: method.wallet,
+      stripe_payment_method_id: method.stripeId,
+      brand: method.brand,
+      last4: method.last4,
+      exp_month: method.expMonth,
+      exp_year: method.expYear,
+      is_default: true,
+    },
+  });
+}
+
 /**
- * Merkt sich die Zahlungsart einer Mitgliedschaft. Von TWINT gilt je Fan nur die neueste Ermächtigung; das Ergebnis
- * nennt die Mitgliedschaften, die darum auf sie umziehen.
+ * Hält fest, womit eine Mitgliedschaft bezahlt wird. Das Ergebnis nennt die Mitgliedschaften, die auf eine neue
+ * Ermächtigung von TWINT umziehen.
  */
 async function saveMethod(
   tx: DbLike,
   row: { id: string; user_id: string; currency: string },
   method: SavedMethod,
 ) {
-  const { user_id, currency } = row;
-  let known = await tx.payment_methods.findUnique({ where: { stripe_payment_method_id: method.stripeId } });
-  if (!known) {
-    const older = { user_id, revoked_at: null, NOT: { stripe_payment_method_id: method.stripeId } };
-    await tx.payment_methods.updateMany({ where: { ...older, currency }, data: { is_default: false } });
-    if (method.type === 'twint') {
-      await tx.payment_methods.updateMany({
-        where: { ...older, type: 'twint' },
-        data: { revoked_at: new Date() },
-      });
-    }
-    known = await tx.payment_methods.create({
-      data: {
-        user_id,
-        currency,
-        type: method.type,
-        wallet: method.wallet,
-        stripe_payment_method_id: method.stripeId,
-        brand: method.brand,
-        last4: method.last4,
-        exp_month: method.expMonth,
-        exp_year: method.expYear,
-        is_default: true,
-      },
-    });
-  }
+  const { user_id } = row;
+  const known = await rememberMethod(tx, row, method);
   await tx.subscriptions.update({ where: { id: row.id }, data: { payment_method_id: known.id } });
   if (method.type !== 'twint' || known.revoked_at) return [];
   // Eine neue Ermächtigung hebt die alte auf; alle anderen Mitgliedschaften ziehen darum mit um.
@@ -149,6 +158,18 @@ async function updateMembership({ payments }: Live, tx: DbLike, stripeId: string
 
 const syncMembership: Handler = async (deps, tx, id) => {
   await updateMembership(deps, tx, id);
+};
+
+/** Im Konto hinterlegt: Alle Mitgliedschaften dieser Währung ziehen um, offene Abbuchungen laufen nochmals. */
+const finishSetup: Handler = async ({ payments }, tx, id) => {
+  const { userId, currency, method } = await payments.setup(id);
+  if (!userId || !method) return;
+  const known = await rememberMethod(tx, { user_id: userId, currency }, method);
+  if (known.revoked_at) return;
+  const { memberships } = await adoptMethod(tx, known.id);
+  for (const { stripeId } of memberships) await payments.useMethod(stripeId, method.stripeId);
+  // Lehnt auch die neue Zahlungsart ab, bleibt die Abbuchung offen; so steht es bei der Mitgliedschaft.
+  for (const { stripeId, open } of memberships) if (open) await payments.retryInvoice(stripeId);
 };
 
 const finishCheckout: Handler = async (deps, tx, id) => {
@@ -238,6 +259,7 @@ const handlers: Record<string, Handler> = {
   'customer.subscription.created': syncMembership,
   'customer.subscription.updated': syncMembership,
   'customer.subscription.deleted': syncMembership,
+  'setup_intent.succeeded': finishSetup,
   'invoice.paid': payInvoice,
   'invoice.payment_failed': missInvoice,
   'charge.updated': settleCharge,
@@ -247,6 +269,9 @@ const handlers: Record<string, Handler> = {
   'charge.dispute.created': syncDispute,
   'charge.dispute.updated': syncDispute,
   'charge.dispute.closed': syncDispute,
+  // Kommen die Buchungen nach dem Entscheid, fehlt sonst deren Gebühr.
+  'charge.dispute.funds_withdrawn': syncDispute,
+  'charge.dispute.funds_reinstated': syncDispute,
 };
 
 const envelope = z.object({ data: z.object({ object: z.looseObject({ id: z.string() }) }) });

@@ -1,6 +1,8 @@
 import type { AlertDesign, AlertEventKind } from '@aera/core/alerts';
 import type { WhoCanWrite } from '@aera/core/inbox';
+import type { TextBlock } from '@aera/core/rich-text';
 import type { Feature } from '@aera/core/onboarding';
+import type { PageFont, PageMode } from '@aera/core/theme';
 import type { PageEvent, PageLayout, Question, SectionKind } from '@aera/core/page';
 
 /** Auszug aus docs/spec/openapi.yaml. */
@@ -157,10 +159,35 @@ export interface Tier {
 }
 export interface Product {
   id: string;
+  kind: 'file' | 'file_bundle' | 'license_key';
   name: string;
+  slug: string;
   description: string | null;
+  cover: ApiImage | null;
   status: 'draft' | 'published' | 'archived' | 'blocked';
   prices: Price[];
+  files: MediaItem[];
+  /** Nur bei Lizenzschlüsseln. */
+  license_keys_left: number | null;
+  license_keys_used: number | null;
+  /** Jemand hat es schon. */
+  sold: boolean;
+}
+/** Was alle vom Produkt sehen. */
+export interface ProductView extends Pick<
+  Product,
+  'id' | 'kind' | 'name' | 'slug' | 'description' | 'cover' | 'prices'
+> {
+  file_count: number;
+  file_types: string[];
+  total_bytes: number;
+  sold_out: boolean;
+  owned: boolean;
+}
+export interface ProductDelivery extends Pick<Product, 'id' | 'kind' | 'name' | 'description' | 'cover'> {
+  creator: { name: string; handle: string };
+  files: MediaItem[];
+  license_keys: string[];
 }
 export interface MediaItem {
   id: string;
@@ -174,6 +201,8 @@ export interface MediaItem {
   /** Nur in Beiträgen: eigener Titel und Cover eines Audios. */
   title?: string | null;
   cover_media_id?: string | null;
+  /** Hier hat die Person aufgehört. */
+  progress_ms?: number;
 }
 export interface Poll {
   question: string;
@@ -185,7 +214,7 @@ export interface Poll {
 }
 export interface PostBlock {
   kind: string;
-  content: { text?: string };
+  content: Partial<TextBlock['content']>;
 }
 export interface PostDraft {
   id: string;
@@ -228,6 +257,10 @@ export interface PostView {
   media: MediaItem[];
   link_url: string | null;
   poll: Poll | null;
+  reactions: ReactionCount[];
+  /** Fehlt, wenn Kommentare aus sind oder der Creator die Zahl vor Gesperrtem nicht zeigt. */
+  comment_count: number | null;
+  comments_enabled: boolean;
   locked: {
     blurred_images: { media_id: string; blur?: PreviewSettings['blur'] }[];
     cover_media_id: string | null;
@@ -245,6 +278,48 @@ export interface PostView {
       price: Price | null;
     } | null;
   } | null;
+}
+export interface ReactionCount {
+  emoji: string;
+  count: number;
+  mine: boolean;
+}
+export interface Comment {
+  id: string;
+  parent_id: string | null;
+  author: { name: string; avatar: ApiImage | null; is_creator: boolean };
+  body: string;
+  pinned: boolean;
+  hidden: boolean;
+  mine: boolean;
+  reactions: ReactionCount[];
+  created_at: string;
+  edited: boolean;
+}
+export type CommentPage = Page<Comment> & {
+  viewer: { role: 'visitor' | 'fan' | 'creator'; needs_name: boolean };
+};
+export type CreatorRef = Pick<Creator, 'id' | 'handle' | 'name' | 'avatar'>;
+export interface LibraryItem {
+  kind: 'post' | 'product';
+  id: string;
+  title: string;
+  slug: string;
+  post_type: PostDraft['type'] | null;
+  creator: CreatorRef;
+  cover: ApiImage | null;
+  source: 'follow' | 'subscription' | 'order' | 'manual';
+  added_at: string;
+  ends_at: string | null;
+  progress_ms: number | null;
+  duration_ms: number | null;
+}
+export interface LibraryCreator extends CreatorRef {
+  online: boolean;
+  following: boolean;
+  email_opt_in: boolean;
+  /** Name der Stufe, falls eine Mitgliedschaft läuft. */
+  membership: string | null;
 }
 export interface Collection {
   id: string;
@@ -274,6 +349,13 @@ export interface StudioHome {
 }
 export interface Theme {
   accent_color: string;
+  /** Eigener Hintergrund. Ohne ihn gelten die Farben für hell und dunkel. */
+  background_color: string | null;
+  /** Nur mit eigenem Hintergrund; null wählt die Schrift passend dazu. */
+  text_color: string | null;
+  font: PageFont;
+  logo: ApiImage | null;
+  mode: PageMode;
   layout: PageLayout;
 }
 export interface PublicPage {
@@ -286,7 +368,7 @@ export interface PublicPage {
   theme: Theme;
   page: SitePage;
   tiers: Tier[];
-  products: Product[];
+  products: ProductView[];
   tips_enabled: boolean;
   messages_enabled: boolean;
   show_platform_badge: boolean;
@@ -367,6 +449,15 @@ export interface AlertEvent {
   amount: Money | null;
   message: string | null;
   created_at: string;
+}
+
+/** Zahlungsart im Konto. */
+export interface PaymentMethod extends SavedMethod {
+  wallet: 'apple_pay' | 'google_pay' | null;
+  currency: string;
+  exp_month: number | null;
+  exp_year: number | null;
+  is_default: boolean;
 }
 
 /** Kasse. */

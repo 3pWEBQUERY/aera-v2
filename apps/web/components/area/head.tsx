@@ -66,7 +66,10 @@ export function CreateMenu({ primary }: { primary?: boolean }) {
 
 /** Konto, Seite öffnen oder zurücknehmen, Abmelden. */
 export function AccountMenu() {
-  const t = useMessages().area;
+  const {
+    area: t,
+    library: { library },
+  } = useMessages();
   const { data, say, act } = useArea();
   const { creator } = data;
   return (
@@ -78,6 +81,10 @@ export function AccountMenu() {
       <Link href="/konto">
         <Icon name="person" />
         {t.account}
+      </Link>
+      <Link href="/bibliothek">
+        <Icon name="library" />
+        {library}
       </Link>
       {creator.status === 'published' && (
         <>
@@ -139,7 +146,14 @@ export function Status({ saving }: { saving?: SaveStatus }) {
       <span className={live ? 'tag' : 'tag warn'}>
         {live ? t.live : creator.status === 'suspended' ? t.suspended : t.draft}
       </span>
-      <span className="address">{hostOf(creator.url)}</span>
+      {/* Ein Entwurf ist unter seiner Adresse noch nicht zu sehen. Dann führt sie zur Ansicht als Fan. */}
+      <a
+        className="address"
+        href={live ? creator.url : '/seite/ansicht'}
+        target={live ? '_blank' : undefined}
+      >
+        {hostOf(creator.url)}
+      </a>
       <span className={saving === 'error' ? 'save-note err' : 'save-note'} role="status">
         {saving === 'error' ? t.unsaved : saving === 'saving' ? t.saving : saving ? t.saved : ''}
       </span>

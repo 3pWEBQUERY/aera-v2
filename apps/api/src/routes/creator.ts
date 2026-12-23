@@ -7,9 +7,10 @@ import {
   sectionContent,
   type SectionKind,
 } from '@aera/core/page';
+import { contrast, MIN_CONTRAST, PAGE_FONTS, PAGE_MODES } from '@aera/core/theme';
 import type { creators, DbLike, Prisma } from '@aera/db';
 import { z } from 'zod';
-import { creatorImages, editing, requireOwnImage, themeView } from '../lib/creators';
+import { creatorImages, editing, requireOwnImage, themeInclude, themeView } from '../lib/creators';
 import { enableFeature, pageInclude, pageView, touchPage } from '../lib/page';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { publishState } from '../lib/publish';
@@ -34,13 +35,20 @@ const profileBody = z
     preview_defaults: previewSettings,
   })
   .partial();
+const color = z
+  .string()
+  .toLowerCase()
+  .regex(/^#[0-9a-f]{6}$/);
 const themeBody = z
   .strictObject({
-    accent_color: z
-      .string()
-      .toLowerCase()
-      .regex(/^#[0-9a-f]{6}$/),
+    accent_color: color,
+    background_color: color.nullable(),
+    text_color: color.nullable(),
+    font: z.enum(PAGE_FONTS),
+    logo_media_id: z.uuid().nullable(),
+    mode: z.enum(PAGE_MODES),
     layout: z.enum(PAGE_LAYOUTS),
+    hide_platform_badge: z.boolean(),
   })
   .partial();
 const featureKey = z.enum(FEATURES);
@@ -201,15 +209,31 @@ export async function creatorRoutes(app: App) {
   );
 
   app.get('/creators/me/theme', { config: { access: 'user' } }, async (request) => {
-    const theme = await db.themes.findUnique({ where: { creator_id: requireCreator(request).creatorId } });
+    const theme = await db.themes.findUnique({
+      where: { creator_id: requireCreator(request).creatorId },
+      include: themeInclude,
+    });
     if (!theme) throw notFound();
-    return themeView(theme);
+    return themeView(env, theme);
   });
 
   app.patch('/creators/me/theme', { config: { access: 'user' }, schema: { body: themeBody } }, (request) =>
-    editing(request, async (tx, { id: creator_id }) =>
-      themeView(await tx.themes.update({ where: { creator_id }, data: request.body })),
-    ),
+    editing(request, async (tx, { id: creator_id }) => {
+      const data = { ...request.body };
+      const before = await tx.themes.findUniqueOrThrow({ where: { creator_id } });
+      const { background_color, text_color } = { ...before, ...data };
+      // Die Schriftfarbe gehört zum eigenen Hintergrund. Ohne ihn muss sie auf hell und dunkel passen.
+      if (!background_color) data.text_color = null;
+      else if (text_color && contrast(background_color, text_color) < MIN_CONTRAST) {
+        throw invalidField('text_color', 'low_contrast', 'Die Schrift hebt sich zu wenig vom Hintergrund ab');
+      }
+      if (data.logo_media_id) await requireOwnImage(tx, creator_id, 'logo_media_id', data.logo_media_id);
+      if (data.hide_platform_badge) {
+        const pro = await tx.creator_plans.count({ where: { creator_id, ended_at: null, plan_code: 'pro' } });
+        if (!pro) throw new Problem(403, 'plan_required', 'Den Hinweis blendet nur der Pro-Tarif aus');
+      }
+      return themeView(env, await tx.themes.update({ where: { creator_id }, data, include: themeInclude }));
+    }),
   );
 
   app.get('/pages/:kind', { config: { access: 'user' }, schema: { params: kindParams } }, async (request) => {

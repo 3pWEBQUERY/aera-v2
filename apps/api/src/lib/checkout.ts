@@ -1,5 +1,5 @@
 import { PRICE_MAX, PRICE_MIN } from '@aera/core/onboarding';
-import { creatorUrl } from '@aera/core/page';
+import { creatorUrl, purchasePath } from '@aera/core/page';
 import type { Locale } from '@aera/core/queues';
 import type { creators, DbLike, prices } from '@aera/db';
 import type { Currency, OrderLine } from '@aera/db/purchases';
@@ -168,17 +168,26 @@ export async function findPurchase(
     if (!on.has('posts') || !post || !price) throw notForSale();
     const total = chosenAmount(price, item.amount_minor, suggest);
     const line = { kind: 'post', postId: post.id, amount: total, priceId: price.id } as const;
-    return result(post.title, total, { kind: 'order', line }, `/beitrag/${post.slug}`);
+    return result(post.title, total, { kind: 'order', line }, purchasePath({ posts: post, products: null }));
   }
-  // Lizenzschlüssel lassen sich erst verkaufen, wenn die Kasse sie auch zuteilt.
   const product = await db.products.findFirst({
-    where: { id: item.id, creator_id, status: 'published', deleted_at: null, kind: { not: 'license_key' } },
+    where: { id: item.id, creator_id, status: 'published', deleted_at: null },
   });
   const price = await db.prices.findFirst({ where: { ...current, product_id: item.id } });
   if (!on.has('shop') || !product || !price) throw notForSale();
+  if (
+    product.kind === 'license_key' &&
+    !(await db.license_keys.count({ where: { product_id: product.id, order_item_id: null } }))
+  )
+    throw new Problem(409, 'product_sold_out', 'Das Produkt ist ausverkauft');
   const total = chosenAmount(price, item.amount_minor, suggest);
   const line = { kind: 'product', productId: product.id, amount: total, priceId: price.id } as const;
-  return result(product.name, total, { kind: 'order', line });
+  return result(
+    product.name,
+    total,
+    { kind: 'order', line },
+    purchasePath({ posts: null, products: product }),
+  );
 }
 
 const resourceOf = (line: OrderLine) =>

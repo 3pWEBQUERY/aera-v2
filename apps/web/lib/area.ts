@@ -1,7 +1,6 @@
 import 'server-only';
-import type { PageLayout } from '@aera/core/page';
 import { redirect } from 'next/navigation';
-import { UNREAD_PATH } from './inbox';
+import { unreadPath } from './inbox';
 import { requireUser, serverApi } from './server';
 import type {
   Collection,
@@ -27,8 +26,7 @@ import type {
 export interface AreaData {
   user: User;
   creator: Creator;
-  color: string;
-  layout: PageLayout;
+  theme: Theme;
   guardian: GuardianStatus;
   state: PublishState;
   features: FeatureState[];
@@ -85,13 +83,12 @@ export async function loadArea(path: string): Promise<AreaData> {
     load<Page<PricingTemplate>>('/pricing-templates?limit=100'),
     load<Page<{ name: string }>>('/tags?limit=100'),
     load<StudioHome>('/studio/home'),
-    load<Page<Conversation>>(UNREAD_PATH),
+    load<Page<Conversation>>(unreadPath('creator')),
   ]);
   return {
     user,
     creator,
-    color: theme.accent_color,
-    layout: theme.layout,
+    theme,
     guardian: onboarding.guardian_consent_status,
     state,
     features: features.items,

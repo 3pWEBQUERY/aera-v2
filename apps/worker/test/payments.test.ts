@@ -38,6 +38,8 @@ const stripe = {
   memberships: new Map<string, MembershipState>(),
   invoices: new Map<string, Awaited<ReturnType<Payments['invoice']>>>(),
   charges: new Map<string, Charge>(),
+  setups: new Map<string, Awaited<ReturnType<Payments['setup']>>>(),
+  retried: [] as string[],
   moved: [] as [string, string][],
   transfers: [] as Parameters<Payments['transfer']>[0][],
   reversals: [] as Parameters<Payments['reverse']>[0][],
@@ -50,6 +52,8 @@ const payments: Payments = {
   membership: async (id) => stripe.memberships.get(id)!,
   invoice: async (id) => stripe.invoices.get(id)!,
   charge: async (id) => stripe.charges.get(id)!,
+  setup: async (id) => stripe.setups.get(id)!,
+  retryInvoice: async (id) => stripe.retried.push(id) > 0,
   useMethod: async (...move) => void stripe.moved.push(move),
   transfer: async (input) => `tr_${stripe.transfers.push(input)}_${++count}`,
   reverse: async (input) => void stripe.reversals.push(input),
@@ -75,6 +79,7 @@ beforeEach(() => {
   receipts = [];
   notices = [];
   stripe.moved = [];
+  stripe.retried = [];
   stripe.transfers = [];
   stripe.reversals = [];
   stripe.ended = [];
@@ -337,6 +342,38 @@ describe('Mitgliedschaft', () => {
     expect((await second.read()).payment_method_id).toBe(methods[0]!.id);
   });
 
+  it('stellt mit einer neuen Zahlungsart alle Mitgliedschaften um und versucht offene Abbuchungen nochmals', async () => {
+    const [a, b] = [await shop(), await shop()];
+    const fan = await a.user();
+    const [first, second] = [await membership(a, fan.id), await membership(b, fan.id)];
+    await event('customer.subscription.created', first.stripeId);
+    second.state.status = 'past_due';
+    await event('customer.subscription.created', second.stripeId);
+
+    const card: SavedMethod = { ...twint(), type: 'card', brand: 'visa', last4: '4242' };
+    const setup = async (userId: string | null, method: SavedMethod | null) => {
+      const id = next('seti');
+      stripe.setups.set(id, { userId, currency: 'CHF', method });
+      await event('setup_intent.succeeded', id);
+    };
+    await setup(fan.id, card);
+    expect(new Set(stripe.moved)).toEqual(
+      new Set([
+        [first.stripeId, card.stripeId],
+        [second.stripeId, card.stripeId],
+      ]),
+    );
+    expect(stripe.retried).toEqual([second.stripeId]);
+    const saved = await db.payment_methods.findMany({ where: { user_id: fan.id } });
+    expect(saved).toMatchObject([{ stripe_payment_method_id: card.stripeId, is_default: true }]);
+    expect((await first.read()).payment_method_id).toBe(saved[0]!.id);
+
+    // Fremde und gescheiterte Vorgänge ändern nichts.
+    await setup(null, twint());
+    await setup(fan.id, null);
+    expect(await db.payment_methods.count({ where: { user_id: fan.id } })).toBe(1);
+  });
+
   it('übergeht Mitgliedschaften, die nicht aus der Kasse stammen', async () => {
     const s = await shop();
     const m = await membership(s, (await s.user()).id);
@@ -439,7 +476,7 @@ describe('Erstattung und Rückbuchung', () => {
       }),
       transfers: () =>
         db.transfers.findMany({ where: { payment_id: payment.id }, orderBy: { created_at: 'asc' } }),
-      dispute: async (status: 'needs_response' | 'won' | 'lost', withdrawn = status !== 'won') => {
+      dispute: async (status: 'needs_response' | 'won' | 'lost', withdrawn = status !== 'won', fee = 0) => {
         const id = `dp_${payment.id}`;
         stripe.disputes.set(id, {
           stripeId: id,
@@ -448,6 +485,7 @@ describe('Erstattung und Rückbuchung', () => {
           reason: 'fraudulent',
           status,
           withdrawn,
+          fee,
           evidenceDueAt: null,
         });
         await event('charge.dispute.updated', id);
@@ -557,17 +595,24 @@ describe('Erstattung und Rückbuchung', () => {
     const s = await sale(true);
     await s.dispute('needs_response', false);
     expect(await s.state()).toEqual({ payment: 'succeeded', order: 'paid', access: 1 });
-    await s.dispute('needs_response');
+    await s.dispute('needs_response', true, 2000);
+    await s.dispute('needs_response', true, 2000);
     await run(reverseTransfers);
+    expect(await balance(s.creator.id)).toMatchObject({ processing_fee: -2059, creator_balance: 0 });
     expect(await s.state()).toEqual({ payment: 'disputed', order: 'disputed', access: 0 });
     expect(stripe.reversals).toMatchObject([{ amount: 891 }]);
     await expect(s.refund()).rejects.toThrow('not_refundable');
-    await s.dispute('won');
+    await s.dispute('won', false, 1500);
     expect(await s.state()).toEqual({ payment: 'succeeded', order: 'paid', access: 1 });
     stripe.transfers = [];
     await run(sendTransfers);
     expect(stripe.transfers).toMatchObject([{ amount: 891, charge: undefined }]);
-    expect(await balance(s.creator.id)).toMatchObject({ creator_balance: 0, creator_transferred: -891 });
+    expect(await balance(s.creator.id)).toMatchObject({
+      processing_fee: -1559,
+      platform_cost: 1500,
+      creator_balance: 0,
+      creator_transferred: -891,
+    });
   });
 
   it('beendet eine Mitgliedschaft nur, wenn ihre laufende Zeit ganz erstattet ist', async () => {

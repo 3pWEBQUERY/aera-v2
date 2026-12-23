@@ -1,0 +1,158 @@
+import {
+  expect,
+  expectAccessible,
+  newEmail,
+  openArea,
+  publishPage,
+  shot,
+  signIn,
+  sound,
+  test,
+} from './helpers';
+
+test('lässt Fans reagieren, kommentieren und antworten', async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  const post = `/c/${handle}/beitrag/hallo`;
+
+  const fan = await (
+    await browser.newContext({
+      locale: 'de-CH',
+      baseURL: 'http://localhost:3100',
+      viewport: page.viewportSize(),
+    })
+  ).newPage();
+  await fan.goto(post);
+  await expect(fan.getByRole('link', { name: 'Melde dich an,' })).toHaveAttribute('href', /anmelden/);
+  await signIn(fan, newEmail());
+  await expect(fan).toHaveURL('/konto');
+  await fan.goto(post);
+  const like = fan
+    .getByRole('group', { name: 'Reaktionen' })
+    .first()
+    .getByRole('button', { name: 'Gefällt mir' });
+  await expect(async () => {
+    if ((await like.getAttribute('aria-pressed')) === 'false') await like.click();
+    await expect(like).toHaveAttribute('aria-pressed', 'true', { timeout: 500 });
+  }).toPass();
+  await expect(like).toContainText('1');
+
+  await fan.getByLabel('Schreib einen Kommentar').fill('Der Einstieg gefällt mir.\nMehr davon!');
+  await fan.getByRole('button', { name: 'Kommentieren' }).click();
+  await expect(fan.getByText('Zum Kommentieren braucht es einen Namen.')).toBeVisible();
+  await fan.getByLabel('Dein Name').fill('Lea Brunner');
+  await fan.getByRole('button', { name: 'Kommentieren' }).click();
+  await expect(fan.getByRole('heading', { name: 'Ein Kommentar' })).toBeVisible();
+  await expect(fan.getByLabel('Dein Name')).toBeHidden();
+  await fan.getByLabel('Schreib einen Kommentar').fill('Wann kommt der nächste?');
+  await fan.getByRole('button', { name: 'Kommentieren' }).click();
+  await expect(fan.getByRole('heading', { name: '2 Kommentare' })).toBeVisible();
+
+  // Der Creator antwortet, pinnt an und verbirgt.
+  await page.goto(post);
+  await page.getByRole('button', { name: 'Lea Brunner antworten' }).last().click();
+  await page.getByRole('textbox', { name: 'Lea Brunner antworten' }).fill('Danke dir, bald!');
+  await page.getByRole('button', { name: 'Antworten', exact: true }).click();
+  await expect(page.getByText('Danke dir, bald!')).toBeVisible();
+  const more = page.getByRole('button', { name: 'Mehr zum Kommentar von Lea Brunner' });
+  await more.last().click();
+  await page.getByRole('button', { name: 'Anpinnen' }).click();
+  await expect(page.getByText('Angepinnt')).toBeVisible();
+  await expectAccessible(page);
+  await more.last().click();
+  await page.getByRole('button', { name: 'Verbergen' }).click();
+  await expect(page.getByText('Verborgen. Nur der Creator')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '2 Kommentare' })).toBeVisible();
+
+  await fan.reload();
+  await expect(fan.getByRole('listitem').first()).toContainText('Der Einstieg gefällt mir.');
+  await expect(fan.getByText('Danke dir, bald!')).toBeVisible();
+  await shot(fan, '90-kommentare', true);
+  await fan.emulateMedia({ colorScheme: 'dark' });
+  await expectAccessible(fan);
+  await shot(fan, '91-kommentare-dunkel', true);
+
+  await fan.getByRole('button', { name: 'Mehr zum Kommentar von Lea Brunner' }).first().click();
+  await fan.getByRole('button', { name: 'Bearbeiten' }).click();
+  await fan.getByLabel('Bearbeiten').fill('Der Schluss gefällt mir.');
+  await fan.getByRole('button', { name: 'Speichern' }).click();
+  await expect(fan.getByText('Der Schluss gefällt mir.')).toBeVisible();
+  await expect(fan.getByText('bearbeitet')).toBeVisible();
+  await fan.getByRole('button', { name: 'Mehr zum Kommentar von Lea Brunner' }).first().click();
+  await fan.getByRole('button', { name: 'Löschen' }).click();
+  await expect(fan.getByText('Der Schluss gefällt mir.')).toBeHidden();
+  await expect(fan.getByRole('heading', { name: 'Kommentare', exact: true })).toBeFocused();
+});
+
+test('sammelt in der Bibliothek, wem ein Fan folgt, und setzt Angefangenes fort', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  const dialog = page.getByRole('dialog');
+  await page.goto('/studio');
+  await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
+  await page.getByRole('button', { name: /^Beitrag Text, Bilder/ }).click();
+  await dialog.getByRole('textbox', { name: 'Titel' }).fill('Nachtfahrt');
+  await dialog.getByTestId('post-audio-file').setInputFiles(sound('demo.wav', 20));
+  await expect(dialog.getByText(/0:20 · /)).toBeVisible();
+  await dialog.getByText('Follower, kostenlos').click();
+  await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
+  await expect(dialog).toBeHidden();
+
+  const fan = await (
+    await browser.newContext({
+      locale: 'de-CH',
+      baseURL: 'http://localhost:3100',
+      viewport: page.viewportSize(),
+    })
+  ).newPage();
+  await signIn(fan, newEmail());
+  await expect(fan).toHaveURL('/konto');
+  await fan.goto('/bibliothek');
+  await expect(fan.getByText('Hier sammelt sich, was dir gehört')).toBeVisible();
+  await expectAccessible(fan);
+  await fan.goto(`/folgen/${handle}`);
+  await fan.getByRole('button', { name: 'Kostenlos folgen' }).click();
+  await expect(fan.getByRole('button', { name: 'Nicht mehr folgen' })).toBeVisible();
+
+  await fan.goto('/bibliothek');
+  await expect(fan.getByRole('heading', { name: 'Neu für dich' })).toBeVisible();
+  await expect(fan.getByRole('link', { name: /Hallo/ })).toBeVisible();
+  await expect(fan.getByRole('heading', { name: 'Weiterhören' })).toBeHidden();
+  await fan.getByRole('link', { name: /Nachtfahrt/ }).click();
+  await expect(fan).toHaveURL(/\/beitrag\/nachtfahrt$/);
+  await fan.goto(`/c/${handle}/beitrag/nachtfahrt`);
+  const player = fan.getByRole('region', { name: /^Audio/ });
+  const saved = fan.waitForResponse((r) => r.url().includes('/library/progress/') && r.ok());
+  await player.getByRole('button', { name: /^Abspielen/ }).click();
+  const audio = fan.locator('audio');
+  await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.currentTime)).toBeGreaterThan(0);
+  await player.getByRole('slider', { name: 'Stelle im Audio' }).fill('12');
+  await player.getByRole('button', { name: /^Pause/ }).click();
+  await saved;
+  await fan.reload();
+  await expect(player.getByText(/^0:1[1-4] \/ 0:20$/)).toBeVisible();
+  await player.getByRole('button', { name: /^Abspielen/ }).click();
+  await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.currentTime)).toBeGreaterThan(11);
+  await player.getByRole('button', { name: /^Pause/ }).click();
+
+  await fan.goto('/bibliothek');
+  await expect(fan.getByRole('heading', { name: 'Weiterhören' })).toBeVisible();
+  await expect(fan.getByText(/noch 0:0\d/)).toBeVisible();
+  await expectAccessible(fan);
+  await shot(fan, '92-bibliothek', true);
+  await fan.getByRole('navigation', { name: 'Creator' }).getByRole('link', { name: 'Mira Vale' }).click();
+  await expect(fan.getByRole('heading', { name: 'Von Mira Vale' })).toBeVisible();
+  await expect(fan.getByRole('link', { name: 'Zur Seite' })).toBeVisible();
+  await fan.getByRole('searchbox', { name: 'Bibliothek durchsuchen' }).fill('hallo');
+  await fan.keyboard.press('Enter');
+  await expect(fan.getByRole('heading', { name: 'Suche nach «hallo»' })).toBeVisible();
+  await expect(fan.getByRole('link', { name: /Nachtfahrt/ })).toBeHidden();
+  await fan.emulateMedia({ colorScheme: 'dark' });
+  await expectAccessible(fan);
+  await shot(fan, '93-bibliothek-creator-dunkel', true);
+});

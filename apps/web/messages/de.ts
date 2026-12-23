@@ -1,6 +1,8 @@
 import { alertsDe } from './alerts-de';
 import { areaDe } from './area-de';
+import { fanDe } from './fan-de';
 import { checkoutDe } from './checkout-de';
+import { paymentMethodsDe } from './payment-methods-de';
 import { homeDe } from './home-de';
 import { inboxDe } from './inbox-de';
 import { onboardingDe } from './onboarding-de';
@@ -9,7 +11,9 @@ import { studioDe } from './studio-de';
 export const de = {
   ...onboardingDe,
   ...areaDe,
+  ...fanDe,
   ...checkoutDe,
+  ...paymentMethodsDe,
   ...homeDe,
   ...inboxDe,
   ...studioDe,
@@ -68,11 +72,12 @@ export const de = {
       darstellung: 'Darstellung',
       sicherheit: 'Zweiter Faktor',
       geraete: 'Angemeldete Geräte',
+      zahlungsarten: 'Zahlungsarten',
       datenschutz: 'Datenschutz',
       seite: 'Deine Seite',
     },
     toPage: 'Zu deiner Seite',
-    toHome: 'Zur Startseite',
+    toLibrary: 'Zur Bibliothek',
     colors: 'Farben',
     colorsHint: 'Gilt überall, wo du angemeldet bist.',
     modes: { auto: 'System', light: 'Hell', dark: 'Dunkel' },
@@ -149,14 +154,17 @@ export const de = {
     },
   },
   errors: {
+    rates_unavailable: 'Im Moment gibt es keinen aktuellen Kurs. Trag die Preise selbst ein.',
     not_for_sale: 'Dieses Angebot gibt es gerade nicht zu kaufen. Lade die Seite neu.',
     payments_unavailable: 'Zahlungen sind noch nicht möglich. Versuche es später nochmals.',
     checkout_in_progress:
       'Für diesen Kauf läuft schon eine Zahlung. Warte einen Moment und lade die Seite dann neu.',
+    product_sold_out: 'Das ist inzwischen ausverkauft. Dir wurde nichts belastet.',
     already_owned: 'Das hast du schon freigeschaltet. Lade die Seite neu.',
     already_member: 'Du bist hier schon Mitglied.',
     sold_out: 'Alle Plätze sind vergeben.',
     sign_in_first: 'Melde dich mit dieser E-Mail-Adresse an, um weiterzumachen.',
+    payment_method_in_use: 'Eine Mitgliedschaft braucht sie noch. Hinterlege zuerst eine andere.',
     saved_method_failed: 'Diese Zahlungsart hat nicht funktioniert. Wähle eine andere.',
     publish_incomplete:
       'Vor dem Veröffentlichen fehlt noch etwas. Lade die Seite neu und prüfe die Checkliste.',
@@ -176,6 +184,7 @@ export const de = {
     post_not_published: 'Dieser Beitrag ist nicht mehr veröffentlicht. Lade die Seite neu.',
     already_sold: 'Diesen Beitrag hat jemand gekauft. Er lässt sich nicht löschen.',
     poll_has_votes: 'In dieser Umfrage wurde schon abgestimmt. Lade die Seite neu.',
+    comments_closed: 'Zu diesem Beitrag gibt es keine Kommentare mehr.',
     poll_closed: 'Diese Umfrage ist beendet.',
     template_name_taken: 'Eine Vorlage mit diesem Namen gibt es schon.',
     handle_taken: 'Diese Adresse ist schon vergeben.',

@@ -2,7 +2,14 @@ import { randomBytes, randomInt } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test as base, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import {
+  expect,
+  test as base,
+  type Browser,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import { MAIL_DIR, STRIPE } from '../playwright.config';
 
 /** Jeder Test hat eine eigene IP-Adresse, damit sich die Anfragegrenzen nicht gegenseitig stören. */
@@ -207,8 +214,7 @@ export async function publishPage(page: Page) {
   await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
   await expect(dialog).toBeHidden();
   await page.goto('/konto/sicherheit');
-  await page.getByRole('button', { name: 'Passkey hinzufügen' }).click();
-  await expect(page.getByText('Dein Konto ist mit einem zweiten Faktor geschützt.')).toBeVisible();
+  await addPasskey(page);
   await page.goto('/seite?aufgabe=publish_page');
   await dialog.getByRole('button', { name: 'Seite veröffentlichen' }).click();
   await expect(page.getByText('Deine Seite ist online.')).toBeVisible();
@@ -226,6 +232,21 @@ export async function setUpPayouts(page: Page) {
 const STRIPE_JS = `
 window.Stripe = () => ({
   _registerWrapper() {},
+  elements({ clientSecret }) {
+    const on = {};
+    return {
+      clientSecret,
+      create: () => ({
+        on: (event, handler) => { on[event] = handler; },
+        mount(place) {
+          place.append('Zahlungsfelder von Stripe');
+          setTimeout(() => { on.ready(); on.change({ complete: true }); }, 50);
+        },
+        destroy() {},
+      }),
+    };
+  },
+  confirmSetup: ({ elements }) => window.payAtStripe(elements.clientSecret),
   initCheckoutElementsSdk({ clientSecret }) {
     let changed = () => {};
     return {
@@ -253,7 +274,7 @@ export async function withStripe(context: BrowserContext) {
   await context.exposeFunction('payAtStripe', async (secret: string) => {
     stripe.secrets.push(secret);
     if (stripe.decline) return { type: 'error', error: { message: 'Deine Karte wurde abgelehnt.' } };
-    const paid = await fetch(`${STRIPE}/test/pay`, {
+    const paid = await fetch(`${STRIPE}/test/${secret.startsWith('seti') ? 'setup' : 'pay'}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ secret, type: stripe.type }),
@@ -299,3 +320,22 @@ export async function openFan(browser: Browser, like: Page, ip: string) {
   });
   return context.newPage();
 }
+
+/**
+ * Klickt nochmals, wenn der Klick kam, bevor die Seite auf Eingaben reagiert. Wirkt er nur verspätet, ist der
+ * Knopf beim nächsten Versuch weg; dann zählt allein das Ergebnis.
+ */
+export async function clickUntil(button: Locator, done: () => Promise<void>) {
+  await expect(async () => {
+    if (await button.isVisible()) await button.click({ timeout: 500 }).catch(() => {});
+    await done();
+  }).toPass({ timeout: 15_000 });
+}
+
+/** Richtet auf der Seite des zweiten Faktors einen Passkey ein. */
+export const addPasskey = (page: Page) =>
+  clickUntil(page.getByRole('button', { name: 'Passkey hinzufügen' }), () =>
+    expect(page.getByText('Dein Konto ist mit einem zweiten Faktor geschützt.')).toBeVisible({
+      timeout: 2000,
+    }),
+  );

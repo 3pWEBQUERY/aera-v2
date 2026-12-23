@@ -11,7 +11,7 @@ import { Icon, type IconName } from '../icons';
 import { useUnread } from '../inbox/use-unread';
 
 export type StudioView =
-  'start' | 'posts' | 'calendar' | 'collections' | 'inbox' | 'alerts' | 'offers' | 'settings';
+  'start' | 'posts' | 'calendar' | 'collections' | 'inbox' | 'alerts' | 'offers' | 'design' | 'settings';
 interface Item {
   key: StudioView;
   href: string;
@@ -25,6 +25,7 @@ const ITEMS: Record<StudioView, Item> = {
   inbox: { key: 'inbox', href: '/studio/postfach', icon: 'inbox' },
   alerts: { key: 'alerts', href: '/studio/stream-alerts', icon: 'stream_tools' },
   offers: { key: 'offers', href: '/studio/angebote', icon: 'shop' },
+  design: { key: 'design', href: '/studio/design', icon: 'art' },
   settings: { key: 'settings', href: '/studio/einstellungen', icon: 'settings' },
 };
 
@@ -39,6 +40,7 @@ function menu({ features }: AreaData): { group?: 'contents'; items: Item[] }[] {
     ...(on('inbox') ? [{ items: [ITEMS.inbox] }] : []),
     ...(on('memberships', 'shop', 'tips') ? [{ items: [ITEMS.offers] }] : []),
     ...(on('stream_tools') ? [{ items: [ITEMS.alerts] }] : []),
+    { items: [ITEMS.design] },
     { items: [ITEMS.settings] },
   ];
 }
@@ -59,11 +61,15 @@ export function Shell({
   const { data } = useArea();
   const { creator } = data;
   const [more, setMore] = useState(false);
-  const unread = useUnread(data.unread);
+  const unread = useUnread(
+    'creator',
+    data.unread,
+    data.features.some((f) => f.key === 'inbox' && f.enabled),
+  );
   const groups = menu(data);
   const every = groups.flatMap((g) => g.items);
   /** Selten gebraucht, darum auf dem Handy immer unter «Mehr». */
-  const second = every.filter((item) => ['collections', 'alerts', 'settings'].includes(item.key));
+  const second = every.filter((item) => ['collections', 'alerts', 'design', 'settings'].includes(item.key));
   const all = every.filter((item) => !second.includes(item));
   const dock = all.slice(0, DOCK);
   const rest = [...all.slice(DOCK), ...second];

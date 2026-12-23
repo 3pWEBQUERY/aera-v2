@@ -10,6 +10,7 @@ import { zodValidation } from './plugins/validation';
 import { checkoutRoutes } from './routes/checkout';
 import { collectionRoutes } from './routes/collections';
 import { conversationRoutes } from './routes/conversations';
+import { commentRoutes } from './routes/comments';
 import { creatorRoutes } from './routes/creator';
 import { emailLinkRoutes } from './routes/email-link';
 import { emailUnsubscribeRoutes } from './routes/email-unsubscribe';
@@ -18,14 +19,17 @@ import { healthRoutes } from './routes/health';
 import { alertRoutes } from './routes/alerts';
 import { inboxRoutes } from './routes/inbox';
 import { meRoutes } from './routes/me';
+import { libraryRoutes } from './routes/library';
 import { mediaRoutes } from './routes/media';
 import { mfaRoutes } from './routes/mfa';
 import { oauthRoutes } from './routes/oauth';
 import { onboardingRoutes } from './routes/onboarding';
 import { passkeyRoutes } from './routes/passkeys';
+import { paymentMethodRoutes } from './routes/payment-methods';
 import { paymentRoutes } from './routes/payments';
 import { payoutRoutes, stripeAccountWebhook } from './routes/payouts';
 import { postRoutes } from './routes/posts';
+import { priceSuggestionRoutes } from './routes/price-suggestions';
 import { pricingTemplateRoutes } from './routes/pricing-templates';
 import { privacyRoutes } from './routes/privacy';
 import { productRoutes } from './routes/products';
@@ -86,10 +90,14 @@ export async function buildApp(ctx: Context) {
       creatorRoutes,
       tierRoutes,
       productRoutes,
+      priceSuggestionRoutes,
       postRoutes,
+      commentRoutes,
+      libraryRoutes,
       collectionRoutes,
       pricingTemplateRoutes,
       paymentRoutes,
+      paymentMethodRoutes,
       purchaseRoutes,
       subscriptionRoutes,
       payoutRoutes,

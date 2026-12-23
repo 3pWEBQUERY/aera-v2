@@ -2,9 +2,10 @@
 import { useEffect, useId, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { formatPrice, parsePrice, priceText } from '@/lib/money';
-import type { Checkout, CheckoutQuote, SavedMethod } from '@/lib/types';
+import type { Checkout, CheckoutQuote } from '@/lib/types';
 import { errorText } from '@/messages';
 import { useMessages } from '../i18n';
+import { useMethodName } from './method-name';
 import { useAction } from '../use-action';
 import type { BuyItem } from './context';
 import { codeOf, type Shop } from './dialog';
@@ -35,6 +36,7 @@ export function Details({
   onClose: () => void;
 }) {
   const messages = useMessages();
+  const methodName = useMethodName();
   const t = messages.checkout;
   const id = useId();
   const [item, setItem] = useState(initial);
@@ -123,16 +125,6 @@ export function Details({
     const match = same.find((p) => p.billing_interval === price?.billing_interval) ?? same[0];
     if (match?.id) setItem({ ...item, currency: next, price_id: match.id });
   };
-  const methodName = (saved: SavedMethod) =>
-    saved.type === 'twint'
-      ? t.saved.twint
-      : saved.type === 'card'
-        ? t.saved.card(
-            (saved.brand ?? '').replace(/^./, (c) => c.toUpperCase()),
-            saved.last4 ?? '',
-          )
-        : t.saved.sepa_debit(saved.last4 ?? '');
-
   const start = () =>
     run('start', async () => {
       setFields({});

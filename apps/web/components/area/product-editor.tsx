@@ -1,0 +1,481 @@
+'use client';
+import { IMAGE_TYPES } from '@aera/core/onboarding';
+import { LICENSE_KEY_MAX, LICENSE_KEYS_BATCH, PRODUCT_FILES_MAX, PRODUCT_TEXT_MAX } from '@aera/core/page';
+import { FILE_ENDINGS } from '@aera/core/uploads';
+import { useRef, useState } from 'react';
+import { api } from '@/lib/api';
+import { fileSize } from '@/lib/files';
+import { mediaPath } from '@/lib/images';
+import { salesFields } from '@/lib/sales';
+import type { MediaItem, Price, Product } from '@/lib/types';
+import { useLocale, useMessages } from '../i18n';
+import { Icon } from '../icons';
+import { useAction } from '../use-action';
+import { useUpload } from '../use-upload';
+import { useArea } from './area';
+import { NameField } from './offer-editors';
+import { OtherPrices, otherPriceForm, readOtherPrices } from './other-prices';
+import { OncePrice, useOncePrice, type PriceForm } from './sales-fields';
+import { Confirm, Sheet } from './sheet';
+
+type Errors = { name?: string; goods?: string; keys?: string; price?: string; suggested?: string };
+/** Felder in der Reihenfolge, in der sie stehen. */
+const FIELDS: [keyof Errors, string][] = [
+  ['name', 'offer-name'],
+  ['goods', 'product-add-file'],
+  ['keys', 'product-keys'],
+  ['price', 'product-price'],
+  ['suggested', 'product-suggested'],
+];
+const priceInput = ({ currency, model, amount_minor, suggested_minor, billing_interval }: Price) => ({
+  currency,
+  model,
+  amount_minor,
+  suggested_minor,
+  billing_interval,
+});
+
+/** Produkt mit Dateien oder Lizenzschlüsseln (E-6), Bild, Beschreibung und Preis. */
+export function ProductEditor({ id }: { id?: string }) {
+  const messages = useMessages();
+  const t = messages.area;
+  const e = t.editor;
+  const { data, close, say, refresh } = useArea();
+  const { creator } = data;
+  const product = data.products.find((x) => x.id === id);
+  const live = product?.status === 'published';
+  const blocked = product?.status === 'blocked';
+
+  const [name, setName] = useState(product?.name ?? '');
+  const [description, setDescription] = useState(product?.description ?? '');
+  const [cover, setCover] = useState(product?.cover?.media_id ?? null);
+  const [licensed, setLicensed] = useState(product?.kind === 'license_key');
+  const [files, setFiles] = useState<Pick<MediaItem, 'id' | 'file_name' | 'size_bytes'>[]>(
+    product?.files ?? [],
+  );
+  const [keys, setKeys] = useState('');
+  const [price, setPrice] = useState<PriceForm>(() =>
+    salesFields({ prices: product?.prices }, [], creator.default_currency),
+  );
+  const once = useOncePrice(price);
+  const [others, setOthers] = useState(() => otherPriceForm(product?.prices ?? [], creator.default_currency));
+  const [wrong, setWrong] = useState<string[]>([]);
+  const [dirty, setDirty] = useState(false);
+  const [errors, setErrors] = useState<Errors>({});
+  const [clearing, setClearing] = useState(false);
+  const { run, pending, error } = useAction();
+  const picture = useUpload('public_image');
+  const upload = useUpload('product');
+  const busy = picture.busy || upload.busy;
+  const saved = useRef(product?.id);
+  const change =
+    <T,>(set: (value: T) => void) =>
+    (value: T) => {
+      set(value);
+      setDirty(true);
+      setErrors({});
+      setWrong([]);
+    };
+  const newKeys = keys
+    .split('\n')
+    .map((key) => key.trim())
+    .filter(Boolean);
+  const stock = (product?.license_keys_left ?? 0) + (product?.license_keys_used ?? 0);
+
+  function submit(finish: boolean) {
+    if (busy || blocked) return;
+    const next: Errors = {
+      ...(!name.trim() && { name: e.productNameMissing }),
+      ...(finish && !licensed && !files.length && { goods: e.productFilesMissing }),
+      ...(licensed && finish && !stock && !newKeys.length && { keys: e.keysMissing }),
+      ...(licensed &&
+        newKeys.some((key) => key.length > LICENSE_KEY_MAX) && { keys: e.keysTooLong(LICENSE_KEY_MAX) }),
+      ...once.errors(finish),
+    };
+    const other = readOtherPrices(others, price.free);
+    setErrors(next);
+    setWrong(other.wrong);
+    const first = FIELDS.find(([key]) => next[key])?.[1] ?? other.wrong[0];
+    if (first) {
+      document.getElementById(first)?.focus();
+      return;
+    }
+    void run('save', async () => {
+      const body = {
+        kind: licensed ? 'license_key' : files.length > 1 ? 'file_bundle' : 'file',
+        name: name.trim(),
+        description: description.trim() || null,
+        cover_media_id: cover,
+        file_media_ids: files.map((file) => file.id),
+        prices: once.price
+          .flatMap((main) => [main, ...other.prices.map((p) => ({ ...main, ...p }))])
+          .map(priceInput),
+      };
+      // Scheitert ein späterer Schritt, legt ein neuer Versuch kein zweites Produkt an.
+      const { id } = await (saved.current
+        ? api<Product>('PATCH', `/products/${saved.current}`, body)
+        : api<Product>('POST', '/products', body));
+      saved.current = id;
+      let duplicates = 0;
+      if (licensed) {
+        for (let i = 0; i < newKeys.length; i += LICENSE_KEYS_BATCH) {
+          const added = await api<{ duplicates: number }>('POST', `/products/${id}/license-keys`, {
+            keys: newKeys.slice(i, i + LICENSE_KEYS_BATCH),
+          });
+          duplicates += added.duplicates;
+        }
+      }
+      // Zuletzt, denn ohne Schlüssel gäbe es nichts zu liefern.
+      if (finish && !live) await api('PATCH', `/products/${id}`, { status: 'published' });
+      close();
+      refresh();
+      say(
+        [
+          live
+            ? e.saved
+            : !finish
+              ? e.draftSaved
+              : creator.status === 'published' && data.state.paid_offers_visible
+                ? e.productLive
+                : e.productReady,
+          duplicates > 0 && e.keysDuplicate(duplicates),
+        ]
+          .filter(Boolean)
+          .join(' '),
+      );
+    });
+  }
+
+  const setStatus = (status: string) => api('PATCH', `/products/${product!.id}`, { status });
+  const hide = () =>
+    run('hide', async () => {
+      await setStatus('draft');
+      close();
+      refresh();
+      say(e.productHidden, () => void setStatus('published').then(refresh, () => {}));
+    });
+  const remove = () =>
+    run('delete', async () => {
+      await api('DELETE', `/products/${product!.id}`);
+      close();
+      refresh();
+      say(e.productDeleted, () => void setStatus(product!.status).then(refresh, () => {}));
+    });
+
+  return (
+    <Sheet
+      title={product ? e.productTitle : e.newProduct}
+      dirty={dirty}
+      onSubmit={() => submit(true)}
+      side={
+        <>
+          <fieldset>
+            <legend>{e.price}</legend>
+            <OncePrice
+              id="product"
+              value={price}
+              errors={errors}
+              onChange={(part) => change(setPrice)({ ...price, ...part })}
+            />
+            {live && <p className="sub">{e.productPriceNote}</p>}
+          </fieldset>
+          <OtherPrices
+            value={others}
+            main={price}
+            free={price.free}
+            wrong={wrong}
+            onChange={change(setOthers)}
+          />
+          {!data.state.paid_offers_visible && <p className="sub">{e.productPayoutFirst}</p>}
+        </>
+      }
+      footer={
+        <>
+          {product && !blocked && (
+            <button type="button" className="btn quiet start" onClick={remove}>
+              {e.deleteProduct}
+            </button>
+          )}
+          <p className="err" role="alert">
+            {!clearing && error}
+          </p>
+          {!blocked && (
+            <>
+              <button
+                type="button"
+                className="btn"
+                aria-disabled={pending !== null || busy}
+                onClick={() => (live ? hide() : submit(false))}
+              >
+                {live ? e.productHide : e.saveDraft}
+              </button>
+              <button className="btn primary" aria-disabled={pending !== null || busy}>
+                {live ? t.save : e.publish}
+              </button>
+            </>
+          )}
+        </>
+      }
+    >
+      {blocked && <p className="notice">{e.productBlocked}</p>}
+      <NameField label={e.productName} value={name} error={errors.name} onChange={change(setName)} />
+      <div className="field">
+        <label htmlFor="product-text">{e.description}</label>
+        <textarea
+          id="product-text"
+          rows={5}
+          maxLength={PRODUCT_TEXT_MAX}
+          value={description}
+          onChange={({ target }) => change(setDescription)(target.value)}
+        />
+      </div>
+      <Cover value={cover} picture={picture} onChange={change(setCover)} />
+      <fieldset>
+        <legend>{e.goods}</legend>
+        {live || product?.sold ? (
+          <p>
+            {licensed ? e.goodsKeys : e.goodsFiles}
+            <span className="sub block">{e.goodsFixed}</span>
+          </p>
+        ) : (
+          <div className="radios">
+            {[false, true].map((kind) => (
+              <label key={String(kind)}>
+                <input
+                  type="radio"
+                  name="goods"
+                  checked={licensed === kind}
+                  onChange={() => change(setLicensed)(kind)}
+                />
+                {kind ? e.goodsKeys : e.goodsFiles}
+              </label>
+            ))}
+          </div>
+        )}
+      </fieldset>
+      {licensed && (
+        <div className="field">
+          <label htmlFor="product-keys">{e.keysNew}</label>
+          <textarea
+            id="product-keys"
+            className="code"
+            rows={5}
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            value={keys}
+            onChange={({ target }) => change(setKeys)(target.value)}
+            aria-invalid={Boolean(errors.keys)}
+            aria-describedby="product-keys-hint product-keys-error"
+          />
+          <p className="sub" id="product-keys-hint">
+            {[
+              newKeys.length ? e.keysCount(newKeys.length) : e.keysHint,
+              stock > 0 && e.keysStock(product?.license_keys_left ?? 0, product?.license_keys_used ?? 0),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+          <p className="err" id="product-keys-error">
+            {errors.keys}
+          </p>
+          {/* Ist noch keiner verkauft, stünde ein Produkt im Shop danach ohne Schlüssel da. */}
+          {Boolean(product?.license_keys_left) && (!live || Boolean(product?.license_keys_used)) && (
+            <button type="button" className="btn small self-start" onClick={() => setClearing(true)}>
+              {e.keysClear}
+            </button>
+          )}
+        </div>
+      )}
+      <Files
+        label={licensed ? e.productFilesExtra : e.productFiles}
+        files={files}
+        note={product?.sold ? e.productFilesNew : null}
+        error={errors.goods}
+        upload={upload}
+        // Beim Hochladen mehrerer Dateien zählt der neuste Stand, nicht der beim Klick.
+        onAdd={(file) => {
+          setFiles((all) => [...all, file]);
+          setDirty(true);
+          setErrors({});
+        }}
+        onRemove={(id) => change(setFiles)(files.filter((file) => file.id !== id))}
+      />
+      {clearing && (
+        <Confirm
+          title={e.keysClearTitle}
+          text={error || e.keysClearText}
+          action={e.keysClear}
+          pending={pending !== null}
+          onClose={() => setClearing(false)}
+          onConfirm={() =>
+            run('clear', async () => {
+              await api('DELETE', `/products/${product!.id}/license-keys`);
+              setClearing(false);
+              refresh();
+              say(e.keysCleared);
+            })
+          }
+        />
+      )}
+    </Sheet>
+  );
+}
+
+function Cover({
+  value,
+  picture,
+  onChange,
+}: {
+  value: string | null;
+  picture: ReturnType<typeof useUpload>;
+  onChange: (id: string | null) => void;
+}) {
+  const t = useMessages().area;
+  const e = t.editor;
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <fieldset>
+      <legend>{e.productCover}</legend>
+      {value && <img className="pic" src={mediaPath(value)} alt="" />}
+      <div className="add-row">
+        <button
+          type="button"
+          className="btn small"
+          aria-disabled={picture.busy}
+          onClick={() => !picture.busy && input.current?.click()}
+        >
+          <Icon name="art" size={16} />
+          {picture.busy ? t.uploading : value ? e.productCoverChange : e.productCoverAdd}
+        </button>
+        {value && !picture.busy && (
+          <button type="button" className="btn small" onClick={() => onChange(null)}>
+            {e.productCoverRemove}
+          </button>
+        )}
+      </div>
+      <p className="err" role="alert">
+        {picture.error}
+      </p>
+      <input
+        ref={input}
+        type="file"
+        hidden
+        accept={IMAGE_TYPES.join(',')}
+        data-testid="product-cover"
+        onChange={async ({ target }) => {
+          const file = target.files?.[0];
+          target.value = '';
+          if (!file || !picture.valid(file)) return;
+          const media = await picture.upload(file);
+          if (media) onChange(media.id);
+        }}
+      />
+    </fieldset>
+  );
+}
+
+function Files({
+  label,
+  files,
+  note,
+  error,
+  upload,
+  onAdd,
+  onRemove,
+}: {
+  label: string;
+  files: Pick<MediaItem, 'id' | 'file_name' | 'size_bytes'>[];
+  note: string | null;
+  error?: string;
+  upload: ReturnType<typeof useUpload>;
+  onAdd: (file: Pick<MediaItem, 'id' | 'file_name' | 'size_bytes'>) => void;
+  onRemove: (id: string) => void;
+}) {
+  const e = useMessages().area.editor;
+  const locale = useLocale();
+  const input = useRef<HTMLInputElement>(null);
+  const [loading, setLoading] = useState('');
+  const full = files.length >= PRODUCT_FILES_MAX;
+  const status = upload.error || (upload.busy ? e.loadingNamed(loading) : '');
+  return (
+    <fieldset aria-describedby="product-files-hint product-files-error">
+      <legend>{label}</legend>
+      <p className="sub" id="product-files-hint">
+        {e.productFilesHint}
+        {note && ` ${note}`}
+      </p>
+      {files.length > 0 && (
+        <ul className="attachments">
+          {files.map((file) => (
+            <li key={file.id}>
+              <span className="file-mark">
+                <Icon name="file" />
+              </span>
+              <span className="field">
+                <strong>{file.file_name}</strong>
+                <small className="sub">{fileSize(file.size_bytes, locale)}</small>
+              </span>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={e.removeFile(file.file_name)}
+                onClick={() => {
+                  onRemove(file.id);
+                  document.getElementById('product-add-file')?.focus();
+                }}
+              >
+                <Icon name="close" size={16} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {upload.busy && (
+        <div className="loading">
+          <progress aria-label={e.loadingNamed(loading)} value={upload.progress} />
+          <span className="sub">{Math.round(upload.progress * 100)} %</span>
+          <button type="button" className="btn small" onClick={upload.cancel}>
+            {e.stopUpload}
+          </button>
+        </div>
+      )}
+      <button
+        type="button"
+        id="product-add-file"
+        className="btn small self-start"
+        aria-disabled={upload.busy || full}
+        onClick={() => !upload.busy && !full && input.current?.click()}
+      >
+        <Icon name="plus" size={16} />
+        {e.addFiles}
+      </button>
+      <p className="err" id="product-files-error">
+        {error}
+      </p>
+      <p role="status" className={upload.error ? 'err' : 'sub'}>
+        {status || (full ? e.filesFull(PRODUCT_FILES_MAX) : '')}
+      </p>
+      <input
+        ref={input}
+        type="file"
+        hidden
+        multiple
+        accept={FILE_ENDINGS.map((ending) => `.${ending}`).join(',')}
+        data-testid="product-files"
+        onChange={async ({ target }) => {
+          const chosen = [...(target.files ?? [])].slice(0, PRODUCT_FILES_MAX - files.length);
+          target.value = '';
+          // Zuerst alle prüfen, damit nicht mitten in der Reihe eine Datei scheitert.
+          if (!chosen.every((file) => upload.valid(file, 'file'))) return;
+          for (const file of chosen) {
+            setLoading(file.name);
+            const media = await upload.upload(file, 'file');
+            if (!media) return;
+            onAdd({ id: media.id, file_name: file.name, size_bytes: file.size });
+          }
+        }}
+      />
+    </fieldset>
+  );
+}

@@ -1,3 +1,4 @@
+import { purchasePath } from '@aera/core/page';
 import { hashToken } from '@aera/core/tokens';
 import type { DbLike } from '@aera/db';
 import { abandonCheckout, createOrder } from '@aera/db/purchases';
@@ -16,6 +17,8 @@ import {
   type CheckoutInput,
   type Purchase,
 } from '../lib/checkout';
+import { methodView } from '../lib/fan-views';
+import { customerFor, registerWallets, savedMethods } from '../lib/payment-methods';
 import { currentPrices, priceView } from '../lib/prices';
 import { invalidField, mfaRequired, notFound, Problem, unauthorized } from '../lib/problem';
 import { checkoutToken } from '../lib/secrets';
@@ -23,7 +26,6 @@ import { accountUnavailable, requestLocale } from '../lib/users';
 import { needsSecondFactor, startSession } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
-const DAY_SECONDS = 24 * 3600;
 const inProgress = () => new Problem(409, 'checkout_in_progress', 'Für diesen Kauf läuft schon eine Zahlung');
 
 export async function checkoutRoutes(app: App) {
@@ -40,17 +42,9 @@ export async function checkoutRoutes(app: App) {
     return db.users.findUniqueOrThrow({ where: { id: request.auth.userId } });
   }
 
-  /** Jede Mitgliedschaft speichert ihre Karte neu; angeboten wird dieselbe Karte nur einmal. */
-  async function savedMethods(user_id: string, { what, currency, methods }: Purchase) {
-    if (what.kind !== 'tier') return [];
-    const rows = await db.payment_methods.findMany({
-      where: { user_id, currency, revoked_at: null, type: { in: methods } },
-      orderBy: [{ is_default: 'desc' }, { created_at: 'desc' }],
-    });
-    const same = (row: (typeof rows)[number]) =>
-      [row.type, row.wallet, row.brand, row.last4, row.exp_month, row.exp_year].join('/');
-    return rows.filter((row, i) => rows.findIndex((other) => same(other) === same(row)) === i);
-  }
+  /** Eine gespeicherte Zahlungsart lässt sich nur für Mitgliedschaften verwenden. */
+  const savedFor = async (userId: string, { what, currency, methods }: Purchase) =>
+    what.kind === 'tier' ? savedMethods(db, userId, { currency, types: methods }) : [];
 
   app.post(
     '/checkout/quote',
@@ -69,7 +63,7 @@ export async function checkoutRoutes(app: App) {
               where: { ...currentPrices.where, [`${kind}_id`]: request.body.item.id },
             })
           : [];
-      const saved = buyer ? await savedMethods(buyer.id, purchase) : [];
+      const saved = buyer ? await savedFor(buyer.id, purchase) : [];
       return {
         item_label: purchase.label,
         total: { amount_minor: purchase.amount, currency },
@@ -81,17 +75,7 @@ export async function checkoutRoutes(app: App) {
         legal_name: env.LEGAL_NAME ?? null,
         legal_address: env.LEGAL_ADDRESS ?? null,
         buyer: buyer && { email: buyer.email, age_confirmed: buyer.age_confirmed_at !== null },
-        saved_methods: saved.map((m) => ({
-          id: m.id,
-          type: m.type,
-          wallet: m.wallet,
-          currency: m.currency,
-          brand: m.brand,
-          last4: m.last4,
-          exp_month: m.exp_month,
-          exp_year: m.exp_year,
-          is_default: m.is_default,
-        })),
+        saved_methods: saved.map(methodView),
       };
     },
   );
@@ -123,37 +107,10 @@ export async function checkoutRoutes(app: App) {
     return { user, here: count > 0, created: count > 0 };
   }
 
-  async function customerFor(user: { id: string; email: string | null }, purchase: Purchase) {
-    const { currency } = purchase;
-    const key = { user_id: user.id, currency };
-    const known = await db.stripe_customers.findUnique({ where: { user_id_currency: key } });
-    if (known) return known.stripe_customer_id;
-    const id = await stripe().createCustomer({ userId: user.id, email: user.email!, currency });
-    await db.stripe_customers.createMany({
-      data: { ...key, stripe_customer_id: id },
-      skipDuplicates: true,
-    });
-    return id;
-  }
-
-  /** Meldet die Adresse einmal für Apple Pay und Google Pay an. Ohne sie bleiben die übrigen Zahlungsarten. */
-  function registerWallets(purchase: Purchase) {
-    const { hostname } = new URL(checkoutHome(env, purchase));
-    const key = `wallets:${hostname}`;
-    redis
-      .set(key, '1', 'EX', 90 * DAY_SECONDS, 'NX')
-      .then((first) => (first ? stripe().registerWallets(hostname) : undefined))
-      .catch(async (err) => {
-        app.log.warn({ err, hostname }, 'Apple Pay und Google Pay liessen sich nicht anmelden');
-        await redis.expire(key, 3600);
-      })
-      .catch(() => undefined);
-  }
-
   const byToken = async (hash: Uint8Array<ArrayBuffer>) => {
     const where = { checkout_token_hash: hash };
     const [order, subscription] = await Promise.all([
-      db.orders.findUnique({ where, include: { order_items: { include: { posts: true } } } }),
+      db.orders.findUnique({ where, include: { order_items: { include: { posts: true, products: true } } } }),
       db.subscriptions.findUnique({
         where,
         include: { prices_subscriptions_creator_id_price_idToprices: true },
@@ -229,7 +186,7 @@ export async function checkoutRoutes(app: App) {
       await requireFresh(db);
       const method =
         input.payment_method_id && here
-          ? (await savedMethods(user.id, purchase)).find((m) => m.id === input.payment_method_id)
+          ? (await savedFor(user.id, purchase)).find((m) => m.id === input.payment_method_id)
           : undefined;
       if (input.payment_method_id && !method) {
         throw invalidField('payment_method_id', 'not_found', 'Diese Zahlungsart gibt es nicht');
@@ -281,7 +238,7 @@ export async function checkoutRoutes(app: App) {
 
       let secret: string | null = null;
       try {
-        const customer = await customerFor(user, purchase);
+        const customer = await customerFor(db, stripe(), user, currency);
         const price =
           what.kind === 'tier' ? await stripePrice(db, stripe(), what.price, purchase.label) : null;
         if (method) {
@@ -293,7 +250,7 @@ export async function checkoutRoutes(app: App) {
           });
           await db.subscriptions.update({ where: { id: row.id }, data: { stripe_subscription_id: id } });
         } else {
-          registerWallets(purchase);
+          registerWallets(redis, stripe(), app.log, checkoutHome(env, purchase));
           const base = {
             customer,
             currency,
@@ -352,7 +309,6 @@ export async function checkoutRoutes(app: App) {
       const canceled =
         pending && request.query.returned && session && (await stripe().clientSecret(session)) !== null;
       const mine = request.auth?.userId === row.user_id;
-      const post = order?.order_items[0]?.posts;
       return {
         status: paid
           ? 'paid'
@@ -366,7 +322,7 @@ export async function checkoutRoutes(app: App) {
         access_by_email: !mine,
         target_path: ['paid_message', 'message_unlock'].includes(order?.order_items[0]?.kind ?? '')
           ? `/nachricht/${creator.handle}`
-          : `/c/${creator.handle}${post ? `/beitrag/${post.slug}` : ''}`,
+          : `/c/${creator.handle}${purchasePath(order?.order_items[0])}`,
         failure_code: canceled ? 'canceled' : null,
       };
     },

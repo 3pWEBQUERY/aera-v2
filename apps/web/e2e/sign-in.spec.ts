@@ -1,7 +1,7 @@
-import type { Locator } from '@playwright/test';
 import { TOTP } from 'otpauth';
 import {
   addAuthenticator,
+  clickUntil,
   expect,
   expectAccessible,
   linkFor,
@@ -97,17 +97,6 @@ test('meldet mit einem Passkey an und entfernt ihn wieder', async ({ page }) => 
   await expect(page.getByText('Du hast noch keinen Passkey.')).toBeVisible();
 });
 
-/**
- * Klickt nochmals, wenn der Klick kam, bevor die Seite auf Eingaben reagiert. Wirkt er nur verspätet, ist der
- * Knopf beim nächsten Versuch weg; dann zählt allein das Ergebnis.
- */
-async function clickUntil(button: Locator, done: () => Promise<void>) {
-  await expect(async () => {
-    if (await button.isVisible()) await button.click({ timeout: 500 }).catch(() => {});
-    await done();
-  }).toPass({ timeout: 15_000 });
-}
-
 test('richtet die Authenticator-App ein und fragt danach bei jeder Anmeldung', async ({ page }) => {
   const email = newEmail();
   const signOut = () =>
@@ -188,6 +177,7 @@ test('zeigt im Konto immer nur den gewählten Bereich', async ({ page, isMobile 
     ['Darstellung', 'darstellung'],
     ['Zweiter Faktor', 'sicherheit'],
     ['Angemeldete Geräte', 'geraete'],
+    ['Zahlungsarten', 'zahlungsarten'],
     ['Datenschutz', 'datenschutz'],
     ['Deine Seite', 'seite'],
   ] as const) {

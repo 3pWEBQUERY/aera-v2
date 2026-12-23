@@ -9,14 +9,15 @@ import {
   findPublicCreator,
   isOwner,
   paidOffersVisible,
+  themeInclude,
   themeView,
 } from '../lib/creators';
 import { inboxSettings } from '../lib/inbox';
 import { pageInclude, pageView } from '../lib/page';
 import { page as listPage, pageArgs, pageQuery } from '../lib/pagination';
 import { postInclude, postViews, readable, type PostRow, type Viewer } from '../lib/posts';
-import { currentPrices, priceView } from '../lib/prices';
 import { notFound, Problem } from '../lib/problem';
+import { productInclude, publicProductViews } from '../lib/products';
 import { byPrice, tierInclude, tierViews } from '../lib/tiers';
 import { requestLocale } from '../lib/users';
 import { requireAuth } from '../plugins/sessions';
@@ -84,7 +85,7 @@ export async function publicPageRoutes(app: App) {
           where: { creator_id_kind: { creator_id, kind: request.query.page } },
           include: pageInclude,
         }),
-        db.themes.findUniqueOrThrow({ where: { creator_id } }),
+        db.themes.findUniqueOrThrow({ where: { creator_id }, include: themeInclude }),
         creatorImages(db, env, creator),
         features(db, creator_id),
         paidOffersVisible(db, creator_id),
@@ -105,7 +106,7 @@ export async function publicPageRoutes(app: App) {
         offers && on.has('shop')
           ? db.products.findMany({
               where: { creator_id, status: 'published', deleted_at: null },
-              include: { prices: currentPrices, _count: { select: { product_files: true } } },
+              include: productInclude,
               orderBy: { id: 'desc' },
             })
           : [],
@@ -123,20 +124,10 @@ export async function publicPageRoutes(app: App) {
           default_currency: creator.default_currency,
           membership_tier_id: viewer.kind === 'tier' ? viewer.tierId : (member?.resource_id ?? null),
         },
-        theme: themeView(theme),
+        theme: themeView(env, theme),
         page: { ...view, sections: view.sections.filter((s) => s.is_visible) },
         tiers: await tierViews(db, tiers.sort(byPrice(creator.default_currency))),
-        products: products.map((product) => ({
-          id: product.id,
-          kind: product.kind,
-          name: product.name,
-          slug: product.slug,
-          description: product.description,
-          cover: null,
-          prices: product.prices.map(priceView),
-          file_count: product._count.product_files,
-          owned: false,
-        })),
+        products: await publicProductViews(db, env, products, viewer.kind === 'user' ? viewer.userId : null),
         status: creator.status,
         tips_enabled: offers && on.has('tips'),
         messages_enabled: on.has('inbox') && who_can_write !== 'nobody',
@@ -146,9 +137,35 @@ export async function publicPageRoutes(app: App) {
     },
   );
 
+  /** Produktseite. Bis zur bestätigten Auszahlung sieht sie nur der Creator in der Ansicht als Fan. */
+  app.get(
+    '/creators/:handle/products/:slug',
+    {
+      schema: { params: handleParams.extend({ slug: z.string().max(100) }), querystring: z.object(preview) },
+    },
+    async (request) => {
+      const { creator, viewer } = await open(request, request.params.handle, request.query);
+      const [on, paid, product] = await Promise.all([
+        features(db, creator.id),
+        paidOffersVisible(db, creator.id),
+        db.products.findFirst({
+          where: {
+            creator_id: creator.id,
+            slug: request.params.slug,
+            status: 'published',
+            deleted_at: null,
+          },
+          include: productInclude,
+        }),
+      ]);
+      if (!product || !on.has('shop') || (!paid && viewer.kind === 'user')) throw notFound();
+      return (await publicProductViews(db, env, [product], viewer.kind === 'user' ? viewer.userId : null))[0];
+    },
+  );
+
   /**
    * Beiträge, die auf der Seite stehen. Ohne Auszahlung gibt es keine Mitgliedschaft; ein Beitrag nur für Mitglieder
-   * wäre dann eine Sackgasse.
+   * wäre dann eine Sackgasse. Was jemand einzeln gekauft hat, bleibt für diese Person stehen.
    */
   async function listed(creator: creators, viewer: Viewer): Promise<Prisma.postsWhereInput | null> {
     const [on, paid, member] = await Promise.all([
@@ -157,6 +174,18 @@ export async function publicPageRoutes(app: App) {
       membership(creator, viewer),
     ]);
     if (!on.has('posts')) return null;
+    const owned =
+      !paid && viewer.kind === 'user' && viewer.userId
+        ? await db.entitlements.findMany({
+            where: {
+              creator_id: creator.id,
+              user_id: viewer.userId,
+              resource_type: 'post',
+              revoked_at: null,
+            },
+            select: { resource_id: true },
+          })
+        : [];
     return {
       creator_id: creator.id,
       status: 'published',
@@ -164,7 +193,10 @@ export async function publicPageRoutes(app: App) {
       ...(!paid &&
         !member &&
         viewer.kind === 'user' && {
-          post_access_rules: { some: { kind: { in: ['public', 'follower'] } } },
+          OR: [
+            { post_access_rules: { some: { kind: { in: ['public', 'follower'] } } } },
+            { id: { in: owned.map((e) => e.resource_id) } },
+          ],
         }),
     };
   }
@@ -193,7 +225,9 @@ export async function publicPageRoutes(app: App) {
       if (tag) and.push({ post_tags: { some: { tags: { name: { equals: tag, mode: 'insensitive' } } } } });
       const show = async (shown: PostRow[]) => {
         const views = await postViews(db, env, creator, shown, viewer, requestLocale(request));
-        const hidden = new Set(shown.filter((p) => p.locked_visibility === 'hidden').map((p) => p.id));
+        const hidden = new Set(
+          shown.filter((p) => p.locked_visibility === 'hidden' || p.status === 'archived').map((p) => p.id),
+        );
         return views.filter((v) => v.has_access || !hidden.has(v.id));
       };
       if (collection) {
@@ -220,7 +254,8 @@ export async function publicPageRoutes(app: App) {
         const [published_at, id] = after.data;
         and.push({ OR: [{ published_at: { lt: published_at } }, { published_at, id: { lt: id } }] });
       }
-      const where = { ...base, slug, AND: and };
+      // Archiviertes steht in keiner Liste mehr; wer es gekauft hat, öffnet es weiter über seine Adresse (AN-14).
+      const where = { ...base, slug, AND: and, ...(slug && { status: { in: ['published', 'archived'] } }) };
       const search = Boolean(slug || query || tag);
       const rows = await db.posts.findMany({
         where: search ? where : { ...where, pinned_at: null },
