@@ -10,6 +10,8 @@ const schema = z
     WEB_ORIGIN: webOrigin,
     SMTP_URL: z.url().optional(),
     MAIL_FROM: z.string(),
+    /** Steht in E-Mails über Sperren, damit Betroffene widersprechen können. */
+    SUPPORT_EMAIL: z.email().optional(),
     MAIL_DIR: z.string().optional(),
     ...bucketEnv,
     ...stripeEnv,

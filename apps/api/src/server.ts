@@ -42,6 +42,7 @@ const app = await buildApp({
   domains: createDomainProbe(env.WEB_ORIGIN),
   sendSignInEmail: (job) => emails.add('sign_in', job),
   sendGuardianEmail: (job) => emails.add('guardian_consent', job),
+  sendModerationEmail: (job) => emails.add('moderation', job, { jobId: job.id }),
   sendGuardianPayoutEmail: (job) => emails.add('guardian_payout', job),
   processMedia: (job) => media.add('image', job, { jobId: job.id }),
   sendImportInvites: (ids) =>

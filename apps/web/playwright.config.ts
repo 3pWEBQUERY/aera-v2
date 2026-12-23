@@ -8,9 +8,10 @@ const API = 4100;
 /** Nachbildung von Stripe, siehe e2e/fake-stripe.mjs. */
 export const STRIPE = 'http://localhost:4200';
 export const MAIL_DIR = join(tmpdir(), 'aera-e2e-mail');
+export const DATABASE_URL = process.env.DATABASE_URL ?? 'postgresql://aera:aera@localhost:5432/aera';
 export const env = {
   NODE_ENV: 'production',
-  DATABASE_URL: process.env.DATABASE_URL ?? 'postgresql://aera:aera@localhost:5432/aera',
+  DATABASE_URL,
   REDIS_URL: process.env.REDIS_URL ?? 'redis://localhost:6379',
   WEB_ORIGIN: `http://localhost:${WEB}`,
   API_INTERNAL_URL: `http://localhost:${API}`,
