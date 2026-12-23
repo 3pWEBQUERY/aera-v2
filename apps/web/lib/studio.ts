@@ -1,8 +1,21 @@
 import 'server-only';
+import type { MemberFilter } from '@aera/core/members';
 import { addDays, fromLocal } from '@aera/core/time';
 import { redirect } from 'next/navigation';
 import { serverApi } from './server';
-import type { Page, PostDraft } from './types';
+import type {
+  AnalyticsSummary,
+  Balance,
+  BankPayout,
+  Export,
+  Member,
+  MemberDetail,
+  Page,
+  PostDraft,
+  PostStats,
+  Segment,
+  StudioPayment,
+} from './types';
 
 export async function loadPosts(query: Record<string, string | undefined>): Promise<Page<PostDraft>> {
   const given = Object.entries(query).filter((entry): entry is [string, string] => Boolean(entry[1]));
@@ -38,3 +51,38 @@ export const loadDays = async (days: string[], zone: string) =>
       to: fromLocal(addDays(days.at(-1)!, 1), '00:00', zone).toISOString(),
     })
   ).sort((a, b) => timeOf(a).localeCompare(timeOf(b)));
+
+export async function loadMembers(filter: MemberFilter, cursor?: string): Promise<Page<Member>> {
+  const given = Object.entries({ ...filter, cursor }).flatMap(([key, value]) =>
+    value ? [[key, String(value)]] : [],
+  );
+  return (await serverApi<Page<Member>>(`/members?${new URLSearchParams(given)}`)) ?? redirect('/anmelden');
+}
+export const loadMember = async (id: string) =>
+  (await serverApi<MemberDetail>(`/members/${encodeURIComponent(id)}`)) ?? redirect('/anmelden');
+export const loadSegments = async () =>
+  ((await serverApi<Page<Segment>>('/segments?limit=100')) ?? redirect('/anmelden')).items;
+
+export const loadBalance = async () => (await serverApi<Balance>('/balance')) ?? redirect('/anmelden');
+export const loadPayouts = async () =>
+  ((await serverApi<Page<BankPayout>>('/payouts?limit=10')) ?? redirect('/anmelden')).items;
+export async function loadPayments(query: Record<string, string | undefined>): Promise<Page<StudioPayment>> {
+  const given = Object.entries(query).filter((entry): entry is [string, string] => Boolean(entry[1]));
+  return (
+    (await serverApi<Page<StudioPayment>>(`/payments?${new URLSearchParams(given)}`)) ?? redirect('/anmelden')
+  );
+}
+
+export const loadAnalytics = async (from: string, to: string) =>
+  (await serverApi<AnalyticsSummary>(`/analytics?from=${from}&to=${to}`)) ?? redirect('/anmelden');
+export async function loadPostStats(id: string) {
+  const path = `/posts/${encodeURIComponent(id)}`;
+  const [post, stats] = await Promise.all([
+    serverApi<PostDraft>(`${path}/draft`),
+    serverApi<PostStats>(`${path}/stats`),
+  ]);
+  return post && stats ? { post, stats } : redirect('/anmelden');
+}
+
+export const loadExports = async () =>
+  ((await serverApi<Page<Export>>('/exports?limit=100')) ?? redirect('/anmelden')).items;

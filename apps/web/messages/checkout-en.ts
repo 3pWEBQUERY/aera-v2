@@ -18,6 +18,10 @@ export const checkoutEn: typeof checkoutDe = {
     buyer: (email) => `You’re buying as ${email}.`,
     age: 'I am at least 16 years old.',
     waiver: 'I want access right away.',
+    waiverMessage: 'Deliver my message right away.',
+    waiverMessageText: 'I understand that I lose my right of withdrawal once I get a reply.',
+    deadline: (name: string, days: number) =>
+      `If ${name} doesn’t reply within ${days === 1 ? 'one day' : `${days} days`}, you’ll get your money back automatically.`,
     waiverText: 'I understand that I lose my right of withdrawal once the content is unlocked.',
     method: 'Payment method',
     saved: {
@@ -47,12 +51,21 @@ export const checkoutEn: typeof checkoutDe = {
     paymentFailed: 'We can’t load the payment right now. Please try again.',
     confirming: 'Confirming your payment …',
     slow: 'Confirmation is taking longer than usual. We’ll email you as soon as it’s ready. You don’t need to pay again.',
-    done: { post: 'Unlocked', product: 'Purchased', tier: 'Welcome!', tip: 'Thank you!' },
+    done: {
+      post: 'Unlocked',
+      product: 'Purchased',
+      tier: 'Welcome!',
+      tip: 'Thank you!',
+      paid_message: 'Message sent',
+      message_unlock: 'Unlocked',
+    },
     doneText: {
       post: 'This post now belongs to your account.',
       product: 'This purchase now belongs to your account.',
       tier: 'Your membership has started.',
       tip: 'Your tip has arrived.',
+      paid_message: 'You’ll find the reply in your inbox.',
+      message_unlock: 'The attachment is now open in your conversation.',
     },
     mailed: 'Your confirmation is on its way by email.',
     byEmail: 'There’s already an account for this email address. We’ve emailed you the way to your purchase.',

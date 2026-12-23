@@ -5,6 +5,7 @@ export const EMAIL_QUEUE = 'email';
 export const POST_EMAIL_QUEUE = 'post-email';
 export const MEDIA_QUEUE = 'media';
 export const EVENT_QUEUE = 'events';
+export const EXPORT_QUEUE = 'exports';
 /** Aufträge nach der Uhr, die der Worker selbst einplant. */
 export const CLOCK_QUEUE = 'clock';
 /** Prüft eigene Domains (S-2), ebenfalls nach der Uhr. */
@@ -27,6 +28,10 @@ export type SignInEmailJob = z.infer<typeof signInEmailJob>;
 export const rowJob = z.object({ id: z.uuid() });
 export type RowJob = z.infer<typeof rowJob>;
 
+/** Antwort auf einen Kommentar und wer davon erfährt. */
+export const replyEmailJob = z.object({ id: z.uuid(), user_id: z.uuid() });
+export type ReplyEmailJob = z.infer<typeof replyEmailJob>;
+
 export const jobOptions = {
   attempts: 5,
   backoff: { type: 'exponential', delay: 2_000 },
@@ -42,3 +47,5 @@ export const postEmailOptions = {
   attempts: 12,
   backoff: { type: 'exponential', delay: 60_000 },
 };
+/** Eine Minute Zeit, um sich zu verbessern oder die Antwort wieder zu löschen. */
+export const replyEmailOptions = { ...postEmailOptions, delay: 60_000 };

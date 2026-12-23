@@ -1,0 +1,48 @@
+import { addDays } from '@aera/core/time';
+import { z } from 'zod';
+import { postStats, RANGE_DAYS_MAX, requireRange, summary, today } from '../lib/analytics';
+import { notFound } from '../lib/problem';
+import { requireCreator } from '../plugins/sessions';
+import type { App } from '../plugins/validation';
+
+const day = z.iso.date();
+
+/** Auswertungen für den Creator (ST-3, V-8). */
+export async function analyticsRoutes(app: App) {
+  const { db } = app.ctx;
+  const zoneOf = async (id: string) =>
+    (await db.users.findUniqueOrThrow({ where: { id }, select: { time_zone: true } })).time_zone;
+
+  app.get(
+    '/analytics',
+    { config: { access: 'user' }, schema: { querystring: z.object({ from: day, to: day }) } },
+    async (request) => {
+      const { creatorId, userId } = requireCreator(request);
+      const { from, to } = request.query;
+      requireRange(from, to);
+      return summary(db, { creatorId, zone: await zoneOf(userId), from, to });
+    },
+  );
+
+  app.get(
+    '/posts/:postId/stats',
+    {
+      config: { access: 'user' },
+      schema: {
+        params: z.object({ postId: z.uuid() }),
+        querystring: z.object({ from: day.optional(), to: day.optional() }),
+      },
+    },
+    async (request) => {
+      const { creatorId, userId } = requireCreator(request);
+      const { postId: id } = request.params;
+      if (!(await db.posts.count({ where: { id, creator_id: creatorId, deleted_at: null } })))
+        throw notFound();
+      const zone = await zoneOf(userId);
+      const to = request.query.to ?? today(zone);
+      const from = request.query.from ?? addDays(to, -RANGE_DAYS_MAX);
+      requireRange(from, to);
+      return postStats(db, { creatorId, zone, from, to }, id);
+    },
+  );
+}

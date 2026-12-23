@@ -1,8 +1,9 @@
 /** Was ein Knopf verkauft. Den Preis bestimmt die API, die Währung und bei Stufen der Preis sind nur der Startwert. */
 export type BuyItem =
   | { kind: 'tier'; id: string; price_id: string; currency: string }
-  | { kind: 'post' | 'product'; id: string; currency: string }
-  | { kind: 'tip'; currency: string };
+  | { kind: 'post' | 'product' | 'message_unlock'; id: string; currency: string }
+  | { kind: 'tip'; currency: string }
+  | { kind: 'paid_message'; message: string; days: number; currency: string; currencies: string[] };
 
 /** Ein Kauf als Teil der Adresse, damit er den Wechsel von der eigenen Domain hierher übersteht (S-2). */
 export const BUY_PARAM = 'kaufen';

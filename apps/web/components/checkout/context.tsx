@@ -2,7 +2,7 @@
 import { useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { BUY_PARAM, readItem, writeItem, type BuyItem } from '@/lib/buy-link';
-import type { PublicPage } from '@/lib/types';
+import type { CheckoutStatus, PublicPage } from '@/lib/types';
 import { CheckoutDialog } from './dialog';
 
 export type { BuyItem };
@@ -18,6 +18,7 @@ export function CheckoutProvider({
   stripeKey,
   origin,
   elsewhere,
+  onBought,
   children,
 }: {
   creator: Pick<PublicPage['creator'], 'id' | 'handle' | 'name'>;
@@ -26,6 +27,8 @@ export function CheckoutProvider({
   origin: string;
   /** Seite des Creators unter name.<Domain>, wenn gerade eine eigene Domain offen ist. */
   elsewhere?: string;
+  /** Der Kauf ist bestätigt und die Kasse wieder zu. */
+  onBought?: (kind: CheckoutStatus['kind']) => void;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -74,6 +77,7 @@ export function CheckoutProvider({
             if (!bought) return;
             // Die Seite holt sich den freigeschalteten Inhalt, ohne neu zu laden (M-10).
             setUnlocked(true);
+            onBought?.(bought);
             router.refresh();
           }}
         />
@@ -87,12 +91,15 @@ export function BuyButton({
   item,
   preview,
   label,
+  className = 'bbtn',
   children,
 }: {
   item: BuyItem;
   preview?: boolean;
   /** Voller Name für Screenreader, wenn mehrere gleiche Knöpfe auf der Seite stehen. */
   label?: string;
+  /** Ausserhalb der Seite eines Creators fehlen ihre Farben. */
+  className?: string;
   children: React.ReactNode;
 }) {
   const buy = useCheckout();
@@ -100,7 +107,7 @@ export function BuyButton({
   return (
     <button
       type="button"
-      className="bbtn"
+      className={className}
       aria-label={label}
       onClick={preview ? undefined : () => buy?.(item)}
     >

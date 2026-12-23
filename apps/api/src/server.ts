@@ -2,11 +2,14 @@ import { createDomainProbe } from '@aera/core/dns';
 import {
   EMAIL_QUEUE,
   EVENT_QUEUE,
+  EXPORT_QUEUE,
   IMPORT_INVITE,
   jobOptions,
   MEDIA_QUEUE,
   POST_EMAIL_QUEUE,
   postEmailOptions,
+  replyEmailOptions,
+  type ReplyEmailJob,
   type RowJob,
   type SignInEmailJob,
 } from '@aera/core/queues';
@@ -26,9 +29,10 @@ const db = createDb(env.DATABASE_URL);
 const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 2 });
 const queueOptions = { connection: redis, defaultJobOptions: jobOptions };
 const emails = new Queue<SignInEmailJob | RowJob>(EMAIL_QUEUE, queueOptions);
+const postEmails = new Queue<ReplyEmailJob | RowJob>(POST_EMAIL_QUEUE, queueOptions);
 const media = new Queue<RowJob>(MEDIA_QUEUE, queueOptions);
+const exportJobs = new Queue<RowJob>(EXPORT_QUEUE, queueOptions);
 const events = new Queue<RowJob>(EVENT_QUEUE, queueOptions);
-const bulkEmails = new Queue<RowJob>(POST_EMAIL_QUEUE, queueOptions);
 
 const app = await buildApp({
   env,
@@ -42,17 +46,22 @@ const app = await buildApp({
   domains: createDomainProbe(env.WEB_ORIGIN),
   sendSignInEmail: (job) => emails.add('sign_in', job),
   sendGuardianEmail: (job) => emails.add('guardian_consent', job),
+  runExport: (job) => exportJobs.add('creator', job, { jobId: job.id }),
   sendModerationEmail: (job) => emails.add('moderation', job, { jobId: job.id }),
+  // Über dieselbe Seite wird unter Umständen mehrmals entschieden, darum ohne feste Kennung.
+  sendReviewEmail: (job) => emails.add('review', job),
   sendGuardianPayoutEmail: (job) => emails.add('guardian_payout', job),
+  sendReplyEmail: (job) =>
+    postEmails.add('comment_reply', job, { ...replyEmailOptions, jobId: `antwort-${job.id}` }),
   processMedia: (job) => media.add('image', job, { jobId: job.id }),
   sendImportInvites: (ids) =>
-    bulkEmails.addBulk(ids.map((id) => ({ name: IMPORT_INVITE, data: { id }, opts: postEmailOptions }))),
+    postEmails.addBulk(ids.map((id) => ({ name: IMPORT_INVITE, data: { id }, opts: postEmailOptions }))),
   processEvent: (job) => events.add('stripe', job, { jobId: job.id }),
 });
 redis.on('error', (err) => app.log.error({ err }, 'Redis ist nicht erreichbar'));
 
 app.addHook('onClose', async () => {
-  await Promise.all([emails.close(), media.close(), events.close(), bulkEmails.close()]);
+  await Promise.all([emails.close(), postEmails.close(), media.close(), events.close(), exportJobs.close()]);
   await db.$disconnect();
   redis.disconnect();
 });

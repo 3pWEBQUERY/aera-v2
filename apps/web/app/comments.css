@@ -29,7 +29,7 @@
   font-variant-numeric: tabular-nums;
 }
 .reactions [aria-pressed='true'] {
-  border-color: var(--accent);
+  border-color: transparent;
   background: var(--accent-soft);
   color: var(--accent-text);
 }

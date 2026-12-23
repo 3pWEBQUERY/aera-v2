@@ -1,4 +1,4 @@
-import { creatorUrl, purchasePath } from '@aera/core/page';
+import { purchasePath } from '@aera/core/page';
 import { hashToken } from '@aera/core/tokens';
 import type { DbLike } from '@aera/db';
 import { abandonCheckout, createOrder } from '@aera/db/purchases';
@@ -6,6 +6,7 @@ import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { SavedMethodFailed, type Billing } from '../lib/billing';
 import {
+  checkoutHome,
   checkoutInput,
   findPurchase,
   openCheckouts,
@@ -20,7 +21,7 @@ import { discountOn, findDiscount, reserveDiscount, stripeCoupon } from '../lib/
 import { methodView } from '../lib/fan-views';
 import { customerFor, registerWallets, savedMethods } from '../lib/payment-methods';
 import { currentPrices, priceView } from '../lib/prices';
-import { invalidField, mfaRequired, notFound, Problem } from '../lib/problem';
+import { invalidField, mfaRequired, notFound, Problem, unauthorized } from '../lib/problem';
 import { checkoutToken } from '../lib/secrets';
 import { accountUnavailable, requestLocale } from '../lib/users';
 import { needsSecondFactor, startSession } from '../plugins/sessions';
@@ -58,7 +59,7 @@ export async function checkoutRoutes(app: App) {
       const discount = await findDiscount(db, request.body, purchase);
       const { kind } = request.body.item;
       const prices =
-        'id' in request.body.item
+        'id' in request.body.item && kind !== 'message_unlock'
           ? await db.prices.findMany({
               ...currentPrices,
               where: { ...currentPrices.where, [`${kind}_id`]: request.body.item.id },
@@ -86,8 +87,11 @@ export async function checkoutRoutes(app: App) {
    * Konto zum Kauf. Eine unbekannte E-Mail ergibt ein Gastkonto. Gehört sie schon zu einem Konto, zählt der Kauf dort,
    * ohne dass dieser Browser Zugang bekommt (AN-8).
    */
-  async function findBuyer(request: FastifyRequest, { email, age_confirmed }: CheckoutInput) {
+  async function findBuyer(request: FastifyRequest, { email, age_confirmed, item }: CheckoutInput) {
     const current = await currentBuyer(request);
+    // Beides steht im Postfach, und das braucht ein Konto.
+    if ((item.kind === 'paid_message' || item.kind === 'message_unlock') && (!current || current.is_guest))
+      throw unauthorized();
     if (current) {
       if (!current.age_confirmed_at) {
         if (!age_confirmed) throw invalidField('age_confirmed', 'required', 'Das Mindestalter ist 16 Jahre');
@@ -257,7 +261,7 @@ export async function checkoutRoutes(app: App) {
           });
           await db.subscriptions.update({ where: { id: row.id }, data: { stripe_subscription_id: id } });
         } else {
-          registerWallets(redis, stripe(), app.log, creatorUrl(env.WEB_ORIGIN, creator.handle));
+          registerWallets(redis, stripe(), app.log, checkoutHome(env, purchase));
           const base = {
             customer,
             currency,
@@ -333,7 +337,9 @@ export async function checkoutRoutes(app: App) {
         kind: order ? order.order_items[0]!.kind : 'tier',
         has_access: paid && mine,
         access_by_email: !mine,
-        target_path: `/c/${creator.handle}${purchasePath(order?.order_items[0])}`,
+        target_path: ['paid_message', 'message_unlock'].includes(order?.order_items[0]?.kind ?? '')
+          ? `/nachricht/${creator.handle}`
+          : `/c/${creator.handle}${purchasePath(order?.order_items[0])}`,
         failure_code: canceled ? 'canceled' : null,
       };
     },

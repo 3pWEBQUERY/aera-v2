@@ -85,6 +85,7 @@ export async function siteLinks(
     delivery: (id) => `${webOrigin()}/bibliothek/produkt/${id}`,
     list: (chosen) => `${home}?${new URLSearchParams(chosen)}`,
     follow: `${webOrigin()}/folgen/${handle}`,
+    message: `${webOrigin()}/nachricht/${handle}`,
     report: (path = '') => reportUrl(home + path),
     signIn: (slug) => `${webOrigin()}/anmelden?weiter=${encodeURIComponent(`/c/${handle}/beitrag/${slug}`)}`,
     platform: webOrigin(),

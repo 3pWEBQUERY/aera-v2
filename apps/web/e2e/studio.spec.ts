@@ -154,7 +154,8 @@ test('führt durch Beiträge, Zeitplan, Kalender und Einstellungen', async ({ pa
   await page.goto('/studio/beitraege');
   await expect(rows).toHaveCount(3);
   await page.getByRole('button', { name: 'Einschalten' }).click();
-  await expect(menu.getByRole('link', { name: 'Kalender' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Einschalten' })).toBeHidden();
+  await go(page, 'Kalender');
   expect(problems).toEqual([]);
 });
 

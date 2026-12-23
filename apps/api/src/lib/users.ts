@@ -44,7 +44,7 @@ export async function resolveVerifiedUser(db: DbLike, email: string, locale: Loc
 }
 
 /** Schema `User` aus openapi.yaml. */
-export async function userView(db: Db, auth: Auth) {
+export async function userView(db: Db, auth: Omit<Auth, 'sessionId'>) {
   const [user, analytics_consent] = await Promise.all([
     db.users.findUniqueOrThrow({ where: { id: auth.userId } }),
     hasAnalyticsConsent(db, auth.userId),

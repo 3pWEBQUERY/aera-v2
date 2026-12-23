@@ -17,6 +17,10 @@ export const checkoutDe = {
     buyer: (email: string) => `Du kaufst mit ${email}.`,
     age: 'Ich bin mindestens 16 Jahre alt.',
     waiver: 'Ich möchte sofort Zugang.',
+    waiverMessage: 'Die Nachricht soll sofort zugestellt werden.',
+    waiverMessageText: 'Mir ist klar, dass ich mein Widerrufsrecht verliere, sobald die Antwort da ist.',
+    deadline: (name: string, days: number) =>
+      `Antwortet ${name} nicht innert ${days === 1 ? 'eines Tages' : `${days} Tagen`}, bekommst du dein Geld automatisch zurück.`,
     waiverText: 'Mir ist klar, dass ich mein Widerrufsrecht verliere, sobald der Inhalt freigeschaltet ist.',
     method: 'Zahlungsart',
     saved: {
@@ -52,12 +56,16 @@ export const checkoutDe = {
       product: 'Gekauft',
       tier: 'Willkommen!',
       tip: 'Danke!',
+      paid_message: 'Nachricht gesendet',
+      message_unlock: 'Freigeschaltet',
     },
     doneText: {
       post: 'Der Beitrag gehört jetzt zu deinem Konto.',
       product: 'Der Kauf gehört jetzt zu deinem Konto.',
       tier: 'Deine Mitgliedschaft hat begonnen.',
       tip: 'Dein Trinkgeld ist angekommen.',
+      paid_message: 'Die Antwort findest du in deinem Postfach.',
+      message_unlock: 'Der Anhang liegt jetzt offen im Gespräch.',
     },
     mailed: 'Die Bestätigung ist per E-Mail unterwegs.',
     byEmail:
