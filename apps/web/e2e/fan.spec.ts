@@ -182,8 +182,10 @@ test('stellt E-Mails je Creator und Art ein', async ({ page, browser }) => {
   const posts = group.getByRole('checkbox', { name: 'Neue Beiträge' });
   await expect(posts).not.toBeChecked();
   await expect(async () => {
+    // Ein Klick vor dem Laden der Skripte ändert nur das Häkchen.
+    if (await posts.isChecked()) await posts.uncheck({ timeout: 500 });
     await posts.check({ timeout: 500 });
-    await expect(fan.getByText('Gespeichert')).toBeVisible({ timeout: 1000 });
+    await expect(fan.getByText('Gespeichert', { exact: true })).toBeVisible({ timeout: 1000 });
   }).toPass();
   await fan.reload();
   await expect(posts).toBeChecked();
