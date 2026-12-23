@@ -10,12 +10,11 @@ import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
 import { useUpload } from '../use-upload';
+import { DiscountFields, readDiscount } from './discount-fields';
 import { Shell } from './shell';
 
 /** So oft schaut die Seite nach, solange Einladungen unterwegs sind. */
 const REFRESH = 10_000;
-const PERCENTS = [10, 20, 30, 40, 50];
-const MONTHS = [1, 2, 3, 6, 12];
 const NEW = 'new';
 const NONE = 'none';
 
@@ -90,7 +89,7 @@ function Mapping({ migration, onDone }: { migration: Migration; onDone: (next: M
         onSubmit={(event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
-          const percent = Number(form.get('percent')) || null;
+          const discount = readDiscount(form);
           void run('save', async () => {
             onDone(
               await api<Migration>('PATCH', `/imports/${migration.id}`, {
@@ -100,8 +99,8 @@ function Mapping({ migration, onDone }: { migration: Migration; onDone: (next: M
                     ? { import_tier_id: tier.id, create_tier: true }
                     : { import_tier_id: tier.id, tier_id: choice === NONE ? null : choice };
                 }),
-                discount_percent: percent,
-                discount_months: percent && Number(form.get('months')),
+                discount_percent: discount?.percent ?? null,
+                discount_months: discount?.months ?? null,
               }),
             );
             say(t.saved);
@@ -141,33 +140,11 @@ function Mapping({ migration, onDone }: { migration: Migration; onDone: (next: M
         <fieldset className="discount">
           <legend>{t.discount}</legend>
           <p className="sub">{t.discountText}</p>
-          <div className="discount-row">
-            <div className="field">
-              <label htmlFor={`${id}-percent`}>{t.percent}</label>
-              <select
-                id={`${id}-percent`}
-                name="percent"
-                defaultValue={mapped ? (migration.discount_percent ?? 0) : 20}
-              >
-                <option value={0}>{t.noDiscount}</option>
-                {PERCENTS.map((n) => (
-                  <option key={n} value={n}>
-                    {n} %
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor={`${id}-months`}>{t.months}</label>
-              <select id={`${id}-months`} name="months" defaultValue={migration.discount_months ?? 3}>
-                {MONTHS.map((n) => (
-                  <option key={n} value={n}>
-                    {t.month(n)}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+          <DiscountFields
+            percent={mapped ? (migration.discount_percent ?? 0) : 20}
+            months={migration.discount_months ?? 3}
+            texts={{ percent: t.percent, none: t.noDiscount, months: t.months, month: t.month }}
+          />
         </fieldset>
         <p className="err" role="alert">
           {error}

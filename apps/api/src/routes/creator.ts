@@ -36,6 +36,9 @@ const profileBody = z
     locale: z.enum(['de', 'en']),
     post_defaults: z.strictObject(salesSettings).partial(),
     preview_defaults: previewSettings,
+    retention_discount: z
+      .strictObject({ percent: z.number().int().min(1).max(50), months: z.number().int().min(1).max(12) })
+      .nullable(),
   })
   .partial();
 const color = z
@@ -104,6 +107,10 @@ export async function creatorView(app: App, db: DbLike, creator: creators) {
     plan: plan?.plan_code ?? 'standard',
     post_defaults: creator.post_defaults,
     preview_defaults: creator.preview_defaults,
+    retention_discount:
+      creator.retention_percent_off === null
+        ? null
+        : { percent: creator.retention_percent_off / 100, months: creator.retention_months },
     published_at: creator.published_at,
   };
 }
@@ -132,13 +139,21 @@ export async function creatorRoutes(app: App) {
 
   app.patch('/creators/me', { config: { access: 'user' }, schema: { body: profileBody } }, (request) =>
     editing(request, async (tx, { id }) => {
+      const { retention_discount: discount, ...body } = request.body;
       for (const field of ['avatar_media_id', 'cover_media_id'] as const) {
-        const image = request.body[field];
+        const image = body[field];
         if (image) await requireOwnImage(tx, id, field, image);
       }
-      const rules = request.body.post_defaults?.access;
+      const rules = body.post_defaults?.access;
       if (rules) await requireTiers(tx, { id }, tierIds(rules));
-      return creatorView(app, tx, await tx.creators.update({ where: { id }, data: request.body }));
+      const data = {
+        ...body,
+        ...(discount !== undefined && {
+          retention_percent_off: discount && discount.percent * 100,
+          retention_months: discount && discount.months,
+        }),
+      };
+      return creatorView(app, tx, await tx.creators.update({ where: { id }, data }));
     }),
   );
 

@@ -125,6 +125,18 @@ export const studioEn: typeof studioDe = {
     memberships: 'Memberships',
     products: 'Products',
     tips: 'Tips',
+    retention: {
+      title: 'Discount when cancelling',
+      text: 'People who cancel because it’s too expensive are offered this discount once. Without it, they’re shown a lower tier or yearly payment.',
+      note: 'Only for monthly memberships and at most once every twelve months. You bear the cost.',
+      percent: 'Discount',
+      none: 'No discount',
+      months: 'Duration',
+      month: (n: number) => (n === 1 ? '1 month' : `${n} months`),
+      save: 'Save discount',
+      saved: 'Discount saved',
+      off: 'Discount turned off',
+    },
     offersOff: [
       'Memberships, products and tips are turned off',
       'Turn on what you want to offer.',

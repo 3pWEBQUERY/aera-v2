@@ -312,6 +312,12 @@ describe('Seite bearbeiten', () => {
     ).toMatchObject({
       accent_color: '#aa0033',
     });
+    const discount = { percent: 20, months: 3 };
+    const profile = (retention_discount: object | null) =>
+      c.send('PATCH', '/v1/creators/me', { retention_discount });
+    expect((await profile(discount)).json().retention_discount).toEqual(discount);
+    expect(code(await profile({ percent: 60, months: 3 }))).toEqual([422, 'invalid_input']);
+    expect((await profile(null)).json().retention_discount).toBeNull();
     expect(await c.get('/creators/me/theme')).toMatchObject({ accent_color: '#aa0033', layout: 'split' });
     expect((await c.send('PATCH', '/v1/creators/me/theme', { layout: 'banner' })).json()).toMatchObject({
       accent_color: '#aa0033',

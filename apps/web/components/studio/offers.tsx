@@ -1,9 +1,51 @@
 'use client';
+import { api } from '@/lib/api';
 import { useArea } from '../area/area';
 import { Blank, Offers as Cards } from '../area/sections';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
+import { useAction } from '../use-action';
+import { DiscountFields, readDiscount } from './discount-fields';
 import { Shell } from './shell';
+
+/** Rabatt für Mitglieder, denen es zu teuer wird (B-2). */
+function RetentionDiscount() {
+  const t = useMessages().studio.retention;
+  const { data, say, refresh } = useArea();
+  const { run, pending, error } = useAction();
+  const saved = data.creator.retention_discount;
+  return (
+    <section className="panel" aria-labelledby="retention">
+      <header>
+        <h3 id="retention">{t.title}</h3>
+        <p className="sub">{t.text}</p>
+      </header>
+      <form
+        className="inner stack"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const retention_discount = readDiscount(new FormData(event.currentTarget));
+          void run('save', async () => {
+            await api('PATCH', '/creators/me', { retention_discount });
+            say(retention_discount ? t.saved : t.off);
+            refresh();
+          });
+        }}
+      >
+        <DiscountFields percent={saved?.percent ?? 0} months={saved?.months ?? 3} texts={t} />
+        <p className="sub">{t.note}</p>
+        <p className="err" role="alert">
+          {error}
+        </p>
+        <div className="actions">
+          <button className="btn" aria-disabled={pending !== null}>
+            {t.save}
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
 
 /** Stufen, Produkte und Trinkgeld, jeweils nur, was eingeschaltet ist. */
 export function Offers() {
@@ -40,6 +82,7 @@ export function Offers() {
             )}
           </div>
           <Cards only={key} />
+          {key === 'tiers' && data.tiers.length > 0 && <RetentionDiscount />}
         </section>
       ))}
     </Shell>

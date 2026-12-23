@@ -3,7 +3,7 @@ import { resumeMemberships } from '@aera/db/memberships';
 import { bookPayment, recordPayment, syncSubscription } from '@aera/db/purchases';
 import { applyRefund, requestRefund } from '@aera/db/refunds';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { addMonths } from '../src/routes/subscriptions';
+import { addMonths } from '../src/lib/months';
 import { code, createFakeBilling, createHarness, type Harness } from './harness';
 
 let h: Harness;
@@ -171,7 +171,7 @@ describe('Wechsel', () => {
       new_amount: { amount_minor: 2000 },
     });
     expect((await m.post('change', target(m.high))).json().tier.name).toBe('VIP');
-    expect(stripe.changes).toEqual([['now', m.stripeId, expect.any(String)]]);
+    expect(stripe.changes).toEqual([['now', m.stripeId, expect.any(String), false]]);
     expect(await m.access()).toEqual([m.high.id]);
     await m.sync({ priceId: m.high.month.id });
     expect(await m.events()).toEqual(['started 1000', 'upgraded 1000']);
@@ -192,7 +192,7 @@ describe('Wechsel', () => {
       pending_tier_name: 'Fan',
       pending_price: { id: m.low.month.id, billing_interval: 'month' },
     });
-    expect(stripe.changes).toEqual([['later', m.stripeId, expect.any(String), m.state.periodEnd]]);
+    expect(stripe.changes).toEqual([['later', m.stripeId, expect.any(String), m.state.periodEnd, false]]);
     expect((await m.post('change', target(m.middle))).json()).toMatchObject({
       pending_tier_id: null,
       pending_tier_name: null,
@@ -273,6 +273,113 @@ describe('Kündigung', () => {
       'offer_expired',
     ]);
     expect(await m.events()).toContain('retention_accepted 0');
+  });
+
+  describe('persönlicher Rabatt', () => {
+    const setup = async (percent = 20, months = 3) => {
+      const m = await member();
+      await h.db.creators.update({
+        where: { id: m.creator_id },
+        data: { retention_percent_off: percent * 100, retention_months: months },
+      });
+      const ask = async () => (await m.post('cancel-reason', { reason: 'too_expensive' })).json();
+      const accept = (feedback_id: string) => m.post('accept-offer', { feedback_id });
+      return { ...m, ask, accept };
+    };
+
+    it('kommt bei «zu teuer» zuerst und gilt ab der nächsten Abbuchung', async () => {
+      const m = await setup();
+      expect((await m.post('cancel-reason', { reason: 'temporary' })).json().kind).toBe('pause');
+      const offer = await m.ask();
+      expect(offer).toMatchObject({ kind: 'discount', percent_off: 20, duration_months: 3, price_id: null });
+      const coupons = stripe.coupons.length;
+      const taken = await m.accept(offer.feedback_id);
+      expect(taken.json()).toMatchObject({ status: 'active', discount: { percent_off: 20 } });
+      expect(new Date(taken.json().discount.ends_at).getTime()).toBeCloseTo(
+        addMonths(new Date(), 3).getTime(),
+        -5,
+      );
+      expect((await m.accept(offer.feedback_id)).statusCode).toBe(200);
+      expect(stripe.coupons.slice(coupons)).toEqual([{ offerId: offer.offer_id, percent: 20, months: 3 }]);
+      expect(stripe.changes).toEqual([['coupon', m.stripeId, `coupon_${stripe.coupons.length}`]]);
+      expect(await m.events()).toContain('retention_accepted 0');
+      // Wer gleich nochmals kündigt, bekommt keinen zweiten.
+      expect((await m.ask()).kind).toBe('lower_tier');
+    });
+
+    it('bleibt so, wie er gezeigt wurde, aber nur einen Tag', async () => {
+      const m = await setup();
+      const [first, second] = [await m.ask(), await m.ask()];
+      await h.db.creators.update({
+        where: { id: m.creator_id },
+        data: { retention_percent_off: null, retention_months: null },
+      });
+      await h.db.offers.update({ where: { id: first.offer_id }, data: { expires_at: new Date() } });
+      expect(code(await m.accept(first.feedback_id))).toEqual([409, 'offer_expired']);
+      expect((await m.accept(second.feedback_id)).json().discount.percent_off).toBe(20);
+      expect((await m.ask()).kind).toBe('lower_tier');
+    });
+
+    it('gibt es höchstens einmal in zwölf Monaten und nicht zu einem laufenden Rabatt', async () => {
+      const m = await setup();
+      const { offer_id, feedback_id } = await m.ask();
+      await m.accept(feedback_id);
+      const redeemed = (months: number, kind = 'retention') =>
+        h.db.offers.update({
+          where: { id: offer_id },
+          data: { kind, redeemed_at: addMonths(new Date(), -months) },
+        });
+      await redeemed(11);
+      expect((await m.ask()).kind).toBe('lower_tier');
+      await redeemed(13);
+      expect((await m.ask()).kind).toBe('discount');
+      await redeemed(1, 'switch_from_patreon');
+      expect((await m.ask()).kind).toBe('lower_tier');
+    });
+
+    it('fehlt, wenn die nächste Abbuchung zu weit weg oder ein Wechsel vorgemerkt ist', async () => {
+      const m = await setup();
+      await m.post('change', target(m.low));
+      expect((await m.ask()).kind).toBe('annual');
+      const n = await setup();
+      await n.post('pause', { months: 2 });
+      await n.post('resume');
+      await h.db.subscriptions.update({
+        where: { id: n.id },
+        data: { current_period_end: addMonths(new Date(), 2) },
+      });
+      expect((await n.ask()).kind).toBe('lower_tier');
+    });
+
+    it('endet mit dem Wechsel auf jährliche Zahlung', async () => {
+      const m = await setup();
+      await m.accept((await m.ask()).feedback_id);
+      expect((await m.post('change', target(m.middle, 'year'))).json().discount).toBeNull();
+      expect(stripe.changes.at(-1)).toEqual(['now', m.stripeId, expect.any(String), true]);
+    });
+  });
+
+  it('bietet nur eine tiefere Stufe an, auf der noch Platz ist', async () => {
+    const m = await member();
+    await h.db.tiers.update({ where: { id: m.low.id }, data: { member_limit: 1 } });
+    const other = await h.db.users.create({ data: { email: `${randomUUID()}@example.com` } });
+    await h.db.subscriptions.create({
+      data: {
+        creator_id: m.creator_id,
+        user_id: other.id,
+        tier_id: m.low.id,
+        price_id: m.low.month.id,
+        currency: 'CHF',
+        status: 'incomplete',
+      },
+    });
+    const ask = async () => (await m.post('cancel-reason', { reason: 'too_expensive' })).json().kind;
+    expect(await ask()).toBe('annual');
+    await h.db.creator_features.updateMany({
+      where: { creator_id: m.creator_id },
+      data: { enabled: false },
+    });
+    expect(await ask()).toBeNull();
   });
 
   it('bietet ohne tiefere Stufe das Jahr an', async () => {

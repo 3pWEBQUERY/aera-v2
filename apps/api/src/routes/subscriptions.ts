@@ -1,13 +1,15 @@
-import type { DbLike, Prisma } from '@aera/db';
+import type { DbLike, offers, Prisma } from '@aera/db';
 import { switchPrice, updateMembership } from '@aera/db/memberships';
 import { GRACE_MS } from '@aera/db/purchases';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Env } from '../env';
 import { SavedMethodFailed, type Billing } from '../lib/billing';
-import { requireSeat, stripePrice } from '../lib/checkout';
+import { hasSeat, requireSeat, stripePrice } from '../lib/checkout';
 import { features } from '../lib/creators';
+import { endDiscount, mayRetain, runningDiscounts, stripeCoupon } from '../lib/discount';
 import { methodView, money, publicCreators } from '../lib/fan-views';
+import { addMonths } from '../lib/months';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { priceView } from '../lib/prices';
 import { notFound, Problem } from '../lib/problem';
@@ -27,6 +29,8 @@ type Row = Prisma.subscriptionsGetPayload<{ include: typeof subscriptionInclude 
 const params = z.object({ subscriptionId: z.uuid() });
 const headers = z.object({ 'idempotency-key': z.string().min(16).max(128) });
 const changeBody = z.strictObject({ tier_id: z.uuid(), price_id: z.uuid() });
+/** So lange kann jemand über einen gezeigten Rabatt nachdenken. */
+const OFFER_MS = 24 * 3600_000;
 /** Zeit für die Anfragen an Stripe, während die Mitgliedschaft gesperrt ist. */
 const CALL = { timeout: 40_000 };
 
@@ -34,15 +38,8 @@ const conflict = (code: string, message: string) => new Problem(409, code, messa
 const monthly = (price: { amount_minor: bigint; billing_interval: string }) =>
   Number(price.amount_minor) / (price.billing_interval === 'year' ? 12 : 1);
 
-/** Gleicher Tag, spätestens der letzte des Monats, so wie Stripe rechnet. */
-export function addMonths(date: Date, months: number) {
-  const result = new Date(date);
-  result.setUTCDate(1);
-  result.setUTCMonth(result.getUTCMonth() + months);
-  const last = new Date(Date.UTC(result.getUTCFullYear(), result.getUTCMonth() + 1, 0)).getUTCDate();
-  result.setUTCDate(Math.min(date.getUTCDate(), last));
-  return result;
-}
+/** Rabatte gelten für Monatspreise. Auf einer Jahresrechnung würde derselbe Satz ein Vielfaches kosten. */
+const yearly = (price: { billing_interval: string }) => price.billing_interval === 'year';
 
 /** Nie bezahlte Anläufe sind keine Mitgliedschaft. */
 export const started = { status: { not: 'incomplete' }, current_period_start: { not: null } };
@@ -50,12 +47,13 @@ export const started = { status: { not: 'incomplete' }, current_period_start: { 
 /** Schema `Subscription`, je Kennung. */
 export async function subscriptionViews(tx: DbLike, env: Env, rows: Row[], userId: string) {
   const creators = await tx.creators.findMany({ where: { id: { in: rows.map((r) => r.creator_id) } } });
-  const [people, tiers] = await Promise.all([
+  const [people, tiers, discounts] = await Promise.all([
     publicCreators(tx, env, creators, userId),
     tierViews(
       tx,
       rows.map((row) => row.tiers_subscriptions_creator_id_tier_idTotiers),
     ),
+    runningDiscounts(tx, rows),
   ]);
   return new Map(
     rows.map((row, i) => [
@@ -74,6 +72,7 @@ export async function subscriptionViews(tx: DbLike, env: Env, rows: Row[], userI
         pending_price:
           row.prices_subscriptions_creator_id_pending_price_idToprices &&
           priceView(row.prices_subscriptions_creator_id_pending_price_idToprices),
+        discount: discounts.get(row.id) ?? null,
         payment_method: row.payment_methods && methodView(row.payment_methods),
         grace_ends_at:
           row.status === 'past_due' ? new Date(row.current_period_start!.getTime() + GRACE_MS) : null,
@@ -237,7 +236,7 @@ export async function subscriptionRoutes(app: App) {
         CALL,
       );
       return {
-        due_now: money(now ? await stripe().previewSwitch(id, stripeId) : 0, row.currency),
+        due_now: money(now ? await stripe().previewSwitch(id, stripeId, yearly(price)) : 0, row.currency),
         effective_at: now ? new Date() : row.current_period_end,
         new_amount: money(price.amount_minor, row.currency),
       };
@@ -252,15 +251,17 @@ export async function subscriptionRoutes(app: App) {
     const { price, back, now, stripeId } = await findChange(tx, row, target);
     if (now) {
       try {
-        await stripe().switchNow(row.stripe, stripeId);
+        await stripe().switchNow(row.stripe, stripeId, yearly(price));
       } catch (err) {
         if (!(err instanceof SavedMethodFailed)) throw err;
         throw conflict('saved_method_failed', 'Die gespeicherte Zahlungsart geht nicht');
       }
       await switchPrice(tx, row.id, price.id);
+      if (yearly(price)) await endDiscount(tx, row.id);
       return;
     }
-    await stripe().switchLater(row.stripe, stripeId, row.end);
+    await stripe().switchLater(row.stripe, stripeId, row.end, yearly(price));
+    if (yearly(price)) await endDiscount(tx, row.id);
     await updateMembership(tx, row.id, {
       pending_tier_id: back ? null : price.tier_id,
       pending_price_id: back ? null : price.id,
@@ -273,34 +274,48 @@ export async function subscriptionRoutes(app: App) {
     (request) => change(request, (tx, row) => switchTo(tx, row, request.body)),
   );
 
-  /** Passendes Angebot zum Grund (B-2). Einen persönlichen Rabatt gibt es erst, wenn Creator ihn festlegen können. */
-  async function retention(row: Row, reason: string) {
+  /**
+   * Passendes Angebot zum Grund (B-2). Ist es zu teuer, kommt zuerst der Rabatt, den der Creator dafür festgelegt hat,
+   * dann eine tiefere Stufe, dann die jährliche Zahlung.
+   */
+  async function retention(db: DbLike, row: Row, reason: string) {
     if (row.status !== 'active' || row.cancel_at_period_end) return null;
     if (reason === 'temporary' || reason === 'not_using' || reason === 'not_enough_content') {
       return { kind: 'pause' as const };
     }
     if (reason !== 'too_expensive') return null;
     const current = row.prices_subscriptions_creator_id_price_idToprices;
+    const creator = await db.creators.findUniqueOrThrow({ where: { id: row.creator_id } });
+    if (creator.retention_percent_off && creator.retention_months && (await mayRetain(db, row, current))) {
+      return {
+        kind: 'discount' as const,
+        percent_off: creator.retention_percent_off,
+        duration_months: creator.retention_months,
+      };
+    }
+    if (!(await features(db, row.creator_id)).has('memberships')) return null;
     const prices = await db.prices.findMany({
       where: {
         creator_id: row.creator_id,
         currency: row.currency,
         valid_until: null,
         tiers: { status: 'published' },
+        // Was schon vorgemerkt ist, hilft nicht nochmals.
+        ...(row.pending_price_id && { id: { not: row.pending_price_id } }),
       },
       orderBy: { amount_minor: 'desc' },
     });
-    const lower = prices.find(
-      (p) =>
-        p.tier_id !== row.tier_id &&
-        p.billing_interval === current.billing_interval &&
-        monthly(p) < monthly(current),
-    );
-    if (lower) return { kind: 'lower_tier' as const, price: lower };
+    for (const price of prices) {
+      const lower =
+        price.tier_id !== row.tier_id &&
+        price.billing_interval === current.billing_interval &&
+        monthly(price) < monthly(current);
+      if (lower && (await hasSeat(db, price.tier_id!))) return { kind: 'lower_tier' as const, price };
+    }
     const annual = prices.find(
-      (p) => p.tier_id === row.tier_id && p.billing_interval === 'year' && monthly(p) < monthly(current),
+      (p) => p.tier_id === row.tier_id && yearly(p) && monthly(p) < monthly(current),
     );
-    return annual && current.billing_interval === 'month' ? { kind: 'annual' as const, price: annual } : null;
+    return annual && !yearly(current) ? { kind: 'annual' as const, price: annual } : null;
   }
 
   app.post(
@@ -326,34 +341,78 @@ export async function subscriptionRoutes(app: App) {
       const row = await find(db, request.params.subscriptionId, requireAuth(request).userId);
       if (row.ended_at) throw conflict('membership_ended', 'Diese Mitgliedschaft ist beendet');
       const { reason, comment } = request.body;
-      const offer = await retention(row, reason);
-      const feedback = await db.cancellation_feedback.create({
-        data: {
-          creator_id: row.creator_id,
-          subscription_id: row.id,
-          reason,
-          comment: comment || null,
-          offered: offer?.kind,
-        },
-      });
+      const { creator_id, user_id } = row;
+      const offer = await retention(db, row, reason);
       const price = offer && 'price' in offer ? offer.price : null;
+      const discount = offer?.kind === 'discount' ? offer : null;
+      const feedback = await db.$transaction(async (tx) => {
+        const saved =
+          discount &&
+          (await tx.offers.create({
+            data: {
+              creator_id,
+              user_id,
+              kind: 'retention',
+              percent_off: discount.percent_off,
+              duration_months: discount.duration_months,
+              expires_at: new Date(Date.now() + OFFER_MS),
+            },
+          }));
+        return tx.cancellation_feedback.create({
+          data: {
+            creator_id,
+            subscription_id: row.id,
+            reason,
+            comment: comment || null,
+            offered: offer?.kind,
+            offer_id: saved?.id,
+          },
+        });
+      });
       return {
         feedback_id: feedback.id,
         kind: offer?.kind ?? null,
-        offer_id: null,
+        offer_id: feedback.offer_id,
         tier_id: price?.tier_id ?? null,
         price_id: price?.id ?? null,
-        percent_off: null,
-        duration_months: offer?.kind === 'pause' ? 1 : null,
+        percent_off: discount && discount.percent_off / 100,
+        duration_months: offer?.kind === 'pause' ? 1 : (discount?.duration_months ?? null),
       };
     },
   );
 
   const feedbackOf = async (tx: DbLike, row: Row, id: string) => {
-    const feedback = await tx.cancellation_feedback.findFirst({ where: { id, subscription_id: row.id } });
+    const feedback = await tx.cancellation_feedback.findFirst({
+      where: { id, subscription_id: row.id },
+      include: { offers: true },
+    });
     if (!feedback) throw notFound();
     return feedback;
   };
+
+  const expired = () => conflict('offer_expired', 'Dieses Angebot gilt nicht mehr');
+
+  /** Es gilt der Rabatt, den die Person gesehen hat. Abgezogen wird er ab der nächsten Abbuchung. */
+  async function takeDiscount(tx: DbLike, row: Row & { stripe: string }, offer: offers) {
+    const price = row.prices_subscriptions_creator_id_price_idToprices;
+    const valid = offer.expires_at! > new Date() && !row.cancel_at_period_end && row.status === 'active';
+    if (!valid || !(await mayRetain(tx, row, price))) throw expired();
+    await stripe().applyCoupon(row.stripe, await stripeCoupon(tx, stripe(), offer));
+    await tx.offers.update({
+      where: { id: offer.id },
+      data: { redeemed_subscription_id: row.id, redeemed_at: new Date() },
+    });
+  }
+  async function takeOffer(
+    tx: DbLike,
+    row: Row & { stripe: string; end: Date },
+    feedback: { reason: string; offered: string | null },
+  ) {
+    const offer = await retention(tx, row, feedback.reason);
+    if (!offer || offer.kind !== feedback.offered || offer.kind === 'discount') throw expired();
+    if (offer.kind === 'pause') await pause(tx, row, 1);
+    else await switchTo(tx, row, { tier_id: offer.price.tier_id!, price_id: offer.price.id });
+  }
 
   app.post(
     '/subscriptions/:subscriptionId/accept-offer',
@@ -363,12 +422,8 @@ export async function subscriptionRoutes(app: App) {
         const feedback = await feedbackOf(tx, row, request.body.feedback_id);
         // Die Antwort ging verloren und der Browser fragt nochmals.
         if (feedback.accepted) return;
-        const offer = await retention(row, feedback.reason);
-        if (!offer || offer.kind !== feedback.offered) {
-          throw conflict('offer_expired', 'Dieses Angebot gilt nicht mehr');
-        }
-        if (offer.kind === 'pause') await pause(tx, row, 1);
-        else await switchTo(tx, row, { tier_id: offer.price.tier_id!, price_id: offer.price.id });
+        if (feedback.offers) await takeDiscount(tx, row, feedback.offers);
+        else await takeOffer(tx, row, feedback);
         await tx.cancellation_feedback.update({ where: { id: feedback.id }, data: { accepted: true } });
         await updateMembership(tx, row.id, {}, 'retention_accepted');
       }),
