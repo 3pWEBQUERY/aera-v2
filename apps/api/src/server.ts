@@ -8,6 +8,7 @@ import {
   MEDIA_QUEUE,
   POST_EMAIL_QUEUE,
   postEmailOptions,
+  messageEmailOptions,
   replyEmailOptions,
   type ReplyEmailJob,
   type RowJob,
@@ -51,6 +52,8 @@ const app = await buildApp({
   // Über dieselbe Seite wird unter Umständen mehrmals entschieden, darum ohne feste Kennung.
   sendReviewEmail: (job) => emails.add('review', job),
   sendGuardianPayoutEmail: (job) => emails.add('guardian_payout', job),
+  sendMessageEmail: (job) =>
+    postEmails.add('message', job, { ...messageEmailOptions, jobId: `nachricht-${job.id}` }),
   sendReplyEmail: (job) =>
     postEmails.add('comment_reply', job, { ...replyEmailOptions, jobId: `antwort-${job.id}` }),
   processMedia: (job) => media.add('image', job, { jobId: job.id }),
