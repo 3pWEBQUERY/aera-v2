@@ -47,6 +47,10 @@ test('wechselt, pausiert und kündigt eine Mitgliedschaft und zeigt die Belege',
   await fan.goto('http://localhost:3100/mitgliedschaften');
   const card = fan.getByRole('article');
   await expect(card.getByText(/^Nächste Abbuchung am/)).toBeVisible();
+  await expect(card.getByRole('link', { name: /^Zahlungsart ändern/ })).toHaveAttribute(
+    'href',
+    '/konto/zahlungsarten?waehrung=CHF',
+  );
   await expectAccessible(fan);
   await shot(fan, '70-mitgliedschaften');
   const dialog = fan.getByRole('dialog');

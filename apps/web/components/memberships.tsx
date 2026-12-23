@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
@@ -229,6 +230,15 @@ function Card({
                   button(t.actions.pause, () => onTask('pause')),
                   cancel,
                 ]}
+        {!item.cancel_at_period_end && (
+          <Link
+            className={`btn small${late ? ' primary' : ''}`}
+            href={`/konto/zahlungsarten?waehrung=${item.price.currency}`}
+            aria-label={t.of(t.actions.method, creator.name)}
+          >
+            {t.actions.method}
+          </Link>
+        )}
       </div>
       <p className="err" role="alert">
         {error}

@@ -122,6 +122,7 @@ export const fanEn: typeof fanDe = {
       keep: 'Undo cancellation',
       undo: 'Undo change',
       retry: 'Try payment again',
+      method: 'Change payment method',
     },
     of: (action: string, name: string) => `${action}: ${name}`,
     toast: {

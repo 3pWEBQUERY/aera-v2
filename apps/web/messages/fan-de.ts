@@ -132,6 +132,7 @@ export const fanDe = {
       keep: 'Kündigung zurücknehmen',
       undo: 'Wechsel zurücknehmen',
       retry: 'Nochmals abbuchen',
+      method: 'Zahlungsart ändern',
     },
     of: (action: string, name: string) => `${action}: ${name}`,
     toast: {
