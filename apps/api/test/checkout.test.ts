@@ -250,6 +250,49 @@ describe('Gastkauf', () => {
   });
 });
 
+describe('Lizenzschlüssel', () => {
+  it('gibt jedem Kauf einen Schlüssel und verkauft ohne Vorrat nichts', async () => {
+    const c = await creator();
+    await h.db.creators.update({ where: { id: c.id }, data: { onboarding_completed_at: new Date() } });
+    await h.db.pages.create({ data: { creator_id: c.id, kind: 'home' } });
+    const seller = await h.signIn(`${c.handle}@example.com`);
+    const send = (path: string, body: object) => seller.request('POST', `/v1/products${path}`, body);
+    const made = await send('', {
+      kind: 'license_key',
+      name: 'Plugin',
+      prices: [{ currency: 'CHF', model: 'fixed', amount_minor: 1200, billing_interval: 'once' }],
+    });
+    const { id } = made.json();
+    await send(`/${id}/license-keys`, { keys: ['AAA-1'] });
+    await seller.request('PATCH', `/v1/products/${id}`, { status: 'published' });
+
+    const start = async () => {
+      const fan = h.browser();
+      const body = { ...base(c), item: { kind: 'product', id }, email: newEmail() };
+      return { fan, response: await buy(fan, body) };
+    };
+    // Beide beginnen, solange der letzte Schlüssel noch da ist.
+    const [first, second] = [await start(), await start()];
+    const keys = async (fan: Client) =>
+      (await fan.request('GET', '/v1/orders')).json().items.map((o: { items: object[] }) => o.items[0]);
+    for (const { response } of [first, second]) {
+      await h.db.$transaction((tx) => completeOrder(tx, response.json().order_id, new Date()));
+    }
+    expect(await keys(first.fan)).toMatchObject([{ label: 'Plugin', license_key: 'AAA-1' }]);
+    expect(await keys(second.fan)).toMatchObject([{ license_key: null }]);
+    expect(code((await start()).response)).toEqual([409, 'product_sold_out']);
+
+    expect((await send(`/${id}/license-keys`, { keys: ['AAA-2'] })).json()).toMatchObject({ left: 0 });
+    expect(await keys(second.fan)).toMatchObject([{ license_key: 'AAA-2' }]);
+    // Nach einer Erstattung ist der Zugriff weg und der Schlüssel nicht mehr zu sehen.
+    await h.db.entitlements.updateMany({
+      where: { source_id: first.response.json().order_id },
+      data: { revoked_at: new Date(), revoke_reason: 'refund' },
+    });
+    expect(await keys(first.fan)).toMatchObject([{ license_key: null }]);
+  });
+});
+
 describe('Trinkgeld und freie Preiswahl', () => {
   it('nimmt Trinkgeld mit Nachricht an', async () => {
     const c = await creator();

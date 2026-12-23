@@ -63,8 +63,9 @@ export async function proxy(request: NextRequest) {
 
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
   const dev = process.env.NODE_ENV === 'development';
-  // Nur auf den Seiten der Creator steht eine Kasse; ihre Zahlungsfelder kommen in Rahmen von Stripe.
-  const pay = Boolean(stripeKey()) && (Boolean(site) || pathname.startsWith('/c/'));
+  // Zahlungsfelder kommen in Rahmen von Stripe. Die Regel gilt überall, denn sie bleibt beim Wechsel der Seite ohne
+  // Neuladen bestehen, etwa auf dem Weg ins Konto.
+  const pay = Boolean(stripeKey());
   const policy = [
     `default-src 'self'`,
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? ` 'unsafe-eval'` : ''}`,

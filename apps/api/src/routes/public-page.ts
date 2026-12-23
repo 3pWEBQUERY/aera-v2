@@ -164,7 +164,7 @@ export async function publicPageRoutes(app: App) {
 
   /**
    * Beiträge, die auf der Seite stehen. Ohne Auszahlung gibt es keine Mitgliedschaft; ein Beitrag nur für Mitglieder
-   * wäre dann eine Sackgasse.
+   * wäre dann eine Sackgasse. Was jemand einzeln gekauft hat, bleibt für diese Person stehen.
    */
   async function listed(creator: creators, viewer: Viewer): Promise<Prisma.postsWhereInput | null> {
     const [on, paid, member] = await Promise.all([
@@ -173,6 +173,18 @@ export async function publicPageRoutes(app: App) {
       membership(creator, viewer),
     ]);
     if (!on.has('posts')) return null;
+    const owned =
+      !paid && viewer.kind === 'user' && viewer.userId
+        ? await db.entitlements.findMany({
+            where: {
+              creator_id: creator.id,
+              user_id: viewer.userId,
+              resource_type: 'post',
+              revoked_at: null,
+            },
+            select: { resource_id: true },
+          })
+        : [];
     return {
       creator_id: creator.id,
       status: 'published',
@@ -180,7 +192,10 @@ export async function publicPageRoutes(app: App) {
       ...(!paid &&
         !member &&
         viewer.kind === 'user' && {
-          post_access_rules: { some: { kind: { in: ['public', 'follower'] } } },
+          OR: [
+            { post_access_rules: { some: { kind: { in: ['public', 'follower'] } } } },
+            { id: { in: owned.map((e) => e.resource_id) } },
+          ],
         }),
     };
   }
@@ -209,7 +224,9 @@ export async function publicPageRoutes(app: App) {
       if (tag) and.push({ post_tags: { some: { tags: { name: { equals: tag, mode: 'insensitive' } } } } });
       const show = async (shown: PostRow[]) => {
         const views = await postViews(db, env, creator, shown, viewer, requestLocale(request));
-        const hidden = new Set(shown.filter((p) => p.locked_visibility === 'hidden').map((p) => p.id));
+        const hidden = new Set(
+          shown.filter((p) => p.locked_visibility === 'hidden' || p.status === 'archived').map((p) => p.id),
+        );
         return views.filter((v) => v.has_access || !hidden.has(v.id));
       };
       if (collection) {
@@ -236,7 +253,8 @@ export async function publicPageRoutes(app: App) {
         const [published_at, id] = after.data;
         and.push({ OR: [{ published_at: { lt: published_at } }, { published_at, id: { lt: id } }] });
       }
-      const where = { ...base, slug, AND: and };
+      // Archiviertes steht in keiner Liste mehr; wer es gekauft hat, öffnet es weiter über seine Adresse (AN-14).
+      const where = { ...base, slug, AND: and, ...(slug && { status: { in: ['published', 'archived'] } }) };
       const search = Boolean(slug || query || tag);
       const rows = await db.posts.findMany({
         where: search ? where : { ...where, pinned_at: null },
