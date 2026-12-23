@@ -49,14 +49,14 @@ async function ownDomain(host: string): Promise<OwnDomain | null> {
  */
 function creatorPath(handle: string, pathname: string) {
   if (pathname === '/') return `/c/${handle}`;
-  const own = /^\/(beitrag|produkt)\//.test(pathname) || OWN.includes(pathname);
+  const own = /^\/(beitrag|produkt|links)\//.test(pathname) || OWN.includes(pathname);
   return own ? `/c/${handle}${pathname}` : null;
 }
 
-/** Kurze Domain: «kurz.example/mira» zeigt die Link-Seite, alles andere liegt auf der Hauptdomain. */
+/** Kurze Domain: «kurz.example/mira» zeigt die Link-Seite, «/mira/tour» eine weitere. Alles andere liegt auf der Hauptdomain. */
 function shortPath(pathname: string) {
-  const [, handle] = pathname.match(/^\/@?([a-z0-9-]+)\/?$/i) ?? [];
-  return handle ? `/c/${handle.toLowerCase()}/links` : null;
+  const [, handle, slug = ''] = pathname.toLowerCase().match(/^\/@?([a-z0-9-]+)(\/[a-z0-9-]+)?\/?$/) ?? [];
+  return handle ? `/c/${handle}/links${slug}` : null;
 }
 
 /**
@@ -84,7 +84,7 @@ export async function proxy(request: NextRequest) {
   // Neuladen bestehen, etwa auf dem Weg ins Konto.
   const pay = Boolean(stripeKey());
   // Player anderer Dienste gibt es nur auf Link-Seiten.
-  const embeds = /^\/c\/[^/]+\/links$/.test(site || pathname);
+  const embeds = /^\/c\/[^/]+\/links(\/|$)/.test(site || pathname);
   const frames = [
     ...(pay ? ['https://js.stripe.com', 'https://*.js.stripe.com', 'https://hooks.stripe.com'] : []),
     ...(embeds ? EMBED_ORIGINS : []),

@@ -55,6 +55,8 @@ const themeBody = z
   })
   .partial();
 const featureKey = z.enum(FEATURES);
+/** Welche Link-Seite gemeint ist; leer steht für die erste. */
+const slugQuery = z.object({ slug: z.string().max(40).default('') });
 const kindParams = z.object({ kind: z.enum(['home', 'links']) });
 const seoText = (max: number) =>
   z
@@ -265,25 +267,29 @@ export async function creatorRoutes(app: App) {
     }),
   );
 
-  app.get('/pages/:kind', { config: { access: 'user' }, schema: { params: kindParams } }, async (request) => {
-    const { creatorId: creator_id } = requireCreator(request);
-    const page = await db.pages.findUnique({
-      where: { creator_id_kind: { creator_id, kind: request.params.kind } },
-      include: pageInclude,
-    });
-    if (!page) throw notFound();
-    return page.kind === 'links' ? linkPageView(db, env, page) : pageView(env, page);
-  });
+  app.get(
+    '/pages/:kind',
+    { config: { access: 'user' }, schema: { params: kindParams, querystring: slugQuery } },
+    async (request) => {
+      const { creatorId: creator_id } = requireCreator(request);
+      const page = await db.pages.findUnique({
+        where: { creator_id_kind_slug: { creator_id, kind: request.params.kind, slug: request.query.slug } },
+        include: pageInclude,
+      });
+      if (!page) throw notFound();
+      return page.kind === 'links' ? linkPageView(db, env, page) : pageView(env, page);
+    },
+  );
 
   app.patch(
     '/pages/:kind',
-    { config: { access: 'user' }, schema: { params: kindParams, body: pageBody } },
+    { config: { access: 'user' }, schema: { params: kindParams, querystring: slugQuery, body: pageBody } },
     (request) =>
       editing(request, async (tx, { id: creator_id }) => {
         const { sections, settings, updated_at, ...data } = request.body;
         const { kind } = request.params;
         const page = await tx.pages.findUnique({
-          where: { creator_id_kind: { creator_id, kind } },
+          where: { creator_id_kind_slug: { creator_id, kind, slug: request.query.slug } },
           include: pageInclude,
         });
         if (!page) throw notFound();

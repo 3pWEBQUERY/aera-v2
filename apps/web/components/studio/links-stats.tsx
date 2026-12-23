@@ -12,7 +12,15 @@ import { BarChart } from './chart';
 import { Figures, Shares, useNumbers, useSource } from './stats';
 
 /** Aufrufe und Klicks der Link-Seite, je Baustein, Herkunft und Gerät. */
-export function LinkStats({ first, blocks }: { first: LinkPageStats; blocks: DraftBlock[] }) {
+export function LinkStats({
+  first,
+  slug,
+  blocks,
+}: {
+  first: LinkPageStats;
+  slug: string;
+  blocks: DraftBlock[];
+}) {
   const messages = useMessages();
   const { linkStudio: t, stats: s } = messages;
   const { number } = useNumbers();
@@ -45,7 +53,12 @@ export function LinkStats({ first, blocks }: { first: LinkPageStats; blocks: Dra
             onClick={() =>
               void run('stats', async () => {
                 const from = addDays(first.to, 1 - n);
-                setStats(await api<LinkPageStats>('GET', `/link-page/stats?from=${from}&to=${first.to}`));
+                setStats(
+                  await api<LinkPageStats>(
+                    'GET',
+                    `/link-page/stats?from=${from}&to=${first.to}&slug=${slug}`,
+                  ),
+                );
                 setDays(n);
               })
             }

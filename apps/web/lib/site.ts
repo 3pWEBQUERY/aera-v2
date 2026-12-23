@@ -24,8 +24,8 @@ const load = async <T>(path: string) => (await serverApi<T>(path)) ?? notFound()
 export const loadSite = cache((handle: string) =>
   load<PublicPage>(`/creators/${encodeURIComponent(handle)}`),
 );
-export const loadLinkPage = cache((handle: string) =>
-  load<PublicLinkPage>(`/creators/${encodeURIComponent(handle)}?page=links`),
+export const loadLinkPage = cache((handle: string, slug = '') =>
+  load<PublicLinkPage>(`/creators/${encodeURIComponent(handle)}?page=links&slug=${encodeURIComponent(slug)}`),
 );
 export const loadPosts = cache((handle: string, query: string) =>
   load<Page<PostView>>(`/creators/${encodeURIComponent(handle)}/posts?${query}`),

@@ -172,6 +172,11 @@ export type LinkLook = Omit<LinkSettings, 'background'> & {
 /** Kompakte Link-Seite (S-5). */
 export type LinkPage = Omit<SitePage, 'sections'> & { sections: LinkBlock[]; settings: LinkLook };
 export type PublicLinkPage = Omit<PublicPage, 'page'> & { page: LinkPage };
+/** Weitere Link-Seite neben der ersten. */
+export interface LinkPageName {
+  name: string;
+  slug: string;
+}
 /** Anfrage aus dem Kontaktformular der Link-Seite. */
 export interface LinkRequest {
   id: string;

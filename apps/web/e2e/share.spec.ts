@@ -12,7 +12,9 @@ test('zeigt Link-Seite, Suchergebnis und Vorschaubild', async ({ page, baseURL }
   };
   const saved = (path: string, change: () => Promise<unknown>) =>
     Promise.all([
-      page.waitForResponse((r) => r.url().endsWith(path) && r.request().method() === 'PATCH' && r.ok()),
+      page.waitForResponse(
+        (r) => new URL(r.url()).pathname.endsWith(path) && r.request().method() === 'PATCH' && r.ok(),
+      ),
       change(),
     ]);
 

@@ -329,3 +329,73 @@ describe('Kontaktformular der Link-Seite (S-5)', () => {
     expect((await send(block)).statusCode).toBe(204);
   });
 });
+
+describe('Weitere Link-Seiten (S-5)', () => {
+  it('haben eigene Adresse, eigenen Inhalt und eigene Zahlen', async () => {
+    const [c, other] = [await creator(), await creator()];
+    const row = link();
+    await c.save([HEADER, row], { shape: 'square', redirect_url: 'https://shop.example/' });
+    const create = (body: object) => c.request('POST', '/v1/link-pages', body);
+    const copy = await create({ name: 'Tour 2027', slug: 'Tour', copy_from: '' });
+    expect([copy.statusCode, copy.json()]).toEqual([201, { name: 'Tour 2027', slug: 'tour' }]);
+    expect((await create({ name: 'Leer', slug: 'leer' })).statusCode).toBe(201);
+    expect((await create({ name: 'Nochmals', slug: 'tour' })).statusCode).toBe(409);
+    expect((await create({ name: 'Falsch', slug: 'a b' })).statusCode).toBe(422);
+    expect((await create({ name: 'Kopie', slug: 'kopie', copy_from: 'fehlt' })).statusCode).toBe(404);
+
+    const shown = async (slug: string) =>
+      (await h.browser().request('GET', `/v1/creators/${c.handle}?page=links&slug=${slug}`)).json().page;
+    const tour = await shown('tour');
+    expect(tour.settings).toEqual({ shape: 'square' });
+    expect(tour.sections).toMatchObject([HEADER, { kind: 'link', content: row.content }]);
+    expect(tour.sections[1].id).not.toBe(row.id);
+    expect((await shown('leer')).sections).toMatchObject([HEADER]);
+    expect(
+      (
+        await c.request('PATCH', '/v1/pages/links?slug=leer', {
+          sections: [HEADER, link()].map((block) => ({ is_visible: true, content: {}, ...block })),
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect((await shown('leer')).sections).toHaveLength(2);
+    expect((await c.shown()).sections).toHaveLength(2);
+
+    const from = { origin: c.origin, 'user-agent': 'Mozilla/5.0 (iPhone)' };
+    const visit = (slug?: string) =>
+      h.browser().request('POST', '/v1/visits', { handle: c.handle, page: 'links', slug }, from);
+    await visit();
+    await visit('tour');
+    await visit('tour');
+    await visit('fehlt');
+    await h.browser().request('POST', `/v1/link-blocks/${tour.sections[1].id}/clicks`, {}, from);
+    const day = new Date().toISOString().slice(0, 10);
+    const next = new Date(Date.now() + 24 * 3600 * 1000).toISOString().slice(0, 10);
+    const stats = async (slug: string) =>
+      (await c.request('GET', `/v1/link-page/stats?from=${day}&to=${next}&slug=${slug}`)).json();
+    expect(await stats('')).toMatchObject({ views: 1, clicks: 0 });
+    expect(await stats('tour')).toMatchObject({
+      views: 2,
+      clicks: 1,
+      views_by_source: [{ key: 'direct', count: 2 }],
+      views_by_device: [{ key: 'mobile', count: 2 }],
+      clicks_by_block: [{ key: tour.sections[1].id, count: 1 }],
+    });
+
+    const change = (body: object, who = c) => who.request('PATCH', '/v1/link-pages/tour', body);
+    expect((await change({ slug: 'leer' })).statusCode).toBe(409);
+    expect((await change({ name: 'x' }, other)).statusCode).toBe(404);
+    expect((await change({ name: 'Festivals', slug: 'festivals' })).statusCode).toBe(200);
+    expect((await c.request('DELETE', '/v1/link-pages/leer')).statusCode).toBe(204);
+    expect((await c.request('GET', '/v1/link-pages')).json()).toEqual([
+      { name: 'Festivals', slug: 'festivals' },
+    ]);
+  });
+
+  it('gibt es höchstens zehn', async () => {
+    const c = await creator();
+    for (let i = 0; i <= 10; i++)
+      expect((await c.request('POST', '/v1/link-pages', { name: `${i}`, slug: `s${i}` })).statusCode).toBe(
+        i < 10 ? 201 : 409,
+      );
+  });
+});

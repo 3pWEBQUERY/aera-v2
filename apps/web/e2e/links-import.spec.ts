@@ -30,7 +30,7 @@ test('übernimmt die Links einer kopierten Seite', async ({ page }) => {
     );
   const saved = () =>
     page.waitForResponse(
-      (r) => r.url().endsWith('/pages/links') && r.request().method() === 'PATCH' && r.ok(),
+      (r) => r.url().includes('/pages/links') && r.request().method() === 'PATCH' && r.ok(),
     );
 
   await expect(async () => {

@@ -3,7 +3,7 @@ import { addDays, toLocal } from '@aera/core/time';
 import { z } from 'zod';
 import { requireRange } from '../lib/analytics';
 import { addDaily, countable, STATS_ZONE } from '../lib/daily';
-import { shownBlock } from '../lib/link-page';
+import { shownBlock, statsKey } from '../lib/link-page';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { rateLimit, ipKey } from '../lib/rate-limit';
 import { requireCreator, type Auth } from '../plugins/sessions';
@@ -37,7 +37,7 @@ export async function linkPageRoutes(app: App) {
       const socials =
         block.kind === 'socials' ? (linkBlockContent.socials.parse(block.content).items ?? []) : [];
       const known = socials.some((item) => item.network === network);
-      await count(block.creator_id, known ? `${block.id}/${network}` : block.id);
+      await count(block.creator_id, statsKey(block.pages, known ? `${block.id}/${network}` : block.id));
       return reply.code(204).send();
     },
   );
@@ -70,24 +70,37 @@ export async function linkPageRoutes(app: App) {
           user_id && (await db.follows.count({ where: { creator_id, user_id, unfollowed_at: null } }));
         if (!follows) throw new Problem(403, 'follow_required', 'Dieser Link ist für Follower');
       }
-      if (counts(creator_id, request.auth, request.headers['user-agent'])) await count(creator_id, block.id);
+      if (counts(creator_id, request.auth, request.headers['user-agent']))
+        await count(creator_id, statsKey(block.pages, block.id));
       return { url };
     },
   );
 
   app.get(
     '/link-page/stats',
-    { config: { access: 'user' }, schema: { querystring: z.object({ from: day, to: day }) } },
+    {
+      config: { access: 'user' },
+      schema: { querystring: z.object({ from: day, to: day, slug: z.string().max(40).default('') }) },
+    },
     async (request) => {
       const { creatorId } = requireCreator(request);
       const { from, to } = request.query;
       requireRange(from, to);
-      const rows = await db.analytics_daily.findMany({
+      const page = await db.pages.findUnique({
+        where: { creator_id_kind_slug: { creator_id: creatorId, kind: 'links', slug: request.query.slug } },
+      });
+      if (!page) throw notFound();
+      const mark = statsKey(page);
+      const all = await db.analytics_daily.findMany({
         where: {
           creator_id: creatorId,
           metric: { in: ['links_views', 'links_clicks', 'links_devices'] },
           day: { gte: new Date(from), lt: new Date(addDays(to, 1)) },
         },
+      });
+      const rows = all.flatMap((row) => {
+        if (mark ? !row.dimension.startsWith(mark) : row.dimension.includes('|')) return [];
+        return [{ ...row, dimension: row.dimension.slice(mark.length) }];
       });
       const sum = (metric: string, key: (row: (typeof rows)[number]) => string) => {
         const sums = new Map<string, number>();

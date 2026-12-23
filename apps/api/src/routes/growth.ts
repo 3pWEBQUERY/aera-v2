@@ -13,6 +13,7 @@ import type { DbLike, tracking_links } from '@aera/db';
 import { z } from 'zod';
 import { editing, findPublicCreator } from '../lib/creators';
 import { addDaily, countable, STATS_ZONE } from '../lib/daily';
+import { statsKey } from '../lib/link-page';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { readable } from '../lib/posts';
 import { invalidField, notFound, Problem } from '../lib/problem';
@@ -43,6 +44,7 @@ const visit = z.strictObject({
   post_id: z.uuid().optional(),
   /** Aufruf der Link-Seite; sie zählt zusätzlich für sich. */
   page: z.literal('links').optional(),
+  slug: z.string().max(40).default(''),
 });
 
 /** Mehr verschiedene Kanäle an einem Tag sind erfunden; der Rest zählt gesammelt. */
@@ -190,8 +192,15 @@ export async function growthRoutes(app: App) {
       }
       await addDaily(db, creator.id, day, 'page_views');
       if (request.body.page === 'links') {
-        await addDaily(db, creator.id, day, 'links_views', source);
-        await addDaily(db, creator.id, day, 'links_devices', deviceOf(agent));
+        const page = await db.pages.findUnique({
+          where: {
+            creator_id_kind_slug: { creator_id: creator.id, kind: 'links', slug: request.body.slug },
+          },
+        });
+        if (page) {
+          await addDaily(db, creator.id, day, 'links_views', statsKey(page, source));
+          await addDaily(db, creator.id, day, 'links_devices', statsKey(page, deviceOf(agent)));
+        }
       }
       if (link) await addDaily(db, creator.id, day, 'link_clicks', link.id);
 

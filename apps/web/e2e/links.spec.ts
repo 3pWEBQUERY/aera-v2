@@ -18,7 +18,7 @@ test('baut eine Link-Seite aus Bausteinen und zählt ihre Klicks', async ({ page
   const saved = (change: () => Promise<unknown>) =>
     Promise.all([
       page.waitForResponse(
-        (r) => r.url().endsWith('/pages/links') && r.request().method() === 'PATCH' && r.ok(),
+        (r) => r.url().includes('/pages/links') && r.request().method() === 'PATCH' && r.ok(),
       ),
       change(),
     ]);

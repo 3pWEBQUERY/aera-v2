@@ -24,12 +24,15 @@ function save(href: string, name: string) {
 /** Adresse, QR-Code und Umleitung der Link-Seite. */
 export function LinkShare({
   address,
+  file: page,
   name,
   color,
   redirect,
   onRedirect,
 }: {
   address: string;
+  /** Unterscheidet die Dateien mehrerer Link-Seiten. */
+  file: string;
   /** Adresse ohne «https://». */
   name: string;
   color: string;
@@ -52,7 +55,7 @@ export function LinkShare({
   useEffect(() => {
     void toDataURL(target, { margin: 0, width: 400, color: { dark, light: '#ffffff' } }).then(setQr);
   }, [target, dark]);
-  const file = `qr-${data.creator.handle}`;
+  const file = `qr-${data.creator.handle}-${page}`;
 
   const [to, setTo] = useState(redirect ?? '');
   const [on, setOn] = useState(Boolean(redirect));

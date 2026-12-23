@@ -42,7 +42,7 @@ export async function enableFeature(db: DbLike, creator_id: string, feature: str
   const kind = SECTION[feature];
   if (!kind) return;
   const page = await db.pages.findUniqueOrThrow({
-    where: { creator_id_kind: { creator_id, kind: 'home' } },
+    where: { creator_id_kind_slug: { creator_id, kind: 'home', slug: '' } },
     include: { page_sections: true },
   });
   if (page.page_sections.some((s) => s.kind === kind)) return;

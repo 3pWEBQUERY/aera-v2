@@ -4,7 +4,18 @@ import { api } from '@/lib/api';
 import { carrySource, purchaseSource } from '@/lib/visit';
 
 /** Zählt den Aufruf einer Creator-Seite als Tageswert ohne Personenbezug (V-8, W-3). */
-export function Visit({ handle, postId, page }: { handle: string; postId?: string; page?: 'links' }) {
+export function Visit({
+  handle,
+  postId,
+  page,
+  slug,
+}: {
+  handle: string;
+  postId?: string;
+  page?: 'links';
+  /** Weitere Link-Seite. */
+  slug?: string;
+}) {
   useEffect(() => {
     const [navigation] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
     // Neu laden und zurückgehen sind keine neuen Besuche.
@@ -13,6 +24,7 @@ export function Visit({ handle, postId, page }: { handle: string; postId?: strin
         handle,
         post_id: postId,
         page,
+        slug,
         referrer: document.referrer || undefined,
         ...purchaseSource(),
       }).catch(() => {});
@@ -29,6 +41,6 @@ export function Visit({ handle, postId, page }: { handle: string; postId?: strin
       removeEventListener('click', carry, true);
       removeEventListener('auxclick', carry, true);
     };
-  }, [handle, postId, page]);
+  }, [handle, postId, page, slug]);
   return null;
 }

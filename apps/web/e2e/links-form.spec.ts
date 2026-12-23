@@ -17,7 +17,7 @@ test('nimmt Anfragen über das Kontaktformular an', async ({ page, browser, base
   await page.getByRole('button', { name: 'Eigene Frage hinzufügen' }).click();
   const saved = page.waitForResponse(
     (r) =>
-      r.url().endsWith('/pages/links') && r.ok() && Boolean(r.request().postData()?.includes('Wann und wo?')),
+      r.url().includes('/pages/links') && r.ok() && Boolean(r.request().postData()?.includes('Wann und wo?')),
   );
   await page.getByLabel('Frage', { exact: true }).fill('Wann und wo?');
   await saved;

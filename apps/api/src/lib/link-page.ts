@@ -21,10 +21,15 @@ type Content = Record<string, unknown> & { from?: string; until?: string };
 export async function shownBlock(db: DbLike, id: string) {
   const block = await db.page_sections.findFirst({
     where: { id, is_visible: true, pages: { kind: 'links', creators: { status: 'published' } } },
+    include: { pages: true },
   });
   if (!block || planState(block.content as object) !== 'live') throw notFound();
   return block;
 }
+
+/** Zahlen weiterer Link-Seiten tragen deren Kennung vorne, die der ersten nichts. */
+export const statsKey = ({ id, slug }: { id: string; slug: string }, key = '') =>
+  slug ? `${id}|${key}` : key;
 
 /** Alle Bilder müssen fertige öffentliche Bilder dieses Creators sein. */
 export async function requireImages(db: DbLike, creator_id: string, field: string, ids: string[]) {
