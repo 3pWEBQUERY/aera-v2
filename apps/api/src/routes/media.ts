@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { ALERT_SOUND_MAX_BYTES } from '@aera/core/alerts';
-import { FAN_FILE_MAX_BYTES } from '@aera/core/inbox';
+import { FAN_FILE_MAX_BYTES, FAN_VIDEO_MAX_MS } from '@aera/core/inbox';
 import { downloadName, uploadProblem } from '@aera/core/uploads';
 import {
   CAPTION_LANGUAGES,
@@ -67,8 +67,7 @@ const captionBody = z.strictObject({
 });
 
 /**
- * Bilder der Seite, Dateien von Produkten sowie Bilder, Videos, Audio und Dateien in Beiträgen und Nachrichten. Videos
- * gibt es nur in Beiträgen.
+ * Bilder der Seite, Dateien von Produkten sowie Bilder, Videos, Audio und Dateien in Beiträgen und Nachrichten.
  */
 export async function mediaRoutes(app: App) {
   const { db, env, redis, storage, processMedia, processVideo, makeVideoClip } = app.ctx;
@@ -107,14 +106,17 @@ export async function mediaRoutes(app: App) {
     const only = { public_image: 'image', product: 'file', alert_sound: 'audio' }[purpose as string];
     if (purpose !== 'content' && purpose !== 'message' && only !== kind)
       throw invalidField('purpose', 'unsupported', 'Noch nicht verfügbar');
-    if (kind === 'video' && purpose !== 'content')
-      throw invalidField('kind', 'unsupported', 'Noch nicht verfügbar');
     const problem =
       uploadProblem(kind, { name: file_name, type: mime_type, size: size_bytes }) ??
       (purpose === 'alert_sound' && size_bytes > ALERT_SOUND_MAX_BYTES ? 'too_large' : null) ??
       (fan && size_bytes > FAN_FILE_MAX_BYTES ? 'too_large' : null);
     if (problem === 'unsupported') throw invalidField('mime_type', problem, 'Diese Art von Datei geht nicht');
     if (problem) throw invalidField('size_bytes', problem, 'Die Datei ist zu gross');
+    if (fan && kind === 'video') {
+      if ((duration_ms ?? 0) > FAN_VIDEO_MAX_MS)
+        throw new Problem(422, 'video_too_long', 'Das Video ist zu lang');
+      await rateLimit(redis, `fan-video:${auth.userId}`, 10, 3600);
+    }
     if (kind === 'video' && creatorId) {
       const usage = await videoUsage(db, creatorId);
       if (usage.stored_minutes + (duration_ms ?? 1) / 60_000 > usage.storage_limit_minutes)

@@ -4,6 +4,7 @@ import { access, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import { FAN_VIDEO_MAX_MS } from '@aera/core/inbox';
 import { rowJob } from '@aera/core/queues';
 import type { Storage } from '@aera/core/storage';
 import { allVideoKeys, RENDITIONS, VIDEO_MAX_MS, videoKeys, type Rendition } from '@aera/core/video';
@@ -152,18 +153,19 @@ export async function processVideo(tools: VideoTools, data: unknown) {
   // Umgewandelt, aber am Ausschnitt gescheitert: Der neue Versuch holt nur ihn nach.
   if (media?.status === 'ready') return makeClip(tools, data);
   if (media?.status !== 'processing' || !media.storage_key) return 'obsolete';
+  // Ohne Creator stammt es von einem Fan aus einem Gespräch. Gerundete Dauern sollen nicht daran scheitern.
+  const longest = media.creator_id ? VIDEO_MAX_MS : FAN_VIDEO_MAX_MS + 1000;
   const folder = await mkdtemp(join(tmpdir(), 'aera-video-'));
   try {
     const source = join(folder, 'original');
     await pipeline(await storage.getStream(media.storage_key), createWriteStream(source), { signal });
     const info = await inspect(source, signal);
-    if (info.duration_ms && info.duration_ms > VIDEO_MAX_MS) throw new Unusable('zu lang');
+    if (info.duration_ms && info.duration_ms > longest) throw new Unusable('zu lang');
     await run('ffmpeg', convertArgs(source, folder, info, threads), signal);
 
     const best = join(folder, 'high.mp4');
     const result = await inspect(best, signal);
-    if (!result.duration_ms || result.duration_ms > VIDEO_MAX_MS)
-      throw new Unusable('ohne Dauer oder zu lang');
+    if (!result.duration_ms || result.duration_ms > longest) throw new Unusable('ohne Dauer oder zu lang');
     // Ganz am Anfang ist das Bild oft noch schwarz.
     const at = Math.min(3, result.duration_ms / 1000 / 4).toFixed(2);
     const still = join(folder, 'still.png');

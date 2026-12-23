@@ -95,6 +95,7 @@ export const inboxEn = {
     attached: 'Attachments',
     detach: (name: string) => `Remove ${name}`,
     uploading: (name: string, part: number) => `Uploading ${name}, ${part}%`,
+    converting: (name: string) => `Converting ${name}. You can keep writing.`,
     uploadStop: 'Cancel',
     sell: 'For a price',
     sellText: 'The fan sees your text, and the attachments once they’ve paid.',

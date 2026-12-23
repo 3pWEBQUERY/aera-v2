@@ -1603,6 +1603,18 @@ main:not(.stage) > .cpage,
     display: none;
   }
 }
+/* In einer Nachricht ist kaum Platz. Zum Springen genügt dort die Zeitleiste. */
+@container (max-width: 319px) {
+  .player button:has(> .player-skip) {
+    display: none;
+  }
+  .player-row {
+    grid-template-columns: auto 1fr auto;
+  }
+  .player-main {
+    justify-self: center;
+  }
+}
 /* Mit der Taste für Untertitel reicht eine Zeile auf dem Handy nicht. */
 @container (max-width: 519px) {
   .player-row:has(.player-end > :nth-child(5)) {
