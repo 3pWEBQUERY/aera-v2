@@ -15,6 +15,12 @@ export function ReportForm({ reported, signedIn }: { reported: Reported; signedI
   useEffect(() => {
     if (sent) done.current?.focus();
   }, [sent]);
+  // Wer den Grund schon vor dem Laden der Skripte wählt, soll ihn nicht verlieren.
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const chosen = form.current && new FormData(form.current).get('category');
+    if (chosen) setCategory(chosen as ReportCategory);
+  }, []);
   const copyright = category === 'copyright';
 
   if (sent) {
@@ -64,6 +70,7 @@ export function ReportForm({ reported, signedIn }: { reported: Reported; signedI
   return (
     <section className="panel">
       <form
+        ref={form}
         className="inner"
         onSubmit={(event) => {
           event.preventDefault();
@@ -107,6 +114,7 @@ export function ReportForm({ reported, signedIn }: { reported: Reported; signedI
                 <input
                   type="radio"
                   name="category"
+                  value={key}
                   required
                   checked={category === key}
                   onChange={() => setCategory(key)}
