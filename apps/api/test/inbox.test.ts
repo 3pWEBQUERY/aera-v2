@@ -107,11 +107,30 @@ describe('Schreiben (D-1)', () => {
 
   it('lässt nur schreiben, wen der Creator zulässt', async () => {
     const [c, f] = [await creator({ who: 'members' }), await fan()];
+    const page = async () => (await f.request('GET', `/v1/creators/${c.handle}`)).json().messages_enabled;
+    // Ohne kaufbare Stufe führt kein Weg zur Mitgliedschaft.
+    expect(await contact(f, c)).toMatchObject({ can_write_free: false, needs: null });
+    expect(await page()).toBe(false);
+    const tier = await h.db.tiers.create({
+      data: { creator_id: c.id, name: 'Backstage', rank: 1, status: 'published' },
+    });
+    await h.db.creator_features.create({ data: { creator_id: c.id, feature: 'memberships', enabled: true } });
+    expect(await contact(f, c)).toMatchObject({ needs: null });
+    await h.db.payout_accounts.create({
+      data: {
+        creator_id: c.id,
+        stripe_account_id: `acct_${c.handle}`,
+        account_type: 'express',
+        country: 'CH',
+        payout_currency: 'CHF',
+        payouts_enabled: true,
+      },
+    });
+    expect(await page()).toBe(true);
     expect(await contact(f, c)).toMatchObject({ can_write_free: false, needs: 'membership' });
     expect(await contact({ ...f, ...h.browser() }, c)).toMatchObject({ needs: 'membership' });
     expect(code(await start(f, c))).toEqual([403, 'writing_not_allowed']);
 
-    const tier = await h.db.tiers.create({ data: { creator_id: c.id, name: 'Backstage', rank: 1 } });
     const right = await h.db.entitlements.create({
       data: {
         user_id: f.user.id,
@@ -137,7 +156,6 @@ describe('Schreiben (D-1)', () => {
     await f.request('POST', `/v1/creators/${c.handle}/follow`, { email_opt_in: false });
     expect(await contact(f, c)).toMatchObject({ can_write_free: true, needs: null });
 
-    const page = async () => (await f.request('GET', `/v1/creators/${c.handle}`)).json().messages_enabled;
     expect(await page()).toBe(true);
     await who(c, 'nobody');
     expect(await contact(f, c)).toMatchObject({ can_write_free: false, needs: null });
@@ -148,6 +166,18 @@ describe('Schreiben (D-1)', () => {
     expect(code(await start(c, c))).toEqual([403, 'writing_not_allowed']);
     await h.db.creator_features.updateMany({ where: { creator_id: c.id }, data: { enabled: false } });
     expect(code(await send(f, id, 'Hallo'))).toEqual([403, 'writing_not_allowed']);
+  });
+
+  it('lässt ohne eigene Regel alle schreiben, die folgen', async () => {
+    const [c, f] = [await creator(), await fan()];
+    await h.db.inbox_settings.delete({ where: { creator_id: c.id } });
+    expect(await contact(f, c)).toMatchObject({ can_write_free: false, needs: 'follow' });
+    await f.request('POST', `/v1/creators/${c.handle}/follow`, { email_opt_in: false });
+    expect((await start(f, c)).statusCode).toBe(201);
+    await h.db.inbox_settings.create({ data: { creator_id: c.id } });
+    expect((await c.request('GET', '/v1/inbox/settings')).json()).toMatchObject({
+      who_can_write: 'followers',
+    });
   });
 
   it('führt Gespräche weiter, wenn die Seite offline geht, und nimmt keine neuen an', async () => {

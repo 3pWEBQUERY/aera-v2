@@ -24,14 +24,14 @@ export const messageText = z
   .transform((v) => v.replaceAll('\0', '').trim())
   .pipe(z.string().min(1).max(MESSAGE_MAX));
 
-/** Ohne Zeile gilt, was die Datenbank als Startwert setzt: Mitglieder dürfen schreiben. */
+/** Ohne Zeile gilt, was die Datenbank als Startwert setzt: Follower und Mitglieder dürfen schreiben. */
 export async function inboxSettings(db: DbLike, creator_id: string) {
   const row = await db.inbox_settings.findUnique({
     where: { creator_id },
     include: { inbox_prices: { orderBy: { currency: 'asc' } } },
   });
   return {
-    who_can_write: (row?.who_can_write ?? 'members') as WhoCanWrite,
+    who_can_write: (row?.who_can_write ?? 'followers') as WhoCanWrite,
     paid_messages_enabled: row?.paid_messages_enabled ?? false,
     reply_deadline_days: row?.reply_deadline_days ?? 7,
     prices: (row?.inbox_prices ?? []).map((p) => ({
@@ -54,8 +54,15 @@ const membershipOf = (user_id: string, now = new Date()) =>
 export const findConversation = (db: DbLike, creator_id: string, user_id: string) =>
   db.conversations.findUnique({ where: { creator_id_user_id: { creator_id, user_id } } });
 
+/** Ob hier jemand Mitglied werden kann. Ohne eingerichtete Auszahlung steht keine Stufe zum Kauf. */
+export async function membershipsOnSale(db: DbLike, creator_id: string, on: Set<string>) {
+  if (!on.has('memberships') || !(await paidOffersVisible(db, creator_id))) return false;
+  return (await db.tiers.count({ where: { creator_id, status: 'published' } })) > 0;
+}
+
 /**
- * Darf dieses Konto dem Creator kostenlos schreiben (D-1)? `needs` nennt, was dafür fehlt. Wer gesperrt ist, erfährt
+ * Darf dieses Konto dem Creator kostenlos schreiben (D-1)? `needs` nennt, was dafür fehlt,
+ * und bleibt leer, wenn der Fan daran nichts ändern kann. Wer gesperrt ist, erfährt
  * nur, dass es nicht geht. Geht die Seite offline, laufen bestehende Gespräche weiter.
  */
 export async function writingRules(
@@ -81,7 +88,8 @@ export async function writingRules(
       ])
     : [0, 0];
   if (member || (follower && who_can_write === 'followers')) return { can_write_free: true, needs: null };
-  return { can_write_free: false, needs: who_can_write === 'followers' ? 'follow' : 'membership' };
+  if (who_can_write === 'followers') return { can_write_free: false, needs: 'follow' };
+  return (await membershipsOnSale(db, creator.id, on)) ? { can_write_free: false, needs: 'membership' } : no;
 }
 
 /**
