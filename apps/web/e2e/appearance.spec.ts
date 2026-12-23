@@ -14,7 +14,7 @@ test('stellt die Farben für das ganze Konto um', async ({ page }) => {
   await expect(page.getByRole('radio', { name: 'System' })).toBeChecked();
   // Ohne eigene Seite gibt es nichts zu gestalten, und der Weg hinaus führt auf die Startseite.
   await expect(page.getByRole('radio')).toHaveCount(3);
-  await expect(page.getByRole('link', { name: 'Zur Startseite' })).toHaveAttribute('href', '/');
+  await expect(page.getByRole('link', { name: 'Zur Bibliothek' })).toHaveAttribute('href', '/bibliothek');
   expect(await background(page)).toBe(LIGHT);
 
   await page.getByRole('radio', { name: 'Dunkel' }).check();

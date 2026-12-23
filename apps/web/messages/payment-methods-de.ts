@@ -1,0 +1,35 @@
+/** Zahlungsarten im Konto. */
+export const paymentMethodsDe = {
+  paymentMethods: {
+    hint: 'Wechselst du den Standard, gilt er für alle deine Mitgliedschaften in dieser Währung. Karte und Konto gibst du direkt bei Stripe ein.',
+    empty:
+      'Du hast noch keine Zahlungsart gespeichert. Bei deiner ersten Mitgliedschaft geschieht das von selbst.',
+    unavailable: 'Zahlungen sind noch nicht möglich. Versuche es später nochmals.',
+    wallets: { apple_pay: 'Apple Pay', google_pay: 'Google Pay' },
+    expires: (month: number, year: number) => `Gültig bis ${String(month).padStart(2, '0')}/${year}`,
+    expired: 'Abgelaufen',
+    current: 'Standard',
+    use: 'Als Standard',
+    useLabel: (name: string) => `${name} als Standard verwenden`,
+    used: (currency: string) => `Gilt jetzt für deine Mitgliedschaften in ${currency}.`,
+    remove: 'Entfernen',
+    removeLabel: (name: string) => `${name} entfernen`,
+    removeTitle: 'Zahlungsart entfernen?',
+    removeText: (name: string) => `${name} steht dir danach nicht mehr zur Auswahl.`,
+    removed: 'Zahlungsart entfernt',
+    add: 'Zahlungsart hinzufügen',
+    addText: (currency: string) =>
+      `Sie wird zum Standard für alle deine Mitgliedschaften in ${currency}. Offene Abbuchungen versuchen wir gleich nochmals.`,
+    currency: 'Währung',
+    type: 'Art',
+    types: { card: 'Karte, Apple Pay oder Google Pay', twint: 'TWINT', sepa_debit: 'SEPA-Lastschrift' },
+    next: 'Weiter',
+    save: 'Speichern',
+    saving: 'Wird gespeichert …',
+    cancel: 'Abbrechen',
+    loading: 'Wird geladen …',
+    added: 'Zahlungsart gespeichert',
+    late: 'Das dauert länger als sonst. Lade die Seite in einer Minute neu.',
+    failed: 'Das hat nicht geklappt. Versuche es nochmals oder wähle eine andere Zahlungsart.',
+  },
+};
