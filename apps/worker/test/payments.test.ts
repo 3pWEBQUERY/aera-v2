@@ -68,16 +68,19 @@ const payments: Payments = {
 };
 let receipts: string[] = [];
 let notices: string[][] = [];
+let alerts: string[] = [];
 const deps = {
   db: undefined as unknown as Db,
   payments: payments as Payments | null,
   sendReceipt: async ({ id }: { id: string }) => receipts.push(id),
   notifyMessage: async ({ users }: { users: string[] }) => notices.push(users),
+  notifyAlert: async (_creator: string, id: string) => alerts.push(id),
 };
 beforeEach(() => {
   deps.db = db;
   receipts = [];
   notices = [];
+  alerts = [];
   stripe.moved = [];
   stripe.retried = [];
   stripe.transfers = [];
@@ -226,6 +229,40 @@ const balance = async (creator_id: string) => {
   });
   return Object.fromEntries(rows.map((r) => [r.account, Number(r._sum.amount_minor)]));
 };
+
+describe('Stream-Alerts', () => {
+  it('meldet Trinkgeld, neue Mitglieder und Käufe je einmal, Verlängerungen nicht', async () => {
+    const s = await shop();
+    const fan = await s.user({ display_name: 'Noa' });
+    const tip = await order(s, fan.id, { kind: 'tip', amount: 500, message: 'Weiter so!' });
+    await event('checkout.session.completed', tip.session);
+    expect(alerts).toEqual([]);
+
+    const creator_id = s.creator.id;
+    await db.creator_features.create({ data: { creator_id, feature: 'stream_tools', enabled: true } });
+    await db.alert_widgets.create({
+      data: { creator_id, name: 'OBS', design: {}, token_hash: hashToken(randomUUID()) },
+    });
+    const second = await order(s, fan.id, { kind: 'tip', amount: 500, message: 'Weiter so!' });
+    second.state.charge = charge({ amount: 500 });
+    await event('checkout.session.completed', second.session);
+    await event('checkout.session.completed', second.session);
+    await event('checkout.session.completed', (await order(s, (await s.user()).id)).session);
+    const m = await membership(s, fan.id);
+    await event('invoice.paid', m.invoice);
+    const renewal = next('in');
+    stripe.invoices.set(renewal, { subscription: m.stripeId, charge: charge() });
+    await event('invoice.paid', renewal);
+
+    const rows = await db.alert_events.findMany({ where: { creator_id }, orderBy: { id: 'asc' } });
+    expect(rows).toMatchObject([
+      { event: 'tip', display_name: 'Noa', amount_minor: 500n, currency: 'CHF', message: 'Weiter so!' },
+      { event: 'purchase', display_name: '', amount_minor: 1000n, message: null },
+      { event: 'new_member', display_name: 'Noa', amount_minor: 1000n, message: null },
+    ]);
+    expect(alerts).toEqual(rows.map((row) => row.id));
+  });
+});
 
 describe('Einzelkauf', () => {
   it('schaltet frei, bucht und bestätigt genau einmal', async () => {
