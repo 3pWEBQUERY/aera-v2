@@ -1150,6 +1150,94 @@ describe('Beiträge', () => {
     expect(await blur()).toBe('blur_strong');
   });
 
+  it('öffnet einen Beitrag für Stufen später für alle (I-4)', async () => {
+    const c = await online();
+    await paid(c);
+    const rank = (
+      await c.send('POST', '/v1/tiers', {
+        name: 'Alles',
+        prices: [CHF(3000)],
+        benefits: ['A'],
+        status: 'published',
+      })
+    ).json();
+    const day = (n: number) => new Date(Date.now() + n * 24 * 3600_000).toISOString();
+    const tier = (tier_id: string, more = {}) => ({ kind: 'tier', tier_id, ...more });
+    const made = await post(c, {
+      blocks: [{ kind: 'paragraph', content: { text: 'Nur für die höchste Stufe.' } }],
+      access: [
+        tier(rank.id),
+        tier(c.tier.id, { available_from: day(3) }),
+        { kind: 'public', available_from: day(7) },
+      ],
+    });
+    const see = async (as = '') =>
+      (
+        await (as ? c : h.browser()).request(
+          'GET',
+          `/v1/creators/${c.handle}/posts?slug=${made.slug}${as && `&preview_as=${as}`}`,
+        )
+      ).json().items[0];
+    expect(await see()).toMatchObject({
+      has_access: false,
+      blocks: [],
+      locked: { opens: { kind: 'tier', tier_name: c.tier.name } },
+    });
+    expect((await see(`tier&tier_id=${rank.id}`)).has_access).toBe(true);
+    expect((await see(`tier&tier_id=${c.tier.id}`)).has_access).toBe(false);
+
+    const at = (days: number) =>
+      h.db
+        .$executeRaw`update post_access_rules set available_from = available_from + ${days} * interval '1 day'
+        where post_id = ${made.id}::uuid`;
+    await at(-4);
+    expect((await see(`tier&tier_id=${c.tier.id}`)).has_access).toBe(true);
+    expect(await see()).toMatchObject({ has_access: false, locked: { opens: { kind: 'public' } } });
+    await at(-4);
+    expect(await see()).toMatchObject({ has_access: true, locked: null });
+
+    const patch = (access: object[]) => c.send('PATCH', `/v1/posts/${made.id}`, { access });
+    // Von Anfang an muss jemand hineinkommen, und ein Kauf gilt sofort.
+    expect((await patch([{ kind: 'public', available_from: day(1) }])).statusCode).toBe(422);
+    expect((await patch([tier(rank.id), { kind: 'purchase', available_from: day(1) }])).statusCode).toBe(422);
+    expect((await patch([tier(rank.id), { kind: 'follower', available_from: day(1) }])).statusCode).toBe(200);
+    expect((await see()).has_access).toBe(false);
+    expect((await patch([tier(rank.id), { kind: 'public', available_from: day(-1) }])).json().access).toEqual(
+      [{ kind: 'public', tier_id: null, available_from: null }],
+    );
+  });
+
+  it('zeigt ohne Paywall-Marke den Anfang des Textes, so lang wie eingestellt (M-7)', async () => {
+    const c = await online();
+    const text = 'Am Anfang steht ein Satz. '.repeat(20).trim();
+    const made = await post(c, {
+      blocks: [{ kind: 'paragraph', content: { text } }],
+      access: [{ kind: 'follower' }],
+    });
+    const see = async () =>
+      (await h.browser().request('GET', `/v1/creators/${c.handle}/posts?slug=${made.slug}`)).json().items[0];
+    expect((await see()).blocks).toEqual([]);
+    const glass = { blur: 'medium', teaser_length: 140, show: [] };
+    await c.send('PATCH', '/v1/creators/me', { preview_defaults: glass });
+    const [block, ...more] = (await see()).blocks;
+    expect(more).toEqual([]);
+    expect(block.content.text).toMatch(/^Am Anfang .*…$/);
+    expect(block.content.text.length).toBeLessThanOrEqual(141);
+
+    // Mit einer Marke im Text gilt diese, bei «Nur Titel» gibt es keinen Anriss.
+    await c.send('PATCH', `/v1/posts/${made.id}`, { locked_visibility: 'title_only' });
+    expect((await see()).blocks).toEqual([]);
+    await c.send('PATCH', `/v1/posts/${made.id}`, {
+      locked_visibility: 'blurred',
+      blocks: [
+        { kind: 'paragraph', content: { text: 'Frei.' } },
+        { kind: 'paywall_start', content: {} },
+        { kind: 'paragraph', content: { text } },
+      ],
+    });
+    expect((await see()).blocks).toMatchObject([{ content: { text: 'Frei.' } }]);
+  });
+
   it('blättert in der Reihenfolge des Erscheinens', async () => {
     const c = await online();
     for (const title of ['Zwei', 'Drei']) await post(c, { title });

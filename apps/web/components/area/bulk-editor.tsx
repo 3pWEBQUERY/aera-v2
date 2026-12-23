@@ -23,6 +23,7 @@ export function BulkEditor({ posts: chosen, onDone }: { posts: PostDraft[]; onDo
       chosen[0]!,
       data.tiers.map((tier) => tier.id),
       data.creator.default_currency,
+      data.user.time_zone,
     ),
   );
   const [others, setOthers] = useState(false);

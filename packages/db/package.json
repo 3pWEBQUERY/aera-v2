@@ -10,6 +10,7 @@
     "./license-keys": "./src/license-keys.ts",
     "./testing": "./src/testing.ts",
     "./domains": "./src/domains.ts",
+    "./dunning": "./src/dunning.ts",
     "./referrals": "./src/referrals.ts",
     "./members": "./src/members.ts",
     "./plans": "./src/plans.ts",

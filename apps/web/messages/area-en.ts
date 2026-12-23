@@ -308,6 +308,9 @@ export const areaEn: typeof areaDe = {
       tierMissing: 'Choose at least one tier.',
       purchase: 'Anyone who buys it',
       alsoSingle: 'Also sold on its own',
+      early: 'Open to more people later',
+      laterFor: 'For whom, and from when?',
+      otherTiers: 'All other tiers',
       otherPrices: 'Other currencies',
       otherPricesHint: 'Optional. Leave a field empty if you don’t want to sell in that currency.',
       priceIn: (currency) => `Price in ${currency}`,
@@ -464,6 +467,11 @@ export const areaEn: typeof areaDe = {
       medium: 'Medium',
       strong: 'Strong',
       amount: 'Show how much is locked and how long it is',
+      comments: 'Show the number of comments',
+      teaser: 'Teaser',
+      teasers: { none: 'None', short: 'Short', middle: 'Medium', long: 'Long' },
+      teaserText:
+        'How much of the beginning everyone can read, at most half. If you set a limit in the text yourself, that one applies.',
     },
     publishBox: {
       title: 'Publish your page?',
@@ -543,6 +551,12 @@ export const areaEn: typeof areaDe = {
     locked: 'This post is locked',
     lockedFollow: (name) => `Follow ${name} for free to read it.`,
     lockedTier: 'It’s for members.',
+    opens: {
+      public: (day) => `Opens to everyone on ${day}.`,
+      follower: (day) => `Opens to everyone who follows for free on ${day}.`,
+      tier: (day, tier) =>
+        tier ? `Also included in the “${tier}” tier from ${day}.` : `Opens to more members on ${day}.`,
+    },
     lockedSingle: 'You can unlock it on its own.',
     single: 'Single',
     from: 'from',

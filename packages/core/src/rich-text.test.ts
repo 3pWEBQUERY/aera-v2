@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest';
-import { richContent, textBlocks, textLines } from './rich-text';
+import { describe, expect, it } from 'vitest';
+import { richContent, textBlocks, textLines, teaserOf } from './rich-text';
 
 it('kürzt Leerraum am Rand und rückt die Auszeichnungen nach', () => {
   expect(
@@ -52,4 +52,36 @@ it('liest ältere Bausteine und lässt die Marken weg', () => {
     { kind: 'paragraph', content: { text: 'Alt' } },
     { kind: 'paragraph', content: { text: 'x' } },
   ]);
+});
+
+describe('teaserOf', () => {
+  const p = (text: string, more = {}) => ({ kind: 'paragraph', content: { text, ...more } });
+  it('kürzt an einer Wortgrenze und nennt die Länge des Rests', () => {
+    const { shown, hidden } = teaserOf(
+      [p('Eins zwei'), p('Drei vier fünf sechs'), p('Sieben acht neun')],
+      16,
+    );
+    expect(shown.map((b) => b.content.text)).toEqual(['Eins zwei', 'Drei…']);
+    expect(hidden).toEqual([13, 16]);
+  });
+  it('gibt höchstens die Hälfte frei', () => {
+    expect(teaserOf([p('Kurzer Text')], 280).shown[0]!.content.text).toBe('Kurze…');
+  });
+  it('schneidet Auszeichnungen mit ab', () => {
+    const [block] = teaserOf(
+      [
+        p('Eins zwei drei vier', {
+          styles: [
+            { type: 'bold', from: 0, to: 19 },
+            { type: 'italic', from: 15, to: 19 },
+          ],
+        }),
+      ],
+      9,
+    ).shown;
+    expect(block!.content).toEqual({ text: 'Eins zwei…', styles: [{ type: 'bold', from: 0, to: 9 }] });
+  });
+  it('zeigt ohne Länge nichts', () => {
+    expect(teaserOf([p('Eins'), p('Zwei')], 0)).toEqual({ shown: [], hidden: [4, 4] });
+  });
 });

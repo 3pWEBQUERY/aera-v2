@@ -3,6 +3,7 @@ import { includedVat, type Vat } from '@aera/core/vat';
 import type { Db, DbLike, payment_methods } from '@aera/db';
 import { recordAlert, type NewAlert } from '@aera/db/alerts';
 import { messageNotice, type MessageNotice } from '@aera/db/inbox';
+import { openDunning, wasMissed } from '@aera/db/dunning';
 import { adoptMethod } from '@aera/db/memberships';
 import { bookPlanDispute, bookPlanPayment, bookPlanRefund, syncPlan, type PlanChange } from '@aera/db/plans';
 import {
@@ -99,6 +100,7 @@ async function saveCharge(
     chargeId: charge.id,
     invoiceId,
     riskLevel: charge.riskLevel,
+    recovered: invoiceId !== undefined && (await wasMissed(tx, invoiceId)),
     paidAt: charge.paidAt,
   });
   if (charge.costs) await bookPayment(tx, payment.id, charge.costs);
@@ -222,11 +224,11 @@ async function updateMembership(deps: Live, tx: DbLike, stripeId: string) {
   }
   const row = id ? await tx.subscriptions.findUnique({ where: { id } }) : null;
   if (!row) return null;
-  await syncSubscription(tx, row.id, state);
-  if (!method || state.status === 'canceled') return row;
+  const { subscription } = await syncSubscription(tx, row.id, state);
+  if (!method || state.status === 'canceled') return subscription;
   const moved = await saveMethod(tx, row, method);
   for (const other of moved) await payments.useMethod(other, method.stripeId);
-  return row;
+  return subscription;
 }
 
 const syncMembership: Handler = async (deps, tx, id) => {
@@ -273,8 +275,10 @@ const payInvoice: Handler = async (deps, tx, id) => {
 };
 
 const missInvoice: Handler = async (deps, tx, id) => {
-  const { subscription } = await deps.payments.invoice(id);
-  if (subscription) await updateMembership(deps, tx, subscription);
+  const { subscription, ...invoice } = await deps.payments.invoice(id);
+  const row = subscription ? await updateMembership(deps, tx, subscription) : null;
+  // Scheitert schon die erste Zahlung, gab es nie Zugang und damit nichts zu retten.
+  if (row?.status === 'past_due') await openDunning(tx, row, { id, ...invoice });
 };
 
 /** Die Abrechnung einer Zahlung kommt oft erst nach dem Kauf. Unbekannte Zahlungen bucht später die Uhr. */

@@ -1,3 +1,4 @@
+import { opensLater } from '@aera/core/page';
 import type { creators, DbLike } from '@aera/db';
 import { z } from 'zod';
 import { oncePrices } from './prices';
@@ -14,6 +15,31 @@ export const access = z
   .max(50);
 export type Access = z.infer<typeof access>;
 export const lockedVisibility = z.enum(['blurred', 'title_only', 'hidden']);
+
+/** Ein Beitrag kann sich später für weitere öffnen (I-4). Ein Weg gilt sofort, sonst käme anfangs niemand hinein. */
+const available_from = z.iso.datetime({ offset: true }).nullable().optional();
+export const postAccess = z
+  .array(
+    z.discriminatedUnion('kind', [
+      z.strictObject({
+        kind: z.literal(['public', 'follower']),
+        tier_id: z.null().optional(),
+        available_from,
+      }),
+      z.strictObject({
+        kind: z.literal('purchase'),
+        tier_id: z.null().optional(),
+        available_from: z.null().optional(),
+      }),
+      z.strictObject({ kind: z.literal('tier'), tier_id: z.uuid(), available_from }),
+    ]),
+  )
+  .min(1)
+  .max(50)
+  .refine((rules) => rules.some((rule) => !opensLater(rule)), {
+    message: 'Mindestens ein Weg zum Beitrag gilt sofort',
+  });
+export type PostAccess = z.infer<typeof postAccess>;
 
 /** Zugang und Preis als Startwert für neue Beiträge oder als Vorlage (V-6). */
 export const salesSettings = {
@@ -32,7 +58,7 @@ export async function findTemplate(db: DbLike, creator_id: string, id: string) {
   return { ...row, settings: templateSettings.parse(row.settings) };
 }
 
-/** Stärke des Milchglases und sichtbare Angaben (M-7). Die Länge des Anrisses wirkt noch nicht. */
+/** Stärke des Milchglases und sichtbare Angaben (M-7). Der Anriss gilt für Texte ohne Paywall-Marke. */
 export const previewSettings = z.strictObject({
   blur: z.enum(['light', 'medium', 'strong']),
   teaser_length: z.number().int().min(0).max(2000),

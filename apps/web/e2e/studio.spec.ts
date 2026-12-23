@@ -7,9 +7,11 @@ import {
   mailsTo,
   newEmail,
   openArea,
+  openVisitor,
   PHOTO,
   publishPage,
   requestLink,
+  setUpPayouts,
   shot,
   signIn,
   sound,
@@ -610,6 +612,56 @@ test('merkt sich Zugang und Preis als Vorlage und stellt das Milchglas ein', asy
   await page.getByRole('link', { name: 'Skizzen' }).click();
   await expect(page.locator('.locked img')).toBeVisible();
   await expect(page.getByText('Ein Bild ist gesperrt.')).toHaveCount(0);
+});
+
+test('öffnet einen Beitrag später für alle und zeigt bis dahin einen Anriss', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(90_000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  await setUpPayouts(page);
+  const dialog = page.getByRole('dialog');
+  await page.goto('/studio/beitraege');
+  await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
+  await page.getByRole('button', { name: /^Beitrag Text, Bilder/ }).click();
+  await dialog.getByRole('textbox', { name: 'Titel' }).fill('Vorab');
+  await dialog
+    .getByRole('textbox', { name: 'Text', exact: true })
+    .fill('Zuerst kommt der freie Anfang. '.repeat(10) + 'Geheimer Schluss');
+  await dialog.getByRole('radio', { name: 'Mitglieder', exact: true }).check();
+  await dialog.getByRole('checkbox', { name: 'Später für weitere öffnen' }).check();
+  const day = dialog.getByRole('group', { name: 'Für wen ab wann?' }).getByLabel('Datum');
+  await day.fill('2020-01-01');
+  await dialog.getByRole('button', { name: 'Kurz', exact: true }).click();
+  await expectAccessible(page);
+  await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
+  await expect(day).toBeFocused();
+  await expect(dialog.getByText('Dieser Zeitpunkt ist schon vorbei.')).toBeVisible();
+  const next = new Date().getFullYear() + 1;
+  await day.fill(`${next}-03-14`);
+  await shot(page, '84-spaeter');
+  const views = dialog.getByRole('navigation', { name: 'Ansicht im Editor' });
+  await views.getByRole('button', { name: 'Besucher' }).click();
+  await expect(dialog.getByText(`Ab 14. März ${next} für alle offen.`)).toBeVisible();
+  await expect(dialog.getByText('Geheimer Schluss')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
+  await expect(dialog).toBeHidden();
+
+  const visitor = await openVisitor(browser, baseURL);
+  await visitor.goto(`/c/${handle}/beitrag/vorab`);
+  await expect(visitor.getByText(`Ab 14. März ${next} für alle offen.`)).toBeVisible();
+  await expect(visitor.getByText(/^Zuerst kommt der freie Anfang\..*…$/)).toBeVisible();
+  await expect(visitor.getByText('Geheimer Schluss')).toHaveCount(0);
+  await expectAccessible(visitor);
+  await shot(visitor, '85-anriss', true);
+
+  // Der Editor zeigt danach dieselben Angaben.
+  await page.goto('/studio/beitraege');
+  await page.getByRole('button', { name: /^Vorab/ }).click();
+  await expect(day).toHaveValue(`${next}-03-14`);
 });
 
 test('ändert Zugang und Preis mehrerer Beiträge auf einmal', async ({ page }) => {

@@ -1,6 +1,7 @@
 import {
   isMark,
   lockBlocks,
+  opensLater,
   LOCK_MESSAGE_MAX,
   POST_TEXT_MAX,
   POST_TITLE_MAX,
@@ -23,9 +24,10 @@ import {
   findTemplate,
   previewSettings,
   requireTiers,
+  postAccess,
   salesSettings,
   tierIds,
-  type Access,
+  type PostAccess,
 } from '../lib/sales';
 import { uniqueSlug } from '../lib/slug';
 import { requireAuth, requireCreator, type Auth } from '../plugins/sessions';
@@ -106,6 +108,7 @@ const fields = {
     })
     .nullable(),
   ...salesSettings,
+  access: postAccess,
   preview_settings: previewSettings.nullable(),
   tags: z.array(z.string().trim().min(1).max(TAG_MAX)).max(TAGS_MAX * 2),
   collection_ids: z.array(z.uuid()).max(100),
@@ -124,6 +127,7 @@ const bulkBody = z
       .max(100)
       .transform((ids) => [...new Set(ids)]),
     ...salesSettings,
+    access: postAccess,
     pricing_template_id: z.uuid(),
     preview_settings: previewSettings,
   })
@@ -140,20 +144,38 @@ async function findPost(db: DbLike, creator_id: string, id: string): Promise<Pos
   return post;
 }
 
-const isPublic = (access: { kind: string }[]) => access.some((rule) => rule.kind === 'public');
+interface Rule {
+  kind: string;
+  tier_id?: string | null;
+  available_from?: Date | string | null;
+}
+const isPublic = (access: Rule[]) => access.some((rule) => rule.kind === 'public' && !opensLater(rule));
 
-async function setAccess(db: DbLike, creator: creators, auth: Auth, post: PostRow, access: Access) {
+async function setAccess(db: DbLike, creator: creators, auth: Auth, post: PostRow, access: PostAccess) {
   // «Alle» schliesst jede engere Regel ein.
   const rules = isPublic(access)
-    ? [{ kind: 'public', tier_id: null }]
-    : access.map((rule) => ({ kind: rule.kind, tier_id: rule.tier_id ?? null }));
-  const text = (list: { kind: string; tier_id: string | null }[]) =>
-    [...new Set(list.map((r) => r.tier_id ?? r.kind))].sort();
+    ? [{ kind: 'public', tier_id: null, available_from: null }]
+    : access.map((rule) => ({
+        kind: rule.kind,
+        tier_id: rule.tier_id ?? null,
+        // Ein Datum in der Vergangenheit sagt nichts mehr.
+        available_from: opensLater(rule) ? new Date(rule.available_from!) : null,
+      }));
+  const text = (list: Rule[]) =>
+    [
+      ...new Set(
+        list.map((r) => {
+          const way = r.tier_id ?? r.kind;
+          return opensLater(r) ? `${way} ab ${new Date(r.available_from!).toISOString()}` : way;
+        }),
+      ),
+    ].sort();
   const before = text(post.post_access_rules);
   const after = text(rules);
   if (before.join() === after.join()) return;
 
-  const added = rules.flatMap((r) => (r.tier_id && !before.includes(r.tier_id) ? [r.tier_id] : []));
+  const known = post.post_access_rules.map((r) => r.tier_id);
+  const added = rules.flatMap((r) => (r.tier_id && !known.includes(r.tier_id) ? [r.tier_id] : []));
   await requireTiers(db, creator, added);
 
   await db.post_access_rules.deleteMany({ where: { post_id: post.id } });

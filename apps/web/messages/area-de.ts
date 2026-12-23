@@ -328,6 +328,9 @@ export const areaDe = {
       tierMissing: 'Wähle mindestens eine Stufe.',
       purchase: 'Wer ihn einzeln kauft',
       alsoSingle: 'Auch einzeln kaufbar',
+      early: 'Später für weitere öffnen',
+      laterFor: 'Für wen ab wann?',
+      otherTiers: 'Alle übrigen Stufen',
       otherPrices: 'Weitere Währungen',
       otherPricesHint: 'Freiwillig. Leer heisst: In dieser Währung verkaufst du nicht.',
       priceIn: (currency: string) => `Preis in ${currency}`,
@@ -490,6 +493,11 @@ export const areaDe = {
       medium: 'Mittel',
       strong: 'Stark',
       amount: 'Anzahl und Dauer des Gesperrten zeigen',
+      comments: 'Zahl der Kommentare zeigen',
+      teaser: 'Anriss',
+      teasers: { none: 'Keiner', short: 'Kurz', middle: 'Mittel', long: 'Lang' },
+      teaserText:
+        'So viel vom Anfang lesen alle, höchstens die Hälfte. Setzt du im Text selbst eine Grenze, gilt diese.',
     },
     publishBox: {
       title: 'Seite veröffentlichen?',
@@ -565,6 +573,12 @@ export const areaDe = {
     locked: 'Dieser Beitrag ist gesperrt',
     lockedFollow: (name: string) => `Folge ${name} kostenlos, um ihn zu lesen.`,
     lockedTier: 'Er ist für Mitglieder.',
+    opens: {
+      public: (day: string, _tier: string | null) => `Ab ${day} für alle offen.`,
+      follower: (day: string, _tier: string | null) => `Ab ${day} für alle offen, die kostenlos folgen.`,
+      tier: (day: string, tier: string | null) =>
+        tier ? `Ab ${day} auch mit der Stufe «${tier}».` : `Ab ${day} für weitere Mitglieder offen.`,
+    },
     lockedSingle: 'Du kannst ihn einzeln freischalten.',
     single: 'Einzeln',
     from: 'ab',

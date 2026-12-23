@@ -295,7 +295,7 @@ model creators {
   onboarding_completed_at                                DateTime?             @db.Timestamptz(6)
   published_at                                           DateTime?             @db.Timestamptz(6)
   post_defaults                                          Json                  @default("{}")
-  preview_defaults                                       Json                  @default("{\"blur\": \"medium\", \"show\": [\"title\", \"date\", \"media_count\", \"duration\", \"comment_count\"], \"teaser_length\": 280}")
+  preview_defaults                                       Json                  @default("{\"blur\": \"medium\", \"show\": [\"title\", \"date\", \"media_count\", \"duration\", \"comment_count\"], \"teaser_length\": 0}")
   review_status                                          String                @default("pending")
   reviewed_by                                            String?               @db.Uuid
   reviewed_at                                            DateTime?             @db.Timestamptz(6)

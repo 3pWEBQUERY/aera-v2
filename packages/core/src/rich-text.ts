@@ -81,3 +81,40 @@ export function textLines({ text, styles = [] }: Styled): Run[][] {
     });
   });
 }
+
+/** Kürzt an einer Wortgrenze. */
+function cut({ kind, content }: TextBlock, length: number): TextBlock {
+  const word = content.text.slice(0, length + 1).search(/\s\S*$/);
+  const text = content.text.slice(0, word > 0 ? word : length).trimEnd();
+  const styles = content.styles?.filter((s) => s.from < text.length);
+  return {
+    kind,
+    content: trimText({
+      ...content,
+      text: `${text}…`,
+      styles: styles?.map((s) => ({ ...s, to: Math.min(s.to, text.length) })),
+    }),
+  };
+}
+
+/**
+ * Anriss eines Beitrags ohne Paywall-Marke (M-7): der Anfang des Textes, höchstens dessen Hälfte. `hidden` nennt die
+ * Länge von allem, was gesperrt bleibt.
+ */
+export function teaserOf(blocks: { kind: string; content: unknown }[], length: number) {
+  const texts = textBlocks(blocks);
+  const total = texts.reduce((sum, block) => sum + block.content.text.length, 0);
+  let left = Math.min(length, Math.floor(total / 2));
+  const shown: TextBlock[] = [];
+  const hidden: number[] = [];
+  for (const block of texts) {
+    const size = block.content.text.length;
+    if (left >= size) shown.push(block);
+    else {
+      if (left > 0) shown.push(cut(block, left));
+      hidden.push(size - left);
+    }
+    left = Math.max(0, left - size);
+  }
+  return { shown, hidden };
+}
