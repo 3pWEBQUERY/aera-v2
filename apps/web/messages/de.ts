@@ -166,6 +166,9 @@ export const de = {
   errors: {
     not_refundable: 'Diese Zahlung lässt sich nicht mehr erstatten. Lade die Seite neu.',
     rates_unavailable: 'Im Moment gibt es keinen aktuellen Kurs. Trag die Preise selbst ein.',
+    deletion_scheduled: 'Die Löschung ist schon beantragt. Lade die Seite neu.',
+    membership_active: 'Kündige zuerst deine Mitgliedschaften.',
+    page_has_sales: 'Auf deiner Seite gab es schon Zahlungen. Darum geht das hier noch nicht.',
     not_for_sale: 'Dieses Angebot gibt es gerade nicht zu kaufen. Lade die Seite neu.',
     payments_unavailable: 'Zahlungen sind noch nicht möglich. Versuche es später nochmals.',
     checkout_in_progress:

@@ -7,6 +7,7 @@ export const MEDIA_QUEUE = 'media';
 /** Videos umwandeln dauert Minuten. Getrennt, damit Bilder nicht darauf warten. */
 export const VIDEO_QUEUE = 'video';
 export const EVENT_QUEUE = 'events';
+/** Exporte dauern länger und laufen darum einzeln. */
 export const EXPORT_QUEUE = 'exports';
 /** Aufträge nach der Uhr, die der Worker selbst einplant. */
 export const CLOCK_QUEUE = 'clock';

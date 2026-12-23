@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { rowJob } from '@aera/core/queues';
 import type { Storage } from '@aera/core/storage';
-import { RENDITIONS, VIDEO_MAX_MS, videoKeys, type Rendition } from '@aera/core/video';
+import { allVideoKeys, RENDITIONS, VIDEO_MAX_MS, videoKeys, type Rendition } from '@aera/core/video';
 import type { Db } from '@aera/db';
 import { z } from 'zod';
 import { imageFiles, variantRows } from './image';
@@ -177,6 +177,12 @@ export async function processVideo({ db, storage, threads, signal }: VideoTools,
     const master = await readFile(join(folder, 'master.m3u8'));
     await storage.put(keys.master, master, 'application/vnd.apple.mpegurl');
     for (const image of images) await storage.put(image.key, image.body, image.type);
+    // Inzwischen kann das Konto gelöscht oder das Video gesperrt sein.
+    const now = await db.media_assets.findUnique({ where: { id }, select: { status: true } });
+    if (now?.status !== 'processing') {
+      await storage.remove([media.storage_key, ...allVideoKeys(id), ...images.map((image) => image.key)]);
+      return 'obsolete';
+    }
     await db.$transaction([
       db.media_variants.deleteMany({ where: { media_id: id } }),
       db.media_variants.createMany({ data: variantRows(id, images) }),

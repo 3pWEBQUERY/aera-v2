@@ -77,4 +77,35 @@ export const fanDe = {
     },
     empty: 'Sobald du jemandem folgst, stellst du hier ein, welche E-Mails du bekommst.',
   },
+  personalData: {
+    export: 'Deine Daten',
+    exportText:
+      'Eine Datei mit allem, was zu deinem Konto gespeichert ist, zum Beispiel Kommentare und Bestellungen.',
+    exportStart: 'Datei anfordern',
+    exportRunning: 'Wir stellen deine Datei zusammen. Du bekommst eine E-Mail, sobald sie bereit ist.',
+    exportReady: (date: string) => `Bereit bis ${date}`,
+    exportFailed: 'Das hat nicht geklappt. Fordere die Datei noch einmal an.',
+    download: 'Herunterladen',
+    remove: 'Konto löschen',
+    removeText:
+      'Dein Profil, deine Kommentare und Nachrichten verschwinden. Du hast 14 Tage Zeit, es dir anders zu überlegen.',
+    removeStart: 'Konto löschen …',
+    blocked: {
+      membership: 'Kündige zuerst deine Mitgliedschaften. Danach kannst du dein Konto löschen.',
+      sales:
+        'Auf deiner Seite gab es schon Zahlungen. Darum lässt sich dieses Konto hier noch nicht löschen.',
+    },
+    confirmTitle: 'Konto löschen?',
+    confirm: [
+      'Nach 14 Tagen löschen wir alles, was dich erkennbar macht. Das lässt sich dann nicht mehr rückgängig machen.',
+      'Gekauftes kannst du danach nicht mehr öffnen. Belege bewahren wir ohne deinen Namen auf, weil das Gesetz es verlangt.',
+    ],
+    confirmPage: 'Auch deine Seite mit allen Beiträgen wird gelöscht.',
+    confirmAction: 'Löschung beantragen',
+    scheduled: (date: string) => `Dein Konto wird am ${date} gelöscht`,
+    scheduledText: 'Bis dahin funktioniert alles wie bisher.',
+    keep: 'Konto behalten',
+    requested: 'Löschung beantragt',
+    kept: 'Dein Konto bleibt',
+  },
 };

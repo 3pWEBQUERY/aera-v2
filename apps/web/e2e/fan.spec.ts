@@ -220,3 +220,28 @@ test('stellt E-Mails je Creator und Art ein', async ({ page, browser }) => {
   await expectAccessible(fan);
   await shot(fan, '94-benachrichtigungen');
 });
+
+test('gibt die eigenen Daten heraus und plant die Löschung des Kontos', async ({ page }) => {
+  await signIn(page, newEmail());
+  await expect(page).toHaveURL('/konto');
+  await page.goto('/konto/datenschutz');
+  const start = page.getByRole('button', { name: 'Datei anfordern' });
+  await expect(async () => {
+    if (await start.isVisible()) await start.click();
+    await expect(page.getByText(/Wir stellen deine Datei|Bereit bis/)).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await expect(page.getByText(/^Bereit bis/)).toBeVisible({ timeout: 15_000 });
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Herunterladen' }).click();
+  expect((await download).suggestedFilename()).toMatch(/^aera-daten-.*\.json$/);
+
+  await page.getByRole('button', { name: 'Konto löschen …' }).click();
+  await expectAccessible(page);
+  await shot(page, '95-konto-loeschen');
+  await page.getByRole('button', { name: 'Löschung beantragen' }).click();
+  await expect(page.getByRole('heading', { name: /^Dein Konto wird am .* gelöscht$/ })).toBeFocused();
+  await page.reload();
+  await shot(page, '96-datenschutz', true);
+  await page.getByRole('button', { name: 'Konto behalten' }).click();
+  await expect(page.getByRole('heading', { name: 'Konto löschen' })).toBeFocused();
+});
