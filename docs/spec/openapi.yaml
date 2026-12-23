@@ -1952,6 +1952,174 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/link-blocks/{blockId}/requests:
+    post:
+      operationId: sendLinkRequest
+      tags:
+      - Creator und Seite
+      summary: Anfrage über ein Kontaktformular der Link-Seite senden
+      x-requirements:
+      - S-5
+      x-role: Alle
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: blockId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                email:
+                  type: string
+                phone:
+                  type: string
+                message:
+                  type: string
+                answers:
+                  type: array
+                  items:
+                    type: string
+                website:
+                  type: string
+                  description: Unsichtbares Feld gegen Programme; bleibt leer
+              additionalProperties: false
+              required:
+              - name
+              - email
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/link-page/requests:
+    get:
+      operationId: listLinkRequests
+      tags:
+      - Creator und Seite
+      summary: Anfragen aus den Kontaktformularen, die neuste zuerst
+      x-requirements:
+      - S-5
+      x-role: Creator
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LinkRequest'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                  unread:
+                    type: integer
+                additionalProperties: false
+                required:
+                - items
+                - next_cursor
+                - unread
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/link-page/requests/read:
+    post:
+      operationId: readLinkRequests
+      tags:
+      - Creator und Seite
+      summary: Alle Anfragen als gelesen markieren
+      x-requirements:
+      - S-5
+      x-role: Creator
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/link-page/requests/{requestId}:
+    delete:
+      operationId: deleteLinkRequest
+      tags:
+      - Creator und Seite
+      summary: Anfrage löschen
+      x-requirements:
+      - S-5
+      x-role: Creator
+      security:
+      - session: []
+      parameters:
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/link-page/stats:
     get:
       operationId: getLinkPageStats
@@ -11544,6 +11712,7 @@ components:
           - countdown
           - code
           - contact
+          - form
         position:
           type: integer
         is_visible:
@@ -11585,6 +11754,7 @@ components:
           - countdown
           - code
           - contact
+          - form
         is_visible:
           type: boolean
         content:
@@ -11637,6 +11807,58 @@ components:
       - sections
       - settings
       - updated_at
+    LinkRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        form_title:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type:
+          - string
+          - 'null'
+        message:
+          type:
+          - string
+          - 'null'
+        answers:
+          type: array
+          items:
+            type: object
+            properties:
+              question:
+                type: string
+              answer:
+                type: string
+            additionalProperties: false
+            required:
+            - question
+            - answer
+        created_at:
+          type: string
+          format: date-time
+        read_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - form_title
+      - name
+      - email
+      - phone
+      - message
+      - answers
+      - created_at
+      - read_at
     PageUpdate:
       type: object
       properties:
@@ -16272,6 +16494,7 @@ components:
           - offer
           - creator_sales
           - creator_tasks
+          - link_request
         email_enabled:
           type: boolean
       additionalProperties: false

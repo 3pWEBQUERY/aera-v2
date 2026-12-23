@@ -1,8 +1,9 @@
-import { linkBlockContent, planState, type LinkContent } from '@aera/core/link-page';
+import { linkBlockContent, type LinkContent } from '@aera/core/link-page';
 import { addDays, toLocal } from '@aera/core/time';
 import { z } from 'zod';
 import { requireRange } from '../lib/analytics';
 import { addDaily, countable, STATS_ZONE } from '../lib/daily';
+import { shownBlock } from '../lib/link-page';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { rateLimit, ipKey } from '../lib/rate-limit';
 import { requireCreator, type Auth } from '../plugins/sessions';
@@ -17,14 +18,7 @@ const CODE_TRIES = 10;
 export async function linkPageRoutes(app: App) {
   const { db, redis } = app.ctx;
 
-  /** Baustein, wie ihn Besucher gerade auf einer veröffentlichten Seite sehen. */
-  async function shown(id: string) {
-    const block = await db.page_sections.findFirst({
-      where: { id, is_visible: true, pages: { kind: 'links', creators: { status: 'published' } } },
-    });
-    if (!block || planState(block.content as object) !== 'live') throw notFound();
-    return block;
-  }
+  const shown = (id: string) => shownBlock(db, id);
   const count = (creatorId: string, dimension: string) =>
     addDaily(db, creatorId, toLocal(new Date(), STATS_ZONE).day, 'links_clicks', dimension);
   const counts = (creatorId: string, auth: Auth | null, agent?: string) => countable(creatorId, auth, agent);

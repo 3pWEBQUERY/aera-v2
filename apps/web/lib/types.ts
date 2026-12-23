@@ -172,6 +172,19 @@ export type LinkLook = Omit<LinkSettings, 'background'> & {
 /** Kompakte Link-Seite (S-5). */
 export type LinkPage = Omit<SitePage, 'sections'> & { sections: LinkBlock[]; settings: LinkLook };
 export type PublicLinkPage = Omit<PublicPage, 'page'> & { page: LinkPage };
+/** Anfrage aus dem Kontaktformular der Link-Seite. */
+export interface LinkRequest {
+  id: string;
+  form_title: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  message: string | null;
+  answers: { question: string; answer: string }[];
+  created_at: string;
+  read_at: string | null;
+}
+export type LinkRequests = Page<LinkRequest> & { unread: number };
 export interface KeyCount {
   key: string;
   count: number;

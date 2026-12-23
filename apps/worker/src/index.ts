@@ -7,6 +7,7 @@ import {
   EXPORT_QUEUE,
   FILE_QUEUE,
   IMPORT_INVITE,
+  LINK_REQUEST,
   jobOptions,
   LONG_VIDEO_QUEUE,
   messageEmailOptions,
@@ -39,6 +40,7 @@ import { sendGuardianEmail, sendGuardianPayoutEmail } from './guardian-email';
 import { processImage } from './image';
 import { giveUpInvite, sendImportInvite } from './import-invite';
 import { createMailer } from './mailer';
+import { sendLinkRequestEmail } from './link-request-email';
 import { sendMessageEmail } from './message-email';
 import { sendMessageRefundedEmail } from './message-refunded-email';
 import { sendModerationEmail } from './moderation-email';
@@ -191,6 +193,7 @@ const workers = [
       comment_reply: (data) => sendReplyEmail(deps, data),
       [IMPORT_INVITE]: (data) => sendImportInvite(deps, data),
       message: (data) => sendMessageEmail(deps, data),
+      [LINK_REQUEST]: (data) => sendLinkRequestEmail(deps, data),
     },
     async (job) => {
       if (job.name === IMPORT_INVITE) return giveUpInvite(db, job.data);

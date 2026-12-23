@@ -9,7 +9,14 @@ import { linkOrigin } from '@/lib/config';
 import { LINK_PARTS, type LinkPart } from '@/lib/link-blocks';
 import type { SearchParams } from '@/lib/paths';
 import { getMessages, serverApi } from '@/lib/server';
-import type { LinkPage, LinkPageStats, Page as ApiPage, PostView, PublicPage } from '@/lib/types';
+import type {
+  LinkPage,
+  LinkPageStats,
+  LinkRequests,
+  Page as ApiPage,
+  PostView,
+  PublicPage,
+} from '@/lib/types';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getMessages()).studio.links };
@@ -21,13 +28,14 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   const { handle, url } = data.creator;
   const path = `/creators/${handle}`;
   const to = toLocal(new Date(), data.user.time_zone).day;
-  const [view, page, posts, stats] = await Promise.all([
+  const [view, page, posts, stats, requests] = await Promise.all([
     serverApi<Omit<PublicPage, 'page'>>(`${path}?page=links&preview_as=visitor`),
     serverApi<LinkPage>('/pages/links'),
     serverApi<ApiPage<PostView>>(`${path}/posts?preview_as=visitor&limit=3`),
     serverApi<LinkPageStats>(`/link-page/stats?from=${addDays(to, -29)}&to=${to}`),
+    serverApi<LinkRequests>('/link-page/requests'),
   ]);
-  if (!view || !page || !posts || !stats) notFound();
+  if (!view || !page || !posts || !stats || !requests) notFound();
   const start = (Object.keys(LINK_PARTS) as LinkPart[]).find((key) => LINK_PARTS[key] === teil) ?? 'blocks';
   return (
     <AreaProvider data={data}>
@@ -36,6 +44,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
         page={{ ...view, page }}
         posts={posts.items}
         stats={stats}
+        requests={requests}
         address={linkPageUrl(linkOrigin(), handle, url)}
         start={start}
       />

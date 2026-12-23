@@ -769,6 +769,65 @@ dialog:has(.add-blocks) {
   list-style: decimal;
 }
 
+.link-tabs .count {
+  min-width: 18px;
+  margin-left: 6px;
+  padding: 1px 5px;
+  border-radius: 9px;
+  background: var(--text);
+  color: var(--surface);
+  font-size: 12px;
+}
+.requests {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  max-width: 720px;
+}
+.request {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 18px var(--in);
+  overflow-wrap: anywhere;
+}
+.request small {
+  display: block;
+  color: var(--secondary);
+}
+.request-text {
+  white-space: pre-line;
+}
+.request dl {
+  display: grid;
+  gap: 10px;
+}
+.request dd {
+  margin: 0;
+}
+.request dt {
+  color: var(--secondary);
+  font-size: 14px;
+}
+.request-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.request-foot > :last-child {
+  margin-left: auto;
+}
+/* Die Seite ist zentriert, ein Formular liest sich links leichter. */
+.link-page dialog {
+  text-align: left;
+}
+/* Nicht mit «display: none», das erkennen Programme. */
+.trap {
+  position: absolute;
+  left: -9999px;
+}
+
 /* Studio: Aussehen und Teilen */
 .presets {
   display: grid;

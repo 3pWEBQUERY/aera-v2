@@ -12,6 +12,12 @@ export const LINK_CODE_MAX = 40;
 export const SOCIALS_MAX = 20;
 export const PICTURES_MAX = 12;
 export const DATES_MAX = 50;
+export const QUESTIONS_MAX = 5;
+export const QUESTION_MAX = 120;
+export const ANSWER_MAX = 500;
+export const MESSAGE_MAX = 3000;
+/** So lange bleiben Anfragen aus dem Kontaktformular gespeichert. */
+export const REQUEST_DAYS = 365;
 
 const url = z
   .string()
@@ -73,7 +79,7 @@ export function networkOf(address: string): Network | null {
   return NETWORK_KEYS.find((key) => NETWORKS[key].host?.test(host)) ?? null;
 }
 
-const EMAIL = /^[^\s@?&<>"]+@[^\s@?&<>"]+\.[^\s@?&<>"]+$/;
+export const EMAIL = /^[^\s@?&<>"]+@[^\s@?&<>"]+\.[^\s@?&<>"]+$/;
 /** Macht aus «@mira», einer Telefonnummer, einer E-Mail oder einer Adresse den Link zum Profil; sonst null. */
 export function socialUrl(network: Network, input: string): string | null {
   const value = input.trim();
@@ -306,6 +312,18 @@ const blocks = {
     address: text(300).optional(),
     ...plan,
   }),
+  /** Kontaktformular: Name und E-Mail immer, eine Nachricht, ausser sie ist ausgeschaltet, und eigene Fragen. */
+  form: z.strictObject({
+    title: text(LINK_TITLE_MAX).min(1),
+    note: text(LINK_NOTE_MAX).optional(),
+    ask_phone: z.boolean().optional(),
+    no_message: z.boolean().optional(),
+    items: z
+      .array(z.strictObject({ question: text(QUESTION_MAX).min(1) }))
+      .max(QUESTIONS_MAX)
+      .default([]),
+    ...plan,
+  }),
 };
 export const linkBlockContent = blocks satisfies Record<string, z.ZodType>;
 export type LinkBlockKind = keyof typeof blocks;
@@ -314,6 +332,23 @@ export const LINK_BLOCKS = Object.keys(blocks) as [LinkBlockKind, ...LinkBlockKi
 export const SINGLE_BLOCKS: readonly LinkBlockKind[] = ['header', 'follow', 'offers', 'posts'];
 /** Womit eine neue Link-Seite beginnt. */
 export const FIRST_BLOCKS = ['header', 'offers', 'posts'] as const satisfies LinkBlockKind[];
+
+const line = (max: number) =>
+  z
+    .string()
+    .transform((v) => v.replace(/\s+/g, ' ').trim())
+    .pipe(z.string().max(max));
+/** Anfrage über ein Kontaktformular. Die Antworten stehen in der Reihenfolge der Fragen. */
+export const linkRequest = z.strictObject({
+  name: line(120).pipe(z.string().min(1)),
+  email: z.string().trim().max(200).regex(EMAIL),
+  phone: line(40).optional(),
+  message: text(MESSAGE_MAX).optional(),
+  answers: z.array(text(ANSWER_MAX)).max(QUESTIONS_MAX).default([]),
+  /** Dieses Feld sieht niemand. Nur Programme füllen es aus. */
+  website: z.string().max(500).optional(),
+});
+export type LinkRequestInput = z.input<typeof linkRequest>;
 
 type Contents = { [K in LinkBlockKind]: z.input<(typeof blocks)[K]> };
 export type LinkContent<K extends LinkBlockKind = LinkBlockKind> = Contents[K];

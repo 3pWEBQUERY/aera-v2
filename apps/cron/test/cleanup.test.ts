@@ -4,7 +4,7 @@ import { createToken, hashToken } from '@aera/core/tokens';
 import { createDb, type Db } from '@aera/db';
 import { createTestDatabase } from '@aera/db/testing';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { cleanUpLogins, cleanUpUploads, cleanUpVideos, expireExports } from '../src/cleanup';
+import { cleanUpLogins, cleanUpRequests, cleanUpUploads, cleanUpVideos, expireExports } from '../src/cleanup';
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let db: Db;
@@ -165,4 +165,26 @@ it('gibt den Platz von Videos frei, die niemand mehr zeigt', async () => {
   expect(await cleanUpUploads(db, storage)).toEqual({ uploads: 0 });
   await db.message_attachments.deleteMany();
   expect(await cleanUpUploads(db, storage)).toEqual({ uploads: 1 });
+});
+
+it('löscht Anfragen aus Kontaktformularen nach einem Jahr', async () => {
+  const owner = await db.users.create({ data: { email: 'formular@example.com' } });
+  const creator = await db.creators.create({
+    data: { owner_user_id: owner.id, handle: 'formular', name: 'Formular' },
+  });
+  for (const [name, days] of [
+    ['alt', 366],
+    ['neu', 364],
+  ] as const)
+    await db.link_requests.create({
+      data: {
+        creator_id: creator.id,
+        form_title: 'Booking',
+        name,
+        email: 'lea@example.com',
+        created_at: new Date(Date.now() - days * 24 * 3600 * 1000),
+      },
+    });
+  expect(await cleanUpRequests(db)).toEqual({ requests: 1 });
+  expect(await db.link_requests.findMany({ select: { name: true } })).toEqual([{ name: 'neu' }]);
 });

@@ -3,7 +3,7 @@ import { bucketEnv, createStorage } from '@aera/core/storage';
 import { createDb } from '@aera/db';
 import { createStatements } from '@aera/db/statements';
 import { z } from 'zod';
-import { cleanUpLogins, cleanUpUploads, cleanUpVideos, expireExports } from './cleanup';
+import { cleanUpLogins, cleanUpRequests, cleanUpUploads, cleanUpVideos, expireExports } from './cleanup';
 import { deleteAccounts } from './deletion';
 
 // Railway Cron startet diesen Prozess nach Zeitplan. Er erledigt seine Aufgaben und endet.
@@ -12,6 +12,7 @@ const db = createDb(env.DATABASE_URL);
 const storage = createStorage(env);
 const tasks = {
   cleanUpLogins: () => cleanUpLogins(db),
+  cleanUpRequests: () => cleanUpRequests(db),
   cleanUpUploads: () => cleanUpUploads(db, storage),
   cleanUpVideos: () => cleanUpVideos(db, storage),
   expireExports: () => expireExports(db, storage),
