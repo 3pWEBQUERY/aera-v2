@@ -125,7 +125,12 @@ export async function adminRoutes(app: App) {
         db.reports.count({ where: { id: { not: report.id }, target_type, target_id } }),
       ]);
       const product =
-        target_type === 'product' ? await db.products.findUnique({ where: { id: target_id } }) : null;
+        target_type === 'product'
+          ? await db.products.findUnique({
+              where: { id: target_id },
+              include: { product_files: { orderBy: { position: 'asc' }, include: { media_assets: true } } },
+            })
+          : null;
       const text = post
         ? post.post_blocks
             .filter((block) => !isMark(block))
@@ -154,11 +159,11 @@ export async function adminRoutes(app: App) {
       return {
         report: await reportView(report),
         text: text || null,
-        media:
-          post?.post_media.map((m) => {
-            const file = m.media_assets;
-            return { id: file.id, kind: file.kind, title: m.title ?? file.file_name, status: file.status };
-          }) ?? [],
+        media: (post?.post_media ?? product?.product_files ?? []).map((m) => {
+          const file = m.media_assets;
+          const title = ('title' in m && m.title) || file.file_name;
+          return { id: file.id, kind: file.kind, title, status: file.status };
+        }),
         other_reports: others,
         actions: await Promise.all(actions.map((row) => actionView(db, env, row))),
         options: possible.map(([type, id, action]) => ({

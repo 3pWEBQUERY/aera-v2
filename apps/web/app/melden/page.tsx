@@ -12,13 +12,13 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** Meldeweg für alle, auch ohne Konto (A-3) und für Urheberrecht (A-5). */
 export default async function Page({ searchParams }: { searchParams: SearchParams }) {
-  const { adresse, kommentar, produkt } = await searchParams;
+  const { adresse, kommentar } = await searchParams;
   const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined);
   const address = text(adresse);
   const [t, user, reported] = await Promise.all([
     getMessages(),
     getUser(),
-    address ? findReported(address, { comment: text(kommentar), product: text(produkt) }) : null,
+    address ? findReported(address, text(kommentar)) : null,
   ]);
   const r = t.report;
   return (

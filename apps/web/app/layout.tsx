@@ -2,6 +2,7 @@ import '@fontsource-variable/instrument-sans/wdth.css';
 import '@fontsource/instrument-serif/400-italic.css';
 import './globals.css';
 import './area.css';
+import './comments.css';
 import './studio.css';
 import './banner.css';
 import type { Metadata, Viewport } from 'next';

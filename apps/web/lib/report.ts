@@ -1,7 +1,7 @@
 import 'server-only';
 import type { ReportTarget } from '@aera/core/moderation';
 import { creatorHost, webOrigin } from './config';
-import { loadPosts, loadSite } from './site';
+import { loadPosts, loadProduct, loadSite } from './site';
 
 export interface Reported {
   type: ReportTarget;
@@ -19,25 +19,24 @@ function parseAddress(address: string) {
   const suffix = `.${creatorHost()}`;
   const path = host.endsWith(suffix) ? `/c/${host.slice(0, -suffix.length)}${pathname}` : pathname;
   if (!host.endsWith(suffix) && host !== creatorHost()) return null;
-  const [, handle, slug] = path.match(/^\/c\/([a-z0-9-]+)(?:\/beitrag\/([^/]+))?\/?$/i) ?? [];
-  return handle ? { handle, slug: slug && decodeURIComponent(slug) } : null;
+  const [, handle, kind, slug] = path.match(/^\/c\/([a-z0-9-]+)(?:\/(beitrag|produkt)\/([^/]+))?\/?$/i) ?? [];
+  return handle ? { handle, kind, slug: slug && decodeURIComponent(slug) } : null;
 }
 
 /** Findet zu einer Adresse, was gemeldet wird. Null, wenn dort nichts Öffentliches liegt. */
-export async function findReported(
-  address: string,
-  { comment, product }: { comment?: string; product?: string },
-): Promise<Reported | null> {
+export async function findReported(address: string, comment?: string): Promise<Reported | null> {
   try {
     const place = parseAddress(address.trim());
     if (!place) return null;
-    const { handle, slug } = place;
+    const { handle, kind, slug } = place;
     const site = await loadSite(handle);
     const home = `${webOrigin()}/c/${handle}`;
     if (!slug) {
-      const item = product && site.products.find(({ id }) => id === product);
-      if (item) return { type: 'product', id: item.id, title: item.name, url: home };
       return { type: 'creator', id: site.creator.id, title: site.creator.name, url: home };
+    }
+    if (kind === 'produkt') {
+      const { id, name } = await loadProduct(handle, slug);
+      return { type: 'product', id, title: name, url: `${home}/produkt/${slug}` };
     }
     const [post] = (await loadPosts(handle, `slug=${encodeURIComponent(slug)}`)).items;
     if (!post) return null;

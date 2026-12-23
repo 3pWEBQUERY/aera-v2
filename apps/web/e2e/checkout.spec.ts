@@ -153,6 +153,58 @@ test('schaltet einen Beitrag als Gast frei, ohne die Seite neu zu laden', async 
   expect((await mailsTo(email))[0]!.subject).toBe('Freigeschaltet: Hinter den Kulissen');
 });
 
+test('verkauft ein Produkt an einen Gast und gibt ihm gleich die Datei', async ({ page }) => {
+  const shop = await openShop(page);
+  await send(page, 'PATCH', '/creators/me/features/shop', { enabled: true });
+  await page.goto('/studio/angebote');
+  const editor = page.getByRole('dialog');
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Produkt anlegen' }).click({ timeout: 1000 });
+    await expect(editor).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await editor.getByLabel('Name des Produkts').fill('Zeichenheft');
+  await editor
+    .getByTestId('product-files')
+    .setInputFiles({ name: 'heft.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 Heft') });
+  await expect(editor.getByText('heft.pdf', { exact: true })).toBeVisible();
+  await editor.getByLabel('Betrag').fill('12');
+  await editor.getByLabel('Preis in EUR').fill('13');
+  await editor.getByRole('button', { name: 'Veröffentlichen' }).click();
+  await expect(editor).toBeHidden();
+
+  const fan = await visitor(page);
+  const email = newEmail();
+  // Auf localhost teilen sich Subdomain und Hauptdomain keine Anmeldung, darum hier die Adresse der Hauptdomain.
+  await fan.page.goto(`/c/${shop.handle}/produkt/zeichenheft`);
+  await fan.page.getByRole('link', { name: 'Melden' }).click();
+  await expect(fan.page.getByText(/^Produkt «/)).toBeVisible();
+  await fan.page.goto(`/c/${shop.handle}/produkt/zeichenheft`);
+  await expect(fan.page.getByText('CHF 12')).toBeVisible();
+  const dialog = await openCheckout(fan.page, 'Kaufen');
+  await dialog.getByLabel('E-Mail').fill(email);
+  await dialog.getByLabel('Ich bin mindestens 16 Jahre alt.').check();
+  await dialog.getByLabel(/Ich möchte sofort Zugang/).check();
+  await shot(fan.page, '65-kasse-produkt');
+  await dialog.getByRole('button', { name: 'Weiter zur Zahlung' }).click();
+  await dialog.getByRole('button', { name: 'CHF 12 bezahlen' }).click();
+  await expect(dialog.getByRole('heading', { name: 'Gekauft' })).toBeVisible({ timeout: 5000 });
+  await dialog.getByRole('button', { name: 'Schliessen' }).click();
+
+  // Auch ohne Konto führt der Weg gleich zur Datei.
+  await fan.page.getByRole('link', { name: 'Zu deinem Kauf' }).click();
+  await expect(fan.page).toHaveURL(/\/bibliothek\/produkt\//);
+  const saved = fan.page.waitForEvent('download');
+  await fan.page.getByRole('button', { name: /heft\.pdf/ }).click();
+  expect((await saved).suggestedFilename()).toBe('heft.pdf');
+
+  // Der Link aus der E-Mail führt zurück zum Produkt.
+  const other = await visitor(page);
+  await other.page.goto(await linkFor(email));
+  await other.page.getByRole('button', { name: 'Jetzt anmelden' }).click();
+  await expect(other.page).toHaveURL(new RegExp(`${shop.handle}.*/produkt/zeichenheft$`));
+  await expect(other.page.getByRole('link', { name: 'Zu deinem Kauf' })).toBeVisible();
+});
+
 test('nimmt Mitglieder auf und Trinkgeld an, in beiden Ansichten der Seite', async ({ page }) => {
   const shop = await openShop(page);
   const fan = await visitor(page);

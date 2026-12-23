@@ -1,5 +1,6 @@
 import { rowJob } from '@aera/core/queues';
 import { deliver, isSuppressed, renderEmail, type EmailDeps, type EmailText } from './email';
+import { emailBody } from './post-email';
 
 const texts = {
   de: {
@@ -60,7 +61,9 @@ export async function sendReviewEmail(deps: EmailDeps, data: unknown) {
   const text: EmailText = {
     subject,
     intro: [t.before, `«${creator.name}»`, after],
-    body: creator.review_reason ? [`${t.reason}: ${creator.review_reason}`] : [],
+    body: creator.review_reason
+      ? emailBody([{ kind: 'paragraph', content: { text: `${t.reason}: ${creator.review_reason}` } }])
+      : undefined,
     button,
     note,
   };

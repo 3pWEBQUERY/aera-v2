@@ -78,12 +78,15 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - `/studio` mit Beiträgen, Kalender, Angeboten und Einstellungen. Ein Bereich steht erst in der Seitenleiste, wenn er gebaut und die Funktion eingeschaltet ist (`components/studio/shell.tsx`).
 - Geplante Beiträge veröffentlicht der Worker, er schaut jede Minute nach. Ohne laufenden Worker erscheint keiner. Datum und Uhrzeit gelten in der Zeitzone des Kontos (`packages/core/src/time.ts`).
 - Gesperrt ist, was zwischen den Paywall-Marken steht; ohne Marke der ganze Text (`lockBlocks` in `packages/core/src/page.ts`). Bilder tragen ihre Sperre selbst. Die Ansicht im Editor (`apps/web/lib/post-content.ts`) bildet nach, was `postViews` in der API nach dem Speichern liefert; Änderungen gehören an beide Stellen.
+- Formatierter Text: Der Editor ist Tiptap, gespeichert wird aber kein HTML. Jeder Baustein trägt reinen Text und daneben Auszeichnungen mit Anfang und Ende (`packages/core/src/rich-text.ts`). Seite (`components/rich-text.tsx`) und E-Mail (`emailBody` im Worker) bauen daraus ihre Ausgabe; eine neue Auszeichnung gehört an alle drei Stellen.
 - Audio und Dateien liegen im Bucket und gehen nie über die API: `POST /v1/media/:id/link` prüft den Zugang und gibt einen Link, der fünf Minuten gilt. Dateien kommen immer als Anhang. Erlaubte Arten und Grössen stehen in `packages/core/src/uploads.ts`; auf Viren geprüft werden sie noch nicht. Link und Umfrage sind immer ganz gesperrt. Titel und Cover (nur Audio) gehören zum Anhang im Beitrag (`post_media`); das Cover ist gesperrt wie sein Audio.
+- Umrechnungsvorschlag (E-7): Der Worker holt beim ersten Start und danach alle sechs Stunden die Referenzkurse der EZB (`apps/worker/src/exchange-rates.ts`) und braucht dafür Zugang zu `www.ecb.europa.eu`. Die Kurse dienen nur dem Vorschlag im Editor, nie der Abrechnung.
 - Beiträge per E-Mail (I-8): Jede Minute reiht der Worker erschienene Beiträge mit `send_as_email` ein (`apps/worker/src/post-email.ts`). Sie gehen an Follower, die zugestimmt haben und den Beitrag lesen dürfen; beim Versand prüft er beides noch einmal. Eine eigene Warteschlange mit fünf Nachrichten pro Sekunde hält Anmeldungen frei, das Kontingent des E-Mail-Dienstes teilen sich aber beide. Abmelden geht ohne Anmeldung über `/abmelden` und den Knopf im Mailprogramm. Rückläufer und Beschwerden des Dienstes werden noch nicht gelesen.
 - Sammlungen und Serien haben eine feste Reihenfolge, auch auf der Seite. Öffentlich nennt die API nur Beiträge, die jemand dort auch sieht. Die Suche findet Titel und frei lesbaren Text, nie Gesperrtes (`search_text`).
 - Preisvorlagen (V-6) und die Startwerte neuer Beiträge halten Zugang, Preis und Sichtbarkeit als Kopie fest: Wer eine Vorlage ändert, ändert keine Beiträge. Die Stärke des Milchglases und der gezeigte Umfang (M-7) gelten je Seite; ein Beitrag mit eigener Einstellung (`preview_settings`) weicht davon ab. Das Rohbild bleibt in jeder Stärke gesperrt, `?blur=` wirkt nur für den Creator selbst.
 - Mehrere Beiträge ändern (V-6): `PATCH /v1/posts` speichert jeden Beitrag für sich. Scheitert einer, bleibt er unverändert und steht in `failed`.
 - Archivieren nimmt einen Beitrag von der Seite und behält sein Erscheinungsdatum. Angepinnt ist höchstens ein Beitrag.
+- Produkte (E-6) brauchen zum Erscheinen einen Preis in der Währung des Creators und etwas zu liefern: Dateien oder Lizenzschlüssel. Dateien laufen mit `purpose: product` über dieselben Uploads und Links wie in Beiträgen. Wer ein Produkt hat, entscheidet `can_access`; `GET /v1/products/:id/delivery` liefert dann Dateien und eigene Schlüssel, auch nach dem Archivieren. Schlüssel liegen verschlüsselt in der Datenbank (hängen an `APP_SECRET`), zugeteilt werden sie mit `assignLicenseKey` aus `@aera/db/license-keys`.
 - Kennzahlen kommen aus der Datenbank. Bis Zahlungen möglich sind, stehen sie auf null.
 - Die API zählt je IP und Minute 1200 lesende und 300 ändernde Anfragen, weil eine Ansicht über zehn Adressen liest.
 
@@ -97,6 +100,10 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - Unter «Creator» wird jede Seite vor der ersten Auszahlung gesichtet. Ohne `review_status = 'approved'` überweist der Worker nichts. In der Warteschlange stehen Seiten, die online sind oder auf Geld warten. Nach einer Ablehnung kann der Creator um eine neue Sichtung bitten.
 - Die Support-Ansicht zeigt nur Admins ein Konto, nur lesend, 30 Minuten lang und nur mit Grund. Jeder Abruf steht im Protokoll.
 - Die betroffene Person erhält eine E-Mail mit der Begründung. Ist `SUPPORT_EMAIL` beim Worker gesetzt, steht darin auch, wohin sie sich wenden kann.
+
+## Fans
+
+- Kommentare und Reaktionen (I-7) sieht und schreibt nur, wer Zugang zum Beitrag hat. Es gibt eine Ebene Antworten. Der Creator pinnt höchstens einen Kommentar an und verbirgt andere; Verborgenes sehen nur noch er und wer es geschrieben hat. `blocked` setzt allein die Plattform, dann ist der Kommentar für alle weg. Die Reaktionen zur Auswahl stehen in `packages/core/src/page.ts`.
 
 ## Käufe
 

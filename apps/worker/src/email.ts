@@ -7,7 +7,7 @@ export interface EmailDeps {
   webOrigin: string;
 }
 
-const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** Inhalt einer Nachricht. Im Einstieg wird der mittlere Teil hervorgehoben. */
 export interface EmailText {
@@ -16,7 +16,7 @@ export interface EmailText {
   button: string;
   note: string;
   /** Längerer Text zwischen Einstieg und Schaltfläche. */
-  body?: string[];
+  body?: { html: string; text: string };
   /** Link zum Abmelden unter dem Hinweis. */
   leave?: { label: string; url: string };
 }
@@ -41,17 +41,11 @@ export function renderEmail(locale: 'de' | 'en', url: string, t: EmailText, home
   const { origin, host } = new URL(home);
   const [before, strong, after] = t.intro.map(escapeHtml);
   const muted = 'margin:0;font-size:16px;line-height:24px;color:#666';
-  const paragraphs = (t.body ?? [])
-    .map(
-      (text) =>
-        `<p class="strong" style="margin:0 0 20px;font-size:17px;line-height:27px;color:#0a0a0a;text-align:left">${escapeHtml(text).replaceAll('\n', '<br>')}</p>`,
-    )
-    .join('\n');
   return {
     subject: t.subject,
     text: [
       t.intro.join(''),
-      ...(t.body ?? []),
+      ...(t.body ? [t.body.text] : []),
       url,
       t.note,
       ...(t.leave ? [`${t.leave.label}: ${t.leave.url}`] : []),
@@ -77,9 +71,10 @@ export function renderEmail(locale: 'de' | 'en', url: string, t: EmailText, home
 <p class="muted" style="${muted}">${before}<span class="strong" style="color:#0a0a0a">${strong}</span>${after}</p>
 </td></tr></table>
 ${
-  paragraphs &&
-  `<table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;margin:0 auto"><tr><td style="padding:40px 0 0;font-family:${FONT}">
-${paragraphs}
+  !t.body?.html
+    ? ''
+    : `<table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;margin:0 auto"><tr><td style="padding:40px 0 0;font-family:${FONT}">
+${t.body.html}
 </td></tr></table>`
 }
 <p style="margin:40px 0"><a class="button" href="${escapeHtml(url)}" style="display:inline-block;padding:16px 32px;background:#0a0a0a;color:#fff;border-radius:14px;font-size:18px;line-height:24px;font-weight:600;text-decoration:none">${escapeHtml(t.button)}</a></p>

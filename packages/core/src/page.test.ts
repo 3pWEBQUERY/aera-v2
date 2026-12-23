@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { creatorUrl, fromParagraphs, handleOf, sectionContent, toParagraphs, toSlug } from './page';
+import { creatorUrl, handleOf, sectionContent, toSlug } from './page';
 
 describe('toSlug', () => {
   it('macht aus Titeln lesbare Adressen', () => {
@@ -7,15 +7,6 @@ describe('toSlug', () => {
     expect(toSlug('  Café – Straße №1 ')).toBe('cafe-strasse-1');
     expect(toSlug('🎵')).toBe('');
     expect(toSlug(`${'a'.repeat(59)} b`)).toBe('a'.repeat(59));
-  });
-});
-
-describe('Absätze', () => {
-  it('behält Zeilenumbrüche innerhalb eines Absatzes', () => {
-    const text = 'Eins\nzwei\r\n\r\n\n  drei  \n\n';
-    expect(toParagraphs(text)).toEqual(['Eins\nzwei', 'drei']);
-    expect(fromParagraphs(toParagraphs(text))).toBe('Eins\nzwei\n\ndrei');
-    expect(toParagraphs(' \n ')).toEqual([]);
   });
 });
 

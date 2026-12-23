@@ -1,8 +1,9 @@
-import { creatorUrl, isMark } from '@aera/core/page';
+import { creatorUrl } from '@aera/core/page';
 import { rowJob } from '@aera/core/queues';
+import { textBlocks, textLines, type Run, type TextBlock } from '@aera/core/rich-text';
 import { createToken, hashToken } from '@aera/core/tokens';
 import { Prisma, type Db } from '@aera/db';
-import { renderEmail, type EmailDeps, type EmailText } from './email';
+import { escapeHtml, renderEmail, type EmailDeps, type EmailText } from './email';
 
 /** So viele Aufträge gehen auf einmal in die Warteschlange. */
 const BATCH = 500;
@@ -72,6 +73,49 @@ const texts: Record<'de' | 'en', (name: string) => Omit<EmailText, 'subject' | '
 };
 const LEAVE = { de: 'E-Mails abbestellen', en: 'Unsubscribe' };
 
+function runHtml({ text, bold, italic, strike, href }: Run) {
+  let html = escapeHtml(text);
+  if (bold) html = `<strong>${html}</strong>`;
+  if (italic) html = `<em>${html}</em>`;
+  if (strike) html = `<s>${html}</s>`;
+  return href
+    ? `<a class="strong" href="${escapeHtml(href)}" style="color:#0a0a0a;text-decoration:underline">${html}</a>`
+    : html;
+}
+/** Im reinen Text steht die Adresse eines Links dahinter, ausser sie ist schon der Text. */
+const runText = ({ text, href }: Run) =>
+  href && !(text.includes('.') && href.includes(text)) ? `${text} (${href})` : text;
+
+/** Der Beitrag als Text und als HTML. Die Farben im dunklen Modus kommen aus den Klassen der Vorlage. */
+export function emailBody(blocks: TextBlock[]) {
+  const style = 'margin:0 0 20px;font-size:17px;line-height:27px;color:#0a0a0a;text-align:left';
+  const html = blocks.map(({ kind, content }) => {
+    const lines = textLines(content).map((runs) => runs.map(runHtml).join(''));
+    if (kind === 'heading') {
+      const size = content.level === 3 ? 19 : 23;
+      return `<h${content.level} class="strong" style="margin:32px 0 12px;font-size:${size}px;line-height:1.3;font-weight:600;color:#0a0a0a;text-align:left">${lines.join('<br>')}</h${content.level}>`;
+    }
+    if (kind === 'list') {
+      const tag = content.ordered ? 'ol' : 'ul';
+      const items = lines.map((line) => `<li style="margin:0 0 6px">${line}</li>`).join('');
+      return `<${tag} class="strong" style="${style};padding-left:24px">${items}</${tag}>`;
+    }
+    if (kind === 'quote')
+      return `<blockquote class="strong" style="${style};padding-left:16px;border-left:3px solid #8f8f8f">${lines.join('<br>')}</blockquote>`;
+    return `<p class="strong" style="${style}">${lines.join('<br>')}</p>`;
+  });
+  const text = blocks.map(({ kind, content }) =>
+    textLines(content)
+      .map((runs, i) => {
+        const line = runs.map(runText).join('');
+        if (kind === 'list') return `${content.ordered ? `${i + 1}.` : '–'} ${line}`;
+        return kind === 'quote' ? `> ${line}` : line;
+      })
+      .join('\n'),
+  );
+  return { html: html.join('\n'), text: text.join('\n\n') };
+}
+
 /** Verschickt einen Beitrag an eine Person. Wer inzwischen abbestellt oder den Zugang verloren hat, bekommt nichts. */
 export async function sendPostEmail({ db, sendMail, webOrigin }: EmailDeps, data: unknown) {
   const { id } = rowJob.parse(data);
@@ -111,9 +155,7 @@ export async function sendPostEmail({ db, sendMail, webOrigin }: EmailDeps, data
       {
         subject: title,
         ...texts[locale](creators.name),
-        body: post_blocks
-          .filter((block) => !isMark(block))
-          .map((block) => (block.content as { text?: string }).text ?? ''),
+        body: emailBody(textBlocks(post_blocks)),
         leave: { label: LEAVE[locale], url: `${webOrigin}/abmelden#${token}` },
       },
       webOrigin,

@@ -6,7 +6,7 @@ import type { SiteLinks } from '@/components/site';
 import { webOrigin } from './config';
 import { serverApi } from './server';
 import type { SearchParams } from './paths';
-import type { Collection, Page, PostView, PublicPage } from './types';
+import type { Collection, CommentPage, Page, PostView, ProductView, PublicPage } from './types';
 
 const load = async <T>(path: string) => (await serverApi<T>(path)) ?? notFound();
 
@@ -18,9 +18,15 @@ export const loadPosts = cache((handle: string, query: string) =>
   load<Page<PostView>>(`/creators/${encodeURIComponent(handle)}/posts?${query}`),
 );
 
+export const loadProduct = cache((handle: string, slug: string) =>
+  load<ProductView>(`/creators/${encodeURIComponent(handle)}/products/${encodeURIComponent(slug)}`),
+);
+
 export const loadCollections = cache((handle: string) =>
   load<Page<Collection>>(`/creators/${encodeURIComponent(handle)}/collections?limit=100`),
 );
+
+export const loadComments = (postId: string) => load<CommentPage>(`/posts/${postId}/comments`);
 
 /** Auswahl auf der Seite: höchstens eine auf einmal. */
 export type SiteFilter = { suche: string } | { schlagwort: string } | { sammlung: string } | null;
@@ -48,7 +54,7 @@ export function filterQuery(
 }
 
 /** Meldeformular zu einer Seite, einem Beitrag oder etwas darauf (A-3). Es liegt auf der Hauptdomain. */
-export const reportUrl = (address: string, part?: { kommentar: string } | { produkt: string }) =>
+export const reportUrl = (address: string, part?: { kommentar: string }) =>
   `${webOrigin()}/melden?${new URLSearchParams({ adresse: address, ...part })}`;
 
 export function siteLinks(handle: string, older: string | null = null, filter: SiteFilter = null): SiteLinks {
@@ -56,9 +62,11 @@ export function siteLinks(handle: string, older: string | null = null, filter: S
   return {
     home,
     post: (slug) => `${home}/beitrag/${slug}`,
+    product: (slug) => `${home}/produkt/${slug}`,
+    delivery: (id) => `${webOrigin()}/bibliothek/produkt/${id}`,
     list: (chosen) => `${home}?${new URLSearchParams(chosen)}`,
     follow: `${webOrigin()}/folgen/${handle}`,
-    report: (slug) => reportUrl(slug === undefined ? home : `${home}/beitrag/${slug}`),
+    report: (path = '') => reportUrl(home + path),
     signIn: (slug) => `${webOrigin()}/anmelden?weiter=${encodeURIComponent(`/c/${handle}/beitrag/${slug}`)}`,
     older: older && `${home}?${new URLSearchParams({ ...filter, cursor: older })}`,
   };
