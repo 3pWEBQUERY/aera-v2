@@ -39,8 +39,9 @@ export function readToken(env: Env, token: string, mediaId: string) {
 
 /** Frei schauen Besucher und Follower. Was zahlende Fans dieses Creators schauen, scheitert nie an der Grenze. */
 async function watchKind(db: DbLike, auth: Auth | null, media: media_assets): Promise<z.infer<typeof watch>> {
-  if ((media.creator_id && isOwner(auth, media.creator_id)) || isStaff(auth)) return 'own';
-  if (!auth || !media.creator_id) return 'free';
+  // Videos von Fans gehören keinem Creator und zählen darum gegen keine Grenze.
+  if (!media.creator_id || isOwner(auth, media.creator_id) || isStaff(auth)) return 'own';
+  if (!auth) return 'free';
   const now = new Date();
   const paid = await db.entitlements.count({
     where: {

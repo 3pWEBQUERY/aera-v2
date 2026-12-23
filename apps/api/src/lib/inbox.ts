@@ -165,7 +165,7 @@ export async function messageViews(db: DbLike, env: Env, side: Side, rows: Messa
       from_creator: message.from_creator,
       body: message.body,
       attachments: message.message_attachments.map(({ media_assets: media }) => {
-        const blurred = locked && media.kind === 'image' ? imageView(env, media) : null;
+        const blurred = locked && ['image', 'video'].includes(media.kind) ? imageView(env, media) : null;
         return {
           kind: media.kind,
           locked,

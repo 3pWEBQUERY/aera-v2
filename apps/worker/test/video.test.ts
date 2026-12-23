@@ -40,7 +40,7 @@ function sample(name: string, size: string, seconds: number, args: string[] = []
   ]);
   return readFileSync(file);
 }
-async function upload(body: Buffer) {
+async function upload(body: Buffer, data: object = {}) {
   const storage_key = `uploads/${randomUUID()}`;
   files.set(storage_key, body);
   const media = await db.media_assets.create({
@@ -53,6 +53,7 @@ async function upload(body: Buffer) {
       file_name: 'film.mov',
       mime_type: 'video/quicktime',
       size_bytes: body.length,
+      ...data,
     },
   });
   return { id: media.id, storage_key };
@@ -145,3 +146,12 @@ it('beginnt nach einem Abbruch von vorn, und geplante Beiträge warten darauf', 
   expect(await publishDuePosts(db)).toBe(1);
   expect(await db.posts.findUnique({ where: { id: post.id } })).toMatchObject({ status: 'published' });
 }, 60_000);
+
+it('nimmt von Fans nur kurze Videos an', async () => {
+  const fan = { creator_id: null, purpose: 'message' };
+  const long = await upload(sample('lang.mp4', '64x48', 185, ['-r', '1'], false), fan);
+  expect(await convert(long.id)).toBe('failed');
+  const short = await upload(sample('kurz.mp4', '64x48', 2, [], false), fan);
+  expect(await convert(short.id)).toBe('ready');
+  expect(files.has(`images/${short.id}/blur_medium.webp`)).toBe(true);
+});

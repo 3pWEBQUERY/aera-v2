@@ -1536,6 +1536,18 @@ main:not(.stage) > .cpage,
     display: none;
   }
 }
+/* In einer Nachricht ist kaum Platz. Zum Springen genügt dort die Zeitleiste. */
+@container (max-width: 319px) {
+  .player button:has(> .player-skip) {
+    display: none;
+  }
+  .player-row {
+    grid-template-columns: auto 1fr auto;
+  }
+  .player-main {
+    justify-self: center;
+  }
+}
 .attached {
   display: grid;
   justify-items: start;

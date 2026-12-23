@@ -1,6 +1,6 @@
 'use client';
 import { ATTACHMENTS_MAX, FAN_FILE_MAX_BYTES } from '@aera/core/inbox';
-import { AUDIO_TYPES, FILE_ENDINGS, uploadProblem, type UploadKind } from '@aera/core/uploads';
+import { AUDIO_TYPES, FILE_ENDINGS, uploadProblem, VIDEO_TYPES, type UploadKind } from '@aera/core/uploads';
 import { IMAGE_TYPES } from '@aera/core/onboarding';
 import { useRef, useState } from 'react';
 import { imagePath, mediaPath } from '@/lib/images';
@@ -14,6 +14,7 @@ import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { FileDownload } from '../post-media';
 import { useUpload } from '../use-upload';
+import { VideoPlayer } from '../video-player';
 
 /** Anhänge einer Nachricht. Gesperrte zeigen dem Fan nur ihre Art und den Weg zur Kasse (D-3). */
 export function Attachments({ message, mine, artist }: { message: Message; mine: boolean; artist: string }) {
@@ -42,6 +43,8 @@ export function Attachments({ message, mine, artist }: { message: Message; mine:
               height={media.height ?? undefined}
             />
           </a>
+        ) : kind === 'video' ? (
+          <VideoPlayer key={media.id} media={media} artist={artist} />
         ) : kind === 'audio' ? (
           <AudioPlayer key={media.id} media={media} artist={artist} />
         ) : (
@@ -78,10 +81,15 @@ export function unlockPrice({ files, paid, price }: Attached, currency: string):
   return inRange(amount) ? { currency, amount_minor: amount } : undefined;
 }
 
-const ACCEPT = [...IMAGE_TYPES, ...AUDIO_TYPES, ...FILE_ENDINGS.map((ending) => `.${ending}`)].join(',');
-/** Bild und Audio zeigt die Nachricht gleich an, alles andere geht als Datei. */
+const ACCEPT = [
+  ...IMAGE_TYPES,
+  ...VIDEO_TYPES,
+  ...AUDIO_TYPES,
+  ...FILE_ENDINGS.map((ending) => `.${ending}`),
+].join(',');
+/** Bild, Video und Audio zeigt die Nachricht gleich an, alles andere geht als Datei. */
 const kindOf = (file: File): UploadKind =>
-  (['image', 'audio'] as const).find((kind) => !uploadProblem(kind, file)) ?? 'file';
+  (['image', 'video', 'audio'] as const).find((kind) => !uploadProblem(kind, file)) ?? 'file';
 
 export interface AttachOptions {
   currency: string;
@@ -102,7 +110,7 @@ export function useAttach(
   const { inbox: t, onboarding } = useMessages();
   const upload = useUpload('message', conversationId);
   const input = useRef<HTMLInputElement>(null);
-  const [name, setName] = useState('');
+  const [current, setCurrent] = useState<{ name: string; kind: UploadKind }>({ name: '', kind: 'file' });
   const [invalid, setInvalid] = useState(false);
   const [problem, setProblem] = useState('');
   const full = value.files.length >= ATTACHMENTS_MAX;
@@ -112,7 +120,7 @@ export function useAttach(
       setProblem(conversationId && file.size > FAN_FILE_MAX_BYTES ? t.attachTooLarge : '');
       if (conversationId && file.size > FAN_FILE_MAX_BYTES) return;
       if (!upload.valid(file, kind)) return;
-      setName(file.name);
+      setCurrent({ name: file.name, kind });
       const media = await upload.upload(file, kind);
       if (!media) return;
       change((old) => ({ ...old, files: [...old.files, { id: media.id, name: file.name, kind }] }));
@@ -162,7 +170,7 @@ export function useAttach(
           <ul className="chosen-files" aria-label={t.attached}>
             {value.files.map((file) => (
               <li key={file.id}>
-                {file.kind === 'image' ? (
+                {file.kind === 'image' || file.kind === 'video' ? (
                   <img src={mediaPath(file.id)} alt="" />
                 ) : (
                   <Icon name={file.kind === 'audio' ? 'music' : 'file'} size={18} />
@@ -184,7 +192,11 @@ export function useAttach(
         )}
         {upload.busy && (
           <div className="between">
-            <span className="clip sub">{t.uploading(name, Math.round(upload.progress * 100))}</span>
+            <span className="clip sub">
+              {current.kind === 'video' && upload.progress === 1
+                ? t.converting(current.name)
+                : t.uploading(current.name, Math.round(upload.progress * 100))}
+            </span>
             <button type="button" className="btn small" onClick={upload.cancel}>
               {t.uploadStop}
             </button>

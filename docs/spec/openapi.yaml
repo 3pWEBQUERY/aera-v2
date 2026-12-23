@@ -2555,7 +2555,7 @@ paths:
       operationId: createUpload
       tags:
       - Medien
-      summary: Upload anmelden, liefert signierten Link in Bucket oder Video-Dienst; 403 plan_limit_reached, wenn der Videospeicher voll ist
+      summary: Upload anmelden, liefert signierten Link in Bucket oder Video-Dienst; 403 plan_limit_reached, wenn der Videospeicher voll ist; 422 video_too_long bei Videos von Fans über 3 Minuten
       x-requirements:
       - I-1
       - I-6

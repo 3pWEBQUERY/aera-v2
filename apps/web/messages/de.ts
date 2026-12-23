@@ -172,6 +172,8 @@ export const de = {
   },
   systemMessages: 'Hinweise von aera',
   errors: {
+    video_too_long: 'Das Video ist zu lang. Erlaubt sind 3 Minuten.',
+    video_unreadable: 'Dieses Video lässt sich nicht umwandeln. Nimm eine andere Fassung.',
     scan_closed: 'Über diesen Upload ist schon entschieden. Lade die Seite neu.',
     feature_paused: 'Das ist vorübergehend ausgeschaltet. Versuche es später nochmals.',
     not_refundable: 'Diese Zahlung lässt sich nicht mehr erstatten. Lade die Seite neu.',

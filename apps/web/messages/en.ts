@@ -170,6 +170,8 @@ export const en: Messages = {
   },
   systemMessages: 'Notices from aera',
   errors: {
+    video_too_long: 'The video is too long. The limit is 3 minutes.',
+    video_unreadable: 'This video can’t be converted. Try another version.',
     scan_closed: 'This upload has already been decided. Reload the page.',
     feature_paused: 'This is turned off for now. Try again later.',
     not_refundable: 'This payment can no longer be refunded. Reload the page.',

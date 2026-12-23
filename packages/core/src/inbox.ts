@@ -5,6 +5,8 @@ export const MESSAGE_MAX = 2000;
 export const ATTACHMENTS_MAX = 10;
 /** Obergrenze für Dateien von Fans. Creator dürfen so viel wie in Beiträgen. */
 export const FAN_FILE_MAX_BYTES = 50 * 1024 * 1024;
+/** So lang darf ein Video von einem Fan sein. Alle Videos teilen sich die Umwandlung auf dem eigenen Server. */
+export const FAN_VIDEO_MAX_MS = 3 * 60_000;
 /** Reaktionen auf eine Nachricht, je Person höchstens eine. */
 export const MESSAGE_REACTIONS = ['❤️', '👍', '😂', '😮', '😢', '🔥', '👏'] as const;
 export const MESSAGE_TEMPLATES_MAX = 50;
