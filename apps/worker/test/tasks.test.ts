@@ -43,6 +43,9 @@ it('veröffentlicht nur geplante Beiträge, deren Zeitpunkt da ist', async () =>
   expect(live).toMatchObject([{ slug: 'faellig', published_at: due.publish_at, publish_at: null }]);
 });
 
+/** Diese Ereignisse melden und verschicken nichts. */
+const nothing = async () => undefined;
+
 describe('Bilder', () => {
   const { files, storage } = createMemoryStorage();
   async function upload(body: Buffer, purpose = 'public_image') {
@@ -144,7 +147,7 @@ describe('Einwilligung', () => {
           payload: { data: { object: { id: session, metadata: { guardian_consent_id: consent.id } } } },
         },
       });
-      await processStripeEvent({ db, payments: null, sendReceipt: async () => undefined }, { id });
+      await processStripeEvent({ db, payments: null, sendReceipt: nothing, notifyMessage: nothing }, { id });
       expect((await db.webhook_events.findUniqueOrThrow({ where: { id } })).status).toBe('processed');
       return (await db.guardian_consents.findUniqueOrThrow({ where: { id: consent.id } })).status;
     };
@@ -169,7 +172,7 @@ describe('Einwilligung', () => {
       },
     });
     await expect(
-      processStripeEvent({ db, payments: null, sendReceipt: async () => undefined }, { id }),
+      processStripeEvent({ db, payments: null, sendReceipt: nothing, notifyMessage: nothing }, { id }),
     ).rejects.toThrow();
     expect(await db.webhook_events.findUniqueOrThrow({ where: { id } })).toMatchObject({
       status: 'failed',

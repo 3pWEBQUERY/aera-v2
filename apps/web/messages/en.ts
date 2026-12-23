@@ -164,6 +164,7 @@ export const en: Messages = {
     writing_not_allowed: 'You can’t write here right now.',
     conversation_blocked: 'You blocked this fan. Unblock them to reply.',
     alert_offline: 'OBS isn’t connected. Open the browser source with your link there.',
+    age_restricted: 'This is only available from age 18.',
     recipient_unavailable: 'This account no longer exists.',
     own_page: 'This is your own page.',
     post_not_draft: 'This post has already been published. Reload the page.',

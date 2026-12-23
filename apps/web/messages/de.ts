@@ -167,6 +167,7 @@ export const de = {
     writing_not_allowed: 'Du kannst hier gerade nicht schreiben.',
     conversation_blocked: 'Du hast diesen Fan gesperrt. Hebe die Sperre auf, um zu antworten.',
     alert_offline: 'OBS ist nicht verbunden. Öffne dort die Browser-Quelle mit deinem Link.',
+    age_restricted: 'Das geht erst ab 18 Jahren.',
     recipient_unavailable: 'Dieses Konto gibt es nicht mehr.',
     own_page: 'Das ist deine eigene Seite.',
     post_not_draft: 'Dieser Beitrag ist inzwischen erschienen. Lade die Seite neu.',

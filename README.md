@@ -93,6 +93,7 @@ Creator lesen und schreiben unter `/studio/postfach`, Fans unter `/postfach`. Da
 - Wer schreiben darf, legt der Creator unter «Regeln» fest (`inbox_settings.who_can_write`). Ohne Eintrag gilt: Mitglieder. Die Regel gilt für jede Nachricht, nicht nur für die erste. Wer gesperrt ist, erfährt nur, dass der Creator keine Nachrichten annimmt.
 - Neue Nachrichten kommen über einen WebSocket auf `/v1/realtime`. Er meldet nur, in welchem Gespräch sich etwas getan hat; den Inhalt holt die Seite über die API. Redis verteilt die Meldungen, darum dürfen mehrere APIs laufen. Fällt die Verbindung aus, baut die Seite sie neu auf und lädt nach.
 - Ein Proxy vor der Webseite muss die Kopffelder `Upgrade` und `Connection` durchreichen. Ohne das erscheinen neue Nachrichten erst nach dem Wechsel zurück ins Fenster oder beim Neuladen.
+- Bezahlte Nachrichten (`packages/db/src/inbox.ts`): Der Text entsteht mit der Bestellung und bleibt verborgen, bis die Zahlung da ist; erst dann beginnt die Frist. Jede Antwort des Creators erledigt alle offenen bezahlten Nachrichten des Gesprächs und gibt ihre Überweisung frei. Nach Ablauf der Frist erstattet der Worker innert einer Minute. Unter 18 gibt es keine bezahlten Nachrichten.
 - Eine Nachricht hat höchstens 2000 Zeichen, je Creator gibt es höchstens 50 Vorlagen.
 
 ## Stream-Alerts

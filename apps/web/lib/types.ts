@@ -268,7 +268,7 @@ export interface StudioHome {
   revenue_month: Money[];
   new_members_month: number;
   new_followers_month: number;
-  tasks: { kind: string; title: string; target_path: string }[];
+  tasks: { kind: string; title: string; due_at: string | null; target_path: string }[];
 }
 export interface Theme {
   accent_color: string;
@@ -295,6 +295,8 @@ export interface Message {
   conversation_id: string;
   from_creator: boolean;
   body: string | null;
+  /** Bezahlte Nachricht eines Fans (D-2). */
+  paid: { amount: Money; status: 'awaiting_reply' | 'answered' | 'refunded'; reply_due_at: string } | null;
   created_at: string;
 }
 export interface Conversation {
@@ -305,11 +307,16 @@ export interface Conversation {
   last_message: Message | null;
   unread: boolean;
   blocked: boolean;
+  /** Frist der dringendsten bezahlten Nachricht ohne Antwort. */
+  next_reply_due_at: string | null;
 }
 export interface ContactOptions {
   can_write_free: boolean;
   needs: 'follow' | 'membership' | null;
   conversation_id: string | null;
+  paid_messages_enabled: boolean;
+  prices: Money[];
+  reply_deadline_days: number;
 }
 export interface InboxSettings {
   who_can_write: WhoCanWrite;
@@ -375,7 +382,7 @@ export interface Checkout {
 }
 export interface CheckoutStatus {
   status: 'processing' | 'paid' | 'failed' | 'expired';
-  kind: 'tier' | 'post' | 'product' | 'tip';
+  kind: 'tier' | 'post' | 'product' | 'tip' | 'paid_message';
   has_access: boolean;
   access_by_email: boolean;
 }

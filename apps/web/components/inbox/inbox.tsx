@@ -1,4 +1,5 @@
 'use client';
+import { INBOX_FILTERS, type InboxFilter } from '@aera/core/inbox';
 import { addDays, toLocal } from '@aera/core/time';
 import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
@@ -6,15 +7,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { imagePath } from '@/lib/images';
 import { inboxPath, type Side } from '@/lib/inbox';
-import { postDate } from '@/lib/post-time';
+import { postDate, shortDay } from '@/lib/post-time';
 import { useRealtime } from '@/lib/realtime';
 import type { Conversation, Page } from '@/lib/types';
 import { initials } from '../creator-page';
 import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 
-const FILTERS = ['all', 'unread', 'unanswered'] as const;
-type Filter = (typeof FILTERS)[number];
+/** Die letzten beiden braucht nur, wer bezahlte Nachrichten annimmt. */
+const PAID_FILTERS: InboxFilter[] = ['paid', 'due_soon'];
 const FIRST = 25;
 
 /** Name und Bild des Gegenübers. */
@@ -49,6 +50,7 @@ export function Inbox({
   initial,
   zone,
   tools,
+  paid,
   empty,
   children,
 }: {
@@ -57,6 +59,8 @@ export function Inbox({
   initial: Page<Conversation>;
   zone: string;
   tools?: React.ReactNode;
+  /** Nimmt bezahlte Nachrichten an. */
+  paid?: boolean;
   /** Steht unter der leeren Liste. */
   empty?: React.ReactNode;
   children: React.ReactNode;
@@ -65,20 +69,21 @@ export function Inbox({
   const { id } = useParams<{ id?: string[] }>();
   const chosen = id?.[0];
   const search = useSearchParams().get('filter');
-  const filter: Filter = FILTERS.find((key) => key === search) ?? 'all';
-  const [list, setList] = useState<{ filter: Filter; page: Page<Conversation> }>({
+  const filter: InboxFilter = INBOX_FILTERS.find((key) => key === search) ?? 'all';
+  const [list, setList] = useState<{ filter: InboxFilter; page: Page<Conversation> }>({
     filter: 'all',
     page: initial,
   });
   const [failed, setFailed] = useState(false);
   const other = useOther(side);
   const dayOf = useDay(zone);
+  const locale = useLocale();
   const path = inboxPath[side];
   const shown = list.filter === filter ? list.page : null;
   const latest = useRef(0);
 
   const load = useCallback(
-    async (wanted: Filter, limit: number) => {
+    async (wanted: InboxFilter, limit: number) => {
       const turn = ++latest.current;
       try {
         const page = await api<Page<Conversation>>(
@@ -133,15 +138,17 @@ export function Inbox({
         {side === 'creator' && (
           <div className="inbox-top">
             <nav className="segments scroll" aria-label={t.filter}>
-              {FILTERS.map((key) => (
-                <Link
-                  key={key}
-                  href={`${path}${chosen ? `/${chosen}` : ''}${key === 'all' ? '' : `?filter=${key}`}`}
-                  aria-current={key === filter ? 'page' : undefined}
-                >
-                  {t.filters[key]}
-                </Link>
-              ))}
+              {INBOX_FILTERS.filter((key) => paid || key === filter || !PAID_FILTERS.includes(key)).map(
+                (key) => (
+                  <Link
+                    key={key}
+                    href={`${path}${chosen ? `/${chosen}` : ''}${key === 'all' ? '' : `?filter=${key}`}`}
+                    aria-current={key === filter ? 'page' : undefined}
+                  >
+                    {t.filters[key]}
+                  </Link>
+                ),
+              )}
             </nav>
             {tools}
           </div>
@@ -185,11 +192,19 @@ export function Inbox({
                         {item.blocked ? (
                           <span className="tag calm">{t.blocked}</span>
                         ) : (
-                          item.unread && (
-                            <i className="news">
-                              <span className="vh">{t.unread}</span>
-                            </i>
-                          )
+                          <span className="talk-marks">
+                            {side === 'creator' && item.next_reply_due_at && (
+                              <span className="tag">
+                                <span className="vh">{t.due} </span>
+                                {t.dueBy(shortDay(item.next_reply_due_at, zone, locale))}
+                              </span>
+                            )}
+                            {item.unread && (
+                              <i className="news">
+                                <span className="vh">{t.unread}</span>
+                              </i>
+                            )}
+                          </span>
                         )}
                       </span>
                     </Link>

@@ -3,7 +3,7 @@ import { createToken, hashToken } from '@aera/core/tokens';
 import { deliver, isSuppressed, renderEmail, type EmailDeps, type EmailText } from './email';
 
 const LINK_HOURS = 24;
-type Kind = 'content' | 'tip' | 'joined' | 'renewed';
+type Kind = 'content' | 'tip' | 'message' | 'joined' | 'renewed';
 interface Purchase {
   /** Beitrag, Produkt oder Stufe. */
   item: string;
@@ -18,6 +18,7 @@ const texts: Record<'de' | 'en', (kind: Kind, p: Purchase) => EmailText> = {
     subject: {
       content: `Freigeschaltet: ${p.item}`,
       tip: `Danke für dein Trinkgeld an ${p.creator}`,
+      message: `Deine Nachricht an ${p.creator} ist angekommen`,
       joined: `Willkommen bei ${p.creator}`,
       renewed: `Deine Mitgliedschaft bei ${p.creator} läuft weiter`,
     }[kind],
@@ -26,15 +27,23 @@ const texts: Record<'de' | 'en', (kind: Kind, p: Purchase) => EmailText> = {
       p.total,
       `${kind === 'joined' || kind === 'renewed' ? ` für ${p.item}` : ''} ist eingegangen. Belegnummer ${p.receipt}.`,
     ],
-    button: kind === 'content' ? 'Jetzt ansehen' : `Zur Seite von ${p.creator}`,
+    button:
+      kind === 'content'
+        ? 'Jetzt ansehen'
+        : kind === 'message'
+          ? 'Zum Gespräch'
+          : `Zur Seite von ${p.creator}`,
     note: p.guest
       ? `Der Link meldet dich gleich an. Er funktioniert einmal und gilt ${LINK_HOURS} Stunden. Danach meldest du dich mit dieser E-Mail-Adresse an, ein Passwort brauchst du nicht.`
-      : 'Deinen Kauf findest du in deinem Konto, wenn du mit dieser E-Mail-Adresse angemeldet bist.',
+      : kind === 'message'
+        ? 'Kommt innert der Frist keine Antwort, erhältst du dein Geld automatisch zurück.'
+        : 'Deinen Kauf findest du in deinem Konto, wenn du mit dieser E-Mail-Adresse angemeldet bist.',
   }),
   en: (kind, p) => ({
     subject: {
       content: `Unlocked: ${p.item}`,
       tip: `Thanks for tipping ${p.creator}`,
+      message: `Your message to ${p.creator} was delivered`,
       joined: `Welcome to ${p.creator}`,
       renewed: `Your ${p.creator} membership continues`,
     }[kind],
@@ -43,14 +52,21 @@ const texts: Record<'de' | 'en', (kind: Kind, p: Purchase) => EmailText> = {
       p.total,
       `${kind === 'joined' || kind === 'renewed' ? ` for ${p.item}` : ''}. Receipt number ${p.receipt}.`,
     ],
-    button: kind === 'content' ? 'View it now' : `Go to ${p.creator}`,
+    button:
+      kind === 'content'
+        ? 'View it now'
+        : kind === 'message'
+          ? 'Open the conversation'
+          : `Go to ${p.creator}`,
     note: p.guest
       ? `The link signs you in. It works once and expires in ${LINK_HOURS} hours. After that, sign in with this email address; you don’t need a password.`
-      : 'You’ll find your purchase when you’re signed in with this email address.',
+      : kind === 'message'
+        ? 'If there’s no reply before the deadline, you’ll get your money back automatically.'
+        : 'You’ll find your purchase when you’re signed in with this email address.',
   }),
 };
 
-const money = (minor: bigint, currency: string) =>
+export const money = (minor: bigint, currency: string) =>
   `${currency}\u00a0${new Intl.NumberFormat('de-CH', { minimumFractionDigits: 2 }).format(Number(minor) / 100)}`;
 
 /** Bestätigt eine Zahlung und führt zum Gekauften. Gäste kommen über den Link zu ihrem Konto (AN-8). */
@@ -76,8 +92,19 @@ export async function sendReceiptEmail(deps: EmailDeps, data: unknown) {
         where: { subscription_id: membership.id, paid_at: { lt: payment.paid_at! } },
       })
     : 0;
-  const kind = membership ? (earlier ? 'renewed' : 'joined') : item?.kind === 'tip' ? 'tip' : 'content';
-  const path = `/c/${creator.handle}${item?.posts ? `/beitrag/${item.posts.slug}` : ''}`;
+  const kind = membership
+    ? earlier
+      ? 'renewed'
+      : 'joined'
+    : item?.kind === 'tip'
+      ? 'tip'
+      : item?.kind === 'paid_message'
+        ? 'message'
+        : 'content';
+  const path =
+    kind === 'message'
+      ? `/nachricht/${creator.handle}`
+      : `/c/${creator.handle}${item?.posts ? `/beitrag/${item.posts.slug}` : ''}`;
   const guest = user.email_verified_at === null;
   // Wer schon angemeldet ist, kommt von der Anmeldeseite gleich weiter.
   const url = new URL(guest ? '/anmelden/link' : '/anmelden', webOrigin);

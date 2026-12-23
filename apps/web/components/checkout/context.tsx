@@ -8,7 +8,8 @@ import { CheckoutDialog } from './dialog';
 export type BuyItem =
   | { kind: 'tier'; id: string; price_id: string; currency: string }
   | { kind: 'post' | 'product'; id: string; currency: string }
-  | { kind: 'tip'; currency: string };
+  | { kind: 'tip'; currency: string }
+  | { kind: 'paid_message'; message: string; days: number; currency: string; currencies: string[] };
 
 const CheckoutContext = createContext<((item: BuyItem) => void) | null>(null);
 
@@ -20,12 +21,15 @@ export function CheckoutProvider({
   creator,
   stripeKey,
   origin,
+  onBought,
   children,
 }: {
   creator: Pick<PublicPage['creator'], 'id' | 'handle' | 'name'>;
   stripeKey: string | null;
   /** Hauptdomain, für Anmeldung und Nutzungsbedingungen. */
   origin: string;
+  /** Der Kauf ist bestätigt und die Kasse wieder zu. */
+  onBought?: () => void;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -59,6 +63,7 @@ export function CheckoutProvider({
             if (!bought) return;
             // Die Seite holt sich den freigeschalteten Inhalt, ohne neu zu laden (M-10).
             setUnlocked(true);
+            onBought?.();
             router.refresh();
           }}
         />

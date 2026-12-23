@@ -4,11 +4,13 @@ export const inboxEn = {
     title: 'Inbox',
     list: 'Conversations',
     filter: 'Filter conversations',
-    filters: { all: 'All', unread: 'Unread', unanswered: 'Unanswered' },
+    filters: { all: 'All', unread: 'Unread', unanswered: 'Unanswered', paid: 'Paid', due_soon: 'Due soon' },
     none: {
       all: 'No messages yet.',
       unread: 'You’ve read everything.',
       unanswered: 'You’ve answered everything.',
+      paid: 'No paid messages.',
+      due_soon: 'No deadlines in the next two days.',
     },
     fanNone: 'No messages yet. You can start a conversation on a creator’s page.',
     who: {
@@ -39,6 +41,13 @@ export const inboxEn = {
     send: 'Send',
     options: (name: string) => `Options for ${name}`,
     openPage: 'View page',
+    due: 'Reply',
+    dueBy: (day: string) => `by ${day}`,
+    paid: {
+      awaiting_reply: (total: string, until: string) => `${total} · Reply by ${until}`,
+      answered: (total: string) => `${total} · Answered`,
+      refunded: (total: string) => `${total} · Refunded`,
+    },
     block: 'Block fan',
     unblock: 'Unblock',
     blockDone: (name: string) => `${name} can no longer write to you.`,
@@ -50,6 +59,13 @@ export const inboxEn = {
     needsMembership: (name: string) => `${name} reads messages from members.`,
     follow: (name: string) => `Follow ${name}`,
     toPage: (name: string) => `Go to ${name}’s page`,
+    payOnly: (total: string) => `A message costs ${total}.`,
+    payOption: (days: number, total: string) =>
+      `Get a reply within ${days === 1 ? 'one day' : `${days} days`} for ${total}`,
+    payBack: (name: string, days: number) =>
+      `If ${name} doesn’t reply within ${days === 1 ? 'one day' : `${days} days`}, you’ll get your money back automatically.`,
+    freeFor: { follow: 'Followers write for free.', membership: 'Members write for free.' },
+    toPayment: 'Continue to payment',
 
     firstTitle: (name: string) => `Write to ${name}`,
     firstText: 'You’ll find the reply in your inbox.',
@@ -66,6 +82,15 @@ export const inboxEn = {
       members: ['Members only', 'People on one of your tiers'],
       nobody: ['Nobody', 'You can still write in existing conversations'],
     },
+
+    paidOn: 'Accept paid messages',
+    paidOnText: 'People who otherwise can’t write to you can reach you by paying.',
+    paidMinor: 'Paid messages are only available from age 18.',
+    paidPayout: 'They’ll appear once your payouts are set up.',
+    paidPrice: 'Price per message',
+    paidDays: 'You reply within',
+    paidDaysOption: (n: number) => (n === 1 ? '1 day' : `${n} days`),
+    paidDaysText: 'If you don’t reply in time, the fan automatically gets their money back.',
 
     templates: 'Templates',
     templatesText: 'Insert a template from the list. Quick replies sit right above the text field.',

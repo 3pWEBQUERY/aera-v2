@@ -26,8 +26,9 @@ export function proxy(request: NextRequest) {
 
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
   const dev = process.env.NODE_ENV === 'development';
-  // Nur auf den Seiten der Creator steht eine Kasse; ihre Zahlungsfelder kommen in Rahmen von Stripe.
-  const pay = Boolean(stripeKey()) && (Boolean(site) || pathname.startsWith('/c/'));
+  // Die Zahlungsfelder kommen in Rahmen von Stripe. Die Kasse steht auf den Seiten der Creator und im Postfach; dorthin
+  // führt auch ein Link ohne neues Laden, und dann gilt weiter die Policy der ersten Seite.
+  const pay = Boolean(stripeKey());
   const policy = [
     `default-src 'self'`,
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? ` 'unsafe-eval'` : ''}`,

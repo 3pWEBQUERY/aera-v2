@@ -2,10 +2,12 @@
 import { MESSAGE_MAX, MESSAGE_TEMPLATE_TITLE_MAX } from '@aera/core/inbox';
 import { useState } from 'react';
 import { api } from '@/lib/api';
+import { parsePrice, priceText } from '@/lib/money';
 import { announce } from '@/lib/realtime';
 import type { Conversation, InboxSettings, Message, MessageTemplate, Page } from '@/lib/types';
 import { useArea } from '../area/area';
 import { Menu } from '../area/menu';
+import { inRange, PriceField } from '../area/offer-editors';
 import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
@@ -39,12 +41,43 @@ export function InboxTools({
 
 const RULES = ['everyone', 'followers', 'members', 'nobody'] as const;
 
-/** Wer dem Creator schreiben darf (D-1). */
+const DAYS = [1, 2, 3, 5, 7, 14, 30];
+
+/** Wer dem Creator schreiben darf (D-1), und was eine bezahlte Nachricht kostet (D-2). */
 function Rules({ settings, onClose }: { settings: InboxSettings; onClose: () => void }) {
-  const { inbox: t, area } = useMessages();
-  const { say, refresh } = useArea();
+  const { inbox: t, area, onboarding } = useMessages();
+  const { data, say, refresh } = useArea();
   const { run, pending, error } = useAction();
-  const [who, setWho] = useState(settings.who_can_write);
+  const currency = data.creator.default_currency;
+  const minor = data.guardian !== 'not_required';
+  // «Nur bezahlt» heisst: Kostenlos schreibt niemand.
+  const [who, setWho] = useState(settings.who_can_write === 'paid_only' ? 'nobody' : settings.who_can_write);
+  const [paid, setPaid] = useState(settings.paid_messages_enabled);
+  const [days, setDays] = useState(settings.reply_deadline_days);
+  const own = settings.prices.find((price) => price.currency === currency);
+  const [price, setPrice] = useState(own ? priceText(own.amount_minor) : '');
+  const [invalid, setInvalid] = useState(false);
+  const save = () => {
+    const amount = parsePrice(price);
+    if (paid && !inRange(amount)) {
+      setInvalid(true);
+      return document.getElementById('message-price')?.focus();
+    }
+    void run('save', async () => {
+      await api('PUT', '/inbox/settings', {
+        who_can_write: paid && who === 'nobody' ? 'paid_only' : who,
+        paid_messages_enabled: paid,
+        reply_deadline_days: days,
+        prices: [
+          ...settings.prices.filter((p) => p.currency !== currency),
+          ...(inRange(amount) ? [{ currency, amount_minor: amount }] : []),
+        ],
+      });
+      onClose();
+      refresh();
+      say(area.saved);
+    });
+  };
   return (
     <Dialog title={t.rules} onClose={onClose}>
       <fieldset>
@@ -61,6 +94,52 @@ function Rules({ settings, onClose }: { settings: InboxSettings; onClose: () => 
           ))}
         </div>
       </fieldset>
+      {minor ? (
+        <p className="sub">{t.paidMinor}</p>
+      ) : (
+        <label className="check">
+          <input type="checkbox" checked={paid} onChange={({ target }) => setPaid(target.checked)} />
+          <span>
+            <strong>{t.paidOn}</strong>
+            <small>
+              {t.paidOnText} {data.payout.status !== 'active' && t.paidPayout}
+            </small>
+          </span>
+        </label>
+      )}
+      {paid && !minor && (
+        <>
+          <PriceField
+            id="message-price"
+            label={t.paidPrice}
+            currency={currency}
+            value={price}
+            error={invalid ? onboarding.priceInvalid : undefined}
+            onChange={(value) => {
+              setPrice(value);
+              setInvalid(false);
+            }}
+          />
+          <div className="field">
+            <label htmlFor="message-days">{t.paidDays}</label>
+            <select
+              id="message-days"
+              value={days}
+              aria-describedby="message-days-hint"
+              onChange={({ target }) => setDays(Number(target.value))}
+            >
+              {[...new Set([...DAYS, days])]
+                .sort((a, b) => a - b)
+                .map((n) => (
+                  <option key={n} value={n}>
+                    {t.paidDaysOption(n)}
+                  </option>
+                ))}
+            </select>
+            <small id="message-days-hint">{t.paidDaysText}</small>
+          </div>
+        </>
+      )}
       <p className="err" role="alert">
         {error}
       </p>
@@ -68,19 +147,7 @@ function Rules({ settings, onClose }: { settings: InboxSettings; onClose: () => 
         <button type="button" className="btn" onClick={onClose}>
           {area.cancel}
         </button>
-        <button
-          type="button"
-          className="btn primary"
-          aria-disabled={pending !== null}
-          onClick={() =>
-            run('save', async () => {
-              await api('PUT', '/inbox/settings', { ...settings, who_can_write: who });
-              onClose();
-              refresh();
-              say(area.saved);
-            })
-          }
-        >
+        <button type="button" className="btn primary" aria-disabled={pending !== null} onClick={save}>
           {area.save}
         </button>
       </div>

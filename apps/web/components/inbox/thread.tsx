@@ -5,10 +5,13 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
+import { postTime } from '@/lib/post-time';
+import { formatPrice } from '@/lib/money';
+import { drafts } from '@/lib/drafts';
 import { inboxPath, type Side } from '@/lib/inbox';
 import { announce, useRealtime } from '@/lib/realtime';
 import type { Conversation, Message, Page } from '@/lib/types';
-import { useMessages } from '../i18n';
+import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
 import { Face, useDay, useOther } from './inbox';
@@ -38,6 +41,8 @@ export function Thread({
   actions,
   closed,
   tools,
+  pay,
+  round = 0,
 }: {
   side: Side;
   conversation: Conversation;
@@ -49,8 +54,13 @@ export function Thread({
   /** Steht anstelle des Textfelds, wenn hier niemand schreiben kann. */
   closed?: React.ReactNode;
   tools?: (insert: (text: string) => void) => React.ReactNode;
+  /** Führt zur Kasse, statt die Nachricht gleich zu senden. */
+  pay?: (body: string) => void;
+  /** Jede neue Zahl leert das Textfeld. */
+  round?: number;
 }) {
   const t = useMessages().inbox;
+  const locale = useLocale();
   const { name, image } = useOther(side)(conversation);
   const [page, setPage] = useState(initial);
   const dayOf = useDay(zone);
@@ -157,6 +167,14 @@ export function Thread({
                   <li className={`${fromMe(message) ? 'bubble mine' : 'bubble'}${last ? ' last' : ''}`}>
                     <span className="vh">{fromMe(message) ? t.fromYou : t.from(name)} </span>
                     <p>{message.body}</p>
+                    {message.paid && (
+                      <small className={`paid ${message.paid.status}`} suppressHydrationWarning>
+                        {t.paid[message.paid.status](
+                          formatPrice(message.paid.amount.amount_minor, message.paid.amount.currency),
+                          postTime(message.paid.reply_due_at, zone, locale),
+                        )}
+                      </small>
+                    )}
                     {last && <time dateTime={message.created_at}>{time}</time>}
                   </li>
                 </Fragment>
@@ -166,30 +184,38 @@ export function Thread({
         </div>
       </div>
       {closed || (
-        <Composer id={conversation.id} busy={pending === 'send'} error={error} send={send} tools={tools} />
+        <Composer
+          key={round}
+          id={conversation.id}
+          busy={pending === 'send'}
+          error={error}
+          send={send}
+          pay={pay}
+          tools={tools}
+        />
       )}
     </>
   );
 }
-
-/** Angefangene Texte je Gespräch, damit ein Blick in ein anderes nichts verwirft. */
-const drafts = new Map<string, string>();
 
 function Composer({
   id,
   busy,
   error,
   send,
+  pay,
   tools,
 }: {
   id: string;
   busy: boolean;
   error: string;
   send: (body: string) => Promise<boolean>;
+  pay?: (body: string) => void;
   tools?: (insert: (text: string) => void) => React.ReactNode;
 }) {
   const t = useMessages().inbox;
-  const [text, setText] = useState(() => drafts.get(id) ?? '');
+  const [text, setText] = useState(() => drafts.get(id));
+  useEffect(() => setText(drafts.restore(id)), [id]);
   const field = useRef<HTMLTextAreaElement>(null);
   const write = (value: string) => {
     drafts.set(id, value);
@@ -197,9 +223,10 @@ function Composer({
   };
   const submit = async () => {
     const body = text.trim();
+    if (body && pay) return pay(body);
     if (body && !busy && (await send(body))) {
       // Was während des Sendens dazukam, bleibt stehen.
-      const now = drafts.get(id) ?? '';
+      const now = drafts.get(id);
       write(now.startsWith(text) ? now.slice(text.length) : now);
     }
     field.current?.focus();
@@ -234,7 +261,7 @@ function Composer({
           }}
         />
         <button className="btn primary" aria-disabled={busy || !text.trim()}>
-          {t.send}
+          {pay ? t.toPayment : t.send}
         </button>
       </div>
       <p className="err" role="alert">

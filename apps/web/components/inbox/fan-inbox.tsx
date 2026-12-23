@@ -1,12 +1,15 @@
 'use client';
 import { MESSAGE_MAX } from '@aera/core/inbox';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
-import { announce } from '@/lib/realtime';
+import { drafts } from '@/lib/drafts';
 import { imagePath } from '@/lib/images';
+import { formatPrice } from '@/lib/money';
+import { announce } from '@/lib/realtime';
 import type { ContactOptions, Conversation, Message, Page, PublicPage } from '@/lib/types';
 import { Menu } from '../area/menu';
+import { CheckoutProvider, useCheckout } from '../checkout/context';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
@@ -48,13 +51,111 @@ function WhyNot({
   );
 }
 
+/** Kasse für eine bezahlte Nachricht (D-2). */
+function usePaid(creator: PublicPage['creator'], contact: ContactOptions) {
+  const checkout = useCheckout();
+  const [chosen, setChosen] = useState(false);
+  const { prices, reply_deadline_days: days } = contact;
+  const price = prices.find((p) => p.currency === creator.default_currency) ?? prices[0];
+  if (!checkout || !contact.paid_messages_enabled || !price) return null;
+  return {
+    days,
+    total: formatPrice(price.amount_minor, price.currency),
+    /** Diese Nachricht wird bezahlt: gewählt oder weil es anders nicht geht. */
+    active: chosen || !contact.can_write_free,
+    chosen,
+    setChosen,
+    start: (message: string) =>
+      checkout({
+        kind: 'paid_message',
+        message,
+        days,
+        currency: price.currency,
+        currencies: prices.map((p) => p.currency),
+      }),
+  };
+}
+
+/** Preis und Frist. Wer auch kostenlos schreiben darf, wählt sie dazu. */
+function PaidNote({
+  paid,
+  contact,
+  name,
+  home,
+  handle,
+}: {
+  paid: NonNullable<ReturnType<typeof usePaid>>;
+  contact: ContactOptions;
+  name: string;
+  home: string;
+  handle: string;
+}) {
+  const t = useMessages().inbox;
+  const back = t.payBack(name, paid.days);
+  if (contact.can_write_free) {
+    return (
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={paid.chosen}
+          onChange={({ target }) => paid.setChosen(target.checked)}
+        />
+        <span>
+          <strong>{t.payOption(paid.days, paid.total)}</strong>
+          {paid.chosen && <small>{back}</small>}
+        </span>
+      </label>
+    );
+  }
+  return (
+    <p className="sub">
+      {t.payOnly(paid.total)} {back}{' '}
+      {contact.needs && (
+        <a href={contact.needs === 'follow' ? `/folgen/${handle}` : home}>{t.freeFor[contact.needs]}</a>
+      )}
+    </p>
+  );
+}
+
+interface Shop {
+  /** Fehlt, solange Zahlungen nicht eingerichtet sind. */
+  stripeKey: string | null;
+  origin: string;
+}
+
 export function FanThread({
+  stripeKey,
+  origin,
+  ...props
+}: Shop & Omit<Parameters<typeof FanTalk>[0], 'round'>) {
+  const { id, creator } = props.conversation;
+  /** Nach dem Kauf beginnt das Textfeld leer. */
+  const [round, setRound] = useState(0);
+  return (
+    <CheckoutProvider
+      creator={creator}
+      stripeKey={stripeKey}
+      origin={origin}
+      onBought={() => {
+        drafts.forget(id);
+        setRound(round + 1);
+        announce({ type: 'message', conversation_id: id });
+      }}
+    >
+      <FanTalk round={round} {...props} />
+    </CheckoutProvider>
+  );
+}
+
+function FanTalk({
+  round,
   conversation,
   messages,
   contact,
   home,
   zone,
 }: {
+  round: number;
   conversation: Conversation;
   messages: Page<Message>;
   contact: ContactOptions;
@@ -63,9 +164,11 @@ export function FanThread({
 }) {
   const t = useMessages().inbox;
   const { name, handle } = conversation.creator;
+  const paid = usePaid(conversation.creator, contact);
   return (
     <Thread
       side="fan"
+      round={round}
       conversation={conversation}
       initial={messages}
       zone={zone}
@@ -78,18 +181,42 @@ export function FanThread({
         </Menu>
       }
       closed={
-        !contact.can_write_free && (
+        !contact.can_write_free &&
+        !paid && (
           <div className="composer closed">
             <WhyNot contact={contact} name={name} handle={handle} home={home} />
           </div>
         )
       }
+      pay={
+        paid?.active
+          ? (body) => {
+              drafts.keep(conversation.id, body);
+              paid.start(body);
+            }
+          : undefined
+      }
+      tools={() => paid && <PaidNote paid={paid} contact={contact} name={name} home={home} handle={handle} />}
     />
   );
 }
 
 /** Erste Nachricht an einen Creator. */
-export function FirstMessage({
+export function FirstMessage({ stripeKey, origin, ...props }: Shop & Parameters<typeof FirstForm>[0]) {
+  return (
+    <CheckoutProvider
+      creator={props.creator}
+      stripeKey={stripeKey}
+      origin={origin}
+      // Die Seite führt danach selbst ins Gespräch.
+      onBought={() => drafts.forget(props.creator.id)}
+    >
+      <FirstForm {...props} />
+    </CheckoutProvider>
+  );
+}
+
+function FirstForm({
   creator,
   contact,
   home,
@@ -106,6 +233,10 @@ export function FirstMessage({
   const { run, pending, error } = useAction();
   const [name, setName] = useState('');
   const [text, setText] = useState('');
+  // Nach einer Zahlung, die ausserhalb der Seite scheiterte, steht der Text wieder da.
+  useEffect(() => setText((now) => now || drafts.restore(creator.id)), [creator.id]);
+  const paid = usePaid(creator, contact);
+  const open = contact.can_write_free || paid;
   const [checked, setChecked] = useState(false);
   const missing = { name: !named && !name.trim(), text: !text.trim() };
   const send = () => {
@@ -114,6 +245,10 @@ export function FirstMessage({
     if (first) return document.getElementById(first)?.focus();
     void run('send', async () => {
       if (!named) await api('PATCH', '/me', { display_name: name.trim() });
+      if (paid?.active) {
+        drafts.keep(creator.id, text.trim());
+        return paid.start(text.trim());
+      }
       const { id } = await api<Conversation>('POST', '/conversations', {
         creator_id: creator.id,
         body: text.trim(),
@@ -129,9 +264,9 @@ export function FirstMessage({
         <Face name={creator.name} image={creator.avatar && imagePath(creator.avatar)} />
         <div>
           <h1>{t.firstTitle(creator.name)}</h1>
-          {contact.can_write_free && <p className="sub">{t.firstText}</p>}
+          {open && <p className="sub">{t.firstText}</p>}
         </div>
-        {contact.can_write_free ? (
+        {open ? (
           <form
             className="stack"
             noValidate
@@ -174,12 +309,21 @@ export function FirstMessage({
                 {checked && missing.text && t.textMissing}
               </p>
             </div>
+            {paid && (
+              <PaidNote
+                paid={paid}
+                contact={contact}
+                name={creator.name}
+                home={home}
+                handle={creator.handle}
+              />
+            )}
             <p className="err" role="alert">
               {error}
             </p>
             <div className="actions start">
               <button className="btn primary" aria-disabled={pending !== null}>
-                {t.send}
+                {paid?.active ? t.toPayment : t.send}
               </button>
               <a className="btn" href={home}>
                 {t.toPage(creator.name)}

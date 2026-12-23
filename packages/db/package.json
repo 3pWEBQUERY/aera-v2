@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./alerts": "./src/alerts.ts",
+    "./inbox": "./src/inbox.ts",
     "./testing": "./src/testing.ts",
     "./purchases": "./src/purchases.ts",
     "./memberships": "./src/memberships.ts",

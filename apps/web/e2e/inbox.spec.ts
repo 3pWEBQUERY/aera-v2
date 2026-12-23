@@ -1,15 +1,14 @@
-import type { Browser, Page } from '@playwright/test';
-import { expect, expectAccessible, newEmail, openArea, publishPage, shot, signIn, test } from './helpers';
-
-/** Zweites Konto in einem eigenen Browser, mit eigener IP-Adresse. */
-async function openFan(browser: Browser, like: Page, ip: string) {
-  const context = await browser.newContext({
-    baseURL: new URL(like.url()).origin,
-    viewport: like.viewportSize(),
-    extraHTTPHeaders: { 'x-forwarded-for': ip },
-  });
-  return context.newPage();
-}
+import {
+  expect,
+  expectAccessible,
+  newEmail,
+  openArea,
+  openFan,
+  publishPage,
+  shot,
+  signIn,
+  test,
+} from './helpers';
 
 test.use({ actionTimeout: 15_000 });
 

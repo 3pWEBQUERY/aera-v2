@@ -1,4 +1,3 @@
-import { creatorUrl } from '@aera/core/page';
 import { hashToken } from '@aera/core/tokens';
 import type { DbLike } from '@aera/db';
 import { abandonCheckout, createOrder } from '@aera/db/purchases';
@@ -6,6 +5,7 @@ import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { SavedMethodFailed, type Billing } from '../lib/billing';
 import {
+  checkoutHome,
   checkoutInput,
   findPurchase,
   openCheckouts,
@@ -17,7 +17,7 @@ import {
   type Purchase,
 } from '../lib/checkout';
 import { currentPrices, priceView } from '../lib/prices';
-import { invalidField, mfaRequired, notFound, Problem } from '../lib/problem';
+import { invalidField, mfaRequired, notFound, Problem, unauthorized } from '../lib/problem';
 import { checkoutToken } from '../lib/secrets';
 import { accountUnavailable, requestLocale } from '../lib/users';
 import { needsSecondFactor, startSession } from '../plugins/sessions';
@@ -100,8 +100,10 @@ export async function checkoutRoutes(app: App) {
    * Konto zum Kauf. Eine unbekannte E-Mail ergibt ein Gastkonto. Gehört sie schon zu einem Konto, zählt der Kauf dort,
    * ohne dass dieser Browser Zugang bekommt (AN-8).
    */
-  async function findBuyer(request: FastifyRequest, { email, age_confirmed }: CheckoutInput) {
+  async function findBuyer(request: FastifyRequest, { email, age_confirmed, item }: CheckoutInput) {
     const current = await currentBuyer(request);
+    // Die Antwort steht im Postfach, und das braucht ein Konto.
+    if (item.kind === 'paid_message' && (!current || current.is_guest)) throw unauthorized();
     if (current) {
       if (!current.age_confirmed_at) {
         if (!age_confirmed) throw invalidField('age_confirmed', 'required', 'Das Mindestalter ist 16 Jahre');
@@ -134,8 +136,8 @@ export async function checkoutRoutes(app: App) {
   }
 
   /** Meldet die Adresse einmal für Apple Pay und Google Pay an. Ohne sie bleiben die übrigen Zahlungsarten. */
-  function registerWallets({ creator }: Purchase) {
-    const { hostname } = new URL(creatorUrl(env.WEB_ORIGIN, creator.handle));
+  function registerWallets(purchase: Purchase) {
+    const { hostname } = new URL(checkoutHome(env, purchase));
     const key = `wallets:${hostname}`;
     redis
       .set(key, '1', 'EX', 90 * DAY_SECONDS, 'NX')
@@ -361,7 +363,10 @@ export async function checkoutRoutes(app: App) {
         kind: order ? order.order_items[0]!.kind : 'tier',
         has_access: paid && mine,
         access_by_email: !mine,
-        target_path: `/c/${creator.handle}${post ? `/beitrag/${post.slug}` : ''}`,
+        target_path:
+          order?.order_items[0]?.kind === 'paid_message'
+            ? `/nachricht/${creator.handle}`
+            : `/c/${creator.handle}${post ? `/beitrag/${post.slug}` : ''}`,
         failure_code: canceled ? 'canceled' : null,
       };
     },

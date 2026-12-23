@@ -1,13 +1,26 @@
-import { INBOX_FILTERS, DUE_SOON_HOURS, type InboxFilter, type WhoCanWrite } from '@aera/core/inbox';
+import {
+  DUE_SOON_HOURS,
+  INBOX_FILTERS,
+  MESSAGE_MAX,
+  type InboxFilter,
+  type WhoCanWrite,
+} from '@aera/core/inbox';
 import { Prisma, type creators, type DbLike } from '@aera/db';
 import { z } from 'zod';
 import type { Env } from '../env';
 import type { Auth } from '../plugins/sessions';
-import { creatorImages, features } from './creators';
+import { isMinor } from './birth-date';
+import { features, paidOffersVisible } from './creators';
+import { publicCreators } from './fan-views';
 import { notFound, Problem } from './problem';
 
 export type Side = 'fan' | 'creator';
 export const inboxFilter = z.enum(INBOX_FILTERS);
+/** Text einer Nachricht. Postgres speichert kein Nullzeichen. */
+export const messageText = z
+  .string()
+  .transform((v) => v.replaceAll('\0', '').trim())
+  .pipe(z.string().min(1).max(MESSAGE_MAX));
 
 /** Ohne Zeile gilt, was die Datenbank als Startwert setzt: Mitglieder dürfen schreiben. */
 export async function inboxSettings(db: DbLike, creator_id: string) {
@@ -69,6 +82,23 @@ export async function writingRules(
   return { can_write_free: false, needs: who_can_write === 'followers' ? 'follow' : 'membership' };
 }
 
+/**
+ * Preise und Frist, wenn der Creator bezahlte Nachrichten annimmt, sonst null (D-2). Unter 18 gibt es sie nie (ON-9).
+ * Ob dieser Fan gesperrt ist, prüft, wer verkauft.
+ */
+export async function paidMessageOffer(db: DbLike, creator: creators) {
+  if (creator.status !== 'published') return null;
+  const [on, visible, settings, owner] = await Promise.all([
+    features(db, creator.id),
+    paidOffersVisible(db, creator.id),
+    inboxSettings(db, creator.id),
+    db.users.findUniqueOrThrow({ where: { id: creator.owner_user_id } }),
+  ]);
+  const { paid_messages_enabled, who_can_write, prices, reply_deadline_days } = settings;
+  if (!on.has('inbox') || !visible || !paid_messages_enabled || who_can_write === 'nobody') return null;
+  return prices.length && !isMinor(owner.birth_date) ? { prices, reply_deadline_days } : null;
+}
+
 /** Gespräch und die Seite, auf der dieses Konto darin steht. Für alle anderen gibt es das Gespräch nicht. */
 export async function openConversation(db: DbLike, auth: Auth, id: string) {
   const conversation = await db.conversations.findUnique({ where: { id }, include: { creators: true } });
@@ -127,7 +157,7 @@ const FILTERS: Record<InboxFilter, Prisma.Sql> = {
   unread: Prisma.sql`c.unread`,
   // Gesperrten antwortet niemand mehr.
   unanswered: Prisma.sql`not c.last_from_me and not c.blocked`,
-  paid: Prisma.sql`exists (select 1 from paid_messages p join messages m on m.id = p.message_id where m.conversation_id = c.id)`,
+  paid: Prisma.sql`exists (select 1 from paid_messages p join messages m on m.id = p.message_id where m.conversation_id = c.id and m.status = 'sent')`,
   due_soon: Prisma.sql`c.next_reply_due_at < now() + make_interval(hours => ${DUE_SOON_HOURS}::int)`,
 };
 
@@ -153,7 +183,7 @@ export function conversationRows(
           and m.created_at > coalesce(${readAt}, '-infinity')) as unread,
         l.id as last_message_id, coalesce(l.from_creator = ${creator}, true) as last_from_me,
         (select min(p.reply_due_at) from paid_messages p join messages m on m.id = p.message_id
-          where m.conversation_id = c.id and p.status = 'awaiting_reply') as next_reply_due_at
+          where m.conversation_id = c.id and m.status = 'sent' and p.status = 'awaiting_reply') as next_reply_due_at
       from conversations c join users u on u.id = c.user_id
       left join lateral (
         select m.id, m.from_creator from messages m
@@ -177,7 +207,7 @@ export async function conversationViews(db: DbLike, env: Env, auth: Auth, rows: 
   const creators = await publicCreators(
     db,
     env,
-    rows.map((r) => r.creator_id),
+    await db.creators.findMany({ where: { id: { in: rows.map((r) => r.creator_id) } } }),
     auth.userId,
   );
   return rows.map((row) => {
@@ -194,33 +224,6 @@ export async function conversationViews(db: DbLike, env: Env, auth: Auth, rows: 
       next_reply_due_at: row.next_reply_due_at,
     };
   });
-}
-
-/** Schema `PublicCreator` für mehrere Creator, aus Sicht dieses Kontos. */
-async function publicCreators(db: DbLike, env: Env, ids: string[], user_id: string) {
-  const creator_id = { in: [...new Set(ids)] };
-  const [creators, follows, memberships] = await Promise.all([
-    db.creators.findMany({ where: { id: creator_id } }),
-    db.follows.findMany({ where: { creator_id, user_id, unfollowed_at: null } }),
-    db.entitlements.findMany({
-      where: { creator_id, ...membershipOf(user_id) },
-      orderBy: { created_at: 'desc' },
-    }),
-  ]);
-  const views = await Promise.all(
-    creators.map(async (creator) => ({
-      id: creator.id,
-      handle: creator.handle,
-      name: creator.name,
-      bio: creator.bio,
-      default_currency: creator.default_currency,
-      ...(await creatorImages(db, env, creator)),
-      following: follows.some((f) => f.creator_id === creator.id),
-      email_opt_in: follows.some((f) => f.creator_id === creator.id && f.email_opt_in_at !== null),
-      membership_tier_id: memberships.find((m) => m.creator_id === creator.id)?.resource_id ?? null,
-    })),
-  );
-  return new Map(views.map((view) => [view.id, view]));
 }
 
 /** Speichert eine Nachricht und rückt das Gespräch nach oben. Wer schreibt, hat gelesen, was dasteht. */

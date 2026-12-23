@@ -9,8 +9,10 @@ import {
   postEmailOptions,
   type RowJob,
 } from '@aera/core/queues';
+import { notifyUsers } from '@aera/core/realtime';
 import { createStorage } from '@aera/core/storage';
 import { createDb } from '@aera/db';
+import { refundUnanswered, type PaidMessageNotice } from '@aera/db/inbox';
 import { resumeMemberships } from '@aera/db/memberships';
 import { Queue, Worker, type Job, type RateLimiterOptions } from 'bullmq';
 import { Redis } from 'ioredis';
@@ -19,6 +21,7 @@ import { readEnv } from './env';
 import { sendGuardianEmail } from './guardian-email';
 import { processImage } from './image';
 import { createMailer } from './mailer';
+import { sendMessageRefundedEmail } from './message-refunded-email';
 import { createPayments } from './payments';
 import { queuePostEmails, sendPostEmail } from './post-email';
 import { publishDuePosts } from './scheduled-posts';
@@ -38,6 +41,8 @@ const deps = {
   payments,
   // Der Auftrag entsteht kurz vor dem Ende der Transaktion, darum die kleine Pause.
   sendReceipt: (job: RowJob) => emails.add('receipt', job, { jobId: `receipt-${job.id}`, delay: 1000 }),
+  notifyMessage: ({ users, conversation_id }: PaidMessageNotice) =>
+    notifyUsers(redis, users, { type: 'message', conversation_id }),
   sendMail: createMailer(env),
   webOrigin: env.WEB_ORIGIN,
   storage: createStorage(env),
@@ -75,6 +80,7 @@ const workers = [
     sign_in: (data) => sendSignInEmail(deps, data),
     guardian_consent: (data) => sendGuardianEmail(deps, data),
     receipt: (data) => sendReceiptEmail(deps, data),
+    message_refunded: (data) => sendMessageRefundedEmail(deps, data),
   }),
   start(
     POST_EMAIL_QUEUE,
@@ -116,6 +122,11 @@ const workers = [
         await processStripeEvent(deps, event).catch((err) => report('event')(err, event.id));
       }
       await bookOpenPayments(db, payments, report('booking'));
+      for (const notice of await refundUnanswered(db, report('unanswered'))) {
+        const { message_id: id } = notice;
+        await emails.add('message_refunded', { id }, { jobId: `message-refunded-${id}` });
+        await deps.notifyMessage(notice);
+      }
       // Zuerst zurück, dann hinaus: So geht kein Geld an den Creator, das dem Fan zusteht.
       await sendRefunds(db, payments, report('refund'));
       await reverseTransfers(db, payments, report('reversal'));

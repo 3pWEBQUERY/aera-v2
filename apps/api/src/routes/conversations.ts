@@ -1,8 +1,7 @@
-import { MESSAGE_MAX } from '@aera/core/inbox';
 import { notifyUsers, userChannel } from '@aera/core/realtime';
 import type { creators } from '@aera/db';
+import { answerPaidMessages } from '@aera/db/inbox';
 import { z } from 'zod';
-import { paidOffersVisible } from '../lib/creators';
 import {
   addMessage,
   conversationRows,
@@ -12,8 +11,10 @@ import {
   inboxFilter,
   inboxSettings,
   messageInclude,
+  messageText as text,
   messageView,
   openConversation,
+  paidMessageOffer,
   writingNotAllowed,
   writingRules,
   type Side,
@@ -27,11 +28,6 @@ import { requireAuth, requireCreator, type Auth } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
 const params = z.object({ conversationId: z.uuid() });
-// Postgres speichert kein Nullzeichen.
-const text = z
-  .string()
-  .transform((v) => v.replaceAll('\0', '').trim())
-  .pipe(z.string().min(1).max(MESSAGE_MAX));
 
 function readCursor(cursor: string | undefined) {
   if (cursor === undefined) return undefined;
@@ -74,16 +70,17 @@ export async function conversationRoutes(app: App) {
       const conversation = creator && userId ? await findConversation(db, creator.id, userId) : null;
       if (!creator || creator.status === 'deleted') throw notFound();
       if (creator.status !== 'published' && !conversation) throw notFound();
-      const [rules, settings, paid] = await Promise.all([
+      const [rules, offer, settings] = await Promise.all([
         writingRules(db, creator, userId),
+        paidMessageOffer(db, creator),
         inboxSettings(db, creator.id),
-        paidOffersVisible(db, creator.id),
       ]);
+      const paid = conversation?.blocked_at || creator.owner_user_id === userId ? null : offer;
       return {
         ...rules,
         conversation_id: conversation?.last_message_at ? conversation.id : null,
-        paid_messages_enabled: paid && settings.paid_messages_enabled && !conversation?.blocked_at,
-        prices: settings.prices,
+        paid_messages_enabled: paid !== null,
+        prices: paid?.prices ?? [],
         reply_deadline_days: settings.reply_deadline_days,
       };
     },
@@ -223,9 +220,11 @@ export async function conversationRoutes(app: App) {
         throw invalidField('reply_to_id', 'not_found', 'Diese Nachricht gibt es nicht');
       }
       await rateLimit(redis, `message:${auth.userId}`, 60, 60);
-      const message = await db.$transaction((tx) =>
-        addMessage(tx, { conversation, side, userId: auth.userId, body, replyTo }),
-      );
+      const message = await db.$transaction(async (tx) => {
+        const added = await addMessage(tx, { conversation, side, userId: auth.userId, body, replyTo });
+        if (side === 'creator') await answerPaidMessages(tx, conversation.id, added.id);
+        return added;
+      });
       await notify(creator, conversation.user_id, conversation.id);
       return reply.code(201).send(messageView(message));
     },

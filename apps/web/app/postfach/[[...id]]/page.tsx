@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { FanThread } from '@/components/inbox/fan-inbox';
 import { NoTalk } from '@/components/inbox/inbox';
+import { stripeKey, webOrigin } from '@/lib/config';
 import { loadTalk } from '@/lib/inbox-server';
 import { getMessages, requireUser, serverApi } from '@/lib/server';
 import { siteLinks } from '@/lib/site';
@@ -32,6 +33,8 @@ export default async function Page({ params }: Props) {
       contact={contact}
       home={siteLinks(creator.handle).home}
       zone={user.time_zone}
+      stripeKey={stripeKey()}
+      origin={webOrigin()}
     />
   );
 }

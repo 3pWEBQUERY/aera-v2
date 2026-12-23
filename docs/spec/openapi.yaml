@@ -4744,6 +4744,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Checkout'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '400':
           $ref: '#/components/responses/BadRequest'
         '403':
@@ -12231,7 +12233,7 @@ components:
       additionalProperties: false
       required:
       - kind
-      description: id ist der Beitrag, das Produkt, die Stufe oder der gesperrte Anhang. amount_minor nur bei Trinkgeld und freier Preiswahl.
+      description: id ist der Beitrag, das Produkt, die Stufe oder der gesperrte Anhang. amount_minor nur bei Trinkgeld und freier Preiswahl, message bei Trinkgeld und bezahlter Nachricht.
     CheckoutInput:
       type: object
       properties:
@@ -12295,7 +12297,7 @@ components:
             - sepa_debit
         prices:
           type: array
-          description: Alle geltenden Preise des Angebots, für die Wahl von Währung und Zeitraum. Leer bei Trinkgeld.
+          description: Alle geltenden Preise des Angebots, für die Wahl von Währung und Zeitraum. Leer bei Trinkgeld, Nachrichten und Anhängen.
           items:
             $ref: '#/components/schemas/Price'
         discount:

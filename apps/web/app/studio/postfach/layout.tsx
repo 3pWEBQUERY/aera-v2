@@ -32,6 +32,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
             side="creator"
             initial={talks}
             zone={user.time_zone}
+            paid={settings?.paid_messages_enabled}
             tools={settings && <InboxTools settings={settings} templates={templates?.items ?? []} />}
             empty={settings && <p>{t.inbox.who[settings.who_can_write]}</p>}
           >

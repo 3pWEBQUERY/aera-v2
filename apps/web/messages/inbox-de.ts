@@ -4,11 +4,19 @@ export const inboxDe = {
     title: 'Postfach',
     list: 'Gespräche',
     filter: 'Gespräche filtern',
-    filters: { all: 'Alle', unread: 'Ungelesen', unanswered: 'Unbeantwortet' },
+    filters: {
+      all: 'Alle',
+      unread: 'Ungelesen',
+      unanswered: 'Unbeantwortet',
+      paid: 'Bezahlt',
+      due_soon: 'Frist läuft ab',
+    },
     none: {
       all: 'Noch keine Nachrichten.',
       unread: 'Alles gelesen.',
       unanswered: 'Alles beantwortet.',
+      paid: 'Keine bezahlten Nachrichten.',
+      due_soon: 'In den nächsten zwei Tagen läuft keine Frist ab.',
     },
     fanNone: 'Noch keine Nachrichten. Auf der Seite eines Creators kannst du das Gespräch beginnen.',
     who: {
@@ -39,6 +47,13 @@ export const inboxDe = {
     send: 'Senden',
     options: (name: string) => `Optionen für ${name}`,
     openPage: 'Seite ansehen',
+    due: 'Antwort',
+    dueBy: (day: string) => `bis ${day}`,
+    paid: {
+      awaiting_reply: (total: string, until: string) => `${total} · Antwort bis ${until}`,
+      answered: (total: string) => `${total} · Beantwortet`,
+      refunded: (total: string) => `${total} · Zurückerstattet`,
+    },
     block: 'Fan sperren',
     unblock: 'Sperre aufheben',
     blockDone: (name: string) => `${name} kann dir nicht mehr schreiben.`,
@@ -49,6 +64,16 @@ export const inboxDe = {
     needsFollow: (name: string) => `${name} liest Nachrichten von Followern und Mitgliedern.`,
     needsMembership: (name: string) => `${name} liest Nachrichten von Mitgliedern.`,
     follow: (name: string) => `${name} folgen`,
+    payOnly: (total: string) => `Eine Nachricht kostet ${total}.`,
+    payOption: (days: number, total: string) =>
+      `Mit Antwort innert ${days === 1 ? 'eines Tages' : `${days} Tagen`} für ${total}`,
+    payBack: (name: string, days: number) =>
+      `Antwortet ${name} nicht innert ${days === 1 ? 'eines Tages' : `${days} Tagen`}, bekommst du dein Geld automatisch zurück.`,
+    freeFor: {
+      follow: 'Folgst du, schreibst du kostenlos.',
+      membership: 'Als Mitglied schreibst du kostenlos.',
+    },
+    toPayment: 'Weiter zur Zahlung',
     toPage: (name: string) => `Zur Seite von ${name}`,
 
     firstTitle: (name: string) => `Schreib ${name}`,
@@ -66,6 +91,15 @@ export const inboxDe = {
       members: ['Nur Mitglieder', 'Wer eine deiner Stufen hat'],
       nobody: ['Niemand', 'Du kannst weiter in bestehenden Gesprächen schreiben'],
     },
+
+    paidOn: 'Bezahlte Nachrichten annehmen',
+    paidOnText: 'Auch wer sonst nicht schreiben darf, erreicht dich gegen Bezahlung.',
+    paidMinor: 'Bezahlte Nachrichten gibt es erst ab 18 Jahren.',
+    paidPayout: 'Sie erscheinen, sobald deine Auszahlung eingerichtet ist.',
+    paidPrice: 'Preis je Nachricht',
+    paidDays: 'Du antwortest innert',
+    paidDaysOption: (n: number) => (n === 1 ? '1 Tag' : `${n} Tagen`),
+    paidDaysText: 'Antwortest du nicht rechtzeitig, bekommt der Fan sein Geld automatisch zurück.',
 
     templates: 'Vorlagen',
     templatesText:
