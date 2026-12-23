@@ -3,7 +3,7 @@ import { createDb, type Db } from '@aera/db';
 import { createTestDatabase } from '@aera/db/testing';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import type { Mail } from '../src/mailer';
-import { queuePostEmails, sendPostEmail } from '../src/post-email';
+import { emailBody, queuePostEmails, sendPostEmail } from '../src/post-email';
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let db: Db;
@@ -166,4 +166,30 @@ it('prüft vor dem Versand noch einmal und behält die Nachricht nach einem Fehl
   expect(await sendPostEmail(deps(), { id: queued[0] })).toBe('obsolete');
   expect(sent).toHaveLength(0);
   expect(await db.email_messages.count()).toBe(0);
+});
+
+it('überträgt die Formatierung in Text und HTML', () => {
+  const { html, text } = emailBody([
+    { kind: 'heading', content: { text: 'Bern <1>', level: 2 } },
+    {
+      kind: 'paragraph',
+      content: {
+        text: 'Tickets hier und example.com',
+        styles: [
+          { type: 'bold', from: 0, to: 7 },
+          { type: 'link', from: 8, to: 12, href: 'https://a.ch/?x=1&y=2' },
+          { type: 'link', from: 17, to: 28, href: 'https://example.com/' },
+        ],
+      },
+    },
+    { kind: 'list', content: { text: 'eins\nzwei', ordered: true } },
+    { kind: 'quote', content: { text: 'Nochmals!' } },
+  ]);
+  expect(text).toBe(
+    'Bern <1>\n\nTickets hier (https://a.ch/?x=1&y=2) und example.com\n\n1. eins\n2. zwei\n\n> Nochmals!',
+  );
+  expect(html).toContain('Bern &#60;1&#62;</h2>');
+  expect(html).toContain('<strong>Tickets</strong> <a');
+  expect(html).toContain('href="https://a.ch/?x=1&#38;y=2"');
+  expect(html.match(/<li /g)).toHaveLength(2);
 });

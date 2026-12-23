@@ -13,8 +13,8 @@ const priceInput = (interval: z.ZodType<'once' | 'month' | 'year'>) =>
     billing_interval: interval,
   });
 const amount = z.number().int().min(PRICE_MIN).max(PRICE_MAX);
-/** Beiträge gibt es auch zur freien Preiswahl; dann ist der Betrag der Mindestpreis (V-2). */
-export const postPrices = z
+/** Beiträge und Produkte gibt es auch zur freien Preiswahl; dann ist der Betrag der Mindestpreis (V-2, E-4). */
+export const oncePrices = z
   .array(
     z.discriminatedUnion('model', [
       priceInput(z.literal('once')),
@@ -34,8 +34,7 @@ export const postPrices = z
   )
   .max(3);
 export const tierPrices = z.array(priceInput(z.enum(['month', 'year']))).max(6);
-export const productPrices = z.array(priceInput(z.literal('once'))).max(3);
-type PriceInput = z.infer<typeof tierPrices>[number] | z.infer<typeof postPrices>[number];
+type PriceInput = z.infer<typeof tierPrices>[number] | z.infer<typeof oncePrices>[number];
 
 /** Schema `Price` aus openapi.yaml. */
 export const priceView = (price: prices) => ({

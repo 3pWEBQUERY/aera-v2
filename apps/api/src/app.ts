@@ -24,6 +24,7 @@ import { passkeyRoutes } from './routes/passkeys';
 import { paymentRoutes } from './routes/payments';
 import { payoutRoutes, stripeAccountWebhook } from './routes/payouts';
 import { postRoutes } from './routes/posts';
+import { priceSuggestionRoutes } from './routes/price-suggestions';
 import { pricingTemplateRoutes } from './routes/pricing-templates';
 import { privacyRoutes } from './routes/privacy';
 import { productRoutes } from './routes/products';
@@ -83,6 +84,7 @@ export async function buildApp(ctx: Context) {
       creatorRoutes,
       tierRoutes,
       productRoutes,
+      priceSuggestionRoutes,
       postRoutes,
       commentRoutes,
       libraryRoutes,

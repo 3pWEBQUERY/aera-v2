@@ -1,6 +1,6 @@
 import type { creators, DbLike } from '@aera/db';
 import { z } from 'zod';
-import { postPrices } from './prices';
+import { oncePrices } from './prices';
 import { invalidField } from './problem';
 
 export const access = z
@@ -18,7 +18,7 @@ export const lockedVisibility = z.enum(['blurred', 'title_only', 'hidden']);
 /** Zugang und Preis als Startwert für neue Beiträge oder als Vorlage (V-6). */
 export const salesSettings = {
   access,
-  prices: postPrices,
+  prices: oncePrices,
   locked_visibility: lockedVisibility,
 };
 

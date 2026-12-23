@@ -146,6 +146,7 @@ export const en: Messages = {
     },
   },
   errors: {
+    rates_unavailable: 'There is no current exchange rate right now. Enter the prices yourself.',
     not_for_sale: 'This isn’t for sale right now. Reload the page.',
     payments_unavailable: 'Payments aren’t available yet. Try again later.',
     checkout_in_progress: 'A payment for this is already in progress. Wait a moment, then reload the page.',

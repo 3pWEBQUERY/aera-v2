@@ -27,7 +27,7 @@ const uploadBody = z.strictObject({
 });
 const mediaParams = z.object({ mediaId: z.uuid() });
 
-/** Bilder der Seite sowie Bilder, Audio und Dateien in Beiträgen. Video folgt mit dem Video-Dienst. */
+/** Bilder der Seite, Dateien von Produkten sowie Bilder, Audio und Dateien in Beiträgen. Video folgt mit dem Video-Dienst. */
 export async function mediaRoutes(app: App) {
   const { db, redis, storage, processMedia } = app.ctx;
 
@@ -40,7 +40,8 @@ export async function mediaRoutes(app: App) {
   app.post('/media', { config: { access: 'user' }, schema: { body: uploadBody } }, async (request, reply) => {
     const auth = requireCreator(request);
     const { kind, purpose, file_name, mime_type, size_bytes, duration_ms, checksum_sha256 } = request.body;
-    if (purpose !== 'content' && (purpose !== 'public_image' || kind !== 'image'))
+    const only = { public_image: 'image', product: 'file' }[purpose as string];
+    if (purpose !== 'content' && only !== kind)
       throw invalidField('purpose', 'unsupported', 'Noch nicht verfügbar');
     if (kind === 'video') throw invalidField('kind', 'unsupported', 'Noch nicht verfügbar');
     const problem = uploadProblem(kind, { name: file_name, type: mime_type, size: size_bytes });

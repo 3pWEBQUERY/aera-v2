@@ -1,0 +1,101 @@
+import type { DbLike, Prisma } from '@aera/db';
+import type { Env } from '../env';
+import { imageView } from './images';
+import { licenseKeyCounts } from './license-keys';
+import { mediaView } from './media';
+import { currentPrices, priceView } from './prices';
+
+export const productInclude = {
+  prices: currentPrices,
+  media_assets: true,
+  product_files: { include: { media_assets: true }, orderBy: { position: 'asc' } },
+} satisfies Prisma.productsInclude;
+export type ProductRow = Prisma.productsGetPayload<{ include: typeof productInclude }>;
+
+const files = (product: ProductRow) => product.product_files.map((file) => file.media_assets);
+
+/** Was fehlt, damit das Produkt erscheinen kann. Ausverkauft darf es sein, ganz ohne Schlüssel nicht. */
+export async function missingInProduct(db: DbLike, product: ProductRow, currency: string) {
+  if (!product.prices.some((price) => price.currency === currency)) return 'prices';
+  if (product.kind !== 'license_key') return product.product_files.length ? null : 'file_media_ids';
+  return (await db.license_keys.count({ where: { product_id: product.id } })) ? null : 'license_keys';
+}
+
+/** Schema `Product` aus openapi.yaml. */
+export async function productViews(db: DbLike, env: Env, products: ProductRow[]) {
+  const ids = products.map((product) => product.id);
+  const keys = await licenseKeyCounts(db, ids);
+  const sold = new Set(
+    (
+      await db.entitlements.findMany({
+        where: { resource_type: 'product', resource_id: { in: ids } },
+        distinct: ['resource_id'],
+        select: { resource_id: true },
+      })
+    ).map((row) => row.resource_id),
+  );
+  return products.map((product) => {
+    const licensed = product.kind === 'license_key';
+    return {
+      id: product.id,
+      kind: product.kind,
+      name: product.name,
+      slug: product.slug,
+      description: product.description,
+      cover: imageView(env, product.media_assets),
+      status: product.status,
+      prices: product.prices.map(priceView),
+      files: files(product).map(mediaView),
+      license_keys_left: licensed ? keys(product.id).left : null,
+      license_keys_used: licensed ? keys(product.id).used : null,
+      sold: sold.has(product.id),
+    };
+  });
+}
+
+/** Schema `ProductView`: was alle vom Produkt sehen. Namen der Dateien und Schlüssel gehören nicht dazu. */
+export async function publicProductViews(
+  db: DbLike,
+  env: Env,
+  products: ProductRow[],
+  userId: string | null,
+) {
+  const ids = products.map((product) => product.id);
+  const keys = await licenseKeyCounts(db, ids);
+  const now = new Date();
+  const owned = new Set(
+    userId && ids.length
+      ? (
+          await db.entitlements.findMany({
+            where: {
+              user_id: userId,
+              resource_type: 'product',
+              resource_id: { in: ids },
+              revoked_at: null,
+              starts_at: { lte: now },
+              OR: [{ ends_at: null }, { ends_at: { gt: now } }],
+            },
+            select: { resource_id: true },
+          })
+        ).map((row) => row.resource_id)
+      : [],
+  );
+  return products.map((product) => ({
+    id: product.id,
+    kind: product.kind,
+    name: product.name,
+    slug: product.slug,
+    description: product.description,
+    cover: imageView(env, product.media_assets),
+    prices: product.prices.map(priceView),
+    file_count: product.product_files.length,
+    file_types: [
+      ...new Set(
+        files(product).map((file) => (/\.([^.]+)$/.exec(file.file_name)?.[1] ?? file.kind).toUpperCase()),
+      ),
+    ],
+    total_bytes: files(product).reduce((sum, file) => sum + Number(file.size_bytes), 0),
+    sold_out: product.kind === 'license_key' && keys(product.id).left === 0,
+    owned: owned.has(product.id),
+  }));
+}
