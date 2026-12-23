@@ -1,5 +1,4 @@
 import 'server-only';
-import type { PageLayout } from '@aera/core/page';
 import { redirect } from 'next/navigation';
 import { requireUser, serverApi } from './server';
 import type {
@@ -25,8 +24,7 @@ import type {
 export interface AreaData {
   user: User;
   creator: Creator;
-  color: string;
-  layout: PageLayout;
+  theme: Theme;
   guardian: GuardianStatus;
   state: PublishState;
   features: FeatureState[];
@@ -72,8 +70,7 @@ export async function loadArea(path: string): Promise<AreaData> {
   return {
     user,
     creator,
-    color: theme.accent_color,
-    layout: theme.layout,
+    theme,
     guardian: onboarding.guardian_consent_status,
     state,
     features: features.items,

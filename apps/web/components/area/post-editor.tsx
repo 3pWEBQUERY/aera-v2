@@ -656,7 +656,8 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
                 email_opt_in: false,
                 membership_tier_id: null,
               },
-              theme: { accent_color: data.color, layout: data.layout },
+              theme: data.theme,
+              show_platform_badge: false,
             }}
             post={view}
             t={messages}

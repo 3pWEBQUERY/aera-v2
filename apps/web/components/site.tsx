@@ -1,5 +1,5 @@
 import type { PageEvent, Question } from '@aera/core/page';
-import { brandColors } from '@/lib/color';
+import { pageLook } from '@/lib/color';
 import { duration, fileSize } from '@/lib/files';
 import { glassPath, imagePath, mediaPath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
@@ -40,6 +40,8 @@ export interface SiteLinks {
   older: string | null;
   /** Meldet die Seite oder den Beitrag. Fehlt in der Ansicht als Fan. */
   report?: (path?: string) => string;
+  /** Startseite von aera, für den Hinweis im Seitenfuss. */
+  platform?: string;
 }
 interface Shared {
   t: Messages;
@@ -67,7 +69,30 @@ const behindGlass = ({ locked }: PostView) =>
   locked?.blurred_images[0] ??
   (locked?.cover_media_id ? { media_id: locked.cover_media_id, blur: locked.cover_blur } : undefined);
 
-type PageHead = Pick<PublicPage, 'creator' | 'theme'>;
+type PageHead = Pick<PublicPage, 'creator' | 'theme' | 'show_platform_badge'>;
+
+/** Weg zurück zur Seite, mit dem Logo statt des Namens, wenn es eines gibt. */
+const Back = ({ page: { creator, theme }, links }: { page: PageHead; links: SiteLinks }) => (
+  <a className="btn quiet back" href={links.home}>
+    <Icon name="back" size={16} />
+    {theme.logo ? <img className="cp-logo" src={imagePath(theme.logo)} alt={creator.name} /> : creator.name}
+  </a>
+);
+
+/** Hinweis auf aera (S-7) und Link zum Melden (A-3). Ob der Hinweis erscheint, entscheidet die API nach dem Tarif. */
+const Foot = ({ page, t, links, path }: { page: PageHead; t: Messages; links: SiteLinks; path?: string }) =>
+  (page.show_platform_badge || links.report) && (
+    <p className="cp-foot">
+      {page.show_platform_badge && (
+        <span>{links.platform ? <a href={links.platform}>{t.page.badge}</a> : t.page.badge}</span>
+      )}
+      {links.report && (
+        <a href={links.report(path)} rel="nofollow">
+          {t.report.link}
+        </a>
+      )}
+    </p>
+  );
 
 function Follow({ page, t, links, preview }: Shared & { page: Pick<PublicPage, 'creator'> }) {
   if (page.creator.following) {
@@ -313,10 +338,15 @@ export function Site({
     return parts;
   });
   return (
-    <div className={`cpage layout-${page.theme.layout}`} style={brandColors(page.theme.accent_color)}>
+    <div {...pageLook(page.theme)}>
       <div className="cp">
         <div className={creator.cover ? 'cp-hero' : 'cp-hero plain'}>
           {creator.cover && <img src={imagePath(creator.cover)} alt="" />}
+          {page.theme.logo && (
+            <div className="cp-tools">
+              <img className="cp-logo" src={imagePath(page.theme.logo)} alt="" />
+            </div>
+          )}
           <div className="cp-intro">
             <div className="cp-ava">
               {creator.avatar ? <img src={imagePath(creator.avatar)} alt="" /> : initials(creator.name)}
@@ -344,16 +374,7 @@ export function Site({
               <p className="cp-text">{t.site.emptyText(creator.name)}</p>
             </section>
           )}
-          {(page.show_platform_badge || links.report) && (
-            <p className="cp-foot">
-              {page.show_platform_badge && <span>{t.page.badge}</span>}
-              {links.report && (
-                <a href={links.report()} rel="nofollow">
-                  {t.report.link}
-                </a>
-              )}
-            </p>
-          )}
+          <Foot page={page} t={t} links={links} />
         </div>
       </div>
     </div>
@@ -376,12 +397,9 @@ export function SiteList({
 }) {
   const query = 'suche' in filter ? filter.suche : undefined;
   return (
-    <div className={`cpage layout-${page.theme.layout}`} style={brandColors(page.theme.accent_color)}>
+    <div {...pageLook(page.theme)}>
       <div className="article">
-        <a className="btn quiet back" href={links.home}>
-          <Icon name="back" size={16} />
-          {page.creator.name}
-        </a>
+        <Back page={page} links={links} />
         <h1>
           {collection?.title ?? ('schlagwort' in filter ? `#${filter.schlagwort}` : t.site.results(query!))}
         </h1>
@@ -393,6 +411,7 @@ export function SiteList({
         ) : (
           <p className="cp-text">{t.site.nothing}</p>
         )}
+        <Foot page={page} t={t} links={links} />
       </div>
     </div>
   );
@@ -424,12 +443,9 @@ export function SitePost({
     tier: t.site.lockedTier,
   };
   return (
-    <div className={`cpage layout-${page.theme.layout}`} style={brandColors(page.theme.accent_color)}>
+    <div {...pageLook(page.theme)}>
       <article className="article">
-        <a className="btn quiet back" href={links.home}>
-          <Icon name="back" size={16} />
-          {page.creator.name}
-        </a>
+        <Back page={page} links={links} />
         <h1>{post.title}</h1>
         <p className="sub">
           <time dateTime={post.published_at}>{eventDate(post.published_at, locale)}</time>
@@ -454,7 +470,7 @@ export function SitePost({
           />
         ))}
         {of('audio').map((media) => (
-          <AudioPlayer key={media.id} media={media} artist={page.creator.name} />
+          <AudioPlayer key={media.id} media={media} artist={page.creator.name} remember={signedIn} />
         ))}
         <RichText blocks={post.blocks} />
         {post.link_url && (
@@ -547,13 +563,6 @@ export function SitePost({
             signIn={signedIn ? null : links.signIn(post.slug)}
           />
         )}
-        {links.report && (
-          <p className="cp-foot">
-            <a href={links.report(`/beitrag/${post.slug}`)} rel="nofollow">
-              {t.report.link}
-            </a>
-          </p>
-        )}
         {comments && (
           <Comments
             postId={post.id}
@@ -563,6 +572,7 @@ export function SitePost({
             report={links.report?.(`/beitrag/${post.slug}`)}
           />
         )}
+        <Foot page={page} t={t} links={links} path={`/beitrag/${post.slug}`} />
       </article>
     </div>
   );
@@ -581,12 +591,9 @@ export function SiteProduct({
   const price = priceIn(product.prices, currency);
   const { goods } = t.site;
   return (
-    <div className={`cpage layout-${page.theme.layout}`} style={brandColors(page.theme.accent_color)}>
+    <div {...pageLook(page.theme)}>
       <article className="article product">
-        <a className="btn quiet back" href={links.home}>
-          <Icon name="back" size={16} />
-          {page.creator.name}
-        </a>
+        <Back page={page} links={links} />
         <div className="art">
           {product.cover ? (
             <img src={imagePath(product.cover)} alt={product.cover.alt ?? ''} />
@@ -632,9 +639,7 @@ export function SiteProduct({
           ) : product.sold_out ? (
             <p className="tag warn">{t.site.soldOut}</p>
           ) : (
-            // Lizenzschlüssel verkauft die Kasse erst, wenn sie auch einen zuteilt.
-            price &&
-            (preview || product.kind !== 'license_key') && (
+            price && (
               <BuyButton
                 preview={preview}
                 item={{ kind: 'product', id: product.id, currency: price.currency }}
@@ -644,13 +649,7 @@ export function SiteProduct({
             )
           )}
         </div>
-        {links.report && (
-          <p className="cp-foot">
-            <a href={links.report(`/produkt/${product.slug}`)} rel="nofollow">
-              {t.report.link}
-            </a>
-          </p>
-        )}
+        <Foot page={page} t={t} links={links} path={`/produkt/${product.slug}`} />
       </article>
     </div>
   );

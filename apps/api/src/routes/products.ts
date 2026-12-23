@@ -221,19 +221,7 @@ export async function productRoutes(app: App) {
         where: { id: productId },
         include: { ...productInclude, creators: true },
       });
-      // Nur Schlüssel aus Käufen, deren Zugriff noch gilt: Nach einer Erstattung verschwinden sie.
-      const items = await db.$queryRaw<{ id: string }[]>`
-        select i.id from order_items i join orders o on o.id = i.order_id
-        where i.product_id = ${productId}::uuid and o.user_id = ${userId}::uuid and exists (
-          select 1 from entitlements e where e.source_type = 'order' and e.source_id = o.id
-            and e.user_id = o.user_id and e.resource_type = 'product' and e.resource_id = i.product_id
-            and e.revoked_at is null and (e.ends_at is null or e.ends_at > now()))
-        order by i.id`;
-      const keys = await licenseKeysOf(
-        db,
-        env,
-        items.map((item) => item.id),
-      );
+      const keys = await licenseKeysOf(db, env, userId, [productId]);
       return {
         id: product.id,
         kind: product.kind,

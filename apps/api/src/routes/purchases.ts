@@ -3,6 +3,7 @@ import type { DbLike, Prisma } from '@aera/db';
 import { z } from 'zod';
 import type { Env } from '../env';
 import { money, publicCreators } from '../lib/fan-views';
+import { licenseKeysOf } from '../lib/license-keys';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { notFound } from '../lib/problem';
 import { renderReceipt } from '../lib/receipt';
@@ -36,14 +37,25 @@ const paymentLabel = (payment: PaymentRow, locale: Locale) =>
 /** Begonnenes, das nie bezahlt wurde, ist kein Kauf. */
 export const paid = { status: { in: ['paid', 'refunded', 'partially_refunded', 'disputed'] } };
 
-/** Schema `Order`, je Kennung. */
-export async function orderViews(db: DbLike, env: Env, rows: OrderRow[], userId: string, locale: Locale) {
+/** Schema `Order`, je Kennung. Lizenzschlüssel sieht nur, wer sie gekauft hat, nicht die Support-Ansicht. */
+export async function orderViews(
+  db: DbLike,
+  env: Env,
+  rows: OrderRow[],
+  userId: string,
+  locale: Locale,
+  { withKeys }: { withKeys: boolean },
+) {
   const creators = await publicCreators(
     db,
     env,
     rows.map((row) => row.creators),
     userId,
   );
+  const licensed = rows.flatMap((row) =>
+    row.order_items.flatMap(({ products }) => (products?.kind === 'license_key' ? [products.id] : [])),
+  );
+  const keys = withKeys ? await licenseKeysOf(db, env, userId, licensed) : null;
   return new Map(
     rows.map((row) => [
       row.id,
@@ -54,7 +66,7 @@ export async function orderViews(db: DbLike, env: Env, rows: OrderRow[], userId:
           kind: item.kind,
           label: itemLabel(item, locale),
           amount: money(item.amount_minor, row.currency),
-          license_key: null,
+          license_key: keys?.get(item.id) ?? null,
         })),
         total: money(row.total_minor, row.currency),
         status: row.status,
@@ -103,7 +115,7 @@ export async function purchaseRoutes(app: App) {
       ...args,
       include: orderInclude,
     });
-    const items = await orderViews(db, env, rows, user_id, requestLocale(request));
+    const items = await orderViews(db, env, rows, user_id, requestLocale(request), { withKeys: true });
     return page(rows, request.query.limit, (row) => items.get(row.id)!);
   });
 
@@ -115,7 +127,7 @@ export async function purchaseRoutes(app: App) {
       const { orderId: id } = request.params;
       const row = await db.orders.findFirst({ where: { ...paid, id, user_id }, include: orderInclude });
       if (!row) throw notFound();
-      return (await orderViews(db, env, [row], user_id, requestLocale(request))).get(id);
+      return (await orderViews(db, env, [row], user_id, requestLocale(request), { withKeys: true })).get(id);
     },
   );
 

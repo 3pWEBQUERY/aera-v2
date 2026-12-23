@@ -71,18 +71,13 @@ export function Settings() {
             )}
             {row(
               <>
-                <i className="swatch" style={{ background: data.color }} />
+                <i className="swatch" style={{ background: data.theme.accent_color }} />
                 {t.look}
               </>,
               t.lookText,
-              <button
-                type="button"
-                className="btn small"
-                aria-label={area.color}
-                onClick={() => open({ kind: 'color' })}
-              >
+              <Link className="btn small" href="/studio/design">
                 {t.lookAction}
-              </button>,
+              </Link>,
             )}
           </ul>
         </section>
