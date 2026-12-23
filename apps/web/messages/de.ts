@@ -1,4 +1,5 @@
 import { alertsDe } from './alerts-de';
+import { adminDe } from './admin-de';
 import { areaDe } from './area-de';
 import { fanDe } from './fan-de';
 import { checkoutDe } from './checkout-de';
@@ -10,6 +11,7 @@ import { studioDe } from './studio-de';
 
 export const de = {
   ...onboardingDe,
+  ...adminDe,
   ...areaDe,
   ...fanDe,
   ...checkoutDe,
@@ -179,6 +181,14 @@ export const de = {
     guardian_consent_required: 'Zuerst muss deine gesetzliche Vertretung zustimmen.',
     payout_active: 'Die Auszahlung ist schon eingerichtet.',
     own_page: 'Das ist deine eigene Seite.',
+    role_required: 'Dafür fehlt dir die Berechtigung.',
+    already_reported: 'Das hast du schon gemeldet. Wir schauen es uns an.',
+    report_closed: 'Über diese Meldung ist schon entschieden. Lade die Seite neu.',
+    already_active: 'Diese Massnahme gilt schon. Lade die Seite neu.',
+    already_lifted: 'Diese Massnahme ist schon aufgehoben. Lade die Seite neu.',
+    target_is_staff: 'Dieses Konto gehört zum Team. Entzieh ihm zuerst die Rolle.',
+    page_still_online: 'Die Seite dieses Kontos ist noch online. Sperr zuerst die Seite.',
+    account_still_suspended: 'Das Konto dieser Person ist noch gesperrt. Heb zuerst diese Sperre auf.',
     post_not_draft: 'Dieser Beitrag ist inzwischen erschienen. Lade die Seite neu.',
     post_not_scheduled: 'Dieser Beitrag ist inzwischen erschienen. Lade die Seite neu.',
     post_not_published: 'Dieser Beitrag ist nicht mehr veröffentlicht. Lade die Seite neu.',

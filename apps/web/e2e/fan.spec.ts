@@ -1,4 +1,5 @@
 import {
+  clickUntil,
   expect,
   expectAccessible,
   newEmail,
@@ -56,8 +57,13 @@ test('lässt Fans reagieren, kommentieren und antworten', async ({ page, browser
   await page.getByRole('button', { name: 'Antworten', exact: true }).click();
   await expect(page.getByText('Danke dir, bald!')).toBeVisible();
   const more = page.getByRole('button', { name: 'Mehr zum Kommentar von Lea Brunner' });
-  await more.last().click();
-  await page.getByRole('button', { name: 'Anpinnen' }).click();
+  await more.first().click();
+  await page.locator('.comments').getByRole('link', { name: 'Melden' }).first().click();
+  await expect(page.getByText('Kommentar zu «', { exact: false })).toBeVisible();
+  await page.goBack();
+  const pin = page.getByRole('button', { name: 'Anpinnen' });
+  await clickUntil(more.last(), () => expect(pin).toBeVisible({ timeout: 2000 }));
+  await pin.click();
   await expect(page.getByText('Angepinnt')).toBeVisible();
   await expectAccessible(page);
   await more.last().click();

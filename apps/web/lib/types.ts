@@ -1,5 +1,6 @@
 import type { AlertDesign, AlertEventKind } from '@aera/core/alerts';
 import type { WhoCanWrite } from '@aera/core/inbox';
+import type { ActionTarget, ModerationKind, ReportCategory, ReportTarget } from '@aera/core/moderation';
 import type { TextBlock } from '@aera/core/rich-text';
 import type { Feature } from '@aera/core/onboarding';
 import type { PageFont, PageMode } from '@aera/core/theme';
@@ -15,6 +16,7 @@ export interface User {
   color_mode: ColorMode;
   time_zone: string;
   creator_id: string | null;
+  roles: ('moderator' | 'admin')[];
   mfa_enabled: boolean;
   mfa_verified: boolean;
   mfa_methods: ('totp' | 'passkey')[];
@@ -372,6 +374,57 @@ export interface PublicPage {
   tips_enabled: boolean;
   messages_enabled: boolean;
   show_platform_badge: boolean;
+}
+export interface ModerationTarget {
+  title: string;
+  status: string;
+  url: string | null;
+  creator_name: string | null;
+}
+export interface AdminReport {
+  id: string;
+  target_type: ReportTarget;
+  target: ModerationTarget | null;
+  category: ReportCategory;
+  description: string | null;
+  copyright_claim: {
+    rights_holder: string;
+    work_description: string;
+    original_url?: string;
+    signature: string;
+  } | null;
+  reporter_email: string | null;
+  status: 'open' | 'in_review' | 'actioned' | 'dismissed';
+  assigned_to: string | null;
+  due_at: string;
+  created_at: string;
+}
+export interface ModerationAction {
+  id: string;
+  target_type: ActionTarget;
+  target: ModerationTarget | null;
+  action: ModerationKind;
+  reason: string;
+  created_at: string;
+  lifted: boolean;
+  lifted_at: string | null;
+  lift_reason: string | null;
+}
+export interface AdminReportDetail {
+  report: AdminReport;
+  text: string | null;
+  media: { id: string; kind: MediaItem['kind']; title: string; status: string }[];
+  other_reports: number;
+  actions: ModerationAction[];
+  options: { target_type: ActionTarget; target_id: string; action: ModerationKind; active: boolean }[];
+}
+export interface AuditEntry {
+  id: string;
+  actor_name: string | null;
+  action: string;
+  target_type: string;
+  details: { reason?: string; note?: string; title?: string | null; role?: string };
+  created_at: string;
 }
 
 export interface Message {

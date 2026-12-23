@@ -1,5 +1,5 @@
 import type { DbLike } from '@aera/db';
-import { needsSecondFactor, type Auth } from '../plugins/sessions';
+import { isStaff, needsSecondFactor, type Auth } from '../plugins/sessions';
 import { isOwner } from './creators';
 import { notFound } from './problem';
 
@@ -33,10 +33,13 @@ export async function requirePlayable(db: DbLike, auth: Auth | null, mediaId: st
   });
   if (!media) throw notFound();
   if (media.creator_id !== null && isOwner(auth, media.creator_id)) return media;
+  // Anhänge aus Gesprächen sind privat, auch für die Moderation.
   if (media.purpose === 'message') {
     if (!(await attachmentAccess(db, auth, mediaId))?.readable) throw notFound();
     return media;
   }
+  // Die Moderation öffnet gemeldete Dateien ganz (A-3).
+  if (isStaff(auth)) return media;
   const userId = auth?.userId ?? null;
   const [use] =
     media.purpose === 'product'

@@ -8,7 +8,7 @@ import { mediaView } from '../lib/media';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { rateLimit } from '../lib/rate-limit';
 import { previewSettings } from '../lib/sales';
-import { requireCreator } from '../plugins/sessions';
+import { isStaff, requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
 const UPLOAD_SECONDS = 10 * 60;
@@ -180,7 +180,10 @@ export async function mediaRoutes(app: App) {
           ) used
           where readable or (status = 'published' and locked_visibility = 'blurred')
           order by readable desc limit 1`;
-        const own = media.creator_id !== null && isOwner(request.auth, media.creator_id);
+        // Die Moderation sieht gemeldete Inhalte ganz (A-3). Gespräche bleiben auch für sie privat.
+        const own =
+          (media.creator_id !== null && isOwner(request.auth, media.creator_id)) ||
+          (media.purpose !== 'message' && isStaff(request.auth));
         if (!own && !(variant === 'blur' ? post : post?.readable)) throw notFound();
         if (variant === 'blur') kind = `blur_${(own && request.query.blur) || (post?.blur ?? 'medium')}`;
       }

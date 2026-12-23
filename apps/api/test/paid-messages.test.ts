@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { completeOrder, recordPayment } from '@aera/db/purchases';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { code, createFakeBilling, createHarness, ORIGIN, type Harness } from './harness';
+import { code, createFakeBilling, createHarness, ORIGIN, totpFrom, type Harness } from './harness';
 
 let h: Harness;
 const { state: stripe, billing } = createFakeBilling();
@@ -294,7 +294,13 @@ describe('Bezahlter Anhang (D-3)', () => {
     });
     expect((await c.request('GET', path)).json().items[0].unlock.unlocked).toBe(true);
     expect([await image200(f, 'display'), await link(f)]).toEqual([true, 200]);
-    for (const stranger of [other, h.browser()]) {
+    // Gespräche sind privat, auch für die Moderation.
+    const team = await fan();
+    const setup = (await team.request('POST', '/v1/me/mfa')).json();
+    await team.request('POST', '/v1/me/mfa/confirm', { code: totpFrom(setup.otpauth_url)() });
+    await h.db.platform_roles.create({ data: { user_id: team.user.id, role: 'admin' } });
+    expect((await team.request('GET', '/v1/admin/reports')).statusCode).toBe(200);
+    for (const stranger of [other, h.browser(), team]) {
       expect([await image200(stranger, 'display'), await image200(stranger, 'blur')]).toEqual([false, false]);
       expect(await link(stranger)).toBe(404);
     }

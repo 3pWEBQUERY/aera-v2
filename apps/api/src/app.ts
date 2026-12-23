@@ -7,6 +7,7 @@ import { protection } from './plugins/protection';
 import { realtime } from './plugins/realtime';
 import { sessions } from './plugins/sessions';
 import { zodValidation } from './plugins/validation';
+import { adminRoutes } from './routes/admin';
 import { checkoutRoutes } from './routes/checkout';
 import { collectionRoutes } from './routes/collections';
 import { conversationRoutes } from './routes/conversations';
@@ -34,6 +35,7 @@ import { pricingTemplateRoutes } from './routes/pricing-templates';
 import { privacyRoutes } from './routes/privacy';
 import { productRoutes } from './routes/products';
 import { publicPageRoutes } from './routes/public-page';
+import { reportRoutes } from './routes/reports';
 import { stripeWebhook } from './routes/stripe-webhook';
 import { studioRoutes } from './routes/studio';
 import { purchaseRoutes } from './routes/purchases';
@@ -106,6 +108,8 @@ export async function buildApp(ctx: Context) {
       conversationRoutes,
       inboxRoutes,
       alertRoutes,
+      reportRoutes,
+      adminRoutes,
       checkoutRoutes,
     ]) {
       await v1.register(routes, { prefix: '/v1' });

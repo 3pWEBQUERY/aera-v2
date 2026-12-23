@@ -111,6 +111,9 @@ test('verkauft ein Produkt an einen Gast und gibt ihm gleich die Datei', async (
   const email = newEmail();
   // Auf localhost teilen sich Subdomain und Hauptdomain keine Anmeldung, darum hier die Adresse der Hauptdomain.
   await fan.page.goto(`/c/${shop.handle}/produkt/zeichenheft`);
+  await fan.page.getByRole('link', { name: 'Melden' }).click();
+  await expect(fan.page.getByText(/^Produkt «/)).toBeVisible();
+  await fan.page.goto(`/c/${shop.handle}/produkt/zeichenheft`);
   await expect(fan.page.getByText('CHF 12')).toBeVisible();
   await expect(fan.page.getByText('Erstellt mit aera')).toBeVisible();
   // Auch eine kurze Seite füllt den Bildschirm mit ihrem Hintergrund.

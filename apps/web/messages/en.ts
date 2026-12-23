@@ -1,5 +1,6 @@
 import { alertsEn } from './alerts-en';
 import type { Messages } from '.';
+import { adminEn } from './admin-en';
 import { areaEn } from './area-en';
 import { fanEn } from './fan-en';
 import { checkoutEn } from './checkout-en';
@@ -11,6 +12,7 @@ import { studioEn } from './studio-en';
 
 export const en: Messages = {
   ...onboardingEn,
+  ...adminEn,
   ...areaEn,
   ...fanEn,
   ...checkoutEn,
@@ -176,6 +178,14 @@ export const en: Messages = {
     guardian_consent_required: 'Your legal guardian needs to agree first.',
     payout_active: 'Payouts are already set up.',
     own_page: 'This is your own page.',
+    role_required: 'You don’t have permission to do this.',
+    already_reported: 'You’ve already reported this. We’re looking into it.',
+    report_closed: 'This report has already been decided. Reload the page.',
+    already_active: 'This action is already active. Reload the page.',
+    already_lifted: 'This action has already been lifted. Reload the page.',
+    target_is_staff: 'This account belongs to the team. Remove its role first.',
+    page_still_online: 'This account’s page is still online. Suspend the page first.',
+    account_still_suspended: 'This person’s account is still suspended. Lift that first.',
     post_not_draft: 'This post has already been published. Reload the page.',
     post_not_scheduled: 'This post has already been published. Reload the page.',
     post_not_published: 'This post is no longer published. Reload the page.',
