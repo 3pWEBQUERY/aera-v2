@@ -8550,6 +8550,7 @@ paths:
       - name: status
         in: query
         required: false
+        description: Einer oder mehrere, mit Komma getrennt. Nur Erledigte kommen mit der neusten Frist zuerst.
         schema:
           type: string
       - name: category
@@ -8588,6 +8589,43 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/admin/reports/{reportId}:
+    get:
+      operationId: adminGetReport
+      tags:
+      - Admin
+      summary: Meldung mit dem ganzen Inhalt, früheren und möglichen Massnahmen
+      x-requirements:
+      - A-3
+      - A-4
+      - A-5
+      x-role: Plattform-Moderation
+      security:
+      - session: []
+      parameters:
+      - name: reportId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-second-factor: true
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminReportDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
     patch:
       operationId: adminUpdateReport
       tags:
@@ -8686,7 +8724,7 @@ paths:
       operationId: adminCreateModerationAction
       tags:
       - Admin
-      summary: Inhalt oder Konto sperren, Auszahlung anhalten; benachrichtigt den Betroffenen
+      summary: Inhalt oder Konto sperren, Auszahlung anhalten (nur Admin); benachrichtigt den Betroffenen
       x-requirements:
       - A-4
       - A-5
@@ -14908,6 +14946,10 @@ components:
         target_id:
           type: string
           format: uuid
+        target:
+          anyOf:
+          - $ref: '#/components/schemas/ModerationTarget'
+          - type: 'null'
         creator_id:
           type:
           - string
@@ -14923,6 +14965,10 @@ components:
           anyOf:
           - $ref: '#/components/schemas/CopyrightClaim'
           - type: 'null'
+        reporter_email:
+          type:
+          - string
+          - 'null'
         status:
           type: string
           enum:
@@ -14938,6 +14984,11 @@ components:
         due_at:
           type: string
           format: date-time
+        resolved_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
         created_at:
           type: string
           format: date-time
@@ -14946,14 +14997,108 @@ components:
       - id
       - target_type
       - target_id
+      - target
       - creator_id
       - category
       - description
       - copyright_claim
+      - reporter_email
       - status
       - assigned_to
       - due_at
+      - resolved_at
       - created_at
+    AdminReportDetail:
+      type: object
+      properties:
+        report:
+          $ref: '#/components/schemas/AdminReport'
+        text:
+          type:
+          - string
+          - 'null'
+        media:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              kind:
+                type: string
+              title:
+                type: string
+              status:
+                type: string
+            additionalProperties: false
+            required:
+            - id
+            - kind
+            - title
+            - status
+        other_reports:
+          type: integer
+        actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModerationAction'
+        options:
+          type: array
+          items:
+            type: object
+            properties:
+              target_type:
+                type: string
+              target_id:
+                type: string
+                format: uuid
+              action:
+                type: string
+              active:
+                type: boolean
+            additionalProperties: false
+            required:
+            - target_type
+            - target_id
+            - action
+            - active
+      additionalProperties: false
+      required:
+      - report
+      - text
+      - media
+      - other_reports
+      - actions
+      - options
+    ModerationTarget:
+      type: object
+      properties:
+        title:
+          type: string
+        status:
+          type: string
+        url:
+          type:
+          - string
+          - 'null'
+          format: uri
+        creator_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        creator_name:
+          type:
+          - string
+          - 'null'
+      additionalProperties: false
+      required:
+      - title
+      - status
+      - url
+      - creator_id
+      - creator_name
     AdminReportUpdate:
       type: object
       properties:
@@ -15022,6 +15167,10 @@ components:
         target_id:
           type: string
           format: uuid
+        target:
+          anyOf:
+          - $ref: '#/components/schemas/ModerationTarget'
+          - type: 'null'
         action:
           type: string
         reason:
@@ -15034,16 +15183,28 @@ components:
           format: date-time
         lifted:
           type: boolean
+        lifted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        lift_reason:
+          type:
+          - string
+          - 'null'
       additionalProperties: false
       required:
       - id
       - target_type
       - target_id
+      - target
       - action
       - reason
       - created_by
       - created_at
       - lifted
+      - lifted_at
+      - lift_reason
     AdminCreator:
       type: object
       properties:
@@ -15532,6 +15693,10 @@ components:
           - string
           - 'null'
           format: uuid
+        actor_name:
+          type:
+          - string
+          - 'null'
         actor_kind:
           type: string
         action:
@@ -15552,6 +15717,7 @@ components:
       required:
       - id
       - actor_user_id
+      - actor_name
       - actor_kind
       - action
       - target_type
