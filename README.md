@@ -131,6 +131,7 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Ist ein Dienst nicht eingerichtet oder nicht erreichbar, geht der Upload trotzdem durch. `scan_missing` holt die Prüfung jede Minute nach, auch für alles, was vor der Einrichtung schon da war. Anhänge privater Nachrichten prüft nur ClamAV, sie gehen nicht an Shield.
 - ClamAV läuft als eigener Container (`clamav` in `docker-compose.yml`, auch für ARM) und holt neue Signaturen selbst von `database.clamav.net`. Er hört nur im internen Netz.
 - `/admin/zahlungen` zeigt Rückbuchungen, Erstattungen und was Stripe als riskant einstuft. Erstatten läuft über denselben Weg wie im Studio; Beweise zu einer Rückbuchung reicht man bei Stripe ein.
+- `/admin/server` zeigt den Zustand des Servers nur zum Ansehen. Den Bericht schreibt der Server selbst (`deploy/vps/server-bericht.py`), die API liest die Datei aus `SERVER_REPORT_FILE`. Neue Warteschlangen gehören in `QUEUES` (`packages/core/src/queues.ts`), sonst fehlen sie dort.
 - Kennzahlen rechnen direkt aus Zahlungen und Kontobuch, Tage beginnen um Mitternacht in Zürich. Der Trichter zum Einrichten zählt nur, wer der Messung zugestimmt hat.
 - Schalter stehen in `packages/core/src/flags.ts` und in der Tabelle `feature_flags`; eine Route fragt mit `requireFlag` nach. Fehlt der Eintrag, gilt die Funktion als eingeschaltet.
 - Eine Gebührenregel wird nie geändert, sondern durch eine neue abgelöst. Welche gilt, entscheidet der Zeitpunkt der Zahlung; eine Regel für einen Creator geht der allgemeinen vor.
