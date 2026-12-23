@@ -100,6 +100,8 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
       where: { creator_id: creator.id },
       data: { seo_title: null, seo_description: null, og_image_media_id: null },
     });
+    // Der Server stellt für die Domain sonst weiter Zertifikate aus, und niemand sonst könnte sie verbinden.
+    await tx.custom_domains.deleteMany({ where: { creator_id: creator.id } });
     await tx.alert_widgets.deleteMany({ where: { creator_id: creator.id } });
     await tx.guardian_consents.deleteMany({ where: { creator_id: creator.id } });
     await tx.creators.update({
