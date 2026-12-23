@@ -370,7 +370,7 @@ export function PatreonImport({
                       .join(' · ')}
                   </small>
                 </span>
-                <span className={`tag ${place === 'joined' ? 'ok' : 'calm'}`}>{t.states[place]}</span>
+                <span className={`tag ${place === 'joined' ? 'plan' : 'calm'}`}>{t.states[place]}</span>
               </li>
             );
           })}
