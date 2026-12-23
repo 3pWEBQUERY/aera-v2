@@ -7,6 +7,8 @@ import { api } from '@/lib/api';
 import { deviceName } from '@/lib/device';
 import { createPasskey } from '@/lib/passkeys';
 import type {
+  Export,
+  DeletionState,
   MfaSetup,
   NotificationSettings,
   Page,
@@ -26,6 +28,7 @@ import { Icon, type IconName } from './icons';
 import { MeasureConsent } from './measure-consent';
 import { PaymentMethods } from './payment-methods';
 import { Notifications } from './notifications';
+import { PersonalData } from './personal-data';
 import { useAction } from './use-action';
 
 interface Props {
@@ -38,6 +41,8 @@ interface Props {
   /** Nur bei fertig eingerichteter Seite. */
   theme: Theme | null;
   notifications: NotificationSettings;
+  exports: Export[];
+  deletion: DeletionState;
   now: number;
 }
 
@@ -64,7 +69,18 @@ function useRelativeDate(now: number, timeZone: string) {
   };
 }
 
-export function Account({ user, passkeys, sessions, methods, stripeKey, theme, notifications, now }: Props) {
+export function Account({
+  user,
+  passkeys,
+  sessions,
+  methods,
+  stripeKey,
+  theme,
+  notifications,
+  exports,
+  deletion,
+  now,
+}: Props) {
   const {
     account: t,
     admin: { title: admin },
@@ -109,9 +125,12 @@ export function Account({ user, passkeys, sessions, methods, stripeKey, theme, n
       />
     ),
     datenschutz: (
-      <div className="inner">
-        <MeasureConsent initial={user.analytics_consent} />
-      </div>
+      <>
+        <div className="inner">
+          <MeasureConsent initial={user.analytics_consent} />
+        </div>
+        <PersonalData user={user} exports={exports} deletion={deletion} onDone={setToast} />
+      </>
     ),
     seite: <CreatorLink started={user.creator_id !== null} />,
   };

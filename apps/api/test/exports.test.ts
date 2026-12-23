@@ -46,4 +46,13 @@ it('verlangt den zweiten Faktor und einen sinnvollen Zeitraum', async () => {
   expect((await start({ kind: 'revenue', ...period, period_end: '2025-01-01' })).statusCode).toBe(422);
   await h.db.sessions.updateMany({ where: { user_id: mira.user.id }, data: { mfa_verified_at: null } });
   expect(code(await start({ kind: 'content' }))).toEqual([403, 'mfa_required']);
+  await h.db.export_jobs.update({
+    where: { id: row!.id },
+    data: { status: 'ready', storage_key: 'exports/y.csv', expires_at: new Date(Date.now() + 1000_000) },
+  });
+  expect(code(await mira.request('GET', `/v1/exports/${row!.id}/download`))).toEqual([403, 'mfa_required']);
+  // Die eigenen Daten gibt es auch ohne, und die Liste lässt sich darauf beschränken.
+  expect((await start({ kind: 'personal_data', ...period })).statusCode).toBe(422);
+  expect((await start({ kind: 'personal_data' })).statusCode).toBe(202);
+  expect((await mira.get('/exports?kind=personal_data')).items).toMatchObject([{ kind: 'personal_data' }]);
 });
