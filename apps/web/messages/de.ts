@@ -155,6 +155,7 @@ export const de = {
     payments_unavailable: 'Zahlungen sind noch nicht möglich. Versuche es später nochmals.',
     checkout_in_progress:
       'Für diesen Kauf läuft schon eine Zahlung. Warte einen Moment und lade die Seite dann neu.',
+    product_sold_out: 'Das ist inzwischen ausverkauft. Dir wurde nichts belastet.',
     already_owned: 'Das hast du schon freigeschaltet. Lade die Seite neu.',
     already_member: 'Du bist hier schon Mitglied.',
     sold_out: 'Alle Plätze sind vergeben.',

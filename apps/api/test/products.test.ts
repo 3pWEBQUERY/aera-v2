@@ -230,11 +230,14 @@ describe('Lizenzschlüssel', () => {
     expect(view.json()).toMatchObject({ sold_out: true, file_count: 0 });
     // Ausverkauft lässt sich das Produkt weiter bearbeiten.
     expect((await c.send('PATCH', `/${product.id}`, { name: 'Plugin 2' })).statusCode).toBe(200);
-    await add(['AAA-3']);
+    // Der dritte Fan hat bezahlt und bekommt den ersten neuen Schlüssel.
+    expect((await add(['AAA-3', 'AAA-4'])).json()).toEqual({ added: 2, duplicates: 0, left: 1 });
+    const late = await fans[given.indexOf(false)]!.request('GET', `/v1/products/${product.id}/delivery`);
+    expect(late.json().license_keys).toEqual([expect.stringMatching(/^AAA-[34]$/)]);
     expect((await c.send('DELETE', `/${product.id}/license-keys`)).statusCode).toBe(204);
     expect((await c.request('GET', `/v1/products/${product.id}`)).json()).toMatchObject({
       license_keys_left: 0,
-      license_keys_used: 2,
+      license_keys_used: 3,
     });
   });
 

@@ -613,9 +613,7 @@ export function SiteProduct({
           ) : product.sold_out ? (
             <p className="tag warn">{t.site.soldOut}</p>
           ) : (
-            // Lizenzschlüssel verkauft die Kasse erst, wenn sie auch einen zuteilt.
-            price &&
-            (preview || product.kind !== 'license_key') && (
+            price && (
               <BuyButton
                 preview={preview}
                 item={{ kind: 'product', id: product.id, currency: price.currency }}
