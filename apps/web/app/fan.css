@@ -153,3 +153,70 @@
     padding-left: 0;
   }
 }
+
+/* Mitgliedschaften und Käufe */
+.memberships {
+  display: grid;
+  gap: 14px;
+  outline: none;
+}
+.membership {
+  display: grid;
+  gap: 12px;
+  padding: 18px var(--in);
+}
+.membership .person {
+  padding: 0;
+}
+.membership > p > span {
+  display: block;
+}
+.membership .err:empty {
+  display: none;
+}
+.radios .grow {
+  flex: 1;
+}
+.payments {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.payments li {
+  display: flex;
+  align-items: center;
+  gap: 12px 18px;
+  padding: 14px var(--in);
+}
+.payments li + li {
+  border-top: 1px solid var(--rule);
+}
+.payments li > span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.payments :is(strong, small) {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.payments strong {
+  font-weight: 600;
+}
+.payments .amount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.payments .no-receipt {
+  width: 86px;
+}
+@media (max-width: 640px) {
+  .payments li {
+    flex-wrap: wrap;
+  }
+  .payments li > span:first-child {
+    flex-basis: 60%;
+  }
+  .payments .no-receipt {
+    display: none;
+  }
+}

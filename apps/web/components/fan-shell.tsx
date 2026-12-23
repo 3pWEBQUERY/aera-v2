@@ -8,11 +8,13 @@ import { initials } from './creator-page';
 import { Icon, type IconName } from './icons';
 import { FanUnread } from './inbox/fan-unread';
 
-export type FanView = 'library' | 'inbox' | 'account';
+export type FanView = 'library' | 'inbox' | 'memberships' | 'purchases' | 'account';
 /** Bereiche der Fans. Einer kommt erst dazu, wenn es ihn gibt. */
 const ITEMS: { key: FanView; href: string; icon: IconName }[] = [
   { key: 'library', href: '/bibliothek', icon: 'library' },
   { key: 'inbox', href: '/postfach', icon: 'inbox' },
+  { key: 'memberships', href: '/mitgliedschaften', icon: 'card' },
+  { key: 'purchases', href: '/kaeufe', icon: 'receipt' },
   { key: 'account', href: '/konto', icon: 'person' },
 ];
 
