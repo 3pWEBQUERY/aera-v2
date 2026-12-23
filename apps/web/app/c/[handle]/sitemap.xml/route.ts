@@ -1,5 +1,5 @@
 import { serverApi } from '@/lib/server';
-import { siteLinks } from '@/lib/site';
+import { loadSite } from '@/lib/site';
 import type { Page } from '@/lib/types';
 
 /** Mehr Adressen nimmt keine Suchmaschine aus einer Datei. */
@@ -7,7 +7,7 @@ const MAX = 50_000;
 
 export async function GET(_request: Request, { params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
-  const { home } = siteLinks(handle);
+  const { url: home } = await loadSite(handle);
   const entries: { path: string; updated_at: string }[] = [];
   let cursor: string | null = null;
   do {

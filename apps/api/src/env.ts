@@ -1,4 +1,4 @@
-import { isSecureOrigin, loadEnv, nodeEnv, stripeEnv, webOrigin } from '@aera/core/env';
+import { isSecureOrigin, loadEnv, nodeEnv, stripeEnv, vatEnv, webOrigin } from '@aera/core/env';
 import { bucketEnv } from '@aera/core/storage';
 import { z } from 'zod';
 
@@ -14,6 +14,8 @@ const schema = z
       .string()
       .refine((v) => Buffer.from(v, 'base64').length === 32, 'braucht 32 Bytes in Base64'),
     COOKIE_DOMAIN: z.string().optional(),
+    /** Schlüssel für die Liste der eigenen Domains, die der Server beim Ausstellen der Zertifikate abfragt. */
+    DOMAINS_TOKEN: z.string().min(32).optional(),
     TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).default(1),
     GOOGLE_CLIENT_ID: z.string().optional(),
     GOOGLE_CLIENT_SECRET: z.string().optional(),
@@ -26,6 +28,7 @@ const schema = z
       .optional(),
     ...bucketEnv,
     ...stripeEnv,
+    ...vatEnv,
     STRIPE_WEBHOOK_SECRET: z.string().optional(),
     /** Eigener Endpunkt für Meldungen zu Auszahlungskonten; ohne ihn bleibt die Auszahlung ausgeschaltet. */
     STRIPE_ACCOUNT_WEBHOOK_SECRET: z.string().optional(),

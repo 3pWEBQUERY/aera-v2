@@ -18,6 +18,7 @@ import { collectionRoutes } from './routes/collections';
 import { conversationRoutes } from './routes/conversations';
 import { commentRoutes } from './routes/comments';
 import { creatorRoutes } from './routes/creator';
+import { certificateRoutes, domainRoutes } from './routes/domains';
 import { emailLinkRoutes } from './routes/email-link';
 import { emailUnsubscribeRoutes } from './routes/email-unsubscribe';
 import { growthRoutes, shortLinkRoutes } from './routes/growth';
@@ -84,6 +85,7 @@ export async function buildApp(ctx: Context) {
   await app.register(stripeWebhook);
   await app.register(stripeAccountWebhook);
   await app.register(shortLinkRoutes);
+  await app.register(certificateRoutes);
   await app.register(async (v1) => {
     v1.addHook('onSend', async (_request, reply) => {
       if (!reply.hasHeader('cache-control')) reply.header('cache-control', 'no-store');
@@ -122,6 +124,7 @@ export async function buildApp(ctx: Context) {
       exportRoutes,
       studioRoutes,
       growthRoutes,
+      domainRoutes,
       publicPageRoutes,
       conversationRoutes,
       inboxRoutes,

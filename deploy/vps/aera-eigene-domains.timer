@@ -1,0 +1,9 @@
+[Unit]
+Description=Eigene Domains der Creator jede Minute prüfen
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=1min
+
+[Install]
+WantedBy=timers.target

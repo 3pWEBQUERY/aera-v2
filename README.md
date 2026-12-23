@@ -153,6 +153,15 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Jeder Aufruf meldet sich bei `POST /v1/visits` und erhöht Tageswerte in `analytics_daily`: `page_views`, `visits` je Kanal, `link_clicks` je Kurzlink. Je Beitrag zählt `post_stats_daily`; die Herkunft `page` heisst dort: von der Seite des Creators. Eigene Besuche, Suchmaschinen und Neuladen zählen nicht.
 - Käufe und Umsatz eines Kurzlinks kommen aus `orders`, `subscriptions` und `payments` über `tracking_link_id`.
 
+## Eigene Domain
+
+- `/studio/domain` verbindet bis zu fünf Domains. Nötig sind ein A- oder CNAME-Eintrag und ein TXT-Eintrag, der den Besitz beweist. Erst danach ist eine Domain für andere vergeben.
+- Der Worker prüft jede Minute (`packages/db/src/domains.ts`): `pending_dns`, dann `issuing_certificate`, dann `active`. Er fragt die Nameserver der Domain selbst (`packages/core/src/dns.ts`), damit neue Einträge sofort gelten. Eine aktive Domain fällt erst nach zwei gescheiterten Prüfungen weg.
+- Das Zertifikat holt der Server: `deploy/vps/README.md`. `active` heisst, dass HTTPS wirklich antwortet.
+- `proxy.ts` zeigt unter der eigenen Domain die Seite und leitet weitere Domains auf die Hauptadresse um. `siteUrl` (API) und `url` der öffentlichen Seite nennen die Hauptadresse; `siteLinks` bleibt auf der Adresse, die gerade offen ist.
+- Kaufen führt von einer eigenen Domain auf `name.<Domain>` und öffnet dort die Kasse (`?kaufen=…`), damit der Zugang danach gilt.
+- Anmelden und Folgen laufen auf der Hauptdomain und führen danach auf `name.<Domain>` zurück, denn das Sitzungs-Cookie gilt auf einer fremden Domain nicht.
+
 ## Fans
 
 - Kommentare und Reaktionen (I-7) sieht und schreibt nur, wer Zugang zum Beitrag hat. Es gibt eine Ebene Antworten. Der Creator pinnt höchstens einen Kommentar an und verbirgt andere; Verborgenes sehen nur noch er und wer es geschrieben hat. `blocked` setzt allein die Plattform, dann ist der Kommentar für alle weg. Die Reaktionen zur Auswahl stehen in `packages/core/src/page.ts`.
@@ -189,7 +198,8 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Abgeschlossen wird ein Kauf nur durch die Ereignisse von Stripe im Worker (`apps/worker/src/stripe-event.ts`), nie durch die Rückkehr des Browsers. Der Dialog fragt jede Sekunde nach dem Stand und holt den Inhalt dann ohne Neuladen.
 - Gäste brauchen nur eine E-Mail-Adresse. Ist sie neu, entsteht ein Gastkonto mit eigener Sitzung. Gehört sie zu einem bestehenden Konto, kommt der Zugang nur per E-Mail. Gastsitzungen gelten an geschützten Routen nur mit `guests: true`.
 - Ohne eingerichtete Auszahlung erscheint kein bezahltes Angebot. `apps/worker/src/settlement.ts` überweist den Anteil des Creators erst, wenn die Auszahlung aktiv und die Seite geprüft ist.
-- Braucht `STRIPE_SECRET_KEY` in API und Worker, `STRIPE_WEBHOOK_SECRET` in der API und `STRIPE_PUBLISHABLE_KEY` im Web. Vorerst gelten nur Testschlüssel. Die Steuer steht auf null, bis Stripe Tax eingerichtet ist.
+- Braucht `STRIPE_SECRET_KEY` in API und Worker, `STRIPE_WEBHOOK_SECRET` in der API und `STRIPE_PUBLISHABLE_KEY` im Web. Vorerst gelten nur Testschlüssel.
+- MWST wird erst ab CHF 100'000 Umsatz ausgewiesen; bis dahin bleibt `VAT_NUMBER` leer, und die Steuer steht überall auf null. Mit einer Nummer in API und Worker ist sie in jedem Preis enthalten (`packages/core/src/vat.ts`, dort stehen auch die Annahmen). Der Worker hält sie dann in `payments.tax_minor`, im Kontobuch (Konto `tax`) und mit Satz und Nummer in `tax_records` fest.
 - Die Browser-Tests laufen gegen eine Nachbildung von Stripe (`apps/web/e2e/fake-stripe.mjs`).
 
 ## Startseite

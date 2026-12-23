@@ -18,7 +18,7 @@ export default async function Page({ params }: Props) {
   const { handle } = await params;
   const user = await requireUser(`/folgen/${handle}`);
   const { creator } = await loadSite(handle);
-  const { home } = siteLinks(creator.handle);
+  const { home } = await siteLinks(creator.handle);
   if (user.creator_id === creator.id) redirect(home);
   return <FollowForm creator={creator} home={home} />;
 }

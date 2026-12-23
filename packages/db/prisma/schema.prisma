@@ -1793,6 +1793,7 @@ model tax_records {
   currency                  String
   stripe_tax_transaction_id String?
   created_at                DateTime @default(now()) @db.Timestamptz(6)
+  vat_number                String?
   payments                  payments @relation(fields: [payment_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([payment_id])

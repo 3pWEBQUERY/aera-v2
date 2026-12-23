@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { hashToken } from '@aera/core/tokens';
+import type { Vat } from '@aera/core/vat';
 import { createDb, type Db } from '@aera/db';
 import { answerPaidMessages, refundUnanswered } from '@aera/db/inbox';
 import { bookPayment, createOrder, type OrderLine } from '@aera/db/purchases';
 import { requestRefund } from '@aera/db/refunds';
 import { createTestDatabase } from '@aera/db/testing';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Mail } from '../src/mailer';
 import { sendMessageRefundedEmail } from '../src/message-refunded-email';
 import {
@@ -75,6 +76,7 @@ const deps = {
   sendReceipt: async ({ id }: { id: string }) => receipts.push(id),
   notifyMessage: async ({ users }: { users: string[] }) => notices.push(users),
   notifyAlert: async (_creator: string, id: string) => alerts.push(id),
+  vatFor: (_country: string | null): Vat | null => null,
 };
 beforeEach(() => {
   deps.db = db;
@@ -229,6 +231,53 @@ const balance = async (creator_id: string) => {
   });
   return Object.fromEntries(rows.map((r) => [r.account, Number(r._sum.amount_minor)]));
 };
+
+describe('MWST', () => {
+  const inland = (country: string | null): Vat | null =>
+    country === 'DE' ? null : { country: 'CH', rateBps: 810, number: 'CHE-123.456.789 MWST' };
+  beforeEach(() => void (deps.vatFor = inland));
+  afterEach(() => void (deps.vatFor = () => null));
+
+  it('hält die enthaltene Steuer mit Satz und Nummer fest und bucht sie bei Erstattung anteilig zurück', async () => {
+    const s = await shop();
+    const o = await order(s, (await s.user()).id);
+    await event('checkout.session.completed', o.session);
+    const payment = await db.payments.findFirstOrThrow({
+      where: { order_id: o.id },
+      include: { tax_records: true },
+    });
+    // 5 % Plattformgebühr auf CHF 9.25.
+    expect(payment).toMatchObject({ tax_minor: 75n, platform_fee_minor: 46n, creator_net_minor: 820n });
+    expect(payment.tax_records).toMatchObject([
+      {
+        country: 'CH',
+        rate_bps: 810,
+        taxable_minor: 925n,
+        tax_minor: 75n,
+        currency: 'CHF',
+        vat_number: 'CHE-123.456.789 MWST',
+      },
+    ]);
+    expect(await balance(s.creator.id)).toMatchObject({ gross: 1000, tax: -75, creator_balance: -820 });
+
+    await requestRefund(db, { paymentId: payment.id, reason: 'requested', amount: 400 });
+    await sendRefunds(db, payments, (err) => {
+      throw err;
+    });
+    expect(await balance(s.creator.id)).toMatchObject({ tax: -45 });
+  });
+
+  it('berechnet Fans im Ausland keine', async () => {
+    const s = await shop();
+    const o = await order(s, (await s.user({ country: 'DE' })).id);
+    await event('checkout.session.completed', o.session);
+    const payment = await db.payments.findFirstOrThrow({
+      where: { order_id: o.id },
+      include: { tax_records: true },
+    });
+    expect(payment).toMatchObject({ tax_minor: 0n, tax_records: [] });
+  });
+});
 
 describe('Stream-Alerts', () => {
   it('meldet Trinkgeld, neue Mitglieder und Käufe je einmal, Verlängerungen nicht', async () => {
