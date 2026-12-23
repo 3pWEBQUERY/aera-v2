@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 import { LinkSite } from '@/components/link-site';
 import { Visit } from '@/components/visit';
 import { siteMetadata } from '@/lib/seo';
-import { getMessages, getUser } from '@/lib/server';
+import { getLocale, getMessages, getUser } from '@/lib/server';
 import { loadLinkPage, loadPosts, siteLinks } from '@/lib/site';
 
 interface Props {
@@ -14,22 +15,25 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return siteMetadata(page, page.url, `${page.url}/links`);
 }
 
-/** Link-Seite eines Creators unter name.<domain>/links (S-5). */
+/** Link-Seite eines Creators unter name.<domain>/links oder auf der kurzen Domain (S-5). */
 export default async function Page({ params }: Props) {
   const { handle } = await params;
-  const [t, page, posts, user] = await Promise.all([
+  const page = await loadLinkPage(handle);
+  if (page.page.settings.redirect_url) redirect(page.page.settings.redirect_url);
+  const [t, locale, posts, user] = await Promise.all([
     getMessages(),
-    loadLinkPage(handle),
+    getLocale(),
     loadPosts(handle, 'limit=3'),
     getUser(),
   ]);
   return (
     <main id="inhalt">
-      <Visit handle={handle} />
+      <Visit handle={handle} page="links" />
       <LinkSite
         page={page}
         posts={posts.items}
         t={t}
+        locale={locale}
         links={await siteLinks(handle)}
         signedIn={user !== null}
       />

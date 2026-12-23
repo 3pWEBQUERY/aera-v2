@@ -8,6 +8,7 @@ import type { Billing } from './lib/billing';
 import type { IdentityCheck } from './lib/identity';
 import type { OAuthProviders } from './lib/oauth';
 import type { Payouts } from './lib/payouts';
+import type { QueueReader } from './lib/queue-reader';
 
 /** Alles, was Routen von aussen brauchen. Tests setzen hier eigene Teile ein. */
 export interface Context {
@@ -23,6 +24,7 @@ export interface Context {
   /** Fehlt, solange Stripe Connect nicht eingerichtet ist. */
   payouts: Payouts | null;
   domains: DomainProbe;
+  queues: QueueReader;
   sendSignInEmail(job: SignInEmailJob): Promise<unknown>;
   sendGuardianEmail(job: RowJob): Promise<unknown>;
   sendModerationEmail(job: RowJob): Promise<unknown>;

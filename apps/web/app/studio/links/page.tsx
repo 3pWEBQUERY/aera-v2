@@ -1,28 +1,44 @@
+import { linkPageUrl } from '@aera/core/link-page';
+import { addDays, toLocal } from '@aera/core/time';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { AreaProvider } from '@/components/area/area';
 import { Links } from '@/components/studio/links';
 import { loadArea } from '@/lib/area';
+import { linkOrigin } from '@/lib/config';
+import { LINK_PARTS, type LinkPart } from '@/lib/link-blocks';
+import type { SearchParams } from '@/lib/paths';
 import { getMessages, serverApi } from '@/lib/server';
-import type { LinkPage, Page as ApiPage, PostView, PublicPage } from '@/lib/types';
+import type { LinkPage, LinkPageStats, Page as ApiPage, PostView, PublicPage } from '@/lib/types';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getMessages()).studio.links };
 }
 
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: SearchParams }) {
+  const { teil } = await searchParams;
   const data = await loadArea('/studio/links');
-  const path = `/creators/${data.creator.handle}`;
-  const [view, page, posts] = await Promise.all([
+  const { handle, url } = data.creator;
+  const path = `/creators/${handle}`;
+  const to = toLocal(new Date(), data.user.time_zone).day;
+  const [view, page, posts, stats] = await Promise.all([
     serverApi<Omit<PublicPage, 'page'>>(`${path}?page=links&preview_as=visitor`),
     serverApi<LinkPage>('/pages/links'),
     serverApi<ApiPage<PostView>>(`${path}/posts?preview_as=visitor&limit=3`),
+    serverApi<LinkPageStats>(`/link-page/stats?from=${addDays(to, -29)}&to=${to}`),
   ]);
-  if (!view || !page || !posts) notFound();
+  if (!view || !page || !posts || !stats) notFound();
+  const start = (Object.keys(LINK_PARTS) as LinkPart[]).find((key) => LINK_PARTS[key] === teil) ?? 'blocks';
   return (
     <AreaProvider data={data}>
-      {/* Die öffentliche Fassung nennt nur sichtbare Abschnitte; bearbeiten lassen sich alle. */}
-      <Links page={{ ...view, page }} posts={posts.items} />
+      {/* Die öffentliche Fassung nennt nur sichtbare Bausteine; bearbeiten lassen sich alle. */}
+      <Links
+        page={{ ...view, page }}
+        posts={posts.items}
+        stats={stats}
+        address={linkPageUrl(linkOrigin(), handle, url)}
+        start={start}
+      />
     </AreaProvider>
   );
 }

@@ -114,48 +114,6 @@ const post = (c: Creator, slug: string, access: string, data: object = {}) =>
     },
   });
 
-describe('Link-Seite (S-5)', () => {
-  it('legt sie mit der Seite an und zeigt eigene Links öffentlich', async () => {
-    const c = await creator({ published: true });
-    const page = await c.get('/pages/links');
-    expect(page.sections.map((s: { kind: string }) => s.kind)).toEqual([
-      'header',
-      'links',
-      'offers',
-      'posts',
-    ]);
-    const items = [{ title: 'Neues Video', url: 'https://video.example/1' }];
-    const sections = page.sections.map(({ id, kind }: { id: string; kind: string }) => ({
-      id,
-      kind,
-      is_visible: kind !== 'posts',
-      content: kind === 'links' ? { items } : {},
-    }));
-    expect((await c.send('PATCH', '/v1/pages/links', { sections })).statusCode).toBe(200);
-    const shown = (await h.browser().request('GET', `/v1/creators/${c.handle}?page=links`)).json();
-    expect(shown.page.sections).toMatchObject([
-      { kind: 'header' },
-      { kind: 'links', content: { items } },
-      { kind: 'offers' },
-    ]);
-  });
-
-  it('nimmt nur Adressen im Web und nur eigene Abschnitte', async () => {
-    const c = await creator();
-    const save = (kind: string, content: object, page = 'links') =>
-      c.send('PATCH', `/v1/pages/${page}`, {
-        sections: [
-          { kind: 'header', is_visible: true, content: {} },
-          { kind, is_visible: true, content },
-        ],
-      });
-    for (const url of ['javascript:alert(1)', 'data:text/html,x', 'video.example', 'https://a@b.example/'])
-      expect((await save('links', { items: [{ title: 'x', url }] })).statusCode, url).toBe(422);
-    expect((await save('faq', {})).statusCode).toBe(422);
-    expect((await save('links', {}, 'home')).statusCode).toBe(422);
-  });
-});
-
 describe('Suchmaschinen (S-6)', () => {
   it('nennt in der Sitemap nur, was ohne Anmeldung zu sehen ist', async () => {
     const c = await creator({ published: true });

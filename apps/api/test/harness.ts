@@ -118,6 +118,8 @@ export async function createHarness(
     oauth?: (env: Context['env']) => Context['oauth'];
     identity?: Context['identity'];
     domains?: Context['domains'];
+    queues?: Context['queues'];
+    reportFile?: string;
     billing?: Context['billing'];
     payouts?: (env: Context['env']) => Context['payouts'];
   } = {},
@@ -130,7 +132,9 @@ export async function createHarness(
     DATABASE_URL: database.url,
     REDIS_URL: redisUrl,
     WEB_ORIGIN: ORIGIN,
+    LINK_ORIGIN: 'https://kurz.example',
     DOMAINS_TOKEN,
+    SERVER_REPORT_FILE: options.reportFile,
     APP_SECRET: Buffer.alloc(32, 7).toString('base64'),
     GOOGLE_CLIENT_ID: 'google-client',
     GOOGLE_CLIENT_SECRET: 'google-secret',
@@ -164,6 +168,10 @@ export async function createHarness(
       addresses: async () => ['203.0.113.7'],
       dns: async () => 'no_record',
       certificate: async () => false,
+    },
+    queues: options.queues ?? {
+      read: async () => ({ workers: 1, queues: [], failed: [] }),
+      close: async () => {},
     },
     sendSignInEmail: async (job) => emails.push(job),
     sendGuardianEmail: collect('guardian'),

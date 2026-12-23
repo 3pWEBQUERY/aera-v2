@@ -42,7 +42,7 @@ export const statsDe = {
       technical: 'Technische Probleme',
       other: 'Anderes',
     },
-    source: { direct: 'Direkt', page: 'Über deine Seite', other: 'Weitere' },
+    source: { direct: 'Direkt', qr: 'QR-Code', page: 'Über deine Seite', other: 'Weitere' },
     post: 'Auswertung ansehen',
     back: 'Alle Auswertungen',
     preview: 'Nur Vorschau gesehen',

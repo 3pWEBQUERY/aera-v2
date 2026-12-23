@@ -1,98 +1,347 @@
-import { pageLook } from '@/lib/color';
+import { embedOf, networkOf } from '@aera/core/link-page';
+import { linkLook } from '@/lib/link-look';
 import { hostOf, imagePath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
-import type { LinkPage, PostView, PublicPage } from '@/lib/types';
-import type { Messages } from '@/messages';
+import type { LinkBlock, PostView, PublicLinkPage } from '@/lib/types';
+import type { Locale, Messages } from '@/messages';
 import { initials } from './creator-page';
 import { Icon, type IconName } from './icons';
-import { sectionId } from './page-parts';
+import { JoinButton } from './join';
+import {
+  ContactCard,
+  Countdown,
+  DiscountCode,
+  EmbedBox,
+  LinkClicks,
+  LockedLink,
+  ShareButton,
+} from './link-parts';
+import { eventDate, sectionId } from './page-parts';
 import { Follow, Foot, POST_ICONS, type SiteLinks } from './site';
+import { SocialIcon } from './social-icons';
 
 const POSTS = 3;
 
-/** Kompakte Seite für das Profil in sozialen Netzwerken: eigene Links, alle Angebote, neuste Beiträge (S-5). */
-export function LinkSite({
-  page,
-  posts,
-  t,
-  links,
-  signedIn,
-  preview,
-}: {
-  page: Omit<PublicPage, 'page'> & { page: LinkPage };
+interface Props {
+  page: PublicLinkPage;
   posts: PostView[];
   t: Messages;
+  locale: Locale;
   links: SiteLinks;
   signedIn?: boolean;
   preview?: boolean;
-}) {
+}
+type Of<K extends LinkBlock['kind']> = Extract<LinkBlock, { kind: K }>['content'];
+
+/** Seite für das Profil in sozialen Netzwerken, aus Bausteinen zusammengestellt (S-5). */
+export function LinkSite({ page, posts, t, locale, links, signedIn, preview }: Props) {
   const { creator, theme, tiers, products } = page;
-  const offers = `${links.home}#${sectionId('offers')}`;
-  const row = (key: string, icon: IconName, title: string, href: string, note?: string, external = false) => (
-    <a key={key} className="link-row" href={href} rel={external ? 'noopener nofollow' : undefined}>
-      <Icon name={icon} />
+  const { settings, sections } = page.page;
+  const look = linkLook(theme, settings);
+  const header = settings.header ?? 'avatar';
+  const w = t.linkSite;
+  const offersAt = `${links.home}#${sectionId('offers')}`;
+
+  const row = (key: string, icon: React.ReactNode, title: string, href: string, note?: string) => (
+    <a key={key} className="link-row" href={href}>
+      <span className="link-pic">{icon}</span>
       <span>
         <strong>{title}</strong>
         {note && <small>{note}</small>}
       </span>
-      <Icon name={external ? 'external' : 'right'} size={16} />
+      <Icon name="right" size={16} />
     </a>
   );
-  const body = {
-    header: () => [],
-    links: (items: { title: string; url: string }[] = []) =>
-      items.map(({ title, url }, i) =>
-        row(`${i}`, 'link', title, url, hostOf(new URL(url).origin).replace(/^www\./, ''), true),
-      ),
-    offers: () => [
+  const icon = (name: IconName) => <Icon name={name} />;
+  const titled = (title: string, rows: React.ReactNode[]) =>
+    rows.length > 0 && (
+      <>
+        <h2>{title}</h2>
+        {rows}
+      </>
+    );
+
+  function link(id: string, content: Of<'link'>) {
+    const { title, url, note, image, layout = 'row', attention, lock } = content;
+    const network = url ? networkOf(url) : null;
+    const picture = image ? (
+      <img src={imagePath(image)} alt="" />
+    ) : lock ? (
+      <Icon name="lock" />
+    ) : network ? (
+      <SocialIcon network={network} />
+    ) : (
+      <Icon name="link" />
+    );
+    const className = ['link-row', `as-${layout}`, image && 'pictured', attention && `attention-${attention}`]
+      .filter(Boolean)
+      .join(' ');
+    const hint =
+      note ||
+      (lock ? w.locks[lock] : layout === 'row' && url ? hostOf(new URL(url).host).replace(/^www\./, '') : '');
+    const inner = (
+      <>
+        <span className="link-pic">{picture}</span>
+        <span>
+          <strong>{title}</strong>
+          {hint && <small>{hint}</small>}
+        </span>
+        {layout === 'row' && <Icon name={lock ? 'right' : 'external'} size={16} />}
+      </>
+    );
+    if (!lock || (url && lock === 'follow'))
+      return (
+        <a className={className} href={url} rel="noopener nofollow">
+          {inner}
+        </a>
+      );
+    if (lock === 'follow')
+      return preview || !links.follow ? (
+        <button type="button" className={className}>
+          {inner}
+        </button>
+      ) : signedIn ? (
+        <a className={className} href={links.follow}>
+          {inner}
+        </a>
+      ) : (
+        <JoinButton className={className} creator={creator} href={links.follow}>
+          {inner}
+        </JoinButton>
+      );
+    return (
+      <LockedLink id={id} lock={lock} title={title} className={className}>
+        {inner}
+      </LockedLink>
+    );
+  }
+
+  function offers({ title }: Of<'offers'>) {
+    return titled(title || t.area.sections.offers, [
       ...tiers.map((tier) => {
         const price = tier.prices.find((p) => p.billing_interval === 'month');
         return row(
           tier.id,
-          'memberships',
+          icon('memberships'),
           tier.name,
-          offers,
+          offersAt,
           price && `${formatPrice(price.amount_minor, price.currency)} ${t.page.month}`,
         );
       }),
-      ...products.map(({ id, name, slug, prices: [price] }) =>
-        row(id, 'shop', name, links.product(slug), price && formatPrice(price.amount_minor, price.currency)),
+      ...products.map(({ id, name, slug, cover, prices: [price] }) =>
+        row(
+          id,
+          cover ? <img src={imagePath(cover)} alt="" /> : icon('shop'),
+          name,
+          links.product(slug),
+          price && formatPrice(price.amount_minor, price.currency),
+        ),
       ),
-      ...(page.tips_enabled ? [row('tip', 'tips', t.page.tip, offers)] : []),
-    ],
-    posts: () =>
-      posts
-        .slice(0, POSTS)
-        .map((post) => row(post.id, POST_ICONS[post.type], post.title, links.post(post.slug))),
-  };
-  const titles = { header: '', links: '', offers: t.area.sections.offers, posts: t.area.sections.posts };
-  const { className, style } = pageLook(theme);
+      ...(page.tips_enabled ? [row('tip', icon('tips'), t.page.tip, offersAt)] : []),
+    ]);
+  }
+
+  function body(block: LinkBlock) {
+    switch (block.kind) {
+      case 'header':
+        return null;
+      case 'link':
+        return link(block.id, block.content);
+      case 'heading':
+        return <h2>{block.content.title}</h2>;
+      case 'text':
+        return <p className="link-text">{block.content.text}</p>;
+      case 'socials':
+        return (
+          (block.content.items ?? []).length > 0 && (
+            <ul className="link-socials">
+              {block.content.items!.map(({ network, url }, i) => (
+                <li key={i}>
+                  <a
+                    href={url}
+                    rel="noopener nofollow me"
+                    aria-label={w.networks[network]}
+                    data-network={network}
+                  >
+                    <SocialIcon network={network} size={24} />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )
+        );
+      case 'embed': {
+        const { url, title } = block.content;
+        const embed = embedOf(url);
+        return embed && <EmbedBox embed={embed} title={title || w.playOn(embed.name)} />;
+      }
+      case 'pictures': {
+        const { items = [], layout = 'full' } = block.content;
+        const shown = items.filter((item) => item.image);
+        return (
+          shown.length > 0 && (
+            <div
+              className={`link-pictures as-${layout}`}
+              {...(layout === 'scroll' && { tabIndex: 0, role: 'region', 'aria-label': w.pictures })}
+            >
+              {shown.map(({ image, alt, url }, i) => {
+                const picture = <img src={imagePath(image!)} alt={alt ?? ''} loading="lazy" />;
+                return url ? (
+                  <a key={i} href={url} rel="noopener nofollow" aria-label={alt || hostOf(url)}>
+                    {picture}
+                  </a>
+                ) : (
+                  <span key={i}>{picture}</span>
+                );
+              })}
+            </div>
+          )
+        );
+      }
+      case 'follow': {
+        const { title, note } = block.content;
+        const inner = (
+          <>
+            <span className="link-pic">{icon(creator.following ? 'ok' : 'bell')}</span>
+            <span>
+              <strong>{creator.following ? t.site.following : title || w.follow(creator.name)}</strong>
+              <small>{note || w.followText}</small>
+            </span>
+          </>
+        );
+        const className = 'link-row main';
+        if (creator.following) return <div className="link-row">{inner}</div>;
+        return preview || !links.follow ? (
+          <button type="button" className={className}>
+            {inner}
+          </button>
+        ) : signedIn ? (
+          <a className={className} href={links.follow}>
+            {inner}
+          </a>
+        ) : (
+          <JoinButton className={className} creator={creator} href={links.follow}>
+            {inner}
+          </JoinButton>
+        );
+      }
+      case 'offers':
+        return offers(block.content);
+      case 'posts':
+        return titled(
+          block.content.title || t.area.sections.posts,
+          posts
+            .slice(0, POSTS)
+            .map((post) => row(post.id, icon(POST_ICONS[post.type]), post.title, links.post(post.slug))),
+        );
+      case 'dates': {
+        const today = new Date().toISOString().slice(0, 10);
+        const next = (block.content.items ?? [])
+          .filter((item) => item.date >= today)
+          .sort((a, b) => a.date.localeCompare(b.date));
+        return titled(
+          block.content.title || w.dates,
+          next.map(({ title, date, place, url }, i) => {
+            const inner = (
+              <>
+                <span className="link-date" aria-hidden="true">
+                  <b>{Number(date.slice(8))}</b>
+                  {new Intl.DateTimeFormat(locale === 'de' ? 'de-CH' : 'en-GB', {
+                    month: 'short',
+                    timeZone: 'UTC',
+                  }).format(new Date(date))}
+                </span>
+                <span>
+                  <strong>{title}</strong>
+                  <small>{[place, eventDate(date, locale)].filter(Boolean).join(' · ')}</small>
+                </span>
+                {url && <Icon name="external" size={16} />}
+              </>
+            );
+            return url ? (
+              <a key={i} className="link-row" href={url} rel="noopener nofollow">
+                {inner}
+              </a>
+            ) : (
+              <div key={i} className="link-row">
+                {inner}
+              </div>
+            );
+          }),
+        );
+      }
+      case 'faq':
+        return titled(
+          block.content.title || t.area.sections.faq,
+          (block.content.items ?? [])
+            .filter((item) => item.question && item.answer)
+            .map((item, i) => (
+              <details key={i} className="link-tile">
+                <summary>
+                  {item.question}
+                  <Icon name="down" size={18} />
+                </summary>
+                <p>{item.answer}</p>
+              </details>
+            )),
+        );
+      case 'countdown':
+        return <Countdown {...block.content} locale={locale} />;
+      case 'code':
+        return <DiscountCode {...block.content} />;
+      case 'contact':
+        return <ContactCard {...block.content} />;
+    }
+  }
+
+  const photo = header === 'portrait' ? (creator.avatar ?? creator.cover) : null;
+  const banner = header === 'banner' ? creator.cover : null;
   return (
-    <div className={`${className} link-page`} style={style}>
-      <div className="link-in">
-        {theme.logo && <img className="cp-logo" src={imagePath(theme.logo)} alt="" />}
-        <div className="cp-ava">
-          {creator.avatar ? <img src={imagePath(creator.avatar)} alt="" /> : initials(creator.name)}
+    <div className={look.className} style={look.style}>
+      {look.image && (
+        <div className="link-ground" aria-hidden="true">
+          {look.image.src && <img src={look.image.src} alt="" />}
+          <i style={{ opacity: look.image.dim }} />
         </div>
+      )}
+      <div className={`link-in head-${photo ? 'portrait' : banner ? 'banner' : 'avatar'}`}>
+        {(photo ?? banner) && <img className="link-photo" src={imagePath((photo ?? banner)!)} alt="" />}
+        <ShareButton name={creator.name} preview={preview} />
+        {theme.logo && <img className="cp-logo" src={imagePath(theme.logo)} alt="" />}
+        {!photo && (
+          <div className="cp-ava">
+            {creator.avatar ? <img src={imagePath(creator.avatar)} alt="" /> : initials(creator.name)}
+          </div>
+        )}
         <h1 className="cp-name">{creator.name}</h1>
         {creator.bio && <p className="cp-bio">{creator.bio}</p>}
         <div className="cp-act">
           <Follow page={page} t={t} links={links} signedIn={signedIn} preview={preview} />
-          <a className="btn" href={links.home}>
-            {t.site.wholePage}
-          </a>
+          {!settings.hide_home && (
+            <a className="btn" href={links.home}>
+              {t.site.wholePage}
+            </a>
+          )}
         </div>
-        {page.page.sections.map(({ kind, content }) => {
-          const rows = body[kind](content.items);
-          return rows.length ? (
-            <section key={kind}>
-              {titles[kind] && <h2>{titles[kind]}</h2>}
-              {rows}
-            </section>
-          ) : null;
+        {sections.map((block) => {
+          const shown = body(block);
+          return (
+            shown && (
+              <section
+                key={block.id}
+                data-block={block.id}
+                className={
+                  block.kind === 'link' && block.content.layout === 'half' ? 'half' : `block-${block.kind}`
+                }
+              >
+                {shown}
+              </section>
+            )
+          );
         })}
         <Foot page={page} t={t} links={links} path="/links" />
       </div>
+      {!preview && <LinkClicks />}
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 /** Regeln für «Mein Bereich», die API und Web gemeinsam nutzen. */
 
-/** Abschnitte der Startseite. Kurse folgen in Stufe 3, die Link-Seite (S-5) hat eigene: `LINK_SECTIONS`. */
+/** Abschnitte der Startseite. Kurse folgen in Stufe 3, die Link-Seite (S-5) hat eigene Bausteine: link-page.ts. */
 export const HOME_SECTIONS = ['header', 'about', 'offers', 'posts', 'events', 'faq'] as const;
 export type SectionKind = (typeof HOME_SECTIONS)[number];
 
@@ -44,11 +44,6 @@ export const sectionContent = {
   faq: z.strictObject({ title, items: z.array(question).max(FAQ_MAX).default([]) }),
 } satisfies Record<SectionKind, z.ZodType>;
 
-/** Abschnitte der Link-Seite, von der API in dieser Reihenfolge angelegt. */
-export const LINK_SECTIONS = ['header', 'links', 'offers', 'posts'] as const;
-export type LinkSectionKind = (typeof LINK_SECTIONS)[number];
-export const LINKS_MAX = 50;
-export const LINK_TITLE_MAX = 80;
 /** «mira.example» wird zu «https://mira.example/»; ergibt null, wenn daraus keine Adresse im Web wird. */
 export function webAddress(text: string) {
   const value = text.trim();
@@ -57,21 +52,6 @@ export function webAddress(text: string) {
   const url = new URL(full);
   return /^https?:$/.test(url.protocol) && url.hostname.includes('.') && !url.username ? url.href : null;
 }
-const link = z.strictObject({
-  title: z.string().trim().min(1).max(LINK_TITLE_MAX),
-  url: z
-    .string()
-    .max(2000)
-    .refine((v) => webAddress(v) === v, 'muss eine Adresse im Web sein'),
-});
-export type PageLink = z.infer<typeof link>;
-export const linkSectionContent = {
-  header: z.strictObject({}),
-  links: z.strictObject({ items: z.array(link).max(LINKS_MAX).default([]) }),
-  offers: z.strictObject({}),
-  posts: z.strictObject({}),
-} satisfies Record<LinkSectionKind, z.ZodType>;
-
 export const SEO_TITLE_MAX = 70;
 export const SEO_TEXT_MAX = 200;
 

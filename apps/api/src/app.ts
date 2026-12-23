@@ -12,6 +12,7 @@ import { adminCreatorRoutes } from './routes/admin-creators';
 import { adminPaymentRoutes } from './routes/admin-payments';
 import { adminPlatformRoutes } from './routes/admin-platform';
 import { adminScanRoutes } from './routes/admin-scans';
+import { adminServerRoutes } from './routes/admin-server';
 import { analyticsRoutes } from './routes/analytics';
 import { checkoutRoutes } from './routes/checkout';
 import { collectionRoutes } from './routes/collections';
@@ -21,6 +22,7 @@ import { creatorRoutes } from './routes/creator';
 import { certificateRoutes, domainRoutes } from './routes/domains';
 import { emailLinkRoutes } from './routes/email-link';
 import { emailUnsubscribeRoutes } from './routes/email-unsubscribe';
+import { linkPageRoutes } from './routes/links';
 import { growthRoutes, shortLinkRoutes } from './routes/growth';
 import { exportRoutes } from './routes/exports';
 import { guardianRoutes } from './routes/guardian';
@@ -108,6 +110,7 @@ export async function buildApp(ctx: Context) {
       emailUnsubscribeRoutes,
       mediaRoutes,
       creatorRoutes,
+      linkPageRoutes,
       tierRoutes,
       productRoutes,
       priceSuggestionRoutes,
@@ -143,6 +146,7 @@ export async function buildApp(ctx: Context) {
       adminPaymentRoutes,
       adminPlatformRoutes,
       adminScanRoutes,
+      adminServerRoutes,
       supportRoutes,
       checkoutRoutes,
     ]) {

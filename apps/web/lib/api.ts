@@ -22,12 +22,15 @@ export async function api<T = void>(
   path: string,
   body?: object,
   headers?: Record<string, string>,
+  /** Läuft weiter, wenn die Seite dabei verlassen wird. */
+  keepalive = false,
 ): Promise<T> {
   const csrf = cookie('csrf');
   let response: Response;
   try {
     response = await fetch(`/v1${path}`, {
       method,
+      keepalive,
       headers: {
         ...headers,
         ...(body && { 'content-type': 'application/json' }),

@@ -616,6 +616,7 @@ Das Studio hat eine Seitenleiste, die nach Aufgaben gegliedert ist. Sie zeigt nu
 | A-8 | Plattform-Kennzahlen: Zahlungsvolumen, Plattformerlös, aktive Creator | 1 |
 | A-9 | Schalter für Funktionen, Gebührenregeln, Systemmeldungen | 1 |
 | A-10 | Unveränderbares Audit-Protokoll aller Admin-Aktionen | 1 |
+| A-11 | Server ansehen: Platz, Auslastung, Dienste, Sicherung, Fassung, Warteschlangen, Fehler | 1 |
 
 ## 9. Zahlungen, Auszahlungen, Gebühren, Steuern
 

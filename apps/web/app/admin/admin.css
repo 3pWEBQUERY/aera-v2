@@ -216,3 +216,48 @@
 .approve-all {
   border-top: 1px solid var(--rule);
 }
+
+/* Server */
+.server-warnings h2 {
+  font-size: 15px;
+}
+.server-warnings ul {
+  margin-top: 4px;
+  padding-left: 18px;
+  list-style: disc;
+}
+.server-table {
+  max-height: none;
+  padding: 4px var(--in) 14px;
+}
+.server-table :is(th, td):not(:first-child) {
+  padding-left: 14px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.server-errors code {
+  overflow-wrap: anywhere;
+}
+.server-rows li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 18px;
+  padding-inline: var(--in);
+}
+.server-rows li > :last-child {
+  flex: none;
+  max-width: 45%;
+  text-align: right;
+}
+.server-rows small {
+  display: block;
+}
+/* Drei Zahlen: Bricht die letzte um, füllt sie die Zeile. */
+.figures.thirds:has(> :nth-child(3):last-child) {
+  display: flex;
+  flex-wrap: wrap;
+}
+.figures.thirds:has(> :nth-child(3):last-child) > div {
+  flex: 1 1 min(260px, 50% - 1px);
+}

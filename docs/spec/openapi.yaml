@@ -1850,6 +1850,150 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/link-blocks/{blockId}/clicks:
+    post:
+      operationId: recordLinkClick
+      tags:
+      - Creator und Seite
+      summary: Klick auf einen Baustein der Link-Seite zählen, nur als Tageswert
+      x-requirements:
+      - S-5
+      x-role: Alle
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: blockId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                network:
+                  type: string
+              additionalProperties: false
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/link-blocks/{blockId}/open:
+    post:
+      operationId: openLockedLink
+      tags:
+      - Creator und Seite
+      summary: Adresse eines gesperrten Links nach Code, Altersangabe oder Folgen
+      x-requirements:
+      - S-5
+      x-role: Alle
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: blockId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+                adult:
+                  type: boolean
+              additionalProperties: false
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url:
+                    type: string
+                additionalProperties: false
+                required:
+                - url
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/link-page/stats:
+    get:
+      operationId: getLinkPageStats
+      tags:
+      - Creator und Seite
+      summary: Aufrufe und Klicks der Link-Seite in einem Zeitraum
+      x-requirements:
+      - S-5
+      - V-8
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkPageStats'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/creators/me/theme:
     get:
       operationId: getTheme
@@ -9750,6 +9894,31 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/admin/server:
+    get:
+      operationId: adminGetServer
+      tags:
+      - Admin
+      summary: Zustand des Servers, der Dienste und der Warteschlangen
+      x-requirements:
+      - A-11
+      x-role: Plattform-Admin
+      security:
+      - session: []
+      x-second-factor: true
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/admin/feature-flags:
     get:
       operationId: adminListFeatureFlags
@@ -11364,7 +11533,17 @@ components:
           - courses
           - events
           - faq
-          - links
+          - link
+          - heading
+          - text
+          - socials
+          - embed
+          - pictures
+          - follow
+          - dates
+          - countdown
+          - code
+          - contact
         position:
           type: integer
         is_visible:
@@ -11395,7 +11574,17 @@ components:
           - courses
           - events
           - faq
-          - links
+          - link
+          - heading
+          - text
+          - socials
+          - embed
+          - pictures
+          - follow
+          - dates
+          - countdown
+          - code
+          - contact
         is_visible:
           type: boolean
         content:
@@ -11433,6 +11622,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PageSection'
+        settings:
+          $ref: '#/components/schemas/LinkPageSettings'
         updated_at:
           type: string
           format: date-time
@@ -11444,6 +11635,7 @@ components:
       - seo_description
       - og_image
       - sections
+      - settings
       - updated_at
     PageUpdate:
       type: object
@@ -11465,11 +11657,121 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PageSectionInput'
+        settings:
+          $ref: '#/components/schemas/LinkPageSettings'
         updated_at:
           type: string
           format: date-time
       additionalProperties: false
-      description: sections ersetzt alle Abschnitte in der gesendeten Reihenfolge. updated_at nennt den Stand, auf dem die Änderung beruht; ist die Seite inzwischen neuer, folgt 409 page_changed.
+      description: settings gibt es nur auf der Link-Seite. sections ersetzt alle Abschnitte in der gesendeten Reihenfolge. updated_at nennt den Stand, auf dem die Änderung beruht; ist die Seite inzwischen neuer, folgt 409 page_changed.
+    LinkPageSettings:
+      type: object
+      description: Aussehen und Umleitung der Link-Seite. Was fehlt, folgt dem Design der ganzen Seite. Auf der Startseite leer.
+      properties:
+        background:
+          type: object
+          description: kind ist color (color), gradient (from, to) oder image (image_media_id, dim in Prozent). Antworten nennen dazu image.
+          additionalProperties: true
+        accent_color:
+          type: string
+        font:
+          type: string
+        shape:
+          type: string
+          enum:
+          - round
+          - soft
+          - square
+        style:
+          type: string
+          enum:
+          - card
+          - fill
+          - outline
+          - shadow
+          - glass
+        header:
+          type: string
+          enum:
+          - avatar
+          - banner
+          - portrait
+        hide_home:
+          type: boolean
+        redirect_url:
+          type: string
+      additionalProperties: false
+    LinkPageStats:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        views:
+          type: integer
+        clicks:
+          type: integer
+        series:
+          type: array
+          items:
+            type: object
+            properties:
+              day:
+                type: string
+                format: date
+              metric:
+                type: string
+                enum:
+                - views
+                - clicks
+              value:
+                type: integer
+            additionalProperties: false
+            required:
+            - day
+            - metric
+            - value
+        views_by_source:
+          type: array
+          items:
+            $ref: '#/components/schemas/KeyCount'
+        views_by_device:
+          type: array
+          items:
+            $ref: '#/components/schemas/KeyCount'
+        clicks_by_block:
+          type: array
+          items:
+            $ref: '#/components/schemas/KeyCount'
+        clicks_by_network:
+          type: array
+          items:
+            $ref: '#/components/schemas/KeyCount'
+      additionalProperties: false
+      required:
+      - from
+      - to
+      - views
+      - clicks
+      - series
+      - views_by_source
+      - views_by_device
+      - clicks_by_block
+      - clicks_by_network
+    KeyCount:
+      type: object
+      properties:
+        key:
+          type: string
+        count:
+          type: integer
+      additionalProperties: false
+      required:
+      - key
+      - count
     PublicPage:
       type: object
       properties:
@@ -15059,6 +15361,10 @@ components:
         post_id:
           type: string
           format: uuid
+        page:
+          type: string
+          enum:
+          - links
       additionalProperties: false
       required:
       - handle
@@ -16888,6 +17194,278 @@ components:
       - subscriptions
       - orders
       - payments
+    ServerStatus:
+      type: object
+      properties:
+        warnings:
+          type: array
+          description: Was jemand anschauen sollte, das Dringendste zuerst
+          items:
+            type: string
+            enum:
+            - report_missing
+            - report_stale
+            - disk_full
+            - disk_low
+            - memory_low
+            - service_down
+            - worker_down
+            - backup_failed
+            - backup_old
+            - backup_partial
+            - cron_failed
+            - cron_old
+            - certificate_ends
+            - jobs_failed
+        report:
+          description: Bericht des Servers nach packages/core/src/server-report.ts; null, solange keiner da ist
+          oneOf:
+          - $ref: '#/components/schemas/ServerReport'
+          - type: 'null'
+        workers:
+          type: integer
+          description: Laufende Worker
+        queues:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              waiting:
+                type: integer
+                description: Wartet, samt zweiten Versuchen; ohne Aufträge nach der Uhr
+              active:
+                type: integer
+              failed:
+                type: integer
+                description: In den letzten 7 Tagen nach allen Versuchen gescheitert
+            additionalProperties: false
+            required:
+            - name
+            - waiting
+            - active
+            - failed
+        failed_jobs:
+          type: array
+          description: Die letzten gescheiterten Aufträge, neuste zuerst
+          items:
+            type: object
+            properties:
+              queue:
+                type: string
+              name:
+                type: string
+              failed_at:
+                type: string
+                format: date-time
+            additionalProperties: false
+            required:
+            - queue
+            - name
+            - failed_at
+      additionalProperties: false
+      required:
+      - warnings
+      - report
+      - workers
+      - queues
+      - failed_jobs
+    ServerReport:
+      type: object
+      properties:
+        version:
+          type: integer
+        at:
+          type: string
+          format: date-time
+        host:
+          type: object
+          properties:
+            started_at:
+              type: string
+              format: date-time
+            cpus:
+              type: integer
+            cpu_percent:
+              type:
+              - number
+              - 'null'
+            memory_total:
+              type: integer
+            memory_used:
+              type: integer
+            disk_total:
+              type: integer
+            disk_used:
+              type: integer
+            disk_free:
+              type: integer
+          additionalProperties: false
+          required:
+          - started_at
+          - cpus
+          - cpu_percent
+          - memory_total
+          - memory_used
+          - disk_total
+          - disk_used
+          - disk_free
+        usage:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              bytes:
+                type: integer
+            additionalProperties: false
+            required:
+            - name
+            - bytes
+        services:
+          type:
+          - array
+          - 'null'
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              running:
+                type: boolean
+              healthy:
+                type:
+                - boolean
+                - 'null'
+              restarts:
+                type: integer
+              started_at:
+                type:
+                - string
+                - 'null'
+                format: date-time
+              cpu_percent:
+                type:
+                - number
+                - 'null'
+              memory:
+                type:
+                - integer
+                - 'null'
+            additionalProperties: false
+            required:
+            - name
+            - running
+            - healthy
+            - restarts
+            - started_at
+            - cpu_percent
+            - memory
+        backup:
+          type:
+          - object
+          - 'null'
+          properties:
+            at:
+              type: string
+              format: date-time
+            ok:
+              type: boolean
+            media:
+              type: boolean
+          additionalProperties: false
+          required:
+          - at
+          - ok
+          - media
+        cron:
+          type:
+          - object
+          - 'null'
+          properties:
+            at:
+              type: string
+              format: date-time
+            ok:
+              type: boolean
+          additionalProperties: false
+          required:
+          - at
+          - ok
+        release:
+          type:
+          - object
+          - 'null'
+          properties:
+            at:
+              type: string
+              format: date-time
+            commit:
+              type: string
+          additionalProperties: false
+          required:
+          - at
+          - commit
+        certificate_expires_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              at:
+                type: string
+                format: date-time
+              service:
+                type: string
+              text:
+                type: string
+              count:
+                type: integer
+            additionalProperties: false
+            required:
+            - at
+            - service
+            - text
+            - count
+        history:
+          type: array
+          items:
+            type: object
+            properties:
+              at:
+                type: string
+                format: date-time
+              cpu_percent:
+                type: number
+              memory_percent:
+                type: number
+              disk_percent:
+                type: number
+            additionalProperties: false
+            required:
+            - at
+            - cpu_percent
+            - memory_percent
+            - disk_percent
+      additionalProperties: false
+      required:
+      - version
+      - at
+      - host
+      - usage
+      - services
+      - backup
+      - cron
+      - release
+      - certificate_expires_at
+      - errors
+      - history
     PlatformMetrics:
       type: object
       properties:

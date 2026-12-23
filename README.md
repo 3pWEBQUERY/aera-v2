@@ -138,6 +138,7 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Ist ein Dienst nicht eingerichtet oder nicht erreichbar, geht der Upload trotzdem durch. `scan_missing` holt die Prüfung jede Minute nach, auch für alles, was vor der Einrichtung schon da war. Anhänge privater Nachrichten prüft nur ClamAV, sie gehen nicht an Shield.
 - ClamAV läuft als eigener Container (`clamav` in `docker-compose.yml`, auch für ARM) und holt neue Signaturen selbst von `database.clamav.net`. Er hört nur im internen Netz.
 - `/admin/zahlungen` zeigt Rückbuchungen, Erstattungen und was Stripe als riskant einstuft. Erstatten läuft über denselben Weg wie im Studio; Beweise zu einer Rückbuchung reicht man bei Stripe ein.
+- `/admin/server` zeigt den Zustand des Servers nur zum Ansehen. Den Bericht schreibt der Server selbst (`deploy/vps/server-bericht.py`), die API liest die Datei aus `SERVER_REPORT_FILE`. Neue Warteschlangen gehören in `QUEUES` (`packages/core/src/queues.ts`), sonst fehlen sie dort.
 - Kennzahlen rechnen direkt aus Zahlungen und Kontobuch, Tage beginnen um Mitternacht in Zürich. Der Trichter zum Einrichten zählt nur, wer der Messung zugestimmt hat.
 - Schalter stehen in `packages/core/src/flags.ts` und in der Tabelle `feature_flags`; eine Route fragt mit `requireFlag` nach. Fehlt der Eintrag, gilt die Funktion als eingeschaltet.
 - Eine Gebührenregel wird nie geändert, sondern durch eine neue abgelöst. Welche gilt, entscheidet der Zeitpunkt der Zahlung; eine Regel für einen Creator geht der allgemeinen vor.
@@ -152,7 +153,12 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 
 ## Link-Seite und Suchmaschinen
 
-- `/studio/links` und `/studio/suche` ändern die Seiten `links` und `home` eines Creators. Besucher sehen die Link-Seite unter `name.<Domain>/links`.
+- `/studio/links` und `/studio/suche` ändern die Seiten `links` und `home` eines Creators. Besucher sehen die Link-Seite unter `name.<Domain>/links`, mit `LINK_ORIGIN` zusätzlich unter `<kurze Domain>/name`.
+- Die Link-Seite besteht aus Bausteinen (`packages/core/src/link-page.ts`), je einer Zeile in `page_sections`; ihr Aussehen steht in `pages.settings`. Was dort fehlt, folgt dem Design der ganzen Seite.
+- Der Editor sichert nur vollständige Bausteine. Fehlt etwas, bleibt der letzte vollständige Stand auf der Seite.
+- Bei gesperrten Links (Code, ab 18, Follower) nennt die öffentliche Seite die Adresse nicht; erst `POST /v1/link-blocks/:id/open` gibt sie heraus. «Ab 18» ist eine Angabe der Besucher, keine Prüfung.
+- Player von YouTube, Spotify und anderen laden erst nach einem Klick, vorher erfährt der Dienst nichts.
+- Aufrufe und Klicks zählen als Tageswerte in `analytics_daily` (`links_views`, `links_devices`, `links_clicks`), ohne Cookies und ohne Angaben zu einzelnen Besuchern.
 - Titel, Vorschaubild und strukturierte Daten kommen aus `apps/web/lib/seo.ts`. Seiten im Entwurf sind nicht öffentlich und stehen in keiner Sitemap; von bezahlten Inhalten erscheint nur, was auch ohne Kauf zu lesen ist.
 - Ohne eigenes Bild zeichnet `/vorschaubild` eine Karte in den Farben der Seite. Neue öffentliche Bilder bekommen die Fassung `og_image` (JPEG, 1200 × 630), ältere fallen auf `display` zurück.
 - Jede Creator-Adresse hat ihre eigene `sitemap.xml` und `robots.txt`. Die Hauptdomain nennt nur ihre eigenen Seiten.

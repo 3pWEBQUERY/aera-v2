@@ -21,3 +21,38 @@ nginx und Let's Encrypt stellen die Domains der Creator bereit. Die Anwendung pr
 Die Zertifikate heissen `eigene-domain-<Domain>`. Das Skript löscht alle mit diesem Präfix, deren Domain nicht mehr in der Liste steht. Kein anderes Zertifikat darf so beginnen.
 
 Erneuern übernimmt der Timer von certbot. Nach der Umstellung auf Cloudflare entfallen Skript und Timer; die Prüfung im Worker bleibt gleich.
+
+## Kurze Domain für Link-Seiten (S-5)
+
+Sobald es die Domain gibt, sind die Link-Seiten zusätzlich unter `https://<kurze Domain>/<name>` erreichbar. Die bisherigen Adressen gelten weiter.
+
+1. Beim Anbieter der Domain einen A-Eintrag (und AAAA, falls vorhanden) auf den Server setzen.
+2. Zertifikat mit certbot ausstellen. Sein Name darf nicht mit `eigene-domain-` beginnen, sonst löscht es das Skript oben.
+3. In nginx einen `server`-Block für die Domain anlegen, mit diesem Zertifikat und `include /etc/nginx/snippets/aera-seite.conf;`.
+4. `LINK_ORIGIN=https://<kurze Domain>` in die Umgebung von Web und API eintragen und beide neu starten.
+5. Prüfen: `https://<kurze Domain>/<name>` zeigt die Link-Seite, `https://<kurze Domain>/` führt zur Hauptdomain.
+
+# Bericht über den Server (A-11)
+
+`/admin/server` zeigt Platz, Auslastung, Dienste, Sicherung, Fassung und die letzten Fehler. Das Skript `server-bericht.py` misst jede Minute und schreibt eine JSON-Datei; die API liest sie nur und braucht keinen Zugriff auf Docker. Nötig ist Python ab 3.11, sonst nichts.
+
+1. `/etc/aera/server-bericht.env` anlegen:
+
+   ```
+   CONTAINER="api=aera-api-1 worker=aera-worker-1 web=aera-web-1 postgres=aera-postgres-1 redis=aera-redis-1 bucket=aera-bucket-1"
+   DIENSTE="nginx=nginx.service"
+   ORDNER="media=/var/lib/docker/volumes/aera_bucket/_data database=/var/lib/docker/volumes/aera_postgres/_data backups=/var/backups/aera snapshots=/opt/aera/sicherungen"
+   SICHERUNGEN=/var/backups/aera
+   SICHERUNG_DIENST=aera-sicherung.service
+   CRON_DIENST=aera-cron.service
+   IMAGE=aera-app
+   ZERTIFIKAT=/etc/letsencrypt/live/<Name>/fullchain.pem
+   ```
+
+   Nur was hier steht, erscheint im Bericht. Fehlt eine Zeile, bleibt der Teil dazu leer.
+
+2. `aera-server-bericht.service` und `.timer` nach `/etc/systemd/system/` kopieren (Pfad zum Skript anpassen), dann `systemctl daemon-reload` und `systemctl enable --now aera-server-bericht.timer`.
+3. Den Ordner `/var/lib/aera-bericht` nur lesend in den Container der API einbinden, nicht die einzelne Datei: `/var/lib/aera-bericht:/bericht:ro`. Dazu bei der API `SERVER_REPORT_FILE=/bericht/server.json` setzen und sie neu starten.
+4. Prüfen: `systemctl start aera-server-bericht.service`, dann `journalctl -u aera-server-bericht`. Jede Messung, die ausfällt, steht dort mit einer Zeile.
+
+Aus den Logs gehen nur Art und erste Zeile eines Fehlers in den Bericht. E-Mail-Adressen, Links, IP-Adressen, lange Zahlen, Schlüssel und alles in Anführungszeichen schwärzt das Skript vorher.

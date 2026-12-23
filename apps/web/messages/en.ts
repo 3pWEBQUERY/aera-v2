@@ -6,6 +6,7 @@ import { fanEn } from './fan-en';
 import { checkoutEn } from './checkout-en';
 import { paymentMethodsEn } from './payment-methods-en';
 import { homeEn } from './home-en';
+import { linksEn } from './links-en';
 import { membersEn } from './members-en';
 import { inboxEn } from './inbox-en';
 import { onboardingEn } from './onboarding-en';
@@ -22,6 +23,7 @@ export const en: Messages = {
   ...homeEn,
   ...inboxEn,
   ...studioEn,
+  ...linksEn,
   ...membersEn,
   ...statsEn,
   ...alertsEn,
@@ -274,6 +276,7 @@ export const en: Messages = {
     domain_exists: 'This domain is already in your list.',
     domain_taken: 'This domain is connected to another page.',
     too_many_domains: 'You can connect up to five domains. Remove one first.',
+    follow_required: 'This link is for followers. Follow first and it opens.',
     too_many_links: 'You have reached the limit of short links. Archive an old one first.',
     unauthorized: 'You are no longer signed in. Reload the page and sign in.',
     csrf_token_invalid: 'Your sign-in has changed. Reload the page.',

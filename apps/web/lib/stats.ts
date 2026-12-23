@@ -17,7 +17,13 @@ export const isWeekly = (days: number) => days >= WEEKLY_FROM;
 
 /** Ein Balken je Tag oder Woche, auch wo nichts war. Die letzte Woche endet mit dem Zeitraum. */
 export function bars(
-  { from, to, series }: Pick<AnalyticsSummary, 'from' | 'to' | 'series'>,
+  {
+    from,
+    to,
+    series,
+  }: Pick<AnalyticsSummary, 'from' | 'to'> & {
+    series: { day: string; metric: string; value: number; currency?: string | null }[];
+  },
   metric: string,
   currency?: string,
 ): Bar[] {

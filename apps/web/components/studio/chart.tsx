@@ -18,6 +18,7 @@ export function BarChart({
   label,
   unit,
   format,
+  hourly,
 }: {
   bars: Bar[];
   weekly: boolean;
@@ -25,6 +26,8 @@ export function BarChart({
   /** Kleinster Schritt der Achse: 100 für Franken in Rappen. */
   unit: number;
   format: (value: number) => string;
+  /** Balken je Stunde: Beschriftung zu einem Zeitpunkt, kurz für die Achse. */
+  hourly?: (at: string, brief?: boolean) => string;
 }) {
   const t = useMessages().stats;
   const locale = useLocale();
@@ -32,7 +35,9 @@ export function BarChart({
   const hint = useId();
   const lines = ticks(Math.max(...bars.map((bar) => bar.value)), unit);
   const top = lines.at(-1)!;
-  const name = (day: string) => (weekly ? t.weekOf(short(day, locale)) : dayName(day, locale));
+  const name = (day: string) =>
+    hourly ? hourly(day) : weekly ? t.weekOf(short(day, locale)) : dayName(day, locale);
+  const brief = (day: string) => (hourly ? hourly(day, true) : short(day, locale));
   const current = at === null ? null : bars[at];
   if (!bars.some((bar) => bar.value)) return <p className="nothing">{t.chartNone}</p>;
   return (
@@ -91,9 +96,9 @@ export function BarChart({
         </div>
       </div>
       <div className="axis" aria-hidden="true">
-        <small>{short(bars[0]!.day, locale)}</small>
-        <small>{short(bars[Math.floor(bars.length / 2)]!.day, locale)}</small>
-        <small>{short(bars.at(-1)!.day, locale)}</small>
+        <small>{brief(bars[0]!.day)}</small>
+        <small>{brief(bars[Math.floor(bars.length / 2)]!.day)}</small>
+        <small>{brief(bars.at(-1)!.day)}</small>
       </div>
       <p className="vh" id={hint}>
         {t.chartHint}
