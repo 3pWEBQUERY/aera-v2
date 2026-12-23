@@ -39,8 +39,8 @@ export async function linkPagesRoutes(app: App) {
         body: z.strictObject({ name, slug: linkSlug, copy_from: z.string().max(40).optional() }),
       },
     },
-    (request, reply) =>
-      editing(request, async (tx, { id: creator_id }) => {
+    async (request, reply) => {
+      const page = await editing(request, async (tx, { id: creator_id }) => {
         const { name, slug, copy_from } = request.body;
         await requireFree(tx, creator_id, slug);
         if (
@@ -67,8 +67,10 @@ export async function linkPagesRoutes(app: App) {
             content: content as Prisma.InputJsonObject,
           })),
         });
-        return reply.code(201).send(view(page));
-      }),
+        return view(page);
+      });
+      return reply.code(201).send(page);
+    },
   );
 
   app.patch(
@@ -87,12 +89,17 @@ export async function linkPagesRoutes(app: App) {
       }),
   );
 
-  app.delete('/link-pages/:slug', { config: { access: 'user' }, schema: { params } }, (request, reply) =>
-    editing(request, async (tx, { id: creator_id }) => {
-      const page = await find(tx, creator_id, request.params.slug);
-      if (!page) throw notFound();
-      await tx.pages.delete({ where: { id: page.id } });
+  app.delete(
+    '/link-pages/:slug',
+    { config: { access: 'user' }, schema: { params } },
+    async (request, reply) => {
+      await editing(request, async (tx, { id: creator_id }) => {
+        const page = await find(tx, creator_id, request.params.slug);
+        if (!page) throw notFound();
+        await tx.pages.delete({ where: { id: page.id } });
+      });
+      // Erst jetzt steht die Änderung in der Datenbank.
       return reply.code(204).send();
-    }),
+    },
   );
 }
