@@ -1,6 +1,7 @@
 import { paidOffersVisible } from '../lib/creators';
 import { publishState } from '../lib/publish';
 import { requestLocale } from '../lib/users';
+import { currentMessages } from '../lib/platform';
 import { requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
@@ -101,7 +102,7 @@ export async function studioRoutes(app: App) {
       new_members_month: counts!.members,
       new_followers_month: counts!.followers,
       tasks,
-      system_messages: [],
+      system_messages: await currentMessages(db, request),
     };
   });
 }

@@ -2096,6 +2096,68 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/hosts/{hostname}:
+    get:
+      operationId: resolveHost
+      tags:
+      - Creator und Seite
+      summary: Seite zu einer eigenen Domain, für die Weiterleitung im Web
+      x-requirements:
+      - S-2
+      x-role: Alle
+      security:
+      - {}
+      parameters:
+      - name: hostname
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  handle:
+                    type: string
+                  primary:
+                    type: string
+                    description: Domain, unter der die Seite zu Hause ist
+                additionalProperties: false
+                required:
+                - handle
+                - primary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /internal/domains:
+    get:
+      operationId: listCertificateDomains
+      tags:
+      - Creator und Seite
+      summary: Domains, für die der Server ein Zertifikat braucht, eine je Zeile
+      x-requirements:
+      - S-2
+      x-role: Eigener Server
+      security:
+      - domainsToken: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            text/plain:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /v1/creators/{handle}:
     get:
       operationId: getPublicPage
@@ -9222,6 +9284,31 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/system-messages:
+    get:
+      operationId: listSystemMessages
+      tags:
+      - Creator und Seite
+      summary: Laufende Systemmeldungen für diese Person, die dringendste zuerst
+      x-requirements:
+      - A-9
+      security: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SystemMessage'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/admin/metrics:
     get:
       operationId: adminGetMetrics
@@ -9363,6 +9450,12 @@ paths:
       security:
       - session: []
       parameters:
+      - name: current
+        in: query
+        required: false
+        description: Nur Regeln, die heute gelten.
+        schema:
+          type: boolean
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
       x-second-factor: true
@@ -9429,6 +9522,41 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/admin/fee-rules/{ruleId}:
+    delete:
+      operationId: adminEndFeeRule
+      tags:
+      - Admin
+      summary: Ausnahme für einen Creator beenden; allgemeine Regeln lassen sich nur ablösen
+      x-requirements:
+      - A-9
+      x-role: Plattform-Admin
+      security:
+      - session: []
+      parameters:
+      - name: ruleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      x-second-factor: true
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/admin/system-messages:
@@ -9745,6 +9873,10 @@ components:
       in: header
       name: Sec-WebSocket-Protocol
       description: Token der Alert-Quelle als Unterprotokoll
+    domainsToken:
+      type: http
+      scheme: bearer
+      description: DOMAINS_TOKEN, nur für den Server, der die Zertifikate ausstellt
     webhookSignature:
       type: apiKey
       in: header
@@ -10952,6 +11084,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ProductView'
+        url:
+          type: string
+          format: uri
+          description: Hauptadresse der Seite, die eigene Domain oder name.<Domain>
         status:
           type: string
           enum:
@@ -10975,6 +11111,7 @@ components:
       - page
       - tiers
       - products
+      - url
       - status
       - tips_enabled
       - messages_enabled
@@ -12894,6 +13031,11 @@ components:
           $ref: '#/components/schemas/Money'
         tax:
           $ref: '#/components/schemas/Money'
+        tax_rate_bps:
+          type:
+          - integer
+          - 'null'
+          description: Satz der im Betrag enthaltenen MWST; null ohne MWST.
         payment_methods:
           type: array
           items:
@@ -12947,6 +13089,7 @@ components:
       - item_label
       - total
       - tax
+      - tax_rate_bps
       - payment_methods
       - prices
       - discount
@@ -16038,6 +16181,8 @@ components:
             $ref: '#/components/schemas/Money'
         active_creators:
           type: integer
+        creators_online:
+          type: integer
         creators_with_payout:
           type: integer
         onboarding:
@@ -16059,6 +16204,7 @@ components:
       - volume
       - platform_revenue
       - active_creators
+      - creators_online
       - creators_with_payout
       - onboarding
       - median_seconds_to_draft
@@ -16103,9 +16249,6 @@ components:
       properties:
         enabled:
           type: boolean
-        rules:
-          type: object
-          additionalProperties: true
       additionalProperties: false
       required:
       - enabled
@@ -16138,6 +16281,10 @@ components:
           - string
           - 'null'
           format: uuid
+        creator_name:
+          type:
+          - string
+          - 'null'
         valid_from:
           type: string
           format: date-time
@@ -16153,6 +16300,7 @@ components:
       - item_kind
       - fee_bps
       - creator_id
+      - creator_name
       - valid_from
       - valid_until
     FeeRuleInput:

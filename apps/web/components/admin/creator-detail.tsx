@@ -134,9 +134,14 @@ export function CreatorDetail({ user, detail }: { user: User; detail: AdminCreat
             </section>
           )}
           {user.roles.includes('admin') && (
-            <Link className="btn" href={`/admin/support?konto=${creator.handle}`}>
-              {t.openSupport}
-            </Link>
+            <>
+              <Link className="btn" href={`/admin/support?konto=${creator.handle}`}>
+                {t.openSupport}
+              </Link>
+              <Link className="btn" href={`/admin/plattform/gebuehren?creator=${creator.id}`}>
+                {t.feeException}
+              </Link>
+            </>
           )}
         </div>
       </div>

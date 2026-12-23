@@ -1,4 +1,4 @@
-import { isSecureOrigin, loadEnv, nodeEnv, stripeEnv, webOrigin } from '@aera/core/env';
+import { isSecureOrigin, loadEnv, nodeEnv, stripeEnv, vatEnv, webOrigin } from '@aera/core/env';
 import { bucketEnv } from '@aera/core/storage';
 import { z } from 'zod';
 
@@ -17,6 +17,7 @@ const schema = z
     VIDEO_THREADS: z.coerce.number().int().min(1).max(16).default(2),
     ...bucketEnv,
     ...stripeEnv,
+    ...vatEnv,
   })
   .refine(isSecureOrigin, { path: ['WEB_ORIGIN'], message: 'muss in Produktion mit https:// beginnen' })
   .refine((env) => env.SMTP_URL || env.MAIL_DIR, {

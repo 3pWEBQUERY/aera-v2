@@ -94,6 +94,9 @@ describe('Angebot', () => {
       payment_methods: ['card', 'apple_pay', 'google_pay', 'twint'],
       buyer: null,
       saved_methods: [],
+      // Aus, solange keine MWST-Nummer eingetragen ist.
+      tax: { amount_minor: 0, currency: 'CHF' },
+      tax_rate_bps: null,
     });
     const email = newEmail();
     const fan = await h.signIn(email);

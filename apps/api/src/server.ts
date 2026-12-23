@@ -1,3 +1,4 @@
+import { createDomainProbe } from '@aera/core/dns';
 import {
   EMAIL_QUEUE,
   EVENT_QUEUE,
@@ -44,6 +45,7 @@ const app = await buildApp({
   identity: createIdentityCheck(env),
   billing: createBilling(env),
   payouts: createPayouts(env),
+  domains: createDomainProbe(env.WEB_ORIGIN),
   sendSignInEmail: (job) => emails.add('sign_in', job),
   sendGuardianEmail: (job) => emails.add('guardian_consent', job),
   sendModerationEmail: (job) => emails.add('moderation', job, { jobId: job.id }),

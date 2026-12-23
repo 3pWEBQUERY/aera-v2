@@ -2,6 +2,7 @@
 import { postTime } from '@/lib/post-time';
 import type { AuditEntry, User } from '@/lib/types';
 import { useLocale, useMessages } from '../i18n';
+import { useNumbers } from '../studio/stats';
 import { AdminShell, Pager } from './shell';
 
 /** Wer wann was getan hat (A-10). Die Datenbank lässt weder Ändern noch Löschen zu. */
@@ -16,7 +17,8 @@ export function AuditLog({
   next_cursor: string | null;
   paged: boolean;
 }) {
-  const t = useMessages().admin;
+  const { admin: t, payments } = useMessages();
+  const { percent } = useNumbers();
   const locale = useLocale();
   return (
     <AdminShell user={user} view="log">
@@ -34,6 +36,15 @@ export function AuditLog({
                       {details.title && ` «${details.title}»`}
                     </small>
                     {note && <p>{note}</p>}
+                    {details.plan && details.item_kind && (
+                      <p>
+                        {payments.kind[details.item_kind]}, {t.plans[details.plan]}:{' '}
+                        {t.feeStep(
+                          details.previous_bps == null ? null : percent(details.previous_bps),
+                          details.fee_bps === undefined ? null : percent(details.fee_bps),
+                        )}
+                      </p>
+                    )}
                   </div>
                   <small className="who">
                     {actor_name ?? t.system}

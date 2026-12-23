@@ -7,6 +7,7 @@ import { protection } from './plugins/protection';
 import { realtime } from './plugins/realtime';
 import { sessions } from './plugins/sessions';
 import { zodValidation } from './plugins/validation';
+import { adminPlatformRoutes } from './routes/admin-platform';
 import { analyticsRoutes } from './routes/analytics';
 import { adminRoutes } from './routes/admin';
 import { adminCreatorRoutes } from './routes/admin-creators';
@@ -15,6 +16,7 @@ import { collectionRoutes } from './routes/collections';
 import { conversationRoutes } from './routes/conversations';
 import { commentRoutes } from './routes/comments';
 import { creatorRoutes } from './routes/creator';
+import { certificateRoutes, domainRoutes } from './routes/domains';
 import { emailLinkRoutes } from './routes/email-link';
 import { emailUnsubscribeRoutes } from './routes/email-unsubscribe';
 import { growthRoutes, shortLinkRoutes } from './routes/growth';
@@ -81,6 +83,7 @@ export async function buildApp(ctx: Context) {
   await app.register(stripeWebhook);
   await app.register(stripeAccountWebhook);
   await app.register(shortLinkRoutes);
+  await app.register(certificateRoutes);
   await app.register(async (v1) => {
     v1.addHook('onSend', async (_request, reply) => {
       if (!reply.hasHeader('cache-control')) reply.header('cache-control', 'no-store');
@@ -119,6 +122,7 @@ export async function buildApp(ctx: Context) {
       exportRoutes,
       studioRoutes,
       growthRoutes,
+      domainRoutes,
       publicPageRoutes,
       conversationRoutes,
       inboxRoutes,
@@ -126,6 +130,7 @@ export async function buildApp(ctx: Context) {
       reportRoutes,
       adminRoutes,
       adminCreatorRoutes,
+      adminPlatformRoutes,
       supportRoutes,
       checkoutRoutes,
     ]) {

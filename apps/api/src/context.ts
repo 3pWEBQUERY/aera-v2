@@ -1,3 +1,4 @@
+import type { DomainProbe } from '@aera/core/dns';
 import type { ReplyEmailJob, RowJob, SignInEmailJob } from '@aera/core/queues';
 import type { Storage } from '@aera/core/storage';
 import type { Db } from '@aera/db';
@@ -21,6 +22,7 @@ export interface Context {
   billing: Billing | null;
   /** Fehlt, solange Stripe Connect nicht eingerichtet ist. */
   payouts: Payouts | null;
+  domains: DomainProbe;
   sendSignInEmail(job: SignInEmailJob): Promise<unknown>;
   sendGuardianEmail(job: RowJob): Promise<unknown>;
   sendModerationEmail(job: RowJob): Promise<unknown>;

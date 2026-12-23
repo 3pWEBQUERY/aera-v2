@@ -160,6 +160,9 @@ it('löscht die eigene Seite mit, aber nicht mit laufenden Mitgliedschaften', as
       page_sections: { create: { kind: 'about', position: 0, content: { text: 'Ich bin Noa' } } },
     },
   });
+  await db.custom_domains.create({
+    data: { creator_id: creator.id, hostname: 'noa.example', verification_token: 'x', status: 'active' },
+  });
   const { owner: busy, creator: full } = await page('tim');
   const fan = await db.users.create({ data: { email: 'fan@example.com' } });
   const tier = await db.tiers.create({ data: { creator_id: full.id, name: 'Stufe', rank: 1 } });
@@ -190,6 +193,7 @@ it('löscht die eigene Seite mit, aber nicht mit laufenden Mitgliedschaften', as
   const gone = await db.creators.findUniqueOrThrow({ where: { id: creator.id } });
   expect(gone).toMatchObject({ name: '', status: 'deleted' });
   expect(gone.handle).toMatch(/^geloescht-/);
+  expect(await db.custom_domains.count({ where: { creator_id: creator.id } })).toBe(0);
   expect((await db.posts.findUniqueOrThrow({ where: { id: post.id } })).deleted_at).not.toBeNull();
   expect(await db.post_blocks.count({ where: { post_id: post.id } })).toBe(0);
   expect(await db.page_sections.count({ where: { creator_id: creator.id } })).toBe(0);

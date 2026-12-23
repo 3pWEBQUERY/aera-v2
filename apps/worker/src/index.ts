@@ -1,6 +1,7 @@
 import { notifyAlert } from '@aera/core/alerts';
 import {
   CLOCK_QUEUE,
+  DOMAIN_QUEUE,
   EMAIL_QUEUE,
   EVENT_QUEUE,
   EXPORT_QUEUE,
@@ -12,9 +13,12 @@ import {
   VIDEO_QUEUE,
   type RowJob,
 } from '@aera/core/queues';
+import { createDomainProbe } from '@aera/core/dns';
 import { notifyUsers } from '@aera/core/realtime';
 import { createStorage } from '@aera/core/storage';
+import { vatFor } from '@aera/core/vat';
 import { createDb } from '@aera/db';
+import { checkDueDomains } from '@aera/db/domains';
 import { refundUnanswered, type MessageNotice } from '@aera/db/inbox';
 import { resumeMemberships } from '@aera/db/memberships';
 import { Queue, Worker, type Job, type RateLimiterOptions } from 'bullmq';
@@ -56,6 +60,7 @@ const deps = {
   notifyMessage: ({ users, conversation_id }: MessageNotice) =>
     notifyUsers(redis, users, { type: 'message', conversation_id }),
   notifyAlert: (creatorId: string, id: string) => notifyAlert(redis, creatorId, id),
+  vatFor: (country: string | null) => vatFor(env, country),
   sendMail: createMailer(env),
   webOrigin: env.WEB_ORIGIN,
   supportEmail: env.SUPPORT_EMAIL,
@@ -96,6 +101,7 @@ const giveUpMedia = (job: Job) =>
   });
 /** Ein Video würde das Beenden sonst um Minuten aufhalten. */
 const stopping = new AbortController();
+const domains = createDomainProbe(env.WEB_ORIGIN);
 const postEmails = new Queue(POST_EMAIL_QUEUE, { connection: redis });
 const workers = [
   start(EMAIL_QUEUE, 10, {
@@ -137,6 +143,8 @@ const workers = [
     { maxStalledCount: 5 },
   ),
   start(EVENT_QUEUE, 5, { stripe: (data) => processStripeEvent(deps, data) }),
+  // Eigene Schlange: Auf fremde Nameserver zu warten, darf keinen geplanten Beitrag aufhalten.
+  start(DOMAIN_QUEUE, 1, { check_domains: () => checkDueDomains(db, domains) }),
   start(
     EXPORT_QUEUE,
     1,
@@ -184,9 +192,11 @@ const workers = [
   }),
 ];
 // Der Plan liegt in Redis. Mehrere Worker teilen ihn sich, jede Minute läuft er einmal.
-const clocks = Object.entries({ publish_posts: CLOCK_QUEUE, settle_payments: SETTLEMENT_QUEUE }).map(
-  ([name, queue]) => ({ name, queue: new Queue(queue, { connection: redis }) }),
-);
+const clocks = Object.entries({
+  publish_posts: CLOCK_QUEUE,
+  settle_payments: SETTLEMENT_QUEUE,
+  check_domains: DOMAIN_QUEUE,
+}).map(([name, queue]) => ({ name, queue: new Queue(queue, { connection: redis }) }));
 for (const { name, queue } of clocks) {
   await queue.upsertJobScheduler(
     name,

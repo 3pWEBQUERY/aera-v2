@@ -12,6 +12,7 @@ import './design.css';
 import './fan.css';
 import type { Metadata, Viewport } from 'next';
 import { I18nProvider } from '@/components/i18n';
+import { SystemMessages } from '@/components/system-messages';
 import { InputMode } from '@/components/input-mode';
 import { getColorMode, getLocale } from '@/lib/server';
 import { messages } from '@/messages';
@@ -40,6 +41,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <a className="skip" href="#inhalt">
           {messages[locale].skip}
         </a>
+        <SystemMessages />
         <I18nProvider locale={locale}>{children}</I18nProvider>
       </body>
     </html>

@@ -11,6 +11,21 @@ export type BuyItem =
   | { kind: 'tip'; currency: string }
   | { kind: 'paid_message'; message: string; days: number; currency: string; currencies: string[] };
 
+/** Ein Kauf als Teil der Adresse, damit er den Wechsel von der eigenen Domain hierher übersteht (S-2). */
+const BUY_PARAM = 'kaufen';
+const ID = '[0-9a-f-]{36}';
+const BUY = new RegExp(`^(?:(tip)|(tier)[.](${ID})[.](${ID})|(post|product)[.](${ID}))[.](CHF|EUR|USD)$`);
+const writeItem = (item: BuyItem) =>
+  [item.kind, 'id' in item && item.id, 'price_id' in item && item.price_id, item.currency]
+    .filter(Boolean)
+    .join('.');
+function readItem(text: string): BuyItem | null {
+  const [, tip, tier, tierId, price_id, kind, id, currency = ''] = BUY.exec(text) ?? [];
+  if (tip) return { kind: 'tip', currency };
+  if (tier) return { kind: 'tier', id: tierId!, price_id: price_id!, currency };
+  return kind ? { kind: kind as 'post' | 'product', id: id!, currency } : null;
+}
+
 const CheckoutContext = createContext<((item: BuyItem) => void) | null>(null);
 
 /** Ohne Kasse, etwa in der Ansicht als Fan, ergibt sich null. */
@@ -21,6 +36,7 @@ export function CheckoutProvider({
   creator,
   stripeKey,
   origin,
+  elsewhere,
   onBought,
   children,
 }: {
@@ -28,6 +44,8 @@ export function CheckoutProvider({
   stripeKey: string | null;
   /** Hauptdomain, für Anmeldung und Nutzungsbedingungen. */
   origin: string;
+  /** Seite des Creators unter name.<Domain>, wenn gerade eine eigene Domain offen ist. */
+  elsewhere?: string;
   /** Der Kauf ist bestätigt und die Kasse wieder zu. */
   onBought?: (kind: CheckoutStatus['kind']) => void;
   children: React.ReactNode;
@@ -39,6 +57,14 @@ export function CheckoutProvider({
   // Zurück aus TWINT oder der Bank: Die Adresse nennt den Kauf.
   useEffect(() => {
     const url = new URL(location.href);
+    const wanted = url.searchParams.get(BUY_PARAM);
+    if (wanted && !elsewhere) {
+      url.searchParams.delete(BUY_PARAM);
+      history.replaceState(null, '', url);
+      const item = readItem(wanted);
+      if (item) setOpen({ item });
+      return;
+    }
     const token = url.searchParams.get('kasse');
     if (!token) return;
     // Stripe hängt eigene Angaben an, die niemand teilen soll.
@@ -46,9 +72,16 @@ export function CheckoutProvider({
     setOpen({ returned: token });
   }, []);
 
+  const buy = (item: BuyItem) => {
+    if (!elsewhere) return setOpen({ item });
+    const target = new URL(location.pathname + location.search, elsewhere);
+    target.searchParams.set(BUY_PARAM, writeItem(item));
+    location.assign(target);
+  };
+
   if (!stripeKey) return children;
   return (
-    <CheckoutContext value={(item) => setOpen({ item })}>
+    <CheckoutContext value={buy}>
       <div className="shop" data-unlocked={unlocked || undefined}>
         {children}
       </div>

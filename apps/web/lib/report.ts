@@ -1,6 +1,8 @@
 import 'server-only';
+import { hostname } from '@aera/core/domain';
 import type { ReportTarget } from '@aera/core/moderation';
 import { creatorHost, webOrigin } from './config';
+import { serverApi } from './server';
 import { loadPosts, loadProduct, loadSite } from './site';
 
 export interface Reported {
@@ -11,14 +13,24 @@ export interface Reported {
   url: string;
 }
 
-/** Zerlegt «mira.aera.example/beitrag/hallo» oder «aera.example/c/mira/beitrag/hallo». Die Link-Seite zählt als Seite. */
-function parseAddress(address: string) {
+/**
+ * Zerlegt «mira.aera.example/beitrag/hallo», «mira.example/beitrag/hallo» (eigene Domain) oder
+ * «aera.example/c/mira/beitrag/hallo». Die Link-Seite zählt als Seite.
+ */
+async function parseAddress(address: string) {
   const text = /^https?:\/\//i.test(address) ? address : `https://${address}`;
   if (!URL.canParse(text)) return null;
   const { host, pathname } = new URL(text);
   const suffix = `.${creatorHost()}`;
-  const path = host.endsWith(suffix) ? `/c/${host.slice(0, -suffix.length)}${pathname}` : pathname;
-  if (!host.endsWith(suffix) && host !== creatorHost()) return null;
+  let path = pathname;
+  if (host.endsWith(suffix)) path = `/c/${host.slice(0, -suffix.length)}${pathname}`;
+  else if (host !== creatorHost()) {
+    // Eigene Domain eines Creators (S-2).
+    const name = hostname(host.replace(/:\d+$/, ''));
+    const own = name && (await serverApi<{ handle: string }>(`/hosts/${name}`));
+    if (!own) return null;
+    path = `/c/${own.handle}${pathname}`;
+  }
   const [, handle, kind, slug] =
     path.match(/^\/c\/([a-z0-9-]+)(?:\/links|\/(beitrag|produkt)\/([^/]+))?\/?$/i) ?? [];
   return handle ? { handle, kind, slug: slug && decodeURIComponent(slug) } : null;
@@ -27,7 +39,7 @@ function parseAddress(address: string) {
 /** Findet zu einer Adresse, was gemeldet wird. Null, wenn dort nichts Öffentliches liegt. */
 export async function findReported(address: string, comment?: string): Promise<Reported | null> {
   try {
-    const place = parseAddress(address.trim());
+    const place = await parseAddress(address.trim());
     if (!place) return null;
     const { handle, kind, slug } = place;
     const site = await loadSite(handle);

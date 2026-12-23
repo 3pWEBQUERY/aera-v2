@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { attachmentAccess, requirePlayable } from '../lib/access';
 import { isOwner } from '../lib/creators';
 import { mediaView } from '../lib/media';
+import { requireFlag } from '../lib/platform';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { ipKey, rateLimit } from '../lib/rate-limit';
 import { previewSettings } from '../lib/sales';
@@ -46,6 +47,7 @@ export async function mediaRoutes(app: App) {
   };
 
   app.post('/media', { config: { access: 'user' }, schema: { body: uploadBody } }, async (request, reply) => {
+    await requireFlag(db, 'uploads');
     const auth = requireCreator(request);
     const { kind, purpose, file_name, mime_type, size_bytes, duration_ms, checksum_sha256 } = request.body;
     const only = { public_image: 'image', product: 'file', alert_sound: 'audio' }[purpose as string];

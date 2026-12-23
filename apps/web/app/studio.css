@@ -724,6 +724,10 @@ strong > .icon {
   .studio {
     padding-left: 240px;
   }
+  /* Die Seitenleiste steht fest am Rand und läge sonst über dem Hinweis. */
+  .system-messages:has(~ .studio) {
+    padding-left: 240px;
+  }
   .side {
     position: fixed;
     inset: 0 auto 0 0;
