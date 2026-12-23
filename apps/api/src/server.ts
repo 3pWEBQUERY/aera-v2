@@ -3,6 +3,7 @@ import {
   EMAIL_QUEUE,
   EVENT_QUEUE,
   EXPORT_QUEUE,
+  FILE_QUEUE,
   IMPORT_INVITE,
   jobOptions,
   MEDIA_QUEUE,
@@ -35,6 +36,7 @@ const queueOptions = { connection: redis, defaultJobOptions: jobOptions };
 const emails = new Queue<SignInEmailJob | RowJob | VideoLimitJob>(EMAIL_QUEUE, queueOptions);
 const postEmails = new Queue<ReplyEmailJob | RowJob>(POST_EMAIL_QUEUE, queueOptions);
 const media = new Queue<RowJob>(MEDIA_QUEUE, queueOptions);
+const files = new Queue<RowJob>(FILE_QUEUE, queueOptions);
 const videos = new Queue<RowJob>(VIDEO_QUEUE, { connection: redis, defaultJobOptions: videoOptions });
 const exportJobs = new Queue<RowJob>(EXPORT_QUEUE, queueOptions);
 const events = new Queue<RowJob>(EVENT_QUEUE, queueOptions);
@@ -62,6 +64,7 @@ const app = await buildApp({
   sendDeletionEmail: (job) => emails.add('account_deletion', job),
   runExport: (name, job) => exportJobs.add(name, job, { jobId: job.id }),
   processMedia: (job) => media.add('image', job, { jobId: job.id }),
+  processFile: (job) => files.add('file', job, { jobId: job.id }),
   sendImportInvites: (ids) =>
     postEmails.addBulk(ids.map((id) => ({ name: IMPORT_INVITE, data: { id }, opts: postEmailOptions }))),
   makeVideoClip: (job) => videos.add('clip', job),
@@ -72,14 +75,9 @@ const app = await buildApp({
 redis.on('error', (err) => app.log.error({ err }, 'Redis ist nicht erreichbar'));
 
 app.addHook('onClose', async () => {
-  await Promise.all([
-    emails.close(),
-    postEmails.close(),
-    media.close(),
-    videos.close(),
-    events.close(),
-    exportJobs.close(),
-  ]);
+  await Promise.all(
+    [emails, postEmails, media, files, videos, events, exportJobs].map((queue) => queue.close()),
+  );
   await db.$disconnect();
   redis.disconnect();
 });

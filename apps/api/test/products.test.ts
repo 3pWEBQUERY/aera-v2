@@ -56,7 +56,8 @@ async function creator() {
     const row = await h.db.media_assets.findUniqueOrThrow({ where: { id: upload.media_id } });
     h.files.set(row.storage_key!, Buffer.from('abc'));
     const done = await client.request('POST', `/v1/media/${row.id}/complete`);
-    expect(done.json()).toMatchObject({ status: 'ready' });
+    expect(done.json()).toMatchObject({ status: 'processing' });
+    await h.db.media_assets.update({ where: { id: row.id }, data: { status: 'ready' } });
     return row.id;
   };
   const make = async (body: object) => {

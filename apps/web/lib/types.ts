@@ -566,7 +566,9 @@ export interface SupportAccount {
 export interface ContentScan {
   id: string;
   media_id: string | null;
+  kind: 'virus' | 'prohibited_content' | 'manual_sample';
   result: 'pending' | 'clean' | 'flagged' | 'error';
+  checks: { kind: 'virus' | 'prohibited_content'; result: 'clean' | 'flagged' | 'error' }[];
   preview_url: string | null;
   media: { kind: MediaItem['kind']; purpose: string; file_name: string; status: string } | null;
   creator_id: string | null;
@@ -995,6 +997,8 @@ export interface SavedMethod {
 export interface CheckoutQuote {
   item_label: string;
   total: Money;
+  discount: Money | null;
+  discount_months: number | null;
   /** Satz der enthaltenen MWST; null ohne MWST. */
   tax_rate_bps: number | null;
   prices: Price[];

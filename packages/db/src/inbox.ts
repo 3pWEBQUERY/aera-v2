@@ -146,7 +146,7 @@ export async function deliverPrepared(db: Db, report: (err: unknown, id: string)
   return done;
 }
 
-/** Wem zu melden ist, dass sich ein Video in einer wartenden Nachricht nicht umwandeln liess. */
+/** Wem zu melden ist, dass ein Video in einer wartenden Nachricht nicht umgewandelt wurde. */
 export async function preparedNotices(db: DbLike, media_id: string): Promise<MessageNotice[]> {
   const rows = await db.messages.findMany({
     where: { status: 'preparing', message_attachments: { some: { media_id } } },
@@ -197,7 +197,7 @@ export async function refundUnanswered(db: Db, report: (err: unknown, id: string
           and a.deleted_at is null and a.created_at <= pm.reply_due_at
           and not exists (
             select from message_attachments t join media_assets f on f.id = t.media_id
-            where t.message_id = a.id and f.status = 'failed'))
+            where t.message_id = a.id and f.status in ('failed', 'blocked')))
       -- Bei einem Streitfall entscheidet die Bank.
       and p.status in ('succeeded', 'partially_refunded')
     order by pm.reply_due_at

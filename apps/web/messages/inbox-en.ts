@@ -97,6 +97,7 @@ export const inboxEn = {
     uploading: (name: string, part: number) => `Uploading ${name}, ${part}%`,
     videoPreparing:
       'Your video is being prepared. The message then goes out by itself, so you can close this page.',
+    fileBlocked: 'This file has been blocked. Discard the message and choose another one.',
     videoFailed: 'This video can’t be converted. Discard the message and try another version.',
     discard: 'Discard',
     uploadStop: 'Cancel',

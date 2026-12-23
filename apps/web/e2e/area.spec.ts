@@ -68,6 +68,12 @@ test('führt vom Entwurf bis zur öffentlichen Seite', async ({ page, browser })
   await saved(page);
   await page.getByTestId('cover-file').setInputFiles(PHOTO);
   await expect(page.getByRole('button', { name: 'Titelbild ändern' })).toBeVisible({ timeout: 30_000 });
+  // Ein entferntes Bild lässt sich zurückholen.
+  await page.getByRole('button', { name: 'Titelbild entfernen' }).click();
+  await expect(page.locator('.toast')).toContainText('Titelbild entfernt.');
+  await expect(page.locator('.cp-hero > img')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(page.locator('.cp-hero > img')).toBeVisible();
   await page.getByTestId('avatar-file').setInputFiles(await portrait(page));
   await expect(page.getByRole('button', { name: 'Profilbild ändern' })).toBeVisible({ timeout: 30_000 });
 

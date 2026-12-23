@@ -106,6 +106,7 @@ export const inboxDe = {
     uploading: (name: string, part: number) => `${name} wird hochgeladen, ${part} %`,
     videoPreparing:
       'Dein Video wird vorbereitet. Die Nachricht geht danach von selbst raus, du kannst die Seite schliessen.',
+    fileBlocked: 'Diese Datei ist gesperrt. Verwirf die Nachricht und nimm eine andere.',
     videoFailed:
       'Dieses Video lässt sich nicht umwandeln. Verwirf die Nachricht und nimm eine andere Fassung.',
     discard: 'Verwerfen',

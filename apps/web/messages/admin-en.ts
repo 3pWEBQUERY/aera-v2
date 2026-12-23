@@ -221,6 +221,17 @@ export const adminEn: typeof adminDe = {
     uploadsText:
       'Images, videos, audio and files, oldest first. They’re already online. Attachments in private messages aren’t listed here.',
     noUploads: { pending: 'Nothing to review.', clean: 'Nothing reviewed yet.', flagged: 'Nothing blocked.' },
+    scanHits: { virus: 'Virus found', prohibited_content: 'Prohibited content detected' },
+    scanHitText:
+      'Prohibited content means the image or video is known child sexual abuse material. Review the account and report the case to the police. The file is kept as evidence.',
+    scanChecks: {
+      virus: { clean: 'No virus', flagged: 'Virus found', error: 'Couldn’t be checked for viruses' },
+      prohibited_content: {
+        clean: 'Not known as prohibited',
+        flagged: 'Prohibited content detected',
+        error: 'Couldn’t be checked for prohibited content',
+      },
+    },
     notShown: 'No longer visible',
     fine: 'Fine',
     allFine: (n: number) => `All ${n} are fine`,
@@ -394,6 +405,7 @@ export const adminEn: typeof adminDe = {
     },
     events: {
       'payment.refund': 'Payment refunded',
+      'scan.hit': 'Blocked automatically',
       'scan.approve': 'Upload fine',
       'flag.on': 'Turned on',
       'flag.off': 'Turned off',

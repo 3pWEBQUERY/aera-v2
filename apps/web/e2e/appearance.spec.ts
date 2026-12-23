@@ -84,6 +84,9 @@ test('zeigt die eigene Seite mit breitem Titelbild und Reitern', async ({ page }
   await expectAccessible(page);
   await shot(page, '82-bearbeiten', true);
 
+  // Mit einem eigenen «content» zeichnet Safari das Bild nicht.
+  await expect(page.locator('.cp-hero > img')).toHaveCSS('content', 'normal');
+
   // Der Name steht unter dem Bild, nicht darauf.
   const picture = (await page.locator('.cp-hero > img').boundingBox())!;
   const name = (await page.getByRole('textbox', { name: 'Name der Seite' }).boundingBox())!;

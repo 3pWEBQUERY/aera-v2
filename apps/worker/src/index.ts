@@ -5,11 +5,13 @@ import {
   EMAIL_QUEUE,
   EVENT_QUEUE,
   EXPORT_QUEUE,
+  FILE_QUEUE,
   IMPORT_INVITE,
   jobOptions,
   messageEmailOptions,
   MEDIA_QUEUE,
   POST_EMAIL_QUEUE,
+  SCAN_QUEUE,
   SETTLEMENT_QUEUE,
   postEmailOptions,
   VIDEO_QUEUE,
@@ -43,8 +45,17 @@ import { queuePostEmails, sendPostEmail } from './post-email';
 import { sendReplyEmail } from './reply-email';
 import { publishDuePosts } from './scheduled-posts';
 import { sendReceiptEmail } from './receipt-email';
+import { processFile, scanMissing } from './scan';
+import { sendScanAlarm } from './scan-alarm';
+import { createScanners } from './scanners';
 import { sendReviewEmail } from './review-email';
-import { bookOpenPayments, reverseTransfers, sendRefunds, sendTransfers } from './settlement';
+import {
+  bookOpenPayments,
+  planReferralShares,
+  reverseTransfers,
+  sendRefunds,
+  sendTransfers,
+} from './settlement';
 import { sendSignInEmail } from './sign-in-email';
 import { processStripeEvent, stuckEvents } from './stripe-event';
 import { sendVideoFailedEmail, sendVideoLimitEmail } from './video-email';
@@ -69,6 +80,10 @@ const deps = {
   webOrigin: env.WEB_ORIGIN,
   supportEmail: env.SUPPORT_EMAIL,
   storage: createStorage(env),
+  scanners: createScanners(env),
+  sendModeration: (job: RowJob) => emails.add('moderation', job, { jobId: job.id }),
+  sendAlarm: (job: RowJob) => emails.add('scan_alarm', job, { jobId: `alarm-${job.id}` }),
+  report: (err: unknown, media: string) => log.error({ err, media }, 'Prüfung eines Uploads'),
 };
 
 function start(
@@ -119,6 +134,9 @@ async function sendPrepared() {
 }
 async function reportFailedVideo(job: RowJob) {
   await emails.add('video_failed', job);
+  await refreshPrepared(job);
+}
+async function refreshPrepared(job: RowJob) {
   for (const notice of await preparedNotices(db, job.id)) await deps.notifyMessage(notice);
 }
 const domains = createDomainProbe(env.WEB_ORIGIN);
@@ -128,6 +146,7 @@ const workers = [
     sign_in: (data) => sendSignInEmail(deps, data),
     guardian_consent: (data) => sendGuardianEmail(deps, data),
     moderation: (data) => sendModerationEmail(deps, data),
+    scan_alarm: (data) => sendScanAlarm(deps, data),
     review: (data) => sendReviewEmail(deps, data),
     guardian_payout: (data) => sendGuardianPayoutEmail(deps, data),
     receipt: (data) => sendReceiptEmail(deps, data),
@@ -159,6 +178,8 @@ const workers = [
     { limiter: { max: 5, duration: 1000 } },
   ),
   start(MEDIA_QUEUE, 2, { image: (data) => processImage(deps, data) }, giveUpMedia),
+  start(FILE_QUEUE, 2, { file: (data) => processFile(deps, data) }, giveUpMedia),
+  start(SCAN_QUEUE, 1, { scan_missing: () => scanMissing(deps) }),
   // Eines nach dem anderen: Umwandeln braucht viel Rechenzeit. Stürzt der Worker dabei ab, beginnt es von vorn.
   start(
     VIDEO_QUEUE,
@@ -167,6 +188,8 @@ const workers = [
       convert: async (data) => {
         const result = await processVideo(videoTools, data);
         if (result === 'failed') await reportFailedVideo(data as RowJob);
+        // Gesperrt: Die E-Mail dazu verschickt die Prüfung.
+        if (result === 'blocked') await refreshPrepared(data as RowJob);
         if (result === 'ready')
           await sendPrepared().catch((err) => log.error({ err }, 'Nachrichten warten weiter'));
         return result;
@@ -226,6 +249,7 @@ const workers = [
       // Zuerst zurück, dann hinaus: So geht kein Geld an den Creator, das dem Fan zusteht.
       await sendRefunds(db, payments, report('refund'));
       await reverseTransfers(db, payments, report('reversal'));
+      await planReferralShares(db).catch((err) => report('referral_share')(err, 'plan'));
       await sendTransfers(db, payments, report('transfer'));
     },
   }),
@@ -234,6 +258,7 @@ const workers = [
 const clocks = Object.entries({
   publish_posts: CLOCK_QUEUE,
   settle_payments: SETTLEMENT_QUEUE,
+  scan_missing: SCAN_QUEUE,
   check_domains: DOMAIN_QUEUE,
 }).map(([name, queue]) => ({ name, queue: new Queue(queue, { connection: redis }) }));
 for (const { name, queue } of clocks) {

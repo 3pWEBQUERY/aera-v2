@@ -31,6 +31,11 @@ export const checkoutEn: typeof checkoutDe = {
       sepa_debit: (last4) => `Account •••• ${last4}`,
     },
     otherMethod: 'Another payment method',
+    discount: (amount: string, months: number) =>
+      months === 1
+        ? `Switching discount: ${amount} off the first month`
+        : `Switching discount: ${amount} off per month for ${months} months`,
+    after: (price: string) => `After that ${price} per month.`,
     total: 'Total',
     vat: (rate, amount) => `Includes ${amount} VAT (${rate}).`,
     per: { month: 'per month', year: 'per year' },

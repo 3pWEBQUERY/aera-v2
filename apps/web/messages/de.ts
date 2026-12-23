@@ -180,6 +180,7 @@ export const de = {
       months === 1
         ? `${percent} % weniger im ersten Monat`
         : `${percent} % weniger in den ersten ${months} Monaten`,
+    join: 'Mitglied werden',
     action: (name: string) => `Zur Seite von ${name}`,
     patreon:
       'Deine Mitgliedschaft bei Patreon läuft weiter, bis du sie dort selbst kündigst. Kündige sie am besten erst, wenn du hier dabei bist.',
@@ -263,6 +264,7 @@ export const de = {
     handle_taken: 'Diese Adresse ist schon vergeben.',
     upload_failed: 'Die Datei ist nicht angekommen. Versuche es nochmals.',
     upload_incomplete: 'Die Datei ist nicht vollständig angekommen. Versuche es nochmals.',
+    file_blocked: 'Diese Datei ist gesperrt. Nimm eine andere.',
     plan_limit_reached: 'Dein Videospeicher ist voll. Lösche einen Beitrag mit Video, dann ist wieder Platz.',
     video_paused: 'Dieses Video macht bis zum Monatsende Pause. Für Mitglieder läuft es weiter.',
     image_unreadable: 'Dieses Bild lässt sich nicht öffnen. Nimm ein anderes als JPG, PNG oder WebP.',

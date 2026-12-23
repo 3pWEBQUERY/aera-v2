@@ -266,12 +266,14 @@ export async function conversationRoutes(app: App) {
             : { creator_id: null, uploaded_by: auth.userId }),
           purpose: 'message',
           deleted_at: null,
-          OR: [{ status: 'ready' }, { kind: 'video', status: { in: ['processing', 'failed'] } }],
+          OR: [{ status: 'ready' }, { kind: 'video', status: { in: ['processing', 'failed', 'blocked'] } }],
         },
         select: { status: true },
       });
       if (files.some(({ status }) => status === 'failed'))
         throw new Problem(422, 'video_unreadable', 'Dieses Video lässt sich nicht umwandeln');
+      if (files.some(({ status }) => status === 'blocked'))
+        throw new Problem(422, 'file_blocked', 'Diese Datei wurde gesperrt');
       const preparing = files.some(({ status }) => status === 'processing');
       if (files.length !== mediaIds.length) {
         throw invalidField('media_ids', 'not_found', 'Diese Datei gibt es nicht');

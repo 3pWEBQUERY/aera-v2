@@ -174,7 +174,9 @@ export async function messageViews(db: DbLike, env: Env, side: Side, rows: Messa
       status:
         message.status !== 'preparing'
           ? 'sent'
-          : message.message_attachments.some(({ media_assets: { status } }) => status === 'failed')
+          : message.message_attachments.some(({ media_assets: { status } }) =>
+                ['failed', 'blocked'].includes(status),
+              )
             ? 'failed'
             : 'preparing',
       attachments: message.message_attachments.map(({ media_assets: media }) => {

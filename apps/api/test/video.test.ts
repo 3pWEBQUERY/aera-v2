@@ -275,6 +275,9 @@ it('spielt Videos im Gespräch, gegen Bezahlung erst nach dem Kauf', async () =>
   await h.db.media_assets.update({ where: { id: media_id }, data: { status: 'failed' } });
   expect(await states(fan)).toEqual(['failed', 'sent', 'sent']);
   expect(code(await fan.request('POST', path, { media_ids: [media_id] }))).toEqual([422, 'video_unreadable']);
+  await h.db.media_assets.update({ where: { id: media_id }, data: { status: 'blocked' } });
+  expect(await states(fan)).toEqual(['failed', 'sent', 'sent']);
+  expect(code(await fan.request('POST', path, { media_ids: [media_id] }))).toEqual([422, 'file_blocked']);
   await h.db.media_assets.update({ where: { id: media_id }, data: { status: 'ready' } });
   expect(await deliver()).toMatchObject([{ message_id: again.id, from_creator: false }]);
   expect(await deliver()).toEqual([]);

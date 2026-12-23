@@ -244,7 +244,11 @@ export function Thread({
                     {message.status !== 'sent' && (
                       <div className="preparing">
                         <small role="status">
-                          {message.status === 'failed' ? t.videoFailed : t.videoPreparing}
+                          {message.status === 'preparing'
+                            ? t.videoPreparing
+                            : message.attachments.some((a) => a.media?.status === 'blocked')
+                              ? t.fileBlocked
+                              : t.videoFailed}
                         </small>
                         <button
                           type="button"

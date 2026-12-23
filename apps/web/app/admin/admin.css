@@ -162,6 +162,9 @@
   gap: 6px;
   min-width: 0;
 }
+.uploads .tag {
+  justify-self: start;
+}
 .uploads strong {
   overflow: hidden;
   font-weight: 550;

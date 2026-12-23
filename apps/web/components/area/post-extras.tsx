@@ -108,6 +108,9 @@ export function PostExtras({
     return () => clearInterval(timer);
   }, [converting]);
   const full = files.length >= FILES_MAX;
+  /** Alles angekommen, der Worker prüft die Datei noch. */
+  const checking = upload.busy && upload.progress === 1;
+  const loading = checking ? t.checkingFile : t.loadingFile;
 
   const add = (icon: IconName, name: string, id: string, onClick: () => void, off = false) => (
     <button type="button" id={id} className="btn small" aria-disabled={off} onClick={() => !off && onClick()}>
@@ -405,15 +408,15 @@ export function PostExtras({
       </div>
       {upload.busy && (
         <div className="loading">
-          <progress aria-label={t.loadingFile} value={upload.progress} />
-          <span className="sub">{Math.round(upload.progress * 100)} %</span>
+          <progress aria-label={loading} value={checking ? undefined : upload.progress} />
+          {!checking && <span className="sub">{Math.round(upload.progress * 100)} %</span>}
           <button type="button" className="btn small" onClick={upload.cancel}>
             {t.stopUpload}
           </button>
         </div>
       )}
       <p role="status" className={upload.error ? 'err' : 'sub'}>
-        {upload.error || (upload.busy ? t.loadingFile : full ? t.filesFull(FILES_MAX) : '')}
+        {upload.error || (upload.busy ? loading : full ? t.filesFull(FILES_MAX) : '')}
       </p>
       <input
         ref={image}

@@ -176,6 +176,7 @@ export const en: Messages = {
     monthly: (price: string) => `${price} per month`,
     discount: (percent: number, months: number) =>
       months === 1 ? `${percent}% off in the first month` : `${percent}% off for the first ${months} months`,
+    join: 'Become a member',
     action: (name: string) => `Go to ${name}’s page`,
     patreon:
       'Your membership on Patreon continues until you cancel it there yourself. It is best to cancel only once you have joined here.',
@@ -257,6 +258,7 @@ export const en: Messages = {
     handle_taken: 'This address is already taken.',
     upload_failed: 'The file didn’t arrive. Try again.',
     upload_incomplete: 'The image didn’t arrive completely. Try again.',
+    file_blocked: 'This file has been blocked. Choose another one.',
     plan_limit_reached: 'Your video storage is full. Delete a post with a video to make room.',
     video_paused: 'This video is paused until the end of the month. It keeps playing for members.',
     image_unreadable: 'This image can’t be opened. Choose another one as JPG, PNG or WebP.',

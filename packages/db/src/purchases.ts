@@ -230,6 +230,24 @@ export async function alignAccess(tx: DbLike, row: subscriptions) {
 }
 
 /** Übernimmt den Stand einer Mitgliedschaft von Stripe und richtet den Zugang danach. */
+/** Löst den Wechselrabatt ein und hält fest, dass jemand aus dem Patreon-Import hier dabei ist (W-1). */
+async function finishInvite(tx: DbLike, { id, creator_id, user_id }: subscriptions) {
+  await tx.offers.updateMany({
+    where: { redeemed_subscription_id: id, redeemed_at: null },
+    data: { redeemed_at: new Date() },
+  });
+  const { email } = await tx.users.findUniqueOrThrow({ where: { id: user_id } });
+  await tx.import_members.updateMany({
+    where: {
+      creator_id,
+      joined_subscription_id: null,
+      // Wer sich hier mit einer anderen Adresse anmeldet, ist am eingelösten Rabatt zu erkennen.
+      OR: [{ offers: { redeemed_subscription_id: id } }, ...(email ? [{ email }] : [])],
+    },
+    data: { joined_subscription_id: id },
+  });
+}
+
 export async function syncSubscription(tx: DbLike, subscriptionId: string, now: SubscriptionState) {
   await tx.$queryRaw`select id from subscriptions where id = ${subscriptionId}::uuid for update`;
   const before = await tx.subscriptions.findUniqueOrThrow({ where: { id: subscriptionId } });
@@ -271,7 +289,10 @@ export async function syncSubscription(tx: DbLike, subscriptionId: string, now: 
     });
   }
   await alignAccess(tx, subscription);
-  if (events.includes('started')) await follow(tx, creator_id, user_id);
+  if (events.includes('started')) {
+    await follow(tx, creator_id, user_id);
+    await finishInvite(tx, subscription);
+  }
   return { subscription, events };
 }
 
