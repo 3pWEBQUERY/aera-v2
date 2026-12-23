@@ -26,7 +26,7 @@ const uploadBody = z.strictObject({
 });
 const mediaParams = z.object({ mediaId: z.uuid() });
 
-/** Bilder der Seite sowie Bilder, Audio und Dateien in Beiträgen. Video folgt mit dem Video-Dienst. */
+/** Bilder der Seite, Dateien von Produkten sowie Bilder, Audio und Dateien in Beiträgen. Video folgt mit dem Video-Dienst. */
 export async function mediaRoutes(app: App) {
   const { db, redis, storage, processMedia } = app.ctx;
 
@@ -39,7 +39,8 @@ export async function mediaRoutes(app: App) {
   app.post('/media', { config: { access: 'user' }, schema: { body: uploadBody } }, async (request, reply) => {
     const auth = requireCreator(request);
     const { kind, purpose, file_name, mime_type, size_bytes, duration_ms, checksum_sha256 } = request.body;
-    if (purpose !== 'content' && (purpose !== 'public_image' || kind !== 'image'))
+    const only = { public_image: 'image', product: 'file' }[purpose as string];
+    if (purpose !== 'content' && only !== kind)
       throw invalidField('purpose', 'unsupported', 'Noch nicht verfügbar');
     if (kind === 'video') throw invalidField('kind', 'unsupported', 'Noch nicht verfügbar');
     const problem = uploadProblem(kind, { name: file_name, type: mime_type, size: size_bytes });
@@ -115,7 +116,7 @@ export async function mediaRoutes(app: App) {
       const media = await db.media_assets.findFirst({
         where: {
           id: mediaId,
-          purpose: 'content',
+          purpose: { in: ['content', 'product'] },
           kind: { in: ['audio', 'file'] },
           status: 'ready',
           deleted_at: null,
@@ -124,7 +125,12 @@ export async function mediaRoutes(app: App) {
       if (!media?.storage_key) throw notFound();
       const own = media.creator_id !== null && isOwner(request.auth, media.creator_id);
       if (!own && !isStaff(request.auth)) {
-        const [use] = await db.$queryRaw<{ readable: boolean }[]>`
+        const [use] =
+          media.purpose === 'product'
+            ? await db.$queryRaw<{ readable: boolean }[]>`
+          select coalesce(bool_or(can_access(${request.auth?.userId ?? null}::uuid, 'product', product_id)), false) as readable
+          from product_files where media_id = ${mediaId}::uuid`
+            : await db.$queryRaw<{ readable: boolean }[]>`
           select coalesce(bool_or((not m.is_locked and p.locked_visibility = 'blurred')
             or can_access(${request.auth?.userId ?? null}::uuid, 'post', p.id)), false) as readable
           from post_media m join posts p on p.id = m.post_id join creators c on c.id = p.creator_id

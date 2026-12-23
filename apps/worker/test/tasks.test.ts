@@ -5,6 +5,7 @@ import { createDb, type Db } from '@aera/db';
 import { createTestDatabase } from '@aera/db/testing';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { saveExchangeRates } from '../src/exchange-rates';
 import { sendGuardianEmail, sendGuardianPayoutEmail } from '../src/guardian-email';
 import { processImage } from '../src/image';
 import type { Mail } from '../src/mailer';
@@ -42,6 +43,24 @@ it('veröffentlicht nur geplante Beiträge, deren Zeitpunkt da ist', async () =>
   expect(await publishDuePosts(db)).toBe(0);
   const live = await db.posts.findMany({ where: { status: 'published' } });
   expect(live).toMatchObject([{ slug: 'faellig', published_at: due.publish_at, publish_at: null }]);
+});
+
+it('speichert die Kurse der EZB je Tag einmal und keinen unlesbaren Inhalt', async () => {
+  const answer = (body: string, status = 200) =>
+    saveExchangeRates(db, async () => new Response(body, { status }));
+  const xml = `<Cube><Cube time='2026-12-21'>
+    <Cube currency='USD' rate='1.0707'/>
+    <Cube currency='CHF' rate='0.9277'/>
+  </Cube></Cube>`;
+  await answer(xml);
+  await answer(xml);
+  const rows = await db.fx_rates.findMany({ orderBy: { quote: 'asc' } });
+  expect(rows.map((r) => [r.base, r.quote, Number(r.rate), r.as_of.toISOString().slice(0, 10)])).toEqual([
+    ['EUR', 'CHF', 0.9277, '2026-12-21'],
+    ['EUR', 'USD', 1.0707, '2026-12-21'],
+  ]);
+  await expect(answer('<html>Wartung</html>')).rejects.toThrow('unerwarteter Inhalt');
+  await expect(answer('', 503)).rejects.toThrow('503');
 });
 
 describe('Bilder', () => {

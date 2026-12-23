@@ -1,0 +1,116 @@
+/* Reaktionen und Kommentare unter einem Beitrag */
+.reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.reactions :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--body);
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.reactions :is(a, button):hover {
+  background: var(--hover);
+}
+.reactions b {
+  font-size: 13.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.reactions [aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.comments {
+  display: grid;
+  gap: 18px;
+  margin-top: 14px;
+  padding-top: 28px;
+  border-top: 1px solid var(--rule);
+}
+.comments h2:focus {
+  outline: none;
+}
+.comments > ul {
+  display: grid;
+  gap: 24px;
+  margin-top: 6px;
+}
+.comments li > ul {
+  display: grid;
+  gap: 18px;
+  margin: 18px 0 0 17px;
+  padding-left: 27px;
+  border-left: 1px solid var(--line);
+}
+.comment {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 10px;
+}
+.comment .face {
+  width: 34px;
+  height: 34px;
+  font-size: 12.5px;
+}
+.comment > div {
+  display: grid;
+  gap: 5px;
+}
+.comment-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-height: 34px;
+  overflow-wrap: anywhere;
+}
+.comment-head strong {
+  font-weight: 600;
+}
+.comment-note {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.comment-text {
+  color: var(--body);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.concealed .comment-text {
+  color: var(--secondary);
+}
+.comment-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+}
+.comment-tools .reactions :is(a, button) {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 14px;
+}
+.composer {
+  display: grid;
+  gap: 12px;
+}
+.composer textarea {
+  field-sizing: content;
+  min-height: 72px;
+  max-height: 320px;
+}

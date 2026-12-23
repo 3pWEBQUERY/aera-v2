@@ -1,6 +1,7 @@
 import { rowJob } from '@aera/core/queues';
 import type { Db } from '@aera/db';
 import { deliver, isSuppressed, renderEmail, type EmailDeps, type EmailText } from './email';
+import { emailBody } from './post-email';
 
 type Kind = 'post' | 'comment' | 'product' | 'media' | 'creator' | 'user';
 type What = Kind | 'payouts';
@@ -192,7 +193,7 @@ export async function sendModerationEmail(deps: EmailDeps & { supportEmail?: str
   const text: EmailText = {
     subject: lifted ? freed : stopped,
     intro: [before, subject.title === null ? user.email : `«${subject.title}»`, lifted ? on : off],
-    body: [`${w.reason}: ${row.reason}`],
+    body: emailBody([{ kind: 'paragraph', content: { text: `${w.reason}: ${row.reason}` } }]),
     button,
     note: lifted ? w.noteOn : supportEmail ? w.contact(supportEmail) : w.noteOff,
   };
