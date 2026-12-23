@@ -1,5 +1,4 @@
 import { randomInt } from 'node:crypto';
-import { creatorUrl } from '@aera/core/page';
 import {
   cleanUtm,
   LINK_LABEL_MAX,
@@ -17,6 +16,7 @@ import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { readable } from '../lib/posts';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { rateLimit, ipKey } from '../lib/rate-limit';
+import { siteUrl } from '../lib/site-url';
 import { requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
@@ -179,7 +179,8 @@ export async function growthRoutes(app: App) {
         return reply.code(204).send();
 
       const from = referrer && URL.canParse(referrer) ? new URL(referrer).origin : undefined;
-      const internal = from === env.WEB_ORIGIN || from === new URL(creatorUrl(env.WEB_ORIGIN, handle)).origin;
+      // Die Seite meldet den Aufruf selbst; kommt der Klick von derselben Adresse, war die Person schon da.
+      const internal = from !== undefined && [env.WEB_ORIGIN, request.headers.origin].includes(from);
       const link =
         !internal && tracking_code
           ? await db.tracking_links.findFirst({
@@ -235,7 +236,7 @@ export async function shortLinkRoutes(app: App) {
         include: { creators: true },
       });
       if (!link || link.creators.status !== 'published') throw notFound();
-      const url = new URL(creatorUrl(env.WEB_ORIGIN, link.creators.handle));
+      const url = new URL(await siteUrl(db, env.WEB_ORIGIN, link.creators));
       url.pathname = `${url.pathname.replace(/\/$/, '')}${link.target_path}`;
       for (const key of UTM_KEYS) if (link[key]) url.searchParams.set(key, link[key]);
       if (!link.archived_at) url.searchParams.set(LINK_PARAM, link.code);

@@ -1,3 +1,4 @@
+import { domainUrl } from '@aera/core/domain';
 import fp from 'fastify-plugin';
 import { Problem } from '../lib/problem';
 import { ipKey, rateLimit } from '../lib/rate-limit';
@@ -8,7 +9,7 @@ declare module 'fastify' {
     perMinute?: number;
     /** Nimmt Anfragen fremder Seiten an. Nur für die Rückkehr von Apple, die mit eigenem Zustand gesichert ist. */
     crossSite?: boolean;
-    /** Auch von den Seiten der Creator aus, also von einer Adresse unter der eigenen Domain. */
+    /** Auch von den Seiten der Creator aus, also von name.<Domain> oder ihrer eigenen Domain. */
     fromPages?: boolean;
   }
 }
@@ -23,7 +24,16 @@ function isPage(origin: string | undefined, web: string) {
 }
 
 export const protection = fp(async (app) => {
-  const { redis, env } = app.ctx;
+  const { db, redis, env } = app.ctx;
+  /** Aktive eigene Domain eines Creators (S-2). */
+  async function isOwnDomain(origin = '') {
+    if (!URL.canParse(origin)) return false;
+    const { hostname } = new URL(origin);
+    return (
+      domainUrl(env.WEB_ORIGIN, hostname) === origin &&
+      (await db.custom_domains.count({ where: { hostname, status: 'active' } })) > 0
+    );
+  }
   app.addHook('onRequest', async (request) => {
     const ip = ipKey(request.ip);
     // Eine Ansicht im Studio liest über zehn Adressen. Lesen und Ändern zählen darum getrennt.
@@ -33,8 +43,10 @@ export const protection = fp(async (app) => {
     if (perMinute) await rateLimit(redis, `route:${request.routeOptions.url}:${ip}`, perMinute, 60);
 
     const { origin } = request.headers;
-    const known = origin === env.WEB_ORIGIN || (fromPages && isPage(origin, env.WEB_ORIGIN));
-    if (isWrite(request.method) && !crossSite && origin && !known) {
+    const known = async () =>
+      origin === env.WEB_ORIGIN ||
+      (fromPages && (isPage(origin, env.WEB_ORIGIN) || (await isOwnDomain(origin))));
+    if (isWrite(request.method) && !crossSite && origin && !(await known())) {
       throw new Problem(403, 'origin_mismatch', 'Anfrage kommt von einer fremden Seite');
     }
   });

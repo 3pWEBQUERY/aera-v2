@@ -151,6 +151,15 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Jeder Aufruf meldet sich bei `POST /v1/visits` und erhöht Tageswerte in `analytics_daily`: `page_views`, `visits` je Kanal, `link_clicks` je Kurzlink. Je Beitrag zählt `post_stats_daily`; die Herkunft `page` heisst dort: von der Seite des Creators. Eigene Besuche, Suchmaschinen und Neuladen zählen nicht.
 - Käufe und Umsatz eines Kurzlinks kommen aus `orders`, `subscriptions` und `payments` über `tracking_link_id`.
 
+## Eigene Domain
+
+- `/studio/domain` verbindet bis zu fünf Domains. Nötig sind ein A- oder CNAME-Eintrag und ein TXT-Eintrag, der den Besitz beweist. Erst danach ist eine Domain für andere vergeben.
+- Der Worker prüft jede Minute (`packages/db/src/domains.ts`): `pending_dns`, dann `issuing_certificate`, dann `active`. Er fragt die Nameserver der Domain selbst (`packages/core/src/dns.ts`), damit neue Einträge sofort gelten. Eine aktive Domain fällt erst nach zwei gescheiterten Prüfungen weg.
+- Das Zertifikat holt der Server: `deploy/vps/README.md`. `active` heisst, dass HTTPS wirklich antwortet.
+- `proxy.ts` zeigt unter der eigenen Domain die Seite und leitet weitere Domains auf die Hauptadresse um. `siteUrl` (API) und `url` der öffentlichen Seite nennen die Hauptadresse; `siteLinks` bleibt auf der Adresse, die gerade offen ist.
+- Kaufen führt von einer eigenen Domain auf `name.<Domain>` und öffnet dort die Kasse (`?kaufen=…`), damit der Zugang danach gilt.
+- Anmelden und Folgen laufen auf der Hauptdomain und führen danach auf `name.<Domain>` zurück, denn das Sitzungs-Cookie gilt auf einer fremden Domain nicht.
+
 ## Fans
 
 - Kommentare und Reaktionen (I-7) sieht und schreibt nur, wer Zugang zum Beitrag hat. Es gibt eine Ebene Antworten. Der Creator pinnt höchstens einen Kommentar an und verbirgt andere; Verborgenes sehen nur noch er und wer es geschrieben hat. `blocked` setzt allein die Plattform, dann ist der Kommentar für alle weg. Die Reaktionen zur Auswahl stehen in `packages/core/src/page.ts`.
