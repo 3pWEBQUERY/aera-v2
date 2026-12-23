@@ -21,13 +21,14 @@
   background: none;
   color: inherit;
 }
-.layout-banner .cp-hero::before,
+.layout-banner .cp-hero.plain::before,
 .layout-banner .cp-hero > img {
-  content: '';
   grid-area: 1 / 1 / 2 / 2;
   border-radius: var(--r-l);
 }
-.layout-banner .cp-hero::before {
+/* Farbe nur ohne Titelbild. «content» nie am Bild selbst, Safari zeichnet es sonst nicht. */
+.layout-banner .cp-hero.plain::before {
+  content: '';
   background: var(--brand);
 }
 .layout-banner .cp-tools {
