@@ -44,12 +44,34 @@ const RULES = ['everyone', 'followers', 'members', 'nobody'] as const;
 
 const DAYS = [1, 2, 3, 5, 7, 14, 30];
 
+/** Ob auf der Seite jemand Mitglied werden kann. */
+function useJoinable() {
+  const { tiers, payout, features } = useArea().data;
+  return (
+    tiers.some((tier) => tier.status === 'published') &&
+    payout.status === 'active' &&
+    features.some((f) => f.key === 'memberships' && f.enabled)
+  );
+}
+
+/** Leeres Postfach: wer schreiben kann, und ob es überhaupt jemand kann. */
+export function WhoCanWrite({ settings }: { settings: InboxSettings }) {
+  const t = useMessages().inbox;
+  const dead = !useJoinable() && settings.who_can_write === 'members';
+  return (
+    <p>
+      {t.who[settings.who_can_write]} {dead && t.noTiers}
+    </p>
+  );
+}
+
 /** Wer dem Creator schreiben darf (D-1), und was eine bezahlte Nachricht kostet (D-2). */
 function Rules({ settings, onClose }: { settings: InboxSettings; onClose: () => void }) {
   const { inbox: t, area, onboarding } = useMessages();
   const { data, say, refresh } = useArea();
   const { run, pending, error } = useAction();
   const currency = data.creator.default_currency;
+  const joinable = useJoinable();
   const minor = data.guardian !== 'not_required';
   // «Nur bezahlt» heisst: Kostenlos schreibt niemand.
   const [who, setWho] = useState(settings.who_can_write === 'paid_only' ? 'nobody' : settings.who_can_write);
@@ -89,7 +111,10 @@ function Rules({ settings, onClose }: { settings: InboxSettings; onClose: () => 
               <input type="radio" name="who" checked={who === key} onChange={() => setWho(key)} />
               <span>
                 <strong>{t.rule[key][0]}</strong>
-                <small>{t.rule[key][1]}</small>
+                <small>
+                  {t.rule[key][1]}
+                  {key === 'members' && !joinable && <>. {t.noTiers}</>}
+                </small>
               </span>
             </label>
           ))}
