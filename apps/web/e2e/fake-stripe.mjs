@@ -66,7 +66,14 @@ function subscribe({ price, method, meta, coupon }) {
     ended_at: null,
     default_payment_method: method,
     items: {
-      data: [{ price: find(price), current_period_start: now(), current_period_end: now() + 30 * 24 * 3600 }],
+      data: [
+        {
+          id: `si_${run}_${++count}`,
+          price: find(price),
+          current_period_start: now(),
+          current_period_end: now() + 30 * 24 * 3600,
+        },
+      ],
     },
   });
   const invoice = save('in', {
@@ -156,12 +163,25 @@ const routes = [
     },
   ],
   ['GET', /^\/v1\/subscriptions\/(\w+)$/, (_body, id) => find(id)],
+  // Was die API ändert, hält sie selbst fest; ein Ereignis dazu braucht es hier nicht.
   [
     'POST',
     /^\/v1\/subscriptions\/(\w+)$/,
     (body, id) => {
-      need(body, 'default_payment_method');
-      return Object.assign(find(id), { default_payment_method: find(body.default_payment_method) });
+      const subscription = find(id);
+      const item = subscription.items.data[0];
+      if (body['items[0][price]']) {
+        if (body['items[0][id]'] !== item.id) fail('Die Position fehlt');
+        item.price = find(body['items[0][price]']);
+      }
+      if (body.trial_end) {
+        subscription.status = 'trialing';
+        item.current_period_end = Number(body.trial_end);
+      }
+      if (body.cancel_at_period_end) subscription.cancel_at_period_end = body.cancel_at_period_end === 'true';
+      if (body.default_payment_method)
+        subscription.default_payment_method = find(body.default_payment_method);
+      return subscription;
     },
   ],
   [
@@ -181,6 +201,15 @@ const routes = [
   ],
   ['GET', /^\/v1\/setup_intents\/(\w+)$/, (_body, id) => find(id)],
   ['POST', /^\/v1\/payment_methods\/(\w+)\/detach$/, (_body, id) => find(id)],
+  [
+    'POST',
+    /^\/v1\/invoices\/create_preview$/,
+    (body) => {
+      const { price } = find(body.subscription).items.data[0];
+      const next = find(body['subscription_details[items][0][price]']);
+      return { object: 'invoice', amount_due: next.unit_amount - price.unit_amount };
+    },
+  ],
   ['GET', /^\/v1\/invoices\/(\w+)$/, (_body, id) => find(id)],
   [
     'GET',
