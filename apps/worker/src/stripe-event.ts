@@ -259,6 +259,9 @@ const handlers: Record<string, Handler> = {
   'charge.dispute.created': syncDispute,
   'charge.dispute.updated': syncDispute,
   'charge.dispute.closed': syncDispute,
+  // Kommen die Buchungen nach dem Entscheid, fehlt sonst deren Gebühr.
+  'charge.dispute.funds_withdrawn': syncDispute,
+  'charge.dispute.funds_reinstated': syncDispute,
 };
 
 const envelope = z.object({ data: z.object({ object: z.looseObject({ id: z.string() }) }) });
