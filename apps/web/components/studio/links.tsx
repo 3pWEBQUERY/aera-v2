@@ -5,12 +5,21 @@ import { api } from '@/lib/api';
 import { hostOf } from '@/lib/images';
 import { LINK_PARTS, toDraft, toView, type DraftBlock, type LinkPart } from '@/lib/link-blocks';
 import { validLook } from '@/lib/link-look';
-import type { LinkLook, LinkPage, LinkPageStats, LinkRequests, PostView, PublicPage } from '@/lib/types';
+import type {
+  LinkLook,
+  LinkPage,
+  LinkPageName,
+  LinkPageStats,
+  LinkRequests,
+  PostView,
+  PublicPage,
+} from '@/lib/types';
 import { useArea } from '../area/area';
 import { useLocale, useMessages } from '../i18n';
 import { LinkSite } from '../link-site';
 import { useAutosave } from '../use-autosave';
 import { LinkBlocks } from './links-blocks';
+import { LinkPages } from './links-pages';
 import { LinkLooks } from './links-look';
 import { LinkRequestList } from './links-requests';
 import { LinkShare } from './links-share';
@@ -26,6 +35,8 @@ export function Links({
   stats,
   requests: first,
   address,
+  slug,
+  pages,
   start,
 }: {
   page: Omit<PublicPage, 'page'> & { page: LinkPage };
@@ -33,8 +44,12 @@ export function Links({
   /** Zahlen der letzten 30 Tage. */
   stats: LinkPageStats;
   requests: LinkRequests;
-  /** Öffentliche Adresse, mit oder ohne kurze Domain. */
+  /** Öffentliche Adresse der ersten Link-Seite, mit oder ohne kurze Domain. */
   address: string;
+  /** Leer bei der ersten Link-Seite. */
+  slug: string;
+  /** Die weiteren Link-Seiten. */
+  pages: LinkPageName[];
   start: LinkPart;
 }) {
   const messages = useMessages();
@@ -49,8 +64,8 @@ export function Links({
   const [look, setLook] = useState<LinkLook>(page.page.settings);
   /** Letztes vollständiges Aussehen. Es bleibt auf der Seite, bis zum Beispiel ein Bild gewählt ist. */
   const [shown, setShown] = useState<LinkLook>(page.page.settings);
-  const { status, later } = useAutosave<{ blocks: DraftBlock[]; settings: LinkSettings }>((next) =>
-    api('PATCH', '/pages/links', {
+  const { status, later, settle } = useAutosave<{ blocks: DraftBlock[]; settings: LinkSettings }>((next) =>
+    api('PATCH', `/pages/links?slug=${slug}`, {
       sections: next.blocks.flatMap(({ id, kind, is_visible, content }) =>
         content ? [{ id, kind, is_visible, content }] : [],
       ),
@@ -74,7 +89,10 @@ export function Links({
   };
   const choose = (next: LinkPart) => {
     setPart(next);
-    history.replaceState(null, '', next === 'blocks' ? location.pathname : `?teil=${LINK_PARTS[next]}`);
+    const url = new URL(location.href);
+    if (next === 'blocks') url.searchParams.delete('teil');
+    else url.searchParams.set('teil', LINK_PARTS[next]);
+    history.replaceState(null, '', url);
   };
 
   // Ohne Formular gibt es auch keine Anfragen.
@@ -85,6 +103,7 @@ export function Links({
       requests.items.length > 0 ||
       blocks.some((block) => block.kind === 'form'),
   );
+  const own = slug ? `${address}/${slug}` : address;
   const preview = (
     <Preview>
       <LinkSite
@@ -99,6 +118,7 @@ export function Links({
   );
   return (
     <Shell view="links" actions={<Saving status={status} />}>
+      <LinkPages pages={pages} current={slug} address={address} settle={settle} />
       <div className="segments fit link-tabs" role="group" aria-label={messages.studio.links}>
         {parts.map((key) => (
           <button key={key} type="button" aria-pressed={key === part} onClick={() => choose(key)}>
@@ -137,15 +157,16 @@ export function Links({
       )}
       {part === 'share' && (
         <LinkShare
-          address={address}
-          name={hostOf(address)}
+          address={own}
+          file={slug || 'links'}
+          name={hostOf(own)}
           color={shown.accent_color ?? data.theme.accent_color}
           redirect={look.redirect_url}
           onRedirect={(redirect_url) => changeLook({ redirect_url })}
         />
       )}
       {part === 'requests' && <LinkRequestList list={requests} onChange={setRequests} />}
-      {part === 'stats' && <LinkStats first={stats} blocks={blocks} />}
+      {part === 'stats' && <LinkStats first={stats} slug={slug} blocks={blocks} />}
     </Shell>
   );
 }

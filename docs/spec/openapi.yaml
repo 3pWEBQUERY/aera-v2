@@ -1783,6 +1783,12 @@ paths:
           enum:
           - home
           - links
+      - name: slug
+        in: query
+        required: false
+        description: Weitere Link-Seite; ohne Angabe die erste
+        schema:
+          type: string
       responses:
         '200':
           description: Erfolg
@@ -1822,6 +1828,12 @@ paths:
           enum:
           - home
           - links
+      - name: slug
+        in: query
+        required: false
+        description: Weitere Link-Seite; ohne Angabe die erste
+        schema:
+          type: string
       - $ref: '#/components/parameters/CsrfToken'
       requestBody:
         required: true
@@ -2013,6 +2025,162 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/link-pages:
+    get:
+      operationId: listLinkPages
+      tags:
+      - Creator und Seite
+      summary: Weitere Link-Seiten neben der ersten
+      x-requirements:
+      - S-5
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LinkPageName'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createLinkPage
+      tags:
+      - Creator und Seite
+      summary: Weitere Link-Seite anlegen, leer oder als Kopie
+      x-requirements:
+      - S-5
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                slug:
+                  type: string
+                copy_from:
+                  type: string
+                  description: Slug der Vorlage, leer für die erste Seite
+              additionalProperties: false
+              required:
+              - name
+              - slug
+      responses:
+        '201':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkPageName'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/link-pages/{slug}:
+    patch:
+      operationId: renameLinkPage
+      tags:
+      - Creator und Seite
+      summary: Name oder Adresse einer weiteren Link-Seite ändern
+      x-requirements:
+      - S-5
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                slug:
+                  type: string
+              additionalProperties: false
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkPageName'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteLinkPage
+      tags:
+      - Creator und Seite
+      summary: Weitere Link-Seite löschen
+      x-requirements:
+      - S-5
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/link-page/requests:
     get:
       operationId: listLinkRequests
@@ -2145,6 +2313,12 @@ paths:
         schema:
           type: string
           format: date
+      - name: slug
+        in: query
+        required: false
+        description: Weitere Link-Seite; ohne Angabe die erste
+        schema:
+          type: string
       responses:
         '200':
           description: Erfolg
@@ -2570,6 +2744,12 @@ paths:
           enum:
           - home
           - links
+      - name: slug
+        in: query
+        required: false
+        description: Weitere Link-Seite; ohne Angabe die erste
+        schema:
+          type: string
       - name: preview_as
         in: query
         required: false
@@ -11807,6 +11987,17 @@ components:
       - sections
       - settings
       - updated_at
+    LinkPageName:
+      type: object
+      properties:
+        name:
+          type: string
+        slug:
+          type: string
+      additionalProperties: false
+      required:
+      - name
+      - slug
     LinkRequest:
       type: object
       properties:
@@ -15583,6 +15774,8 @@ components:
         post_id:
           type: string
           format: uuid
+        slug:
+          type: string
         page:
           type: string
           enum:

@@ -487,9 +487,16 @@ export type LinkPreset = keyof typeof LINK_PRESETS;
 
 // ------------------------------------------------------------------ Adresse und Zählung
 
-/** Öffentliche Adresse der Link-Seite: kurz.example/mira, sobald es die kurze Domain gibt, sonst <Seite>/links. */
-export const linkPageUrl = (short: string | undefined, handle: string, site: string) =>
-  short ? `${short}/${handle}` : `${site}/links`;
+/** Weitere Link-Seiten neben der ersten, die keinen eigenen Namen in der Adresse hat. */
+export const LINK_PAGES_MAX = 10;
+export const linkSlug = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$/);
+/** Öffentliche Adresse einer Link-Seite: kurz.example/mira, sobald es die kurze Domain gibt, sonst <Seite>/links. */
+export const linkPageUrl = (short: string | undefined, handle: string, site: string, slug = '') =>
+  `${short ? `${short}/${handle}` : `${site}/links`}${slug && `/${slug}`}`;
 
 export const DEVICES = ['mobile', 'tablet', 'desktop'] as const;
 /** Grobe Art des Geräts, mehr halten wir nicht fest. */

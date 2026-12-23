@@ -1,4 +1,4 @@
-import { embedOf, networkOf } from '@aera/core/link-page';
+import { embedOf, linkPageUrl, networkOf } from '@aera/core/link-page';
 import { linkLook } from '@/lib/link-look';
 import { hostOf, imagePath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
@@ -25,6 +25,8 @@ const POSTS = 3;
 
 interface Props {
   page: PublicLinkPage;
+  /** Bei einer weiteren Link-Seite der letzte Teil ihrer Adresse. */
+  slug?: string;
   posts: PostView[];
   t: Messages;
   locale: Locale;
@@ -35,7 +37,7 @@ interface Props {
 type Of<K extends LinkBlock['kind']> = Extract<LinkBlock, { kind: K }>['content'];
 
 /** Seite für das Profil in sozialen Netzwerken, aus Bausteinen zusammengestellt (S-5). */
-export function LinkSite({ page, posts, t, locale, links, signedIn, preview }: Props) {
+export function LinkSite({ page, slug, posts, t, locale, links, signedIn, preview }: Props) {
   const { creator, theme, tiers, products } = page;
   const { settings, sections } = page.page;
   const look = linkLook(theme, settings);
@@ -342,7 +344,7 @@ export function LinkSite({ page, posts, t, locale, links, signedIn, preview }: P
             )
           );
         })}
-        <Foot page={page} t={t} links={links} path="/links" />
+        <Foot page={page} t={t} links={links} path={linkPageUrl(undefined, '', '', slug)} />
       </div>
       {!preview && <LinkClicks />}
     </div>

@@ -1,3 +1,4 @@
+import { linkPageUrl } from '@aera/core/link-page';
 import { TAG_MAX } from '@aera/core/page';
 import type { creators, Prisma } from '@aera/db';
 import type { FastifyRequest } from 'fastify';
@@ -77,7 +78,11 @@ export async function publicPageRoutes(app: App) {
     {
       schema: {
         params: handleParams,
-        querystring: z.object({ page: z.enum(['home', 'links']).default('home'), ...preview }),
+        querystring: z.object({
+          page: z.enum(['home', 'links']).default('home'),
+          slug: z.string().max(40).default(''),
+          ...preview,
+        }),
       },
     },
     async (request) => {
@@ -85,7 +90,9 @@ export async function publicPageRoutes(app: App) {
       const creator_id = creator.id;
       const [page, theme, images, on, paid, plan, follow, member, { who_can_write }] = await Promise.all([
         db.pages.findUnique({
-          where: { creator_id_kind: { creator_id, kind: request.query.page } },
+          where: {
+            creator_id_kind_slug: { creator_id, kind: request.query.page, slug: request.query.slug },
+          },
           include: pageInclude,
         }),
         db.themes.findUniqueOrThrow({ where: { creator_id }, include: themeInclude }),
@@ -304,7 +311,12 @@ export async function publicPageRoutes(app: App) {
       const shop =
         !cursor && (await features(db, creator.id)).has('shop') && (await paidOffersVisible(db, creator.id));
       const [pages, products, posts] = await Promise.all([
-        cursor ? [] : db.pages.findMany({ where: { creator_id: creator.id }, orderBy: { kind: 'asc' } }),
+        cursor
+          ? []
+          : db.pages.findMany({
+              where: { creator_id: creator.id },
+              orderBy: [{ kind: 'asc' }, { slug: 'asc' }],
+            }),
         shop
           ? db.products.findMany({
               where: { creator_id: creator.id, status: 'published', deleted_at: null },
@@ -331,7 +343,7 @@ export async function publicPageRoutes(app: App) {
       return {
         items: [
           ...pages.map((page) => ({
-            path: page.kind === 'home' ? '/' : '/links',
+            path: page.kind === 'home' ? '/' : linkPageUrl(undefined, '', '', page.slug),
             updated_at: page.updated_at,
           })),
           ...products.map((product) => ({

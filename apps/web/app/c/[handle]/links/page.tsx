@@ -1,3 +1,4 @@
+import { linkPageUrl } from '@aera/core/link-page';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { LinkSite } from '@/components/link-site';
@@ -7,18 +8,20 @@ import { getLocale, getMessages, getUser } from '@/lib/server';
 import { loadLinkPage, loadPosts, siteLinks } from '@/lib/site';
 
 interface Props {
-  params: Promise<{ handle: string }>;
+  /** `slug` gibt es nur bei einer weiteren Link-Seite. */
+  params: Promise<{ handle: string; slug?: string }>;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const page = await loadLinkPage((await params).handle);
-  return siteMetadata(page, page.url, `${page.url}/links`);
+  const { handle, slug } = await params;
+  const page = await loadLinkPage(handle, slug);
+  return siteMetadata(page, page.url, linkPageUrl(undefined, handle, page.url, slug));
 }
 
 /** Link-Seite eines Creators unter name.<domain>/links oder auf der kurzen Domain (S-5). */
 export default async function Page({ params }: Props) {
-  const { handle } = await params;
-  const page = await loadLinkPage(handle);
+  const { handle, slug } = await params;
+  const page = await loadLinkPage(handle, slug);
   if (page.page.settings.redirect_url) redirect(page.page.settings.redirect_url);
   const [t, locale, posts, user] = await Promise.all([
     getMessages(),
@@ -28,9 +31,10 @@ export default async function Page({ params }: Props) {
   ]);
   return (
     <main id="inhalt">
-      <Visit handle={handle} page="links" />
+      <Visit handle={handle} page="links" slug={slug} />
       <LinkSite
         page={page}
+        slug={slug}
         posts={posts.items}
         t={t}
         locale={locale}
