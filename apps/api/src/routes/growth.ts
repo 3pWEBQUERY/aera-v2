@@ -1,4 +1,3 @@
-import { randomInt } from 'node:crypto';
 import {
   cleanUtm,
   LINK_LABEL_MAX,
@@ -16,13 +15,10 @@ import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { readable } from '../lib/posts';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { rateLimit, ipKey } from '../lib/rate-limit';
+import { newCode } from '../lib/short-code';
 import { siteUrl } from '../lib/site-url';
 import { requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
-
-/** Ohne Zeichen, die sich beim Abschreiben verwechseln lassen. */
-const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
-const newCode = () => Array.from({ length: 7 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
 
 const utm = z
   .string()

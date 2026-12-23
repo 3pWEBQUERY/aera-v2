@@ -1,4 +1,5 @@
 import type { DbLike, refunds } from './index';
+import { bookReferralShare } from './referrals';
 
 /*
  * Erstattungen und Rückbuchungen. Wer erstatten will, ruft `requestRefund` in seiner Transaktion auf; der Worker löst
@@ -101,6 +102,8 @@ async function book(
       },
     },
   });
+  // Mit der Gebühr geht auch der Anteil dessen zurück, der den Creator geworben hat (W-2).
+  await bookReferralShare(tx, { paymentId, platformFee: -platformFee, sourceKey });
 }
 
 /** Wie viel von einer Zahlung an den Fan zurückging. */
