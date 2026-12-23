@@ -18,6 +18,7 @@ import { page as listPage, pageArgs, pageQuery } from '../lib/pagination';
 import { postInclude, postViews, readable, type PostRow, type Viewer } from '../lib/posts';
 import { notFound, Problem } from '../lib/problem';
 import { productInclude, publicProductViews } from '../lib/products';
+import { siteUrl } from '../lib/site-url';
 import { byPrice, tierInclude, tierViews } from '../lib/tiers';
 import { requestLocale } from '../lib/users';
 import { currentMessages } from '../lib/platform';
@@ -137,6 +138,7 @@ export async function publicPageRoutes(app: App) {
         page: { ...view, sections: view.sections.filter((s) => s.is_visible) },
         tiers: await tierViews(db, tiers.sort(byPrice(creator.default_currency))),
         products: await publicProductViews(db, env, products, viewer.kind === 'user' ? viewer.userId : null),
+        url: await siteUrl(db, env.WEB_ORIGIN, creator),
         status: creator.status,
         tips_enabled: offers && on.has('tips'),
         messages_enabled: on.has('inbox') && (await writable()),

@@ -9,6 +9,8 @@ export const EVENT_QUEUE = 'events';
 export const EXPORT_QUEUE = 'exports';
 /** Aufträge nach der Uhr, die der Worker selbst einplant. */
 export const CLOCK_QUEUE = 'clock';
+/** Prüft eigene Domains (S-2), ebenfalls nach der Uhr. */
+export const DOMAIN_QUEUE = 'domains';
 /** Abrechnung mit Stripe nach der Uhr. Eigene Warteschlange, damit sie das Veröffentlichen nicht aufhält. */
 export const SETTLEMENT_QUEUE = 'settlement';
 

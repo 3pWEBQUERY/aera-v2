@@ -171,7 +171,14 @@ describe('Einwilligung', () => {
         },
       });
       await processStripeEvent(
-        { db, payments: null, sendReceipt: nothing, notifyMessage: nothing, notifyAlert: nothing },
+        {
+          db,
+          payments: null,
+          sendReceipt: nothing,
+          notifyMessage: nothing,
+          notifyAlert: nothing,
+          vatFor: () => null,
+        },
         { id },
       );
       expect((await db.webhook_events.findUniqueOrThrow({ where: { id } })).status).toBe('processed');
@@ -223,7 +230,14 @@ describe('Einwilligung', () => {
     });
     await expect(
       processStripeEvent(
-        { db, payments: null, sendReceipt: nothing, notifyMessage: nothing, notifyAlert: nothing },
+        {
+          db,
+          payments: null,
+          sendReceipt: nothing,
+          notifyMessage: nothing,
+          notifyAlert: nothing,
+          vatFor: () => null,
+        },
         { id },
       ),
     ).rejects.toThrow();

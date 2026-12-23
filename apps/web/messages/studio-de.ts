@@ -20,6 +20,7 @@ export const studioDe = {
     links: 'Link-Seite',
     seo: 'Suchmaschinen',
     tracking: 'Kurzlinks',
+    domain: 'Eigene Domain',
     siteGroup: 'Deine Seite',
     settings: 'Einstellungen',
     pageStatus: { draft: 'Entwurf', published: 'Öffentlich', suspended: 'Gesperrt' },
@@ -173,6 +174,59 @@ export const studioDe = {
       archived: 'Kurzlink archiviert',
       more: 'Weitere laden',
       privacy: 'Wir zählen Klicks je Tag und speichern dabei nichts über die Person.',
+    },
+    domains: {
+      add: 'Domain verbinden',
+      addText: (now: string) =>
+        `Deine Seite ist heute unter ${now} erreichbar. Mit einer eigenen Domain findet man sie unter deinem Namen. Die Domain kaufst du bei einem Anbieter deiner Wahl.`,
+      host: 'Deine Domain',
+      hostWrong: 'Das ist keine gültige Domain. Beispiel: deinname.ch oder www.deinname.ch.',
+      addAction: 'Verbinden',
+      factor: 'Richte zuerst den zweiten Faktor ein. Er verhindert, dass jemand deine Seite umleitet.',
+      factorAction: 'Zum Konto',
+      confirm: 'Bestätige zuerst mit deinem zweiten Faktor, dass du es bist.',
+      confirmAction: 'Bestätigen',
+      status: {
+        pending_dns: 'Wartet auf DNS',
+        issuing_certificate: 'Zertifikat in Arbeit',
+        active: 'Aktiv',
+        failed: 'Nicht verbunden',
+      },
+      next: {
+        pending_dns:
+          'Trage diese Einträge bei deinem Domain-Anbieter ein. Wir prüfen jede Minute, ob sie da sind; du kannst die Seite schliessen.',
+        issuing_certificate:
+          'Die Einträge stimmen. Wir holen jetzt das Zertifikat für die sichere Verbindung. Das dauert meist nur wenige Minuten.',
+        failed:
+          'Wir haben die Einträge eine Woche lang nicht gefunden und suchen nicht mehr von selbst. Prüfe sie und klicke dann auf «Jetzt prüfen».',
+      },
+      primary: 'Das ist die Hauptadresse deiner Seite. Links und Suchmaschinen führen hierhin.',
+      secondary: 'Diese Domain leitet auf deine Hauptadresse weiter.',
+      records: 'DNS-Einträge',
+      type: 'Typ',
+      name: 'Name',
+      value: 'Wert',
+      copy: (type: string, field: string) => `${field} des Eintrags ${type} kopieren`,
+      recordsHint:
+        'Manche Anbieter ergänzen die Domain beim Namen selbst. Dann genügt der Teil davor, oder «@» für die Domain selbst.',
+      problems: {
+        no_record: 'Die Domain hat noch keinen Eintrag, der auf uns zeigt.',
+        wrong_target:
+          'Die Domain zeigt auf eine andere Adresse. Entferne alte A- und CNAME-Einträge. Nutzt du Cloudflare, schalte dort den Proxy für diesen Eintrag aus.',
+        ipv6: 'Es gibt noch einen alten AAAA-Eintrag, der woanders hinführt. Entferne ihn.',
+        no_txt: 'Die Domain zeigt auf uns, aber der TXT-Eintrag fehlt noch. Er beweist, dass sie dir gehört.',
+        caa: 'Ein CAA-Eintrag verbietet uns, ein Zertifikat zu holen. Erlaube dort «letsencrypt.org».',
+        certificate: 'Das Zertifikat ist nicht mehr gültig. Wir versuchen, es zu erneuern.',
+      },
+      check: 'Jetzt prüfen',
+      checking: 'Wird geprüft …',
+      checked: (status: string) => `Geprüft: ${status}`,
+      remove: 'Domain entfernen',
+      removeTitle: (host: string) => `${host} entfernen?`,
+      removeText:
+        'Unter dieser Domain ist deine Seite dann nicht mehr erreichbar. Geteilte Links mit dieser Domain funktionieren nicht mehr.',
+      removeWaiting: 'Du kannst sie später wieder verbinden, brauchst dann aber einen neuen TXT-Eintrag.',
+      removed: 'Domain entfernt',
     },
     searchPage: {
       texts: 'Titel und Beschreibung',

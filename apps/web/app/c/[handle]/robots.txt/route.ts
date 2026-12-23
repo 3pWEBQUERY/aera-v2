@@ -1,9 +1,8 @@
-import { loadSite, siteLinks } from '@/lib/site';
+import { loadSite } from '@/lib/site';
 
 export async function GET(_request: Request, { params }: { params: Promise<{ handle: string }> }) {
-  const { creator } = await loadSite((await params).handle);
-  const { home } = siteLinks(creator.handle);
-  return new Response(`User-agent: *\nAllow: /\n\nSitemap: ${home}/sitemap.xml\n`, {
+  const { url } = await loadSite((await params).handle);
+  return new Response(`User-agent: *\nAllow: /\n\nSitemap: ${url}/sitemap.xml\n`, {
     headers: { 'content-type': 'text/plain; charset=utf-8' },
   });
 }

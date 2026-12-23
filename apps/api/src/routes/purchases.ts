@@ -153,11 +153,13 @@ export async function purchaseRoutes(app: App) {
         include: {
           ...paymentInclude,
           users: true,
+          tax_records: true,
           refunds: { where: { status: 'succeeded' }, orderBy: { created_at: 'asc' } },
         },
       });
       if (!payment) throw notFound();
       const locale = requestLocale(request);
+      const [vat] = payment.tax_records;
       const pdf = await renderReceipt({
         locale,
         number: payment.receipt_number!,
@@ -169,7 +171,7 @@ export async function purchaseRoutes(app: App) {
         method: payment.method,
         currency: payment.currency,
         gross: Number(payment.gross_minor),
-        tax: Number(payment.tax_minor),
+        vat: vat ? { amount: Number(vat.tax_minor), rateBps: vat.rate_bps, number: vat.vat_number } : null,
         refunds: payment.refunds.map((row) => ({ amount: Number(row.amount_minor), at: row.created_at })),
       });
       return reply

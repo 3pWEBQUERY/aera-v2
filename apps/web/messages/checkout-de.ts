@@ -31,6 +31,7 @@ export const checkoutDe = {
     },
     otherMethod: 'Andere Zahlungsart',
     total: 'Total',
+    vat: (rate: string, amount: string) => `Darin enthalten: ${amount} MWST (${rate}).`,
     per: { month: 'im Monat', year: 'im Jahr' },
     renews: {
       month: 'Verlängert sich jeden Monat, bis du kündigst.',

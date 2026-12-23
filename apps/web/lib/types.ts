@@ -15,6 +15,7 @@ import type {
   Question,
   SectionKind,
 } from '@aera/core/page';
+import type { DomainProblem } from '@aera/core/domain';
 
 /** Auszug aus docs/spec/openapi.yaml. */
 export type ColorMode = 'light' | 'dark' | 'auto';
@@ -402,6 +403,8 @@ export interface PublicPage {
     membership_tier_id: string | null;
   };
   theme: Theme;
+  /** Hauptadresse: die eigene Domain, sonst name.<Domain>. */
+  url: string;
   page: SitePage;
   tiers: Tier[];
   products: ProductView[];
@@ -592,6 +595,17 @@ export interface TrackingLink {
   clicks: number;
   purchases: number;
   revenue: Money[];
+}
+
+/** Eigene Domain (S-2). */
+export interface Domain {
+  id: string;
+  hostname: string;
+  status: 'pending_dns' | 'issuing_certificate' | 'active' | 'failed';
+  dns_records: { type: 'A' | 'CNAME' | 'TXT'; name: string; value: string }[];
+  failure_reason: DomainProblem | null;
+  is_primary: boolean;
+  activated_at: string | null;
 }
 
 export interface Message {
@@ -826,6 +840,8 @@ export interface SavedMethod {
 export interface CheckoutQuote {
   item_label: string;
   total: Money;
+  /** Satz der enthaltenen MWST; null ohne MWST. */
+  tax_rate_bps: number | null;
   prices: Price[];
   legal_name: string | null;
   legal_address: string | null;
