@@ -47,7 +47,6 @@ const app = await buildApp({
   domains: createDomainProbe(env.WEB_ORIGIN),
   sendSignInEmail: (job) => emails.add('sign_in', job),
   sendGuardianEmail: (job) => emails.add('guardian_consent', job),
-  runExport: (job) => exportJobs.add('creator', job, { jobId: job.id }),
   sendModerationEmail: (job) => emails.add('moderation', job, { jobId: job.id }),
   // Über dieselbe Seite wird unter Umständen mehrmals entschieden, darum ohne feste Kennung.
   sendReviewEmail: (job) => emails.add('review', job),
@@ -56,6 +55,8 @@ const app = await buildApp({
     postEmails.add('message', job, { ...messageEmailOptions, jobId: `nachricht-${job.id}` }),
   sendReplyEmail: (job) =>
     postEmails.add('comment_reply', job, { ...replyEmailOptions, jobId: `antwort-${job.id}` }),
+  sendDeletionEmail: (job) => emails.add('account_deletion', job),
+  runExport: (name, job) => exportJobs.add(name, job, { jobId: job.id }),
   processMedia: (job) => media.add('image', job, { jobId: job.id }),
   sendImportInvites: (ids) =>
     postEmails.addBulk(ids.map((id) => ({ name: IMPORT_INVITE, data: { id }, opts: postEmailOptions }))),

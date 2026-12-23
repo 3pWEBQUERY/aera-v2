@@ -20,7 +20,7 @@ function total(rows: { amount: Money[] }[]): Money[] {
 }
 const count = (rows: { count: number }[]) => rows.reduce((sum, row) => sum + row.count, 0);
 
-function useNumbers() {
+export function useNumbers() {
   const locale = useLocale() === 'de' ? 'de-CH' : 'en-GB';
   return {
     number: (value: number) => new Intl.NumberFormat(locale).format(value),
@@ -173,7 +173,7 @@ export function Stats({
   );
 }
 
-function Figures({ title, numbers }: { title: string; numbers: [string, string, string][] }) {
+export function Figures({ title, numbers }: { title: string; numbers: [string, string, string][] }) {
   return (
     <section className="panel" aria-label={title}>
       <dl className="figures thirds">

@@ -1,0 +1,204 @@
+import { createMemoryStorage } from '@aera/core/testing';
+import { createDb, type Db } from '@aera/db';
+import { createTestDatabase } from '@aera/db/testing';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { deleteAccounts } from '../src/deletion';
+
+let database: Awaited<ReturnType<typeof createTestDatabase>>;
+let db: Db;
+const { files, storage } = createMemoryStorage();
+beforeAll(async () => {
+  database = await createTestDatabase();
+  db = createDb(database.url);
+}, 60_000);
+afterAll(async () => {
+  await db?.$disconnect();
+  await database?.drop();
+});
+
+const page = async (name: string) => {
+  const owner = await db.users.create({ data: { email: `${name}@example.com`, display_name: name } });
+  const creator = await db.creators.create({
+    data: { owner_user_id: owner.id, handle: name, name, status: 'published' },
+  });
+  const post = await db.posts.create({
+    data: {
+      creator_id: creator.id,
+      type: 'text',
+      title: 'Hallo',
+      slug: 'hallo',
+      status: 'published',
+      published_at: new Date(),
+      post_access_rules: { create: { kind: 'public' } },
+      post_blocks: { create: { kind: 'paragraph', content: { text: 'Text' }, position: 0 } },
+    },
+  });
+  return { owner, creator, post };
+};
+const request = (user_id: string, hours: number) =>
+  db.deletion_requests.create({
+    data: { user_id, execute_at: new Date(Date.now() + hours * 3_600_000) },
+  });
+
+it('anonymisiert fällige Konten und lässt Bestellungen stehen', async () => {
+  const { creator, post } = await page('mira');
+  const lea = await db.users.create({
+    data: { email: 'lea@example.com', display_name: 'Lea', birth_date: new Date('1996-03-14') },
+  });
+  const user_id = lea.id;
+  const later = await db.users.create({ data: { email: 'spaeter@example.com' } });
+  await db.follows.create({ data: { creator_id: creator.id, user_id } });
+  const base = { creator_id: creator.id, post_id: post.id, user_id };
+  await db.reactions.create({ data: { ...base, emoji: '❤️' } });
+  const { id: comment } = await db.comments.create({ data: { ...base, body: 'Geheim' } });
+  await db.email_messages.create({ data: { user_id, to_email: lea.email!, kind: 'sign_in' } });
+  const order = await db.orders.create({
+    data: { creator_id: creator.id, user_id, currency: 'CHF', total_minor: 500, status: 'paid' },
+  });
+  const payment = await db.payments.create({
+    data: {
+      creator_id: creator.id,
+      user_id,
+      order_id: order.id,
+      status: 'succeeded',
+      method: 'card',
+      currency: 'CHF',
+      gross_minor: 500,
+      item_name: 'Trinkgeld',
+    },
+  });
+  await db.alert_events.create({
+    data: {
+      creator_id: creator.id,
+      event: 'tip',
+      payment_id: payment.id,
+      display_name: 'Lea',
+      message: 'Weiter so!',
+    },
+  });
+  await db.reports.create({
+    data: {
+      reporter_user_id: user_id,
+      reporter_email: lea.email,
+      target_type: 'post',
+      target_id: post.id,
+      category: 'copyright',
+      copyright_claim: { rights_holder: 'Lea', work_description: 'Foto', signature: 'Lea' },
+      due_at: new Date(),
+    },
+  });
+  files.set('exports/lea.json', Buffer.from('{}'));
+  await db.export_jobs.create({
+    data: { requested_by: user_id, kind: 'personal_data', status: 'ready', storage_key: 'exports/lea.json' },
+  });
+  await request(user_id, -1);
+  await request(later.id, 24);
+
+  expect(await deleteAccounts(db, storage)).toEqual({ deleted: 1, blocked: 0 });
+  expect(await deleteAccounts(db, storage)).toEqual({ deleted: 0, blocked: 0 });
+  expect(await db.users.findUnique({ where: { id: user_id } })).toMatchObject({
+    email: null,
+    display_name: null,
+    birth_date: null,
+    status: 'deleted',
+  });
+  expect(await db.comments.findUnique({ where: { id: comment } })).toMatchObject({ body: '' });
+  expect(await db.follows.count({ where: { user_id } })).toBe(0);
+  expect(await db.reactions.count({ where: { user_id } })).toBe(0);
+  expect(await db.email_messages.count({ where: { user_id } })).toBe(0);
+  expect(await db.orders.count({ where: { id: order.id, user_id } })).toBe(1);
+  expect(await db.alert_events.findFirst()).toMatchObject({ display_name: '', message: null });
+  expect(await db.reports.findFirst()).toMatchObject({
+    reporter_email: null,
+    copyright_claim: { rights_holder: '', work_description: 'Foto', signature: '' },
+  });
+  expect(files.size).toBe(0);
+  // Dieselbe Adresse kann neu anfangen.
+  await db.users.create({ data: { email: 'lea@example.com' } });
+  expect((await db.users.findUnique({ where: { id: later.id } }))!.status).toBe('active');
+});
+
+it('löscht die eigene Seite mit, aber nicht mit laufenden Mitgliedschaften', async () => {
+  const { owner, creator, post } = await page('noa');
+  files.set('bild', Buffer.from('x'));
+  await db.media_assets.create({
+    data: {
+      creator_id: creator.id,
+      uploaded_by: owner.id,
+      kind: 'file',
+      purpose: 'content',
+      status: 'ready',
+      storage_key: 'bild',
+      file_name: 'noa.pdf',
+      mime_type: 'application/pdf',
+      size_bytes: 1,
+    },
+  });
+  await db.pages.create({
+    data: {
+      creator_id: creator.id,
+      kind: 'home',
+      seo_title: 'Noa',
+      page_sections: { create: { kind: 'about', position: 0, content: { text: 'Ich bin Noa' } } },
+    },
+  });
+  await db.custom_domains.create({
+    data: { creator_id: creator.id, hostname: 'noa.example', verification_token: 'x', status: 'active' },
+  });
+  await db.imports.create({
+    data: {
+      creator_id: creator.id,
+      source: 'patreon_csv',
+      import_members: { create: { email: 'mitglied@example.com' } },
+    },
+  });
+  const { owner: busy, creator: full } = await page('tim');
+  const list = await db.imports.create({
+    data: {
+      creator_id: full.id,
+      source: 'patreon_csv',
+      import_members: {
+        create: [{ email: 'noa@example.com' }, { email: 'bleibt@example.com' }],
+      },
+    },
+  });
+  const fan = await db.users.create({ data: { email: 'fan@example.com' } });
+  const tier = await db.tiers.create({ data: { creator_id: full.id, name: 'Stufe', rank: 1 } });
+  const price = await db.prices.create({
+    data: {
+      creator_id: full.id,
+      tier_id: tier.id,
+      currency: 'CHF',
+      amount_minor: 800,
+      billing_interval: 'month',
+    },
+  });
+  await db.subscriptions.create({
+    data: {
+      creator_id: full.id,
+      user_id: fan.id,
+      tier_id: tier.id,
+      price_id: price.id,
+      currency: 'CHF',
+      status: 'active',
+      stripe_subscription_id: 'sub_1',
+    },
+  });
+  await request(owner.id, -1);
+  await request(busy.id, -1);
+  expect(await deleteAccounts(db, storage)).toEqual({ deleted: 1, blocked: 1 });
+  const gone = await db.creators.findUniqueOrThrow({ where: { id: creator.id } });
+  expect(gone).toMatchObject({ name: '', status: 'deleted' });
+  expect(gone.handle).toMatch(/^geloescht-/);
+  expect(await db.imports.count({ where: { creator_id: creator.id } })).toBe(0);
+  expect(await db.import_members.findMany({ select: { import_id: true, email: true } })).toEqual([
+    { import_id: list.id, email: 'bleibt@example.com' },
+  ]);
+  expect(await db.custom_domains.count({ where: { creator_id: creator.id } })).toBe(0);
+  expect((await db.posts.findUniqueOrThrow({ where: { id: post.id } })).deleted_at).not.toBeNull();
+  expect(await db.post_blocks.count({ where: { post_id: post.id } })).toBe(0);
+  expect(await db.page_sections.count({ where: { creator_id: creator.id } })).toBe(0);
+  expect(await db.pages.count({ where: { creator_id: creator.id, seo_title: { not: null } } })).toBe(0);
+  expect(files.size).toBe(0);
+  expect((await db.users.findUniqueOrThrow({ where: { id: busy.id } })).status).toBe('active');
+});

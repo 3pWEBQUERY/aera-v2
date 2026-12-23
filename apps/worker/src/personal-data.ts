@@ -1,0 +1,105 @@
+import { EXPORT_DAYS } from '@aera/core/exports';
+import { rowJob } from '@aera/core/queues';
+import type { Storage } from '@aera/core/storage';
+import { Prisma, type Db } from '@aera/db';
+import { deliver, renderEmail, type EmailDeps, type EmailText } from './email';
+
+const texts: Record<'de' | 'en', EmailText> = {
+  de: {
+    subject: 'Deine Daten sind bereit',
+    intro: ['Die Datei mit deinen Daten liegt ', `${EXPORT_DAYS} Tage`, ' in deinem Konto bereit.'],
+    button: 'Zum Herunterladen',
+    note: 'Du hast das nicht angefordert? Melde im Konto unter «Angemeldete Geräte» fremde Geräte ab.',
+  },
+  en: {
+    subject: 'Your data is ready',
+    intro: ['The file with your data is in your account for ', `${EXPORT_DAYS} days`, '.'],
+    button: 'Go to download',
+    note: 'Didn’t request this? Sign out unknown devices under “Signed-in devices” in your account.',
+  },
+};
+
+/** Was über eine Person gespeichert ist, je Bereich eine Liste. Ohne Prüfsummen, Schlüssel und Angaben über andere. */
+const parts = (id: string): Record<string, Prisma.Sql> => {
+  const user = Prisma.sql`${id}::uuid`;
+  return {
+    konto: Prisma.sql`select id, email, email_verified_at, display_name, birth_date, locale, color_mode, time_zone, country, created_at
+      from users where id = ${user}`,
+    anmeldungen: Prisma.sql`select host(ip) as ip, user_agent, created_at, last_seen_at, revoked_at from sessions where user_id = ${user}`,
+    passkeys: Prisma.sql`select label, created_at, last_used_at from passkeys where user_id = ${user}`,
+    verknuepfte_anbieter: Prisma.sql`select provider, created_at from oauth_accounts where user_id = ${user}`,
+    einwilligungen: Prisma.sql`select analytics, policy_version, created_at from privacy_consents where user_id = ${user}`,
+    eigene_seite: Prisma.sql`select handle, name, bio, status, created_at, published_at from creators where owner_user_id = ${user}`,
+    gefolgt: Prisma.sql`select c.name as creator, c.handle, f.source, f.email_opt_in_at, f.created_at, f.unfollowed_at
+      from follows f join creators c on c.id = f.creator_id where f.user_id = ${user}`,
+    benachrichtigungen: Prisma.sql`select c.name as creator, n.kind, n.email_enabled, n.updated_at
+      from notification_prefs n left join creators c on c.id = n.creator_id where n.user_id = ${user}`,
+    zugang: Prisma.sql`select c.name as creator, e.resource_type, coalesce(t.name, p.title, d.name) as title, e.source_type, e.starts_at, e.ends_at, e.revoked_at
+      from entitlements e join creators c on c.id = e.creator_id
+      left join tiers t on e.resource_type = 'tier' and t.id = e.resource_id
+      left join posts p on e.resource_type = 'post' and p.id = e.resource_id
+      left join products d on e.resource_type = 'product' and d.id = e.resource_id
+      where e.user_id = ${user}`,
+    mitgliedschaften: Prisma.sql`select c.name as creator, t.name as tier, s.status, s.currency, s.created_at, s.current_period_end, s.canceled_at, s.ended_at
+      from subscriptions s join creators c on c.id = s.creator_id join tiers t on t.id = s.tier_id where s.user_id = ${user}`,
+    bestellungen: Prisma.sql`select o.id, c.name as creator, o.status, o.currency, o.total_minor, o.created_at, o.paid_at,
+        (select jsonb_agg(jsonb_build_object('kind', i.kind, 'title', coalesce(p.title, d.name), 'amount_minor', i.amount_minor, 'tip_message', i.tip_message))
+          from order_items i left join posts p on p.id = i.post_id left join products d on d.id = i.product_id where i.order_id = o.id) as items
+      from orders o join creators c on c.id = o.creator_id where o.user_id = ${user}`,
+    zahlungen: Prisma.sql`select c.name as creator, p.status, p.method, p.currency, p.gross_minor, p.tax_minor, p.receipt_number, p.created_at, p.paid_at
+      from payments p join creators c on c.id = p.creator_id where p.user_id = ${user}`,
+    zahlungsarten: Prisma.sql`select type, wallet, brand, last4, exp_month, exp_year, created_at, revoked_at from payment_methods where user_id = ${user}`,
+    kommentare: Prisma.sql`select c.name as creator, p.title as post, m.body, m.created_at, m.deleted_at
+      from comments m join posts p on p.id = m.post_id join creators c on c.id = m.creator_id where m.user_id = ${user}`,
+    reaktionen: Prisma.sql`select c.name as creator, r.emoji, r.post_id, r.comment_id, r.created_at
+      from reactions r join creators c on c.id = r.creator_id where r.user_id = ${user}`,
+    abstimmungen: Prisma.sql`select p.title as post, o.label as answer, v.created_at
+      from poll_votes v join posts p on p.id = v.post_id join poll_options o on o.id = v.option_id where v.user_id = ${user}`,
+    gehoert: Prisma.sql`select a.file_name, g.position_ms, g.completed_at, g.updated_at
+      from content_progress g join media_assets a on a.id = g.media_id where g.user_id = ${user}`,
+    nachrichten: Prisma.sql`select c.name as creator, m.from_creator, m.body, m.created_at
+      from messages m join conversations v on v.id = m.conversation_id join creators c on c.id = v.creator_id
+      where v.user_id = ${user} and m.deleted_at is null and m.status = 'sent'`,
+    einladungen: Prisma.sql`select c.name as creator, m.email, m.name, m.member_since, m.invited_at, m.opened_at, m.unsubscribed_at
+      from import_members m join creators c on c.id = m.creator_id join users u on u.email = m.email where u.id = ${user}`,
+    emails: Prisma.sql`select to_email, kind, status, created_at, sent_at from email_messages where user_id = ${user}`,
+    meldungen: Prisma.sql`select target_type, category, description, copyright_claim, status, created_at from reports where reporter_user_id = ${user}`,
+  };
+};
+
+/** Legt den Datenexport einer Person als JSON in den Bucket (F-7) und meldet ihn per E-Mail. */
+export async function exportPersonalData(deps: EmailDeps & { storage: Storage; db: Db }, data: unknown) {
+  const { db, storage, webOrigin } = deps;
+  const { id } = rowJob.parse(data);
+  const job = await db.export_jobs.findUnique({ where: { id }, include: { users: true } });
+  if (job?.kind !== 'personal_data' || !['queued', 'running'].includes(job.status)) return 'obsolete';
+  const { users: user } = job;
+  if (user.status !== 'active' || !user.email) return 'obsolete';
+  await db.export_jobs.update({ where: { id }, data: { status: 'running' } });
+
+  const content: Record<string, unknown> = { erstellt_am: new Date() };
+  for (const [name, query] of Object.entries(parts(user.id))) {
+    // jsonb ergibt überall dieselbe Schreibweise für Zeiten und ganze Zahlen.
+    const [row] = await db.$queryRaw<{ items: unknown }[]>`
+      select coalesce(jsonb_agg(to_jsonb(x)), '[]') as items from (${query}) x`;
+    content[name] = row!.items;
+  }
+  const storage_key = `exports/${id}.json`;
+  await storage.put(storage_key, Buffer.from(JSON.stringify(content, null, 2)), 'application/json');
+  await db.export_jobs.update({
+    where: { id },
+    data: {
+      status: 'ready',
+      storage_key,
+      expires_at: new Date(Date.now() + EXPORT_DAYS * 24 * 3600 * 1000),
+    },
+  });
+  const locale = user.locale === 'en' ? 'en' : 'de';
+  // Die Datei steht im Konto. Geht nur die E-Mail schief, soll der Auftrag nicht von vorn beginnen.
+  await deliver(
+    deps,
+    { to: user.email, ...renderEmail(locale, `${webOrigin}/konto/datenschutz`, texts[locale]) },
+    { kind: 'export_ready', user_id: user.id },
+  ).catch(() => {});
+  return 'ready';
+}
