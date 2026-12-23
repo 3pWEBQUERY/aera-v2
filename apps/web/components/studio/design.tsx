@@ -20,6 +20,8 @@ import { Shell } from './shell';
 const NOWHERE: SiteLinks = {
   home: '#',
   post: () => '#',
+  product: () => '#',
+  delivery: () => '#',
   list: () => '#',
   follow: null,
   signIn: () => null,

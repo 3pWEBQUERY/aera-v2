@@ -177,6 +177,8 @@ test('verkauft ein Produkt an einen Gast und gibt ihm gleich die Datei', async (
   // Auf localhost teilen sich Subdomain und Hauptdomain keine Anmeldung, darum hier die Adresse der Hauptdomain.
   await fan.page.goto(`/c/${shop.handle}/produkt/zeichenheft`);
   await expect(fan.page.getByText('CHF 12')).toBeVisible();
+  await expect(fan.page.getByText('Erstellt mit aera')).toBeVisible();
+  await shot(fan.page, '64-produkt');
   const dialog = await openCheckout(fan.page, 'Kaufen');
   await dialog.getByLabel('E-Mail').fill(email);
   await dialog.getByLabel('Ich bin mindestens 16 Jahre alt.').check();

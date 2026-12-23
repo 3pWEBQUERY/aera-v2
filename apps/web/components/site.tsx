@@ -579,12 +579,9 @@ export function SiteProduct({
   const price = priceIn(product.prices, currency);
   const { goods } = t.site;
   return (
-    <div className={`cpage layout-${page.theme.layout}`} style={brandColors(page.theme.accent_color)}>
+    <div {...pageLook(page.theme)}>
       <article className="article product">
-        <a className="btn quiet back" href={links.home}>
-          <Icon name="back" size={16} />
-          {page.creator.name}
-        </a>
+        <Back page={page} links={links} />
         <div className="art">
           {product.cover ? (
             <img src={imagePath(product.cover)} alt={product.cover.alt ?? ''} />
@@ -642,6 +639,7 @@ export function SiteProduct({
             )
           )}
         </div>
+        <Foot page={page} t={t} links={links} />
       </article>
     </div>
   );

@@ -1772,7 +1772,7 @@ textarea.code,
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
     column-gap: 40px;
   }
-  .product > .back {
+  .product > :is(.back, .cp-foot) {
     grid-column: 1 / -1;
   }
 }
