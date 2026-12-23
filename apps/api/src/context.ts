@@ -25,6 +25,8 @@ export interface Context {
   sendGuardianEmail(job: RowJob): Promise<unknown>;
   sendModerationEmail(job: RowJob): Promise<unknown>;
   sendReviewEmail(job: RowJob): Promise<unknown>;
+  /** Link zum Auszahlungskonto an die gesetzliche Vertretung; die Zeile ist ihre Einwilligung. */
+  sendGuardianPayoutEmail(job: RowJob): Promise<unknown>;
   processMedia(job: RowJob): Promise<unknown>;
   processEvent(job: RowJob): Promise<unknown>;
 }

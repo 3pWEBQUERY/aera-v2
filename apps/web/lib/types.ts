@@ -256,6 +256,8 @@ export interface Collection {
 }
 export interface PayoutAccount {
   status: 'not_started' | 'requirements_due' | 'verifying' | 'active';
+  /** Unter 18 lautet das Konto auf die gesetzliche Vertretung. */
+  holder: 'creator' | 'guardian';
   country: string | null;
   requirements_due: string[];
   review_status: ReviewStatus;

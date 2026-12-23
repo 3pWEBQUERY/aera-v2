@@ -152,6 +152,7 @@ export async function createHarness(
     sendGuardianEmail: collect('guardian'),
     sendModerationEmail: collect('moderation'),
     sendReviewEmail: collect('review'),
+    sendGuardianPayoutEmail: collect('guardian_payout'),
     processMedia: collect('media'),
     processEvent: collect('event'),
   });
@@ -192,7 +193,10 @@ export async function createHarness(
     return { cookies, request };
   }
 
-  async function createLink(email: string, data: { purpose?: string; expires_at?: Date } = {}) {
+  async function createLink(
+    email: string,
+    data: { purpose?: string; expires_at?: Date; guardian_consent_id?: string } = {},
+  ) {
     const token = createToken();
     await db.login_tokens.create({
       data: {

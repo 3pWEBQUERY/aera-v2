@@ -47,8 +47,8 @@ function describe({ key, done }: Item, data: AreaData, area: Messages['area']): 
           ? t.payoutRejected
           : {
               not_started: t.payoutText,
-              requirements_due: t.payoutDue,
-              verifying: t.payoutWait,
+              requirements_due: payout.holder === 'guardian' ? t.payoutGuardianDue : t.payoutDue,
+              verifying: payout.holder === 'guardian' ? t.payoutGuardianWait : t.payoutWait,
               active: t.payoutDone,
             }[payout.status],
         payout.status === 'verifying' ? t.view : area.setUp,

@@ -98,6 +98,12 @@ export function PublishBox() {
   );
 }
 
+/** Unter 18 geht der Link zu Stripe per E-Mail an die gesetzliche Vertretung. */
+interface Invitation {
+  url: string | null;
+  sent_to: string | null;
+}
+
 export function PayoutBox() {
   const t = useMessages().area;
   const b = t.payoutBox;
@@ -105,22 +111,45 @@ export function PayoutBox() {
   const { payout, user, guardian } = data;
   const rejected = payout.review_status === 'rejected';
   const [country, setCountry] = useState<PayoutCountry>('CH');
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const { run, pending, error } = useAction();
-  const go = (path: string, body?: object) =>
-    run('go', async () => location.assign((await api<{ url: string }>('POST', path, body)).url));
-  const minor = guardian !== 'not_required' && payout.status === 'not_started';
-  const [title, text] = minor
-    ? [b.minorTitle, b.minorText]
-    : {
-        not_started: [b.title, b.text],
-        requirements_due: [b.dueTitle, b.dueText],
-        verifying: [b.waitTitle, b.waitText],
-        active: [b.doneTitle, b.doneText],
-      }[payout.status];
-  const acts = !minor && payout.status !== 'active';
+  const minor = guardian !== 'not_required';
+  const viaGuardian = minor || payout.holder === 'guardian';
+  // Mit 18 löst ein eigenes Konto jenes der gesetzlichen Vertretung ab.
+  const grownUp = !minor && payout.holder === 'guardian';
+  const needsAccount = payout.status === 'not_started' || grownUp;
+  const needsConsent = minor && needsAccount && guardian !== 'granted';
+  const acts = !sentTo && !needsConsent && (payout.status !== 'active' || grownUp);
+
+  const start = () =>
+    run('go', async () => {
+      const { url, sent_to } = await (needsAccount
+        ? api<Invitation>('POST', '/payout-account', { country, payout_currency: PAYOUT_COUNTRIES[country] })
+        : api<Invitation>('POST', '/payout-account/link'));
+      if (url) return location.assign(url);
+      setSentTo(sent_to);
+      refresh();
+    });
+
+  const [title, text] = sentTo
+    ? [b.sentTitle, b.sentText(sentTo)]
+    : needsConsent
+      ? [b.minorTitle, b.consentFirst]
+      : grownUp
+        ? [b.grownUpTitle, b.grownUpText]
+        : {
+            not_started: minor ? [b.minorTitle, b.minorText] : [b.title, b.text],
+            requirements_due: [b.dueTitle, viaGuardian ? b.minorDueText : b.dueText],
+            verifying: [viaGuardian ? b.minorWaitTitle : b.waitTitle, b.waitText],
+            active: [b.doneTitle, b.doneText],
+          }[payout.status];
+  const action = viaGuardian && !grownUp ? (needsAccount ? b.send : b.sendAgain) : null;
   return (
     <Dialog title={title!} onClose={close}>
-      <p>{text}</p>
+      <p role={sentTo ? 'status' : undefined}>{text}</p>
+      {!sentTo && !grownUp && payout.status === 'requirements_due' && (
+        <p className="sub">{b.due(payout.requirements_due.length)}</p>
+      )}
       {rejected ? (
         <p className="notice">
           {b.rejected} {payout.review_reason}
@@ -129,11 +158,10 @@ export function PayoutBox() {
         payout.status === 'active' &&
         payout.review_status === 'pending' && <p className="sub">{b.reviewing}</p>
       )}
-      {payout.status === 'requirements_due' && <p className="sub">{b.due(payout.requirements_due.length)}</p>}
       {acts && !user.mfa_enabled && <p className="notice">{b.factor}</p>}
-      {acts && user.mfa_enabled && payout.status === 'not_started' && (
+      {acts && user.mfa_enabled && needsAccount && (
         <div className="field">
-          <label htmlFor="country">{b.country}</label>
+          <label htmlFor="country">{minor ? b.minorCountry : b.country}</label>
           <select
             id="country"
             value={country}
@@ -177,15 +205,11 @@ export function PayoutBox() {
         {acts && user.mfa_enabled && (
           <button
             type="button"
-            className={payout.status === 'verifying' ? 'btn' : 'btn primary'}
+            className={payout.status === 'verifying' && !grownUp ? 'btn' : 'btn primary'}
             aria-disabled={pending !== null}
-            onClick={() =>
-              payout.status === 'not_started'
-                ? go('/payout-account', { country, payout_currency: PAYOUT_COUNTRIES[country] })
-                : go('/payout-account/link')
-            }
+            onClick={start}
           >
-            {payout.status === 'verifying' ? b.check : b.start}
+            {action ?? (payout.status === 'verifying' && !grownUp ? b.check : b.start)}
           </button>
         )}
       </div>

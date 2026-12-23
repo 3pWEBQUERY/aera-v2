@@ -1,10 +1,12 @@
+import { hashToken } from '@aera/core/tokens';
 import { PAYOUT_COUNTRIES, type PayoutCountry } from '@aera/core/page';
 import type { creators, Db, payout_accounts } from '@aera/db';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { isMinor } from '../lib/birth-date';
-import type { Payouts } from '../lib/payouts';
+import type { Holder, Payouts } from '../lib/payouts';
 import { invalidField, notFound, Problem } from '../lib/problem';
+import { rateLimit } from '../lib/rate-limit';
 import { requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
@@ -12,7 +14,9 @@ const accountBody = z.strictObject({
   country: z.enum(Object.keys(PAYOUT_COUNTRIES) as [PayoutCountry]),
   payout_currency: z.enum(['CHF', 'EUR', 'USD']),
 });
+const tokenBody = z.strictObject({ token: z.string().min(1).max(200) });
 const SYNC_SECONDS = 20;
+const syncKey = (account: { stripe_account_id: string }) => `payout-sync:${account.stripe_account_id}`;
 
 /** Übernimmt den Stand von Stripe. Ob Geld fliessen darf, entscheidet allein diese Abfrage. */
 async function sync(db: Db, payouts: Payouts, account: payout_accounts) {
@@ -54,7 +58,7 @@ function payoutView(creator: creators, account: payout_accounts | null) {
 }
 
 export async function payoutRoutes(app: App) {
-  const { db, redis, payouts } = app.ctx;
+  const { db, redis, payouts, sendGuardianPayoutEmail } = app.ctx;
   const provider = () => {
     if (!payouts) throw new Problem(409, 'payouts_unavailable', 'Auszahlungen sind noch nicht eingerichtet');
     return payouts;
@@ -64,23 +68,65 @@ export async function payoutRoutes(app: App) {
     return { creator, account: await db.payout_accounts.findUnique({ where: { creator_id: id } }) };
   };
 
-  app.get('/payout-account', { config: { access: 'user' } }, async (request) => {
-    const { creator, account } = await load(requireCreator(request).creatorId);
-    let current = account;
-    // Meldungen von Stripe können sich verspäten; wer zurückkommt, soll trotzdem den neuen Stand sehen.
-    if (
-      account &&
+  /** Link zu Stripe. Bei der Rückkehr wird der Stand sofort neu abgefragt. */
+  async function onboarding(account: { stripe_account_id: string; holder: string }) {
+    const holder = account.holder === 'guardian' ? 'guardian' : 'creator';
+    const url = await provider().onboardingUrl(account.stripe_account_id, holder);
+    await redis.del(syncKey(account));
+    return url;
+  }
+
+  /** Meldungen von Stripe können sich verspäten; wer zurückkommt, soll trotzdem den neuen Stand sehen. */
+  async function refresh(account: payout_accounts, log: FastifyBaseLogger) {
+    const due =
       !account.payouts_enabled &&
       payouts &&
-      (await redis.set(`payout-sync:${creator.id}`, '1', 'EX', SYNC_SECONDS, 'NX'))
-    ) {
-      try {
-        current = await sync(db, payouts, account);
-      } catch (err) {
-        request.log.warn({ err }, 'Stand der Auszahlung liess sich nicht abfragen');
-      }
+      (await redis.set(syncKey(account), '1', 'EX', SYNC_SECONDS, 'NX'));
+    if (!due) return account;
+    try {
+      return await sync(db, payouts, account);
+    } catch (err) {
+      log.warn({ err }, 'Stand der Auszahlung liess sich nicht abfragen');
+      return account;
     }
-    return payoutView(creator, current);
+  }
+
+  /** Unter 18 läuft die Auszahlung über die gesetzliche Vertretung. Ohne ihre Zustimmung gibt es kein Konto. */
+  async function grantedConsent(creator_id: string) {
+    const consent = await db.guardian_consents.findFirst({ where: { creator_id, status: 'granted' } });
+    if (!consent) {
+      throw new Problem(409, 'guardian_consent_required', 'Zuerst braucht es die gesetzliche Vertretung');
+    }
+    return consent;
+  }
+
+  /** Der Creator geht direkt zu Stripe, die gesetzliche Vertretung bekommt den Link per E-Mail. */
+  async function invite(creatorId: string, account: { stripe_account_id: string; holder: string }) {
+    if (account.holder !== 'guardian') {
+      return { url: await onboarding(account), sent_to: null };
+    }
+    const consent = await grantedConsent(creatorId);
+    await rateLimit(redis, `guardian-payout:${creatorId}`, 5, 24 * 3600);
+    await sendGuardianPayoutEmail({ id: consent.id });
+    return { url: null, sent_to: consent.guardian_email };
+  }
+
+  /** Konto zum Link aus der E-Mail. Der Link gilt mehrmals, weil sich die Angaben bei Stripe unterbrechen lassen. */
+  async function findGuardianAccount(value: string) {
+    const link = await db.login_tokens.findFirst({
+      where: { token_hash: hashToken(value), purpose: 'guardian_payout', expires_at: { gt: new Date() } },
+      include: { guardian_consents: { include: { creators: { include: { payout_accounts: true } } } } },
+    });
+    const creator = link?.guardian_consents?.creators;
+    if (creator?.payout_accounts?.holder !== 'guardian' || link?.guardian_consents?.status !== 'granted') {
+      throw new Problem(422, 'link_invalid', 'Der Link ist abgelaufen');
+    }
+    return { creator, account: creator.payout_accounts };
+  }
+
+  app.get('/payout-account', { config: { access: 'user' } }, async (request) => {
+    const { creator, account } = await load(requireCreator(request).creatorId);
+    return payoutView(creator, account && (await refresh(account, request.log)));
   });
 
   app.post(
@@ -93,41 +139,70 @@ export async function payoutRoutes(app: App) {
         throw invalidField('payout_currency', 'unsupported', 'Diese Währung passt nicht zum Land');
       }
       const user = await db.users.findUniqueOrThrow({ where: { id: userId } });
-      if (isMinor(user.birth_date)) {
-        // Offen bleibt, ob Stripe Konten auf den Namen eines Elternteils zulässt.
-        throw new Problem(409, 'payout_minor_unavailable', 'Für Minderjährige ist das noch nicht möglich');
-      }
+      const holder: Holder = isMinor(user.birth_date) ? 'guardian' : 'creator';
+      const email = holder === 'guardian' ? (await grantedConsent(creatorId)).guardian_email : user.email!;
       const { creator, account } = await load(creatorId);
-      let id = account?.stripe_account_id;
-      if (!id) {
-        id = await provider().createAccount({
+      // Ab 18 löst ein eigenes Konto jenes der Vertretung ab. Umgekehrt bleibt ein bestehendes Konto.
+      if (account && (account.holder === holder || holder === 'guardian')) {
+        return reply.code(201).send(await invite(creatorId, account));
+      }
+      const data = {
+        stripe_account_id: await provider().createAccount({
           creatorId,
+          holder,
           name: creator.name,
-          email: user.email!,
+          email,
           country,
           currency: payout_currency,
-        });
-        await db.payout_accounts.upsert({
-          where: { creator_id: creatorId },
-          create: {
-            creator_id: creatorId,
-            stripe_account_id: id,
-            account_type: 'express',
-            country,
-            payout_currency,
-          },
-          update: {},
-        });
-      }
-      return reply.code(201).send({ url: await provider().onboardingUrl(id) });
+        }),
+        account_type: 'express',
+        holder,
+        country,
+        payout_currency,
+      };
+      const saved = await db.payout_accounts.upsert({
+        where: { creator_id: creatorId },
+        create: { creator_id: creatorId, ...data },
+        update: account
+          ? {
+              ...data,
+              charges_enabled: false,
+              payouts_enabled: false,
+              requirements_due: [],
+              verified_at: null,
+            }
+          : {},
+      });
+      return reply.code(201).send(await invite(creatorId, saved));
     },
   );
 
   app.post('/payout-account/link', { config: { access: 'second_factor' } }, async (request) => {
-    const { account } = await load(requireCreator(request).creatorId);
+    const { creatorId } = requireCreator(request);
+    const { account } = await load(creatorId);
     if (!account) throw new Problem(409, 'payout_not_started', 'Es gibt noch kein Auszahlungskonto');
-    return { url: await provider().onboardingUrl(account.stripe_account_id) };
+    return invite(creatorId, account);
   });
+
+  app.post(
+    '/guardian-payouts/view',
+    { config: { perMinute: 20 }, schema: { body: tokenBody } },
+    async (request) => {
+      const { creator, account } = await findGuardianAccount(request.body.token);
+      return { creator_name: creator.name, status: identityStatus(await refresh(account, request.log)) };
+    },
+  );
+
+  app.post(
+    '/guardian-payouts/link',
+    { config: { perMinute: 10 }, schema: { body: tokenBody } },
+    async (request) => {
+      const { account } = await findGuardianAccount(request.body.token);
+      // Danach ändert die Vertretung ihre Angaben in ihrem eigenen Bereich bei Stripe, nicht über eine alte E-Mail.
+      if (account.payouts_enabled) throw new Problem(409, 'payout_active', 'Die Auszahlung ist eingerichtet');
+      return { url: await onboarding(account) };
+    },
+  );
 }
 
 /**

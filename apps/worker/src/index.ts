@@ -16,7 +16,7 @@ import { Queue, Worker, type Job, type RateLimiterOptions } from 'bullmq';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
 import { readEnv } from './env';
-import { sendGuardianEmail } from './guardian-email';
+import { sendGuardianEmail, sendGuardianPayoutEmail } from './guardian-email';
 import { processImage } from './image';
 import { createMailer } from './mailer';
 import { sendModerationEmail } from './moderation-email';
@@ -79,6 +79,7 @@ const workers = [
     guardian_consent: (data) => sendGuardianEmail(deps, data),
     moderation: (data) => sendModerationEmail(deps, data),
     review: (data) => sendReviewEmail(deps, data),
+    guardian_payout: (data) => sendGuardianPayoutEmail(deps, data),
     receipt: (data) => sendReceiptEmail(deps, data),
   }),
   start(

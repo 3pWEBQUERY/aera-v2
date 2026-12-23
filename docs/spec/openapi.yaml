@@ -1401,6 +1401,80 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/guardian-payouts/view:
+    post:
+      operationId: viewGuardianPayout
+      tags:
+      - Onboarding
+      summary: Stand des Auszahlungskontos über den Link aus der E-Mail ansehen
+      x-requirements:
+      - ON-9
+      - ON-10
+      x-role: Alle
+      security:
+      - {}
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenInput'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuardianPayoutView'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/guardian-payouts/link:
+    post:
+      operationId: createGuardianPayoutLink
+      tags:
+      - Onboarding
+      summary: Gesetzliche Vertretung zu Stripe weiterleiten
+      x-requirements:
+      - ON-9
+      - ON-10
+      x-role: Alle
+      security:
+      - {}
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenInput'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Redirect'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/creators/me:
     get:
       operationId: getMyCreator
@@ -7577,7 +7651,7 @@ paths:
       operationId: createPayoutAccount
       tags:
       - Studio
-      summary: Stripe-Konto anlegen und zur Identitätsprüfung weiterleiten
+      summary: Stripe-Konto anlegen und zur Identitätsprüfung weiterleiten; unter 18 geht der Link an die gesetzliche Vertretung
       x-requirements:
       - ON-10
       - ST-5
@@ -7601,7 +7675,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Redirect'
+                $ref: '#/components/schemas/PayoutInvitation'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -7657,7 +7731,7 @@ paths:
       operationId: createPayoutAccountLink
       tags:
       - Studio
-      summary: Identitätsprüfung fortsetzen
+      summary: Identitätsprüfung fortsetzen; unter 18 geht der Link nochmals an die gesetzliche Vertretung
       x-requirements:
       - ON-10
       x-role: Creator (Inhaber)
@@ -7672,7 +7746,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Redirect'
+                $ref: '#/components/schemas/PayoutInvitation'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -10214,6 +10288,21 @@ components:
       - creator_name
       - handle
       - terms_url
+      - status
+    GuardianPayoutView:
+      type: object
+      properties:
+        creator_name:
+          type: string
+        status:
+          type: string
+          enum:
+          - requirements_due
+          - verifying
+          - active
+      additionalProperties: false
+      required:
+      - creator_name
       - status
     GuardianDecision:
       type: object
@@ -14057,6 +14146,24 @@ components:
       - hold_reason
       - review_status
       - review_reason
+    PayoutInvitation:
+      type: object
+      description: Genau eines ist gesetzt. Lautet das Konto auf die gesetzliche Vertretung, bekommt sie den Link per E-Mail.
+      properties:
+        url:
+          type:
+          - string
+          - 'null'
+          format: uri
+        sent_to:
+          type:
+          - string
+          - 'null'
+          format: email
+      additionalProperties: false
+      required:
+      - url
+      - sent_to
     PayoutAccountInput:
       type: object
       properties:

@@ -18,8 +18,7 @@ export const orderInclude = {
 type OrderRow = Prisma.ordersGetPayload<{ include: typeof orderInclude }>;
 export const paymentInclude = {
   creators: true,
-  orders: { include: { order_items: { include: { posts: true, products: true } } } },
-  subscriptions: { include: { tiers_subscriptions_creator_id_tier_idTotiers: true } },
+  orders: { include: { order_items: true } },
 } satisfies Prisma.paymentsInclude;
 type PaymentRow = Prisma.paymentsGetPayload<{ include: typeof paymentInclude }>;
 
@@ -27,14 +26,12 @@ const names = {
   de: { tip: 'Trinkgeld', paid_message: 'Bezahlte Nachricht', message_unlock: 'Anhang', other: 'Kauf' },
   en: { tip: 'Tip', paid_message: 'Paid message', message_unlock: 'Attachment', other: 'Purchase' },
 };
-const itemLabel = (item: OrderRow['order_items'][number] | undefined, locale: Locale) =>
-  item?.posts?.title ??
-  item?.products?.name ??
-  names[locale][item?.kind as 'tip' | 'paid_message' | 'message_unlock'] ??
-  names[locale].other;
+const kindName = (kind: string | undefined, locale: Locale) =>
+  names[locale][kind as 'tip' | 'paid_message' | 'message_unlock'] ?? names[locale].other;
+const itemLabel = (item: OrderRow['order_items'][number], locale: Locale) =>
+  item.posts?.title ?? item.products?.name ?? kindName(item.kind, locale);
 const paymentLabel = (payment: PaymentRow, locale: Locale) =>
-  payment.subscriptions?.tiers_subscriptions_creator_id_tier_idTotiers.name ??
-  itemLabel(payment.orders?.order_items[0], locale);
+  payment.item_name ?? kindName(payment.orders?.order_items[0]?.kind, locale);
 
 /** Begonnenes, das nie bezahlt wurde, ist kein Kauf. */
 export const paid = { status: { in: ['paid', 'refunded', 'partially_refunded', 'disputed'] } };

@@ -134,6 +134,12 @@ export const studioDe = {
       active: 'Bestätigt, dein Geld kommt an.',
       rejected: 'Deine Seite ist noch nicht freigegeben.',
     },
+    payoutGuardian: {
+      not_started: 'Noch nicht eingerichtet. Bis dahin bleiben bezahlte Angebote verborgen.',
+      requirements_due: 'Stripe braucht noch Angaben deiner gesetzlichen Vertretung.',
+      verifying: 'Stripe prüft die Angaben deiner gesetzlichen Vertretung.',
+      active: 'Bestätigt, das Geld geht an deine gesetzliche Vertretung.',
+    },
     select: 'Auswählen',
     selectEnd: 'Fertig',
     selected: (n: number) => (n === 1 ? 'Ein Beitrag ausgewählt' : `${n} Beiträge ausgewählt`),
