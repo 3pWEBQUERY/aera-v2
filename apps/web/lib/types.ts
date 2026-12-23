@@ -5,7 +5,6 @@ import type { WhoCanWrite } from '@aera/core/inbox';
 import type { ActionTarget, ModerationKind, ReportCategory, ReportTarget } from '@aera/core/moderation';
 import type { TextBlock } from '@aera/core/rich-text';
 import type { Feature } from '@aera/core/onboarding';
-import type { Messages } from '@/messages';
 import type { PageFont, PageMode } from '@aera/core/theme';
 import type {
   FAN_NOTIFICATIONS,
@@ -16,6 +15,7 @@ import type {
   Question,
   SectionKind,
 } from '@aera/core/page';
+import type { Messages } from '@/messages';
 
 /** Auszug aus docs/spec/openapi.yaml. */
 export type ColorMode = 'light' | 'dark' | 'auto';
