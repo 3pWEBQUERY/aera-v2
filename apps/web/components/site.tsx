@@ -443,7 +443,7 @@ export function SitePost({
           />
         ))}
         {of('audio').map((media) => (
-          <AudioPlayer key={media.id} media={media} artist={page.creator.name} />
+          <AudioPlayer key={media.id} media={media} artist={page.creator.name} remember={signedIn} />
         ))}
         <RichText blocks={post.blocks} />
         {post.link_url && (

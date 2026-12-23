@@ -74,7 +74,7 @@ export const en: Messages = {
       seite: 'Your page',
     },
     toPage: 'Go to your page',
-    toHome: 'Go to homepage',
+    toLibrary: 'Go to library',
     colors: 'Colours',
     colorsHint: 'Applies wherever you’re signed in.',
     modes: { auto: 'System', light: 'Light', dark: 'Dark' },

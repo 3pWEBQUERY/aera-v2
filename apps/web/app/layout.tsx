@@ -5,6 +5,7 @@ import './area.css';
 import './comments.css';
 import './studio.css';
 import './banner.css';
+import './fan.css';
 import type { Metadata, Viewport } from 'next';
 import { I18nProvider } from '@/components/i18n';
 import { getColorMode, getLocale } from '@/lib/server';

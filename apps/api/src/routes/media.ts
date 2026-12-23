@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { downloadName, uploadProblem } from '@aera/core/uploads';
 import { z } from 'zod';
+import { requirePlayable } from '../lib/access';
 import { isOwner } from '../lib/creators';
 import { mediaView } from '../lib/media';
 import { invalidField, notFound, Problem } from '../lib/problem';
@@ -113,31 +114,8 @@ export async function mediaRoutes(app: App) {
     { config: { fromPages: true }, schema: { params: mediaParams } },
     async (request) => {
       const { mediaId } = request.params;
-      const media = await db.media_assets.findFirst({
-        where: {
-          id: mediaId,
-          purpose: { in: ['content', 'product'] },
-          kind: { in: ['audio', 'file'] },
-          status: 'ready',
-          deleted_at: null,
-        },
-      });
-      if (!media?.storage_key) throw notFound();
-      if (media.creator_id === null || !isOwner(request.auth, media.creator_id)) {
-        const [use] =
-          media.purpose === 'product'
-            ? await db.$queryRaw<{ readable: boolean }[]>`
-          select coalesce(bool_or(can_access(${request.auth?.userId ?? null}::uuid, 'product', product_id)), false) as readable
-          from product_files where media_id = ${mediaId}::uuid`
-            : await db.$queryRaw<{ readable: boolean }[]>`
-          select coalesce(bool_or((not m.is_locked and p.locked_visibility = 'blurred')
-            or can_access(${request.auth?.userId ?? null}::uuid, 'post', p.id)), false) as readable
-          from post_media m join posts p on p.id = m.post_id join creators c on c.id = p.creator_id
-          where m.media_id = ${mediaId}::uuid and p.deleted_at is null and c.status = 'published'
-            and p.status in ('published', 'archived')
-            and (p.status = 'published' or can_access(${request.auth?.userId ?? null}::uuid, 'post', p.id))`;
-        if (!use?.readable) throw notFound();
-      }
+      const media = await requirePlayable(db, request.auth, mediaId, ['audio', 'file']);
+      if (!media.storage_key) throw notFound();
       const file = media.kind === 'file';
       const named =
         file && (await db.post_media.findFirst({ where: { media_id: mediaId, title: { not: null } } }));
@@ -184,12 +162,14 @@ export async function mediaRoutes(app: App) {
         const [post] = await db.$queryRaw<{ readable: boolean; blur: string }[]>`
           select * from (
             select coalesce(p.preview_settings ->> 'blur', c.preview_defaults ->> 'blur', 'medium') as blur,
-              (not m.is_locked and p.locked_visibility = 'blurred') or can_access(${request.auth?.userId ?? null}::uuid, 'post', p.id) as readable,
+              (p.status = 'published' and not m.is_locked and p.locked_visibility = 'blurred')
+                or can_access(${request.auth?.userId ?? null}::uuid, 'post', p.id) as readable,
+              p.status,
               p.locked_visibility
             from post_media m join posts p on p.id = m.post_id join creators c on c.id = p.creator_id
-            where ${mediaId}::uuid in (m.media_id, m.cover_media_id) and p.status = 'published' and p.deleted_at is null and c.status = 'published'
+            where ${mediaId}::uuid in (m.media_id, m.cover_media_id) and p.status in ('published', 'archived') and p.deleted_at is null and c.status = 'published'
           ) used
-          where readable or locked_visibility = 'blurred'
+          where readable or (status = 'published' and locked_visibility = 'blurred')
           order by readable desc limit 1`;
         const own = media.creator_id !== null && isOwner(request.auth, media.creator_id);
         if (!own && !(variant === 'blur' ? post : post?.readable)) throw notFound();

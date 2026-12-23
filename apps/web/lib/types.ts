@@ -198,6 +198,8 @@ export interface MediaItem {
   /** Nur in Beiträgen: eigener Titel und Cover eines Audios. */
   title?: string | null;
   cover_media_id?: string | null;
+  /** Hier hat die Person aufgehört. */
+  progress_ms?: number;
 }
 export interface Poll {
   question: string;
@@ -294,6 +296,28 @@ export interface Comment {
 export type CommentPage = Page<Comment> & {
   viewer: { role: 'visitor' | 'fan' | 'creator'; needs_name: boolean };
 };
+export type CreatorRef = Pick<Creator, 'id' | 'handle' | 'name' | 'avatar'>;
+export interface LibraryItem {
+  kind: 'post' | 'product';
+  id: string;
+  title: string;
+  slug: string;
+  post_type: PostDraft['type'] | null;
+  creator: CreatorRef;
+  cover: ApiImage | null;
+  source: 'follow' | 'subscription' | 'order' | 'manual';
+  added_at: string;
+  ends_at: string | null;
+  progress_ms: number | null;
+  duration_ms: number | null;
+}
+export interface LibraryCreator extends CreatorRef {
+  online: boolean;
+  following: boolean;
+  email_opt_in: boolean;
+  /** Name der Stufe, falls eine Mitgliedschaft läuft. */
+  membership: string | null;
+}
 export interface Collection {
   id: string;
   kind: 'collection' | 'series';

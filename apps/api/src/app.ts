@@ -15,6 +15,7 @@ import { emailUnsubscribeRoutes } from './routes/email-unsubscribe';
 import { guardianRoutes } from './routes/guardian';
 import { healthRoutes } from './routes/health';
 import { meRoutes } from './routes/me';
+import { libraryRoutes } from './routes/library';
 import { mediaRoutes } from './routes/media';
 import { mfaRoutes } from './routes/mfa';
 import { oauthRoutes } from './routes/oauth';
@@ -87,6 +88,7 @@ export async function buildApp(ctx: Context) {
       priceSuggestionRoutes,
       postRoutes,
       commentRoutes,
+      libraryRoutes,
       collectionRoutes,
       pricingTemplateRoutes,
       paymentRoutes,

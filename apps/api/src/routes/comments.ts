@@ -27,7 +27,7 @@ export async function commentRoutes(app: App) {
       select can_access(${userId}::uuid, 'post', ${id}::uuid) as ok`;
     const post = access?.ok
       ? await db.posts.findFirst({
-          where: { id, status: 'published', deleted_at: null },
+          where: { id, deleted_at: null },
           include: { creators: true },
         })
       : null;

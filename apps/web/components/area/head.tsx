@@ -66,7 +66,10 @@ export function CreateMenu({ primary }: { primary?: boolean }) {
 
 /** Konto, Seite öffnen oder zurücknehmen, Abmelden. */
 export function AccountMenu() {
-  const t = useMessages().area;
+  const {
+    area: t,
+    library: { library },
+  } = useMessages();
   const { data, say, act } = useArea();
   const { creator } = data;
   return (
@@ -78,6 +81,10 @@ export function AccountMenu() {
       <Link href="/konto">
         <Icon name="person" />
         {t.account}
+      </Link>
+      <Link href="/bibliothek">
+        <Icon name="library" />
+        {library}
       </Link>
       {creator.status === 'published' && (
         <>

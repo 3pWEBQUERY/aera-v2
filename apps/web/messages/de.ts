@@ -73,7 +73,7 @@ export const de = {
       seite: 'Deine Seite',
     },
     toPage: 'Zu deiner Seite',
-    toHome: 'Zur Startseite',
+    toLibrary: 'Zur Bibliothek',
     colors: 'Farben',
     colorsHint: 'Gilt überall, wo du angemeldet bist.',
     modes: { auto: 'System', light: 'Hell', dark: 'Dunkel' },
