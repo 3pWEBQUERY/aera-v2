@@ -143,6 +143,13 @@ type MessageRow = Prisma.messagesGetPayload<{ include: typeof messageInclude }>;
 /** Nur zugestellte Nachrichten. Unbezahlte und von der Moderation gesperrte sieht niemand. */
 export const delivered = { status: 'sent', deleted_at: null } satisfies Prisma.messagesWhereInput;
 
+/** Zugestellte Nachrichten und eigene, die noch auf ihr Video warten. */
+export const visibleTo = (side: Side) =>
+  ({
+    deleted_at: null,
+    OR: [{ status: 'sent' }, { status: 'preparing', from_creator: side === 'creator' }],
+  }) satisfies Prisma.messagesWhereInput;
+
 /** Schema `Message`. Ein gesperrter Anhang zeigt dem Fan nur seine Art und ein unkenntliches Bild (D-3). */
 export async function messageViews(db: DbLike, env: Env, side: Side, rows: MessageRow[]) {
   const locks = rows.flatMap((row) => row.message_unlocks?.id ?? []);
@@ -164,6 +171,12 @@ export async function messageViews(db: DbLike, env: Env, side: Side, rows: Messa
       conversation_id: message.conversation_id,
       from_creator: message.from_creator,
       body: message.body,
+      status:
+        message.status !== 'preparing'
+          ? 'sent'
+          : message.message_attachments.some(({ media_assets: { status } }) => status === 'failed')
+            ? 'failed'
+            : 'preparing',
       attachments: message.message_attachments.map(({ media_assets: media }) => {
         const blurred = locked && ['image', 'video'].includes(media.kind) ? imageView(env, media) : null;
         return {
@@ -303,6 +316,7 @@ export async function addMessage(
     replyTo,
     mediaIds = [],
     price,
+    preparing = false,
   }: {
     conversation: { id: string; creator_id: string };
     side: Side;
@@ -312,6 +326,8 @@ export async function addMessage(
     mediaIds?: string[];
     /** Sperrt die Anhänge, bis der Fan bezahlt (D-3). */
     price?: { amount_minor: number; currency: string };
+    /** Ein Video ist noch nicht umgewandelt. Der Worker stellt die Nachricht danach zu. */
+    preparing?: boolean;
   },
 ) {
   const now = new Date();
@@ -322,6 +338,7 @@ export async function addMessage(
       sender_user_id: userId,
       from_creator: side === 'creator',
       body,
+      status: preparing ? 'preparing' : 'sent',
       reply_to_id: replyTo,
       created_at: now,
       message_attachments: {
@@ -334,7 +351,7 @@ export async function addMessage(
   await tx.conversations.update({
     where: { id: conversation.id },
     data: {
-      last_message_at: now,
+      last_message_at: preparing ? undefined : now,
       ...(side === 'creator' ? { creator_read_at: now } : { user_read_at: now }),
     },
   });

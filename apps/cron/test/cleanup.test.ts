@@ -159,4 +159,10 @@ it('gibt den Platz von Videos frei, die niemand mehr zeigt', async () => {
     new Set(['in-nachricht', 'eben-geladen', 'sichtbar', 'im-papierkorb']),
   );
   expect(await cleanUpVideos(db, storage)).toEqual({ videos: 0 });
+
+  // Ein gescheitertes Video bleibt, bis die wartende Nachricht verworfen ist.
+  await db.media_assets.updateMany({ where: { file_name: 'in-nachricht' }, data: { status: 'failed' } });
+  expect(await cleanUpUploads(db, storage)).toEqual({ uploads: 0 });
+  await db.message_attachments.deleteMany();
+  expect(await cleanUpUploads(db, storage)).toEqual({ uploads: 1 });
 });

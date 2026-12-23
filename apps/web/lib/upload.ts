@@ -53,12 +53,9 @@ function durationOf(file: File, kind: 'audio' | 'video') {
   }).finally(() => URL.revokeObjectURL(url));
 }
 
-/** So lange wartet eine Nachricht auf ihr Video. Vielleicht kommen andere zuerst dran. */
-const CONVERT_MS = 60 * 60_000;
-
 /**
- * Lädt eine Datei hoch und wartet, bis der Worker sie aufbereitet hat. Ein Video umzuwandeln dauert Minuten; für einen
- * Beitrag kommt sein Eintrag darum schon vorher zurück. Eine Nachricht geht erst mit fertigem Video raus.
+ * Lädt eine Datei hoch und wartet bei Bildern, bis der Worker sie aufbereitet hat. Ein Video umzuwandeln dauert Minuten,
+ * sein Eintrag kommt darum schon vorher zurück.
  */
 export async function uploadMedia(file: File, options: UploadOptions): Promise<UploadedMedia> {
   const { kind, purpose, conversationId, signal } = options;
@@ -79,8 +76,8 @@ export async function uploadMedia(file: File, options: UploadOptions): Promise<U
   await send(upload.upload_url, upload.headers, file, options);
 
   let media = await api<UploadedMedia>('POST', `/media/${upload.media_id}/complete`);
-  if (kind === 'video' && purpose !== 'message') return media;
-  const deadline = Date.now() + (kind === 'video' ? CONVERT_MS : 60_000);
+  if (kind === 'video') return media;
+  const deadline = Date.now() + 60_000;
   for (
     let pause = 300;
     media.status === 'processing' && Date.now() < deadline;
@@ -91,8 +88,7 @@ export async function uploadMedia(file: File, options: UploadOptions): Promise<U
     media = await api<UploadedMedia>('GET', `/media/${media.id}`);
   }
   if (media.status === 'processing') throw new ApiError(0, 'upload_failed');
-  if (media.status !== 'ready')
-    throw new ApiError(422, kind === 'video' ? 'video_unreadable' : 'image_unreadable');
+  if (media.status !== 'ready') throw new ApiError(422, 'image_unreadable');
   signal?.throwIfAborted();
   return media;
 }

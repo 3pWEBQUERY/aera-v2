@@ -22,8 +22,9 @@ export async function cleanUpUploads(db: Db, storage: Storage, now = new Date())
     where: {
       status: { in: ['awaiting_upload', 'failed'] },
       storage_key: { not: null },
-      // Ein gescheitertes Video kann schon in einem Entwurf stehen.
+      // Ein gescheitertes Video kann schon in einem Entwurf oder einer wartenden Nachricht stehen.
       post_media: { none: {} },
+      message_attachments: { none: {} },
       created_at: { lt: new Date(now.getTime() - DAY) },
     },
     select: { id: true, storage_key: true },

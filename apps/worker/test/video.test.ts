@@ -8,6 +8,7 @@ import { videoKeys } from '@aera/core/video';
 import { createDb, type Db } from '@aera/db';
 import { createTestDatabase } from '@aera/db/testing';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { preparedNotices } from '@aera/db/inbox';
 import { publishDuePosts } from '../src/scheduled-posts';
 import type { Mail } from '../src/mailer';
 import { makeClip, processVideo } from '../src/video';
@@ -214,4 +215,21 @@ it('schreibt dem Creator zur Grenze und zu einem Video, das sich nicht umwandeln
   });
   expect(await sendVideoFailedEmail(deps, { id })).toBe('sent');
   expect(sent[1]!.text).toContain('«film.mov»');
+
+  // Wartet eine Nachricht darauf, führt die E-Mail ins Gespräch.
+  const fan = await db.users.create({ data: { email: 'fan@example.com' } });
+  const talk = await db.conversations.create({ data: { creator_id: owner.creator_id, user_id: fan.id } });
+  await db.messages.create({
+    data: {
+      creator_id: owner.creator_id,
+      conversation_id: talk.id,
+      sender_user_id: owner.uploaded_by,
+      from_creator: true,
+      status: 'preparing',
+      message_attachments: { create: { media_id: id, position: 0 } },
+    },
+  });
+  expect(await sendVideoFailedEmail(deps, { id })).toBe('sent');
+  expect(sent[2]!.text).toContain(`/studio/postfach/${talk.id}`);
+  expect(await preparedNotices(db, id)).toMatchObject([{ users: [owner.uploaded_by] }]);
 });
