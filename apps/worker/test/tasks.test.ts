@@ -66,6 +66,7 @@ it('speichert die Kurse der EZB je Tag einmal und keinen unlesbaren Inhalt', asy
 
 describe('Bilder', () => {
   const { files, storage } = createMemoryStorage();
+  const quiet = { scanners: {}, sendModeration: async () => {}, sendAlarm: async () => {}, report: () => {} };
   async function upload(body: Buffer, purpose = 'public_image') {
     const storage_key = `uploads/${randomUUID()}`;
     files.set(storage_key, body);
@@ -93,7 +94,7 @@ describe('Bilder', () => {
       .withMetadata({ orientation: 6 })
       .toBuffer();
     const { id, storage_key } = await upload(photo);
-    expect(await processImage({ db, storage }, { id })).toBe('ready');
+    expect(await processImage({ db, storage, ...quiet }, { id })).toBe('ready');
 
     // Lage 6 heisst: um 90 Grad gedreht aufgenommen.
     expect(await read(id)).toMatchObject({ status: 'ready', width: 1067, height: 1600, storage_key: null });
@@ -101,7 +102,7 @@ describe('Bilder', () => {
     expect([display.format, display.exif, display.orientation]).toEqual(['webp', undefined, undefined]);
     expect((await sharp(files.get(`images/${id}/thumbnail.webp`)!).metadata()).height).toBe(256);
     expect(files.has(storage_key)).toBe(false);
-    expect(await processImage({ db, storage }, { id })).toBe('obsolete');
+    expect(await processImage({ db, storage, ...quiet }, { id })).toBe('obsolete');
   });
 
   it('legt zu Bildern in Beiträgen unkenntliche Fassungen an', async () => {
@@ -109,7 +110,7 @@ describe('Bilder', () => {
       .png()
       .toBuffer();
     const { id } = await upload(photo, 'content');
-    expect(await processImage({ db, storage }, { id })).toBe('ready');
+    expect(await processImage({ db, storage, ...quiet }, { id })).toBe('ready');
     expect(await read(id)).toMatchObject({ width: 800, height: 400 });
     const width = async (kind: string) =>
       (await sharp(files.get(`images/${id}/${kind}.webp`)!).metadata()).width;
@@ -122,7 +123,7 @@ describe('Bilder', () => {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>';
     for (const body of ['<html></html>', svg]) {
       const { id } = await upload(Buffer.from(body));
-      expect(await processImage({ db, storage }, { id })).toBe('failed');
+      expect(await processImage({ db, storage, ...quiet }, { id })).toBe('failed');
       expect((await read(id)).status).toBe('failed');
     }
   });
@@ -130,7 +131,7 @@ describe('Bilder', () => {
   it('meldet Störungen des Buckets der Warteschlange', async () => {
     const { id, storage_key } = await upload(Buffer.from('x'));
     files.delete(storage_key);
-    await expect(processImage({ db, storage }, { id })).rejects.toThrow('fehlt');
+    await expect(processImage({ db, storage, ...quiet }, { id })).rejects.toThrow('fehlt');
     expect((await read(id)).status).toBe('processing');
   });
 });

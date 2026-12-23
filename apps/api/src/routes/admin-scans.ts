@@ -10,12 +10,15 @@ import type { App } from '../plugins/validation';
 
 const withMedia = {
   media_assets: {
-    include: { creators_media_assets_creator_idTocreators: { select: { id: true, name: true } } },
+    include: {
+      creators_media_assets_creator_idTocreators: { select: { id: true, name: true } },
+      content_scans: { where: { kind: { not: 'manual_sample' } }, orderBy: { created_at: 'asc' } },
+    },
   },
 } satisfies Prisma.content_scansInclude;
 type ScanRow = Prisma.content_scansGetPayload<{ include: typeof withMedia }>;
 
-/** Prüfung der Uploads von Hand (A-2). Ein Prüfdienst legt seine Ergebnisse später in dieselbe Tabelle. */
+/** Prüfung der Uploads von Hand (A-2). Die Ergebnisse der Dienste legt der Worker in dieselbe Tabelle. */
 export async function adminScanRoutes(app: App) {
   const { db, env, sendModerationEmail } = app.ctx;
   const config = { role: 'moderator' } as const;
@@ -41,6 +44,7 @@ export async function adminScanRoutes(app: App) {
         file_name: media.file_name,
         status: media.status,
       },
+      checks: media?.content_scans.map(({ kind, result }) => ({ kind, result })) ?? [],
       creator_id: creator?.id ?? null,
       creator_name: creator?.name ?? null,
       created_at: row.created_at,

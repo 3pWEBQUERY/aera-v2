@@ -201,6 +201,7 @@ model content_scans {
   users        users?        @relation(fields: [reviewed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([media_id, kind], map: "content_scans_pending_key", where: raw("(result = 'pending'::text)"))
+  @@unique([media_id, kind], map: "content_scans_automatic_key", where: raw("(kind <> 'manual_sample'::text)"))
   @@index([result, created_at])
 }
 
@@ -936,10 +937,10 @@ model moderation_actions {
   reason                   String
   notified_at              DateTime?           @db.Timestamptz(6)
   lifts_action_id          String?             @unique(map: "moderation_actions_lifts_action_id_idx") @db.Uuid
-  created_by               String              @db.Uuid
+  created_by               String?             @db.Uuid
   created_at               DateTime            @default(now()) @db.Timestamptz(6)
   previous_status          String?
-  users                    users               @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users                    users?              @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   creators                 creators?           @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   moderation_actions       moderation_actions? @relation("moderation_actionsTomoderation_actions", fields: [lifts_action_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   other_moderation_actions moderation_actions? @relation("moderation_actionsTomoderation_actions")

@@ -4,10 +4,14 @@ export const EMAIL_QUEUE = 'email';
 /** Beiträge an Fans. Getrennt, damit ein grosser Versand keine Anmeldung aufhält. */
 export const POST_EMAIL_QUEUE = 'post-email';
 export const MEDIA_QUEUE = 'media';
+/** Audio und Dateien. Getrennt, weil das Prüfen grosser Dateien sonst die Bilder aufhält. */
+export const FILE_QUEUE = 'files';
 export const EVENT_QUEUE = 'events';
 export const EXPORT_QUEUE = 'exports';
 /** Aufträge nach der Uhr, die der Worker selbst einplant. */
 export const CLOCK_QUEUE = 'clock';
+/** Holt die automatische Prüfung von Uploads nach. */
+export const SCAN_QUEUE = 'scans';
 /** Abrechnung mit Stripe nach der Uhr. Eigene Warteschlange, damit sie das Veröffentlichen nicht aufhält. */
 export const SETTLEMENT_QUEUE = 'settlement';
 

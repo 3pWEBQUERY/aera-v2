@@ -29,7 +29,7 @@ const mediaParams = z.object({ mediaId: z.uuid() });
 
 /** Bilder der Seite, Dateien von Produkten sowie Bilder, Audio und Dateien in Beiträgen. Video folgt mit dem Video-Dienst. */
 export async function mediaRoutes(app: App) {
-  const { db, redis, storage, processMedia } = app.ctx;
+  const { db, redis, storage, processMedia, processFile } = app.ctx;
 
   const findOwn = async (id: string, creator_id: string) => {
     const media = await db.media_assets.findFirst({ where: { id, creator_id, deleted_at: null } });
@@ -92,11 +92,11 @@ export async function mediaRoutes(app: App) {
           throw new Problem(409, 'upload_incomplete', 'Die Datei ist nicht vollständig angekommen');
         }
         media = await db.$transaction(async (tx) => {
-          const { id, kind, purpose } = media;
+          const { id, purpose } = media;
           const { count } = await tx.media_assets.updateMany({
             where: { id, status: 'awaiting_upload' },
-            // Nur Bilder bereitet der Worker auf.
-            data: { status: kind === 'image' ? 'processing' : 'ready' },
+            // Der Worker prüft jede Datei und gibt sie frei; Bilder bereitet er dabei auf.
+            data: { status: 'processing' },
           });
           // Private Nachrichten sieht die Moderation nur, wenn jemand sie meldet.
           if (count && purpose !== 'message') {
@@ -106,7 +106,9 @@ export async function mediaRoutes(app: App) {
         });
       }
       // Auch bei einer Wiederholung: Der erste Versuch kann vor der Warteschlange gescheitert sein.
-      if (media.status === 'processing') await processMedia({ id: media.id });
+      if (media.status === 'processing') {
+        await (media.kind === 'image' ? processMedia : processFile)({ id: media.id });
+      }
       return reply.code(202).send(mediaView(media));
     },
   );

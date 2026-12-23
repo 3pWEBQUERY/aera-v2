@@ -199,6 +199,7 @@ export const de = {
     handle_taken: 'Diese Adresse ist schon vergeben.',
     upload_failed: 'Die Datei ist nicht angekommen. Versuche es nochmals.',
     upload_incomplete: 'Die Datei ist nicht vollständig angekommen. Versuche es nochmals.',
+    file_blocked: 'Diese Datei ist gesperrt. Nimm eine andere.',
     image_unreadable: 'Dieses Bild lässt sich nicht öffnen. Nimm ein anderes als JPG, PNG oder WebP.',
     guardian_already_granted: 'Die Zustimmung liegt schon vor.',
     guardian_not_required: 'Du brauchst keine Zustimmung mehr. Lade die Seite neu.',

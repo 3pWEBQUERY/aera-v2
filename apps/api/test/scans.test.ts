@@ -38,6 +38,9 @@ async function upload(client: Client, file_name: string, kind = 'file', mime_typ
   h.files.set(storage_key!, Buffer.from('abc'));
   const complete = () => client.request('POST', `/v1/media/${media_id}/complete`);
   expect((await Promise.all([complete(), complete()])).map((r) => r.statusCode)).toEqual([202, 202]);
+  // Freigeben tut der Worker; ein Bild bereitet er zuerst noch auf.
+  if (kind !== 'image')
+    await h.db.media_assets.update({ where: { id: media_id }, data: { status: 'ready' } });
   return media_id as string;
 }
 const list = async (query = '') =>

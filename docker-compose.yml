@@ -19,6 +19,15 @@ services:
       ROOT_SECRET_KEY: aera-lokal
     ports: ['127.0.0.1:7070:7070']
     volumes: ['bucket:/data']
+  # Nur mit «docker compose --profile virenschutz up -d», denn ClamAV braucht 3 bis 4 GB Arbeitsspeicher.
+  clamav:
+    image: clamav/clamav:stable
+    profiles: [virenschutz]
+    ports: ['127.0.0.1:3310:3310']
+    volumes:
+      - clamav:/var/lib/clamav
+      - ./docker/clamav/clamd.conf:/etc/clamav/clamd.conf:ro
 volumes:
   bucket:
+  clamav:
   postgres:

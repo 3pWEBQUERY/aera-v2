@@ -1,7 +1,6 @@
 import { rowJob } from '@aera/core/queues';
-import type { Storage } from '@aera/core/storage';
-import type { Db } from '@aera/db';
 import sharp from 'sharp';
+import { scanMedia, type ScanDeps } from './scan';
 
 const VARIANTS = [
   { kind: 'thumbnail', size: 256 },
@@ -20,10 +19,13 @@ const FORMATS = ['jpeg', 'png', 'webp'];
  * Erzeugt aus einem hochgeladenen Bild die Fassungen für die Seite. Sie entstehen neu aus den Bildpunkten und
  * enthalten darum weder Standort noch andere Angaben der Kamera. Das Original wird danach gelöscht.
  */
-export async function processImage({ db, storage }: { db: Db; storage: Storage }, data: unknown) {
+export async function processImage(deps: ScanDeps, data: unknown) {
+  const { db, storage } = deps;
   const { id } = rowJob.parse(data);
   const media = await db.media_assets.findUnique({ where: { id } });
   if (media?.status !== 'processing' || !media.storage_key) return 'obsolete';
+  // Zuerst prüfen: Von einem gesperrten Bild entsteht keine Fassung, und das Original bleibt als Beleg liegen.
+  if ((await scanMedia(deps, media, media.storage_key)) === 'blocked') return 'blocked';
   const original = await storage.get(media.storage_key);
 
   let files;

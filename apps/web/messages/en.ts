@@ -196,6 +196,7 @@ export const en: Messages = {
     handle_taken: 'This address is already taken.',
     upload_failed: 'The file didn’t arrive. Try again.',
     upload_incomplete: 'The image didn’t arrive completely. Try again.',
+    file_blocked: 'This file has been blocked. Choose another one.',
     image_unreadable: 'This image can’t be opened. Choose another one as JPG, PNG or WebP.',
     guardian_already_granted: 'Consent has already been given.',
     guardian_not_required: 'You no longer need consent. Reload the page.',

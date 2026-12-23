@@ -16,6 +16,12 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   const { stand } = await searchParams;
   const tab = TABS[stand as keyof typeof TABS] ?? 'pending';
   const cursor = await readCursor(searchParams);
-  const scans = await loadAdmin<ApiPage<ContentScan>>('/scans', { result: tab, cursor, limit: '24' });
+  const scans = await loadAdmin<ApiPage<ContentScan>>('/scans', {
+    result: tab,
+    // Was ein Dienst für gut befindet, muss niemand nachlesen. Seine Treffer schon.
+    kind: tab === 'flagged' ? undefined : 'manual_sample',
+    cursor,
+    limit: '24',
+  });
   return <Uploads user={user} {...scans} tab={tab} paged={cursor !== undefined} />;
 }

@@ -28,6 +28,11 @@ const env = {
   STRIPE_PUBLISHABLE_KEY: 'pk_test_e2e',
   STRIPE_WEBHOOK_SECRET: 'whsec_e2e',
   STRIPE_ACCOUNT_WEBHOOK_SECRET: 'whsec_e2e_konten',
+  CLAMAV_HOST: 'localhost',
+  CLAMAV_PORT: '4310',
+  SHIELD_URL: 'http://localhost:4311/',
+  SHIELD_USERNAME: 'aera',
+  SHIELD_PASSWORD: 'geheim',
   STRIPE_API_URL: STRIPE,
   LEGAL_NAME: 'aera',
 };
@@ -49,6 +54,7 @@ export default defineConfig({
     { name: 'handy', use: devices['Pixel 7'] },
   ],
   webServer: [
+    { command: 'node e2e/fake-scanners.mjs', wait: { stdout: /Prüfdienste laufen/ }, env },
     { command: 'node e2e/fake-stripe.mjs', url: `${STRIPE}/health`, env: { ...env, PORT: '4200' } },
     {
       command: 'node dist/setup-bucket.js && node dist/server.js',

@@ -49,7 +49,7 @@ function durationOf(file: File) {
   }).finally(() => URL.revokeObjectURL(url));
 }
 
-/** Lädt eine Datei hoch und wartet bei Bildern, bis der Worker sie aufbereitet hat. Ergibt den Eintrag dazu. */
+/** Lädt eine Datei hoch und wartet, bis der Worker sie geprüft und Bilder aufbereitet hat. Ergibt den Eintrag dazu. */
 export async function uploadMedia(file: File, options: UploadOptions): Promise<UploadedMedia> {
   const { kind, purpose, signal } = options;
   const upload = await api<{ media_id: string; upload_url: string; headers: Record<string, string> }>(
@@ -68,7 +68,7 @@ export async function uploadMedia(file: File, options: UploadOptions): Promise<U
   await send(upload.upload_url, upload.headers, file, options);
 
   let media = await api<UploadedMedia>('POST', `/media/${upload.media_id}/complete`);
-  const deadline = Date.now() + 60_000;
+  const deadline = Date.now() + (kind === 'image' ? 60_000 : 10 * 60_000);
   for (
     let pause = 300;
     media.status === 'processing' && Date.now() < deadline;
@@ -78,7 +78,10 @@ export async function uploadMedia(file: File, options: UploadOptions): Promise<U
     media = await api<UploadedMedia>('GET', `/media/${media.id}`);
   }
   if (media.status === 'processing') throw new ApiError(0, 'upload_failed');
-  if (media.status !== 'ready') throw new ApiError(422, 'image_unreadable');
+  if (media.status !== 'ready') {
+    if (media.status === 'blocked') throw new ApiError(422, 'file_blocked');
+    throw new ApiError(422, kind === 'image' ? 'image_unreadable' : 'upload_failed');
+  }
   signal?.throwIfAborted();
   return media;
 }

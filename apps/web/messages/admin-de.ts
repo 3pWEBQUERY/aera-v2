@@ -227,6 +227,17 @@ export const adminDe = {
     uploadsText:
       'Bilder, Audio und Dateien, die ältesten zuerst. Sie sind schon online. Anhänge in privaten Nachrichten stehen hier nicht.',
     noUploads: { pending: 'Nichts zu prüfen.', clean: 'Noch nichts geprüft.', flagged: 'Nichts gesperrt.' },
+    scanHits: { virus: 'Virus gefunden', prohibited_content: 'Verbotener Inhalt erkannt' },
+    scanHitText:
+      'Verbotener Inhalt heisst: Das Bild oder Video ist als Missbrauchsdarstellung bekannt. Prüfe das Konto, und melde den Fall der Polizei. Die Datei bleibt als Beleg gespeichert.',
+    scanChecks: {
+      virus: { clean: 'Kein Virus', flagged: 'Virus gefunden', error: 'Auf Viren nicht prüfbar' },
+      prohibited_content: {
+        clean: 'Nicht als verboten bekannt',
+        flagged: 'Verbotener Inhalt erkannt',
+        error: 'Auf Verbotenes nicht prüfbar',
+      },
+    },
     notShown: 'Nicht mehr sichtbar',
     fine: 'In Ordnung',
     allFine: (n: number) => `Alle ${n} sind in Ordnung`,
@@ -401,6 +412,7 @@ export const adminDe = {
     events: {
       'payment.refund': 'Zahlung erstattet',
       'scan.approve': 'Upload in Ordnung',
+      'scan.hit': 'Automatisch gesperrt',
       'flag.on': 'Eingeschaltet',
       'flag.off': 'Ausgeschaltet',
       'fee.change': 'Gebühr geändert',

@@ -3,9 +3,11 @@ import {
   EMAIL_QUEUE,
   EVENT_QUEUE,
   EXPORT_QUEUE,
+  FILE_QUEUE,
   jobOptions,
   MEDIA_QUEUE,
   POST_EMAIL_QUEUE,
+  SCAN_QUEUE,
   SETTLEMENT_QUEUE,
   postEmailOptions,
   type RowJob,
@@ -27,6 +29,9 @@ import { createPayments } from './payments';
 import { queuePostEmails, sendPostEmail } from './post-email';
 import { publishDuePosts } from './scheduled-posts';
 import { sendReceiptEmail } from './receipt-email';
+import { processFile, scanMissing } from './scan';
+import { sendScanAlarm } from './scan-alarm';
+import { createScanners } from './scanners';
 import { sendReviewEmail } from './review-email';
 import { bookOpenPayments, reverseTransfers, sendRefunds, sendTransfers } from './settlement';
 import { sendSignInEmail } from './sign-in-email';
@@ -47,6 +52,10 @@ const deps = {
   webOrigin: env.WEB_ORIGIN,
   supportEmail: env.SUPPORT_EMAIL,
   storage: createStorage(env),
+  scanners: createScanners(env),
+  sendModeration: (job: RowJob) => emails.add('moderation', job, { jobId: job.id }),
+  sendAlarm: (job: RowJob) => emails.add('scan_alarm', job, { jobId: `alarm-${job.id}` }),
+  report: (err: unknown, media: string) => log.error({ err, media }, 'Prüfung eines Uploads'),
 };
 
 function start(
@@ -75,12 +84,19 @@ function start(
   return worker;
 }
 
+// Sonst wartet der Browser ewig auf eine Datei, die niemand mehr bearbeitet.
+const giveUpMedia = (job: Job) =>
+  db.media_assets.updateMany({
+    where: { id: job.data.id, status: 'processing' },
+    data: { status: 'failed' },
+  });
 const postEmails = new Queue(POST_EMAIL_QUEUE, { connection: redis });
 const workers = [
   start(EMAIL_QUEUE, 10, {
     sign_in: (data) => sendSignInEmail(deps, data),
     guardian_consent: (data) => sendGuardianEmail(deps, data),
     moderation: (data) => sendModerationEmail(deps, data),
+    scan_alarm: (data) => sendScanAlarm(deps, data),
     review: (data) => sendReviewEmail(deps, data),
     guardian_payout: (data) => sendGuardianPayoutEmail(deps, data),
     receipt: (data) => sendReceiptEmail(deps, data),
@@ -97,13 +113,9 @@ const workers = [
     // Resend nimmt je Konto zehn Anfragen pro Sekunde an. Die Hälfte bleibt für Anmeldungen frei.
     { max: 5, duration: 1000 },
   ),
-  start(MEDIA_QUEUE, 2, { image: (data) => processImage(deps, data) }, (job) =>
-    // Sonst wartet der Browser ewig auf ein Bild, das niemand mehr bearbeitet.
-    db.media_assets.updateMany({
-      where: { id: job.data.id, status: 'processing' },
-      data: { status: 'failed' },
-    }),
-  ),
+  start(MEDIA_QUEUE, 2, { image: (data) => processImage(deps, data) }, giveUpMedia),
+  start(FILE_QUEUE, 2, { file: (data) => processFile(deps, data) }, giveUpMedia),
+  start(SCAN_QUEUE, 1, { scan_missing: () => scanMissing(deps) }),
   start(EVENT_QUEUE, 5, { stripe: (data) => processStripeEvent(deps, data) }),
   start(EXPORT_QUEUE, 1, { creator: (data) => exportCreatorData(deps, data) }, (job) =>
     db.export_jobs.updateMany({
@@ -140,9 +152,11 @@ const workers = [
   }),
 ];
 // Der Plan liegt in Redis. Mehrere Worker teilen ihn sich, jede Minute läuft er einmal.
-const clocks = Object.entries({ publish_posts: CLOCK_QUEUE, settle_payments: SETTLEMENT_QUEUE }).map(
-  ([name, queue]) => ({ name, queue: new Queue(queue, { connection: redis }) }),
-);
+const clocks = Object.entries({
+  publish_posts: CLOCK_QUEUE,
+  settle_payments: SETTLEMENT_QUEUE,
+  scan_missing: SCAN_QUEUE,
+}).map(([name, queue]) => ({ name, queue: new Queue(queue, { connection: redis }) }));
 for (const { name, queue } of clocks) {
   await queue.upsertJobScheduler(
     name,

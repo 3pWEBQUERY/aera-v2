@@ -790,7 +790,8 @@ describe('Beiträge', () => {
       ]);
       h.files.set(storage_key!, Buffer.from('abc'));
       const done = await c.send('POST', `/v1/media/${media_id}/complete`);
-      expect([done.statusCode, done.json().status]).toEqual([202, 'ready']);
+      expect([done.statusCode, done.json().status]).toEqual([202, 'processing']);
+      await h.db.media_assets.update({ where: { id: media_id }, data: { status: 'ready' } });
       return media_id as string;
     };
     const song = await ready('audio', 'lied.mp3', 'audio/mpeg', { duration_ms: 90_000 });

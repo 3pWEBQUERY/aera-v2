@@ -155,6 +155,7 @@ export async function createHarness(
     runExport: collect('export'),
     sendGuardianPayoutEmail: collect('guardian_payout'),
     processMedia: collect('media'),
+    processFile: collect('file'),
     processEvent: collect('event'),
   });
   await app.ready();
