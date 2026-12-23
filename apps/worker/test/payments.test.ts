@@ -471,7 +471,7 @@ describe('Erstattung und Rückbuchung', () => {
       }),
       transfers: () =>
         db.transfers.findMany({ where: { payment_id: payment.id }, orderBy: { created_at: 'asc' } }),
-      dispute: async (status: 'needs_response' | 'won' | 'lost', withdrawn = status !== 'won') => {
+      dispute: async (status: 'needs_response' | 'won' | 'lost', withdrawn = status !== 'won', fee = 0) => {
         const id = `dp_${payment.id}`;
         stripe.disputes.set(id, {
           stripeId: id,
@@ -480,6 +480,7 @@ describe('Erstattung und Rückbuchung', () => {
           reason: 'fraudulent',
           status,
           withdrawn,
+          fee,
           evidenceDueAt: null,
         });
         await event('charge.dispute.updated', id);
@@ -589,17 +590,24 @@ describe('Erstattung und Rückbuchung', () => {
     const s = await sale(true);
     await s.dispute('needs_response', false);
     expect(await s.state()).toEqual({ payment: 'succeeded', order: 'paid', access: 1 });
-    await s.dispute('needs_response');
+    await s.dispute('needs_response', true, 2000);
+    await s.dispute('needs_response', true, 2000);
     await run(reverseTransfers);
+    expect(await balance(s.creator.id)).toMatchObject({ processing_fee: -2059, creator_balance: 0 });
     expect(await s.state()).toEqual({ payment: 'disputed', order: 'disputed', access: 0 });
     expect(stripe.reversals).toMatchObject([{ amount: 891 }]);
     await expect(s.refund()).rejects.toThrow('not_refundable');
-    await s.dispute('won');
+    await s.dispute('won', false, 1500);
     expect(await s.state()).toEqual({ payment: 'succeeded', order: 'paid', access: 1 });
     stripe.transfers = [];
     await run(sendTransfers);
     expect(stripe.transfers).toMatchObject([{ amount: 891, charge: undefined }]);
-    expect(await balance(s.creator.id)).toMatchObject({ creator_balance: 0, creator_transferred: -891 });
+    expect(await balance(s.creator.id)).toMatchObject({
+      processing_fee: -1559,
+      platform_cost: 1500,
+      creator_balance: 0,
+      creator_transferred: -891,
+    });
   });
 
   it('beendet eine Mitgliedschaft nur, wenn ihre laufende Zeit ganz erstattet ist', async () => {

@@ -49,6 +49,10 @@ test('zeigt Link-Seite, Suchergebnis und Vorschaubild', async ({ page, baseURL }
   await expect(page.getByRole('link', { name: 'Hallo' })).toHaveCount(0);
   await expectAccessible(page);
   await shot(page, '97-links', true);
+  const report = await page.getByRole('link', { name: 'Melden' }).getAttribute('href');
+  await page.goto(report!);
+  await expect(page.getByText('Mira Vale')).toBeVisible();
+  await page.goto(`${site}/links`);
   await page.getByRole('link', { name: 'Zur ganzen Seite' }).click();
   await expect(page).toHaveTitle('Mira Vale, Musik aus Zürich');
 

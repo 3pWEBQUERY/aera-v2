@@ -20,6 +20,7 @@ import { saveExchangeRates } from './exchange-rates';
 import { sendGuardianEmail, sendGuardianPayoutEmail } from './guardian-email';
 import { processImage } from './image';
 import { createMailer } from './mailer';
+import { sendModerationEmail } from './moderation-email';
 import { createPayments } from './payments';
 import { queuePostEmails, sendPostEmail } from './post-email';
 import { publishDuePosts } from './scheduled-posts';
@@ -41,6 +42,7 @@ const deps = {
   sendReceipt: (job: RowJob) => emails.add('receipt', job, { jobId: `receipt-${job.id}`, delay: 1000 }),
   sendMail: createMailer(env),
   webOrigin: env.WEB_ORIGIN,
+  supportEmail: env.SUPPORT_EMAIL,
   storage: createStorage(env),
 };
 
@@ -75,6 +77,7 @@ const workers = [
   start(EMAIL_QUEUE, 10, {
     sign_in: (data) => sendSignInEmail(deps, data),
     guardian_consent: (data) => sendGuardianEmail(deps, data),
+    moderation: (data) => sendModerationEmail(deps, data),
     guardian_payout: (data) => sendGuardianPayoutEmail(deps, data),
     receipt: (data) => sendReceiptEmail(deps, data),
   }),
