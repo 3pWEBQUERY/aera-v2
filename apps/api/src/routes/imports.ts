@@ -355,6 +355,7 @@ export async function importRoutes(app: App) {
           handle: creator.handle,
           name: creator.name,
           bio: creator.bio,
+          default_currency: creator.default_currency,
           ...images,
           following: false,
           email_opt_in: false,
