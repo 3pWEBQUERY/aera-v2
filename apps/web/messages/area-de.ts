@@ -81,6 +81,8 @@ export const areaDe = {
       payoutText: 'Nötig, bevor Fans etwas kaufen können. Deine Seite kann schon vorher online gehen.',
       payoutDue: 'Stripe braucht noch Angaben von dir.',
       payoutWait: 'Stripe prüft deine Angaben.',
+      payoutGuardianDue: 'Stripe braucht noch Angaben deiner gesetzlichen Vertretung.',
+      payoutGuardianWait: 'Stripe prüft die Angaben deiner gesetzlichen Vertretung.',
       payoutDone: 'Bestätigt, dein Geld kommt an.',
       view: 'Ansehen',
       publish: 'Seite veröffentlichen',
@@ -386,7 +388,21 @@ export const areaDe = {
       doneText: 'Bezahlte Angebote sind auf deiner Seite sichtbar.',
       minorTitle: 'Auszahlung unter 18',
       minorText:
-        'Unter 18 läuft die Auszahlung über deine gesetzliche Vertretung. Das richten wir gerade ein. Deine Seite kann schon ohne bezahlte Angebote online gehen.',
+        'Bis zu deinem 18. Geburtstag geht dein Geld an deine gesetzliche Vertretung. Wir schicken ihr einen Link per E-Mail. Damit gibt sie bei unserem Partner Stripe ihre Angaben und ihr Bankkonto an.',
+      consentFirst:
+        'Bis zu deinem 18. Geburtstag geht dein Geld an deine gesetzliche Vertretung. Zuerst muss sie deiner Seite zustimmen und sich ausweisen. Danach geht es hier weiter.',
+      minorCountry: 'In welchem Land wohnt deine gesetzliche Vertretung?',
+      send: 'Link schicken',
+      sendAgain: 'Link nochmals schicken',
+      sentTitle: 'Link ist unterwegs',
+      sentText: (email: string) =>
+        `Wir haben ihn an ${email} geschickt. Sobald Stripe die Angaben bestätigt hat, erscheinen deine bezahlten Angebote.`,
+      minorDueText:
+        'Deine gesetzliche Vertretung ergänzt sie bei Stripe. Den Link dazu hat sie per E-Mail bekommen.',
+      minorWaitTitle: 'Stripe prüft die Angaben',
+      grownUpTitle: 'Eigene Auszahlung einrichten',
+      grownUpText:
+        'Du bist jetzt 18 und kannst dir dein Geld selbst auszahlen lassen. Bis Stripe dich geprüft hat, sind deine bezahlten Angebote verborgen. Danach geht nichts mehr an deine gesetzliche Vertretung.',
       factor: 'Richte zuerst den zweiten Faktor ein. Er schützt dein Geld.',
       factorAction: 'Zum Konto',
     },

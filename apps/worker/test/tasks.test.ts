@@ -5,7 +5,7 @@ import { createDb, type Db } from '@aera/db';
 import { createTestDatabase } from '@aera/db/testing';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { sendGuardianEmail } from '../src/guardian-email';
+import { sendGuardianEmail, sendGuardianPayoutEmail } from '../src/guardian-email';
 import { processImage } from '../src/image';
 import type { Mail } from '../src/mailer';
 import { publishDuePosts } from '../src/scheduled-posts';
@@ -146,7 +146,7 @@ describe('Einwilligung', () => {
           payload: { data: { object: { id: session, metadata: { guardian_consent_id: consent.id } } } },
         },
       });
-      await processStripeEvent({ db }, { id });
+      await processStripeEvent({ db, payments: null, sendReceipt: async () => undefined }, { id });
       expect((await db.webhook_events.findUniqueOrThrow({ where: { id } })).status).toBe('processed');
       return (await db.guardian_consents.findUniqueOrThrow({ where: { id: consent.id } })).status;
     };
@@ -159,6 +159,30 @@ describe('Einwilligung', () => {
     expect(await event('vs_fremd')).toBe('requested');
     expect(await event('vs_echt')).toBe('granted');
     expect(await sendGuardianEmail(deps, { id: consent.id })).toBe('obsolete');
+
+    // Danach folgt der Weg zur Auszahlung, solange sie nicht bestätigt ist.
+    const payout = () => sendGuardianPayoutEmail(deps, { id: consent.id });
+    expect(await payout()).toBe('obsolete');
+    await db.payout_accounts.create({
+      data: {
+        creator_id: creatorId,
+        stripe_account_id: 'acct_andrea',
+        account_type: 'express',
+        holder: 'guardian',
+        country: 'CH',
+        payout_currency: 'CHF',
+      },
+    });
+    expect(await payout()).toBe('sent');
+    expect(await payout()).toBe('sent');
+    const way = new URL(sent.at(-1)!.text.match(/https:\S+/)![0]);
+    expect(way.pathname).toBe('/einwilligung/auszahlung');
+    const ways = await db.login_tokens.findMany({
+      where: { guardian_consent_id: consent.id, purpose: 'guardian_payout' },
+    });
+    expect(ways.map((l) => l.token_hash)).toEqual([hashToken(way.hash.slice(1))]);
+    await db.payout_accounts.update({ where: { creator_id: creatorId }, data: { payouts_enabled: true } });
+    expect(await payout()).toBe('obsolete');
   });
 
   it('hält Ereignisse fest, die sich nicht verarbeiten lassen', async () => {
@@ -170,7 +194,9 @@ describe('Einwilligung', () => {
         payload: {},
       },
     });
-    await expect(processStripeEvent({ db }, { id })).rejects.toThrow();
+    await expect(
+      processStripeEvent({ db, payments: null, sendReceipt: async () => undefined }, { id }),
+    ).rejects.toThrow();
     expect(await db.webhook_events.findUniqueOrThrow({ where: { id } })).toMatchObject({
       status: 'failed',
       attempts: 1,

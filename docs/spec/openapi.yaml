@@ -1401,6 +1401,80 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/guardian-payouts/view:
+    post:
+      operationId: viewGuardianPayout
+      tags:
+      - Onboarding
+      summary: Stand des Auszahlungskontos über den Link aus der E-Mail ansehen
+      x-requirements:
+      - ON-9
+      - ON-10
+      x-role: Alle
+      security:
+      - {}
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenInput'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuardianPayoutView'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/guardian-payouts/link:
+    post:
+      operationId: createGuardianPayoutLink
+      tags:
+      - Onboarding
+      summary: Gesetzliche Vertretung zu Stripe weiterleiten
+      x-requirements:
+      - ON-9
+      - ON-10
+      x-role: Alle
+      security:
+      - {}
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenInput'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Redirect'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/creators/me:
     get:
       operationId: getMyCreator
@@ -4698,6 +4772,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -4747,6 +4823,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -4772,6 +4850,11 @@ paths:
         required: true
         schema:
           type: string
+      - name: returned
+        in: query
+        description: Der Browser kommt aus TWINT oder der Bank zurück. Eine dort abgebrochene Zahlung gilt dann als gescheitert.
+        schema:
+          type: boolean
       responses:
         '200':
           description: Erfolg
@@ -7571,7 +7654,7 @@ paths:
       operationId: createPayoutAccount
       tags:
       - Studio
-      summary: Stripe-Konto anlegen und zur Identitätsprüfung weiterleiten
+      summary: Stripe-Konto anlegen und zur Identitätsprüfung weiterleiten; unter 18 geht der Link an die gesetzliche Vertretung
       x-requirements:
       - ON-10
       - ST-5
@@ -7595,7 +7678,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Redirect'
+                $ref: '#/components/schemas/PayoutInvitation'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -7651,7 +7734,7 @@ paths:
       operationId: createPayoutAccountLink
       tags:
       - Studio
-      summary: Identitätsprüfung fortsetzen
+      summary: Identitätsprüfung fortsetzen; unter 18 geht der Link nochmals an die gesetzliche Vertretung
       x-requirements:
       - ON-10
       x-role: Creator (Inhaber)
@@ -7666,7 +7749,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Redirect'
+                $ref: '#/components/schemas/PayoutInvitation'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -10106,6 +10189,21 @@ components:
       - handle
       - terms_url
       - status
+    GuardianPayoutView:
+      type: object
+      properties:
+        creator_name:
+          type: string
+        status:
+          type: string
+          enum:
+          - requirements_due
+          - verifying
+          - active
+      additionalProperties: false
+      required:
+      - creator_name
+      - status
     GuardianDecision:
       type: object
       properties:
@@ -10467,6 +10565,12 @@ components:
         email_opt_in:
           type: boolean
           description: Bekommt neue Beiträge per E-Mail
+        default_currency:
+          type: string
+          enum:
+          - CHF
+          - EUR
+          - USD
         membership_tier_id:
           type:
           - string
@@ -10482,6 +10586,7 @@ components:
       - cover
       - following
       - email_opt_in
+      - default_currency
       - membership_tier_id
     Domain:
       type: object
@@ -12182,6 +12287,10 @@ components:
           type: boolean
         withdrawal_waiver:
           type: boolean
+        payment_method_id:
+          type: string
+          format: uuid
+          description: Gespeicherte Zahlungsart für eine Mitgliedschaft; nur mit Anmeldung.
         offer_id:
           type: string
           format: uuid
@@ -12218,23 +12327,56 @@ components:
             - google_pay
             - twint
             - sepa_debit
+        prices:
+          type: array
+          description: Alle geltenden Preise des Angebots, für die Wahl von Währung und Zeitraum. Leer bei Trinkgeld.
+          items:
+            $ref: '#/components/schemas/Price'
         discount:
           anyOf:
           - $ref: '#/components/schemas/Money'
           - type: 'null'
         legal_name:
-          type: string
+          type:
+          - string
+          - 'null'
+          description: Vertragspartnerin des Fans
         legal_address:
-          type: string
+          type:
+          - string
+          - 'null'
+        buyer:
+          description: Angemeldete Person oder Gast; null, solange die E-Mail noch fehlt.
+          anyOf:
+          - type: object
+            properties:
+              email:
+                type: string
+                format: email
+              age_confirmed:
+                type: boolean
+            additionalProperties: false
+            required:
+            - email
+            - age_confirmed
+          - type: 'null'
+        saved_methods:
+          type: array
+          description: Gespeicherte Zahlungsarten, die für dieses Angebot gehen.
+          items:
+            $ref: '#/components/schemas/PaymentMethod'
       additionalProperties: false
       required:
       - item_label
       - total
       - tax
       - payment_methods
+      - prices
       - discount
       - legal_name
       - legal_address
+      - buyer
+      - saved_methods
     Checkout:
       type: object
       properties:
@@ -12280,8 +12422,20 @@ components:
           - paid
           - failed
           - expired
+        kind:
+          type: string
+          enum:
+          - post
+          - product
+          - tip
+          - paid_message
+          - message_unlock
+          - tier
         has_access:
           type: boolean
+        access_by_email:
+          type: boolean
+          description: Der Kauf gehört zu einem Konto, das hier nicht angemeldet ist. Der Zugang kommt per E-Mail-Link (AN-8).
         target_path:
           type:
           - string
@@ -12293,7 +12447,9 @@ components:
       additionalProperties: false
       required:
       - status
+      - kind
       - has_access
+      - access_by_email
       - target_path
       - failure_code
     Order:
@@ -13893,6 +14049,24 @@ components:
       - requirements_due
       - payouts_held
       - hold_reason
+    PayoutInvitation:
+      type: object
+      description: Genau eines ist gesetzt. Lautet das Konto auf die gesetzliche Vertretung, bekommt sie den Link per E-Mail.
+      properties:
+        url:
+          type:
+          - string
+          - 'null'
+          format: uri
+        sent_to:
+          type:
+          - string
+          - 'null'
+          format: email
+      additionalProperties: false
+      required:
+      - url
+      - sent_to
     PayoutAccountInput:
       type: object
       properties:
