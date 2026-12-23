@@ -11,6 +11,7 @@ import { JoinButton } from './join';
 import { RichText } from './rich-text';
 import { Icon, type IconName } from './icons';
 import { AudioPlayer } from './audio-player';
+import { VideoPlayer } from './video-player';
 import { Comments, Reactions } from './comments';
 import { FileDownload, PollBox } from './post-media';
 import {
@@ -70,9 +71,11 @@ export const POST_ICONS: Record<PostDraft['type'], IconName> = {
   poll: 'poll',
   link: 'link',
 };
-/** Das erste Bild, sonst das erste Cover. */
+/** Das erste Bild, sonst das erste Cover, sonst das Standbild des ersten Videos. */
 export const firstImage = (media: { id: string; kind: string; cover_media_id?: string | null }[]) =>
-  media.find((m) => m.kind === 'image')?.id ?? media.find((m) => m.cover_media_id)?.cover_media_id;
+  media.find((m) => m.kind === 'image')?.id ??
+  media.find((m) => m.cover_media_id)?.cover_media_id ??
+  media.find((m) => m.kind === 'video')?.id;
 /** Was unkenntlich durchscheint. Die Stärke gilt für Bilder und Cover gleich. */
 export const behindGlass = ({ locked }: PostView) =>
   locked?.blurred_images[0] ??
@@ -540,6 +543,9 @@ export function SitePost({
               <a href={links.list({ sammlung: item.slug })}>{item.title}</a>
             </p>
           ))}
+        {of('video').map((media) => (
+          <VideoPlayer key={media.id} media={media} artist={page.creator.name} remember={signedIn} />
+        ))}
         {of('image').map((media) => (
           <img
             key={media.id}
@@ -588,7 +594,11 @@ export function SitePost({
                 <p className="sub">{t.comments.title(post.comment_count)}</p>
               )}
               {post.locked.duration_ms && (
-                <p className="sub">{t.site.hiddenAudio(duration(post.locked.duration_ms))}</p>
+                <p className="sub">
+                  {t.site[post.type === 'video' ? 'hiddenVideo' : 'hiddenAudio'](
+                    duration(post.locked.duration_ms),
+                  )}
+                </p>
               )}
               {post.locked.files.map((file, i) => (
                 <p className="sub" key={i}>

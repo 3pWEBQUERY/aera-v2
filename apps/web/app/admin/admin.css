@@ -38,6 +38,10 @@
   width: 100%;
   border-radius: var(--r);
 }
+.evidence .film {
+  grid-column: 1 / -1;
+  max-width: 560px;
+}
 .about {
   gap: 4px;
   margin: 0;
@@ -196,6 +200,15 @@
   height: 100%;
   /* Nichts abschneiden: Was am Rand liegt, gehört zur Prüfung. */
   object-fit: contain;
+}
+/* Der Player braucht Platz für seine Tasten. */
+.upload-view:has(.film) {
+  aspect-ratio: auto;
+}
+@media (min-width: 560px) {
+  .uploads li:has(.film) {
+    grid-column: span 2;
+  }
 }
 .approve-all {
   border-top: 1px solid var(--rule);

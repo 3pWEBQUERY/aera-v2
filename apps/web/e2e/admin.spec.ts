@@ -1,10 +1,13 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { DATABASE_URL } from '../playwright.config';
 import {
   addAuthenticator,
+  clickUntil,
   expect,
   expectAccessible,
+  film,
   linkFor,
   newEmail,
   openArea,
@@ -289,7 +292,7 @@ test('Kennzahlen, Schalter, Gebühren und Hinweise', async ({ page, browser, bas
 });
 
 test('Uploads ansehen, freigeben und sperren', async ({ page, browser, baseURL }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   await openArea(page);
   const name = `bild-${Date.now()}-${test.info().project.name}.png`;
   // Direkt über die API: Die Oberfläche zum Hochladen prüft area.spec.ts.
@@ -310,19 +313,53 @@ test('Uploads ansehen, freigeben und sperren', async ({ page, browser, baseURL }
   });
   await page.request.put(upload.upload_url, { headers: upload.headers, data: buffer });
   await send(`/${upload.media_id}/complete`);
+  const movie = readFileSync(film('film.mp4', 4));
+  const filmName = name.replace('bild', 'film').replace('png', 'mp4');
+  const video = await send('', {
+    kind: 'video',
+    purpose: 'content',
+    file_name: filmName,
+    mime_type: 'video/mp4',
+    size_bytes: movie.length,
+  });
+  await page.request.put(video.upload_url, { headers: video.headers, data: movie });
+  await send(`/${video.media_id}/complete`);
   const admin = await openVisitor(browser, baseURL);
   await openAdmin(admin);
   // Andere Tests laden zur selben Zeit hoch; gesucht wird darum über alle Seiten.
-  const card = admin.getByRole('listitem').filter({ hasText: name });
-  await expect(async () => {
-    await admin.goto('/admin/uploads');
-    while (!(await card.count()) && (await admin.getByRole('link', { name: 'Weitere' }).count())) {
-      const url = admin.url();
-      await admin.getByRole('link', { name: 'Weitere' }).click();
-      await expect(admin).not.toHaveURL(url);
-    }
-    await expect(card).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 30_000, intervals: [2000] });
+  const find = async (file: string) => {
+    const card = admin.getByRole('listitem').filter({ hasText: file });
+    await expect(async () => {
+      await admin.goto('/admin/uploads');
+      while (!(await card.count()) && (await admin.getByRole('link', { name: 'Weitere' }).count())) {
+        const url = admin.url();
+        await admin.getByRole('link', { name: 'Weitere' }).click();
+        await expect(admin).not.toHaveURL(url);
+      }
+      await expect(card).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 90_000, intervals: [2000] });
+    return card;
+  };
+  // Die erfundene IP-Adresse gilt nur der API. Beim Bucket löste sie eine Rückfrage des Browsers (CORS) aus.
+  await admin.route('**/videos/**', (route) => {
+    const { 'x-forwarded-for': _, ...headers } = route.request().headers();
+    return route.continue({ headers });
+  });
+  const movieCard = await find(filmName);
+  const play = movieCard.getByRole('button', { name: /^Abspielen/ });
+  await clickUntil(play, () =>
+    expect
+      .poll(() => movieCard.locator('video').evaluate((v: HTMLVideoElement) => v.currentTime), {
+        timeout: 3000,
+      })
+      .toBeGreaterThan(0.5),
+  );
+  await expect(movieCard.getByRole('button', { name: 'Vollbild' })).toBeInViewport({ ratio: 1 });
+  await shot(admin, 'admin-uploads-video');
+  await movieCard.getByRole('button', { name: /^In Ordnung/ }).click();
+  await expect(movieCard).toHaveCount(0);
+
+  const card = await find(name);
   await card.scrollIntoViewIfNeeded();
   await expect(card.getByRole('img')).toHaveJSProperty('complete', true);
   await expectAccessible(admin);

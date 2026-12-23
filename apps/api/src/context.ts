@@ -36,5 +36,6 @@ export interface Context {
   /** Baut den Export eines Creators oder den Datenexport eines Kontos. */
   runExport(name: 'creator' | 'personal_data', job: RowJob): Promise<unknown>;
   processMedia(job: RowJob): Promise<unknown>;
+  processVideo(job: RowJob): Promise<unknown>;
   processEvent(job: RowJob): Promise<unknown>;
 }

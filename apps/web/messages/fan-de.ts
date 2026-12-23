@@ -52,7 +52,7 @@ export const fanDe = {
     manage: 'Mitgliedschaft verwalten',
     account: 'Konto',
     page: 'Deine Seite',
-    goOn: 'Weiterhören',
+    goOn: 'Weitermachen',
     left: (time: string) => `noch ${time}`,
     creators: 'Creator',
     all: 'Alle',
