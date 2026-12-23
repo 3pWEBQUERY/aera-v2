@@ -1,6 +1,8 @@
 import { isMark, lockBlocks, placeholderLines } from '@aera/core/page';
 import { textBlocks, trimText, type TextBlock } from '@aera/core/rich-text';
+import { parseChapters } from '@aera/core/video';
 import type {
+  Caption,
   Creator,
   MediaItem,
   Poll,
@@ -42,6 +44,16 @@ export interface Attachment extends Pick<
   title: string;
   cover_media_id: string | null;
   locked: boolean;
+  /** Nur bei Videos. */
+  details?: VideoDetails;
+}
+export interface VideoDetails {
+  /** Je Zeile ein Kapitel, so wie getippt. */
+  chapters: string;
+  preview_seconds: number | null;
+  captions: Caption[];
+  /** Kapitel oder Ausschnitt sind noch nicht gesichert. */
+  edited?: boolean;
 }
 /** Durchscheint hinter Milchglas: das Cover, bei einem Video ohne Cover sein Standbild. */
 const shines = (file: Attachment) => file.cover_media_id ?? (file.kind === 'video' ? file.id : null);
@@ -121,6 +133,8 @@ export function previewOf(
       ...shown(files, (file) => file.locked).map((file) => ({
         ...file,
         title: file.title.trim() || null,
+        chapters: parseChapters(file.details?.chapters ?? '', null) ?? [],
+        captions: file.details?.captions,
       })),
     ].map((media) => ({ ...media, width: null, height: null, alt_text: null })),
     locked: has_access

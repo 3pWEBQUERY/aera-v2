@@ -48,8 +48,14 @@ export const jobOptions = {
   // Aufträge enthalten E-Mail-Adressen; fehlgeschlagene bleiben nur so lange, wie die Suche nach der Ursache dauert.
   removeOnFail: { age: 7 * 24 * 3600 },
 };
+/** Name des Auftrags in POST_EMAIL_QUEUE für eine Einladung aus dem Patreon-Import (W-1). */
+export const IMPORT_INVITE = 'import_invite';
 /** Jedes Ausrollen bricht ein laufendes Video ab, und es beginnt von vorn. */
 export const videoOptions = { ...jobOptions, attempts: 10 };
+/** Grenze des kostenlosen Abspielens: zu welchem Creator und wie viel davon aufgebraucht ist. */
+export const videoLimitJob = z.object({ id: z.uuid(), percent: z.union([z.literal(80), z.literal(100)]) });
+export type VideoLimitJob = z.infer<typeof videoLimitJob>;
+
 /** Ist das Tageskontingent des E-Mail-Dienstes aufgebraucht, reichen die Versuche bis über Mitternacht (UTC) hinaus. */
 export const postEmailOptions = {
   ...jobOptions,

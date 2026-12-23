@@ -2841,6 +2841,48 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/media/{mediaId}/captions/{captionId}:
+    get:
+      operationId: getCaption
+      tags:
+      - Medien
+      summary: Untertitel als WebVTT
+      x-requirements:
+      - I-6
+      x-role: Alle mit gültigem Abspiel-Token
+      security:
+      - {}
+      parameters:
+      - name: mediaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: captionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: token
+        in: query
+        required: true
+        description: Abspiel-Token aus createMediaLink
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Untertitel
+          content:
+            text/vtt:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
     delete:
       operationId: deleteCaption
       tags:
@@ -2974,6 +3016,33 @@ paths:
             application/vnd.apple.mpegurl:
               schema:
                 type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/media/{mediaId}/preview:
+    get:
+      operationId: getVideoPreview
+      tags:
+      - Medien
+      summary: Freier Ausschnitt eines gesperrten Videos, als Weiterleitung in den Bucket
+      x-requirements:
+      - M-4
+      x-role: Alle
+      security:
+      - {}
+      parameters:
+      - name: mediaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '302':
+          description: Weiterleitung zum Ausschnitt
         '400':
           $ref: '#/components/responses/BadRequest'
         '404':
@@ -7062,11 +7131,42 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/imports:
+    get:
+      operationId: listImports
+      tags:
+      - Wachstum
+      summary: Eigener Umzug, höchstens einer
+      x-requirements:
+      - W-1
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Import'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
     post:
       operationId: createImport
       tags:
       - Wachstum
       summary: Umzug von Patreon beginnen
+      description: Eine zweite Datei ergänzt den laufenden Umzug. Bereits versandte Einladungen bleiben gültig.
       x-requirements:
       - W-1
       - ON-2
@@ -14632,11 +14732,15 @@ components:
           items:
             $ref: '#/components/schemas/ImportMapping'
         discount_percent:
-          type: integer
+          type:
+          - integer
+          - 'null'
           minimum: 1
           maximum: 100
         discount_months:
-          type: integer
+          type:
+          - integer
+          - 'null'
           minimum: 1
           maximum: 12
       additionalProperties: false
@@ -14699,6 +14803,11 @@ components:
           format: date-time
         joined:
           type: boolean
+        queued:
+          type: boolean
+          description: Die Einladung wartet auf den Versand.
+        unsubscribed:
+          type: boolean
       additionalProperties: false
       required:
       - id
@@ -14708,6 +14817,8 @@ components:
       - invited_at
       - opened_at
       - joined
+      - queued
+      - unsubscribed
     Invite:
       type: object
       properties:
@@ -14721,6 +14832,7 @@ components:
           type:
           - integer
           - 'null'
+          description: Wechselrabatt in Prozent.
         duration_months:
           type:
           - integer

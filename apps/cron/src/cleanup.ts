@@ -50,9 +50,12 @@ export async function cleanUpVideos(db: Db, storage: Storage, now = new Date()) 
     limit 100`;
   for (const { id, storage_key } of rows) {
     const images = await db.media_variants.findMany({ where: { media_id: id } });
-    await storage.remove([storage_key, ...allVideoKeys(id), ...images.map((v) => v.storage_key)]);
+    const captions = await db.media_captions.findMany({ where: { media_id: id } });
+    const more = [...images, ...captions].map((file) => file.storage_key);
+    await storage.remove([storage_key, ...allVideoKeys(id), ...more]);
     await db.$transaction([
       db.media_variants.deleteMany({ where: { media_id: id } }),
+      db.media_captions.deleteMany({ where: { media_id: id } }),
       db.media_assets.update({ where: { id }, data: { storage_key: null, deleted_at: now } }),
     ]);
   }

@@ -15,7 +15,7 @@ export function createMemoryStorage() {
       if (!file) throw new Error(`${key} fehlt`);
       return file;
     },
-    getStream: async (key) => Readable.from([await storage.get(key)]),
+    getStream: async (key, firstBytes) => Readable.from([(await storage.get(key)).subarray(0, firstBytes)]),
     putStream: async (key, body) => void files.set(key, await buffer(body)),
     put: async (key, body) => void files.set(key, body),
     remove: async (keys) => keys.forEach((key) => files.delete(key)),
