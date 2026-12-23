@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import type { SignInEmailJob } from '@aera/core/queues';
+import type { ReplyEmailJob, SignInEmailJob } from '@aera/core/queues';
 import { createMemoryStorage } from '@aera/core/testing';
 import { createToken, hashToken } from '@aera/core/tokens';
 import { createDb } from '@aera/db';
@@ -99,6 +99,12 @@ export function createFakeBilling() {
       if (state.decline) throw new SavedMethodFailed('card_declined');
       state.changes.push(['retry', id]);
     },
+    async startSetup({ customer, type }) {
+      state.changes.push(['setup', customer, type]);
+      return `seti_${state.changes.length}_secret`;
+    },
+    useMethod: async (...change) => void state.changes.push(['method', ...change]),
+    removeMethod: async (id) => void state.changes.push(['remove', id]),
     registerWallets: async (host) => void state.wallets.push(host),
   };
   return { state, billing };
@@ -137,6 +143,7 @@ export async function createHarness(
   const emails: SignInEmailJob[] = [];
   const { files, storage } = createMemoryStorage();
   /** Aufträge an den Worker in der Reihenfolge ihrer Entstehung. */
+  const replies: ReplyEmailJob[] = [];
   const jobs: [name: string, id: string][] = [];
   const collect = (name: string) => async (job: { id: string }) => jobs.push([name, job.id]);
   const app = await buildApp({
@@ -150,11 +157,15 @@ export async function createHarness(
     payouts: options.payouts?.(env) ?? null,
     sendSignInEmail: async (job) => emails.push(job),
     sendGuardianEmail: collect('guardian'),
+    runExport: collect('export'),
     sendModerationEmail: collect('moderation'),
     sendReviewEmail: collect('review'),
-    runExport: collect('export'),
     sendGuardianPayoutEmail: collect('guardian_payout'),
     processMedia: collect('media'),
+    sendReplyEmail: async (job) => {
+      replies.push(job);
+      return jobs.push(['reply', job.id]);
+    },
     processEvent: collect('event'),
   });
   await app.ready();
@@ -225,6 +236,8 @@ export async function createHarness(
     emails,
     files,
     jobs,
+    /** Antworten auf Kommentare samt Empfänger. */
+    replies,
     browser,
     createLink,
     signIn,

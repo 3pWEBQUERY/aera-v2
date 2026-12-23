@@ -8,9 +8,23 @@ import { Brand } from '../brand';
 import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
 import { Icon, type IconName } from '../icons';
+import { useUnread } from '../inbox/use-unread';
 
 export type StudioView =
-  'start' | 'posts' | 'calendar' | 'collections' | 'offers' | 'people' | 'income' | 'stats' | 'settings';
+  | 'start'
+  | 'posts'
+  | 'calendar'
+  | 'collections'
+  | 'inbox'
+  | 'alerts'
+  | 'offers'
+  | 'people'
+  | 'income'
+  | 'stats'
+  | 'design'
+  | 'links'
+  | 'seo'
+  | 'settings';
 interface Item {
   key: StudioView;
   href: string;
@@ -21,26 +35,35 @@ const ITEMS: Record<StudioView, Item> = {
   posts: { key: 'posts', href: '/studio/beitraege', icon: 'posts' },
   calendar: { key: 'calendar', href: '/studio/kalender', icon: 'calendar' },
   collections: { key: 'collections', href: '/studio/sammlungen', icon: 'collections' },
+  inbox: { key: 'inbox', href: '/studio/postfach', icon: 'inbox' },
+  alerts: { key: 'alerts', href: '/studio/stream-alerts', icon: 'stream_tools' },
   offers: { key: 'offers', href: '/studio/angebote', icon: 'shop' },
   people: { key: 'people', href: '/studio/mitglieder', icon: 'community' },
   income: { key: 'income', href: '/studio/einnahmen', icon: 'tips' },
   stats: { key: 'stats', href: '/studio/auswertungen', icon: 'poll' },
+  design: { key: 'design', href: '/studio/design', icon: 'art' },
+  links: { key: 'links', href: '/studio/links', icon: 'link' },
+  seo: { key: 'seo', href: '/studio/suche', icon: 'search' },
   settings: { key: 'settings', href: '/studio/einstellungen', icon: 'settings' },
 };
 
 /** Zeigt nur, was eingeschaltet ist (SN-2). Bereiche kommen dazu, sobald es sie gibt. */
-function menu({ features }: AreaData): { group?: 'contents'; items: Item[] }[] {
+function menu({ features }: AreaData): { group?: 'contents' | 'siteGroup'; items: Item[] }[] {
   const on = (...keys: string[]) => features.some((f) => f.enabled && keys.includes(f.key));
   return [
     { items: [ITEMS.start] },
     ...(on('posts')
       ? [{ group: 'contents' as const, items: [ITEMS.posts, ITEMS.calendar, ITEMS.collections] }]
       : []),
+    ...(on('inbox') ? [{ items: [ITEMS.inbox] }] : []),
     ...(on('memberships', 'shop', 'tips') ? [{ items: [ITEMS.offers] }] : []),
     { items: [ITEMS.people, ITEMS.income, ITEMS.stats] },
+    ...(on('stream_tools') ? [{ items: [ITEMS.alerts] }] : []),
+    { group: 'siteGroup', items: [ITEMS.design, ITEMS.links, ITEMS.seo] },
     { items: [ITEMS.settings] },
   ];
 }
+const GROUP_ICONS = { contents: 'writing', siteGroup: 'page' } as const;
 /** So viele Punkte haben auf dem Handy neben «Mehr» Platz (SN-1). */
 const DOCK = 4;
 
@@ -64,10 +87,17 @@ export function Shell({
   const { data } = useArea();
   const { creator } = data;
   const [more, setMore] = useState(false);
+  const unread = useUnread(
+    'creator',
+    data.unread,
+    data.features.some((f) => f.key === 'inbox' && f.enabled),
+  );
   const groups = menu(data);
   const every = groups.flatMap((g) => g.items);
   /** Selten gebraucht, darum auf dem Handy immer unter «Mehr». */
-  const second = every.filter((item) => ['calendar', 'collections', 'settings'].includes(item.key));
+  const second = every.filter((item) =>
+    ['calendar', 'collections', 'alerts', 'design', 'links', 'seo', 'settings'].includes(item.key),
+  );
   const all = every.filter((item) => !second.includes(item));
   const dock = all.slice(0, DOCK);
   const rest = [...all.slice(DOCK), ...second];
@@ -80,6 +110,11 @@ export function Shell({
     >
       {icon && <Icon name={item.icon} />}
       {t[item.key]}
+      {item.key === 'inbox' && unread && (
+        <i className="news">
+          <span className="vh">{t.unread}</span>
+        </i>
+      )}
     </Link>
   );
   return (
@@ -92,7 +127,7 @@ export function Shell({
             group ? (
               <div key={group} role="group" aria-label={t[group]}>
                 <span className="nav-item" aria-hidden="true">
-                  <Icon name="writing" />
+                  <Icon name={GROUP_ICONS[group]} />
                   {t[group]}
                 </span>
                 {items.map((item) => link(item, true))}

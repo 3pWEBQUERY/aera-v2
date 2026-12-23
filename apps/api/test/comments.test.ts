@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { creator as makeCreator, fan as makeFan, type Client } from './fans';
 import { code, createHarness, type Harness } from './harness';
 
 let h: Harness;
@@ -8,50 +8,8 @@ beforeAll(async () => {
 });
 afterAll(() => h?.close());
 
-let count = 0;
-/** Veröffentlichte Seite mit einem Beitrag; die Regeln für den Weg dorthin prüft area.test.ts. */
-async function creator(access: 'public' | 'follower' = 'public', post: object = {}) {
-  const handle = `gespraech${++count}`;
-  const client = await h.signIn(`${handle}@example.com`);
-  const { id } = await h.db.creators.create({
-    data: {
-      owner_user_id: client.user.id,
-      handle,
-      name: 'Mira Vale',
-      status: 'published',
-      onboarding_step: 6,
-      onboarding_completed_at: new Date(),
-      themes: { create: {} },
-      creator_features: { create: { feature: 'posts', enabled: true } },
-    },
-  });
-  await h.db.passkeys.create({
-    data: { user_id: client.user.id, credential_id: Buffer.from(randomUUID()), public_key: Buffer.from('x') },
-  });
-  await h.db.sessions.updateMany({
-    where: { user_id: client.user.id },
-    data: { mfa_verified_at: new Date() },
-  });
-  const { id: postId } = await h.db.posts.create({
-    data: {
-      creator_id: id,
-      type: 'text',
-      title: 'Hallo',
-      slug: 'hallo',
-      status: 'published',
-      published_at: new Date(),
-      post_access_rules: { create: { kind: access } },
-      ...post,
-    },
-  });
-  return { ...client, id, handle, postId, comments: `/v1/posts/${postId}/comments` };
-}
-type Client = Awaited<ReturnType<Harness['signIn']>>;
-async function fan(name: string | null = 'Lea') {
-  const client = await h.signIn(`fan${++count}@example.com`);
-  await h.db.users.update({ where: { id: client.user.id }, data: { display_name: name } });
-  return client;
-}
+const creator = (access?: 'public' | 'follower', post?: object) => makeCreator(h, access, post);
+const fan = (name?: string | null) => makeFan(h, name);
 const write = async (who: Client, path: string, body: string, parent_id?: string) => {
   const made = await who.request('POST', path, { body, ...(parent_id && { parent_id }) });
   expect(made.statusCode).toBe(201);

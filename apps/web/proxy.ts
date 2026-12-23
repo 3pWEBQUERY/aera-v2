@@ -1,6 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { API_URL, bucketOrigin, creatorHost, stripeKey, webOrigin } from './lib/config';
 
+/** Was ausser Startseite und Beiträgen auf der Domain eines Creators liegt. */
+const OWN = ['/links', '/vorschaubild', '/sitemap.xml', '/robots.txt'];
+
 /**
  * Pfad der Seite, wenn die Anfrage an die Domain eines Creators geht: «mira.aera.example/» zeigt «/c/mira». Alles
  * andere, etwa die Anmeldung, liegt auf der Hauptdomain; dafür ergibt sich null.
@@ -10,7 +13,8 @@ function creatorPath(host: string, pathname: string) {
   const handle = host.toLowerCase().endsWith(suffix) ? host.slice(0, -suffix.length).toLowerCase() : '';
   if (!/^[a-z0-9-]+$/.test(handle)) return '';
   if (pathname === '/') return `/c/${handle}`;
-  return /^\/(beitrag|produkt)\//.test(pathname) ? `/c/${handle}${pathname}` : null;
+  const own = /^\/(beitrag|produkt)\//.test(pathname) || OWN.includes(pathname);
+  return own ? `/c/${handle}${pathname}` : null;
 }
 
 /**
@@ -26,8 +30,9 @@ export function proxy(request: NextRequest) {
 
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
   const dev = process.env.NODE_ENV === 'development';
-  // Nur auf den Seiten der Creator steht eine Kasse; ihre Zahlungsfelder kommen in Rahmen von Stripe.
-  const pay = Boolean(stripeKey()) && (Boolean(site) || pathname.startsWith('/c/'));
+  // Zahlungsfelder kommen in Rahmen von Stripe. Die Regel gilt überall, denn sie bleibt beim Wechsel der Seite ohne
+  // Neuladen bestehen, etwa auf dem Weg ins Konto.
+  const pay = Boolean(stripeKey());
   const policy = [
     `default-src 'self'`,
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? ` 'unsafe-eval'` : ''}`,

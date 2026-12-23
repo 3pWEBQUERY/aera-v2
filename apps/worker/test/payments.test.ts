@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { hashToken } from '@aera/core/tokens';
 import { createDb, type Db } from '@aera/db';
-import { createOrder } from '@aera/db/purchases';
+import { answerPaidMessages, refundUnanswered } from '@aera/db/inbox';
+import { bookPayment, createOrder, type OrderLine } from '@aera/db/purchases';
 import { requestRefund } from '@aera/db/refunds';
 import { createTestDatabase } from '@aera/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Mail } from '../src/mailer';
+import { sendMessageRefundedEmail } from '../src/message-refunded-email';
 import {
   RefundRefused,
   type Charge,
@@ -36,6 +38,8 @@ const stripe = {
   memberships: new Map<string, MembershipState>(),
   invoices: new Map<string, Awaited<ReturnType<Payments['invoice']>>>(),
   charges: new Map<string, Charge>(),
+  setups: new Map<string, Awaited<ReturnType<Payments['setup']>>>(),
+  retried: [] as string[],
   moved: [] as [string, string][],
   transfers: [] as Parameters<Payments['transfer']>[0][],
   reversals: [] as Parameters<Payments['reverse']>[0][],
@@ -48,6 +52,8 @@ const payments: Payments = {
   membership: async (id) => stripe.memberships.get(id)!,
   invoice: async (id) => stripe.invoices.get(id)!,
   charge: async (id) => stripe.charges.get(id)!,
+  setup: async (id) => stripe.setups.get(id)!,
+  retryInvoice: async (id) => stripe.retried.push(id) > 0,
   useMethod: async (...move) => void stripe.moved.push(move),
   transfer: async (input) => `tr_${stripe.transfers.push(input)}_${++count}`,
   reverse: async (input) => void stripe.reversals.push(input),
@@ -61,15 +67,19 @@ const payments: Payments = {
   endMembership: async (id) => void stripe.ended.push(id),
 };
 let receipts: string[] = [];
+let notices: string[][] = [];
 const deps = {
   db: undefined as unknown as Db,
   payments: payments as Payments | null,
   sendReceipt: async ({ id }: { id: string }) => receipts.push(id),
+  notifyMessage: async ({ users }: { users: string[] }) => notices.push(users),
 };
 beforeEach(() => {
   deps.db = db;
   receipts = [];
+  notices = [];
   stripe.moved = [];
+  stripe.retried = [];
   stripe.transfers = [];
   stripe.reversals = [];
   stripe.ended = [];
@@ -144,12 +154,12 @@ async function shop() {
 }
 type Shop = Awaited<ReturnType<typeof shop>>;
 
-async function order(s: Shop, userId: string) {
+async function order(s: Shop, userId: string, line?: OrderLine) {
   const row = await createOrder(db, {
     creatorId: s.creator.id,
     userId,
     currency: 'CHF',
-    line: { kind: 'post', postId: s.post.id, amount: 1000 },
+    line: line ?? { kind: 'post', postId: s.post.id, amount: 1000 },
     checkoutTokenHash: hashToken(randomUUID()),
     withdrawalWaiverAt: new Date(),
   });
@@ -332,6 +342,38 @@ describe('Mitgliedschaft', () => {
     expect((await second.read()).payment_method_id).toBe(methods[0]!.id);
   });
 
+  it('stellt mit einer neuen Zahlungsart alle Mitgliedschaften um und versucht offene Abbuchungen nochmals', async () => {
+    const [a, b] = [await shop(), await shop()];
+    const fan = await a.user();
+    const [first, second] = [await membership(a, fan.id), await membership(b, fan.id)];
+    await event('customer.subscription.created', first.stripeId);
+    second.state.status = 'past_due';
+    await event('customer.subscription.created', second.stripeId);
+
+    const card: SavedMethod = { ...twint(), type: 'card', brand: 'visa', last4: '4242' };
+    const setup = async (userId: string | null, method: SavedMethod | null) => {
+      const id = next('seti');
+      stripe.setups.set(id, { userId, currency: 'CHF', method });
+      await event('setup_intent.succeeded', id);
+    };
+    await setup(fan.id, card);
+    expect(new Set(stripe.moved)).toEqual(
+      new Set([
+        [first.stripeId, card.stripeId],
+        [second.stripeId, card.stripeId],
+      ]),
+    );
+    expect(stripe.retried).toEqual([second.stripeId]);
+    const saved = await db.payment_methods.findMany({ where: { user_id: fan.id } });
+    expect(saved).toMatchObject([{ stripe_payment_method_id: card.stripeId, is_default: true }]);
+    expect((await first.read()).payment_method_id).toBe(saved[0]!.id);
+
+    // Fremde und gescheiterte Vorgänge ändern nichts.
+    await setup(null, twint());
+    await setup(fan.id, null);
+    expect(await db.payment_methods.count({ where: { user_id: fan.id } })).toBe(1);
+  });
+
   it('übergeht Mitgliedschaften, die nicht aus der Kasse stammen', async () => {
     const s = await shop();
     const m = await membership(s, (await s.user()).id);
@@ -434,7 +476,7 @@ describe('Erstattung und Rückbuchung', () => {
       }),
       transfers: () =>
         db.transfers.findMany({ where: { payment_id: payment.id }, orderBy: { created_at: 'asc' } }),
-      dispute: async (status: 'needs_response' | 'won' | 'lost', withdrawn = status !== 'won') => {
+      dispute: async (status: 'needs_response' | 'won' | 'lost', withdrawn = status !== 'won', fee = 0) => {
         const id = `dp_${payment.id}`;
         stripe.disputes.set(id, {
           stripeId: id,
@@ -443,6 +485,7 @@ describe('Erstattung und Rückbuchung', () => {
           reason: 'fraudulent',
           status,
           withdrawn,
+          fee,
           evidenceDueAt: null,
         });
         await event('charge.dispute.updated', id);
@@ -552,17 +595,24 @@ describe('Erstattung und Rückbuchung', () => {
     const s = await sale(true);
     await s.dispute('needs_response', false);
     expect(await s.state()).toEqual({ payment: 'succeeded', order: 'paid', access: 1 });
-    await s.dispute('needs_response');
+    await s.dispute('needs_response', true, 2000);
+    await s.dispute('needs_response', true, 2000);
     await run(reverseTransfers);
+    expect(await balance(s.creator.id)).toMatchObject({ processing_fee: -2059, creator_balance: 0 });
     expect(await s.state()).toEqual({ payment: 'disputed', order: 'disputed', access: 0 });
     expect(stripe.reversals).toMatchObject([{ amount: 891 }]);
     await expect(s.refund()).rejects.toThrow('not_refundable');
-    await s.dispute('won');
+    await s.dispute('won', false, 1500);
     expect(await s.state()).toEqual({ payment: 'succeeded', order: 'paid', access: 1 });
     stripe.transfers = [];
     await run(sendTransfers);
     expect(stripe.transfers).toMatchObject([{ amount: 891, charge: undefined }]);
-    expect(await balance(s.creator.id)).toMatchObject({ creator_balance: 0, creator_transferred: -891 });
+    expect(await balance(s.creator.id)).toMatchObject({
+      processing_fee: -1559,
+      platform_cost: 1500,
+      creator_balance: 0,
+      creator_transferred: -891,
+    });
   });
 
   it('beendet eine Mitgliedschaft nur, wenn ihre laufende Zeit ganz erstattet ist', async () => {
@@ -586,6 +636,162 @@ describe('Erstattung und Rückbuchung', () => {
     await requestRefund(db, { paymentId: second!.id, reason: 'requested' });
     await run(sendRefunds);
     expect(stripe.ended).toEqual([m.stripeId]);
+  });
+});
+
+describe('Bezahlte Nachricht', () => {
+  /** Bezahlte Nachricht mit einer Woche Frist. */
+  async function paidMessage(s: Shop, costs = true) {
+    const fan = await s.user({ email_verified_at: new Date() });
+    const o = await order(s, fan.id, { kind: 'paid_message', amount: 1000, text: 'Hallo', replyDays: 7 });
+    if (!costs) o.state.charge = { ...o.state.charge!, costs: null };
+    const read = () => db.paid_messages.findUniqueOrThrow({ where: { order_id: o.id } });
+    const { message_id } = await read();
+    const message = () => db.messages.findUniqueOrThrow({ where: { id: message_id } });
+    const { conversation_id } = await message();
+    const answer = () =>
+      db.$transaction(async (tx) => {
+        const { id } = await tx.messages.create({
+          data: {
+            creator_id: s.creator.id,
+            conversation_id,
+            sender_user_id: s.creator.owner_user_id,
+            from_creator: true,
+            body: 'Gern!',
+          },
+        });
+        await answerPaidMessages(tx, conversation_id, id);
+      });
+    const expire = () =>
+      db.paid_messages.update({
+        where: { message_id },
+        data: { reply_due_at: new Date(Date.now() - 1000) },
+      });
+    const transfer = () => db.transfers.findFirstOrThrow({ where: { payments: { order_id: o.id } } });
+    return { ...o, fan, read, message, message_id, conversation_id, answer, expire, transfer };
+  }
+  const fail = (err: unknown) => {
+    throw err;
+  };
+
+  it('stellt sie erst nach der Zahlung zu und gibt das Geld mit der Antwort frei', async () => {
+    const s = await shop();
+    const m = await paidMessage(s);
+    // Zwischen Bestellung und Zahlung vergeht Zeit; die Frist zählt ab der Zustellung.
+    const before = new Date(Date.now() - DAY);
+    await db.messages.update({ where: { id: m.message_id }, data: { created_at: before } });
+    await db.paid_messages.update({
+      where: { message_id: m.message_id },
+      data: { reply_due_at: new Date(before.getTime() + 7 * DAY) },
+    });
+    expect((await m.message()).status).toBe('awaiting_payment');
+
+    await event('checkout.session.completed', m.session);
+    await event('checkout.session.completed', m.session);
+    const { status, created_at } = await m.message();
+    expect(status).toBe('sent');
+    expect((await m.read()).reply_due_at.getTime() - created_at.getTime()).toBe(7 * DAY);
+    expect(created_at.getTime()).toBeGreaterThan(Date.now() - 60_000);
+    expect(notices).toEqual([[m.fan.id, s.creator.owner_user_id]]);
+    expect(await db.entitlements.count({ where: { user_id: m.fan.id } })).toBe(0);
+    await sendTransfers(db, payments, fail);
+    expect(stripe.transfers).toHaveLength(0);
+
+    await m.answer();
+    await m.answer();
+    expect((await m.read()).status).toBe('answered');
+    expect((await m.transfer()).status).toBe('scheduled');
+    await m.expire();
+    expect(await refundUnanswered(db, fail)).toEqual([]);
+  });
+
+  it('gibt das Geld auch frei, wenn die Antwort vor der Abrechnung kommt', async () => {
+    const m = await paidMessage(await shop(), false);
+    await event('checkout.session.completed', m.session);
+    await m.answer();
+    const { id } = await db.payments.findFirstOrThrow({ where: { order_id: m.id } });
+    await db.$transaction((tx) => bookPayment(tx, id, charge().costs!));
+    expect((await m.transfer()).status).toBe('scheduled');
+  });
+
+  it('erstattet nach Ablauf der Frist genau einmal und schreibt dem Fan', async () => {
+    const s = await shop();
+    const m = await paidMessage(s);
+    await m.expire();
+    // Unbezahlt gibt es nichts zu erstatten.
+    expect(await refundUnanswered(db, fail)).toEqual([]);
+    await db.paid_messages.update({
+      where: { message_id: m.message_id },
+      data: { reply_due_at: new Date(Date.now() + DAY) },
+    });
+    await event('checkout.session.completed', m.session);
+    expect(await refundUnanswered(db, fail)).toEqual([]);
+    await m.expire();
+    expect(await refundUnanswered(db, fail)).toEqual([
+      {
+        message_id: m.message_id,
+        conversation_id: m.conversation_id,
+        users: [m.fan.id, s.creator.owner_user_id],
+      },
+    ]);
+    expect(await refundUnanswered(db, fail)).toEqual([]);
+    await m.answer();
+    expect((await m.read()).status).toBe('refunded');
+    await sendRefunds(db, payments, fail);
+    expect((await m.transfer()).status).toBe('canceled');
+    expect(await db.refunds.findMany({ where: { payments: { order_id: m.id } } })).toMatchObject([
+      { amount_minor: 1000n, reason: 'message_unanswered', status: 'succeeded', initiated_by: null },
+    ]);
+
+    const sent: Mail[] = [];
+    const email = { db, webOrigin: 'https://aera.example', sendMail: async (m: Mail) => `${sent.push(m)}-r` };
+    await sendMessageRefundedEmail(email, { id: m.message_id });
+    expect(sent[0]).toMatchObject({
+      to: m.fan.email,
+      subject: 'Mira Vale hat nicht rechtzeitig geantwortet',
+    });
+    expect(sent[0]!.text).toMatch(/CHF.10\.00/);
+  });
+
+  it('verlangt nach einer Erstattung durch den Creator keine Antwort mehr', async () => {
+    const m = await paidMessage(await shop());
+    await event('checkout.session.completed', m.session);
+    const { id: paymentId } = await db.payments.findFirstOrThrow({ where: { order_id: m.id } });
+    await requestRefund(db, { paymentId, reason: 'requested' });
+    await sendRefunds(db, payments, fail);
+    expect((await m.read()).status).toBe('refunded');
+  });
+});
+
+describe('Bezahlter Anhang', () => {
+  it('schaltet frei, meldet es beiden Seiten und bezahlt den Creator sofort', async () => {
+    const s = await shop();
+    const fan = await s.user({ email_verified_at: new Date() });
+    const creator_id = s.creator.id;
+    const conversation = await db.conversations.create({ data: { creator_id, user_id: fan.id } });
+    const { id } = await db.messages.create({
+      data: {
+        creator_id,
+        conversation_id: conversation.id,
+        sender_user_id: s.creator.owner_user_id,
+        from_creator: true,
+      },
+    });
+    const lock = await db.message_unlocks.create({
+      data: { creator_id, message_id: id, currency: 'CHF', amount_minor: 1000 },
+    });
+    const o = await order(s, fan.id, { kind: 'message_unlock', messageUnlockId: lock.id, amount: 1000 });
+    await event('checkout.session.completed', o.session);
+    expect(await db.entitlements.count({ where: { user_id: fan.id, resource_id: lock.id } })).toBe(1);
+    expect(notices).toEqual([[fan.id, s.creator.owner_user_id]]);
+    expect(await db.transfers.findFirstOrThrow({ where: { creator_id } })).toMatchObject({
+      status: 'scheduled',
+    });
+    const sent: Mail[] = [];
+    const email = { db, webOrigin: 'https://aera.example', sendMail: async (m: Mail) => `${sent.push(m)}-a` };
+    await sendReceiptEmail(email, { id: receipts[0] });
+    expect(sent[0]!.subject).toBe('Freigeschaltet: Anhang von Mira Vale');
+    expect(sent[0]!.text).toContain(encodeURIComponent(`/nachricht/${s.creator.handle}`));
   });
 });
 

@@ -1,9 +1,10 @@
 import 'server-only';
-import type { PageLayout } from '@aera/core/page';
 import { redirect } from 'next/navigation';
+import { unreadPath } from './inbox';
 import { requireUser, serverApi } from './server';
 import type {
   Collection,
+  Conversation,
   Creator,
   FeatureState,
   GuardianStatus,
@@ -25,8 +26,7 @@ import type {
 export interface AreaData {
   user: User;
   creator: Creator;
-  color: string;
-  layout: PageLayout;
+  theme: Theme;
   guardian: GuardianStatus;
   state: PublishState;
   features: FeatureState[];
@@ -39,6 +39,8 @@ export interface AreaData {
   /** Schlagworte, die es schon gibt. */
   tags: string[];
   payout: PayoutAccount;
+  /** Im Postfach liegt etwas Ungelesenes. */
+  unread: boolean;
   /** Nur bei veröffentlichter Seite. */
   home: StudioHome | null;
 }
@@ -54,26 +56,39 @@ export async function loadArea(path: string): Promise<AreaData> {
   };
   // Auszahlung zuerst: Sie holt den Stand bei Stripe, von dem die anderen abhängen.
   const payout = await load<PayoutAccount>('/payout-account');
-  const [creator, theme, state, features, page, tiers, products, posts, collections, templates, tags, home] =
-    await Promise.all([
-      load<Creator>('/creators/me'),
-      load<Theme>('/creators/me/theme'),
-      load<PublishState>('/creators/me/publish-state'),
-      load<Page<FeatureState>>('/creators/me/features'),
-      load<SitePage>('/pages/home'),
-      load<Page<Tier>>('/tiers?limit=100'),
-      load<Page<Product>>('/products?limit=100'),
-      load<Page<PostDraft>>('/posts?limit=50'),
-      load<Page<Collection>>('/collections?limit=100'),
-      load<Page<PricingTemplate>>('/pricing-templates?limit=100'),
-      load<Page<{ name: string }>>('/tags?limit=100'),
-      load<StudioHome>('/studio/home'),
-    ]);
+  const [
+    creator,
+    theme,
+    state,
+    features,
+    page,
+    tiers,
+    products,
+    posts,
+    collections,
+    templates,
+    tags,
+    home,
+    unread,
+  ] = await Promise.all([
+    load<Creator>('/creators/me'),
+    load<Theme>('/creators/me/theme'),
+    load<PublishState>('/creators/me/publish-state'),
+    load<Page<FeatureState>>('/creators/me/features'),
+    load<SitePage>('/pages/home'),
+    load<Page<Tier>>('/tiers?limit=100'),
+    load<Page<Product>>('/products?limit=100'),
+    load<Page<PostDraft>>('/posts?limit=50'),
+    load<Page<Collection>>('/collections?limit=100'),
+    load<Page<PricingTemplate>>('/pricing-templates?limit=100'),
+    load<Page<{ name: string }>>('/tags?limit=100'),
+    load<StudioHome>('/studio/home'),
+    load<Page<Conversation>>(unreadPath('creator')),
+  ]);
   return {
     user,
     creator,
-    color: theme.accent_color,
-    layout: theme.layout,
+    theme,
     guardian: onboarding.guardian_consent_status,
     state,
     features: features.items,
@@ -85,6 +100,7 @@ export async function loadArea(path: string): Promise<AreaData> {
     templates: templates.items,
     tags: tags.items.map((tag) => tag.name),
     payout,
+    unread: unread.items.length > 0,
     home: creator.status === 'published' ? home : null,
   };
 }

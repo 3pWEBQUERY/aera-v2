@@ -130,7 +130,7 @@ export async function supportRoutes(app: App) {
         user: view,
         creator: creator && (await creatorView(app, db, creator)),
         subscriptions: [...(await subscriptionViews(db, env, subscriptions, user_id)).values()],
-        orders: [...(await orderViews(db, env, orders, user_id, locale)).values()],
+        orders: [...(await orderViews(db, env, orders, user_id, locale, { withKeys: false })).values()],
         payments: [...(await paymentViews(db, env, payments, user_id, locale)).values()],
         emails: emails.map(({ id, kind, status, created_at }) => ({ id, kind, status, created_at })),
         email_suppressed: suppressed > 0,

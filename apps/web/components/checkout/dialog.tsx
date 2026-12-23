@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '@/lib/api';
-import type { Checkout, PublicPage } from '@/lib/types';
+import type { Checkout, CheckoutStatus, PublicPage } from '@/lib/types';
 import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
 import type { BuyItem } from './context';
@@ -22,7 +22,8 @@ export function CheckoutDialog({
   ...shop
 }: Shop & {
   start: { item: BuyItem } | { returned: string };
-  onClose: (bought: boolean) => void;
+  /** Mit der Art des Kaufs, falls einer zustande kam. */
+  onClose: (bought: CheckoutStatus['kind'] | null) => void;
 }) {
   const t = useMessages().checkout;
   const [item, returned] = 'item' in start ? [start.item, null] : [null, start.returned];
@@ -34,7 +35,7 @@ export function CheckoutDialog({
   const [label, setLabel] = useState(
     item?.kind === 'tip' ? t.tipTitle(shop.creator.name) : shop.creator.name,
   );
-  const [bought, setBought] = useState(false);
+  const [bought, setBought] = useState<CheckoutStatus['kind'] | null>(null);
   /** Während Stripe arbeitet, soll sich die Kasse nicht schliessen. */
   const busy = useRef(false);
   const head = useRef<HTMLParagraphElement>(null);
@@ -82,7 +83,7 @@ export function CheckoutDialog({
         <Result
           token={step.token}
           returned={returned !== null}
-          onBought={() => setBought(true)}
+          onBought={setBought}
           onAgain={item ? () => setStep({ name: 'details' }) : null}
           onClose={close}
         />

@@ -6,13 +6,16 @@ import type { SiteLinks } from '@/components/site';
 import { webOrigin } from './config';
 import { serverApi } from './server';
 import type { SearchParams } from './paths';
-import type { Collection, CommentPage, Page, PostView, ProductView, PublicPage } from './types';
+import type { Collection, CommentPage, LinkPage, Page, PostView, ProductView, PublicPage } from './types';
 
 const load = async <T>(path: string) => (await serverApi<T>(path)) ?? notFound();
 
 /** Je Anfrage einmal, auch wenn Titel und Inhalt dieselbe Seite brauchen. */
 export const loadSite = cache((handle: string) =>
   load<PublicPage>(`/creators/${encodeURIComponent(handle)}`),
+);
+export const loadLinkPage = cache((handle: string) =>
+  load<Omit<PublicPage, 'page'> & { page: LinkPage }>(`/creators/${encodeURIComponent(handle)}?page=links`),
 );
 export const loadPosts = cache((handle: string, query: string) =>
   load<Page<PostView>>(`/creators/${encodeURIComponent(handle)}/posts?${query}`),
@@ -61,13 +64,16 @@ export function siteLinks(handle: string, older: string | null = null, filter: S
   const home = creatorUrl(webOrigin(), handle);
   return {
     home,
+    links: `${home}/links`,
     post: (slug) => `${home}/beitrag/${slug}`,
     product: (slug) => `${home}/produkt/${slug}`,
     delivery: (id) => `${webOrigin()}/bibliothek/produkt/${id}`,
     list: (chosen) => `${home}?${new URLSearchParams(chosen)}`,
     follow: `${webOrigin()}/folgen/${handle}`,
+    message: `${webOrigin()}/nachricht/${handle}`,
     report: (path = '') => reportUrl(home + path),
     signIn: (slug) => `${webOrigin()}/anmelden?weiter=${encodeURIComponent(`/c/${handle}/beitrag/${slug}`)}`,
+    platform: webOrigin(),
     older: older && `${home}?${new URLSearchParams({ ...filter, cursor: older })}`,
   };
 }

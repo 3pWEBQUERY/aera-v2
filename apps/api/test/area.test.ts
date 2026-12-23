@@ -354,7 +354,6 @@ describe('Seite bearbeiten', () => {
     ]);
     const wrong = { ...input(about), content: { html: '<b>' } };
     expect(code(await patch({ sections: [input(header), wrong] }))).toEqual([422, 'invalid_input']);
-    expect((await c.request('GET', '/v1/pages/links')).statusCode).toBe(404);
   });
 
   it('schaltet Bereiche ein und aus, ohne Inhalte zu löschen', async () => {

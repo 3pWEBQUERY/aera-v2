@@ -177,6 +177,32 @@ it('grenzt Zahlungen und Buchungen auf Tage in der Zeitzone des Kontos ein', asy
     '2026-04-01 00:30;Zahlung;;;CHF;10;0;-0.59;0;9.41;0',
     '2026-04-06 10:00;Auszahlung;;;CHF;0;0;0;0;0;-9.41',
   ]);
+
+  // Eine Erstattung geht auf, obwohl die Plattform die Kosten trägt; die Gebühr eines Streitfalls betrifft nur sie.
+  const [paid] = await db.payments.findMany({ where: { creator_id: creatorId, gross_minor: 500 } });
+  for (const [kind, entries] of [
+    ['refund', { gross: -500, platform_cost: 59, creator_balance: 441 }],
+    ['adjustment', { processing_fee: -2000, platform_cost: 2000 }],
+  ] as const) {
+    await db.ledger_transactions.create({
+      data: {
+        kind,
+        payment_id: paid!.id,
+        source_key: `${kind}/${paid!.id}`,
+        created_at: new Date('2026-06-02T10:00:00Z'),
+        ledger_entries: {
+          create: Object.entries(entries).map(([account, amount_minor]) => ({
+            creator_id: creatorId,
+            account,
+            currency: 'CHF',
+            amount_minor,
+          })),
+        },
+      },
+    });
+  }
+  const { file: june } = await run('accounting', { period_start: new Date('2026-06-01') });
+  expect(lines(june).slice(1)).toEqual(['2026-06-02 12:00;Rückerstattung;;;CHF;-5;0;0.59;0;-4.41;0']);
 });
 
 it('packt Beiträge mit ihren Dateien und alle Tabellen in ein Archiv', async () => {

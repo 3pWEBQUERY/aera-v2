@@ -158,6 +158,7 @@ export const membersDe = {
     availableUnknownNote: 'Stripe antwortet nicht. Versuche es später nochmals.',
     pending: 'Noch unterwegs',
     pendingNote: 'nach Gebühren',
+    pendingReview: 'geht raus, sobald wir deine Seite bestätigt haben',
     pendingNext: (date: string) => `nächster Teil am ${date}`,
     held: 'Angehalten',
     heldNote: 'wird geprüft, bevor es weitergeht',
