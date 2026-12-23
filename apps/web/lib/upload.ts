@@ -8,6 +8,8 @@ export interface UploadedMedia {
 }
 export interface UploadOptions {
   kind: UploadKind;
+  /** Gespräch, in das ein Fan die Datei schickt. */
+  conversationId?: string;
   purpose: 'public_image' | 'content' | 'product' | 'message' | 'alert_sound';
   signal?: AbortSignal;
   /** Anteil, der schon angekommen ist, von 0 bis 1. */
@@ -51,13 +53,14 @@ function durationOf(file: File) {
 
 /** Lädt eine Datei hoch und wartet bei Bildern, bis der Worker sie aufbereitet hat. Ergibt den Eintrag dazu. */
 export async function uploadMedia(file: File, options: UploadOptions): Promise<UploadedMedia> {
-  const { kind, purpose, signal } = options;
+  const { kind, purpose, conversationId, signal } = options;
   const upload = await api<{ media_id: string; upload_url: string; headers: Record<string, string> }>(
     'POST',
     '/media',
     {
       kind,
       purpose,
+      conversation_id: conversationId,
       file_name: file.name.slice(-200) || 'bild',
       mime_type: file.type || 'application/octet-stream',
       size_bytes: file.size,

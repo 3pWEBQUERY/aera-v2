@@ -907,6 +907,7 @@ model messages {
   users                                                                users                 @relation(fields: [sender_user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   paid_messages_paid_messages_creator_id_answered_message_idTomessages paid_messages[]       @relation("paid_messages_creator_id_answered_message_idTomessages")
   paid_messages_paid_messages_creator_id_message_idTomessages          paid_messages?        @relation("paid_messages_creator_id_message_idTomessages")
+  reactions                                                            reactions[]
 
   @@unique([creator_id, id])
   @@index([conversation_id, created_at])
@@ -1546,11 +1547,14 @@ model reactions {
   comment_id String?   @db.Uuid
   emoji      String
   created_at DateTime  @default(now()) @db.Timestamptz(6)
+  message_id String?   @db.Uuid
   comments   comments? @relation(fields: [comment_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   creators   creators  @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  messages   messages? @relation(fields: [message_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   posts      posts?    @relation(fields: [post_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   users      users     @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
+  @@unique([message_id, user_id], map: "reactions_message", where: raw("(message_id IS NOT NULL)"))
   @@unique([user_id, comment_id, emoji], map: "reactions_comment", where: raw("(comment_id IS NOT NULL)"))
   @@unique([user_id, post_id, emoji], map: "reactions_post", where: raw("(post_id IS NOT NULL)"))
   @@index([comment_id])

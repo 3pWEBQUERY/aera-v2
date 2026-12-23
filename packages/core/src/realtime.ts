@@ -1,5 +1,6 @@
 /** Meldungen über WebSocket. Sie sagen nur, was sich geändert hat; den Inhalt lädt der Browser über die API. */
-export type RealtimeEvent = { type: 'message'; conversation_id: string };
+/** `seen`: Jemand hat das Gespräch gelesen. */
+export type RealtimeEvent = { type: 'message' | 'seen'; conversation_id: string };
 
 /** Kanal in Redis für alles, was ein Konto betrifft. */
 export const userChannel = (userId: string) => `realtime:user:${userId}`;

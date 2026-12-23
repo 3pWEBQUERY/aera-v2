@@ -105,7 +105,8 @@ export function Inbox({
   }, [filter, list.filter, load]);
 
   const soon = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(soon.current), []);
+  // Mit dem Filter wechselt auch die Liste: Ein geplantes Laden des alten würde das neue verdrängen.
+  useEffect(() => () => clearTimeout(soon.current), [filter]);
   useRealtime(() => {
     clearTimeout(soon.current);
     soon.current = setTimeout(

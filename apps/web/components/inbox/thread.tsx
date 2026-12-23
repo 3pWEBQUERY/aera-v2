@@ -14,7 +14,8 @@ import type { Conversation, Message, Page } from '@/lib/types';
 import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
-import { Attachments, nothingAttached, useAttach, type Attached } from './attachments';
+import { Attachments, nothingAttached, useAttach, type Attached, type AttachOptions } from './attachments';
+import { EmojiPicker, MessageReactions } from './emoji';
 import { Face, useDay, useOther } from './inbox';
 
 /** Näher beieinander tragen Nachrichten derselben Person nur eine Uhrzeit. */
@@ -40,6 +41,7 @@ export function Thread({
   initial,
   zone,
   actions,
+  note,
   closed,
   tools,
   pay,
@@ -51,15 +53,17 @@ export function Thread({
   /** Neuste Nachrichten, die neuste zuerst. */
   initial: Page<Message>;
   zone: string;
-  /** Menü oben rechts. */
+  /** Steht unter dem Namen. */
+  note?: string;
+  /** Oben rechts. */
   actions?: React.ReactNode;
   /** Steht anstelle des Textfelds, wenn hier niemand schreiben kann. */
   closed?: React.ReactNode;
   tools?: (insert: (text: string) => void) => React.ReactNode;
   /** Führt zur Kasse, statt die Nachricht gleich zu senden. */
   pay?: (body: string) => void;
-  /** Anhänge schickt nur der Creator (D-3). */
-  attach?: Parameters<typeof useAttach>[2];
+  /** `wait` gilt nur, bis der Creator zum ersten Mal schreibt. */
+  attach: AttachOptions;
   /** Jede neue Zahl leert das Textfeld. */
   round?: number;
 }) {
@@ -67,6 +71,7 @@ export function Thread({
   const locale = useLocale();
   const { name, image } = useOther(side)(conversation);
   const [page, setPage] = useState(initial);
+  const [{ seen_at: seenAt, next_reply_due_at: dueAt }, setLive] = useState(conversation);
   const dayOf = useDay(zone);
   const filter = useSearchParams().get('filter');
   const box = useRef<HTMLDivElement>(null);
@@ -76,6 +81,7 @@ export function Thread({
   const fromMe = (message: Message) => message.from_creator === (side === 'creator');
   const newest = page.items.find((m) => !fromMe(m))?.id;
   const path = `/conversations/${conversation.id}`;
+  const { blocked } = conversation;
 
   const seen = useRef(conversation.unread ? undefined : newest);
   const markRead = useCallback(() => {
@@ -96,8 +102,12 @@ export function Thread({
   };
   useRealtime((event) => {
     if (event.type === 'read') return;
-    if (event.type === 'message' && event.conversation_id !== conversation.id) return;
-    api<Page<Message>>('GET', `${path}/messages`).then(add, () => {});
+    if ('conversation_id' in event && event.conversation_id !== conversation.id) return;
+    api<Conversation>('GET', path).then(setLive, () => {});
+    if (event.type === 'seen') return;
+    // So viele wie geladen, damit auch Reaktionen auf ältere Nachrichten erscheinen.
+    const limit = Math.min(100, Math.max(25, page.items.length));
+    api<Page<Message>>('GET', `${path}/messages?limit=${limit}`).then(add, () => {});
     markRead();
   });
   useLayoutEffect(() => {
@@ -123,7 +133,30 @@ export function Thread({
     return sent;
   };
 
+  const react = (message: Message, emoji: string | null) => {
+    const from_creator = side === 'creator';
+    const show = (reactions: Message['reactions']) => {
+      keep.current = -1;
+      setPage((old) => ({
+        ...old,
+        items: old.items.map((m) => (m.id === message.id ? { ...m, reactions } : m)),
+      }));
+    };
+    return run('react', async () => {
+      const others = message.reactions.filter((r) => r.from_creator !== from_creator);
+      show(emoji ? [...others, { emoji, from_creator }] : others);
+      try {
+        await api('PUT', `${path}/messages/${message.id}/reaction`, { emoji });
+      } catch (err) {
+        show(message.reactions);
+        throw err;
+      }
+    });
+  };
+
   const items = [...page.items].reverse();
+  const lastMine = page.items.find(fromMe)?.id;
+  const answered = page.items.some((m) => m.from_creator);
   return (
     <>
       <header className="talk-head">
@@ -135,9 +168,17 @@ export function Thread({
           <Icon name="back" />
         </Link>
         <Face name={name} image={image} />
-        <h2>{name}</h2>
+        <div className="talk-who">
+          <h2>{name}</h2>
+          {note && <small>{note}</small>}
+        </div>
         {actions}
       </header>
+      {side === 'creator' && dueAt && (
+        <p className="talk-due" suppressHydrationWarning>
+          {t.dueNote(postTime(dueAt, zone, locale))}
+        </p>
+      )}
       <div className="talk-body" ref={box} tabIndex={0} role="region" aria-label={t.messages(name)}>
         {page.next_cursor && (
           <button
@@ -184,7 +225,19 @@ export function Thread({
                         )}
                       </small>
                     )}
-                    {last && <time dateTime={message.created_at}>{time}</time>}
+                    <MessageReactions
+                      message={message}
+                      side={side}
+                      other={name}
+                      onReact={blocked ? undefined : (emoji) => void react(message, emoji)}
+                    />
+                    {last && (
+                      <small className="when">
+                        <time dateTime={message.created_at}>{time}</time>
+                        {message.id === lastMine &&
+                          ` · ${seenAt && seenAt >= message.created_at ? t.seen : t.sent}`}
+                      </small>
+                    )}
                   </li>
                 </Fragment>
               );
@@ -201,8 +254,13 @@ export function Thread({
           send={send}
           pay={pay}
           tools={tools}
-          attach={attach}
+          attach={answered ? { ...attach, wait: undefined } : attach}
         />
+      )}
+      {closed && error && (
+        <p className="err talk-err" role="alert">
+          {error}
+        </p>
       )}
     </>
   );
@@ -217,15 +275,11 @@ interface ComposerProps {
   tools?: (insert: (text: string) => void) => React.ReactNode;
 }
 
-function Writer({ attach, ...props }: ComposerProps & { attach?: Parameters<typeof useAttach>[2] }) {
-  return attach ? <FileComposer attach={attach} {...props} /> : <Composer {...props} />;
-}
-
 /** Gewählte Anhänge je Gespräch, wie die angefangenen Texte in `drafts`. */
 const waiting = new Map<string, Attached>();
 
-function FileComposer({ attach, ...props }: ComposerProps & { attach: Parameters<typeof useAttach>[2] }) {
-  const { id, send } = props;
+function Writer({ attach, ...props }: ComposerProps & { attach: AttachOptions }) {
+  const { id, send, pay } = props;
   const [value, setValue] = useState(() => waiting.get(id) ?? nothingAttached);
   const files = useAttach(
     value,
@@ -240,7 +294,8 @@ function FileComposer({ attach, ...props }: ComposerProps & { attach: Parameters
   return (
     <Composer
       {...props}
-      files={{ ...files, some: value.files.length > 0 }}
+      // Bezahlte Nachrichten gehen ohne Anhang an die Kasse.
+      files={pay ? undefined : { ...files, some: value.files.length > 0 }}
       send={async (body) => {
         const price = files.check();
         if (price === undefined) return false;
@@ -278,6 +333,14 @@ function Composer({
     drafts.set(id, value);
     setText(value);
   };
+  /** Setzt ein Emoji dort ein, wo die Schreibmarke steht. */
+  const insert = (emoji: string) => {
+    const { selectionStart: start, selectionEnd: end } = field.current!;
+    const next = text.slice(0, start) + emoji + text.slice(end);
+    if (next.length > MESSAGE_MAX) return;
+    write(next);
+    requestAnimationFrame(() => field.current?.setSelectionRange(start + emoji.length, start + emoji.length));
+  };
   const body = text.trim();
   const off = busy || files?.busy || !(body || files?.some);
   const submit = async () => {
@@ -304,6 +367,7 @@ function Composer({
       {files?.list}
       <div className="composer-row">
         {files?.row}
+        <EmojiPicker onPick={insert} />
         <textarea
           ref={field}
           aria-label={t.write}

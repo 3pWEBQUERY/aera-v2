@@ -2457,6 +2457,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -6071,6 +6073,89 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/conversations/{conversationId}/messages/{messageId}/reaction:
+    put:
+      operationId: reactToMessage
+      tags:
+      - Postfach
+      summary: Auf Nachricht reagieren
+      x-requirements:
+      - D-1
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageReactionInput'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/conversations/{conversationId}/fan:
+    get:
+      operationId: getConversationFan
+      tags:
+      - Postfach
+      summary: Angaben zum Fan neben dem Gespräch
+      x-requirements:
+      - D-1
+      x-role: Creator
+      security:
+      - session: []
+      parameters:
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationFan'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/conversations/{conversationId}/read:
@@ -11089,6 +11174,10 @@ components:
           - product
           - message
           - alert_sound
+        conversation_id:
+          type: string
+          format: uuid
+          description: Gespräch, in das ein Fan die Datei schickt. Nur mit purpose message.
         file_name:
           type: string
         mime_type:
@@ -13486,6 +13575,9 @@ components:
           - 'null'
           format: uuid
           description: Schon bestehendes Gespräch mit diesem Creator.
+        can_attach:
+          type: boolean
+          description: Ob dieser Fan Dateien schicken darf. Erst, wenn der Creator geantwortet hat.
         paid_messages_enabled:
           type: boolean
         prices:
@@ -13499,6 +13591,7 @@ components:
       - can_write_free
       - needs
       - conversation_id
+      - can_attach
       - paid_messages_enabled
       - prices
       - reply_deadline_days
@@ -13532,6 +13625,12 @@ components:
           - string
           - 'null'
           format: date-time
+        seen_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Bis wann das Gegenüber gelesen hat.
       additionalProperties: false
       required:
       - id
@@ -13543,6 +13642,99 @@ components:
       - blocked
       - has_open_paid_message
       - next_reply_due_at
+      - seen_at
+    MessageReaction:
+      type: object
+      properties:
+        emoji:
+          type: string
+        from_creator:
+          type: boolean
+      additionalProperties: false
+      required:
+      - emoji
+      - from_creator
+    MessageReactionInput:
+      type: object
+      properties:
+        emoji:
+          type:
+          - string
+          - 'null'
+          enum:
+          - ❤️
+          - 👍
+          - 😂
+          - 😮
+          - 😢
+          - 🔥
+          - 👏
+          - null
+          description: Null nimmt die Reaktion zurück.
+      additionalProperties: false
+      required:
+      - emoji
+    ConversationFan:
+      type: object
+      description: Angaben zum Fan neben dem Gespräch.
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        name:
+          type:
+          - string
+          - 'null'
+        email:
+          type:
+          - string
+          - 'null'
+          format: email
+          description: Nur nach dem zweiten Faktor und nur bei Mitgliedern und Followern, die E-Mails zugestimmt haben
+        status:
+          type:
+          - string
+          - 'null'
+          enum:
+          - follower
+          - active
+          - past_due
+          - paused
+          - canceled
+          - null
+          description: Null, wenn der Fan weder folgt noch Mitglied ist.
+        tier_name:
+          type:
+          - string
+          - 'null'
+        member_since:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        months:
+          type: integer
+        total_spent:
+          type: array
+          items:
+            $ref: '#/components/schemas/Money'
+        purchases:
+          type: integer
+          description: Bezahlte Bestellungen
+        note_count:
+          type: integer
+      additionalProperties: false
+      required:
+      - user_id
+      - name
+      - email
+      - status
+      - tier_name
+      - member_since
+      - months
+      - total_spent
+      - purchases
+      - note_count
     Message:
       type: object
       properties:
@@ -13570,6 +13762,10 @@ components:
           anyOf:
           - $ref: '#/components/schemas/PaidMessage'
           - type: 'null'
+        reactions:
+          type: array
+          items:
+            $ref: '#/components/schemas/MessageReaction'
         created_at:
           type: string
           format: date-time
@@ -13582,6 +13778,7 @@ components:
       - attachments
       - unlock
       - paid
+      - reactions
       - created_at
     MessageAttachment:
       type: object
