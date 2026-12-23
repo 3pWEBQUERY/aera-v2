@@ -527,8 +527,6 @@ export type LinkPreset = keyof typeof LINK_PRESETS;
 
 // ------------------------------------------------------------------ Adresse und Zählung
 
-/** Weitere Link-Seiten neben der ersten, die keinen eigenen Namen in der Adresse hat. */
-export const LINK_PAGES_MAX = 10;
 export const linkSlug = z
   .string()
   .trim()

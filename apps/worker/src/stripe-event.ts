@@ -1,10 +1,11 @@
-import { rowJob, type RowJob } from '@aera/core/queues';
+import { rowJob, type PlanEmailJob, type RowJob } from '@aera/core/queues';
 import { includedVat, type Vat } from '@aera/core/vat';
-import type { Db, DbLike } from '@aera/db';
+import type { Db, DbLike, payment_methods } from '@aera/db';
 import { recordAlert, type NewAlert } from '@aera/db/alerts';
 import { messageNotice, type MessageNotice } from '@aera/db/inbox';
 import { openDunning, wasMissed } from '@aera/db/dunning';
 import { adoptMethod } from '@aera/db/memberships';
+import { bookPlanDispute, bookPlanPayment, bookPlanRefund, syncPlan, type PlanChange } from '@aera/db/plans';
 import {
   abandonCheckout,
   bookPayment,
@@ -14,7 +15,7 @@ import {
 } from '@aera/db/purchases';
 import { applyDispute, applyRefund } from '@aera/db/refunds';
 import { z } from 'zod';
-import type { Charge, Payments, SavedMethod } from './payments';
+import type { Charge, MembershipState, Payments, SavedMethod } from './payments';
 
 export interface EventDeps {
   db: Db;
@@ -22,6 +23,8 @@ export interface EventDeps {
   payments: Payments | null;
   /** Bestätigung einer Zahlung per E-Mail. */
   sendReceipt(job: RowJob): Promise<unknown>;
+  /** Nachricht an den Creator zu seinem Tarif. */
+  sendPlanEmail(job: PlanEmailJob): Promise<unknown>;
   /** Meldet eine bezahlte Nachricht oder einen freigeschalteten Anhang an die offenen Fenster beider Seiten. */
   notifyMessage(notice: MessageNotice): Promise<unknown>;
   /** Meldet eine bezahlte Nachricht auch per E-Mail. */
@@ -165,28 +168,62 @@ async function saveMethod(
   const { user_id } = row;
   const known = await rememberMethod(tx, row, method);
   await tx.subscriptions.update({ where: { id: row.id }, data: { payment_method_id: known.id } });
-  if (method.type !== 'twint' || known.revoked_at) return [];
-  // Eine neue Ermächtigung hebt die alte auf; alle anderen Mitgliedschaften ziehen darum mit um.
+  return moveTwint(tx, user_id, known);
+}
+
+/** Eine neue Ermächtigung von TWINT hebt die alte auf; alle anderen Abos dieser Person ziehen darum mit um. */
+async function moveTwint(tx: DbLike, user_id: string, known: payment_methods) {
+  if (known.type !== 'twint' || known.revoked_at) return [];
+  const old = { type: 'twint', id: { not: known.id } };
   const others = await tx.subscriptions.findMany({
     where: {
       user_id,
       ended_at: null,
       stripe_subscription_id: { not: null },
-      payment_methods: { type: 'twint', id: { not: known.id } },
+      payment_methods: old,
     },
   });
   await tx.subscriptions.updateMany({
     where: { id: { in: others.map((other) => other.id) } },
     data: { payment_method_id: known.id },
   });
-  return others.map((other) => other.stripe_subscription_id!);
+  const plans = await tx.creator_plans.findMany({
+    where: { creators: { owner_user_id: user_id }, ended_at: null, payment_methods: old },
+  });
+  await tx.creator_plans.updateMany({
+    where: { id: { in: plans.map((plan) => plan.id) } },
+    data: { payment_method_id: known.id },
+  });
+  return [...others, ...plans].map((other) => other.stripe_subscription_id!);
+}
+
+/** Pro-Tarif eines Creators (S-7). Seine Zahlungen gehören der Plattform; davon steht nur der Erlös im Kontobuch. */
+async function updatePlan(deps: Live, tx: DbLike, creatorId: string, { state, method }: MembershipState) {
+  const { owner_user_id: user_id } = await tx.creators.findUniqueOrThrow({ where: { id: creatorId } });
+  const known =
+    method && state.status !== 'canceled' && state.status !== 'incomplete'
+      ? await rememberMethod(tx, { user_id, currency: 'CHF' }, method)
+      : null;
+  const result = await syncPlan(tx, creatorId, state, known?.id);
+  if (known) {
+    for (const other of await moveTwint(tx, user_id, known))
+      await deps.payments.useMethod(other, known.stripe_payment_method_id);
+  }
+  const change: PlanChange | null | undefined = result?.change;
+  if (result && change) deps.after(() => deps.sendPlanEmail({ id: result.id, change }));
 }
 
 /** Übernimmt den Stand einer Mitgliedschaft. Ergibt null, wenn sie nicht aus der Kasse stammt. */
-async function updateMembership({ payments }: Live, tx: DbLike, stripeId: string) {
+async function updateMembership(deps: Live, tx: DbLike, stripeId: string) {
   // Zwei Ereignisse zur selben Mitgliedschaft lesen nacheinander; sonst überschriebe ein älterer Stand den neueren.
   await tx.$executeRaw`select pg_advisory_xact_lock(hashtextextended(${stripeId}, 0))`;
-  const { id, state, method } = await payments.membership(stripeId);
+  const { payments } = deps;
+  const membership = await payments.membership(stripeId);
+  const { id, state, method, planCreatorId } = membership;
+  if (planCreatorId) {
+    await updatePlan(deps, tx, planCreatorId, membership);
+    return null;
+  }
   const row = id ? await tx.subscriptions.findUnique({ where: { id } }) : null;
   if (!row) return null;
   const { subscription } = await syncSubscription(tx, row.id, state);
@@ -241,6 +278,7 @@ const payInvoice: Handler = async (deps, tx, id) => {
   const row = subscription ? await updateMembership(deps, tx, subscription) : null;
   // Eine Rechnung über null, etwa mit einem vollen Rabatt, hat keine Belastung.
   if (row && charge) await saveCharge(deps, tx, row, { subscriptionId: row.id }, charge, id);
+  else if (subscription && charge) await bookPlanPayment(tx, subscription, charge);
 };
 
 const missInvoice: Handler = async (deps, tx, id) => {
@@ -271,7 +309,7 @@ async function bookedPayment(payments: Payments, tx: DbLike, chargeId: string | 
 const syncRefund: Handler = async ({ payments }, tx, id) => {
   const refund = await payments.readRefund(id);
   const payment = await bookedPayment(payments, tx, refund.charge);
-  if (!payment) return;
+  if (!payment) return bookPlanRefund(tx, refund);
   await tx.$queryRaw`select id from payments where id = ${payment.id}::uuid for update`;
   let row = await tx.refunds.findFirst({
     where: refund.id ? { id: refund.id } : { stripe_refund_id: refund.stripeId },
@@ -293,7 +331,7 @@ const syncRefund: Handler = async ({ payments }, tx, id) => {
 const syncDispute: Handler = async ({ payments }, tx, id) => {
   const dispute = await payments.dispute(id);
   const payment = await bookedPayment(payments, tx, dispute.charge);
-  if (!payment) return;
+  if (!payment) return bookPlanDispute(tx, dispute);
   const ended = await applyDispute(tx, payment.id, dispute);
   if (ended) await payments.endMembership(ended);
 };

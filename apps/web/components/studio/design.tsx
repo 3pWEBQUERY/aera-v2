@@ -1,6 +1,7 @@
 'use client';
 import { PAGE_LAYOUTS } from '@aera/core/page';
 import { contrast, MIN_CONTRAST, PAGE_FONTS, PAGE_MODES, textOn } from '@aera/core/theme';
+import Link from 'next/link';
 import { useId, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import type { PostView, PublicPage, Theme } from '@/lib/types';
@@ -48,6 +49,7 @@ export function Design({ page, posts }: { page: PublicPage; posts: PostView[] })
     later(open.current);
   }
 
+  const paid = data.creator.plan !== 'standard';
   const fan = background ? null : scheme;
   return (
     <Shell view="design" actions={<Saving status={status} />}>
@@ -185,14 +187,28 @@ export function Design({ page, posts }: { page: PublicPage; posts: PostView[] })
             </div>
           </section>
 
-          {page.show_platform_badge && (
-            <section className="panel" aria-labelledby={`${id}-foot`}>
-              <header>
-                <h2 id={`${id}-foot`}>{t.foot}</h2>
-                <p className="sub">{t.footText}</p>
-              </header>
-            </section>
-          )}
+          <section className="panel" aria-labelledby={`${id}-foot`}>
+            <header>
+              <h2 id={`${id}-foot`}>{t.foot}</h2>
+              {!paid && <p className="sub">{t.footText}</p>}
+            </header>
+            <div className="inner">
+              {paid ? (
+                <Toggle
+                  title={t.badge}
+                  text={t.badgeText}
+                  checked={!theme.hide_platform_badge}
+                  onChange={(on) => change({ hide_platform_badge: !on })}
+                />
+              ) : (
+                <div>
+                  <Link className="btn small" href="/studio/tarif">
+                    {t.footAction}
+                  </Link>
+                </div>
+              )}
+            </div>
+          </section>
         </div>
 
         <Preview
@@ -215,7 +231,11 @@ export function Design({ page, posts }: { page: PublicPage; posts: PostView[] })
           }
         >
           <Site
-            page={{ ...page, theme: { ...theme, ...(fan && theme.mode === 'auto' && { mode: fan }) } }}
+            page={{
+              ...page,
+              show_platform_badge: !(paid && theme.hide_platform_badge),
+              theme: { ...theme, ...(fan && theme.mode === 'auto' && { mode: fan }) },
+            }}
             posts={posts}
             collections={[]}
             t={messages}

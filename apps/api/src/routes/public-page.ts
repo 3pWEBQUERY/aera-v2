@@ -167,7 +167,7 @@ export async function publicPageRoutes(app: App) {
         status: creator.status,
         tips_enabled: offers && on.has('tips'),
         messages_enabled: on.has('inbox') && (await writable()),
-        show_platform_badge: !(theme.hide_platform_badge && plan?.plan_code === 'pro'),
+        show_platform_badge: !(theme.hide_platform_badge && plan),
         system_messages: await currentMessages(db, request),
       };
     },

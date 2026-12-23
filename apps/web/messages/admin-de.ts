@@ -1,3 +1,4 @@
+import { PLAN_NAMES } from '@aera/core/flags';
 export const adminDe = {
   report: {
     link: 'Melden',
@@ -160,7 +161,7 @@ export const adminDe = {
     creatorsStarted: 'Seite begonnen',
     today: 'Stand heute',
     metricsNote:
-      'Bezahlt zählt auch, was später erstattet wurde. Der Erlös ist die Gebühr der Plattform nach Erstattungen, vor den Kosten von Stripe für Rückbuchungen. Aktiv ist, wer im Zeitraum etwas veröffentlicht oder verkauft hat.',
+      'Bezahlt zählt auch, was später erstattet wurde. Der Erlös ist die Gebühr der Plattform samt den Einnahmen aus den Tarifen, nach Erstattungen. Nicht abgezogen sind die Kosten von Stripe für Zahlungen der Tarife und Rückbuchungen. Aktiv ist, wer im Zeitraum etwas veröffentlicht oder verkauft hat.',
     funnel: 'Seite einrichten',
     funnelNote:
       'Wer im Zeitraum einen Schritt begonnen und ihn bis heute beendet hat. Nur mit Einwilligung gezählt.',
@@ -191,7 +192,7 @@ export const adminDe = {
     feesText:
       'Anteil vom Betrag ohne Steuer. Eine Änderung gilt nur für neue Zahlungen. Die Texte auf der Startseite ändern sich nicht mit.',
     feeKind: 'Art',
-    plans: { standard: 'Standard', pro: 'Pro' },
+    plans: PLAN_NAMES,
     changeFee: (kind: string, plan: string, value: string) => `${kind}, ${plan}: ${value}, ändern`,
     feeTitle: (kind: string, plan: string) => `${kind} im Tarif ${plan}`,
     feeText: 'Gilt ab sofort für neue Zahlungen, auch für Abbuchungen laufender Mitgliedschaften.',

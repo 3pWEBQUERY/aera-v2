@@ -19,6 +19,7 @@ import {
   postEmailOptions,
   VIDEO_QUEUE,
   videoOptions,
+  type PlanEmailJob,
   type RowJob,
 } from '@aera/core/queues';
 import { createDomainProbe } from '@aera/core/dns';
@@ -32,6 +33,7 @@ import { endUnpaid, queueDunning } from '@aera/db/dunning';
 import { checkDueDomains } from '@aera/db/domains';
 import { deliverPrepared, preparedNotices, refundUnanswered, type MessageNotice } from '@aera/db/inbox';
 import { resumeMemberships } from '@aera/db/memberships';
+import { videoPriority } from '@aera/db/plans';
 import { Queue, Worker, type Job, type RateLimiterOptions } from 'bullmq';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
@@ -51,6 +53,7 @@ import { sendMessageRefundedEmail } from './message-refunded-email';
 import { sendDunningEmail } from './dunning-email';
 import { sendModerationEmail } from './moderation-email';
 import { createPayments } from './payments';
+import { endUnpaidPlans, sendPlanEmail } from './plan';
 import { exportPersonalData } from './personal-data';
 import { queuePostEmails, sendPostEmail } from './post-email';
 import { sendReplyEmail } from './reply-email';
@@ -85,6 +88,7 @@ const deps = {
   payments,
   // Der Auftrag entsteht kurz vor dem Ende der Transaktion, darum die kleine Pause.
   sendReceipt: (job: RowJob) => emails.add('receipt', job, { jobId: `receipt-${job.id}`, delay: 1000 }),
+  sendPlanEmail: (job: PlanEmailJob) => emails.add('plan', job),
   notifyMessage: ({ users, conversation_id }: MessageNotice) =>
     notifyUsers(redis, users, { type: 'message', conversation_id }),
   sendMessageEmail: (job: RowJob) =>
@@ -191,6 +195,7 @@ const workers = [
     video_limit: (data) => sendVideoLimitEmail(deps, data),
     video_failed: (data) => sendVideoFailedEmail(deps, data),
     message_refunded: (data) => sendMessageRefundedEmail(deps, data),
+    plan: (data) => sendPlanEmail(deps, data),
     [LINK_BOOKING]: (data) => sendLinkBookingEmail(deps, data),
     account_deletion: (data) => sendDeletionEmail(deps, data),
   }),
@@ -227,7 +232,8 @@ const workers = [
     1,
     {
       convert: (data) => {
-        const defer = (id: string) => longVideos.add('convert', { id }, { jobId: id });
+        const defer = async (id: string) =>
+          longVideos.add('convert', { id }, { jobId: id, priority: await videoPriority(db, id) });
         return turns.short(() => convertVideo({ ...videoTools, defer }, data), stopping.signal);
       },
       clip: (data) => turns.short(() => makeClip(videoTools, data), stopping.signal),
@@ -285,6 +291,7 @@ const workers = [
       await endUnpaid(db, payments.endMembership, report('dunning'));
       await closeMemberships(db, payments, report('closing'));
       await bookOpenPayments(db, payments, report('booking'));
+      await endUnpaidPlans({ ...deps, payments }, report('plan'));
       for (const notice of await refundUnanswered(db, report('unanswered'))) {
         const { message_id: id } = notice;
         await emails.add('message_refunded', { id }, { jobId: `message-refunded-${id}` });

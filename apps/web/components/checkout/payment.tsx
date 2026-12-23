@@ -16,7 +16,7 @@ export function Payment({
   onPaid,
 }: {
   stripeKey: string;
-  checkout: Checkout & { client_secret: string };
+  checkout: Pick<Checkout, 'total'> & { client_secret: string };
   busy: RefObject<boolean>;
   onBack: () => void;
   onPaid: () => void;

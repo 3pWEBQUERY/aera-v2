@@ -49,6 +49,7 @@ it('schreibt die eigenen Daten in eine Datei, aber keine von anderen', async () 
   expect(content.gefolgt).toMatchObject([{ creator: 'Mira Vale' }]);
   expect(content.kommentare).toMatchObject([{ body: 'Mein Kommentar', post: 'Nachtfahrt' }]);
   expect(content.bestellungen).toEqual([]);
+  expect(content.tarife).toEqual([]);
   expect(text).not.toContain('Fremder Kommentar');
   expect(text).not.toContain('mira@example.com');
   expect(sent.at(-1)).toMatchObject({ to: 'lea@example.com', subject: 'Deine Daten sind bereit' });

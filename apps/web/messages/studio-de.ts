@@ -1,3 +1,4 @@
+import { PLAN_NAMES } from '@aera/core/flags';
 /** Texte des Studios. */
 export const studioDe = {
   studio: {
@@ -356,9 +357,83 @@ export const studioDe = {
       logoChange: 'Anderes Logo wählen',
       logoRemove: 'Logo entfernen',
       foot: 'Seitenfuss',
-      footText: 'Unten auf deiner Seite steht «Erstellt mit aera».',
+      footText:
+        'Unten auf deiner Seite steht «Erstellt mit aera». Ab dem Pro-Tarif lässt sich das ausblenden.',
+      footAction: 'Zum Tarif',
+      badge: '«Erstellt mit aera» zeigen',
+      badgeText: 'Der Hinweis steht unten auf deiner Seite.',
       preview: 'Vorschau',
       previewScheme: 'Vorschau zeigen',
+    },
+    tariff: {
+      title: 'Tarif',
+      settings: {
+        standard: 'Standard, ohne Grundgebühr',
+        pro: 'Pro, mit tieferer Gebühr und ohne Hinweis auf aera',
+        premium: 'Premium, mit mehr Video und E-Mails in deinem Namen',
+        business: 'Business, ohne Plattformgebühr',
+      },
+      names: PLAN_NAMES,
+      current: 'Dein Tarif',
+      month: 'im Monat',
+      fee: (percent: string) => `${percent} % Plattformgebühr`,
+      tip: (percent: string) => `${percent} % auf Trinkgeld`,
+      storage: (hours: number) => `${hours} Stunden Video speichern`,
+      free: (minutes: number) =>
+        `${minutes.toLocaleString('de-CH')} Minuten im Monat, die Besucher und Follower kostenlos schauen`,
+      badge: 'Hinweis «Erstellt mit aera» abschaltbar',
+      badgeShown: 'Mit Hinweis «Erstellt mit aera»',
+      priority: 'Videos beim Umwandeln bevorzugt',
+      ownEmail: 'Beiträge per E-Mail in deinem Namen, ohne aera',
+      linkPages: (n: number) => `Bis zu ${n} weitere Link-Seiten`,
+      /** Nur nach der Gebühr gerechnet; die übrigen Vorteile zählen nicht mit. */
+      worth: (plans: [name: string, amount: string][]) =>
+        `Allein wegen der Gebühr lohnt sich ${plans.map(([name, amount]) => `${name} ab etwa ${amount}`).join(' und ')} Umsatz im Monat, Trinkgeld nicht mitgerechnet.`,
+      choose: (plan: string) => `Zu ${plan} wechseln`,
+      secure: 'Zweiten Faktor einrichten',
+      secureText: 'Für den Wechsel braucht dein Konto einen zweiten Faktor.',
+      unavailable: 'Zahlungen sind noch nicht möglich. Versuche es später nochmals.',
+      payText: (plan: string) =>
+        `${plan} gilt, sobald die Zahlung da ist, und verlängert sich jeden Monat. Du kannst jederzeit auf das Ende des bezahlten Monats kündigen.`,
+      switchUp: (plan: string, now: string, monthly: string) =>
+        `${plan} gilt sofort. Für den Rest des bezahlten Monats kostet das jetzt ${now}, danach ${monthly} im Monat.`,
+      switchDown: (plan: string, day: string, monthly: string, current: string) =>
+        `${plan} gilt ab dem ${day} und kostet dann ${monthly} im Monat. Bis dahin bleibt ${current}.`,
+      switchPays: (method: string) => `Bezahlt wird mit ${method}.`,
+      switchFee: (after: string, before: string) =>
+        `Die Plattformgebühr beträgt dann ${after} % statt ${before} %.`,
+      switchLoading: 'Der Betrag wird berechnet …',
+      pay: (amount: string) => `${amount} bezahlen`,
+      switched: (plan: string) => `Du bist jetzt im ${plan}-Tarif.`,
+      planned: (plan: string, day: string) => `${plan} gilt ab dem ${day}.`,
+      from: (day: string) => `Ab ${day}`,
+      waiting: 'Deine Zahlung wird bestätigt …',
+      canceled: 'Die Zahlung wurde abgebrochen. Du bleibst im Standard-Tarif.',
+      slow: 'Die Bestätigung dauert länger als sonst. Lade die Seite in ein paar Minuten neu.',
+      billing: 'Abrechnung',
+      renews: 'Nächste Abbuchung',
+      ends: (plan: string) => `${plan} endet`,
+      open: 'Die letzte Abbuchung ist noch offen.',
+      method: 'Zahlungsart',
+      methodChange: 'Ändern',
+      failed: (plan: string) => `Die Zahlung für ${plan} hat nicht geklappt`,
+      failedText: (day: string) =>
+        `Hinterlege eine andere Zahlungsart. Sonst wechselst du am ${day} in den Standard-Tarif.`,
+      failedAction: 'Zahlungsart ändern',
+      cancel: (plan: string) => `${plan} kündigen`,
+      askTitle: (plan: string) => `${plan} kündigen?`,
+      askText: (plan: string, day: string) =>
+        `${plan} gilt noch bis zum ${day}. Danach bist du im Standard-Tarif.`,
+      askNow: 'Weil die letzte Zahlung offen ist, bist du sofort im Standard-Tarif. Du bezahlst nichts mehr.',
+      askKeeps:
+        'Deine Inhalte bleiben alle erhalten. Speicherst du mehr Video, als Standard erlaubt, kannst du keine neuen Videos hochladen.',
+      canceledDone: (plan: string, day: string) => `Gekündigt. ${plan} gilt noch bis zum ${day}.`,
+      endedNow: 'Du bist jetzt im Standard-Tarif.',
+      keep: (plan: string) => `${plan} behalten`,
+      kept: (plan: string) => `Du bleibst im ${plan}-Tarif.`,
+      invoices: 'Rechnungen',
+      invoicesFailed: 'Deine Rechnungen lassen sich gerade nicht laden. Lade die Seite neu.',
+      invoiceLoad: (day: string) => `Rechnung vom ${day} als PDF laden`,
     },
     visibility: 'Sichtbarkeit',
     visibilityText: {

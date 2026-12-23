@@ -132,6 +132,7 @@ export const fanDe = {
     removeStart: 'Konto löschen …',
     blocked: {
       membership: 'Kündige zuerst deine Mitgliedschaften. Danach kannst du dein Konto löschen.',
+      plan: 'Kündige zuerst im Studio deinen Tarif. Danach kannst du dein Konto löschen.',
     },
     confirmTitle: 'Konto löschen?',
     confirm: [

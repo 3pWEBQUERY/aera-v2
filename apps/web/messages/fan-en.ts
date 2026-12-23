@@ -127,6 +127,7 @@ export const fanEn: typeof fanDe = {
     removeStart: 'Delete account …',
     blocked: {
       membership: 'Cancel your memberships first. Then you can delete your account.',
+      plan: 'Cancel your plan in the studio first. Then you can delete your account.',
     },
     confirmTitle: 'Delete account?',
     confirm: [

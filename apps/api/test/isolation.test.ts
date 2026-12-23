@@ -418,14 +418,12 @@ const AS_VISITOR = ['followCreator', 'unfollowCreator', 'recordVisit'];
 const HARMLESS = ['bulkUpdatePosts', 'createSegment'];
 /** Beendet die eigene Sitzung oder das eigene Konto des Angreifers und hat keine fremde Kennung. */
 const OWN_SESSION = ['signOut', 'signOutEverywhere', 'requestDeletion', 'revokeOtherSessions'];
-/** Baut der Thread «Pro-Tarif kaufbar machen». */
-const NOT_BUILT = ['listPlans', 'changePlan'];
 
 it('kennt jede Operation aus openapi.yaml', () => {
   const missing = operations.filter(
     ({ method, path }) => !h.app.hasRoute({ method, url: path.replace(/\{(\w+)\}/g, ':$1') }),
   );
-  expect(missing.map(({ id }) => id).filter((id) => !NOT_BUILT.includes(id))).toEqual([]);
+  expect(missing.map(({ id }) => id)).toEqual([]);
 });
 
 it('trennt die Creator bei jeder Operation', async () => {
@@ -467,7 +465,7 @@ it('trennt die Creator bei jeder Operation', async () => {
   const reached: string[] = [];
   const invalid: string[] = [];
   for (const { method, path, id, body, parameters } of operations) {
-    if (OWN_SESSION.includes(id) || NOT_BUILT.includes(id)) continue;
+    if (OWN_SESSION.includes(id)) continue;
     const known: Record<string, unknown> = {
       ...mira.ids,
       template_id: path.includes('inbox') ? mira.templates.inbox : mira.templates.pricing,

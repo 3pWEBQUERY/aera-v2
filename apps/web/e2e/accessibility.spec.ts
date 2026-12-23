@@ -54,6 +54,7 @@ const CREATOR = [
     'sammlungen',
     'stream-alerts',
     'suche',
+    'tarif',
     'umzug',
     'werben',
   ].map((page) => `/studio/${page}`),

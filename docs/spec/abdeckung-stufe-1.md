@@ -12,7 +12,7 @@ Ergebnis: 99 von 99 Anforderungen haben mindestens eine Operation. 96 haben eige
 | S-4 | Design: Farben, Schrift, Logo, heller und dunkler Modus | `themes` | `getTheme`, `updateTheme`, `getPublicPage` |  |
 | S-5 | Kompakte Link-Seite für das Profil in sozialen Netzwerken, mit allen Angeboten | `page_sections`, `pages` | `getPage`, `updatePage`, `getPublicPage` |  |
 | S-6 | Suchmaschinen: eigene Titel und Beschreibungen, strukturierte Daten, Sitemap, Vorschaubilder | `media_variants`, `pages`, `posts` | `getPage`, `updatePage`, `getPublicPage`, `getSitemapEntries` | Strukturierte Daten und Sitemap rendert das Web |
-| S-7 | Hinweis «Erstellt mit …» im Seitenfuss, im Pro-Tarif abschaltbar | `creator_plans`, `plans`, `themes`, `video_usage_monthly` | `updateTheme`, `getPublicPage`, `listPlans`, `getVideoUsage`, `changePlan` | Prüfung des Tarifs in der API |
+| S-7 | Hinweis «Erstellt mit …» im Seitenfuss, im Pro-Tarif abschaltbar | `creator_plans`, `plans`, `themes`, `video_usage_monthly` | `updateTheme`, `getPublicPage`, `listPlans`, `getVideoUsage`, `changePlan`, `getPlan`, `previewPlanChange`, `listPlanInvoices` | Prüfung des Tarifs in der API |
 | I-1 | Beitragstypen: Text, Bild und Galerie, Video, Audio, Datei, Umfrage, Link | `media_assets`, `poll_options`, `poll_votes`, `polls`, `post_blocks`, `post_media`, `posts` | `createUpload`, `completeUpload`, `getMedia`, `createPost`, `getPostDraft`, `votePoll` |  |
 | I-2 | Zugriff und Preis je Beitrag einzeln einstellbar | `entitlements`, `post_access_rules` | `createPost`, `updatePost` |  |
 | I-3 | Vorschau für Gesperrtes hinter Milchglas | `post_access_rules` | `listPublicPosts` |  |

@@ -6,7 +6,9 @@ import type { Env } from '../env';
 /** Womit eine Kasse bezahlt wird. Bestellung und Mitgliedschaft stehen vorher in der Datenbank. */
 interface CheckoutBase {
   /** Unsere Zeile; Stripe gibt sie mit jedem Ereignis zurück. */
-  reference: CheckoutReference;
+  reference: CheckoutReference | { plan_creator_id: string };
+  /** Macht einen neuen Anlauf für dieselbe Zeile zu einer neuen Zahlung. */
+  key?: string;
   customer: string;
   currency: Currency;
   methods: ChargeMethod[];
@@ -22,6 +24,15 @@ export type ChargeMethod = 'card' | 'twint' | 'sepa_debit';
 
 /** Die gespeicherte Zahlungsart hat die Zahlung abgelehnt oder verlangt eine Bestätigung. */
 export class SavedMethodFailed extends Error {}
+
+export interface PaidInvoice {
+  id: string;
+  paidAt: Date;
+  amount: number;
+  currency: string;
+  /** PDF bei Stripe. */
+  url: string;
+}
 
 export interface Billing {
   createCustomer(input: { userId: string; email: string; currency: Currency }): Promise<string>;
@@ -78,6 +89,8 @@ export interface Billing {
   useMethod(id: string, method: string): Promise<void>;
   /** Löscht eine Zahlungsart bei Stripe. */
   removeMethod(method: string): Promise<void>;
+  /** Bezahlte Rechnungen eines Abos, die neuste zuerst. */
+  invoices(id: string): Promise<PaidInvoice[]>;
   /** Apple Pay und Google Pay erscheinen nur auf angemeldeten Adressen. */
   registerWallets(host: string): Promise<void>;
 }
@@ -146,7 +159,7 @@ export function createBilling(env: Env): Billing | null {
       return coupon.id;
     },
     async startCheckout(input) {
-      const { reference, customer, currency, methods, returnUrl } = input;
+      const { reference, key, customer, currency, methods, returnUrl } = input;
       const session = await sessions.create(
         {
           ui_mode: 'elements',
@@ -179,7 +192,7 @@ export function createBilling(env: Env): Billing | null {
                 subscription_data: { metadata: reference, billing_mode: BILLING_MODE },
               }),
         },
-        { idempotencyKey: `checkout/${Object.values(reference)[0]}` },
+        { idempotencyKey: ['checkout', Object.values(reference)[0], key].filter(Boolean).join('/') },
       );
       return { id: session.id, clientSecret: session.client_secret! };
     },
@@ -290,6 +303,20 @@ export function createBilling(env: Env): Billing | null {
         // Schon früher entfernt.
         if (!(err instanceof Stripe.errors.StripeInvalidRequestError)) throw err;
       }
+    },
+    async invoices(id) {
+      const { data } = await stripe.invoices.list({ subscription: id, status: 'paid', limit: 100 });
+      return data.flatMap(({ id, invoice_pdf, amount_paid, currency, status_transitions, created }) =>
+        invoice_pdf
+          ? {
+              id,
+              paidAt: new Date((status_transitions.paid_at ?? created) * 1000),
+              amount: amount_paid,
+              currency: currency.toUpperCase(),
+              url: invoice_pdf,
+            }
+          : [],
+      );
     },
     async registerWallets(host) {
       await stripe.paymentMethodDomains.create({ domain_name: host });

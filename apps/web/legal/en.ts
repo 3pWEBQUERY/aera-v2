@@ -321,10 +321,13 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
                 ['What', 'Fee'],
                 ['Sales on the Standard plan', '5%'],
                 ['Sales on the Pro plan, CHF 39 per month', '2%'],
+                ['Sales on the Premium plan, CHF 99 per month', '1%'],
+                ['Sales on the Business plan, CHF 149 per month', '0%'],
                 ['Tips', '0%'],
                 ['Stripe’s payment fee', 'As charged by Stripe, without a markup'],
               ],
             },
+            'We charge a paid plan every month in advance. You can cancel it at any time, effective at the end of the paid month. An upgrade applies right away and costs the difference for the rest of the month; a downgrade applies from the next charge.',
             {
               list: [
                 'Your share goes to your Stripe account and from there to your bank account on the schedule you choose.',

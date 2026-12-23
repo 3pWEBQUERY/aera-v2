@@ -10,24 +10,36 @@ const openMoney = Prisma.sql`
   or exists (select 1 from refunds r where r.creator_id = c.id and r.status = 'pending')
   or exists (select 1 from disputes d where d.creator_id = c.id and d.status in ('needs_response', 'under_review'))`;
 
-/** Eigene Mitgliedschaften kündigt nur der Fan selbst. Sie stehen darum schon dem Antrag im Weg. */
-export async function hasMemberships(db: DbLike, userId: string) {
-  const count = await db.subscriptions.count({
-    where: {
-      user_id: userId,
-      status: { in: ['active', 'past_due', 'paused'] },
-      cancel_at_period_end: false,
-    },
-  });
-  return count > 0;
+export type DeletionBlocker = 'membership' | 'plan';
+
+/** Eigene Mitgliedschaften und den eigenen Tarif kündigt nur, wer sie bezahlt. Sie stehen darum schon dem Antrag im Weg. */
+export async function deletionBlocker(db: DbLike, userId: string): Promise<DeletionBlocker | null> {
+  const [memberships, plans] = await Promise.all([
+    db.subscriptions.count({
+      where: {
+        user_id: userId,
+        status: { in: ['active', 'past_due', 'paused'] },
+        cancel_at_period_end: false,
+      },
+    }),
+    db.creator_plans.count({
+      where: {
+        creators: { owner_user_id: userId },
+        stripe_subscription_id: { not: null },
+        ended_at: null,
+        cancel_at_period_end: false,
+      },
+    }),
+  ]);
+  return memberships ? 'membership' : plans ? 'plan' : null;
 }
 
 /**
- * Was am Tag der Löschung noch wartet: eine neue eigene Mitgliedschaft, Mitglieder der eigenen Seite mit bezahlter Zeit
- * oder offenes Geld. Der nächste Lauf versucht es wieder.
+ * Was am Tag der Löschung noch wartet: eine neue eigene Mitgliedschaft, ein eben noch bezahlter Tarif, Mitglieder der
+ * eigenen Seite mit bezahlter Zeit oder offenes Geld. Der nächste Lauf versucht es wieder.
  */
 export async function deletionWaits(db: DbLike, userId: string) {
-  if (await hasMemberships(db, userId)) return true;
+  if (await deletionBlocker(db, userId)) return true;
   const [row] = await db.$queryRaw<{ waits: boolean }[]>`
     select exists (select 1 from creators c where c.owner_user_id = ${userId}::uuid and c.status <> 'deleted' and (
       exists (select 1 from subscriptions s where s.creator_id = c.id and s.status in ('active', 'past_due', 'paused'))
@@ -161,7 +173,7 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
   await tx.mfa_factors.deleteMany({ where: { user_id } });
   await tx.platform_roles.deleteMany({ where: { user_id } });
   await tx.payment_methods.deleteMany({
-    where: { user_id, subscriptions: { none: {} } },
+    where: { user_id, subscriptions: { none: {} }, creator_plans: { none: {} } },
   });
   await tx.payment_methods.updateMany({
     where: { user_id },
@@ -262,6 +274,8 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
         cover_media_id: null,
         onboarding_data: {},
         review_reason: null,
+        plan_checkout_session_id: null,
+        plan_checkout_code: null,
         status: 'deleted',
         deleted_at: now,
       },

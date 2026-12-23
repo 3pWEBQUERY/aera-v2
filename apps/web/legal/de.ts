@@ -321,10 +321,13 @@ export const legalDe = ({ name, address, email, site }: Operator): LegalTexts =>
                 ['Was', 'Gebühr'],
                 ['Verkäufe im Tarif Standard', '5 %'],
                 ['Verkäufe im Tarif Pro, CHF 39 im Monat', '2 %'],
+                ['Verkäufe im Tarif Premium, CHF 99 im Monat', '1 %'],
+                ['Verkäufe im Tarif Business, CHF 149 im Monat', '0 %'],
                 ['Trinkgeld', '0 %'],
                 ['Zahlungsgebühr von Stripe', 'Wie von Stripe verrechnet, ohne Aufschlag'],
               ],
             },
+            'Einen bezahlten Tarif verrechnen wir jeden Monat im Voraus. Du kannst ihn jederzeit auf das Ende des bezahlten Monats kündigen. Ein Wechsel nach oben gilt sofort und kostet den Unterschied für den Rest des Monats, ein Wechsel nach unten gilt ab der nächsten Abbuchung.',
             {
               list: [
                 'Dein Anteil geht auf dein Konto bei Stripe und von dort nach dem gewählten Rhythmus auf dein Bankkonto.',

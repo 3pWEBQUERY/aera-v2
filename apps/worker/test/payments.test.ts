@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { PlanEmailJob } from '@aera/core/queues';
 import { hashToken } from '@aera/core/tokens';
 import type { Vat } from '@aera/core/vat';
 import { createDb, type Db } from '@aera/db';
@@ -6,6 +7,7 @@ import { answerPaidMessages, refundUnanswered } from '@aera/db/inbox';
 import { dunningNotice, endUnpaid, queueDunning } from '@aera/db/dunning';
 import { bookPayment, createOrder, type OrderLine } from '@aera/db/purchases';
 import { requestRefund } from '@aera/db/refunds';
+import { planAt, videoPriority } from '@aera/db/plans';
 import { createTestDatabase } from '@aera/db/testing';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Mail } from '../src/mailer';
@@ -18,6 +20,7 @@ import {
   type RefundState,
   type SavedMethod,
 } from '../src/payments';
+import { endUnpaidPlans, sendPlanEmail } from '../src/plan';
 import { sendDunningEmail } from '../src/dunning-email';
 import { sendReceiptEmail } from '../src/receipt-email';
 import {
@@ -81,10 +84,12 @@ let receipts: string[] = [];
 let notices: string[][] = [];
 let mailed: string[] = [];
 let alerts: string[] = [];
+let planMails: PlanEmailJob[] = [];
 const deps = {
   db: undefined as unknown as Db,
   payments: payments as Payments | null,
   sendReceipt: async ({ id }: { id: string }) => receipts.push(id),
+  sendPlanEmail: async (job: PlanEmailJob) => planMails.push(job),
   notifyMessage: async ({ users }: { users: string[] }) => notices.push(users),
   sendMessageEmail: async ({ id }: { id: string }) => mailed.push(id),
   notifyAlert: async (_creator: string, id: string) => alerts.push(id),
@@ -96,6 +101,7 @@ beforeEach(() => {
   notices = [];
   mailed = [];
   alerts = [];
+  planMails = [];
   stripe.moved = [];
   stripe.retried = [];
   stripe.transfers = [];
@@ -1197,4 +1203,235 @@ it('findet Ereignisse wieder, die liegen geblieben sind', async () => {
   expect(stuck).toHaveLength(1);
   await processStripeEvent(deps, stuck[0]);
   expect((await db.orders.findUniqueOrThrow({ where: { id: o.id } })).status).toBe('paid');
+});
+
+describe('Pro-Tarif (S-7)', () => {
+  const START = new Date(Date.now() - DAY);
+  const card: SavedMethod = {
+    stripeId: 'pm_x',
+    type: 'card',
+    wallet: null,
+    brand: 'visa',
+    last4: '4242',
+    expMonth: 4,
+    expYear: 2030,
+  };
+
+  async function pro(method: Partial<SavedMethod> = {}) {
+    const owner = await db.users.create({ data: { email: `${next('p')}@example.com` } });
+    const creator = await db.creators.create({
+      data: { owner_user_id: owner.id, handle: `pro-${++count}`, name: 'Mira Vale' },
+    });
+    await db.stripe_customers.create({
+      data: { user_id: owner.id, currency: 'CHF', stripe_customer_id: next('cus') },
+    });
+    const id = next('sub');
+    const set = (state: Partial<MembershipState['state']> = {}) =>
+      stripe.memberships.set(id, {
+        id: null,
+        planCreatorId: creator.id,
+        state: {
+          stripeId: id,
+          status: 'active',
+          periodStart: START,
+          periodEnd: new Date(START.getTime() + 30 * DAY),
+          cancelAtPeriodEnd: false,
+          canceledAt: null,
+          endedAt: null,
+          ...state,
+        },
+        method: { ...card, stripeId: `pm_${id}`, ...method },
+      });
+    set();
+    const rows = () => db.creator_plans.findMany({ where: { creator_id: creator.id } });
+    return { owner, creator, id, set, rows };
+  }
+  const mail = async (job: PlanEmailJob) => {
+    const sent: Mail[] = [];
+    const sendMail = async (message: Mail) => {
+      sent.push(message);
+      return next('mail');
+    };
+    await sendPlanEmail({ db, sendMail, webOrigin: 'https://aera.example' }, job);
+    return sent[0];
+  };
+
+  it('schaltet Pro mit der ersten Zahlung frei, genau einmal und ohne Zahlung eines Fans', async () => {
+    const p = await pro();
+    await db.creators.update({ where: { id: p.creator.id }, data: { plan_checkout_session_id: next('cs') } });
+    const invoice = next('in');
+    stripe.invoices.set(invoice, invoiceOf(p.id, charge({ amount: 3900 })));
+    await event('customer.subscription.created', p.id);
+    await event('invoice.paid', invoice);
+    const rows = await p.rows();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ plan_code: 'pro', status: 'active', started_at: START, ended_at: null });
+    expect(await db.payments.count({ where: { creator_id: p.creator.id } })).toBe(0);
+    expect(await db.creators.findUnique({ where: { id: p.creator.id } })).toMatchObject({
+      plan_checkout_session_id: null,
+    });
+    expect(planMails).toEqual([{ id: rows[0]!.id, change: 'started' }]);
+    expect((await mail(planMails[0]!))!.subject).toBe('Du bist jetzt im Pro-Tarif');
+  });
+
+  it('bucht den Erlös aus Pro einmal, ohne Creator und nach Erstattung und Rückbuchung', async () => {
+    const p = await pro();
+    const invoice = next('in');
+    const paid = charge({ amount: 3900 });
+    stripe.invoices.set(invoice, invoiceOf(p.id, paid));
+    await event('invoice.paid', invoice);
+    await event('invoice.paid', invoice);
+    /** Alles, was zu dieser Zahlung im Kontobuch steht. */
+    const booked = async (...ids: string[]) => {
+      const rows = await db.ledger_entries.findMany({
+        where: { OR: ids.map((id) => ({ ledger_transactions: { source_key: { contains: id } } })) },
+      });
+      expect(rows.every((row) => row.creator_id === null)).toBe(true);
+      const sum = (account: string) =>
+        rows.filter((row) => row.account === account).reduce((n, row) => n + Number(row.amount_minor), 0);
+      expect(sum('gross') + sum('platform_fee')).toBe(0);
+      return sum('gross');
+    };
+    expect(await booked(paid.id)).toBe(3900);
+
+    const refund = { stripeId: next('re'), id: null, charge: paid.id, amount: 900 };
+    stripe.refunds.set(refund.stripeId, { ...refund, status: 'succeeded' });
+    await event('refund.created', refund.stripeId);
+    await event('refund.updated', refund.stripeId);
+    expect(await booked(paid.id, refund.stripeId)).toBe(3000);
+    stripe.refunds.set(refund.stripeId, { ...refund, status: 'failed' });
+    await event('refund.failed', refund.stripeId);
+    expect(await booked(paid.id, refund.stripeId)).toBe(3900);
+
+    const dispute = next('dp');
+    const set = (status: 'needs_response' | 'won', withdrawn: boolean) =>
+      stripe.disputes.set(dispute, {
+        stripeId: dispute,
+        charge: paid.id,
+        amount: 3900,
+        reason: 'fraudulent',
+        status,
+        withdrawn,
+        fee: 0,
+        evidenceDueAt: null,
+      });
+    set('needs_response', true);
+    await event('charge.dispute.created', dispute);
+    expect(await booked(paid.id, dispute)).toBe(0);
+    set('won', false);
+    await event('charge.dispute.closed', dispute);
+    await event('charge.dispute.updated', dispute);
+    expect(await booked(paid.id, dispute)).toBe(3900);
+  });
+
+  it('erkennt den Tarif am Preis und wechselt nach unten erst mit der neuen Zeit', async () => {
+    const p = await pro();
+    p.set({ priceId: 'plan_premium_CHF_9900' });
+    await event('customer.subscription.created', p.id);
+    const id = (await p.rows())[0]!.id;
+    expect((await mail(planMails[0]!))!.subject).toBe('Du bist jetzt im Premium-Tarif');
+
+    // Vorgemerkt: Bei Stripe steht schon der Preis von Pro.
+    await db.creator_plans.update({ where: { id }, data: { pending_plan_code: 'pro' } });
+    p.set({ priceId: 'plan_pro_CHF_3900' });
+    await event('customer.subscription.updated', p.id);
+    expect((await p.rows())[0]).toMatchObject({ plan_code: 'premium', pending_plan_code: 'pro' });
+
+    const periodStart = new Date(START.getTime() + 30 * DAY);
+    p.set({ priceId: 'plan_pro_CHF_3900', periodStart, periodEnd: new Date(START.getTime() + 60 * DAY) });
+    await event('customer.subscription.updated', p.id);
+    const row = (await p.rows())[0]!;
+    expect(row).toMatchObject({ plan_code: 'pro', pending_plan_code: null, plan_since: periodStart });
+    // Für eine Zahlung von davor gilt weiter die Gebühr von Premium.
+    expect(planAt(row, new Date(periodStart.getTime() - 1))).toBe('premium');
+    expect(planAt(row, periodStart)).toBe('pro');
+
+    // Im Studio nach oben gewechselt, die Antwort ging verloren.
+    p.set({ priceId: 'plan_business_CHF_14900', periodStart, periodEnd: row.current_period_end! });
+    await event('customer.subscription.updated', p.id);
+    expect((await p.rows())[0]).toMatchObject({ plan_code: 'business' });
+  });
+
+  it('wandelt Videos von Premium zuerst um', async () => {
+    const p = await pro();
+    const media = await db.media_assets.create({
+      data: {
+        creator_id: p.creator.id,
+        uploaded_by: p.owner.id,
+        kind: 'video',
+        purpose: 'content',
+        file_name: 'a.mp4',
+        mime_type: 'video/mp4',
+        size_bytes: 1,
+      },
+    });
+    expect(await videoPriority(db, media.id)).toBe(2);
+    p.set({ priceId: 'plan_premium_CHF_9900' });
+    await event('customer.subscription.created', p.id);
+    expect(await videoPriority(db, media.id)).toBe(1);
+  });
+
+  it('legt für einen nie bezahlten Anlauf nichts an', async () => {
+    const p = await pro();
+    p.set({ status: 'incomplete' });
+    await event('customer.subscription.created', p.id);
+    p.set({ status: 'canceled', endedAt: new Date() });
+    await event('customer.subscription.deleted', p.id);
+    expect(await p.rows()).toEqual([]);
+    expect(planMails).toEqual([]);
+  });
+
+  it('meldet eine gescheiterte Abbuchung und beendet Pro erst nach der Frist', async () => {
+    const p = await pro();
+    await event('customer.subscription.created', p.id);
+    const report = (err: unknown) => {
+      throw err;
+    };
+    p.set({ status: 'past_due' });
+    await event('customer.subscription.updated', p.id);
+    await event('customer.subscription.updated', p.id);
+    expect(planMails.map((job) => job.change)).toEqual(['started', 'payment_failed']);
+    expect((await mail(planMails[1]!))!.text).toContain('/konto/zahlungsarten?waehrung=CHF');
+    await endUnpaidPlans({ ...deps, payments }, report);
+    expect(stripe.ended).toEqual([]);
+
+    await db.creator_plans.updateMany({
+      where: { creator_id: p.creator.id },
+      data: { current_period_start: new Date(Date.now() - 8 * DAY) },
+    });
+    const end = payments.endMembership;
+    payments.endMembership = async (id) => {
+      await end(id);
+      p.set({ status: 'canceled', endedAt: new Date() });
+    };
+    try {
+      await endUnpaidPlans({ ...deps, payments }, report);
+    } finally {
+      payments.endMembership = end;
+    }
+    expect(stripe.ended).toEqual([p.id]);
+    expect((await p.rows())[0]).toMatchObject({ status: 'canceled', ended_at: expect.any(Date) });
+    await event('customer.subscription.deleted', p.id);
+    expect(planMails.map((job) => job.change)).toEqual(['started', 'payment_failed', 'ended']);
+    expect(await mail(planMails[1]!)).toBeUndefined();
+    expect((await mail(planMails[2]!))!.subject).toBe('Dein Pro-Tarif ist zu Ende');
+  });
+
+  it('zieht mit einer neuen Zahlungsart und einer neuen Ermächtigung von TWINT um', async () => {
+    const p = await pro({ type: 'twint', brand: null, last4: null });
+    await event('customer.subscription.created', p.id);
+    const setup = next('seti');
+    stripe.setups.set(setup, {
+      userId: p.owner.id,
+      currency: 'CHF',
+      method: { ...card, stripeId: next('pm'), type: 'twint' },
+    });
+    await event('setup_intent.succeeded', setup);
+    const method = stripe.setups.get(setup)!.method!.stripeId;
+    expect(stripe.moved).toEqual([[p.id, method]]);
+    const [row] = await p.rows();
+    expect(await db.payment_methods.findUnique({ where: { id: row!.payment_method_id! } })).toMatchObject({
+      stripe_payment_method_id: method,
+    });
+  });
 });
