@@ -176,6 +176,7 @@ export const de = {
     missing: 'Diese Einladung gibt es nicht',
     missingText: 'Prüfe, ob du den ganzen Link aus der E-Mail geöffnet hast.',
   },
+  systemMessages: 'Hinweise von aera',
   errors: {
     import_not_csv: 'Das ist keine CSV-Datei. Exportiere die Liste bei Patreon nochmals.',
     import_no_email: 'In der Datei fehlt die Spalte «Email». Wähle sie beim Export aus.',
@@ -186,8 +187,12 @@ export const de = {
     page_not_published: 'Veröffentliche zuerst deine Seite.',
     payouts_missing: 'Richte zuerst die Auszahlung ein.',
     tier_not_published: 'Eine zugeordnete Stufe ist noch ein Entwurf. Veröffentliche sie zuerst.',
+    feature_paused: 'Das ist vorübergehend ausgeschaltet. Versuche es später nochmals.',
     not_refundable: 'Diese Zahlung lässt sich nicht mehr erstatten. Lade die Seite neu.',
     rates_unavailable: 'Im Moment gibt es keinen aktuellen Kurs. Trag die Preise selbst ein.',
+    deletion_scheduled: 'Die Löschung ist schon beantragt. Lade die Seite neu.',
+    membership_active: 'Kündige zuerst deine Mitgliedschaften.',
+    page_has_sales: 'Auf deiner Seite gab es schon Zahlungen. Darum geht das hier noch nicht.',
     not_for_sale: 'Dieses Angebot gibt es gerade nicht zu kaufen. Lade die Seite neu.',
     payments_unavailable: 'Zahlungen sind noch nicht möglich. Versuche es später nochmals.',
     checkout_in_progress:

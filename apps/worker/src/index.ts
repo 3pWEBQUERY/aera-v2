@@ -24,6 +24,7 @@ import { Queue, Worker, type Job, type RateLimiterOptions } from 'bullmq';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
 import { exportCreatorData } from './creator-export';
+import { sendDeletionEmail } from './deletion-email';
 import { readEnv } from './env';
 import { saveExchangeRates } from './exchange-rates';
 import { sendGuardianEmail, sendGuardianPayoutEmail } from './guardian-email';
@@ -34,6 +35,7 @@ import { sendMessageEmail } from './message-email';
 import { sendMessageRefundedEmail } from './message-refunded-email';
 import { sendModerationEmail } from './moderation-email';
 import { createPayments } from './payments';
+import { exportPersonalData } from './personal-data';
 import { queuePostEmails, sendPostEmail } from './post-email';
 import { sendReplyEmail } from './reply-email';
 import { publishDuePosts } from './scheduled-posts';
@@ -100,6 +102,7 @@ const workers = [
     guardian_payout: (data) => sendGuardianPayoutEmail(deps, data),
     receipt: (data) => sendReceiptEmail(deps, data),
     message_refunded: (data) => sendMessageRefundedEmail(deps, data),
+    account_deletion: (data) => sendDeletionEmail(deps, data),
   }),
   start(
     POST_EMAIL_QUEUE,
@@ -133,11 +136,18 @@ const workers = [
   start(EVENT_QUEUE, 5, { stripe: (data) => processStripeEvent(deps, data) }),
   // Eigene Schlange: Auf fremde Nameserver zu warten, darf keinen geplanten Beitrag aufhalten.
   start(DOMAIN_QUEUE, 1, { check_domains: () => checkDueDomains(db, domains) }),
-  start(EXPORT_QUEUE, 1, { creator: (data) => exportCreatorData(deps, data) }, (job) =>
-    db.export_jobs.updateMany({
-      where: { id: job.data.id, status: { in: ['queued', 'running'] } },
-      data: { status: 'failed' },
-    }),
+  start(
+    EXPORT_QUEUE,
+    1,
+    {
+      creator: (data) => exportCreatorData(deps, data),
+      personal_data: (data) => exportPersonalData(deps, data),
+    },
+    (job) =>
+      db.export_jobs.updateMany({
+        where: { id: job.data.id, status: { in: ['queued', 'running'] } },
+        data: { status: 'failed' },
+      }),
   ),
   start(CLOCK_QUEUE, 1, {
     exchange_rates: () => saveExchangeRates(db),

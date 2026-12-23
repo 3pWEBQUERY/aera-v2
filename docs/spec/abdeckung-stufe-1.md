@@ -103,7 +103,7 @@ Ergebnis: 99 von 99 Anforderungen haben mindestens eine Operation. 96 haben eige
 | A-6 | Zahlungsübersicht: Rückbuchungen, Erstattungen, Betrugsverdacht | `disputes`, `payments`, `refunds` | `refundPayment`, `adminListRiskPayments`, `adminRefundPayment`, `receiveStripeWebhook` |  |
 | A-7 | Support-Ansicht: Konto nur lesend einsehen, jeder Zugriff protokolliert | `audit_log`, `support_access_sessions` | `adminStartSupportSession`, `adminViewAccount`, `adminEndSupportSession` |  |
 | A-8 | Plattform-Kennzahlen: Zahlungsvolumen, Plattformerlös, aktive Creator | `analytics_daily`, `ledger_entries` | `adminGetMetrics` |  |
-| A-9 | Schalter für Funktionen, Gebührenregeln, Systemmeldungen | `feature_flags`, `fee_rules`, `plans`, `platform_roles`, `system_messages` | `getPublicPage`, `adminListFeatureFlags`, `adminSetFeatureFlag`, `adminListFeeRules`, `adminCreateFeeRule`, `adminListSystemMessages`, `adminCreateSystemMessage`, `adminEndSystemMessage` |  |
+| A-9 | Schalter für Funktionen, Gebührenregeln, Systemmeldungen | `feature_flags`, `fee_rules`, `plans`, `platform_roles`, `system_messages` | `getPublicPage`, `adminListFeatureFlags`, `adminSetFeatureFlag`, `adminListFeeRules`, `adminCreateFeeRule`, `adminEndFeeRule`, `listSystemMessages`, `adminListSystemMessages`, `adminCreateSystemMessage`, `adminEndSystemMessage` |  |
 | A-10 | Unveränderbares Audit-Protokoll aller Admin-Aktionen | `audit_log`, `mfa_factors` | `adminListAuditLog` | Datenbank verhindert Ändern und Löschen |
 
 ## Abnahmekriterien der Stufe 1

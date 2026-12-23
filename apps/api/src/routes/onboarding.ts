@@ -26,6 +26,7 @@ import {
   trackStart,
 } from '../lib/onboarding';
 import { invalidField, mfaRequired, Problem } from '../lib/problem';
+import { requireFlag } from '../lib/platform';
 import { requireAuth } from '../plugins/sessions';
 import { parseBody, type App } from '../plugins/validation';
 
@@ -124,6 +125,7 @@ export async function onboardingRoutes(app: App) {
 
       if (step === 1) {
         const input = parseBody(step1, request.body);
+        if (!auth.creatorId) await requireFlag(db, 'creator_sign_up');
         const birth_date = checkBirthDate(input.birth_date);
         if (!isHandle(input.handle)) throw invalidField('handle', 'invalid', 'Adresse ist ungültig');
         if (isReserved(input.handle)) throw handleTaken();
