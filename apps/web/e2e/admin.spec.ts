@@ -1,10 +1,9 @@
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { rename, writeFile } from 'node:fs/promises';
 import type { ServerReport } from '@aera/core/server-report';
 import type { Page } from '@playwright/test';
-import { DATABASE_URL, REPORT_FILE } from '../playwright.config';
+import { REPORT_FILE } from '../playwright.config';
 import {
   addAuthenticator,
   chargeback,
@@ -19,17 +18,11 @@ import {
   openVisitor,
   portrait,
   publishPage,
+  setRole,
   shot,
   signIn,
   test,
 } from './helpers';
-
-const setRole = (role: string, email: string) =>
-  execFileSync('node', ['dist/set-role.js', role, email], {
-    cwd: '../api',
-    env: { ...process.env, DATABASE_URL },
-    encoding: 'utf8',
-  });
 
 /** Meldet einen Admin an. Der zweite Faktor kommt erst dazu, nachdem der Bereich ihn verlangt hat. */
 async function openAdmin(page: Page) {

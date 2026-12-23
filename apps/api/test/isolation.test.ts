@@ -18,6 +18,7 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(() => h?.close());
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Schema = Record<string, any>;
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 const operations = Object.entries<Schema>(spec.paths).flatMap(([path, item]) =>

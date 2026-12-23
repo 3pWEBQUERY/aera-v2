@@ -415,12 +415,16 @@ input[aria-invalid='true'] {
     padding: 0 11px;
     font-size: 14px;
   }
+  /* Neben dem Weg in den Admin-Bereich bleibt für den in den Mitgliederbereich kein Platz. */
+  .mast-tools .icon-btn + .icon-btn {
+    display: none;
+  }
 }
 @media (max-width: 370px) {
   .mast-tools {
     gap: 6px;
   }
-  .mast-tools .icon {
+  .mast-tools .btn .icon {
     display: none;
   }
 }
