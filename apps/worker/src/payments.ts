@@ -52,6 +52,10 @@ export interface Payments {
   membership(id: string): Promise<MembershipState>;
   invoice(id: string): Promise<{ subscription: string | null; charge: Charge | null }>;
   charge(id: string): Promise<Charge>;
+  /** Ohne Zahlung hinterlegte Zahlungsart. `userId` fehlt, wenn sie nicht aus dem Konto stammt. */
+  setup(id: string): Promise<{ userId: string | null; currency: string; method: SavedMethod | null }>;
+  /** Versucht die offene Rechnung nochmals. Ergibt false, wenn die Zahlungsart ablehnt. */
+  retryInvoice(subscription: string): Promise<boolean>;
   /** Künftige Abbuchungen einer Mitgliedschaft laufen über diese Zahlungsart. */
   useMethod(subscription: string, method: string): Promise<void>;
   transfer(input: {
@@ -217,6 +221,28 @@ export function createPayments(env: {
       };
     },
     charge: async (id) => readCharge(await stripe.charges.retrieve(id, { expand: ['balance_transaction'] })),
+    async setup(id) {
+      const setup = await stripe.setupIntents.retrieve(id, { expand: ['payment_method'] });
+      const { user_id, currency } = setup.metadata ?? {};
+      const method = setup.payment_method;
+      return {
+        userId: user_id ?? null,
+        currency: currency ?? '',
+        method:
+          setup.status === 'succeeded' && method && typeof method === 'object' ? readMethod(method) : null,
+      };
+    },
+    async retryInvoice(subscription) {
+      const { data } = await stripe.invoices.list({ subscription, status: 'open', limit: 1 });
+      if (!data[0]) return true;
+      try {
+        await stripe.invoices.pay(data[0].id, { off_session: true });
+        return true;
+      } catch (err) {
+        if (err instanceof Stripe.errors.StripeError && err.statusCode === 402) return false;
+        throw err;
+      }
+    },
     async useMethod(subscription, method) {
       await stripe.subscriptions.update(subscription, { default_payment_method: method });
     },

@@ -188,6 +188,7 @@ test('zeigt im Konto immer nur den gewählten Bereich', async ({ page, isMobile 
     ['Darstellung', 'darstellung'],
     ['Zweiter Faktor', 'sicherheit'],
     ['Angemeldete Geräte', 'geraete'],
+    ['Zahlungsarten', 'zahlungsarten'],
     ['Datenschutz', 'datenschutz'],
     ['Deine Seite', 'seite'],
   ] as const) {

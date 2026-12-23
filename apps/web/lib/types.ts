@@ -289,6 +289,15 @@ export interface PublicPage {
   show_platform_badge: boolean;
 }
 
+/** Zahlungsart im Konto. */
+export interface PaymentMethod extends SavedMethod {
+  wallet: 'apple_pay' | 'google_pay' | null;
+  currency: string;
+  exp_month: number | null;
+  exp_year: number | null;
+  is_default: boolean;
+}
+
 /** Kasse. */
 export interface SavedMethod {
   id: string;

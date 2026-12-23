@@ -1,5 +1,6 @@
 import { areaDe } from './area-de';
 import { checkoutDe } from './checkout-de';
+import { paymentMethodsDe } from './payment-methods-de';
 import { homeDe } from './home-de';
 import { onboardingDe } from './onboarding-de';
 import { studioDe } from './studio-de';
@@ -8,6 +9,7 @@ export const de = {
   ...onboardingDe,
   ...areaDe,
   ...checkoutDe,
+  ...paymentMethodsDe,
   ...homeDe,
   ...studioDe,
   signIn: {
@@ -64,6 +66,7 @@ export const de = {
       darstellung: 'Darstellung',
       sicherheit: 'Zweiter Faktor',
       geraete: 'Angemeldete Geräte',
+      zahlungsarten: 'Zahlungsarten',
       datenschutz: 'Datenschutz',
       seite: 'Deine Seite',
     },
@@ -153,6 +156,7 @@ export const de = {
     already_member: 'Du bist hier schon Mitglied.',
     sold_out: 'Alle Plätze sind vergeben.',
     sign_in_first: 'Melde dich mit dieser E-Mail-Adresse an, um weiterzumachen.',
+    payment_method_in_use: 'Eine Mitgliedschaft braucht sie noch. Hinterlege zuerst eine andere.',
     saved_method_failed: 'Diese Zahlungsart hat nicht funktioniert. Wähle eine andere.',
     publish_incomplete:
       'Vor dem Veröffentlichen fehlt noch etwas. Lade die Seite neu und prüfe die Checkliste.',
