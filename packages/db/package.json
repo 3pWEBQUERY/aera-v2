@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./license-keys": "./src/license-keys.ts",
     "./testing": "./src/testing.ts",
     "./domains": "./src/domains.ts",
     "./purchases": "./src/purchases.ts",

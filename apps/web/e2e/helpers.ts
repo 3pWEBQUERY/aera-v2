@@ -2,7 +2,7 @@ import { randomBytes, randomInt } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test as base, type Page } from '@playwright/test';
+import { expect, test as base, type Locator, type Page } from '@playwright/test';
 import { MAIL_DIR } from '../playwright.config';
 
 /** Jeder Test hat eine eigene IP-Adresse, damit sich die Anfragegrenzen nicht gegenseitig stören. */
@@ -207,9 +207,27 @@ export async function publishPage(page: Page) {
   await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
   await expect(dialog).toBeHidden();
   await page.goto('/konto/sicherheit');
-  await page.getByRole('button', { name: 'Passkey hinzufügen' }).click();
-  await expect(page.getByText('Dein Konto ist mit einem zweiten Faktor geschützt.')).toBeVisible();
+  await addPasskey(page);
   await page.goto('/seite?aufgabe=publish_page');
   await dialog.getByRole('button', { name: 'Seite veröffentlichen' }).click();
   await expect(page.getByText('Deine Seite ist online.')).toBeVisible();
 }
+
+/**
+ * Klickt nochmals, wenn der Klick kam, bevor die Seite auf Eingaben reagiert. Wirkt er nur verspätet, ist der
+ * Knopf beim nächsten Versuch weg; dann zählt allein das Ergebnis.
+ */
+export async function clickUntil(button: Locator, done: () => Promise<void>) {
+  await expect(async () => {
+    if (await button.isVisible()) await button.click({ timeout: 500 }).catch(() => {});
+    await done();
+  }).toPass({ timeout: 15_000 });
+}
+
+/** Richtet auf der Seite des zweiten Faktors einen Passkey ein. */
+export const addPasskey = (page: Page) =>
+  clickUntil(page.getByRole('button', { name: 'Passkey hinzufügen' }), () =>
+    expect(page.getByText('Dein Konto ist mit einem zweiten Faktor geschützt.')).toBeVisible({
+      timeout: 2000,
+    }),
+  );
