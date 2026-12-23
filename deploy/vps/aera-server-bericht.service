@@ -1,0 +1,9 @@
+[Unit]
+Description=aera: Bericht über den Server für den Admin-Bereich
+After=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/aera/server-bericht.env
+ExecStart=/opt/aera/deploy/vps/server-bericht.py
+TimeoutStartSec=20min

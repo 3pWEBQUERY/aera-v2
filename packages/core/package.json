@@ -31,7 +31,8 @@
     "./money": "./src/money.ts",
     "./vat": "./src/vat.ts",
     "./inbox": "./src/inbox.ts",
-    "./realtime": "./src/realtime.ts"
+    "./realtime": "./src/realtime.ts",
+    "./server-report": "./src/server-report.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",

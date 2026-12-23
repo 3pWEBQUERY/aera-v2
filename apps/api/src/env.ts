@@ -18,6 +18,8 @@ const schema = z
     COOKIE_DOMAIN: z.string().optional(),
     /** Schlüssel für die Liste der eigenen Domains, die der Server beim Ausstellen der Zertifikate abfragt. */
     DOMAINS_TOKEN: z.string().min(32).optional(),
+    /** Datei, in die der Server jede Minute seinen Bericht schreibt, siehe deploy/vps. */
+    SERVER_REPORT_FILE: z.string().optional(),
     TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).default(1),
     GOOGLE_CLIENT_ID: z.string().optional(),
     GOOGLE_CLIENT_SECRET: z.string().optional(),

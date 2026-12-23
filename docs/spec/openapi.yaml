@@ -9894,6 +9894,31 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/admin/server:
+    get:
+      operationId: adminGetServer
+      tags:
+      - Admin
+      summary: Zustand des Servers, der Dienste und der Warteschlangen
+      x-requirements:
+      - A-11
+      x-role: Plattform-Admin
+      security:
+      - session: []
+      x-second-factor: true
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/admin/feature-flags:
     get:
       operationId: adminListFeatureFlags
@@ -17144,6 +17169,278 @@ components:
       - subscriptions
       - orders
       - payments
+    ServerStatus:
+      type: object
+      properties:
+        warnings:
+          type: array
+          description: Was jemand anschauen sollte, das Dringendste zuerst
+          items:
+            type: string
+            enum:
+            - report_missing
+            - report_stale
+            - disk_full
+            - disk_low
+            - memory_low
+            - service_down
+            - worker_down
+            - backup_failed
+            - backup_old
+            - backup_partial
+            - cron_failed
+            - cron_old
+            - certificate_ends
+            - jobs_failed
+        report:
+          description: Bericht des Servers nach packages/core/src/server-report.ts; null, solange keiner da ist
+          oneOf:
+          - $ref: '#/components/schemas/ServerReport'
+          - type: 'null'
+        workers:
+          type: integer
+          description: Laufende Worker
+        queues:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              waiting:
+                type: integer
+                description: Wartet, samt zweiten Versuchen; ohne Aufträge nach der Uhr
+              active:
+                type: integer
+              failed:
+                type: integer
+                description: In den letzten 7 Tagen nach allen Versuchen gescheitert
+            additionalProperties: false
+            required:
+            - name
+            - waiting
+            - active
+            - failed
+        failed_jobs:
+          type: array
+          description: Die letzten gescheiterten Aufträge, neuste zuerst
+          items:
+            type: object
+            properties:
+              queue:
+                type: string
+              name:
+                type: string
+              failed_at:
+                type: string
+                format: date-time
+            additionalProperties: false
+            required:
+            - queue
+            - name
+            - failed_at
+      additionalProperties: false
+      required:
+      - warnings
+      - report
+      - workers
+      - queues
+      - failed_jobs
+    ServerReport:
+      type: object
+      properties:
+        version:
+          type: integer
+        at:
+          type: string
+          format: date-time
+        host:
+          type: object
+          properties:
+            started_at:
+              type: string
+              format: date-time
+            cpus:
+              type: integer
+            cpu_percent:
+              type:
+              - number
+              - 'null'
+            memory_total:
+              type: integer
+            memory_used:
+              type: integer
+            disk_total:
+              type: integer
+            disk_used:
+              type: integer
+            disk_free:
+              type: integer
+          additionalProperties: false
+          required:
+          - started_at
+          - cpus
+          - cpu_percent
+          - memory_total
+          - memory_used
+          - disk_total
+          - disk_used
+          - disk_free
+        usage:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              bytes:
+                type: integer
+            additionalProperties: false
+            required:
+            - name
+            - bytes
+        services:
+          type:
+          - array
+          - 'null'
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              running:
+                type: boolean
+              healthy:
+                type:
+                - boolean
+                - 'null'
+              restarts:
+                type: integer
+              started_at:
+                type:
+                - string
+                - 'null'
+                format: date-time
+              cpu_percent:
+                type:
+                - number
+                - 'null'
+              memory:
+                type:
+                - integer
+                - 'null'
+            additionalProperties: false
+            required:
+            - name
+            - running
+            - healthy
+            - restarts
+            - started_at
+            - cpu_percent
+            - memory
+        backup:
+          type:
+          - object
+          - 'null'
+          properties:
+            at:
+              type: string
+              format: date-time
+            ok:
+              type: boolean
+            media:
+              type: boolean
+          additionalProperties: false
+          required:
+          - at
+          - ok
+          - media
+        cron:
+          type:
+          - object
+          - 'null'
+          properties:
+            at:
+              type: string
+              format: date-time
+            ok:
+              type: boolean
+          additionalProperties: false
+          required:
+          - at
+          - ok
+        release:
+          type:
+          - object
+          - 'null'
+          properties:
+            at:
+              type: string
+              format: date-time
+            commit:
+              type: string
+          additionalProperties: false
+          required:
+          - at
+          - commit
+        certificate_expires_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              at:
+                type: string
+                format: date-time
+              service:
+                type: string
+              text:
+                type: string
+              count:
+                type: integer
+            additionalProperties: false
+            required:
+            - at
+            - service
+            - text
+            - count
+        history:
+          type: array
+          items:
+            type: object
+            properties:
+              at:
+                type: string
+                format: date-time
+              cpu_percent:
+                type: number
+              memory_percent:
+                type: number
+              disk_percent:
+                type: number
+            additionalProperties: false
+            required:
+            - at
+            - cpu_percent
+            - memory_percent
+            - disk_percent
+      additionalProperties: false
+      required:
+      - version
+      - at
+      - host
+      - usage
+      - services
+      - backup
+      - cron
+      - release
+      - certificate_expires_at
+      - errors
+      - history
     PlatformMetrics:
       type: object
       properties:

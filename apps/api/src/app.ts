@@ -12,6 +12,7 @@ import { adminCreatorRoutes } from './routes/admin-creators';
 import { adminPaymentRoutes } from './routes/admin-payments';
 import { adminPlatformRoutes } from './routes/admin-platform';
 import { adminScanRoutes } from './routes/admin-scans';
+import { adminServerRoutes } from './routes/admin-server';
 import { analyticsRoutes } from './routes/analytics';
 import { checkoutRoutes } from './routes/checkout';
 import { collectionRoutes } from './routes/collections';
@@ -143,6 +144,7 @@ export async function buildApp(ctx: Context) {
       adminPaymentRoutes,
       adminPlatformRoutes,
       adminScanRoutes,
+      adminServerRoutes,
       supportRoutes,
       checkoutRoutes,
     ]) {

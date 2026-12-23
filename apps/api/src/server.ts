@@ -28,6 +28,7 @@ import { createBilling } from './lib/billing';
 import { createIdentityCheck } from './lib/identity';
 import { createOAuthProviders } from './lib/oauth';
 import { createPayouts } from './lib/payouts';
+import { createQueueReader } from './lib/queue-reader';
 
 const env = readEnv();
 const db = createDb(env.DATABASE_URL);
@@ -40,6 +41,7 @@ const files = new Queue<RowJob>(FILE_QUEUE, queueOptions);
 const videos = new Queue<RowJob>(VIDEO_QUEUE, { connection: redis, defaultJobOptions: videoOptions });
 const exportJobs = new Queue<RowJob>(EXPORT_QUEUE, queueOptions);
 const events = new Queue<RowJob>(EVENT_QUEUE, queueOptions);
+const queues = createQueueReader(redis);
 
 const app = await buildApp({
   env,
@@ -51,6 +53,7 @@ const app = await buildApp({
   billing: createBilling(env),
   payouts: createPayouts(env),
   domains: createDomainProbe(env.WEB_ORIGIN),
+  queues,
   sendSignInEmail: (job) => emails.add('sign_in', job),
   sendGuardianEmail: (job) => emails.add('guardian_consent', job),
   sendModerationEmail: (job) => emails.add('moderation', job, { jobId: job.id }),
@@ -76,7 +79,7 @@ redis.on('error', (err) => app.log.error({ err }, 'Redis ist nicht erreichbar'))
 
 app.addHook('onClose', async () => {
   await Promise.all(
-    [emails, postEmails, media, files, videos, events, exportJobs].map((queue) => queue.close()),
+    [emails, postEmails, media, files, videos, events, exportJobs, queues].map((queue) => queue.close()),
   );
   await db.$disconnect();
   redis.disconnect();
