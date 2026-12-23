@@ -1,6 +1,7 @@
 import type { creators, DbLike, posts, Prisma } from '@aera/db';
-import { isMark, placeholderLines } from '@aera/core/page';
+import { isMark, opensLater, placeholderLines } from '@aera/core/page';
 import type { Locale } from '@aera/core/queues';
+import { teaserOf } from '@aera/core/rich-text';
 import type { Env } from '../env';
 import { commentCounts, reactionCounts } from './comments';
 import { mediaView } from './media';
@@ -101,6 +102,9 @@ export type Viewer =
   | { kind: 'tier'; tierId: string }
   | { kind: 'user'; userId: string | null };
 
+/** Öffnen sich zwei Wege gleichzeitig, zählt der weitere. */
+const reach = (rule: { kind: string }) => ['public', 'follower', 'tier'].indexOf(rule.kind);
+
 type Access = 'public' | 'follower' | 'tier' | 'purchase' | 'owner';
 
 /** Entscheidet je Beitrag, ob ihn die Person lesen darf, und nennt den Grund. */
@@ -112,7 +116,9 @@ export async function readable(
 ) {
   const result = new Map<string, Access>();
   const rule = (post: (typeof rows)[number], kind: string, tierId?: string) =>
-    post.post_access_rules.some((r) => r.kind === kind && (!tierId || r.tier_id === tierId));
+    post.post_access_rules.some(
+      (r) => r.kind === kind && (!tierId || r.tier_id === tierId) && !opensLater(r),
+    );
   if (viewer.kind !== 'user') {
     for (const post of rows) {
       if (rule(post, 'public')) result.set(post.id, 'public');
@@ -209,10 +215,18 @@ export async function postViews(
   const shown = (post: PostRow) =>
     post.post_media.filter((m) => m.media_assets.kind !== 'video' || m.media_assets.status === 'ready');
 
+  /** Setzt keine Marke die Grenze, ist je nach Einstellung der Anfang des Textes frei (M-7). */
+  const teaser = (post: PostRow) =>
+    teaserOf(post.post_blocks, post.post_blocks.some(isMark) ? 0 : previewOf(post).teaser_length);
+
   const locked = (post: PostRow) => {
+    const now = post.post_access_rules.filter((r) => !opensLater(r));
+    const [next] = post.post_access_rules
+      .filter(opensLater)
+      .sort((a, b) => a.available_from!.getTime() - b.available_from!.getTime() || reach(a) - reach(b));
     const media = shown(post).filter((m) => m.is_locked);
-    const follow = post.post_access_rules.some((r) => r.kind === 'follower');
-    const tier = tiers.find((t) => post.post_access_rules.some((r) => r.tier_id === t.id));
+    const follow = now.some((r) => r.kind === 'follower');
+    const tier = tiers.find((t) => now.some((r) => r.tier_id === t.id));
     const monthly = tier && monthlyPrice(tier, creator.default_currency);
     const single = post.prices.find((p) => p.currency === creator.default_currency) ?? post.prices[0];
     // Gezeigt wird der günstigste Weg (M-9). Einmal kaufen geht bei gleichem Preis vor.
@@ -241,7 +255,11 @@ export async function postViews(
             .find(Boolean)) ||
         null,
       placeholder_line_lengths: glass
-        ? placeholderLines(post.post_blocks.filter((b) => b.is_locked).map((b) => b.char_count))
+        ? placeholderLines(
+            post.post_blocks.some(isMark)
+              ? post.post_blocks.filter((b) => b.is_locked).map((b) => b.char_count)
+              : teaser(post).hidden,
+          )
         : [],
       hidden_media_count: count ? media.length : 0,
       duration_ms:
@@ -258,6 +276,13 @@ export async function postViews(
       preview_clip_url: clip ? `${env.WEB_ORIGIN}/v1/media/${clip.media_id}/preview` : null,
       message: post.lock_message,
       accessible_label: labels.locked,
+      opens: next
+        ? {
+            at: next.available_from!,
+            kind: next.kind,
+            tier_name: tiers.find((t) => t.id === next.tier_id)?.name ?? null,
+          }
+        : null,
       cheapest_offer: follow
         ? { kind: 'follow', tier_id: null, price: null, action_label: labels.follow }
         : buy
@@ -289,7 +314,12 @@ export async function postViews(
       pinned: post.pinned_at !== null,
       has_access: reason !== null,
       access_reason: reason,
-      blocks: open(post.post_blocks.filter((b) => !isMark(b))).map(blockView),
+      blocks: [
+        ...(!reason && post.locked_visibility === 'blurred'
+          ? teaser(post).shown.map((block) => ({ ...block, is_locked: false }))
+          : []),
+        ...open(post.post_blocks.filter((b) => !isMark(b))).map(blockView),
+      ],
       media: open(shown(post)).map((m) => ({
         ...mediaView(m.media_assets),
         title: m.title,

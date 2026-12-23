@@ -1,3 +1,4 @@
+import { createToken, hashToken } from '@aera/core/tokens';
 import type { Db } from '@aera/db';
 import type { Mail, SendMail } from './mailer';
 
@@ -86,6 +87,34 @@ ${t.body.html}
 </body>
 </html>`,
   };
+}
+
+export const GUEST_LINK_HOURS = 24;
+
+/** Link auf eine Seite, die eine Anmeldung braucht. Gäste ohne bestätigte Adresse meldet er gleich an (AN-8). */
+export async function memberLink(
+  { db, webOrigin }: EmailDeps,
+  user: { email: string | null; email_verified_at: Date | null },
+  path: string,
+) {
+  const guest = user.email_verified_at === null;
+  // Wer schon angemeldet ist, kommt von der Anmeldeseite gleich weiter.
+  const url = new URL(guest ? '/anmelden/link' : '/anmelden', webOrigin);
+  url.searchParams.set('weiter', path);
+  if (guest) {
+    const token = createToken();
+    await db.login_tokens.create({
+      data: {
+        email: user.email!,
+        token_hash: hashToken(token),
+        purpose: 'guest_access',
+        redirect_path: path,
+        expires_at: new Date(Date.now() + GUEST_LINK_HOURS * 3600_000),
+      },
+    });
+    url.hash = token;
+  }
+  return { url: url.href, guest };
 }
 
 /** An Adressen mit Rückläufern oder Beschwerden geht nichts mehr, sonst leidet die Zustellung für alle. */

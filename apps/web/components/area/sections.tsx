@@ -1,5 +1,5 @@
 'use client';
-import { ABOUT_MAX, EVENTS_MAX, FAQ_MAX, type PageEvent, type Question } from '@aera/core/page';
+import { ABOUT_MAX, EVENTS_MAX, FAQ_MAX, opensLater, type PageEvent, type Question } from '@aera/core/page';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { imagePath, mediaPath } from '@/lib/images';
@@ -204,8 +204,8 @@ export function Offers({ only }: { only?: 'tiers' | 'products' | 'tips' }) {
   );
 }
 
-export const accessOf = (post: { access: { kind: string }[] }) => {
-  const kinds = post.access.map((a) => a.kind);
+export const accessOf = (post: { access: { kind: string; available_from?: string | null }[] }) => {
+  const kinds = post.access.filter((a) => !opensLater(a)).map((a) => a.kind);
   return (['public', 'follower', 'tier'] as const).find((kind) => kinds.includes(kind)) ?? 'purchase';
 };
 

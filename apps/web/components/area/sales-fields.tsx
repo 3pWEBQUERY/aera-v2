@@ -1,8 +1,10 @@
 'use client';
+import { opensLater } from '@aera/core/page';
+import { fromLocal } from '@aera/core/time';
 import { useMemo } from 'react';
 import { formatPrice, parsePrice } from '@/lib/money';
-import { salesFields, type SalesForm, type Who } from '@/lib/sales';
-import type { Price } from '@/lib/types';
+import { inAWeek, salesFields, type LaterFor, type SalesForm, type Who } from '@/lib/sales';
+import type { Price, SalesSettings } from '@/lib/types';
 import { useMessages } from '../i18n';
 import { useArea } from './area';
 import { PriceField } from './offer-editors';
@@ -12,12 +14,14 @@ import { inRange } from './price-range';
 const VISIBILITY = ['blurred', 'title_only', 'hidden'] as const;
 export interface SalesErrors {
   tiers?: string;
+  later?: string;
   price?: string;
   suggested?: string;
 }
 /** Felder in der Reihenfolge, in der sie stehen: Der Fokus springt auf das erste mit einem Fehler. */
 export const SALES_FIELDS: [keyof SalesErrors, string][] = [
   ['tiers', 'post-tier'],
+  ['later', 'post-later-day'],
   ['price', 'post-price'],
   ['suggested', 'post-suggested'],
 ];
@@ -57,9 +61,14 @@ export function useOncePrice({ free, price: text, suggested }: PriceForm) {
 /** Was aus den Feldern wird. `priceNeeded`: Ein Entwurf darf noch ohne Preis sein. */
 export function useSales(form: SalesForm) {
   const { area } = useMessages();
+  const { tiers, user } = useArea().data;
   const once = useOncePrice(form);
   return useMemo(() => {
     const { who, chosen, single } = form;
+    const later = who === 'tier' ? form.later : null;
+    const at = later?.day && later.time ? fromLocal(later.day, later.time, user.time_zone) : null;
+    const next = { available_from: at?.toISOString() };
+    const rest = tiers.filter((tier) => !chosen.includes(tier.id));
     const sold = who === 'purchase' || (who === 'tier' && single);
     return {
       sold,
@@ -67,15 +76,22 @@ export function useSales(form: SalesForm) {
       access: [
         ...(who === 'tier' ? chosen.map((tier_id) => ({ kind: 'tier', tier_id })) : [{ kind: who }]),
         ...(who === 'tier' && single ? [{ kind: 'purchase' }] : []),
-      ],
+        ...(!later || !at
+          ? []
+          : later.for === 'tiers'
+            ? rest.map((tier) => ({ kind: 'tier', tier_id: tier.id, ...next }))
+            : [{ kind: later.for, ...next }]),
+      ] as SalesSettings['access'],
       /** In der Währung des Creators; leer, solange kein gültiger Betrag dasteht. */
       price: sold ? once.price : [],
       errors: (priceNeeded: boolean): SalesErrors => ({
         ...(who === 'tier' && !chosen.length && { tiers: area.editor.tierMissing }),
+        ...(later && !at && { later: area.editor.timeMissing }),
+        ...(at && !opensLater(next) && { later: area.editor.timePast }),
         ...(sold && once.errors(priceNeeded)),
       }),
     };
-  }, [form, once, area]);
+  }, [form, once, area, tiers, user]);
 }
 
 /** Festpreis oder freie Preiswahl mit Mindestpreis (E-4), für Beiträge und Produkte. */
@@ -161,9 +177,10 @@ export function SalesFields({
   const t = useMessages().area;
   const e = t.editor;
   const { data, say } = useArea();
-  const { tiers, creator } = data;
+  const { tiers, creator, user } = data;
   const { sold } = useSales(value);
-  const { who, chosen, single } = value;
+  const { who, chosen, single, later } = value;
+  const others = tiers.some((tier) => !chosen.includes(tier.id));
   const set = (change: Partial<SalesForm>) => onChange({ ...value, ...change });
   return (
     <>
@@ -182,6 +199,8 @@ export function SalesFields({
                       tiers.map((tier) => tier.id),
                       creator.default_currency,
                     ),
+                    // Vorlagen kennen kein Datum.
+                    later: null,
                     visibility: template.locked_visibility ?? value.visibility,
                   };
                   if (onTemplate) onTemplate(next, template.locked_visibility !== null);
@@ -246,6 +265,55 @@ export function SalesFields({
           />
           <span>{e.alsoSingle}</span>
         </label>
+      )}
+      {who === 'tier' && (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={later !== null}
+            onChange={({ target }) => set({ later: target.checked ? inAWeek(user.time_zone) : null })}
+          />
+          <span>{e.early}</span>
+        </label>
+      )}
+      {who === 'tier' && later && (
+        <fieldset>
+          <legend>{e.laterFor}</legend>
+          <div className="radios">
+            {(['public', 'follower', ...(others ? ['tiers'] : [])] as LaterFor[]).map((kind) => (
+              <label key={kind}>
+                <input
+                  type="radio"
+                  name="later-for"
+                  checked={later.for === kind}
+                  onChange={() => set({ later: { ...later, for: kind } })}
+                />
+                {kind === 'tiers' ? e.otherTiers : e[kind]}
+              </label>
+            ))}
+          </div>
+          <div className="moment">
+            {(['day', 'time'] as const).map((part) => (
+              <div className="field" key={part}>
+                <label htmlFor={`post-later-${part}`}>{e[part]}</label>
+                <input
+                  id={`post-later-${part}`}
+                  type={part === 'day' ? 'date' : 'time'}
+                  value={later[part]}
+                  onChange={({ target }) => set({ later: { ...later, [part]: target.value } })}
+                  aria-invalid={Boolean(errors.later)}
+                  aria-describedby="post-later-error post-later-zone"
+                />
+              </div>
+            ))}
+          </div>
+          <p className="err" id="post-later-error">
+            {errors.later}
+          </p>
+          <p className="sub" id="post-later-zone">
+            {e.zone(user.time_zone)}
+          </p>
+        </fieldset>
       )}
       {sold && (
         <fieldset>

@@ -72,6 +72,7 @@ export function feedRows(db: DbLike, userId: string, { after, limit }: { after?:
     where can_access(${userId}::uuid, 'post', post.id) or (
       post.locked_visibility <> 'hidden' and (
         exists (select 1 from payout_accounts a where a.creator_id = post.creator_id and a.payouts_enabled)
-        or exists (select 1 from post_access_rules r where r.post_id = post.id and r.kind in ('public', 'follower'))))
+        or exists (select 1 from post_access_rules r where r.post_id = post.id and r.kind in ('public', 'follower')
+          and (r.available_from is null or r.available_from <= now()))))
     limit ${limit}`;
 }

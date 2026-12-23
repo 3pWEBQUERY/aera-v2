@@ -1,9 +1,15 @@
 import { purchasePath } from '@aera/core/page';
 import { rowJob } from '@aera/core/queues';
-import { createToken, hashToken } from '@aera/core/tokens';
-import { deliver, isSuppressed, renderEmail, type EmailDeps, type EmailText } from './email';
+import {
+  deliver,
+  GUEST_LINK_HOURS,
+  isSuppressed,
+  memberLink,
+  renderEmail,
+  type EmailDeps,
+  type EmailText,
+} from './email';
 
-const LINK_HOURS = 24;
 type Kind = 'content' | 'tip' | 'message' | 'joined' | 'renewed';
 interface Purchase {
   /** Beitrag, Produkt oder Stufe. */
@@ -35,7 +41,7 @@ const texts: Record<'de' | 'en', (kind: Kind, p: Purchase) => EmailText> = {
           ? 'Zum Gespräch'
           : `Zur Seite von ${p.creator}`,
     note: p.guest
-      ? `Der Link meldet dich gleich an. Er funktioniert einmal und gilt ${LINK_HOURS} Stunden. Danach meldest du dich mit dieser E-Mail-Adresse an, ein Passwort brauchst du nicht.`
+      ? `Der Link meldet dich gleich an. Er funktioniert einmal und gilt ${GUEST_LINK_HOURS} Stunden. Danach meldest du dich mit dieser E-Mail-Adresse an, ein Passwort brauchst du nicht.`
       : kind === 'message'
         ? 'Kommt innert der Frist keine Antwort, erhältst du dein Geld automatisch zurück.'
         : 'Deinen Kauf findest du in deinem Konto, wenn du mit dieser E-Mail-Adresse angemeldet bist.',
@@ -60,7 +66,7 @@ const texts: Record<'de' | 'en', (kind: Kind, p: Purchase) => EmailText> = {
           ? 'Open the conversation'
           : `Go to ${p.creator}`,
     note: p.guest
-      ? `The link signs you in. It works once and expires in ${LINK_HOURS} hours. After that, sign in with this email address; you don’t need a password.`
+      ? `The link signs you in. It works once and expires in ${GUEST_LINK_HOURS} hours. After that, sign in with this email address; you don’t need a password.`
       : kind === 'message'
         ? 'If there’s no reply before the deadline, you’ll get your money back automatically.'
         : 'You’ll find your purchase when you’re signed in with this email address.',
@@ -72,7 +78,7 @@ export const money = (minor: bigint, currency: string) =>
 
 /** Bestätigt eine Zahlung und führt zum Gekauften. Gäste kommen über den Link zu ihrem Konto (AN-8). */
 export async function sendReceiptEmail(deps: EmailDeps, data: unknown) {
-  const { db, webOrigin } = deps;
+  const { db } = deps;
   const { id } = rowJob.parse(data);
   const payment = await db.payments.findUniqueOrThrow({
     where: { id },
@@ -104,23 +110,7 @@ export async function sendReceiptEmail(deps: EmailDeps, data: unknown) {
         : 'content';
   const inTalk = item?.kind === 'paid_message' || item?.kind === 'message_unlock';
   const path = inTalk ? `/nachricht/${creator.handle}` : `/c/${creator.handle}${purchasePath(item)}`;
-  const guest = user.email_verified_at === null;
-  // Wer schon angemeldet ist, kommt von der Anmeldeseite gleich weiter.
-  const url = new URL(guest ? '/anmelden/link' : '/anmelden', webOrigin);
-  url.searchParams.set('weiter', path);
-  if (guest) {
-    const token = createToken();
-    await db.login_tokens.create({
-      data: {
-        email: user.email,
-        token_hash: hashToken(token),
-        purpose: 'guest_access',
-        redirect_path: path,
-        expires_at: new Date(Date.now() + LINK_HOURS * 3600_000),
-      },
-    });
-    url.hash = token;
-  }
+  const { url, guest } = await memberLink(deps, user, path);
   const locale = user.locale === 'en' ? 'en' : 'de';
   const text = texts[locale](kind, {
     item:
@@ -135,7 +125,7 @@ export async function sendReceiptEmail(deps: EmailDeps, data: unknown) {
   });
   await deliver(
     deps,
-    { to: user.email, ...renderEmail(locale, url.href, text) },
+    { to: user.email, ...renderEmail(locale, url, text) },
     { kind: 'receipt', user_id: user.id, creator_id: creator.id },
   );
   return 'sent';

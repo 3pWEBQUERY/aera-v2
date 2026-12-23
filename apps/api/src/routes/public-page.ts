@@ -215,7 +215,14 @@ export async function publicPageRoutes(app: App) {
         !member &&
         viewer.kind === 'user' && {
           OR: [
-            { post_access_rules: { some: { kind: { in: ['public', 'follower'] } } } },
+            {
+              post_access_rules: {
+                some: {
+                  kind: { in: ['public', 'follower'] },
+                  OR: [{ available_from: null }, { available_from: { lte: new Date() } }],
+                },
+              },
+            },
             { id: { in: owned.map((e) => e.resource_id) } },
           ],
         }),

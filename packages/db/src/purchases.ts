@@ -229,7 +229,6 @@ export async function alignAccess(tx: DbLike, row: subscriptions) {
   }
 }
 
-/** Übernimmt den Stand einer Mitgliedschaft von Stripe und richtet den Zugang danach. */
 /** Löst den Wechselrabatt ein und hält fest, dass jemand aus dem Patreon-Import hier dabei ist (W-1). */
 async function finishInvite(tx: DbLike, { id, creator_id, user_id }: subscriptions) {
   await tx.offers.updateMany({
@@ -248,6 +247,7 @@ async function finishInvite(tx: DbLike, { id, creator_id, user_id }: subscriptio
   });
 }
 
+/** Übernimmt den Stand einer Mitgliedschaft von Stripe und richtet den Zugang danach. */
 export async function syncSubscription(tx: DbLike, subscriptionId: string, now: SubscriptionState) {
   await tx.$queryRaw`select id from subscriptions where id = ${subscriptionId}::uuid for update`;
   const before = await tx.subscriptions.findUniqueOrThrow({ where: { id: subscriptionId } });
@@ -289,6 +289,13 @@ export async function syncSubscription(tx: DbLike, subscriptionId: string, now: 
     });
   }
   await alignAccess(tx, subscription);
+  // Bezahlt oder beendet: So oder so ist nichts mehr zu retten.
+  if (now.status === 'active' || now.status === 'canceled') {
+    await tx.dunning_cases.updateMany({
+      where: { subscription_id: subscriptionId, status: 'open' },
+      data: { status: now.status === 'active' ? 'recovered' : 'lost', closed_at: new Date() },
+    });
+  }
   if (events.includes('started')) {
     await follow(tx, creator_id, user_id);
     await finishInvite(tx, subscription);
@@ -330,6 +337,8 @@ export async function recordPayment(
     chargeId: string;
     invoiceId?: string;
     riskLevel?: 'normal' | 'elevated' | 'highest';
+    /** Die Abbuchung war zuvor gescheitert. */
+    recovered?: boolean;
     paidAt: Date;
   },
 ): Promise<payments> {
@@ -352,6 +361,7 @@ export async function recordPayment(
       stripe_charge_id: payment.chargeId,
       stripe_invoice_id: payment.invoiceId,
       risk_level: payment.riskLevel,
+      is_recovered: payment.recovered,
       receipt_number: `${payment.paidAt.getUTCFullYear()}-${String(receipt!.n).padStart(6, '0')}`,
       paid_at: payment.paidAt,
       ...(payment.vat &&

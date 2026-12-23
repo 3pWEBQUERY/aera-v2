@@ -13586,6 +13586,10 @@ components:
           anyOf:
           - $ref: '#/components/schemas/CheapestOffer'
           - type: 'null'
+        opens:
+          anyOf:
+          - $ref: '#/components/schemas/LaterAccess'
+          - type: 'null'
       additionalProperties: false
       required:
       - blurred_images
@@ -13598,7 +13602,31 @@ components:
       - message
       - accessible_label
       - cheapest_offer
+      - opens
       description: Alles, was Nicht-Berechtigte über den gesperrten Teil erfahren. Enthält nie echten Inhalt.
+    LaterAccess:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        kind:
+          type: string
+          enum:
+          - public
+          - follower
+          - tier
+        tier_name:
+          type:
+          - string
+          - 'null'
+          description: Nur bei kind tier.
+      additionalProperties: false
+      required:
+      - at
+      - kind
+      - tier_name
+      description: Ab wann der Beitrag weiteren Personen offensteht (früherer Zugang für höhere Stufen).
     LockedFile:
       type: object
       properties:
