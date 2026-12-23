@@ -287,3 +287,24 @@ export async function payingFan(
   }
   return email;
 }
+
+/** Besuche von heute, wie das Zählen auf den Creator-Seiten sie als Tageswerte ablegt; einer davon beim Beitrag «Hallo». */
+export async function countedVisits(handle: string, source: string, count: number) {
+  const db = new Client({ connectionString: DATABASE_URL });
+  await db.connect();
+  try {
+    await db.query(
+      `insert into analytics_daily (creator_id, day, metric, dimension, value)
+      select id, current_date, 'visits', $2, $3 from creators where handle = $1`,
+      [handle, source, count],
+    );
+    await db.query(
+      `insert into post_stats_daily (creator_id, post_id, day, source, views)
+      select c.id, p.id, current_date, $2, 1 from creators c join posts p on p.creator_id = c.id and p.title = 'Hallo'
+      where c.handle = $1`,
+      [handle, source],
+    );
+  } finally {
+    await db.end();
+  }
+}

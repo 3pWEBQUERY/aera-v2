@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { fixtures, type Fixtures } from './fixtures';
-import { createHarness, ORIGIN, type Harness } from './harness';
+import { createHarness, type Harness } from './harness';
 
 let h: Harness;
 let f: Fixtures;
@@ -98,7 +98,7 @@ it('rechnet Umsatz, Abos, Kündigungen und gerettete Zahlungen aus', async () =>
 
   await sale(c, lea.id, 800, '2026-03-01', { subscription_id: lea.subscription_id, is_recovered: true });
   await sale(c, lea.id, 800, '2026-02-01', { subscription_id: lea.subscription_id });
-  await sale(c, noah.id, 500, '2026-03-02', { post_id: song.id, utm: { source: 'Instagram' } });
+  await sale(c, noah.id, 500, '2026-03-02', { post_id: song.id, utm: { utm_source: 'Instagram' } });
   const back = await sale(c, lea.id, 700, '2026-03-02', { post_id: song.id });
   await h.db.refunds.create({
     data: {
@@ -171,36 +171,53 @@ it('rechnet Umsatz, Abos, Kündigungen und gerettete Zahlungen aus', async () =>
   expect((await c.request('GET', '/v1/analytics?from=2020-03-02&to=2026-03-01')).statusCode).toBe(422);
 });
 
-it('zählt Aufrufe als Tageswerte ohne Person und den Kaufanteil der Vorschau', async () => {
+it('liest gezählte Besuche und den Kaufanteil der Vorschau', async () => {
   const c = await f.creator();
-  const { handle } = await h.db.creators.findUniqueOrThrow({ where: { id: c.id } });
   const [open, shut] = [await post(c, 'Offen', 'public'), await post(c, 'Zu', 'follower')];
   const lea = await f.fan(c, 'Lea');
-  const visitor = h.browser();
-  const page = { path: `/c/${handle}`, referrer: 'https://l.instagram.com/' };
-  const visit = (body: object, client: Pick<Creator, 'request'> = visitor) =>
-    client.request('POST', '/v1/visits', { ...page, ...body }, { origin: ORIGIN });
-  expect((await visit({})).statusCode).toBe(204);
-  await visit({ post_id: open.id });
-  await visit({ post_id: shut.id });
-  await visit({ post_id: shut.id, utm: { source: 'newsletter' } });
-  // Eigene Aufrufe zählen nicht, fremde Beiträge gibt es hier nicht.
-  expect((await visit({ post_id: shut.id }, c)).statusCode).toBe(204);
-  expect((await visit({ post_id: randomUUID() })).statusCode).toBe(404);
-  expect((await visit({ path: '/c/gibt-es-nicht' })).statusCode).toBe(404);
+  const day = new Date(new Date().toISOString().slice(0, 10));
+  const visits = (dimension: string, value: number) => ({
+    creator_id: c.id,
+    day,
+    metric: 'visits',
+    dimension,
+    value,
+  });
+  await h.db.analytics_daily.createMany({
+    data: [visits('newsletter', 1), visits('instagram', 3), { ...visits('', 9), metric: 'page_views' }],
+  });
+  const views = (post_id: string, source: string, preview_views: number) => ({
+    creator_id: c.id,
+    post_id,
+    day,
+    source,
+    views: 1,
+    preview_views,
+  });
+  await h.db.post_stats_daily.createMany({
+    data: [views(open.id, 'page', 0), views(shut.id, 'instagram', 1), views(shut.id, 'newsletter', 1)],
+  });
+  const today = day.toISOString().slice(0, 10);
+  expect(await c.get(`/analytics?from=${today}&to=${today}`)).toMatchObject({
+    visits_by_source: [
+      { key: 'instagram', count: 3 },
+      { key: 'newsletter', count: 1 },
+    ],
+    series: [{ day: today, metric: 'visits', value: 4 }],
+  });
 
-  await sale(c, lea.id, 400, new Date().toISOString().slice(0, 10), { post_id: shut.id });
-  expect(await c.get(`/posts/${shut.id}/stats`)).toEqual({
+  await sale(c, lea.id, 400, today, { post_id: shut.id });
+  expect(await c.get(`/posts/${shut.id}/stats`)).toMatchObject({
     views: 2,
     preview_views: 2,
     purchases: 1,
     conversion_bps: 5000,
     revenue: [{ amount_minor: 400, currency: 'CHF' }],
-    sources: [
-      { source: 'instagram', views: 1, purchases: 0 },
-      { source: 'newsletter', views: 1, purchases: 0 },
-      { source: 'direct', views: 0, purchases: 1 },
-    ],
+  });
+  expect((await c.get(`/posts/${shut.id}/stats`)).sources).toContainEqual({
+    source: 'direct',
+    views: 0,
+    purchases: 1,
   });
   expect(await c.get(`/posts/${open.id}/stats`)).toMatchObject({
     views: 1,
@@ -208,10 +225,4 @@ it('zählt Aufrufe als Tageswerte ohne Person und den Kaufanteil der Vorschau', 
     conversion_bps: null,
   });
   expect((await (await f.creator()).request('GET', `/v1/posts/${open.id}/stats`)).statusCode).toBe(404);
-
-  // Erfundene Quellen füllen die Tabelle nicht endlos.
-  for (let i = 0; i < 45; i++) await visit({ utm: { source: `quelle-${i}` } });
-  const rows = await h.db.analytics_daily.findMany({ where: { creator_id: c.id } });
-  expect(rows).toHaveLength(41);
-  expect(Number(rows.find((r) => r.dimension === 'other')!.value)).toBe(7);
 });

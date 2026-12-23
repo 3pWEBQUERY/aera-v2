@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { SitePost } from '@/components/site';
-import { Visit } from '@/components/visit';
 import { getLocale, getMessages } from '@/lib/server';
 import { loadCollections, loadPosts, loadSite, siteLinks } from '@/lib/site';
 
@@ -35,7 +34,6 @@ export default async function Page({ params }: Props) {
   const [t, locale, data] = await Promise.all([getMessages(), getLocale(), load(params)]);
   return (
     <main id="inhalt">
-      <Visit handle={data.page.creator.handle} postId={data.post.id} />
       <SitePost {...data} t={t} locale={locale} />
     </main>
   );

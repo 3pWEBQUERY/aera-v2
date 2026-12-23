@@ -59,10 +59,16 @@ export function Stats({
   const [metric, setMetric] = useState<Metric>('revenue');
   const [chosen, setChosen] = useState(data.creator.default_currency);
   const currency = currencies.includes(chosen) ? chosen : (currencies[0] ?? chosen);
+  // Ohne einen einzigen Besuch steht hier nichts dazu: Vielleicht wird noch gar nicht gezählt.
+  const counted = now.visits_by_source.length > 0 || before.visits_by_source.length > 0;
   const numbers: [string, string, string][] = [
     [t.revenue, sum(revenue), t.before(sum(total(before.revenue_by_kind)))],
     [t.mrr, sum(now.mrr), t.mrrNote],
-    [t.visits, number(count(now.visits_by_source)), t.before(number(count(before.visits_by_source)))],
+    ...(counted
+      ? ([
+          [t.visits, number(count(now.visits_by_source)), t.before(number(count(before.visits_by_source)))],
+        ] as [string, string, string][])
+      : []),
     [t.joined, number(now.new_members), t.before(number(before.new_members))],
     [
       t.churn,
@@ -110,7 +116,7 @@ export function Stats({
             {t.chart} <small>{weekly ? t.perWeek : t.perDay}</small>
           </h2>
           <div className="segments scroll" role="group" aria-labelledby="chart-title">
-            {METRICS.map((key) => (
+            {METRICS.filter((key) => counted || key !== 'visits').map((key) => (
               <button key={key} type="button" aria-pressed={key === metric} onClick={() => setMetric(key)}>
                 {t.metrics[key]}
               </button>
@@ -146,7 +152,9 @@ export function Stats({
           none={t.noSales}
           rows={money(now.revenue_by_source, (r) => source(r.key))}
         />
-        <Shares title={t.visitsBySource} none={t.noVisits} rows={counts(now.visits_by_source, source)} />
+        {counted && (
+          <Shares title={t.visitsBySource} none={t.noVisits} rows={counts(now.visits_by_source, source)} />
+        )}
         {now.top_posts.length > 0 && (
           <Shares
             title={t.topPosts}
@@ -223,6 +231,7 @@ export function PostStatsPage({ post, stats }: { post: PostDraft; stats: PostSta
   const { number, percent } = useNumbers();
   const sum = useSum();
   const source = useSource();
+  const counted = stats.views > 0;
   const sells = post.prices.length > 0 || stats.purchases > 0;
   return (
     <Shell
@@ -233,8 +242,8 @@ export function PostStatsPage({ post, stats }: { post: PostDraft; stats: PostSta
       <Figures
         title={t.numbers}
         numbers={[
-          [t.views, number(stats.views), t.postRange],
-          [t.preview, number(stats.preview_views), t.previewNote],
+          [t.views, counted ? number(stats.views) : '–', counted ? t.postRange : t.notCounted],
+          [t.preview, counted ? number(stats.preview_views) : '–', t.previewNote],
           ...(sells
             ? ([
                 [t.purchases, number(stats.purchases), `${sum(stats.revenue)}, ${t.revenueNote}`],
@@ -249,7 +258,7 @@ export function PostStatsPage({ post, stats }: { post: PostDraft; stats: PostSta
       />
       <Shares
         title={t.sources}
-        none={t.noVisits}
+        none={t.notCounted}
         rows={stats.sources.map((row) => ({
           key: row.source,
           name: source(row.source),

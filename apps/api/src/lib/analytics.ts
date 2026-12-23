@@ -35,7 +35,7 @@ const revenue = (range: Range) => {
         select sum(r.amount_minor) from refunds r where r.payment_id = p.id and r.status = 'succeeded'
       ), 0) as amount,
       coalesce(i.kind, 'subscription') as kind, i.post_id,
-      lower(coalesce(l.utm_source, l.label, o.utm ->> 'source', s.utm ->> 'source', 'direct')) as source
+      lower(coalesce(o.utm ->> 'utm_source', s.utm ->> 'utm_source', l.utm_source, l.label, 'direct')) as source
     from payments p
     left join orders o on o.id = p.order_id
     left join lateral (select kind, post_id from order_items where order_id = o.id limit 1) i on true
@@ -200,35 +200,4 @@ export async function postStats(db: DbLike, range: Range, postId: string) {
       }))
       .sort((a, b) => b.views - a.views || b.purchases - a.purchases),
   };
-}
-
-/** Mehr Quellen am Tag zählt niemand einzeln; sonst liesse sich die Tabelle mit erfundenen Namen füllen. */
-const SOURCES_PER_DAY = 40;
-
-/** Zählt einen Aufruf als Tageswert. Wer ihn ausgelöst hat, steht nirgends. */
-export async function countVisit(
-  db: DbLike,
-  creatorId: string,
-  zone: string,
-  source: string,
-  post?: { id: string; preview: boolean },
-) {
-  const day = today(zone);
-  const known = await db.analytics_daily.findMany({
-    where: { creator_id: creatorId, day: new Date(day), metric: 'visits' },
-    select: { dimension: true },
-  });
-  const name = known.length < SOURCES_PER_DAY || known.some((k) => k.dimension === source) ? source : 'other';
-  await db.$executeRaw`
-    insert into analytics_daily (creator_id, day, metric, dimension, value)
-    values (${creatorId}::uuid, ${day}::date, 'visits', ${name}, 1)
-    on conflict (coalesce(creator_id, '00000000-0000-0000-0000-000000000000'), day, metric, dimension, coalesce(currency, ''))
-    do update set value = analytics_daily.value + 1`;
-  if (!post) return;
-  const seen = post.preview ? 1 : 0;
-  await db.$executeRaw`
-    insert into post_stats_daily (creator_id, post_id, day, source, views, preview_views)
-    values (${creatorId}::uuid, ${post.id}::uuid, ${day}::date, ${name}, 1, ${seen})
-    on conflict (post_id, day, source)
-    do update set views = post_stats_daily.views + 1, preview_views = post_stats_daily.preview_views + ${seen}`;
 }

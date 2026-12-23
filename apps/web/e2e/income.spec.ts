@@ -1,5 +1,14 @@
 import { readFile } from 'node:fs/promises';
-import { expect, expectAccessible, openArea, payingFan, publishPage, shot, test } from './helpers';
+import {
+  countedVisits,
+  expect,
+  expectAccessible,
+  openArea,
+  payingFan,
+  publishPage,
+  shot,
+  test,
+} from './helpers';
 
 test('zeigt Saldo, Zahlungen mit Abzügen und Auszahlungen', async ({ page }) => {
   test.setTimeout(120_000);
@@ -40,7 +49,7 @@ test('zeigt Saldo, Zahlungen mit Abzügen und Auszahlungen', async ({ page }) =>
   expect(problems).toEqual([]);
 });
 
-test('wertet Umsatz, Aufrufe und einzelne Beiträge aus', async ({ page, browser }) => {
+test('wertet Umsatz, Aufrufe und einzelne Beiträge aus', async ({ page }) => {
   test.setTimeout(120_000);
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
@@ -53,18 +62,12 @@ test('wertet Umsatz, Aufrufe und einzelne Beiträge aus', async ({ page, browser
   await payingFan(handle, 'Lea Brunner', { months: 7 });
   await payingFan(handle, 'Noah Keller', { months: 2 });
   await payingFan(handle, 'Ida Roth', { months: 0 });
-  const fan = await (await browser.newContext({ locale: 'de-CH' })).newPage();
-  const counted = () => fan.waitForResponse((r) => r.url().endsWith('/v1/visits') && r.status() === 204);
-  let visit = counted();
-  await fan.goto(`http://${handle}.localhost:3100/?utm_source=instagram`);
-  await visit;
-  visit = counted();
-  await fan.getByRole('link', { name: 'Hallo' }).first().click();
-  await visit;
+  await countedVisits(handle, 'instagram', 2);
+
   await page.goto('/studio/auswertungen?tage=90');
   const numbers = page.getByRole('region', { name: 'Kennzahlen' });
   await expect(numbers).toContainText('CHF\u00a024aus laufenden Mitgliedschaften');
-  await expect(numbers).toContainText('Aufrufe2');
+  await expect(numbers).toContainText('Besuche2');
   await expect(page.getByText('Instagram')).toBeVisible();
   const chart = page.getByRole('group', { name: 'Umsatz pro Tag' });
   await chart.focus();
@@ -74,7 +77,7 @@ test('wertet Umsatz, Aufrufe und einzelne Beiträge aus', async ({ page, browser
   await shot(page, '97-auswertungen', true);
   await page.getByRole('link', { name: '1 Jahr' }).click();
   await expect(page.getByRole('group', { name: 'Umsatz pro Woche' })).toBeVisible();
-  await page.getByRole('button', { name: 'Aufrufe' }).click();
+  await page.getByRole('button', { name: 'Besuche' }).click();
   await page.getByText('Als Tabelle').click();
   await expect(page.getByRole('row').last()).toContainText('2');
   await expectAccessible(page);
