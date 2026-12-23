@@ -1,0 +1,200 @@
+import { randomUUID } from 'node:crypto';
+import { videoKeys } from '@aera/core/video';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { fixtures } from './fixtures';
+import { code, createHarness, type Harness } from './harness';
+
+let h: Harness;
+let make: ReturnType<typeof fixtures>;
+type Creator = Awaited<ReturnType<ReturnType<typeof fixtures>['creator']>>;
+beforeAll(async () => {
+  h = await createHarness();
+  make = fixtures(h);
+});
+afterAll(() => h?.close());
+
+const MINUTE = 60_000;
+/** Creator mit Startseite, denn Beiträge erscheinen dort. */
+async function creator() {
+  const c = await make.creator();
+  await h.db.pages.create({ data: { creator_id: c.id, kind: 'home' } });
+  return c;
+}
+const upload = { kind: 'video', purpose: 'content', file_name: 'film.mov', mime_type: 'video/quicktime' };
+
+/** Fertig umgewandeltes Video, wie es der Worker hinterlässt. */
+async function video(c: Creator, minutes: number, status = 'ready') {
+  const id = randomUUID();
+  const keys = videoKeys(id);
+  h.files.set(
+    keys.master,
+    Buffer.from('#EXTM3U\n#EXT-X-STREAM-INF:A\nhigh.m3u8\n\n#EXT-X-STREAM-INF:B\nlow.m3u8\n'),
+  );
+  h.files.set(
+    keys.playlist('high'),
+    Buffer.from(
+      '#EXTM3U\n#EXT-X-MAP:URI="high.mp4",BYTERANGE="9@0"\n#EXTINF:6,\n#EXT-X-BYTERANGE:5@9\nhigh.mp4\n',
+    ),
+  );
+  await h.db.media_assets.create({
+    data: {
+      ...upload,
+      id,
+      creator_id: c.id,
+      uploaded_by: c.user.id,
+      status,
+      storage_key: keys.file('high'),
+      size_bytes: 5,
+      duration_ms: minutes * MINUTE,
+    },
+  });
+  return id;
+}
+async function post(c: Creator, media_id: string, access: object[], is_locked = true) {
+  const draft = await c.request('POST', '/v1/posts', {
+    type: 'video',
+    title: `Film ${randomUUID()}`,
+    media: [{ media_id, is_locked }],
+    access,
+  });
+  expect(draft.statusCode).toBe(201);
+  const done = await c.request('POST', `/v1/posts/${draft.json().id}/publish`, {});
+  expect(done.statusCode).toBe(200);
+  return done.json();
+}
+const link = (client: Pick<Creator, 'request'>, id: string) => client.request('POST', `/v1/media/${id}/link`);
+const path = (url: string) => new URL(url).pathname + new URL(url).search;
+
+it('nimmt ein Video an, bis der Speicher voll ist', async () => {
+  const c = await creator();
+  const start = (more = {}) => c.request('POST', '/v1/media', { ...upload, size_bytes: 3, ...more });
+  const { media_id } = (await start({ duration_ms: 5 * MINUTE })).json();
+  const { storage_key } = await h.db.media_assets.findUniqueOrThrow({ where: { id: media_id } });
+  h.files.set(storage_key!, Buffer.from('abc'));
+  const done = await c.request('POST', `/v1/media/${media_id}/complete`);
+  expect(done.json()).toMatchObject({ status: 'processing', duration_ms: 5 * MINUTE });
+  expect(h.jobs.at(-1)).toEqual(['video', media_id]);
+  expect((await start({ mime_type: 'video/x-flv' })).json().errors[0].field).toBe('mime_type');
+  expect((await start({ purpose: 'message' })).json().errors[0].field).toBe('kind');
+
+  await video(c, 290);
+  expect((await start({ duration_ms: 5 * MINUTE })).statusCode).toBe(201);
+  expect(code(await start({ duration_ms: 6 * MINUTE }))).toEqual([403, 'plan_limit_reached']);
+  // Was nur noch in gelöschten Beiträgen steckt, braucht keinen Platz mehr.
+  const live = await post(c, await video(c, 5), [{ kind: 'public' }], false);
+  expect(code(await start())).toEqual([403, 'plan_limit_reached']);
+  expect(await c.get('/creators/me/video-usage')).toMatchObject({
+    plan: 'standard',
+    stored_minutes: 300,
+    storage_limit_minutes: 300,
+  });
+  await c.request('DELETE', `/v1/posts/${live.id}`);
+  expect((await start()).statusCode).toBe(201);
+});
+
+it('zeigt ein gesperrtes Video nur mit Zugang und nur mit gültigem Token', async () => {
+  const c = await creator();
+  const id = await video(c, 10);
+  await post(c, id, [{ kind: 'follower' }]);
+  const visitor = h.browser();
+  const list = (await visitor.request('GET', `/v1/creators/${await handle(c)}/posts`)).json();
+  expect(list.items[0]).toMatchObject({
+    media: [],
+    locked: { duration_ms: 10 * MINUTE, blurred_images: [], cover_media_id: id },
+  });
+  expect((await link(visitor, id)).statusCode).toBe(404);
+  const fan = await h.signIn('zuschauer@example.com');
+  await fan.request('POST', `/v1/creators/${await handle(c)}/follow`, { email_opt_in: false });
+  const { url, playback_token } = (await link(fan, id)).json();
+
+  // Der Player schickt keine Cookies mit; das Token genügt.
+  const master = await visitor.request('GET', path(url));
+  expect(master.headers['cache-control']).toBe('private, no-store');
+  expect(master.body).toContain(`\nhigh.m3u8?token=${playback_token}\n`);
+  expect(master.body).toContain(`\nlow.m3u8?token=${playback_token}\n`);
+  const stream = (name: string, token: string, media = id) =>
+    visitor.request('GET', `/v1/media/${media}/stream/${name}.m3u8?token=${token}`);
+  const high = await stream('high', playback_token);
+  const file = `https://bucket.example/${videoKeys(id).file('high')}`;
+  expect(high.body).toContain(`URI="${file}"`);
+  expect(high.body).toContain(`\n${file}\n`);
+
+  const [text, signature] = playback_token.split('.');
+  const longer = JSON.parse(Buffer.from(text, 'base64url').toString());
+  const forged = Buffer.from(JSON.stringify({ ...longer, until: longer.until * 2 })).toString('base64url');
+  for (const token of ['', 'x', text, `${forged}.${signature}`])
+    expect((await stream('high', token)).statusCode).toBe(404);
+  expect((await stream('high', playback_token, await video(c, 1))).statusCode).toBe(404);
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 46 * MINUTE });
+  expect((await stream('high', playback_token)).statusCode).toBe(404);
+  vi.useRealTimers();
+  await h.db.media_assets.update({ where: { id }, data: { status: 'blocked' } });
+  expect((await stream('high', playback_token)).statusCode).toBe(404);
+});
+const handle = async (c: Creator) => (await h.db.creators.findUniqueOrThrow({ where: { id: c.id } })).handle;
+
+it('zählt kostenloses Abspielen und pausiert es an der Grenze, nie für zahlende Fans', async () => {
+  const c = await creator();
+  const id = await video(c, 10);
+  await post(c, id, [{ kind: 'public' }], false);
+  const visitor = h.browser();
+  const fan = await h.signIn('mitglied@example.com');
+  await h.db.entitlements.create({
+    data: {
+      user_id: fan.user.id,
+      creator_id: c.id,
+      resource_type: 'tier',
+      resource_id: (await c.tier('Fan', 1)).id,
+      source_type: 'manual',
+    },
+  });
+  const watch = async (client: Pick<Creator, 'request'>, seconds: number) => {
+    const { playback_token } = (await link(client, id)).json();
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 60_000 });
+    const response = await client.request('POST', `/v1/media/${id}/playback`, { playback_token, seconds });
+    // Gleich nochmals: In null Sekunden lässt sich nichts abspielen.
+    await client.request('POST', `/v1/media/${id}/playback`, { playback_token, seconds });
+    vi.useRealTimers();
+    expect(response.statusCode).toBe(204);
+  };
+  await watch(visitor, 60);
+  await watch(visitor, 60);
+  await watch(fan, 120);
+  await watch(c, 60);
+  const usage = await c.get('/creators/me/video-usage');
+  expect(usage).toMatchObject({
+    free_minutes_this_month: 2,
+    paid_minutes_this_month: 2,
+    free_limit_minutes: 5000,
+  });
+  expect(new Date(usage.resets_at).getTime()).toBeGreaterThan(Date.now());
+
+  await h.db.video_usage_monthly.updateMany({
+    where: { creator_id: c.id },
+    data: { free_seconds: 5000 * 60 },
+  });
+  expect(code(await link(visitor, id))).toEqual([403, 'plan_limit_reached']);
+  expect((await link(fan, id)).statusCode).toBe(200);
+  expect((await link(c, id)).statusCode).toBe(200);
+});
+
+it('veröffentlicht erst, wenn das Video umgewandelt ist', async () => {
+  const c = await creator();
+  const id = await video(c, 1, 'processing');
+  const waiting = await post(c, id, [{ kind: 'public' }], false);
+  expect(waiting).toMatchObject({ status: 'scheduled', media: [{ media: { status: 'processing' } }] });
+  await h.db.media_assets.update({ where: { id }, data: { status: 'failed' } });
+  const again = await c.request('POST', `/v1/posts/${waiting.id}/publish`, {});
+  expect(again.json().errors).toMatchObject([{ field: 'media', code: 'failed' }]);
+
+  // In einem erschienenen Beitrag fehlt das neue Video, bis es bereit ist.
+  const live = await post(c, await video(c, 1), [{ kind: 'public' }], false);
+  const next = await video(c, 1, 'processing');
+  const media = [{ media_id: next, is_locked: false }];
+  expect((await c.request('PATCH', `/v1/posts/${live.id}`, { media })).statusCode).toBe(200);
+  const shown = async () =>
+    (await h.browser().request('GET', `/v1/creators/${await handle(c)}/posts`)).json().items[0].media;
+  expect(await shown()).toEqual([]);
+  await h.db.media_assets.update({ where: { id: next }, data: { status: 'ready' } });
+  expect(await shown()).toMatchObject([{ id: next, kind: 'video' }]);
+});

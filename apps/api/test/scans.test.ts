@@ -78,6 +78,26 @@ it('reiht jeden fertigen Upload einmal ein, den ältesten zuerst', async () => {
   expect(code(await client.request('GET', '/v1/admin/scans'))).toEqual([403, 'role_required']);
 });
 
+it('zeigt ein Video erst, wenn es umgewandelt ist, und stoppt es beim Sperren', async () => {
+  const { client } = await seller();
+  const id = await upload(client, 'film.mp4', 'video', 'video/mp4');
+  expect(h.jobs).toContainEqual(['video', id]);
+  expect(await list()).toEqual([]);
+  await h.db.media_assets.update({
+    where: { id },
+    data: { status: 'ready', storage_key: `videos/${id}/high.mp4`, duration_ms: 60_000 },
+  });
+  h.files.set(`videos/${id}/master.m3u8`, Buffer.from('#EXTM3U\nhigh.m3u8\n'));
+  const [scan] = await list();
+  expect(scan).toMatchObject({ media_id: id, preview_url: null });
+  const { url } = (await moderator.request('POST', `/v1/media/${id}/link`)).json();
+  const { pathname, search } = new URL(url);
+  const play = async () => (await moderator.request('GET', pathname + search)).statusCode;
+  expect(await play()).toBe(200);
+  await decide(scan!.id, { result: 'flagged', reason: 'Gehört jemand anderem' });
+  expect(await play()).toBe(404);
+});
+
 it('legt eine ganze Seite als in Ordnung ab, ohne frühere Entscheide zu ändern', async () => {
   const { client } = await seller();
   await upload(client, 'a.pdf');

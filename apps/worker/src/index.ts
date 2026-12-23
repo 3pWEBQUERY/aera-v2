@@ -10,6 +10,7 @@ import {
   POST_EMAIL_QUEUE,
   SETTLEMENT_QUEUE,
   postEmailOptions,
+  VIDEO_QUEUE,
   type RowJob,
 } from '@aera/core/queues';
 import { createDomainProbe } from '@aera/core/dns';
@@ -43,6 +44,7 @@ import { sendReviewEmail } from './review-email';
 import { bookOpenPayments, reverseTransfers, sendRefunds, sendTransfers } from './settlement';
 import { sendSignInEmail } from './sign-in-email';
 import { processStripeEvent, stuckEvents } from './stripe-event';
+import { processVideo } from './video';
 
 const env = readEnv();
 const log = pino();
@@ -70,7 +72,7 @@ function start(
   concurrency: number,
   tasks: Record<string, (data: unknown) => Promise<unknown>>,
   onGiveUp?: (job: Job) => Promise<unknown>,
-  limiter?: RateLimiterOptions,
+  options: { limiter?: RateLimiterOptions; maxStalledCount?: number } = {},
 ) {
   const worker = new Worker(
     queue,
@@ -79,7 +81,7 @@ function start(
       if (!task) throw new Error(`Unbekannter Auftrag «${job.name}»`);
       return task(job.data);
     },
-    { connection: redis, concurrency, limiter },
+    { connection: redis, concurrency, ...options },
   );
   worker.on('failed', (job, err) => {
     log.error({ err, queue, job: job?.id, attempt: job?.attemptsMade }, 'Auftrag gescheitert');
@@ -91,6 +93,14 @@ function start(
   return worker;
 }
 
+/** Sonst wartet der Browser ewig auf eine Datei, die niemand mehr bearbeitet. */
+const giveUpMedia = (job: Job) =>
+  db.media_assets.updateMany({
+    where: { id: job.data.id, status: 'processing' },
+    data: { status: 'failed' },
+  });
+/** Ein Video würde das Beenden sonst um Minuten aufhalten. */
+const stopping = new AbortController();
 const domains = createDomainProbe(env.WEB_ORIGIN);
 const postEmails = new Queue(POST_EMAIL_QUEUE, { connection: redis });
 const workers = [
@@ -119,14 +129,18 @@ const workers = [
         data: { status: 'failed' },
       }),
     // Resend nimmt je Konto zehn Anfragen pro Sekunde an. Die Hälfte bleibt für Anmeldungen frei.
-    { max: 5, duration: 1000 },
+    { limiter: { max: 5, duration: 1000 } },
   ),
-  start(MEDIA_QUEUE, 2, { image: (data) => processImage(deps, data) }, (job) =>
-    // Sonst wartet der Browser ewig auf ein Bild, das niemand mehr bearbeitet.
-    db.media_assets.updateMany({
-      where: { id: job.data.id, status: 'processing' },
-      data: { status: 'failed' },
-    }),
+  start(MEDIA_QUEUE, 2, { image: (data) => processImage(deps, data) }, giveUpMedia),
+  // Eines nach dem anderen: Umwandeln braucht viel Rechenzeit. Stürzt der Worker dabei ab, beginnt es von vorn.
+  start(
+    VIDEO_QUEUE,
+    1,
+    {
+      convert: (data) => processVideo({ ...deps, threads: env.VIDEO_THREADS, signal: stopping.signal }, data),
+    },
+    giveUpMedia,
+    { maxStalledCount: 5 },
   ),
   start(EVENT_QUEUE, 5, { stripe: (data) => processStripeEvent(deps, data) }),
   // Eigene Schlange: Auf fremde Nameserver zu warten, darf keinen geplanten Beitrag aufhalten.
@@ -199,6 +213,7 @@ log.info('Worker läuft');
 
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, async () => {
+    stopping.abort();
     await Promise.all([...workers, ...clocks.map((c) => c.queue), emails, postEmails].map((w) => w.close()));
     await db.$disconnect();
     redis.disconnect();

@@ -311,8 +311,9 @@ async function zip(source: Source, key: string) {
     const file = media.kind === 'image' ? variant?.storage_key : media.storage_key;
     if (media.status !== 'ready' || media.deleted_at || !file) return null;
     used.add(media.id);
-    // Von Bildern gibt es nur noch die Fassung der Seite.
-    const title = variant ? media.file_name.replace(/\.[^.]*$/, '') + '.webp' : media.file_name;
+    // Von Bildern und Videos gibt es nur noch die Fassung der Seite.
+    const stem = media.file_name.replace(/\.[^.]*$/, '');
+    const title = { image: `${stem}.webp`, video: `${stem}.mp4` }[media.kind] ?? media.file_name;
     const path = `${folder}/${String(position).padStart(2, '0')}-${safe(title)}`;
     archive.addReadStreamLazy(path, { compress: false }, (open) => {
       storage.getStream(file).then(

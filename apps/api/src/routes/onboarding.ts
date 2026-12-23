@@ -9,7 +9,9 @@ import {
   PRICE_MIN,
   suggestedFeatures,
 } from '@aera/core/onboarding';
+import { FEES } from '@aera/core/fees';
 import type { Prisma } from '@aera/db';
+import { recordReferral } from '@aera/db/referrals';
 import { z } from 'zod';
 import { checkBirthDate, isMinor } from '../lib/birth-date';
 import {
@@ -35,6 +37,8 @@ const step1 = z.strictObject({
   handle,
   birth_date: z.iso.date(),
   from_patreon: z.boolean().optional(),
+  /** Code aus einem Werbelink (W-2). Zählt nur, wenn der Creator jetzt entsteht. */
+  referral_code: z.string().max(40).optional(),
 });
 const step2 = z.strictObject({ creator_types: z.array(z.enum(CREATOR_TYPES)).max(CREATOR_TYPES.length) });
 const step3 = z.strictObject({
@@ -147,6 +151,8 @@ export async function onboardingRoutes(app: App) {
               },
               update: { name, handle, onboarding_data },
             });
+            if (!known && input.referral_code)
+              await recordReferral(tx, input.referral_code, creator.id, FEES.referralBps);
             if (!isMinor(birth_date)) {
               await tx.guardian_consents.updateMany({
                 where: { creator_id: creator.id, status: 'requested' },

@@ -8,7 +8,12 @@ export const FEES = {
   proMonthlyMinor: 3900,
   /** Vergleichswert der Beispielrechnung: 10 %. */
   comparisonBps: 1000,
+  /** Creator wirbt Creator (W-2): Anteil an der Plattformgebühr des geworbenen Creators. */
+  referralBps: 2000,
 } as const;
+
+/** So lange gilt der Anteil nach der Anmeldung des geworbenen Creators. */
+export const REFERRAL_MONTHS = 12;
 
 /** Was von einem Betrag in Rappen nach der Plattformgebühr bleibt; die Gebühr wird kaufmännisch gerundet. */
 export const afterFee = (minor: number, bps: number) => minor - Math.round((minor * bps) / 10_000);

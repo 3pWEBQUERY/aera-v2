@@ -1,14 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { ALERT_SOUND_MAX_BYTES } from '@aera/core/alerts';
 import { downloadName, uploadProblem } from '@aera/core/uploads';
+import { RENDITIONS } from '@aera/core/video';
 import { z } from 'zod';
 import { attachmentAccess, requirePlayable } from '../lib/access';
 import { isOwner } from '../lib/creators';
 import { mediaView } from '../lib/media';
-import { invalidField, notFound, Problem } from '../lib/problem';
-import { rateLimit } from '../lib/rate-limit';
-import { previewSettings } from '../lib/sales';
 import { requireFlag } from '../lib/platform';
+import { invalidField, notFound, Problem } from '../lib/problem';
+import { ipKey, rateLimit } from '../lib/rate-limit';
+import { previewSettings } from '../lib/sales';
+import { countPlayback, playbackLink, playlist, PLAYLIST_TYPE, readToken, videoUsage } from '../lib/video';
 import { isStaff, requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
@@ -30,11 +32,13 @@ const uploadBody = z.strictObject({
 const mediaParams = z.object({ mediaId: z.uuid() });
 
 /**
- * Bilder der Seite, Dateien von Produkten sowie Bilder, Audio und Dateien in Beiträgen und Nachrichten. Video folgt mit
- * dem Video-Dienst.
+ * Bilder der Seite, Dateien von Produkten sowie Bilder, Videos, Audio und Dateien in Beiträgen und Nachrichten. Videos
+ * gibt es nur in Beiträgen.
  */
 export async function mediaRoutes(app: App) {
-  const { db, redis, storage, processMedia } = app.ctx;
+  const { db, env, redis, storage, processMedia, processVideo } = app.ctx;
+  const prepare = (media: { id: string; kind: string }) =>
+    (media.kind === 'video' ? processVideo : processMedia)({ id: media.id });
 
   const findOwn = async (id: string, creator_id: string) => {
     const media = await db.media_assets.findFirst({ where: { id, creator_id, deleted_at: null } });
@@ -49,12 +53,18 @@ export async function mediaRoutes(app: App) {
     const only = { public_image: 'image', product: 'file', alert_sound: 'audio' }[purpose as string];
     if (purpose !== 'content' && purpose !== 'message' && only !== kind)
       throw invalidField('purpose', 'unsupported', 'Noch nicht verfügbar');
-    if (kind === 'video') throw invalidField('kind', 'unsupported', 'Noch nicht verfügbar');
+    if (kind === 'video' && purpose !== 'content')
+      throw invalidField('kind', 'unsupported', 'Noch nicht verfügbar');
     const problem =
       uploadProblem(kind, { name: file_name, type: mime_type, size: size_bytes }) ??
       (purpose === 'alert_sound' && size_bytes > ALERT_SOUND_MAX_BYTES ? 'too_large' : null);
     if (problem === 'unsupported') throw invalidField('mime_type', problem, 'Diese Art von Datei geht nicht');
     if (problem) throw invalidField('size_bytes', problem, 'Die Datei ist zu gross');
+    if (kind === 'video') {
+      const usage = await videoUsage(db, auth.creatorId);
+      if (usage.stored_minutes + (duration_ms ?? 1) / 60_000 > usage.storage_limit_minutes)
+        throw new Problem(403, 'plan_limit_reached', 'Der Videospeicher ist voll');
+    }
     const expiresIn = kind === 'image' ? UPLOAD_SECONDS : LARGE_UPLOAD_SECONDS;
     await rateLimit(redis, `upload:${auth.userId}`, 60, 3600);
 
@@ -75,7 +85,7 @@ export async function mediaRoutes(app: App) {
         file_name,
         mime_type,
         size_bytes,
-        duration_ms: kind === 'audio' ? duration_ms : undefined,
+        duration_ms: kind === 'audio' || kind === 'video' ? duration_ms : undefined,
         checksum_sha256,
       },
     });
@@ -102,8 +112,8 @@ export async function mediaRoutes(app: App) {
           const { id, kind, purpose } = media;
           const { count } = await tx.media_assets.updateMany({
             where: { id, status: 'awaiting_upload' },
-            // Nur Bilder bereitet der Worker auf.
-            data: { status: kind === 'image' ? 'processing' : 'ready' },
+            // Bilder und Videos bereitet der Worker auf.
+            data: { status: ['image', 'video'].includes(kind) ? 'processing' : 'ready' },
           });
           // Private Nachrichten sieht die Moderation nur, wenn jemand sie meldet.
           if (count && purpose !== 'message') {
@@ -113,7 +123,7 @@ export async function mediaRoutes(app: App) {
         });
       }
       // Auch bei einer Wiederholung: Der erste Versuch kann vor der Warteschlange gescheitert sein.
-      if (media.status === 'processing') await processMedia({ id: media.id });
+      if (media.status === 'processing') await prepare(media);
       return reply.code(202).send(mediaView(media));
     },
   );
@@ -124,14 +134,18 @@ export async function mediaRoutes(app: App) {
     async (request) => mediaView(await findOwn(request.params.mediaId, requireCreator(request).creatorId)),
   );
 
-  /** Audio und Dateien kommen direkt aus dem Bucket, nach derselben Prüfung wie der Text (F-4). */
+  /** Audio, Videos und Dateien kommen direkt aus dem Bucket, nach derselben Prüfung wie der Text (F-4). */
   app.post(
     '/media/:mediaId/link',
     { config: { fromPages: true }, schema: { params: mediaParams } },
     async (request) => {
       const { mediaId } = request.params;
-      const media = await requirePlayable(db, request.auth, mediaId, ['audio', 'file']);
+      const media = await requirePlayable(db, request.auth, mediaId, ['audio', 'video', 'file']);
       if (!media.storage_key) throw notFound();
+      if (media.kind === 'video') {
+        await rateLimit(redis, `video:${ipKey(request.ip)}`, 120, 3600);
+        return playbackLink(db, env, request.auth, media);
+      }
       const file = media.kind === 'file';
       const named =
         file && (await db.post_media.findFirst({ where: { media_id: mediaId, title: { not: null } } }));
@@ -146,6 +160,58 @@ export async function mediaRoutes(app: App) {
         expires_at: new Date(Date.now() + LINK_SECONDS * 1000),
       };
     },
+  );
+
+  /** Wiedergabelisten eines Videos. Das Token steht in der Adresse, denn der Player von Safari schickt keine Kopfzeilen. */
+  app.get(
+    '/media/:mediaId/stream/:playlist',
+    {
+      schema: {
+        params: mediaParams.extend({
+          playlist: z.enum(['master.m3u8', ...RENDITIONS.map((name) => `${name}.m3u8` as const)]),
+        }),
+        querystring: z.object({ token: z.string().max(1000) }),
+      },
+    },
+    async (request, reply) => {
+      const { mediaId, playlist: file } = request.params;
+      const token = readToken(env, request.query.token, mediaId);
+      // Auch mit gültigem Token: Ein gelöschtes oder gesperrtes Video läuft nicht weiter.
+      if (!(await db.media_assets.count({ where: { id: mediaId, status: 'ready', deleted_at: null } })))
+        throw notFound();
+      const name = file.replace('.m3u8', '') as 'master' | (typeof RENDITIONS)[number];
+      return reply
+        .header('cache-control', 'private, no-store')
+        .type(PLAYLIST_TYPE)
+        .send(await playlist(storage, name, token, request.query.token));
+    },
+  );
+
+  /** Der Player meldet beim Abspielen, wie viele Sekunden dazugekommen sind (S-7). */
+  app.post(
+    '/media/:mediaId/playback',
+    {
+      config: { fromPages: true },
+      schema: {
+        params: mediaParams,
+        body: z.strictObject({
+          playback_token: z.string().max(1000),
+          seconds: z.number().int().min(1).max(120),
+        }),
+      },
+    },
+    async (request, reply) => {
+      const { mediaId } = request.params;
+      const token = readToken(env, request.body.playback_token, mediaId);
+      const media = await db.media_assets.findUnique({ where: { id: mediaId } });
+      if (media?.creator_id)
+        await countPlayback({ db, redis }, media.creator_id, token, request.body.seconds);
+      return reply.code(204).send();
+    },
+  );
+
+  app.get('/creators/me/video-usage', { config: { access: 'user' } }, async (request) =>
+    videoUsage(db, requireCreator(request).creatorId),
   );
 
   /**

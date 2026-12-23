@@ -215,13 +215,15 @@ export interface ProductDelivery extends Pick<Product, 'id' | 'kind' | 'name' | 
 export interface MediaItem {
   id: string;
   kind: 'image' | 'video' | 'audio' | 'file';
+  /** Ein Video wird nach dem Hochladen noch umgewandelt. */
+  status?: 'awaiting_upload' | 'processing' | 'ready' | 'blocked' | 'failed';
   file_name: string;
   size_bytes: number;
   duration_ms: number | null;
   width: number | null;
   height: number | null;
   alt_text: string | null;
-  /** Nur in Beiträgen: eigener Titel und Cover eines Audios. */
+  /** Nur in Beiträgen: eigener Titel und Cover eines Audios oder Videos. */
   title?: string | null;
   cover_media_id?: string | null;
   /** Hier hat die Person aufgehört. */
@@ -642,6 +644,16 @@ export interface Domain {
   failure_reason: DomainProblem | null;
   is_primary: boolean;
   activated_at: string | null;
+}
+
+/** Creator wirbt Creator (W-2). */
+export interface Referral {
+  code: string;
+  url: string;
+  share_bps: number;
+  referred_count: number;
+  earned: Money[];
+  conversions: { creator_name: string | null; starts_at: string; ends_at: string; earned: Money[] }[];
 }
 
 export interface Message {

@@ -79,7 +79,7 @@ Ob Minderjährige als Creator ohne Weiteres Verträge schliessen dürfen, ist f�
 - [x] Berechnungsgrundlage der Plattformgebühr: Betrag ohne Steuer (entschieden am 22. Dezember 2026).
 - [x] Zahlungsgebühr bei voller Erstattung: trägt die Plattform (entschieden am 22. Dezember 2026).
 - [x] Preis für Pro CHF 39, Plattformgebühr 5 % und 2 % (entschieden am 22. Dezember 2026).
-- [ ] Video-Dienst wählen: Mux oder Cloudflare Stream.
+- [x] Video-Dienst: vorerst keiner. Alexander will dafür nichts bezahlen, darum läuft Video auf dem eigenen Server (23. Dezember 2026). Mux oder Cloudflare Stream bleiben später möglich.
 - [ ] Weg für die iOS-App mit Apple klären (Abschnitt 7).
 
 ## 3. Zielgruppen, Rollen und Abgrenzung zu Patreon
