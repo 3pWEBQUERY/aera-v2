@@ -9336,6 +9336,7 @@ paths:
       - name: risk_level
         in: query
         required: false
+        description: Mehrere mit Komma getrennt.
         schema:
           type: string
       - name: has_dispute
@@ -9343,6 +9344,16 @@ paths:
         required: false
         schema:
           type: boolean
+      - name: has_refund
+        in: query
+        required: false
+        schema:
+          type: boolean
+      - name: receipt_number
+        in: query
+        required: false
+        schema:
+          type: string
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
       x-second-factor: true
@@ -16488,6 +16499,18 @@ components:
         creator_id:
           type: string
           format: uuid
+        creator_name:
+          type: string
+        receipt_number:
+          type:
+          - string
+          - 'null'
+        stripe_url:
+          type:
+          - string
+          - 'null'
+          format: uri
+          description: Zahlung bei Stripe; dort reicht man Beweise zu einer Rückbuchung ein.
         risk_level:
           anyOf:
           - type: string
@@ -16508,6 +16531,9 @@ components:
       required:
       - payment
       - creator_id
+      - creator_name
+      - receipt_number
+      - stripe_url
       - risk_level
       - dispute
       - refunds

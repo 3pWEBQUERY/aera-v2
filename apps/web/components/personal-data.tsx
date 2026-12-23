@@ -30,7 +30,15 @@ export function PersonalData({
   const [request, setRequest] = useState(deletion.request);
   const [asking, setAsking] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const requested = useRef(false);
   const waiting = running(file);
+
+  // Die Schaltfläche, die den Dialog öffnete, gibt es nicht mehr. Solange er offen ist, nimmt die Seite keinen Fokus an.
+  useEffect(() => {
+    if (asking || !requested.current) return;
+    requested.current = false;
+    heading.current?.focus();
+  }, [asking]);
 
   useEffect(() => {
     if (!waiting) return;
@@ -147,10 +155,9 @@ export function PersonalData({
               onClick={() =>
                 run('remove', async () => {
                   setRequest(await api<NonNullable<DeletionState['request']>>('POST', '/me/deletion'));
+                  requested.current = true;
                   setAsking(false);
                   onDone(t.requested);
-                  // Die Schaltfläche, die den Dialog öffnete, gibt es nicht mehr.
-                  requestAnimationFrame(() => heading.current?.focus());
                 })
               }
             >
