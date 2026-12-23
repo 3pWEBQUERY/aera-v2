@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { ALERT_SOUND_MAX_BYTES } from '@aera/core/alerts';
 import { downloadName, uploadProblem } from '@aera/core/uploads';
 import { z } from 'zod';
-import { requirePlayable } from '../lib/access';
+import { attachmentAccess, requirePlayable } from '../lib/access';
 import { isOwner } from '../lib/creators';
 import { mediaView } from '../lib/media';
 import { invalidField, notFound, Problem } from '../lib/problem';
@@ -27,7 +28,10 @@ const uploadBody = z.strictObject({
 });
 const mediaParams = z.object({ mediaId: z.uuid() });
 
-/** Bilder der Seite, Dateien von Produkten sowie Bilder, Audio und Dateien in Beiträgen. Video folgt mit dem Video-Dienst. */
+/**
+ * Bilder der Seite, Dateien von Produkten sowie Bilder, Audio und Dateien in Beiträgen und Nachrichten. Video folgt mit
+ * dem Video-Dienst.
+ */
 export async function mediaRoutes(app: App) {
   const { db, redis, storage, processMedia } = app.ctx;
 
@@ -40,11 +44,13 @@ export async function mediaRoutes(app: App) {
   app.post('/media', { config: { access: 'user' }, schema: { body: uploadBody } }, async (request, reply) => {
     const auth = requireCreator(request);
     const { kind, purpose, file_name, mime_type, size_bytes, duration_ms, checksum_sha256 } = request.body;
-    const only = { public_image: 'image', product: 'file' }[purpose as string];
-    if (purpose !== 'content' && only !== kind)
+    const only = { public_image: 'image', product: 'file', alert_sound: 'audio' }[purpose as string];
+    if (purpose !== 'content' && purpose !== 'message' && only !== kind)
       throw invalidField('purpose', 'unsupported', 'Noch nicht verfügbar');
     if (kind === 'video') throw invalidField('kind', 'unsupported', 'Noch nicht verfügbar');
-    const problem = uploadProblem(kind, { name: file_name, type: mime_type, size: size_bytes });
+    const problem =
+      uploadProblem(kind, { name: file_name, type: mime_type, size: size_bytes }) ??
+      (purpose === 'alert_sound' && size_bytes > ALERT_SOUND_MAX_BYTES ? 'too_large' : null);
     if (problem === 'unsupported') throw invalidField('mime_type', problem, 'Diese Art von Datei geht nicht');
     if (problem) throw invalidField('size_bytes', problem, 'Die Datei ist zu gross');
     const expiresIn = kind === 'image' ? UPLOAD_SECONDS : LARGE_UPLOAD_SECONDS;
@@ -149,7 +155,7 @@ export async function mediaRoutes(app: App) {
       const media = await db.media_assets.findFirst({
         where: {
           id: mediaId,
-          purpose: { in: ['public_image', 'content'] },
+          purpose: { in: ['public_image', 'content', 'message'] },
           status: 'ready',
           deleted_at: null,
         },
@@ -159,7 +165,10 @@ export async function mediaRoutes(app: App) {
       const open = media.purpose === 'public_image';
       let kind: string = variant;
       if (!open) {
-        const [post] = await db.$queryRaw<{ readable: boolean; blur: string }[]>`
+        const [post] =
+          media.purpose === 'message'
+            ? [await attachmentAccess(db, request.auth, mediaId)]
+            : await db.$queryRaw<{ readable: boolean; blur: string }[]>`
           select * from (
             select coalesce(p.preview_settings ->> 'blur', c.preview_defaults ->> 'blur', 'medium') as blur,
               (p.status = 'published' and not m.is_locked and p.locked_visibility = 'blurred')
@@ -171,9 +180,10 @@ export async function mediaRoutes(app: App) {
           ) used
           where readable or (status = 'published' and locked_visibility = 'blurred')
           order by readable desc limit 1`;
-        // Die Moderation sieht gemeldete Inhalte ganz (A-3).
+        // Die Moderation sieht gemeldete Inhalte ganz (A-3). Gespräche bleiben auch für sie privat.
         const own =
-          (media.creator_id !== null && isOwner(request.auth, media.creator_id)) || isStaff(request.auth);
+          (media.creator_id !== null && isOwner(request.auth, media.creator_id)) ||
+          (media.purpose !== 'message' && isStaff(request.auth));
         if (!own && !(variant === 'blur' ? post : post?.readable)) throw notFound();
         if (variant === 'blur') kind = `blur_${(own && request.query.blur) || (post?.blur ?? 'medium')}`;
       }

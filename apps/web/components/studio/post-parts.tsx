@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { api } from '@/lib/api';
 import { mediaPath } from '@/lib/images';
 import { postDate, postTime } from '@/lib/post-time';
@@ -43,7 +44,7 @@ export const PostTag = ({ status }: { status: PostDraft['status'] }) => {
 
 /** Alles, was sich mit einem Beitrag ausser Bearbeiten tun lässt. */
 export function PostMenu({ post }: { post: PostDraft }) {
-  const { area, studio: t } = useMessages();
+  const { area, stats, studio: t } = useMessages();
   const { data, act } = useArea();
   const { creator } = data;
   const to = (method: 'POST' | 'PUT' | 'DELETE', step = '') => {
@@ -65,6 +66,12 @@ export function PostMenu({ post }: { post: PostDraft }) {
           <Icon name="external" />
           {t.view}
         </a>
+      )}
+      {(live || post.status === 'archived') && (
+        <Link href={`/studio/auswertungen/${post.id}`}>
+          <Icon name="poll" />
+          {stats.post}
+        </Link>
       )}
       {live &&
         (post.pinned

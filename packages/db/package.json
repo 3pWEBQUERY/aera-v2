@@ -5,10 +5,13 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./alerts": "./src/alerts.ts",
+    "./inbox": "./src/inbox.ts",
     "./license-keys": "./src/license-keys.ts",
     "./testing": "./src/testing.ts",
     "./domains": "./src/domains.ts",
     "./referrals": "./src/referrals.ts",
+    "./members": "./src/members.ts",
     "./purchases": "./src/purchases.ts",
     "./memberships": "./src/memberships.ts",
     "./refunds": "./src/refunds.ts"

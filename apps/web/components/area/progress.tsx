@@ -1,9 +1,11 @@
 'use client';
+import Link from 'next/link';
 import { formatPrice } from '@/lib/money';
 import type { AreaData } from '@/lib/area';
+import { postTime } from '@/lib/post-time';
 import type { PublishState } from '@/lib/types';
 import type { Messages } from '@/messages';
-import { useMessages } from '../i18n';
+import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { taskAt, taskOf, useArea } from './area';
 import { hostOf } from '@/lib/images';
@@ -43,12 +45,14 @@ function describe({ key, done }: Item, data: AreaData, area: Messages['area']): 
     case 'payout_account':
       return [
         t.payout,
-        {
-          not_started: t.payoutText,
-          requirements_due: payout.holder === 'guardian' ? t.payoutGuardianDue : t.payoutDue,
-          verifying: payout.holder === 'guardian' ? t.payoutGuardianWait : t.payoutWait,
-          active: t.payoutDone,
-        }[payout.status],
+        payout.review_status === 'rejected'
+          ? t.payoutRejected
+          : {
+              not_started: t.payoutText,
+              requirements_due: payout.holder === 'guardian' ? t.payoutGuardianDue : t.payoutDue,
+              verifying: payout.holder === 'guardian' ? t.payoutGuardianWait : t.payoutWait,
+              active: t.payoutDone,
+            }[payout.status],
         payout.status === 'verifying' ? t.view : area.setUp,
       ];
     case 'publish_page':
@@ -153,26 +157,34 @@ export function Checklist({ lead }: { lead?: string }) {
 
 /** Offene Aufgaben; jede führt an die passende Stelle. */
 export function TaskRows({ home }: { home: NonNullable<AreaData['home']> }) {
-  const t = useMessages().area;
+  const { area: t, inbox } = useMessages();
+  const locale = useLocale();
   const { data, open } = useArea();
   return (
     <ul>
       {home.tasks.map((item) => {
         const task = taskAt(item.target_path, data);
+        const label = `${t.overview.open}: ${item.title}`;
         return (
           <Row
             key={item.title}
             title={item.title}
+            text={
+              item.due_at
+                ? `${inbox.due} ${inbox.dueBy(postTime(item.due_at, data.user.time_zone, locale))}`
+                : undefined
+            }
             action={
-              task && (
-                <button
-                  type="button"
-                  className="btn small"
-                  aria-label={`${t.overview.open}: ${item.title}`}
-                  onClick={() => open(task)}
-                >
+              item.kind === 'paid_message_due' ? (
+                <Link className="btn small" aria-label={label} href={item.target_path}>
                   {t.overview.open}
-                </button>
+                </Link>
+              ) : (
+                task && (
+                  <button type="button" className="btn small" aria-label={label} onClick={() => open(task)}>
+                    {t.overview.open}
+                  </button>
+                )
               )
             }
           />

@@ -8,13 +8,19 @@ import { Brand } from '../brand';
 import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
 import { Icon, type IconName } from '../icons';
+import { useUnread } from '../inbox/use-unread';
 
 export type StudioView =
   | 'start'
   | 'posts'
   | 'calendar'
   | 'collections'
+  | 'inbox'
+  | 'alerts'
   | 'offers'
+  | 'people'
+  | 'income'
+  | 'stats'
   | 'design'
   | 'links'
   | 'seo'
@@ -32,7 +38,12 @@ const ITEMS: Record<StudioView, Item> = {
   posts: { key: 'posts', href: '/studio/beitraege', icon: 'posts' },
   calendar: { key: 'calendar', href: '/studio/kalender', icon: 'calendar' },
   collections: { key: 'collections', href: '/studio/sammlungen', icon: 'collections' },
+  inbox: { key: 'inbox', href: '/studio/postfach', icon: 'inbox' },
+  alerts: { key: 'alerts', href: '/studio/stream-alerts', icon: 'stream_tools' },
   offers: { key: 'offers', href: '/studio/angebote', icon: 'shop' },
+  people: { key: 'people', href: '/studio/mitglieder', icon: 'community' },
+  income: { key: 'income', href: '/studio/einnahmen', icon: 'tips' },
+  stats: { key: 'stats', href: '/studio/auswertungen', icon: 'poll' },
   design: { key: 'design', href: '/studio/design', icon: 'art' },
   links: { key: 'links', href: '/studio/links', icon: 'link' },
   seo: { key: 'seo', href: '/studio/suche', icon: 'search' },
@@ -50,7 +61,10 @@ function menu({ features }: AreaData): { group?: 'contents' | 'siteGroup'; items
     ...(on('posts')
       ? [{ group: 'contents' as const, items: [ITEMS.posts, ITEMS.calendar, ITEMS.collections] }]
       : []),
+    ...(on('inbox') ? [{ items: [ITEMS.inbox] }] : []),
     ...(on('memberships', 'shop', 'tips') ? [{ items: [ITEMS.offers] }] : []),
+    { items: [ITEMS.people, ITEMS.income, ITEMS.stats] },
+    ...(on('stream_tools') ? [{ items: [ITEMS.alerts] }] : []),
     { group: 'siteGroup', items: [ITEMS.design, ITEMS.links, ITEMS.tracking, ITEMS.seo, ITEMS.domain] },
     { items: [ITEMS.referral, ITEMS.settings] },
   ];
@@ -62,10 +76,16 @@ const DOCK = 4;
 /** Rahmen des Studios: Seitenleiste, auf dem Handy eine untere Leiste. */
 export function Shell({
   view,
+  title,
+  back,
   actions,
   children,
 }: {
   view: StudioView;
+  /** Überschrift einer Unterseite; sonst steht dort der Name des Bereichs. */
+  title?: string;
+  /** Weg von einer Unterseite zurück. */
+  back?: { href: string; label: string };
   actions?: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -73,13 +93,27 @@ export function Shell({
   const { data } = useArea();
   const { creator } = data;
   const [more, setMore] = useState(false);
+  const unread = useUnread(
+    'creator',
+    data.unread,
+    data.features.some((f) => f.key === 'inbox' && f.enabled),
+  );
   const groups = menu(data);
   const every = groups.flatMap((g) => g.items);
   /** Selten gebraucht, darum auf dem Handy immer unter «Mehr». */
   const second = every.filter((item) =>
-    ['collections', 'design', 'links', 'seo', 'tracking', 'domain', 'referral', 'settings'].includes(
-      item.key,
-    ),
+    [
+      'calendar',
+      'collections',
+      'alerts',
+      'design',
+      'links',
+      'seo',
+      'tracking',
+      'domain',
+      'referral',
+      'settings',
+    ].includes(item.key),
   );
   const all = every.filter((item) => !second.includes(item));
   const dock = all.slice(0, DOCK);
@@ -93,6 +127,11 @@ export function Shell({
     >
       {icon && <Icon name={item.icon} />}
       {t[item.key]}
+      {item.key === 'inbox' && unread && (
+        <i className="news">
+          <span className="vh">{t.unread}</span>
+        </i>
+      )}
     </Link>
   );
   return (
@@ -124,8 +163,14 @@ export function Shell({
         </div>
       </header>
       <main id="inhalt">
+        {back && (
+          <Link className="trail" href={back.href}>
+            <Icon name="back" size={18} />
+            {back.label}
+          </Link>
+        )}
         <div className="heading">
-          <h1>{t[view]}</h1>
+          <h1>{title ?? t[view]}</h1>
           <div className="heading-actions">
             {actions}
             <CreateMenu primary />

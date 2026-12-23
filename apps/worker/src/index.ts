@@ -3,6 +3,7 @@ import {
   DOMAIN_QUEUE,
   EMAIL_QUEUE,
   EVENT_QUEUE,
+  EXPORT_QUEUE,
   jobOptions,
   MEDIA_QUEUE,
   POST_EMAIL_QUEUE,
@@ -11,23 +12,29 @@ import {
   type RowJob,
 } from '@aera/core/queues';
 import { createDomainProbe } from '@aera/core/dns';
+import { notifyUsers } from '@aera/core/realtime';
 import { createStorage } from '@aera/core/storage';
 import { createDb } from '@aera/db';
 import { checkDueDomains } from '@aera/db/domains';
+import { refundUnanswered, type MessageNotice } from '@aera/db/inbox';
 import { resumeMemberships } from '@aera/db/memberships';
 import { Queue, Worker, type Job, type RateLimiterOptions } from 'bullmq';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
+import { exportCreatorData } from './creator-export';
 import { readEnv } from './env';
 import { saveExchangeRates } from './exchange-rates';
 import { sendGuardianEmail, sendGuardianPayoutEmail } from './guardian-email';
 import { processImage } from './image';
 import { createMailer } from './mailer';
+import { sendMessageRefundedEmail } from './message-refunded-email';
 import { sendModerationEmail } from './moderation-email';
 import { createPayments } from './payments';
 import { queuePostEmails, sendPostEmail } from './post-email';
+import { sendReplyEmail } from './reply-email';
 import { publishDuePosts } from './scheduled-posts';
 import { sendReceiptEmail } from './receipt-email';
+import { sendReviewEmail } from './review-email';
 import { bookOpenPayments, reverseTransfers, sendRefunds, sendTransfers } from './settlement';
 import { sendSignInEmail } from './sign-in-email';
 import { processStripeEvent, stuckEvents } from './stripe-event';
@@ -43,6 +50,8 @@ const deps = {
   payments,
   // Der Auftrag entsteht kurz vor dem Ende der Transaktion, darum die kleine Pause.
   sendReceipt: (job: RowJob) => emails.add('receipt', job, { jobId: `receipt-${job.id}`, delay: 1000 }),
+  notifyMessage: ({ users, conversation_id }: MessageNotice) =>
+    notifyUsers(redis, users, { type: 'message', conversation_id }),
   sendMail: createMailer(env),
   webOrigin: env.WEB_ORIGIN,
   supportEmail: env.SUPPORT_EMAIL,
@@ -82,14 +91,20 @@ const workers = [
     sign_in: (data) => sendSignInEmail(deps, data),
     guardian_consent: (data) => sendGuardianEmail(deps, data),
     moderation: (data) => sendModerationEmail(deps, data),
+    review: (data) => sendReviewEmail(deps, data),
     guardian_payout: (data) => sendGuardianPayoutEmail(deps, data),
     receipt: (data) => sendReceiptEmail(deps, data),
+    message_refunded: (data) => sendMessageRefundedEmail(deps, data),
   }),
   start(
     POST_EMAIL_QUEUE,
     5,
-    { new_post: (data) => sendPostEmail(deps, data) },
-    (job) =>
+    {
+      new_post: (data) => sendPostEmail(deps, data),
+      comment_reply: (data) => sendReplyEmail(deps, data),
+    },
+    async (job) =>
+      job.name === 'new_post' &&
       db.email_messages.updateMany({
         where: { id: job.data.id, status: 'queued' },
         data: { status: 'failed' },
@@ -107,6 +122,12 @@ const workers = [
   start(EVENT_QUEUE, 5, { stripe: (data) => processStripeEvent(deps, data) }),
   // Eigene Schlange: Auf fremde Nameserver zu warten, darf keinen geplanten Beitrag aufhalten.
   start(DOMAIN_QUEUE, 1, { check_domains: () => checkDueDomains(db, domains) }),
+  start(EXPORT_QUEUE, 1, { creator: (data) => exportCreatorData(deps, data) }, (job) =>
+    db.export_jobs.updateMany({
+      where: { id: job.data.id, status: { in: ['queued', 'running'] } },
+      data: { status: 'failed' },
+    }),
+  ),
   start(CLOCK_QUEUE, 1, {
     exchange_rates: () => saveExchangeRates(db),
     publish_posts: async () => {
@@ -128,6 +149,11 @@ const workers = [
         await processStripeEvent(deps, event).catch((err) => report('event')(err, event.id));
       }
       await bookOpenPayments(db, payments, report('booking'));
+      for (const notice of await refundUnanswered(db, report('unanswered'))) {
+        const { message_id: id } = notice;
+        await emails.add('message_refunded', { id }, { jobId: `message-refunded-${id}` });
+        await deps.notifyMessage(notice);
+      }
       // Zuerst zurück, dann hinaus: So geht kein Geld an den Creator, das dem Fan zusteht.
       await sendRefunds(db, payments, report('refund'));
       await reverseTransfers(db, payments, report('reversal'));

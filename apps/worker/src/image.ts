@@ -64,7 +64,7 @@ export async function processImage({ db, storage }: { db: Db; storage: Storage }
         height: info.height,
       });
     }
-    for (const { kind, size } of media.purpose === 'content' ? BLURRED : []) {
+    for (const { kind, size } of ['content', 'message'].includes(media.purpose) ? BLURRED : []) {
       const { data: body, info } = await sharp(original, { limitInputPixels: MAX_PIXELS })
         .rotate()
         .resize(size, size, { fit: 'inside' })

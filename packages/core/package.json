@@ -8,7 +8,9 @@
     "./redirect": "./src/redirect.ts",
     "./queues": "./src/queues.ts",
     "./env": "./src/env.ts",
+    "./exports": "./src/exports.ts",
     "./onboarding": "./src/onboarding.ts",
+    "./members": "./src/members.ts",
     "./page": "./src/page.ts",
     "./rich-text": "./src/rich-text.ts",
     "./fees": "./src/fees.ts",
@@ -20,7 +22,11 @@
     "./source": "./src/source.ts",
     "./domain": "./src/domain.ts",
     "./dns": "./src/dns.ts",
-    "./moderation": "./src/moderation.ts"
+    "./moderation": "./src/moderation.ts",
+    "./alerts": "./src/alerts.ts",
+    "./money": "./src/money.ts",
+    "./inbox": "./src/inbox.ts",
+    "./realtime": "./src/realtime.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",
@@ -28,6 +34,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1196.0",
+    "@aws-sdk/lib-storage": "^3.1196.0",
     "@aws-sdk/s3-request-presigner": "^3.1196.0",
     "zod": "^4.6.7"
   }

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { code, createHarness, totpFrom, type Harness } from './harness';
+import { code, createHarness, type Harness } from './harness';
+import { signInStaff } from './staff';
 
 let h: Harness;
 beforeAll(async () => {
@@ -14,19 +15,8 @@ beforeEach(() => {
 type Client = Awaited<ReturnType<Harness['signIn']>>;
 let count = 0;
 
-/** Person mit Rolle und bestätigtem zweitem Faktor. */
-async function staff(role: 'admin' | 'moderator', { factor = true } = {}) {
-  const client = await h.signIn(`team${++count}@example.com`);
-  if (factor) {
-    const setup = (await client.request('POST', '/v1/me/mfa')).json();
-    const response = await client.request('POST', '/v1/me/mfa/confirm', {
-      code: totpFrom(setup.otpauth_url)(),
-    });
-    expect(response.statusCode).toBe(200);
-  }
-  await h.db.platform_roles.create({ data: { user_id: client.user.id, role } });
-  return client;
-}
+const staff = (...args: [role: 'admin' | 'moderator', options?: { factor: boolean }]) =>
+  signInStaff(h, ...args);
 
 /** Öffentliche Seite mit einem Beitrag und einem Kommentar darunter. */
 async function published() {
@@ -91,6 +81,9 @@ describe('Zugang', () => {
     [`/v1/admin/reports/${randomUUID()}`]: 'moderator',
     '/v1/admin/moderation-actions': 'moderator',
     '/v1/admin/audit-log': 'admin',
+    '/v1/admin/creators': 'moderator',
+    [`/v1/admin/creators/${randomUUID()}`]: 'moderator',
+    [`/v1/admin/support-sessions/${randomUUID()}/account`]: 'admin',
   });
 
   it('verlangt Anmeldung, Rolle und zweiten Faktor', async () => {
@@ -106,7 +99,7 @@ describe('Zugang', () => {
   it('zeigt der Moderation alles ausser dem, was nur Admins dürfen', async () => {
     const [moderator, admin] = [await staff('moderator'), await staff('admin')];
     for (const [path, role] of paths) {
-      const open = path.includes('reports/') ? 404 : 200;
+      const open = /[0-9a-f]{12}/.test(path) ? 404 : 200;
       expect((await admin.request('GET', path)).statusCode).toBe(open);
       expect((await moderator.request('GET', path)).statusCode).toBe(role === 'admin' ? 403 : open);
     }
