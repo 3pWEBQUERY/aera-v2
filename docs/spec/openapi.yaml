@@ -16272,8 +16272,6 @@ components:
         workers:
           type: integer
           description: Laufende Worker
-        database_bytes:
-          type: integer
         queues:
           type: array
           items:
@@ -16318,7 +16316,6 @@ components:
       - warnings
       - report
       - workers
-      - database_bytes
       - queues
       - failed_jobs
     ServerReport:

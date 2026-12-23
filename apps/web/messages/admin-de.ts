@@ -464,6 +464,7 @@ export const adminDe = {
     memory: 'Arbeitsspeicher',
     release: 'Live-Fassung',
     since: (time: string) => `seit ${time}`,
+    operation: 'Betrieb',
     backup: 'Letzte Sicherung',
     backupOk: 'Gelungen, samt Medien',
     backupPartial: 'Gelungen, ohne Medien',

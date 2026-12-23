@@ -1,6 +1,9 @@
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { rename, writeFile } from 'node:fs/promises';
+import type { ServerReport } from '@aera/core/server-report';
 import type { Page } from '@playwright/test';
-import { DATABASE_URL } from '../playwright.config';
+import { DATABASE_URL, REPORT_FILE } from '../playwright.config';
 import {
   addAuthenticator,
   chargeback,
@@ -422,4 +425,76 @@ test('Automatische Prüfung sperrt Viren und verbotene Bilder', async ({ page, b
   await expect(admin.getByText(cases[0]!.name).first()).toBeVisible();
   await admin.goto('/admin/protokoll');
   await expect(admin.getByText('Automatisch gesperrt').first()).toBeVisible();
+});
+
+test('Zustand des Servers ansehen', async ({ page }) => {
+  await openAdmin(page);
+  const ago = (hours: number) => new Date(Date.now() - hours * 3600_000).toISOString();
+  const service = {
+    running: true,
+    healthy: null,
+    restarts: 0,
+    started_at: ago(5),
+    cpu_percent: 2,
+    memory: 310e6,
+  };
+  const report: ServerReport = {
+    version: 1,
+    at: ago(0),
+    host: {
+      started_at: ago(24 * 40),
+      cpus: 8,
+      cpu_percent: 12.4,
+      memory_total: 16.4e9,
+      memory_used: 5.1e9,
+      disk_total: 250e9,
+      disk_used: 147e9,
+      disk_free: 103e9,
+    },
+    usage: [
+      { name: 'images', bytes: 61e9 },
+      { name: 'backups', bytes: 22.4e9 },
+      { name: 'media', bytes: 1.9e9 },
+      { name: 'database', bytes: 64e6 },
+    ],
+    services: [
+      { ...service, name: 'api', healthy: true },
+      { ...service, name: 'worker', restarts: 2 },
+      { ...service, name: 'web', running: false, started_at: null, cpu_percent: null, memory: null },
+    ],
+    backup: { at: ago(9), ok: true, media: true },
+    cron: { at: ago(8), ok: true },
+    release: { at: ago(5), commit: 'ba9deb5' },
+    certificate_expires_at: ago(-24 * 60),
+    errors: [
+      {
+        at: ago(2),
+        service: 'worker',
+        text: 'email MailError: Auftrag gescheitert: ‹E-Mail› abgelehnt',
+        count: 3,
+      },
+    ],
+    history: Array.from({ length: 24 }, (_, i) => ({
+      at: ago(23 - i),
+      cpu_percent: 8 + ((i * 7) % 30),
+      memory_percent: 31,
+      disk_percent: 58,
+    })),
+  };
+  // Beide Browser schreiben dieselbe Datei; erst fertig bekommt sie ihren Namen.
+  const draft = `${REPORT_FILE}-${randomUUID()}`;
+  await writeFile(draft, JSON.stringify(report));
+  await rename(draft, REPORT_FILE);
+  await page.goto('/admin/server');
+  await expect(page.getByRole('heading', { name: 'Server', level: 1 })).toBeVisible();
+  await expect(page.getByText('Mindestens ein Dienst läuft nicht')).toBeVisible();
+  // Der Worker der Tests läuft wirklich.
+  await expect(page.getByText('Der Worker läuft nicht')).toBeHidden();
+  await expect(page.getByText('von 250 GB')).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Website' })).toContainText('Läuft nicht');
+  await expect(page.getByRole('row', { name: /^Bilder/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Platte' }).click();
+  await expect(page.getByRole('group', { name: 'Platte je Stunde' })).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, 'admin-server');
 });

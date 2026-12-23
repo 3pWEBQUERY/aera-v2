@@ -52,6 +52,29 @@ export function ServerPage({ user, status }: { user: User; status: ServerStatus 
     }).format(value);
   };
   const result = (run: { ok: boolean } | null, good: string) => (!run ? '' : run.ok ? good : t.failed);
+  const facts: [name: string, value: string, note: string][] = report
+    ? [
+        [
+          t.backup,
+          report.backup ? time(report.backup.at) : t.unknown,
+          result(report.backup, report.backup?.media ? t.backupOk : t.backupPartial),
+        ],
+        [t.cron, report.cron ? time(report.cron.at) : t.unknown, result(report.cron, t.done)],
+        [
+          t.release,
+          report.release?.commit.slice(0, 7) ?? t.unknown,
+          report.release ? t.since(time(report.release.at)) : '',
+        ],
+        [
+          t.certificate,
+          report.certificate_expires_at
+            ? postDate(report.certificate_expires_at, user.time_zone, locale)
+            : t.unknown,
+          t.certificateNote,
+        ],
+        [t.uptime, time(report.host.started_at), ''],
+      ]
+    : [];
 
   return (
     <AdminShell user={user} view="server">
@@ -80,29 +103,24 @@ export function ServerPage({ user, status }: { user: User; status: ServerStatus 
                 t.cores(report.host.cpus),
               ],
               [t.memory, size(report.host.memory_used), t.ofTotal(size(report.host.memory_total))],
-              [
-                t.backup,
-                report.backup ? time(report.backup.at) : t.unknown,
-                result(report.backup, report.backup?.media ? t.backupOk : t.backupPartial),
-              ],
-              [t.cron, report.cron ? time(report.cron.at) : t.unknown, result(report.cron, t.done)],
-              [
-                t.release,
-                report.release?.commit.slice(0, 7) ?? t.unknown,
-                report.release ? t.since(time(report.release.at)) : '',
-              ],
-              [t.uptime, time(report.host.started_at), ''],
-              ...(report.certificate_expires_at
-                ? ([
-                    [
-                      t.certificate,
-                      postDate(report.certificate_expires_at, user.time_zone, locale),
-                      t.certificateNote,
-                    ],
-                  ] as [string, string, string][])
-                : []),
             ]}
           />
+          <section className="panel" aria-labelledby="runs-title">
+            <header>
+              <h2 id="runs-title">{t.operation}</h2>
+            </header>
+            <ul className="rows server-rows">
+              {facts.map(([name, value, note]) => (
+                <li key={name}>
+                  <span>
+                    <strong>{name}</strong>
+                    {note && <small>{note}</small>}
+                  </span>
+                  <span>{value}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
           <section className="panel" aria-labelledby="load-title">
             <div className="topline">
               <h2 id="load-title">
@@ -171,7 +189,7 @@ export function ServerPage({ user, status }: { user: User; status: ServerStatus 
         {failed_jobs.length > 0 && (
           <>
             <h3 className="inner">{t.failedJobs}</h3>
-            <ul className="rows">
+            <ul className="rows server-rows">
               {failed_jobs.map((job, i) => (
                 <li key={i}>
                   <span>
@@ -194,7 +212,7 @@ export function ServerPage({ user, status }: { user: User; status: ServerStatus 
             <p className="sub">{t.errorsNote}</p>
           </header>
           {report.errors.length > 0 ? (
-            <ul className="rows server-errors">
+            <ul className="rows server-rows server-errors">
               {report.errors.map((error) => (
                 <li key={`${error.service} ${error.text}`}>
                   <span>
@@ -267,7 +285,7 @@ function Services({
         <h2 id="services-title">{t.services}</h2>
       </header>
       {report.services ? (
-        <ul className="rows">
+        <ul className="rows server-rows">
           {report.services.map((service) => {
             const good = service.running && service.healthy !== false;
             const notes = [

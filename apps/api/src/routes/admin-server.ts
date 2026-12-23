@@ -18,21 +18,19 @@ async function readReport(file: string | undefined, log: FastifyBaseLogger): Pro
 
 /** Zustand des Servers (A-11). Nur ansehen; die Anwendung hat keinen Zugriff auf Docker oder das Betriebssystem. */
 export async function adminServerRoutes(app: App) {
-  const { db, env, queues } = app.ctx;
+  const { env, queues } = app.ctx;
 
   /** Schema `ServerStatus`. */
   app.get('/admin/server', { config: { role: 'admin' } }, async (request) => {
-    const [report, status, [size]] = await Promise.all([
+    const [report, status] = await Promise.all([
       readReport(env.SERVER_REPORT_FILE, request.log),
       queues.read(),
-      db.$queryRaw<{ bytes: bigint }[]>`select pg_database_size(current_database()) as bytes`,
     ]);
     const recent = status.failed.filter((job) => Date.now() - job.failed_at.getTime() < DAY);
     return {
       warnings: serverWarnings(report, { workers: status.workers, failed: recent.length }),
       report,
       workers: status.workers,
-      database_bytes: Number(size!.bytes),
       queues: status.queues,
       failed_jobs: status.failed,
     };

@@ -228,7 +228,6 @@ describe('GET /v1/admin/server', () => {
       failed_jobs: [{ name: 'sign_in' }],
     });
     expect(status.warnings).toEqual(expect.arrayContaining(['service_down', 'jobs_failed']));
-    expect(status.database_bytes).toBeGreaterThan(0);
 
     await writeFile(file, '{"version":2}');
     const broken = (await admin.request('GET', '/v1/admin/server')).json();

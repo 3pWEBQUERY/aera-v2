@@ -457,6 +457,7 @@ export const adminEn: typeof adminDe = {
     memory: 'Memory',
     release: 'Live version',
     since: (time: string) => `since ${time}`,
+    operation: 'Operations',
     backup: 'Last backup',
     backupOk: 'Succeeded, including media',
     backupPartial: 'Succeeded, without media',

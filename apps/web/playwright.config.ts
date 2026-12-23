@@ -9,6 +9,8 @@ const API = 4100;
 export const STRIPE = 'http://localhost:4200';
 export const MAIL_DIR = join(tmpdir(), 'aera-e2e-mail');
 export const DATABASE_URL = process.env.DATABASE_URL ?? 'postgresql://aera:aera@localhost:5432/aera';
+/** Diese Datei schreibt sonst der Server, siehe deploy/vps. */
+export const REPORT_FILE = join(tmpdir(), 'aera-e2e-server.json');
 export const env = {
   NODE_ENV: 'production',
   DATABASE_URL,
@@ -33,6 +35,7 @@ export const env = {
   SHIELD_URL: 'http://localhost:4311/',
   SHIELD_USERNAME: 'aera',
   SHIELD_PASSWORD: 'geheim',
+  SERVER_REPORT_FILE: REPORT_FILE,
   STRIPE_API_URL: STRIPE,
   LEGAL_NAME: 'aera',
 };

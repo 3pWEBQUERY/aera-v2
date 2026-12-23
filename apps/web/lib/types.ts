@@ -921,7 +921,6 @@ export interface ServerStatus {
   warnings: ServerWarning[];
   report: ServerReport | null;
   workers: number;
-  database_bytes: number;
   queues: { name: QueueName; waiting: number; active: number; failed: number }[];
   failed_jobs: { queue: QueueName; name: string; failed_at: string }[];
 }
