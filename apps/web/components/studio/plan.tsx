@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { formatPrice } from '@/lib/money';
-import type { CreatorPlan, Page, PlanInvoice, PlanOffer } from '@/lib/types';
+import type { CreatorPlan, Money, Page, PlanInvoice, PlanOffer } from '@/lib/types';
 import { useArea } from '../area/area';
 import { useMethodName } from '../checkout/method-name';
 import { Payment } from '../checkout/payment';
@@ -25,6 +25,23 @@ const change = (plan: PlanOffer['code']) =>
     { 'idempotency-key': crypto.randomUUID() },
   );
 
+const feeOf = (offer: PlanOffer, kind = 'subscription') =>
+  offer.fees.find((fee) => fee.item_kind === kind)?.fee_bps ?? 0;
+
+/** Ab welchem Umsatz im Monat ein Tarif samt Gebühr am wenigsten kostet. Wer nie der günstigste ist, fehlt. */
+function worthFrom(offers: PlanOffer[]) {
+  const even = (small: PlanOffer, big: PlanOffer) => {
+    const saved = feeOf(small) - feeOf(big);
+    const more = big.monthly_price.amount_minor - small.monthly_price.amount_minor;
+    return saved > 0 ? Math.ceil((more * 10_000) / saved) : Infinity;
+  };
+  return offers.slice(1).flatMap((offer, i) => {
+    const from = Math.max(...offers.slice(0, i + 1).map((small) => even(small, offer)));
+    const until = Math.min(Infinity, ...offers.slice(i + 2).map((big) => even(offer, big)));
+    return from < until ? { offer, from } : [];
+  });
+}
+
 /** Tarif ansehen, wechseln und kündigen (S-7). */
 export function Plan({
   plan,
@@ -41,14 +58,17 @@ export function Plan({
   const day = useDay();
   const methodName = useMethodName();
   const { run, pending, error, setError } = useAction();
-  const [secret, setSecret] = useState<string | null>(null);
+  const [paying, setPaying] = useState<{ secret: string; offer: PlanOffer } | null>(null);
+  /** Tarif, zu dem ein laufender wechseln soll. */
+  const [target, setTarget] = useState<PlanOffer | null>(null);
   const [asking, setAsking] = useState(false);
   /** Bezahlt, die Bestätigung von Stripe steht noch aus. */
   const [waiting, setWaiting] = useState(false);
   const busy = useRef(false);
   const secured = data.user.mfa_verified;
-  const pro = offers.find((offer) => offer.code === 'pro')!;
-  const running = plan.plan === 'pro';
+  const running = plan.plan !== 'standard';
+  const name = t.names[plan.plan];
+  const own = offers.find((offer) => offer.code === plan.plan)!;
   const until = plan.current_period_end && day(plan.current_period_end);
 
   // Zurück aus TWINT oder der Bank.
@@ -68,9 +88,9 @@ export function Plan({
       // Eine verlorene Anfrage ist kein Ergebnis; die nächste fragt nochmals.
       const now = await api<CreatorPlan>('GET', '/creators/me/plan?returned=true').catch(() => null);
       if (!current) return;
-      if (now?.plan === 'pro') {
+      if (now && now.plan !== 'standard') {
         setWaiting(false);
-        say(t.started);
+        say(t.switched(t.names[now.plan]));
         refresh();
       } else if (now?.payment_open) {
         setWaiting(false);
@@ -87,75 +107,84 @@ export function Plan({
     };
   }, [waiting]);
 
-  const start = () =>
-    run('start', async () => {
-      const { client_secret } = await change('pro');
-      if (client_secret) setSecret(client_secret);
+  const start = (offer: PlanOffer) =>
+    run(offer.code, async () => {
+      const { client_secret } = await change(offer.code);
+      if (client_secret) setPaying({ secret: client_secret, offer });
       else refresh();
     });
   const keep = () =>
     run('keep', async () => {
-      await change('pro');
-      say(t.kept);
+      await change(plan.plan);
+      say(t.kept(name));
       refresh();
     });
   const cancel = () =>
     run('cancel', async () => {
       await change('standard');
       setAsking(false);
-      say(plan.payment_failed ? t.endedNow : t.canceledDone(until ?? ''));
+      say(plan.payment_failed ? t.endedNow : t.canceledDone(name, until ?? ''));
       refresh();
     });
 
-  const lines = (offer: PlanOffer) => {
-    const bps = (kind: string) => offer.fees.find((fee) => fee.item_kind === kind)?.fee_bps ?? 0;
-    return [
-      t.fee(String(bps('subscription') / 100)),
-      t.tip(String(bps('tip') / 100)),
-      t.storage(offer.video_storage_minutes / 60),
-      t.free(offer.free_video_minutes_per_month),
-      offer.can_hide_badge ? t.badge : t.badgeShown,
-    ];
-  };
-  const action = !running ? (
-    secured ? (
-      stripeKey && (
+  const lines = (offer: PlanOffer) => [
+    t.fee(String(feeOf(offer) / 100)),
+    t.tip(String(feeOf(offer, 'tip') / 100)),
+    t.storage(offer.video_storage_minutes / 60),
+    t.free(offer.free_video_minutes_per_month),
+    t.linkPages(offer.link_pages),
+    offer.can_hide_badge ? t.badge : t.badgeShown,
+    ...(offer.priority_video ? [t.priority] : []),
+    ...(offer.own_email_brand ? [t.ownEmail] : []),
+  ];
+  const buttons = (offer: PlanOffer) => {
+    const label = t.choose(t.names[offer.code]);
+    if (!running) {
+      if (offer.code === 'standard' || !secured || !stripeKey) return null;
+      return (
         <button
           type="button"
           className="btn primary"
           aria-disabled={pending !== null || waiting}
-          onClick={() => !waiting && start()}
+          onClick={() => !waiting && start(offer)}
         >
-          {t.choose}
+          {label}
         </button>
-      )
-    ) : (
-      <Link className="btn primary" href="/konto/sicherheit">
-        {t.secure}
-      </Link>
-    )
-  ) : plan.cancel_at_period_end ? (
-    <button type="button" className="btn primary" aria-disabled={pending !== null} onClick={keep}>
-      {t.keep}
-    </button>
-  ) : (
-    <button
-      type="button"
-      className="btn"
-      onClick={() => {
-        setError('');
-        setAsking(true);
-      }}
-    >
-      {t.cancel}
-    </button>
-  );
-  /** Ab diesem Umsatz im Monat kostet Pro weniger als die höhere Gebühr. */
-  const [standardFee, proFee] = offers.map(
-    (offer) => offer.fees.find((fee) => fee.item_kind === 'subscription')?.fee_bps ?? 0,
-  );
-  const saved = standardFee! - proFee!;
-  const from = saved > 0 && Math.ceil((pro.monthly_price.amount_minor * 10_000) / saved);
+      );
+    }
+    if (offer.code !== plan.plan) {
+      // Zu Standard führt die Kündigung. Solange eine Abbuchung offen ist, geht kein anderer Wechsel.
+      if (offer.code === 'standard' || offer.code === plan.pending_plan || plan.payment_failed || !secured)
+        return null;
+      return (
+        <button type="button" className="btn" onClick={() => setTarget(offer)}>
+          {label}
+        </button>
+      );
+    }
+    return (
+      <>
+        {(plan.cancel_at_period_end || plan.pending_plan) && (
+          <button type="button" className="btn primary" aria-disabled={pending !== null} onClick={keep}>
+            {t.keep(name)}
+          </button>
+        )}
+        {!plan.cancel_at_period_end && (
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setError('');
+              setAsking(true);
+            }}
+          >
+            {t.cancel(name)}
+          </button>
+        )}
+      </>
+    );
+  };
+  const worth = worthFrom(offers);
 
   return (
     <Shell view="tariff" title={t.title}>
@@ -163,7 +192,7 @@ export function Plan({
         {plan.payment_failed && (
           <div className="blank" role="status">
             <span>
-              <strong>{t.failed}</strong>
+              <strong>{t.failed(name)}</strong>
               <small>{plan.grace_ends_at && t.failedText(day(plan.grace_ends_at))}</small>
             </span>
             <Link className="btn primary" href="/konto/zahlungsarten?waehrung=CHF">
@@ -183,6 +212,9 @@ export function Plan({
               <section className="offer" key={offer.code} aria-labelledby={`plan-${offer.code}`}>
                 <h2 id={`plan-${offer.code}`}>
                   {t.names[offer.code]} {current && <span className="tag">{t.current}</span>}
+                  {offer.code === plan.pending_plan && !plan.cancel_at_period_end && until && (
+                    <span className="tag">{t.from(until)}</span>
+                  )}
                 </h2>
                 <p className="price-line">
                   {formatPrice(amount_minor, currency)} <small>{t.month}</small>
@@ -195,13 +227,29 @@ export function Plan({
                     </li>
                   ))}
                 </ul>
-                {offer.code === 'pro' && action}
+                <div className="plan-buttons">{buttons(offer)}</div>
               </section>
             );
           })}
         </div>
-        {!running && from && <p className="sub">{t.worth(formatPrice(from, pro.monthly_price.currency))}</p>}
-        {!running && !secured && <p className="sub">{t.secureText}</p>}
+        {worth.length > 0 && (
+          <p className="sub">
+            {t.worth(
+              worth.map(({ offer, from }) => [
+                t.names[offer.code],
+                formatPrice(from, offer.monthly_price.currency),
+              ]),
+            )}
+          </p>
+        )}
+        {!secured && (
+          <div className="blank">
+            <span>{t.secureText}</span>
+            <Link className="btn primary" href="/konto/sicherheit">
+              {t.secure}
+            </Link>
+          </div>
+        )}
         {!running && secured && !stripeKey && <p className="note">{t.unavailable}</p>}
         {running && (
           <section className="panel" aria-labelledby="plan-billing">
@@ -211,7 +259,7 @@ export function Plan({
             <ul className="rows inner-rows">
               <li>
                 <div>
-                  <strong>{plan.cancel_at_period_end ? t.ends : t.renews}</strong>
+                  <strong>{plan.cancel_at_period_end ? t.ends(name) : t.renews}</strong>
                   <small>{plan.payment_failed ? t.open : until}</small>
                 </div>
               </li>
@@ -231,24 +279,37 @@ export function Plan({
         )}
         {secured && <Invoices key={plan.plan} />}
       </div>
-      {secret && (
-        <Dialog title={t.payTitle} onClose={() => !busy.current && setSecret(null)}>
-          <p>{t.payText}</p>
+      {paying && (
+        <Dialog title={t.choose(t.names[paying.offer.code])} onClose={() => !busy.current && setPaying(null)}>
+          <p>{t.payText(t.names[paying.offer.code])}</p>
           <Payment
             stripeKey={stripeKey!}
-            checkout={{ client_secret: secret, total: pro.monthly_price }}
+            checkout={{ client_secret: paying.secret, total: paying.offer.monthly_price }}
             busy={busy}
-            onBack={() => setSecret(null)}
+            onBack={() => setPaying(null)}
             onPaid={() => {
-              setSecret(null);
+              setPaying(null);
               setWaiting(true);
             }}
           />
         </Dialog>
       )}
+      {target && (
+        <Switch
+          plan={plan}
+          own={own}
+          target={target}
+          onClose={() => setTarget(null)}
+          onDone={(message) => {
+            setTarget(null);
+            say(message);
+            refresh();
+          }}
+        />
+      )}
       {asking && (
-        <Dialog title={t.askTitle} onClose={() => setAsking(false)}>
-          <p>{plan.payment_failed ? t.askNow : t.askText(until ?? '')}</p>
+        <Dialog title={t.askTitle(name)} onClose={() => setAsking(false)}>
+          <p>{plan.payment_failed ? t.askNow : t.askText(name, until ?? '')}</p>
           <p>{t.askKeeps}</p>
           <p className="err" role="alert">
             {error}
@@ -258,12 +319,78 @@ export function Plan({
               {area.close}
             </button>
             <button type="button" className="btn danger" aria-disabled={pending !== null} onClick={cancel}>
-              {t.cancel}
+              {t.cancel(name)}
             </button>
           </div>
         </Dialog>
       )}
     </Shell>
+  );
+}
+
+/** Wechsel zwischen zwei bezahlten Tarifen. Was er kostet, steht vor der Bestätigung da. */
+function Switch({
+  plan,
+  own,
+  target,
+  onClose,
+  onDone,
+}: {
+  plan: CreatorPlan;
+  own: PlanOffer;
+  target: PlanOffer;
+  onClose: () => void;
+  onDone: (message: string) => void;
+}) {
+  const { area, studio } = useMessages();
+  const t = studio.tariff;
+  const day = useDay();
+  const methodName = useMethodName();
+  const { run, pending, error } = useAction();
+  const [due, setDue] = useState<{ due_now: Money; effective_at: string } | null>(null);
+  const name = t.names[target.code];
+  const up = target.monthly_price.amount_minor > own.monthly_price.amount_minor;
+  const price = ({ amount_minor, currency }: Money) => formatPrice(amount_minor, currency);
+  useEffect(() => {
+    void run('preview', async () =>
+      setDue(await api('POST', '/creators/me/plan/preview', { plan: target.code })),
+    );
+  }, []);
+  const confirm = () =>
+    run('switch', async () => {
+      await change(target.code);
+      onDone(up ? t.switched(name) : t.planned(name, day(due!.effective_at)));
+    });
+  const fees = [feeOf(target), feeOf(own)].map((bps) => String(bps / 100));
+  return (
+    <Dialog title={t.choose(name)} onClose={onClose}>
+      {due ? (
+        <>
+          <p>
+            {up
+              ? t.switchUp(name, price(due.due_now), price(target.monthly_price))
+              : t.switchDown(name, day(due.effective_at), price(target.monthly_price), t.names[own.code])}
+          </p>
+          <p>{t.switchFee(fees[0]!, fees[1]!)}</p>
+          {up && plan.payment_method && <p>{t.switchPays(methodName(plan.payment_method))}</p>}
+        </>
+      ) : (
+        !error && <p role="status">{t.switchLoading}</p>
+      )}
+      <p className="err" role="alert">
+        {error}
+      </p>
+      <div className="actions">
+        <button type="button" className="btn" autoFocus onClick={onClose}>
+          {area.close}
+        </button>
+        {due && (
+          <button type="button" className="btn primary" aria-disabled={pending !== null} onClick={confirm}>
+            {up ? t.pay(price(due.due_now)) : t.choose(name)}
+          </button>
+        )}
+      </div>
+    </Dialog>
   );
 }
 

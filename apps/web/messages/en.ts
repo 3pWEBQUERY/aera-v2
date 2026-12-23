@@ -221,8 +221,8 @@ export const en: Messages = {
     already_member: 'You’re already a member here.',
     sold_out: 'All spots are taken.',
     sign_in_first: 'Sign in with this email address to continue.',
-    payment_method_plan: 'Your Pro plan still needs it. Add another one first.',
-    plan_active: 'Cancel your Pro plan first.',
+    payment_method_plan: 'Your plan still needs it. Add another one first.',
+    plan_active: 'Cancel your plan first.',
     payment_method_in_use: 'A membership still needs it. Add another one first.',
     saved_method_failed: 'That payment method didn’t work. Choose another one.',
     publish_incomplete:

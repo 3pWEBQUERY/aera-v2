@@ -1,4 +1,4 @@
-import type { FEE_KINDS, Flag, MESSAGE_AUDIENCES, MESSAGE_SEVERITIES, PLANS } from '@aera/core/flags';
+import type { FEE_KINDS, Flag, MESSAGE_AUDIENCES, MESSAGE_SEVERITIES, PlanCode } from '@aera/core/flags';
 import type { MemberFilter, MemberStatus } from '@aera/core/members';
 import type { AlertDesign, AlertEventKind } from '@aera/core/alerts';
 import type { WhoCanWrite } from '@aera/core/inbox';
@@ -105,7 +105,7 @@ export interface Creator {
   default_currency: string;
   status: 'draft' | 'published' | 'suspended';
   url: string;
-  plan: 'standard' | 'pro';
+  plan: PlanCode;
   /** Startwerte für neue Beiträge; leer heisst: für alle. */
   post_defaults: Partial<SalesSettings>;
   preview_defaults: PreviewSettings;
@@ -284,15 +284,20 @@ export interface Caption {
 }
 /** Alles in Minuten. */
 export interface PlanOffer {
-  code: 'standard' | 'pro';
+  code: PlanCode;
   monthly_price: Money;
   fees: { item_kind: string; fee_bps: number }[];
   can_hide_badge: boolean;
   video_storage_minutes: number;
   free_video_minutes_per_month: number;
+  priority_video: boolean;
+  own_email_brand: boolean;
+  link_pages: number;
 }
 export interface CreatorPlan {
   plan: PlanOffer['code'];
+  /** Kleinerer Tarif ab der nächsten Abbuchung. */
+  pending_plan: PlanOffer['code'] | null;
   payment_failed: boolean;
   cancel_at_period_end: boolean;
   current_period_end: string | null;
@@ -713,7 +718,7 @@ export interface FeatureFlag {
 }
 export interface FeeRule {
   id: string;
-  plan: (typeof PLANS)[number];
+  plan: PlanCode;
   item_kind: (typeof FEE_KINDS)[number];
   fee_bps: number;
   creator_id: string | null;

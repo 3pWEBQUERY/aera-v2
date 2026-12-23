@@ -7,6 +7,7 @@ import { answerPaidMessages, refundUnanswered } from '@aera/db/inbox';
 import { dunningNotice, endUnpaid, queueDunning } from '@aera/db/dunning';
 import { bookPayment, createOrder, type OrderLine } from '@aera/db/purchases';
 import { requestRefund } from '@aera/db/refunds';
+import { planAt, videoPriority } from '@aera/db/plans';
 import { createTestDatabase } from '@aera/db/testing';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Mail } from '../src/mailer';
@@ -1314,6 +1315,53 @@ describe('Pro-Tarif (S-7)', () => {
     await event('charge.dispute.closed', dispute);
     await event('charge.dispute.updated', dispute);
     expect(await booked(paid.id, dispute)).toBe(3900);
+  });
+
+  it('erkennt den Tarif am Preis und wechselt nach unten erst mit der neuen Zeit', async () => {
+    const p = await pro();
+    p.set({ priceId: 'plan_premium_CHF_9900' });
+    await event('customer.subscription.created', p.id);
+    const id = (await p.rows())[0]!.id;
+    expect((await mail(planMails[0]!))!.subject).toBe('Du bist jetzt im Premium-Tarif');
+
+    // Vorgemerkt: Bei Stripe steht schon der Preis von Pro.
+    await db.creator_plans.update({ where: { id }, data: { pending_plan_code: 'pro' } });
+    p.set({ priceId: 'plan_pro_CHF_3900' });
+    await event('customer.subscription.updated', p.id);
+    expect((await p.rows())[0]).toMatchObject({ plan_code: 'premium', pending_plan_code: 'pro' });
+
+    const periodStart = new Date(START.getTime() + 30 * DAY);
+    p.set({ priceId: 'plan_pro_CHF_3900', periodStart, periodEnd: new Date(START.getTime() + 60 * DAY) });
+    await event('customer.subscription.updated', p.id);
+    const row = (await p.rows())[0]!;
+    expect(row).toMatchObject({ plan_code: 'pro', pending_plan_code: null, plan_since: periodStart });
+    // Für eine Zahlung von davor gilt weiter die Gebühr von Premium.
+    expect(planAt(row, new Date(periodStart.getTime() - 1))).toBe('premium');
+    expect(planAt(row, periodStart)).toBe('pro');
+
+    // Im Studio nach oben gewechselt, die Antwort ging verloren.
+    p.set({ priceId: 'plan_business_CHF_14900', periodStart, periodEnd: row.current_period_end! });
+    await event('customer.subscription.updated', p.id);
+    expect((await p.rows())[0]).toMatchObject({ plan_code: 'business' });
+  });
+
+  it('wandelt Videos von Premium zuerst um', async () => {
+    const p = await pro();
+    const media = await db.media_assets.create({
+      data: {
+        creator_id: p.creator.id,
+        uploaded_by: p.owner.id,
+        kind: 'video',
+        purpose: 'content',
+        file_name: 'a.mp4',
+        mime_type: 'video/mp4',
+        size_bytes: 1,
+      },
+    });
+    expect(await videoPriority(db, media.id)).toBe(2);
+    p.set({ priceId: 'plan_premium_CHF_9900' });
+    await event('customer.subscription.created', p.id);
+    expect(await videoPriority(db, media.id)).toBe(1);
   });
 
   it('legt für einen nie bezahlten Anlauf nichts an', async () => {

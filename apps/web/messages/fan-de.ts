@@ -131,7 +131,7 @@ export const fanDe = {
     removeStart: 'Konto löschen …',
     blocked: {
       membership: 'Kündige zuerst deine Mitgliedschaften. Danach kannst du dein Konto löschen.',
-      plan: 'Kündige zuerst unter «Tarif» den Pro-Tarif. Danach kannst du dein Konto löschen.',
+      plan: 'Kündige zuerst im Studio deinen Tarif. Danach kannst du dein Konto löschen.',
       sales:
         'Auf deiner Seite gab es schon Zahlungen. Darum lässt sich dieses Konto hier noch nicht löschen.',
     },

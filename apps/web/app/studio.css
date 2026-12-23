@@ -941,6 +941,9 @@ strong > .icon {
   margin-top: 3px;
   color: var(--up);
 }
-.tariff .offer > .btn {
+.plan-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-top: auto;
 }

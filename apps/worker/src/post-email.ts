@@ -3,6 +3,7 @@ import { rowJob } from '@aera/core/queues';
 import { textBlocks, textLines, type Run, type TextBlock } from '@aera/core/rich-text';
 import { createToken, hashToken } from '@aera/core/tokens';
 import { Prisma, type Db } from '@aera/db';
+import { currentPlan } from '@aera/db/plans';
 import { escapeHtml, renderEmail, type EmailDeps, type EmailText } from './email';
 
 /** So viele Aufträge gehen auf einmal in die Warteschlange. */
@@ -147,18 +148,23 @@ export async function sendPostEmail({ db, sendMail, webOrigin }: EmailDeps, data
   });
   const { title, slug, creators, post_blocks } = message.posts;
   const locale = message.users?.locale === 'en' ? 'en' : 'de';
+  const plan = await currentPlan(db, creators.id);
+  const own = plan && (await db.plans.findUniqueOrThrow({ where: { code: plan.plan_code } })).own_email_brand;
+  const page = creatorUrl(webOrigin, creators.handle);
   const provider_message_id = await sendMail({
     to: person.email,
-    // Der Zusatz zeigt, woher die Nachricht kommt, falls sich jemand nach einer fremden Marke nennt.
-    from_name: `${creators.name} (aera)`,
+    // Der Zusatz zeigt, woher die Nachricht kommt, falls sich jemand nach einer fremden Marke nennt. In Premium und
+    // Business fällt er weg; dort hat die Person bezahlt und ist uns bekannt.
+    from_name: own ? creators.name : `${creators.name} (aera)`,
     headers: unsubscribeHeaders(webOrigin, token),
     ...renderEmail(
       locale,
-      `${creatorUrl(webOrigin, creators.handle)}/beitrag/${slug}`,
+      `${page}/beitrag/${slug}`,
       {
         subject: title,
         ...texts[locale](creators.name),
         body: emailBody(textBlocks(post_blocks)),
+        ...(own && { brand: { name: creators.name, url: page } }),
         leave: { label: LEAVE[locale], url: `${webOrigin}/abmelden#${token}` },
       },
       webOrigin,

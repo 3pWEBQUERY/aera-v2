@@ -237,12 +237,14 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - MWST wird erst ab CHF 100'000 Umsatz ausgewiesen; bis dahin bleibt `VAT_NUMBER` leer, und die Steuer steht überall auf null. Mit einer Nummer in API und Worker ist sie in jedem Preis enthalten (`packages/core/src/vat.ts`, dort stehen auch die Annahmen). Der Worker hält sie dann in `payments.tax_minor`, im Kontobuch (Konto `tax`) und mit Satz und Nummer in `tax_records` fest.
 - Die Browser-Tests laufen gegen eine Nachbildung von Stripe (`apps/web/e2e/fake-stripe.mjs`).
 
-## Pro-Tarif
+## Tarife
 
 - Creator wechseln, kündigen und finden ihre Rechnungen unter `/studio/tarif` (S-7). Preis und Grenzen stehen in `plans`, die Gebühren in `fee_rules`. Wer den Preis ändert, leert `plans.stripe_price_id`; laufende Abos behalten ihren Preis. Auch beim Wechsel vom Testmodus auf echtes Geld muss das Feld leer sein.
-- Pro ist ein Abo bei Stripe mit `plan_creator_id` in den Metadaten. Freigeschaltet wird es nur durch die Ereignisse von Stripe (`syncPlan` in `packages/db/src/plans.ts`). Diese Zahlungen gehören der Plattform und stehen nicht in `payments`. Im Kontobuch steht ihr Erlös ohne Creator (`plan/…` in `source_key`), nach Erstattungen und Rückbuchungen; so zählt er in den Kennzahlen mit (A-8). Auch die Rechnungen stellt Stripe aus, mit den Angaben aus dem Stripe-Konto; `VAT_NUMBER` wirkt dort nicht.
-- Welche Gebühr gilt, entscheidet der Tarif zur Zeit der Zahlung. Eine Kündigung gilt auf das Ende des bezahlten Monats. Scheitert eine Abbuchung, bleibt Pro sieben Tage bestehen; danach beendet der Worker das Abo (`endUnpaidPlans`).
-- Die Zahlungsart teilt sich Pro mit den Mitgliedschaften desselben Kontos in Franken, weil TWINT nur eine Ermächtigung je Person erlaubt.
+- Pro, Premium und Business sind ein Abo bei Stripe mit `plan_creator_id` in den Metadaten. Freigeschaltet wird es nur durch die Ereignisse von Stripe (`syncPlan` in `packages/db/src/plans.ts`). Diese Zahlungen gehören der Plattform und stehen nicht in `payments`. Im Kontobuch steht ihr Erlös ohne Creator (`plan/…` in `source_key`), nach Erstattungen und Rückbuchungen; so zählt er in den Kennzahlen mit (A-8). Auch die Rechnungen stellt Stripe aus, mit den Angaben aus dem Stripe-Konto; `VAT_NUMBER` wirkt dort nicht.
+- Welche Gebühr gilt, entscheidet der Tarif zur Zeit der Zahlung. Eine Kündigung gilt auf das Ende des bezahlten Monats. Scheitert eine Abbuchung, bleibt der Tarif sieben Tage bestehen; danach beendet der Worker das Abo (`endUnpaidPlans`).
+- Die Zahlungsart teilt sich der Tarif mit den Mitgliedschaften desselben Kontos in Franken, weil TWINT nur eine Ermächtigung je Person erlaubt.
+- Welcher Tarif bezahlt ist, erkennt der Worker an der Kennung des Preises (`planPriceId`). Nach oben gilt ein Wechsel sofort und kostet den Unterschied für den Rest des Monats. Nach unten gilt er mit der nächsten Abbuchung und steht bis dahin in `creator_plans.pending_plan_code`.
+- Was ein Tarif enthält, steht in den Spalten von `plans`, die Anzahl Link-Seiten in `PLAN_LINK_PAGES` (`packages/core/src/flags.ts`). In Premium und Business kommen Videos beim Umwandeln vor den anderen an die Reihe (`videoPriority`), kurze aber weiter vor langen. Beiträge per E-Mail tragen dort nur den Namen des Creators (`brand` in `apps/worker/src/email.ts`), verschickt von derselben Adresse.
 
 ## Umzug von Patreon
 

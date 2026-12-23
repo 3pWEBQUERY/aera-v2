@@ -193,3 +193,21 @@ it('überträgt die Formatierung in Text und HTML', () => {
   expect(html).toContain('href="https://a.ch/?x=1&#38;y=2"');
   expect(html.match(/<li /g)).toHaveLength(2);
 });
+
+it('verschickt Beiträge von Premium nur unter dem Namen des Creators', async () => {
+  await fan('noa');
+  await post();
+  await queuePostEmails(db, add);
+  await db.creator_plans.create({
+    data: { creator_id, plan_code: 'premium', status: 'active', stripe_subscription_id: 'sub_marke' },
+  });
+  try {
+    await sendPostEmail(deps(), { id: queued[0] });
+  } finally {
+    await db.creator_plans.deleteMany();
+  }
+  expect(sent[0]!.from_name).toBe('Mira Vale');
+  // Übrig bleiben nur Adressen, keine Marke und kein Logo.
+  expect(sent[0]!.html).not.toMatch(/>\s*aera|alt="aera"|\/email\/logo/);
+  expect(sent[0]!.html).toContain('mira.aera.example');
+});

@@ -70,7 +70,7 @@ export function createFakeBilling() {
   };
   const billing: Billing = {
     createCustomer: async () => `cus_${++state.customers}`,
-    createPrice: async () => `price_${++state.prices}`,
+    createPrice: async ({ priceId }) => `price_${priceId}_${++state.prices}`,
     createCoupon: async (input) => `coupon_${state.coupons.push(input)}`,
     async startCheckout(input) {
       const id = `cs_${checkouts.size + 1}`;

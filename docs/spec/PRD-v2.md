@@ -20,7 +20,7 @@ Die Creator-Plattform (Arbeitstitel) ist ein Werkzeug, mit dem Creator unter eig
 
 | Ziel | Messgrösse | Zielwert (Vorschlag) |
 | --- | --- | --- |
-| Mehr Geld beim Creator | Plattformgebühr auf Web-Umsatz | 5 % im Standard-Tarif, 2 % im Pro-Tarif, 0 % auf Trinkgeld |
+| Mehr Geld beim Creator | Plattformgebühr auf Web-Umsatz | 5 % im Standard-Tarif, 2 % in Pro, 1 % in Premium, 0 % in Business, 0 % auf Trinkgeld |
 | Mehr Umsatz pro Fan | Umsatzanteil ausserhalb von Abos, 6 Monate nach Start eines Creators | ≥ 30 % |
 | Längere Mitgliedschaften | Monatliche Kündigungsrate zahlender Mitglieder | < 6 % |
 | Gerettete Zahlungen | Anteil fehlgeschlagener Abbuchungen, die doch noch eingehen | ≥ 50 % |
@@ -49,7 +49,7 @@ Drei äussere Vorgaben bestimmen den Zuschnitt: Stripe schliesst Erwachseneninha
 | Inhalte | Keine Erwachseneninhalte | Stripe arbeitet nicht mit Anbietern von Erwachseneninhalten ([Stripe](https://support.stripe.com/questions/prohibited-and-restricted-businesses-list-faqs)) |
 | Zahlungsanbieter | Stripe Connect; die Plattform ist Vertragspartnerin des Fans | Eine TWINT-Ermächtigung pro Fan gilt dann für alle Creator ([Stripe](https://docs.stripe.com/payments/twint)) |
 | Oberfläche | Web zuerst, installierbar als Web-App; native iOS-App in Stufe 3 | Apple verlangt für Freischaltungen den In-App-Kauf und verbietet ausserhalb der USA Links zum Web-Kauf ([Apple](https://developer.apple.com/app-store/review/guidelines/)) |
-| Gebühr | 5 % Plattformgebühr im Standard-Tarif, 2 % im Pro-Tarif, 0 % auf Trinkgeld; Zahlungsgebühren ohne Aufschlag | Patreon verlangt von neuen Creatorn 10 % ([Patreon](https://support.patreon.com/hc/articles/11111747095181)) |
+| Gebühr | 5 % Plattformgebühr im Standard-Tarif, 2 % in Pro, 1 % in Premium, 0 % in Business, 0 % auf Trinkgeld; Zahlungsgebühren ohne Aufschlag | Patreon verlangt von neuen Creatorn 10 % ([Patreon](https://support.patreon.com/hc/articles/11111747095181)) |
 | Währungen | CHF, EUR, USD | Startmarkt plus internationale Fans |
 | Mindestalter | Creator und Fans ab 16 Jahren | Vorgabe; für Creator unter 18 gelten die Regeln unter dieser Tabelle |
 | Betrieb | Railway: Dienste, Postgres, Redis, Bucket | Vorgabe |
@@ -171,7 +171,7 @@ Jede Anforderung trägt eine Kennung und die Stufe, in der sie ausgeliefert wird
 | S-4 | Design: Farben, Schrift, Logo, heller und dunkler Modus | 1 |
 | S-5 | Kompakte Link-Seite für das Profil in sozialen Netzwerken, mit allen Angeboten | 1 |
 | S-6 | Suchmaschinen: eigene Titel und Beschreibungen, strukturierte Daten, Sitemap, Vorschaubilder | 1 |
-| S-7 | Hinweis «Erstellt mit …» im Seitenfuss, im Pro-Tarif abschaltbar | 1 |
+| S-7 | Hinweis «Erstellt mit …» im Seitenfuss, ab dem Pro-Tarif abschaltbar | 1 |
 | S-8 | Mehrsprachige Seiten | 2 |
 | S-9 | Einbettbare Kauf-Buttons für fremde Websites | 2 |
 
@@ -654,27 +654,32 @@ TWINT erlaubt pro Händler und Kunde nur eine aktive Ermächtigung; eine zweite 
 
 Tarifgrenzen, Preise und Gebührensätze hat Alexander am 22. Dezember 2026 entschieden. Die Videogrenzen hat Claude in seinem Auftrag festgelegt.
 
-| | Standard | Pro |
-| --- | --- | --- |
-| Preis | CHF 0 im Monat | CHF 39 im Monat |
-| Plattformgebühr | 5 % | 2 % |
-| Plattformgebühr auf Trinkgeld | 0 % | 0 % |
-| Alle Erlösarten und Werkzeuge der jeweiligen Stufe | Ja | Ja |
-| Plattform-Hinweis abschaltbar (S-7, Stufe 1) | Nein | Ja |
-| Team-Rollen (ST-9, Stufe 2) | Nein | Ja |
-| Öffentliche API und Webhooks (ST-10, Stufe 4) | Nein | Ja |
-| Gespeichertes Video | 5 Stunden | 40 Stunden |
-| Abspielen kostenloser Videos | 5'000 Minuten im Monat | 20'000 Minuten im Monat |
-| Abspielen durch zahlende Fans | Ohne Grenze | Ohne Grenze |
+| | Standard | Pro | Premium | Business |
+| --- | --- | --- | --- | --- |
+| Preis | CHF 0 im Monat | CHF 39 im Monat | CHF 99 im Monat | CHF 149 im Monat |
+| Plattformgebühr | 5 % | 2 % | 1 % | 0 % |
+| Plattformgebühr auf Trinkgeld | 0 % | 0 % | 0 % | 0 % |
+| Alle Erlösarten und Werkzeuge der jeweiligen Stufe | Ja | Ja | Ja | Ja |
+| Plattform-Hinweis abschaltbar (S-7, Stufe 1) | Nein | Ja | Ja | Ja |
+| Team-Rollen (ST-9, Stufe 2) | Nein | Ja | Ja | Ja |
+| Öffentliche API und Webhooks (ST-10, Stufe 4) | Nein | Ja | Ja | Ja |
+| Videos beim Umwandeln bevorzugt | Nein | Nein | Ja | Ja |
+| Beiträge per E-Mail nur unter dem Namen des Creators | Nein | Nein | Ja | Ja |
+| Weitere Link-Seiten | 10 | 10 | 50 | 100 |
+| Gespeichertes Video | 5 Stunden | 40 Stunden | 100 Stunden | 200 Stunden |
+| Abspielen kostenloser Videos im Monat | 5'000 Minuten | 20'000 Minuten | 60'000 Minuten | 150'000 Minuten |
+| Abspielen durch zahlende Fans | Ohne Grenze | Ohne Grenze | Ohne Grenze | Ohne Grenze |
 
-In Stufe 1 unterscheiden sich die Tarife damit nur in der Gebühr und im Hinweis. Pro lohnt sich ab CHF 1'300 Monatsumsatz ohne Trinkgeld, weil 3 % davon CHF 39 ergeben.
+Premium und Business samt Preis und Gebühr hat Alexander am 23. Dezember 2026 entschieden, ihre Grenzen und Vorteile hat Claude festgelegt.
+
+Pro lohnt sich ab CHF 1'300 Monatsumsatz ohne Trinkgeld, weil 3 % davon CHF 39 ergeben. Business lohnt sich gegenüber Pro ab CHF 5'500. Premium ist nach der Gebühr allein nie der günstigste Tarif, dort zählen die Grenzen und Vorteile.
 
 Regeln für die Videogrenzen:
 
 - Als kostenlos gilt jedes Abspielen ohne bezahltes Zugriffsrecht, also durch Besucher und Follower. Was zahlende Fans schauen, zählt nicht, damit ein Kauf nie an der Grenze scheitert.
 - Ist der Speicher voll, lassen sich keine weiteren Videos hochladen. Bestehende bleiben abspielbar.
 - Ist das kostenlose Abspielen aufgebraucht, pausieren kostenlose Videos bis zum Monatsende. Der Creator wird bei 80 % und bei 100 % benachrichtigt.
-- Ein Wechsel von Pro zu Standard löscht nichts; neue Uploads sind erst unter der Grenze wieder möglich.
+- Ein Wechsel nach unten löscht nichts; neue Uploads sind erst unter der Grenze wieder möglich.
 - Bei Cloudflare Stream kosten 1'000 gespeicherte Minuten 5 US-Dollar im Monat und 1'000 abgespielte Minuten 1 US-Dollar ([Cloudflare](https://www.cloudflare.com/products/cloudflare-stream/)). Voll ausgeschöpft kostet ein Standard-Creator die Plattform damit höchstens 6.50 US-Dollar im Monat, ein Pro-Creator 32 US-Dollar, jeweils ohne das Abspielen durch zahlende Fans.
 
 Die Plattformgebühr rechnet auf dem Betrag ohne Steuer (entschieden am 22. Dezember 2026). Preise, die Fans sehen, enthalten die Steuer (AN-2).

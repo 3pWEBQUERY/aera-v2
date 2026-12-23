@@ -2,6 +2,7 @@ import { splitPayment } from '@aera/core/fees';
 import type { Vat } from '@aera/core/vat';
 import { deliverPaidMessage, draftPaidMessage } from './inbox';
 import type { DbLike, orders, payments, prices, Prisma, subscriptions } from './index';
+import { planAt } from './plans';
 import { bookReferralShare } from './referrals';
 import { assignLicenseKey } from './license-keys';
 
@@ -410,7 +411,7 @@ export async function bookPayment(
   // Die Regel für einen einzelnen Creator geht der allgemeinen vor.
   const rule = await tx.fee_rules.findFirstOrThrow({
     where: {
-      plan_code: plan?.plan_code ?? 'standard',
+      plan_code: planAt(plan, paid_at!),
       item_kind: kind,
       valid_from: { lte: paid_at! },
       AND: [

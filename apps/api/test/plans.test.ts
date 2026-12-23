@@ -13,8 +13,10 @@ beforeAll(async () => {
   h = await createHarness({ billing });
 }, 60_000);
 afterAll(() => h?.close());
-beforeEach(() => {
+beforeEach(async () => {
   stripe = createFakeBilling();
+  // Das frische Stripe zählt wieder von vorn.
+  await h.db.creators.updateMany({ data: { plan_checkout_session_id: null } });
 });
 
 async function creator() {
@@ -44,10 +46,12 @@ describe('Tarife (S-7)', () => {
       Object.fromEntries(
         items[i].fees.map((f: { item_kind: string; fee_bps: number }) => [f.item_kind, f.fee_bps]),
       );
-    expect(items.map((p: { code: string }) => p.code)).toEqual(['standard', 'pro']);
+    expect(items.map((p: { code: string }) => p.code)).toEqual(['standard', 'pro', 'premium', 'business']);
     expect(items[1].monthly_price).toEqual({ amount_minor: 3900, currency: 'CHF' });
     expect(fees(0)).toMatchObject({ subscription: 500, tip: 0 });
     expect(fees(1)).toMatchObject({ subscription: 200, tip: 0 });
+    expect(fees(2)).toMatchObject({ subscription: 100, tip: 0 });
+    expect(fees(3)).toMatchObject({ subscription: 0, tip: 0 });
   });
 
   it('beginnt höchstens eine Zahlung und schaltet Pro nicht selbst frei', async () => {
@@ -103,6 +107,61 @@ describe('Tarife (S-7)', () => {
     expect((await c.get('/creators/me/plan/invoices')).items).toMatchObject([
       { id: `in_${id}`, total: { amount_minor: 3900, currency: 'CHF' } },
     ]);
+  });
+
+  it('beginnt für einen anderen Tarif eine neue Zahlung und schliesst die alte', async () => {
+    const c = await creator();
+    await c.change('pro');
+    expect((await c.change('business')).json().client_secret).toBe('cs_2_secret');
+    expect(stripe.state.checkouts.get('cs_1')!.status).toBe('expired');
+    expect((await c.change('business')).json().client_secret).toBe('cs_2_secret');
+  });
+
+  it('wechselt nach oben sofort und nach unten mit der nächsten Abbuchung', async () => {
+    const c = await creator();
+    const row = await c.pro({ cancel_at_period_end: true });
+    const id = row.stripe_subscription_id;
+    const end = row.current_period_end!.toISOString();
+    const preview = async (plan: string) =>
+      (await c.request('POST', '/v1/creators/me/plan/preview', { plan })).json();
+    expect((await preview('premium')).due_now).toEqual({ amount_minor: 350, currency: 'CHF' });
+    expect(await preview('standard')).toEqual({
+      due_now: { amount_minor: 0, currency: 'CHF' },
+      effective_at: end,
+    });
+
+    stripe.state.decline = true;
+    expect(code(await c.change('premium'))).toEqual([409, 'saved_method_failed']);
+    expect(await c.plan()).toMatchObject({ plan: 'pro' });
+    stripe.state.decline = false;
+    stripe.state.changes.length = 0;
+    expect((await c.change('premium')).json()).toMatchObject({ plan: 'premium', client_secret: null });
+    expect(await c.plan()).toMatchObject({
+      plan: 'premium',
+      pending_plan: null,
+      cancel_at_period_end: false,
+    });
+    expect(stripe.state.changes.at(-1)).toEqual(['now', id, expect.any(String), false]);
+
+    expect((await c.change('pro')).json()).toMatchObject({ plan: 'pro', effective_at: end });
+    expect(await c.plan()).toMatchObject({ plan: 'premium', pending_plan: 'pro' });
+    expect(stripe.state.changes.at(-1)).toEqual(['later', id, expect.any(String), new Date(end), false]);
+    await c.change('premium');
+    expect(await c.plan()).toMatchObject({ plan: 'premium', pending_plan: null });
+
+    await h.db.creator_plans.update({ where: { id: row.id }, data: { status: 'past_due' } });
+    expect(code(await c.change('business'))).toEqual([409, 'payment_open']);
+  });
+
+  it('gibt Premium mehr Link-Seiten', async () => {
+    const c = await creator();
+    const row = await c.pro();
+    const add = (n: number) =>
+      c.request('POST', '/v1/link-pages', { name: `Seite ${n}`, slug: `seite-${n}` });
+    for (let n = 0; n < 10; n++) expect((await add(n)).statusCode).toBe(201);
+    expect(code(await add(10))).toEqual([409, 'too_many_pages']);
+    await h.db.creator_plans.update({ where: { id: row.id }, data: { plan_code: 'premium' } });
+    expect((await add(10)).statusCode).toBe(201);
   });
 
   it('beendet Pro sofort, wenn eine Abbuchung offen ist', async () => {

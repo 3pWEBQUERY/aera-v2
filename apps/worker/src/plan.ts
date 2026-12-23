@@ -1,3 +1,4 @@
+import { PLAN_NAMES, toPlan } from '@aera/core/flags';
 import { planEmailJob, type PlanEmailJob } from '@aera/core/queues';
 import type { Db } from '@aera/db';
 import { graceEnd, syncPlan, unpaidPlans, type PlanChange } from '@aera/db/plans';
@@ -6,43 +7,47 @@ import type { Payments } from './payments';
 
 const texts = {
   de: {
-    started: (_name: string, day: string): EmailText => ({
-      subject: 'Du bist jetzt im Pro-Tarif',
+    started: (plan: string, _name: string, day: string): EmailText => ({
+      subject: `Du bist jetzt im ${plan}-Tarif`,
       intro: ['Er gilt bis zum ', day, ' und verlängert sich danach jeden Monat.'],
       button: 'Zum Tarif',
       note: 'Dort findest du deine Rechnungen und kannst jederzeit auf das Ende des Monats kündigen.',
     }),
-    payment_failed: (name: string, day: string): EmailText => ({
-      subject: 'Die Zahlung für Pro hat nicht geklappt',
-      intro: [`Wir konnten den Pro-Tarif von «${name}» nicht abbuchen. Er bleibt noch bis zum `, day, '.'],
+    payment_failed: (plan: string, name: string, day: string): EmailText => ({
+      subject: `Die Zahlung für ${plan} hat nicht geklappt`,
+      intro: [
+        `Wir konnten den ${plan}-Tarif von «${name}» nicht abbuchen. Er bleibt noch bis zum `,
+        day,
+        '.',
+      ],
       button: 'Zahlungsart ändern',
       note: 'Hinterlege bis dahin eine andere Zahlungsart, dann buchen wir gleich nochmals ab. Sonst wechselt deine Seite in den Standard-Tarif.',
     }),
-    ended: (name: string): EmailText => ({
-      subject: 'Dein Pro-Tarif ist zu Ende',
+    ended: (plan: string, name: string): EmailText => ({
+      subject: `Dein ${plan}-Tarif ist zu Ende`,
       intro: ['Für ', `«${name}»`, ' gilt ab jetzt der Standard-Tarif.'],
       button: 'Zum Tarif',
-      note: 'Deine Inhalte und Mitglieder bleiben, wie sie sind. Du kannst jederzeit wieder zu Pro wechseln.',
+      note: 'Deine Inhalte und Mitglieder bleiben, wie sie sind. Du kannst jederzeit wieder wechseln.',
     }),
   },
   en: {
-    started: (_name: string, day: string): EmailText => ({
-      subject: 'You’re now on the Pro plan',
+    started: (plan: string, _name: string, day: string): EmailText => ({
+      subject: `You’re now on the ${plan} plan`,
       intro: ['It runs until ', day, ' and then renews every month.'],
       button: 'Go to your plan',
       note: 'You’ll find your invoices there, and you can cancel at any time, effective at the end of the month.',
     }),
-    payment_failed: (name: string, day: string): EmailText => ({
-      subject: 'Your payment for Pro didn’t go through',
-      intro: [`We couldn’t charge the Pro plan for “${name}”. It stays active until `, day, '.'],
+    payment_failed: (plan: string, name: string, day: string): EmailText => ({
+      subject: `Your payment for ${plan} didn’t go through`,
+      intro: [`We couldn’t charge the ${plan} plan for “${name}”. It stays active until `, day, '.'],
       button: 'Change payment method',
       note: 'Add another payment method by then and we’ll try again right away. Otherwise your page moves to the Standard plan.',
     }),
-    ended: (name: string): EmailText => ({
-      subject: 'Your Pro plan has ended',
+    ended: (plan: string, name: string): EmailText => ({
+      subject: `Your ${plan} plan has ended`,
       intro: ['The Standard plan now applies to ', `“${name}”`, '.'],
       button: 'Go to your plan',
-      note: 'Your content and members stay as they are. You can switch back to Pro at any time.',
+      note: 'Your content and members stay as they are. You can switch again at any time.',
     }),
   },
 };
@@ -52,7 +57,7 @@ const PATHS: Record<PlanChange, string> = {
   ended: '/studio/tarif',
 };
 
-/** Nachricht an den Creator, wenn Pro beginnt, eine Abbuchung scheitert oder Pro endet (S-7). */
+/** Nachricht an den Creator, wenn ein Tarif beginnt, eine Abbuchung scheitert oder er endet (S-7). */
 export async function sendPlanEmail(deps: EmailDeps, data: unknown) {
   const { db, webOrigin } = deps;
   const { id, change } = planEmailJob.parse(data);
@@ -75,7 +80,11 @@ export async function sendPlanEmail(deps: EmailDeps, data: unknown) {
     deps,
     {
       to: user.email,
-      ...renderEmail(locale, new URL(PATHS[change], webOrigin).href, texts[locale][change](name, day)),
+      ...renderEmail(
+        locale,
+        new URL(PATHS[change], webOrigin).href,
+        texts[locale][change](PLAN_NAMES[toPlan(plan.plan_code)], name, day),
+      ),
     },
     {
       kind: change === 'payment_failed' ? 'payment_failed' : 'subscription',
@@ -86,7 +95,7 @@ export async function sendPlanEmail(deps: EmailDeps, data: unknown) {
   return 'sent';
 }
 
-/** Beendet Pro, wenn eine Abbuchung nach der Frist noch offen ist. Darauf, was Stripe dann täte, ist kein Verlass. */
+/** Beendet den Tarif, wenn eine Abbuchung nach der Frist noch offen ist. Darauf, was Stripe dann täte, ist kein Verlass. */
 export async function endUnpaidPlans(
   deps: { db: Db; payments: Payments; sendPlanEmail(job: PlanEmailJob): Promise<unknown> },
   report: (err: unknown, id: string) => void,

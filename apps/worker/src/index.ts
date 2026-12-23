@@ -32,6 +32,7 @@ import { endUnpaid, queueDunning } from '@aera/db/dunning';
 import { checkDueDomains } from '@aera/db/domains';
 import { deliverPrepared, preparedNotices, refundUnanswered, type MessageNotice } from '@aera/db/inbox';
 import { resumeMemberships } from '@aera/db/memberships';
+import { videoPriority } from '@aera/db/plans';
 import { Queue, Worker, type Job, type RateLimiterOptions } from 'bullmq';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
@@ -228,7 +229,8 @@ const workers = [
     1,
     {
       convert: (data) => {
-        const defer = (id: string) => longVideos.add('convert', { id }, { jobId: id });
+        const defer = async (id: string) =>
+          longVideos.add('convert', { id }, { jobId: id, priority: await videoPriority(db, id) });
         return turns.short(() => convertVideo({ ...videoTools, defer }, data), stopping.signal);
       },
       clip: (data) => turns.short(() => makeClip(videoTools, data), stopping.signal),

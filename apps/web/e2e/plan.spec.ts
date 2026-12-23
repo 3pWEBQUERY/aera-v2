@@ -29,12 +29,15 @@ test('wechselt zu Pro, blendet den Hinweis aus und kündigt', async ({ page, bro
   await page.getByRole('link', { name: 'Tarif: Öffnen' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Tarif' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Zweiten Faktor einrichten' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Business' })).toBeVisible();
   await publishPage(page);
 
   await page.goto('/studio/design');
   await expect(page.getByRole('switch', { name: /Erstellt mit aera/ })).toBeHidden();
   await page.getByRole('link', { name: 'Zum Tarif' }).click();
-  await expect(page.getByText(/^Pro lohnt sich ab etwa CHF.1.300 /)).toBeVisible();
+  await expect(
+    page.getByText(/lohnt sich Pro ab etwa CHF.1.300 und Business ab etwa CHF.5.500 Umsatz/),
+  ).toBeVisible();
   await expectAccessible(page);
   await shot(page, '120-tarif', true);
 
@@ -81,5 +84,22 @@ test('wechselt zu Pro, blendet den Hinweis aus und kündigt', async ({ page, bro
   await expect(page.getByText('Pro endet')).toBeVisible();
   await page.getByRole('button', { name: 'Pro behalten' }).click();
   await expect(page.getByText('Nächste Abbuchung')).toBeVisible();
+
+  // Nach oben sofort und gegen Aufpreis, nach unten erst mit der nächsten Abbuchung.
+  await page.getByRole('button', { name: 'Zu Premium wechseln' }).click();
+  await expect(dialog.getByText(/^Premium gilt sofort\..+CHF.60, danach CHF.99 im Monat\.$/)).toBeVisible();
+  await expect(dialog.getByText('Die Plattformgebühr beträgt dann 1 % statt 2 %.')).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, '125-tarif-premium');
+  await dialog.getByRole('button', { name: /60 bezahlen$/ }).click();
+  await expect(page.getByText('Du bist jetzt im Premium-Tarif.')).toBeVisible();
+  await page.getByRole('button', { name: 'Zu Pro wechseln' }).click();
+  await expect(dialog.getByText(/Bis dahin bleibt Premium\.$/)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Zu Pro wechseln' }).click();
+  await expect(page.getByText(/^Ab \d/)).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, '126-tarif-vorgemerkt', true);
+  await page.getByRole('button', { name: 'Premium behalten' }).click();
+  await expect(page.getByText(/^Ab \d/)).toBeHidden();
   expect(problems).toEqual([]);
 });

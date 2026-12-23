@@ -49,7 +49,7 @@ export function Design({ page, posts }: { page: PublicPage; posts: PostView[] })
     later(open.current);
   }
 
-  const pro = data.creator.plan === 'pro';
+  const paid = data.creator.plan !== 'standard';
   const fan = background ? null : scheme;
   return (
     <Shell view="design" actions={<Saving status={status} />}>
@@ -190,10 +190,10 @@ export function Design({ page, posts }: { page: PublicPage; posts: PostView[] })
           <section className="panel" aria-labelledby={`${id}-foot`}>
             <header>
               <h2 id={`${id}-foot`}>{t.foot}</h2>
-              {!pro && <p className="sub">{t.footText}</p>}
+              {!paid && <p className="sub">{t.footText}</p>}
             </header>
             <div className="inner">
-              {pro ? (
+              {paid ? (
                 <Toggle
                   title={t.badge}
                   text={t.badgeText}
@@ -233,7 +233,7 @@ export function Design({ page, posts }: { page: PublicPage; posts: PostView[] })
           <Site
             page={{
               ...page,
-              show_platform_badge: !(pro && theme.hide_platform_badge),
+              show_platform_badge: !(paid && theme.hide_platform_badge),
               theme: { ...theme, ...(fan && theme.mode === 'auto' && { mode: fan }) },
             }}
             posts={posts}

@@ -9458,6 +9458,45 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/me/plan/preview:
+    post:
+      operationId: previewPlanChange
+      tags:
+      - Studio
+      summary: Was ein Wechsel des laufenden Tarifs jetzt kostet
+      x-requirements:
+      - S-7
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      x-second-factor: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanChangeInput'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanChangePreview'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/creators/me/plan:
     get:
       operationId: getPlan
@@ -9492,10 +9531,11 @@ paths:
       operationId: changePlan
       tags:
       - Studio
-      summary: Zu Pro wechseln oder auf Periodenende zurück zu Standard
-      description: Mit client_secret beginnt eine Zahlung im Browser; Pro gilt erst, wenn sie eingegangen ist. Ist
-        Pro gekündigt und läuft noch, nimmt plan=pro die Kündigung zurück. Ist eine Abbuchung offen, endet Pro mit
-        plan=standard sofort.
+      summary: Tarif abschliessen, wechseln oder auf Periodenende kündigen
+      description: Mit client_secret beginnt eine Zahlung im Browser; der Tarif gilt erst, wenn sie eingegangen ist.
+        Ein laufender Tarif wechselt nach oben sofort und nach unten mit der nächsten Abbuchung. plan=standard
+        kündigt; der laufende Tarif nimmt Kündigung und vorgemerkten Wechsel zurück. Ist eine Abbuchung offen,
+        endet der Tarif mit plan=standard sofort.
       x-requirements:
       - S-7
       x-role: Creator (Inhaber)
@@ -11612,6 +11652,8 @@ components:
           enum:
           - standard
           - pro
+          - premium
+          - business
         post_defaults:
           $ref: '#/components/schemas/SalesDefaults'
         preview_defaults:
@@ -16965,6 +17007,8 @@ components:
           enum:
           - standard
           - pro
+          - premium
+          - business
         monthly_price:
           $ref: '#/components/schemas/Money'
         fees:
@@ -16981,6 +17025,15 @@ components:
           type: integer
         free_video_minutes_per_month:
           type: integer
+        priority_video:
+          type: boolean
+          description: Videos kommen beim Umwandeln bevorzugt an die Reihe
+        own_email_brand:
+          type: boolean
+          description: Beiträge per E-Mail nur unter dem Namen des Creators
+        link_pages:
+          type: integer
+          description: Link-Seiten neben der ersten
       additionalProperties: false
       required:
       - code
@@ -16991,6 +17044,9 @@ components:
       - public_api
       - video_storage_minutes
       - free_video_minutes_per_month
+      - priority_video
+      - own_email_brand
+      - link_pages
     VideoUsage:
       type: object
       properties:
@@ -16999,6 +17055,8 @@ components:
           enum:
           - standard
           - pro
+          - premium
+          - business
         stored_minutes:
           type: integer
         storage_limit_minutes:
@@ -17041,6 +17099,17 @@ components:
           enum:
           - standard
           - pro
+          - premium
+          - business
+        pending_plan:
+          type:
+          - string
+          - 'null'
+          enum:
+          - pro
+          - premium
+          - null
+          description: Kleinerer Tarif, der mit der nächsten Abbuchung gilt
         payment_failed:
           type: boolean
         cancel_at_period_end:
@@ -17055,7 +17124,7 @@ components:
           - string
           - 'null'
           format: date-time
-          description: Bis dahin bleibt Pro nach einer gescheiterten Abbuchung bestehen.
+          description: Bis dahin bleibt der Tarif nach einer gescheiterten Abbuchung bestehen.
         payment_method:
           anyOf:
           - $ref: '#/components/schemas/PaymentMethod'
@@ -17066,6 +17135,7 @@ components:
       additionalProperties: false
       required:
       - plan
+      - pending_plan
       - payment_failed
       - cancel_at_period_end
       - current_period_end
@@ -17100,9 +17170,23 @@ components:
           enum:
           - standard
           - pro
+          - premium
+          - business
       additionalProperties: false
       required:
       - plan
+    PlanChangePreview:
+      type: object
+      properties:
+        due_now:
+          $ref: '#/components/schemas/Money'
+        effective_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - due_now
+      - effective_at
     PlanChangeResult:
       type: object
       properties:
@@ -17111,6 +17195,8 @@ components:
           enum:
           - standard
           - pro
+          - premium
+          - business
         client_secret:
           type:
           - string
@@ -18490,6 +18576,8 @@ components:
           enum:
           - standard
           - pro
+          - premium
+          - business
         item_kind:
           type: string
           enum:
@@ -18538,6 +18626,8 @@ components:
           enum:
           - standard
           - pro
+          - premium
+          - business
         item_kind:
           type: string
           enum:

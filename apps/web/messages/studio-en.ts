@@ -1,3 +1,4 @@
+import { PLAN_NAMES } from '@aera/core/flags';
 import type { studioDe } from './studio-de';
 
 export const studioEn: typeof studioDe = {
@@ -357,7 +358,7 @@ export const studioEn: typeof studioDe = {
       logoChange: 'Choose another logo',
       logoRemove: 'Remove logo',
       foot: 'Footer',
-      footText: 'The bottom of your page says “Made with aera”. You can hide this on the Pro plan.',
+      footText: 'The bottom of your page says “Made with aera”. You can hide this from the Pro plan up.',
       footAction: 'Go to your plan',
       badge: 'Show “Made with aera”',
       badgeText: 'The note appears at the bottom of your page.',
@@ -369,8 +370,10 @@ export const studioEn: typeof studioDe = {
       settings: {
         standard: 'Standard, no monthly price',
         pro: 'Pro, with a lower fee and no mention of aera',
+        premium: 'Premium, with more video and emails in your name',
+        business: 'Business, with no platform fee',
       },
-      names: { standard: 'Standard', pro: 'Pro' },
+      names: PLAN_NAMES,
       current: 'Your plan',
       month: 'a month',
       fee: (percent: string) => `${percent}% platform fee`,
@@ -380,39 +383,54 @@ export const studioEn: typeof studioDe = {
         `${minutes.toLocaleString('en-GB')} minutes a month for visitors and followers to watch for free`,
       badge: '“Made with aera” can be hidden',
       badgeShown: 'Shows “Made with aera”',
-      worth: (amount: string) => `Pro pays off from about ${amount} in monthly sales, not counting tips.`,
-      choose: 'Switch to Pro',
+      priority: 'Priority video conversion',
+      ownEmail: 'Post emails in your name, without aera',
+      linkPages: (n: number) => `Up to ${n} additional link pages`,
+      worth: (plans) =>
+        `On the fee alone, ${plans.map(([name, amount]) => `${name} pays off from about ${amount}`).join(' and ')} in monthly sales, not counting tips.`,
+      choose: (plan: string) => `Switch to ${plan}`,
       secure: 'Set up a second factor',
       secureText: 'Your account needs a second factor before you can switch.',
       unavailable: 'Payments aren’t available yet. Try again later.',
-      payTitle: 'Switch to Pro',
-      payText:
-        'Pro starts as soon as we receive your payment and renews every month. You can cancel at any time, effective at the end of the month you’ve paid for.',
+      payText: (plan: string) =>
+        `${plan} starts as soon as we receive your payment and renews every month. You can cancel at any time, effective at the end of the month you’ve paid for.`,
+      switchUp: (plan: string, now: string, monthly: string) =>
+        `${plan} starts right away. The rest of the month you’ve paid for costs ${now} now, then ${monthly} a month.`,
+      switchDown: (plan: string, day: string, monthly: string, current: string) =>
+        `${plan} starts on ${day} and then costs ${monthly} a month. Until then you stay on ${current}.`,
+      switchPays: (method: string) => `You’ll pay with ${method}.`,
+      switchFee: (after: string, before: string) =>
+        `The platform fee will be ${after}% instead of ${before}%.`,
+      switchLoading: 'Calculating the amount …',
+      pay: (amount: string) => `Pay ${amount}`,
+      switched: (plan: string) => `You’re now on the ${plan} plan.`,
+      planned: (plan: string, day: string) => `${plan} starts on ${day}.`,
+      from: (day: string) => `From ${day}`,
       waiting: 'Confirming your payment …',
-      started: 'You’re now on the Pro plan.',
       canceled: 'The payment was canceled. You’re still on the Standard plan.',
       slow: 'Confirmation is taking longer than usual. Reload the page in a few minutes.',
       billing: 'Billing',
       renews: 'Next payment',
-      ends: 'Pro ends',
+      ends: (plan: string) => `${plan} ends`,
       open: 'The last payment is still open.',
       method: 'Payment method',
       methodChange: 'Change',
-      failed: 'Your payment for Pro didn’t go through',
+      failed: (plan: string) => `Your payment for ${plan} didn’t go through`,
       failedText: (day: string) =>
         `Add another payment method. Otherwise you’ll move to the Standard plan on ${day}.`,
       failedAction: 'Change payment method',
-      cancel: 'Cancel Pro',
-      askTitle: 'Cancel Pro?',
-      askText: (day: string) => `Pro stays active until ${day}. After that you’ll be on the Standard plan.`,
+      cancel: (plan: string) => `Cancel ${plan}`,
+      askTitle: (plan: string) => `Cancel ${plan}?`,
+      askText: (plan: string, day: string) =>
+        `${plan} stays active until ${day}. After that you’ll be on the Standard plan.`,
       askNow:
         'Because the last payment is still open, you’ll move to the Standard plan right away. You won’t be charged again.',
       askKeeps:
         'All your content stays. If you store more video than Standard allows, you won’t be able to upload new videos.',
-      canceledDone: (day: string) => `Canceled. Pro stays active until ${day}.`,
+      canceledDone: (plan: string, day: string) => `Canceled. ${plan} stays active until ${day}.`,
       endedNow: 'You’re now on the Standard plan.',
-      keep: 'Keep Pro',
-      kept: 'Your cancellation has been withdrawn.',
+      keep: (plan: string) => `Keep ${plan}`,
+      kept: (plan: string) => `You’re staying on the ${plan} plan.`,
       invoices: 'Invoices',
       invoicesFailed: 'Your invoices can’t be loaded right now. Reload the page.',
       invoiceLoad: (day: string) => `Download invoice from ${day} as PDF`,
