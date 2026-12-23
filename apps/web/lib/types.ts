@@ -1,3 +1,4 @@
+import type { FEE_KINDS, Flag, MESSAGE_AUDIENCES, MESSAGE_SEVERITIES, PLANS } from '@aera/core/flags';
 import type { MemberFilter, MemberStatus } from '@aera/core/members';
 import type { AlertDesign, AlertEventKind } from '@aera/core/alerts';
 import type { WhoCanWrite } from '@aera/core/inbox';
@@ -14,6 +15,7 @@ import type {
   Question,
   SectionKind,
 } from '@aera/core/page';
+import type { DomainProblem } from '@aera/core/domain';
 
 /** Auszug aus docs/spec/openapi.yaml. */
 export type ColorMode = 'light' | 'dark' | 'auto';
@@ -411,6 +413,8 @@ export interface PublicPage {
     membership_tier_id: string | null;
   };
   theme: Theme;
+  /** Hauptadresse: die eigene Domain, sonst name.<Domain>. */
+  url: string;
   page: SitePage;
   tiers: Tier[];
   products: ProductView[];
@@ -536,12 +540,55 @@ export interface SupportAccount {
   emails: { id: string; kind: string; status: string; created_at: string }[];
   email_suppressed: boolean;
 }
+export interface PlatformMetrics {
+  from: string;
+  to: string;
+  volume: Money[];
+  platform_revenue: Money[];
+  active_creators: number;
+  creators_online: number;
+  creators_with_payout: number;
+  onboarding: { step: number; entered: number; completed: number; drop_off_bps: number }[];
+  median_seconds_to_draft: number | null;
+  series: AnalyticsSummary['series'];
+}
+export interface FeatureFlag {
+  key: Flag;
+  description: string;
+  enabled: boolean;
+}
+export interface FeeRule {
+  id: string;
+  plan: (typeof PLANS)[number];
+  item_kind: (typeof FEE_KINDS)[number];
+  fee_bps: number;
+  creator_id: string | null;
+  creator_name: string | null;
+  valid_from: string;
+}
+export interface SystemMessage {
+  id: string;
+  audience: (typeof MESSAGE_AUDIENCES)[number];
+  severity: (typeof MESSAGE_SEVERITIES)[number];
+  body: string;
+  starts_at: string;
+  ends_at: string | null;
+}
 export interface AuditEntry {
   id: string;
   actor_name: string | null;
   action: string;
   target_type: string;
-  details: { reason?: string; note?: string; title?: string | null; role?: string };
+  details: {
+    reason?: string;
+    note?: string;
+    title?: string | null;
+    role?: string;
+    plan?: FeeRule['plan'];
+    item_kind?: FeeRule['item_kind'];
+    fee_bps?: number;
+    previous_bps?: number | null;
+  };
   created_at: string;
 }
 
@@ -558,6 +605,17 @@ export interface TrackingLink {
   clicks: number;
   purchases: number;
   revenue: Money[];
+}
+
+/** Eigene Domain (S-2). */
+export interface Domain {
+  id: string;
+  hostname: string;
+  status: 'pending_dns' | 'issuing_certificate' | 'active' | 'failed';
+  dns_records: { type: 'A' | 'CNAME' | 'TXT'; name: string; value: string }[];
+  failure_reason: DomainProblem | null;
+  is_primary: boolean;
+  activated_at: string | null;
 }
 
 export interface Message {
@@ -809,6 +867,8 @@ export interface SavedMethod {
 export interface CheckoutQuote {
   item_label: string;
   total: Money;
+  /** Satz der enthaltenen MWST; null ohne MWST. */
+  tax_rate_bps: number | null;
   prices: Price[];
   legal_name: string | null;
   legal_address: string | null;

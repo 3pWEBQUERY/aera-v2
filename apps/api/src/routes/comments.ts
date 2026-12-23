@@ -7,6 +7,7 @@ import { isOwner } from '../lib/creators';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { rateLimit } from '../lib/rate-limit';
+import { requireFlag } from '../lib/platform';
 import { requireAuth } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
@@ -127,6 +128,7 @@ export async function commentRoutes(app: App) {
       },
     },
     async (request, reply) => {
+      await requireFlag(db, 'comments');
       const { userId } = requireAuth(request);
       const { body, parent_id, author_name } = request.body;
       const { post, creator, viewer } = await openPost(request, request.params.postId);

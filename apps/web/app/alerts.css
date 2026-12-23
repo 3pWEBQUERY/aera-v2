@@ -5,6 +5,10 @@ html.see-through body {
   background: transparent;
   color-scheme: normal;
 }
+/* Hinweise von aera gehören nicht in einen laufenden Stream. */
+html.see-through .system-messages {
+  display: none;
+}
 .alert-source {
   /* Ein Hundertstel der Breite; in hohen Quellen richtet es sich nach der Höhe. */
   --u: min(1vw, 1.78vh);

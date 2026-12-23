@@ -1,7 +1,6 @@
 import { isAvailable, FEATURES, NAME_MAX } from '@aera/core/onboarding';
 import {
   BIO_MAX,
-  creatorUrl,
   HOME_SECTIONS,
   LINK_SECTIONS,
   linkSectionContent,
@@ -19,6 +18,7 @@ import { invalidField, notFound, Problem } from '../lib/problem';
 import { publishState } from '../lib/publish';
 import { previewSettings, requireTiers, salesSettings, tierIds } from '../lib/sales';
 import { requireCreator } from '../plugins/sessions';
+import { siteUrl } from '../lib/site-url';
 import { parseBody, type App } from '../plugins/validation';
 
 /** Adresse und Währung folgen mit den Einstellungen im Studio. */
@@ -96,7 +96,7 @@ export async function creatorView(app: App, db: DbLike, creator: creators) {
     default_currency: creator.default_currency,
     locale: creator.locale,
     status: creator.status,
-    url: creatorUrl(app.ctx.env.WEB_ORIGIN, creator.handle),
+    url: await siteUrl(db, app.ctx.env.WEB_ORIGIN, creator),
     plan: plan?.plan_code ?? 'standard',
     post_defaults: creator.post_defaults,
     preview_defaults: creator.preview_defaults,

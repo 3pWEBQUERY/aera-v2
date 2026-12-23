@@ -7,7 +7,15 @@ import type { SearchParams } from '@/lib/paths';
 import { stripeKey, webOrigin } from '@/lib/config';
 import { siteData, siteMetadata } from '@/lib/seo';
 import { getLocale, getMessages, getUser } from '@/lib/server';
-import { filterQuery, loadCollections, loadPosts, loadSite, readFilter, siteLinks } from '@/lib/site';
+import {
+  checkoutSite,
+  filterQuery,
+  loadCollections,
+  loadPosts,
+  loadSite,
+  readFilter,
+  siteLinks,
+} from '@/lib/site';
 
 interface Props {
   params: Promise<{ handle: string }>;
@@ -16,10 +24,9 @@ interface Props {
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const site = await loadSite((await params).handle);
-  const { home } = siteLinks(site.creator.handle);
   const search = await searchParams;
   return {
-    ...siteMetadata(site, home, home),
+    ...siteMetadata(site, site.url, site.url),
     // Listen und ältere Seiten führen zu den Beiträgen, sollen aber selbst nicht in Suchergebnissen stehen.
     ...((readFilter(search) || search.cursor) && { robots: { index: false, follow: true } }),
   };
@@ -49,16 +56,17 @@ export default async function Page({ params, searchParams }: Props) {
     t,
     locale,
     signedIn: user !== null,
-    links: siteLinks(handle, posts.next_cursor, filter),
+    links: await siteLinks(handle, posts.next_cursor, filter),
   };
   return (
     <main id="inhalt">
       <Visit handle={handle} />
-      {!filter && <StructuredData data={siteData(page, shared.links.home)} />}
+      {!filter && <StructuredData data={siteData(page, page.url)} />}
       <CheckoutProvider
         creator={{ id: page.creator.id, handle: page.creator.handle, name: page.creator.name }}
         stripeKey={stripeKey()}
         origin={webOrigin()}
+        elsewhere={await checkoutSite(handle)}
       >
         {filter ? (
           <SiteList {...shared} filter={filter} collection={collection} />

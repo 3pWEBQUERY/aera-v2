@@ -1322,3 +1322,25 @@ dialog .phone {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Hinweise von aera über jeder Seite */
+.system-messages p {
+  padding: 10px 20px;
+  background: var(--press);
+  color: var(--text);
+  font-size: 14px;
+  text-align: center;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.system-messages p + p {
+  border-top: 1px solid var(--rule);
+}
+.system-messages .warning {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.system-messages .critical {
+  background: var(--danger);
+  color: #fff;
+}

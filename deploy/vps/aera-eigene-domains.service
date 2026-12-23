@@ -1,0 +1,8 @@
+[Unit]
+Description=Zertifikate für eigene Domains der Creator
+After=network-online.target nginx.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/aera/eigene-domains.env
+ExecStart=/opt/aera/deploy/vps/eigene-domains.sh
