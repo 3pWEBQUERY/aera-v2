@@ -10,9 +10,9 @@ const created: object[] = [];
 const payouts: Payouts = {
   async createAccount(input) {
     created.push(input);
-    return `acct_${input.creatorId}`;
+    return input.holder === 'guardian' ? `acct_guardian_${input.creatorId}` : `acct_${input.creatorId}`;
   },
-  onboardingUrl: async (id) => `https://connect.stripe.com/setup/${id}`,
+  onboardingUrl: async (id, holder) => `https://connect.stripe.com/setup/${holder}/${id}`,
   status: async () => stripe,
   readNotification(body, signature) {
     if (signature !== 'gut') throw new Error('falsch');
@@ -164,13 +164,16 @@ describe('Checkliste und Veröffentlichen', () => {
     expect((await h.browser().request('GET', `/v1/creators/${c.handle}`)).statusCode).toBe(404);
   });
 
-  it('verlangt unter 18 die Zustimmung und bietet noch keine Auszahlung an', async () => {
+  it('verlangt unter 18 die Zustimmung, auch vor der Auszahlung', async () => {
     const c = await creator({ minor: true });
     const { checklist } = await c.get('/creators/me/publish-state');
     expect(checklist[0]).toMatchObject({ key: 'guardian_consent', done: false, required: true });
     await secondFactor(c);
     const body = { country: 'CH', payout_currency: 'CHF' };
-    expect(code(await c.send('POST', '/v1/payout-account', body))).toEqual([409, 'payout_minor_unavailable']);
+    expect(code(await c.send('POST', '/v1/payout-account', body))).toEqual([
+      409,
+      'guardian_consent_required',
+    ]);
   });
 
   it('hält den Wunsch nach E-Mails fest und meldet auch ohne Anmeldung ab', async () => {
@@ -1152,7 +1155,7 @@ describe('Auszahlung und Übersicht', () => {
     const started = await c.send('POST', '/v1/payout-account', body);
     expect([started.statusCode, started.json().url]).toEqual([
       201,
-      `https://connect.stripe.com/setup/acct_${c.id}`,
+      `https://connect.stripe.com/setup/creator/acct_${c.id}`,
     ]);
     await c.send('POST', '/v1/payout-account', body);
     expect(created).toHaveLength(1);
@@ -1182,5 +1185,67 @@ describe('Auszahlung und Übersicht', () => {
       new_members_month: 0,
       tasks: [],
     });
+  });
+  it('führt die Auszahlung unter 18 über die gesetzliche Vertretung und ab 18 über ein eigenes Konto', async () => {
+    const c = await creator({ minor: true });
+    await secondFactor(c);
+    const consent = await h.db.guardian_consents.update({
+      where: { creator_id: c.id, status: 'requested' },
+      data: { status: 'granted', decided_at: new Date(), identity_verified_at: new Date() },
+    });
+    created.length = 0;
+    stripe = { active: false, requirements: ['Bankkonto'] };
+    const body = { country: 'DE', payout_currency: 'EUR' };
+    const invited = { url: null, sent_to: 'ada@example.com' };
+    expect((await c.send('POST', '/v1/payout-account', body)).json()).toEqual(invited);
+    expect(created).toMatchObject([{ holder: 'guardian', email: 'ada@example.com', country: 'DE' }]);
+    expect(h.jobs.at(-1)).toEqual(['guardian_payout', consent.id]);
+    expect((await c.send('POST', '/v1/payout-account/link')).json()).toEqual(invited);
+    expect((await c.send('POST', '/v1/payout-account', body)).json()).toEqual(invited);
+    expect(created).toHaveLength(1);
+    expect(await c.get('/payout-account')).toMatchObject({ holder: 'guardian', status: 'requirements_due' });
+
+    const link = (purpose: string, expires_at = new Date(Date.now() + 60_000)) =>
+      h.createLink('ada@example.com', { purpose, guardian_consent_id: consent.id, expires_at });
+    const guardian = h.browser();
+    const ask = (action: 'view' | 'link', token: string) =>
+      guardian.request('POST', `/v1/guardian-payouts/${action}`, { token });
+    for (const token of [
+      'falsch',
+      await link('guardian_consent'),
+      await link('guardian_payout', new Date(0)),
+    ]) {
+      expect(code(await ask('view', token))).toEqual([422, 'link_invalid']);
+      expect(code(await ask('link', token))).toEqual([422, 'link_invalid']);
+    }
+    const token = await link('guardian_payout');
+    expect((await ask('view', token)).json()).toEqual({
+      creator_name: 'Mira Vale',
+      status: 'requirements_due',
+    });
+    expect((await ask('link', token)).json()).toEqual({
+      url: `https://connect.stripe.com/setup/guardian/acct_guardian_${c.id}`,
+    });
+    // Zurück von Stripe gilt der neue Stand sofort, und der Link öffnet das Konto nicht mehr.
+    stripe = { active: true, requirements: [] };
+    expect((await ask('view', token)).json()).toMatchObject({ status: 'active' });
+    expect(code(await ask('link', token))).toEqual([409, 'payout_active']);
+    expect(await c.get('/creators/me/publish-state')).toMatchObject({ paid_offers_visible: true });
+
+    await h.db.users.update({ where: { id: c.user.id }, data: { birth_date: new Date('2000-01-01') } });
+    stripe = { active: false, requirements: ['Bankkonto'] };
+    const own = await c.send('POST', '/v1/payout-account', { country: 'CH', payout_currency: 'CHF' });
+    expect(own.json()).toEqual({
+      url: `https://connect.stripe.com/setup/creator/acct_${c.id}`,
+      sent_to: null,
+    });
+    expect(await c.get('/payout-account')).toMatchObject({
+      holder: 'creator',
+      status: 'requirements_due',
+      country: 'CH',
+      payout_currency: 'CHF',
+    });
+    expect(await c.get('/creators/me/publish-state')).toMatchObject({ paid_offers_visible: false });
+    expect(code(await ask('view', token))).toEqual([422, 'link_invalid']);
   });
 });

@@ -55,7 +55,7 @@ export async function emailLinkRoutes(app: App) {
     },
   );
 
-  app.post('/auth/sign-out', { config: { access: 'partial' } }, async (request, reply) => {
+  app.post('/auth/sign-out', { config: { access: 'partial', guests: true } }, async (request, reply) => {
     await endSession(request, reply);
     return reply.code(204).send();
   });

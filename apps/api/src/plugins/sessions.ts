@@ -9,6 +9,8 @@ export interface Auth {
   userId: string;
   creatorId: string | null;
   roles: string[];
+  /** Gastkonto: Die E-Mail ist noch nicht bestätigt, es gibt nur den Zugang zum Gekauften (AN-8). */
+  isGuest: boolean;
   hasTotp: boolean;
   hasPasskey: boolean;
   mfaVerified: boolean;
@@ -24,6 +26,8 @@ declare module 'fastify' {
      * `second_factor`: verlangt ihn immer (x-second-factor in openapi.yaml).
      */
     access?: 'user' | 'partial' | 'second_factor';
+    /** Auch für Gastkonten. Ohne diese Angabe gelten sie bei Routen mit `access` als nicht angemeldet. */
+    guests?: boolean;
   }
 }
 
@@ -57,6 +61,7 @@ interface SessionRow {
   mfa_verified_at: Date | null;
   last_seen_at: Date;
   creator_id: string | null;
+  is_guest: boolean;
   roles: string[];
   has_totp: boolean;
   has_passkey: boolean;
@@ -70,7 +75,7 @@ export const sessions = fp(async (app) => {
     const token = request.cookies.session;
     if (token) {
       const [row] = await db.$queryRaw<SessionRow[]>`
-        select s.id, s.user_id, s.mfa_verified_at, s.last_seen_at,
+        select s.id, s.user_id, s.mfa_verified_at, s.last_seen_at, u.is_guest,
           (select c.id from creators c where c.owner_user_id = u.id and c.status <> 'deleted') as creator_id,
           array(select r.role from platform_roles r where r.user_id = u.id order by r.role) as roles,
           exists (select 1 from mfa_factors f where f.user_id = u.id and f.kind = 'totp' and f.confirmed_at is not null) as has_totp,
@@ -83,6 +88,7 @@ export const sessions = fp(async (app) => {
           userId: row.user_id,
           creatorId: row.creator_id,
           roles: row.roles,
+          isGuest: row.is_guest,
           hasTotp: row.has_totp,
           hasPasskey: row.has_passkey,
           mfaVerified: row.mfa_verified_at !== null,
@@ -96,7 +102,7 @@ export const sessions = fp(async (app) => {
       }
     }
 
-    const { access, crossSite } = request.routeOptions.config;
+    const { access, crossSite, guests } = request.routeOptions.config;
     const { auth } = request;
     if (auth && !crossSite && !['GET', 'HEAD', 'OPTIONS'].includes(request.method)) {
       const sent = request.headers['x-csrf-token'];
@@ -105,7 +111,7 @@ export const sessions = fp(async (app) => {
       }
     }
     if (!access) return;
-    if (!auth) throw unauthorized();
+    if (!auth || (auth.isGuest && !guests)) throw unauthorized();
     if (access === 'second_factor' && !auth.mfaVerified) throw mfaRequired();
     if (access === 'user' && needsSecondFactor(auth)) throw mfaRequired();
   });
@@ -144,7 +150,8 @@ export async function startSession(
       expires_at: new Date(now.getTime() + SESSION_LIFETIME),
     },
   });
-  const [creator, roles, totp, passkeys] = await Promise.all([
+  const [user, creator, roles, totp, passkeys] = await Promise.all([
+    db.users.findUniqueOrThrow({ where: { id: userId }, select: { is_guest: true } }),
     db.creators.findFirst({
       where: { owner_user_id: userId, status: { not: 'deleted' } },
       select: { id: true },
@@ -166,6 +173,7 @@ export async function startSession(
     userId,
     creatorId: creator?.id ?? null,
     roles: roles.map((r) => r.role),
+    isGuest: user.is_guest,
     hasTotp: totp > 0,
     hasPasskey: passkeys > 0,
     mfaVerified: secondFactor,

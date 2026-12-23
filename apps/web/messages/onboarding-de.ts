@@ -200,6 +200,27 @@ export const onboardingDe = {
     checkLead:
       'Dein Ausweis wird geprüft. Ist alles in Ordnung, gilt deine Zustimmung. Du kannst dieses Fenster schliessen.',
     checkRetry: 'Hast du die Prüfung abgebrochen? Dann öffne nochmals den Link aus der E-Mail.',
+    payout: {
+      pageTitle: 'Auszahlung',
+      loading: 'Stand wird geladen …',
+      title: (name: string) => `Auszahlung für ${name}`,
+      lead: 'Bis zum 18. Geburtstag geht das Geld aus der Seite an dich. Dafür fragt unser Partner Stripe nach deinen Angaben.',
+      facts: [
+        'Halte Ausweis und Bankverbindung bereit. Es dauert etwa zehn Minuten.',
+        'Das Konto lautet auf dich, nicht auf die minderjährige Person.',
+        'Ausweis und Bankkonto gibst du direkt bei Stripe an, nicht bei uns.',
+      ],
+      start: 'Weiter zu Stripe',
+      waitTitle: 'Stripe prüft deine Angaben',
+      waitLead:
+        'Meistens dauert das wenige Minuten, manchmal ein paar Tage. Du kannst dieses Fenster schliessen.',
+      check: 'Angaben ansehen',
+      doneTitle: 'Die Auszahlung ist bestätigt',
+      doneLead: 'Du musst nichts weiter tun.',
+      invalidTitle: 'Dieser Link geht nicht mehr',
+      invalidLead:
+        'Öffne den Link aus der neusten E-Mail. Die Person, der du zugestimmt hast, kann dir einen neuen schicken.',
+    },
   },
   terms: {
     title: 'Nutzungsbedingungen',
