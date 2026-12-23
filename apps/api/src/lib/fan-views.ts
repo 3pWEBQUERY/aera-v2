@@ -7,24 +7,26 @@ export const money = (amount: number | bigint, currency: string) => ({
   currency,
 });
 
-/** Schema `PublicCreator` für alle Seiten einer Liste, aus Sicht dieser Person. */
-export async function publicCreators(db: DbLike, env: Env, rows: creators[], user_id: string) {
+/** Schema `PublicCreator` für alle Seiten einer Liste, aus Sicht dieser Person; null steht für Besucher ohne Konto. */
+export async function publicCreators(db: DbLike, env: Env, rows: creators[], user_id: string | null) {
   const creators = [...new Map(rows.map((row) => [row.id, row])).values()];
   const creator_id = { in: creators.map((row) => row.id) };
   const now = new Date();
   const [follows, members] = await Promise.all([
-    db.follows.findMany({ where: { creator_id, user_id, unfollowed_at: null } }),
-    db.entitlements.findMany({
-      where: {
-        creator_id,
-        user_id,
-        resource_type: 'tier',
-        revoked_at: null,
-        starts_at: { lte: now },
-        OR: [{ ends_at: null }, { ends_at: { gt: now } }],
-      },
-      orderBy: { created_at: 'desc' },
-    }),
+    user_id === null ? [] : db.follows.findMany({ where: { creator_id, user_id, unfollowed_at: null } }),
+    user_id === null
+      ? []
+      : db.entitlements.findMany({
+          where: {
+            creator_id,
+            user_id,
+            resource_type: 'tier',
+            revoked_at: null,
+            starts_at: { lte: now },
+            OR: [{ ends_at: null }, { ends_at: { gt: now } }],
+          },
+          orderBy: { created_at: 'desc' },
+        }),
   ]);
   const views = await Promise.all(
     creators.map(async (creator) => {

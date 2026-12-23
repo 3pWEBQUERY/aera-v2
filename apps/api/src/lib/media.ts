@@ -1,4 +1,5 @@
 import type { media_assets } from '@aera/db';
+import type { Context } from '../context';
 
 /** Schema `Media` aus openapi.yaml. */
 export const mediaView = (media: media_assets) => ({
@@ -17,3 +18,7 @@ export const mediaView = (media: media_assets) => ({
   preview_seconds: media.preview_seconds,
   created_at: media.created_at,
 });
+
+/** Übergibt einen Upload dem Worker. Er prüft ihn, bereitet Bilder und Videos auf und gibt ihn frei. */
+export const prepareUpload = (ctx: Context, { id, kind }: { id: string; kind: string }) =>
+  (kind === 'image' ? ctx.processMedia : kind === 'video' ? ctx.processVideo : ctx.processFile)({ id });

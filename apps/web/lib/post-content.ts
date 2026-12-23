@@ -33,13 +33,18 @@ export interface EditedImage {
   id: string;
   locked: boolean;
 }
-export interface Attachment extends Pick<MediaItem, 'id' | 'file_name' | 'size_bytes' | 'duration_ms'> {
-  kind: 'audio' | 'file';
+export interface Attachment extends Pick<
+  MediaItem,
+  'id' | 'file_name' | 'size_bytes' | 'duration_ms' | 'status'
+> {
+  kind: 'video' | 'audio' | 'file';
   /** Leer heisst: der Dateiname. */
   title: string;
   cover_media_id: string | null;
   locked: boolean;
 }
+/** Durchscheint hinter Milchglas: das Cover, bei einem Video ohne Cover sein Standbild. */
+const shines = (file: Attachment) => file.cover_media_id ?? (file.kind === 'video' ? file.id : null);
 export type Role = 'visitor' | 'follower' | { tier: string };
 
 /** Was jemand vom Beitrag sieht, so wie ihn die API nach dem Speichern ausliefert (V-5). Null: gar nichts. */
@@ -77,7 +82,9 @@ export function previewOf(
   const shown = <T>(items: T[], locked: (item: T) => boolean) =>
     has_access ? items : glass ? items.filter((item) => !locked(item)) : [];
   const shut = glass ? post.images.filter((image) => image.locked) : [];
-  const shutFiles = glass ? post.files.filter((file) => file.locked) : [];
+  // Ein Video erscheint erst, wenn es umgewandelt ist.
+  const files = post.files.filter((file) => file.kind !== 'video' || file.status === 'ready');
+  const shutFiles = glass ? files.filter((file) => file.locked) : [];
   const monthly = tiers
     .filter((tier) => tier.status === 'published' && rule('tier', tier.id))
     .flatMap((tier) => monthlyPrice(tier, creator.default_currency) ?? [])
@@ -111,7 +118,7 @@ export function previewOf(
         size_bytes: 0,
         duration_ms: null,
       })),
-      ...shown(post.files, (file) => file.locked).map((file) => ({
+      ...shown(files, (file) => file.locked).map((file) => ({
         ...file,
         title: file.title.trim() || null,
       })),
@@ -120,7 +127,7 @@ export function previewOf(
       ? null
       : {
           blurred_images: shut.map(({ id }) => ({ media_id: id, blur: post.glass.blur })),
-          cover_media_id: shutFiles.find((file) => file.cover_media_id)?.cover_media_id ?? null,
+          cover_media_id: shutFiles.map(shines).find(Boolean) ?? null,
           cover_blur: post.glass.blur,
           placeholder_line_lengths: glass
             ? placeholderLines(blocks.filter((b) => b.is_locked).map((b) => b.content.text?.length ?? 0))

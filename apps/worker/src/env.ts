@@ -20,6 +20,8 @@ const schema = z
     SHIELD_USERNAME: z.string().optional(),
     SHIELD_PASSWORD: z.string().optional(),
     SHIELD_URL: z.url().default('https://shield.projectarachnid.com/'),
+    /** So viele Kerne darf das Umwandeln eines Videos höchstens beanspruchen. */
+    VIDEO_THREADS: z.coerce.number().int().min(1).max(16).default(2),
     ...bucketEnv,
     ...stripeEnv,
     ...vatEnv,

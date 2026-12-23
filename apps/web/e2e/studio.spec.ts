@@ -381,7 +381,7 @@ test('verbindet Audio, Datei, Link und Umfrage in einem Beitrag und zählt Stimm
   await expect(fan.getByText('Wähle zuerst eine Antwort.')).toBeVisible();
   await fan.getByRole('radio', { name: 'Leise' }).check();
   await fan.getByRole('button', { name: 'Abstimmen' }).click();
-  await fan.getByRole('link', { name: 'Anmelden' }).click();
+  await fan.locator('.article').getByRole('link', { name: 'Anmelden' }).last().click();
   const email = newEmail();
   await requestLink(fan, email);
   await fan.goto(await linkFor(email));
@@ -665,7 +665,7 @@ test('schickt einen Beitrag per E-Mail an Follower, die das möchten', async ({ 
   const fan = await context.newPage();
   const address = newEmail();
   await signIn(fan, address);
-  await expect(fan).toHaveURL('/konto');
+  await expect(fan).toHaveURL('/uebersicht');
   await fan.goto(`/folgen/${handle}`);
   const wish = fan.getByLabel('Neue Beiträge per E-Mail erhalten');
   // Die Zustimmung ist nie vorausgewählt.

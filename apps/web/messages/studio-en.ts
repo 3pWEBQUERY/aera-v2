@@ -22,6 +22,7 @@ export const studioEn: typeof studioDe = {
     seo: 'Search engines',
     tracking: 'Short links',
     domain: 'Custom domain',
+    referral: 'Invite creators',
     siteGroup: 'Your page',
     settings: 'Settings',
     pageStatus: { draft: 'Draft', published: 'Public', suspended: 'Suspended' },
@@ -229,6 +230,18 @@ export const studioEn: typeof studioDe = {
         'Your page will no longer be available at this domain. Shared links with this domain will stop working.',
       removeWaiting: 'You can connect it again later, but you will need a new TXT record.',
       removed: 'Domain removed',
+    },
+    referrals: {
+      title: 'Your invitation link',
+      text: (percent: number) =>
+        `When someone signs up through your link and opens a page, you receive ${percent}% of the fee aera earns there for twelve months. Nothing changes for the person you invite.`,
+      list: 'Invited by you',
+      earned: (sum: string) => `Earned: ${sum}`,
+      none: 'Nobody has opened a page through your link yet.',
+      unpublished: 'Page not published yet',
+      until: (day: string) => `Share until ${day}`,
+      ended: (day: string) => `Share until ${day}, ended`,
+      terms: 'If a payment is refunded, your share of it is reversed as well.',
     },
     searchPage: {
       texts: 'Title and description',

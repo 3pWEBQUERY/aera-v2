@@ -171,13 +171,15 @@ export async function postViews(
           where: { user_id: viewer.userId, post_id: { in: rows.map((r) => r.id) } },
         })
       : [];
-  const audio = rows.flatMap((r) => r.post_media.filter((m) => m.media_assets.kind === 'audio'));
+  const played = rows.flatMap((r) =>
+    r.post_media.filter((m) => ['audio', 'video'].includes(m.media_assets.kind)),
+  );
   const heard =
-    viewer.kind === 'user' && viewer.userId && audio.length
+    viewer.kind === 'user' && viewer.userId && played.length
       ? await db.content_progress.findMany({
           where: {
             user_id: viewer.userId,
-            media_id: { in: audio.map((m) => m.media_id) },
+            media_id: { in: played.map((m) => m.media_id) },
             completed_at: null,
           },
         })
@@ -198,8 +200,12 @@ export async function postViews(
     access.has(post.id) ||
     (post.locked_visibility === 'blurred' && previewOf(post).show.includes('comment_count'));
 
+  /** Ein Video, das der Worker noch umwandelt, erscheint erst danach. */
+  const shown = (post: PostRow) =>
+    post.post_media.filter((m) => m.media_assets.kind !== 'video' || m.media_assets.status === 'ready');
+
   const locked = (post: PostRow) => {
-    const media = post.post_media.filter((m) => m.is_locked);
+    const media = shown(post).filter((m) => m.is_locked);
     const follow = post.post_access_rules.some((r) => r.kind === 'follower');
     const tier = tiers.find((t) => post.post_access_rules.some((r) => r.tier_id === t.id));
     const monthly = tier && monthlyPrice(tier, creator.default_currency);
@@ -221,7 +227,13 @@ export async function postViews(
           alt: null,
         })),
       // Auch hinter Milchglas: Die Adresse des Bildes liefert ohne Zugang nur die unkenntliche Fassung.
-      cover_media_id: (glass && media.find((m) => m.cover_media_id)?.cover_media_id) || null,
+      // Ein Video ohne Cover zeigt sein Standbild.
+      cover_media_id:
+        (glass &&
+          media
+            .map((m) => m.cover_media_id ?? (m.media_assets.kind === 'video' ? m.media_id : null))
+            .find(Boolean)) ||
+        null,
       placeholder_line_lengths: glass
         ? placeholderLines(post.post_blocks.filter((b) => b.is_locked).map((b) => b.char_count))
         : [],
@@ -272,7 +284,7 @@ export async function postViews(
       has_access: reason !== null,
       access_reason: reason,
       blocks: open(post.post_blocks.filter((b) => !isMark(b))).map(blockView),
-      media: open(post.post_media).map((m) => ({
+      media: open(shown(post)).map((m) => ({
         ...mediaView(m.media_assets),
         title: m.title,
         cover_media_id: m.cover_media_id,

@@ -171,7 +171,7 @@ export const adminEn: typeof adminDe = {
     flag: {
       creator_sign_up: ['New creators', 'Off: nobody can create a new page.'],
       checkout: ['Checkout', 'Off: nobody can buy anything or join. Existing memberships keep renewing.'],
-      uploads: ['Uploads', 'Off: creators can’t upload images, audio or files.'],
+      uploads: ['Uploads', 'Off: creators can’t upload images, videos, audio or files.'],
       comments: ['Comments', 'Off: nobody can write new comments.'],
     },
     stopTitle: (name: string) => `Turn off ${name.toLowerCase()}?`,
@@ -219,7 +219,7 @@ export const adminEn: typeof adminDe = {
     uploads: 'Uploads',
     uploadTabs: { pending: 'To review', clean: 'Fine', flagged: 'Blocked' },
     uploadsText:
-      'Images, audio and files, oldest first. They’re already online. Attachments in private messages aren’t listed here.',
+      'Images, videos, audio and files, oldest first. They’re already online. Attachments in private messages aren’t listed here.',
     noUploads: { pending: 'Nothing to review.', clean: 'Nothing reviewed yet.', flagged: 'Nothing blocked.' },
     scanHits: { virus: 'Virus found', prohibited_content: 'Prohibited content detected' },
     scanHitText:

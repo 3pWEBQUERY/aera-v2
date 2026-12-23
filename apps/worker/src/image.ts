@@ -15,6 +15,74 @@ const BLURRED = [
 const MAX_PIXELS = 60_000_000;
 const FORMATS = ['jpeg', 'png', 'webp'];
 
+/** Die Fassungen für die Seite. Sie entstehen neu aus den Bildpunkten und enthalten keine Angaben der Kamera. */
+export async function imageFiles(id: string, original: Buffer, purpose: string) {
+  // Der Typ zählt nach dem Inhalt der Datei, nicht nach der Angabe des Browsers.
+  const { format } = await sharp(original, { limitInputPixels: MAX_PIXELS }).metadata();
+  if (!FORMATS.includes(format)) throw new Error(`Format ${format} ist nicht erlaubt`);
+  const files = [];
+  for (const { kind, size } of VARIANTS) {
+    const { data: body, info } = await sharp(original, { limitInputPixels: MAX_PIXELS })
+      .rotate()
+      .resize(size, size, { fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 82 })
+      .toBuffer({ resolveWithObject: true });
+    files.push({
+      kind,
+      key: `images/${id}/${kind}.webp`,
+      body,
+      type: 'image/webp',
+      width: info.width,
+      height: info.height,
+    });
+  }
+  if (purpose === 'public_image') {
+    // JPEG in 1200 × 630, weil nicht jedes soziale Netzwerk WebP als Vorschaubild annimmt (S-6).
+    const { data: body, info } = await sharp(original, { limitInputPixels: MAX_PIXELS })
+      .rotate()
+      .resize(1200, 630, { fit: 'cover', position: 'attention' })
+      .flatten({ background: '#ffffff' })
+      .jpeg({ quality: 82 })
+      .toBuffer({ resolveWithObject: true });
+    files.push({
+      kind: 'og_image' as const,
+      key: `images/${id}/og_image.jpg`,
+      body,
+      type: 'image/jpeg',
+      width: info.width,
+      height: info.height,
+    });
+  }
+  for (const { kind, size } of ['content', 'message'].includes(purpose) ? BLURRED : []) {
+    const { data: body, info } = await sharp(original, { limitInputPixels: MAX_PIXELS })
+      .rotate()
+      .resize(size, size, { fit: 'inside' })
+      .blur(1)
+      .webp({ quality: 60 })
+      .toBuffer({ resolveWithObject: true });
+    files.push({
+      kind,
+      key: `images/${id}/${kind}.webp`,
+      body,
+      type: 'image/webp',
+      width: info.width,
+      height: info.height,
+    });
+  }
+  return files;
+}
+
+/** Zeilen für media_variants. */
+export const variantRows = (id: string, files: Awaited<ReturnType<typeof imageFiles>>) =>
+  files.map(({ kind, key, type, width, height }) => ({
+    media_id: id,
+    kind,
+    storage_key: key,
+    mime_type: type,
+    width,
+    height,
+  }));
+
 /**
  * Erzeugt aus einem hochgeladenen Bild die Fassungen für die Seite. Sie entstehen neu aus den Bildpunkten und
  * enthalten darum weder Standort noch andere Angaben der Kamera. Das Original wird danach gelöscht.
@@ -30,58 +98,7 @@ export async function processImage(deps: ScanDeps, data: unknown) {
 
   let files;
   try {
-    // Der Typ zählt nach dem Inhalt der Datei, nicht nach der Angabe des Browsers.
-    const { format } = await sharp(original, { limitInputPixels: MAX_PIXELS }).metadata();
-    if (!FORMATS.includes(format)) throw new Error(`Format ${format} ist nicht erlaubt`);
-    files = [];
-    for (const { kind, size } of VARIANTS) {
-      const { data: body, info } = await sharp(original, { limitInputPixels: MAX_PIXELS })
-        .rotate()
-        .resize(size, size, { fit: 'inside', withoutEnlargement: true })
-        .webp({ quality: 82 })
-        .toBuffer({ resolveWithObject: true });
-      files.push({
-        kind,
-        key: `images/${id}/${kind}.webp`,
-        body,
-        type: 'image/webp',
-        width: info.width,
-        height: info.height,
-      });
-    }
-    if (media.purpose === 'public_image') {
-      // JPEG in 1200 × 630, weil nicht jedes soziale Netzwerk WebP als Vorschaubild annimmt (S-6).
-      const { data: body, info } = await sharp(original, { limitInputPixels: MAX_PIXELS })
-        .rotate()
-        .resize(1200, 630, { fit: 'cover', position: 'attention' })
-        .flatten({ background: '#ffffff' })
-        .jpeg({ quality: 82 })
-        .toBuffer({ resolveWithObject: true });
-      files.push({
-        kind: 'og_image' as const,
-        key: `images/${id}/og_image.jpg`,
-        body,
-        type: 'image/jpeg',
-        width: info.width,
-        height: info.height,
-      });
-    }
-    for (const { kind, size } of ['content', 'message'].includes(media.purpose) ? BLURRED : []) {
-      const { data: body, info } = await sharp(original, { limitInputPixels: MAX_PIXELS })
-        .rotate()
-        .resize(size, size, { fit: 'inside' })
-        .blur(1)
-        .webp({ quality: 60 })
-        .toBuffer({ resolveWithObject: true });
-      files.push({
-        kind,
-        key: `images/${id}/${kind}.webp`,
-        body,
-        type: 'image/webp',
-        width: info.width,
-        height: info.height,
-      });
-    }
+    files = await imageFiles(id, original, media.purpose);
   } catch {
     // Kein lesbares Bild: Ein neuer Versuch ändert daran nichts.
     await db.media_assets.update({ where: { id }, data: { status: 'failed' } });
@@ -93,14 +110,7 @@ export async function processImage(deps: ScanDeps, data: unknown) {
   await db.$transaction([
     db.media_variants.deleteMany({ where: { media_id: id } }),
     db.media_variants.createMany({
-      data: files.map(({ kind, key, type, width, height }) => ({
-        media_id: id,
-        kind,
-        storage_key: key,
-        mime_type: type,
-        width,
-        height,
-      })),
+      data: variantRows(id, files),
     }),
     db.media_assets.update({
       where: { id },

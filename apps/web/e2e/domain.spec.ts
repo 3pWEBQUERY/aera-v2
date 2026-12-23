@@ -76,7 +76,7 @@ test('verbindet eine eigene Domain und zeigt die Seite darunter', async ({ page,
     `${baseURL}/folgen/${handle}`,
   );
   // Auch von hier führt «Melden» zum Formular auf der Hauptdomain, das die eigene Domain kennt.
-  const report = await visitor.getByRole('link', { name: 'Melden' }).getAttribute('href');
+  const report = await visitor.getByRole('link', { name: 'Melden', exact: true }).getAttribute('href');
   expect(report).toContain(baseURL!);
   await visitor.goto(report!);
   await expect(visitor.getByRole('main').getByText('Mira Vale')).toBeVisible();

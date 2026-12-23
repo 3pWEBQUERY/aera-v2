@@ -1,10 +1,17 @@
 'use client';
 import { MESSAGE_MAX, MESSAGE_TEMPLATE_TITLE_MAX } from '@aera/core/inbox';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { parsePrice, priceText } from '@/lib/money';
 import { announce } from '@/lib/realtime';
-import type { Conversation, InboxSettings, Message, MessageTemplate, Page } from '@/lib/types';
+import type {
+  Conversation,
+  ConversationFan,
+  InboxSettings,
+  Message,
+  MessageTemplate,
+  Page,
+} from '@/lib/types';
 import { useArea } from '../area/area';
 import { Menu } from '../area/menu';
 import { PriceField } from '../area/offer-editors';
@@ -13,6 +20,7 @@ import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
+import { FanInfo, useStanding } from './fan-info';
 import { useOther } from './inbox';
 import { Thread } from './thread';
 
@@ -66,7 +74,7 @@ export function WhoCanWrite({ settings }: { settings: InboxSettings }) {
 }
 
 /** Wer dem Creator schreiben darf (D-1), und was eine bezahlte Nachricht kostet (D-2). */
-function Rules({ settings, onClose }: { settings: InboxSettings; onClose: () => void }) {
+export function Rules({ settings, onClose }: { settings: InboxSettings; onClose: () => void }) {
   const { inbox: t, area, onboarding } = useMessages();
   const { data, say, refresh } = useArea();
   const { run, pending, error } = useAction();
@@ -353,10 +361,14 @@ export function CreatorThread({
   conversation,
   messages,
   templates,
+  fan,
+  settings,
 }: {
   conversation: Conversation;
   messages: Page<Message>;
   templates: MessageTemplate[];
+  fan: ConversationFan | null;
+  settings: InboxSettings | null;
 }) {
   const t = useMessages().inbox;
   const { data, act } = useArea();
@@ -368,25 +380,32 @@ export function CreatorThread({
   const change = (method: 'PUT' | 'DELETE') => () => api(method, path).then(() => announce({ type: 'read' }));
   const block = change('PUT');
   const unblock = change('DELETE');
-  return (
+  const standing = useStanding();
+  const [info, setInfo] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const thread = (
     <Thread
       side="creator"
       conversation={conversation}
       initial={messages}
       zone={data.user.time_zone}
+      note={fan ? standing(fan) : undefined}
       attach={{
         currency: data.creator.default_currency,
-        sale:
-          data.guardian !== 'not_required' ? 'minor' : data.payout.status === 'active' ? 'open' : 'payout',
+        sale: data.guardian !== 'not_required' ? 'none' : data.payout.status === 'active' ? 'open' : 'payout',
       }}
       actions={
-        !blocked && (
-          <Menu className="icon-btn" label={t.options(name)} button={<Icon name="dots" />}>
-            <button type="button" onClick={() => void act(block, t.blockDone(name))}>
-              <Icon name="lock" />
-              {t.block}
-            </button>
-          </Menu>
+        fan && (
+          <button
+            ref={button}
+            type="button"
+            className="icon-btn info-open"
+            aria-label={t.about(name)}
+            aria-expanded={info}
+            onClick={() => setInfo(true)}
+          >
+            <Icon name="info" />
+          </button>
         )
       }
       closed={
@@ -436,5 +455,28 @@ export function CreatorThread({
         )
       }
     />
+  );
+  if (!fan) return thread;
+  return (
+    <>
+      <div className="talk-main">{thread}</div>
+      <FanInfo
+        fan={fan}
+        name={name}
+        settings={settings}
+        open={info}
+        onClose={() => {
+          setInfo(false);
+          button.current?.focus();
+        }}
+        block={
+          !blocked && (
+            <button type="button" className="btn small" onClick={() => void act(block, t.blockDone(name))}>
+              {t.block}
+            </button>
+          )
+        }
+      />
+    </>
   );
 }

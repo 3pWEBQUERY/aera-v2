@@ -1,4 +1,4 @@
-import { ATTACHMENTS_MAX } from '@aera/core/inbox';
+import { ATTACHMENTS_MAX, MESSAGE_REACTIONS } from '@aera/core/inbox';
 import { PRICE_MAX, PRICE_MIN } from '@aera/core/onboarding';
 import { notifyUsers, userChannel } from '@aera/core/realtime';
 import type { creators, DbLike } from '@aera/db';
@@ -9,6 +9,7 @@ import {
   conversationRows,
   conversationViews,
   delivered,
+  fanMayAttach,
   findConversation,
   inboxFilter,
   inboxSettings,
@@ -17,6 +18,7 @@ import {
   messageViews,
   openConversation,
   paidMessageOffer,
+  attachmentsNotAllowed,
   writingNotAllowed,
   writingRules,
   type Side,
@@ -25,6 +27,7 @@ import { pageQuery } from '../lib/pagination';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { paidOffersVisible } from '../lib/creators';
 import { isMinor } from '../lib/birth-date';
+import { fanDetail } from '../lib/members';
 import { rateLimit } from '../lib/rate-limit';
 import { timeCursor, timeCursorOf } from '../lib/time-cursor';
 import { requireOwnOrigin } from '../plugins/realtime';
@@ -116,6 +119,7 @@ export async function conversationRoutes(app: App) {
       return {
         ...rules,
         conversation_id: conversation?.last_message_at ? conversation.id : null,
+        can_attach: conversation && userId ? await fanMayAttach(db, creator, conversation.id, userId) : false,
         paid_messages_enabled: paid !== null,
         prices: paid?.prices ?? [],
         reply_deadline_days: settings.reply_deadline_days,
@@ -236,9 +240,10 @@ export async function conversationRoutes(app: App) {
       const { conversation, creator, side } = await openConversation(db, auth, request.params.conversationId);
       const { body = null, reply_to_id: replyTo, media_ids: mediaIds, unlock_price: price } = request.body;
       if (side === 'fan') {
-        if (mediaIds.length)
-          throw invalidField('media_ids', 'unsupported', 'Anhänge schickt nur der Creator');
+        if (price) throw invalidField('unlock_price', 'unsupported', 'Einen Preis setzt nur der Creator');
         if (!(await writingRules(db, creator, auth.userId)).can_write_free) throw writingNotAllowed();
+        if (mediaIds.length && !(await fanMayAttach(db, creator, conversation.id, auth.userId)))
+          throw attachmentsNotAllowed();
       } else {
         if (creator.status === 'suspended') {
           throw new Problem(403, 'creator_suspended', 'Diese Seite ist gesperrt');
@@ -249,18 +254,20 @@ export async function conversationRoutes(app: App) {
         const reachable = await db.users.count({ where: { id: conversation.user_id, status: 'active' } });
         if (!reachable) throw new Problem(409, 'recipient_unavailable', 'Dieses Konto gibt es nicht mehr');
         if (price) await requirePaidContact(db, creator);
-        const usable = await db.media_assets.count({
-          where: {
-            id: { in: mediaIds },
-            creator_id: creator.id,
-            purpose: 'message',
-            status: 'ready',
-            deleted_at: null,
-          },
-        });
-        if (usable !== mediaIds.length) {
-          throw invalidField('media_ids', 'not_found', 'Diese Datei gibt es nicht');
-        }
+      }
+      const usable = await db.media_assets.count({
+        where: {
+          id: { in: mediaIds },
+          ...(side === 'creator'
+            ? { creator_id: creator.id }
+            : { creator_id: null, uploaded_by: auth.userId }),
+          purpose: 'message',
+          status: 'ready',
+          deleted_at: null,
+        },
+      });
+      if (usable !== mediaIds.length) {
+        throw invalidField('media_ids', 'not_found', 'Diese Datei gibt es nicht');
       }
       if (
         replyTo &&
@@ -299,7 +306,7 @@ export async function conversationRoutes(app: App) {
     '/conversations/:conversationId/read',
     { config: { access: 'user' }, schema: { params } },
     async (request, reply) => {
-      const { conversation, side } = await openConversation(
+      const { conversation, creator, side } = await openConversation(
         db,
         requireAuth(request),
         request.params.conversationId,
@@ -309,7 +316,64 @@ export async function conversationRoutes(app: App) {
         where: { id: conversation.id },
         data: side === 'creator' ? { creator_read_at: now } : { user_read_at: now },
       });
+      await notifyUsers(redis, [creator.owner_user_id, conversation.user_id], {
+        type: 'seen',
+        conversation_id: conversation.id,
+      });
       return reply.code(204).send();
+    },
+  );
+
+  /** Reaktion auf eine Nachricht. Eine neue ersetzt die alte, null nimmt sie zurück. */
+  app.put(
+    '/conversations/:conversationId/messages/:messageId/reaction',
+    {
+      config: { access: 'user' },
+      schema: {
+        params: params.extend({ messageId: z.uuid() }),
+        body: z.strictObject({ emoji: z.enum(MESSAGE_REACTIONS).nullable() }),
+      },
+    },
+    async (request, reply) => {
+      const { userId } = requireAuth(request);
+      const { conversationId, messageId: message_id } = request.params;
+      const { conversation, creator, side } = await openConversation(
+        db,
+        requireAuth(request),
+        conversationId,
+      );
+      if (creator.status === 'suspended' || conversation.blocked_at) {
+        if (side === 'fan') throw writingNotAllowed();
+        throw new Problem(409, 'conversation_blocked', 'Zuerst muss die Sperre weg');
+      }
+      const known = await db.messages.count({
+        where: { id: message_id, conversation_id: conversation.id, ...delivered },
+      });
+      if (!known) throw notFound();
+      await rateLimit(redis, `reaction:${userId}`, 60, 60);
+      const { emoji } = request.body;
+      if (emoji) {
+        await db.$executeRaw`
+          insert into reactions (creator_id, user_id, message_id, emoji)
+          values (${creator.id}::uuid, ${userId}::uuid, ${message_id}::uuid, ${emoji})
+          on conflict (message_id, user_id) where message_id is not null do update set emoji = excluded.emoji`;
+      } else {
+        await db.reactions.deleteMany({ where: { message_id, user_id: userId } });
+      }
+      await notify(creator, conversation.user_id, conversation.id);
+      return reply.code(204).send();
+    },
+  );
+
+  /** Angaben zum Fan neben dem Gespräch (D-1). */
+  app.get(
+    '/conversations/:conversationId/fan',
+    { config: { access: 'user' }, schema: { params } },
+    async (request) => {
+      const auth = requireAuth(request);
+      const { conversation, side } = await openConversation(db, auth, request.params.conversationId);
+      if (side !== 'creator') throw notFound();
+      return fanDetail(db, conversation, { withEmail: auth.mfaVerified });
     },
   );
 

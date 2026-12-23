@@ -51,7 +51,8 @@ async function readImage(storage: Storage, key: string) {
 
 /** Private Nachrichten gehen nicht an einen fremden Dienst. */
 const forShield = (media: media_assets) =>
-  media.purpose !== 'message' && (media.kind === 'image' || Boolean(visualType(media.file_name)));
+  media.purpose !== 'message' &&
+  (['image', 'video'].includes(media.kind) || Boolean(visualType(media.file_name)));
 
 async function ask({ storage, scanners }: ScanDeps, media: media_assets, kind: Kind, key: string) {
   if (kind === 'virus') return scanners.virus!(await storage.getStream(key));
@@ -60,11 +61,11 @@ async function ask({ storage, scanners }: ScanDeps, media: media_assets, kind: K
     // Was kein Bild ist, lehnt die Aufbereitung ohnehin ab.
     return image && scanners.prohibited_content!(Readable.from([image.body]), image.type, image.body.length);
   }
-  return scanners.prohibited_content!(
-    await storage.getStream(key),
-    visualType(media.file_name)!,
-    Number(media.size_bytes),
-  );
+  // Ein umgewandeltes Video ist nicht mehr so gross wie das hochgeladene.
+  const size = await storage.size(key);
+  if (size === null) return null;
+  const type = media.kind === 'video' ? media.mime_type : visualType(media.file_name)!;
+  return scanners.prohibited_content!(await storage.getStream(key), type, size);
 }
 
 /** Legt das Ergebnis ab. Ein Treffer sperrt die Datei in derselben Transaktion. */
@@ -156,10 +157,11 @@ export async function scanMissing(deps: ScanDeps) {
   const missing = (kind: Kind) => Prisma.sql`not exists (
     select 1 from content_scans s where s.media_id = m.id and s.kind = ${kind})`;
   const open = [
-    ...(scanners.virus ? [missing('virus')] : []),
+    // Ein fertiges Video hat der Worker selbst geschrieben, darin steckt kein Virus mehr.
+    ...(scanners.virus ? [Prisma.sql`(m.kind <> 'video' and ${missing('virus')})`] : []),
     ...(scanners.prohibited_content
       ? [
-          Prisma.sql`(m.purpose <> 'message' and (m.kind = 'image' or m.file_name ~* ${VISUAL})
+          Prisma.sql`(m.purpose <> 'message' and (m.kind in ('image', 'video') or m.file_name ~* ${VISUAL})
             and ${missing('prohibited_content')})`,
         ]
       : []),

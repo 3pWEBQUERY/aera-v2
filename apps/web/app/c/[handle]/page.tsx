@@ -6,7 +6,7 @@ import { Visit } from '@/components/visit';
 import type { SearchParams } from '@/lib/paths';
 import { stripeKey, webOrigin } from '@/lib/config';
 import { siteData, siteMetadata } from '@/lib/seo';
-import { getLocale, getMessages } from '@/lib/server';
+import { getLocale, getMessages, getUser } from '@/lib/server';
 import {
   checkoutSite,
   filterQuery,
@@ -40,7 +40,7 @@ export default async function Page({ params, searchParams }: Props) {
   const { items: collections } = await loadCollections(handle);
   const { query, collection } = filterQuery(filter, collections);
   const { cursor } = search;
-  const [t, locale, page, posts] = await Promise.all([
+  const [t, locale, page, posts, user] = await Promise.all([
     getMessages(),
     getLocale(),
     loadSite(handle),
@@ -48,12 +48,14 @@ export default async function Page({ params, searchParams }: Props) {
       handle,
       new URLSearchParams({ ...query, ...(typeof cursor === 'string' && { cursor }) }).toString(),
     ),
+    getUser(),
   ]);
   const shared = {
     page,
     posts: posts.items,
     t,
     locale,
+    signedIn: user !== null,
     links: await siteLinks(handle, posts.next_cursor, filter),
   };
   return (
