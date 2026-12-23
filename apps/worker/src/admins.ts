@@ -1,12 +1,7 @@
 import { deliver, isSuppressed, renderEmail, type EmailDeps, type EmailText } from './email';
 
 /** Schickt allen Admins dieselbe Nachricht. Das Ergebnis zählt die verschickten. */
-export async function tellAdmins(
-  deps: EmailDeps,
-  kind: string,
-  path: string,
-  text: (locale: 'de' | 'en') => EmailText,
-) {
+export async function tellAdmins(deps: EmailDeps, path: string, text: (locale: 'de' | 'en') => EmailText) {
   const { db, webOrigin } = deps;
   const admins = await db.users.findMany({
     where: {
@@ -20,7 +15,7 @@ export async function tellAdmins(
     if (await isSuppressed(db, email!)) continue;
     const locale = wanted === 'en' ? 'en' : 'de';
     const mail = renderEmail(locale, new URL(path, webOrigin).href, text(locale));
-    await deliver(deps, { to: email!, ...mail }, { kind, user_id });
+    await deliver(deps, { to: email!, ...mail }, { kind: 'moderation', user_id });
     sent++;
   }
   return sent;

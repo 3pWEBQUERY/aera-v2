@@ -32,3 +32,6 @@ create or replace function can_access(p_user uuid, p_type text, p_id uuid) retur
     else false
   end
 $$;
+
+-- Eine Seite mit Mitgliedern wartet, bis deren bezahlte Zeit um ist. Das kann länger dauern als 30 Tage.
+alter table deletion_requests drop constraint deletion_requests_check;

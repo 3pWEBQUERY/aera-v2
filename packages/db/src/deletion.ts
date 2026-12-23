@@ -43,7 +43,7 @@ export async function pageNeededUntil(db: DbLike, userId: string) {
         where s.creator_id = c.id and s.status in ('active', 'paused')),
       (select max(t.release_at) from transfers t where t.creator_id = c.id and t.status = 'scheduled'),
       (select max(m.reply_due_at) from paid_messages m where m.creator_id = c.id and m.status = 'awaiting_reply')
-    ) as until
+    ) as "until"
     from creators c where c.owner_user_id = ${userId}::uuid and c.status <> 'deleted'`;
   return row?.until ?? null;
 }

@@ -57,7 +57,10 @@ export async function publicPageRoutes(app: App) {
         },
       }));
     if (gone && !preview_as)
-      return { creator: gone, viewer: { kind: 'user', userId: auth.userId } satisfies Viewer };
+      return {
+        creator: { ...gone, status: 'published' },
+        viewer: { kind: 'user', userId: auth.userId } satisfies Viewer,
+      };
     const creator = await findPublicCreator(db, handle);
     if (preview_as) {
       if (!isOwner(auth, creator.id) || creator.status === 'suspended') throw notFound();

@@ -85,7 +85,7 @@ export async function sendHealthAlarms(
   for (const alarm of await findAlarms(deps.db, now)) {
     if (!(await claim(alarm.kind))) continue;
     const path = alarm.kind === 'webhook_backlog' ? '/admin/server' : '/admin/zahlungen';
-    await tellAdmins(deps, 'health_alarm', path, (locale) => {
+    await tellAdmins(deps, path, (locale) => {
       const t = texts[locale];
       return {
         ...t[alarm.kind],

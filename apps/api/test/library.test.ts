@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { accountFiles, anonymizeAccount } from '@aera/db/deletion';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { creator, fan, type Client } from './fans';
 import { createHarness, type Harness } from './harness';
@@ -175,4 +176,38 @@ it('merkt sich die Stelle im Audio und vergisst sie am Ende', async () => {
   expect(await heard()).toBe(0);
   expect(await titles(lea, '?state=in_progress')).toEqual([]);
   expect(await titles(lea)).toContain('Folge 1');
+});
+
+it('behält Gekauftes, wenn der Creator sein Konto löscht', async () => {
+  const c = await creator(h);
+  const [lea, tom] = [await fan(h), await fan(h)];
+  const bought = await post(c, 'Gekauft', 'purchase');
+  const media = await audio(c, bought.id);
+  const other = await post(c, 'Nie verkauft', 'purchase');
+  await audio(c, other.id);
+  const product = await h.db.products.create({
+    data: { creator_id: c.id, kind: 'file', name: 'Presets', slug: 'presets', status: 'published' },
+  });
+  await grant(c, lea, 'post', bought.id);
+  await grant(c, lea, 'product', product.id, { starts_at: new Date(Date.UTC(2026, 11, 2)) });
+  await follow(tom, c);
+  await h.db.pages.create({ data: { creator_id: c.id, kind: 'home' } });
+
+  expect(await accountFiles(h.db, c.user.id)).toHaveLength(1);
+  await h.db.$transaction((tx) => anonymizeAccount(tx, c.user.id));
+  expect(await titles(lea)).toEqual(['Presets', 'Gekauft']);
+  const { creator: gone, slug } = (await get(lea, '/v1/library?kind=post')).items[0];
+  expect(gone.name).toBe('Gelöschte Seite');
+  const url = `/v1/creators/${gone.handle}/posts`;
+  expect((await get(lea, `${url}?slug=${slug}`)).items).toMatchObject([
+    { title: 'Gekauft', has_access: true },
+  ]);
+  expect((await get(lea, url)).items).toEqual([]);
+  expect((await lea.request('GET', `/v1/creators/${gone.handle}`)).statusCode).toBe(200);
+  expect((await lea.request('POST', `/v1/media/${media}/link`)).statusCode).toBe(200);
+  // Alle anderen finden nichts mehr.
+  expect(await titles(tom)).toEqual([]);
+  expect((await get(tom, '/v1/library/creators')).items).toEqual([]);
+  expect((await tom.request('GET', `${url}?slug=${slug}`)).statusCode).toBe(404);
+  expect((await tom.request('POST', `/v1/media/${media}/link`)).statusCode).toBe(404);
 });
