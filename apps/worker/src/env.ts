@@ -13,6 +13,8 @@ const schema = z
     /** Steht in E-Mails über Sperren, damit Betroffene widersprechen können. */
     SUPPORT_EMAIL: z.email().optional(),
     MAIL_DIR: z.string().optional(),
+    /** So viele Kerne darf das Umwandeln eines Videos höchstens beanspruchen. */
+    VIDEO_THREADS: z.coerce.number().int().min(1).max(16).default(2),
     ...bucketEnv,
     ...stripeEnv,
   })

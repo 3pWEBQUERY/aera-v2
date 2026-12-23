@@ -779,7 +779,6 @@ describe('Beiträge', () => {
       { field: 'mime_type', code: 'unsupported' },
     ]);
     expect((await upload('audio', 'a.txt', 'text/plain')).statusCode).toBe(422);
-    expect((await upload('video', 'a.mp4', 'video/mp4')).statusCode).toBe(422);
     const ready = async (...args: Parameters<typeof upload>) => {
       const { media_id } = (await upload(...args)).json();
       const { storage_key } = await h.db.media_assets.findUniqueOrThrow({ where: { id: media_id } });

@@ -7,6 +7,8 @@ import {
   POST_EMAIL_QUEUE,
   messageEmailOptions,
   replyEmailOptions,
+  VIDEO_QUEUE,
+  videoOptions,
   type ReplyEmailJob,
   type RowJob,
   type SignInEmailJob,
@@ -29,6 +31,7 @@ const queueOptions = { connection: redis, defaultJobOptions: jobOptions };
 const emails = new Queue<SignInEmailJob | RowJob>(EMAIL_QUEUE, queueOptions);
 const postEmails = new Queue<ReplyEmailJob | RowJob>(POST_EMAIL_QUEUE, queueOptions);
 const media = new Queue<RowJob>(MEDIA_QUEUE, queueOptions);
+const videos = new Queue<RowJob>(VIDEO_QUEUE, { connection: redis, defaultJobOptions: videoOptions });
 const exportJobs = new Queue<RowJob>(EXPORT_QUEUE, queueOptions);
 const events = new Queue<RowJob>(EVENT_QUEUE, queueOptions);
 
@@ -53,12 +56,20 @@ const app = await buildApp({
   sendReplyEmail: (job) =>
     postEmails.add('comment_reply', job, { ...replyEmailOptions, jobId: `antwort-${job.id}` }),
   processMedia: (job) => media.add('image', job, { jobId: job.id }),
+  processVideo: (job) => videos.add('convert', job, { jobId: job.id }),
   processEvent: (job) => events.add('stripe', job, { jobId: job.id }),
 });
 redis.on('error', (err) => app.log.error({ err }, 'Redis ist nicht erreichbar'));
 
 app.addHook('onClose', async () => {
-  await Promise.all([emails.close(), postEmails.close(), media.close(), events.close(), exportJobs.close()]);
+  await Promise.all([
+    emails.close(),
+    postEmails.close(),
+    media.close(),
+    videos.close(),
+    events.close(),
+    exportJobs.close(),
+  ]);
   await db.$disconnect();
   redis.disconnect();
 });

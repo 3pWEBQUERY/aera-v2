@@ -212,13 +212,15 @@ export interface ProductDelivery extends Pick<Product, 'id' | 'kind' | 'name' | 
 export interface MediaItem {
   id: string;
   kind: 'image' | 'video' | 'audio' | 'file';
+  /** Ein Video wird nach dem Hochladen noch umgewandelt. */
+  status?: 'awaiting_upload' | 'processing' | 'ready' | 'blocked' | 'failed';
   file_name: string;
   size_bytes: number;
   duration_ms: number | null;
   width: number | null;
   height: number | null;
   alt_text: string | null;
-  /** Nur in Beiträgen: eigener Titel und Cover eines Audios. */
+  /** Nur in Beiträgen: eigener Titel und Cover eines Audios oder Videos. */
   title?: string | null;
   cover_media_id?: string | null;
   /** Hier hat die Person aufgehört. */

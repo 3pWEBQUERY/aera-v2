@@ -42,7 +42,7 @@ export const fanEn: typeof fanDe = {
     inbox: 'Inbox',
     account: 'Account',
     page: 'Your page',
-    goOn: 'Continue listening',
+    goOn: 'Continue',
     left: (time: string) => `${time} left`,
     creators: 'Creators',
     all: 'All',

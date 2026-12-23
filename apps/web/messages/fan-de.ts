@@ -44,7 +44,7 @@ export const fanDe = {
     inbox: 'Postfach',
     account: 'Konto',
     page: 'Deine Seite',
-    goOn: 'Weiterhören',
+    goOn: 'Weitermachen',
     left: (time: string) => `noch ${time}`,
     creators: 'Creator',
     all: 'Alle',

@@ -150,11 +150,13 @@ export const en: Messages = {
   upload: {
     unsupported: {
       image: 'Choose an image as JPG, PNG or WebP.',
+      video: 'Choose a video as MP4, MOV, WebM or MKV.',
       audio: 'Choose audio as MP3, M4A, WAV, FLAC or OGG.',
       file: 'This type of file isn’t supported. Put it in a ZIP file.',
     },
     too_large: {
       image: 'The image is too large. The limit is 15 MB.',
+      video: 'The video is too large. The limit is 500 MB. Save it in a lower quality, such as 1080p.',
       audio: 'The file is too large. The limit is 200 MB.',
       file: 'The file is too large. The limit is 500 MB.',
     },
@@ -208,6 +210,8 @@ export const en: Messages = {
     handle_taken: 'This address is already taken.',
     upload_failed: 'The file didn’t arrive. Try again.',
     upload_incomplete: 'The image didn’t arrive completely. Try again.',
+    plan_limit_reached: 'Your video storage is full. Delete a post with a video to make room.',
+    video_paused: 'This video is paused until the end of the month. It keeps playing for members.',
     image_unreadable: 'This image can’t be opened. Choose another one as JPG, PNG or WebP.',
     guardian_already_granted: 'Consent has already been given.',
     guardian_not_required: 'You no longer need consent. Reload the page.',

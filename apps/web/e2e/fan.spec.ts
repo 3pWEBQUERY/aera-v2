@@ -150,7 +150,7 @@ test('sammelt in der Bibliothek, wem ein Fan folgt, und setzt Angefangenes fort'
   await fan.goto('/bibliothek');
   await expect(fan.getByRole('heading', { name: 'Neu für dich' })).toBeVisible();
   await expect(fan.getByRole('link', { name: /Hallo/ })).toBeVisible();
-  await expect(fan.getByRole('heading', { name: 'Weiterhören' })).toBeHidden();
+  await expect(fan.getByRole('heading', { name: 'Weitermachen' })).toBeHidden();
   await fan.getByRole('link', { name: /Nachtfahrt/ }).click();
   await expect(fan).toHaveURL(/\/beitrag\/nachtfahrt$/);
   await fan.goto(`/c/${handle}/beitrag/nachtfahrt`);
@@ -169,7 +169,7 @@ test('sammelt in der Bibliothek, wem ein Fan folgt, und setzt Angefangenes fort'
   await player.getByRole('button', { name: /^Pause/ }).click();
 
   await fan.goto('/bibliothek');
-  await expect(fan.getByRole('heading', { name: 'Weiterhören' })).toBeVisible();
+  await expect(fan.getByRole('heading', { name: 'Weitermachen' })).toBeVisible();
   await expect(fan.getByText(/noch 0:0\d/)).toBeVisible();
   await expectAccessible(fan);
   await shot(fan, '92-bibliothek', true);
