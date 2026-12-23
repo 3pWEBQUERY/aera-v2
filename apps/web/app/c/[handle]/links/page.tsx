@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { LinkSite } from '@/components/link-site';
+import { Visit } from '@/components/visit';
 import { siteMetadata } from '@/lib/seo';
 import { getMessages } from '@/lib/server';
 import { loadLinkPage, loadPosts, siteLinks } from '@/lib/site';
@@ -24,6 +25,7 @@ export default async function Page({ params }: Props) {
   ]);
   return (
     <main id="inhalt">
+      <Visit handle={handle} />
       <LinkSite page={page} posts={posts.items} t={t} links={siteLinks(handle)} />
     </main>
   );

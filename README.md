@@ -141,6 +141,12 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Ohne eigenes Bild zeichnet `/vorschaubild` eine Karte in den Farben der Seite. Neue öffentliche Bilder bekommen die Fassung `og_image` (JPEG, 1200 × 630), ältere fallen auf `display` zurück.
 - Jede Creator-Adresse hat ihre eigene `sitemap.xml` und `robots.txt`. Die Hauptdomain nennt nur ihre eigenen Seiten.
 
+## Kurzlinks und Herkunft
+
+- `/l/<code>` leitet auf die Seite des Creators und gibt Kurzlink und UTM-Angaben in der Adresse mit (`?l=`, `utm_*`). Die Seite reicht sie beim Weiterklicken weiter; auf dem Gerät wird nichts gespeichert. Die Kasse liest sie mit `purchaseSource` (`apps/web/lib/visit.ts`).
+- Jeder Aufruf meldet sich bei `POST /v1/visits` und erhöht Tageswerte in `analytics_daily`: `page_views`, `visits` je Kanal, `link_clicks` je Kurzlink. Je Beitrag zählt `post_stats_daily`; die Herkunft `page` heisst dort: von der Seite des Creators. Eigene Besuche, Suchmaschinen und Neuladen zählen nicht.
+- Käufe und Umsatz eines Kurzlinks kommen aus `orders`, `subscriptions` und `payments` über `tracking_link_id`.
+
 ## Fans
 
 - Kommentare und Reaktionen (I-7) sieht und schreibt nur, wer Zugang zum Beitrag hat. Es gibt eine Ebene Antworten. Der Creator pinnt höchstens einen Kommentar an und verbirgt andere; Verborgenes sehen nur noch er und wer es geschrieben hat. `blocked` setzt allein die Plattform, dann ist der Kommentar für alle weg. Die Reaktionen zur Auswahl stehen in `packages/core/src/page.ts`.

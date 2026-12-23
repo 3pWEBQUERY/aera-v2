@@ -221,6 +221,7 @@ export const de = {
     internal_error: 'Das hat nicht geklappt. Versuche es in ein paar Minuten nochmals.',
     export_running: 'Dieser Export wird schon vorbereitet.',
     too_many_requests: 'Zu viele Versuche. Warte ein paar Minuten und versuche es dann nochmals.',
+    too_many_links: 'Mehr Kurzlinks gehen nicht auf einmal. Archiviere zuerst einen alten.',
     unauthorized: 'Du bist nicht mehr angemeldet. Lade die Seite neu und melde dich an.',
     csrf_token_invalid: 'Deine Anmeldung hat sich geändert. Lade die Seite neu.',
     link_invalid: 'Er ist abgelaufen oder wurde schon benutzt. Fordere einfach einen neuen an.',
