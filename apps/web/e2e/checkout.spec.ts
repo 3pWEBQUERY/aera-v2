@@ -197,7 +197,13 @@ test('verkauft Lizenzschlüssel, bis keiner mehr da ist', async ({ page }) => {
 });
 
 test('nimmt Mitglieder auf und Trinkgeld an, in beiden Ansichten der Seite', async ({ page }) => {
+  test.setTimeout(60_000);
   const shop = await openShop(page);
+  await send(page, 'PATCH', '/creators/me/features/stream_tools', { enabled: true });
+  const { source_url } = await send(page, 'POST', '/alert-widgets', { name: 'OBS' });
+  const stream = await page.context().newPage();
+  await stream.addInitScript('window.obsstudio = {}');
+  await stream.goto(source_url);
   const fan = await visitor(page);
   await fan.page.goto(shop.home);
   const join = await openCheckout(fan.page, 'Mitglied werden');
@@ -213,6 +219,7 @@ test('nimmt Mitglieder auf und Trinkgeld an, in beiden Ansichten der Seite', asy
   await expect(join.getByRole('heading', { name: 'Willkommen!' })).toBeVisible({ timeout: 5000 });
   await join.getByRole('button', { name: 'Schliessen' }).click();
   await expect(fan.page.getByText('Deine Stufe')).toBeVisible();
+  await expect(stream.getByText('Jemand ist neu dabei')).toBeVisible();
 
   await send(page, 'PATCH', '/creators/me/theme', { layout: 'banner' });
   await fan.page.reload();
@@ -227,6 +234,8 @@ test('nimmt Mitglieder auf und Trinkgeld an, in beiden Ansichten der Seite', asy
   await tip.getByRole('button', { name: 'Weiter zur Zahlung' }).click();
   await tip.getByRole('button', { name: 'CHF 10 bezahlen' }).click();
   await expect(tip.getByRole('heading', { name: 'Danke!' })).toBeVisible({ timeout: 5000 });
+  await expect(stream.getByText('Jemand gibt CHF 10 Trinkgeld')).toBeVisible({ timeout: 10_000 });
+  await expect(stream.getByText('Weiter so!')).toBeVisible();
 });
 
 test('führt nach der Rückkehr aus TWINT weiter und nennt einen Abbruch', async ({ page }) => {

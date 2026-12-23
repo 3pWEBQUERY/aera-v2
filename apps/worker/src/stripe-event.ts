@@ -1,5 +1,6 @@
 import { rowJob, type RowJob } from '@aera/core/queues';
 import type { Db, DbLike } from '@aera/db';
+import { recordAlert, type NewAlert } from '@aera/db/alerts';
 import { messageNotice, type MessageNotice } from '@aera/db/inbox';
 import { adoptMethod } from '@aera/db/memberships';
 import {
@@ -21,6 +22,8 @@ export interface EventDeps {
   sendReceipt(job: RowJob): Promise<unknown>;
   /** Meldet eine bezahlte Nachricht oder einen freigeschalteten Anhang an die offenen Fenster beider Seiten. */
   notifyMessage(notice: MessageNotice): Promise<unknown>;
+  /** Meldet einen Stream-Alert an die offenen Quellen des Creators. */
+  notifyAlert(creatorId: string, alertId: string): Promise<unknown>;
 }
 
 const verifiedSession = z.object({ id: z.string(), metadata: z.object({ guardian_consent_id: z.uuid() }) });
@@ -53,8 +56,22 @@ type Live = EventDeps & {
 /** Holt den aktuellen Stand bei Stripe und übernimmt ihn. */
 type Handler = (deps: Live, tx: DbLike, id: string) => Promise<void>;
 
+/** Was ein Stream zu dieser Zahlung zeigt. Nichts bei Verlängerungen und bei allem aus dem Postfach, denn das ist privat. */
+async function alertFor(
+  tx: DbLike,
+  target: { orderId: string } | { subscriptionId: string },
+): Promise<Pick<NewAlert, 'event' | 'message'> | null> {
+  if ('subscriptionId' in target) {
+    const paid = await tx.payments.count({ where: { subscription_id: target.subscriptionId } });
+    return paid === 1 ? { event: 'new_member' } : null;
+  }
+  const item = await tx.order_items.findFirst({ where: { order_id: target.orderId } });
+  if (item?.kind === 'tip') return { event: 'tip', message: item.tip_message };
+  return item?.kind === 'post' || item?.kind === 'product' ? { event: 'purchase' } : null;
+}
+
 async function saveCharge(
-  deps: EventDeps,
+  deps: Live,
   tx: DbLike,
   owner: { creator_id: string; user_id: string },
   target: { orderId: string } | { subscriptionId: string },
@@ -77,6 +94,21 @@ async function saveCharge(
     paidAt: charge.paidAt,
   });
   if (charge.costs) await bookPayment(tx, payment.id, charge.costs);
+  const alert = isNew && (await alertFor(tx, target));
+  if (alert) {
+    const { creator_id, gross_minor: amount_minor, currency } = payment;
+    const fan = await tx.users.findUniqueOrThrow({ where: { id: owner.user_id } });
+    const display_name = fan.display_name ?? '';
+    const id = await recordAlert(tx, {
+      ...alert,
+      creator_id,
+      payment_id: payment.id,
+      display_name,
+      amount_minor,
+      currency,
+    });
+    if (id) deps.after(() => deps.notifyAlert(creator_id, id));
+  }
   // Zuletzt, denn ein Auftrag lässt sich nicht zurückrollen. Findet er die Zahlung noch nicht, versucht er es nochmals.
   if (isNew) await deps.sendReceipt({ id: payment.id });
 }

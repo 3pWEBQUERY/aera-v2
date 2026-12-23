@@ -1,3 +1,4 @@
+import { notifyAlert } from '@aera/core/alerts';
 import {
   CLOCK_QUEUE,
   DOMAIN_QUEUE,
@@ -52,6 +53,7 @@ const deps = {
   sendReceipt: (job: RowJob) => emails.add('receipt', job, { jobId: `receipt-${job.id}`, delay: 1000 }),
   notifyMessage: ({ users, conversation_id }: MessageNotice) =>
     notifyUsers(redis, users, { type: 'message', conversation_id }),
+  notifyAlert: (creatorId: string, id: string) => notifyAlert(redis, creatorId, id),
   sendMail: createMailer(env),
   webOrigin: env.WEB_ORIGIN,
   supportEmail: env.SUPPORT_EMAIL,

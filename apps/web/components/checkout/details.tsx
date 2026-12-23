@@ -232,8 +232,10 @@ export function Details({
             rows={2}
             maxLength={300}
             value={message}
+            aria-describedby={`${id}-message-hint`}
             onChange={({ target }) => setMessage(target.value)}
           />
+          <small id={`${id}-message-hint`}>{t.messageHint}</small>
         </div>
       )}
       {letter && <p>{t.deadline(shop.creator.name, letter.days)}</p>}
