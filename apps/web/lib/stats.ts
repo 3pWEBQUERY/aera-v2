@@ -16,10 +16,14 @@ const WEEKLY_FROM = 91;
 export const isWeekly = (days: number) => days >= WEEKLY_FROM;
 
 /** Ein Balken je Tag oder Woche, auch wo nichts war. Die letzte Woche endet mit dem Zeitraum. */
-export function bars({ from, to, series }: AnalyticsSummary, metric: Metric, currency?: string): Bar[] {
+export function bars(
+  { from, to, series }: Pick<AnalyticsSummary, 'from' | 'to' | 'series'>,
+  metric: string,
+  currency?: string,
+): Bar[] {
   const values = new Map<string, number>();
   for (const point of series)
-    if (point.metric === metric && (metric !== 'revenue' || point.currency === currency))
+    if (point.metric === metric && (!point.currency || point.currency === currency))
       values.set(point.day, (values.get(point.day) ?? 0) + point.value);
   const days: string[] = [];
   for (let day = from; day <= to; day = addDays(day, 1)) days.push(day);
