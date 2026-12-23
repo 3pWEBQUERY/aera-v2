@@ -221,6 +221,7 @@ export const en: Messages = {
       'Something is still missing before you can publish. Reload the page and check the list.',
     creator_suspended: 'Your page is suspended. Write to us if you’d like to sort this out.',
     payouts_unavailable: 'Payouts can’t be set up at the moment. Your page can still go live.',
+    attachments_not_allowed: 'You can send files once the creator has replied.',
     writing_not_allowed: 'You can’t write here right now.',
     conversation_blocked: 'You blocked this fan. Unblock them to reply.',
     alert_offline: 'OBS isn’t connected. Open the browser source with your link there.',

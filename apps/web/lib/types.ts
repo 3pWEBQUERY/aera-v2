@@ -15,6 +15,7 @@ import type {
   Question,
   SectionKind,
 } from '@aera/core/page';
+import type { Messages } from '@/messages';
 import type { DomainProblem } from '@aera/core/domain';
 
 /** Auszug aus docs/spec/openapi.yaml. */
@@ -211,6 +212,19 @@ export interface ProductDelivery extends Pick<Product, 'id' | 'kind' | 'name' | 
   files: MediaItem[];
   license_keys: string[];
 }
+export interface Caption {
+  id: string;
+  language: string;
+  label: string;
+}
+/** Alles in Minuten. */
+export interface VideoUsage {
+  stored_minutes: number;
+  storage_limit_minutes: number;
+  free_minutes_this_month: number;
+  free_limit_minutes: number;
+  paid_minutes_this_month: number;
+}
 export interface MediaItem {
   id: string;
   kind: 'image' | 'video' | 'audio' | 'file';
@@ -225,6 +239,11 @@ export interface MediaItem {
   /** Nur in Beiträgen: eigener Titel und Cover eines Audios oder Videos. */
   title?: string | null;
   cover_media_id?: string | null;
+  /** Nur bei Videos. */
+  chapters?: { starts_at_ms: number; title: string }[];
+  captions?: Caption[];
+  /** Länge des freien Ausschnitts, solange das Video gesperrt ist. */
+  preview_seconds?: number | null;
   /** Hier hat die Person aufgehört. */
   progress_ms?: number;
 }
@@ -294,6 +313,8 @@ export interface PostView {
     cover_blur?: PreviewSettings['blur'];
     placeholder_line_lengths: number[];
     hidden_media_count: number;
+    /** Freier Ausschnitt eines Videos. Fehlt in der Ansicht des Editors. */
+    preview_clip_url?: string | null;
     duration_ms: number | null;
     files: { name: string | null; size_bytes: number | null }[];
     message: string | null;
@@ -552,6 +573,28 @@ export interface ContentScan {
   creator_name: string | null;
   created_at: string;
 }
+export interface RiskPayment {
+  payment: StudioPayment;
+  creator_id: string;
+  creator_name: string;
+  receipt_number: string | null;
+  stripe_url: string | null;
+  risk_level: 'normal' | 'elevated' | 'highest' | null;
+  dispute: {
+    id: string;
+    status: 'needs_response' | 'under_review' | 'won' | 'lost';
+    amount: Money;
+    reason: string | null;
+    evidence_due_at: string | null;
+  } | null;
+  refunds: {
+    id: string;
+    amount: Money;
+    reason: string;
+    status: 'pending' | 'succeeded' | 'failed';
+    created_at: string;
+  }[];
+}
 export interface PlatformMetrics {
   from: string;
   to: string;
@@ -600,6 +643,9 @@ export interface AuditEntry {
     item_kind?: FeeRule['item_kind'];
     fee_bps?: number;
     previous_bps?: number | null;
+    amount_minor?: number;
+    currency?: string;
+    refund_reason?: keyof Messages['payments']['refundReasons'];
   };
   created_at: string;
 }
@@ -693,6 +739,8 @@ export interface Message {
   unlock: { id: string; price: Money; unlocked: boolean } | null;
   /** Bezahlte Nachricht eines Fans (D-2). */
   paid: { amount: Money; status: 'awaiting_reply' | 'answered' | 'refunded'; reply_due_at: string } | null;
+  /** Je Person höchstens eine. */
+  reactions: { emoji: string; from_creator: boolean }[];
   created_at: string;
 }
 export interface Conversation {
@@ -705,8 +753,26 @@ export interface Conversation {
   blocked: boolean;
   /** Frist der dringendsten bezahlten Nachricht ohne Antwort. */
   next_reply_due_at: string | null;
+  /** Bis wann das Gegenüber gelesen hat. */
+  seen_at: string | null;
+}
+/** Angaben zum Fan neben dem Gespräch. */
+export interface ConversationFan {
+  user_id: string;
+  name: string | null;
+  email: string | null;
+  /** Null: folgt nicht und ist nicht Mitglied. */
+  status: MemberStatus | null;
+  tier_name: string | null;
+  member_since: string | null;
+  months: number;
+  total_spent: Money[];
+  purchases: number;
+  note_count: number;
 }
 export interface ContactOptions {
+  /** Dateien gehen, sobald der Creator geantwortet hat. */
+  can_attach: boolean;
   can_write_free: boolean;
   needs: 'follow' | 'membership' | null;
   conversation_id: string | null;

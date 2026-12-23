@@ -51,13 +51,15 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
     zahlungsarten: Prisma.sql`select type, wallet, brand, last4, exp_month, exp_year, created_at, revoked_at from payment_methods where user_id = ${user}`,
     kommentare: Prisma.sql`select c.name as creator, p.title as post, m.body, m.created_at, m.deleted_at
       from comments m join posts p on p.id = m.post_id join creators c on c.id = m.creator_id where m.user_id = ${user}`,
-    reaktionen: Prisma.sql`select c.name as creator, r.emoji, r.post_id, r.comment_id, r.created_at
+    reaktionen: Prisma.sql`select c.name as creator, r.emoji, r.post_id, r.comment_id, r.message_id, r.created_at
       from reactions r join creators c on c.id = r.creator_id where r.user_id = ${user}`,
     abstimmungen: Prisma.sql`select p.title as post, o.label as answer, v.created_at
       from poll_votes v join posts p on p.id = v.post_id join poll_options o on o.id = v.option_id where v.user_id = ${user}`,
     gehoert: Prisma.sql`select a.file_name, g.position_ms, g.completed_at, g.updated_at
       from content_progress g join media_assets a on a.id = g.media_id where g.user_id = ${user}`,
-    nachrichten: Prisma.sql`select c.name as creator, m.from_creator, m.body, m.created_at
+    nachrichten: Prisma.sql`select c.name as creator, m.from_creator, m.body, m.created_at,
+        (select jsonb_agg(a.file_name order by t.position) from message_attachments t join media_assets a on a.id = t.media_id
+          where t.message_id = m.id and a.uploaded_by = ${user}) as attachments
       from messages m join conversations v on v.id = m.conversation_id join creators c on c.id = v.creator_id
       where v.user_id = ${user} and m.deleted_at is null and m.status = 'sent'`,
     einladungen: Prisma.sql`select c.name as creator, m.email, m.name, m.member_since, m.invited_at, m.opened_at, m.unsubscribed_at

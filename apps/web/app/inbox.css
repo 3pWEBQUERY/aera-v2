@@ -146,13 +146,28 @@
   padding: 10px 16px;
   border-bottom: 1px solid var(--rule);
 }
-.talk-head h2 {
+.talk-who {
   flex: 1;
   min-width: 0;
+}
+.talk-who > * {
+  display: block;
   overflow: hidden;
-  font-size: 16px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.talk-head h2 {
+  font-size: 16px;
+}
+.talk-due {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 14px;
+}
+.talk-err {
+  padding: 8px 16px;
 }
 .talk-back {
   display: none;
@@ -173,6 +188,7 @@
   align-self: center;
 }
 .talk-log {
+  container-type: inline-size;
   margin-top: auto;
 }
 .talk-log ol {
@@ -188,6 +204,7 @@
   color: var(--secondary);
 }
 .bubble {
+  position: relative;
   max-width: min(78%, 560px);
 }
 .bubble.last {
@@ -203,7 +220,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.bubble time {
+.bubble .when {
   display: block;
   margin-top: 4px;
   padding-inline: 4px;
@@ -229,14 +246,14 @@
   background: var(--solid);
   color: var(--on-solid);
 }
-.bubble.mine :is(time, .paid) {
+.bubble.mine :is(.when, .paid) {
   text-align: right;
 }
 .sent-files {
   --brand: var(--accent);
   display: grid;
   gap: 8px;
-  width: min(420px, 74vw);
+  width: min(420px, 78cqi);
 }
 .bubble p + .sent-files {
   margin-top: 4px;
@@ -324,10 +341,14 @@
 }
 .composer textarea {
   flex: 1;
+  min-width: 0;
   field-sizing: content;
   min-height: 46px;
   max-height: 180px;
   resize: none;
+}
+.composer textarea::placeholder {
+  white-space: nowrap;
 }
 .composer-tools {
   display: flex;
@@ -349,6 +370,229 @@
 }
 .composer-tools .choices button {
   flex: none;
+}
+
+/* Reaktionen. Die Auswahl liegt über der Nachricht, die Schaltfläche daneben. */
+.bubble .menu {
+  position: static;
+}
+.react {
+  position: absolute;
+  top: 2px;
+  left: calc(100% + 4px);
+  opacity: 0;
+}
+.bubble.mine .react {
+  right: calc(100% + 4px);
+  left: auto;
+}
+.bubble:hover .react,
+.react:is(:focus-visible, [aria-expanded='true']) {
+  opacity: 1;
+}
+@media (hover: none) {
+  .react {
+    opacity: 0.6;
+  }
+}
+.bubble .menu-list {
+  inset: auto auto calc(100% + 4px) 0;
+  display: flex;
+  min-width: 0;
+  padding: 4px;
+  border-radius: 99px;
+}
+.bubble .menu-list[hidden] {
+  display: none;
+}
+.bubble.mine .menu-list {
+  right: 0;
+  left: auto;
+}
+.bubble .menu-list > button {
+  justify-content: center;
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 22px;
+}
+.bubble .menu-list > [aria-pressed='true'] {
+  background: var(--press);
+}
+.reacted {
+  position: relative;
+  display: flex;
+  gap: 4px;
+  width: fit-content;
+  margin: -6px 0 4px 8px;
+}
+.bubble.mine .reacted {
+  margin: -6px 8px 4px auto;
+}
+.reacted button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--surface);
+  font-size: 14px;
+  cursor: pointer;
+}
+.reacted button[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+.reacted b {
+  font-size: 12px;
+  font-weight: 550;
+}
+
+/* Smileys im Textfeld */
+.composer-row > .icon-btn,
+.composer-row > .menu {
+  margin-bottom: 5px;
+}
+.composer-row > .icon-btn + .menu {
+  margin-left: -6px;
+}
+.composer-row .menu-list {
+  inset: auto auto calc(100% + 12px) 0;
+  padding: 0;
+}
+.composer-row .menu-list > .emojis {
+  display: grid;
+  gap: 10px;
+  width: min(324px, calc(100vw - 80px));
+  max-height: min(280px, 45dvh);
+  padding: 10px;
+  overflow-y: auto;
+  background: none;
+  cursor: default;
+}
+.emojis > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+}
+.emojis button {
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.emojis button:hover {
+  background: var(--hover);
+}
+
+/* Angaben zum Fan. Rechts, wo Platz ist, sonst auf Wunsch über dem Gespräch. */
+.inbox-talk:has(> .talk-info) {
+  position: relative;
+  flex-direction: row;
+}
+.talk-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.talk-info {
+  position: absolute;
+  z-index: 40;
+  inset: 0;
+  display: none;
+  align-content: start;
+  gap: 16px;
+  padding: 24px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--surface);
+}
+.talk-info.open {
+  display: grid;
+}
+.info-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+}
+.info-who {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.info-who .face {
+  width: 72px;
+  height: 72px;
+  font-size: 22px;
+}
+.info-who h3 {
+  max-width: 100%;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+.talk-info h4 {
+  margin: 12px 0 -10px;
+  font-size: 14px;
+}
+.talk-info dl {
+  margin: 0;
+}
+.talk-info dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 14px;
+}
+.talk-info dt {
+  flex: none;
+  color: var(--secondary);
+}
+.talk-info dd {
+  min-width: 0;
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.talk-info > .btn {
+  justify-self: start;
+}
+.info-foot {
+  margin-top: 12px;
+}
+@media (min-width: 1280px) {
+  .studio > main:has(> .inbox) {
+    max-width: 1480px;
+  }
+  .inbox:has(.talk-info) {
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
+  .talk-info {
+    position: static;
+    display: grid;
+    flex: none;
+    width: 264px;
+    border-left: 1px solid var(--line);
+  }
+  .info-open,
+  .info-close {
+    display: none;
+  }
+}
+
+@media (min-width: 1440px) {
+  .talk-info {
+    width: 300px;
+  }
 }
 
 /* Auf dem Handy füllt das gewählte Gespräch den ganzen Bildschirm. */

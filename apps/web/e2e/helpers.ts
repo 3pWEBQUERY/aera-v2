@@ -434,6 +434,27 @@ export async function countedVisits(handle: string, source: string, count: numbe
   }
 }
 
+/** Bank bucht die neuste Zahlung eines Fans zurück und will bis dahin eine Antwort. */
+export async function chargeback(email: string) {
+  const db = new Client({ connectionString: DATABASE_URL });
+  await db.connect();
+  try {
+    await db.query(
+      `with paid as (
+        update payments set status = 'disputed', risk_level = 'highest', stripe_charge_id = 'ch_' || gen_random_uuid()
+        where id = (select p.id from payments p join users u on u.id = p.user_id where u.email = $1
+          order by p.paid_at desc limit 1)
+        returning *)
+      insert into disputes (creator_id, payment_id, stripe_dispute_id, amount_minor, reason, status, evidence_due_at)
+      select creator_id, id, 'dp_' || gen_random_uuid(), gross_minor, 'fraudulent', 'needs_response', now() + interval '9 days'
+      from paid`,
+      [email],
+    );
+  } finally {
+    await db.end();
+  }
+}
+
 /** Testbild mit Ton, gross genug für zwei Fassungen. */
 export function film(name: string, seconds: number) {
   const file = join(mkdtempSync(join(tmpdir(), 'aera-film-')), name);

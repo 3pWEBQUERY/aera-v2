@@ -9,7 +9,9 @@ import { createDb, type Db } from '@aera/db';
 import { createTestDatabase } from '@aera/db/testing';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { publishDuePosts } from '../src/scheduled-posts';
-import { processVideo } from '../src/video';
+import type { Mail } from '../src/mailer';
+import { makeClip, processVideo } from '../src/video';
+import { sendVideoFailedEmail, sendVideoLimitEmail } from '../src/video-email';
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let db: Db;
@@ -145,3 +147,61 @@ it('beginnt nach einem Abbruch von vorn, und geplante Beiträge warten darauf', 
   expect(await publishDuePosts(db)).toBe(1);
   expect(await db.posts.findUnique({ where: { id: post.id } })).toMatchObject({ status: 'published' });
 }, 60_000);
+
+it('schneidet den freien Ausschnitt so kurz wie gewünscht', async () => {
+  const { id } = await upload(sample('ausschnitt.mp4', '640x360', 14));
+  // Erst während des Umwandelns gewählt: Der Ausschnitt entsteht trotzdem gleich mit.
+  const late = {
+    ...storage,
+    getStream: async (...args: Parameters<typeof storage.getStream>) => {
+      await db.media_assets.update({ where: { id }, data: { preview_seconds: 7 } });
+      return storage.getStream(...args);
+    },
+  };
+  expect(await processVideo({ db, storage: late, threads: 2 }, { id })).toBe('ready');
+  const length = async (seconds: number) => {
+    const clip = await db.media_variants.findFirstOrThrow({ where: { media_id: id, kind: 'preview_clip' } });
+    expect(clip.storage_key).toBe(`videos/${id}/clip-${seconds}.mp4`);
+    const file = join(folder, 'clip.mp4');
+    writeFileSync(file, files.get(clip.storage_key)!);
+    const args = ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file];
+    return Number(execFileSync('ffprobe', args));
+  };
+  expect(await length(7)).toBeCloseTo(7, 0);
+  await db.media_assets.update({ where: { id }, data: { preview_seconds: 2 } });
+  expect(await makeClip({ db, storage, threads: 2 }, { id })).toBe('ready');
+  expect(await length(2)).toBeCloseTo(2, 0);
+  await db.media_assets.update({ where: { id }, data: { preview_seconds: null } });
+  expect(await makeClip({ db, storage, threads: 2 }, { id })).toBe('obsolete');
+}, 60_000);
+
+it('schreibt dem Creator zur Grenze und zu einem Video, das sich nicht umwandeln lässt', async () => {
+  const sent: Mail[] = [];
+  const deps = {
+    db,
+    webOrigin: 'https://aera.example',
+    sendMail: async (mail: Mail) => {
+      sent.push(mail);
+      return `video-${sent.length}`;
+    },
+  };
+  await sendVideoLimitEmail(deps, { id: owner.creator_id, percent: 80 });
+  expect(sent[0]!.text).toMatch(/80 Prozent der 5.000 freien Minuten/);
+  expect(sent[0]!.text).toContain('https://aera.example/studio/einstellungen#settings-videos');
+
+  const { id } = await upload(Buffer.from('kein Video'));
+  await convert(id);
+  // In keinem Beitrag: Dann steht die Meldung schon im Editor.
+  expect(await sendVideoFailedEmail(deps, { id })).toBe('obsolete');
+  await db.posts.create({
+    data: {
+      creator_id: owner.creator_id,
+      type: 'video',
+      title: 'Kaputt',
+      slug: 'kaputt',
+      post_media: { create: { media_id: id, position: 0, is_locked: false } },
+    },
+  });
+  expect(await sendVideoFailedEmail(deps, { id })).toBe('sent');
+  expect(sent[1]!.text).toContain('«film.mov»');
+});

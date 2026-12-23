@@ -1,7 +1,7 @@
-import type { media_assets } from '@aera/db';
+import type { media_assets, media_captions } from '@aera/db';
 
 /** Schema `Media` aus openapi.yaml. */
-export const mediaView = (media: media_assets) => ({
+export const mediaView = (media: media_assets & { media_captions?: media_captions[] }) => ({
   id: media.id,
   kind: media.kind,
   status: media.status,
@@ -13,7 +13,7 @@ export const mediaView = (media: media_assets) => ({
   duration_ms: media.duration_ms === null ? null : Number(media.duration_ms),
   alt_text: media.alt_text,
   chapters: media.chapters,
-  captions: [],
+  captions: (media.media_captions ?? []).map(({ id, language, label }) => ({ id, language, label })),
   preview_seconds: media.preview_seconds,
   created_at: media.created_at,
 });
