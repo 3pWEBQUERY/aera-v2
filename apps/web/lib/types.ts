@@ -464,6 +464,16 @@ export interface SupportAccount {
   emails: { id: string; kind: string; status: string; created_at: string }[];
   email_suppressed: boolean;
 }
+export interface ContentScan {
+  id: string;
+  media_id: string | null;
+  result: 'pending' | 'clean' | 'flagged' | 'error';
+  preview_url: string | null;
+  media: { kind: MediaItem['kind']; purpose: string; file_name: string; status: string } | null;
+  creator_id: string | null;
+  creator_name: string | null;
+  created_at: string;
+}
 export interface PlatformMetrics {
   from: string;
   to: string;

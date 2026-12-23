@@ -8,6 +8,7 @@ import {
   linkFor,
   newEmail,
   openArea,
+  portrait,
   publishPage,
   shot,
   signIn,
@@ -281,4 +282,56 @@ test('Kennzahlen, Schalter, Gebühren und Hinweise', async ({ page, browser, bas
   await admin.getByRole('dialog').getByRole('link', { name: 'Kennzahlen' }).click();
   await expect(admin.getByRole('heading', { name: 'Kennzahlen', level: 1 })).toBeVisible();
   await expect(admin.getByRole('dialog')).toHaveCount(0);
+});
+
+test('Uploads ansehen, freigeben und sperren', async ({ page, browser, baseURL }) => {
+  test.setTimeout(120_000);
+  await openArea(page);
+  const name = `bild-${Date.now()}-${test.info().project.name}.png`;
+  // Direkt über die API: Die Oberfläche zum Hochladen prüft area.spec.ts.
+  const { buffer } = await portrait(page);
+  const csrf = (await page.context().cookies()).find((cookie) => cookie.name === 'csrf')!.value;
+  const send = async (path: string, data?: object) => {
+    const headers = { 'x-csrf-token': decodeURIComponent(csrf) };
+    const response = await page.request.post(`/v1/media${path}`, { headers, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  const upload = await send('', {
+    kind: 'image',
+    purpose: 'content',
+    file_name: name,
+    mime_type: 'image/png',
+    size_bytes: buffer.length,
+  });
+  await page.request.put(upload.upload_url, { headers: upload.headers, data: buffer });
+  await send(`/${upload.media_id}/complete`);
+  const admin = await (await browser.newContext({ baseURL })).newPage();
+  await openAdmin(admin);
+  // Andere Tests laden zur selben Zeit hoch; gesucht wird darum über alle Seiten.
+  const card = admin.getByRole('listitem').filter({ hasText: name });
+  await expect(async () => {
+    await admin.goto('/admin/uploads');
+    while (!(await card.count()) && (await admin.getByRole('link', { name: 'Weitere' }).count())) {
+      const url = admin.url();
+      await admin.getByRole('link', { name: 'Weitere' }).click();
+      await expect(admin).not.toHaveURL(url);
+    }
+    await expect(card).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 30_000, intervals: [2000] });
+  await card.scrollIntoViewIfNeeded();
+  await expect(card.getByRole('img')).toHaveJSProperty('complete', true);
+  await expectAccessible(admin);
+  await shot(admin, 'admin-uploads');
+  await card.getByRole('button', { name: /^Sperren/ }).click();
+  await admin.getByRole('dialog').getByRole('button', { name: 'Sperren' }).click();
+  await expect(admin.getByText('Schreib eine Begründung.')).toBeVisible();
+  await expectAccessible(admin);
+  await admin.getByLabel('Begründung').fill('Verletzt ein Urheberrecht');
+  await shot(admin, 'admin-upload-sperren');
+  await admin.getByRole('dialog').getByRole('button', { name: 'Sperren' }).click();
+  await expect(admin.getByRole('dialog')).toHaveCount(0);
+  await expect(card).toHaveCount(0);
+  await admin.goto('/admin/uploads?stand=gesperrt');
+  await expect(card.getByText('Nicht mehr sichtbar')).toBeVisible();
 });

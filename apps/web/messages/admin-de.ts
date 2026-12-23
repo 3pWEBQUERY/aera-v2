@@ -221,6 +221,20 @@ export const adminDe = {
     lastDayWrong: 'Der letzte Tag liegt vor dem ersten oder schon zurück.',
     daysHint: 'Ohne ersten Tag erscheint er sofort, ohne letzten bleibt er, bis du ihn beendest.',
     publishNotice: 'Veröffentlichen',
+    uploads: 'Uploads',
+    uploadTabs: { pending: 'Zu prüfen', clean: 'In Ordnung', flagged: 'Gesperrt' },
+    uploadsText:
+      'Bilder, Audio und Dateien, die ältesten zuerst. Sie sind schon online. Anhänge in privaten Nachrichten stehen hier nicht.',
+    noUploads: { pending: 'Nichts zu prüfen.', clean: 'Noch nichts geprüft.', flagged: 'Nichts gesperrt.' },
+    notShown: 'Nicht mehr sichtbar',
+    fine: 'In Ordnung',
+    allFine: (n: number) => `Alle ${n} sind in Ordnung`,
+    blockUpload: 'Sperren',
+    blockUploadTitle: 'Datei sperren?',
+    blockUploadText: (name: string) =>
+      `«${name}» ist danach nirgends mehr zu sehen, auch nicht für den Creator.`,
+    blockUploadCrime:
+      'Zeigt die Datei sexuelle Gewalt an Kindern? Speichere und verschicke sie nicht. Sperre sie und melde sie der Polizei.',
     cancel: 'Abbrechen',
     system: 'System',
     creators: 'Creator',
@@ -348,6 +362,7 @@ export const adminDe = {
       failed: 'Gescheitert',
     },
     events: {
+      'scan.approve': 'Upload in Ordnung',
       'flag.on': 'Eingeschaltet',
       'flag.off': 'Ausgeschaltet',
       'fee.change': 'Gebühr geändert',

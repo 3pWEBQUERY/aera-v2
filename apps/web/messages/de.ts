@@ -154,6 +154,7 @@ export const de = {
   },
   systemMessages: 'Hinweise von aera',
   errors: {
+    scan_closed: 'Über diesen Upload ist schon entschieden. Lade die Seite neu.',
     feature_paused: 'Das ist vorübergehend ausgeschaltet. Versuche es später nochmals.',
     rates_unavailable: 'Im Moment gibt es keinen aktuellen Kurs. Trag die Preise selbst ein.',
     not_refundable: 'Diese Zahlung lässt sich nicht mehr erstatten. Lade die Seite neu.',

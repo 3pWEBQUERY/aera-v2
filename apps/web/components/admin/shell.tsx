@@ -10,6 +10,7 @@ import { Icon, type IconName } from '../icons';
 const ITEMS = [
   { key: 'reports', href: '/admin/meldungen', icon: 'inbox' },
   { key: 'creators', href: '/admin/creator', icon: 'community' },
+  { key: 'uploads', href: '/admin/uploads', icon: 'eye' },
   { key: 'actions', href: '/admin/massnahmen', icon: 'lock' },
   { key: 'support', href: '/admin/support', icon: 'person', admin: true },
   { key: 'metrics', href: '/admin/kennzahlen', icon: 'poll', admin: true },
