@@ -44,6 +44,12 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
   const creator = await tx.creators.findUnique({ where: { owner_user_id: userId }, select: { id: true } });
 
   if (email) await tx.login_tokens.deleteMany({ where: { email } });
+  // Eine Abmeldung bleibt stehen, damit der Creator die Adresse nicht nochmals anschreibt.
+  await tx.import_members.deleteMany({
+    where: {
+      OR: [...(email ? [{ email, unsubscribed_at: null }] : []), { subscriptions: { user_id } }],
+    },
+  });
   await tx.sessions.deleteMany({ where: { user_id } });
   await tx.oauth_accounts.deleteMany({ where: { user_id } });
   await tx.passkeys.deleteMany({ where: { user_id } });
@@ -110,6 +116,8 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     });
     // Der Server stellt für die Domain sonst weiter Zertifikate aus, und niemand sonst könnte sie verbinden.
     await tx.custom_domains.deleteMany({ where: { creator_id: creator.id } });
+    // Samt den E-Mail-Adressen aus der hochgeladenen Liste.
+    await tx.imports.deleteMany({ where: { creator_id: creator.id } });
     await tx.alert_widgets.deleteMany({ where: { creator_id: creator.id } });
     await tx.guardian_consents.deleteMany({ where: { creator_id: creator.id } });
     await tx.creators.update({

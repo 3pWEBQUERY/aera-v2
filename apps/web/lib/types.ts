@@ -686,6 +686,44 @@ export interface Referral {
   conversions: { creator_name: string | null; starts_at: string; ends_at: string; earned: Money[] }[];
 }
 
+/** Umzug von Patreon (W-1), Schema `Import`. */
+export interface Migration {
+  id: string;
+  status: 'uploaded' | 'parsing' | 'needs_mapping' | 'ready' | 'inviting' | 'done' | 'failed';
+  tiers: {
+    id: string;
+    name: string;
+    amount_minor: number | null;
+    currency: string | null;
+    member_count: number;
+    tier_id: string | null;
+  }[];
+  member_count: number;
+  invited_count: number;
+  joined_count: number;
+  discount_percent: number | null;
+  discount_months: number | null;
+}
+export interface ImportMember {
+  id: string;
+  email: string;
+  name: string | null;
+  import_tier_id: string | null;
+  invited_at: string | null;
+  opened_at: string | null;
+  joined: boolean;
+  queued: boolean;
+  unsubscribed: boolean;
+}
+/** Persönliche Einladung, Schema `Invite`. */
+export interface ImportInvitation {
+  creator: PublicPage['creator'];
+  tier: Tier | null;
+  percent_off: number | null;
+  duration_months: number | null;
+  email_hint: string;
+}
+
 export interface Message {
   id: string;
   conversation_id: string;
