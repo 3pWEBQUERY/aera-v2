@@ -213,6 +213,7 @@ export const studioDe = {
       requirements_due: 'Stripe braucht noch Angaben von dir.',
       verifying: 'Stripe prüft deine Angaben.',
       active: 'Bestätigt, dein Geld kommt an.',
+      rejected: 'Deine Seite ist noch nicht freigegeben.',
     },
     payoutGuardian: {
       not_started: 'Noch nicht eingerichtet. Bis dahin bleiben bezahlte Angebote verborgen.',

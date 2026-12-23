@@ -360,7 +360,10 @@ export interface PayoutAccount {
   holder: 'creator' | 'guardian';
   country: string | null;
   requirements_due: string[];
+  review_status: ReviewStatus;
+  review_reason: string | null;
 }
+export type ReviewStatus = 'pending' | 'approved' | 'rejected';
 export interface Money {
   amount_minor: number;
   currency: string;
@@ -440,6 +443,81 @@ export interface AdminReportDetail {
   other_reports: number;
   actions: ModerationAction[];
   options: { target_type: ActionTarget; target_id: string; action: ModerationKind; active: boolean }[];
+}
+export interface AdminCreator {
+  id: string;
+  handle: string;
+  name: string;
+  status: Creator['status'];
+  review_status: ReviewStatus;
+  identity_status: PayoutAccount['status'];
+  payouts_held: boolean;
+  waiting: Money[];
+  is_minor: boolean;
+  plan: string;
+  created_at: string;
+}
+export interface AdminCreatorDetail {
+  creator: AdminCreator;
+  owner_user_id: string;
+  own: boolean;
+  url: string;
+  bio: string | null;
+  published_at: string | null;
+  guardian_consent_status: GuardianStatus;
+  country: string | null;
+  requirements_due: number;
+  verified_at: string | null;
+  reviewed_at: string | null;
+  reviewed_by_name: string | null;
+  review_reason: string | null;
+  counts: { posts: number; tiers: number; products: number; open_reports: number };
+  posts: { id: string; title: string; url: string; published_at: string | null }[];
+  actions: ModerationAction[];
+}
+export interface SupportSession {
+  id: string;
+  subject_user_id: string;
+  expires_at: string;
+}
+/** Nur was die Support-Ansicht zeigt. */
+export interface SupportAccount {
+  session: SupportSession;
+  account_status: string;
+  is_guest: boolean;
+  created_at: string;
+  last_seen_at: string | null;
+  user: User & { email_verified: boolean; country: string | null };
+  creator: (Creator & { plan: string }) | null;
+  subscriptions: {
+    id: string;
+    creator: { name: string };
+    tier: { name: string };
+    price: Price;
+    status: string;
+    current_period_end: string | null;
+    cancel_at_period_end: boolean;
+  }[];
+  orders: {
+    id: string;
+    creator: { name: string };
+    items: { label: string }[];
+    total: Money;
+    status: string;
+    paid_at: string | null;
+  }[];
+  payments: {
+    id: string;
+    creator: { name: string } | null;
+    label: string;
+    amount: Money;
+    status: string;
+    method: string;
+    paid_at: string | null;
+    receipt_number: string | null;
+  }[];
+  emails: { id: string; kind: string; status: string; created_at: string }[];
+  email_suppressed: boolean;
 }
 export interface AuditEntry {
   id: string;

@@ -130,6 +130,19 @@ export function creatorUrl(origin: string, handle: string) {
   return url.origin;
 }
 
+/** Umkehrung von `creatorUrl`. Nimmt auch den blossen Namen an, so wie ihn jemand abtippt. */
+export function handleOf(origin: string, address: string) {
+  const text = address.trim().toLowerCase();
+  const [, name] = text.match(/^@?([a-z0-9-]+)$/) ?? [];
+  if (name) return name;
+  const given = /^https?:\/\//.test(text) ? text : `https://${text}`;
+  if (!URL.canParse(given)) return null;
+  const { host, pathname } = new URL(given);
+  const suffix = `.${new URL(origin).host}`;
+  if (host.endsWith(suffix)) return host.slice(0, -suffix.length);
+  return (host === suffix.slice(1) && pathname.match(/^\/c\/([a-z0-9-]+)/)?.[1]) || null;
+}
+
 export const TAG_MAX = 40;
 export const TAGS_MAX = 10;
 export const COLLECTION_TITLE_MAX = 80;

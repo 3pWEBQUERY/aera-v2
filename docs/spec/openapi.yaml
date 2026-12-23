@@ -8343,6 +8343,29 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/me/review-request:
+    post:
+      operationId: requestCreatorReview
+      tags:
+      - Creator
+      summary: Nach einer Ablehnung nochmals sichten lassen
+      x-requirements:
+      - A-1
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/admin/creators:
     get:
       operationId: adminListCreators
@@ -8358,11 +8381,17 @@ paths:
       - name: review_status
         in: query
         required: false
+        description: Mit `pending` nur veröffentlichte Seiten, die älteste zuerst.
         schema:
           type: string
+          enum:
+          - pending
+          - approved
+          - rejected
       - name: query
         in: query
         required: false
+        description: Teil des Namens oder der Adresse.
         schema:
           type: string
       - $ref: '#/components/parameters/Cursor'
@@ -8393,6 +8422,42 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/admin/creators/{creatorId}:
+    get:
+      operationId: adminGetCreator
+      tags:
+      - Admin
+      summary: Alles für die Sichtung einer Seite
+      x-requirements:
+      - A-1
+      x-role: Plattform-Moderation
+      security:
+      - session: []
+      parameters:
+      - name: creatorId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-second-factor: true
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCreatorDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/admin/creators/{creatorId}/review:
@@ -14530,6 +14595,17 @@ components:
           type:
           - string
           - 'null'
+        review_status:
+          type: string
+          description: Sichtung der Seite vor der ersten Auszahlung.
+          enum:
+          - pending
+          - approved
+          - rejected
+        review_reason:
+          type:
+          - string
+          - 'null'
       additionalProperties: false
       required:
       - status
@@ -14540,6 +14616,8 @@ components:
       - requirements_due
       - payouts_held
       - hold_reason
+      - review_status
+      - review_reason
     PayoutInvitation:
       type: object
       description: Genau eines ist gesetzt. Lautet das Konto auf die gesetzliche Vertretung, bekommt sie den Link per E-Mail.
@@ -15309,6 +15387,11 @@ components:
           - active
         payouts_held:
           type: boolean
+        waiting:
+          type: array
+          description: Anteile, die auf die Überweisung warten, je Währung.
+          items:
+            $ref: '#/components/schemas/Money'
         is_minor:
           type: boolean
         plan:
@@ -15325,9 +15408,130 @@ components:
       - review_status
       - identity_status
       - payouts_held
+      - waiting
       - is_minor
       - plan
       - created_at
+    AdminCreatorDetail:
+      type: object
+      properties:
+        creator:
+          $ref: '#/components/schemas/AdminCreator'
+        owner_user_id:
+          type: string
+          format: uuid
+        own:
+          type: boolean
+          description: Die eigene Seite; darüber entscheidet jemand anderes.
+        url:
+          type: string
+          format: uri
+        bio:
+          type:
+          - string
+          - 'null'
+        published_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        guardian_consent_status:
+          type: string
+          enum:
+          - not_required
+          - required
+          - requested
+          - granted
+          - declined
+        country:
+          type:
+          - string
+          - 'null'
+        requirements_due:
+          type: integer
+          description: Angaben, die bei Stripe fehlen.
+        verified_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        reviewed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        reviewed_by_name:
+          type:
+          - string
+          - 'null'
+        review_reason:
+          type:
+          - string
+          - 'null'
+        counts:
+          type: object
+          properties:
+            posts:
+              type: integer
+            tiers:
+              type: integer
+            products:
+              type: integer
+            open_reports:
+              type: integer
+          additionalProperties: false
+          required:
+          - posts
+          - tiers
+          - products
+          - open_reports
+        posts:
+          type: array
+          description: Die neusten veröffentlichten Beiträge.
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              title:
+                type: string
+              url:
+                type: string
+                format: uri
+              published_at:
+                type:
+                - string
+                - 'null'
+                format: date-time
+            additionalProperties: false
+            required:
+            - id
+            - title
+            - url
+            - published_at
+        actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModerationAction'
+      additionalProperties: false
+      required:
+      - creator
+      - owner_user_id
+      - own
+      - url
+      - bio
+      - published_at
+      - guardian_consent_status
+      - country
+      - requirements_due
+      - verified_at
+      - reviewed_at
+      - reviewed_by_name
+      - review_reason
+      - counts
+      - posts
+      - actions
     ReviewInput:
       type: object
       properties:
@@ -15338,6 +15542,7 @@ components:
           - rejected
         reason:
           type: string
+          description: Pflicht bei einer Ablehnung. Geht an den Creator.
       additionalProperties: false
       required:
       - decision
@@ -15473,14 +15678,14 @@ components:
     SupportSessionInput:
       type: object
       properties:
-        subject_user_id:
+        account:
           type: string
-          format: uuid
+          description: E-Mail, Adresse der Seite oder ID des Kontos.
         reason:
           type: string
       additionalProperties: false
       required:
-      - subject_user_id
+      - account
       - reason
     SupportSession:
       type: object
@@ -15502,6 +15707,20 @@ components:
     SupportAccountView:
       type: object
       properties:
+        session:
+          $ref: '#/components/schemas/SupportSession'
+        account_status:
+          type: string
+        is_guest:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        last_seen_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
         user:
           $ref: '#/components/schemas/User'
         creator:
@@ -15520,8 +15739,40 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Payment'
+        emails:
+          type: array
+          description: Die letzten Nachrichten an dieses Konto, ohne Inhalt.
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              kind:
+                type: string
+              status:
+                type: string
+              created_at:
+                type: string
+                format: date-time
+            additionalProperties: false
+            required:
+            - id
+            - kind
+            - status
+            - created_at
+        email_suppressed:
+          type: boolean
+          description: An diese Adresse geht nichts mehr, etwa nach einem Rückläufer.
       additionalProperties: false
       required:
+      - session
+      - account_status
+      - is_guest
+      - created_at
+      - last_seen_at
+      - emails
+      - email_suppressed
       - user
       - creator
       - subscriptions

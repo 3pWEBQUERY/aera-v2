@@ -6,12 +6,16 @@ export const pageQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(25),
 });
 
-/** Listen laufen von neu nach alt über die UUID v7; der Cursor ist die letzte ID der Seite. */
-export function pageArgs({ cursor, limit }: z.infer<typeof pageQuery>) {
-  if (cursor === undefined) return { where: {}, take: limit + 1, orderBy: { id: 'desc' as const } };
+/** Listen laufen über die UUID v7, sonst von neu nach alt; der Cursor ist die letzte ID der Seite. */
+export function pageArgs({ cursor, limit }: z.infer<typeof pageQuery>, direction: 'asc' | 'desc' = 'desc') {
+  if (cursor === undefined) return { where: {}, take: limit + 1, orderBy: { id: direction } };
   const id = z.uuid().safeParse(Buffer.from(cursor, 'base64url').toString());
   if (!id.success) throw new Problem(400, 'bad_request', 'Cursor ist ungültig');
-  return { where: { id: { lt: id.data } }, take: limit + 1, orderBy: { id: 'desc' as const } };
+  return {
+    where: { id: { [direction === 'asc' ? 'gt' : 'lt']: id.data } },
+    take: limit + 1,
+    orderBy: { id: direction },
+  };
 }
 
 export function page<T extends { id: string }, V>(rows: T[], limit: number, view: (row: T) => V) {

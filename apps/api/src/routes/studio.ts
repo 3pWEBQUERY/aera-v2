@@ -9,6 +9,7 @@ const TASKS = {
     payout: 'Auszahlung einrichten, damit bezahlte Angebote erscheinen',
     requirements: 'Stripe braucht noch Angaben für die Auszahlung',
     tiers: 'Stufen fertigstellen, damit Fans sie sehen',
+    rejected: 'Deine Seite ist noch nicht für Auszahlungen freigegeben',
     replies: (n: number) =>
       n === 1 ? 'Eine bezahlte Nachricht beantworten' : `${n} bezahlte Nachrichten beantworten`,
   },
@@ -16,6 +17,7 @@ const TASKS = {
     payout: 'Set up payouts so your paid offers appear',
     requirements: 'Stripe needs more details for your payouts',
     tiers: 'Finish your tiers so fans can see them',
+    rejected: 'Your page has not been approved for payouts yet',
     replies: (n: number) => (n === 1 ? 'Reply to a paid message' : `Reply to ${n} paid messages`),
   },
 };
@@ -71,6 +73,9 @@ export async function studioRoutes(app: App) {
       target_path,
     });
     const tasks = [];
+    if (creator.review_status === 'rejected') {
+      tasks.push(task('review', texts.rejected, '/seite?aufgabe=payout_account'));
+    }
     if (unanswered._count) {
       tasks.push(
         task(

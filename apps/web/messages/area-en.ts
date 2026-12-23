@@ -85,6 +85,7 @@ export const areaEn: typeof areaDe = {
       payoutGuardianDue: 'Stripe needs more details from your legal guardian.',
       payoutGuardianWait: 'Stripe is checking your legal guardian’s details.',
       payoutDone: 'Confirmed, your money will arrive.',
+      payoutRejected: 'Your page has not been approved yet.',
       view: 'View',
       publish: 'Publish page',
       publishText: 'After that, everyone can see it.',
@@ -441,6 +442,9 @@ export const areaEn: typeof areaDe = {
       check: 'View details',
       doneTitle: 'Your payouts are confirmed',
       doneText: 'Paid offers are visible on your page.',
+      reviewing: 'Before the first transfer we take a quick look at your page. You can already sell.',
+      rejected: 'Your page has not been approved yet, so we are not transferring anything. The reason:',
+      reviewAgain: 'Ask for another review',
       minorTitle: 'Payouts under 18',
       minorText:
         'Until you turn 18, your money goes to your legal guardian. We’ll email them a link. They use it to give our partner Stripe their details and bank account.',

@@ -295,6 +295,8 @@ model creators {
   deleted_at                                             DateTime?             @db.Timestamptz(6)
   created_at                                             DateTime              @default(now()) @db.Timestamptz(6)
   updated_at                                             DateTime              @default(now()) @db.Timestamptz(6)
+  review_reason                                          String?
+  review_notified_at                                     DateTime?             @db.Timestamptz(6)
   alert_events                                           alert_events[]
   alert_widgets                                          alert_widgets[]
   analytics_daily                                        analytics_daily[]

@@ -84,6 +84,7 @@ export const areaDe = {
       payoutGuardianDue: 'Stripe braucht noch Angaben deiner gesetzlichen Vertretung.',
       payoutGuardianWait: 'Stripe prüft die Angaben deiner gesetzlichen Vertretung.',
       payoutDone: 'Bestätigt, dein Geld kommt an.',
+      payoutRejected: 'Deine Seite ist noch nicht freigegeben.',
       view: 'Ansehen',
       publish: 'Seite veröffentlichen',
       publishText: 'Danach ist sie für alle sichtbar.',
@@ -463,6 +464,9 @@ export const areaDe = {
       check: 'Angaben ansehen',
       doneTitle: 'Deine Auszahlung ist bestätigt',
       doneText: 'Bezahlte Angebote sind auf deiner Seite sichtbar.',
+      reviewing: 'Vor der ersten Überweisung schauen wir uns deine Seite kurz an. Verkaufen kannst du schon.',
+      rejected: 'Deine Seite ist noch nicht freigegeben, darum überweisen wir noch nichts. Der Grund:',
+      reviewAgain: 'Nochmals prüfen lassen',
       minorTitle: 'Auszahlung unter 18',
       minorText:
         'Bis zu deinem 18. Geburtstag geht dein Geld an deine gesetzliche Vertretung. Wir schicken ihr einen Link per E-Mail. Damit gibt sie bei unserem Partner Stripe ihre Angaben und ihr Bankkonto an.',

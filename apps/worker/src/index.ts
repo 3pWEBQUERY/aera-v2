@@ -29,6 +29,7 @@ import { queuePostEmails, sendPostEmail } from './post-email';
 import { sendReplyEmail } from './reply-email';
 import { publishDuePosts } from './scheduled-posts';
 import { sendReceiptEmail } from './receipt-email';
+import { sendReviewEmail } from './review-email';
 import { bookOpenPayments, reverseTransfers, sendRefunds, sendTransfers } from './settlement';
 import { sendSignInEmail } from './sign-in-email';
 import { processStripeEvent, stuckEvents } from './stripe-event';
@@ -84,6 +85,7 @@ const workers = [
     sign_in: (data) => sendSignInEmail(deps, data),
     guardian_consent: (data) => sendGuardianEmail(deps, data),
     moderation: (data) => sendModerationEmail(deps, data),
+    review: (data) => sendReviewEmail(deps, data),
     guardian_payout: (data) => sendGuardianPayoutEmail(deps, data),
     receipt: (data) => sendReceiptEmail(deps, data),
     message_refunded: (data) => sendMessageRefundedEmail(deps, data),

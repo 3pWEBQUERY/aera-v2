@@ -89,3 +89,22 @@
     grid-template-columns: 1fr auto;
   }
 }
+.support-form {
+  max-width: 640px;
+}
+.support-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.in-panel {
+  margin: 0 var(--in) 14px;
+}
+.with-tag {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}

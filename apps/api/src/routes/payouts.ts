@@ -32,23 +32,28 @@ async function sync(db: Db, payouts: Payouts, account: payout_accounts) {
   });
 }
 
-function statusOf(account: payout_accounts | null) {
+const missing = (account: payout_accounts | null) => (account?.requirements_due ?? []) as string[];
+
+/** Wie weit Stripe mit der Prüfung der Person ist. */
+export function identityStatus(account: payout_accounts | null) {
   if (!account) return 'not_started';
   if (account.payouts_enabled) return 'active';
-  return (account.requirements_due as string[]).length ? 'requirements_due' : 'verifying';
+  return missing(account).length ? 'requirements_due' : 'verifying';
 }
 
 /** Schema `PayoutAccount` aus openapi.yaml. */
 function payoutView(creator: creators, account: payout_accounts | null) {
   return {
-    status: statusOf(account),
+    status: identityStatus(account),
     holder: account?.holder ?? 'creator',
     country: account?.country ?? null,
     payout_currency: account?.payout_currency ?? null,
     payout_interval: account?.payout_interval ?? 'weekly',
-    requirements_due: (account?.requirements_due ?? []) as string[],
+    requirements_due: missing(account),
     payouts_held: creator.payouts_held_at !== null,
     hold_reason: null,
+    review_status: creator.review_status,
+    review_reason: creator.review_reason,
   };
 }
 
@@ -184,7 +189,7 @@ export async function payoutRoutes(app: App) {
     { config: { perMinute: 20 }, schema: { body: tokenBody } },
     async (request) => {
       const { creator, account } = await findGuardianAccount(request.body.token);
-      return { creator_name: creator.name, status: statusOf(await refresh(account, request.log)) };
+      return { creator_name: creator.name, status: identityStatus(await refresh(account, request.log)) };
     },
   );
 

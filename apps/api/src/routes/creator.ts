@@ -82,7 +82,8 @@ const pageBody = z
   })
   .partial();
 
-async function creatorView(app: App, db: DbLike, creator: creators) {
+/** Schema `Creator`. */
+export async function creatorView(app: App, db: DbLike, creator: creators) {
   const images = await creatorImages(db, app.ctx.env, creator);
   const plan = await db.creator_plans.findFirst({ where: { creator_id: creator.id, ended_at: null } });
   return {
@@ -173,6 +174,24 @@ export async function creatorRoutes(app: App) {
       const saved = await tx.creators.update({ where: { id: creator.id }, data: { status: 'draft' } });
       return (await publishState(tx, saved)).view;
     }),
+  );
+
+  /** Nach einer Ablehnung kommt die Seite wieder in die Warteschlange der Sichtung (A-1). */
+  app.post(
+    '/creators/me/review-request',
+    { config: { access: 'user', perMinute: 5 } },
+    async (request, reply) => {
+      await editing(request, async (tx, creator) => {
+        if (creator.review_status !== 'rejected') {
+          throw new Problem(409, 'not_rejected', 'Diese Seite ist nicht abgelehnt');
+        }
+        await tx.creators.update({
+          where: { id: creator.id },
+          data: { review_status: 'pending', review_reason: null },
+        });
+      });
+      return reply.code(204).send();
+    },
   );
 
   app.get('/creators/me/features', { config: { access: 'user' } }, async (request) => {

@@ -3,6 +3,7 @@ import { switchPrice, updateMembership } from '@aera/db/memberships';
 import { GRACE_MS } from '@aera/db/purchases';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import type { Env } from '../env';
 import { SavedMethodFailed, type Billing } from '../lib/billing';
 import { requireSeat, stripePrice } from '../lib/checkout';
 import { features } from '../lib/creators';
@@ -14,12 +15,12 @@ import { tierInclude, tierViews } from '../lib/tiers';
 import { requireAuth } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
-const include = {
+export const subscriptionInclude = {
   payment_methods: true,
   prices_subscriptions_creator_id_price_idToprices: true,
   tiers_subscriptions_creator_id_tier_idTotiers: { include: tierInclude },
 } satisfies Prisma.subscriptionsInclude;
-type Row = Prisma.subscriptionsGetPayload<{ include: typeof include }>;
+type Row = Prisma.subscriptionsGetPayload<{ include: typeof subscriptionInclude }>;
 
 const params = z.object({ subscriptionId: z.uuid() });
 const headers = z.object({ 'idempotency-key': z.string().min(16).max(128) });
@@ -41,6 +42,40 @@ export function addMonths(date: Date, months: number) {
   return result;
 }
 
+/** Nie bezahlte Anläufe sind keine Mitgliedschaft. */
+export const started = { status: { not: 'incomplete' }, current_period_start: { not: null } };
+
+/** Schema `Subscription`, je Kennung. */
+export async function subscriptionViews(tx: DbLike, env: Env, rows: Row[], userId: string) {
+  const creators = await tx.creators.findMany({ where: { id: { in: rows.map((r) => r.creator_id) } } });
+  const [people, tiers] = await Promise.all([
+    publicCreators(tx, env, creators, userId),
+    tierViews(
+      tx,
+      rows.map((row) => row.tiers_subscriptions_creator_id_tier_idTotiers),
+    ),
+  ]);
+  return new Map(
+    rows.map((row, i) => [
+      row.id,
+      {
+        id: row.id,
+        creator: people.get(row.creator_id)!,
+        tier: tiers[i]!,
+        price: priceView(row.prices_subscriptions_creator_id_price_idToprices),
+        status: row.status,
+        current_period_end: row.current_period_end,
+        resumes_at: row.resumes_at,
+        cancel_at_period_end: row.cancel_at_period_end,
+        pending_tier_id: row.pending_tier_id,
+        payment_method: row.payment_methods && methodView(row.payment_methods),
+        grace_ends_at:
+          row.status === 'past_due' ? new Date(row.current_period_start!.getTime() + GRACE_MS) : null,
+      },
+    ]),
+  );
+}
+
 /** Eigene Mitgliedschaften: ansehen, wechseln, pausieren, kündigen (F-5, B-2, B-3). Auch Gäste dürfen das. */
 export async function subscriptionRoutes(app: App) {
   const { db, env, billing } = app.ctx;
@@ -49,44 +84,16 @@ export async function subscriptionRoutes(app: App) {
     return billing;
   };
   const config = { access: 'user', guests: true } as const;
-  const started = { status: { not: 'incomplete' }, current_period_start: { not: null } };
-
-  async function views(tx: DbLike, rows: Row[], userId: string) {
-    const creators = await tx.creators.findMany({ where: { id: { in: rows.map((r) => r.creator_id) } } });
-    const [people, tiers] = await Promise.all([
-      publicCreators(tx, env, creators, userId),
-      tierViews(
-        tx,
-        rows.map((row) => row.tiers_subscriptions_creator_id_tier_idTotiers),
-      ),
-    ]);
-    return new Map(
-      rows.map((row, i) => [
-        row.id,
-        {
-          id: row.id,
-          creator: people.get(row.creator_id)!,
-          tier: tiers[i]!,
-          price: priceView(row.prices_subscriptions_creator_id_price_idToprices),
-          status: row.status,
-          current_period_end: row.current_period_end,
-          resumes_at: row.resumes_at,
-          cancel_at_period_end: row.cancel_at_period_end,
-          pending_tier_id: row.pending_tier_id,
-          payment_method: row.payment_methods && methodView(row.payment_methods),
-          grace_ends_at:
-            row.status === 'past_due' ? new Date(row.current_period_start!.getTime() + GRACE_MS) : null,
-        },
-      ]),
-    );
-  }
   const find = async (tx: DbLike, id: string, user_id: string) => {
-    const row = await tx.subscriptions.findFirst({ where: { ...started, id, user_id }, include });
+    const row = await tx.subscriptions.findFirst({
+      where: { ...started, id, user_id },
+      include: subscriptionInclude,
+    });
     if (!row) throw notFound();
     return row;
   };
   const view = async (tx: DbLike, id: string, userId: string) =>
-    (await views(tx, [await find(tx, id, userId)], userId)).get(id)!;
+    (await subscriptionViews(tx, env, [await find(tx, id, userId)], userId)).get(id)!;
 
   app.get('/subscriptions', { config, schema: { querystring: pageQuery } }, async (request) => {
     const { userId: user_id } = requireAuth(request);
@@ -94,9 +101,9 @@ export async function subscriptionRoutes(app: App) {
     const rows = await db.subscriptions.findMany({
       where: { ...where, ...started, user_id },
       ...args,
-      include,
+      include: subscriptionInclude,
     });
-    const items = await views(db, rows, user_id);
+    const items = await subscriptionViews(db, env, rows, user_id);
     return page(rows, request.query.limit, (row) => items.get(row.id)!);
   });
 
