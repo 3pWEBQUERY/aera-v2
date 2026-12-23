@@ -17,12 +17,14 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "pnpm -r --workspace-concurrency=1 test",
+    "test:coverage": "vitest run --config vitest.coverage.config.ts --coverage",
     "test:e2e": "pnpm --filter @aera/web test:e2e"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0",
-    "eslint": "^10.17.0",
     "@eslint/js": "^10.0.0",
+    "@types/node": "^22.0.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.17.0",
     "prettier": "^3.10.3",
     "tsup": "^9.0.0",
     "tsx": "^4.23.16",

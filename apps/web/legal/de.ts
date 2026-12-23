@@ -354,7 +354,7 @@ export const legalDe = ({ name, address, email, site }: Operator): LegalTexts =>
         {
           title: '12. Konto beenden',
           body: [
-            'Du kannst dein Konto jederzeit unter [Konto, Datenschutz](/konto/datenschutz) löschen. Laufende Mitgliedschaften kündigst du zuerst. Belege behalten wir, solange das Gesetz es verlangt.',
+            'Du kannst dein Konto jederzeit unter [Konto, Datenschutz](/konto/datenschutz) löschen. Laufende Mitgliedschaften kündigst du zuerst. Hast du eine Seite, verkauft sie ab dem Antrag nichts mehr, und ihre Mitgliedschaften enden nach der bezahlten Zeit. Einzeln Gekauftes behalten deine Käufer. Belege behalten wir, solange das Gesetz es verlangt.',
             'Wir können den Vertrag mit einer Frist von 30 Tagen kündigen, bei schweren Verstössen sofort. Guthaben, das dir als Creator zusteht, zahlen wir aus, sobald offene Erstattungen und Rückbuchungen geklärt sind.',
           ],
         },

@@ -284,6 +284,7 @@ describe('Warteschlange', () => {
   it('ordnet nach Frist, blättert und zeigt den ganzen Inhalt', async () => {
     const { post, creator } = await published();
     const moderator = await staff('moderator');
+    await h.db.moderation_actions.deleteMany();
     await h.db.reports.deleteMany();
     const visitor = h.browser();
     for (const category of ['spam', 'illegal', 'fraud'])

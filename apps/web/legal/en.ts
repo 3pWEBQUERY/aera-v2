@@ -354,7 +354,7 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
         {
           title: '12. Closing your account',
           body: [
-            'You can delete your account at any time under [Account, Privacy](/konto/datenschutz). Cancel active memberships first. We keep receipts for as long as the law requires.',
+            'You can delete your account at any time under [Account, Privacy](/konto/datenschutz). Cancel active memberships first. If you have a page, it stops selling once you ask for deletion, and its memberships end after the time already paid for. Your buyers keep what they bought individually. We keep receipts for as long as the law requires.',
             'We can end the contract with 30 days’ notice, or immediately in the case of serious violations. We pay out any balance you are owed as a creator once open refunds and chargebacks are settled.',
           ],
         },
