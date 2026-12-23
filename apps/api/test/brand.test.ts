@@ -189,14 +189,14 @@ describe('Suchmaschinen (S-6)', () => {
     const c = await creator({ published: true });
     await h.db.creator_features.upsert({
       where: { creator_id_feature: { creator_id: c.id, feature: 'shop' } },
-      create: { creator_id: c.id, feature: 'shop' },
+      create: { creator_id: c.id, feature: 'shop', enabled: true },
       update: { enabled: true },
     });
     for (const [slug, status] of [
       ['heft', 'published'],
       ['entwurf', 'draft'],
     ] as const)
-      await h.db.products.create({ data: { creator_id: c.id, kind: 'digital', name: slug, slug, status } });
+      await h.db.products.create({ data: { creator_id: c.id, kind: 'file', name: slug, slug, status } });
     const products = async () => {
       const { items } = (await h.browser().request('GET', `/v1/creators/${c.handle}/sitemap`)).json();
       return items
