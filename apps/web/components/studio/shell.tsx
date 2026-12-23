@@ -18,6 +18,9 @@ export type StudioView =
   | 'inbox'
   | 'alerts'
   | 'offers'
+  | 'people'
+  | 'income'
+  | 'stats'
   | 'design'
   | 'links'
   | 'seo'
@@ -35,6 +38,9 @@ const ITEMS: Record<StudioView, Item> = {
   inbox: { key: 'inbox', href: '/studio/postfach', icon: 'inbox' },
   alerts: { key: 'alerts', href: '/studio/stream-alerts', icon: 'stream_tools' },
   offers: { key: 'offers', href: '/studio/angebote', icon: 'shop' },
+  people: { key: 'people', href: '/studio/mitglieder', icon: 'community' },
+  income: { key: 'income', href: '/studio/einnahmen', icon: 'tips' },
+  stats: { key: 'stats', href: '/studio/auswertungen', icon: 'poll' },
   design: { key: 'design', href: '/studio/design', icon: 'art' },
   links: { key: 'links', href: '/studio/links', icon: 'link' },
   seo: { key: 'seo', href: '/studio/suche', icon: 'search' },
@@ -51,6 +57,7 @@ function menu({ features }: AreaData): { group?: 'contents' | 'siteGroup'; items
       : []),
     ...(on('inbox') ? [{ items: [ITEMS.inbox] }] : []),
     ...(on('memberships', 'shop', 'tips') ? [{ items: [ITEMS.offers] }] : []),
+    { items: [ITEMS.people, ITEMS.income, ITEMS.stats] },
     ...(on('stream_tools') ? [{ items: [ITEMS.alerts] }] : []),
     { group: 'siteGroup', items: [ITEMS.design, ITEMS.links, ITEMS.seo] },
     { items: [ITEMS.settings] },
@@ -63,10 +70,16 @@ const DOCK = 4;
 /** Rahmen des Studios: Seitenleiste, auf dem Handy eine untere Leiste. */
 export function Shell({
   view,
+  title,
+  back,
   actions,
   children,
 }: {
   view: StudioView;
+  /** Überschrift einer Unterseite; sonst steht dort der Name des Bereichs. */
+  title?: string;
+  /** Weg von einer Unterseite zurück. */
+  back?: { href: string; label: string };
   actions?: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -83,7 +96,7 @@ export function Shell({
   const every = groups.flatMap((g) => g.items);
   /** Selten gebraucht, darum auf dem Handy immer unter «Mehr». */
   const second = every.filter((item) =>
-    ['collections', 'alerts', 'design', 'links', 'seo', 'settings'].includes(item.key),
+    ['calendar', 'collections', 'alerts', 'design', 'links', 'seo', 'settings'].includes(item.key),
   );
   const all = every.filter((item) => !second.includes(item));
   const dock = all.slice(0, DOCK);
@@ -133,8 +146,14 @@ export function Shell({
         </div>
       </header>
       <main id="inhalt">
+        {back && (
+          <Link className="trail" href={back.href}>
+            <Icon name="back" size={18} />
+            {back.label}
+          </Link>
+        )}
         <div className="heading">
-          <h1>{t[view]}</h1>
+          <h1>{title ?? t[view]}</h1>
           <div className="heading-actions">
             {actions}
             <CreateMenu primary />

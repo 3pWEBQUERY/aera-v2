@@ -5,6 +5,7 @@ export const EMAIL_QUEUE = 'email';
 export const POST_EMAIL_QUEUE = 'post-email';
 export const MEDIA_QUEUE = 'media';
 export const EVENT_QUEUE = 'events';
+export const EXPORT_QUEUE = 'exports';
 /** Aufträge nach der Uhr, die der Worker selbst einplant. */
 export const CLOCK_QUEUE = 'clock';
 /** Abrechnung mit Stripe nach der Uhr. Eigene Warteschlange, damit sie das Veröffentlichen nicht aufhält. */

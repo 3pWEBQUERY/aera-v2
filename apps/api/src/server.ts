@@ -1,6 +1,7 @@
 import {
   EMAIL_QUEUE,
   EVENT_QUEUE,
+  EXPORT_QUEUE,
   jobOptions,
   MEDIA_QUEUE,
   POST_EMAIL_QUEUE,
@@ -27,6 +28,7 @@ const queueOptions = { connection: redis, defaultJobOptions: jobOptions };
 const emails = new Queue<SignInEmailJob | RowJob>(EMAIL_QUEUE, queueOptions);
 const postEmails = new Queue<ReplyEmailJob>(POST_EMAIL_QUEUE, queueOptions);
 const media = new Queue<RowJob>(MEDIA_QUEUE, queueOptions);
+const exportJobs = new Queue<RowJob>(EXPORT_QUEUE, queueOptions);
 const events = new Queue<RowJob>(EVENT_QUEUE, queueOptions);
 
 const app = await buildApp({
@@ -40,6 +42,7 @@ const app = await buildApp({
   payouts: createPayouts(env),
   sendSignInEmail: (job) => emails.add('sign_in', job),
   sendGuardianEmail: (job) => emails.add('guardian_consent', job),
+  runExport: (job) => exportJobs.add('creator', job, { jobId: job.id }),
   sendModerationEmail: (job) => emails.add('moderation', job, { jobId: job.id }),
   // Über dieselbe Seite wird unter Umständen mehrmals entschieden, darum ohne feste Kennung.
   sendReviewEmail: (job) => emails.add('review', job),
@@ -52,7 +55,7 @@ const app = await buildApp({
 redis.on('error', (err) => app.log.error({ err }, 'Redis ist nicht erreichbar'));
 
 app.addHook('onClose', async () => {
-  await Promise.all([emails.close(), postEmails.close(), media.close(), events.close()]);
+  await Promise.all([emails.close(), postEmails.close(), media.close(), events.close(), exportJobs.close()]);
   await db.$disconnect();
   redis.disconnect();
 });

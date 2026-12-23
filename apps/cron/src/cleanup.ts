@@ -30,3 +30,18 @@ export async function cleanUpUploads(db: Db, storage: Storage, now = new Date())
   await db.media_assets.deleteMany({ where: { id: { in: rows.map((r) => r.id) } } });
   return { uploads: rows.length };
 }
+
+/** Entfernt abgelaufene Exporte aus dem Bucket, je Lauf höchstens 1000. */
+export async function expireExports(db: Db, storage: Storage, now = new Date()) {
+  const rows = await db.export_jobs.findMany({
+    where: { status: 'ready', expires_at: { lte: now } },
+    select: { id: true, storage_key: true },
+    take: 1000,
+  });
+  await storage.remove(rows.flatMap((r) => r.storage_key ?? []));
+  await db.export_jobs.updateMany({
+    where: { id: { in: rows.map((r) => r.id) } },
+    data: { status: 'expired', storage_key: null },
+  });
+  return { exports: rows.length };
+}

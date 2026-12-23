@@ -2,6 +2,7 @@ import {
   CLOCK_QUEUE,
   EMAIL_QUEUE,
   EVENT_QUEUE,
+  EXPORT_QUEUE,
   jobOptions,
   MEDIA_QUEUE,
   POST_EMAIL_QUEUE,
@@ -17,6 +18,7 @@ import { resumeMemberships } from '@aera/db/memberships';
 import { Queue, Worker, type Job, type RateLimiterOptions } from 'bullmq';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
+import { exportCreatorData } from './creator-export';
 import { readEnv } from './env';
 import { saveExchangeRates } from './exchange-rates';
 import { sendGuardianEmail, sendGuardianPayoutEmail } from './guardian-email';
@@ -114,6 +116,12 @@ const workers = [
     }),
   ),
   start(EVENT_QUEUE, 5, { stripe: (data) => processStripeEvent(deps, data) }),
+  start(EXPORT_QUEUE, 1, { creator: (data) => exportCreatorData(deps, data) }, (job) =>
+    db.export_jobs.updateMany({
+      where: { id: job.data.id, status: { in: ['queued', 'running'] } },
+      data: { status: 'failed' },
+    }),
+  ),
   start(CLOCK_QUEUE, 1, {
     exchange_rates: () => saveExchangeRates(db),
     publish_posts: async () => {

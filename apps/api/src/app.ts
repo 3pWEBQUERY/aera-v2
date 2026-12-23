@@ -7,6 +7,7 @@ import { protection } from './plugins/protection';
 import { realtime } from './plugins/realtime';
 import { sessions } from './plugins/sessions';
 import { zodValidation } from './plugins/validation';
+import { analyticsRoutes } from './routes/analytics';
 import { adminRoutes } from './routes/admin';
 import { adminCreatorRoutes } from './routes/admin-creators';
 import { checkoutRoutes } from './routes/checkout';
@@ -16,6 +17,7 @@ import { commentRoutes } from './routes/comments';
 import { creatorRoutes } from './routes/creator';
 import { emailLinkRoutes } from './routes/email-link';
 import { emailUnsubscribeRoutes } from './routes/email-unsubscribe';
+import { exportRoutes } from './routes/exports';
 import { guardianRoutes } from './routes/guardian';
 import { healthRoutes } from './routes/health';
 import { alertRoutes } from './routes/alerts';
@@ -24,6 +26,7 @@ import { meRoutes } from './routes/me';
 import { libraryRoutes } from './routes/library';
 import { notificationRoutes } from './routes/notifications';
 import { mediaRoutes } from './routes/media';
+import { memberRoutes } from './routes/members';
 import { mfaRoutes } from './routes/mfa';
 import { oauthRoutes } from './routes/oauth';
 import { onboardingRoutes } from './routes/onboarding';
@@ -107,6 +110,9 @@ export async function buildApp(ctx: Context) {
       purchaseRoutes,
       subscriptionRoutes,
       payoutRoutes,
+      memberRoutes,
+      analyticsRoutes,
+      exportRoutes,
       studioRoutes,
       publicPageRoutes,
       conversationRoutes,

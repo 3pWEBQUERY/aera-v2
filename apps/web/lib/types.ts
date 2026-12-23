@@ -1,3 +1,4 @@
+import type { MemberFilter, MemberStatus } from '@aera/core/members';
 import type { AlertDesign, AlertEventKind } from '@aera/core/alerts';
 import type { WhoCanWrite } from '@aera/core/inbox';
 import type { ActionTarget, ModerationKind, ReportCategory, ReportTarget } from '@aera/core/moderation';
@@ -360,6 +361,7 @@ export interface PayoutAccount {
   holder: 'creator' | 'guardian';
   country: string | null;
   requirements_due: string[];
+  payout_interval: 'daily' | 'weekly' | 'monthly';
   review_status: ReviewStatus;
   review_reason: string | null;
 }
@@ -614,6 +616,122 @@ export interface PaymentMethod extends SavedMethod {
   is_default: boolean;
 }
 
+export interface Member {
+  user_id: string;
+  name: string | null;
+  /** Fehlt bei Followern, die E-Mails nicht zugestimmt haben. */
+  email: string | null;
+  tier_id: string | null;
+  status: MemberStatus;
+  member_since: string;
+  months: number;
+  total_spent: Money[];
+  note_count: number;
+}
+export interface MemberNote {
+  id: string;
+  body: string;
+  created_at: string;
+}
+export interface MemberAccess {
+  id: string;
+  resource_type: 'tier' | 'post' | 'product';
+  resource_id: string;
+  title: string;
+  source_type: 'subscription' | 'order' | 'gift' | 'loyalty' | 'manual';
+  ends_at: string | null;
+}
+export interface StudioPayment {
+  id: string;
+  paid_at: string | null;
+  kind: 'subscription' | 'post' | 'product' | 'tip' | 'paid_message' | 'message_unlock';
+  label: string;
+  fan_name: string | null;
+  currency: string;
+  gross_minor: number;
+  tax_minor: number;
+  processing_fee_minor: number | null;
+  platform_fee_minor: number | null;
+  platform_fee_bps: number | null;
+  creator_net_minor: number | null;
+  refunded_minor: number;
+  refund_pending_minor: number;
+  creator_returned_minor: number;
+  status: 'processing' | 'succeeded' | 'failed' | 'partially_refunded' | 'refunded' | 'disputed';
+  transfer_status:
+    'scheduled' | 'awaiting_delivery' | 'held' | 'sent' | 'reversed' | 'failed' | 'canceled' | null;
+  transfer_release_at: string | null;
+}
+export interface MemberDetail {
+  member: Member;
+  notes: MemberNote[];
+  payments: StudioPayment[];
+  events: { type: string; occurred_at: string }[];
+  access: MemberAccess[];
+}
+export interface Segment {
+  id: string;
+  name: string;
+  filter: MemberFilter;
+  member_count: number;
+}
+
+export interface Balance {
+  /** Null, wenn Stripe gerade nicht antwortet. */
+  available: Money[] | null;
+  pending: Money[];
+  held: Money[];
+  next_release_at: string | null;
+}
+export interface BankPayout {
+  id: string;
+  amount: Money;
+  status: 'pending' | 'in_transit' | 'paid' | 'failed' | 'canceled';
+  arrival_date: string | null;
+}
+
+export interface NamedMoney {
+  key: string;
+  label: string;
+  amount: Money[];
+}
+export interface NamedCount {
+  key: string;
+  count: number;
+}
+export interface AnalyticsSummary {
+  from: string;
+  to: string;
+  mrr: Money[];
+  churn_bps: number | null;
+  new_members: number;
+  canceled_members: number;
+  recovered_payments: number;
+  recovered_amount: Money[];
+  recovery_rate_bps: number | null;
+  revenue_by_kind: NamedMoney[];
+  revenue_by_source: NamedMoney[];
+  visits_by_source: NamedCount[];
+  top_posts: NamedMoney[];
+  cancellation_reasons: NamedCount[];
+  series: { day: string; metric: string; value: number; currency: string | null }[];
+}
+export interface PostStats {
+  views: number;
+  preview_views: number;
+  purchases: number;
+  conversion_bps: number | null;
+  revenue: Money[];
+  sources: { source: string; views: number; purchases: number }[];
+}
+
+export interface Export {
+  id: string;
+  kind: string;
+  status: 'queued' | 'running' | 'ready' | 'failed' | 'expired';
+  expires_at: string | null;
+  created_at: string;
+}
 /** Kasse. */
 export interface SavedMethod {
   id: string;

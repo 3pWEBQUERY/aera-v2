@@ -3527,6 +3527,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/posts/{postId}/vote:
@@ -7138,6 +7140,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -7209,6 +7213,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/members:
@@ -7241,6 +7247,11 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: min_months
+        in: query
+        required: false
+        schema:
+          type: integer
       - name: query
         in: query
         required: false
@@ -7274,6 +7285,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/members/{userId}:
@@ -12061,7 +12074,10 @@ components:
         purchases:
           type: integer
         conversion_bps:
-          type: integer
+          description: Käufe je Aufruf, der nur die Vorschau zeigte
+          type:
+          - integer
+          - 'null'
         revenue:
           type: array
           items:
@@ -14186,7 +14202,10 @@ components:
           items:
             $ref: '#/components/schemas/Money'
         churn_bps:
-          type: integer
+          description: Null, wenn es im Zeitraum niemanden gab, auf den sich der Anteil bezieht
+          type:
+          - integer
+          - 'null'
         new_members:
           type: integer
         canceled_members:
@@ -14198,7 +14217,10 @@ components:
           items:
             $ref: '#/components/schemas/Money'
         recovery_rate_bps:
-          type: integer
+          description: Null, wenn es im Zeitraum niemanden gab, auf den sich der Anteil bezieht
+          type:
+          - integer
+          - 'null'
         revenue_by_kind:
           type: array
           items:
@@ -14207,6 +14229,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/NamedMoney'
+        visits_by_source:
+          type: array
+          items:
+            $ref: '#/components/schemas/NamedCount'
         top_posts:
           type: array
           items:
@@ -14232,6 +14258,7 @@ components:
       - recovery_rate_bps
       - revenue_by_kind
       - revenue_by_source
+      - visits_by_source
       - top_posts
       - cancellation_reasons
       - series
@@ -14297,8 +14324,11 @@ components:
           - string
           - 'null'
         email:
-          type: string
+          type:
+          - string
+          - 'null'
           format: email
+          description: Nur bei Mitgliedern und bei Followern, die E-Mails zugestimmt haben
         tier_id:
           type:
           - string
@@ -14317,6 +14347,7 @@ components:
           format: date-time
         months:
           type: integer
+          description: Monate als Mitglied, der angebrochene zählt mit
         total_spent:
           type: array
           items:
@@ -14351,12 +14382,50 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SubscriptionEvent'
+        access:
+          type: array
+          description: Was das Mitglied gerade öffnen darf
+          items:
+            $ref: '#/components/schemas/MemberAccess'
       additionalProperties: false
       required:
       - member
       - notes
       - payments
       - events
+      - access
+    MemberAccess:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        resource_type:
+          type: string
+        resource_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        source_type:
+          type: string
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - resource_type
+      - resource_id
+      - title
+      - source_type
+      - starts_at
+      - ends_at
     SubscriptionEvent:
       type: object
       properties:
@@ -14497,6 +14566,14 @@ components:
           type:
           - integer
           - 'null'
+        refunded_minor:
+          type: integer
+        refund_pending_minor:
+          description: Vorgemerkte Erstattungen, die der Zahlungsdienst noch nicht bestätigt hat
+          type: integer
+        creator_returned_minor:
+          description: Was vom Netto durch Erstattungen und Rückbuchungen wieder wegfiel
+          type: integer
         status:
           type: string
         transfer_status:
@@ -14504,6 +14581,7 @@ components:
           - string
           - 'null'
         transfer_release_at:
+          description: Nur bei geplanten Überweisungen
           type:
           - string
           - 'null'
@@ -14522,6 +14600,9 @@ components:
       - platform_fee_minor
       - platform_fee_bps
       - creator_net_minor
+      - refunded_minor
+      - refund_pending_minor
+      - creator_returned_minor
       - status
       - transfer_status
       - transfer_release_at
@@ -14530,7 +14611,10 @@ components:
       type: object
       properties:
         available:
-          type: array
+          description: Guthaben bei Stripe; null, wenn Stripe gerade nicht antwortet
+          type:
+          - array
+          - 'null'
           items:
             $ref: '#/components/schemas/Money'
         pending:
