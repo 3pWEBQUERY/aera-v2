@@ -498,6 +498,7 @@ export const areaDe = {
     },
   },
   site: {
+    wholePage: 'Zur ganzen Seite',
     once: 'einmalig',
     empty: 'Hier entsteht etwas',
     emptyText: (name: string) => `Folge ${name} kostenlos, dann bist du von Anfang an dabei.`,

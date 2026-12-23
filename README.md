@@ -126,6 +126,13 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Mit eigenem Hintergrund leitet `palette` alle Töne aus zwei Farben ab und hält jeden Text über Kontrast 4.5. Ohne ihn gelten die Farben aus `globals.css`; `scheme-light` und `scheme-dark` legen die Helligkeit fest.
 - Der Hinweis «Erstellt mit aera» lässt sich nur im Pro-Tarif ausblenden (`plan_required`). Einen Schalter dafür gibt es erst, wenn der Tarif zu kaufen ist.
 
+## Link-Seite und Suchmaschinen
+
+- `/studio/links` und `/studio/suche` ändern die Seiten `links` und `home` eines Creators. Besucher sehen die Link-Seite unter `name.<Domain>/links`.
+- Titel, Vorschaubild und strukturierte Daten kommen aus `apps/web/lib/seo.ts`. Seiten im Entwurf sind nicht öffentlich und stehen in keiner Sitemap; von bezahlten Inhalten erscheint nur, was auch ohne Kauf zu lesen ist.
+- Ohne eigenes Bild zeichnet `/vorschaubild` eine Karte in den Farben der Seite. Neue öffentliche Bilder bekommen die Fassung `og_image` (JPEG, 1200 × 630), ältere fallen auf `display` zurück.
+- Jede Creator-Adresse hat ihre eigene `sitemap.xml` und `robots.txt`. Die Hauptdomain nennt nur ihre eigenen Seiten.
+
 ## Fans
 
 - Kommentare und Reaktionen (I-7) sieht und schreibt nur, wer Zugang zum Beitrag hat. Es gibt eine Ebene Antworten. Der Creator pinnt höchstens einen Kommentar an und verbirgt andere; Verborgenes sehen nur noch er und wer es geschrieben hat. `blocked` setzt allein die Plattform, dann ist der Kommentar für alle weg. Die Reaktionen zur Auswahl stehen in `packages/core/src/page.ts`.

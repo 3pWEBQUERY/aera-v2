@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { creatorUrl, sectionContent, toSlug } from './page';
+import { creatorUrl, sectionContent, toSlug, webAddress } from './page';
 
 describe('toSlug', () => {
   it('macht aus Titeln lesbare Adressen', () => {
@@ -25,4 +25,12 @@ it('bildet die Adresse der Seite, auch ohne Domain', () => {
   expect(creatorUrl('https://aera.example', 'mira')).toBe('https://mira.aera.example');
   expect(creatorUrl('http://localhost:3000', 'mira')).toBe('http://mira.localhost:3000');
   expect(creatorUrl('http://203.0.113.7:3000', 'mira')).toBe('http://203.0.113.7:3000/c/mira');
+});
+
+it('macht aus einer Eingabe eine Adresse im Web', () => {
+  expect(webAddress(' video.example/a ')).toBe('https://video.example/a');
+  expect(webAddress('http://video.example')).toBe('http://video.example/');
+  expect(webAddress('video.example:8080/x')).toBe('https://video.example:8080/x');
+  for (const wrong of ['', 'video', 'javascript:alert(1)', 'mailto:a@b.example', 'https://a:b@c.example'])
+    expect(webAddress(wrong), wrong).toBeNull();
 });

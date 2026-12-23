@@ -146,7 +146,7 @@ export async function mediaRoutes(app: App) {
     '/images/:mediaId/:variant',
     {
       schema: {
-        params: mediaParams.extend({ variant: z.enum(['thumbnail', 'display', 'blur']) }),
+        params: mediaParams.extend({ variant: z.enum(['thumbnail', 'display', 'blur', 'og_image']) }),
         querystring: z.object({ blur: previewSettings.shape.blur.optional() }),
       },
     },
@@ -187,7 +187,9 @@ export async function mediaRoutes(app: App) {
         if (!own && !(variant === 'blur' ? post : post?.readable)) throw notFound();
         if (variant === 'blur') kind = `blur_${(own && request.query.blur) || (post?.blur ?? 'medium')}`;
       }
-      const file = media.media_variants.find((v) => v.kind === kind);
+      const find = (name: string) => media.media_variants.find((v) => v.kind === name);
+      // Bilder in Beiträgen und ältere Bilder der Seite haben keinen eigenen Zuschnitt für Vorschauen.
+      const file = find(kind) ?? (kind === 'og_image' ? find('display') : undefined);
       if (!file) throw notFound();
       // Kurz genug, dass ein gesperrtes Bild bald auch aus den Zwischenspeichern verschwindet.
       return reply

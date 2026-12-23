@@ -1,39 +1,27 @@
 'use client';
-import { IMAGE_TYPES } from '@aera/core/onboarding';
 import { PAGE_LAYOUTS } from '@aera/core/page';
 import { contrast, MIN_CONTRAST, PAGE_FONTS, PAGE_MODES, textOn } from '@aera/core/theme';
 import { useId, useRef, useState } from 'react';
 import { api } from '@/lib/api';
-import { imagePath } from '@/lib/images';
 import type { PostView, PublicPage, Theme } from '@/lib/types';
 import { useArea } from '../area/area';
 import { ColorPicker } from '../color-picker';
 import { useLocale, useMessages } from '../i18n';
-import { Icon } from '../icons';
 import { Looks } from '../looks';
-import { Site, type SiteLinks } from '../site';
-import { useAction } from '../use-action';
+import { Site } from '../site';
 import { useAutosave } from '../use-autosave';
-import { useUpload } from '../use-upload';
+import { PicturePicker } from './picture-picker';
+import { NOWHERE, Preview } from './preview';
+import { Saving } from './saving';
 import { Shell } from './shell';
+import { Toggle } from './toggle';
 
-const NOWHERE: SiteLinks = {
-  home: '#',
-  post: () => '#',
-  product: () => '#',
-  delivery: () => '#',
-  message: '#',
-  list: () => '#',
-  follow: null,
-  signIn: () => null,
-  older: null,
-};
 type Change = Partial<Omit<Theme, 'logo'>>;
 
 /** Farben, Schrift, Logo und Ansicht der eigenen Seite, mit der echten Seite als Vorschau (S-4). */
 export function Design({ page, posts }: { page: PublicPage; posts: PostView[] }) {
   const messages = useMessages();
-  const { studio, area, account } = messages;
+  const { studio, account } = messages;
   const t = studio.looks;
   const locale = useLocale();
   const { data, refresh } = useArea();
@@ -62,14 +50,7 @@ export function Design({ page, posts }: { page: PublicPage; posts: PostView[] })
 
   const fan = background ? null : scheme;
   return (
-    <Shell
-      view="design"
-      actions={
-        <span className={status === 'error' ? 'save-note err' : 'save-note'} role="status">
-          {status === 'error' ? area.unsaved : status === 'saving' ? area.saving : area.saved}
-        </span>
-      }
-    >
+    <Shell view="design" actions={<Saving status={status} />}>
       <div className="design">
         <div className="design-form">
           <section className="panel" aria-labelledby={`${id}-colors`}>
@@ -176,9 +157,13 @@ export function Design({ page, posts }: { page: PublicPage; posts: PostView[] })
               <p className="sub">{t.logoText}</p>
             </header>
             <div className="inner">
-              <Logo
-                logo={theme.logo}
-                onChange={(logo) => {
+              <PicturePicker
+                image={theme.logo}
+                className="cp-logo"
+                texts={{ image: t.logo, add: t.logoAdd, change: t.logoChange, remove: t.logoRemove }}
+                testId="logo-file"
+                onChange={async (logo_media_id) => {
+                  const { logo } = await api<Theme>('PATCH', '/creators/me/theme', { logo_media_id });
                   setTheme((now) => ({ ...now, logo }));
                   refresh();
                 }}
@@ -210,10 +195,10 @@ export function Design({ page, posts }: { page: PublicPage; posts: PostView[] })
           )}
         </div>
 
-        <section className="design-view" aria-labelledby={`${id}-preview`}>
-          <div className="between">
-            <h2 id={`${id}-preview`}>{t.preview}</h2>
-            {!background && theme.mode === 'auto' && (
+        <Preview
+          tools={
+            !background &&
+            theme.mode === 'auto' && (
               <div className="segments" role="group" aria-label={t.previewScheme}>
                 {(['light', 'dark'] as const).map((value) => (
                   <button
@@ -226,102 +211,20 @@ export function Design({ page, posts }: { page: PublicPage; posts: PostView[] })
                   </button>
                 ))}
               </div>
-            )}
-          </div>
-          <div className="design-page" tabIndex={0} role="region" aria-labelledby={`${id}-preview`}>
-            <div inert>
-              <Site
-                page={{
-                  ...page,
-                  theme: { ...theme, ...(fan && theme.mode === 'auto' && { mode: fan }) },
-                }}
-                posts={posts}
-                collections={[]}
-                t={messages}
-                locale={locale}
-                links={NOWHERE}
-                preview
-              />
-            </div>
-          </div>
-        </section>
+            )
+          }
+        >
+          <Site
+            page={{ ...page, theme: { ...theme, ...(fan && theme.mode === 'auto' && { mode: fan }) } }}
+            posts={posts}
+            collections={[]}
+            t={messages}
+            locale={locale}
+            links={NOWHERE}
+            preview
+          />
+        </Preview>
       </div>
     </Shell>
-  );
-}
-
-const Toggle = ({
-  title,
-  text,
-  checked,
-  onChange,
-}: {
-  title: string;
-  text: string;
-  checked: boolean;
-  onChange: (on: boolean) => void;
-}) => (
-  <label className="switch-row">
-    <span>
-      <strong>{title}</strong>
-      <small>{text}</small>
-    </span>
-    <input
-      className="switch"
-      type="checkbox"
-      role="switch"
-      checked={checked}
-      onChange={({ target }) => onChange(target.checked)}
-    />
-  </label>
-);
-
-function Logo({ logo, onChange }: { logo: Theme['logo']; onChange: (logo: Theme['logo']) => void }) {
-  const messages = useMessages();
-  const t = messages.studio.looks;
-  const input = useRef<HTMLInputElement>(null);
-  const picture = useUpload('public_image');
-  const { run, error } = useAction();
-  const save = (logo_media_id: string | null) =>
-    run('save', async () =>
-      onChange((await api<Theme>('PATCH', '/creators/me/theme', { logo_media_id })).logo),
-    );
-  return (
-    <>
-      <div className="logo-row">
-        {logo && <img className="cp-logo" src={imagePath(logo)} alt={t.logo} />}
-        <button
-          type="button"
-          className="btn"
-          aria-disabled={picture.busy}
-          onClick={() => !picture.busy && input.current?.click()}
-        >
-          <Icon name="art" size={18} />
-          {picture.busy ? messages.area.uploading : logo ? t.logoChange : t.logoAdd}
-        </button>
-        {logo && !picture.busy && (
-          <button type="button" className="btn quiet" onClick={() => save(null)}>
-            {t.logoRemove}
-          </button>
-        )}
-        <input
-          ref={input}
-          type="file"
-          hidden
-          accept={IMAGE_TYPES.join(',')}
-          data-testid="logo-file"
-          onChange={async ({ target }) => {
-            const file = target.files?.[0];
-            target.value = '';
-            if (!file || !picture.valid(file)) return;
-            const media = await picture.upload(file);
-            if (media) await save(media.id);
-          }}
-        />
-      </div>
-      <p className="err" role="alert">
-        {picture.error || error}
-      </p>
-    </>
   );
 }

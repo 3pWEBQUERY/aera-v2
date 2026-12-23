@@ -11,7 +11,17 @@ import { Icon, type IconName } from '../icons';
 import { useUnread } from '../inbox/use-unread';
 
 export type StudioView =
-  'start' | 'posts' | 'calendar' | 'collections' | 'inbox' | 'alerts' | 'offers' | 'design' | 'settings';
+  | 'start'
+  | 'posts'
+  | 'calendar'
+  | 'collections'
+  | 'inbox'
+  | 'alerts'
+  | 'offers'
+  | 'design'
+  | 'links'
+  | 'seo'
+  | 'settings';
 interface Item {
   key: StudioView;
   href: string;
@@ -26,11 +36,13 @@ const ITEMS: Record<StudioView, Item> = {
   alerts: { key: 'alerts', href: '/studio/stream-alerts', icon: 'stream_tools' },
   offers: { key: 'offers', href: '/studio/angebote', icon: 'shop' },
   design: { key: 'design', href: '/studio/design', icon: 'art' },
+  links: { key: 'links', href: '/studio/links', icon: 'link' },
+  seo: { key: 'seo', href: '/studio/suche', icon: 'search' },
   settings: { key: 'settings', href: '/studio/einstellungen', icon: 'settings' },
 };
 
 /** Zeigt nur, was eingeschaltet ist (SN-2). Bereiche kommen dazu, sobald es sie gibt. */
-function menu({ features }: AreaData): { group?: 'contents'; items: Item[] }[] {
+function menu({ features }: AreaData): { group?: 'contents' | 'siteGroup'; items: Item[] }[] {
   const on = (...keys: string[]) => features.some((f) => f.enabled && keys.includes(f.key));
   return [
     { items: [ITEMS.start] },
@@ -40,10 +52,11 @@ function menu({ features }: AreaData): { group?: 'contents'; items: Item[] }[] {
     ...(on('inbox') ? [{ items: [ITEMS.inbox] }] : []),
     ...(on('memberships', 'shop', 'tips') ? [{ items: [ITEMS.offers] }] : []),
     ...(on('stream_tools') ? [{ items: [ITEMS.alerts] }] : []),
-    { items: [ITEMS.design] },
+    { group: 'siteGroup', items: [ITEMS.design, ITEMS.links, ITEMS.seo] },
     { items: [ITEMS.settings] },
   ];
 }
+const GROUP_ICONS = { contents: 'writing', siteGroup: 'page' } as const;
 /** So viele Punkte haben auf dem Handy neben «Mehr» Platz (SN-1). */
 const DOCK = 4;
 
@@ -69,7 +82,9 @@ export function Shell({
   const groups = menu(data);
   const every = groups.flatMap((g) => g.items);
   /** Selten gebraucht, darum auf dem Handy immer unter «Mehr». */
-  const second = every.filter((item) => ['collections', 'alerts', 'design', 'settings'].includes(item.key));
+  const second = every.filter((item) =>
+    ['collections', 'alerts', 'design', 'links', 'seo', 'settings'].includes(item.key),
+  );
   const all = every.filter((item) => !second.includes(item));
   const dock = all.slice(0, DOCK);
   const rest = [...all.slice(DOCK), ...second];
@@ -99,7 +114,7 @@ export function Shell({
             group ? (
               <div key={group} role="group" aria-label={t[group]}>
                 <span className="nav-item" aria-hidden="true">
-                  <Icon name="writing" />
+                  <Icon name={GROUP_ICONS[group]} />
                   {t[group]}
                 </span>
                 {items.map((item) => link(item, true))}

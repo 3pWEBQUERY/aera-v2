@@ -3,9 +3,12 @@ import {
   BIO_MAX,
   creatorUrl,
   HOME_SECTIONS,
+  LINK_SECTIONS,
+  linkSectionContent,
   PAGE_LAYOUTS,
   sectionContent,
-  type SectionKind,
+  SEO_TEXT_MAX,
+  SEO_TITLE_MAX,
 } from '@aera/core/page';
 import { contrast, MIN_CONTRAST, PAGE_FONTS, PAGE_MODES } from '@aera/core/theme';
 import type { creators, DbLike, Prisma } from '@aera/db';
@@ -62,14 +65,14 @@ const seoText = (max: number) =>
     .transform((v) => v || null);
 const pageBody = z
   .strictObject({
-    seo_title: seoText(70),
-    seo_description: seoText(200),
+    seo_title: seoText(SEO_TITLE_MAX),
+    seo_description: seoText(SEO_TEXT_MAX),
     og_image_media_id: z.uuid().nullable(),
     sections: z
       .array(
         z.strictObject({
           id: z.uuid().optional(),
-          kind: z.enum(HOME_SECTIONS),
+          kind: z.enum([...HOME_SECTIONS, ...LINK_SECTIONS]),
           is_visible: z.boolean(),
           content: z.record(z.string(), z.unknown()),
         }),
@@ -101,12 +104,17 @@ async function creatorView(app: App, db: DbLike, creator: creators) {
 }
 
 /** Der Kopf steht immer zuoberst, jeder Abschnitt kommt höchstens einmal vor. */
-function checkedSections(sections: { kind: SectionKind; content: unknown }[]) {
+function checkedSections(page: 'home' | 'links', sections: { kind: string; content: unknown }[]) {
+  const allowed: Record<string, z.ZodType> = page === 'home' ? sectionContent : linkSectionContent;
   const kinds = sections.map((s) => s.kind);
   if (kinds[0] !== 'header' || new Set(kinds).size !== kinds.length) {
     throw invalidField('sections', 'invalid_order', 'Der Kopf steht zuoberst, jeder Abschnitt einmal');
   }
-  return sections.map(({ kind, content }) => parseBody(sectionContent[kind], content));
+  return sections.map(({ kind, content }) => {
+    const schema = allowed[kind];
+    if (!schema) throw invalidField('sections', 'unknown_kind', 'Diesen Abschnitt gibt es hier nicht');
+    return parseBody(schema, content);
+  });
 }
 
 export async function creatorRoutes(app: App) {
@@ -265,7 +273,7 @@ export async function creatorRoutes(app: App) {
         }
         await tx.pages.update({ where: { id: page.id }, data });
         if (sections) {
-          const contents = checkedSections(sections);
+          const contents = checkedSections(request.params.kind, sections);
           const known = new Map(page.page_sections.map((s) => [s.id, s.kind]));
           await tx.page_sections.deleteMany({ where: { page_id: page.id } });
           await tx.page_sections.createMany({

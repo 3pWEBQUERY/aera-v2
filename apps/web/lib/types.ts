@@ -4,7 +4,14 @@ import type { ActionTarget, ModerationKind, ReportCategory, ReportTarget } from 
 import type { TextBlock } from '@aera/core/rich-text';
 import type { Feature } from '@aera/core/onboarding';
 import type { PageFont, PageMode } from '@aera/core/theme';
-import type { PageEvent, PageLayout, Question, SectionKind } from '@aera/core/page';
+import type {
+  LinkSectionKind,
+  PageEvent,
+  PageLayout,
+  PageLink,
+  Question,
+  SectionKind,
+} from '@aera/core/page';
 
 /** Auszug aus docs/spec/openapi.yaml. */
 export type ColorMode = 'light' | 'dark' | 'auto';
@@ -140,8 +147,17 @@ export interface SitePage {
   sections: Section[];
   seo_title: string | null;
   seo_description: string | null;
+  og_image: ApiImage | null;
   updated_at: string;
 }
+export interface LinkSection {
+  id?: string;
+  kind: LinkSectionKind;
+  is_visible: boolean;
+  content: { items?: PageLink[] };
+}
+/** Kompakte Link-Seite (S-5). */
+export type LinkPage = Omit<SitePage, 'sections'> & { sections: LinkSection[] };
 export interface Price {
   /** Fehlt, solange der Preis erst eingegeben ist. */
   id?: string;
