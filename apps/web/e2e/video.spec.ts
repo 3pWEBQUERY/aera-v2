@@ -29,6 +29,25 @@ test('zeigt ein Video hinter Milchglas und spielt es für Follower in passender 
   await expect(dialog.getByText(/^Wird umgewandelt/)).toBeVisible();
   await shot(page, '95-video-wird-umgewandelt');
   await dialog.getByText('Follower, kostenlos').click();
+
+  await dialog.getByText('Kapitel, Untertitel und Ausschnitt').click();
+  await dialog.getByLabel('Kostenloser Ausschnitt').selectOption('Die ersten 15 Sekunden');
+  const chapters = dialog.getByRole('textbox', { name: 'Kapitel', exact: true });
+  await chapters.fill('0:00 Anfang\n0:45 Zu spät');
+  const subtitles = '1\n00:00:00,000 --> 00:00:20,000\nHallo aus dem Atelier\n';
+  const caption = { name: 'untertitel.srt', mimeType: '', buffer: Buffer.from('Nur Text') };
+  await dialog.getByTestId('post-caption-file').setInputFiles(caption);
+  await expect(dialog.getByText(/^In dieser Datei stehen keine/)).toBeVisible();
+  await dialog.getByTestId('post-caption-file').setInputFiles({ ...caption, buffer: Buffer.from(subtitles) });
+  await expect(dialog.getByRole('button', { name: 'Untertitel Deutsch entfernen' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Datei ersetzen' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
+  await expect(chapters).toBeFocused();
+  await expect(dialog.getByText(/^Schreib je Zeile eine Stelle/)).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, '96-video-einzelheiten');
+  await chapters.fill('0:00 Anfang\n0:12 Die Skizze');
+
   // Nicht warten müssen: Der Beitrag erscheint, sobald das Video bereit ist.
   await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
   await expect(dialog).toBeHidden();
@@ -45,7 +64,15 @@ test('zeigt ein Video hinter Milchglas und spielt es für Follower in passender 
     expect((await visitor.goto(post))!.status()).toBe(200);
   }).toPass({ timeout: 120_000 });
   await expect(visitor.getByText('Video, 0:20')).toBeVisible();
-  await expect(visitor.locator('video')).toHaveCount(0);
+  // Nur der Ausschnitt, nie das ganze Video.
+  const clip = visitor.getByLabel('Kostenloser Ausschnitt');
+  await expect(async () => {
+    await visitor.reload();
+    await expect(clip).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 60_000 });
+  await expect(visitor.locator('video')).toHaveCount(1);
+  await expect.poll(() => clip.evaluate((v: HTMLVideoElement) => v.duration || 0)).toBeCloseTo(15, 0);
+  await expect(visitor.getByText('Die Skizze')).toHaveCount(0);
   await expectAccessible(visitor);
   await shot(visitor, '95-video-gesperrt', true);
 
@@ -68,6 +95,26 @@ test('zeigt ein Video hinter Milchglas und spielt es für Follower in passender 
   await shot(visitor, '95-video-laeuft');
   await player.getByRole('slider', { name: 'Stelle im Video' }).fill('13');
   await expect.poll(() => time(video)).toBeGreaterThan(13);
+  const list = visitor.getByRole('list', { name: 'Kapitel' });
+  await expect(list.getByRole('button', { name: /Die Skizze/ })).toHaveAttribute('aria-current', 'true');
+  await player.hover();
+  await player.getByRole('button', { name: 'CC, Untertitel: aus' }).click();
+  await expect(player.getByRole('button', { name: 'DE, Untertitel: Deutsch' })).toBeVisible();
+  await expect
+    .poll(() =>
+      video.evaluate((v: HTMLVideoElement) => (v.textTracks[0]?.activeCues?.[0] as VTTCue | undefined)?.text),
+    )
+    .toBe('Hallo aus dem Atelier');
+  await expect(player.getByRole('button', { name: 'Vollbild' })).toBeInViewport({ ratio: 1 });
+  // Nicht hinter der Steuerung.
+  await expect
+    .poll(() => video.evaluate((v: HTMLVideoElement) => (v.textTracks[0]?.cues?.[0] as VTTCue).line))
+    .toBe(0);
+  await shot(visitor, '96-video-untertitel', true);
+  await list.getByRole('button', { name: /Anfang/ }).click();
+  await expect.poll(() => time(video)).toBeLessThan(6);
+  await list.getByRole('button', { name: /Die Skizze/ }).click();
+  await expect.poll(() => time(video)).toBeGreaterThan(12);
   await expect(player).toHaveClass(/idle/);
   await player.hover();
   await expect(player).not.toHaveClass(/idle/);
@@ -80,8 +127,16 @@ test('zeigt ein Video hinter Milchglas und spielt es für Follower in passender 
   await page.goto('/studio/beitraege');
   await page.getByRole('button', { name: /^Im Studio/ }).first().click(); // prettier-ignore
   await expect(dialog.getByText(/0:20 · /)).toBeVisible();
+  await dialog.getByText('Kapitel, Untertitel und Ausschnitt').click();
+  await expect(chapters).toHaveValue('0:00 Anfang\n0:12 Die Skizze');
   await expectAccessible(page);
   await shot(page, '95-video-im-editor');
+
+  await page.goto('/studio/einstellungen#settings-videos');
+  await expect(page.getByRole('img', { name: /^Gespeicherte Videos: 1 von / })).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('region', { name: 'Videos' }).scrollIntoViewIfNeeded();
+  await shot(page, '96-video-verbrauch');
 });
 
 test('sagt, wenn sich ein Video nicht umwandeln lässt', async ({ page }) => {

@@ -2772,6 +2772,48 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/media/{mediaId}/captions/{captionId}:
+    get:
+      operationId: getCaption
+      tags:
+      - Medien
+      summary: Untertitel als WebVTT
+      x-requirements:
+      - I-6
+      x-role: Alle mit gültigem Abspiel-Token
+      security:
+      - {}
+      parameters:
+      - name: mediaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: captionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: token
+        in: query
+        required: true
+        description: Abspiel-Token aus createMediaLink
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Untertitel
+          content:
+            text/vtt:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
     delete:
       operationId: deleteCaption
       tags:
@@ -2905,6 +2947,33 @@ paths:
             application/vnd.apple.mpegurl:
               schema:
                 type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/media/{mediaId}/preview:
+    get:
+      operationId: getVideoPreview
+      tags:
+      - Medien
+      summary: Freier Ausschnitt eines gesperrten Videos, als Weiterleitung in den Bucket
+      x-requirements:
+      - M-4
+      x-role: Alle
+      security:
+      - {}
+      parameters:
+      - name: mediaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '302':
+          description: Weiterleitung zum Ausschnitt
         '400':
           $ref: '#/components/responses/BadRequest'
         '404':

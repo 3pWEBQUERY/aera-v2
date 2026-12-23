@@ -1,7 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { ALERT_SOUND_MAX_BYTES } from '@aera/core/alerts';
 import { downloadName, uploadProblem } from '@aera/core/uploads';
-import { RENDITIONS } from '@aera/core/video';
+import {
+  CAPTION_LANGUAGES,
+  CAPTION_MAX_BYTES,
+  CAPTION_TYPE,
+  CHAPTER_TITLE_MAX,
+  CHAPTERS_MAX,
+  RENDITIONS,
+} from '@aera/core/video';
 import { z } from 'zod';
 import { attachmentAccess, requirePlayable } from '../lib/access';
 import { isOwner } from '../lib/creators';
@@ -30,18 +37,45 @@ const uploadBody = z.strictObject({
   checksum_sha256: z.string().max(100).optional(),
 });
 const mediaParams = z.object({ mediaId: z.uuid() });
+const captionParams = mediaParams.extend({ captionId: z.uuid() });
+const tokenQuery = z.object({ token: z.string().max(1000) });
+const updateBody = z
+  .strictObject({
+    alt_text: z.string().trim().max(500).nullable(),
+    chapters: z
+      .array(
+        z.strictObject({
+          starts_at_ms: z.number().int().min(0),
+          title: z.string().trim().min(1).max(CHAPTER_TITLE_MAX),
+        }),
+      )
+      .max(CHAPTERS_MAX)
+      .refine((list) => list.every((item, i) => !i || item.starts_at_ms > list[i - 1]!.starts_at_ms), {
+        message: 'Kapitel stehen in der Reihenfolge des Videos',
+      }),
+    preview_seconds: z.number().int().min(1).max(120).nullable(),
+  })
+  .partial();
+const captionBody = z.strictObject({
+  language: z.enum(CAPTION_LANGUAGES),
+  label: z.string().trim().min(1).max(50),
+  size_bytes: z.number().int().min(1).max(CAPTION_MAX_BYTES),
+});
 
 /**
  * Bilder der Seite, Dateien von Produkten sowie Bilder, Videos, Audio und Dateien in Beiträgen und Nachrichten. Videos
  * gibt es nur in Beiträgen.
  */
 export async function mediaRoutes(app: App) {
-  const { db, env, redis, storage, processMedia, processVideo } = app.ctx;
+  const { db, env, redis, storage, processMedia, processVideo, makeVideoClip } = app.ctx;
   const prepare = (media: { id: string; kind: string }) =>
     (media.kind === 'video' ? processVideo : processMedia)({ id: media.id });
 
   const findOwn = async (id: string, creator_id: string) => {
-    const media = await db.media_assets.findFirst({ where: { id, creator_id, deleted_at: null } });
+    const media = await db.media_assets.findFirst({
+      where: { id, creator_id, deleted_at: null },
+      include: { media_captions: { orderBy: { created_at: 'asc' } } },
+    });
     if (!media) throw notFound();
     return media;
   };
@@ -119,7 +153,7 @@ export async function mediaRoutes(app: App) {
           if (count && purpose !== 'message') {
             await tx.content_scans.create({ data: { media_id: id, kind: 'manual_sample' } });
           }
-          return tx.media_assets.findUniqueOrThrow({ where: { id } });
+          return tx.media_assets.findUniqueOrThrow({ where: { id }, include: { media_captions: true } });
         });
       }
       // Auch bei einer Wiederholung: Der erste Versuch kann vor der Warteschlange gescheitert sein.
@@ -133,6 +167,129 @@ export async function mediaRoutes(app: App) {
     { config: { access: 'user' }, schema: { params: mediaParams } },
     async (request) => mediaView(await findOwn(request.params.mediaId, requireCreator(request).creatorId)),
   );
+
+  app.patch(
+    '/media/:mediaId',
+    { config: { access: 'user' }, schema: { params: mediaParams, body: updateBody } },
+    async (request) => {
+      const { creatorId } = requireCreator(request);
+      const media = await findOwn(request.params.mediaId, creatorId);
+      const { chapters, preview_seconds } = request.body;
+      if (media.kind !== 'video' && (chapters || preview_seconds !== undefined))
+        throw invalidField('kind', 'unsupported', 'Kapitel und Ausschnitt gibt es nur für Videos');
+      const { status } = await db.media_assets.update({ where: { id: media.id }, data: request.body });
+      if (preview_seconds !== undefined && preview_seconds !== media.preview_seconds) {
+        const old = { media_id: media.id, kind: 'preview_clip' };
+        const clip = await db.media_variants.findUnique({ where: { media_id_kind: old } });
+        await db.media_variants.deleteMany({ where: old });
+        if (clip) await storage.remove([clip.storage_key]);
+        // Ist das Video noch in Arbeit, entsteht der Ausschnitt gleich danach.
+        if (preview_seconds && status === 'ready') await makeVideoClip({ id: media.id });
+      }
+      return mediaView(await findOwn(media.id, creatorId));
+    },
+  );
+
+  /** Untertitel lädt der Browser wie jede Datei direkt in den Bucket. Je Sprache gilt die neuste. */
+  app.post(
+    '/media/:mediaId/captions',
+    { config: { access: 'user' }, schema: { params: mediaParams, body: captionBody } },
+    async (request, reply) => {
+      const auth = requireCreator(request);
+      const media = await findOwn(request.params.mediaId, auth.creatorId);
+      if (media.kind !== 'video')
+        throw invalidField('kind', 'unsupported', 'Untertitel gibt es nur für Videos');
+      await rateLimit(redis, `upload:${auth.userId}`, 60, 3600);
+      const { language, label, size_bytes } = request.body;
+      const storage_key = `videos/${media.id}/captions-${randomUUID()}.vtt`;
+      const where = { media_id_language: { media_id: media.id, language } };
+      const old = await db.media_captions.findUnique({ where });
+      await db.media_captions.upsert({
+        where,
+        create: { ...where.media_id_language, label, storage_key },
+        update: { label, storage_key },
+      });
+      if (old) await storage.remove([old.storage_key]);
+      return reply.code(201).send({
+        media_id: media.id,
+        upload_url: await storage.uploadUrl({
+          key: storage_key,
+          type: CAPTION_TYPE,
+          size: size_bytes,
+          expiresIn: UPLOAD_SECONDS,
+        }),
+        method: 'PUT',
+        headers: { 'content-type': CAPTION_TYPE },
+        expires_at: new Date(Date.now() + UPLOAD_SECONDS * 1000),
+      });
+    },
+  );
+
+  app.delete(
+    '/media/:mediaId/captions/:captionId',
+    { config: { access: 'user' }, schema: { params: captionParams } },
+    async (request, reply) => {
+      const { mediaId, captionId } = request.params;
+      const media = await findOwn(mediaId, requireCreator(request).creatorId);
+      const caption = media.media_captions.find((c) => c.id === captionId);
+      if (!caption) throw notFound();
+      await db.media_captions.delete({ where: { id: captionId } });
+      await storage.remove([caption.storage_key]);
+      return reply.code(204).send();
+    },
+  );
+
+  /** Der Player lädt Untertitel mit demselben Token wie das Video. */
+  app.get(
+    '/media/:mediaId/captions/:captionId',
+    { schema: { params: captionParams, querystring: tokenQuery } },
+    async (request, reply) => {
+      const { mediaId, captionId } = request.params;
+      readToken(env, request.query.token, mediaId);
+      const caption = await db.media_captions.findFirst({
+        where: { id: captionId, media_id: mediaId, media_assets: { status: 'ready', deleted_at: null } },
+      });
+      const size = caption && (await storage.size(caption.storage_key));
+      if (!size || size > CAPTION_MAX_BYTES) throw notFound();
+      return reply
+        .header('cache-control', 'private, max-age=300')
+        .header('x-content-type-options', 'nosniff')
+        .type(CAPTION_TYPE)
+        .send(await storage.get(caption.storage_key));
+    },
+  );
+
+  /** Freier Ausschnitt eines gesperrten Videos (M-4), für alle, die den Beitrag hinter Milchglas sehen. */
+  app.get('/media/:mediaId/preview', { schema: { params: mediaParams } }, async (request, reply) => {
+    const { mediaId } = request.params;
+    const clip = await db.media_variants.findFirst({
+      where: {
+        media_id: mediaId,
+        kind: 'preview_clip',
+        media_assets: {
+          status: 'ready',
+          deleted_at: null,
+          post_media: {
+            some: {
+              posts: {
+                status: 'published',
+                deleted_at: null,
+                locked_visibility: 'blurred',
+                creators: { status: 'published' },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!clip) throw notFound();
+    const url = await storage.downloadUrl({
+      key: clip.storage_key,
+      type: clip.mime_type,
+      expiresIn: LINK_SECONDS,
+    });
+    return reply.header('cache-control', 'private, no-store').redirect(url);
+  });
 
   /** Audio, Videos und Dateien kommen direkt aus dem Bucket, nach derselben Prüfung wie der Text (F-4). */
   app.post(
@@ -170,7 +327,7 @@ export async function mediaRoutes(app: App) {
         params: mediaParams.extend({
           playlist: z.enum(['master.m3u8', ...RENDITIONS.map((name) => `${name}.m3u8` as const)]),
         }),
-        querystring: z.object({ token: z.string().max(1000) }),
+        querystring: tokenQuery,
       },
     },
     async (request, reply) => {
@@ -204,8 +361,7 @@ export async function mediaRoutes(app: App) {
       const { mediaId } = request.params;
       const token = readToken(env, request.body.playback_token, mediaId);
       const media = await db.media_assets.findUnique({ where: { id: mediaId } });
-      if (media?.creator_id)
-        await countPlayback({ db, redis }, media.creator_id, token, request.body.seconds);
+      if (media?.creator_id) await countPlayback(app.ctx, media.creator_id, token, request.body.seconds);
       return reply.code(204).send();
     },
   );

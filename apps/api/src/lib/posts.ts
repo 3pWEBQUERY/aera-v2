@@ -8,9 +8,14 @@ import type { PreviewSettings } from './sales';
 import { currentPrices, priceView } from './prices';
 import { byPrice, monthlyPrice, tierInclude } from './tiers';
 
+const mediaParts = {
+  media_captions: { orderBy: { created_at: 'asc' } },
+  media_variants: { where: { kind: 'preview_clip' } },
+} satisfies Prisma.media_assetsInclude;
+
 export const postInclude = {
   post_blocks: { orderBy: { position: 'asc' } },
-  post_media: { orderBy: { position: 'asc' }, include: { media_assets: true } },
+  post_media: { orderBy: { position: 'asc' }, include: { media_assets: { include: mediaParts } } },
   post_access_rules: { orderBy: { id: 'asc' } },
   prices: currentPrices,
   post_tags: { include: { tags: true } },
@@ -215,6 +220,7 @@ export async function postViews(
     // «Nur Titel» verrät weder Bild noch Umfang (M-8).
     const glass = post.locked_visibility === 'blurred';
     const { show } = previewOf(post);
+    const clip = glass && media.find((m) => m.media_assets.media_variants.length);
     const count = glass && show.includes('media_count');
     return {
       blurred_images: media
@@ -249,7 +255,7 @@ export async function postViews(
           mime_type: show ? file.mime_type : null,
           size_bytes: show ? Number(file.size_bytes) : null,
         })),
-      preview_clip_url: null,
+      preview_clip_url: clip ? `${env.WEB_ORIGIN}/v1/media/${clip.media_id}/preview` : null,
       message: post.lock_message,
       accessible_label: labels.locked,
       cheapest_offer: follow

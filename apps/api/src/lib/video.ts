@@ -2,8 +2,8 @@ import { createHmac, randomUUID } from 'node:crypto';
 import type { Storage } from '@aera/core/storage';
 import { RENDITIONS, videoKeys, type Rendition } from '@aera/core/video';
 import type { DbLike, media_assets } from '@aera/db';
-import type { Redis } from 'ioredis';
 import { z } from 'zod';
+import type { Context } from '../context';
 import type { Env } from '../env';
 import { isStaff, type Auth } from '../plugins/sessions';
 import { isOwner } from './creators';
@@ -136,7 +136,7 @@ export async function playlist(
 
 /** Zählt abgespielte Sekunden. Mehr, als seit der letzten Meldung in doppeltem Tempo möglich war, zählt nicht. */
 export async function countPlayback(
-  { db, redis }: { db: DbLike; redis: Redis },
+  { db, redis, sendVideoLimitEmail }: Pick<Context, 'db' | 'redis' | 'sendVideoLimitEmail'>,
   creator_id: string,
   token: PlaybackToken,
   wanted: number,
@@ -148,9 +148,21 @@ export async function countPlayback(
   if (seconds < 1) return;
   const column = token.watch === 'free' ? 'free_seconds' : 'paid_seconds';
   const { month } = usageMonth();
-  await db.video_usage_monthly.upsert({
+  const used = await db.video_usage_monthly.upsert({
     where: { creator_id_month: { creator_id, month } },
     create: { creator_id, month, [column]: seconds },
     update: { [column]: { increment: seconds }, updated_at: new Date() },
   });
+  if (token.watch !== 'free' || used.limit_reached_at) return;
+  const { free_limit_minutes } = await videoUsage(db, creator_id);
+  const part = Number(used.free_seconds) / 60 / free_limit_minutes;
+  const percent = part >= 1 ? 100 : part >= 0.8 ? 80 : null;
+  if (!percent) return;
+  // Auch wenn zwei Meldungen zugleich eintreffen, geht jeder Hinweis nur einmal hinaus.
+  const mark = percent === 100 ? 'limit_reached_at' : 'warned_at';
+  const first = await db.video_usage_monthly.updateMany({
+    where: { creator_id, month, [mark]: null },
+    data: { [mark]: new Date() },
+  });
+  if (first.count) await sendVideoLimitEmail({ id: creator_id, percent });
 }

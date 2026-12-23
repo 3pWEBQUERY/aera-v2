@@ -523,6 +523,19 @@ export function SitePost({
         {of('file').map((media) => (
           <FileDownload key={media.id} media={media} />
         ))}
+        {post.locked?.preview_clip_url && (
+          <figure className="clip">
+            {/* Über die eigene Adresse, auch auf der Domain eines Creators. */}
+            <video
+              controls
+              playsInline
+              preload="metadata"
+              src={new URL(post.locked.preview_clip_url).pathname}
+              aria-label={t.site.clip}
+            />
+            <figcaption className="sub">{t.site.clip}</figcaption>
+          </figure>
+        )}
         {post.locked && (
           <div className="locked">
             {blurred && <img src={glassPath(blurred)} alt="" />}

@@ -211,6 +211,19 @@ export interface ProductDelivery extends Pick<Product, 'id' | 'kind' | 'name' | 
   files: MediaItem[];
   license_keys: string[];
 }
+export interface Caption {
+  id: string;
+  language: string;
+  label: string;
+}
+/** Alles in Minuten. */
+export interface VideoUsage {
+  stored_minutes: number;
+  storage_limit_minutes: number;
+  free_minutes_this_month: number;
+  free_limit_minutes: number;
+  paid_minutes_this_month: number;
+}
 export interface MediaItem {
   id: string;
   kind: 'image' | 'video' | 'audio' | 'file';
@@ -225,6 +238,11 @@ export interface MediaItem {
   /** Nur in Beiträgen: eigener Titel und Cover eines Audios oder Videos. */
   title?: string | null;
   cover_media_id?: string | null;
+  /** Nur bei Videos. */
+  chapters?: { starts_at_ms: number; title: string }[];
+  captions?: Caption[];
+  /** Länge des freien Ausschnitts, solange das Video gesperrt ist. */
+  preview_seconds?: number | null;
   /** Hier hat die Person aufgehört. */
   progress_ms?: number;
 }
@@ -293,6 +311,8 @@ export interface PostView {
     cover_blur?: PreviewSettings['blur'];
     placeholder_line_lengths: number[];
     hidden_media_count: number;
+    /** Freier Ausschnitt eines Videos. Fehlt in der Ansicht des Editors. */
+    preview_clip_url?: string | null;
     duration_ms: number | null;
     files: { name: string | null; size_bytes: number | null }[];
     message: string | null;
