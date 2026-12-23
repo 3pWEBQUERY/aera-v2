@@ -262,6 +262,9 @@ test('Kennzahlen, Schalter, Gebühren und Hinweise', async ({ page, browser, bas
   await visitor.goto('/');
   await expect(visitor.getByRole('complementary', { name: 'Hinweise von aera' })).toContainText(text);
   await expectAccessible(visitor);
+  // Über einem laufenden Stream hat der Hinweis nichts verloren.
+  await visitor.goto('/stream-alerts');
+  await expect(visitor.locator('.system-messages')).toBeHidden();
   await page.goto('/studio');
   await expect(page.getByText(text)).toBeVisible();
   await shot(page, 'admin-hinweis-studio');
