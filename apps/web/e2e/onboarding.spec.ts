@@ -40,8 +40,11 @@ test('führt von der Registrierung bis zum fertigen Entwurf', async ({ page }) =
   await page.goto(await linkFor(email));
   await expect(page).toHaveURL('/start');
 
-  await next(page);
-  await expect(page.getByText('Gib einen Namen für deine Seite ein.')).toBeVisible();
+  // Ein Klick vor dem Laden der Skripte lädt die Seite nur neu.
+  await expect(async () => {
+    await next(page);
+    await expect(page.getByText('Gib einen Namen für deine Seite ein.')).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
   await expect(page.getByLabel('Name der Seite')).toBeFocused();
   await page.getByLabel('Name der Seite').fill('Mira Vale');
   await expect(page.getByLabel('Adresse', { exact: true })).toHaveValue('miravale');

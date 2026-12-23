@@ -2,9 +2,10 @@
 import { useEffect, useId, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { formatPrice, parsePrice, priceText } from '@/lib/money';
-import type { Checkout, CheckoutQuote, SavedMethod } from '@/lib/types';
+import type { Checkout, CheckoutQuote } from '@/lib/types';
 import { errorText } from '@/messages';
 import { useMessages } from '../i18n';
+import { useMethodName } from './method-name';
 import { useAction } from '../use-action';
 import type { BuyItem } from './context';
 import { codeOf, type Shop } from './dialog';
@@ -35,6 +36,7 @@ export function Details({
   onClose: () => void;
 }) {
   const messages = useMessages();
+  const methodName = useMethodName();
   const t = messages.checkout;
   const id = useId();
   const [item, setItem] = useState(initial);
@@ -53,6 +55,7 @@ export function Details({
 
   const { currency } = item;
   const tip = item.kind === 'tip';
+  const letter = item.kind === 'paid_message' ? item : null;
   const body = {
     creator_id: shop.creator.id,
     currency,
@@ -60,6 +63,7 @@ export function Details({
       kind: item.kind,
       ...('id' in item && { id: item.id }),
       ...('price_id' in item && { price_id: item.price_id }),
+      ...(letter && { message: letter.message }),
     },
   };
 
@@ -109,7 +113,11 @@ export function Details({
     price?.billing_interval === 'year' ? 'year' : price?.billing_interval === 'month' ? 'month' : null;
   const free = tip || price?.model === 'pay_what_you_want';
   const total = free ? parsePrice(amount) : quote.total.amount_minor;
-  const currencies = tip ? CURRENCIES : [...new Set(prices.map((p) => p.currency))];
+  const currencies = tip
+    ? CURRENCIES
+    : letter
+      ? letter.currencies
+      : [...new Set(prices.map((p) => p.currency))];
   const intervals = prices.filter((p) => p.currency === currency && p.billing_interval !== 'once');
   const chooseCurrency = (next: string) => {
     if (item.kind !== 'tier') return setItem({ ...item, currency: next });
@@ -117,16 +125,6 @@ export function Details({
     const match = same.find((p) => p.billing_interval === price?.billing_interval) ?? same[0];
     if (match?.id) setItem({ ...item, currency: next, price_id: match.id });
   };
-  const methodName = (saved: SavedMethod) =>
-    saved.type === 'twint'
-      ? t.saved.twint
-      : saved.type === 'card'
-        ? t.saved.card(
-            (saved.brand ?? '').replace(/^./, (c) => c.toUpperCase()),
-            saved.last4 ?? '',
-          )
-        : t.saved.sepa_debit(saved.last4 ?? '');
-
   const start = () =>
     run('start', async () => {
       setFields({});
@@ -245,6 +243,7 @@ export function Details({
           />
         </div>
       )}
+      {letter && <p>{t.deadline(shop.creator.name, letter.days)}</p>}
       {buyer ? (
         <p className="sub">{t.buyer(buyer.email)}</p>
       ) : (
@@ -301,8 +300,8 @@ export function Details({
             onChange={({ target }) => setWaiver(target.checked)}
           />
           <span>
-            <strong>{t.waiver}</strong>
-            <small>{t.waiverText}</small>
+            <strong>{letter ? t.waiverMessage : t.waiver}</strong>
+            <small>{letter ? t.waiverMessageText : t.waiverText}</small>
           </span>
         </label>
       )}

@@ -38,16 +38,47 @@ export async function processImage({ db, storage }: { db: Db; storage: Storage }
         .resize(size, size, { fit: 'inside', withoutEnlargement: true })
         .webp({ quality: 82 })
         .toBuffer({ resolveWithObject: true });
-      files.push({ kind, key: `images/${id}/${kind}.webp`, body, width: info.width, height: info.height });
+      files.push({
+        kind,
+        key: `images/${id}/${kind}.webp`,
+        body,
+        type: 'image/webp',
+        width: info.width,
+        height: info.height,
+      });
     }
-    for (const { kind, size } of media.purpose === 'content' ? BLURRED : []) {
+    if (media.purpose === 'public_image') {
+      // JPEG in 1200 × 630, weil nicht jedes soziale Netzwerk WebP als Vorschaubild annimmt (S-6).
+      const { data: body, info } = await sharp(original, { limitInputPixels: MAX_PIXELS })
+        .rotate()
+        .resize(1200, 630, { fit: 'cover', position: 'attention' })
+        .flatten({ background: '#ffffff' })
+        .jpeg({ quality: 82 })
+        .toBuffer({ resolveWithObject: true });
+      files.push({
+        kind: 'og_image' as const,
+        key: `images/${id}/og_image.jpg`,
+        body,
+        type: 'image/jpeg',
+        width: info.width,
+        height: info.height,
+      });
+    }
+    for (const { kind, size } of ['content', 'message'].includes(media.purpose) ? BLURRED : []) {
       const { data: body, info } = await sharp(original, { limitInputPixels: MAX_PIXELS })
         .rotate()
         .resize(size, size, { fit: 'inside' })
         .blur(1)
         .webp({ quality: 60 })
         .toBuffer({ resolveWithObject: true });
-      files.push({ kind, key: `images/${id}/${kind}.webp`, body, width: info.width, height: info.height });
+      files.push({
+        kind,
+        key: `images/${id}/${kind}.webp`,
+        body,
+        type: 'image/webp',
+        width: info.width,
+        height: info.height,
+      });
     }
   } catch {
     // Kein lesbares Bild: Ein neuer Versuch ändert daran nichts.
@@ -55,16 +86,16 @@ export async function processImage({ db, storage }: { db: Db; storage: Storage }
     return 'failed';
   }
 
-  for (const file of files) await storage.put(file.key, file.body, 'image/webp');
+  for (const file of files) await storage.put(file.key, file.body, file.type);
   const display = files.find((f) => f.kind === 'display')!;
   await db.$transaction([
     db.media_variants.deleteMany({ where: { media_id: id } }),
     db.media_variants.createMany({
-      data: files.map(({ kind, key, width, height }) => ({
+      data: files.map(({ kind, key, type, width, height }) => ({
         media_id: id,
         kind,
         storage_key: key,
-        mime_type: 'image/webp',
+        mime_type: type,
         width,
         height,
       })),

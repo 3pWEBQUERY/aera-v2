@@ -1,0 +1,299 @@
+/* Schriften, die ein Creator für seine Seite wählt. Der Browser lädt nur die gewählte. */
+@import '@fontsource-variable/fraunces/wght.css';
+@import '@fontsource-variable/newsreader/wght.css';
+@import '@fontsource-variable/space-grotesk/wght.css';
+@import '@fontsource-variable/nunito/wght.css';
+@import '@fontsource-variable/archivo/wdth.css';
+
+/* Eine Seite mit fester Helligkeit löst die Farben aus globals.css neu auf. */
+.scheme-light {
+  color-scheme: light;
+}
+.scheme-dark {
+  color-scheme: dark;
+}
+.cpage {
+  color: var(--text);
+}
+
+.font-fraunces {
+  --title: 'Fraunces Variable', Georgia, serif;
+}
+.font-newsreader {
+  --title: 'Newsreader Variable', Georgia, serif;
+  font-family: 'Newsreader Variable', Georgia, serif;
+}
+.font-grotesk {
+  --title: 'Space Grotesk Variable', 'Helvetica Neue', Arial, sans-serif;
+  font-family: 'Space Grotesk Variable', 'Helvetica Neue', Arial, sans-serif;
+}
+.font-nunito {
+  --title: 'Nunito Variable', 'Helvetica Neue', Arial, sans-serif;
+  --title-weight: 800;
+  font-family: 'Nunito Variable', 'Helvetica Neue', Arial, sans-serif;
+}
+.font-archivo {
+  --title: 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif;
+  --title-width: 118%;
+  font-family: 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif;
+}
+.cpage:not(.font-system) :is(.cp-name, h1, h2, h3, .section-title) {
+  /* Einzeln statt «font», sonst entsteht beim Bauen mit «font-stretch» ein ungültiger Wert. */
+  font-family: var(--title);
+  font-stretch: var(--title-width, 100%);
+  font-weight: var(--title-weight, 600);
+}
+.cpage:not(.font-system) .cp-name {
+  font-size: clamp(34px, 9cqi, 50px);
+  font-style: normal;
+  font-weight: var(--title-weight, 650);
+  line-height: 1.06;
+  letter-spacing: -0.025em;
+}
+.cpage:not(.font-system).layout-banner .cp-name {
+  font-size: clamp(30px, 8cqi, 40px);
+}
+.cpage:not(.font-system).layout-banner .cp-bio {
+  font-family: inherit;
+  font-size: 18px;
+  font-style: normal;
+}
+
+/* Logo auf einer Fläche in der Farbe der Seite, damit es auf jedem Titelbild lesbar bleibt. */
+.cp-logo {
+  max-width: min(200px, 60%);
+  height: 48px;
+  padding: 8px 12px;
+  border-radius: var(--r);
+  background: var(--surface);
+  object-fit: contain;
+}
+.back .cp-logo {
+  max-width: 160px;
+  height: 32px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+.cp-foot a {
+  color: inherit;
+}
+
+/* Design im Studio */
+.design {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.design-form {
+  display: grid;
+  gap: 20px;
+  align-content: start;
+}
+.fonts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+.fonts label {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  cursor: pointer;
+}
+.fonts label:hover {
+  background: var(--hover);
+}
+.fonts label:has(:checked) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.fonts label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.fonts .sample {
+  overflow: hidden;
+  font-family: var(--title);
+  font-size: 23px;
+  font-stretch: var(--title-width, 100%);
+  font-weight: var(--title-weight, 600);
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fonts .font-system {
+  --title: 'Instrument Serif', Georgia, serif;
+}
+.fonts .sample.font-system {
+  font-style: italic;
+  font-weight: 400;
+}
+.fonts .look-name,
+.scheme-choice {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.scheme-choice {
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+.scheme-choice label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 32px;
+}
+.logo-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.design-view {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.design-page {
+  height: min(720px, 80dvh);
+  overflow: hidden auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+}
+.design-page > div {
+  display: grid;
+  min-height: 100%;
+}
+@media (min-width: 1200px) {
+  .design {
+    grid-template-columns: minmax(0, 1fr) 400px;
+  }
+  .design-view {
+    position: sticky;
+    top: 20px;
+    align-self: start;
+  }
+}
+
+/* Link-Seite: eine schmale Spalte, auf dem Computer in der Mitte */
+.link-page {
+  background: var(--canvas);
+}
+.link-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 14px;
+  width: min(520px, 100%);
+  margin-inline: auto;
+  padding: 40px 18px 48px;
+  text-align: center;
+}
+.link-page .cp-ava {
+  width: 92px;
+  height: 92px;
+  background: var(--press);
+  box-shadow: none;
+  font-size: 28px;
+}
+.link-page .cp-name {
+  font-size: 40px;
+}
+.link-page .cp-act {
+  justify-content: center;
+}
+.link-in > section {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  margin-top: 18px;
+}
+.link-in h2 {
+  font-size: 16px;
+}
+.link-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 62px;
+  padding: 10px 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.link-row:hover {
+  background: var(--hover);
+}
+.link-row :is(strong, small) {
+  display: block;
+}
+.link-row strong {
+  font-weight: 600;
+}
+.link-in > .cp-foot {
+  width: 100%;
+  margin-top: 18px;
+}
+
+/* Links bearbeiten */
+.link-edit {
+  display: grid;
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.link-edit li {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+  gap: 8px 12px;
+  align-items: end;
+}
+.link-edit .actions {
+  gap: 0;
+}
+.link-edit .err {
+  grid-column: 1 / -1;
+}
+@media (max-width: 640px) {
+  .link-edit li {
+    grid-template-columns: minmax(0, 1fr);
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--rule);
+  }
+}
+
+/* Vorschau für Suchergebnis und Teilen */
+.result {
+  gap: 4px;
+}
+.result strong {
+  font-size: 18px;
+  color: var(--accent-text);
+  overflow-wrap: anywhere;
+}
+.share img,
+.share-card {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1200 / 630;
+  object-fit: cover;
+}
+.share .inner {
+  gap: 4px;
+}
+.share-thumb {
+  width: 160px;
+  aspect-ratio: 1200 / 630;
+  border-radius: var(--r);
+  object-fit: cover;
+}

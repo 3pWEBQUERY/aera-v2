@@ -78,6 +78,10 @@
   gap: 16px;
 }
 .studio .offer {
+  /* Karten einer Reihe sind gleich hoch; der freie Platz kommt über die Schaltfläche. */
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   background: var(--surface);
   box-shadow: var(--shadow-s);
 }

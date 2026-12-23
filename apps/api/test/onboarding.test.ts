@@ -117,7 +117,7 @@ describe('Schritte', () => {
       { amount_minor: 800n, billing_interval: 'month' },
     ]);
     const sections = await h.db.page_sections.findMany({
-      where: { creator_id },
+      where: { creator_id, pages: { kind: 'home' } },
       orderBy: { position: 'asc' },
     });
     expect(sections.map((s) => s.kind)).toEqual(['header', 'about', 'offers', 'posts']);

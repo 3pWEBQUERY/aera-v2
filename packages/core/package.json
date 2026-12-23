@@ -17,7 +17,13 @@
     "./time": "./src/time.ts",
     "./storage": "./src/storage.ts",
     "./testing": "./src/testing.ts",
-    "./uploads": "./src/uploads.ts"
+    "./uploads": "./src/uploads.ts",
+    "./alerts": "./src/alerts.ts",
+    "./money": "./src/money.ts",
+    "./inbox": "./src/inbox.ts",
+    "./realtime": "./src/realtime.ts",
+    "./moderation": "./src/moderation.ts",
+    "./theme": "./src/theme.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",

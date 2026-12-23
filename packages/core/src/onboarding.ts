@@ -84,6 +84,9 @@ export function suggestedPrices(types: string[]) {
 }
 
 export const NAME_MAX = 40;
+/** In diesen Währungen gibt es Preise (E-7). */
+export const CURRENCIES = ['CHF', 'EUR', 'USD'] as const;
+export type Currency = (typeof CURRENCIES)[number];
 export const PRICE_MIN = 100;
 export const PRICE_MAX = 100_000;
 export const DEFAULT_COLOR = '#3057ee';

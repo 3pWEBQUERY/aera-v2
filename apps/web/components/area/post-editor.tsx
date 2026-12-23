@@ -135,6 +135,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
       : { day: day ?? addDays(toLocal(new Date(), user.time_zone).day, 1), time: '18:00' },
   );
   const [email, setEmail] = useState(post?.send_as_email ?? false);
+  const [comments, setComments] = useState(post?.comments_enabled ?? true);
   const [dirty, setDirty] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const { run, pending, error } = useAction();
@@ -219,6 +220,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
     prices,
     locked_visibility: visibility,
     lock_message: message.trim() || null,
+    comments_enabled: comments,
     ...(!published && { send_as_email: emailable && email }),
     // Gleich wie auf der Seite: Dann folgt der Beitrag auch späteren Änderungen dort.
     preview_settings: JSON.stringify(glass) === JSON.stringify(creator.preview_defaults) ? null : glass,
@@ -466,6 +468,17 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
               </span>
             </label>
           )}
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={comments}
+              onChange={({ target }) => change(setComments)(target.checked)}
+            />
+            <span>
+              <strong>{e.comments}</strong>
+              <small>{e.commentsText}</small>
+            </span>
+          </label>
           <fieldset aria-describedby="post-image-state">
             <legend>{e.images}</legend>
             <div className="thumbs">
@@ -656,7 +669,8 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
                 email_opt_in: false,
                 membership_tier_id: null,
               },
-              theme: { accent_color: data.color, layout: data.layout },
+              theme: data.theme,
+              show_platform_badge: false,
             }}
             post={view}
             t={messages}
@@ -664,7 +678,10 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
             links={{
               home: '#',
               post: () => '#',
+              product: () => '#',
+              delivery: () => '#',
               follow: null,
+              message: null,
               list: () => '#',
               signIn: () => null,
               older: null,

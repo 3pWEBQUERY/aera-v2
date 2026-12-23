@@ -126,7 +126,8 @@ function Saldo({ balance }: { balance: Balance }) {
   const t = useMessages().payments;
   const sum = useSum();
   const day = useDay();
-  const viaGuardian = useArea().data.payout.holder === 'guardian';
+  const { holder, review_status } = useArea().data.payout;
+  const viaGuardian = holder === 'guardian';
   const { available, pending, held, next_release_at } = balance;
   const cards: [string, string, string][] = [
     available
@@ -135,7 +136,11 @@ function Saldo({ balance }: { balance: Balance }) {
     [
       t.pending,
       sum(pending),
-      next_release_at ? `${t.pendingNote}, ${t.pendingNext(day(next_release_at))}` : t.pendingNote,
+      pending.length && review_status !== 'approved'
+        ? `${t.pendingNote}, ${t.pendingReview}`
+        : next_release_at
+          ? `${t.pendingNote}, ${t.pendingNext(day(next_release_at))}`
+          : t.pendingNote,
     ],
     ...(held.length ? [[t.held, sum(held), t.heldNote] as [string, string, string]] : []),
   ];

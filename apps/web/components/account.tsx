@@ -6,7 +6,16 @@ import { ACCOUNT_SECTIONS, accountSection, type AccountSection } from '@/lib/acc
 import { api } from '@/lib/api';
 import { deviceName } from '@/lib/device';
 import { createPasskey } from '@/lib/passkeys';
-import type { MfaSetup, Page, Passkey, Session, Theme, User } from '@/lib/types';
+import type {
+  MfaSetup,
+  NotificationSettings,
+  Page,
+  Passkey,
+  PaymentMethod,
+  Session,
+  Theme,
+  User,
+} from '@/lib/types';
 import type { Locale } from '@/messages';
 import { AppSetup } from './app-setup';
 import { Appearance } from './appearance';
@@ -15,22 +24,30 @@ import { Dialog } from './dialog';
 import { setLocaleCookie, useLocale, useMessages } from './i18n';
 import { Icon, type IconName } from './icons';
 import { MeasureConsent } from './measure-consent';
+import { PaymentMethods } from './payment-methods';
+import { Notifications } from './notifications';
 import { useAction } from './use-action';
 
 interface Props {
   user: User;
   passkeys: Passkey[];
   sessions: Page<Session>;
+  methods: PaymentMethod[];
+  /** Fehlt, solange Stripe nicht eingerichtet ist. */
+  stripeKey: string | null;
   /** Nur bei fertig eingerichteter Seite. */
   theme: Theme | null;
+  notifications: NotificationSettings;
   now: number;
 }
 
 const SECTION_ICONS: Record<AccountSection, IconName> = {
   profil: 'person',
   darstellung: 'contrast',
+  benachrichtigungen: 'bell',
   sicherheit: 'lock',
   geraete: 'device',
+  zahlungsarten: 'card',
   datenschutz: 'shield',
   seite: 'page',
 };
@@ -47,8 +64,11 @@ function useRelativeDate(now: number, timeZone: string) {
   };
 }
 
-export function Account({ user, passkeys, sessions, theme, now }: Props) {
-  const t = useMessages().account;
+export function Account({ user, passkeys, sessions, methods, stripeKey, theme, notifications, now }: Props) {
+  const {
+    account: t,
+    admin: { title: admin },
+  } = useMessages();
   const { run, error } = useAction();
   const [toast, setToast] = useState('');
   const chosen = accountSection(usePathname().split('/')[2]);
@@ -77,8 +97,17 @@ export function Account({ user, passkeys, sessions, theme, now }: Props) {
   const content: Record<AccountSection, ReactNode> = {
     profil: <Profile user={user} onDone={setToast} />,
     darstellung: <Appearance mode={user.color_mode} layout={theme?.layout ?? null} onDone={setToast} />,
+    benachrichtigungen: <Notifications initial={notifications} onDone={setToast} />,
     sicherheit: <Security user={user} passkeys={passkeys} now={now} onDone={setToast} />,
     geraete: <Sessions first={sessions} user={user} now={now} onDone={setToast} />,
+    zahlungsarten: (
+      <PaymentMethods
+        methods={methods}
+        stripeKey={stripeKey}
+        open={current === 'zahlungsarten'}
+        onDone={setToast}
+      />
+    ),
     datenschutz: (
       <div className="inner">
         <MeasureConsent initial={user.analytics_consent} />
@@ -92,10 +121,16 @@ export function Account({ user, passkeys, sessions, theme, now }: Props) {
       <header className="mast">
         <Brand />
         <div className="mast-tools">
+          {user.roles.length > 0 && (
+            <Link className="btn" href="/admin">
+              <Icon name="shield" size={18} />
+              {admin}
+            </Link>
+          )}
           {/* Eine angefangene Seite führt von dort weiter ins Onboarding. */}
-          <Link className="btn" href={user.creator_id ? '/seite' : '/'}>
+          <Link className="btn" href={user.creator_id ? '/seite' : '/bibliothek'}>
             <Icon name="back" size={18} />
-            {user.creator_id ? t.toPage : t.toHome}
+            {user.creator_id ? t.toPage : t.toLibrary}
           </Link>
           <button
             type="button"

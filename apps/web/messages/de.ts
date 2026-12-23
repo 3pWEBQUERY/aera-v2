@@ -1,21 +1,29 @@
+import { alertsDe } from './alerts-de';
+import { adminDe } from './admin-de';
 import { areaDe } from './area-de';
 import { fanDe } from './fan-de';
 import { checkoutDe } from './checkout-de';
+import { paymentMethodsDe } from './payment-methods-de';
 import { homeDe } from './home-de';
 import { membersDe } from './members-de';
+import { inboxDe } from './inbox-de';
 import { onboardingDe } from './onboarding-de';
 import { statsDe } from './stats-de';
 import { studioDe } from './studio-de';
 
 export const de = {
   ...onboardingDe,
+  ...adminDe,
   ...areaDe,
   ...fanDe,
   ...checkoutDe,
+  ...paymentMethodsDe,
   ...homeDe,
+  ...inboxDe,
   ...studioDe,
   ...membersDe,
   ...statsDe,
+  ...alertsDe,
   signIn: {
     title: 'Schön, dass du da bist',
     lead: 'Melde dich an oder erstelle ein Konto. Ein Passwort brauchst du nicht.',
@@ -69,12 +77,14 @@ export const de = {
       profil: 'Profil',
       darstellung: 'Darstellung',
       sicherheit: 'Zweiter Faktor',
+      benachrichtigungen: 'Benachrichtigungen',
       geraete: 'Angemeldete Geräte',
+      zahlungsarten: 'Zahlungsarten',
       datenschutz: 'Datenschutz',
       seite: 'Deine Seite',
     },
     toPage: 'Zu deiner Seite',
-    toHome: 'Zur Startseite',
+    toLibrary: 'Zur Bibliothek',
     colors: 'Farben',
     colorsHint: 'Gilt überall, wo du angemeldet bist.',
     modes: { auto: 'System', light: 'Hell', dark: 'Dunkel' },
@@ -152,23 +162,42 @@ export const de = {
   },
   errors: {
     not_refundable: 'Diese Zahlung lässt sich nicht mehr erstatten. Lade die Seite neu.',
+    rates_unavailable: 'Im Moment gibt es keinen aktuellen Kurs. Trag die Preise selbst ein.',
     not_for_sale: 'Dieses Angebot gibt es gerade nicht zu kaufen. Lade die Seite neu.',
     payments_unavailable: 'Zahlungen sind noch nicht möglich. Versuche es später nochmals.',
     checkout_in_progress:
       'Für diesen Kauf läuft schon eine Zahlung. Warte einen Moment und lade die Seite dann neu.',
+    product_sold_out: 'Das ist inzwischen ausverkauft. Dir wurde nichts belastet.',
     already_owned: 'Das hast du schon freigeschaltet. Lade die Seite neu.',
     already_member: 'Du bist hier schon Mitglied.',
     sold_out: 'Alle Plätze sind vergeben.',
     sign_in_first: 'Melde dich mit dieser E-Mail-Adresse an, um weiterzumachen.',
+    payment_method_in_use: 'Eine Mitgliedschaft braucht sie noch. Hinterlege zuerst eine andere.',
     saved_method_failed: 'Diese Zahlungsart hat nicht funktioniert. Wähle eine andere.',
     publish_incomplete:
       'Vor dem Veröffentlichen fehlt noch etwas. Lade die Seite neu und prüfe die Checkliste.',
     creator_suspended: 'Deine Seite ist gesperrt. Schreib uns, wenn du das klären möchtest.',
     payouts_unavailable:
       'Auszahlungen lassen sich im Moment noch nicht einrichten. Deine Seite kann trotzdem online gehen.',
+    writing_not_allowed: 'Du kannst hier gerade nicht schreiben.',
+    conversation_blocked: 'Du hast diesen Fan gesperrt. Hebe die Sperre auf, um zu antworten.',
+    alert_offline: 'OBS ist nicht verbunden. Öffne dort die Browser-Quelle mit deinem Link.',
+    age_restricted: 'Das geht erst ab 18 Jahren.',
+    recipient_unavailable: 'Dieses Konto gibt es nicht mehr.',
     guardian_consent_required: 'Zuerst muss deine gesetzliche Vertretung zustimmen.',
     payout_active: 'Die Auszahlung ist schon eingerichtet.',
     own_page: 'Das ist deine eigene Seite.',
+    role_required: 'Dafür fehlt dir die Berechtigung.',
+    already_reported: 'Das hast du schon gemeldet. Wir schauen es uns an.',
+    report_closed: 'Über diese Meldung ist schon entschieden. Lade die Seite neu.',
+    already_active: 'Diese Massnahme gilt schon. Lade die Seite neu.',
+    own_review: 'Über deine eigene Seite entscheidet jemand anderes.',
+    review_unchanged: 'So ist schon entschieden. Lade die Seite neu.',
+    not_rejected: 'Deine Seite wird schon geprüft. Lade die Seite neu.',
+    already_lifted: 'Diese Massnahme ist schon aufgehoben. Lade die Seite neu.',
+    target_is_staff: 'Dieses Konto gehört zum Team. Entzieh ihm zuerst die Rolle.',
+    page_still_online: 'Die Seite dieses Kontos ist noch online. Sperr zuerst die Seite.',
+    account_still_suspended: 'Das Konto dieser Person ist noch gesperrt. Heb zuerst diese Sperre auf.',
     post_not_draft: 'Dieser Beitrag ist inzwischen erschienen. Lade die Seite neu.',
     post_not_scheduled: 'Dieser Beitrag ist inzwischen erschienen. Lade die Seite neu.',
     post_not_published: 'Dieser Beitrag ist nicht mehr veröffentlicht. Lade die Seite neu.',

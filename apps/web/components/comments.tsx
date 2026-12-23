@@ -167,14 +167,20 @@ export function Comments({
   first,
   total,
   signIn,
+  report,
 }: {
   postId: string;
   first: CommentPage;
   /** Zahl aller Kommentare samt Antworten. */
   total: number;
   signIn: string | null;
+  /** Meldeformular zum Beitrag; der Kommentar kommt als Angabe dazu. */
+  report?: string;
 }) {
-  const t = useMessages().comments;
+  const {
+    comments: t,
+    report: { link },
+  } = useMessages();
   const locale = useLocale();
   const [items, setItems] = useState(first.items);
   const [cursor, setCursor] = useState(first.next_cursor);
@@ -287,6 +293,12 @@ export function Comments({
                 {t.reply}
               </button>
             )}
+            {report && !comment.mine && role !== 'creator' && (
+              <a className="btn small quiet" href={`${report}&kommentar=${comment.id}`} rel="nofollow">
+                {link}
+                <span className="vh">: {name}</span>
+              </a>
+            )}
             {(comment.mine || role === 'creator') && (
               <Menu className="icon-btn" label={t.more(name)} button={<Icon name="dots" size={18} />}>
                 {comment.mine && (
@@ -312,6 +324,12 @@ export function Comments({
                     <Icon name="eye" size={18} />
                     {comment.hidden ? t.show : t.hide}
                   </button>
+                )}
+                {report && !comment.mine && (
+                  <a href={`${report}&kommentar=${comment.id}`} rel="nofollow">
+                    <Icon name="shield" size={18} />
+                    {link}
+                  </a>
                 )}
                 {comment.mine && (
                   <button type="button" onClick={() => remove(comment)}>

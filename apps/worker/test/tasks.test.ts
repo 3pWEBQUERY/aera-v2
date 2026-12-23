@@ -5,9 +5,12 @@ import { createDb, type Db } from '@aera/db';
 import { createTestDatabase } from '@aera/db/testing';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { saveExchangeRates } from '../src/exchange-rates';
 import { sendGuardianEmail, sendGuardianPayoutEmail } from '../src/guardian-email';
 import { processImage } from '../src/image';
 import type { Mail } from '../src/mailer';
+import { sendModerationEmail } from '../src/moderation-email';
+import { sendReviewEmail } from '../src/review-email';
 import { publishDuePosts } from '../src/scheduled-posts';
 import { processStripeEvent } from '../src/stripe-event';
 
@@ -41,6 +44,27 @@ it('veröffentlicht nur geplante Beiträge, deren Zeitpunkt da ist', async () =>
   expect(await publishDuePosts(db)).toBe(0);
   const live = await db.posts.findMany({ where: { status: 'published' } });
   expect(live).toMatchObject([{ slug: 'faellig', published_at: due.publish_at, publish_at: null }]);
+});
+
+/** Diese Ereignisse melden und verschicken nichts. */
+const nothing = async () => undefined;
+
+it('speichert die Kurse der EZB je Tag einmal und keinen unlesbaren Inhalt', async () => {
+  const answer = (body: string, status = 200) =>
+    saveExchangeRates(db, async () => new Response(body, { status }));
+  const xml = `<Cube><Cube time='2026-12-21'>
+    <Cube currency='USD' rate='1.0707'/>
+    <Cube currency='CHF' rate='0.9277'/>
+  </Cube></Cube>`;
+  await answer(xml);
+  await answer(xml);
+  const rows = await db.fx_rates.findMany({ orderBy: { quote: 'asc' } });
+  expect(rows.map((r) => [r.base, r.quote, Number(r.rate), r.as_of.toISOString().slice(0, 10)])).toEqual([
+    ['EUR', 'CHF', 0.9277, '2026-12-21'],
+    ['EUR', 'USD', 1.0707, '2026-12-21'],
+  ]);
+  await expect(answer('<html>Wartung</html>')).rejects.toThrow('unerwarteter Inhalt');
+  await expect(answer('', 503)).rejects.toThrow('503');
 });
 
 describe('Bilder', () => {
@@ -79,6 +103,8 @@ describe('Bilder', () => {
     const display = await sharp(files.get(`images/${id}/display.webp`)!).metadata();
     expect([display.format, display.exif, display.orientation]).toEqual(['webp', undefined, undefined]);
     expect((await sharp(files.get(`images/${id}/thumbnail.webp`)!).metadata()).height).toBe(256);
+    const card = await sharp(files.get(`images/${id}/og_image.jpg`)!).metadata();
+    expect([card.format, card.width, card.height, card.exif]).toEqual(['jpeg', 1200, 630, undefined]);
     expect(files.has(storage_key)).toBe(false);
     expect(await processImage({ db, storage }, { id })).toBe('obsolete');
   });
@@ -144,7 +170,7 @@ describe('Einwilligung', () => {
           payload: { data: { object: { id: session, metadata: { guardian_consent_id: consent.id } } } },
         },
       });
-      await processStripeEvent({ db, payments: null, sendReceipt: async () => undefined }, { id });
+      await processStripeEvent({ db, payments: null, sendReceipt: nothing, notifyMessage: nothing }, { id });
       expect((await db.webhook_events.findUniqueOrThrow({ where: { id } })).status).toBe('processed');
       return (await db.guardian_consents.findUniqueOrThrow({ where: { id: consent.id } })).status;
     };
@@ -193,11 +219,98 @@ describe('Einwilligung', () => {
       },
     });
     await expect(
-      processStripeEvent({ db, payments: null, sendReceipt: async () => undefined }, { id }),
+      processStripeEvent({ db, payments: null, sendReceipt: nothing, notifyMessage: nothing }, { id }),
     ).rejects.toThrow();
     expect(await db.webhook_events.findUniqueOrThrow({ where: { id } })).toMatchObject({
       status: 'failed',
       attempts: 1,
     });
+  });
+});
+
+describe('E-Mail zu einer Massnahme', () => {
+  const act = (data: object) =>
+    db.moderation_actions.create({
+      data: {
+        creator_id: creatorId,
+        target_type: 'creator',
+        target_id: creatorId,
+        action: 'suspend_account',
+        reason: 'Verkauft <gefälschte> Tickets',
+        created_by: userId,
+        ...data,
+      },
+    });
+  const run = (id: string, supportEmail?: string) =>
+    sendModerationEmail(
+      {
+        db,
+        webOrigin: 'https://aera.example',
+        supportEmail,
+        sendMail: async (mail) => `m${sent.push(mail)}-${randomUUID()}`,
+      },
+      { id },
+    );
+
+  it('nennt Inhalt und Begründung und geht nur einmal hinaus', async () => {
+    const { id } = await act({});
+    expect(await run(id, 'hilfe@example.com')).toBe('sent');
+    expect(await run(id)).toBe('obsolete');
+    const mail = sent.at(-1)!;
+    expect(mail).toMatchObject({ to: 'lea@example.com', subject: 'Deine Seite ist gesperrt' });
+    expect(mail.text).toContain('«Lea <3»');
+    expect(mail.text).toContain('Begründung: Verkauft <gefälschte> Tickets');
+    expect(mail.text).toContain('hilfe@example.com');
+    expect(mail.html).not.toContain('<gefälschte>');
+  });
+
+  it('meldet auch das Aufheben, und bei einem Kommentar dessen Autor', async () => {
+    const { id: author } = await db.users.create({ data: { email: 'fan@example.com', locale: 'en' } });
+    const post = await db.posts.create({
+      data: { creator_id: creatorId, type: 'text', title: 'Tour', slug: 'tour' },
+    });
+    const comment = await db.comments.create({
+      data: { creator_id: creatorId, post_id: post.id, user_id: author, body: 'Hm' },
+    });
+    const target = { target_type: 'comment', target_id: comment.id };
+    const { id } = await act({ ...target, action: 'block_content' });
+    const lift = await act({ ...target, action: 'lift', lifts_action_id: id });
+    expect(await run(lift.id)).toBe('sent');
+    expect(sent.at(-1)).toMatchObject({ to: 'fan@example.com', subject: 'Your comment is available again' });
+  });
+});
+
+describe('Nachricht zur Sichtung', () => {
+  const decide = (review_status: string, review_reason: string | null = null) =>
+    db.creators.update({
+      where: { id: creatorId },
+      data: { review_status, review_reason, review_notified_at: null },
+    });
+  const run = () =>
+    sendReviewEmail(
+      {
+        db,
+        webOrigin: 'https://aera.example',
+        sendMail: async (mail) => `m${sent.push(mail)}-${randomUUID()}`,
+      },
+      { id: creatorId },
+    );
+
+  it('nennt bei einer Ablehnung den Grund und den nächsten Schritt, je Entscheid einmal', async () => {
+    await decide('rejected', 'Das Titelbild gehört jemand anderem');
+    expect(await run()).toBe('sent');
+    expect(await run()).toBe('obsolete');
+    const mail = sent.at(-1)!;
+    expect(mail).toMatchObject({ to: 'lea@example.com', subject: 'Deine Seite ist noch nicht freigegeben' });
+    expect(mail.text).toContain('Begründung: Das Titelbild gehört jemand anderem');
+    expect(mail.text).toContain('https://aera.example/seite?aufgabe=payout_account');
+    await decide('approved');
+    expect(await run()).toBe('sent');
+    expect(sent.at(-1)!.subject).toBe('Deine Seite ist freigegeben');
+  });
+
+  it('schweigt, wenn die Seite schon wieder zur Sichtung ansteht', async () => {
+    await decide('pending');
+    expect(await run()).toBe('obsolete');
   });
 });

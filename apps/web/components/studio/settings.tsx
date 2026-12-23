@@ -6,7 +6,7 @@ import type { SalesSettings } from '@/lib/types';
 import { useArea } from '../area/area';
 import { FeatureSwitches } from '../area/boxes';
 import { GlassFields } from '../area/glass';
-import { hostOf } from '../area/head';
+import { hostOf } from '@/lib/images';
 import { accessOf } from '../area/sections';
 import { Icon } from '../icons';
 import { useMessages } from '../i18n';
@@ -71,18 +71,13 @@ export function Settings() {
             )}
             {row(
               <>
-                <i className="swatch" style={{ background: data.color }} />
+                <i className="swatch" style={{ background: data.theme.accent_color }} />
                 {t.look}
               </>,
               t.lookText,
-              <button
-                type="button"
-                className="btn small"
-                aria-label={area.color}
-                onClick={() => open({ kind: 'color' })}
-              >
+              <Link className="btn small" href="/studio/design">
                 {t.lookAction}
-              </button>,
+              </Link>,
             )}
           </ul>
         </section>
@@ -165,7 +160,9 @@ export function Settings() {
           <ul className="rows inner-rows">
             {row(
               t.payout,
-              payout.holder === 'guardian' ? t.payoutGuardian[payout.status] : t.payoutText[payout.status],
+              payout.review_status === 'rejected'
+                ? t.payoutText.rejected
+                : (payout.holder === 'guardian' ? t.payoutGuardian : t.payoutText)[payout.status],
               <button
                 type="button"
                 className="btn small"

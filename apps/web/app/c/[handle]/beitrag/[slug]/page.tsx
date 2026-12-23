@@ -2,7 +2,9 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { CheckoutProvider } from '@/components/checkout/context';
 import { SitePost } from '@/components/site';
+import { StructuredData } from '@/components/structured-data';
 import { stripeKey, webOrigin } from '@/lib/config';
+import { postData, postMetadata } from '@/lib/seo';
 import { getLocale, getMessages, getUser } from '@/lib/server';
 import { loadCollections, loadComments, loadPosts, loadSite, siteLinks } from '@/lib/site';
 
@@ -26,10 +28,7 @@ async function load(params: Props['params']) {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { page, post, links } = await load(params);
-  return {
-    title: { absolute: `${post.title} · ${page.creator.name}` },
-    alternates: { canonical: links.post(post.slug) },
-  };
+  return postMetadata(page, post, links.home, links.post(post.slug));
 }
 
 export default async function Page({ params }: Props) {
@@ -41,6 +40,9 @@ export default async function Page({ params }: Props) {
   ]);
   return (
     <main id="inhalt">
+      <StructuredData
+        data={postData(data.page, data.post, data.links.home, data.links.post(data.post.slug))}
+      />
       <CheckoutProvider
         creator={{ id: data.page.creator.id, handle: data.page.creator.handle, name: data.page.creator.name }}
         stripeKey={stripeKey()}

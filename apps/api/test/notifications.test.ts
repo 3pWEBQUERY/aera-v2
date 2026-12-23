@@ -1,0 +1,80 @@
+import { randomUUID } from 'node:crypto';
+import { hashToken } from '@aera/core/tokens';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { creator, fan, type Client } from './fans';
+import { createHarness, type Harness } from './harness';
+
+let h: Harness;
+beforeAll(async () => {
+  h = await createHarness();
+}, 60_000);
+afterAll(() => h?.close());
+
+const URL = '/v1/me/notification-prefs';
+const prefs = async (client: Client) =>
+  Object.fromEntries(
+    (await client.request('GET', URL))
+      .json()
+      .prefs.map((p: { kind: string; email_enabled: boolean }) => [p.kind, p.email_enabled]),
+  );
+const set = (client: Client, creator_id: string, kind: string, email_enabled: boolean) =>
+  client.request('PUT', URL, { prefs: [{ creator_id, kind, email_enabled }] });
+
+it('stellt E-Mails je Creator und Art ein', async () => {
+  const mira = await creator(h);
+  const lea = await fan(h);
+  expect((await lea.request('GET', URL)).json()).toEqual({ creators: [], prefs: [] });
+  expect((await set(lea, mira.id, 'new_post', true)).statusCode).toBe(422);
+
+  // Wer nur kommentiert, folgt noch nicht: Es gibt nur Antworten.
+  await lea.request('POST', mira.comments, { body: 'Schön' });
+  expect(await prefs(lea)).toEqual({ comment_reply: true });
+  await lea.request('POST', `/v1/creators/${mira.handle}/follow`, { email_opt_in: false });
+  expect(await prefs(lea)).toEqual({ new_post: false, comment_reply: true });
+
+  const changed = await set(lea, mira.id, 'new_post', true);
+  expect(changed.statusCode).toBe(200);
+  expect(changed.json().creators).toMatchObject([{ id: mira.id, name: 'Mira Vale' }]);
+  const where = { user_id: lea.user.id };
+  const { email_opt_in_at } = await h.db.follows.findFirstOrThrow({ where });
+  expect(email_opt_in_at).not.toBeNull();
+  await set(lea, mira.id, 'new_post', true);
+  expect((await h.db.follows.findFirstOrThrow({ where })).email_opt_in_at).toEqual(email_opt_in_at);
+
+  await set(lea, mira.id, 'comment_reply', false);
+  await set(lea, mira.id, 'comment_reply', false);
+  expect(await prefs(lea)).toEqual({ new_post: true, comment_reply: false });
+  expect((await set(lea, mira.id, 'offer', true)).statusCode).toBe(422);
+  expect((await set(lea, randomUUID(), 'comment_reply', true)).statusCode).toBe(422);
+  expect((await h.browser().request('GET', URL)).statusCode).toBe(401);
+});
+
+it('meldet Antworten der Person, der sie gelten, und lässt sie per Link abbestellen', async () => {
+  const mira = await creator(h);
+  const [lea, tom] = [await fan(h, 'Lea'), await fan(h, 'Tom')];
+  const write = async (who: Client, body: string, parent_id?: string) =>
+    (await who.request('POST', mira.comments, { body, parent_id })).json().id as string;
+  const replies = () => h.jobs.filter(([name]) => name === 'reply').map(([, id]) => id);
+
+  const question = await write(lea, 'Wann?');
+  await write(lea, 'Ergänzung', question);
+  expect(replies()).toEqual([]);
+  const answer = await write(mira, 'Morgen', question);
+  const more = await write(tom, 'Super', answer);
+  expect(replies()).toEqual([answer, more]);
+  expect(h.replies.map((job) => job.user_id)).toEqual([lea.user.id, mira.user.id]);
+
+  await lea.request('POST', `/v1/creators/${mira.handle}/follow`, { email_opt_in: true });
+  const token = randomUUID();
+  await h.db.email_messages.create({
+    data: {
+      creator_id: mira.id,
+      user_id: lea.user.id,
+      to_email: 'lea@example.com',
+      kind: 'comment_reply',
+      unsubscribe_token_hash: hashToken(token),
+    },
+  });
+  expect((await h.browser().request('POST', '/v1/email-unsubscribe', { token })).statusCode).toBe(204);
+  expect(await prefs(lea)).toEqual({ new_post: true, comment_reply: false });
+});

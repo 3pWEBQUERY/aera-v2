@@ -143,6 +143,31 @@ const routes = [
     },
   ],
   ['GET', /^\/v1\/subscriptions\/(\w+)$/, (_body, id) => find(id)],
+  [
+    'POST',
+    /^\/v1\/subscriptions\/(\w+)$/,
+    (body, id) => {
+      need(body, 'default_payment_method');
+      return Object.assign(find(id), { default_payment_method: find(body.default_payment_method) });
+    },
+  ],
+  [
+    'POST',
+    /^\/v1\/setup_intents$/,
+    (body) => {
+      need(body, 'customer', 'usage', 'allowed_payment_method_types[0]', 'metadata[user_id]');
+      const setup = save('seti', {
+        object: 'setup_intent',
+        status: 'requires_payment_method',
+        metadata: metadata(body),
+        type: body['allowed_payment_method_types[0]'],
+      });
+      setup.client_secret = `${setup.id}_secret_test`;
+      return setup;
+    },
+  ],
+  ['GET', /^\/v1\/setup_intents\/(\w+)$/, (_body, id) => find(id)],
+  ['POST', /^\/v1\/payment_methods\/(\w+)\/detach$/, (_body, id) => find(id)],
   ['GET', /^\/v1\/invoices\/(\w+)$/, (_body, id) => find(id)],
   [
     'GET',
@@ -225,6 +250,22 @@ const routes = [
       session.subscription = made.subscription.id;
       await announce(made);
       await notify('checkout.session.completed', { id: session.id });
+      return {};
+    },
+  ],
+  [
+    'POST',
+    /^\/test\/setup$/,
+    async ({ secret }) => {
+      const setup = find(secret.replace('_secret_test', ''));
+      const card = { brand: 'mastercard', last4: '4444', exp_month: 7, exp_year: 2031, wallet: null };
+      setup.payment_method = save('pm', {
+        object: 'payment_method',
+        type: setup.type,
+        ...(setup.type === 'card' && { card }),
+      });
+      setup.status = 'succeeded';
+      await notify('setup_intent.succeeded', { id: setup.id });
       return {};
     },
   ],

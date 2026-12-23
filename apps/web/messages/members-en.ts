@@ -158,6 +158,7 @@ export const membersEn: typeof membersDe = {
     availableUnknownNote: 'Stripe is not responding. Try again later.',
     pending: 'On its way',
     pendingNote: 'after fees',
+    pendingReview: 'goes out once we have approved your page',
     pendingNext: (date) => `next part on ${date}`,
     held: 'On hold',
     heldNote: 'being reviewed before it moves on',

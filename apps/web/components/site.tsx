@@ -1,9 +1,9 @@
 import type { PageEvent, Question } from '@aera/core/page';
-import { brandColors } from '@/lib/color';
+import { pageLook } from '@/lib/color';
 import { duration, fileSize } from '@/lib/files';
 import { glassPath, imagePath, mediaPath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
-import type { Collection, CommentPage, PostDraft, PostView, PublicPage } from '@/lib/types';
+import type { Collection, CommentPage, PostDraft, PostView, ProductView, PublicPage } from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
 import { BuyButton } from './checkout/context';
 import { initials } from './creator-page';
@@ -12,21 +12,39 @@ import { Icon, type IconName } from './icons';
 import { AudioPlayer } from './audio-player';
 import { Comments, Reactions } from './comments';
 import { FileDownload, PollBox } from './post-media';
-import { Benefits, eventDate, sectionId, TipAmounts } from './page-parts';
+import {
+  Benefits,
+  eventDate,
+  priceIn,
+  PriceLine,
+  sectionId,
+  TipAmounts,
+  type SiteSection,
+} from './page-parts';
 import { SectionTabs } from './section-tabs';
 
 /** Wohin die Links der Seite führen; in der Ansicht als Fan bleiben sie dort. */
 export interface SiteLinks {
   home: string;
+  /** Kompakte Link-Seite. */
+  links?: string;
   post: (slug: string) => string;
+  product: (slug: string) => string;
+  /** Dateien und Schlüssel nach dem Kauf. */
+  delivery: (id: string) => string;
   /** Liste nach einem Suchwort, Schlagwort oder einer Sammlung. */
   list: (chosen: { suche: string } | { schlagwort: string } | { sammlung: string }) => string;
   /** Was die Suche an der Adresse stehen lassen muss. */
   keep?: Record<string, string>;
   follow: string | null;
+  message: string | null;
   /** Anmelden und danach zurück zum Beitrag. */
   signIn: (slug: string) => string | null;
   older: string | null;
+  /** Meldet die Seite oder den Beitrag. Fehlt in der Ansicht als Fan. */
+  report?: (path?: string) => string;
+  /** Startseite von aera, für den Hinweis im Seitenfuss. */
+  platform?: string;
 }
 interface Shared {
   t: Messages;
@@ -54,9 +72,47 @@ const behindGlass = ({ locked }: PostView) =>
   locked?.blurred_images[0] ??
   (locked?.cover_media_id ? { media_id: locked.cover_media_id, blur: locked.cover_blur } : undefined);
 
-type PageHead = Pick<PublicPage, 'creator' | 'theme'>;
+type PageHead = Pick<PublicPage, 'creator' | 'theme' | 'show_platform_badge'>;
 
-function Follow({ page, t, links, preview }: Shared & { page: Pick<PublicPage, 'creator'> }) {
+/** Weg zurück zur Seite, mit dem Logo statt des Namens, wenn es eines gibt. */
+const Back = ({ page: { creator, theme }, links }: { page: PageHead; links: SiteLinks }) => (
+  <a className="btn quiet back" href={links.home}>
+    <Icon name="back" size={16} />
+    {theme.logo ? <img className="cp-logo" src={imagePath(theme.logo)} alt={creator.name} /> : creator.name}
+  </a>
+);
+
+/** Hinweis auf aera (S-7) und Link zum Melden (A-3). Ob der Hinweis erscheint, entscheidet die API nach dem Tarif. */
+export const Foot = ({
+  page,
+  t,
+  links,
+  path,
+}: {
+  page: PageHead;
+  t: Messages;
+  links: SiteLinks;
+  path?: string;
+}) =>
+  (page.show_platform_badge || links.report) && (
+    <p className="cp-foot">
+      {page.show_platform_badge && (
+        <span>{links.platform ? <a href={links.platform}>{t.page.badge}</a> : t.page.badge}</span>
+      )}
+      {links.report && (
+        <a href={links.report(path)} rel="nofollow">
+          {t.report.link}
+        </a>
+      )}
+    </p>
+  );
+
+export function Follow({
+  page,
+  t,
+  links,
+  preview,
+}: Omit<Shared, 'locale'> & { page: Pick<PublicPage, 'creator'> }) {
   if (page.creator.following) {
     return (
       <span className="tag">
@@ -148,6 +204,37 @@ const PostGrid = ({ posts, t, links }: { posts: PostView[]; t: Messages; links: 
   </>
 );
 
+const Shelf = ({
+  products,
+  currency,
+  t,
+  links,
+}: {
+  products: ProductView[];
+  currency: string;
+  t: Messages;
+  links: SiteLinks;
+}) => (
+  <div className="cp-posts shelf">
+    {products.map((product) => (
+      <a className="post" key={product.id} href={links.product(product.slug)}>
+        <span className="art">
+          {product.cover ? (
+            <img src={imagePath(product.cover)} alt="" />
+          ) : (
+            <Icon name={product.kind === 'license_key' ? 'key' : 'file'} size={26} />
+          )}
+          {(product.owned || product.sold_out) && (
+            <span className="lock">{product.owned ? t.site.owned : t.site.soldOut}</span>
+          )}
+        </span>
+        <strong>{product.name}</strong>
+        <PriceLine prices={product.prices} currency={currency} t={t} />
+      </a>
+    ))}
+  </div>
+);
+
 /** Seite eines Creators, wie Fans sie sehen. */
 export function Site({
   page,
@@ -161,7 +248,7 @@ export function Site({
     header: () => null,
     about: ({ text }: { text?: string }) => (text?.trim() ? <p className="cp-text">{text}</p> : null),
     offers: () =>
-      tiers.length || products.length || page.tips_enabled ? (
+      tiers.length || page.tips_enabled ? (
         <div className="offers">
           {tiers.map((tier) => {
             const months = tier.prices.filter((p) => p.billing_interval === 'month');
@@ -195,18 +282,6 @@ export function Site({
               </div>
             );
           })}
-          {products.map((product) => (
-            <div className="offer" key={product.id}>
-              <h3>{product.name}</h3>
-              {product.prices[0] && (
-                <p className="price-line">
-                  {formatPrice(product.prices[0].amount_minor, product.prices[0].currency)}{' '}
-                  <small>{t.site.once}</small>
-                </p>
-              )}
-              {product.description && <p className="sub">{product.description}</p>}
-            </div>
-          ))}
           {page.tips_enabled && (
             <div className="offer">
               <h3>{t.page.tip}</h3>
@@ -265,14 +340,31 @@ export function Site({
   };
   // Leere Abschnitte sieht nur der Creator.
   const sections = page.page.sections.flatMap((section) => {
-    const content = body[section.kind](section.content);
-    return content ? [{ ...section, body: content }] : [];
+    const { kind, content } = section;
+    const main = body[kind](content);
+    const own = content.title;
+    const parts: { kind: SiteSection; title: string; body: React.ReactNode }[] = main
+      ? [{ kind, title: own || t.area.sections[kind], body: main }]
+      : [];
+    // Produkte folgen den übrigen Angeboten. Stehen sie allein, gilt der Titel des Abschnitts für sie.
+    if (kind === 'offers' && products.length)
+      parts.push({
+        kind: 'shop',
+        title: (!main && own) || t.site.shop,
+        body: <Shelf products={products} currency={creator.default_currency} t={t} links={links} />,
+      });
+    return parts;
   });
   return (
-    <div className={`cpage layout-${page.theme.layout}`} style={brandColors(page.theme.accent_color)}>
+    <div {...pageLook(page.theme)}>
       <div className="cp">
         <div className={creator.cover ? 'cp-hero' : 'cp-hero plain'}>
           {creator.cover && <img src={imagePath(creator.cover)} alt="" />}
+          {page.theme.logo && (
+            <div className="cp-tools">
+              <img className="cp-logo" src={imagePath(page.theme.logo)} alt="" />
+            </div>
+          )}
           <div className="cp-intro">
             <div className="cp-ava">
               {creator.avatar ? <img src={imagePath(creator.avatar)} alt="" /> : initials(creator.name)}
@@ -281,21 +373,26 @@ export function Site({
             {creator.bio && <p className="cp-bio">{creator.bio}</p>}
             <div className="cp-act">
               <Follow page={page} {...shared} />
+              {page.messages_enabled &&
+                (links.message ? (
+                  <a className="bbtn line" href={links.message}>
+                    {t.page.message}
+                  </a>
+                ) : (
+                  <button type="button" className="bbtn line">
+                    {t.page.message}
+                  </button>
+                ))}
             </div>
           </div>
         </div>
         {page.theme.layout === 'banner' && sections.length > 0 && (
-          <SectionTabs
-            items={sections.map(({ kind, content }) => ({
-              kind,
-              title: content.title || t.area.sections[kind],
-            }))}
-          />
+          <SectionTabs items={sections.map(({ kind, title }) => ({ kind, title }))} />
         )}
         <div className="cp-main">
-          {sections.map(({ kind, content, body }) => (
+          {sections.map(({ kind, title, body }) => (
             <section key={kind} id={sectionId(kind)}>
-              <h2>{content.title || t.area.sections[kind]}</h2>
+              <h2>{title}</h2>
               {body}
             </section>
           ))}
@@ -305,7 +402,7 @@ export function Site({
               <p className="cp-text">{t.site.emptyText(creator.name)}</p>
             </section>
           )}
-          {page.show_platform_badge && <p className="cp-foot">{t.page.badge}</p>}
+          <Foot page={page} t={t} links={links} />
         </div>
       </div>
     </div>
@@ -328,12 +425,9 @@ export function SiteList({
 }) {
   const query = 'suche' in filter ? filter.suche : undefined;
   return (
-    <div className={`cpage layout-${page.theme.layout}`} style={brandColors(page.theme.accent_color)}>
+    <div {...pageLook(page.theme)}>
       <div className="article">
-        <a className="btn quiet back" href={links.home}>
-          <Icon name="back" size={16} />
-          {page.creator.name}
-        </a>
+        <Back page={page} links={links} />
         <h1>
           {collection?.title ?? ('schlagwort' in filter ? `#${filter.schlagwort}` : t.site.results(query!))}
         </h1>
@@ -345,6 +439,7 @@ export function SiteList({
         ) : (
           <p className="cp-text">{t.site.nothing}</p>
         )}
+        <Foot page={page} t={t} links={links} />
       </div>
     </div>
   );
@@ -376,12 +471,9 @@ export function SitePost({
     tier: t.site.lockedTier,
   };
   return (
-    <div className={`cpage layout-${page.theme.layout}`} style={brandColors(page.theme.accent_color)}>
+    <div {...pageLook(page.theme)}>
       <article className="article">
-        <a className="btn quiet back" href={links.home}>
-          <Icon name="back" size={16} />
-          {page.creator.name}
-        </a>
+        <Back page={page} links={links} />
         <h1>{post.title}</h1>
         <p className="sub">
           <time dateTime={post.published_at}>{eventDate(post.published_at, locale)}</time>
@@ -406,7 +498,7 @@ export function SitePost({
           />
         ))}
         {of('audio').map((media) => (
-          <AudioPlayer key={media.id} media={media} artist={page.creator.name} />
+          <AudioPlayer key={media.id} media={media} artist={page.creator.name} remember={signedIn} />
         ))}
         <RichText blocks={post.blocks} />
         {post.link_url && (
@@ -505,8 +597,87 @@ export function SitePost({
             first={comments}
             total={post.comment_count ?? 0}
             signIn={links.signIn(post.slug)}
+            report={links.report?.(`/beitrag/${post.slug}`)}
           />
         )}
+        <Foot page={page} t={t} links={links} path={`/beitrag/${post.slug}`} />
+      </article>
+    </div>
+  );
+}
+
+/** Produkt auf eigener Adresse. Was darin steckt, nennt die API nur nach Art und Grösse. */
+export function SiteProduct({
+  page,
+  product,
+  t,
+  locale,
+  links,
+  preview,
+}: Shared & { page: PageHead; product: ProductView }) {
+  const currency = page.creator.default_currency;
+  const price = priceIn(product.prices, currency);
+  const { goods } = t.site;
+  return (
+    <div {...pageLook(page.theme)}>
+      <article className="article product">
+        <Back page={page} links={links} />
+        <div className="art">
+          {product.cover ? (
+            <img src={imagePath(product.cover)} alt={product.cover.alt ?? ''} />
+          ) : (
+            <Icon name={product.kind === 'license_key' ? 'key' : 'file'} size={40} />
+          )}
+        </div>
+        <div className="product-text">
+          <h1>{product.name}</h1>
+          <PriceLine prices={product.prices} currency={currency} t={t} />
+          {price?.model === 'pay_what_you_want' && (
+            <p className="sub">
+              {t.site.minimum}
+              {price.suggested_minor
+                ? `. ${t.site.suggestion(formatPrice(price.suggested_minor, price.currency))}`
+                : ''}
+            </p>
+          )}
+          {product.description && <p className="cp-text">{product.description}</p>}
+          <ul className="benefits">
+            {product.kind === 'license_key' && (
+              <li>
+                <Icon name="key" size={16} />
+                {goods.key}
+              </li>
+            )}
+            {product.file_count > 0 && (
+              <li>
+                <Icon name="file" size={16} />
+                {goods.files(product.file_count, product.file_types.join(', '))},{' '}
+                {fileSize(product.total_bytes, locale)}
+              </li>
+            )}
+            <li>
+              <Icon name="download" size={16} />
+              {goods.after}
+            </li>
+          </ul>
+          {product.owned ? (
+            <a className="bbtn" href={links.delivery(product.id)}>
+              {t.site.toDelivery}
+            </a>
+          ) : product.sold_out ? (
+            <p className="tag warn">{t.site.soldOut}</p>
+          ) : (
+            price && (
+              <BuyButton
+                preview={preview}
+                item={{ kind: 'product', id: product.id, currency: price.currency }}
+              >
+                {t.site.buy}
+              </BuyButton>
+            )
+          )}
+        </div>
+        <Foot page={page} t={t} links={links} path={`/produkt/${product.slug}`} />
       </article>
     </div>
   );

@@ -152,6 +152,8 @@ const icons = {
       <path d="m16 16 5 5" />
     </>
   ),
+  bell: <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.500 2h-15zM10 21h4" />,
+  library: <path d="M5 4v16M10 4v16M14.5 5l4.5 15" />,
   collections: <path d="M4 8.500h16V20H4zM6.500 5.500h11M9 2.500h6" />,
   pause: <path d="M8.500 5v14M15.500 5v14" strokeWidth="3.4" />,
   rewind: <path d="M5 4v4.500h4.500M5.200 8.300a8.500 8.500 0 1 1-1.600 5.700" strokeWidth="1.5" />,
@@ -215,6 +217,12 @@ const icons = {
       <path d="M8 10.500V7.500a4 4 0 0 1 8 0v3" />
     </>
   ),
+  key: (
+    <>
+      <circle cx="8" cy="15.5" r="4.5" />
+      <path d="m11.300 12.200 8.200-8.200M16 7.500l3 3" />
+    </>
+  ),
   grip: <path d="M9 5.500h.1M15 5.500h.1M9 12h.1M15 12h.1M9 18.500h.1M15 18.500h.1" strokeWidth="2.6" />,
   calendar: (
     <>
@@ -232,6 +240,12 @@ const icons = {
     <>
       <rect x="4" y="4.5" width="16" height="11.5" rx="2" />
       <path d="M2 19.5h20" />
+    </>
+  ),
+  card: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2.5" />
+      <path d="M3 10h18M7 15h3" />
     </>
   ),
   shield: (

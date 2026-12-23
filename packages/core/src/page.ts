@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 /** Regeln für «Mein Bereich», die API und Web gemeinsam nutzen. */
 
-/** Abschnitte der Startseite. Kurse folgen in Stufe 3, die Link-Seite (S-5) hat eigene. */
+/** Abschnitte der Startseite. Kurse folgen in Stufe 3, die Link-Seite (S-5) hat eigene: `LINK_SECTIONS`. */
 export const HOME_SECTIONS = ['header', 'about', 'offers', 'posts', 'events', 'faq'] as const;
 export type SectionKind = (typeof HOME_SECTIONS)[number];
 
@@ -19,7 +19,11 @@ export const BENEFITS_MAX = 12;
 export const BENEFIT_MAX = 80;
 export const POST_TITLE_MAX = 120;
 export const POST_TEXT_MAX = 50_000;
-export const PRODUCT_TEXT_MAX = 300;
+export const PRODUCT_TEXT_MAX = 2000;
+export const PRODUCT_FILES_MAX = 20;
+export const LICENSE_KEY_MAX = 200;
+/** So viele Lizenzschlüssel nimmt die API auf einmal an. */
+export const LICENSE_KEYS_BATCH = 1000;
 
 /** Fehlt der Titel, zeigt die Seite den üblichen in der Sprache der Besucher. */
 const title = z.string().trim().max(SECTION_TITLE_MAX).optional();
@@ -39,6 +43,37 @@ export const sectionContent = {
   events: z.strictObject({ title, items: z.array(event).max(EVENTS_MAX).default([]) }),
   faq: z.strictObject({ title, items: z.array(question).max(FAQ_MAX).default([]) }),
 } satisfies Record<SectionKind, z.ZodType>;
+
+/** Abschnitte der Link-Seite, von der API in dieser Reihenfolge angelegt. */
+export const LINK_SECTIONS = ['header', 'links', 'offers', 'posts'] as const;
+export type LinkSectionKind = (typeof LINK_SECTIONS)[number];
+export const LINKS_MAX = 50;
+export const LINK_TITLE_MAX = 80;
+/** «mira.example» wird zu «https://mira.example/»; ergibt null, wenn daraus keine Adresse im Web wird. */
+export function webAddress(text: string) {
+  const value = text.trim();
+  const full = /^[a-z][a-z\d+.-]*:/i.test(value) && !/^[^/:]+:\d/.test(value) ? value : `https://${value}`;
+  if (!URL.canParse(full)) return null;
+  const url = new URL(full);
+  return /^https?:$/.test(url.protocol) && url.hostname.includes('.') && !url.username ? url.href : null;
+}
+const link = z.strictObject({
+  title: z.string().trim().min(1).max(LINK_TITLE_MAX),
+  url: z
+    .string()
+    .max(2000)
+    .refine((v) => webAddress(v) === v, 'muss eine Adresse im Web sein'),
+});
+export type PageLink = z.infer<typeof link>;
+export const linkSectionContent = {
+  header: z.strictObject({}),
+  links: z.strictObject({ items: z.array(link).max(LINKS_MAX).default([]) }),
+  offers: z.strictObject({}),
+  posts: z.strictObject({}),
+} satisfies Record<LinkSectionKind, z.ZodType>;
+
+export const SEO_TITLE_MAX = 70;
+export const SEO_TEXT_MAX = 200;
 
 /** Marken im Text eines Beitrags (V-3): dazwischen ist er gesperrt, ohne Endmarke bis zum Schluss. */
 export type PaywallMark = 'paywall_start' | 'paywall_end';
@@ -64,6 +99,9 @@ export function placeholderLines(counts: number[]) {
       lines.push(Math.min(rest, LINE_LENGTH));
   return lines;
 }
+/** Adresse des Gekauften auf der Seite des Creators; leer bei Trinkgeld und Mitgliedschaft. */
+export const purchasePath = (item?: { posts: { slug: string } | null; products: { slug: string } | null }) =>
+  item?.posts ? `/beitrag/${item.posts.slug}` : item?.products ? `/produkt/${item.products.slug}` : '';
 export const LOCK_MESSAGE_MAX = 200;
 
 /** Teil einer Adresse aus einem Titel: «Grüsse aus Zürich» wird zu «gruesse-aus-zuerich». */
@@ -92,6 +130,19 @@ export function creatorUrl(origin: string, handle: string) {
   return url.origin;
 }
 
+/** Umkehrung von `creatorUrl`. Nimmt auch den blossen Namen an, so wie ihn jemand abtippt. */
+export function handleOf(origin: string, address: string) {
+  const text = address.trim().toLowerCase();
+  const [, name] = text.match(/^@?([a-z0-9-]+)$/) ?? [];
+  if (name) return name;
+  const given = /^https?:\/\//.test(text) ? text : `https://${text}`;
+  if (!URL.canParse(given)) return null;
+  const { host, pathname } = new URL(given);
+  const suffix = `.${new URL(origin).host}`;
+  if (host.endsWith(suffix)) return host.slice(0, -suffix.length);
+  return (host === suffix.slice(1) && pathname.match(/^\/c\/([a-z0-9-]+)/)?.[1]) || null;
+}
+
 export const TAG_MAX = 40;
 export const TAGS_MAX = 10;
 export const COLLECTION_TITLE_MAX = 80;
@@ -102,4 +153,6 @@ export const TEMPLATES_MAX = 20;
 
 /** Reaktionen zur Auswahl (I-7), in der Reihenfolge der Anzeige. */
 export const REACTIONS = ['❤️', '👏', '🔥', '😂', '😮'] as const;
+/** E-Mails, die Fans je Creator einstellen (F-6). Eine Art kommt dazu, sobald sie verschickt wird. */
+export const FAN_NOTIFICATIONS = ['new_post', 'comment_reply'] as const;
 export const COMMENT_MAX = 2000;

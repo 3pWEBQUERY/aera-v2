@@ -10,7 +10,7 @@ import { Icon, type IconName } from '../icons';
 import { GuardianForm } from '../onboarding/guardian-form';
 import { useAction } from '../use-action';
 import { taskOf, useArea } from './area';
-import { hostOf } from './head';
+import { hostOf } from '@/lib/images';
 
 export function PublishBox() {
   const t = useMessages().area;
@@ -109,6 +109,7 @@ export function PayoutBox() {
   const b = t.payoutBox;
   const { data, close, refresh } = useArea();
   const { payout, user, guardian } = data;
+  const rejected = payout.review_status === 'rejected';
   const [country, setCountry] = useState<PayoutCountry>('CH');
   const [sentTo, setSentTo] = useState<string | null>(null);
   const { run, pending, error } = useAction();
@@ -149,6 +150,14 @@ export function PayoutBox() {
       {!sentTo && !grownUp && payout.status === 'requirements_due' && (
         <p className="sub">{b.due(payout.requirements_due.length)}</p>
       )}
+      {rejected ? (
+        <p className="notice">
+          {b.rejected} {payout.review_reason}
+        </p>
+      ) : (
+        payout.status === 'active' &&
+        payout.review_status === 'pending' && <p className="sub">{b.reviewing}</p>
+      )}
       {acts && !user.mfa_enabled && <p className="notice">{b.factor}</p>}
       {acts && user.mfa_enabled && needsAccount && (
         <div className="field">
@@ -173,6 +182,21 @@ export function PayoutBox() {
         <button type="button" className="btn" onClick={close}>
           {t.close}
         </button>
+        {rejected && (
+          <button
+            type="button"
+            className="btn"
+            aria-disabled={pending !== null}
+            onClick={() =>
+              run('review', async () => {
+                await api('POST', '/creators/me/review-request');
+                refresh();
+              })
+            }
+          >
+            {b.reviewAgain}
+          </button>
+        )}
         {acts && !user.mfa_enabled && (
           <a className="btn primary" href="/konto/sicherheit">
             {b.factorAction}
@@ -224,7 +248,7 @@ export function GuardianBox() {
 export function ColorBox() {
   const t = useMessages();
   const { data, close, refresh } = useArea();
-  const [color, setColor] = useState(data.color);
+  const [color, setColor] = useState(data.theme.accent_color);
   const { run, pending, error } = useAction();
   return (
     <Dialog title={t.area.color} onClose={close}>
