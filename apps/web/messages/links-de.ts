@@ -113,6 +113,28 @@ export const linksDe = {
     removed: (name: string) => `${name} entfernt`,
     done: 'Fertig',
 
+    move: {
+      open: 'Links von Linktree übernehmen',
+      title: 'Links übernehmen',
+      steps: [
+        'Öffne deine bisherige Seite, zum Beispiel linktr.ee/deinname.',
+        'Markiere dort alles (Strg A, am Mac ⌘ A) und kopiere es (Strg C oder ⌘ C).',
+        'Füge es hier ein.',
+      ],
+      field: 'Kopierte Seite',
+      hint: 'Es geht auch mit einer Liste von Adressen, eine je Zeile. Am einfachsten klappt es am Computer.',
+      search: 'Links suchen',
+      none: 'Darin stehen keine Links. Markiere auf deiner bisherigen Seite alles und kopiere nochmals.',
+      found: (n: number) =>
+        n === 1 ? '1 Link gefunden. Was soll mit?' : `${n} Links gefunden. Was soll mit?`,
+      known: 'Steht schon auf deiner Seite',
+      pictures: 'Bilder kommen nicht mit. Du kannst sie danach bei jedem Link hinzufügen.',
+      many: (n: number) => `So viele haben nicht Platz. Es gehen noch ${n}.`,
+      again: 'Zurück',
+      take: (n: number) => (n === 1 ? '1 Link übernehmen' : `${n} Links übernehmen`),
+      done: (n: number) => (n === 1 ? '1 Link übernommen' : `${n} Links übernommen`),
+    },
+
     title: 'Titel',
     titleOptional: 'Titel (freiwillig)',
     titleMissing: 'Gib einen Titel ein, dann erscheint der Baustein auf der Seite.',
