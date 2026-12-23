@@ -14,7 +14,6 @@
     "./page": "./src/page.ts",
     "./rich-text": "./src/rich-text.ts",
     "./fees": "./src/fees.ts",
-    "./vat": "./src/vat.ts",
     "./time": "./src/time.ts",
     "./storage": "./src/storage.ts",
     "./testing": "./src/testing.ts",
@@ -24,6 +23,7 @@
     "./moderation": "./src/moderation.ts",
     "./alerts": "./src/alerts.ts",
     "./money": "./src/money.ts",
+    "./vat": "./src/vat.ts",
     "./inbox": "./src/inbox.ts",
     "./realtime": "./src/realtime.ts"
   },
