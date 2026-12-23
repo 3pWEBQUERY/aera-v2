@@ -10,6 +10,7 @@ import './design.css';
 import './fan.css';
 import type { Metadata, Viewport } from 'next';
 import { I18nProvider } from '@/components/i18n';
+import { InputMode } from '@/components/input-mode';
 import { getColorMode, getLocale } from '@/lib/server';
 import { messages } from '@/messages';
 
@@ -33,6 +34,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={locale === 'de' ? 'de-CH' : 'en'} data-theme={mode}>
       <body>
+        <InputMode />
         <a className="skip" href="#inhalt">
           {messages[locale].skip}
         </a>
