@@ -1,5 +1,5 @@
 import type { PageEvent, Question } from '@aera/core/page';
-import { brandColors } from '@/lib/color';
+import { pageLook } from '@/lib/color';
 import { duration, fileSize } from '@/lib/files';
 import { glassPath, imagePath, mediaPath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
@@ -38,6 +38,8 @@ export interface SiteLinks {
   /** Anmelden und danach zurück zum Beitrag. */
   signIn: (slug: string) => string | null;
   older: string | null;
+  /** Startseite von aera, für den Hinweis im Seitenfuss. */
+  platform?: string;
 }
 interface Shared {
   t: Messages;
@@ -65,7 +67,21 @@ const behindGlass = ({ locked }: PostView) =>
   locked?.blurred_images[0] ??
   (locked?.cover_media_id ? { media_id: locked.cover_media_id, blur: locked.cover_blur } : undefined);
 
-type PageHead = Pick<PublicPage, 'creator' | 'theme'>;
+type PageHead = Pick<PublicPage, 'creator' | 'theme' | 'show_platform_badge'>;
+
+/** Weg zurück zur Seite, mit dem Logo statt des Namens, wenn es eines gibt. */
+const Back = ({ page: { creator, theme }, links }: { page: PageHead; links: SiteLinks }) => (
+  <a className="btn quiet back" href={links.home}>
+    <Icon name="back" size={16} />
+    {theme.logo ? <img className="cp-logo" src={imagePath(theme.logo)} alt={creator.name} /> : creator.name}
+  </a>
+);
+
+/** Hinweis auf aera (S-7). Ob er erscheint, entscheidet die API nach dem Tarif. */
+const Foot = ({ page, t, links }: { page: PageHead; t: Messages; links: SiteLinks }) =>
+  page.show_platform_badge && (
+    <p className="cp-foot">{links.platform ? <a href={links.platform}>{t.page.badge}</a> : t.page.badge}</p>
+  );
 
 function Follow({ page, t, links, preview }: Shared & { page: Pick<PublicPage, 'creator'> }) {
   if (page.creator.following) {
@@ -311,10 +327,15 @@ export function Site({
     return parts;
   });
   return (
-    <div className={`cpage layout-${page.theme.layout}`} style={brandColors(page.theme.accent_color)}>
+    <div {...pageLook(page.theme)}>
       <div className="cp">
         <div className={creator.cover ? 'cp-hero' : 'cp-hero plain'}>
           {creator.cover && <img src={imagePath(creator.cover)} alt="" />}
+          {page.theme.logo && (
+            <div className="cp-tools">
+              <img className="cp-logo" src={imagePath(page.theme.logo)} alt="" />
+            </div>
+          )}
           <div className="cp-intro">
             <div className="cp-ava">
               {creator.avatar ? <img src={imagePath(creator.avatar)} alt="" /> : initials(creator.name)}
@@ -342,7 +363,7 @@ export function Site({
               <p className="cp-text">{t.site.emptyText(creator.name)}</p>
             </section>
           )}
-          {page.show_platform_badge && <p className="cp-foot">{t.page.badge}</p>}
+          <Foot page={page} t={t} links={links} />
         </div>
       </div>
     </div>
@@ -365,12 +386,9 @@ export function SiteList({
 }) {
   const query = 'suche' in filter ? filter.suche : undefined;
   return (
-    <div className={`cpage layout-${page.theme.layout}`} style={brandColors(page.theme.accent_color)}>
+    <div {...pageLook(page.theme)}>
       <div className="article">
-        <a className="btn quiet back" href={links.home}>
-          <Icon name="back" size={16} />
-          {page.creator.name}
-        </a>
+        <Back page={page} links={links} />
         <h1>
           {collection?.title ?? ('schlagwort' in filter ? `#${filter.schlagwort}` : t.site.results(query!))}
         </h1>
@@ -382,6 +400,7 @@ export function SiteList({
         ) : (
           <p className="cp-text">{t.site.nothing}</p>
         )}
+        <Foot page={page} t={t} links={links} />
       </div>
     </div>
   );
@@ -413,12 +432,9 @@ export function SitePost({
     tier: t.site.lockedTier,
   };
   return (
-    <div className={`cpage layout-${page.theme.layout}`} style={brandColors(page.theme.accent_color)}>
+    <div {...pageLook(page.theme)}>
       <article className="article">
-        <a className="btn quiet back" href={links.home}>
-          <Icon name="back" size={16} />
-          {page.creator.name}
-        </a>
+        <Back page={page} links={links} />
         <h1>{post.title}</h1>
         <p className="sub">
           <time dateTime={post.published_at}>{eventDate(post.published_at, locale)}</time>
@@ -544,6 +560,7 @@ export function SitePost({
             signIn={links.signIn(post.slug)}
           />
         )}
+        <Foot page={page} t={t} links={links} />
       </article>
     </div>
   );
@@ -562,12 +579,9 @@ export function SiteProduct({
   const price = priceIn(product.prices, currency);
   const { goods } = t.site;
   return (
-    <div className={`cpage layout-${page.theme.layout}`} style={brandColors(page.theme.accent_color)}>
+    <div {...pageLook(page.theme)}>
       <article className="article product">
-        <a className="btn quiet back" href={links.home}>
-          <Icon name="back" size={16} />
-          {page.creator.name}
-        </a>
+        <Back page={page} links={links} />
         <div className="art">
           {product.cover ? (
             <img src={imagePath(product.cover)} alt={product.cover.alt ?? ''} />
@@ -623,6 +637,7 @@ export function SiteProduct({
             )
           )}
         </div>
+        <Foot page={page} t={t} links={links} />
       </article>
     </div>
   );

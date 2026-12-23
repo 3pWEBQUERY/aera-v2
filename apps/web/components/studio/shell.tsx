@@ -9,7 +9,7 @@ import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
 import { Icon, type IconName } from '../icons';
 
-export type StudioView = 'start' | 'posts' | 'calendar' | 'collections' | 'offers' | 'settings';
+export type StudioView = 'start' | 'posts' | 'calendar' | 'collections' | 'offers' | 'design' | 'settings';
 interface Item {
   key: StudioView;
   href: string;
@@ -21,6 +21,7 @@ const ITEMS: Record<StudioView, Item> = {
   calendar: { key: 'calendar', href: '/studio/kalender', icon: 'calendar' },
   collections: { key: 'collections', href: '/studio/sammlungen', icon: 'collections' },
   offers: { key: 'offers', href: '/studio/angebote', icon: 'shop' },
+  design: { key: 'design', href: '/studio/design', icon: 'art' },
   settings: { key: 'settings', href: '/studio/einstellungen', icon: 'settings' },
 };
 
@@ -33,6 +34,7 @@ function menu({ features }: AreaData): { group?: 'contents'; items: Item[] }[] {
       ? [{ group: 'contents' as const, items: [ITEMS.posts, ITEMS.calendar, ITEMS.collections] }]
       : []),
     ...(on('memberships', 'shop', 'tips') ? [{ items: [ITEMS.offers] }] : []),
+    { items: [ITEMS.design] },
     { items: [ITEMS.settings] },
   ];
 }
@@ -56,7 +58,7 @@ export function Shell({
   const groups = menu(data);
   const every = groups.flatMap((g) => g.items);
   /** Selten gebraucht, darum auf dem Handy immer unter «Mehr». */
-  const second = every.filter((item) => item.key === 'collections' || item.key === 'settings');
+  const second = every.filter((item) => ['collections', 'design', 'settings'].includes(item.key));
   const all = every.filter((item) => !second.includes(item));
   const dock = all.slice(0, DOCK);
   const rest = [...all.slice(DOCK), ...second];

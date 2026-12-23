@@ -1,5 +1,7 @@
 /* Werte und Bausteine aus dem Entwurf «Onboarding und Mein Bereich». */
-:root {
+:root,
+.scheme-light,
+.scheme-dark {
   --canvas: light-dark(#f4f5f7, #101114);
   --surface: light-dark(#fff, #17191d);
   --raised: light-dark(#fff, #1f2127);
@@ -35,6 +37,8 @@
   --r: 10px;
   --pad: clamp(20px, 3.4vw, 56px);
   --in: 22px;
+}
+:root {
   color-scheme: light dark;
 }
 /* Wahl aus «Darstellung» im Konto; ohne sie gilt das Gerät. */
