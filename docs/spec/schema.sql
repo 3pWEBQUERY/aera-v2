@@ -59,7 +59,7 @@ create table login_tokens (
   id uuid primary key default uuid_v7(),
   email citext not null,
   token_hash bytea not null unique,
-  purpose text not null check (purpose in ('sign_in', 'verify_email', 'guest_access', 'guardian_consent')),
+  purpose text not null check (purpose in ('sign_in', 'verify_email', 'guest_access', 'guardian_consent', 'guardian_payout')),
   redirect_path text,
   expires_at timestamptz not null,
   used_at timestamptz,

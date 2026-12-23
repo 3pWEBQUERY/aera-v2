@@ -80,8 +80,8 @@ Ergebnis: 99 von 99 Anforderungen haben mindestens eine Operation. 96 haben eige
 | ON-6 | Schritt 5: erstes Angebot mit Preisvorschlag | `tiers` | `getOnboarding`, `saveOnboardingStep`, `suggestPrices` |  |
 | ON-7 | Jeder Schritt speichert sofort | `creators`, `sessions` | `getOnboarding`, `saveOnboardingStep` |  |
 | ON-8 | Fortschrittsanzeige | `creators` | `getOnboarding`, `saveOnboardingStep` | Fortschrittsanzeige im Web |
-| ON-9 | Creator unter 18: Die Einwilligung der gesetzlichen Vertretung folgt direkt nach Schritt 1 | `guardian_consents`, `login_tokens`, `users` | `updateMe`, `requestGuardianConsent`, `getGuardianConsent`, `viewGuardianConsent`, `decideGuardianConsent` |  |
-| ON-10 | Auszahlung und Identitätsprüfung liegen ausserhalb des Onboardings | `creators`, `payout_accounts` | `getPublishState`, `getPayoutAccount`, `createPayoutAccount`, `createPayoutAccountLink` |  |
+| ON-9 | Creator unter 18: Die Einwilligung der gesetzlichen Vertretung folgt direkt nach Schritt 1 | `guardian_consents`, `login_tokens`, `users` | `updateMe`, `requestGuardianConsent`, `getGuardianConsent`, `viewGuardianConsent`, `decideGuardianConsent`, `viewGuardianPayout`, `createGuardianPayoutLink` |  |
+| ON-10 | Auszahlung und Identitätsprüfung liegen ausserhalb des Onboardings | `creators`, `payout_accounts` | `getPublishState`, `getPayoutAccount`, `createPayoutAccount`, `createPayoutAccountLink`, `viewGuardianPayout`, `createGuardianPayoutLink` |  |
 | ON-11 | Messung: Abbruchquote je Schritt und Zeit bis zum Entwurf | `analytics_daily`, `onboarding_events`, `privacy_consents` | `setPrivacyConsent`, `saveOnboardingStep`, `adminGetMetrics` |  |
 | MB-1 | Die Seite öffnet im Bearbeitungsmodus mit dem Status «Entwurf, noch nicht öffentlich» | `creators` | `getPublishState`, `unpublishCreator`, `getPage` |  |
 | MB-2 | Bearbeiten direkt auf der Seite: Texte und Bilder ändern, Abschnitte verschieben, hinzufügen, entfernen | `page_sections` | `updateMyCreator`, `getPage`, `updatePage` |  |
