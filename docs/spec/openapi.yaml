@@ -8973,6 +8973,31 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/system-messages:
+    get:
+      operationId: listSystemMessages
+      tags:
+      - Creator und Seite
+      summary: Laufende Systemmeldungen für diese Person, die dringendste zuerst
+      x-requirements:
+      - A-9
+      security: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SystemMessage'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/admin/metrics:
     get:
       operationId: adminGetMetrics
@@ -9114,6 +9139,12 @@ paths:
       security:
       - session: []
       parameters:
+      - name: current
+        in: query
+        required: false
+        description: Nur Regeln, die heute gelten.
+        schema:
+          type: boolean
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
       x-second-factor: true
@@ -9180,6 +9211,41 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/admin/fee-rules/{ruleId}:
+    delete:
+      operationId: adminEndFeeRule
+      tags:
+      - Admin
+      summary: Ausnahme für einen Creator beenden; allgemeine Regeln lassen sich nur ablösen
+      x-requirements:
+      - A-9
+      x-role: Plattform-Admin
+      security:
+      - session: []
+      parameters:
+      - name: ruleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      x-second-factor: true
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/admin/system-messages:
@@ -15511,6 +15577,8 @@ components:
             $ref: '#/components/schemas/Money'
         active_creators:
           type: integer
+        creators_online:
+          type: integer
         creators_with_payout:
           type: integer
         onboarding:
@@ -15532,6 +15600,7 @@ components:
       - volume
       - platform_revenue
       - active_creators
+      - creators_online
       - creators_with_payout
       - onboarding
       - median_seconds_to_draft
@@ -15576,9 +15645,6 @@ components:
       properties:
         enabled:
           type: boolean
-        rules:
-          type: object
-          additionalProperties: true
       additionalProperties: false
       required:
       - enabled
@@ -15611,6 +15677,10 @@ components:
           - string
           - 'null'
           format: uuid
+        creator_name:
+          type:
+          - string
+          - 'null'
         valid_from:
           type: string
           format: date-time
@@ -15626,6 +15696,7 @@ components:
       - item_kind
       - fee_bps
       - creator_id
+      - creator_name
       - valid_from
       - valid_until
     FeeRuleInput:

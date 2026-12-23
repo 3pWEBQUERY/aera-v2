@@ -6,6 +6,7 @@ import { mediaView } from '../lib/media';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { rateLimit } from '../lib/rate-limit';
 import { previewSettings } from '../lib/sales';
+import { requireFlag } from '../lib/platform';
 import { isStaff, requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
@@ -37,6 +38,7 @@ export async function mediaRoutes(app: App) {
   };
 
   app.post('/media', { config: { access: 'user' }, schema: { body: uploadBody } }, async (request, reply) => {
+    await requireFlag(db, 'uploads');
     const auth = requireCreator(request);
     const { kind, purpose, file_name, mime_type, size_bytes, duration_ms, checksum_sha256 } = request.body;
     const only = { public_image: 'image', product: 'file' }[purpose as string];

@@ -12,6 +12,7 @@
     "./page": "./src/page.ts",
     "./rich-text": "./src/rich-text.ts",
     "./fees": "./src/fees.ts",
+    "./flags": "./src/flags.ts",
     "./time": "./src/time.ts",
     "./storage": "./src/storage.ts",
     "./testing": "./src/testing.ts",
