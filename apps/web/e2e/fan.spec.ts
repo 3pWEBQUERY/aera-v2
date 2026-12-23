@@ -4,6 +4,7 @@ import {
   expectAccessible,
   newEmail,
   openArea,
+  openSection,
   publishPage,
   shot,
   signIn,
@@ -89,6 +90,27 @@ test('lässt Fans reagieren, kommentieren und antworten', async ({ page, browser
   await fan.getByRole('button', { name: 'Löschen' }).click();
   await expect(fan.getByText('Der Schluss gefällt mir.')).toBeHidden();
   await expect(fan.getByRole('heading', { name: 'Kommentare', exact: true })).toBeFocused();
+
+  // Der Creator schaltet die Kommentare zu diesem Beitrag aus.
+  await page.goto('/studio/beitraege');
+  const dialog = page.getByRole('dialog');
+  await expect(async () => {
+    await page
+      .getByRole('button', { name: /^Hallo/ })
+      .first()
+      .click({ timeout: 1000 });
+    await expect(dialog).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  const allowed = dialog.getByLabel('Kommentare erlauben');
+  await expect(allowed).toBeChecked();
+  await allowed.uncheck();
+  await expectAccessible(page);
+  await shot(page, '92-kommentare-aus');
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toBeHidden();
+  await fan.goto(post);
+  await expect(fan.getByRole('heading', { name: 'Hallo' })).toBeVisible();
+  await expect(fan.getByLabel('Schreib einen Kommentar')).toBeHidden();
 });
 
 test('sammelt in der Bibliothek, wem ein Fan folgt, und setzt Angefangenes fort', async ({
@@ -161,4 +183,40 @@ test('sammelt in der Bibliothek, wem ein Fan folgt, und setzt Angefangenes fort'
   await fan.emulateMedia({ colorScheme: 'dark' });
   await expectAccessible(fan);
   await shot(fan, '93-bibliothek-creator-dunkel', true);
+});
+
+test('stellt E-Mails je Creator und Art ein', async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  const fan = await (
+    await browser.newContext({
+      locale: 'de-CH',
+      baseURL: 'http://localhost:3100',
+      viewport: page.viewportSize(),
+    })
+  ).newPage();
+  await signIn(fan, newEmail());
+  await expect(fan).toHaveURL('/konto');
+  await openSection(fan, 'Benachrichtigungen');
+  await expect(fan.getByText('Sobald du jemandem folgst')).toBeVisible();
+  await fan.goto(`/folgen/${handle}`);
+  await fan.getByRole('button', { name: 'Kostenlos folgen' }).click();
+  await expect(fan.getByRole('button', { name: 'Nicht mehr folgen' })).toBeVisible();
+
+  await fan.goto('/konto/benachrichtigungen');
+  const group = fan.getByRole('group', { name: 'Mira Vale' });
+  const posts = group.getByRole('checkbox', { name: 'Neue Beiträge' });
+  await expect(posts).not.toBeChecked();
+  await expect(async () => {
+    // Ein Klick vor dem Laden der Skripte ändert nur das Häkchen.
+    if (await posts.isChecked()) await posts.uncheck({ timeout: 500 });
+    await posts.check({ timeout: 500 });
+    await expect(fan.getByText('Gespeichert', { exact: true })).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await fan.reload();
+  await expect(posts).toBeChecked();
+  await expect(group.getByRole('checkbox', { name: 'Antworten auf deine Kommentare' })).toBeChecked();
+  await expectAccessible(fan);
+  await shot(fan, '94-benachrichtigungen');
 });

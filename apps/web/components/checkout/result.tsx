@@ -19,7 +19,7 @@ export function Result({
 }: {
   token: string;
   returned: boolean;
-  onBought: () => void;
+  onBought: (kind: CheckoutStatus['kind']) => void;
   onAgain: (() => void) | null;
   onClose: () => void;
 }) {
@@ -39,7 +39,7 @@ export function Result({
       if (!current) return;
       if (status && status.status !== 'processing') {
         setState(status);
-        if (status.has_access) bought.current();
+        if (status.has_access) bought.current(status.kind);
       } else if (Date.now() > until) setState('slow');
       else timer = setTimeout(ask, EVERY_MS);
     }

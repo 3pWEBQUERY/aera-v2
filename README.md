@@ -55,6 +55,7 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 ## Konto
 
 - `/konto` zeigt links die Bereiche und rechts den gewählten; auf dem Handy zuerst nur die Liste. Jeder Bereich hat eine Adresse, etwa `/konto/sicherheit`. Liste und Reihenfolge stehen in `apps/web/lib/account.ts`.
+- Der Fokusrahmen ist grau und erscheint nur nach der Tabulatortaste. `components/input-mode.tsx` setzt bei Maus und Finger `data-pointer` am `<html>`, `globals.css` blendet ihn damit aus. Neue Rahmen beim Anklicken oder Auswählen nie in `--accent`.
 - «Darstellung» wählt die Farben (`users.color_mode`) und die Ansicht der eigenen Seite (`themes.layout`). Farben stehen als `light-dark(hell, dunkel)` in `globals.css`, das Attribut `data-theme` am `<html>` legt sie fest. Die Ansicht mit breitem Titelbild ist dasselbe Markup mit der Klasse `layout-banner` (`app/banner.css`).
 
 ## Onboarding
@@ -85,10 +86,35 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - Sammlungen und Serien haben eine feste Reihenfolge, auch auf der Seite. Öffentlich nennt die API nur Beiträge, die jemand dort auch sieht. Die Suche findet Titel und frei lesbaren Text, nie Gesperrtes (`search_text`).
 - Preisvorlagen (V-6) und die Startwerte neuer Beiträge halten Zugang, Preis und Sichtbarkeit als Kopie fest: Wer eine Vorlage ändert, ändert keine Beiträge. Die Stärke des Milchglases und der gezeigte Umfang (M-7) gelten je Seite; ein Beitrag mit eigener Einstellung (`preview_settings`) weicht davon ab. Das Rohbild bleibt in jeder Stärke gesperrt, `?blur=` wirkt nur für den Creator selbst.
 - Mehrere Beiträge ändern (V-6): `PATCH /v1/posts` speichert jeden Beitrag für sich. Scheitert einer, bleibt er unverändert und steht in `failed`.
+- Mitglieder (ST-4): Die Liste umfasst Follower, laufende und beendete Mitgliedschaften und alle mit gültigem Zugang (`apps/api/src/lib/members.ts`). Namen und Adressen brauchen den zweiten Faktor. Die E-Mail-Adresse steht nur bei Mitgliedern und bei Followern, die E-Mails zugestimmt haben; auch die Suche verrät sie sonst nicht. Ein Segment ist eine gespeicherte Auswahl, keine Liste von Personen. Von Hand gegebener Zugang (`source_type = 'manual'`) macht niemanden zum zahlenden Mitglied; nur er lässt sich hier entziehen.
+- Einnahmen (ST-5): Ausstehendes und angehaltenes Geld steht in `transfers`; was schon beim Creator auf dem Konto bei Stripe liegt, und die Auszahlungen auf das Bankkonto fragt die API bei Stripe ab (`balance` und `recent` in `apps/api/src/lib/payouts.ts`). Antwortet Stripe nicht, steht das da statt einer Null. Der Rhythmus der Auszahlung geht mit der Freigabe des Kontos an Stripe. Lehnt Stripe ihn ab, gilt «täglich», und die Freigabe bleibt.
+- Auswertungen (ST-3, V-8): `apps/api/src/lib/analytics.ts` rechnet Umsatz, Kündigungen und gerettete Zahlungen aus den Zahlungen und `subscription_events`. Umsatz steht vor Gebühren und nach Rückerstattungen. Besuche kommen als Tageswerte aus `analytics_daily` (`visits`, je Herkunft) und `post_stats_daily`; solange dort nichts steht, erscheinen sie im Studio nicht.
+- Exporte (ST-5, ST-6): `POST /v1/exports` legt einen Auftrag an, der Worker baut die Datei (`apps/worker/src/creator-export.ts`): Tabellen als CSV, Inhalte als ZIP mit einem Ordner je Beitrag. Medien fliessen stückweise aus dem Bucket ins Archiv und zurück, ohne ganz im Speicher zu liegen. Von jeder Art bleibt nur der neuste Export, höchstens sieben Tage; abgelaufene entfernt der Cron. Bilder sind in der Fassung der Seite dabei, weil das Original nach der Bearbeitung gelöscht wird. Lizenzschlüssel und Nachrichten fehlen.
 - Archivieren nimmt einen Beitrag von der Seite und behält sein Erscheinungsdatum. Angepinnt ist höchstens ein Beitrag.
 - Produkte (E-6) brauchen zum Erscheinen einen Preis in der Währung des Creators und etwas zu liefern: Dateien oder Lizenzschlüssel. Dateien laufen mit `purpose: product` über dieselben Uploads und Links wie in Beiträgen. Wer ein Produkt hat, entscheidet `can_access`; `GET /v1/products/:id/delivery` liefert dann Dateien und eigene Schlüssel, auch nach dem Archivieren. Schlüssel liegen verschlüsselt in der Datenbank (hängen an `APP_SECRET`), zugeteilt werden sie beim Abschluss der Bestellung (`completeOrder`). Ist der Vorrat leer, verkauft die Kasse nichts mehr; wer den letzten Schlüssel knapp verpasst hat, bekommt den ersten neuen.
 - Kennzahlen kommen aus der Datenbank. Bis Zahlungen möglich sind, stehen sie auf null.
 - Die API zählt je IP und Minute 1200 lesende und 300 ändernde Anfragen, weil eine Ansicht über zehn Adressen liest.
+
+## Postfach
+
+Creator lesen und schreiben unter `/studio/postfach`, Fans unter `/postfach`. Das Gespräch beginnt der Fan über «Nachricht» auf der Seite des Creators (`/nachricht/<name>`, auf der Hauptdomain, weil nur dort die Anmeldung gilt).
+
+- Wer schreiben darf, legt der Creator unter «Regeln» fest (`inbox_settings.who_can_write`). Ohne Eintrag gilt: Mitglieder. Die Regel gilt für jede Nachricht, nicht nur für die erste. Wer gesperrt ist, erfährt nur, dass der Creator keine Nachrichten annimmt.
+- Neue Nachrichten kommen über einen WebSocket auf `/v1/realtime`. Er meldet nur, in welchem Gespräch sich etwas getan hat; den Inhalt holt die Seite über die API. Redis verteilt die Meldungen, darum dürfen mehrere APIs laufen. Fällt die Verbindung aus, baut die Seite sie neu auf und lädt nach.
+- Ein Proxy vor der Webseite muss die Kopffelder `Upgrade` und `Connection` durchreichen. Ohne das erscheinen neue Nachrichten erst nach dem Wechsel zurück ins Fenster oder beim Neuladen.
+- Bezahlte Nachrichten (`packages/db/src/inbox.ts`): Der Text entsteht mit der Bestellung und bleibt verborgen, bis die Zahlung da ist; erst dann beginnt die Frist. Jede Antwort des Creators erledigt alle offenen bezahlten Nachrichten des Gesprächs und gibt ihre Überweisung frei. Nach Ablauf der Frist erstattet der Worker innert einer Minute. Unter 18 gibt es keine bezahlten Nachrichten.
+- Anhänge schickt nur der Creator, höchstens zehn je Nachricht (Bild, Audio, Datei; `media_assets.purpose = 'message'`). Mit einem Preis (`message_unlocks`) sind alle Anhänge der Nachricht gesperrt: Der Fan sieht nur ihre Art und bei Bildern eine unkenntliche Fassung, nie den Dateinamen. Den Zugang entscheidet auch hier `can_access`. Einen Preis gibt es erst mit eingerichteter Auszahlung und ab 18.
+- Eine Nachricht hat höchstens 2000 Zeichen, je Creator gibt es höchstens 50 Vorlagen.
+
+## Stream-Alerts
+
+Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs an. Die Quelle selbst ist die Seite `/stream-alerts#<Token>`: durchsichtig, ohne Anmeldung, verbunden über `/v1/alert-stream`.
+
+- Das Token steht hinter dem Rautezeichen und im Unterprotokoll des WebSockets, damit es in keinem Protokoll eines Servers landet. In der Datenbank liegt nur sein Hash, darum zeigt das Studio den Link genau einmal.
+- Einen echten Alert hält `recordAlert` (`@aera/db/alerts`) in derselben Transaktion fest wie die Zahlung. Danach meldet `notifyAlert` (`@aera/core/alerts`) ihn an die offenen Quellen. Aufrufen muss beides die Kasse.
+- Die Quelle bestätigt jeden gezeigten Alert. Nach einem Abbruch holt sie Unbestätigte der letzten zehn Minuten nach.
+- Texte, Bild, Ton und Mindestbetrag liest die API bei jedem Alert neu. Änderungen gelten also ohne Neuladen in OBS.
+- Ohne eigenen Ton spielt die Quelle einen kurzen Zweiklang aus dem Browser.
 
 ## Admin-Bereich
 
@@ -97,6 +123,8 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - Jede Handlung schreibt mit `audit()` einen Eintrag in `audit_log`, in derselben Transaktion. Die Datenbank verhindert Ändern und Löschen.
 - Gemeldet wird unter `/melden`, auch ohne Konto; `reportUrl` in `apps/web/lib/site.ts` baut den Link. Die Fristen stehen in `packages/core/src/moderation.ts`.
 - Massnahmen setzen den Status des Inhalts auf `blocked`, den von Seite oder Konto auf `suspended`. Beim Aufheben gilt wieder der Stand von vorher (`previous_status`). Wer neue Wege baut, einen Status zu ändern, darf `blocked` und `suspended` nicht überschreiben.
+- Unter «Creator» wird jede Seite vor der ersten Auszahlung gesichtet. Ohne `review_status = 'approved'` überweist der Worker nichts. In der Warteschlange stehen Seiten, die online sind oder auf Geld warten. Nach einer Ablehnung kann der Creator um eine neue Sichtung bitten.
+- Die Support-Ansicht zeigt nur Admins ein Konto, nur lesend, 30 Minuten lang und nur mit Grund. Jeder Abruf steht im Protokoll.
 - Die betroffene Person erhält eine E-Mail mit der Begründung. Ist `SUPPORT_EMAIL` beim Worker gesetzt, steht darin auch, wohin sie sich wenden kann.
 
 ## Design der Creator-Seite
@@ -122,6 +150,7 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 
 - Kommentare und Reaktionen (I-7) sieht und schreibt nur, wer Zugang zum Beitrag hat. Es gibt eine Ebene Antworten. Der Creator pinnt höchstens einen Kommentar an und verbirgt andere; Verborgenes sehen nur noch er und wer es geschrieben hat. `blocked` setzt allein die Plattform, dann ist der Kommentar für alle weg. Die Reaktionen zur Auswahl stehen in `packages/core/src/page.ts`.
 - Die Bibliothek (F-4) liegt unter `/bibliothek` auf der Hauptdomain und zeigt, wem man folgt, wo man Mitglied ist und was man gekauft hat. Einzeln Gekauftes bleibt auch nach dem Archivieren offen. Angemeldete setzen Audio dort fort, wo sie aufgehört haben (`content_progress`). Neue Bereiche für Fans kommen in `components/fan-shell.tsx` dazu.
+- Benachrichtigungen (F-6) stehen im Konto je Creator und Art. Neue Beiträge hängen allein an `follows.email_opt_in_at`, alle anderen Arten an `notification_prefs`. Eine weitere Art kommt in `FAN_NOTIFICATIONS` dazu, sobald der Worker sie verschickt. Antworten auf Kommentare gehen eine Minute später hinaus, damit man sie noch ändern oder löschen kann.
 
 ## Käufe
 

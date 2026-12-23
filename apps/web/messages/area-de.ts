@@ -84,6 +84,7 @@ export const areaDe = {
       payoutGuardianDue: 'Stripe braucht noch Angaben deiner gesetzlichen Vertretung.',
       payoutGuardianWait: 'Stripe prüft die Angaben deiner gesetzlichen Vertretung.',
       payoutDone: 'Bestätigt, dein Geld kommt an.',
+      payoutRejected: 'Deine Seite ist noch nicht freigegeben.',
       view: 'Ansehen',
       publish: 'Seite veröffentlichen',
       publishText: 'Danach ist sie für alle sichtbar.',
@@ -160,6 +161,12 @@ export const areaDe = {
       postsOff: [
         'Beiträge sind ausgeschaltet',
         'Auf deiner Seite fehlt dieser Abschnitt, bis du sie einschaltest.',
+        'Einschalten',
+      ],
+      inboxOff: ['Das Postfach ist ausgeschaltet', 'Fans können dir nicht schreiben.', 'Einschalten'],
+      alertsOff: [
+        'Die Stream-Werkzeuge sind ausgeschaltet',
+        'Zahlungen lösen keine Alerts aus.',
         'Einschalten',
       ],
       events: [
@@ -326,6 +333,9 @@ export const areaDe = {
       timeMissing: 'Wähle Datum und Uhrzeit.',
       timePast: 'Dieser Zeitpunkt ist schon vorbei.',
       timeFar: 'Wähle einen Zeitpunkt innerhalb eines Jahres.',
+      comments: 'Kommentare erlauben',
+      commentsText:
+        'Ausgeschaltet sieht niemand mehr Kommentare. Schaltest du sie wieder ein, sind sie noch da.',
       email: 'Auch als E-Mail schicken',
       emailText:
         'Geht beim Erscheinen an Follower, die E-Mails von dir möchten und den Beitrag lesen dürfen. Mit dem ganzen Text.',
@@ -454,6 +464,9 @@ export const areaDe = {
       check: 'Angaben ansehen',
       doneTitle: 'Deine Auszahlung ist bestätigt',
       doneText: 'Bezahlte Angebote sind auf deiner Seite sichtbar.',
+      reviewing: 'Vor der ersten Überweisung schauen wir uns deine Seite kurz an. Verkaufen kannst du schon.',
+      rejected: 'Deine Seite ist noch nicht freigegeben, darum überweisen wir noch nichts. Der Grund:',
+      reviewAgain: 'Nochmals prüfen lassen',
       minorTitle: 'Auszahlung unter 18',
       minorText:
         'Bis zu deinem 18. Geburtstag geht dein Geld an deine gesetzliche Vertretung. Wir schicken ihr einen Link per E-Mail. Damit gibt sie bei unserem Partner Stripe ihre Angaben und ihr Bankkonto an.',

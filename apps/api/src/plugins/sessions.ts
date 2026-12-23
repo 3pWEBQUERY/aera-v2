@@ -44,7 +44,7 @@ const TOUCH_AFTER = 5 * 60 * 1000;
  * auch für Passkeys (AN-6). Fans mit blossem Passkey kommen weiter per E-Mail-Link hinein, denn sie haben keine
  * Wiederherstellungscodes und wären bei Verlust des Geräts ausgesperrt.
  */
-export const needsSecondFactor = (auth: Auth) =>
+export const needsSecondFactor = (auth: Omit<Auth, 'sessionId'>) =>
   !auth.mfaVerified &&
   (auth.hasTotp || (auth.hasPasskey && (auth.creatorId !== null || auth.roles.length > 0)));
 

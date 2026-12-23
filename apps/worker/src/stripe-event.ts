@@ -1,5 +1,6 @@
 import { rowJob, type RowJob } from '@aera/core/queues';
 import type { Db, DbLike } from '@aera/db';
+import { messageNotice, type MessageNotice } from '@aera/db/inbox';
 import { adoptMethod } from '@aera/db/memberships';
 import {
   abandonCheckout,
@@ -18,6 +19,8 @@ export interface EventDeps {
   payments: Payments | null;
   /** Bestätigung einer Zahlung per E-Mail. */
   sendReceipt(job: RowJob): Promise<unknown>;
+  /** Meldet eine bezahlte Nachricht oder einen freigeschalteten Anhang an die offenen Fenster beider Seiten. */
+  notifyMessage(notice: MessageNotice): Promise<unknown>;
 }
 
 const verifiedSession = z.object({ id: z.string(), metadata: z.object({ guardian_consent_id: z.uuid() }) });
@@ -42,7 +45,11 @@ async function confirmGuardian(db: DbLike, object: unknown) {
   }
 }
 
-type Live = EventDeps & { payments: Payments };
+type Live = EventDeps & {
+  payments: Payments;
+  /** Läuft, sobald alles gespeichert ist; vorher läse der Browser noch den alten Stand. */
+  after(task: () => Promise<unknown>): void;
+};
 /** Holt den aktuellen Stand bei Stripe und übernimmt ihn. */
 type Handler = (deps: Live, tx: DbLike, id: string) => Promise<void>;
 
@@ -172,7 +179,10 @@ const finishCheckout: Handler = async (deps, tx, id) => {
   if (status === 'expired') return abandonCheckout(tx, reference, 'expired');
   if (!('order_id' in reference) || !charge) return;
   const order = await tx.orders.findUniqueOrThrow({ where: { id: reference.order_id } });
-  await completeOrder(tx, order.id, charge.paidAt);
+  if (await completeOrder(tx, order.id, charge.paidAt)) {
+    const notice = await messageNotice(tx, order.id);
+    if (notice) deps.after(() => deps.notifyMessage(notice));
+  }
   await saveCharge(deps, tx, order, { orderId: order.id }, charge);
 };
 
@@ -266,7 +276,7 @@ const handlers: Record<string, Handler> = {
 
 const envelope = z.object({ data: z.object({ object: z.looseObject({ id: z.string() }) }) });
 
-async function handle(deps: EventDeps, tx: DbLike, type: string, payload: unknown) {
+async function handle(deps: EventDeps & Pick<Live, 'after'>, tx: DbLike, type: string, payload: unknown) {
   if (type === 'identity.verification_session.verified') {
     return confirmGuardian(tx, envelope.parse(payload).data.object);
   }
@@ -280,13 +290,14 @@ async function handle(deps: EventDeps, tx: DbLike, type: string, payload: unknow
 export async function processStripeEvent(deps: EventDeps, data: unknown) {
   const { db } = deps;
   const { id } = rowJob.parse(data);
+  const later: (() => Promise<unknown>)[] = [];
   try {
     await db.$transaction(
       async (tx) => {
         const [event] = await tx.$queryRaw<{ type: string; payload: unknown; status: string }[]>`
           select type, payload, status from webhook_events where id = ${id}::uuid for update`;
         if (!event || event.status === 'processed') return;
-        await handle(deps, tx, event.type, event.payload);
+        await handle({ ...deps, after: (task) => later.push(task) }, tx, event.type, event.payload);
         await tx.webhook_events.update({
           where: { id },
           data: {
@@ -307,6 +318,8 @@ export async function processStripeEvent(deps: EventDeps, data: unknown) {
     });
     throw err;
   }
+  // Geht eine Meldung verloren, sieht man die Änderung beim nächsten Laden.
+  await Promise.allSettled(later.map((task) => task()));
 }
 
 /** Ereignisse, deren Versuche aufgebraucht sind, etwa weil Stripe eine Weile nicht erreichbar war. */

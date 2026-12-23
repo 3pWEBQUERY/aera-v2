@@ -49,4 +49,8 @@ test('legt einen Kurzlink an und zählt, wer darüber kommt', async ({ page, bro
   await page.getByRole('button', { name: 'Kurzlink «Instagram-Profil» archivieren' }).click();
   await page.getByRole('button', { name: 'Archivieren', exact: true }).click();
   await expect(page.getByText('Dann siehst du, woher deine Fans kommen.')).toBeVisible();
+  // Die Auswertungen zeigen dieselben Besuche nach Herkunft.
+  await page.goto('/studio/auswertungen');
+  await expect(page.getByText('Besuche nach Herkunft')).toBeVisible();
+  await expect(page.getByText('instagram', { exact: false }).first()).toBeVisible();
 });

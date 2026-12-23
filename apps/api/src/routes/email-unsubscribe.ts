@@ -1,5 +1,6 @@
 import { hashToken } from '@aera/core/tokens';
 import { z } from 'zod';
+import { setNotification } from '../lib/notifications';
 import { Problem } from '../lib/problem';
 import type { App } from '../plugins/validation';
 
@@ -12,10 +13,15 @@ export async function emailUnsubscribeRoutes(app: App) {
   async function unsubscribe(value: string) {
     const message = await db.email_messages.findUnique({
       where: { unsubscribe_token_hash: hashToken(value) },
-      select: { creator_id: true, user_id: true },
+      select: { creator_id: true, user_id: true, kind: true },
     });
     if (!message?.creator_id || !message.user_id) {
       throw new Problem(422, 'link_invalid', 'Der Link zum Abmelden ist ungültig');
+    }
+    if (message.kind === 'comment_reply') {
+      const { creator_id, user_id, kind } = message;
+      await setNotification(db, { creator_id, user_id, kind, email_enabled: false });
+      return;
     }
     await db.follows.updateMany({
       where: { creator_id: message.creator_id, user_id: message.user_id },

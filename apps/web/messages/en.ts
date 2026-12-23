@@ -1,3 +1,4 @@
+import { alertsEn } from './alerts-en';
 import type { Messages } from '.';
 import { adminEn } from './admin-en';
 import { areaEn } from './area-en';
@@ -5,7 +6,10 @@ import { fanEn } from './fan-en';
 import { checkoutEn } from './checkout-en';
 import { paymentMethodsEn } from './payment-methods-en';
 import { homeEn } from './home-en';
+import { membersEn } from './members-en';
+import { inboxEn } from './inbox-en';
 import { onboardingEn } from './onboarding-en';
+import { statsEn } from './stats-en';
 import { studioEn } from './studio-en';
 
 export const en: Messages = {
@@ -16,7 +20,11 @@ export const en: Messages = {
   ...checkoutEn,
   ...paymentMethodsEn,
   ...homeEn,
+  ...inboxEn,
   ...studioEn,
+  ...membersEn,
+  ...statsEn,
+  ...alertsEn,
   signIn: {
     title: 'Good to see you',
     lead: 'Sign in or create an account. You don’t need a password.',
@@ -70,6 +78,7 @@ export const en: Messages = {
       profil: 'Profile',
       darstellung: 'Appearance',
       sicherheit: 'Second factor',
+      benachrichtigungen: 'Notifications',
       geraete: 'Signed-in devices',
       zahlungsarten: 'Payment methods',
       datenschutz: 'Privacy',
@@ -151,6 +160,7 @@ export const en: Messages = {
     },
   },
   errors: {
+    not_refundable: 'This payment can no longer be refunded. Reload the page.',
     rates_unavailable: 'There is no current exchange rate right now. Enter the prices yourself.',
     not_for_sale: 'This isn’t for sale right now. Reload the page.',
     payments_unavailable: 'Payments aren’t available yet. Try again later.',
@@ -166,6 +176,11 @@ export const en: Messages = {
       'Something is still missing before you can publish. Reload the page and check the list.',
     creator_suspended: 'Your page is suspended. Write to us if you’d like to sort this out.',
     payouts_unavailable: 'Payouts can’t be set up at the moment. Your page can still go live.',
+    writing_not_allowed: 'You can’t write here right now.',
+    conversation_blocked: 'You blocked this fan. Unblock them to reply.',
+    alert_offline: 'OBS isn’t connected. Open the browser source with your link there.',
+    age_restricted: 'This is only available from age 18.',
+    recipient_unavailable: 'This account no longer exists.',
     guardian_consent_required: 'Your legal guardian needs to agree first.',
     payout_active: 'Payouts are already set up.',
     own_page: 'This is your own page.',
@@ -173,6 +188,9 @@ export const en: Messages = {
     already_reported: 'You’ve already reported this. We’re looking into it.',
     report_closed: 'This report has already been decided. Reload the page.',
     already_active: 'This action is already active. Reload the page.',
+    own_review: 'Someone else decides about your own page.',
+    review_unchanged: 'This has already been decided. Reload the page.',
+    not_rejected: 'Your page is already being reviewed. Reload the page.',
     already_lifted: 'This action has already been lifted. Reload the page.',
     target_is_staff: 'This account belongs to the team. Remove its role first.',
     page_still_online: 'This account’s page is still online. Suspend the page first.',
@@ -184,6 +202,8 @@ export const en: Messages = {
     poll_has_votes: 'Someone has already voted in this poll. Reload the page.',
     comments_closed: 'Comments are closed for this post.',
     poll_closed: 'This poll has ended.',
+    segment_name_taken: 'There is already a segment with this name.',
+    access_exists: 'You have already given this access.',
     template_name_taken: 'There’s already a template with this name.',
     handle_taken: 'This address is already taken.',
     upload_failed: 'The file didn’t arrive. Try again.',
@@ -195,6 +215,7 @@ export const en: Messages = {
     already_decided: 'This request has already been decided.',
     offline: 'No connection. Check your internet and try again.',
     internal_error: 'That didn’t work. Try again in a few minutes.',
+    export_running: 'This export is already being prepared.',
     too_many_requests: 'Too many attempts. Wait a few minutes, then try again.',
     too_many_links: 'You have reached the limit of short links. Archive an old one first.',
     unauthorized: 'You are no longer signed in. Reload the page and sign in.',
