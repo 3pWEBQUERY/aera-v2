@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BOOKING_AHEAD, BOOKING_GAPS, BOOKING_MINUTES, BOOKING_NOTICE, HOURS_MAX, WEEKDAYS } from './booking';
 import { FAQ_MAX, webAddress } from './page';
 import { contrast, MIN_CONTRAST, mix, PAGE_FONTS, textOn } from './theme';
 
@@ -16,7 +17,7 @@ export const QUESTIONS_MAX = 5;
 export const QUESTION_MAX = 120;
 export const ANSWER_MAX = 500;
 export const MESSAGE_MAX = 3000;
-/** So lange bleiben Anfragen aus dem Kontaktformular gespeichert. */
+/** So lange bleiben Anfragen und vergangene Termine gespeichert. */
 export const REQUEST_DAYS = 365;
 
 const url = z
@@ -27,6 +28,10 @@ const optionalUrl = url.optional();
 const image = z.uuid().optional();
 const text = (max: number) => z.string().trim().max(max);
 const title = text(LINK_TITLE_MAX).optional();
+const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+const window = z
+  .strictObject({ weekday: z.enum(WEEKDAYS), from: clock, to: clock })
+  .refine(({ from, to }) => from < to, 'das Ende liegt vor dem Anfang');
 /** Von wann bis wann ein Baustein auf der Seite steht. */
 const plan = { from: z.iso.datetime().optional(), until: z.iso.datetime().optional() };
 
@@ -324,6 +329,21 @@ const blocks = {
       .default([]),
     ...plan,
   }),
+  /** Termine zum Buchen. Die Zeitfenster gelten in der Zeitzone des Creators. */
+  booking: z.strictObject({
+    title: text(LINK_TITLE_MAX).min(1),
+    note: text(LINK_NOTE_MAX).optional(),
+    /** Ort oder Link zum Gespräch. Ihn erfährt nur, wer gebucht hat. */
+    place: text(300).optional(),
+    minutes: z.literal(BOOKING_MINUTES).optional(),
+    gap: z.literal(BOOKING_GAPS).optional(),
+    notice: z.literal(BOOKING_NOTICE).optional(),
+    ahead: z.literal(BOOKING_AHEAD).optional(),
+    away_from: z.iso.date().optional(),
+    away_until: z.iso.date().optional(),
+    items: z.array(window).max(HOURS_MAX).default([]),
+    ...plan,
+  }),
 };
 export const linkBlockContent = blocks satisfies Record<string, z.ZodType>;
 export type LinkBlockKind = keyof typeof blocks;
@@ -348,6 +368,26 @@ export const linkRequest = z.strictObject({
   /** Dieses Feld sieht niemand. Nur Programme füllen es aus. */
   website: z.string().max(500).optional(),
 });
+/** Buchung eines Termins auf der Link-Seite. */
+export const linkBooking = z.strictObject({
+  start: z.iso.datetime(),
+  name: line(120).pipe(z.string().min(1)),
+  email: z.string().trim().max(200).regex(EMAIL),
+  message: text(MESSAGE_MAX).optional(),
+  time_zone: z
+    .string()
+    .max(60)
+    .refine((zone) => {
+      try {
+        return Boolean(new Intl.DateTimeFormat('de', { timeZone: zone }));
+      } catch {
+        return false;
+      }
+    }, 'keine Zeitzone'),
+  /** Unsichtbar, siehe `linkRequest`. */
+  website: z.string().max(500).optional(),
+});
+export type LinkBookingInput = z.input<typeof linkBooking>;
 export type LinkRequestInput = z.input<typeof linkRequest>;
 
 type Contents = { [K in LinkBlockKind]: z.input<(typeof blocks)[K]> };

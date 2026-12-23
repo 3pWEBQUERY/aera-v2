@@ -7,6 +7,7 @@ import {
   EXPORT_QUEUE,
   FILE_QUEUE,
   IMPORT_INVITE,
+  LINK_BOOKING,
   LINK_REQUEST,
   jobOptions,
   LONG_VIDEO_QUEUE,
@@ -41,6 +42,7 @@ import { sendGuardianEmail, sendGuardianPayoutEmail } from './guardian-email';
 import { processImage } from './image';
 import { giveUpInvite, sendImportInvite } from './import-invite';
 import { createMailer } from './mailer';
+import { sendLinkBookingEmail } from './link-booking-email';
 import { sendLinkRequestEmail } from './link-request-email';
 import { sendMessageEmail } from './message-email';
 import { sendMessageRefundedEmail } from './message-refunded-email';
@@ -187,6 +189,7 @@ const workers = [
     video_failed: (data) => sendVideoFailedEmail(deps, data),
     message_refunded: (data) => sendMessageRefundedEmail(deps, data),
     plan: (data) => sendPlanEmail(deps, data),
+    [LINK_BOOKING]: (data) => sendLinkBookingEmail(deps, data),
     account_deletion: (data) => sendDeletionEmail(deps, data),
   }),
   start(

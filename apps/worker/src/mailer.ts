@@ -12,6 +12,7 @@ export interface Mail {
   from_name?: string;
   /** Wohin «Antworten» im Mailprogramm schreibt. */
   replyTo?: string;
+  attachments?: { filename: string; content: string; contentType: string }[];
   headers?: Record<string, string>;
 }
 /** Versendet eine Nachricht und gibt die Kennung des Anbieters zurück. */

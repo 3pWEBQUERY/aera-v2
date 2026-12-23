@@ -2181,6 +2181,271 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/link-blocks/{blockId}/slots:
+    get:
+      operationId: listBookingSlots
+      tags:
+      - Creator und Seite
+      summary: Freie Anfangszeiten eines Bausteins für Termine
+      x-requirements:
+      - S-5
+      x-role: Alle
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: blockId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  minutes:
+                    type: integer
+                  slots:
+                    type: array
+                    items:
+                      type: string
+                      format: date-time
+                additionalProperties: false
+                required:
+                - minutes
+                - slots
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/link-blocks/{blockId}/bookings:
+    post:
+      operationId: bookAppointment
+      tags:
+      - Creator und Seite
+      summary: Termin buchen
+      x-requirements:
+      - S-5
+      x-role: Alle
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: blockId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                start:
+                  type: string
+                  format: date-time
+                name:
+                  type: string
+                email:
+                  type: string
+                message:
+                  type: string
+                time_zone:
+                  type: string
+                website:
+                  type: string
+                  description: Unsichtbares Feld gegen Programme; bleibt leer
+              additionalProperties: false
+              required:
+              - start
+              - name
+              - email
+              - time_zone
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/link-bookings/view:
+    post:
+      operationId: viewBooking
+      tags:
+      - Creator und Seite
+      summary: Gebuchten Termin mit dem Token aus der E-Mail ansehen
+      x-requirements:
+      - S-5
+      x-role: Alle
+      security:
+      - {}
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenInput'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  creator_name:
+                    type: string
+                  title:
+                    type: string
+                  starts_at:
+                    type: string
+                    format: date-time
+                  ends_at:
+                    type: string
+                    format: date-time
+                  time_zone:
+                    type: string
+                  status:
+                    type: string
+                    enum:
+                    - booked
+                    - canceled
+                    - past
+                additionalProperties: false
+                required:
+                - creator_name
+                - title
+                - starts_at
+                - ends_at
+                - time_zone
+                - status
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/link-bookings/cancel:
+    post:
+      operationId: cancelBooking
+      tags:
+      - Creator und Seite
+      summary: Gebuchten Termin mit dem Token aus der E-Mail absagen
+      x-requirements:
+      - S-5
+      x-role: Alle
+      security:
+      - {}
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenInput'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/link-page/bookings:
+    get:
+      operationId: listBookings
+      tags:
+      - Creator und Seite
+      summary: Kommende Termine, der nächste zuerst
+      x-requirements:
+      - S-5
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LinkBooking'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/link-page/bookings/{bookingId}/cancel:
+    post:
+      operationId: cancelBookingAsCreator
+      tags:
+      - Creator und Seite
+      summary: Termin absagen; die Person bekommt eine E-Mail
+      x-requirements:
+      - S-5
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/link-page/requests:
     get:
       operationId: listLinkRequests
@@ -11964,6 +12229,7 @@ components:
           - code
           - contact
           - form
+          - booking
         position:
           type: integer
         is_visible:
@@ -12006,6 +12272,7 @@ components:
           - code
           - contact
           - form
+          - booking
         is_visible:
           type: boolean
         content:
@@ -12058,6 +12325,42 @@ components:
       - sections
       - settings
       - updated_at
+    LinkBooking:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        place:
+          type:
+          - string
+          - 'null'
+        name:
+          type: string
+        email:
+          type: string
+        message:
+          type:
+          - string
+          - 'null'
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - title
+      - place
+      - name
+      - email
+      - message
+      - starts_at
+      - ends_at
     LinkPageName:
       type: object
       properties:
@@ -16818,6 +17121,7 @@ components:
           - creator_sales
           - creator_tasks
           - link_request
+          - link_booking
         email_enabled:
           type: boolean
       additionalProperties: false

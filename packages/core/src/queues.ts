@@ -65,6 +65,15 @@ export const planEmailJob = z.object({
 });
 export type PlanEmailJob = z.infer<typeof planEmailJob>;
 
+/** Neuer oder abgesagter Termin von der Link-Seite, und wer davon erfährt. Als Auftrag in EMAIL_QUEUE. */
+export const LINK_BOOKING = 'link_booking';
+export const linkBookingJob = z.object({
+  id: z.uuid(),
+  to: z.enum(['creator', 'visitor']),
+  event: z.enum(['booked', 'canceled']),
+});
+export type LinkBookingJob = z.infer<typeof linkBookingJob>;
+
 export const jobOptions = {
   attempts: 5,
   backoff: { type: 'exponential', delay: 2_000 },

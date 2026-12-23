@@ -22,6 +22,7 @@ import { creatorRoutes } from './routes/creator';
 import { certificateRoutes, domainRoutes } from './routes/domains';
 import { emailLinkRoutes } from './routes/email-link';
 import { emailUnsubscribeRoutes } from './routes/email-unsubscribe';
+import { linkBookingRoutes } from './routes/link-bookings';
 import { linkPagesRoutes } from './routes/link-pages';
 import { linkRequestRoutes } from './routes/link-requests';
 import { linkPageRoutes } from './routes/links';
@@ -115,6 +116,7 @@ export async function buildApp(ctx: Context) {
       creatorRoutes,
       planRoutes,
       linkPageRoutes,
+      linkBookingRoutes,
       linkPagesRoutes,
       linkRequestRoutes,
       tierRoutes,

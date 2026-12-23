@@ -83,6 +83,11 @@ function publicContent(
   { from: _from, until: _until, ...content }: Content,
   following: boolean,
 ) {
+  if (kind === 'booking') {
+    // Den Ort oder den Link zum Gespräch erfährt nur, wer gebucht hat.
+    const { title, note, minutes } = content;
+    return { title, note, minutes };
+  }
   if (kind !== 'link' || !content.lock) return content;
   const { url, code: _code, ...rest } = content;
   return content.lock === 'follow' && following ? { ...rest, url } : rest;

@@ -9,7 +9,6 @@ import { Icon, type IconName } from './icons';
 import { JoinButton } from './join';
 import {
   ContactCard,
-  ContactForm,
   Countdown,
   DiscountCode,
   EmbedBox,
@@ -17,6 +16,8 @@ import {
   LockedLink,
   ShareButton,
 } from './link-parts';
+import { BookingButton } from './link-booking';
+import { ContactForm } from './link-form';
 import { eventDate, sectionId } from './page-parts';
 import { Follow, Foot, POST_ICONS, type SiteLinks } from './site';
 import { SocialIcon } from './social-icons';
@@ -294,6 +295,8 @@ export function LinkSite({ page, slug, posts, t, locale, links, signedIn, previe
         return <DiscountCode {...block.content} />;
       case 'contact':
         return <ContactCard {...block.content} />;
+      case 'booking':
+        return <BookingButton {...block.content} id={block.id} creator={creator.name} preview={preview} />;
       case 'form':
         return <ContactForm {...block.content} id={block.id} creator={creator.name} preview={preview} />;
     }
