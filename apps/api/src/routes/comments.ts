@@ -32,7 +32,11 @@ export async function commentRoutes(app: App) {
         })
       : null;
     if (!post) throw notFound();
-    const viewer = { userId, moderator: isOwner(request.auth, post.creator_id) };
+    // Gäste lesen mit, zum Mitreden braucht es ein Konto mit bestätigter E-Mail.
+    const viewer = {
+      userId: request.auth?.isGuest ? null : userId,
+      moderator: isOwner(request.auth, post.creator_id),
+    };
     return { post, creator: post.creators, viewer };
   }
   const requireComments = (post: posts) => {

@@ -6,6 +6,7 @@ import { errorHandling } from './plugins/errors';
 import { protection } from './plugins/protection';
 import { sessions } from './plugins/sessions';
 import { zodValidation } from './plugins/validation';
+import { checkoutRoutes } from './routes/checkout';
 import { collectionRoutes } from './routes/collections';
 import { commentRoutes } from './routes/comments';
 import { creatorRoutes } from './routes/creator';
@@ -19,6 +20,7 @@ import { mfaRoutes } from './routes/mfa';
 import { oauthRoutes } from './routes/oauth';
 import { onboardingRoutes } from './routes/onboarding';
 import { passkeyRoutes } from './routes/passkeys';
+import { paymentRoutes } from './routes/payments';
 import { payoutRoutes, stripeAccountWebhook } from './routes/payouts';
 import { postRoutes } from './routes/posts';
 import { pricingTemplateRoutes } from './routes/pricing-templates';
@@ -27,6 +29,8 @@ import { productRoutes } from './routes/products';
 import { publicPageRoutes } from './routes/public-page';
 import { stripeWebhook } from './routes/stripe-webhook';
 import { studioRoutes } from './routes/studio';
+import { purchaseRoutes } from './routes/purchases';
+import { subscriptionRoutes } from './routes/subscriptions';
 import { tierRoutes } from './routes/tiers';
 
 declare module 'fastify' {
@@ -82,9 +86,13 @@ export async function buildApp(ctx: Context) {
       commentRoutes,
       collectionRoutes,
       pricingTemplateRoutes,
+      paymentRoutes,
+      purchaseRoutes,
+      subscriptionRoutes,
       payoutRoutes,
       studioRoutes,
       publicPageRoutes,
+      checkoutRoutes,
     ]) {
       await v1.register(routes, { prefix: '/v1' });
     }

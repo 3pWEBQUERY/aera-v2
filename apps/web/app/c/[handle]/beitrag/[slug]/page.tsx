@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { CheckoutProvider } from '@/components/checkout/context';
 import { SitePost } from '@/components/site';
+import { stripeKey, webOrigin } from '@/lib/config';
 import { getLocale, getMessages, getUser } from '@/lib/server';
 import { loadCollections, loadComments, loadPosts, loadSite, siteLinks } from '@/lib/site';
 
@@ -39,7 +41,13 @@ export default async function Page({ params }: Props) {
   ]);
   return (
     <main id="inhalt">
-      <SitePost {...data} comments={comments} signedIn={user !== null} t={t} locale={locale} />
+      <CheckoutProvider
+        creator={{ id: data.page.creator.id, handle: data.page.creator.handle, name: data.page.creator.name }}
+        stripeKey={stripeKey()}
+        origin={webOrigin()}
+      >
+        <SitePost {...data} comments={comments} signedIn={user !== null} t={t} locale={locale} />
+      </CheckoutProvider>
     </main>
   );
 }

@@ -1,6 +1,7 @@
 import type { Messages } from '.';
 import { areaEn } from './area-en';
 import { fanEn } from './fan-en';
+import { checkoutEn } from './checkout-en';
 import { homeEn } from './home-en';
 import { onboardingEn } from './onboarding-en';
 import { studioEn } from './studio-en';
@@ -9,6 +10,7 @@ export const en: Messages = {
   ...onboardingEn,
   ...areaEn,
   ...fanEn,
+  ...checkoutEn,
   ...homeEn,
   ...studioEn,
   signIn: {
@@ -144,6 +146,14 @@ export const en: Messages = {
     },
   },
   errors: {
+    not_for_sale: 'This isn’t for sale right now. Reload the page.',
+    payments_unavailable: 'Payments aren’t available yet. Try again later.',
+    checkout_in_progress: 'A payment for this is already in progress. Wait a moment, then reload the page.',
+    already_owned: 'You’ve already unlocked this. Reload the page.',
+    already_member: 'You’re already a member here.',
+    sold_out: 'All spots are taken.',
+    sign_in_first: 'Sign in with this email address to continue.',
+    saved_method_failed: 'That payment method didn’t work. Choose another one.',
     publish_incomplete:
       'Something is still missing before you can publish. Reload the page and check the list.',
     creator_suspended: 'Your page is suspended. Write to us if you’d like to sort this out.',
