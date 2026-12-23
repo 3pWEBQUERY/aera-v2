@@ -1,4 +1,4 @@
-import type { creators, DbLike, themes } from '@aera/db';
+import type { creators, DbLike, Prisma } from '@aera/db';
 import type { FastifyRequest } from 'fastify';
 import type { Env } from '../env';
 import { needsSecondFactor, requireCreator, type Auth } from '../plugins/sessions';
@@ -67,13 +67,14 @@ export async function creatorImages(db: DbLike, env: Env, creator: creators) {
   return { avatar: view(creator.avatar_media_id), cover: view(creator.cover_media_id) };
 }
 
-/** Schema `Theme`. Logo, Schrift und weitere Farben folgen mit dem Design im Studio. */
-export const themeView = (theme: themes) => ({
+export const themeInclude = { media_assets: true } satisfies Prisma.themesInclude;
+/** Schema `Theme`. */
+export const themeView = (env: Env, theme: Prisma.themesGetPayload<{ include: typeof themeInclude }>) => ({
   accent_color: theme.accent_color,
   background_color: theme.background_color,
   text_color: theme.text_color,
   font: theme.font,
-  logo: null,
+  logo: imageView(env, theme.media_assets),
   mode: theme.mode,
   layout: theme.layout,
   hide_platform_badge: theme.hide_platform_badge,

@@ -4,6 +4,7 @@ import Fastify from 'fastify';
 import type { Context } from './context';
 import { errorHandling } from './plugins/errors';
 import { protection } from './plugins/protection';
+import { realtime } from './plugins/realtime';
 import { sessions } from './plugins/sessions';
 import { zodValidation } from './plugins/validation';
 import { adminRoutes } from './routes/admin';
@@ -12,8 +13,11 @@ import { adminPaymentRoutes } from './routes/admin-payments';
 import { adminPlatformRoutes } from './routes/admin-platform';
 import { adminScanRoutes } from './routes/admin-scans';
 import { analyticsRoutes } from './routes/analytics';
+import { adminRoutes } from './routes/admin';
+import { adminCreatorRoutes } from './routes/admin-creators';
 import { checkoutRoutes } from './routes/checkout';
 import { collectionRoutes } from './routes/collections';
+import { conversationRoutes } from './routes/conversations';
 import { commentRoutes } from './routes/comments';
 import { creatorRoutes } from './routes/creator';
 import { emailLinkRoutes } from './routes/email-link';
@@ -21,13 +25,18 @@ import { emailUnsubscribeRoutes } from './routes/email-unsubscribe';
 import { exportRoutes } from './routes/exports';
 import { guardianRoutes } from './routes/guardian';
 import { healthRoutes } from './routes/health';
+import { alertRoutes } from './routes/alerts';
+import { inboxRoutes } from './routes/inbox';
 import { meRoutes } from './routes/me';
+import { libraryRoutes } from './routes/library';
+import { notificationRoutes } from './routes/notifications';
 import { mediaRoutes } from './routes/media';
 import { memberRoutes } from './routes/members';
 import { mfaRoutes } from './routes/mfa';
 import { oauthRoutes } from './routes/oauth';
 import { onboardingRoutes } from './routes/onboarding';
 import { passkeyRoutes } from './routes/passkeys';
+import { paymentMethodRoutes } from './routes/payment-methods';
 import { paymentRoutes } from './routes/payments';
 import { payoutRoutes, stripeAccountWebhook } from './routes/payouts';
 import { postRoutes } from './routes/posts';
@@ -70,6 +79,7 @@ export async function buildApp(ctx: Context) {
   await app.register(errorHandling);
   await app.register(helmet, { contentSecurityPolicy: { directives: { defaultSrc: ["'none'"] } } });
   await app.register(cookie);
+  await app.register(realtime);
   await app.register(healthRoutes);
   await app.register(stripeWebhook);
   await app.register(stripeAccountWebhook);
@@ -96,9 +106,12 @@ export async function buildApp(ctx: Context) {
       priceSuggestionRoutes,
       postRoutes,
       commentRoutes,
+      libraryRoutes,
+      notificationRoutes,
       collectionRoutes,
       pricingTemplateRoutes,
       paymentRoutes,
+      paymentMethodRoutes,
       purchaseRoutes,
       subscriptionRoutes,
       payoutRoutes,
@@ -107,6 +120,9 @@ export async function buildApp(ctx: Context) {
       exportRoutes,
       studioRoutes,
       publicPageRoutes,
+      conversationRoutes,
+      inboxRoutes,
+      alertRoutes,
       reportRoutes,
       adminRoutes,
       adminCreatorRoutes,

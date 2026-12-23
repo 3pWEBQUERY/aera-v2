@@ -235,8 +235,10 @@ export async function payoutRoutes(app: App) {
         .map(([currency, amount_minor]) => ({ amount_minor, currency }));
     };
     const waiting = transfers.filter((t) => !isHeld(t));
+    // Was schon fällig ist, wartet auf etwas anderes, etwa auf die Prüfung der Seite; dann ist der Tag keine Auskunft.
     const next = waiting
       .flatMap((t) => (t.status === 'scheduled' && t.release_at ? [t.release_at.getTime()] : []))
+      .filter((time) => time > Date.now())
       .sort((a, b) => a - b)[0];
     return {
       available:

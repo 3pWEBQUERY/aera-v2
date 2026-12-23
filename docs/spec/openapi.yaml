@@ -921,7 +921,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/NotificationPrefs'
+                $ref: '#/components/schemas/NotificationSettings'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -952,7 +952,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/NotificationPrefs'
+                $ref: '#/components/schemas/NotificationSettings'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -2753,6 +2753,7 @@ paths:
           - thumbnail
           - display
           - blur
+          - og_image
       - name: blur
         in: query
         required: false
@@ -4909,6 +4910,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Checkout'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '400':
           $ref: '#/components/responses/BadRequest'
         '403':
@@ -5558,7 +5561,7 @@ paths:
       operationId: listLibrary
       tags:
       - Bibliothek
-      summary: Alles Gekaufte und Abonnierte
+      summary: Alles Gekaufte, Abonnierte und von gefolgten Creatorn, Neues zuerst
       x-requirements:
       - F-4
       x-role: Angemeldet
@@ -5576,11 +5579,22 @@ paths:
         required: false
         schema:
           type: string
+          enum:
+          - post
+          - product
       - name: query
         in: query
         required: false
         schema:
           type: string
+      - name: state
+        in: query
+        required: false
+        description: Nur Angefangenes, zuletzt Geöffnetes zuerst
+        schema:
+          type: string
+          enum:
+          - in_progress
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
       responses:
@@ -5604,6 +5618,38 @@ paths:
                     - 'null'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/library/creators:
+    get:
+      operationId: listLibraryCreators
+      tags:
+      - Bibliothek
+      summary: Creator, denen man folgt oder bei denen man Mitglied ist oder etwas gekauft hat, nach Namen
+      x-requirements:
+      - F-4
+      - F-6
+      x-role: Angemeldet
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LibraryCreator'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5867,6 +5913,41 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/conversations/{conversationId}:
+    get:
+      operationId: getConversation
+      tags:
+      - Postfach
+      summary: Ein Gespräch
+      x-requirements:
+      - D-1
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/conversations/{conversationId}/messages:
@@ -6510,7 +6591,7 @@ paths:
               $ref: '#/components/schemas/AlertTestInput'
       responses:
         '202':
-          description: Angenommen, wird im Worker verarbeitet
+          description: An die verbundene Quelle geschickt; ohne Verbindung 409 alert_offline
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -6564,6 +6645,40 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/alert-events/{eventId}/repeat:
+    post:
+      operationId: repeatAlert
+      tags:
+      - Stream-Alerts
+      summary: Einen Alert nochmals zeigen
+      x-requirements:
+      - SW-1
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '202':
+          description: An die verbundenen Quellen geschickt; ohne Verbindung 409 alert_offline
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/alert-stream:
@@ -10631,6 +10746,13 @@ components:
           - 'null'
         font:
           type: string
+          enum:
+          - system
+          - fraunces
+          - newsreader
+          - grotesk
+          - nunito
+          - archivo
         logo:
           anyOf:
           - $ref: '#/components/schemas/Image'
@@ -10672,8 +10794,16 @@ components:
           type:
           - string
           - 'null'
+          description: Nur zusammen mit background_color; ohne eigenen Hintergrund wird sie null. Unter Kontrast 4.5 folgt 422 low_contrast.
         font:
           type: string
+          enum:
+          - system
+          - fraunces
+          - newsreader
+          - grotesk
+          - nunito
+          - archivo
         logo_media_id:
           type:
           - string
@@ -10839,6 +10969,9 @@ components:
           - published
         tips_enabled:
           type: boolean
+        messages_enabled:
+          type: boolean
+          description: Ob Fans hier überhaupt schreiben können. Wer genau, sagt getContactOptions.
         show_platform_badge:
           type: boolean
         system_messages:
@@ -10854,6 +10987,7 @@ components:
       - products
       - status
       - tips_enabled
+      - messages_enabled
       - show_platform_badge
       - system_messages
     PublicCreator:
@@ -11097,6 +11231,10 @@ components:
           - 'null'
           format: uuid
           description: Bild zu einem Audio, im Player hinter der Steuerung.
+        progress_ms:
+          type: integer
+          minimum: 0
+          description: Hier hat die Person aufgehört, nur in einem Beitrag gesetzt. 0 = von vorn.
       additionalProperties: false
       required:
       - id
@@ -12699,7 +12837,7 @@ components:
       additionalProperties: false
       required:
       - kind
-      description: id ist der Beitrag, das Produkt, die Stufe oder der gesperrte Anhang. amount_minor nur bei Trinkgeld und freier Preiswahl.
+      description: id ist der Beitrag, das Produkt, die Stufe oder der gesperrte Anhang. amount_minor nur bei Trinkgeld und freier Preiswahl, message bei Trinkgeld und bezahlter Nachricht.
     CheckoutInput:
       type: object
       properties:
@@ -12763,7 +12901,7 @@ components:
             - sepa_debit
         prices:
           type: array
-          description: Alle geltenden Preise des Angebots, für die Wahl von Währung und Zeitraum. Leer bei Trinkgeld.
+          description: Alle geltenden Preise des Angebots, für die Wahl von Währung und Zeitraum. Leer bei Trinkgeld, Nachrichten und Anhängen.
           items:
             $ref: '#/components/schemas/Price'
         discount:
@@ -13165,8 +13303,15 @@ components:
           format: uuid
         title:
           type: string
+        slug:
+          type: string
+        post_type:
+          type:
+          - string
+          - 'null'
+          description: Art des Beitrags, sonst leer
         creator:
-          $ref: '#/components/schemas/PublicCreator'
+          $ref: '#/components/schemas/CreatorRef'
         cover:
           anyOf:
           - $ref: '#/components/schemas/Image'
@@ -13174,9 +13319,14 @@ components:
         source:
           type: string
           enum:
+          - follow
           - subscription
           - order
           - manual
+        added_at:
+          type: string
+          format: date-time
+          description: Erschienen oder, bei Gekauftem, der Tag des Kaufs
         ends_at:
           type:
           - string
@@ -13200,13 +13350,73 @@ components:
       - kind
       - id
       - title
+      - slug
+      - post_type
       - creator
       - cover
       - source
+      - added_at
       - ends_at
       - progress_ms
       - duration_ms
       - last_opened_at
+    CreatorRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        handle:
+          type: string
+        name:
+          type: string
+        avatar:
+          anyOf:
+          - $ref: '#/components/schemas/Image'
+          - type: 'null'
+      additionalProperties: false
+      required:
+      - id
+      - handle
+      - name
+      - avatar
+    LibraryCreator:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        handle:
+          type: string
+        name:
+          type: string
+        avatar:
+          anyOf:
+          - $ref: '#/components/schemas/Image'
+          - type: 'null'
+        online:
+          type: boolean
+          description: Die Seite ist veröffentlicht und nicht gesperrt
+        following:
+          type: boolean
+        email_opt_in:
+          type: boolean
+          description: Bekommt neue Beiträge per E-Mail
+        membership:
+          type:
+          - string
+          - 'null'
+          description: Name der Stufe, falls eine Mitgliedschaft läuft
+      additionalProperties: false
+      required:
+      - id
+      - handle
+      - name
+      - avatar
+      - online
+      - following
+      - email_opt_in
+      - membership
     ProgressInput:
       type: object
       properties:
@@ -13287,6 +13497,21 @@ components:
       properties:
         can_write_free:
           type: boolean
+        needs:
+          type:
+          - string
+          - 'null'
+          enum:
+          - follow
+          - membership
+          - null
+          description: Was fehlt, damit jemand kostenlos schreiben darf. Null, wenn nichts fehlt oder nichts hilft.
+        conversation_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Schon bestehendes Gespräch mit diesem Creator.
         paid_messages_enabled:
           type: boolean
         prices:
@@ -13298,6 +13523,8 @@ components:
       additionalProperties: false
       required:
       - can_write_free
+      - needs
+      - conversation_id
       - paid_messages_enabled
       - prices
       - reply_deadline_days
@@ -13311,6 +13538,7 @@ components:
           $ref: '#/components/schemas/PublicCreator'
         fan_name:
           type: string
+          description: Leer, wenn der Fan keinen Namen angegeben hat.
         fan_user_id:
           type: string
           format: uuid
@@ -13320,6 +13548,9 @@ components:
           - type: 'null'
         unread:
           type: boolean
+        blocked:
+          type: boolean
+          description: Vom Creator gesperrt. Für den Fan immer false.
         has_open_paid_message:
           type: boolean
         next_reply_due_at:
@@ -13335,6 +13566,7 @@ components:
       - fan_user_id
       - last_message
       - unread
+      - blocked
       - has_open_paid_message
       - next_reply_due_at
     Message:
@@ -13442,6 +13674,7 @@ components:
       properties:
         body:
           type: string
+          maxLength: 2000
         media_ids:
           type: array
           items:
@@ -13462,6 +13695,7 @@ components:
           format: uuid
         body:
           type: string
+          maxLength: 2000
       additionalProperties: false
       required:
       - creator_id
@@ -13502,6 +13736,7 @@ components:
           type: string
         body:
           type: string
+          maxLength: 2000
         position:
           type: integer
       additionalProperties: false
@@ -13522,6 +13757,7 @@ components:
           type: boolean
         message_template:
           type: string
+          maxLength: 200
         sound_media_id:
           type:
           - string
@@ -13534,8 +13770,8 @@ components:
           format: uuid
         duration_ms:
           type: integer
-          minimum: 1000
-          maximum: 60000
+          minimum: 2000
+          maximum: 30000
         min_amounts:
           type: array
           items:
@@ -13549,6 +13785,36 @@ components:
       - image_media_id
       - duration_ms
       - min_amounts
+    AlertDesign:
+      type: object
+      properties:
+        position:
+          type: string
+          enum:
+          - top
+          - middle
+          - bottom
+        background:
+          type:
+          - string
+          - 'null'
+          pattern: '^#[0-9a-f]{6}$'
+        color:
+          type: string
+          pattern: '^#[0-9a-f]{6}$'
+        volume:
+          type: integer
+          minimum: 0
+          maximum: 100
+        show_message:
+          type: boolean
+      additionalProperties: false
+      required:
+      - position
+      - background
+      - color
+      - volume
+      - show_message
     AlertWidget:
       type: object
       properties:
@@ -13557,9 +13823,9 @@ components:
           format: uuid
         name:
           type: string
+          maxLength: 60
         design:
-          type: object
-          additionalProperties: true
+          $ref: '#/components/schemas/AlertDesign'
         rules:
           type: array
           items:
@@ -13569,6 +13835,9 @@ components:
           - string
           - 'null'
           format: date-time
+        connected:
+          type: boolean
+          description: Im Moment ist mindestens eine Quelle mit diesem Link offen.
       additionalProperties: false
       required:
       - id
@@ -13576,6 +13845,7 @@ components:
       - design
       - rules
       - last_shown_at
+      - connected
     AlertWidgetCreated:
       type: object
       properties:
@@ -13594,9 +13864,9 @@ components:
       properties:
         name:
           type: string
+          maxLength: 60
         design:
-          type: object
-          additionalProperties: true
+          $ref: '#/components/schemas/AlertDesign'
         rules:
           type: array
           items:
@@ -14903,6 +15173,22 @@ components:
       - creator_id
       - kind
       - email_enabled
+    NotificationSettings:
+      type: object
+      properties:
+        creators:
+          type: array
+          items:
+            $ref: '#/components/schemas/CreatorRef'
+        prefs:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationPref'
+      additionalProperties: false
+      required:
+      - creators
+      - prefs
+      description: 'Creator, von denen E-Mails kommen können, und der geltende Stand je Art.'
     NotificationPrefs:
       type: object
       properties:

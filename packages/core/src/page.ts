@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 /** Regeln für «Mein Bereich», die API und Web gemeinsam nutzen. */
 
-/** Abschnitte der Startseite. Kurse folgen in Stufe 3, die Link-Seite (S-5) hat eigene. */
+/** Abschnitte der Startseite. Kurse folgen in Stufe 3, die Link-Seite (S-5) hat eigene: `LINK_SECTIONS`. */
 export const HOME_SECTIONS = ['header', 'about', 'offers', 'posts', 'events', 'faq'] as const;
 export type SectionKind = (typeof HOME_SECTIONS)[number];
 
@@ -43,6 +43,37 @@ export const sectionContent = {
   events: z.strictObject({ title, items: z.array(event).max(EVENTS_MAX).default([]) }),
   faq: z.strictObject({ title, items: z.array(question).max(FAQ_MAX).default([]) }),
 } satisfies Record<SectionKind, z.ZodType>;
+
+/** Abschnitte der Link-Seite, von der API in dieser Reihenfolge angelegt. */
+export const LINK_SECTIONS = ['header', 'links', 'offers', 'posts'] as const;
+export type LinkSectionKind = (typeof LINK_SECTIONS)[number];
+export const LINKS_MAX = 50;
+export const LINK_TITLE_MAX = 80;
+/** «mira.example» wird zu «https://mira.example/»; ergibt null, wenn daraus keine Adresse im Web wird. */
+export function webAddress(text: string) {
+  const value = text.trim();
+  const full = /^[a-z][a-z\d+.-]*:/i.test(value) && !/^[^/:]+:\d/.test(value) ? value : `https://${value}`;
+  if (!URL.canParse(full)) return null;
+  const url = new URL(full);
+  return /^https?:$/.test(url.protocol) && url.hostname.includes('.') && !url.username ? url.href : null;
+}
+const link = z.strictObject({
+  title: z.string().trim().min(1).max(LINK_TITLE_MAX),
+  url: z
+    .string()
+    .max(2000)
+    .refine((v) => webAddress(v) === v, 'muss eine Adresse im Web sein'),
+});
+export type PageLink = z.infer<typeof link>;
+export const linkSectionContent = {
+  header: z.strictObject({}),
+  links: z.strictObject({ items: z.array(link).max(LINKS_MAX).default([]) }),
+  offers: z.strictObject({}),
+  posts: z.strictObject({}),
+} satisfies Record<LinkSectionKind, z.ZodType>;
+
+export const SEO_TITLE_MAX = 70;
+export const SEO_TEXT_MAX = 200;
 
 /** Marken im Text eines Beitrags (V-3): dazwischen ist er gesperrt, ohne Endmarke bis zum Schluss. */
 export type PaywallMark = 'paywall_start' | 'paywall_end';
@@ -122,4 +153,6 @@ export const TEMPLATES_MAX = 20;
 
 /** Reaktionen zur Auswahl (I-7), in der Reihenfolge der Anzeige. */
 export const REACTIONS = ['❤️', '👏', '🔥', '😂', '😮'] as const;
+/** E-Mails, die Fans je Creator einstellen (F-6). Eine Art kommt dazu, sobald sie verschickt wird. */
+export const FAN_NOTIFICATIONS = ['new_post', 'comment_reply'] as const;
 export const COMMENT_MAX = 2000;

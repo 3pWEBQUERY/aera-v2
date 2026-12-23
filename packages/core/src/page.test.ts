@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { creatorUrl, handleOf, sectionContent, toSlug } from './page';
+import { creatorUrl, handleOf, sectionContent, toSlug, webAddress } from './page';
 
 describe('toSlug', () => {
   it('macht aus Titeln lesbare Adressen', () => {
@@ -36,4 +36,12 @@ it('erkennt den Creator in einer eingegebenen Adresse', () => {
   for (const text of ['https://mira.example', 'aera.example', 'https://aera.example/konto', 'zwei Wörter']) {
     expect(handleOf(origin, text)).toBeNull();
   }
+});
+
+it('macht aus einer Eingabe eine Adresse im Web', () => {
+  expect(webAddress(' video.example/a ')).toBe('https://video.example/a');
+  expect(webAddress('http://video.example')).toBe('http://video.example/');
+  expect(webAddress('video.example:8080/x')).toBe('https://video.example:8080/x');
+  for (const wrong of ['', 'video', 'javascript:alert(1)', 'mailto:a@b.example', 'https://a:b@c.example'])
+    expect(webAddress(wrong), wrong).toBeNull();
 });

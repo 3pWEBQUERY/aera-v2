@@ -1,84 +1,28 @@
-import type { BrowserContext, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { STRIPE } from '../playwright.config';
 import {
+  clickUntil,
   expect,
   expectAccessible,
   linkFor,
   mailsTo,
   newEmail,
   openArea,
+  openCheckout,
   publishPage,
+  send,
+  setUpPayouts,
   shot,
+  signIn,
   test,
+  withStripe,
 } from './helpers';
-
-/** Zahlungsfelder und Bestätigung von Stripe.js; bezahlt wird bei der Nachbildung aus fake-stripe.mjs. */
-const STRIPE_JS = `
-window.Stripe = () => ({
-  _registerWrapper() {},
-  initCheckoutElementsSdk({ clientSecret }) {
-    let changed = () => {};
-    return {
-      on: (_event, handler) => { changed = handler; },
-      loadActions: async () => ({ type: 'success', actions: { confirm: () => window.payAtStripe(clientSecret) } }),
-      createPaymentElement: () => ({
-        mount(place) {
-          const fields = document.createElement('p');
-          fields.textContent = 'Zahlungsfelder von Stripe';
-          place.append(fields);
-          setTimeout(() => changed({ canConfirm: true }), 50);
-        },
-        destroy() {},
-      }),
-    };
-  },
-});`;
-
-/** Stripe in diesem Browser. `type` ist die Zahlungsart, `decline` lehnt die Zahlung ab. */
-async function withStripe(context: BrowserContext) {
-  const stripe = { type: 'card', decline: false, secrets: [] as string[] };
-  await context.route('https://js.stripe.com/**', (route) =>
-    route.fulfill({ contentType: 'text/javascript', body: STRIPE_JS }),
-  );
-  await context.exposeFunction('payAtStripe', async (secret: string) => {
-    stripe.secrets.push(secret);
-    if (stripe.decline) return { type: 'error', error: { message: 'Deine Karte wurde abgelehnt.' } };
-    const paid = await fetch(`${STRIPE}/test/pay`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ secret, type: stripe.type }),
-    });
-    expect(paid.ok, await paid.text()).toBe(true);
-    return { type: 'success' };
-  });
-  return stripe;
-}
-
-/** Anfrage an die API aus der offenen Seite. */
-const send = (page: Page, method: string, path: string, body: object) =>
-  page.evaluate(
-    async ([method, path, body]) => {
-      const csrf = document.cookie.match(/csrf=([^;]+)/)?.[1] ?? '';
-      const response = await fetch(`/v1${path}`, {
-        method,
-        headers: { 'content-type': 'application/json', 'x-csrf-token': decodeURIComponent(csrf) },
-        body: JSON.stringify(body),
-      });
-      const text = await response.text();
-      if (!response.ok) throw new Error(`${path}: ${response.status} ${text}`);
-      return text ? JSON.parse(text) : null;
-    },
-    [method, path, body] as const,
-  );
 
 /** Seite mit eingerichteter Auszahlung, Stufe zu CHF 8, Trinkgeld und einem Beitrag zu CHF 4.50. */
 async function openShop(page: Page) {
   const handle = await openArea(page);
   await publishPage(page);
-  await page.goto('/seite?aufgabe=payout_account');
-  await page.getByRole('button', { name: 'Weiter zu Stripe' }).click();
-  await expect(page).toHaveURL(/auszahlung=zurueck|\/seite$/);
-  await expect(page.getByText('Deine Auszahlung ist bestätigt')).toBeVisible();
+  await setUpPayouts(page);
   await send(page, 'PATCH', '/creators/me/features/tips', { enabled: true });
   const post = await send(page, 'POST', '/posts', {
     type: 'text',
@@ -98,15 +42,6 @@ async function visitor(page: Page) {
   });
   const stripe = await withStripe(context);
   return { page: await context.newPage(), stripe, context };
-}
-
-/** Öffnet die Kasse. Ein Klick vor dem Laden der Skripte geht verloren, darum notfalls nochmals. */
-async function openCheckout(page: Page, button: string | RegExp) {
-  await expect(async () => {
-    await page.getByRole('button', { name: button }).click({ timeout: 1000 });
-    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 1000 });
-  }).toPass();
-  return page.getByRole('dialog');
 }
 
 test('schaltet einen Beitrag als Gast frei, ohne die Seite neu zu laden', async ({ page }) => {
@@ -180,6 +115,19 @@ test('verkauft ein Produkt an einen Gast und gibt ihm gleich die Datei', async (
   await expect(fan.page.getByText(/^Produkt «/)).toBeVisible();
   await fan.page.goto(`/c/${shop.handle}/produkt/zeichenheft`);
   await expect(fan.page.getByText('CHF 12')).toBeVisible();
+  await expect(fan.page.getByText('Erstellt mit aera')).toBeVisible();
+  const data = await fan.page.locator('script[type="application/ld+json"]').textContent();
+  expect(JSON.parse(data!)).toMatchObject({
+    '@type': 'Product',
+    offers: [
+      { price: 12, priceCurrency: 'CHF' },
+      { price: 13, priceCurrency: 'EUR' },
+    ],
+  });
+  // Auch eine kurze Seite füllt den Bildschirm mit ihrem Hintergrund.
+  const { height } = (await fan.page.locator('.cpage').boundingBox())!;
+  expect(height).toBeGreaterThanOrEqual(fan.page.viewportSize()!.height);
+  await shot(fan.page, '64-produkt');
   const dialog = await openCheckout(fan.page, 'Kaufen');
   await dialog.getByLabel('E-Mail').fill(email);
   await dialog.getByLabel('Ich bin mindestens 16 Jahre alt.').check();
@@ -194,7 +142,12 @@ test('verkauft ein Produkt an einen Gast und gibt ihm gleich die Datei', async (
   await fan.page.getByRole('link', { name: 'Zu deinem Kauf' }).click();
   await expect(fan.page).toHaveURL(/\/bibliothek\/produkt\//);
   const saved = fan.page.waitForEvent('download');
-  await fan.page.getByRole('button', { name: /heft\.pdf/ }).click();
+  await clickUntil(fan.page.getByRole('button', { name: /heft\.pdf/ }), async () => {
+    await Promise.race([
+      saved,
+      fan.page.waitForTimeout(1500).then(() => Promise.reject(new Error('wartet'))),
+    ]);
+  });
   expect((await saved).suggestedFilename()).toBe('heft.pdf');
 
   // Der Link aus der E-Mail führt zurück zum Produkt.
@@ -205,8 +158,52 @@ test('verkauft ein Produkt an einen Gast und gibt ihm gleich die Datei', async (
   await expect(other.page.getByRole('link', { name: 'Zu deinem Kauf' })).toBeVisible();
 });
 
-test('nimmt Mitglieder auf und Trinkgeld an, in beiden Ansichten der Seite', async ({ page }) => {
+test('verkauft Lizenzschlüssel, bis keiner mehr da ist', async ({ page }) => {
   const shop = await openShop(page);
+  await send(page, 'PATCH', '/creators/me/features/shop', { enabled: true });
+  const product = await send(page, 'POST', '/products', {
+    kind: 'license_key',
+    name: 'Plugin',
+    prices: [{ currency: 'CHF', model: 'fixed', amount_minor: 2900, billing_interval: 'once' }],
+  });
+  await send(page, 'POST', `/products/${product.id}/license-keys`, { keys: ['AAA-111'] });
+  await send(page, 'PATCH', `/products/${product.id}`, { status: 'published' });
+
+  const [fan, late] = [await visitor(page), await visitor(page)];
+  const address = `/c/${shop.handle}/produkt/plugin`;
+  await late.page.goto(address);
+  await fan.page.goto(address);
+  const dialog = await openCheckout(fan.page, 'Kaufen');
+  await dialog.getByLabel('E-Mail').fill(newEmail());
+  await dialog.getByLabel('Ich bin mindestens 16 Jahre alt.').check();
+  await dialog.getByLabel(/Ich möchte sofort Zugang/).check();
+  await dialog.getByRole('button', { name: 'Weiter zur Zahlung' }).click();
+  await dialog.getByRole('button', { name: 'CHF 29 bezahlen' }).click();
+  await expect(dialog.getByRole('heading', { name: 'Gekauft' })).toBeVisible({ timeout: 5000 });
+  await dialog.getByRole('button', { name: 'Schliessen' }).click();
+  await fan.page.getByRole('link', { name: 'Zu deinem Kauf' }).click();
+  await expect(fan.page.getByRole('code')).toHaveText('AAA-111');
+  await expectAccessible(fan.page);
+  await shot(fan.page, '66-lizenzschluessel');
+
+  // Wer die Seite noch von vorher offen hat, erfährt es vor der Zahlung.
+  await openCheckout(late.page, 'Kaufen');
+  await expect(
+    late.page.getByText('Das ist inzwischen ausverkauft. Dir wurde nichts belastet.'),
+  ).toBeVisible();
+  await late.page.reload();
+  await expect(late.page.getByText('Ausverkauft')).toBeVisible();
+  await expect(late.page.getByRole('button', { name: 'Kaufen' })).toHaveCount(0);
+});
+
+test('nimmt Mitglieder auf und Trinkgeld an, in beiden Ansichten der Seite', async ({ page }) => {
+  test.setTimeout(60_000);
+  const shop = await openShop(page);
+  await send(page, 'PATCH', '/creators/me/features/stream_tools', { enabled: true });
+  const { source_url } = await send(page, 'POST', '/alert-widgets', { name: 'OBS' });
+  const stream = await page.context().newPage();
+  await stream.addInitScript('window.obsstudio = {}');
+  await stream.goto(source_url);
   const fan = await visitor(page);
   await fan.page.goto(shop.home);
   const join = await openCheckout(fan.page, 'Mitglied werden');
@@ -222,6 +219,7 @@ test('nimmt Mitglieder auf und Trinkgeld an, in beiden Ansichten der Seite', asy
   await expect(join.getByRole('heading', { name: 'Willkommen!' })).toBeVisible({ timeout: 5000 });
   await join.getByRole('button', { name: 'Schliessen' }).click();
   await expect(fan.page.getByText('Deine Stufe')).toBeVisible();
+  await expect(stream.getByText('Jemand ist neu dabei')).toBeVisible();
 
   await send(page, 'PATCH', '/creators/me/theme', { layout: 'banner' });
   await fan.page.reload();
@@ -236,6 +234,8 @@ test('nimmt Mitglieder auf und Trinkgeld an, in beiden Ansichten der Seite', asy
   await tip.getByRole('button', { name: 'Weiter zur Zahlung' }).click();
   await tip.getByRole('button', { name: 'CHF 10 bezahlen' }).click();
   await expect(tip.getByRole('heading', { name: 'Danke!' })).toBeVisible({ timeout: 5000 });
+  await expect(stream.getByText('Jemand gibt CHF 10 Trinkgeld')).toBeVisible({ timeout: 10_000 });
+  await expect(stream.getByText('Weiter so!')).toBeVisible();
 });
 
 test('führt nach der Rückkehr aus TWINT weiter und nennt einen Abbruch', async ({ page }) => {
@@ -263,4 +263,49 @@ test('führt nach der Rückkehr aus TWINT weiter und nennt einen Abbruch', async
   await fan.page.goto(`${address}?kasse=${checkout_token}`);
   await dialog.getByRole('button', { name: 'Beitrag ansehen' }).click();
   await expect(fan.page.getByText('So ist das Lied entstanden.')).toBeVisible();
+});
+
+test('hinterlegt im Konto eine neue Zahlungsart für alle Mitgliedschaften', async ({ page }) => {
+  const shop = await openShop(page);
+  const fan = await visitor(page);
+  await signIn(fan.page, newEmail());
+  await expect(fan.page).toHaveURL('/konto');
+  // Auf der Hauptdomain, denn ohne COOKIE_DOMAIN gilt die Anmeldung nur dort.
+  await fan.page.goto(`/c/${shop.handle}`);
+  const join = await openCheckout(fan.page, 'Mitglied werden');
+  await join.getByLabel(/Ich möchte sofort Zugang/).check();
+  await join.getByRole('button', { name: 'Weiter zur Zahlung' }).click();
+  await join.getByRole('button', { name: 'CHF 8 bezahlen' }).click();
+  await expect(join.getByRole('heading', { name: 'Willkommen!' })).toBeVisible({ timeout: 5000 });
+
+  await fan.page.goto('/konto/zahlungsarten?waehrung=CHF');
+  const dialog = fan.page.getByRole('dialog');
+  await expect(dialog.getByLabel('Währung')).toHaveValue('CHF');
+  await expect(dialog.getByLabel('TWINT')).toBeVisible();
+  await expectAccessible(fan.page);
+  await dialog.getByRole('button', { name: 'Weiter' }).click();
+  await expect(dialog.getByText('Zahlungsfelder von Stripe')).toBeVisible();
+  fan.stripe.decline = true;
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog.getByText('Deine Karte wurde abgelehnt.')).toBeVisible();
+  await expectAccessible(fan.page);
+  fan.stripe.decline = false;
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toBeHidden();
+  const rows = fan.page.getByRole('region', { name: 'Zahlungsarten' }).getByRole('listitem');
+  await expect(rows).toHaveCount(2, { timeout: 10_000 });
+  await expect(rows.first()).toContainText('Mastercard •••• 4444 Standard');
+  await expect(rows.last()).toContainText('Visa •••• 4242');
+  await expectAccessible(fan.page);
+  await shot(fan.page, '64-zahlungsarten');
+
+  await fan.page.getByRole('button', { name: 'Mastercard •••• 4444 entfernen' }).click();
+  await dialog.getByRole('button', { name: 'Entfernen' }).click();
+  await expect(dialog.getByText(/Eine Mitgliedschaft braucht sie noch/)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  await fan.page.getByRole('button', { name: 'Visa •••• 4242 als Standard verwenden' }).click();
+  await expect(rows.first()).toContainText('Visa •••• 4242 Standard');
+  await fan.page.getByRole('button', { name: 'Mastercard •••• 4444 entfernen' }).click();
+  await dialog.getByRole('button', { name: 'Entfernen' }).click();
+  await expect(rows).toHaveCount(1);
 });

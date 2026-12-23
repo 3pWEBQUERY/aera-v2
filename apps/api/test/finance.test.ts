@@ -101,6 +101,9 @@ it('trennt verfügbares, ausstehendes und angehaltenes Geld', async () => {
     held: [{ amount_minor: 707, currency: 'CHF' }],
     next_release_at: soon.toISOString(),
   });
+  // Fälliges, das noch wartet, nennt keinen vergangenen Tag.
+  await h.db.transfers.updateMany({ where: { creator_id: c.id }, data: { release_at: new Date(0) } });
+  expect((await c.get('/balance')).next_release_at).toBeNull();
 
   // Ist die ganze Auszahlung angehalten, steht nichts als ausstehend da.
   await h.db.creators.update({ where: { id: c.id }, data: { payouts_held_at: new Date() } });

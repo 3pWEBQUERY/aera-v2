@@ -8,7 +8,7 @@ export interface UploadedMedia {
 }
 export interface UploadOptions {
   kind: UploadKind;
-  purpose: 'public_image' | 'content' | 'product';
+  purpose: 'public_image' | 'content' | 'product' | 'message' | 'alert_sound';
   signal?: AbortSignal;
   /** Anteil, der schon angekommen ist, von 0 bis 1. */
   onProgress?: (part: number) => void;

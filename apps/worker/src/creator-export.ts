@@ -213,6 +213,8 @@ async function paymentsTable(source: Source) {
 /**
  * Jede Buchung eine Zeile, auch Rückerstattungen und Auszahlungen, damit die Summen stimmen. Einnahmen sind positiv,
  * Abzüge negativ. Im Kontobuch steht der Anteil des Creators mit umgekehrtem Vorzeichen.
+ * Kosten, die die Plattform bei Erstattungen trägt, stehen als zurückerhaltene Zahlungsgebühr da, damit jede Zeile
+ * aufgeht; was nur die Plattform betrifft, fehlt.
  */
 async function ledgerTable(source: Source) {
   const { db, creator, zone, t } = source;
@@ -240,7 +242,7 @@ async function ledgerTable(source: Source) {
       select l.created_at as at, l.kind, l.payment_id, e.currency::text as currency,
         coalesce(sum(e.amount_minor) filter (where account = 'gross'), 0)::bigint as gross,
         coalesce(sum(e.amount_minor) filter (where account = 'tax'), 0)::bigint as tax,
-        coalesce(sum(e.amount_minor) filter (where account = 'processing_fee'), 0)::bigint as processing_fee,
+        coalesce(sum(e.amount_minor) filter (where account in ('processing_fee', 'platform_cost')), 0)::bigint as processing_fee,
         coalesce(sum(e.amount_minor) filter (where account = 'platform_fee'), 0)::bigint as platform_fee,
         coalesce(-sum(e.amount_minor) filter (where account = 'creator_balance'), 0)::bigint as share,
         0::bigint as payout
@@ -248,6 +250,7 @@ async function ledgerTable(source: Source) {
       where e.creator_id = ${creator.id}::uuid and l.kind not in ('transfer', 'transfer_reversal')
         and l.created_at >= ${start} and l.created_at < ${end}
       group by l.id, e.currency
+      having bool_or(account in ('gross', 'creator_balance'))
       union all
       select created_at, 'payout', null, currency::text, 0, 0, 0, 0, 0, -amount_minor from payouts
       where creator_id = ${creator.id}::uuid and status not in ('failed', 'canceled')

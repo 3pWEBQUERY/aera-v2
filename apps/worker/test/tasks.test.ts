@@ -46,6 +46,9 @@ it('veröffentlicht nur geplante Beiträge, deren Zeitpunkt da ist', async () =>
   expect(live).toMatchObject([{ slug: 'faellig', published_at: due.publish_at, publish_at: null }]);
 });
 
+/** Diese Ereignisse melden und verschicken nichts. */
+const nothing = async () => undefined;
+
 it('speichert die Kurse der EZB je Tag einmal und keinen unlesbaren Inhalt', async () => {
   const answer = (body: string, status = 200) =>
     saveExchangeRates(db, async () => new Response(body, { status }));
@@ -101,6 +104,8 @@ describe('Bilder', () => {
     const display = await sharp(files.get(`images/${id}/display.webp`)!).metadata();
     expect([display.format, display.exif, display.orientation]).toEqual(['webp', undefined, undefined]);
     expect((await sharp(files.get(`images/${id}/thumbnail.webp`)!).metadata()).height).toBe(256);
+    const card = await sharp(files.get(`images/${id}/og_image.jpg`)!).metadata();
+    expect([card.format, card.width, card.height, card.exif]).toEqual(['jpeg', 1200, 630, undefined]);
     expect(files.has(storage_key)).toBe(false);
     expect(await processImage({ db, storage, ...quiet }, { id })).toBe('obsolete');
   });
@@ -166,7 +171,10 @@ describe('Einwilligung', () => {
           payload: { data: { object: { id: session, metadata: { guardian_consent_id: consent.id } } } },
         },
       });
-      await processStripeEvent({ db, payments: null, sendReceipt: async () => undefined }, { id });
+      await processStripeEvent(
+        { db, payments: null, sendReceipt: nothing, notifyMessage: nothing, notifyAlert: nothing },
+        { id },
+      );
       expect((await db.webhook_events.findUniqueOrThrow({ where: { id } })).status).toBe('processed');
       return (await db.guardian_consents.findUniqueOrThrow({ where: { id: consent.id } })).status;
     };
@@ -215,7 +223,10 @@ describe('Einwilligung', () => {
       },
     });
     await expect(
-      processStripeEvent({ db, payments: null, sendReceipt: async () => undefined }, { id }),
+      processStripeEvent(
+        { db, payments: null, sendReceipt: nothing, notifyMessage: nothing, notifyAlert: nothing },
+        { id },
+      ),
     ).rejects.toThrow();
     expect(await db.webhook_events.findUniqueOrThrow({ where: { id } })).toMatchObject({
       status: 'failed',

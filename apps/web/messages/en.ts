@@ -1,10 +1,13 @@
+import { alertsEn } from './alerts-en';
 import type { Messages } from '.';
 import { adminEn } from './admin-en';
 import { areaEn } from './area-en';
 import { fanEn } from './fan-en';
 import { checkoutEn } from './checkout-en';
+import { paymentMethodsEn } from './payment-methods-en';
 import { homeEn } from './home-en';
 import { membersEn } from './members-en';
+import { inboxEn } from './inbox-en';
 import { onboardingEn } from './onboarding-en';
 import { statsEn } from './stats-en';
 import { studioEn } from './studio-en';
@@ -15,10 +18,13 @@ export const en: Messages = {
   ...areaEn,
   ...fanEn,
   ...checkoutEn,
+  ...paymentMethodsEn,
   ...homeEn,
+  ...inboxEn,
   ...studioEn,
   ...membersEn,
   ...statsEn,
+  ...alertsEn,
   signIn: {
     title: 'Good to see you',
     lead: 'Sign in or create an account. You don’t need a password.',
@@ -72,12 +78,14 @@ export const en: Messages = {
       profil: 'Profile',
       darstellung: 'Appearance',
       sicherheit: 'Second factor',
+      benachrichtigungen: 'Notifications',
       geraete: 'Signed-in devices',
+      zahlungsarten: 'Payment methods',
       datenschutz: 'Privacy',
       seite: 'Your page',
     },
     toPage: 'Go to your page',
-    toHome: 'Go to homepage',
+    toLibrary: 'Go to library',
     colors: 'Colours',
     colorsHint: 'Applies wherever you’re signed in.',
     modes: { auto: 'System', light: 'Light', dark: 'Dark' },
@@ -155,20 +163,27 @@ export const en: Messages = {
   errors: {
     scan_closed: 'This upload has already been decided. Reload the page.',
     feature_paused: 'This is turned off for now. Try again later.',
-    rates_unavailable: 'There is no current exchange rate right now. Enter the prices yourself.',
     not_refundable: 'This payment can no longer be refunded. Reload the page.',
+    rates_unavailable: 'There is no current exchange rate right now. Enter the prices yourself.',
     not_for_sale: 'This isn’t for sale right now. Reload the page.',
     payments_unavailable: 'Payments aren’t available yet. Try again later.',
     checkout_in_progress: 'A payment for this is already in progress. Wait a moment, then reload the page.',
+    product_sold_out: 'This has just sold out. You haven’t been charged.',
     already_owned: 'You’ve already unlocked this. Reload the page.',
     already_member: 'You’re already a member here.',
     sold_out: 'All spots are taken.',
     sign_in_first: 'Sign in with this email address to continue.',
+    payment_method_in_use: 'A membership still needs it. Add another one first.',
     saved_method_failed: 'That payment method didn’t work. Choose another one.',
     publish_incomplete:
       'Something is still missing before you can publish. Reload the page and check the list.',
     creator_suspended: 'Your page is suspended. Write to us if you’d like to sort this out.',
     payouts_unavailable: 'Payouts can’t be set up at the moment. Your page can still go live.',
+    writing_not_allowed: 'You can’t write here right now.',
+    conversation_blocked: 'You blocked this fan. Unblock them to reply.',
+    alert_offline: 'OBS isn’t connected. Open the browser source with your link there.',
+    age_restricted: 'This is only available from age 18.',
+    recipient_unavailable: 'This account no longer exists.',
     guardian_consent_required: 'Your legal guardian needs to agree first.',
     payout_active: 'Payouts are already set up.',
     own_page: 'This is your own page.',

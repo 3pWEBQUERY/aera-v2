@@ -58,6 +58,18 @@ export interface Billing {
   isDeferred(id: string): Promise<boolean>;
   /** Versucht die offene Rechnung nochmals. */
   retryInvoice(id: string): Promise<void>;
+  /** Beginnt das Hinterlegen einer Zahlungsart im Browser, ohne Zahlung. */
+  startSetup(input: {
+    userId: string;
+    customer: string;
+    currency: Currency;
+    type: ChargeMethod;
+    key: string;
+  }): Promise<string>;
+  /** Künftige Abbuchungen einer Mitgliedschaft laufen über diese Zahlungsart. */
+  useMethod(id: string, method: string): Promise<void>;
+  /** Löscht eine Zahlungsart bei Stripe. */
+  removeMethod(method: string): Promise<void>;
   /** Apple Pay und Google Pay erscheinen nur auf angemeldeten Adressen. */
   registerWallets(host: string): Promise<void>;
 }
@@ -225,6 +237,29 @@ export function createBilling(env: Env): Billing | null {
     async retryInvoice(id) {
       const { data } = await stripe.invoices.list({ subscription: id, status: 'open', limit: 1 });
       if (data[0]) await stripe.invoices.pay(data[0].id, { off_session: true }).catch(rethrow);
+    },
+    async startSetup({ userId, customer, currency, type, key }) {
+      const setup = await stripe.setupIntents.create(
+        {
+          customer,
+          usage: 'off_session',
+          allowed_payment_method_types: [type],
+          metadata: { user_id: userId, currency },
+        },
+        { idempotencyKey: `setup/${userId}/${key}` },
+      );
+      return setup.client_secret!;
+    },
+    async useMethod(id, method) {
+      await stripe.subscriptions.update(id, { default_payment_method: method });
+    },
+    async removeMethod(method) {
+      try {
+        await stripe.paymentMethods.detach(method);
+      } catch (err) {
+        // Schon früher entfernt.
+        if (!(err instanceof Stripe.errors.StripeInvalidRequestError)) throw err;
+      }
     },
     async registerWallets(host) {
       await stripe.paymentMethodDomains.create({ domain_name: host });

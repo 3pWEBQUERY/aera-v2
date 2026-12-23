@@ -1249,6 +1249,7 @@ create table alert_widgets (
   name text not null,
   token_hash bytea not null unique,
   design jsonb not null default '{}',
+  last_shown_at timestamptz,
   updated_at timestamptz not null default now(),
   created_at timestamptz not null default now(),
   unique (creator_id, id)

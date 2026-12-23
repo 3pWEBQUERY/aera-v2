@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { api } from '@/lib/api';
-import { imagePath } from '@/lib/images';
+import { hostOf, imagePath } from '@/lib/images';
 import { Brand } from '../brand';
 import { initials } from '../creator-page';
 import { useMessages } from '../i18n';
@@ -16,8 +16,6 @@ const VIEWS = [
   ['studio', '/studio'],
   ['fan', '/seite/ansicht'],
 ] as const;
-
-export const hostOf = (url: string) => url.replace(/^https?:\/\//, '');
 
 /** Umschalter zwischen Seite, Studio und Ansicht als Fan (MB-3). */
 export function Views({ view }: { view: View }) {
@@ -66,7 +64,10 @@ export function CreateMenu({ primary }: { primary?: boolean }) {
 
 /** Konto, Seite öffnen oder zurücknehmen, Abmelden. */
 export function AccountMenu() {
-  const t = useMessages().area;
+  const {
+    area: t,
+    library: { library },
+  } = useMessages();
   const { data, say, act } = useArea();
   const { creator } = data;
   return (
@@ -78,6 +79,10 @@ export function AccountMenu() {
       <Link href="/konto">
         <Icon name="person" />
         {t.account}
+      </Link>
+      <Link href="/bibliothek">
+        <Icon name="library" />
+        {library}
       </Link>
       {creator.status === 'published' && (
         <>
