@@ -101,7 +101,12 @@ it('gibt den Platz von Videos frei, die niemand mehr zeigt', async () => {
   const add = async (name: string, age: number, post?: { deleted_at: Date | null }) => {
     const id = randomUUID();
     const storage_key = `videos/${id}/high.mp4`;
-    for (const key of [storage_key, `videos/${id}/master.m3u8`, `images/${id}/display.webp`])
+    for (const key of [
+      storage_key,
+      `videos/${id}/master.m3u8`,
+      `videos/${id}/de.vtt`,
+      `images/${id}/display.webp`,
+    ])
       files.set(key, Buffer.from(name));
     await db.media_assets.create({
       data: {
@@ -116,6 +121,7 @@ it('gibt den Platz von Videos frei, die niemand mehr zeigt', async () => {
         mime_type: 'video/mp4',
         size_bytes: 1,
         created_at: day(age),
+        media_captions: { create: { language: 'de', label: 'Deutsch', storage_key: `videos/${id}/de.vtt` } },
         media_variants: {
           create: { kind: 'display', storage_key: `images/${id}/display.webp`, mime_type: 'image/webp' },
         },

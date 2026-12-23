@@ -228,6 +228,27 @@ export const areaEn: typeof areaDe = {
       checkingFile: 'Checking file …',
       converting: 'Converting. You can keep writing and even publish already.',
       convertingLive: 'Converting. It will then appear in the post.',
+      videoDetails: 'Chapters, subtitles and free clip',
+      chapters: 'Chapters',
+      chaptersExample: '0:00 Start\n1:20 The sketch\n4:05 Colour',
+      chaptersHint: 'One per line: the time and a title.',
+      chaptersInvalid:
+        'Write a time and a title on each line, for example “1:20 The sketch”. Times must go up and lie within the video.',
+      clip: 'Free clip',
+      clipNone: 'None',
+      clipLength: (seconds) =>
+        seconds < 60
+          ? `The first ${seconds} seconds`
+          : seconds === 60
+            ? 'The first minute'
+            : `The first ${seconds / 60} minutes`,
+      clipHint: 'People without access only see this part.',
+      captions: 'Subtitles',
+      captionAdd: 'Add file',
+      captionReplace: 'Replace file',
+      captionRemove: (name) => `Remove ${name} subtitles`,
+      captionsHint: 'As .srt or .vtt. Changes apply right away.',
+      captionInvalid: 'There are no subtitles in this file. Use an .srt or .vtt file up to 1 MB.',
       convertFailed: 'This video can’t be converted. Remove it and try another version.',
       videoReady: 'Your video is ready.',
       postAfterVideo: 'The post goes live as soon as your video is converted.',
@@ -531,6 +552,7 @@ export const areaEn: typeof areaDe = {
     keyCopyFailed: 'Copying didn’t work. Select the key and copy it by hand.',
     hiddenImages: (n) => (n === 1 ? 'One image is locked.' : `${n} images are locked.`),
     hiddenAudio: (time) => `Audio, ${time}`,
+    clip: 'Free clip',
     hiddenVideo: (time) => `Video, ${time}`,
     hiddenFile: 'A file is locked.',
     play: 'Play',
@@ -547,6 +569,8 @@ export const areaEn: typeof areaDe = {
       unmute: 'Unmute',
       volume: 'Volume',
       full: 'Full screen',
+      captions: (code, name) => `${code}, subtitles: ${name ?? 'off'}`,
+      chapters: 'Chapters',
       exitFull: 'Exit full screen',
     },
     download: 'Download',

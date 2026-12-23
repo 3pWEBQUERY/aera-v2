@@ -6,6 +6,7 @@ import {
   EVENT_QUEUE,
   EXPORT_QUEUE,
   FILE_QUEUE,
+  IMPORT_INVITE,
   jobOptions,
   MEDIA_QUEUE,
   POST_EMAIL_QUEUE,
@@ -32,6 +33,7 @@ import { readEnv } from './env';
 import { saveExchangeRates } from './exchange-rates';
 import { sendGuardianEmail, sendGuardianPayoutEmail } from './guardian-email';
 import { processImage } from './image';
+import { giveUpInvite, sendImportInvite } from './import-invite';
 import { createMailer } from './mailer';
 import { sendMessageEmail } from './message-email';
 import { sendMessageRefundedEmail } from './message-refunded-email';
@@ -49,7 +51,8 @@ import { sendReviewEmail } from './review-email';
 import { bookOpenPayments, reverseTransfers, sendRefunds, sendTransfers } from './settlement';
 import { sendSignInEmail } from './sign-in-email';
 import { processStripeEvent, stuckEvents } from './stripe-event';
-import { processVideo } from './video';
+import { sendVideoFailedEmail, sendVideoLimitEmail } from './video-email';
+import { makeClip, processVideo } from './video';
 
 const env = readEnv();
 const log = pino();
@@ -110,6 +113,7 @@ const giveUpMedia = (job: Job) =>
   });
 /** Ein Video würde das Beenden sonst um Minuten aufhalten. */
 const stopping = new AbortController();
+const videoTools = { ...deps, threads: env.VIDEO_THREADS, signal: stopping.signal };
 const domains = createDomainProbe(env.WEB_ORIGIN);
 const postEmails = new Queue(POST_EMAIL_QUEUE, { connection: redis });
 const workers = [
@@ -121,6 +125,8 @@ const workers = [
     review: (data) => sendReviewEmail(deps, data),
     guardian_payout: (data) => sendGuardianPayoutEmail(deps, data),
     receipt: (data) => sendReceiptEmail(deps, data),
+    video_limit: (data) => sendVideoLimitEmail(deps, data),
+    video_failed: (data) => sendVideoFailedEmail(deps, data),
     message_refunded: (data) => sendMessageRefundedEmail(deps, data),
     account_deletion: (data) => sendDeletionEmail(deps, data),
   }),
@@ -130,14 +136,19 @@ const workers = [
     {
       new_post: (data) => sendPostEmail(deps, data),
       comment_reply: (data) => sendReplyEmail(deps, data),
+      [IMPORT_INVITE]: (data) => sendImportInvite(deps, data),
       message: (data) => sendMessageEmail(deps, data),
     },
-    async (job) =>
-      job.name === 'new_post' &&
-      db.email_messages.updateMany({
-        where: { id: job.data.id, status: 'queued' },
-        data: { status: 'failed' },
-      }),
+    async (job) => {
+      if (job.name === IMPORT_INVITE) return giveUpInvite(db, job.data);
+      return (
+        job.name === 'new_post' &&
+        db.email_messages.updateMany({
+          where: { id: job.data.id, status: 'queued' },
+          data: { status: 'failed' },
+        })
+      );
+    },
     // Resend nimmt je Konto zehn Anfragen pro Sekunde an. Die Hälfte bleibt für Anmeldungen frei.
     { limiter: { max: 5, duration: 1000 } },
   ),
@@ -149,9 +160,18 @@ const workers = [
     VIDEO_QUEUE,
     1,
     {
-      convert: (data) => processVideo({ ...deps, threads: env.VIDEO_THREADS, signal: stopping.signal }, data),
+      convert: async (data) => {
+        const result = await processVideo(videoTools, data);
+        if (result === 'failed') await emails.add('video_failed', data as RowJob);
+        return result;
+      },
+      clip: (data) => makeClip(videoTools, data),
     },
-    giveUpMedia,
+    async (job) => {
+      if (job.name !== 'convert') return;
+      await giveUpMedia(job);
+      await emails.add('video_failed', job.data);
+    },
     { maxStalledCount: 5 },
   ),
   start(EVENT_QUEUE, 5, { stripe: (data) => processStripeEvent(deps, data) }),

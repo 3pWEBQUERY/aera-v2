@@ -1,5 +1,6 @@
 'use client';
 import { IMAGE_TYPES } from '@aera/core/onboarding';
+import { parseChapters } from '@aera/core/video';
 import { addDays, fromLocal, toLocal } from '@aera/core/time';
 import { LOCK_MESSAGE_MAX, POST_TEXT_MAX, POST_TITLE_MAX, TAG_MAX, TAGS_MAX } from '@aera/core/page';
 import dynamic from 'next/dynamic';
@@ -23,6 +24,7 @@ import { SALES_FIELDS, SalesFields, useSales, VisibilityField, type SalesErrors 
 import { Sheet } from './sheet';
 import { TagField, withTags } from './tag-field';
 import { TemplateDialog } from './template-dialog';
+import { chapterLines } from './video-details';
 
 /** Der Editor ist gross und kommt erst, wenn jemand schreibt. */
 const PostText = dynamic(() => import('./post-text').then((module) => module.PostText), {
@@ -33,6 +35,7 @@ interface Errors extends SalesErrors {
   title?: string;
   text?: string;
   video?: string;
+  chapters?: { id: string; text: string };
   link?: string;
   poll?: string;
   closes?: string;
@@ -44,6 +47,7 @@ const FIELDS: [keyof Errors, string][] = [
   ['title', 'post-title'],
   ['text', 'post-text'],
   ['video', 'post-add-video'],
+  ['chapters', ''],
   ['link', 'post-link'],
   ['poll', 'post-question'],
   ['closes', 'post-closes'],
@@ -94,6 +98,14 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
                 title: m.title ?? file_name,
                 cover_media_id: m.cover_media_id,
                 locked: startsLocked(post, m),
+                details:
+                  kind === 'video'
+                    ? {
+                        chapters: chapterLines(m.media.chapters),
+                        preview_seconds: m.media.preview_seconds ?? null,
+                        captions: m.media.captions ?? [],
+                      }
+                    : undefined,
               },
             ]
           : [];
@@ -281,6 +293,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
     const at = plan.day && plan.time ? fromLocal(plan.day, plan.time, user.time_zone) : null;
     const written = parts.some((part) => part.length);
     const length = parts.flat().reduce((sum, block) => sum + block.content.text.length, 0);
+    const wrong = files.find((file) => !parseChapters(file.details?.chapters ?? '', file.duration_ms));
     // Link und Umfrage sind immer ganz gesperrt.
     const locked =
       link !== null ||
@@ -297,6 +310,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
         link === null &&
         !poll && { text: e.contentMissing }),
       ...(publish && files.some((file) => file.status === 'failed') && { video: e.convertFailed }),
+      ...(wrong && { chapters: { id: wrong.id, text: e.chaptersInvalid } }),
       ...(length > POST_TEXT_MAX && { text: e.textLong(POST_TEXT_MAX) }),
       ...(link !== null && !address && { link: e.linkInvalid }),
       ...(poll &&
@@ -318,13 +332,26 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
     if (first) {
       // Die Felder zum Schreiben stehen erst wieder da, wenn die Ansicht zu ist.
       setRole(null);
-      setTimeout(() => document.getElementById(first[1])?.focus());
+      setTimeout(() => {
+        const field = document.getElementById(
+          first[0] === 'chapters' ? `video-chapters-${wrong!.id}` : first[1],
+        );
+        const closed = field?.closest('details');
+        if (closed) closed.open = true;
+        field?.focus();
+      });
       return;
     }
     void run(publish ? 'publish' : 'draft', async () => {
       // Zuerst zurück zum Entwurf: Ein geplanter Beitrag darf nicht unvollständig sein.
       if (!publish && scheduled) await api('POST', `/posts/${post.id}/unschedule`);
       let waiting = false;
+      for (const { id, duration_ms, details } of files)
+        if (details?.edited)
+          await api('PATCH', `/media/${id}`, {
+            chapters: parseChapters(details.chapters, duration_ms),
+            preview_seconds: details.preview_seconds,
+          });
       const { id } = await (saved.current
         ? api<PostDraft>('PATCH', `/posts/${saved.current}`, body())
         : api<PostDraft>('POST', '/posts', body()));
@@ -660,6 +687,14 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
               setErrors({});
             }}
             live={live}
+            onCaptions={(id, captions) =>
+              setExtras((old) => ({
+                ...old,
+                files: old.files.map((file) =>
+                  file.id === id && file.details ? { ...file, details: { ...file.details, captions } } : file,
+                ),
+              }))
+            }
             onConverted={(id, part) => {
               setExtras((old) => ({
                 ...old,

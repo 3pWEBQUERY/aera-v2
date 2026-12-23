@@ -23,12 +23,14 @@ export async function accountFiles(db: DbLike, userId: string) {
     where m.uploaded_by = ${userId}::uuid and m.storage_key is not null
     union select v.storage_key from media_variants v join media_assets m on m.id = v.media_id
     where m.uploaded_by = ${userId}::uuid
+    union select c.storage_key from media_captions c join media_assets m on m.id = c.media_id
+    where m.uploaded_by = ${userId}::uuid
     union select e.storage_key from export_jobs e
     where e.requested_by = ${userId}::uuid and e.storage_key is not null`;
   // Von einem Video nennt die Zeile nur die beste Fassung.
   return rows.flatMap(({ key }) => {
     const [folder, id] = key.split('/');
-    return folder === 'videos' ? allVideoKeys(id!) : [key];
+    return folder === 'videos' && key.endsWith('/high.mp4') ? allVideoKeys(id!) : [key];
   });
 }
 
@@ -42,6 +44,12 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
   const creator = await tx.creators.findUnique({ where: { owner_user_id: userId }, select: { id: true } });
 
   if (email) await tx.login_tokens.deleteMany({ where: { email } });
+  // Eine Abmeldung bleibt stehen, damit der Creator die Adresse nicht nochmals anschreibt.
+  await tx.import_members.deleteMany({
+    where: {
+      OR: [...(email ? [{ email, unsubscribed_at: null }] : []), { subscriptions: { user_id } }],
+    },
+  });
   await tx.sessions.deleteMany({ where: { user_id } });
   await tx.oauth_accounts.deleteMany({ where: { user_id } });
   await tx.passkeys.deleteMany({ where: { user_id } });
@@ -87,6 +95,7 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     where reporter_user_id = ${userId}::uuid and copyright_claim is not null`;
   await tx.reports.updateMany({ where: { reporter_user_id: userId }, data: { reporter_email: null } });
 
+  await tx.media_captions.deleteMany({ where: { media_assets: { uploaded_by: userId } } });
   await tx.media_variants.deleteMany({
     where: { media_assets: { uploaded_by: userId } },
   });
@@ -107,6 +116,8 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     });
     // Der Server stellt für die Domain sonst weiter Zertifikate aus, und niemand sonst könnte sie verbinden.
     await tx.custom_domains.deleteMany({ where: { creator_id: creator.id } });
+    // Samt den E-Mail-Adressen aus der hochgeladenen Liste.
+    await tx.imports.deleteMany({ where: { creator_id: creator.id } });
     await tx.alert_widgets.deleteMany({ where: { creator_id: creator.id } });
     await tx.guardian_consents.deleteMany({ where: { creator_id: creator.id } });
     await tx.creators.update({

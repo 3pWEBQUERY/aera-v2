@@ -388,3 +388,34 @@
     justify-content: space-between;
   }
 }
+.map-tier label small {
+  display: block;
+  margin-top: 2px;
+  font-weight: 400;
+}
+.discount {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.steps-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 22px;
+  list-style: decimal;
+}
+.invited-tier {
+  align-self: stretch;
+  justify-self: stretch;
+}
+.invited-tier .facts {
+  margin-top: 10px;
+}
+.discount-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
