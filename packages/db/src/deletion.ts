@@ -151,7 +151,10 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
       OR: [...(email ? [{ email, unsubscribed_at: null }] : []), { subscriptions: { user_id } }],
     },
   });
-  if (email) await tx.link_requests.deleteMany({ where: { email } });
+  if (email) {
+    await tx.link_requests.deleteMany({ where: { email } });
+    await tx.link_bookings.deleteMany({ where: { email } });
+  }
   await tx.sessions.deleteMany({ where: { user_id } });
   await tx.oauth_accounts.deleteMany({ where: { user_id } });
   await tx.passkeys.deleteMany({ where: { user_id } });
@@ -241,6 +244,7 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     // Samt den E-Mail-Adressen aus der hochgeladenen Liste.
     await tx.imports.deleteMany({ where: { creator_id: creator.id } });
     await tx.link_requests.deleteMany({ where: { creator_id: creator.id } });
+    await tx.link_bookings.deleteMany({ where: { creator_id: creator.id } });
     await tx.alert_widgets.deleteMany({ where: { creator_id: creator.id } });
     await tx.guardian_consents.deleteMany({ where: { creator_id: creator.id } });
     await tx.creators.update({

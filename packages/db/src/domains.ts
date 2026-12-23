@@ -21,9 +21,9 @@ export async function checkDomain(db: Db, probe: DomainProbe, domain: custom_dom
   const now = new Date();
   const dns = await probe.dns(domain.hostname, domain.verification_token);
   const save = async (data: Partial<custom_domains>) => {
-    // Inzwischen gelöscht oder von jemand anderem übernommen: nichts mehr zu tun.
+    // Inzwischen gelöscht oder von einer anderen Prüfung weitergebracht, etwa über «Jetzt prüfen»: nichts mehr zu tun.
     const { count } = await db.custom_domains.updateMany({
-      where: { id: domain.id },
+      where: { id: domain.id, status: domain.status },
       data: { checked_at: now, ...data },
     });
     if (count) await keepPrimary(db, domain.creator_id);

@@ -6,6 +6,7 @@ import { hostOf } from '@/lib/images';
 import { LINK_PARTS, toDraft, toView, type DraftBlock, type LinkPart } from '@/lib/link-blocks';
 import { validLook } from '@/lib/link-look';
 import type {
+  LinkBooking,
   LinkLook,
   LinkPage,
   LinkPageName,
@@ -19,6 +20,7 @@ import { useLocale, useMessages } from '../i18n';
 import { LinkSite } from '../link-site';
 import { useAutosave } from '../use-autosave';
 import { LinkBlocks } from './links-blocks';
+import { LinkBookings } from './links-bookings';
 import { LinkPages } from './links-pages';
 import { LinkLooks } from './links-look';
 import { LinkRequestList } from './links-requests';
@@ -34,6 +36,7 @@ export function Links({
   posts,
   stats,
   requests: first,
+  bookings: booked,
   address,
   slug,
   pages,
@@ -44,6 +47,8 @@ export function Links({
   /** Zahlen der letzten 30 Tage. */
   stats: LinkPageStats;
   requests: LinkRequests;
+  /** Kommende Termine. */
+  bookings: LinkBooking[];
   /** Öffentliche Adresse der ersten Link-Seite, mit oder ohne kurze Domain. */
   address: string;
   /** Leer bei der ersten Link-Seite. */
@@ -58,6 +63,7 @@ export function Links({
   const { data } = useArea();
   const [part, setPart] = useState(start);
   const [requests, setRequests] = useState(first);
+  const [bookings, setBookings] = useState(booked);
   const [blocks, setBlocks] = useState(() => page.page.sections.map(toDraft));
   /** Für «Rückgängig», das erst später und mit dem dann gültigen Stand läuft. */
   const latest = useRef(blocks);
@@ -95,13 +101,16 @@ export function Links({
     history.replaceState(null, '', url);
   };
 
-  // Ohne Formular gibt es auch keine Anfragen.
+  const hasForm = blocks.some((block) => block.kind === 'form');
+  // Ohne Formular und Termine gibt es auch keine Anfragen.
   const parts = (Object.keys(LINK_PARTS) as LinkPart[]).filter(
     (key) =>
       key !== 'requests' ||
       part === key ||
       requests.items.length > 0 ||
-      blocks.some((block) => block.kind === 'form'),
+      bookings.length > 0 ||
+      hasForm ||
+      blocks.some((block) => block.kind === 'booking'),
   );
   const own = slug ? `${address}/${slug}` : address;
   const preview = (
@@ -165,7 +174,14 @@ export function Links({
           onRedirect={(redirect_url) => changeLook({ redirect_url })}
         />
       )}
-      {part === 'requests' && <LinkRequestList list={requests} onChange={setRequests} />}
+      {part === 'requests' && (
+        <>
+          <LinkBookings bookings={bookings} onChange={setBookings} />
+          {(requests.items.length > 0 || hasForm || !bookings.length) && (
+            <LinkRequestList list={requests} onChange={setRequests} />
+          )}
+        </>
+      )}
       {part === 'stats' && <LinkStats first={stats} slug={slug} blocks={blocks} />}
     </Shell>
   );

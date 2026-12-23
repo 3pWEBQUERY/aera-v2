@@ -404,6 +404,7 @@ export const adminDe = {
       export_ready: 'Export bereit',
       creator_sales: 'Verkäufe',
       creator_tasks: 'Aufgaben',
+      link_booking: 'Termin',
       link_request: 'Kontaktanfrage',
     },
     emailStatus: {

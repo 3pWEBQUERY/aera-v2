@@ -165,6 +165,7 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Player von YouTube, Spotify und anderen laden erst nach einem Klick, vorher erfährt der Dienst nichts.
 - Weitere Link-Seiten sind Zeilen in `pages` mit einem `slug` und liegen unter `/links/<slug>` oder `<LINK_ORIGIN>/<name>/<slug>`. Ihre Zahlen stehen in `analytics_daily` mit `<Kennung der Seite>|` vor der Dimension.
 - Anfragen aus dem Kontaktformular stehen in `link_requests` und im Studio unter «Anfragen». Eine E-Mail gibt es nur zur ersten ungelesenen, damit eine Flut das Kontingent nicht aufbraucht. Der Cron löscht sie nach einem Jahr.
+- Termine stehen in `link_bookings`, freie Zeiten rechnet `packages/core/src/booking.ts` aus den Angaben des Bausteins. Der Worker schickt beiden Seiten eine E-Mail mit Kalenderdatei. Der Link darin öffnet `/termin#<Token>`, wo die Person absagen kann. Auch Termine löscht der Cron nach einem Jahr.
 - Beim Umzug von Linktree kopiert der Creator seine Seite selbst und fügt sie ein (`apps/web/lib/link-import.ts`). Der Server liest dort nie: Linktree verbietet in seinen Bedingungen, dass Programme Profile auslesen.
 - Aufrufe und Klicks zählen als Tageswerte in `analytics_daily` (`links_views`, `links_devices`, `links_clicks`), ohne Cookies und ohne Angaben zu einzelnen Besuchern.
 - Titel, Vorschaubild und strukturierte Daten kommen aus `apps/web/lib/seo.ts`. Seiten im Entwurf sind nicht öffentlich und stehen in keiner Sitemap; von bezahlten Inhalten erscheint nur, was auch ohne Kauf zu lesen ist.

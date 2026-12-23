@@ -137,6 +137,23 @@ describe('Eigene Domain (S-2)', () => {
     expect(await c.check(domain)).toMatchObject({ status: 'active', failure_reason: null });
   });
 
+  it('überschreibt mit einer langsamen Prüfung keine neuere', async () => {
+    const c = await creator();
+    const { id } = (await c.request('POST', '/v1/domains', { hostname: 'langsam.ch' })).json();
+    const slow: DomainProbe = {
+      ...probe,
+      dns: async () => {
+        await h.db.custom_domains.update({
+          where: { id },
+          data: { status: 'active', activated_at: new Date(), failure_reason: null },
+        });
+        return 'no_record';
+      },
+    };
+    await checkDueDomains(h.db, slow);
+    expect((await c.request('GET', `/v1/domains/${id}`)).json()).toMatchObject({ status: 'active' });
+  });
+
   it('nimmt Meldungen nur von aktiven Domains an und zeigt die Liste nur dem Server', async () => {
     const c = await creator();
     await c.active('zaehlt.ch');
