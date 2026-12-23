@@ -6474,11 +6474,42 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/imports:
+    get:
+      operationId: listImports
+      tags:
+      - Wachstum
+      summary: Eigener Umzug, höchstens einer
+      x-requirements:
+      - W-1
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Import'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
     post:
       operationId: createImport
       tags:
       - Wachstum
       summary: Umzug von Patreon beginnen
+      description: Eine zweite Datei ergänzt den laufenden Umzug. Bereits versandte Einladungen bleiben gültig.
       x-requirements:
       - W-1
       - ON-2
@@ -13243,11 +13274,15 @@ components:
           items:
             $ref: '#/components/schemas/ImportMapping'
         discount_percent:
-          type: integer
+          type:
+          - integer
+          - 'null'
           minimum: 1
           maximum: 100
         discount_months:
-          type: integer
+          type:
+          - integer
+          - 'null'
           minimum: 1
           maximum: 12
       additionalProperties: false
@@ -13310,6 +13345,11 @@ components:
           format: date-time
         joined:
           type: boolean
+        queued:
+          type: boolean
+          description: Die Einladung wartet auf den Versand.
+        unsubscribed:
+          type: boolean
       additionalProperties: false
       required:
       - id
@@ -13319,6 +13359,8 @@ components:
       - invited_at
       - opened_at
       - joined
+      - queued
+      - unsubscribed
     Invite:
       type: object
       properties:
@@ -13332,6 +13374,7 @@ components:
           type:
           - integer
           - 'null'
+          description: Wechselrabatt in Prozent.
         duration_months:
           type:
           - integer

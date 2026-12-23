@@ -141,7 +141,30 @@ export const en: Messages = {
       file: 'The file is too large. The limit is 500 MB.',
     },
   },
+  importInvite: {
+    pageTitle: 'Invitation',
+    loading: 'Loading invitation …',
+    title: (name: string) => `${name} invites you`,
+    text: (name: string) => `${name} is moving here from Patreon and would love to have you along.`,
+    monthly: (price: string) => `${price} per month`,
+    discount: (percent: number, months: number) =>
+      months === 1 ? `${percent}% off in the first month` : `${percent}% off for the first ${months} months`,
+    action: (name: string) => `Go to ${name}’s page`,
+    patreon:
+      'Your membership on Patreon continues until you cancel it there yourself. It is best to cancel only once you have joined here.',
+    missing: 'This invitation does not exist',
+    missingText: 'Check that you opened the whole link from the email.',
+  },
   errors: {
+    import_not_csv: 'This is not a CSV file. Export the list from Patreon again.',
+    import_no_email: 'The file has no “Email” column. Select it when exporting.',
+    import_no_members: 'The file contains no active member with an email.',
+    import_too_many: 'More than 20,000 members at once is not possible. Get in touch with us.',
+    import_too_large: 'The file is larger than 10 MB.',
+    import_not_mapped: 'Save the tier matching first.',
+    page_not_published: 'Publish your page first.',
+    payouts_missing: 'Set up payouts first.',
+    tier_not_published: 'A matched tier is still a draft. Publish it first.',
     publish_incomplete:
       'Something is still missing before you can publish. Reload the page and check the list.',
     creator_suspended: 'Your page is suspended. Write to us if you’d like to sort this out.',

@@ -32,6 +32,8 @@ export const jobOptions = {
   // Aufträge enthalten E-Mail-Adressen; fehlgeschlagene bleiben nur so lange, wie die Suche nach der Ursache dauert.
   removeOnFail: { age: 7 * 24 * 3600 },
 };
+/** Name des Auftrags in POST_EMAIL_QUEUE für eine Einladung aus dem Patreon-Import (W-1). */
+export const IMPORT_INVITE = 'import_invite';
 /** Ist das Tageskontingent des E-Mail-Dienstes aufgebraucht, reichen die Versuche bis über Mitternacht (UTC) hinaus. */
 export const postEmailOptions = {
   ...jobOptions,

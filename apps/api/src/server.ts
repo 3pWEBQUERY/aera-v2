@@ -2,8 +2,11 @@ import { createDomainProbe } from '@aera/core/dns';
 import {
   EMAIL_QUEUE,
   EVENT_QUEUE,
+  IMPORT_INVITE,
   jobOptions,
   MEDIA_QUEUE,
+  POST_EMAIL_QUEUE,
+  postEmailOptions,
   type RowJob,
   type SignInEmailJob,
 } from '@aera/core/queues';
@@ -24,6 +27,7 @@ const queueOptions = { connection: redis, defaultJobOptions: jobOptions };
 const emails = new Queue<SignInEmailJob | RowJob>(EMAIL_QUEUE, queueOptions);
 const media = new Queue<RowJob>(MEDIA_QUEUE, queueOptions);
 const events = new Queue<RowJob>(EVENT_QUEUE, queueOptions);
+const bulkEmails = new Queue<RowJob>(POST_EMAIL_QUEUE, queueOptions);
 
 const app = await buildApp({
   env,
@@ -37,12 +41,14 @@ const app = await buildApp({
   sendSignInEmail: (job) => emails.add('sign_in', job),
   sendGuardianEmail: (job) => emails.add('guardian_consent', job),
   processMedia: (job) => media.add('image', job, { jobId: job.id }),
+  sendImportInvites: (ids) =>
+    bulkEmails.addBulk(ids.map((id) => ({ name: IMPORT_INVITE, data: { id }, opts: postEmailOptions }))),
   processEvent: (job) => events.add('stripe', job, { jobId: job.id }),
 });
 redis.on('error', (err) => app.log.error({ err }, 'Redis ist nicht erreichbar'));
 
 app.addHook('onClose', async () => {
-  await Promise.all([emails.close(), media.close(), events.close()]);
+  await Promise.all([emails.close(), media.close(), events.close(), bulkEmails.close()]);
   await db.$disconnect();
   redis.disconnect();
 });

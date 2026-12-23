@@ -3,6 +3,7 @@ import {
   DOMAIN_QUEUE,
   EMAIL_QUEUE,
   EVENT_QUEUE,
+  IMPORT_INVITE,
   MEDIA_QUEUE,
   POST_EMAIL_QUEUE,
   postEmailOptions,
@@ -17,6 +18,7 @@ import { pino } from 'pino';
 import { readEnv } from './env';
 import { sendGuardianEmail } from './guardian-email';
 import { processImage } from './image';
+import { giveUpInvite, sendImportInvite } from './import-invite';
 import { createMailer } from './mailer';
 import { queuePostEmails, sendPostEmail } from './post-email';
 import { publishDuePosts } from './scheduled-posts';
@@ -70,12 +72,17 @@ const workers = [
   start(
     POST_EMAIL_QUEUE,
     5,
-    { new_post: (data) => sendPostEmail(deps, data) },
+    {
+      new_post: (data) => sendPostEmail(deps, data),
+      [IMPORT_INVITE]: (data) => sendImportInvite(deps, data),
+    },
     (job) =>
-      db.email_messages.updateMany({
-        where: { id: job.data.id, status: 'queued' },
-        data: { status: 'failed' },
-      }),
+      job.name === IMPORT_INVITE
+        ? giveUpInvite(db, job.data)
+        : db.email_messages.updateMany({
+            where: { id: job.data.id, status: 'queued' },
+            data: { status: 'failed' },
+          }),
     // Resend nimmt je Konto zehn Anfragen pro Sekunde an. Die Hälfte bleibt für Anmeldungen frei.
     { max: 5, duration: 1000 },
   ),

@@ -23,5 +23,7 @@ export interface Context {
   sendSignInEmail(job: SignInEmailJob): Promise<unknown>;
   sendGuardianEmail(job: RowJob): Promise<unknown>;
   processMedia(job: RowJob): Promise<unknown>;
+  /** Einladungen aus dem Patreon-Import, je Zeile in import_members ein Auftrag. */
+  sendImportInvites(memberIds: string[]): Promise<unknown>;
   processEvent(job: RowJob): Promise<unknown>;
 }

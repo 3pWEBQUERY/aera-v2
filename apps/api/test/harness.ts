@@ -103,6 +103,7 @@ export async function createHarness(
     sendSignInEmail: async (job) => emails.push(job),
     sendGuardianEmail: collect('guardian'),
     processMedia: collect('media'),
+    sendImportInvites: async (ids) => ids.forEach((id) => jobs.push(['invite', id])),
     processEvent: collect('event'),
   });
   await app.ready();

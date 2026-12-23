@@ -166,6 +166,12 @@ const icons = {
   poll: <path d="M5 20v-7M12 20V4M19 20v-11" strokeWidth="2.6" />,
   dots: <path d="M5 12h.1M12 12h.1M19 12h.1" strokeWidth="3.2" />,
   more: <path d="M4 6h16M4 12h16M4 18h16" />,
+  upload: (
+    <>
+      <path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5" />
+      <path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15" />
+    </>
+  ),
   external: <path d="M6 18 18 6M6.500 6H18v11.500" />,
   left: <path d="m15 5-7 7 7 7" />,
   right: <path d="m9 5 7 7-7 7" />,

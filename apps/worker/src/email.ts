@@ -101,7 +101,12 @@ export const isSuppressed = async (db: Db, email: string) =>
 export async function deliver(
   { db, sendMail }: EmailDeps,
   mail: Mail,
-  record: { kind: string; user_id?: string | null; creator_id?: string },
+  record: {
+    kind: string;
+    user_id?: string | null;
+    creator_id?: string;
+    unsubscribe_token_hash?: Uint8Array<ArrayBuffer>;
+  },
 ) {
   const message = await db.email_messages.create({ data: { ...record, to_email: mail.to } });
   try {

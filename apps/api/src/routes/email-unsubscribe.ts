@@ -12,8 +12,16 @@ export async function emailUnsubscribeRoutes(app: App) {
   async function unsubscribe(value: string) {
     const message = await db.email_messages.findUnique({
       where: { unsubscribe_token_hash: hashToken(value) },
-      select: { creator_id: true, user_id: true },
+      select: { creator_id: true, user_id: true, kind: true, to_email: true },
     });
+    // Eine Einladung aus dem Patreon-Import geht an Leute ohne Konto (W-1).
+    if (message?.creator_id && message.kind === 'invite') {
+      await db.import_members.updateMany({
+        where: { creator_id: message.creator_id, email: message.to_email, unsubscribed_at: null },
+        data: { unsubscribed_at: new Date() },
+      });
+      return;
+    }
     if (!message?.creator_id || !message.user_id) {
       throw new Problem(422, 'link_invalid', 'Der Link zum Abmelden ist ungültig');
     }

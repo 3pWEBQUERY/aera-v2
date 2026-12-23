@@ -70,7 +70,13 @@ const texts: Record<'de' | 'en', (name: string) => Omit<EmailText, 'subject' | '
     note: `You’re getting this email because you follow ${name} and asked for posts by email.`,
   }),
 };
-const LEAVE = { de: 'E-Mails abbestellen', en: 'Unsubscribe' };
+export const LEAVE = { de: 'E-Mails abbestellen', en: 'Unsubscribe' };
+
+/** Knopf zum Abmelden im Mailprogramm (RFC 8058). */
+export const unsubscribeHeaders = (webOrigin: string, token: string) => ({
+  'List-Unsubscribe': `<${webOrigin}/v1/email-unsubscribe/one-click?token=${token}>`,
+  'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+});
 
 /** Verschickt einen Beitrag an eine Person. Wer inzwischen abbestellt oder den Zugang verloren hat, bekommt nichts. */
 export async function sendPostEmail({ db, sendMail, webOrigin }: EmailDeps, data: unknown) {
@@ -101,10 +107,7 @@ export async function sendPostEmail({ db, sendMail, webOrigin }: EmailDeps, data
     to: person.email,
     // Der Zusatz zeigt, woher die Nachricht kommt, falls sich jemand nach einer fremden Marke nennt.
     from_name: `${creators.name} (aera)`,
-    headers: {
-      'List-Unsubscribe': `<${webOrigin}/v1/email-unsubscribe/one-click?token=${token}>`,
-      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-    },
+    headers: unsubscribeHeaders(webOrigin, token),
     ...renderEmail(
       locale,
       `${creatorUrl(webOrigin, creators.handle)}/beitrag/${slug}`,

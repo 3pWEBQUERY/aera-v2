@@ -118,6 +118,14 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - `/w/<code>` führt zur Registrierung. Der Code reist in der Adresse mit (`?werber=`), auch durch die Anmeldung per E-Mail, und zählt, wenn Schritt 1 den Creator anlegt.
 - Der Anteil steht im Kontobuch (`ledger_entries`, Konto `referral_share`). Wer eine Zahlung oder Erstattung bucht, ruft in derselben Transaktion `bookReferralShare` aus `@aera/db/referrals` auf.
 
+## Umzug von Patreon
+
+- `/studio/umzug` liest die Mitgliederliste, die Patreon unter «Audience» als CSV ausgibt (`@aera/core/patreon`). Die Spalten wählt der Creator beim Export, darum sucht das Einlesen nach mehreren Namen. Ehemalige und kostenlose Mitglieder bleiben weg, die Datei wird sofort gelöscht.
+- Je Seite gibt es einen Umzug. Eine neuere Datei ergänzt ihn; wer schon eingeladen ist oder sich abgemeldet hat, behält diesen Stand.
+- Eingeladen wird erst, wenn die Seite online, die Auszahlung aktiv und jede zugeordnete Stufe veröffentlicht ist. Der Worker schickt jede Einladung einmal, über dieselbe Warteschlange wie Beiträge, und legt den Wechselrabatt in `offers` an.
+- `/einladung#<Token>` zeigt Stufe und Rabatt und führt mit `?einladung=<Token>` auf die Seite des Creators. Die Kasse löst den Rabatt ein und setzt danach `import_members.joined_subscription_id` und `offers.redeemed_at`; das ist noch offen.
+- Über die Schnittstelle von Patreon geht es nicht: Den Zugang dazu kann nur ein Creator mit gestarteter Kampagne anlegen.
+
 ## Startseite
 
 - `/` stammt aus dem Vorgängerprojekt: Komponenten in `apps/web/components/home`, Texte in `messages/home-*.ts`, Bilder und Filme in `public/beispiele`.
