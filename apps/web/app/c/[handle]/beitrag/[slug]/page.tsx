@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { CheckoutProvider } from '@/components/checkout/context';
 import { SitePost } from '@/components/site';
 import { StructuredData } from '@/components/structured-data';
+import { Visit } from '@/components/visit';
 import { stripeKey, webOrigin } from '@/lib/config';
 import { postData, postMetadata } from '@/lib/seo';
 import { getLocale, getMessages, getUser } from '@/lib/server';
@@ -40,6 +41,7 @@ export default async function Page({ params }: Props) {
   ]);
   return (
     <main id="inhalt">
+      <Visit handle={data.page.creator.handle} postId={data.post.id} />
       <StructuredData
         data={postData(data.page, data.post, data.links.home, data.links.post(data.post.slug))}
       />

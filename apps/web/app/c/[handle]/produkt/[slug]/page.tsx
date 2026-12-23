@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { CheckoutProvider } from '@/components/checkout/context';
 import { SiteProduct } from '@/components/site';
 import { StructuredData } from '@/components/structured-data';
+import { Visit } from '@/components/visit';
 import { stripeKey, webOrigin } from '@/lib/config';
 import { productData, productMetadata } from '@/lib/seo';
 import { getLocale, getMessages } from '@/lib/server';
@@ -25,6 +26,7 @@ export default async function Page({ params }: Props) {
   const [t, locale, data] = await Promise.all([getMessages(), getLocale(), load(params)]);
   return (
     <main id="inhalt">
+      <Visit handle={data.page.creator.handle} />
       <StructuredData
         data={productData(data.page, data.product, data.links.home, data.links.product(data.product.slug))}
       />

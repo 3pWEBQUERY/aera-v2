@@ -1,0 +1,30 @@
+import { LINK_PARAM, UTM_KEYS, type Utm } from '@aera/core/source';
+
+/** Angaben zur Herkunft, wie sie in der Adresse stehen. Auf dem Gerät wird dafür nichts gespeichert (AN-15). */
+const KEYS = [LINK_PARAM, ...UTM_KEYS];
+
+/** Herkunft für Bestellung und Abo: Kurzlink und UTM-Angaben (W-3). */
+export function purchaseSource(search = location.search): { tracking_code?: string; utm?: Utm } {
+  const params = new URLSearchParams(search);
+  const utm: Utm = {};
+  for (const key of UTM_KEYS) {
+    const value = params.get(key)?.slice(0, 200);
+    if (value) utm[key] = value;
+  }
+  const code = params.get(LINK_PARAM);
+  return {
+    ...(code && { tracking_code: code.slice(0, 40) }),
+    ...(Object.keys(utm).length > 0 && { utm }),
+  };
+}
+
+/** Gibt die Herkunft an eine Adresse auf derselben Seite weiter, damit sie bis zum Kauf erhalten bleibt. */
+export function carrySource(href: string, from = location.href) {
+  const [target, here] = [new URL(href, from), new URL(from)];
+  if (target.origin !== here.origin) return href;
+  for (const key of KEYS) {
+    const value = here.searchParams.get(key);
+    if (value && !target.searchParams.has(key)) target.searchParams.set(key, value);
+  }
+  return target.href;
+}

@@ -7086,7 +7086,7 @@ paths:
       operationId: followTrackingLink
       tags:
       - Wachstum
-      summary: Kurzlink auflösen und weiterleiten
+      summary: Kurzlink auflösen und weiterleiten, auch wenn er archiviert ist
       x-requirements:
       - W-3
       x-role: Alle
@@ -14236,8 +14236,9 @@ components:
     VisitInput:
       type: object
       properties:
-        path:
+        handle:
           type: string
+          description: Seite des Creators, die aufgerufen wurde
         referrer:
           type: string
         utm:
@@ -14250,7 +14251,7 @@ components:
           format: uuid
       additionalProperties: false
       required:
-      - path
+      - handle
     StudioHome:
       type: object
       properties:
