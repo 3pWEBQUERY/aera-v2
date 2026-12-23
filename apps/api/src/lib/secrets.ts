@@ -41,6 +41,14 @@ export const checkoutToken = (env: HasSecret, idempotencyKey: string, body: unkn
     .update(`${idempotencyKey}\n${JSON.stringify(body)}`)
     .digest('base64url');
 
+/** Dieselbe Anfrage mit demselben Schlüssel legt nur eine Zeile an: Ihre Kennung steht damit fest (UUID, Version 8). */
+export function stableId(env: HasSecret, purpose: string, ...parts: string[]) {
+  const hash = createHmac('sha256', key(env, purpose)).update(parts.join('\n')).digest();
+  hash[6] = (hash[6]! & 0x0f) | 0x80;
+  hash[8] = (hash[8]! & 0x3f) | 0x80;
+  return hash.toString('hex', 0, 16).replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+}
+
 export function safeEqual(a: string, b: string) {
   const x = Buffer.from(a);
   const y = Buffer.from(b);

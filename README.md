@@ -93,6 +93,13 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - Eine Bestellung hat genau eine Position. Trinkgeld schaltet nichts frei. Kauf und Abo machen zum Follower (`source = 'checkout'`), ohne Zustimmung zu E-Mails.
 - Gebühren kommen aus `fee_rules`, je Tarif und Erlösart. Die Einträge im Kontobuch ergeben je Zahlung null; das prüft die Datenbank.
 
+## Erstattung und Rückbuchung
+
+- `requestRefund` aus `@aera/db/refunds` merkt eine Erstattung in der laufenden Transaktion vor. Der Worker löst sie innert einer Minute bei Stripe aus. Das gilt auch für automatische Erstattungen, etwa bei unbeantworteten Nachrichten.
+- Der Creator gibt nur seinen Anteil zurück; die Zahlungsgebühr trägt die Plattform (AN-3). Vorgemerkte Überweisungen werden gekürzt, schon überwiesenes Geld holt `reverseTransfers` zurück.
+- Eine volle Erstattung entzieht den Zugriff. Betrifft sie die laufende Zeit einer Mitgliedschaft, endet diese sofort.
+- Eine Rückbuchung belastet den Creator, sobald Stripe das Geld abzieht. Gewinnt er den Streit, erhält er seinen Anteil wieder. Die Bearbeitungsgebühr von Stripe steht noch nicht im Kontobuch.
+
 ## Kasse
 
 - Die Kasse ist ein Dialog auf der Creator-Seite (`apps/web/components/checkout`): Angaben, Zahlung, Bestätigung. Seiten umschliesst `CheckoutProvider`, jeder Kaufknopf ist ein `BuyButton` mit `item`. Bezahlt wird mit Stripe Checkout Sessions und dem Payment Element; Kartendaten erreichen Aera nie.

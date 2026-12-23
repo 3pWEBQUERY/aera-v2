@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./testing": "./src/testing.ts",
-    "./purchases": "./src/purchases.ts"
+    "./purchases": "./src/purchases.ts",
+    "./refunds": "./src/refunds.ts"
   },
   "scripts": {
     "postinstall": "prisma generate",

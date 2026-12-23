@@ -7,6 +7,7 @@ import {
   recordPayment,
   syncSubscription,
 } from '@aera/db/purchases';
+import { applyDispute, applyRefund } from '@aera/db/refunds';
 import { z } from 'zod';
 import type { Charge, Payments, SavedMethod } from './payments';
 
@@ -178,6 +179,47 @@ const settleCharge: Handler = async ({ payments }, tx, id) => {
   if (payment && costs) await bookPayment(tx, payment.id, costs);
 };
 
+/** Zahlung zu einer Belastung, abgerechnet; ohne Abrechnung lässt sich nichts zurückbuchen. Fremde ergeben null. */
+async function bookedPayment(payments: Payments, tx: DbLike, chargeId: string | null) {
+  const payment = chargeId && (await tx.payments.findUnique({ where: { stripe_charge_id: chargeId } }));
+  if (!payment) return null;
+  if (payment.creator_net_minor === null) {
+    const { costs } = await payments.charge(payment.stripe_charge_id!);
+    if (costs) await bookPayment(tx, payment.id, costs);
+  }
+  return payment;
+}
+
+const syncRefund: Handler = async ({ payments }, tx, id) => {
+  const refund = await payments.readRefund(id);
+  const payment = await bookedPayment(payments, tx, refund.charge);
+  if (!payment) return;
+  await tx.$queryRaw`select id from payments where id = ${payment.id}::uuid for update`;
+  let row = await tx.refunds.findFirst({
+    where: refund.id ? { id: refund.id } : { stripe_refund_id: refund.stripeId },
+  });
+  // Im Dashboard von Stripe ausgelöst.
+  row ??= await tx.refunds.create({
+    data: {
+      creator_id: payment.creator_id,
+      payment_id: payment.id,
+      amount_minor: refund.amount,
+      reason: 'requested',
+      stripe_refund_id: refund.stripeId,
+    },
+  });
+  const ended = await applyRefund(tx, row.id, refund);
+  if (ended) await payments.endMembership(ended);
+};
+
+const syncDispute: Handler = async ({ payments }, tx, id) => {
+  const dispute = await payments.dispute(id);
+  const payment = await bookedPayment(payments, tx, dispute.charge);
+  if (!payment) return;
+  const ended = await applyDispute(tx, payment.id, dispute);
+  if (ended) await payments.endMembership(ended);
+};
+
 const handlers: Record<string, Handler> = {
   'checkout.session.completed': finishCheckout,
   'checkout.session.async_payment_succeeded': finishCheckout,
@@ -189,6 +231,12 @@ const handlers: Record<string, Handler> = {
   'invoice.paid': payInvoice,
   'invoice.payment_failed': missInvoice,
   'charge.updated': settleCharge,
+  'refund.created': syncRefund,
+  'refund.updated': syncRefund,
+  'refund.failed': syncRefund,
+  'charge.dispute.created': syncDispute,
+  'charge.dispute.updated': syncDispute,
+  'charge.dispute.closed': syncDispute,
 };
 
 const envelope = z.object({ data: z.object({ object: z.looseObject({ id: z.string() }) }) });

@@ -19,6 +19,7 @@ import { mfaRoutes } from './routes/mfa';
 import { oauthRoutes } from './routes/oauth';
 import { onboardingRoutes } from './routes/onboarding';
 import { passkeyRoutes } from './routes/passkeys';
+import { paymentRoutes } from './routes/payments';
 import { payoutRoutes, stripeAccountWebhook } from './routes/payouts';
 import { postRoutes } from './routes/posts';
 import { pricingTemplateRoutes } from './routes/pricing-templates';
@@ -81,6 +82,7 @@ export async function buildApp(ctx: Context) {
       postRoutes,
       collectionRoutes,
       pricingTemplateRoutes,
+      paymentRoutes,
       payoutRoutes,
       studioRoutes,
       publicPageRoutes,

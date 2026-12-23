@@ -2,12 +2,20 @@ import { randomUUID } from 'node:crypto';
 import { hashToken } from '@aera/core/tokens';
 import { createDb, type Db } from '@aera/db';
 import { createOrder } from '@aera/db/purchases';
+import { requestRefund } from '@aera/db/refunds';
 import { createTestDatabase } from '@aera/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Mail } from '../src/mailer';
-import type { Charge, MembershipState, Payments, SavedMethod } from '../src/payments';
+import {
+  RefundRefused,
+  type Charge,
+  type MembershipState,
+  type Payments,
+  type RefundState,
+  type SavedMethod,
+} from '../src/payments';
 import { sendReceiptEmail } from '../src/receipt-email';
-import { bookOpenPayments, sendTransfers } from '../src/settlement';
+import { bookOpenPayments, reverseTransfers, sendRefunds, sendTransfers } from '../src/settlement';
 import { processStripeEvent, stuckEvents } from '../src/stripe-event';
 
 const DAY = 24 * 3600_000;
@@ -30,6 +38,10 @@ const stripe = {
   charges: new Map<string, Charge>(),
   moved: [] as [string, string][],
   transfers: [] as Parameters<Payments['transfer']>[0][],
+  reversals: [] as Parameters<Payments['reverse']>[0][],
+  refunds: new Map<string, RefundState>(),
+  disputes: new Map<string, Awaited<ReturnType<Payments['dispute']>>>(),
+  ended: [] as string[],
 };
 const payments: Payments = {
   checkout: async (id) => stripe.checkouts.get(id)!,
@@ -37,7 +49,16 @@ const payments: Payments = {
   invoice: async (id) => stripe.invoices.get(id)!,
   charge: async (id) => stripe.charges.get(id)!,
   useMethod: async (...move) => void stripe.moved.push(move),
-  transfer: async (input) => `tr_${stripe.transfers.push(input)}`,
+  transfer: async (input) => `tr_${stripe.transfers.push(input)}_${++count}`,
+  reverse: async (input) => void stripe.reversals.push(input),
+  refund: async ({ refundId, charge, amount }) => {
+    const state = { stripeId: `re_${refundId}`, id: refundId, charge, amount, status: 'succeeded' as const };
+    stripe.refunds.set(state.stripeId, state);
+    return state;
+  },
+  readRefund: async (id) => stripe.refunds.get(id)!,
+  dispute: async (id) => stripe.disputes.get(id)!,
+  endMembership: async (id) => void stripe.ended.push(id),
 };
 let receipts: string[] = [];
 const deps = {
@@ -50,6 +71,8 @@ beforeEach(() => {
   receipts = [];
   stripe.moved = [];
   stripe.transfers = [];
+  stripe.reversals = [];
+  stripe.ended = [];
 });
 
 let count = 0;
@@ -374,6 +397,195 @@ describe('Überweisung', () => {
     const waiting = await s.transfer();
     expect(waiting.status).toBe('scheduled');
     expect(waiting.release_at!.getTime()).toBeGreaterThan(Date.now());
+  });
+});
+
+describe('Erstattung und Rückbuchung', () => {
+  const run = async (task: typeof sendTransfers) => {
+    const errors: unknown[] = [];
+    await task(db, payments, (err) => errors.push(err));
+    return errors;
+  };
+  async function sale(sent: boolean) {
+    const s = await shop();
+    const fan = await s.user();
+    const o = await order(s, fan.id);
+    await event('checkout.session.completed', o.session);
+    const where = { order_id: o.id };
+    const payment = await db.payments.findFirstOrThrow({ where });
+    await db.transfers.updateMany({
+      where: { payment_id: payment.id },
+      data: { release_at: new Date(Date.now() - 1000) },
+    });
+    if (sent) await run(sendTransfers);
+    return {
+      ...s,
+      payment,
+      refund: async (amount?: number) => {
+        const row = await requestRefund(db, { paymentId: payment.id, reason: 'requested', amount });
+        expect(await run(sendRefunds)).toEqual([]);
+        await run(reverseTransfers);
+        return row;
+      },
+      state: async () => ({
+        payment: (await db.payments.findFirstOrThrow({ where })).status,
+        order: (await db.orders.findUniqueOrThrow({ where: { id: o.id } })).status,
+        access: await db.entitlements.count({ where: { source_id: o.id, revoked_at: null } }),
+      }),
+      transfers: () =>
+        db.transfers.findMany({ where: { payment_id: payment.id }, orderBy: { created_at: 'asc' } }),
+      dispute: async (status: 'needs_response' | 'won' | 'lost', withdrawn = status !== 'won') => {
+        const id = `dp_${payment.id}`;
+        stripe.disputes.set(id, {
+          stripeId: id,
+          charge: payment.stripe_charge_id,
+          amount: 1000,
+          reason: 'fraudulent',
+          status,
+          withdrawn,
+          evidenceDueAt: null,
+        });
+        await event('charge.dispute.updated', id);
+      },
+    };
+  }
+
+  it('entzieht bei voller Erstattung den Zugriff und holt nur den Anteil des Creators zurück', async () => {
+    const s = await sale(true);
+    await s.refund();
+    expect(await s.state()).toEqual({ payment: 'refunded', order: 'refunded', access: 0 });
+    expect(stripe.reversals).toMatchObject([{ amount: 891 }]);
+    expect(await balance(s.creator.id)).toEqual({
+      gross: 0,
+      processing_fee: -59,
+      platform_fee: 0,
+      creator_balance: 0,
+      creator_transferred: 0,
+      platform_cost: 59,
+    });
+    expect(await s.transfers()).toMatchObject([{ status: 'reversed', reversed_minor: 891n }]);
+    await run(reverseTransfers);
+    expect(stripe.reversals).toHaveLength(1);
+    await expect(s.refund()).rejects.toThrow('not_refundable');
+  });
+
+  it('kürzt bei einer Teilerstattung den Anteil und lässt den Zugriff', async () => {
+    const s = await sale(false);
+    await s.refund(333);
+    expect(await s.state()).toEqual({
+      payment: 'partially_refunded',
+      order: 'partially_refunded',
+      access: 1,
+    });
+    expect(await s.transfers()).toMatchObject([{ status: 'scheduled', amount_minor: 594n }]);
+    await run(sendTransfers);
+    expect(stripe.transfers).toMatchObject([{ amount: 594 }]);
+    await expect(s.refund(668)).rejects.toThrow('too_much');
+    await s.refund(667);
+    expect(await s.state()).toMatchObject({ payment: 'refunded', access: 0 });
+    expect(stripe.reversals).toMatchObject([{ amount: 594 }]);
+    expect(await balance(s.creator.id)).toMatchObject({ creator_balance: 0, platform_fee: 0, gross: 0 });
+  });
+
+  it('überweist nach voller Erstattung nichts mehr', async () => {
+    const s = await sale(false);
+    await s.refund();
+    await run(sendTransfers);
+    expect(stripe.transfers).toEqual([]);
+    expect(await s.transfers()).toMatchObject([{ status: 'canceled' }]);
+  });
+
+  it('macht eine gescheiterte Erstattung rückgängig', async () => {
+    const s = await sale(false);
+    const { id } = await s.refund();
+    const state = stripe.refunds.get(`re_${id}`)!;
+    stripe.refunds.set(state.stripeId, { ...state, status: 'failed' });
+    await event('refund.failed', state.stripeId);
+    await event('refund.updated', state.stripeId);
+    expect(await s.state()).toEqual({ payment: 'succeeded', order: 'paid', access: 1 });
+    expect((await balance(s.creator.id)).creator_balance).toBe(-891);
+    expect((await s.transfers()).filter((t) => t.status === 'scheduled')).toMatchObject([
+      { amount_minor: 891n },
+    ]);
+  });
+
+  it('hält eine von Stripe abgelehnte Erstattung als gescheitert fest', async () => {
+    const s = await sale(false);
+    const { refund } = payments;
+    payments.refund = () => Promise.reject(new RefundRefused('zu spät'));
+    const { id } = await requestRefund(db, { paymentId: s.payment.id, reason: 'requested' });
+    expect(await run(sendRefunds)).toHaveLength(1);
+    payments.refund = refund;
+    expect((await db.refunds.findUniqueOrThrow({ where: { id } })).status).toBe('failed');
+    expect(await s.state()).toMatchObject({ payment: 'succeeded', access: 1 });
+  });
+
+  it('übernimmt Erstattungen aus dem Dashboard von Stripe und übergeht fremde', async () => {
+    const s = await sale(false);
+    const own = { stripeId: next('re'), id: null, amount: 1000, status: 'succeeded' as const };
+    stripe.refunds.set(own.stripeId, { ...own, charge: s.payment.stripe_charge_id });
+    await event('refund.created', own.stripeId);
+    await event('refund.updated', own.stripeId);
+    expect(await s.state()).toMatchObject({ payment: 'refunded' });
+    expect(await db.refunds.count({ where: { payment_id: s.payment.id } })).toBe(1);
+    stripe.refunds.set('re_fremd', { ...own, stripeId: 're_fremd', charge: 'ch_fremd' });
+    await event('refund.created', 're_fremd');
+  });
+
+  it('versucht eine gescheiterte Rückholung später nochmals', async () => {
+    const s = await sale(true);
+    const { reverse } = payments;
+    payments.reverse = () => Promise.reject(new Error('kein Guthaben'));
+    await s.refund();
+    payments.reverse = reverse;
+    await run(reverseTransfers);
+    expect(stripe.reversals).toEqual([]);
+    await db.transfers.updateMany({
+      where: { payment_id: s.payment.id },
+      data: { release_at: new Date(Date.now() - 1000) },
+    });
+    await run(reverseTransfers);
+    expect(stripe.reversals).toMatchObject([{ amount: 891 }]);
+  });
+
+  it('belastet eine Rückbuchung dem Creator und zahlt sie nach einem Erfolg wieder aus', async () => {
+    const s = await sale(true);
+    await s.dispute('needs_response', false);
+    expect(await s.state()).toEqual({ payment: 'succeeded', order: 'paid', access: 1 });
+    await s.dispute('needs_response');
+    await run(reverseTransfers);
+    expect(await s.state()).toEqual({ payment: 'disputed', order: 'disputed', access: 0 });
+    expect(stripe.reversals).toMatchObject([{ amount: 891 }]);
+    await expect(s.refund()).rejects.toThrow('not_refundable');
+    await s.dispute('won');
+    expect(await s.state()).toEqual({ payment: 'succeeded', order: 'paid', access: 1 });
+    stripe.transfers = [];
+    await run(sendTransfers);
+    expect(stripe.transfers).toMatchObject([{ amount: 891, charge: undefined }]);
+    expect(await balance(s.creator.id)).toMatchObject({ creator_balance: 0, creator_transferred: -891 });
+  });
+
+  it('beendet eine Mitgliedschaft nur, wenn ihre laufende Zeit ganz erstattet ist', async () => {
+    const s = await shop();
+    const m = await membership(s, (await s.user()).id);
+    await event('customer.subscription.created', m.stripeId);
+    await event('invoice.paid', m.invoice);
+    const later = next('in');
+    stripe.invoices.set(later, {
+      subscription: m.stripeId,
+      charge: charge({ paidAt: new Date(Date.now() + 1000) }),
+    });
+    await event('invoice.paid', later);
+    const [first, second] = await db.payments.findMany({
+      where: { subscription_id: m.id },
+      orderBy: { paid_at: 'asc' },
+    });
+    await requestRefund(db, { paymentId: first!.id, reason: 'requested' });
+    await run(sendRefunds);
+    expect(stripe.ended).toEqual([]);
+    await requestRefund(db, { paymentId: second!.id, reason: 'requested' });
+    await run(sendRefunds);
+    expect(stripe.ended).toEqual([m.stripeId]);
   });
 });
 

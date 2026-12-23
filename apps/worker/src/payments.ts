@@ -1,5 +1,6 @@
 import { stripeConnection } from '@aera/core/env';
 import type { CheckoutReference, Currency, PaymentMethod, SubscriptionState } from '@aera/db/purchases';
+import type { DisputeState } from '@aera/db/refunds';
 import Stripe from 'stripe';
 
 export interface SavedMethod {
@@ -28,6 +29,17 @@ export interface MembershipState {
   method: SavedMethod | null;
 }
 
+export interface RefundState {
+  stripeId: string;
+  /** Unsere Zeile; fehlt bei Erstattungen aus dem Dashboard von Stripe. */
+  id: string | null;
+  charge: string | null;
+  amount: number;
+  status: 'pending' | 'succeeded' | 'failed';
+}
+/** Stripe lehnt die Erstattung endgültig ab. */
+export class RefundRefused extends Error {}
+
 /** Was der Worker bei Stripe liest und auslöst. Ein Ereignis nennt nur, worum es geht; der Stand kommt immer frisch. */
 export interface Payments {
   checkout(id: string): Promise<{
@@ -47,8 +59,16 @@ export interface Payments {
     amount: number;
     currency: string;
     account: string;
-    charge: string;
+    /** Fehlt, wenn das Geld einer Zahlung ein zweites Mal hinausgeht. */
+    charge?: string;
   }): Promise<string>;
+  /** Holt einen Teil einer Überweisung zurück. `key` verhindert, dass es zweimal geschieht. */
+  reverse(input: { transfer: string; amount: number; key: string }): Promise<void>;
+  refund(input: { refundId: string; charge: string; amount: number }): Promise<RefundState>;
+  readRefund(id: string): Promise<RefundState>;
+  dispute(id: string): Promise<DisputeState & { charge: string | null }>;
+  /** Beendet eine Mitgliedschaft sofort. */
+  endMembership(id: string): Promise<void>;
 }
 
 const date = (seconds: number) => new Date(seconds * 1000);
@@ -109,6 +129,31 @@ const STATUS: Record<string, SubscriptionState['status']> = {
   past_due: 'past_due',
   unpaid: 'past_due',
   canceled: 'canceled',
+};
+
+const readRefund = (refund: Stripe.Refund): RefundState => ({
+  stripeId: refund.id,
+  id: refund.metadata?.refund_id ?? null,
+  charge: idOf(refund.charge),
+  amount: refund.amount,
+  status:
+    refund.status === 'succeeded'
+      ? 'succeeded'
+      : refund.status === 'failed' || refund.status === 'canceled'
+        ? 'failed'
+        : 'pending',
+});
+
+/** Eine Anfrage der Bank (`warning_…`) ist noch keine Rückbuchung. */
+const DISPUTE: Record<string, DisputeState['status']> = {
+  warning_needs_response: 'needs_response',
+  warning_under_review: 'under_review',
+  warning_closed: 'won',
+  needs_response: 'needs_response',
+  under_review: 'under_review',
+  won: 'won',
+  prevented: 'won',
+  lost: 'lost',
 };
 
 export function createPayments(env: {
@@ -181,12 +226,49 @@ export function createPayments(env: {
           currency: currency.toLowerCase(),
           destination: account,
           // Bindet die Überweisung an die Zahlung: Sie wartet, bis deren Geld verfügbar ist.
-          source_transaction: charge,
+          ...(charge && { source_transaction: charge }),
           metadata: { transfer_id: transferId },
         },
         { idempotencyKey: `transfer/${transferId}` },
       );
       return transfer.id;
+    },
+    async reverse({ transfer, amount, key }) {
+      await stripe.transfers.createReversal(transfer, { amount }, { idempotencyKey: key });
+    },
+    async refund({ refundId, charge, amount }) {
+      try {
+        const refund = await stripe.refunds.create(
+          { charge, amount, metadata: { refund_id: refundId } },
+          { idempotencyKey: `refund/${refundId}` },
+        );
+        return readRefund(refund);
+      } catch (err) {
+        if (err instanceof Stripe.errors.StripeInvalidRequestError) {
+          throw new RefundRefused(err.message, { cause: err });
+        }
+        throw err;
+      }
+    },
+    readRefund: async (id) => readRefund(await stripe.refunds.retrieve(id)),
+    async dispute(id) {
+      const dispute = await stripe.disputes.retrieve(id);
+      const status = DISPUTE[dispute.status];
+      if (!status) throw new Error(`Stand «${dispute.status}» der Rückbuchung ist unbekannt`);
+      const due = dispute.evidence_details.due_by;
+      return {
+        stripeId: dispute.id,
+        charge: idOf(dispute.charge),
+        amount: dispute.amount,
+        reason: dispute.reason,
+        status,
+        withdrawn: status !== 'won' && !dispute.status.startsWith('warning_'),
+        evidenceDueAt: due ? date(due) : null,
+      };
+    },
+    async endMembership(id) {
+      const subscription = await stripe.subscriptions.retrieve(id);
+      if (subscription.status !== 'canceled') await stripe.subscriptions.cancel(id);
     },
   };
 }

@@ -22,7 +22,7 @@ import { createPayments } from './payments';
 import { queuePostEmails, sendPostEmail } from './post-email';
 import { publishDuePosts } from './scheduled-posts';
 import { sendReceiptEmail } from './receipt-email';
-import { bookOpenPayments, sendTransfers } from './settlement';
+import { bookOpenPayments, reverseTransfers, sendRefunds, sendTransfers } from './settlement';
 import { sendSignInEmail } from './sign-in-email';
 import { processStripeEvent, stuckEvents } from './stripe-event';
 
@@ -114,6 +114,9 @@ const workers = [
         await processStripeEvent(deps, event).catch((err) => report('event')(err, event.id));
       }
       await bookOpenPayments(db, payments, report('booking'));
+      // Zuerst zurück, dann hinaus: So geht kein Geld an den Creator, das dem Fan zusteht.
+      await sendRefunds(db, payments, report('refund'));
+      await reverseTransfers(db, payments, report('reversal'));
       await sendTransfers(db, payments, report('transfer'));
     },
   }),
