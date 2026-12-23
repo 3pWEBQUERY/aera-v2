@@ -3,6 +3,7 @@ import { areaEn } from './area-en';
 import { homeEn } from './home-en';
 import { membersEn } from './members-en';
 import { onboardingEn } from './onboarding-en';
+import { statsEn } from './stats-en';
 import { studioEn } from './studio-en';
 
 export const en: Messages = {
@@ -11,6 +12,7 @@ export const en: Messages = {
   ...homeEn,
   ...studioEn,
   ...membersEn,
+  ...statsEn,
   signIn: {
     title: 'Good to see you',
     lead: 'Sign in or create an account. You don’t need a password.',

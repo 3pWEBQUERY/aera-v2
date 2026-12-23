@@ -4,12 +4,14 @@ import { addDays, fromLocal } from '@aera/core/time';
 import { redirect } from 'next/navigation';
 import { serverApi } from './server';
 import type {
+  AnalyticsSummary,
   Balance,
   BankPayout,
   Member,
   MemberDetail,
   Page,
   PostDraft,
+  PostStats,
   Segment,
   StudioPayment,
 } from './types';
@@ -68,4 +70,15 @@ export async function loadPayments(query: Record<string, string | undefined>): P
   return (
     (await serverApi<Page<StudioPayment>>(`/payments?${new URLSearchParams(given)}`)) ?? redirect('/anmelden')
   );
+}
+
+export const loadAnalytics = async (from: string, to: string) =>
+  (await serverApi<AnalyticsSummary>(`/analytics?from=${from}&to=${to}`)) ?? redirect('/anmelden');
+export async function loadPostStats(id: string) {
+  const path = `/posts/${encodeURIComponent(id)}`;
+  const [post, stats] = await Promise.all([
+    serverApi<PostDraft>(`${path}/draft`),
+    serverApi<PostStats>(`${path}/stats`),
+  ]);
+  return post && stats ? { post, stats } : redirect('/anmelden');
 }

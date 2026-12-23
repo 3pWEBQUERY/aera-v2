@@ -2,6 +2,7 @@ import { areaDe } from './area-de';
 import { homeDe } from './home-de';
 import { membersDe } from './members-de';
 import { onboardingDe } from './onboarding-de';
+import { statsDe } from './stats-de';
 import { studioDe } from './studio-de';
 
 export const de = {
@@ -10,6 +11,7 @@ export const de = {
   ...homeDe,
   ...studioDe,
   ...membersDe,
+  ...statsDe,
   signIn: {
     title: 'Schön, dass du da bist',
     lead: 'Melde dich an oder erstelle ein Konto. Ein Passwort brauchst du nicht.',

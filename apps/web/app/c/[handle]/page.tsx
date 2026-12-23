@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Site, SiteList } from '@/components/site';
+import { Visit } from '@/components/visit';
 import { imagePath } from '@/lib/images';
 import type { SearchParams } from '@/lib/paths';
 import { getLocale, getMessages } from '@/lib/server';
@@ -53,6 +54,7 @@ export default async function Page({ params, searchParams }: Props) {
   };
   return (
     <main id="inhalt">
+      <Visit handle={page.creator.handle} />
       {filter ? (
         <SiteList {...shared} filter={filter} collection={collection} />
       ) : (

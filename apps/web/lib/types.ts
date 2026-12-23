@@ -356,3 +356,38 @@ export interface BankPayout {
   status: 'pending' | 'in_transit' | 'paid' | 'failed' | 'canceled';
   arrival_date: string | null;
 }
+
+export interface NamedMoney {
+  key: string;
+  label: string;
+  amount: Money[];
+}
+export interface NamedCount {
+  key: string;
+  count: number;
+}
+export interface AnalyticsSummary {
+  from: string;
+  to: string;
+  mrr: Money[];
+  churn_bps: number | null;
+  new_members: number;
+  canceled_members: number;
+  recovered_payments: number;
+  recovered_amount: Money[];
+  recovery_rate_bps: number | null;
+  revenue_by_kind: NamedMoney[];
+  revenue_by_source: NamedMoney[];
+  visits_by_source: NamedCount[];
+  top_posts: NamedMoney[];
+  cancellation_reasons: NamedCount[];
+  series: { day: string; metric: string; value: number; currency: string | null }[];
+}
+export interface PostStats {
+  views: number;
+  preview_views: number;
+  purchases: number;
+  conversion_bps: number | null;
+  revenue: Money[];
+  sources: { source: string; views: number; purchases: number }[];
+}

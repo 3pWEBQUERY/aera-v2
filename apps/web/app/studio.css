@@ -463,6 +463,155 @@ strong > .icon {
   color: var(--text);
 }
 
+/* Auswertungen */
+.segments.fit {
+  justify-self: start;
+}
+.figures.thirds {
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 50% - 1px), 1fr));
+  gap: 1px;
+  background: var(--rule);
+}
+.figures.thirds > div {
+  align-content: start;
+  border: 0;
+  background: var(--surface);
+}
+.halves {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 20px;
+}
+.topline h2 small {
+  font-weight: 400;
+}
+.chart {
+  display: grid;
+  gap: 10px;
+  padding: 28px var(--in) 20px;
+}
+.plot {
+  position: relative;
+  height: 240px;
+  margin-left: 64px;
+  border-radius: 4px;
+}
+.plot:focus-visible {
+  outline-offset: 6px;
+}
+.grid-line {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 1px solid var(--rule);
+}
+.grid-line small {
+  position: absolute;
+  right: calc(100% + 10px);
+  top: -0.75em;
+  font-size: 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.columns {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+.columns > span {
+  display: flex;
+  flex: 1;
+  align-items: end;
+  justify-content: center;
+  padding: 0 1px;
+}
+.columns i {
+  width: 100%;
+  max-width: 24px;
+  border-radius: 4px 4px 0 0;
+  background: var(--accent);
+}
+.columns .on {
+  background: var(--hover);
+}
+.columns:has(.on) > :not(.on) i {
+  opacity: 0.55;
+}
+.tip {
+  position: absolute;
+  z-index: 3;
+  bottom: calc(100% - 20px);
+  left: calc(var(--at) * 100%);
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--raised);
+  box-shadow: var(--shadow-l);
+  white-space: nowrap;
+  pointer-events: none;
+  /* Am Rand rückt der Kasten nach innen. */
+  transform: translateX(calc(var(--at) * -100%));
+}
+.tip small {
+  display: block;
+}
+.axis {
+  display: flex;
+  justify-content: space-between;
+  margin-left: 64px;
+}
+.chart summary {
+  width: fit-content;
+  min-height: 32px;
+  font-size: 14px;
+  color: var(--secondary);
+  cursor: pointer;
+}
+.table-box {
+  max-height: 300px;
+  overflow-y: auto;
+}
+.table-box table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.table-box :is(th, td) {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule);
+  font-weight: 400;
+  text-align: left;
+}
+.table-box :is(th, td):last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.table-box thead th {
+  font-weight: 600;
+}
+.shares {
+  display: grid;
+  gap: 16px;
+  padding: 18px var(--in) 22px;
+}
+.shares li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 16px;
+}
+.shares li > :first-child {
+  overflow-wrap: anywhere;
+}
+.shares b {
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.shares i {
+  grid-column: 1 / -1;
+  min-width: 2px;
+  height: 8px;
+  border-radius: 0 4px 4px 0;
+  background: var(--accent);
+}
+
 /* Kalender */
 .monthly {
   display: grid;
@@ -673,6 +822,9 @@ strong > .icon {
   }
 }
 @media (max-width: 860px) {
+  .halves {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .gallery {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -688,6 +840,9 @@ strong > .icon {
   }
 }
 @media (max-width: 640px) {
+  .plot {
+    height: 200px;
+  }
   .side {
     grid-template-columns: 1fr auto;
   }
