@@ -7,7 +7,7 @@ import { errorText } from '@/messages';
 import { useMessages } from './i18n';
 
 /** Prüft eine Datei und lädt sie hoch. `upload` ergibt den Eintrag oder null, wenn es nicht geklappt hat. */
-export function useUpload(purpose: UploadOptions['purpose']) {
+export function useUpload(purpose: UploadOptions['purpose'], conversationId?: string) {
   const t = useMessages();
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -29,7 +29,13 @@ export function useUpload(purpose: UploadOptions['purpose']) {
       setBusy(true);
       setProgress(0);
       try {
-        return await uploadMedia(file, { kind, purpose, signal: controller.signal, onProgress: setProgress });
+        return await uploadMedia(file, {
+          kind,
+          purpose,
+          conversationId,
+          signal: controller.signal,
+          onProgress: setProgress,
+        });
       } catch (err) {
         if (!controller.signal.aborted)
           setError(errorText(t, err instanceof ApiError ? err.code : 'internal_error'));

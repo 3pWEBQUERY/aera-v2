@@ -202,6 +202,7 @@ export const de = {
     creator_suspended: 'Deine Seite ist gesperrt. Schreib uns, wenn du das klären möchtest.',
     payouts_unavailable:
       'Auszahlungen lassen sich im Moment noch nicht einrichten. Deine Seite kann trotzdem online gehen.',
+    attachments_not_allowed: 'Dateien kannst du schicken, sobald der Creator geantwortet hat.',
     writing_not_allowed: 'Du kannst hier gerade nicht schreiben.',
     conversation_blocked: 'Du hast diesen Fan gesperrt. Hebe die Sperre auf, um zu antworten.',
     alert_offline: 'OBS ist nicht verbunden. Öffne dort die Browser-Quelle mit deinem Link.',

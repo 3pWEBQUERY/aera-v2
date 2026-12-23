@@ -93,6 +93,15 @@ export async function writingRules(
 }
 
 /**
+ * Darf dieser Fan Dateien schicken? Erst, wenn der Creator in diesem Gespräch geschrieben hat. So bekommt niemand
+ * ungefragt Bilder von Unbekannten.
+ */
+export async function fanMayAttach(db: DbLike, creator: creators, conversation_id: string, userId: string) {
+  if (!(await writingRules(db, creator, userId)).can_write_free) return false;
+  return (await db.messages.count({ where: { conversation_id, from_creator: true, ...delivered } })) > 0;
+}
+
+/**
  * Preise und Frist, wenn der Creator bezahlte Nachrichten annimmt, sonst null (D-2). Unter 18 gibt es sie nie (ON-9).
  * Ob dieser Fan gesperrt ist, prüft, wer verkauft.
  */
@@ -123,6 +132,8 @@ export async function openConversation(db: DbLike, auth: Auth, id: string) {
 }
 
 export const messageInclude = {
+  conversations: { select: { user_id: true } },
+  reactions: { orderBy: { id: 'asc' } },
   message_unlocks: true,
   message_attachments: { include: { media_assets: true }, orderBy: { position: 'asc' } },
   paid_messages_paid_messages_creator_id_message_idTomessages: { include: { orders: true } },
@@ -177,6 +188,10 @@ export async function messageViews(db: DbLike, env: Env, side: Side, rows: Messa
         status: paid.status,
         reply_due_at: paid.reply_due_at,
       },
+      reactions: message.reactions.map((row) => ({
+        emoji: row.emoji,
+        from_creator: row.user_id !== message.conversations.user_id,
+      })),
       created_at: message.created_at,
     };
   });
@@ -192,6 +207,7 @@ interface ConversationRow {
   unread: boolean;
   last_message_id: string | null;
   next_reply_due_at: Date | null;
+  seen_at: Date | null;
 }
 
 const FILTERS: Record<InboxFilter, Prisma.Sql> = {
@@ -215,10 +231,11 @@ export function conversationRows(
     ? Prisma.sql`c.creator_id = ${auth.creatorId}::uuid`
     : Prisma.sql`c.user_id = ${auth.userId}::uuid`;
   const readAt = creator ? Prisma.sql`c.creator_read_at` : Prisma.sql`c.user_read_at`;
+  const seenAt = creator ? Prisma.sql`c.user_read_at` : Prisma.sql`c.creator_read_at`;
   const { id, before } = options;
   return db.$queryRaw<ConversationRow[]>`
     select * from (
-      select c.id, c.creator_id, c.user_id, u.display_name as fan_name, c.last_message_at,
+      select c.id, c.creator_id, c.user_id, u.display_name as fan_name, c.last_message_at, ${seenAt} as seen_at,
         ${creator ? Prisma.sql`c.blocked_at is not null` : Prisma.sql`false`} as blocked,
         exists (select 1 from messages m where m.conversation_id = c.id and m.from_creator = ${!creator}
           and m.status = 'sent' and m.deleted_at is null
@@ -270,6 +287,7 @@ export async function conversationViews(
       blocked: row.blocked,
       has_open_paid_message: row.next_reply_due_at !== null,
       next_reply_due_at: row.next_reply_due_at,
+      seen_at: row.seen_at,
     };
   });
 }
@@ -325,3 +343,5 @@ export async function addMessage(
 
 export const writingNotAllowed = () =>
   new Problem(403, 'writing_not_allowed', 'Hier kann dieses Konto gerade nicht schreiben');
+export const attachmentsNotAllowed = () =>
+  new Problem(403, 'attachments_not_allowed', 'Dateien gehen erst, wenn der Creator geantwortet hat');

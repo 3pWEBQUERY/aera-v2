@@ -1,5 +1,5 @@
 'use client';
-import { ATTACHMENTS_MAX } from '@aera/core/inbox';
+import { ATTACHMENTS_MAX, FAN_FILE_MAX_BYTES } from '@aera/core/inbox';
 import { AUDIO_TYPES, FILE_ENDINGS, uploadProblem, type UploadKind } from '@aera/core/uploads';
 import { IMAGE_TYPES } from '@aera/core/onboarding';
 import { useRef, useState } from 'react';
@@ -83,21 +83,34 @@ const ACCEPT = [...IMAGE_TYPES, ...AUDIO_TYPES, ...FILE_ENDINGS.map((ending) => 
 const kindOf = (file: File): UploadKind =>
   (['image', 'audio'] as const).find((kind) => !uploadProblem(kind, file)) ?? 'file';
 
-/** Wahl der Dateien im Textfeld des Creators. `row` steht neben dem Textfeld, `list` darüber. */
+export interface AttachOptions {
+  currency: string;
+  /** Ob ein Preis möglich ist und warum nicht. Fans verlangen nie einen. */
+  sale: 'open' | 'payout' | 'none';
+  /** Gespräch, in das ein Fan schickt. */
+  conversationId?: string;
+  /** Warum es gerade noch nicht geht. */
+  wait?: string;
+}
+
+/** Wahl der Dateien im Textfeld. `row` steht neben dem Textfeld, `list` darüber. */
 export function useAttach(
   value: Attached,
   change: (update: (old: Attached) => Attached) => void,
-  { currency, sale }: { currency: string; sale: 'open' | 'payout' | 'minor' },
+  { currency, sale, conversationId, wait }: AttachOptions,
 ) {
   const { inbox: t, onboarding } = useMessages();
-  const upload = useUpload('message');
+  const upload = useUpload('message', conversationId);
   const input = useRef<HTMLInputElement>(null);
   const [name, setName] = useState('');
   const [invalid, setInvalid] = useState(false);
+  const [problem, setProblem] = useState('');
   const full = value.files.length >= ATTACHMENTS_MAX;
   const add = async (chosen: File[]) => {
     for (const file of chosen.slice(0, ATTACHMENTS_MAX - value.files.length)) {
       const kind = kindOf(file);
+      setProblem(conversationId && file.size > FAN_FILE_MAX_BYTES ? t.attachTooLarge : '');
+      if (conversationId && file.size > FAN_FILE_MAX_BYTES) return;
       if (!upload.valid(file, kind)) return;
       setName(file.name);
       const media = await upload.upload(file, kind);
@@ -134,7 +147,10 @@ export function useAttach(
           className="icon-btn"
           aria-label={t.attach}
           aria-disabled={upload.busy || full}
-          onClick={() => !upload.busy && !full && input.current?.click()}
+          onClick={() => {
+            if (wait) return setProblem(problem ? '' : wait);
+            if (!upload.busy && !full) input.current?.click();
+          }}
         >
           <Icon name="plus" />
         </button>
@@ -203,6 +219,9 @@ export function useAttach(
         )}
         <p className="err" role="alert">
           {upload.error}
+        </p>
+        <p className="sub" role="status">
+          {(!wait || problem !== t.attachTooLarge) && problem}
         </p>
       </>
     ),
