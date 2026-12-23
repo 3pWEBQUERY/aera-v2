@@ -12758,6 +12758,11 @@ components:
           $ref: '#/components/schemas/Money'
         tax:
           $ref: '#/components/schemas/Money'
+        tax_rate_bps:
+          type:
+          - integer
+          - 'null'
+          description: Satz der im Betrag enthaltenen MWST; null ohne MWST.
         payment_methods:
           type: array
           items:
@@ -12811,6 +12816,7 @@ components:
       - item_label
       - total
       - tax
+      - tax_rate_bps
       - payment_methods
       - prices
       - discount

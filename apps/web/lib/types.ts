@@ -757,6 +757,8 @@ export interface SavedMethod {
 export interface CheckoutQuote {
   item_label: string;
   total: Money;
+  /** Satz der enthaltenen MWST; null ohne MWST. */
+  tax_rate_bps: number | null;
   prices: Price[];
   legal_name: string | null;
   legal_address: string | null;

@@ -1,4 +1,4 @@
-import { isSecureOrigin, loadEnv, nodeEnv, stripeEnv, webOrigin } from '@aera/core/env';
+import { isSecureOrigin, loadEnv, nodeEnv, stripeEnv, vatEnv, webOrigin } from '@aera/core/env';
 import { bucketEnv } from '@aera/core/storage';
 import { z } from 'zod';
 
@@ -26,6 +26,7 @@ const schema = z
       .optional(),
     ...bucketEnv,
     ...stripeEnv,
+    ...vatEnv,
     STRIPE_WEBHOOK_SECRET: z.string().optional(),
     /** Eigener Endpunkt für Meldungen zu Auszahlungskonten; ohne ihn bleibt die Auszahlung ausgeschaltet. */
     STRIPE_ACCOUNT_WEBHOOK_SECRET: z.string().optional(),
