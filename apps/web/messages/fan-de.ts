@@ -41,6 +41,7 @@ export const fanDe = {
   library: {
     nav: 'Dein Bereich',
     library: 'Bibliothek',
+    inbox: 'Postfach',
     account: 'Konto',
     page: 'Deine Seite',
     goOn: 'Weiterhören',

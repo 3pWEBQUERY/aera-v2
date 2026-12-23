@@ -160,6 +160,7 @@ export const onboardingDe = {
     posts: 'Beiträge',
     join: 'Mitglied werden',
     follow: 'Kostenlos folgen',
+    message: 'Nachricht',
     tip: 'Trinkgeld geben',
     tipText: 'Unterstütze mich einmalig, wenn du magst mit einer Nachricht.',
     month: 'im Monat',

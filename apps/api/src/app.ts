@@ -4,17 +4,21 @@ import Fastify from 'fastify';
 import type { Context } from './context';
 import { errorHandling } from './plugins/errors';
 import { protection } from './plugins/protection';
+import { realtime } from './plugins/realtime';
 import { sessions } from './plugins/sessions';
 import { zodValidation } from './plugins/validation';
 import { adminRoutes } from './routes/admin';
 import { checkoutRoutes } from './routes/checkout';
 import { collectionRoutes } from './routes/collections';
+import { conversationRoutes } from './routes/conversations';
 import { commentRoutes } from './routes/comments';
 import { creatorRoutes } from './routes/creator';
 import { emailLinkRoutes } from './routes/email-link';
 import { emailUnsubscribeRoutes } from './routes/email-unsubscribe';
 import { guardianRoutes } from './routes/guardian';
 import { healthRoutes } from './routes/health';
+import { alertRoutes } from './routes/alerts';
+import { inboxRoutes } from './routes/inbox';
 import { meRoutes } from './routes/me';
 import { libraryRoutes } from './routes/library';
 import { mediaRoutes } from './routes/media';
@@ -64,6 +68,7 @@ export async function buildApp(ctx: Context) {
   await app.register(errorHandling);
   await app.register(helmet, { contentSecurityPolicy: { directives: { defaultSrc: ["'none'"] } } });
   await app.register(cookie);
+  await app.register(realtime);
   await app.register(healthRoutes);
   await app.register(stripeWebhook);
   await app.register(stripeAccountWebhook);
@@ -100,6 +105,9 @@ export async function buildApp(ctx: Context) {
       payoutRoutes,
       studioRoutes,
       publicPageRoutes,
+      conversationRoutes,
+      inboxRoutes,
+      alertRoutes,
       reportRoutes,
       adminRoutes,
       checkoutRoutes,

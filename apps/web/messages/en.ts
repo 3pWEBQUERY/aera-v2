@@ -1,3 +1,4 @@
+import { alertsEn } from './alerts-en';
 import type { Messages } from '.';
 import { adminEn } from './admin-en';
 import { areaEn } from './area-en';
@@ -5,6 +6,7 @@ import { fanEn } from './fan-en';
 import { checkoutEn } from './checkout-en';
 import { paymentMethodsEn } from './payment-methods-en';
 import { homeEn } from './home-en';
+import { inboxEn } from './inbox-en';
 import { onboardingEn } from './onboarding-en';
 import { studioEn } from './studio-en';
 
@@ -16,7 +18,9 @@ export const en: Messages = {
   ...checkoutEn,
   ...paymentMethodsEn,
   ...homeEn,
+  ...inboxEn,
   ...studioEn,
+  ...alertsEn,
   signIn: {
     title: 'Good to see you',
     lead: 'Sign in or create an account. You don’t need a password.',
@@ -166,6 +170,11 @@ export const en: Messages = {
       'Something is still missing before you can publish. Reload the page and check the list.',
     creator_suspended: 'Your page is suspended. Write to us if you’d like to sort this out.',
     payouts_unavailable: 'Payouts can’t be set up at the moment. Your page can still go live.',
+    writing_not_allowed: 'You can’t write here right now.',
+    conversation_blocked: 'You blocked this fan. Unblock them to reply.',
+    alert_offline: 'OBS isn’t connected. Open the browser source with your link there.',
+    age_restricted: 'This is only available from age 18.',
+    recipient_unavailable: 'This account no longer exists.',
     guardian_consent_required: 'Your legal guardian needs to agree first.',
     payout_active: 'Payouts are already set up.',
     own_page: 'This is your own page.',

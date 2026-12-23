@@ -91,6 +91,27 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - Kennzahlen kommen aus der Datenbank. Bis Zahlungen möglich sind, stehen sie auf null.
 - Die API zählt je IP und Minute 1200 lesende und 300 ändernde Anfragen, weil eine Ansicht über zehn Adressen liest.
 
+## Postfach
+
+Creator lesen und schreiben unter `/studio/postfach`, Fans unter `/postfach`. Das Gespräch beginnt der Fan über «Nachricht» auf der Seite des Creators (`/nachricht/<name>`, auf der Hauptdomain, weil nur dort die Anmeldung gilt).
+
+- Wer schreiben darf, legt der Creator unter «Regeln» fest (`inbox_settings.who_can_write`). Ohne Eintrag gilt: Mitglieder. Die Regel gilt für jede Nachricht, nicht nur für die erste. Wer gesperrt ist, erfährt nur, dass der Creator keine Nachrichten annimmt.
+- Neue Nachrichten kommen über einen WebSocket auf `/v1/realtime`. Er meldet nur, in welchem Gespräch sich etwas getan hat; den Inhalt holt die Seite über die API. Redis verteilt die Meldungen, darum dürfen mehrere APIs laufen. Fällt die Verbindung aus, baut die Seite sie neu auf und lädt nach.
+- Ein Proxy vor der Webseite muss die Kopffelder `Upgrade` und `Connection` durchreichen. Ohne das erscheinen neue Nachrichten erst nach dem Wechsel zurück ins Fenster oder beim Neuladen.
+- Bezahlte Nachrichten (`packages/db/src/inbox.ts`): Der Text entsteht mit der Bestellung und bleibt verborgen, bis die Zahlung da ist; erst dann beginnt die Frist. Jede Antwort des Creators erledigt alle offenen bezahlten Nachrichten des Gesprächs und gibt ihre Überweisung frei. Nach Ablauf der Frist erstattet der Worker innert einer Minute. Unter 18 gibt es keine bezahlten Nachrichten.
+- Anhänge schickt nur der Creator, höchstens zehn je Nachricht (Bild, Audio, Datei; `media_assets.purpose = 'message'`). Mit einem Preis (`message_unlocks`) sind alle Anhänge der Nachricht gesperrt: Der Fan sieht nur ihre Art und bei Bildern eine unkenntliche Fassung, nie den Dateinamen. Den Zugang entscheidet auch hier `can_access`. Einen Preis gibt es erst mit eingerichteter Auszahlung und ab 18.
+- Eine Nachricht hat höchstens 2000 Zeichen, je Creator gibt es höchstens 50 Vorlagen.
+
+## Stream-Alerts
+
+Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs an. Die Quelle selbst ist die Seite `/stream-alerts#<Token>`: durchsichtig, ohne Anmeldung, verbunden über `/v1/alert-stream`.
+
+- Das Token steht hinter dem Rautezeichen und im Unterprotokoll des WebSockets, damit es in keinem Protokoll eines Servers landet. In der Datenbank liegt nur sein Hash, darum zeigt das Studio den Link genau einmal.
+- Einen echten Alert hält `recordAlert` (`@aera/db/alerts`) in derselben Transaktion fest wie die Zahlung. Danach meldet `notifyAlert` (`@aera/core/alerts`) ihn an die offenen Quellen. Aufrufen muss beides die Kasse.
+- Die Quelle bestätigt jeden gezeigten Alert. Nach einem Abbruch holt sie Unbestätigte der letzten zehn Minuten nach.
+- Texte, Bild, Ton und Mindestbetrag liest die API bei jedem Alert neu. Änderungen gelten also ohne Neuladen in OBS.
+- Ohne eigenen Ton spielt die Quelle einen kurzen Zweiklang aus dem Browser.
+
 ## Admin-Bereich
 
 - `/admin` öffnet sich nur mit einer Rolle und zweitem Faktor. Routen legen die Rolle mit `config.role` fest: `moderator` oder `admin`; ein Admin darf alles, was die Moderation darf. Auszahlungen anhalten und das Protokoll lesen darf nur ein Admin.

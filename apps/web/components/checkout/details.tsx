@@ -55,6 +55,7 @@ export function Details({
 
   const { currency } = item;
   const tip = item.kind === 'tip';
+  const letter = item.kind === 'paid_message' ? item : null;
   const body = {
     creator_id: shop.creator.id,
     currency,
@@ -62,6 +63,7 @@ export function Details({
       kind: item.kind,
       ...('id' in item && { id: item.id }),
       ...('price_id' in item && { price_id: item.price_id }),
+      ...(letter && { message: letter.message }),
     },
   };
 
@@ -111,7 +113,11 @@ export function Details({
     price?.billing_interval === 'year' ? 'year' : price?.billing_interval === 'month' ? 'month' : null;
   const free = tip || price?.model === 'pay_what_you_want';
   const total = free ? parsePrice(amount) : quote.total.amount_minor;
-  const currencies = tip ? CURRENCIES : [...new Set(prices.map((p) => p.currency))];
+  const currencies = tip
+    ? CURRENCIES
+    : letter
+      ? letter.currencies
+      : [...new Set(prices.map((p) => p.currency))];
   const intervals = prices.filter((p) => p.currency === currency && p.billing_interval !== 'once');
   const chooseCurrency = (next: string) => {
     if (item.kind !== 'tier') return setItem({ ...item, currency: next });
@@ -237,6 +243,7 @@ export function Details({
           />
         </div>
       )}
+      {letter && <p>{t.deadline(shop.creator.name, letter.days)}</p>}
       {buyer ? (
         <p className="sub">{t.buyer(buyer.email)}</p>
       ) : (
@@ -293,8 +300,8 @@ export function Details({
             onChange={({ target }) => setWaiver(target.checked)}
           />
           <span>
-            <strong>{t.waiver}</strong>
-            <small>{t.waiverText}</small>
+            <strong>{letter ? t.waiverMessage : t.waiver}</strong>
+            <small>{letter ? t.waiverMessageText : t.waiverText}</small>
           </span>
         </label>
       )}

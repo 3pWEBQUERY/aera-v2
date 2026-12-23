@@ -39,6 +39,7 @@ export const fanEn: typeof fanDe = {
   library: {
     nav: 'Your area',
     library: 'Library',
+    inbox: 'Inbox',
     account: 'Account',
     page: 'Your page',
     goOn: 'Continue listening',

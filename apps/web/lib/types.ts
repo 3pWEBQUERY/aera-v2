@@ -1,3 +1,5 @@
+import type { AlertDesign, AlertEventKind } from '@aera/core/alerts';
+import type { WhoCanWrite } from '@aera/core/inbox';
 import type { ActionTarget, ModerationKind, ReportCategory, ReportTarget } from '@aera/core/moderation';
 import type { TextBlock } from '@aera/core/rich-text';
 import type { Feature } from '@aera/core/onboarding';
@@ -361,7 +363,7 @@ export interface StudioHome {
   revenue_month: Money[];
   new_members_month: number;
   new_followers_month: number;
-  tasks: { kind: string; title: string; target_path: string }[];
+  tasks: { kind: string; title: string; due_at: string | null; target_path: string }[];
 }
 export interface Theme {
   accent_color: string;
@@ -386,6 +388,7 @@ export interface PublicPage {
   tiers: Tier[];
   products: ProductView[];
   tips_enabled: boolean;
+  messages_enabled: boolean;
   show_platform_badge: boolean;
 }
 export interface ModerationTarget {
@@ -440,6 +443,83 @@ export interface AuditEntry {
   created_at: string;
 }
 
+export interface Message {
+  id: string;
+  conversation_id: string;
+  from_creator: boolean;
+  body: string | null;
+  /** `media` fehlt, solange der Fan den Anhang nicht freigeschaltet hat (D-3). */
+  attachments: {
+    kind: MediaItem['kind'];
+    locked: boolean;
+    media: MediaItem | null;
+    blurred: { url: string } | null;
+  }[];
+  unlock: { id: string; price: Money; unlocked: boolean } | null;
+  /** Bezahlte Nachricht eines Fans (D-2). */
+  paid: { amount: Money; status: 'awaiting_reply' | 'answered' | 'refunded'; reply_due_at: string } | null;
+  created_at: string;
+}
+export interface Conversation {
+  id: string;
+  creator: PublicPage['creator'];
+  /** Leer, wenn der Fan keinen Namen angegeben hat. */
+  fan_name: string;
+  last_message: Message | null;
+  unread: boolean;
+  blocked: boolean;
+  /** Frist der dringendsten bezahlten Nachricht ohne Antwort. */
+  next_reply_due_at: string | null;
+}
+export interface ContactOptions {
+  can_write_free: boolean;
+  needs: 'follow' | 'membership' | null;
+  conversation_id: string | null;
+  paid_messages_enabled: boolean;
+  prices: Money[];
+  reply_deadline_days: number;
+}
+export interface InboxSettings {
+  who_can_write: WhoCanWrite;
+  paid_messages_enabled: boolean;
+  reply_deadline_days: number;
+  prices: Money[];
+}
+export interface MessageTemplate {
+  id: string;
+  kind: 'template' | 'quick_reply';
+  title: string;
+  body: string;
+  position: number;
+}
+
+/** Vorlage eines Alerts je Ereignis (SW-1). */
+export interface AlertRule {
+  event: AlertEventKind;
+  enabled: boolean;
+  message_template: string;
+  sound_media_id: string | null;
+  image_media_id: string | null;
+  duration_ms: number;
+  min_amounts: Money[];
+}
+export interface AlertWidget {
+  id: string;
+  name: string;
+  design: AlertDesign;
+  rules: AlertRule[];
+  last_shown_at: string | null;
+  connected: boolean;
+}
+export interface AlertEvent {
+  id: string;
+  event: AlertEventKind;
+  display_name: string;
+  amount: Money | null;
+  message: string | null;
+  created_at: string;
+}
+
 /** Zahlungsart im Konto. */
 export interface PaymentMethod extends SavedMethod {
   wallet: 'apple_pay' | 'google_pay' | null;
@@ -472,7 +552,7 @@ export interface Checkout {
 }
 export interface CheckoutStatus {
   status: 'processing' | 'paid' | 'failed' | 'expired';
-  kind: 'tier' | 'post' | 'product' | 'tip';
+  kind: 'tier' | 'post' | 'product' | 'tip' | 'paid_message' | 'message_unlock';
   has_access: boolean;
   access_by_email: boolean;
 }

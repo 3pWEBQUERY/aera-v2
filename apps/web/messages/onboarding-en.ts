@@ -160,6 +160,7 @@ export const onboardingEn: typeof onboardingDe = {
     posts: 'Posts',
     join: 'Become a member',
     follow: 'Follow for free',
+    message: 'Message',
     tip: 'Leave a tip',
     tipText: 'Support me once, with a message if you like.',
     month: 'per month',

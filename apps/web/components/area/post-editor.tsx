@@ -668,6 +668,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
               product: () => '#',
               delivery: () => '#',
               follow: null,
+              message: null,
               list: () => '#',
               signIn: () => null,
               older: null,

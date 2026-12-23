@@ -50,15 +50,16 @@ model alert_rules {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model alert_widgets {
-  id          String        @id @default(dbgenerated("uuid_v7()")) @db.Uuid
-  creator_id  String        @db.Uuid
-  name        String
-  token_hash  Bytes         @unique
-  design      Json          @default("{}")
-  updated_at  DateTime      @default(now()) @db.Timestamptz(6)
-  created_at  DateTime      @default(now()) @db.Timestamptz(6)
-  alert_rules alert_rules[]
-  creators    creators      @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  id            String        @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id    String        @db.Uuid
+  name          String
+  token_hash    Bytes         @unique
+  design        Json          @default("{}")
+  updated_at    DateTime      @default(now()) @db.Timestamptz(6)
+  created_at    DateTime      @default(now()) @db.Timestamptz(6)
+  last_shown_at DateTime?     @db.Timestamptz(6)
+  alert_rules   alert_rules[]
+  creators      creators      @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([creator_id, id])
 }
@@ -1974,5 +1975,3 @@ model webhook_events {
   @@unique([provider, event_id])
   @@index([status, received_at], where: raw("(status <> 'processed'::text)"))
 }
-
-

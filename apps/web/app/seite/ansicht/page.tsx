@@ -58,6 +58,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
     list: (selected) => href(selected),
     keep: { als: role, ...(phone && { breite: 'handy' }) },
     follow: null,
+    message: null,
     signIn: () => null,
     older: posts.next_cursor && href({ ...chosen, cursor: posts.next_cursor }),
   };
