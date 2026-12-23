@@ -134,6 +134,11 @@ export function Library({
                   : creator.following && t.following}
             </small>
           </span>
+          {creator.membership && (
+            <Link className="btn small" href="/mitgliedschaften">
+              {t.manage}
+            </Link>
+          )}
           {creator.online && (
             <a className="btn small" href={links.page(creator.handle)}>
               {t.toPage}

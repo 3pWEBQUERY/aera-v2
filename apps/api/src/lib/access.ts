@@ -29,7 +29,8 @@ export async function requirePlayable(db: DbLike, auth: Auth | null, mediaId: st
   const media = await db.media_assets.findFirst({
     where: {
       id: mediaId,
-      purpose: { in: ['content', 'product', 'message'] },
+      // Alarmtöne hören nur der Creator und die Moderation.
+      purpose: { in: ['content', 'product', 'message', 'alert_sound'] },
       kind: { in: kinds },
       status: 'ready',
       deleted_at: null,

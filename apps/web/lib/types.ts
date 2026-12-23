@@ -530,6 +530,16 @@ export interface SupportAccount {
   emails: { id: string; kind: string; status: string; created_at: string }[];
   email_suppressed: boolean;
 }
+export interface ContentScan {
+  id: string;
+  media_id: string | null;
+  result: 'pending' | 'clean' | 'flagged' | 'error';
+  preview_url: string | null;
+  media: { kind: MediaItem['kind']; purpose: string; file_name: string; status: string } | null;
+  creator_id: string | null;
+  creator_name: string | null;
+  created_at: string;
+}
 export interface PlatformMetrics {
   from: string;
   to: string;
@@ -712,6 +722,43 @@ export interface PaymentMethod extends SavedMethod {
   exp_month: number | null;
   exp_year: number | null;
   is_default: boolean;
+}
+export interface Subscription {
+  id: string;
+  creator: PublicPage['creator'];
+  tier: Tier;
+  price: Price;
+  status: 'active' | 'past_due' | 'paused' | 'canceled';
+  current_period_end: string | null;
+  resumes_at: string | null;
+  cancel_at_period_end: boolean;
+  /** Vorgemerkter Wechsel zur nächsten Abbuchung. */
+  pending_tier_name: string | null;
+  pending_price: Price | null;
+  payment_method: SavedMethod | null;
+  /** Bis dahin bleibt der Zugang trotz offener Zahlung. */
+  grace_ends_at: string | null;
+}
+export interface ChangePreview {
+  due_now: Money;
+  effective_at: string;
+  new_amount: Money;
+}
+export interface RetentionOffer {
+  feedback_id: string;
+  kind: 'pause' | 'lower_tier' | 'annual' | null;
+  tier_id: string | null;
+  price_id: string | null;
+}
+export interface Payment {
+  id: string;
+  creator: PublicPage['creator'] | null;
+  label: string;
+  amount: Money;
+  status: 'processing' | 'succeeded' | 'failed' | 'partially_refunded' | 'refunded' | 'disputed';
+  method: 'card' | 'apple_pay' | 'google_pay' | 'twint' | 'sepa_debit';
+  paid_at: string | null;
+  receipt_number: string | null;
 }
 
 export interface Member {

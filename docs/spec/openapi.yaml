@@ -8758,12 +8758,66 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/admin/scans/approve:
+    post:
+      operationId: adminApproveScans
+      tags:
+      - Admin
+      summary: Mehrere gesichtete Uploads auf einmal als in Ordnung ablegen
+      x-requirements:
+      - A-2
+      x-role: Plattform-Moderation
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      x-second-factor: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - ids
+              properties:
+                ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    type: string
+                    format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - approved
+                properties:
+                  approved:
+                    type: integer
+                    description: Wie viele noch offen waren.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/admin/scans/{scanId}/decision:
     post:
       operationId: adminDecideScan
       tags:
       - Admin
-      summary: Prüfung von Hand entscheiden
+      summary: Prüfung von Hand entscheiden; `flagged` sperrt die Datei
       x-requirements:
       - A-2
       x-role: Plattform-Moderation
@@ -13260,6 +13314,15 @@ components:
           - string
           - 'null'
           format: uuid
+        pending_tier_name:
+          type:
+          - string
+          - 'null'
+        pending_price:
+          anyOf:
+          - $ref: '#/components/schemas/Price'
+          - type: 'null'
+          description: 'Preis ab der nächsten Abbuchung, falls ein Wechsel vorgemerkt ist.'
         payment_method:
           anyOf:
           - $ref: '#/components/schemas/PaymentMethod'
@@ -13280,6 +13343,8 @@ components:
       - resumes_at
       - cancel_at_period_end
       - pending_tier_id
+      - pending_tier_name
+      - pending_price
       - payment_method
       - grace_ends_at
     SubscriptionChange:
@@ -16072,6 +16137,34 @@ components:
           - string
           - 'null'
           format: uri
+        media:
+          type:
+          - object
+          - 'null'
+          additionalProperties: false
+          required:
+          - kind
+          - purpose
+          - file_name
+          - status
+          properties:
+            kind:
+              type: string
+            purpose:
+              type: string
+            file_name:
+              type: string
+            status:
+              type: string
+        creator_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        creator_name:
+          type:
+          - string
+          - 'null'
         created_at:
           type: string
           format: date-time
@@ -16085,6 +16178,9 @@ components:
       - result
       - labels
       - preview_url
+      - media
+      - creator_id
+      - creator_name
       - created_at
     ScanDecision:
       type: object
@@ -16094,6 +16190,11 @@ components:
           enum:
           - clean
           - flagged
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Pflicht bei `flagged`; geht an den Creator.
       additionalProperties: false
       required:
       - result

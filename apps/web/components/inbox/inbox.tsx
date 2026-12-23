@@ -104,13 +104,18 @@ export function Inbox({
     if (list.filter !== filter) void load(filter, FIRST);
   }, [filter, list.filter, load]);
 
+  // Die Meldung wartet kurz. Wer in dieser Zeit den Filter wechselt, soll den neuen geladen bekommen.
+  const current = useRef(filter);
+  useEffect(() => {
+    current.current = filter;
+  }, [filter]);
   const soon = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Mit dem Filter wechselt auch die Liste: Ein geplantes Laden des alten würde das neue verdrängen.
   useEffect(() => () => clearTimeout(soon.current), [filter]);
   useRealtime(() => {
     clearTimeout(soon.current);
     soon.current = setTimeout(
-      () => void load(filter, Math.min(100, Math.max(FIRST, shown?.items.length ?? 0))),
+      () => void load(current.current, Math.min(100, Math.max(FIRST, shown?.items.length ?? 0))),
       150,
     );
   });
