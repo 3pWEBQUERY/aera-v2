@@ -13,6 +13,7 @@ import {
   type ReplyEmailJob,
   type RowJob,
   type SignInEmailJob,
+  type VideoLimitJob,
 } from '@aera/core/queues';
 import { createStorage } from '@aera/core/storage';
 import { createDb } from '@aera/db';
@@ -29,7 +30,7 @@ const env = readEnv();
 const db = createDb(env.DATABASE_URL);
 const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 2 });
 const queueOptions = { connection: redis, defaultJobOptions: jobOptions };
-const emails = new Queue<SignInEmailJob | RowJob>(EMAIL_QUEUE, queueOptions);
+const emails = new Queue<SignInEmailJob | RowJob | VideoLimitJob>(EMAIL_QUEUE, queueOptions);
 const postEmails = new Queue<ReplyEmailJob | RowJob>(POST_EMAIL_QUEUE, queueOptions);
 const media = new Queue<RowJob>(MEDIA_QUEUE, queueOptions);
 const videos = new Queue<RowJob>(VIDEO_QUEUE, { connection: redis, defaultJobOptions: videoOptions });
@@ -59,6 +60,8 @@ const app = await buildApp({
   sendDeletionEmail: (job) => emails.add('account_deletion', job),
   runExport: (name, job) => exportJobs.add(name, job, { jobId: job.id }),
   processMedia: (job) => media.add('image', job, { jobId: job.id }),
+  makeVideoClip: (job) => videos.add('clip', job),
+  sendVideoLimitEmail: (job) => emails.add('video_limit', job),
   processVideo: (job) => videos.add('convert', job, { jobId: job.id }),
   processEvent: (job) => events.add('stripe', job, { jobId: job.id }),
 });

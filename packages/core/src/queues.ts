@@ -46,6 +46,10 @@ export const jobOptions = {
 };
 /** Jedes Ausrollen bricht ein laufendes Video ab, und es beginnt von vorn. */
 export const videoOptions = { ...jobOptions, attempts: 10 };
+/** Grenze des kostenlosen Abspielens: zu welchem Creator und wie viel davon aufgebraucht ist. */
+export const videoLimitJob = z.object({ id: z.uuid(), percent: z.union([z.literal(80), z.literal(100)]) });
+export type VideoLimitJob = z.infer<typeof videoLimitJob>;
+
 /** Ist das Tageskontingent des E-Mail-Dienstes aufgebraucht, reichen die Versuche bis über Mitternacht (UTC) hinaus. */
 export const postEmailOptions = {
   ...jobOptions,

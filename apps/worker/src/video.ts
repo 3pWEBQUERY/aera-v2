@@ -146,9 +146,12 @@ function convertArgs(
  * Wandelt ein hochgeladenes Video auf dem eigenen Server in zwei Fassungen um und nimmt ein Standbild daraus. Das Original
  * wird danach gelöscht.
  */
-export async function processVideo({ db, storage, threads, signal }: VideoTools, data: unknown) {
+export async function processVideo(tools: VideoTools, data: unknown) {
+  const { db, storage, threads, signal } = tools;
   const { id } = rowJob.parse(data);
   const media = await db.media_assets.findUnique({ where: { id } });
+  // Umgewandelt, aber am Ausschnitt gescheitert: Der neue Versuch holt nur ihn nach.
+  if (media?.status === 'ready') return makeClip(tools, data);
   if (media?.status !== 'processing' || !media.storage_key) return 'obsolete';
   // Ohne Creator stammt es von einem Fan aus einem Gespräch. Gerundete Dauern sollen nicht daran scheitern.
   const longest = media.creator_id ? VIDEO_MAX_MS : FAN_VIDEO_MAX_MS + 1000;
@@ -202,12 +205,73 @@ export async function processVideo({ db, storage, threads, signal }: VideoTools,
       }),
     ]);
     await storage.remove([media.storage_key]);
+    // Liest den Eintrag neu: Vielleicht hat der Creator den Ausschnitt erst während des Umwandelns gewählt.
+    await makeClip(tools, data);
     return 'ready';
   } catch (err) {
     if (!(err instanceof Unusable)) throw err;
     await db.media_assets.update({ where: { id }, data: { status: 'failed', storage_key: null } });
     await storage.remove([media.storage_key]);
     return 'failed';
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Freier Ausschnitt der ersten Sekunden eines gesperrten Videos (M-4). Er ist eine eigene Datei: Ein Link auf das ganze
+ * Video mit der Bitte, früher aufzuhören, würde alles verraten.
+ */
+export async function makeClip({ db, storage, threads, signal }: VideoTools, data: unknown) {
+  const { id } = rowJob.parse(data);
+  const media = await db.media_assets.findUnique({ where: { id } });
+  if (media?.status !== 'ready' || !media.preview_seconds) return 'obsolete';
+  const seconds = media.preview_seconds;
+  const keys = videoKeys(id);
+  // Nur so viel vom Anfang holen, wie der Ausschnitt braucht.
+  let end = 0;
+  let time = 0;
+  for (const [, length, bytes, start] of String(await storage.get(keys.playlist('high'))).matchAll(
+    /#EXTINF:([\d.]+),\n#EXT-X-BYTERANGE:(\d+)@(\d+)/g,
+  )) {
+    end = Number(start) + Number(bytes);
+    time += Number(length);
+    if (time >= seconds) break;
+  }
+  const folder = await mkdtemp(join(tmpdir(), 'aera-video-'));
+  try {
+    const source = join(folder, 'start.mp4');
+    const clip = join(folder, 'clip.mp4');
+    await pipeline(await storage.getStream(keys.file('high'), end), createWriteStream(source), { signal });
+    const n = String(threads);
+    const side = Math.min(media.width!, media.height!);
+    const factor = Math.min(1, 720 / side);
+    await run(
+      'ffmpeg',
+      [
+        ...['-nostdin', '-v', 'error', '-threads', n, '-i', source, '-t', String(seconds)],
+        ...['-vf', `scale=${even(media.width! * factor)}:${even(media.height! * factor)}`],
+        ...['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '25', '-maxrate', '2500k', '-bufsize', '5000k'],
+        ...['-threads', n, '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', clip],
+      ],
+      signal,
+    );
+    // Der Name wechselt mit der Länge, damit kein Zwischenspeicher den alten Ausschnitt zeigt.
+    const storage_key = `videos/${id}/clip-${seconds}.mp4`;
+    await storage.putStream(storage_key, createReadStream(clip), 'video/mp4');
+    const now = await db.media_assets.findUnique({ where: { id } });
+    if (now?.status !== 'ready' || now.preview_seconds !== seconds) {
+      await storage.remove([storage_key]);
+      return 'obsolete';
+    }
+    const where = { media_id_kind: { media_id: id, kind: 'preview_clip' } };
+    const file = { storage_key, mime_type: 'video/mp4' };
+    await db.media_variants.upsert({
+      where,
+      create: { ...where.media_id_kind, ...file },
+      update: file,
+    });
+    return 'ready';
   } finally {
     await rm(folder, { recursive: true, force: true });
   }

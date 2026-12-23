@@ -257,3 +257,104 @@ it('spielt Videos im Gespräch, gegen Bezahlung erst nach dem Kauf', async () =>
   expect((await link(c, media_id)).statusCode).toBe(200);
   expect(await c.get('/creators/me/video-usage')).toMatchObject({ stored_minutes: 3 });
 });
+
+it('nimmt Kapitel und Untertitel an und zeigt sie nur mit Zugang', async () => {
+  const c = await creator();
+  const id = await video(c, 10);
+  await post(c, id, [{ kind: 'follower' }]);
+  const chapters = [
+    { starts_at_ms: 0, title: 'Anfang' },
+    { starts_at_ms: 60_000, title: 'Skizze' },
+  ];
+  const change = (body: object) => c.request('PATCH', `/v1/media/${id}`, body);
+  expect((await change({ chapters })).json()).toMatchObject({ chapters });
+  expect((await change({ chapters: [...chapters].reverse() })).statusCode).toBe(422);
+  const add = (language: string, label: string) =>
+    c.request('POST', `/v1/media/${id}/captions`, { language, label, size_bytes: 20 });
+  expect((await add('de', 'Deutsch')).json()).toMatchObject({ headers: { 'content-type': 'text/vtt' } });
+  const [first] = await h.db.media_captions.findMany({ where: { media_id: id } });
+  h.files.set(first!.storage_key, Buffer.from('alt'));
+  // Dieselbe Sprache nochmals ersetzt die Datei.
+  await add('de', 'Deutsch, neu');
+  expect(h.files.has(first!.storage_key)).toBe(false);
+  const [caption] = (await c.request('GET', `/v1/media/${id}`)).json().captions;
+  expect(caption).toMatchObject({ language: 'de', label: 'Deutsch, neu' });
+  const row = await h.db.media_captions.findUniqueOrThrow({ where: { id: caption.id } });
+  h.files.set(row.storage_key, Buffer.from('WEBVTT\n\nHallo'));
+
+  const visitor = h.browser();
+  const posts = `/v1/creators/${await handle(c)}/posts`;
+  expect((await visitor.request('GET', posts)).body).not.toMatch(/Skizze|Deutsch/);
+  const { playback_token } = (await link(c, id)).json();
+  const read = (token: string) =>
+    visitor.request('GET', `/v1/media/${id}/captions/${caption.id}?token=${token}`);
+  expect((await read(playback_token)).body).toBe('WEBVTT\n\nHallo');
+  expect((await read('x')).statusCode).toBe(404);
+  const stranger = await creator();
+  const remove = (client: Pick<Creator, 'request'>) =>
+    client.request('DELETE', `/v1/media/${id}/captions/${caption.id}`);
+  expect((await remove(stranger)).statusCode).toBe(404);
+  expect((await remove(c)).statusCode).toBe(204);
+  expect(h.files.has(row.storage_key)).toBe(false);
+});
+
+it('zeigt den freien Ausschnitt eines gesperrten Videos, aber nicht bei «Nur Titel»', async () => {
+  const c = await creator();
+  const id = await video(c, 10);
+  const live = await post(c, id, [{ kind: 'follower' }]);
+  await c.request('PATCH', `/v1/media/${id}`, { preview_seconds: 30 });
+  expect(h.jobs.at(-1)).toEqual(['clip', id]);
+  const count = h.jobs.length;
+  await c.request('PATCH', `/v1/media/${id}`, { preview_seconds: 30 });
+  expect(h.jobs).toHaveLength(count);
+  const visitor = h.browser();
+  const clip = async () => {
+    const list = await visitor.request('GET', `/v1/creators/${await handle(c)}/posts`);
+    return list.json().items[0].locked.preview_clip_url;
+  };
+  const open = () => visitor.request('GET', `/v1/media/${id}/preview`);
+  expect([await clip(), (await open()).statusCode]).toEqual([null, 404]);
+  const storage_key = `videos/${id}/clip-30.mp4`;
+  h.files.set(storage_key, Buffer.from('x'));
+  await h.db.media_variants.create({
+    data: { media_id: id, kind: 'preview_clip', storage_key, mime_type: 'video/mp4' },
+  });
+  expect(await clip()).toContain(`/v1/media/${id}/preview`);
+  const answer = await open();
+  expect([answer.statusCode, answer.headers.location]).toEqual([
+    302,
+    `https://bucket.example/${storage_key}`,
+  ]);
+  await c.request('PATCH', `/v1/posts/${live.id}`, { locked_visibility: 'title_only' });
+  expect([await clip(), (await open()).statusCode]).toEqual([null, 404]);
+  await c.request('PATCH', `/v1/media/${id}`, { preview_seconds: null });
+  expect(h.files.has(storage_key)).toBe(false);
+});
+
+it('weist den Creator bei 80 und bei 100 % je einmal hin', async () => {
+  const c = await creator();
+  const id = await video(c, 10);
+  await post(c, id, [{ kind: 'public' }], false);
+  const visitor = h.browser();
+  const watch = async (before: number) => {
+    const { playback_token } = (await link(visitor, id)).json();
+    const month = new Date(new Date().toISOString().slice(0, 8) + '01');
+    const free_seconds = before * 60 - 60;
+    await h.db.video_usage_monthly.upsert({
+      where: { creator_id_month: { creator_id: c.id, month } },
+      create: { creator_id: c.id, month, free_seconds },
+      update: { free_seconds },
+    });
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 60_000 });
+    await visitor.request('POST', `/v1/media/${id}/playback`, { playback_token, seconds: 60 });
+    vi.useRealTimers();
+  };
+  const sent = () => h.jobs.filter(([name, to]) => name.startsWith('limit') && to === c.id).map(([n]) => n);
+  await watch(3999);
+  expect(sent()).toEqual([]);
+  await watch(4000);
+  await watch(4100);
+  expect(sent()).toEqual(['limit_80']);
+  await watch(5000);
+  expect(sent()).toEqual(['limit_80', 'limit_100']);
+});
