@@ -32,6 +32,7 @@ const IMAGES_MAX = 10;
 interface Errors extends SalesErrors {
   title?: string;
   text?: string;
+  video?: string;
   link?: string;
   poll?: string;
   closes?: string;
@@ -42,6 +43,7 @@ interface Errors extends SalesErrors {
 const FIELDS: [keyof Errors, string][] = [
   ['title', 'post-title'],
   ['text', 'post-text'],
+  ['video', 'post-add-video'],
   ['link', 'post-link'],
   ['poll', 'post-question'],
   ['closes', 'post-closes'],
@@ -79,12 +81,13 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
   const [extras, setExtras] = useState<Extras>(() => ({
     files:
       post?.media.flatMap((m) => {
-        const { id, kind, file_name, size_bytes, duration_ms } = m.media;
-        return kind === 'audio' || kind === 'file'
+        const { id, kind, status, file_name, size_bytes, duration_ms } = m.media;
+        return kind !== 'image'
           ? [
               {
                 id,
                 kind,
+                status,
                 file_name,
                 size_bytes,
                 duration_ms,
@@ -179,15 +182,17 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
   const has = (kind: string) => files.some((file) => file.kind === kind);
   const type = poll
     ? 'poll'
-    : has('audio')
-      ? 'audio'
-      : link !== null
-        ? 'link'
-        : has('file')
-          ? 'file'
-          : images.length
-            ? 'image'
-            : 'text';
+    : has('video')
+      ? 'video'
+      : has('audio')
+        ? 'audio'
+        : link !== null
+          ? 'link'
+          : has('file')
+            ? 'file'
+            : images.length
+              ? 'image'
+              : 'text';
   const address = link === null ? null : linkAddress(link);
   /** Die Umfrage endet mit dem gewählten Tag. */
   const closesAt = poll?.closes ? fromLocal(poll.closes, '23:59', user.time_zone).toISOString() : null;
@@ -291,6 +296,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
         !files.length &&
         link === null &&
         !poll && { text: e.contentMissing }),
+      ...(publish && files.some((file) => file.status === 'failed') && { video: e.convertFailed }),
       ...(length > POST_TEXT_MAX && { text: e.textLong(POST_TEXT_MAX) }),
       ...(link !== null && !address && { link: e.linkInvalid }),
       ...(poll &&
@@ -318,6 +324,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
     void run(publish ? 'publish' : 'draft', async () => {
       // Zuerst zurück zum Entwurf: Ein geplanter Beitrag darf nicht unvollständig sein.
       if (!publish && scheduled) await api('POST', `/posts/${post.id}/unschedule`);
+      let waiting = false;
       const { id } = await (saved.current
         ? api<PostDraft>('PATCH', `/posts/${saved.current}`, body())
         : api<PostDraft>('POST', '/posts', body()));
@@ -325,7 +332,12 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
       saved.current = id;
       if (publish && !live) {
         try {
-          await api('POST', `/posts/${id}/publish`, time ? { publish_at: at!.toISOString() } : {});
+          const { status } = await api<PostDraft>(
+            'POST',
+            `/posts/${id}/publish`,
+            time ? { publish_at: at!.toISOString() } : {},
+          );
+          waiting = status === 'scheduled' && !time;
         } catch (err) {
           const field = err instanceof ApiError && err.fields.publish_at;
           if (!field) throw err;
@@ -343,9 +355,11 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
             ? e.draftSaved
             : time
               ? e.scheduled(postTime(at!, user.time_zone, locale))
-              : creator.status === 'published'
-                ? e.postLive
-                : e.postReady,
+              : waiting
+                ? e.postAfterVideo
+                : creator.status === 'published'
+                  ? e.postLive
+                  : e.postReady,
       );
     });
   }
@@ -644,6 +658,14 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
               setExtras((old) => ({ ...old, files: [...old.files, file] }));
               setDirty(true);
               setErrors({});
+            }}
+            live={live}
+            onConverted={(id, part) => {
+              setExtras((old) => ({
+                ...old,
+                files: old.files.map((file) => (file.id === id ? { ...file, ...part } : file)),
+              }));
+              if (part.status === 'ready') say(e.videoReady);
             }}
             onEdit={(id, part) => {
               setExtras((old) => ({

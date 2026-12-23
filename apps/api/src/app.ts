@@ -8,6 +8,7 @@ import { realtime } from './plugins/realtime';
 import { sessions } from './plugins/sessions';
 import { zodValidation } from './plugins/validation';
 import { adminPlatformRoutes } from './routes/admin-platform';
+import { adminScanRoutes } from './routes/admin-scans';
 import { analyticsRoutes } from './routes/analytics';
 import { adminRoutes } from './routes/admin';
 import { adminCreatorRoutes } from './routes/admin-creators';
@@ -26,6 +27,7 @@ import { healthRoutes } from './routes/health';
 import { alertRoutes } from './routes/alerts';
 import { inboxRoutes } from './routes/inbox';
 import { meRoutes } from './routes/me';
+import { discoverRoutes } from './routes/discover';
 import { libraryRoutes } from './routes/library';
 import { notificationRoutes } from './routes/notifications';
 import { mediaRoutes } from './routes/media';
@@ -109,6 +111,7 @@ export async function buildApp(ctx: Context) {
       priceSuggestionRoutes,
       postRoutes,
       commentRoutes,
+      discoverRoutes,
       libraryRoutes,
       notificationRoutes,
       personalDataRoutes,
@@ -135,6 +138,7 @@ export async function buildApp(ctx: Context) {
       adminRoutes,
       adminCreatorRoutes,
       adminPlatformRoutes,
+      adminScanRoutes,
       supportRoutes,
       checkoutRoutes,
     ]) {

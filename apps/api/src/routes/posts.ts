@@ -39,10 +39,10 @@ const PLAN_DAYS = 366;
 const textOf = (block: { content: unknown }) => (block.content as { text?: string }).text ?? '';
 
 /**
- * Beiträge für alle, Follower, Stufen oder einzeln zu kaufen. Video folgt.
+ * Beiträge für alle, Follower, Stufen oder einzeln zu kaufen.
  */
 const fields = {
-  type: z.enum(['text', 'image', 'audio', 'file', 'poll', 'link']),
+  type: z.enum(['text', 'image', 'video', 'audio', 'file', 'poll', 'link']),
   title: z.string().trim().max(POST_TITLE_MAX),
   blocks: z
     .array(
@@ -280,8 +280,8 @@ async function save(
     await db.post_media.updateMany({ where: { post_id: id }, data: { is_locked: !open } });
   }
   const post = await findPost(db, creator.id, id);
-  if (post.post_media.some((m) => m.cover_media_id && m.media_assets.kind !== 'audio'))
-    throw invalidField('media', 'unsupported', 'Ein Cover gibt es nur für Audio');
+  if (post.post_media.some((m) => m.cover_media_id && !['audio', 'video'].includes(m.media_assets.kind)))
+    throw invalidField('media', 'unsupported', 'Ein Cover gibt es nur für Audio und Video');
   // Durchsuchbar ist nur, was alle lesen dürfen. Bei «Nur Titel» verriete ein Treffer sonst den Anriss.
   const teaser = open || (data.locked_visibility ?? post.locked_visibility) === 'blurred';
   const free = (teaser ? post.post_blocks : []).filter((b) => !b.is_locked && !isMark(b)).map(textOf);
@@ -323,9 +323,11 @@ function requireLink(type: string, url: string | null | undefined) {
 function requireComplete(post: PostRow) {
   if (!post.title) throw invalidField('title', 'missing', 'Ein Beitrag braucht einen Titel');
   const has = (kind: string) => post.post_media.some((m) => m.media_assets.kind === kind);
-  if (['image', 'audio', 'file'].includes(post.type) && !has(post.type)) {
+  if (['image', 'video', 'audio', 'file'].includes(post.type) && !has(post.type)) {
     throw invalidField('media', 'missing', 'Zu diesem Beitrag gehört eine Datei');
   }
+  if (post.post_media.some((m) => m.media_assets.status === 'failed'))
+    throw invalidField('media', 'failed', 'Ein Video liess sich nicht umwandeln');
   if (post.type === 'poll' && !post.polls) throw invalidField('poll', 'missing', 'Die Umfrage fehlt');
   const texts = post.post_blocks.filter((b) => !isMark(b));
   const whole = Boolean(post.polls || post.link_url);
@@ -476,6 +478,7 @@ export async function postRoutes(app: App) {
         }
         requireComplete(post);
         const now = new Date();
+        const waiting = post.post_media.some((m) => m.media_assets.status === 'processing');
         if (publish_at) {
           const time = new Date(publish_at);
           if (time <= now) throw invalidField('publish_at', 'past', 'Der Zeitpunkt ist schon vorbei');
@@ -485,6 +488,12 @@ export async function postRoutes(app: App) {
           await tx.posts.update({
             where: { id: post.id },
             data: { status: 'scheduled', publish_at: time, send_as_email },
+          });
+        } else if (waiting && !post.published_at) {
+          // Der Worker veröffentlicht ihn, sobald das Video umgewandelt ist.
+          await tx.posts.update({
+            where: { id: post.id },
+            data: { status: 'scheduled', publish_at: now, send_as_email },
           });
         } else {
           await tx.posts.update({

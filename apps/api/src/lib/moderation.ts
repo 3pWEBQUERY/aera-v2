@@ -253,3 +253,16 @@ export async function liftAction(tx: DbLike, env: Env, userId: string, id: strin
   const row = await tx.moderation_actions.findUniqueOrThrow({ where: { id }, include: actionInclude });
   return { row, lift, target };
 }
+
+/** Die Massnahme gilt schon. Fällt die Warteschlange aus, darf das den Entscheid nicht als gescheitert zeigen. */
+export async function notifyModeration(
+  request: { log: { error(data: object, text: string): void } },
+  send: (job: { id: string }) => Promise<unknown>,
+  id: string,
+) {
+  try {
+    await send({ id });
+  } catch (err) {
+    request.log.error({ err, action: id }, 'Benachrichtigung über eine Massnahme nicht eingereiht');
+  }
+}

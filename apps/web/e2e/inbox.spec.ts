@@ -25,28 +25,39 @@ test('Creator und Fan schreiben sich, ohne die Seite neu zu laden', async ({ pag
   // Nach dem Einschalten ein leeres Postfach mit der geltenden Regel.
   await page.goto('/studio/postfach');
   await expect(page.getByText('Das Postfach ist ausgeschaltet')).toBeVisible();
-  await expect(page.getByText('Mitglieder können dir schreiben.')).toBeHidden();
+  await expect(page.getByText('Follower und Mitglieder können dir schreiben.')).toBeHidden();
   await page.getByRole('button', { name: 'Einschalten' }).click();
-  await expect(page.getByText('Mitglieder können dir schreiben.')).toBeVisible();
+  await expect(page.getByText('Follower und Mitglieder können dir schreiben.')).toBeVisible();
   await expectAccessible(page);
   await shot(page, '70-postfach-leer');
 
-  // Mit dem Startwert schreiben nur Mitglieder.
+  // Nur Mitglieder: Ohne kaufbare Stufe ist das niemand. Das Studio sagt es, und die Seite bietet es nicht an.
+  const rule = async (name: string) => {
+    await page.getByRole('button', { name: 'Regeln' }).click();
+    await dialog.getByText(name, { exact: true }).click();
+    await expectAccessible(page);
+    await shot(page, '72-regeln');
+    await dialog.getByRole('button', { name: 'Speichern' }).click();
+    await expect(dialog).toBeHidden();
+  };
+  await rule('Nur Mitglieder');
+  await expect(page.getByText('Im Moment kann bei dir niemand Mitglied werden.')).toBeVisible();
   const fan = await openFan(browser, page, '10.77.1.2');
   await signIn(fan, newEmail());
-  await expect(fan).toHaveURL('/konto');
+  await expect(fan).toHaveURL('/uebersicht');
+  await fan.goto(`/c/${handle}`);
+  await expect(fan.getByRole('heading', { level: 1, name: 'Mira Vale' })).toBeVisible();
+  await expect(fan.getByRole('link', { name: 'Nachricht', exact: true })).toBeHidden();
+  await fan.goto(`/nachricht/${handle}`);
+  await expect(fan.getByText('Mira Vale nimmt im Moment keine Nachrichten an.')).toBeVisible();
+  await expectAccessible(fan);
+
+  await rule('Follower und Mitglieder');
+  await expect(page.getByText('Follower und Mitglieder können dir schreiben.')).toBeVisible();
   await fan.goto(`/c/${handle}`);
   await shot(fan, '71-seite');
   await fan.getByRole('link', { name: 'Nachricht', exact: true }).click();
-  await expect(fan.getByText('Mira Vale liest Nachrichten von Mitgliedern.')).toBeVisible();
-  await expectAccessible(fan);
-
-  await page.getByRole('button', { name: 'Regeln' }).click();
-  await dialog.getByText('Alle', { exact: true }).click();
-  await expectAccessible(page);
-  await shot(page, '72-regeln');
-  await dialog.getByRole('button', { name: 'Speichern' }).click();
-  await expect(page.getByText('Alle mit einem Konto können dir schreiben.')).toBeVisible();
+  await expect(fan.getByText('Mit dem Senden folgst du Mira Vale.')).toBeVisible();
 
   // D-4: Vorlage und Schnellantwort.
   const add = async (kind: string, title: string, body: string) => {
@@ -69,12 +80,11 @@ test('Creator und Fan schreiben sich, ohne die Seite neu zu laden', async ({ pag
   await dialog.getByRole('button', { name: 'Schliessen' }).click();
 
   // Erste Nachricht des Fans.
-  await fan.reload();
   await fan.getByLabel('Dein Name').fill('Noah Frei');
   await fan.getByLabel('Nachricht', { exact: true }).fill('Hallo Mira, wann kommt das nächste Lied?');
   await expectAccessible(fan);
   await shot(fan, '74-erste-nachricht');
-  await fan.getByRole('button', { name: 'Senden' }).click();
+  await fan.getByRole('button', { name: 'Folgen und senden' }).click();
   await expect(fan).toHaveURL(/\/postfach\/[0-9a-f-]{36}$/);
   await expect(fan.getByText('Hallo Mira, wann kommt das nächste Lied?').last()).toBeVisible();
 
@@ -142,7 +152,7 @@ test('Creator und Fan schreiben sich, ohne die Seite neu zu laden', async ({ pag
   // Fremde Gespräche gibt es nicht.
   const other = await openFan(browser, page, '10.77.1.3');
   await signIn(other, newEmail());
-  await expect(other).toHaveURL('/konto');
+  await expect(other).toHaveURL('/uebersicht');
   await other.goto(new URL(fan.url()).pathname);
   await expect(other.getByRole('log')).toHaveCount(0);
   await expect(other.getByText('Noah Frei')).toHaveCount(0);

@@ -38,5 +38,6 @@ export interface Context {
   processMedia(job: RowJob): Promise<unknown>;
   /** Einladungen aus dem Patreon-Import, je Zeile in import_members ein Auftrag. */
   sendImportInvites(memberIds: string[]): Promise<unknown>;
+  processVideo(job: RowJob): Promise<unknown>;
   processEvent(job: RowJob): Promise<unknown>;
 }

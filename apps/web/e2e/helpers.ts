@@ -1,3 +1,6 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { randomBytes, randomInt } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -73,6 +76,9 @@ export async function signIn(page: Page, email: string, count = 1) {
 /** Wählt im Konto einen Bereich aus der Liste. */
 export async function openSection(page: Page, name: string) {
   const list = page.getByRole('navigation', { name: 'Dein Konto' });
+  // Erst wenn die Anmeldung durch ist; sonst bräche der Wechsel ins Konto sie ab.
+  await page.waitForURL(({ pathname }) => !pathname.startsWith('/anmelden'));
+  if (!new URL(page.url()).pathname.startsWith('/konto')) await page.goto('/konto');
   // Auf dem Handy ersetzt der offene Bereich die Liste.
   const { pathname } = new URL(page.url());
   if (page.viewportSize()!.width <= 820 && pathname.startsWith('/konto/'))
@@ -165,7 +171,7 @@ export async function addAuthenticator(page: Page) {
 export async function openArea(page: Page) {
   const handle = newHandle();
   await signIn(page, newEmail());
-  await expect(page).toHaveURL('/konto');
+  await expect(page).toHaveURL('/uebersicht');
   await page.goto('/start');
   await fillAddress(page, handle);
   for (const heading of [
@@ -316,6 +322,13 @@ export async function openCheckout(page: Page, button: string | RegExp) {
   return page.getByRole('dialog');
 }
 
+/** Weitere Person in einem eigenen Browser, mit eigener IP-Adresse. */
+export async function openVisitor(browser: Browser, baseURL: string | undefined) {
+  const ip = `10.${randomInt(255)}.${randomInt(255)}.${randomInt(1, 255)}`;
+  const context = await browser.newContext({ baseURL, extraHTTPHeaders: { 'x-forwarded-for': ip } });
+  return context.newPage();
+}
+
 /** Zweites Konto in einem eigenen Browser, mit eigener IP-Adresse. */
 export async function openFan(browser: Browser, like: Page, ip: string) {
   const context = await browser.newContext({
@@ -419,4 +432,15 @@ export async function countedVisits(handle: string, source: string, count: numbe
   } finally {
     await db.end();
   }
+}
+
+/** Testbild mit Ton, gross genug für zwei Fassungen. */
+export function film(name: string, seconds: number) {
+  const file = join(mkdtempSync(join(tmpdir(), 'aera-film-')), name);
+  execFileSync('ffmpeg', [
+    ...['-v', 'error', '-y', '-f', 'lavfi', '-i', `testsrc2=s=1280x720:r=25:d=${seconds}`],
+    ...['-f', 'lavfi', '-i', `sine=330:d=${seconds}`, '-c:v', 'libx264', '-preset', 'ultrafast'],
+    ...['-pix_fmt', 'yuv420p', '-c:a', 'aac', file],
+  ]);
+  return file;
 }

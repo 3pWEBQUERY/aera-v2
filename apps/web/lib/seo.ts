@@ -49,7 +49,7 @@ export function postMetadata(head: Head, post: PostView, home: string, url: stri
   const { creator } = head;
   const base = siteMetadata(head, home, url);
   const description = excerpt(post) ?? base.description ?? undefined;
-  const own = post.media.find((media) => media.kind === 'image');
+  const own = ['image', 'video'].flatMap((kind) => post.media.find((media) => media.kind === kind) ?? [])[0];
   const images = own
     ? [{ url: new URL(mediaPath(own.id, 'og_image'), home).href, alt: own.alt_text ?? post.title }]
     : [shareImage(head, home, `?beitrag=${encodeURIComponent(post.slug)}`)];

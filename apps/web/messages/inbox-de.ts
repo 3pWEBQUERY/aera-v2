@@ -93,6 +93,8 @@ export const inboxDe = {
     toPage: (name: string) => `Zur Seite von ${name}`,
 
     firstTitle: (name: string) => `Schreib ${name}`,
+    joins: (name: string) => `Mit dem Senden folgst du ${name}. Das ist kostenlos.`,
+    joinSend: 'Folgen und senden',
     firstText: 'Die Antwort findest du in deinem Postfach.',
     yourName: 'Dein Name',
     yourNameHint: (name: string) => `So sieht dich ${name}.`,
@@ -100,6 +102,7 @@ export const inboxDe = {
     textMissing: 'Schreib zuerst eine Nachricht.',
 
     rules: 'Wer kann schreiben?',
+    noTiers: 'Im Moment kann bei dir niemand Mitglied werden.',
     rulesShort: 'Regeln',
     rule: {
       everyone: ['Alle', 'Jede Person mit einem Konto'],

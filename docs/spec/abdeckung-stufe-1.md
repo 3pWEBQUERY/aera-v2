@@ -66,6 +66,9 @@ Ergebnis: 99 von 99 Anforderungen haben mindestens eine Operation. 96 haben eige
 | F-5 | Mitgliedschaft in zwei Klicks pausieren, wechseln oder kündigen | `payments`, `subscriptions`, `tax_records` | `listOrders`, `listMyPayments`, `getReceipt`, `listSubscriptions`, `getSubscription`, `previewSubscriptionChange`, `changeSubscription`, `pauseSubscription`, `resumeSubscription`, `cancelSubscription` |  |
 | F-6 | Benachrichtigungen per E-Mail, je Creator und Art einstellbar | `email_messages`, `notification_prefs` | `getNotificationPrefs`, `updateNotificationPrefs`, `unsubscribeEmail` |  |
 | F-7 | Datenexport und Kontolöschung im Konto | `deletion_requests`, `export_jobs`, `users` | `requestDeletion`, `cancelDeletion`, `listExports`, `createExport`, `downloadExport` |  |
+| F-10 | Mitgliederbereich als Start nach der Anmeldung | `creators`, `follows`, `posts`, `subscriptions` | `listFeed`, `listLibraryCreators`, `discoverCreators` |  |
+| F-11 | Creator entdecken, auch ohne Konto | `creators` | `discoverCreators` |  |
+| F-12 | Registrierung auf der Creator-Seite | `follows`, `login_tokens`, `users` | `sendEmailLink`, `verifyEmailLink` |  |
 | ST-1 | Onboarding in fünf Schritten bis zum Entwurf der Seite | `creators` | `getOnboarding`, `saveOnboardingStep` |  |
 | ST-2 | Startseite: Umsatz heute und im Monat, neue Mitglieder, offene Aufgaben mit Frist | `analytics_daily`, `paid_messages`, `subscription_events` | `getStudioHome` |  |
 | ST-3 | Auswertungen: wiederkehrender Monatsumsatz, Umsatz je Erlösart und Beitrag, Kündigungsrate, gerettete Zahlungen, Herkunft | `analytics_daily`, `dunning_cases`, `ledger_entries`, `order_items`, `payments`, `post_stats_daily`, `subscription_events` | `getAnalytics` | Tageswerte berechnet der Worker |
@@ -96,7 +99,7 @@ Ergebnis: 99 von 99 Anforderungen haben mindestens eine Operation. 96 haben eige
 | SN-2 | Die Navigation zeigt nur eingeschaltete Funktionen | `creator_features` | `listFeatures`, `setFeature` |  |
 | SN-3 | Das Abschalten einer Funktion blendet sie aus und löscht keine Daten | `creator_features` | `listFeatures`, `setFeature` |  |
 | A-1 | Creator-Prüfung: Stand der Identitätsprüfung bei Stripe, Sichtung der Seite vor der ersten Auszahlung | `creators`, `payout_accounts`, `transfers` | `createPayoutAccount`, `adminListCreators`, `adminGetCreator`, `adminReviewCreator`, `requestCreatorReview`, `getPayoutAccount` |  |
-| A-2 | Automatische Prüfung jedes Uploads auf verbotene Inhalte, dazu Stichproben von Hand | `content_scans`, `media_assets` | `createUpload`, `completeUpload`, `adminListScans`, `adminDecideScan` | Prüfdienst für verbotene Inhalte ist noch zu wählen |
+| A-2 | Automatische Prüfung jedes Uploads auf verbotene Inhalte, dazu Stichproben von Hand | `content_scans`, `media_assets` | `createUpload`, `completeUpload`, `adminListScans`, `adminApproveScans`, `adminDecideScan` | Vorerst sichtet die Moderation jeden Upload von Hand; der Prüfdienst ist noch zu wählen |
 | A-3 | Meldungen von Nutzern in einer Warteschlange mit Fristen | `platform_roles`, `reports` | `createReport`, `adminListReports`, `adminGetReport`, `adminUpdateReport` |  |
 | A-4 | Massnahmen: Inhalt sperren, Konto sperren, Auszahlung anhalten, mit Begründung an den Betroffenen | `audit_log`, `creators`, `moderation_actions`, `platform_roles`, `transfers` | `adminListModerationActions`, `adminCreateModerationAction`, `adminLiftModerationAction` |  |
 | A-5 | Meldeweg für Urheberrechtsverletzungen | `moderation_actions`, `reports` | `createReport`, `adminListReports`, `adminGetReport`, `adminUpdateReport`, `adminCreateModerationAction` |  |

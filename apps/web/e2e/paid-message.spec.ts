@@ -44,7 +44,7 @@ test('Ein Fan bezahlt für eine Nachricht, der Creator antwortet innert Frist', 
   const stripe = await withStripe(fan.context());
   const email = newEmail();
   await signIn(fan, email);
-  await expect(fan).toHaveURL('/konto');
+  await expect(fan).toHaveURL('/uebersicht');
   await fan.goto(`/nachricht/${handle}`);
   await fan.getByLabel('Dein Name').fill('Noah Frei');
   await fan.getByLabel('Nachricht', { exact: true }).fill('Hörst du dir mein Demo an?');

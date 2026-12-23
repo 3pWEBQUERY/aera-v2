@@ -214,13 +214,15 @@ export interface ProductDelivery extends Pick<Product, 'id' | 'kind' | 'name' | 
 export interface MediaItem {
   id: string;
   kind: 'image' | 'video' | 'audio' | 'file';
+  /** Ein Video wird nach dem Hochladen noch umgewandelt. */
+  status?: 'awaiting_upload' | 'processing' | 'ready' | 'blocked' | 'failed';
   file_name: string;
   size_bytes: number;
   duration_ms: number | null;
   width: number | null;
   height: number | null;
   alt_text: string | null;
-  /** Nur in Beiträgen: eigener Titel und Cover eines Audios. */
+  /** Nur in Beiträgen: eigener Titel und Cover eines Audios oder Videos. */
   title?: string | null;
   cover_media_id?: string | null;
   /** Hier hat die Person aufgehört. */
@@ -268,6 +270,7 @@ export interface PostDraft {
   access: { kind: 'public' | 'follower' | 'tier' | 'purchase'; tier_id: string | null }[];
 }
 export interface PostView {
+  excerpt?: string | null;
   id: string;
   type: PostDraft['type'];
   title: string;
@@ -323,6 +326,15 @@ export type CommentPage = Page<Comment> & {
   viewer: { role: 'visitor' | 'fan' | 'creator'; needs_name: boolean };
 };
 export type CreatorRef = Pick<Creator, 'id' | 'handle' | 'name' | 'avatar'>;
+export interface FeedItem {
+  creator: CreatorRef;
+  post: PostView;
+}
+export type DiscoveredCreator = PublicPage['creator'] & { creator_types: string[]; accent_color: string };
+export type Discovery = Page<DiscoveredCreator> & {
+  /** Tätigkeiten, zu denen es Seiten gibt. */
+  types: string[];
+};
 export interface LibraryItem {
   kind: 'post' | 'product';
   id: string;
@@ -529,6 +541,16 @@ export interface SupportAccount {
   }[];
   emails: { id: string; kind: string; status: string; created_at: string }[];
   email_suppressed: boolean;
+}
+export interface ContentScan {
+  id: string;
+  media_id: string | null;
+  result: 'pending' | 'clean' | 'flagged' | 'error';
+  preview_url: string | null;
+  media: { kind: MediaItem['kind']; purpose: string; file_name: string; status: string } | null;
+  creator_id: string | null;
+  creator_name: string | null;
+  created_at: string;
 }
 export interface PlatformMetrics {
   from: string;
