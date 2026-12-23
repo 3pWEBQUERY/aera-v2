@@ -246,7 +246,7 @@ export async function payingFan(
   const db = new Client({ connectionString: DATABASE_URL });
   await db.connect();
   try {
-    await db.query(
+    const { rows } = await db.query(
       `with fan as (insert into users (email, display_name) values ($2, $3) returning id),
         offer as (
           select t.creator_id, t.id as tier_id, p.id as price_id, p.amount_minor
@@ -264,13 +264,24 @@ export async function payingFan(
         event as (
           insert into subscription_events (creator_id, subscription_id, type, mrr_delta_minor, occurred_at)
           select sub.creator_id, sub.id, 'started', offer.amount_minor, sub.created_at from sub, offer)
-      insert into payments (creator_id, user_id, subscription_id, status, method, currency, gross_minor,
-        processing_fee_minor, platform_fee_bps, platform_fee_minor, creator_net_minor, paid_at)
-      select sub.creator_id, sub.user_id, sub.id, 'succeeded', 'card', 'CHF', offer.amount_minor,
-        53, 500, 40, offer.amount_minor - 93, sub.created_at + make_interval(months => n)
-      from sub, offer, generate_series(0, $4::int) n`,
+      select id from sub`,
       [handle, email, name, months, status],
     );
+    // Einzeln, damit die Zahlungen wie im Betrieb nacheinander entstehen.
+    for (let month = 0; month <= months; month++)
+      await db.query(
+        `with paid as (
+          insert into payments (creator_id, user_id, subscription_id, status, method, currency, gross_minor,
+            processing_fee_minor, platform_fee_bps, platform_fee_minor, creator_net_minor, paid_at)
+          select s.creator_id, s.user_id, s.id, 'succeeded', 'card', 'CHF', p.amount_minor,
+            53, 500, 40, p.amount_minor - 93, s.created_at + make_interval(months => $2)
+          from subscriptions s join prices p on p.id = s.price_id where s.id = $1 returning *)
+        insert into transfers (creator_id, payment_id, kind, currency, amount_minor, status, release_at)
+        select creator_id, id, 'sale', currency, creator_net_minor,
+          case when paid_at < now() - interval '7 days' then 'sent' else 'scheduled' end, paid_at + interval '7 days'
+        from paid`,
+        [rows[0].id, month],
+      );
   } finally {
     await db.end();
   }

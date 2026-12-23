@@ -3,7 +3,16 @@ import type { MemberFilter } from '@aera/core/members';
 import { addDays, fromLocal } from '@aera/core/time';
 import { redirect } from 'next/navigation';
 import { serverApi } from './server';
-import type { Member, MemberDetail, Page, PostDraft, Segment } from './types';
+import type {
+  Balance,
+  BankPayout,
+  Member,
+  MemberDetail,
+  Page,
+  PostDraft,
+  Segment,
+  StudioPayment,
+} from './types';
 
 export async function loadPosts(query: Record<string, string | undefined>): Promise<Page<PostDraft>> {
   const given = Object.entries(query).filter((entry): entry is [string, string] => Boolean(entry[1]));
@@ -50,3 +59,13 @@ export const loadMember = async (id: string) =>
   (await serverApi<MemberDetail>(`/members/${encodeURIComponent(id)}`)) ?? redirect('/anmelden');
 export const loadSegments = async () =>
   ((await serverApi<Page<Segment>>('/segments?limit=100')) ?? redirect('/anmelden')).items;
+
+export const loadBalance = async () => (await serverApi<Balance>('/balance')) ?? redirect('/anmelden');
+export const loadPayouts = async () =>
+  ((await serverApi<Page<BankPayout>>('/payouts?limit=10')) ?? redirect('/anmelden')).items;
+export async function loadPayments(query: Record<string, string | undefined>): Promise<Page<StudioPayment>> {
+  const given = Object.entries(query).filter((entry): entry is [string, string] => Boolean(entry[1]));
+  return (
+    (await serverApi<Page<StudioPayment>>(`/payments?${new URLSearchParams(given)}`)) ?? redirect('/anmelden')
+  );
+}

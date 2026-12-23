@@ -9,7 +9,8 @@ import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
 import { Icon, type IconName } from '../icons';
 
-export type StudioView = 'start' | 'posts' | 'calendar' | 'collections' | 'offers' | 'people' | 'settings';
+export type StudioView =
+  'start' | 'posts' | 'calendar' | 'collections' | 'offers' | 'people' | 'income' | 'settings';
 interface Item {
   key: StudioView;
   href: string;
@@ -22,6 +23,7 @@ const ITEMS: Record<StudioView, Item> = {
   collections: { key: 'collections', href: '/studio/sammlungen', icon: 'collections' },
   offers: { key: 'offers', href: '/studio/angebote', icon: 'shop' },
   people: { key: 'people', href: '/studio/mitglieder', icon: 'community' },
+  income: { key: 'income', href: '/studio/einnahmen', icon: 'tips' },
   settings: { key: 'settings', href: '/studio/einstellungen', icon: 'settings' },
 };
 
@@ -34,7 +36,7 @@ function menu({ features }: AreaData): { group?: 'contents'; items: Item[] }[] {
       ? [{ group: 'contents' as const, items: [ITEMS.posts, ITEMS.calendar, ITEMS.collections] }]
       : []),
     ...(on('memberships', 'shop', 'tips') ? [{ items: [ITEMS.offers] }] : []),
-    { items: [ITEMS.people] },
+    { items: [ITEMS.people, ITEMS.income] },
     { items: [ITEMS.settings] },
   ];
 }

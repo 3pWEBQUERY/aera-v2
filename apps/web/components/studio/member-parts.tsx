@@ -2,18 +2,19 @@
 import Link from 'next/link';
 import { formatPrice } from '@/lib/money';
 import { postDate } from '@/lib/post-time';
-import type { Member, StudioPayment } from '@/lib/types';
+import type { Member, Money, StudioPayment } from '@/lib/types';
 import { useArea } from '../area/area';
 import { initials } from '../creator-page';
 import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { Shell } from './shell';
 
-/** Ohne zweiten Faktor bleiben Namen und Adressen der Fans verborgen. */
-export function MembersLocked() {
-  const [title, hint, action] = useMessages().members.locked;
+/** Ohne zweiten Faktor bleiben Angaben zu Fans und Geld verborgen. */
+export function Locked({ view }: { view: 'people' | 'income' }) {
+  const t = useMessages();
+  const [title, hint, action] = (view === 'people' ? t.members : t.payments).locked;
   return (
-    <Shell view="people">
+    <Shell view={view}>
       <div className="blank">
         <span>
           <strong>{title}</strong>
@@ -34,6 +35,15 @@ export function useDay() {
   return (at: string) => postDate(at, user.time_zone, locale);
 }
 
+/** «CHF 7 + EUR 3»; ohne Betrag null in der üblichen Währung. */
+export function useSum() {
+  const { creator } = useArea().data;
+  return (list: Money[]) =>
+    (list.length ? list : [{ amount_minor: 0, currency: creator.default_currency }])
+      .map((sum) => formatPrice(sum.amount_minor, sum.currency))
+      .join(' + ');
+}
+
 export const Face = ({ name }: { name: string | null }) => (
   <span className="face" aria-hidden="true">
     {name ? initials(name) : <Icon name="person" size={18} />}
@@ -47,18 +57,22 @@ export function MemberTag({ status }: { status: Member['status'] }) {
   return <span className={`tag ${tone}`}>{t[status]}</span>;
 }
 
-export function PaymentRow({ payment }: { payment: StudioPayment }) {
+export function PaymentRow({ payment, onOpen }: { payment: StudioPayment; onOpen?: () => void }) {
   const t = useMessages().payments;
   const day = useDay();
   const { creator_net_minor: net, currency, status } = payment;
-  return (
-    <li className="between">
+  const kind = t.kind[payment.kind];
+  const facts = [
+    // In der Akte eines Mitglieds steht der Name schon oben.
+    onOpen && payment.fan_name,
+    payment.label && kind,
+    payment.paid_at && day(payment.paid_at),
+  ];
+  const body = (
+    <>
       <span>
-        <strong>{payment.label || t.kind[payment.kind]}</strong>
-        <small>
-          {payment.label && `${t.kind[payment.kind]}`}
-          {payment.paid_at && `${payment.label ? ' · ' : ''}${day(payment.paid_at)}`}
-        </small>
+        <strong>{payment.label || kind}</strong>
+        <small>{facts.filter(Boolean).join(' · ')}</small>
       </span>
       <span className="sum">
         <strong>{formatPrice(payment.gross_minor, currency)}</strong>
@@ -66,6 +80,14 @@ export function PaymentRow({ payment }: { payment: StudioPayment }) {
           {status === 'succeeded' ? net !== null && t.net(formatPrice(net, currency)) : t.status[status]}
         </small>
       </span>
+    </>
+  );
+  if (!onOpen) return <li className="between">{body}</li>;
+  return (
+    <li className="opens">
+      <button type="button" className="between" aria-haspopup="dialog" onClick={onOpen}>
+        {body}
+      </button>
     </li>
   );
 }

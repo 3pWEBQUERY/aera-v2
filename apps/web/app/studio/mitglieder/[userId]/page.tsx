@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { AreaProvider } from '@/components/area/area';
 import { MemberPage } from '@/components/studio/member';
-import { MembersLocked } from '@/components/studio/member-parts';
+import { Locked } from '@/components/studio/member-parts';
 import { loadArea } from '@/lib/area';
 import { getMessages } from '@/lib/server';
 import { loadMember } from '@/lib/studio';
@@ -15,7 +15,7 @@ export default async function Page({ params }: { params: Promise<{ userId: strin
   const data = await loadArea(`/studio/mitglieder/${encodeURIComponent(userId)}`);
   return (
     <AreaProvider data={data}>
-      {data.user.mfa_verified ? <MemberPage detail={await loadMember(userId)} /> : <MembersLocked />}
+      {data.user.mfa_verified ? <MemberPage detail={await loadMember(userId)} /> : <Locked view="people" />}
     </AreaProvider>
   );
 }

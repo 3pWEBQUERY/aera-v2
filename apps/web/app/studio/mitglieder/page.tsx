@@ -2,7 +2,7 @@ import { memberFilter } from '@aera/core/members';
 import type { Metadata } from 'next';
 import { AreaProvider } from '@/components/area/area';
 import { Members } from '@/components/studio/members';
-import { MembersLocked } from '@/components/studio/member-parts';
+import { Locked } from '@/components/studio/member-parts';
 import { loadArea } from '@/lib/area';
 import { fromAddress } from '@/lib/members';
 import type { SearchParams } from '@/lib/paths';
@@ -19,7 +19,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   if (!data.user.mfa_verified)
     return (
       <AreaProvider data={data}>
-        <MembersLocked />
+        <Locked view="people" />
       </AreaProvider>
     );
   // Ein ungültiger Wert in der Adresse zählt wie keiner.

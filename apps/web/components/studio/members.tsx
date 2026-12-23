@@ -3,7 +3,7 @@ import { MEMBER_QUERY_MAX, MEMBER_STATUSES, SEGMENT_NAME_MAX, type MemberFilter 
 import Form from 'next/form';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { startTransition, useOptimistic, useState } from 'react';
 import { api } from '@/lib/api';
 import { membersPath, sameFilter } from '@/lib/members';
 import { formatPrice } from '@/lib/money';
@@ -23,7 +23,7 @@ const MONTHS = [3, 6, 12, 24];
 export function Members({
   members,
   segments,
-  filter,
+  filter: loaded,
   older,
   paged,
 }: {
@@ -36,10 +36,17 @@ export function Members({
   const { members: t, studio } = useMessages();
   const { data } = useArea();
   const router = useRouter();
+  // Gilt schon, während die Seite lädt; sonst ginge die erste von zwei schnellen Änderungen verloren.
+  const [filter, setFilter] = useOptimistic(loaded);
   const [naming, setNaming] = useState<Segment | 'new' | null>(null);
-  const filtered = !sameFilter(filter, {});
+  const filtered = !sameFilter(loaded, {});
   const current = segments.find((segment) => sameFilter(segment.filter, filter));
-  const pick = (change: MemberFilter) => router.push(membersPath({ ...filter, ...change }));
+  const pick = (change: MemberFilter) =>
+    startTransition(() => {
+      const next = { ...filter, ...change };
+      setFilter(next);
+      router.push(membersPath(next));
+    });
   // Der eigene Wert bleibt wählbar, auch wenn er nur aus der Adresse kommt.
   const months = [...new Set([...MONTHS, ...(filter.min_months ? [filter.min_months] : [])])];
   return (

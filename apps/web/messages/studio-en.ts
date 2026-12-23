@@ -11,6 +11,7 @@ export const studioEn: typeof studioDe = {
     collections: 'Collections',
     offers: 'Offers',
     people: 'Members',
+    income: 'Income',
     settings: 'Settings',
     pageStatus: { draft: 'Draft', published: 'Public', suspended: 'Suspended' },
     openPage: 'View page',

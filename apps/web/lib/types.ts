@@ -254,6 +254,7 @@ export interface PayoutAccount {
   status: 'not_started' | 'requirements_due' | 'verifying' | 'active';
   country: string | null;
   requirements_due: string[];
+  payout_interval: 'daily' | 'weekly' | 'monthly';
 }
 export interface Money {
   amount_minor: number;
@@ -322,8 +323,10 @@ export interface StudioPayment {
   platform_fee_minor: number | null;
   platform_fee_bps: number | null;
   creator_net_minor: number | null;
+  refunded_minor: number;
   status: 'processing' | 'succeeded' | 'failed' | 'partially_refunded' | 'refunded' | 'disputed';
-  transfer_status: string | null;
+  transfer_status:
+    'scheduled' | 'awaiting_delivery' | 'held' | 'sent' | 'reversed' | 'failed' | 'canceled' | null;
   transfer_release_at: string | null;
 }
 export interface MemberDetail {
@@ -338,4 +341,18 @@ export interface Segment {
   name: string;
   filter: MemberFilter;
   member_count: number;
+}
+
+export interface Balance {
+  /** Null, wenn Stripe gerade nicht antwortet. */
+  available: Money[] | null;
+  pending: Money[];
+  held: Money[];
+  next_release_at: string | null;
+}
+export interface BankPayout {
+  id: string;
+  amount: Money;
+  status: 'pending' | 'in_transit' | 'paid' | 'failed' | 'canceled';
+  arrival_date: string | null;
 }

@@ -10,6 +10,7 @@ export const studioDe = {
     collections: 'Sammlungen',
     offers: 'Angebote',
     people: 'Mitglieder',
+    income: 'Einnahmen',
     settings: 'Einstellungen',
     pageStatus: { draft: 'Entwurf', published: 'Öffentlich', suspended: 'Gesperrt' },
     openPage: 'Seite ansehen',
