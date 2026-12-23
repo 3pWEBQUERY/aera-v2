@@ -33,6 +33,7 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: pnpm test
       - run: pnpm build
       # Als Schritt, weil Dienste oben keinen eigenen Startbefehl annehmen.

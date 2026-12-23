@@ -1,4 +1,5 @@
 import type { Storage } from '@aera/core/storage';
+import { allVideoKeys } from '@aera/core/video';
 import type { Db } from '@aera/db';
 
 const DAY = 24 * 3600 * 1000;
@@ -21,6 +22,8 @@ export async function cleanUpUploads(db: Db, storage: Storage, now = new Date())
     where: {
       status: { in: ['awaiting_upload', 'failed'] },
       storage_key: { not: null },
+      // Ein gescheitertes Video kann schon in einem Entwurf stehen.
+      post_media: { none: {} },
       created_at: { lt: new Date(now.getTime() - DAY) },
     },
     select: { id: true, storage_key: true },
@@ -29,6 +32,31 @@ export async function cleanUpUploads(db: Db, storage: Storage, now = new Date())
   await storage.remove(rows.map((r) => r.storage_key!));
   await db.media_assets.deleteMany({ where: { id: { in: rows.map((r) => r.id) } } });
   return { uploads: rows.length };
+}
+
+/**
+ * Videos brauchen am meisten Platz. Darum gehen jene, die in keinem Beitrag mehr stehen, nach einer Woche weg, und jene
+ * gelöschter Beiträge, sobald sich diese nicht mehr zurückholen lassen. Je Lauf höchstens 100.
+ */
+export async function cleanUpVideos(db: Db, storage: Storage, now = new Date()) {
+  const ago = (days: number) => new Date(now.getTime() - days * DAY);
+  const rows = await db.$queryRaw<{ id: string; storage_key: string }[]>`
+    select a.id, a.storage_key from media_assets a
+    where a.kind = 'video' and a.storage_key is not null and a.status in ('ready', 'failed') and a.created_at < ${ago(7)}
+      and not exists (select from message_attachments m where m.media_id = a.id)
+      and not exists (
+        select from post_media m join posts p on p.id = m.post_id
+        where m.media_id = a.id and (p.deleted_at is null or p.deleted_at > ${ago(31)}))
+    limit 100`;
+  for (const { id, storage_key } of rows) {
+    const images = await db.media_variants.findMany({ where: { media_id: id } });
+    await storage.remove([storage_key, ...allVideoKeys(id), ...images.map((v) => v.storage_key)]);
+    await db.$transaction([
+      db.media_variants.deleteMany({ where: { media_id: id } }),
+      db.media_assets.update({ where: { id }, data: { storage_key: null, deleted_at: now } }),
+    ]);
+  }
+  return { videos: rows.length };
 }
 
 /** Entfernt abgelaufene Exporte aus dem Bucket, je Lauf höchstens 1000. */

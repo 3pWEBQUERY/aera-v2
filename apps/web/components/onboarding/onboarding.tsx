@@ -24,7 +24,16 @@ type Errors = AddressErrors & OfferErrors;
 const STEPS = 5;
 const GUARDIAN_FORM = 'guardian-form';
 
-export function Onboarding({ initial, host }: { initial: Data; host: string }) {
+export function Onboarding({
+  initial,
+  host,
+  referral,
+}: {
+  initial: Data;
+  host: string;
+  /** Code aus einem Werbelink (W-2). */
+  referral?: string;
+}) {
   const t = useMessages();
   const o = t.onboarding;
   const router = useRouter();
@@ -137,7 +146,10 @@ export function Onboarding({ initial, host }: { initial: Data; host: string }) {
     await saver.discard();
     let next: Data;
     try {
-      next = await api<Data>('PUT', `/onboarding/steps/${step}`, body);
+      next = await api<Data>('PUT', `/onboarding/steps/${step}`, {
+        ...body,
+        ...(step === 1 && referral && { referral_code: referral }),
+      });
     } catch (err) {
       if (!(err instanceof ApiError)) throw err;
       if (err.code === 'onboarding_completed') return router.replace('/seite');

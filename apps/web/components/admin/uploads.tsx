@@ -10,7 +10,7 @@ import type { ContentScan, User } from '@/lib/types';
 import { Dialog } from '../dialog';
 import { useLocale, useMessages } from '../i18n';
 import { useAction } from '../use-action';
-import { OpenFile } from './report-detail';
+import { OpenFile, OpenVideo } from './report-detail';
 import { AdminShell, Pager } from './shell';
 
 const PATH = '/admin/uploads';
@@ -71,7 +71,11 @@ export function Uploads({
                         <img src={mediaPath(item.media_id)} alt={name} loading="lazy" />
                       </a>
                     ) : item.media_id && item.media?.status === 'ready' ? (
-                      <OpenFile id={item.media_id} name={name} />
+                      item.media.kind === 'video' ? (
+                        <OpenVideo id={item.media_id} name={name} />
+                      ) : (
+                        <OpenFile id={item.media_id} name={name} />
+                      )
                     ) : (
                       <span className="sub">{t.notShown}</span>
                     )}

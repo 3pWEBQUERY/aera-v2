@@ -124,6 +124,14 @@ export function createStorage(env: BucketEnv): Storage {
                 AllowedHeaders: ['content-type'],
                 MaxAgeSeconds: 3600,
               },
+              // Videos holt das Skript des Players stückweise, auch auf der eigenen Domain eines Creators. Den Zugang
+              // regelt allein die Signatur im Link.
+              {
+                AllowedOrigins: ['*'],
+                AllowedMethods: ['GET', 'HEAD'],
+                AllowedHeaders: ['range'],
+                MaxAgeSeconds: 3600,
+              },
             ],
           },
         }),

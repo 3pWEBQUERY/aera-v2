@@ -1,3 +1,6 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { randomBytes, randomInt } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -426,4 +429,15 @@ export async function countedVisits(handle: string, source: string, count: numbe
   } finally {
     await db.end();
   }
+}
+
+/** Testbild mit Ton, gross genug für zwei Fassungen. */
+export function film(name: string, seconds: number) {
+  const file = join(mkdtempSync(join(tmpdir(), 'aera-film-')), name);
+  execFileSync('ffmpeg', [
+    ...['-v', 'error', '-y', '-f', 'lavfi', '-i', `testsrc2=s=1280x720:r=25:d=${seconds}`],
+    ...['-f', 'lavfi', '-i', `sine=330:d=${seconds}`, '-c:v', 'libx264', '-preset', 'ultrafast'],
+    ...['-pix_fmt', 'yuv420p', '-c:a', 'aac', file],
+  ]);
+  return file;
 }

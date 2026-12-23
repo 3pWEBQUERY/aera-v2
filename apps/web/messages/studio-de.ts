@@ -21,6 +21,7 @@ export const studioDe = {
     seo: 'Suchmaschinen',
     tracking: 'Kurzlinks',
     domain: 'Eigene Domain',
+    referral: 'Creator einladen',
     siteGroup: 'Deine Seite',
     settings: 'Einstellungen',
     pageStatus: { draft: 'Entwurf', published: 'Öffentlich', suspended: 'Gesperrt' },
@@ -227,6 +228,18 @@ export const studioDe = {
         'Unter dieser Domain ist deine Seite dann nicht mehr erreichbar. Geteilte Links mit dieser Domain funktionieren nicht mehr.',
       removeWaiting: 'Du kannst sie später wieder verbinden, brauchst dann aber einen neuen TXT-Eintrag.',
       removed: 'Domain entfernt',
+    },
+    referrals: {
+      title: 'Dein Einladungslink',
+      text: (percent: number) =>
+        `Meldet sich jemand über deinen Link an und eröffnet eine Seite, bekommst du zwölf Monate lang ${percent} % der Gebühr, die aera dort einnimmt. Für die eingeladene Person ändert sich nichts.`,
+      list: 'Von dir eingeladen',
+      earned: (sum: string) => `Verdient: ${sum}`,
+      none: 'Noch niemand hat über deinen Link eine Seite eröffnet.',
+      unpublished: 'Seite noch nicht veröffentlicht',
+      until: (day: string) => `Anteil bis ${day}`,
+      ended: (day: string) => `Anteil bis ${day}, abgelaufen`,
+      terms: 'Bei Erstattungen fällt auch dein Anteil an dieser Zahlung weg.',
     },
     searchPage: {
       texts: 'Titel und Beschreibung',

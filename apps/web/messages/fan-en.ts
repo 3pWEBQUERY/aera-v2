@@ -45,7 +45,7 @@ export const fanEn: typeof fanDe = {
     manage: 'Manage membership',
     account: 'Account',
     page: 'Your page',
-    goOn: 'Continue listening',
+    goOn: 'Continue',
     left: (time: string) => `${time} left`,
     creators: 'Creators',
     all: 'All',

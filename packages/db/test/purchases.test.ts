@@ -11,6 +11,8 @@ import {
   type OrderLine,
   type SubscriptionState,
 } from '../src/purchases';
+import { recordReferral } from '../src/referrals';
+import { applyRefund, requestRefund } from '../src/refunds';
 import { createTestDatabase } from '../src/testing';
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -117,6 +119,36 @@ describe('Buchung', () => {
     db.$transaction((tx) =>
       bookPayment(tx, id, { processingFee, settlementCurrency: 'CHF', settlementRate: 1 }),
     );
+
+  it('gibt dem Werbenden seinen Anteil und holt ihn bei einer Erstattung zurück', async () => {
+    const [seller, sponsor] = [await creator(), await creator()];
+    const link = await db.referral_links.create({
+      data: { creator_id: sponsor.id, code: randomBytes(4).toString('hex') },
+    });
+    await recordReferral(db, link.code, seller.id, 2000);
+    const post = await lockedPost(seller.id);
+    const payment = await pay(seller.id, { kind: 'post', postId: post.id, amount: 1000 });
+    await book(payment.id, 59);
+    const share = async () => {
+      const { _sum } = await db.ledger_entries.aggregate({
+        where: { creator_id: sponsor.id, account: 'referral_share' },
+        _sum: { amount_minor: true },
+      });
+      return 0 - Number(_sum.amount_minor);
+    };
+    // 20 % der Gebühr von 50 Rappen; der Creator selbst erhält gleich viel wie ohne Werbung.
+    expect(await share()).toBe(10);
+    expect(await db.payments.findUnique({ where: { id: payment.id } })).toMatchObject({
+      creator_net_minor: 891n,
+    });
+    const refund = await db.$transaction((tx) =>
+      requestRefund(tx, { paymentId: payment.id, reason: 'requested' }),
+    );
+    await db.$transaction((tx) =>
+      applyRefund(tx, refund.id, { stripeId: 're_werbung', status: 'succeeded' }),
+    );
+    expect(await share()).toBe(0);
+  });
 
   it('verteilt die Zahlung und ergibt im Kontobuch null', async () => {
     const seller = await creator();
