@@ -171,6 +171,17 @@ export async function postViews(
           where: { user_id: viewer.userId, post_id: { in: rows.map((r) => r.id) } },
         })
       : [];
+  const audio = rows.flatMap((r) => r.post_media.filter((m) => m.media_assets.kind === 'audio'));
+  const heard =
+    viewer.kind === 'user' && viewer.userId && audio.length
+      ? await db.content_progress.findMany({
+          where: {
+            user_id: viewer.userId,
+            media_id: { in: audio.map((m) => m.media_id) },
+            completed_at: null,
+          },
+        })
+      : [];
   const labels = LABELS[locale];
   const tiers = rows.some((r) => !access.has(r.id))
     ? (
@@ -265,6 +276,7 @@ export async function postViews(
         ...mediaView(m.media_assets),
         title: m.title,
         cover_media_id: m.cover_media_id,
+        progress_ms: Number(heard.find((h) => h.media_id === m.media_id)?.position_ms ?? 0),
       })),
       poll: reason
         ? pollView(

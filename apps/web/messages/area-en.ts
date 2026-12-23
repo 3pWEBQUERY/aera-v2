@@ -509,7 +509,7 @@ export const areaEn: typeof areaDe = {
     deliveryFrom: (name) => `From ${name}`,
     yourFiles: 'Your files',
     yourKeys: (n) => (n === 1 ? 'Your licence key' : 'Your licence keys'),
-    keyWaits: 'Your key isn’t here yet. Reload the page in a few minutes.',
+    keyWaits: 'Your key isn’t here yet. It will appear on this page as soon as more are added.',
     copyKey: 'Copy',
     keyCopied: 'Key copied.',
     keyCopyFailed: 'Copying didn’t work. Select the key and copy it by hand.',

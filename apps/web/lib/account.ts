@@ -4,6 +4,7 @@ export const ACCOUNT_SECTIONS = [
   'darstellung',
   'sicherheit',
   'geraete',
+  'zahlungsarten',
   'datenschutz',
   'seite',
 ] as const;

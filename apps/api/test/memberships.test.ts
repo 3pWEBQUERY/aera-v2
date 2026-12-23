@@ -326,3 +326,69 @@ it('listet Zahlungen und gibt Belege als PDF heraus, nur der eigenen Person', as
   ]);
   expect((await m.fan.request('GET', '/v1/orders')).json().items).toEqual([]);
 });
+
+it('hinterlegt, wechselt und entfernt Zahlungsarten', async () => {
+  const m = await member();
+  const { id: user_id } = m.fan.user;
+  const key = () => ({ 'idempotency-key': randomUUID() });
+  const add = (currency: string, type: string) =>
+    m.fan.request('POST', '/v1/me/payment-methods', { currency, type }, key());
+  expect(code(await add('EUR', 'twint'))).toEqual([422, 'invalid_input']);
+  const started = await add('CHF', 'twint');
+  expect([started.statusCode, started.json().currency]).toEqual([201, 'CHF']);
+  expect(stripe.changes).toEqual([['setup', expect.stringMatching(/^cus_/), 'twint']]);
+
+  const card = (last4: string, is_default = false) =>
+    h.db.payment_methods.create({
+      data: {
+        user_id,
+        currency: 'CHF',
+        type: 'card',
+        brand: 'visa',
+        last4,
+        exp_month: 4,
+        exp_year: 2030,
+        stripe_payment_method_id: `pm_${randomUUID()}`,
+        is_default,
+      },
+    });
+  const old = await card('4242', true);
+  const twin = await card('4242');
+  const fresh = await card('1881');
+  await h.db.subscriptions.update({ where: { id: m.id }, data: { payment_method_id: twin.id } });
+  const list = async () => (await m.fan.request('GET', '/v1/me/payment-methods')).json().items;
+  // Dieselbe Karte steht nur einmal da.
+  expect(await list()).toMatchObject([
+    { id: old.id, is_default: true },
+    { id: fresh.id, is_default: false },
+  ]);
+
+  const path = (id: string) => `/v1/me/payment-methods/${id}`;
+  expect(code(await m.fan.request('DELETE', path(old.id)))).toEqual([409, 'payment_method_in_use']);
+  stripe.changes = [];
+  const use = (id: string, client = m.fan) => client.request('PATCH', path(id), { is_default: true }, key());
+  expect((await use(fresh.id)).json()).toMatchObject({ id: fresh.id, is_default: true });
+  expect(stripe.changes).toEqual([['method', m.stripeId, fresh.stripe_payment_method_id]]);
+  const row = () => h.db.subscriptions.findUniqueOrThrow({ where: { id: m.id } });
+  expect((await row()).payment_method_id).toBe(fresh.id);
+
+  // Eine offene Abbuchung läuft mit der neuen Zahlungsart nochmals.
+  await m.sync({ status: 'past_due' });
+  await h.db.subscriptions.update({ where: { id: m.id }, data: { status: 'past_due' } });
+  stripe.changes = [];
+  expect((await use(old.id)).statusCode).toBe(200);
+  expect(stripe.changes.at(-1)).toEqual(['retry', m.stripeId]);
+  stripe.decline = true;
+  expect(code(await use(fresh.id))).toEqual([409, 'saved_method_failed']);
+  expect((await row()).payment_method_id).toBe(fresh.id);
+
+  stripe.changes = [];
+  expect((await m.fan.request('DELETE', path(old.id))).statusCode).toBe(204);
+  expect(stripe.changes.map(([, id]) => id).sort()).toEqual(
+    [old, twin].map((r) => r.stripe_payment_method_id).sort(),
+  );
+  expect(await list()).toMatchObject([{ id: fresh.id }]);
+  const other = await h.signIn(`fremd-${randomUUID().slice(0, 8)}@example.com`);
+  expect(code(await use(fresh.id, other))).toEqual([404, 'not_found']);
+  expect(code(await other.request('DELETE', path(fresh.id)))).toEqual([404, 'not_found']);
+});
