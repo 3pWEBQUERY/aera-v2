@@ -296,7 +296,8 @@ it('listet Zahlungen und gibt Belege als PDF heraus, nur der eigenen Person', as
     method: 'twint',
     currency: 'CHF',
     gross: 1000,
-    tax: 0,
+    tax: 75,
+    vat: { country: 'CH', rateBps: 810, number: 'CHE-123.456.789 MWST' },
     chargeId: `ch_${randomUUID()}`,
     paidAt: new Date(),
   });
