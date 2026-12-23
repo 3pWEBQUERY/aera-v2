@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { videoKeys } from '@aera/core/video';
+import { conversionKey, videoKeys } from '@aera/core/video';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { fixtures } from './fixtures';
 import { code, createHarness, type Harness } from './harness';
@@ -73,6 +73,11 @@ it('nimmt ein Video an, bis der Speicher voll ist', async () => {
   h.files.set(storage_key!, Buffer.from('abc'));
   const done = await c.request('POST', `/v1/media/${media_id}/complete`);
   expect(done.json()).toMatchObject({ status: 'processing', duration_ms: 5 * MINUTE });
+  const state = async () => (await c.request('GET', `/v1/media/${media_id}`)).json().conversion;
+  expect(await state()).toEqual({ state: 'waiting', percent: 0, seconds_left: null });
+  const running = { state: 'running', percent: 40, seconds_left: 95 };
+  await h.redis.set(conversionKey(media_id), JSON.stringify(running));
+  expect(await state()).toEqual(running);
   expect(h.jobs.at(-1)).toEqual(['video', media_id]);
   expect((await start({ mime_type: 'video/x-flv' })).json().errors[0].field).toBe('mime_type');
   expect((await start({ purpose: 'message' })).json().errors[0].field).toBe('kind');

@@ -7,17 +7,20 @@ import {
   EXPORT_QUEUE,
   IMPORT_INVITE,
   jobOptions,
+  LONG_VIDEO_QUEUE,
   MEDIA_QUEUE,
   POST_EMAIL_QUEUE,
   SETTLEMENT_QUEUE,
   postEmailOptions,
   VIDEO_QUEUE,
+  videoOptions,
   type RowJob,
 } from '@aera/core/queues';
 import { createDomainProbe } from '@aera/core/dns';
 import { notifyUsers } from '@aera/core/realtime';
 import { createStorage } from '@aera/core/storage';
 import { vatFor } from '@aera/core/vat';
+import { conversionKey } from '@aera/core/video';
 import { createDb } from '@aera/db';
 import { checkDueDomains } from '@aera/db/domains';
 import { refundUnanswered, type MessageNotice } from '@aera/db/inbox';
@@ -47,7 +50,8 @@ import { bookOpenPayments, reverseTransfers, sendRefunds, sendTransfers } from '
 import { sendSignInEmail } from './sign-in-email';
 import { processStripeEvent, stuckEvents } from './stripe-event';
 import { sendVideoFailedEmail, sendVideoLimitEmail } from './video-email';
-import { makeClip, processVideo } from './video';
+import { makeClip, processVideo, type VideoTools } from './video';
+import { createTurns } from './video-turns';
 
 const env = readEnv();
 const log = pino();
@@ -104,7 +108,27 @@ const giveUpMedia = (job: Job) =>
   });
 /** Ein Video würde das Beenden sonst um Minuten aufhalten. */
 const stopping = new AbortController();
-const videoTools = { ...deps, threads: env.VIDEO_THREADS, signal: stopping.signal };
+const turns = createTurns();
+const longVideos = new Queue<RowJob>(LONG_VIDEO_QUEUE, {
+  connection: redis,
+  defaultJobOptions: videoOptions,
+});
+const videoTools: VideoTools = {
+  ...deps,
+  threads: env.VIDEO_THREADS,
+  signal: stopping.signal,
+  report: (id, conversion) => redis.set(conversionKey(id), JSON.stringify(conversion), 'EX', 30),
+};
+const convertVideo = async (tools: VideoTools, data: unknown) => {
+  const result = await processVideo(tools, data);
+  if (result === 'failed') await emails.add('video_failed', data as RowJob);
+  return result;
+};
+const giveUpVideo = async (job: Job) => {
+  if (job.name !== 'convert') return;
+  await giveUpMedia(job);
+  await emails.add('video_failed', job.data);
+};
 const domains = createDomainProbe(env.WEB_ORIGIN);
 const postEmails = new Queue(POST_EMAIL_QUEUE, { connection: redis });
 const workers = [
@@ -143,23 +167,26 @@ const workers = [
     { limiter: { max: 5, duration: 1000 } },
   ),
   start(MEDIA_QUEUE, 2, { image: (data) => processImage(deps, data) }, giveUpMedia),
-  // Eines nach dem anderen: Umwandeln braucht viel Rechenzeit. Stürzt der Worker dabei ab, beginnt es von vorn.
+  // Umwandeln braucht viel Rechenzeit, darum rechnet immer nur ein Video. Lange kommen in eine eigene Schlange und machen
+  // Pause, solange ein kurzes läuft. Stürzt der Worker dabei ab, beginnt es von vorn.
   start(
     VIDEO_QUEUE,
     1,
     {
-      convert: async (data) => {
-        const result = await processVideo(videoTools, data);
-        if (result === 'failed') await emails.add('video_failed', data as RowJob);
-        return result;
+      convert: (data) => {
+        const defer = (id: string) => longVideos.add('convert', { id }, { jobId: id });
+        return turns.short(() => convertVideo({ ...videoTools, defer }, data), stopping.signal);
       },
-      clip: (data) => makeClip(videoTools, data),
+      clip: (data) => turns.short(() => makeClip(videoTools, data), stopping.signal),
     },
-    async (job) => {
-      if (job.name !== 'convert') return;
-      await giveUpMedia(job);
-      await emails.add('video_failed', job.data);
-    },
+    giveUpVideo,
+    { maxStalledCount: 5 },
+  ),
+  start(
+    LONG_VIDEO_QUEUE,
+    1,
+    { convert: (data) => convertVideo({ ...videoTools, turns }, data) },
+    giveUpVideo,
     { maxStalledCount: 5 },
   ),
   start(EVENT_QUEUE, 5, { stripe: (data) => processStripeEvent(deps, data) }),
@@ -234,7 +261,9 @@ log.info('Worker läuft');
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, async () => {
     stopping.abort();
-    await Promise.all([...workers, ...clocks.map((c) => c.queue), emails, postEmails].map((w) => w.close()));
+    await Promise.all(
+      [...workers, ...clocks.map((c) => c.queue), emails, postEmails, longVideos].map((w) => w.close()),
+    );
     await db.$disconnect();
     redis.disconnect();
     process.exit(0);

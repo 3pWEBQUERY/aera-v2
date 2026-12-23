@@ -8,7 +8,9 @@ import {
   CAPTION_TYPE,
   CHAPTER_TITLE_MAX,
   CHAPTERS_MAX,
+  conversionKey,
   RENDITIONS,
+  type Conversion,
 } from '@aera/core/video';
 import { z } from 'zod';
 import { attachmentAccess, isFanUpload, requirePlayable } from '../lib/access';
@@ -186,7 +188,13 @@ export async function mediaRoutes(app: App) {
   app.get(
     '/media/:mediaId',
     { config: { access: 'user' }, schema: { params: mediaParams } },
-    async (request) => mediaView(await findOwn(request.params.mediaId, requireAuth(request))),
+    async (request) => {
+      const media = await findOwn(request.params.mediaId, requireAuth(request));
+      if (media.kind !== 'video' || media.status !== 'processing') return mediaView(media);
+      const conversion = await redis.get(conversionKey(media.id));
+      const waiting: Conversion = { state: 'waiting', percent: 0, seconds_left: null };
+      return { ...mediaView(media), conversion: conversion ? JSON.parse(conversion) : waiting };
+    },
   );
 
   app.patch(

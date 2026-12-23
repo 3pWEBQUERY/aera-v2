@@ -4,7 +4,7 @@ import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createMemoryStorage } from '@aera/core/testing';
-import { videoKeys } from '@aera/core/video';
+import { videoKeys, type Conversion } from '@aera/core/video';
 import { createDb, type Db } from '@aera/db';
 import { createTestDatabase } from '@aera/db/testing';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -205,3 +205,39 @@ it('schreibt dem Creator zur Grenze und zu einem Video, das sich nicht umwandeln
   expect(await sendVideoFailedEmail(deps, { id })).toBe('sent');
   expect(sent[1]!.text).toContain('«film.mov»');
 });
+
+it('gibt ein langes Video ab und meldet beim Umwandeln den Stand', async () => {
+  const { id } = await upload(sample('stand.mp4', '320x180', 8));
+  const seen: Conversion[] = [];
+  const deferred: string[] = [];
+  const tools = { db, storage, threads: 2, defer: async (id: string) => deferred.push(id) };
+  const report = async (_: string, conversion: Conversion) => seen.push(conversion);
+  expect(await processVideo({ ...tools, report }, { id })).toBe('ready');
+  expect(deferred).toEqual([]);
+  expect(seen[0]).toEqual({ state: 'running', percent: 0, seconds_left: null });
+
+  // Ein Bild pro Sekunde hält die Datei klein, die Länge zählt trotzdem.
+  const long = await upload(sample('film.mp4', '320x180', 320, ['-r', '1'], false));
+  expect(await processVideo(tools, { id: long.id })).toBe('deferred');
+  expect(deferred).toEqual([long.id]);
+  expect(await db.media_assets.findUnique({ where: { id: long.id } })).toMatchObject({
+    status: 'processing',
+  });
+}, 60_000);
+
+it('rechnet HDR in normale Farben um, auch ohne vollständige Angaben', async () => {
+  const hlg = 'setparams=color_trc=arib-std-b67:colorspace=bt2020nc';
+  for (const [name, colors] of [
+    ['hdr.mp4', `${hlg}:color_primaries=bt2020`],
+    ['hdr-lücke.mp4', hlg],
+  ] as const) {
+    const source = ['-vf', colors, '-color_trc', 'arib-std-b67', '-pix_fmt', 'yuv420p10le'];
+    const { id } = await upload(sample(name, '1920x1080', 1, source));
+    expect(await convert(id)).toBe('ready');
+    const file = join(folder, 'sdr.mp4');
+    writeFileSync(file, files.get(videoKeys(id).file('high'))!);
+    const args = ['-v', 'error', '-select_streams', 'v', '-of', 'csv=p=0'];
+    const shown = execFileSync('ffprobe', [...args, '-show_entries', 'stream=pix_fmt,color_transfer', file]);
+    expect(String(shown).trim()).toBe('yuv420p,bt709');
+  }
+}, 60_000);

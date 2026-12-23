@@ -1,10 +1,13 @@
 import type { UploadKind } from '@aera/core/uploads';
+import type { Conversion } from '@aera/core/video';
 import { api, ApiError } from './api';
 
 export interface UploadedMedia {
   id: string;
   duration_ms: number | null;
   status: 'awaiting_upload' | 'processing' | 'ready' | 'blocked' | 'failed';
+  /** Nur bei einem Video in Arbeit. */
+  conversion?: Conversion;
 }
 export interface UploadOptions {
   kind: UploadKind;

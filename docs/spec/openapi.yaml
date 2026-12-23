@@ -11779,6 +11779,31 @@ components:
           type:
           - integer
           - 'null'
+        conversion:
+          type: object
+          description: Stand des Umwandelns, nur bei einem Video in Arbeit und nur beim Abruf dieses Mediums.
+          properties:
+            state:
+              type: string
+              enum:
+              - waiting
+              - running
+              - paused
+              description: paused = ein kürzeres Video kommt zuerst dran.
+            percent:
+              type: integer
+              minimum: 0
+              maximum: 100
+            seconds_left:
+              type:
+              - integer
+              - 'null'
+              description: Restliche Rechenzeit nach dem bisherigen Tempo, am Anfang noch unbekannt.
+          additionalProperties: false
+          required:
+          - state
+          - percent
+          - seconds_left
         created_at:
           type: string
           format: date-time
