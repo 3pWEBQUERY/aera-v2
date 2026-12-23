@@ -25,6 +25,7 @@ import { saveExchangeRates } from './exchange-rates';
 import { sendGuardianEmail, sendGuardianPayoutEmail } from './guardian-email';
 import { processImage } from './image';
 import { createMailer } from './mailer';
+import { sendMessageEmail } from './message-email';
 import { sendMessageRefundedEmail } from './message-refunded-email';
 import { sendModerationEmail } from './moderation-email';
 import { createPayments } from './payments';
@@ -100,6 +101,7 @@ const workers = [
     {
       new_post: (data) => sendPostEmail(deps, data),
       comment_reply: (data) => sendReplyEmail(deps, data),
+      message: (data) => sendMessageEmail(deps, data),
     },
     async (job) =>
       job.name === 'new_post' &&

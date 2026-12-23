@@ -1,7 +1,7 @@
 import { creatorUrl } from '@aera/core/page';
 import { replyEmailJob } from '@aera/core/queues';
 import { createToken, hashToken } from '@aera/core/tokens';
-import { deliver, isSuppressed, renderEmail, type EmailDeps, type EmailText } from './email';
+import { deliver, isSuppressed, renderEmail, wantsEmail, type EmailDeps, type EmailText } from './email';
 import { emailBody } from './post-email';
 
 const texts: Record<'de' | 'en', (name: string, title: string) => EmailText> = {
@@ -47,16 +47,12 @@ export async function sendReplyEmail(deps: EmailDeps, data: unknown) {
   if (!reply || !person?.email) return 'obsolete';
   const { posts: post } = reply;
   const { creators: creator } = post;
-  const [[access], prefs, suppressed] = await Promise.all([
+  const [[access], wanted, suppressed] = await Promise.all([
     db.$queryRaw<{ ok: boolean }[]>`select can_access(${user_id}::uuid, 'post', ${post.id}::uuid) as ok`,
-    db.notification_prefs.findMany({
-      where: { user_id, kind: 'comment_reply', OR: [{ creator_id: creator.id }, { creator_id: null }] },
-    }),
+    wantsEmail(db, { user_id, creator_id: creator.id, kind: 'comment_reply' }),
     isSuppressed(db, person.email),
   ]);
-  // Die Einstellung für den Creator geht der Vorgabe für alle vor.
-  const pref = prefs.find((p) => p.creator_id) ?? prefs[0];
-  if (!access?.ok || suppressed || pref?.email_enabled === false) return 'obsolete';
+  if (!access?.ok || suppressed || !wanted) return 'obsolete';
 
   const token = createToken();
   const locale = person.locale === 'en' ? 'en' : 'de';

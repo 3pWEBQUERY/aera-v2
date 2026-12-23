@@ -92,6 +92,17 @@ ${t.body.html}
 export const isSuppressed = async (db: Db, email: string) =>
   (await db.email_suppressions.findUnique({ where: { email } })) !== null;
 
+/** Ob jemand diese Art E-Mail will (F-6). Die Einstellung für den Creator geht der Vorgabe für alle vor. */
+export async function wantsEmail(
+  db: Db,
+  { user_id, creator_id, kind }: { user_id: string; creator_id: string; kind: string },
+) {
+  const prefs = await db.notification_prefs.findMany({
+    where: { user_id, kind, OR: [{ creator_id }, { creator_id: null }] },
+  });
+  return (prefs.find((p) => p.creator_id) ?? prefs[0])?.email_enabled ?? true;
+}
+
 /** Verschickt die Nachricht und hält den Stand fest. Ein Fehler geht an die Warteschlange zurück. */
 export async function deliver(
   { db, sendMail }: EmailDeps,
