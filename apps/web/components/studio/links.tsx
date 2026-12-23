@@ -5,13 +5,14 @@ import { api } from '@/lib/api';
 import { hostOf } from '@/lib/images';
 import { LINK_PARTS, toDraft, toView, type DraftBlock, type LinkPart } from '@/lib/link-blocks';
 import { validLook } from '@/lib/link-look';
-import type { LinkLook, LinkPage, LinkPageStats, PostView, PublicPage } from '@/lib/types';
+import type { LinkLook, LinkPage, LinkPageStats, LinkRequests, PostView, PublicPage } from '@/lib/types';
 import { useArea } from '../area/area';
 import { useLocale, useMessages } from '../i18n';
 import { LinkSite } from '../link-site';
 import { useAutosave } from '../use-autosave';
 import { LinkBlocks } from './links-blocks';
 import { LinkLooks } from './links-look';
+import { LinkRequestList } from './links-requests';
 import { LinkShare } from './links-share';
 import { LinkStats } from './links-stats';
 import { NOWHERE, Preview } from './preview';
@@ -23,6 +24,7 @@ export function Links({
   page,
   posts,
   stats,
+  requests: first,
   address,
   start,
 }: {
@@ -30,6 +32,7 @@ export function Links({
   posts: PostView[];
   /** Zahlen der letzten 30 Tage. */
   stats: LinkPageStats;
+  requests: LinkRequests;
   /** Öffentliche Adresse, mit oder ohne kurze Domain. */
   address: string;
   start: LinkPart;
@@ -39,6 +42,7 @@ export function Links({
   const locale = useLocale();
   const { data } = useArea();
   const [part, setPart] = useState(start);
+  const [requests, setRequests] = useState(first);
   const [blocks, setBlocks] = useState(() => page.page.sections.map(toDraft));
   /** Für «Rückgängig», das erst später und mit dem dann gültigen Stand läuft. */
   const latest = useRef(blocks);
@@ -73,6 +77,14 @@ export function Links({
     history.replaceState(null, '', next === 'blocks' ? location.pathname : `?teil=${LINK_PARTS[next]}`);
   };
 
+  // Ohne Formular gibt es auch keine Anfragen.
+  const parts = (Object.keys(LINK_PARTS) as LinkPart[]).filter(
+    (key) =>
+      key !== 'requests' ||
+      part === key ||
+      requests.items.length > 0 ||
+      blocks.some((block) => block.kind === 'form'),
+  );
   const preview = (
     <Preview>
       <LinkSite
@@ -88,9 +100,15 @@ export function Links({
   return (
     <Shell view="links" actions={<Saving status={status} />}>
       <div className="segments fit link-tabs" role="group" aria-label={messages.studio.links}>
-        {(Object.keys(LINK_PARTS) as LinkPart[]).map((key) => (
+        {parts.map((key) => (
           <button key={key} type="button" aria-pressed={key === part} onClick={() => choose(key)}>
             {t.parts[key]}
+            {key === 'requests' && requests.unread > 0 && (
+              <span className="count">
+                {requests.unread}
+                <span className="vh"> {t.requests.unread}</span>
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -126,6 +144,7 @@ export function Links({
           onRedirect={(redirect_url) => changeLook({ redirect_url })}
         />
       )}
+      {part === 'requests' && <LinkRequestList list={requests} onChange={setRequests} />}
       {part === 'stats' && <LinkStats first={stats} blocks={blocks} />}
     </Shell>
   );

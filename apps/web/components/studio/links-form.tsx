@@ -14,6 +14,8 @@ import {
   NETWORKS,
   PICTURE_LAYOUTS,
   PICTURES_MAX,
+  QUESTION_MAX,
+  QUESTIONS_MAX,
   SOCIALS_MAX,
   socialUrl,
   type Network,
@@ -27,6 +29,7 @@ import { useArea } from '../area/area';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useUpload } from '../use-upload';
+import { Toggle } from './toggle';
 import { BlockPicture, Choice, Field, Moment, uploaded } from './links-fields';
 
 interface Props {
@@ -273,6 +276,44 @@ export function BlockForm({ block, fresh, onChange, onLink }: Props) {
           />
           {note}
           {url(true)}
+        </>
+      )}
+      {kind === 'form' && (
+        <>
+          {title(t.titleMissing)}
+          {note}
+          <p className="sub">{t.formFields}</p>
+          <Toggle
+            title={t.formMessage}
+            text={t.formMessageText}
+            checked={!draft.no_message}
+            onChange={(on) => onChange({ no_message: on ? undefined : true })}
+          />
+          <Toggle
+            title={t.formPhone}
+            text={t.formPhoneText}
+            checked={Boolean(draft.ask_phone)}
+            onChange={(on) => onChange({ ask_phone: on || undefined })}
+          />
+          <Items
+            kind={kind}
+            items={draft.items ?? []}
+            max={QUESTIONS_MAX}
+            add={t.formQuestionAdd}
+            blank={{ question: '' }}
+            onChange={onChange}
+          >
+            {(item, edit, isNew) => (
+              <Field
+                label={t.question}
+                value={item.question as string}
+                maxLength={QUESTION_MAX}
+                placeholder={t.formQuestionHint}
+                autoFocus={isNew}
+                onChange={(value) => edit({ question: value })}
+              />
+            )}
+          </Items>
         </>
       )}
       {kind === 'contact' && <Contact draft={draft} fresh={fresh} onChange={onChange} />}

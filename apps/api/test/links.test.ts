@@ -253,3 +253,79 @@ describe('Auswertung der Link-Seite (V-8)', () => {
     expect(await from('https://kurz.example')).toBe(204);
   });
 });
+
+describe('Kontaktformular der Link-Seite (S-5)', () => {
+  const form = (content: object = {}) => ({
+    id: randomUUID(),
+    kind: 'form',
+    content: {
+      title: 'Booking',
+      ask_phone: true,
+      items: [{ question: 'Wo?' }, { question: 'Wann?' }],
+      ...content,
+    },
+  });
+  const lea = { name: ' Lea\nMeier ', email: 'lea@example.com', message: 'Spielst du bei uns?' };
+  const send = (block: { id: string }, body: object = {}, visitor = h.browser()) =>
+    visitor.request('POST', `/v1/link-blocks/${block.id}/requests`, { ...lea, ...body });
+  const list = async (c: Awaited<ReturnType<typeof creator>>) =>
+    (await c.request('GET', '/v1/link-page/requests')).json();
+
+  it('nimmt Anfragen an, meldet sie und zeigt sie nur dem Creator', async () => {
+    const [c, other] = [await creator(), await creator()];
+    const block = form();
+    expect((await c.save([HEADER, block])).statusCode).toBe(200);
+    expect((await send(block, { phone: '079 123 45 67', answers: ['', 'Im Mai'] })).statusCode).toBe(204);
+    const { items, unread } = await list(c);
+    expect(unread).toBe(1);
+    expect(items).toMatchObject([
+      {
+        form_title: 'Booking',
+        name: 'Lea Meier',
+        email: 'lea@example.com',
+        phone: '079 123 45 67',
+        message: 'Spielst du bei uns?',
+        answers: [{ question: 'Wann?', answer: 'Im Mai' }],
+        read_at: null,
+      },
+    ]);
+    expect(h.jobs).toContainEqual(['link_request', items[0].id]);
+
+    expect((await list(other)).items).toEqual([]);
+    const path = `/v1/link-page/requests/${items[0].id}`;
+    expect((await other.request('DELETE', path)).statusCode).toBe(404);
+    expect((await c.request('POST', '/v1/link-page/requests/read')).statusCode).toBe(204);
+    expect(await list(c)).toMatchObject({ unread: 0, items: [{ read_at: expect.any(String) }] });
+    expect((await c.request('DELETE', path)).statusCode).toBe(204);
+    expect((await list(c)).items).toEqual([]);
+  });
+
+  it('prüft die Angaben und nimmt nur an, was das Formular fragt', async () => {
+    const c = await creator();
+    const [full, short, hidden, other] = [
+      form(),
+      form({ no_message: true, ask_phone: undefined }),
+      form(),
+      link(),
+    ];
+    await c.save([HEADER, full, short, { ...hidden, is_visible: false }, other]);
+    for (const body of [{ name: ' ' }, { email: 'lea' }, { email: 'a@b.ch\nbcc: x@y.ch' }, { message: ' ' }])
+      expect((await send(full, body)).statusCode).toBe(422);
+    expect((await send(hidden)).statusCode).toBe(404);
+    expect((await send(other)).statusCode).toBe(404);
+    expect((await send(short, { phone: '079' })).statusCode).toBe(204);
+    expect((await list(c)).items).toMatchObject([{ phone: null, message: null }]);
+  });
+
+  it('hält Programme und Fluten auf', async () => {
+    const c = await creator();
+    const block = form();
+    await c.save([HEADER, block]);
+    expect((await send(block, { website: 'https://spam.example' })).statusCode).toBe(204);
+    expect((await list(c)).items).toEqual([]);
+    const visitor = h.browser();
+    for (let i = 0; i < 5; i++) expect((await send(block, {}, visitor)).statusCode).toBe(204);
+    expect((await send(block, {}, visitor)).statusCode).toBe(429);
+    expect((await send(block)).statusCode).toBe(204);
+  });
+});

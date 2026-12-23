@@ -1,5 +1,12 @@
 'use client';
-import type { Embed, LinkContent } from '@aera/core/link-page';
+import {
+  ANSWER_MAX,
+  EMAIL,
+  MESSAGE_MAX,
+  type Embed,
+  type LinkContent,
+  type LinkRequestInput,
+} from '@aera/core/link-page';
 import { useEffect, useId, useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { errorText, type Locale } from '@/messages';
@@ -7,6 +14,7 @@ import { Dialog } from './dialog';
 import { useMessages } from './i18n';
 import { Icon } from './icons';
 import { SocialIcon } from './social-icons';
+import { useAction } from './use-action';
 
 /** Zählt Klicks je Baustein als Tageswert, ohne etwas auf dem Gerät zu speichern (V-8). */
 export function LinkClicks() {
@@ -339,6 +347,147 @@ export function ShareButton({ name, preview }: { name: string; preview?: boolean
       <span className="vh" role="status">
         {copied && t.linkCopied}
       </span>
+    </>
+  );
+}
+
+type RequestField = 'name' | 'email' | 'message';
+/** Kontaktformular im Dialog. Die Anfrage geht ins Studio des Creators und per E-Mail an ihn. */
+export function ContactForm({
+  id,
+  creator,
+  title,
+  note,
+  ask_phone,
+  no_message,
+  items = [],
+  preview,
+}: LinkContent<'form'> & { id: string; creator: string; preview?: boolean }) {
+  const messages = useMessages();
+  const t = messages.linkSite;
+  const field = useId();
+  const [open, setOpen] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [wrong, setWrong] = useState<RequestField[]>([]);
+  const { run, pending, error } = useAction();
+
+  async function send(form: HTMLFormElement) {
+    const data = new FormData(form);
+    const text = (name: string) => String(data.get(name) ?? '').trim();
+    const missing = (['name', 'email', 'message'] as const).filter((name) =>
+      name === 'email' ? !EMAIL.test(text(name)) : name !== 'message' || !no_message ? !text(name) : false,
+    );
+    setWrong(missing);
+    if (missing[0]) return form.querySelector<HTMLElement>(`[name=${missing[0]}]`)?.focus();
+    await run('send', async () => {
+      await api('POST', `/link-blocks/${id}/requests`, {
+        name: text('name'),
+        email: text('email'),
+        ...(ask_phone && text('phone') && { phone: text('phone') }),
+        ...(!no_message && { message: text('message') }),
+        answers: items.map((_, i) => text(`answer-${i}`)),
+        website: text('website'),
+      } satisfies LinkRequestInput);
+      setSent(true);
+    });
+  }
+  const input = (
+    name: string,
+    label: string,
+    more: React.InputHTMLAttributes<HTMLInputElement> = {},
+    lines?: number,
+  ) => {
+    const problem = wrong.find((key) => key === name);
+    const shared = {
+      id: `${field}-${name}`,
+      name,
+      maxLength: more.maxLength ?? 120,
+      'aria-invalid': Boolean(problem),
+      'aria-describedby': problem && `${field}-${name}-error`,
+    };
+    return (
+      <div className="field" key={name}>
+        <label htmlFor={shared.id}>{label}</label>
+        {lines ? <textarea {...shared} rows={lines} /> : <input {...more} {...shared} />}
+        {problem && (
+          <p className="err" id={`${field}-${name}-error`} role="alert">
+            {t.formMissing[problem]}
+          </p>
+        )}
+      </div>
+    );
+  };
+  return (
+    <>
+      <button
+        type="button"
+        className="link-row"
+        aria-haspopup="dialog"
+        data-counts
+        onClick={() => {
+          if (preview) return;
+          setSent(false);
+          setOpen(true);
+        }}
+      >
+        <span className="link-pic">
+          <SocialIcon network="email" />
+        </span>
+        <span>
+          <strong>{title}</strong>
+          {note && <small>{note}</small>}
+        </span>
+        <Icon name="right" size={16} />
+      </button>
+      {open && (
+        <Dialog title={sent ? t.formSent : title} onClose={() => setOpen(false)}>
+          {sent ? (
+            <>
+              <p role="status">{t.formSentText(creator)}</p>
+              <div className="actions">
+                <button type="button" className="btn primary" autoFocus onClick={() => setOpen(false)}>
+                  {t.close}
+                </button>
+              </div>
+            </>
+          ) : (
+            <form
+              className="stack"
+              noValidate
+              onSubmit={(event) => {
+                event.preventDefault();
+                void send(event.currentTarget);
+              }}
+            >
+              {input('name', t.formName, { autoComplete: 'name', autoFocus: true })}
+              {input('email', t.networks.email, {
+                type: 'email',
+                autoComplete: 'email',
+                maxLength: 200,
+              })}
+              {ask_phone && input('phone', t.formPhone, { type: 'tel', autoComplete: 'tel', maxLength: 40 })}
+              {items.map(({ question }, i) =>
+                input(`answer-${i}`, t.formOptional(question), { maxLength: ANSWER_MAX }),
+              )}
+              {!no_message && input('message', t.formMessage, { maxLength: MESSAGE_MAX }, 5)}
+              {/* Für Menschen unsichtbar; wer es ausfüllt, ist ein Programm. */}
+              <input className="trap" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
+              <p className="sub">{t.formPrivacy(creator)}</p>
+              <p className="err" role="alert">
+                {error}
+              </p>
+              <div className="actions">
+                <button type="button" className="btn" onClick={() => setOpen(false)}>
+                  {messages.area.cancel}
+                </button>
+                <button className="btn primary" aria-disabled={pending !== null}>
+                  {t.formSend}
+                </button>
+              </div>
+            </form>
+          )}
+        </Dialog>
+      )}
     </>
   );
 }

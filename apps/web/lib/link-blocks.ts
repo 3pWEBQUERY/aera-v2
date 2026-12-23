@@ -58,6 +58,12 @@ function clean(item: object, kind: LinkBlockKind): Record<string, unknown> {
   );
 }
 
+/** Ob in dieser Zeile alles stimmt. Was dem Baustein sonst fehlt, etwa der Titel, zählt hier nicht. */
+export const itemComplete = (kind: LinkBlockKind, item: DraftItem) =>
+  !linkBlockContent[kind]
+    .safeParse({ items: [clean(item, kind)] })
+    .error?.issues.some(({ path }) => path[0] === 'items');
+
 /** Macht aus den Eingaben den Inhalt für die API, oder null, solange etwas Nötiges fehlt oder nicht stimmt. */
 export function toContent(kind: LinkBlockKind, draft: Draft): object | null {
   const schema = linkBlockContent[kind];
@@ -66,17 +72,11 @@ export function toContent(kind: LinkBlockKind, draft: Draft): object | null {
   if (kind === 'link' && content.lock !== 'code') delete content.code;
   if (items) {
     // Eine halb ausgefüllte Zeile hält die übrigen nicht auf.
-    content.items = items
-      .map((item) => clean(item, kind))
-      .filter((item) => schema.safeParse({ items: [item] }).success);
+    content.items = items.filter((item) => itemComplete(kind, item)).map((item) => clean(item, kind));
   }
   const result = schema.safeParse(content);
   return result.success ? result.data : null;
 }
-
-/** Ob in jeder begonnenen Zeile alles stimmt. */
-export const itemComplete = (kind: LinkBlockKind, item: DraftItem) =>
-  linkBlockContent[kind].safeParse({ items: [clean(item, kind)] }).success;
 
 export const toDraft = ({ id, kind, is_visible, content }: LinkBlock): DraftBlock => ({
   id,
@@ -188,6 +188,7 @@ export const LINK_PARTS = {
   blocks: 'inhalt',
   look: 'aussehen',
   share: 'teilen',
+  requests: 'anfragen',
   stats: 'auswertung',
 } as const;
 export type LinkPart = keyof typeof LINK_PARTS;

@@ -395,6 +395,7 @@ export const adminEn: typeof adminDe = {
       export_ready: 'Export ready',
       creator_sales: 'Sales',
       creator_tasks: 'Tasks',
+      link_request: 'Contact request',
     },
     emailStatus: {
       queued: 'Waiting',

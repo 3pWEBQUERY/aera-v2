@@ -12,10 +12,19 @@ import type { Env } from '../env';
 import { parseBody } from '../plugins/validation';
 import { imageView } from './images';
 import { pageView, type pageInclude } from './page';
-import { invalidField } from './problem';
+import { invalidField, notFound } from './problem';
 
 type PageRow = Prisma.pagesGetPayload<{ include: typeof pageInclude }>;
 type Content = Record<string, unknown> & { from?: string; until?: string };
+
+/** Baustein, wie ihn Besucher gerade auf einer veröffentlichten Seite sehen. */
+export async function shownBlock(db: DbLike, id: string) {
+  const block = await db.page_sections.findFirst({
+    where: { id, is_visible: true, pages: { kind: 'links', creators: { status: 'published' } } },
+  });
+  if (!block || planState(block.content as object) !== 'live') throw notFound();
+  return block;
+}
 
 /** Alle Bilder müssen fertige öffentliche Bilder dieses Creators sein. */
 export async function requireImages(db: DbLike, creator_id: string, field: string, ids: string[]) {

@@ -1,3 +1,4 @@
+import { REQUEST_DAYS } from '@aera/core/link-page';
 import type { Storage } from '@aera/core/storage';
 import { allVideoKeys } from '@aera/core/video';
 import type { Db } from '@aera/db';
@@ -14,6 +15,14 @@ export async function cleanUpLogins(db: Db, now = new Date()) {
     }),
   ]);
   return { links: links.count, sessions: sessions.count };
+}
+
+/** Löscht Anfragen aus Kontaktformularen nach einem Jahr. */
+export async function cleanUpRequests(db: Db, now = new Date()) {
+  const { count } = await db.link_requests.deleteMany({
+    where: { created_at: { lt: new Date(now.getTime() - REQUEST_DAYS * DAY) } },
+  });
+  return { requests: count };
 }
 
 /** Entfernt angemeldete, aber nie abgeschlossene Uploads und unlesbare Dateien nach einem Tag, je Lauf höchstens 1000. */

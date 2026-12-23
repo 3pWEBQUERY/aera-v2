@@ -10,6 +10,8 @@ export interface Mail {
   html: string;
   /** Name vor der Absenderadresse, sonst gilt der aus MAIL_FROM. */
   from_name?: string;
+  /** Wohin «Antworten» im Mailprogramm schreibt. */
+  replyTo?: string;
   headers?: Record<string, string>;
 }
 /** Versendet eine Nachricht und gibt die Kennung des Anbieters zurück. */

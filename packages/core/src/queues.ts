@@ -81,5 +81,7 @@ export const postEmailOptions = {
 };
 /** Eine Minute Zeit, um sich zu verbessern oder die Antwort wieder zu löschen. */
 export const replyEmailOptions = { ...postEmailOptions, delay: 60_000 };
+/** Anfrage aus dem Kontaktformular der Link-Seite, als Auftrag in POST_EMAIL_QUEUE. */
+export const LINK_REQUEST = 'link_request';
 /** Wer gerade mitliest, braucht keine E-Mail zur neuen Nachricht. */
 export const messageEmailOptions = { ...postEmailOptions, delay: 5 * 60_000 };

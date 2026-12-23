@@ -9,6 +9,7 @@ import { Icon, type IconName } from './icons';
 import { JoinButton } from './join';
 import {
   ContactCard,
+  ContactForm,
   Countdown,
   DiscountCode,
   EmbedBox,
@@ -291,6 +292,8 @@ export function LinkSite({ page, posts, t, locale, links, signedIn, preview }: P
         return <DiscountCode {...block.content} />;
       case 'contact':
         return <ContactCard {...block.content} />;
+      case 'form':
+        return <ContactForm {...block.content} id={block.id} creator={creator.name} preview={preview} />;
     }
   }
 

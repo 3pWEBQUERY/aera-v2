@@ -157,6 +157,7 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Der Editor sichert nur vollständige Bausteine. Fehlt etwas, bleibt der letzte vollständige Stand auf der Seite.
 - Bei gesperrten Links (Code, ab 18, Follower) nennt die öffentliche Seite die Adresse nicht; erst `POST /v1/link-blocks/:id/open` gibt sie heraus. «Ab 18» ist eine Angabe der Besucher, keine Prüfung.
 - Player von YouTube, Spotify und anderen laden erst nach einem Klick, vorher erfährt der Dienst nichts.
+- Anfragen aus dem Kontaktformular stehen in `link_requests` und im Studio unter «Anfragen». Eine E-Mail gibt es nur zur ersten ungelesenen, damit eine Flut das Kontingent nicht aufbraucht. Der Cron löscht sie nach einem Jahr.
 - Beim Umzug von Linktree kopiert der Creator seine Seite selbst und fügt sie ein (`apps/web/lib/link-import.ts`). Der Server liest dort nie: Linktree verbietet in seinen Bedingungen, dass Programme Profile auslesen.
 - Aufrufe und Klicks zählen als Tageswerte in `analytics_daily` (`links_views`, `links_devices`, `links_clicks`), ohne Cookies und ohne Angaben zu einzelnen Besuchern.
 - Titel, Vorschaubild und strukturierte Daten kommen aus `apps/web/lib/seo.ts`. Seiten im Entwurf sind nicht öffentlich und stehen in keiner Sitemap; von bezahlten Inhalten erscheint nur, was auch ohne Kauf zu lesen ist.

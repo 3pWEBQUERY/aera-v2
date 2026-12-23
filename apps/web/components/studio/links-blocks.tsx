@@ -45,6 +45,7 @@ export const BLOCK_ICONS: Record<LinkBlockKind, IconName> = {
   code: 'percent',
   faq: 'help',
   contact: 'phone',
+  form: 'inbox',
 };
 const TONES = { incomplete: 'warn', locked: 'calm', planned: 'plan', over: 'warn' } as const;
 /** Womit ein neuer Baustein beginnt, damit gleich das erste Feld dasteht. */
@@ -303,7 +304,7 @@ export function LinkBlocks({
           full={full}
           onClose={() => setAdding(false)}
           onKind={(kind) => {
-            const block = newBlock(kind, STARTS[kind]?.());
+            const block = newBlock(kind, kind === 'form' ? { title: t.formTitle } : STARTS[kind]?.());
             onChange((now) => [...now, block]);
             added(block.id);
           }}

@@ -175,6 +175,11 @@ it('löscht die eigene Seite mit, aber nicht mit laufenden Mitgliedschaften', as
     },
   });
   const { owner: busy, creator: full } = await page('tim');
+  for (const [creator_id, email] of [
+    [creator.id, 'jemand@example.com'],
+    [full.id, 'jemand@example.com'],
+  ] as const)
+    await db.link_requests.create({ data: { creator_id, form_title: 'Booking', name: 'Jemand', email } });
   const list = await db.imports.create({
     data: {
       creator_id: full.id,
@@ -218,6 +223,9 @@ it('löscht die eigene Seite mit, aber nicht mit laufenden Mitgliedschaften', as
     { import_id: list.id, email: 'bleibt@example.com' },
   ]);
   expect(await db.custom_domains.count({ where: { creator_id: creator.id } })).toBe(0);
+  expect(await db.link_requests.findMany({ select: { creator_id: true } })).toEqual([
+    { creator_id: full.id },
+  ]);
   expect((await db.posts.findUniqueOrThrow({ where: { id: post.id } })).deleted_at).not.toBeNull();
   expect(await db.post_blocks.count({ where: { post_id: post.id } })).toBe(0);
   expect(await db.page_sections.count({ where: { creator_id: creator.id } })).toBe(0);
