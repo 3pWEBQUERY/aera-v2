@@ -6,7 +6,7 @@ import type { Messages } from '@/messages';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { taskAt, taskOf, useArea } from './area';
-import { hostOf } from './head';
+import { hostOf } from '@/lib/images';
 
 type Item = PublishState['checklist'][number];
 

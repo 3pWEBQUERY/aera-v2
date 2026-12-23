@@ -5,6 +5,7 @@ import {
   suggestedFeatures,
   suggestedPrices,
 } from '@aera/core/onboarding';
+import { LINK_SECTIONS } from '@aera/core/page';
 import type { DbLike } from '@aera/db';
 import type { FastifyRequest } from 'fastify';
 import type { Redis } from 'ioredis';
@@ -167,6 +168,15 @@ export async function finishOnboarding(db: DbLike, creatorId: string, userId: st
   const page = await db.pages.create({ data: { creator_id: creatorId, kind: 'home' } });
   await db.page_sections.createMany({
     data: sections.map((kind, position) => ({ creator_id: creatorId, page_id: page.id, kind, position })),
+  });
+  const links = await db.pages.create({ data: { creator_id: creatorId, kind: 'links' } });
+  await db.page_sections.createMany({
+    data: LINK_SECTIONS.map((kind, position) => ({
+      creator_id: creatorId,
+      page_id: links.id,
+      kind,
+      position,
+    })),
   });
 
   if (offer.kind === 'tier' && offer.tier_name && offer.monthly_price) {
