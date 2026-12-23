@@ -4,6 +4,7 @@ import { access, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import { FAN_VIDEO_MAX_MS } from '@aera/core/inbox';
 import { rowJob } from '@aera/core/queues';
 import type { Storage } from '@aera/core/storage';
 import {
@@ -17,6 +18,7 @@ import {
 import type { Db } from '@aera/db';
 import { z } from 'zod';
 import { imageFiles, variantRows } from './image';
+import { scanMedia, type ScanDeps } from './scan';
 import type { Turns } from './video-turns';
 
 export interface VideoTools {
@@ -31,8 +33,11 @@ export interface VideoTools {
   /** Nur in der Schlange für lange: Kurze Videos dürfen dazwischen. */
   turns?: Turns;
   /** Stand für den Editor. */
-  report?: (id: string, conversion: Conversion) => Promise<unknown>;
+  showProgress?: (id: string, conversion: Conversion) => Promise<unknown>;
 }
+
+/** Zum Umwandeln braucht es dazu die Prüfung des Originals. */
+export type ConvertTools = VideoTools & ScanDeps;
 
 /** Kurze Seite des Bildes und Datenrate, höchstens. Weniger braucht es bei ruhigen Bildern von selbst. */
 const SIZES: Record<Rendition, { side: number; crf: number; kbits: number; fps: number }> = {
@@ -190,7 +195,7 @@ function convertArgs(
 }
 
 /** Rechnet aus den Meldungen von ffmpeg aus, wie lange es noch dauert, und meldet es laufend. */
-function follow(id: string, duration_ms: number | undefined, { report, turns }: VideoTools) {
+function follow(id: string, duration_ms: number | undefined, { showProgress, turns }: VideoTools) {
   const working = () => performance.now() - (turns?.pausedMs() ?? 0);
   const start = working();
   let percent = 0;
@@ -198,7 +203,7 @@ function follow(id: string, duration_ms: number | undefined, { report, turns }: 
   const tell = () => {
     const state = turns?.paused() ? 'paused' : 'running';
     // Eine verpasste Meldung darf das Video nicht aufhalten.
-    report?.(id, { state, percent, seconds_left }).catch(() => {});
+    showProgress?.(id, { state, percent, seconds_left }).catch(() => {});
   };
   tell();
   const timer = setInterval(tell, REPORT_SECONDS * 1000);
@@ -220,19 +225,23 @@ function follow(id: string, duration_ms: number | undefined, { report, turns }: 
  * Wandelt ein hochgeladenes Video auf dem eigenen Server in zwei Fassungen um und nimmt ein Standbild daraus. Das Original
  * wird danach gelöscht.
  */
-export async function processVideo(tools: VideoTools, data: unknown) {
+export async function processVideo(tools: ConvertTools, data: unknown) {
   const { db, storage, threads, signal, defer } = tools;
   const { id } = rowJob.parse(data);
   const media = await db.media_assets.findUnique({ where: { id } });
   // Umgewandelt, aber am Ausschnitt gescheitert: Der neue Versuch holt nur ihn nach.
   if (media?.status === 'ready') return makeClip(tools, data);
   if (media?.status !== 'processing' || !media.storage_key) return 'obsolete';
+  // Vor dem Umwandeln, denn danach ist das Original weg. Bei einem Treffer bleibt es als Beleg.
+  if ((await scanMedia(tools, media, media.storage_key)) === 'blocked') return 'blocked';
+  // Ohne Creator stammt es von einem Fan aus einem Gespräch. Gerundete Dauern sollen nicht daran scheitern.
+  const longest = media.creator_id ? VIDEO_MAX_MS : FAN_VIDEO_MAX_MS + 1000;
   const folder = await mkdtemp(join(tmpdir(), 'aera-video-'));
   try {
     const source = join(folder, 'original');
     await pipeline(await storage.getStream(media.storage_key), createWriteStream(source), { signal });
     const info = await inspect(source, tools);
-    if (info.duration_ms && info.duration_ms > VIDEO_MAX_MS) throw new Unusable('zu lang');
+    if (info.duration_ms && info.duration_ms > longest) throw new Unusable('zu lang');
     if (defer && info.work > LONG_WORK) {
       await defer(id);
       return 'deferred';
@@ -244,8 +253,7 @@ export async function processVideo(tools: VideoTools, data: unknown) {
 
     const best = join(folder, 'high.mp4');
     const result = await inspect(best, tools);
-    if (!result.duration_ms || result.duration_ms > VIDEO_MAX_MS)
-      throw new Unusable('ohne Dauer oder zu lang');
+    if (!result.duration_ms || result.duration_ms > longest) throw new Unusable('ohne Dauer oder zu lang');
     // Ganz am Anfang ist das Bild oft noch schwarz.
     const at = Math.min(3, result.duration_ms / 1000 / 4).toFixed(2);
     const still = join(folder, 'still.png');

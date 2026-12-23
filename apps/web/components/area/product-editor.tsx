@@ -397,7 +397,10 @@ function Files({
   const input = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState('');
   const full = files.length >= PRODUCT_FILES_MAX;
-  const status = upload.error || (upload.busy ? e.loadingNamed(loading) : '');
+  /** Alles angekommen, der Worker prüft die Datei noch. */
+  const checking = upload.busy && upload.progress === 1;
+  const status =
+    upload.error || (checking ? e.checkingNamed(loading) : upload.busy ? e.loadingNamed(loading) : '');
   return (
     <fieldset aria-describedby="product-files-hint product-files-error">
       <legend>{label}</legend>
@@ -433,8 +436,8 @@ function Files({
       )}
       {upload.busy && (
         <div className="loading">
-          <progress aria-label={e.loadingNamed(loading)} value={upload.progress} />
-          <span className="sub">{Math.round(upload.progress * 100)} %</span>
+          <progress aria-label={status} value={checking ? undefined : upload.progress} />
+          {!checking && <span className="sub">{Math.round(upload.progress * 100)} %</span>}
           <button type="button" className="btn small" onClick={upload.cancel}>
             {e.stopUpload}
           </button>

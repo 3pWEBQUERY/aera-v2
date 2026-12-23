@@ -80,7 +80,8 @@ it('nimmt ein Video an, bis der Speicher voll ist', async () => {
   expect(await state()).toEqual(running);
   expect(h.jobs.at(-1)).toEqual(['video', media_id]);
   expect((await start({ mime_type: 'video/x-flv' })).json().errors[0].field).toBe('mime_type');
-  expect((await start({ purpose: 'message' })).json().errors[0].field).toBe('kind');
+  expect((await start({ purpose: 'product' })).json().errors[0].field).toBe('purpose');
+  expect((await start({ purpose: 'message' })).statusCode).toBe(201);
 
   await video(c, 290);
   expect((await start({ duration_ms: 5 * MINUTE })).statusCode).toBe(201);
@@ -202,6 +203,64 @@ it('veröffentlicht erst, wenn das Video umgewandelt ist', async () => {
   expect(await shown()).toEqual([]);
   await h.db.media_assets.update({ where: { id: next }, data: { status: 'ready' } });
   expect(await shown()).toMatchObject([{ id: next, kind: 'video' }]);
+});
+
+it('spielt Videos im Gespräch, gegen Bezahlung erst nach dem Kauf', async () => {
+  const c = await creator();
+  const fan = await h.signIn('post@example.com');
+  const talk = await h.db.conversations.create({
+    data: { creator_id: c.id, user_id: fan.user.id, last_message_at: new Date() },
+  });
+  const path = `/v1/conversations/${talk.id}/messages`;
+  await h.db.inbox_settings.create({ data: { creator_id: c.id, who_can_write: 'everyone' } });
+  await h.db.creator_features.create({ data: { creator_id: c.id, feature: 'inbox', enabled: true } });
+  const start = (more = {}) =>
+    fan.request('POST', '/v1/media', {
+      ...upload,
+      purpose: 'message',
+      conversation_id: talk.id,
+      size_bytes: 3,
+      ...more,
+    });
+  expect(code(await start())).toEqual([403, 'attachments_not_allowed']);
+
+  const [free, sold] = [await video(c, 1), await video(c, 2)];
+  await h.db.media_assets.updateMany({ where: { id: { in: [free, sold] } }, data: { purpose: 'message' } });
+  expect((await c.request('POST', path, { media_ids: [free] })).statusCode).toBe(201);
+  const message = (await c.request('POST', path, { media_ids: [sold] })).json();
+  const { id: lock } = await h.db.message_unlocks.create({
+    data: { creator_id: c.id, message_id: message.id, amount_minor: 500, currency: 'CHF' },
+  });
+  expect((await link(fan, free)).statusCode).toBe(200);
+  expect((await link(fan, sold)).statusCode).toBe(404);
+  const [seen] = (await fan.request('GET', path)).json().items;
+  expect(seen.attachments).toMatchObject([
+    { kind: 'video', locked: true, media: null, blurred: { media_id: sold } },
+  ]);
+  await h.db.entitlements.create({
+    data: {
+      user_id: fan.user.id,
+      creator_id: c.id,
+      resource_type: 'message_unlock',
+      resource_id: lock,
+      source_type: 'manual',
+      starts_at: new Date(),
+    },
+  });
+  expect((await link(fan, sold)).statusCode).toBe(200);
+
+  // Der Fan schickt selbst eines. Es zählt gegen keine Grenze des Creators.
+  expect(code(await start({ duration_ms: 4 * MINUTE }))).toEqual([422, 'video_too_long']);
+  const { media_id } = (await start({ duration_ms: 2 * MINUTE })).json();
+  const { storage_key } = await h.db.media_assets.findUniqueOrThrow({ where: { id: media_id } });
+  h.files.set(storage_key!, Buffer.from('abc'));
+  await fan.request('POST', `/v1/media/${media_id}/complete`);
+  expect(h.jobs.at(-1)).toEqual(['video', media_id]);
+  expect(code(await fan.request('POST', path, { media_ids: [media_id] }))[0]).toBe(422);
+  await h.db.media_assets.update({ where: { id: media_id }, data: { status: 'ready' } });
+  expect((await fan.request('POST', path, { media_ids: [media_id] })).statusCode).toBe(201);
+  expect((await link(c, media_id)).statusCode).toBe(200);
+  expect(await c.get('/creators/me/video-usage')).toMatchObject({ stored_minutes: 3 });
 });
 
 it('nimmt Kapitel und Untertitel an und zeigt sie nur mit Zugang', async () => {

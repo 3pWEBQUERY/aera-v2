@@ -8,6 +8,8 @@ import { videoKeys, type Conversion } from '@aera/core/video';
 import { createDb, type Db } from '@aera/db';
 import { createTestDatabase } from '@aera/db/testing';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { scanMissing, type ScanDeps } from '../src/scan';
+import type { Scanners } from '../src/scanners';
 import { publishDuePosts } from '../src/scheduled-posts';
 import type { Mail } from '../src/mailer';
 import { makeClip, processVideo } from '../src/video';
@@ -42,7 +44,7 @@ function sample(name: string, size: string, seconds: number, args: string[] = []
   ]);
   return readFileSync(file);
 }
-async function upload(body: Buffer) {
+async function upload(body: Buffer, data: object = {}) {
   const storage_key = `uploads/${randomUUID()}`;
   files.set(storage_key, body);
   const media = await db.media_assets.create({
@@ -55,12 +57,20 @@ async function upload(body: Buffer) {
       file_name: 'film.mov',
       mime_type: 'video/quicktime',
       size_bytes: body.length,
+      ...data,
     },
   });
   return { id: media.id, storage_key };
 }
-const convert = (id: string, signal?: AbortSignal) =>
-  processVideo({ db, storage, threads: 2, signal }, { id });
+const alarms: string[] = [];
+const checks: Omit<ScanDeps, 'db' | 'storage'> = {
+  scanners: {},
+  sendModeration: async () => {},
+  sendAlarm: async ({ id }) => alarms.push(id),
+  report: () => {},
+};
+const convert = (id: string, signal?: AbortSignal, scanners: Scanners = {}) =>
+  processVideo({ ...checks, scanners, db, storage, threads: 2, signal }, { id });
 const probe = (id: string, name: 'high' | 'low') => {
   const file = join(folder, 'probe.mp4');
   writeFileSync(file, files.get(videoKeys(id).file(name))!);
@@ -127,6 +137,49 @@ it('lehnt ab, was kein Video ist, und liest keine fremden Adressen', async () =>
   }
 });
 
+it('prüft das Original vor dem Umwandeln und behält es bei einem Treffer', async () => {
+  const { id, storage_key } = await upload(Buffer.from('verboten'));
+  const asked: unknown[] = [];
+  const scanners: Scanners = {
+    virus: async () => (asked.push('virus'), { result: 'clean', labels: [] }),
+    prohibited_content: async (_body, type, size) => {
+      asked.push([type, size]);
+      return { result: 'flagged', labels: ['csam'] };
+    },
+  };
+  expect(await convert(id, undefined, scanners)).toBe('blocked');
+  expect(asked).toEqual(['virus', ['video/quicktime', 8]]);
+  expect(alarms).toEqual([id]);
+  expect((await db.media_assets.findUniqueOrThrow({ where: { id } })).status).toBe('blocked');
+  expect(files.has(storage_key)).toBe(true);
+  expect(files.has(videoKeys(id).master)).toBe(false);
+});
+
+it('prüft Videos in Nachrichten nur auf Viren, auch jene von Fans', async () => {
+  const { id } = await upload(Buffer.from('befallen'), { purpose: 'message', creator_id: null });
+  const never = async () => expect.unreachable('Private Nachrichten gehen nicht an Shield');
+  const virus: Scanners['virus'] = async () => ({ result: 'flagged', labels: ['Eicar'] });
+  expect(await convert(id, undefined, { virus, prohibited_content: never })).toBe('blocked');
+  expect(await db.moderation_actions.count({ where: { target_id: id, creator_id: null } })).toBe(1);
+});
+
+it('fragt bei fertigen Videos nur noch nach verbotenen Inhalten', async () => {
+  const { id } = await upload(sample('frei.mp4', '320x240', 1));
+  expect(await convert(id)).toBe('ready');
+  await db.media_assets.updateMany({ where: { id: { not: id } }, data: { deleted_at: new Date() } });
+  const asked: unknown[] = [];
+  const clean = { result: 'clean' as const, labels: [] };
+  const deps = { ...checks, db, storage };
+  const virus = async () => clean;
+  expect(await scanMissing({ ...deps, scanners: { virus } })).toBe(0);
+  const prohibited_content: Scanners['prohibited_content'] = async (_body, type, size) => {
+    asked.push([type, size]);
+    return clean;
+  };
+  expect(await scanMissing({ ...deps, scanners: { prohibited_content } })).toBe(1);
+  expect(asked).toEqual([['video/mp4', files.get(videoKeys(id).file('high'))!.length]]);
+}, 60_000);
+
 it('beginnt nach einem Abbruch von vorn, und geplante Beiträge warten darauf', async () => {
   const { id } = await upload(sample('lang.mp4', '640x360', 4));
   const post = await db.posts.create({
@@ -148,6 +201,15 @@ it('beginnt nach einem Abbruch von vorn, und geplante Beiträge warten darauf', 
   expect(await db.posts.findUnique({ where: { id: post.id } })).toMatchObject({ status: 'published' });
 }, 60_000);
 
+it('nimmt von Fans nur kurze Videos an', async () => {
+  const fan = { creator_id: null, purpose: 'message' };
+  const long = await upload(sample('lang.mp4', '64x48', 185, ['-r', '1'], false), fan);
+  expect(await convert(long.id)).toBe('failed');
+  const short = await upload(sample('kurz.mp4', '64x48', 2, [], false), fan);
+  expect(await convert(short.id)).toBe('ready');
+  expect(files.has(`images/${short.id}/blur_medium.webp`)).toBe(true);
+});
+
 it('schneidet den freien Ausschnitt so kurz wie gewünscht', async () => {
   const { id } = await upload(sample('ausschnitt.mp4', '640x360', 14));
   // Erst während des Umwandelns gewählt: Der Ausschnitt entsteht trotzdem gleich mit.
@@ -158,7 +220,7 @@ it('schneidet den freien Ausschnitt so kurz wie gewünscht', async () => {
       return storage.getStream(...args);
     },
   };
-  expect(await processVideo({ db, storage: late, threads: 2 }, { id })).toBe('ready');
+  expect(await processVideo({ ...checks, db, storage: late, threads: 2 }, { id })).toBe('ready');
   const length = async (seconds: number) => {
     const clip = await db.media_variants.findFirstOrThrow({ where: { media_id: id, kind: 'preview_clip' } });
     expect(clip.storage_key).toBe(`videos/${id}/clip-${seconds}.mp4`);
@@ -210,9 +272,12 @@ it('gibt ein langes Video ab und meldet beim Umwandeln den Stand', async () => {
   const { id } = await upload(sample('stand.mp4', '320x180', 8));
   const seen: Conversion[] = [];
   const deferred: string[] = [];
-  const tools = { db, storage, threads: 2, defer: async (id: string) => deferred.push(id) };
-  const report = async (_: string, conversion: Conversion) => seen.push(conversion);
-  expect(await processVideo({ ...tools, report }, { id })).toBe('ready');
+  const asked: string[] = [];
+  const scanners: Scanners = { virus: async () => (asked.push('virus'), { result: 'clean', labels: [] }) };
+  const defer = async (id: string) => deferred.push(id);
+  const tools = { ...checks, scanners, db, storage, threads: 2, defer };
+  const showProgress = async (_: string, conversion: Conversion) => seen.push(conversion);
+  expect(await processVideo({ ...tools, showProgress }, { id })).toBe('ready');
   expect(deferred).toEqual([]);
   expect(seen[0]).toEqual({ state: 'running', percent: 0, seconds_left: null });
 
@@ -220,6 +285,8 @@ it('gibt ein langes Video ab und meldet beim Umwandeln den Stand', async () => {
   const long = await upload(sample('film.mp4', '320x180', 320, ['-r', '1'], false));
   expect(await processVideo(tools, { id: long.id })).toBe('deferred');
   expect(deferred).toEqual([long.id]);
+  // Kurze wie lange sind geprüft, bevor sie umgewandelt oder abgegeben werden.
+  expect(asked).toEqual(['virus', 'virus']);
   expect(await db.media_assets.findUnique({ where: { id: long.id } })).toMatchObject({
     status: 'processing',
   });

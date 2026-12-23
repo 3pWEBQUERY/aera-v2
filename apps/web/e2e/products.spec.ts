@@ -131,7 +131,12 @@ test('liefert die Dateien nur an Berechtigte', async ({ page, browser }) => {
       size_bytes: 3,
     });
     await fetch(upload.upload_url, { method: 'PUT', headers: upload.headers, body: 'abc' });
-    await send(`/media/${upload.media_id}/complete`);
+    let media = await send(`/media/${upload.media_id}/complete`);
+    // Erst nach der Prüfung lässt sich die Datei verkaufen.
+    while (media.status === 'processing') {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      media = await (await fetch(`/v1/media/${upload.media_id}`)).json();
+    }
     const product = await send('/products', {
       kind: 'file',
       name: 'Zeichenheft',

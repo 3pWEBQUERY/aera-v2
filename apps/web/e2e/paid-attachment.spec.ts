@@ -1,6 +1,7 @@
 import {
   expect,
   expectAccessible,
+  film,
   newEmail,
   openArea,
   openCheckout,
@@ -19,7 +20,7 @@ import {
 test.use({ actionTimeout: 15_000 });
 
 test('Ein Fan schaltet einen gesperrten Anhang frei', async ({ page, browser }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(240_000);
   const handle = await openArea(page);
   await publishPage(page);
   await send(page, 'PATCH', '/creators/me/features/inbox', { enabled: true });
@@ -64,6 +65,10 @@ test('Ein Fan schaltet einen gesperrten Anhang frei', async ({ page, browser }) 
   await expect(page.getByRole('button', { name: 'mira.jpg entfernen' })).toBeVisible({ timeout: 30_000 });
   await files.setInputFiles(sound('demo.wav', 2));
   await expect(page.getByRole('button', { name: 'demo.wav entfernen' })).toBeVisible({ timeout: 30_000 });
+  await files.setInputFiles(film('probe.mp4', 8));
+  await expect(page.getByText(/^probe.mp4 wird umgewandelt/)).toBeVisible();
+  await shot(page, '89-video-wird-umgewandelt');
+  await expect(page.getByRole('button', { name: 'probe.mp4 entfernen' })).toBeVisible({ timeout: 90_000 });
   await page.getByRole('textbox', { name: 'Nachricht' }).fill('Die ungekürzte Fassung');
   await page.getByLabel('Gegen Bezahlung').check();
   await page.getByRole('button', { name: 'Senden' }).click();
@@ -79,12 +84,14 @@ test('Ein Fan schaltet einen gesperrten Anhang frei', async ({ page, browser }) 
   // Der Fan sieht Text, Preis und ein unkenntliches Bild. Ein angefangener Text überlebt den Kauf.
   const log = fan.getByRole('log');
   await expect(log).toContainText('Die ungekürzte Fassung');
-  await expect(log.locator('.sealed')).toHaveCount(2);
-  await expect(log).not.toContainText('demo');
-  await expect(log.locator('.sealed img')).toHaveAttribute('src', /\/blur$/);
-  await expect
-    .poll(() => log.locator('.sealed img').evaluate((img: HTMLImageElement) => img.naturalWidth))
-    .toBeGreaterThan(0);
+  await expect(log.locator('.sealed')).toHaveCount(3);
+  await expect(log).not.toContainText(/demo|probe/);
+  // Unkenntlich sind das Bild und das Standbild des Videos.
+  await expect(log.locator('.sealed img')).toHaveCount(2);
+  for (const image of await log.locator('.sealed img').all()) {
+    await expect(image).toHaveAttribute('src', /\/blur$/);
+    await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  }
   const draft = fan.getByRole('textbox', { name: 'Nachricht' });
   await draft.fill('Danke dir');
   await expectAccessible(fan);
@@ -104,4 +111,10 @@ test('Ein Fan schaltet einen gesperrten Anhang frei', async ({ page, browser }) 
   await expect(own).toContainText(/CHF.5 · Freigeschaltet/);
   await expectAccessible(fan);
   await shot(fan, '94-anhang-offen');
+  const player = log.getByRole('region', { name: 'Video: probe' });
+  await player.getByRole('button', { name: /^Abspielen/ }).click();
+  await expect
+    .poll(() => player.locator('video').evaluate((v: HTMLVideoElement) => v.currentTime))
+    .toBeGreaterThan(0.5);
+  await shot(fan, '94-video-laeuft');
 });

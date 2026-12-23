@@ -12,8 +12,8 @@ import {
   linkFor,
   newEmail,
   openArea,
-  openVisitor,
   payingFan,
+  openVisitor,
   portrait,
   publishPage,
   shot,
@@ -293,19 +293,22 @@ test('Kennzahlen, Schalter, Gebühren und Hinweise', async ({ page, browser, bas
   await expect(admin.getByRole('dialog')).toHaveCount(0);
 });
 
+/** Uploads direkt über die API. */
+const mediaApi = (page: Page) => async (path: string, data?: object) => {
+  const csrf = (await page.context().cookies()).find((cookie) => cookie.name === 'csrf')!.value;
+  const headers = { 'x-csrf-token': decodeURIComponent(csrf) };
+  const response = await page.request.post(`/v1/media${path}`, { headers, data });
+  expect(response.ok(), await response.text()).toBe(true);
+  return response.json();
+};
+
 test('Uploads ansehen, freigeben und sperren', async ({ page, browser, baseURL }) => {
   test.setTimeout(240_000);
   await openArea(page);
   const name = `bild-${Date.now()}-${test.info().project.name}.png`;
   // Direkt über die API: Die Oberfläche zum Hochladen prüft area.spec.ts.
   const { buffer } = await portrait(page);
-  const csrf = (await page.context().cookies()).find((cookie) => cookie.name === 'csrf')!.value;
-  const send = async (path: string, data?: object) => {
-    const headers = { 'x-csrf-token': decodeURIComponent(csrf) };
-    const response = await page.request.post(`/v1/media${path}`, { headers, data });
-    expect(response.ok(), await response.text()).toBe(true);
-    return response.json();
-  };
+  const send = mediaApi(page);
   const upload = await send('', {
     kind: 'image',
     purpose: 'content',
@@ -364,6 +367,8 @@ test('Uploads ansehen, freigeben und sperren', async ({ page, browser, baseURL }
   const card = await find(name);
   await card.scrollIntoViewIfNeeded();
   await expect(card.getByRole('img')).toHaveJSProperty('complete', true);
+  await expect(card.getByText('Kein Virus')).toBeVisible();
+  await expect(card.getByText('Nicht als verboten bekannt')).toBeVisible();
   await expectAccessible(admin);
   await shot(admin, 'admin-uploads');
   await card.getByRole('button', { name: /^Sperren/ }).click();
@@ -415,4 +420,43 @@ test('Rückbuchung sehen und eine Zahlung erstatten', async ({ page, browser, ba
   await expect(row.filter({ hasText: 'Erstattung läuft' })).toHaveCount(1);
   await admin.goto('/admin/protokoll');
   await expect(admin.getByText('Zahlung erstattet').first()).toBeVisible();
+});
+
+test('Automatische Prüfung sperrt Viren und verbotene Bilder', async ({ page, browser, baseURL }) => {
+  test.setTimeout(120_000);
+  await openArea(page);
+  const send = mediaApi(page);
+  const suffix = `${Date.now()}-${test.info().project.name}`;
+  const { buffer } = await portrait(page);
+  const cases = [
+    { kind: 'file', name: `virus-${suffix}.zip`, type: 'application/zip', body: Buffer.from('EICAR') },
+    {
+      kind: 'image',
+      name: `bild-${suffix}.png`,
+      type: 'image/png',
+      body: Buffer.concat([buffer, Buffer.from('SHIELD')]),
+    },
+  ];
+  for (const { kind, name: file_name, type: mime_type, body } of cases) {
+    const input = { kind, purpose: 'content', file_name, mime_type, size_bytes: body.length };
+    const upload = await send('', input);
+    await page.request.put(upload.upload_url, { headers: upload.headers, data: body });
+    expect(await send(`/${upload.media_id}/complete`)).toMatchObject({ status: 'processing' });
+    await expect
+      .poll(async () => (await (await page.request.get(`/v1/media/${upload.media_id}`)).json()).status)
+      .toBe('blocked');
+  }
+  const admin = await openVisitor(browser, baseURL);
+  await openAdmin(admin);
+  await admin.goto('/admin/uploads?stand=gesperrt');
+  const card = (item: (typeof cases)[number]) => admin.getByRole('listitem').filter({ hasText: item.name });
+  await expect(card(cases[0]!).getByText('Virus gefunden')).toBeVisible();
+  await expect(card(cases[1]!).getByText('Verbotener Inhalt erkannt')).toBeVisible();
+  await expect(card(cases[1]!).getByRole('img')).toHaveCount(0);
+  await expectAccessible(admin);
+  await shot(admin, 'admin-uploads-treffer');
+  await admin.goto('/admin/massnahmen');
+  await expect(admin.getByText(cases[0]!.name).first()).toBeVisible();
+  await admin.goto('/admin/protokoll');
+  await expect(admin.getByText('Automatisch gesperrt').first()).toBeVisible();
 });

@@ -203,6 +203,49 @@ it('grenzt Zahlungen und Buchungen auf Tage in der Zeitzone des Kontos ein', asy
   }
   const { file: june } = await run('accounting', { period_start: new Date('2026-06-01') });
   expect(lines(june).slice(1)).toEqual(['2026-06-02 12:00;Rückerstattung;;;CHF;-5;0;0.59;0;-4.41;0']);
+
+  // Ein Werbeanteil stammt aus dem Verkauf eines anderen Creators; dessen Beleg und Titel bleiben verborgen.
+  const other = await db.creators.create({
+    data: { owner_user_id: paid!.user_id, handle: 'geworben', name: 'Geworben' },
+  });
+  const base = { creator_id: other.id, user_id: paid!.user_id, status: 'succeeded', currency: 'CHF' };
+  const order = await db.orders.create({
+    data: {
+      ...base,
+      status: 'paid',
+      total_minor: 1000,
+      order_items: { create: { kind: 'tip', amount_minor: 1000 } },
+    },
+  });
+  const sold = await db.payments.create({
+    data: {
+      ...base,
+      order_id: order.id,
+      item_name: 'Geheimer Titel',
+      receipt_number: '2026-999999',
+      method: 'card',
+      gross_minor: 1000,
+      processing_fee_minor: 59,
+      platform_fee_minor: 50,
+      creator_net_minor: 891,
+    },
+  });
+  await db.ledger_transactions.create({
+    data: {
+      kind: 'referral_share',
+      payment_id: sold.id,
+      source_key: `referral/${sold.id}`,
+      created_at: new Date('2026-07-02T10:00:00Z'),
+      ledger_entries: {
+        create: [
+          { creator_id: other.id, account: 'platform_fee', currency: 'CHF', amount_minor: 10 },
+          { creator_id: creatorId, account: 'referral_share', currency: 'CHF', amount_minor: -10 },
+        ],
+      },
+    },
+  });
+  const { file: july } = await run('accounting', { period_start: new Date('2026-07-01') });
+  expect(lines(july).slice(1)).toEqual(['2026-07-02 12:00;Anteil aus Empfehlung;;;CHF;0;0;0;0;0.1;0']);
 });
 
 it('packt Beiträge mit ihren Dateien und alle Tabellen in ein Archiv', async () => {

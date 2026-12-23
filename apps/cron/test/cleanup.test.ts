@@ -98,7 +98,7 @@ it('gibt den Platz von Videos frei, die niemand mehr zeigt', async () => {
   const day = (n: number) => new Date(Date.now() - n * 24 * 3600 * 1000);
   const user = await db.users.create({ data: { email: 'd@example.com' } });
   const creator = await db.creators.create({ data: { owner_user_id: user.id, handle: 'video', name: 'V' } });
-  const add = async (name: string, age: number, post?: { deleted_at: Date | null }) => {
+  const add = async (name: string, age: number, post?: { deleted_at: Date | null }, sent = false) => {
     const id = randomUUID();
     const storage_key = `videos/${id}/high.mp4`;
     for (const key of [
@@ -127,6 +127,18 @@ it('gibt den Platz von Videos frei, die niemand mehr zeigt', async () => {
         },
       },
     });
+    if (sent) {
+      const talk = await db.conversations.create({ data: { creator_id: creator.id, user_id: user.id } });
+      await db.messages.create({
+        data: {
+          creator_id: creator.id,
+          conversation_id: talk.id,
+          sender_user_id: user.id,
+          from_creator: true,
+          message_attachments: { create: { media_id: id, position: 0 } },
+        },
+      });
+    }
     if (post) {
       const { id: post_id } = await db.posts.create({
         data: { creator_id: creator.id, type: 'video', title: name, slug: name, ...post },
@@ -137,13 +149,14 @@ it('gibt den Platz von Videos frei, die niemand mehr zeigt', async () => {
     }
   };
   await add('entfernt', 8);
+  await add('in-nachricht', 90, undefined, true);
   await add('eben-geladen', 1);
   await add('sichtbar', 90, { deleted_at: null });
   await add('im-papierkorb', 90, { deleted_at: day(5) });
   await add('endgueltig-weg', 90, { deleted_at: day(40) });
   expect(await cleanUpVideos(db, storage)).toEqual({ videos: 2 });
   expect(new Set([...files.values()].map(String))).toEqual(
-    new Set(['eben-geladen', 'sichtbar', 'im-papierkorb']),
+    new Set(['in-nachricht', 'eben-geladen', 'sichtbar', 'im-papierkorb']),
   );
   expect(await cleanUpVideos(db, storage)).toEqual({ videos: 0 });
 });

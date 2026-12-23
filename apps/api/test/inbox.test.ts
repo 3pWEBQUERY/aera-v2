@@ -238,7 +238,10 @@ describe('Schreiben (D-1)', () => {
     const { storage_key } = await h.db.media_assets.findUniqueOrThrow({ where: { id: media_id } });
     h.files.set(storage_key!, Buffer.from('abc'));
     expect((await other.request('POST', `/v1/media/${media_id}/complete`)).statusCode).toBe(404);
-    expect((await f.request('POST', `/v1/media/${media_id}/complete`)).json().status).toBe('ready');
+    expect((await f.request('POST', `/v1/media/${media_id}/complete`)).json().status).toBe('processing');
+    // Die Datei ist erst nach der Prüfung zu haben.
+    expect(code(await f.request('POST', `/v1/media/${media_id}/link`))[0]).toBe(404);
+    await h.db.media_assets.update({ where: { id: media_id }, data: { status: 'ready' } });
     const post = (from: Client, body: object) =>
       from.request('POST', `/v1/conversations/${id}/messages`, body);
     const link = async (from: Client) =>

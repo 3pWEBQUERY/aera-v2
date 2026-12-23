@@ -392,6 +392,7 @@ create table content_scans (
   check ((target_id is null) = (target_type is null))
 );
 create index on content_scans (result, created_at);
+create unique index content_scans_automatic_key on content_scans (media_id, kind) where kind <> 'manual_sample';
 comment on table content_scans is 'Automatische Prüfung jedes Uploads und Stichproben von Hand. [A-2]';
 
 -- ───────────────────────────── Inhalte ─────────────────────────────
@@ -1540,7 +1541,7 @@ create table moderation_actions (
   reason text not null,
   notified_at timestamptz,
   lifts_action_id uuid references moderation_actions,
-  created_by uuid not null references users,
+  created_by uuid references users,
   created_at timestamptz not null default now(),
   check ((action = 'lift') = (lifts_action_id is not null))
 );

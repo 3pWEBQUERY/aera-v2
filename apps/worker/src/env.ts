@@ -13,6 +13,13 @@ const schema = z
     /** Steht in E-Mails über Sperren, damit Betroffene widersprechen können. */
     SUPPORT_EMAIL: z.email().optional(),
     MAIL_DIR: z.string().optional(),
+    /** clamd für die Prüfung auf Viren. Ohne Adresse prüft nur die Moderation von Hand. */
+    CLAMAV_HOST: z.string().optional(),
+    CLAMAV_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
+    /** Zugang zu Shield von Project Arachnid. */
+    SHIELD_USERNAME: z.string().optional(),
+    SHIELD_PASSWORD: z.string().optional(),
+    SHIELD_URL: z.url().default('https://shield.projectarachnid.com/'),
     /** So viele Kerne darf das Umwandeln eines Videos höchstens beanspruchen. */
     VIDEO_THREADS: z.coerce.number().int().min(1).max(16).default(2),
     ...bucketEnv,
@@ -20,6 +27,10 @@ const schema = z
     ...vatEnv,
   })
   .refine(isSecureOrigin, { path: ['WEB_ORIGIN'], message: 'muss in Produktion mit https:// beginnen' })
+  .refine((env) => Boolean(env.SHIELD_USERNAME) === Boolean(env.SHIELD_PASSWORD), {
+    path: ['SHIELD_PASSWORD'],
+    message: 'Name und Passwort für Shield gehören zusammen',
+  })
   .refine((env) => env.SMTP_URL || env.MAIL_DIR, {
     path: ['SMTP_URL'],
     message: 'fehlt; für die Entwicklung genügt MAIL_DIR',

@@ -24,7 +24,7 @@ const item = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('message_unlock'), id: z.uuid() }),
 ]);
 
-/** Schema `CheckoutInput`. Rabatte und Einladungen kommen mit ihren eigenen Teilen. */
+/** Schema `CheckoutInput`. Rabatte beim Kündigen kommen mit ihrem eigenen Teil. */
 export const checkoutInput = z.strictObject({
   creator_id: z.uuid(),
   item,
@@ -33,6 +33,8 @@ export const checkoutInput = z.strictObject({
   age_confirmed: z.boolean(),
   withdrawal_waiver: z.boolean(),
   payment_method_id: z.uuid().optional(),
+  /** Persönliche Einladung aus dem Patreon-Import; bringt den Wechselrabatt. */
+  invite_token: z.string().max(200).optional(),
   tracking_code: z.string().max(60).optional(),
   utm: z
     .partialRecord(

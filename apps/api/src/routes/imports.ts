@@ -29,7 +29,8 @@ const updateBody = z.strictObject({
     )
     .max(200)
     .optional(),
-  discount_percent: z.number().int().min(1).max(100).nullable().optional(),
+  // Höchstens die Hälfte, damit auch der kleinste Preis über dem Mindestbetrag von Stripe bleibt.
+  discount_percent: z.number().int().min(1).max(50).nullable().optional(),
   discount_months: z.number().int().min(1).max(12).nullable().optional(),
 });
 const inviteBody = z.strictObject({

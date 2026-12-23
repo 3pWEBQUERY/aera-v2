@@ -104,11 +104,17 @@ export const areaEn: typeof areaDe = {
       noneText: 'Time for your next post.',
     },
 
-    cover: { add: 'Add cover image', change: 'Change cover image', remove: 'Remove cover image' },
+    cover: {
+      add: 'Add cover image',
+      change: 'Change cover image',
+      remove: 'Remove cover image',
+      removed: 'Cover image removed.',
+    },
     avatar: {
       add: 'Add profile picture',
       change: 'Change profile picture',
       remove: 'Remove profile picture',
+      removed: 'Profile picture removed.',
     },
     color: 'Change colour',
     uploading: 'Uploading image …',
@@ -225,6 +231,7 @@ export const areaEn: typeof areaDe = {
       link: 'Link',
       removeLink: 'Remove link',
       linkInvalid: 'Enter a complete address, e.g. https://example.com.',
+      checkingFile: 'Checking file …',
       converting: 'Converting. You can keep writing and even publish already.',
       convertingLive: 'Converting. It will then appear in the post.',
       conversion: {
@@ -407,6 +414,7 @@ export const areaEn: typeof areaDe = {
       productFilesMissing: 'Add at least one file.',
       productFilesNew: 'People who already have the product always get the files listed here.',
       addFiles: 'Choose files',
+      checkingNamed: (name) => `Checking ${name} …`,
       loadingNamed: (name) => `Uploading ${name} …`,
       productCover: 'Image',
       productCoverAdd: 'Choose image',

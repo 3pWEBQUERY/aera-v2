@@ -12,6 +12,7 @@ import {
   takeAction,
   targetView,
 } from '../lib/moderation';
+import { prepareUpload } from '../lib/media';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { hasRole, requireAuth, type Auth } from '../plugins/sessions';
@@ -332,6 +333,11 @@ export async function adminRoutes(app: App) {
         });
         return done;
       });
+      // Traf die Sperre den Upload vor dem Aufbereiten, geht es jetzt damit weiter.
+      if (known.target_type === 'media') {
+        const media = await db.media_assets.findUnique({ where: { id: known.target_id } });
+        if (media?.status === 'processing') await prepareUpload(app.ctx, media);
+      }
       await notifyModeration(request, sendModerationEmail, lift.id);
       return actionView(db, env, row);
     },

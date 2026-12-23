@@ -5,11 +5,13 @@ import {
   EMAIL_QUEUE,
   EVENT_QUEUE,
   EXPORT_QUEUE,
+  FILE_QUEUE,
   IMPORT_INVITE,
   jobOptions,
   LONG_VIDEO_QUEUE,
   MEDIA_QUEUE,
   POST_EMAIL_QUEUE,
+  SCAN_QUEUE,
   SETTLEMENT_QUEUE,
   postEmailOptions,
   VIDEO_QUEUE,
@@ -45,12 +47,21 @@ import { queuePostEmails, sendPostEmail } from './post-email';
 import { sendReplyEmail } from './reply-email';
 import { publishDuePosts } from './scheduled-posts';
 import { sendReceiptEmail } from './receipt-email';
+import { processFile, scanMissing } from './scan';
+import { sendScanAlarm } from './scan-alarm';
+import { createScanners } from './scanners';
 import { sendReviewEmail } from './review-email';
-import { bookOpenPayments, reverseTransfers, sendRefunds, sendTransfers } from './settlement';
+import {
+  bookOpenPayments,
+  planReferralShares,
+  reverseTransfers,
+  sendRefunds,
+  sendTransfers,
+} from './settlement';
 import { sendSignInEmail } from './sign-in-email';
 import { processStripeEvent, stuckEvents } from './stripe-event';
 import { sendVideoFailedEmail, sendVideoLimitEmail } from './video-email';
-import { makeClip, processVideo, type VideoTools } from './video';
+import { makeClip, processVideo, type ConvertTools } from './video';
 import { createTurns } from './video-turns';
 
 const env = readEnv();
@@ -72,6 +83,10 @@ const deps = {
   webOrigin: env.WEB_ORIGIN,
   supportEmail: env.SUPPORT_EMAIL,
   storage: createStorage(env),
+  scanners: createScanners(env),
+  sendModeration: (job: RowJob) => emails.add('moderation', job, { jobId: job.id }),
+  sendAlarm: (job: RowJob) => emails.add('scan_alarm', job, { jobId: `alarm-${job.id}` }),
+  report: (err: unknown, media: string) => log.error({ err, media }, 'Prüfung eines Uploads'),
 };
 
 function start(
@@ -113,13 +128,13 @@ const longVideos = new Queue<RowJob>(LONG_VIDEO_QUEUE, {
   connection: redis,
   defaultJobOptions: videoOptions,
 });
-const videoTools: VideoTools = {
+const videoTools: ConvertTools = {
   ...deps,
   threads: env.VIDEO_THREADS,
   signal: stopping.signal,
-  report: (id, conversion) => redis.set(conversionKey(id), JSON.stringify(conversion), 'EX', 30),
+  showProgress: (id, conversion) => redis.set(conversionKey(id), JSON.stringify(conversion), 'EX', 30),
 };
-const convertVideo = async (tools: VideoTools, data: unknown) => {
+const convertVideo = async (tools: ConvertTools, data: unknown) => {
   const result = await processVideo(tools, data);
   if (result === 'failed') await emails.add('video_failed', data as RowJob);
   return result;
@@ -136,6 +151,7 @@ const workers = [
     sign_in: (data) => sendSignInEmail(deps, data),
     guardian_consent: (data) => sendGuardianEmail(deps, data),
     moderation: (data) => sendModerationEmail(deps, data),
+    scan_alarm: (data) => sendScanAlarm(deps, data),
     review: (data) => sendReviewEmail(deps, data),
     guardian_payout: (data) => sendGuardianPayoutEmail(deps, data),
     receipt: (data) => sendReceiptEmail(deps, data),
@@ -167,6 +183,8 @@ const workers = [
     { limiter: { max: 5, duration: 1000 } },
   ),
   start(MEDIA_QUEUE, 2, { image: (data) => processImage(deps, data) }, giveUpMedia),
+  start(FILE_QUEUE, 2, { file: (data) => processFile(deps, data) }, giveUpMedia),
+  start(SCAN_QUEUE, 1, { scan_missing: () => scanMissing(deps) }),
   // Umwandeln braucht viel Rechenzeit, darum rechnet immer nur ein Video. Lange kommen in eine eigene Schlange und machen
   // Pause, solange ein kurzes läuft. Stürzt der Worker dabei ab, beginnt es von vorn.
   start(
@@ -234,6 +252,7 @@ const workers = [
       // Zuerst zurück, dann hinaus: So geht kein Geld an den Creator, das dem Fan zusteht.
       await sendRefunds(db, payments, report('refund'));
       await reverseTransfers(db, payments, report('reversal'));
+      await planReferralShares(db).catch((err) => report('referral_share')(err, 'plan'));
       await sendTransfers(db, payments, report('transfer'));
     },
   }),
@@ -242,6 +261,7 @@ const workers = [
 const clocks = Object.entries({
   publish_posts: CLOCK_QUEUE,
   settle_payments: SETTLEMENT_QUEUE,
+  scan_missing: SCAN_QUEUE,
   check_domains: DOMAIN_QUEUE,
 }).map(([name, queue]) => ({ name, queue: new Queue(queue, { connection: redis }) }));
 for (const { name, queue } of clocks) {

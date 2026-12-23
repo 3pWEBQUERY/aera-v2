@@ -59,6 +59,11 @@ export function Uploads({
           </nav>
         </div>
         {open && <p className="inner sub">{t.uploadsText}</p>}
+        {tab === 'flagged' && items.some((item) => item.kind === 'prohibited_content') && (
+          <p className="inner">
+            <span className="notice">{t.scanHitText}</span>
+          </p>
+        )}
         {items.length ? (
           <ul className="uploads">
             {items.map((item) => {
@@ -88,6 +93,13 @@ export function Uploads({
                     <br />
                     {postTime(item.created_at, user.time_zone, locale)}
                   </small>
+                  {tab === 'flagged' && item.kind !== 'manual_sample' && (
+                    <span className="tag warn">{t.scanHits[item.kind]}</span>
+                  )}
+                  {open &&
+                    item.checks.map((check) => (
+                      <small key={check.kind}>{t.scanChecks[check.kind][check.result]}</small>
+                    ))}
                   {open && (
                     <div className="actions start">
                       <button
