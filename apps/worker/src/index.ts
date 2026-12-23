@@ -1,3 +1,4 @@
+import { notifyAlert } from '@aera/core/alerts';
 import {
   CLOCK_QUEUE,
   DOMAIN_QUEUE,
@@ -29,6 +30,7 @@ import { sendGuardianEmail, sendGuardianPayoutEmail } from './guardian-email';
 import { processImage } from './image';
 import { giveUpInvite, sendImportInvite } from './import-invite';
 import { createMailer } from './mailer';
+import { sendMessageEmail } from './message-email';
 import { sendMessageRefundedEmail } from './message-refunded-email';
 import { sendModerationEmail } from './moderation-email';
 import { createPayments } from './payments';
@@ -54,6 +56,7 @@ const deps = {
   sendReceipt: (job: RowJob) => emails.add('receipt', job, { jobId: `receipt-${job.id}`, delay: 1000 }),
   notifyMessage: ({ users, conversation_id }: MessageNotice) =>
     notifyUsers(redis, users, { type: 'message', conversation_id }),
+  notifyAlert: (creatorId: string, id: string) => notifyAlert(redis, creatorId, id),
   sendMail: createMailer(env),
   webOrigin: env.WEB_ORIGIN,
   supportEmail: env.SUPPORT_EMAIL,
@@ -105,6 +108,7 @@ const workers = [
       new_post: (data) => sendPostEmail(deps, data),
       comment_reply: (data) => sendReplyEmail(deps, data),
       [IMPORT_INVITE]: (data) => sendImportInvite(deps, data),
+      message: (data) => sendMessageEmail(deps, data),
     },
     async (job) => {
       if (job.name === IMPORT_INVITE) return giveUpInvite(db, job.data);

@@ -173,6 +173,7 @@ export async function createHarness(
     sendGuardianPayoutEmail: collect('guardian_payout'),
     processMedia: collect('media'),
     sendImportInvites: async (ids) => ids.forEach((id) => jobs.push(['invite', id])),
+    sendMessageEmail: collect('message'),
     sendReplyEmail: async (job) => {
       replies.push(job);
       return jobs.push(['reply', job.id]);
