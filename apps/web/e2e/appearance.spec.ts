@@ -9,12 +9,12 @@ const saved = (page: Page) => expect(page.locator('.toast')).toHaveText('Gespeic
 
 test('stellt die Farben für das ganze Konto um', async ({ page }) => {
   await signIn(page, newEmail());
-  await expect(page).toHaveURL('/konto');
+  await expect(page).toHaveURL('/uebersicht');
   await page.goto('/konto/darstellung');
   await expect(page.getByRole('radio', { name: 'System' })).toBeChecked();
-  // Ohne eigene Seite gibt es nichts zu gestalten, und der Weg hinaus führt auf die Startseite.
+  // Ohne eigene Seite gibt es nichts zu gestalten, und der Weg hinaus führt in den Mitgliederbereich.
   await expect(page.getByRole('radio')).toHaveCount(3);
-  await expect(page.getByRole('link', { name: 'Zur Bibliothek' })).toHaveAttribute('href', '/bibliothek');
+  await expect(page.getByRole('link', { name: 'Zu deinem Bereich' })).toHaveAttribute('href', '/uebersicht');
   expect(await background(page)).toBe(LIGHT);
 
   await page.getByRole('radio', { name: 'Dunkel' }).check();

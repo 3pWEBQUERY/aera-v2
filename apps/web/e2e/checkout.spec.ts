@@ -81,7 +81,7 @@ test('verkauft ein Produkt an einen Gast und gibt ihm gleich die Datei', async (
   const email = newEmail();
   // Auf localhost teilen sich Subdomain und Hauptdomain keine Anmeldung, darum hier die Adresse der Hauptdomain.
   await fan.page.goto(`/c/${shop.handle}/produkt/zeichenheft`);
-  await fan.page.getByRole('link', { name: 'Melden' }).click();
+  await fan.page.getByRole('link', { name: 'Melden', exact: true }).click();
   await expect(fan.page.getByText(/^Produkt «/)).toBeVisible();
   await fan.page.goto(`/c/${shop.handle}/produkt/zeichenheft`);
   await expect(fan.page.getByText('CHF 12')).toBeVisible();
@@ -239,7 +239,7 @@ test('hinterlegt im Konto eine neue Zahlungsart für alle Mitgliedschaften', asy
   const shop = await openShop(page);
   const fan = await visitor(page);
   await signIn(fan.page, newEmail());
-  await expect(fan.page).toHaveURL('/konto');
+  await expect(fan.page).toHaveURL('/uebersicht');
   // Auf der Hauptdomain, denn ohne COOKIE_DOMAIN gilt die Anmeldung nur dort.
   await fan.page.goto(`/c/${shop.handle}`);
   const join = await openCheckout(fan.page, 'Mitglied werden');

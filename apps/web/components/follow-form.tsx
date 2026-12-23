@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { api } from '@/lib/api';
@@ -10,7 +11,8 @@ import { useMessages } from './i18n';
 import { useAction } from './use-action';
 
 export function FollowForm({ creator, home }: { creator: PublicPage['creator']; home: string }) {
-  const t = useMessages().site;
+  const messages = useMessages();
+  const t = messages.site;
   const router = useRouter();
   const { run, pending, error } = useAction();
   const { name, handle, avatar, following } = creator;
@@ -62,6 +64,9 @@ export function FollowForm({ creator, home }: { creator: PublicPage['creator']; 
                   <a className="btn primary" href={home}>
                     {t.toPage(name)}
                   </a>
+                  <Link className="btn" href="/entdecken">
+                    {messages.member.discover}
+                  </Link>
                   <button
                     type="button"
                     className="btn"

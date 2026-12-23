@@ -266,6 +266,7 @@ export interface PostDraft {
   access: { kind: 'public' | 'follower' | 'tier' | 'purchase'; tier_id: string | null }[];
 }
 export interface PostView {
+  excerpt?: string | null;
   id: string;
   type: PostDraft['type'];
   title: string;
@@ -321,6 +322,15 @@ export type CommentPage = Page<Comment> & {
   viewer: { role: 'visitor' | 'fan' | 'creator'; needs_name: boolean };
 };
 export type CreatorRef = Pick<Creator, 'id' | 'handle' | 'name' | 'avatar'>;
+export interface FeedItem {
+  creator: CreatorRef;
+  post: PostView;
+}
+export type DiscoveredCreator = PublicPage['creator'] & { creator_types: string[]; accent_color: string };
+export type Discovery = Page<DiscoveredCreator> & {
+  /** Tätigkeiten, zu denen es Seiten gibt. */
+  types: string[];
+};
 export interface LibraryItem {
   kind: 'post' | 'product';
   id: string;

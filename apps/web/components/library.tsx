@@ -21,6 +21,35 @@ const Face = ({ creator }: { creator: CreatorRef }) => (
     {creator.avatar ? <img src={imagePath(creator.avatar)} alt="" /> : initials(creator.name)}
   </span>
 );
+
+/** Reihe der Creator, denen man folgt oder bei denen man etwas gekauft hat. */
+export const People = ({
+  creators,
+  label,
+  href,
+  current,
+  children,
+}: {
+  creators: CreatorRef[];
+  label: string;
+  href: (handle: string) => string;
+  current?: string;
+  children?: React.ReactNode;
+}) => (
+  <nav className="people" aria-label={label}>
+    {children}
+    {creators.map((creator) => (
+      <Link
+        key={creator.id}
+        href={href(creator.handle)}
+        aria-current={creator.id === current ? 'true' : undefined}
+      >
+        <Face creator={creator} />
+        {creator.name}
+      </Link>
+    ))}
+  </nav>
+);
 const address = (item: LibraryItem, links: Links) =>
   item.kind === 'product'
     ? `/bibliothek/produkt/${item.id}`
@@ -91,6 +120,9 @@ export function Library({
           <strong>{t.empty}</strong>
           <small>{t.emptyText}</small>
         </span>
+        <Link className="btn small" href="/entdecken">
+          {messages.member.discover}
+        </Link>
       </div>
     );
   }
@@ -102,24 +134,14 @@ export function Library({
   });
   return (
     <>
-      <nav className="people" aria-label={t.creators}>
+      <People creators={creators} label={t.creators} href={links.creator} current={creator?.id}>
         <Link href={links.creator(undefined)} aria-current={creator ? undefined : 'true'}>
           <span className="face" aria-hidden="true">
             <Icon name="library" />
           </span>
           {t.all}
         </Link>
-        {creators.map((c) => (
-          <Link
-            key={c.id}
-            href={links.creator(c.handle)}
-            aria-current={c.id === creator?.id ? 'true' : undefined}
-          >
-            <Face creator={c} />
-            {c.name}
-          </Link>
-        ))}
-      </nav>
+      </People>
 
       {creator && (
         <div className="panel person">

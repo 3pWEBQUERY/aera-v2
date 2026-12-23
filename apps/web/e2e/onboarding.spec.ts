@@ -156,7 +156,7 @@ test('geht auf einem anderen Gerät dort weiter, wo man aufgehört hat', async (
 
   const other = await (await browser.newContext({ locale: 'de-CH' })).newPage();
   await signIn(other, email, 2);
-  await expect(other).toHaveURL('/konto');
+  await expect(other).toHaveURL('/uebersicht');
   await other.goto('/start');
   await expect(other.getByRole('heading', { level: 1 })).toHaveText('Was machst du?');
   await expect(other.getByRole('button', { name: 'Streamer' })).toHaveAttribute('aria-pressed', 'true');
@@ -183,7 +183,7 @@ test('holt unter 18 Jahren die Zustimmung der gesetzlichen Vertretung ein', asyn
   const email = newEmail();
   const guardian = newEmail();
   await signIn(page, email);
-  await expect(page).toHaveURL('/konto');
+  await expect(page).toHaveURL('/uebersicht');
   await page.goto('/start');
   await fillAddress(page, newHandle(), ['01', '01', String(new Date().getFullYear() - 17)]);
   await next(page);
@@ -236,7 +236,7 @@ test('verlangt den vorhandenen zweiten Faktor vor dem Erstellen der Seite', asyn
   await page.getByRole('button', { name: 'Abmelden', exact: true }).first().click();
   await expect(page).toHaveURL('/anmelden');
   await signIn(page, email, 2);
-  await expect(page).toHaveURL('/konto');
+  await expect(page).toHaveURL('/uebersicht');
 
   await page.goto('/start');
   await expect(page).toHaveURL(/\/anmelden\/bestaetigen/);
@@ -251,7 +251,7 @@ test.describe('im dunklen Modus auf einem schmalen Bildschirm', () => {
   test.use({ colorScheme: 'dark', viewport: { width: 320, height: 640 } });
   test('bleibt jeder Schritt lesbar', async ({ page }) => {
     await signIn(page, newEmail());
-    await expect(page).toHaveURL('/konto');
+    await expect(page).toHaveURL('/uebersicht');
     await page.goto('/start');
     await fillAddress(page, newHandle());
     await expect(page.getByText(/ist frei$/)).toBeVisible();

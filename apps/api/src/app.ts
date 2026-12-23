@@ -24,6 +24,7 @@ import { healthRoutes } from './routes/health';
 import { alertRoutes } from './routes/alerts';
 import { inboxRoutes } from './routes/inbox';
 import { meRoutes } from './routes/me';
+import { discoverRoutes } from './routes/discover';
 import { libraryRoutes } from './routes/library';
 import { notificationRoutes } from './routes/notifications';
 import { mediaRoutes } from './routes/media';
@@ -104,6 +105,7 @@ export async function buildApp(ctx: Context) {
       priceSuggestionRoutes,
       postRoutes,
       commentRoutes,
+      discoverRoutes,
       libraryRoutes,
       notificationRoutes,
       personalDataRoutes,

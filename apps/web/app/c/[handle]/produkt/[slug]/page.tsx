@@ -5,7 +5,7 @@ import { StructuredData } from '@/components/structured-data';
 import { Visit } from '@/components/visit';
 import { stripeKey, webOrigin } from '@/lib/config';
 import { productData, productMetadata } from '@/lib/seo';
-import { getLocale, getMessages } from '@/lib/server';
+import { getLocale, getMessages, getUser } from '@/lib/server';
 import { loadProduct, loadSite, siteLinks } from '@/lib/site';
 
 interface Props {
@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function Page({ params }: Props) {
-  const [t, locale, data] = await Promise.all([getMessages(), getLocale(), load(params)]);
+  const [t, locale, data, user] = await Promise.all([getMessages(), getLocale(), load(params), getUser()]);
   return (
     <main id="inhalt">
       <Visit handle={data.page.creator.handle} />
@@ -35,7 +35,7 @@ export default async function Page({ params }: Props) {
         stripeKey={stripeKey()}
         origin={webOrigin()}
       >
-        <SiteProduct {...data} t={t} locale={locale} />
+        <SiteProduct {...data} signedIn={user !== null} t={t} locale={locale} />
       </CheckoutProvider>
     </main>
   );

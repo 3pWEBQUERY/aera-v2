@@ -7,6 +7,7 @@ import type { Collection, CommentPage, PostDraft, PostView, ProductView, PublicP
 import type { Locale, Messages } from '@/messages';
 import { BuyButton } from './checkout/context';
 import { initials } from './creator-page';
+import { JoinButton } from './join';
 import { RichText } from './rich-text';
 import { Icon, type IconName } from './icons';
 import { AudioPlayer } from './audio-player';
@@ -38,6 +39,9 @@ export interface SiteLinks {
   keep?: Record<string, string>;
   follow: string | null;
   message: string | null;
+  /** Mitgliederbereich und Anmeldung auf der Hauptdomain. */
+  members?: string;
+  enter?: (path?: string) => string;
   /** Anmelden und danach zurück zum Beitrag. */
   signIn: (slug: string) => string | null;
   older: string | null;
@@ -50,6 +54,8 @@ interface Shared {
   t: Messages;
   locale: Locale;
   links: SiteLinks;
+  /** Fehlt in Ansichten, die nur zeigen; dann fehlt auch der Weg in den Mitgliederbereich. */
+  signedIn?: boolean;
   /** Ansicht als Fan: Schaltflächen zeigen sich, bleiben aber ohne Wirkung. */
   preview?: boolean;
 }
@@ -68,18 +74,27 @@ export const POST_ICONS: Record<PostDraft['type'], IconName> = {
 export const firstImage = (media: { id: string; kind: string; cover_media_id?: string | null }[]) =>
   media.find((m) => m.kind === 'image')?.id ?? media.find((m) => m.cover_media_id)?.cover_media_id;
 /** Was unkenntlich durchscheint. Die Stärke gilt für Bilder und Cover gleich. */
-const behindGlass = ({ locked }: PostView) =>
+export const behindGlass = ({ locked }: PostView) =>
   locked?.blurred_images[0] ??
   (locked?.cover_media_id ? { media_id: locked.cover_media_id, blur: locked.cover_blur } : undefined);
 
 type PageHead = Pick<PublicPage, 'creator' | 'theme' | 'show_platform_badge'>;
 
 /** Weg zurück zur Seite, mit dem Logo statt des Namens, wenn es eines gibt. */
-const Back = ({ page: { creator, theme }, links }: { page: PageHead; links: SiteLinks }) => (
-  <a className="btn quiet back" href={links.home}>
-    <Icon name="back" size={16} />
-    {theme.logo ? <img className="cp-logo" src={imagePath(theme.logo)} alt={creator.name} /> : creator.name}
-  </a>
+const Back = ({
+  page: { creator, theme },
+  t,
+  links,
+  signedIn,
+  path,
+}: Pick<Shared, 't' | 'links' | 'signedIn'> & { page: PageHead; path?: string }) => (
+  <div className="cp-top">
+    <a className="btn quiet back" href={links.home}>
+      <Icon name="back" size={16} />
+      {theme.logo ? <img className="cp-logo" src={imagePath(theme.logo)} alt={creator.name} /> : creator.name}
+    </a>
+    <MemberLinks creator={creator} t={t} links={links} signedIn={signedIn} path={path} />
+  </div>
 );
 
 /** Hinweis auf aera (S-7) und Link zum Melden (A-3). Ob der Hinweis erscheint, entscheidet die API nach dem Tarif. */
@@ -107,10 +122,43 @@ export const Foot = ({
     </p>
   );
 
+/** Anmelden und Registrieren, für Angemeldete der Weg in den Mitgliederbereich (F-12). */
+const MemberLinks = ({
+  creator,
+  t,
+  links,
+  signedIn,
+  path,
+}: Pick<Shared, 't' | 'links' | 'signedIn'> & {
+  creator: PublicPage['creator'];
+  /** Wo es nach dem Anmelden weitergeht, ab der Startseite des Creators. */
+  path?: string;
+}) =>
+  signedIn === undefined || !links.follow || !links.members ? null : (
+    <div className="cp-member">
+      {signedIn ? (
+        <a className="btn small" href={links.members}>
+          <Icon name="home" size={16} />
+          {t.member.area}
+        </a>
+      ) : (
+        <>
+          <a className="btn small" href={links.enter?.(path)}>
+            {t.site.signIn}
+          </a>
+          <JoinButton className="btn small" creator={creator} href={links.follow}>
+            {t.join.register}
+          </JoinButton>
+        </>
+      )}
+    </div>
+  );
+
 export function Follow({
   page,
   t,
   links,
+  signedIn,
   preview,
 }: Omit<Shared, 'locale'> & { page: Pick<PublicPage, 'creator'> }) {
   if (page.creator.following) {
@@ -124,10 +172,14 @@ export function Follow({
     <button type="button" className="bbtn">
       {t.page.follow}
     </button>
-  ) : (
+  ) : signedIn ? (
     <a className="bbtn" href={links.follow}>
       {t.page.follow}
     </a>
+  ) : (
+    <JoinButton className="bbtn" creator={page.creator} href={links.follow}>
+      {t.page.follow}
+    </JoinButton>
   );
 }
 
@@ -360,9 +412,10 @@ export function Site({
       <div className="cp">
         <div className={creator.cover ? 'cp-hero' : 'cp-hero plain'}>
           {creator.cover && <img src={imagePath(creator.cover)} alt="" />}
-          {page.theme.logo && (
+          {(page.theme.logo || shared.signedIn !== undefined) && (
             <div className="cp-tools">
-              <img className="cp-logo" src={imagePath(page.theme.logo)} alt="" />
+              {page.theme.logo && <img className="cp-logo" src={imagePath(page.theme.logo)} alt="" />}
+              <MemberLinks creator={creator} t={t} links={links} signedIn={shared.signedIn} />
             </div>
           )}
           <div className="cp-intro">
@@ -417,6 +470,7 @@ export function SiteList({
   collection,
   t,
   links,
+  signedIn,
 }: Shared & {
   page: PageHead;
   posts: PostView[];
@@ -427,7 +481,7 @@ export function SiteList({
   return (
     <div {...pageLook(page.theme)}>
       <div className="article">
-        <Back page={page} links={links} />
+        <Back page={page} t={t} links={links} signedIn={signedIn} />
         <h1>
           {collection?.title ?? ('schlagwort' in filter ? `#${filter.schlagwort}` : t.site.results(query!))}
         </h1>
@@ -451,7 +505,6 @@ export function SitePost({
   post,
   collections = [],
   comments,
-  signedIn = false,
   ...shared
 }: Shared & {
   page: PageHead;
@@ -459,9 +512,8 @@ export function SitePost({
   collections?: Collection[];
   /** Fehlt in Ansichten, die nur zeigen, und wo Kommentare aus sind. */
   comments?: CommentPage | null;
-  signedIn?: boolean;
 }) {
-  const { t, locale, links, preview } = shared;
+  const { t, locale, links, signedIn, preview } = shared;
   const offer = post.locked?.cheapest_offer;
   const blurred = behindGlass(post);
   const of = (kind: string) => post.media.filter((media) => media.kind === kind);
@@ -473,7 +525,7 @@ export function SitePost({
   return (
     <div {...pageLook(page.theme)}>
       <article className="article">
-        <Back page={page} links={links} />
+        <Back page={page} t={t} links={links} signedIn={signedIn} path={`/beitrag/${post.slug}`} />
         <h1>{post.title}</h1>
         <p className="sub">
           <time dateTime={post.published_at}>{eventDate(post.published_at, locale)}</time>
@@ -613,6 +665,7 @@ export function SiteProduct({
   t,
   locale,
   links,
+  signedIn,
   preview,
 }: Shared & { page: PageHead; product: ProductView }) {
   const currency = page.creator.default_currency;
@@ -621,7 +674,7 @@ export function SiteProduct({
   return (
     <div {...pageLook(page.theme)}>
       <article className="article product">
-        <Back page={page} links={links} />
+        <Back page={page} t={t} links={links} signedIn={signedIn} path={`/produkt/${product.slug}`} />
         <div className="art">
           {product.cover ? (
             <img src={imagePath(product.cover)} alt={product.cover.alt ?? ''} />

@@ -20,6 +20,8 @@ export const signInEmailJob = z.object({
   email: z.email(),
   redirect_path: z.string().nullable(),
   locale: localeSchema,
+  /** Seite, auf der sich die Person registriert. Ihr folgt sie, sobald sie den Link einlöst. */
+  follow: z.object({ creator_id: z.uuid(), email_opt_in: z.boolean() }).optional(),
 });
 export type SignInEmailJob = z.infer<typeof signInEmailJob>;
 

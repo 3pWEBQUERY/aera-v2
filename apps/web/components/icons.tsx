@@ -132,6 +132,12 @@ const icons = {
       <circle cx="12" cy="12" r="3" />
     </>
   ),
+  discover: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m15.500 8.500-2 5-5 2 2-5z" />
+    </>
+  ),
   home: (
     <>
       <rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.5" />

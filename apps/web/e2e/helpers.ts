@@ -73,6 +73,9 @@ export async function signIn(page: Page, email: string, count = 1) {
 /** Wählt im Konto einen Bereich aus der Liste. */
 export async function openSection(page: Page, name: string) {
   const list = page.getByRole('navigation', { name: 'Dein Konto' });
+  // Erst wenn die Anmeldung durch ist; sonst bräche der Wechsel ins Konto sie ab.
+  await page.waitForURL(({ pathname }) => !pathname.startsWith('/anmelden'));
+  if (!new URL(page.url()).pathname.startsWith('/konto')) await page.goto('/konto');
   // Auf dem Handy ersetzt der offene Bereich die Liste.
   const { pathname } = new URL(page.url());
   if (page.viewportSize()!.width <= 820 && pathname.startsWith('/konto/'))
@@ -165,7 +168,7 @@ export async function addAuthenticator(page: Page) {
 export async function openArea(page: Page) {
   const handle = newHandle();
   await signIn(page, newEmail());
-  await expect(page).toHaveURL('/konto');
+  await expect(page).toHaveURL('/uebersicht');
   await page.goto('/start');
   await fillAddress(page, handle);
   for (const heading of [

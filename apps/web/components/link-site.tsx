@@ -16,12 +16,14 @@ export function LinkSite({
   posts,
   t,
   links,
+  signedIn,
   preview,
 }: {
   page: Omit<PublicPage, 'page'> & { page: LinkPage };
   posts: PostView[];
   t: Messages;
   links: SiteLinks;
+  signedIn?: boolean;
   preview?: boolean;
 }) {
   const { creator, theme, tiers, products } = page;
@@ -75,7 +77,7 @@ export function LinkSite({
         <h1 className="cp-name">{creator.name}</h1>
         {creator.bio && <p className="cp-bio">{creator.bio}</p>}
         <div className="cp-act">
-          <Follow page={page} t={t} links={links} preview={preview} />
+          <Follow page={page} t={t} links={links} signedIn={signedIn} preview={preview} />
           <a className="btn" href={links.home}>
             {t.site.wholePage}
           </a>
