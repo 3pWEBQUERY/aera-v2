@@ -1,10 +1,11 @@
 import type { DbLike } from '@aera/db';
+import { assignWaitingKeys } from '@aera/db/license-keys';
 import type { Env } from '../env';
 import { decrypt, encrypt, licenseHash } from './secrets';
 
 const context = (productId: string) => `license:${productId}`;
 
-/** Ergänzt den Vorrat. Schlüssel, die es bei diesem Produkt schon gibt, zählen als doppelt. */
+/** Ergänzt den Vorrat und beliefert wartende Käufe. Schlüssel, die es bei diesem Produkt schon gibt, zählen als doppelt. */
 export async function addLicenseKeys(
   db: DbLike,
   env: Env,
@@ -20,6 +21,7 @@ export async function addLicenseKeys(
     })),
     skipDuplicates: true,
   });
+  if (count) await assignWaitingKeys(db, product.id);
   return { added: count, duplicates: keys.length - count };
 }
 
@@ -39,10 +41,20 @@ export async function licenseKeyCounts(db: DbLike, productIds: string[]) {
   };
 }
 
-/** Schlüssel zu Positionen einer Bestellung, im Klartext. Der Aufrufer prüft vorher, wem die Bestellung gehört. */
-export async function licenseKeysOf(db: DbLike, env: Env, orderItemIds: string[]) {
+/**
+ * Eigene Schlüssel im Klartext, je Position einer Bestellung. Es zählen nur Käufe, deren Zugriff noch gilt: Nach einer
+ * Erstattung verschwinden sie.
+ */
+export async function licenseKeysOf(db: DbLike, env: Env, userId: string, productIds: string[]) {
+  if (!productIds.length) return new Map<string, string>();
+  const items = await db.$queryRaw<{ id: string }[]>`
+    select i.id from order_items i join orders o on o.id = i.order_id
+    where i.product_id = any(${productIds}::uuid[]) and o.user_id = ${userId}::uuid and exists (
+      select 1 from entitlements e where e.source_type = 'order' and e.source_id = o.id
+        and e.user_id = o.user_id and e.resource_type = 'product' and e.resource_id = i.product_id
+        and e.revoked_at is null and (e.ends_at is null or e.ends_at > now()))`;
   const rows = await db.license_keys.findMany({
-    where: { order_item_id: { in: orderItemIds } },
+    where: { order_item_id: { in: items.map((item) => item.id) } },
     orderBy: [{ assigned_at: 'asc' }, { id: 'asc' }],
   });
   return new Map(
