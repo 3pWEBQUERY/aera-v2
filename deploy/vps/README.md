@@ -18,3 +18,28 @@ nginx und Let's Encrypt stellen die Domains der Creator bereit. Die Anwendung pr
 `/internal/domains` darf von aussen nicht erreichbar sein; das Web leitet nur `/v1` an die API weiter, also genügt es, dort nichts zu ändern. Ohne `DOMAINS_TOKEN` antwortet die Adresse mit 404.
 
 Erneuern übernimmt der Timer von certbot. Nach der Umstellung auf Cloudflare entfallen Skript und Timer; die Prüfung im Worker bleibt gleich.
+
+# Bericht über den Server (A-11)
+
+`/admin/server` zeigt Platz, Auslastung, Dienste, Sicherung, Fassung und die letzten Fehler. Das Skript `server-bericht.py` misst jede Minute und schreibt eine JSON-Datei; die API liest sie nur und braucht keinen Zugriff auf Docker. Nötig ist Python ab 3.11, sonst nichts.
+
+1. `/etc/aera/server-bericht.env` anlegen:
+
+   ```
+   CONTAINER="api=aera-api-1 worker=aera-worker-1 web=aera-web-1 postgres=aera-postgres-1 redis=aera-redis-1 bucket=aera-bucket-1"
+   DIENSTE="nginx=nginx.service"
+   ORDNER="media=/var/lib/docker/volumes/aera_bucket/_data database=/var/lib/docker/volumes/aera_postgres/_data backups=/var/backups/aera snapshots=/opt/aera/sicherungen"
+   SICHERUNGEN=/var/backups/aera
+   SICHERUNG_DIENST=aera-sicherung.service
+   CRON_DIENST=aera-cron.service
+   IMAGE=aera-app
+   ZERTIFIKAT=/etc/letsencrypt/live/<Name>/fullchain.pem
+   ```
+
+   Nur was hier steht, erscheint im Bericht. Fehlt eine Zeile, bleibt der Teil dazu leer.
+
+2. `aera-server-bericht.service` und `.timer` nach `/etc/systemd/system/` kopieren (Pfad zum Skript anpassen), dann `systemctl daemon-reload` und `systemctl enable --now aera-server-bericht.timer`.
+3. Den Ordner `/var/lib/aera-bericht` nur lesend in den Container der API einbinden, nicht die einzelne Datei: `/var/lib/aera-bericht:/bericht:ro`. Dazu bei der API `SERVER_REPORT_FILE=/bericht/server.json` setzen und sie neu starten.
+4. Prüfen: `systemctl start aera-server-bericht.service`, dann `journalctl -u aera-server-bericht`. Jede Messung, die ausfällt, steht dort mit einer Zeile.
+
+Aus den Logs gehen nur Art und erste Zeile eines Fehlers in den Bericht. E-Mail-Adressen, Links, IP-Adressen, lange Zahlen, Schlüssel und alles in Anführungszeichen schwärzt das Skript vorher.

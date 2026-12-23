@@ -17,6 +17,8 @@ import type {
 } from '@aera/core/page';
 import type { Messages } from '@/messages';
 import type { DomainProblem } from '@aera/core/domain';
+import type { QueueName } from '@aera/core/queues';
+import type { ServerReport, ServerWarning } from '@aera/core/server-report';
 
 /** Auszug aus docs/spec/openapi.yaml. */
 export type ColorMode = 'light' | 'dark' | 'auto';
@@ -913,4 +915,13 @@ export interface CheckoutStatus {
   kind: 'tier' | 'post' | 'product' | 'tip' | 'paid_message' | 'message_unlock';
   has_access: boolean;
   access_by_email: boolean;
+}
+
+export interface ServerStatus {
+  warnings: ServerWarning[];
+  report: ServerReport | null;
+  workers: number;
+  database_bytes: number;
+  queues: { name: QueueName; waiting: number; active: number; failed: number }[];
+  failed_jobs: { queue: QueueName; name: string; failed_at: string }[];
 }

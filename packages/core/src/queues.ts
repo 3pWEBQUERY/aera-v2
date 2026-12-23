@@ -17,6 +17,20 @@ export const SCAN_QUEUE = 'scans';
 export const DOMAIN_QUEUE = 'domains';
 /** Abrechnung mit Stripe nach der Uhr. Eigene Warteschlange, damit sie das Veröffentlichen nicht aufhält. */
 export const SETTLEMENT_QUEUE = 'settlement';
+/** Alle Warteschlangen, in der Reihenfolge des Admin-Bereichs (A-11). Neue hier eintragen. */
+export const QUEUES = [
+  EMAIL_QUEUE,
+  POST_EMAIL_QUEUE,
+  MEDIA_QUEUE,
+  FILE_QUEUE,
+  EXPORT_QUEUE,
+  EVENT_QUEUE,
+  SETTLEMENT_QUEUE,
+  CLOCK_QUEUE,
+  SCAN_QUEUE,
+  DOMAIN_QUEUE,
+] as const;
+export type QueueName = (typeof QUEUES)[number];
 
 export const localeSchema = z.enum(['de', 'en']);
 export type Locale = z.infer<typeof localeSchema>;

@@ -105,6 +105,7 @@ Ergebnis: 99 von 99 Anforderungen haben mindestens eine Operation. 96 haben eige
 | A-8 | Plattform-Kennzahlen: Zahlungsvolumen, Plattformerlös, aktive Creator | `analytics_daily`, `ledger_entries` | `adminGetMetrics` |  |
 | A-9 | Schalter für Funktionen, Gebührenregeln, Systemmeldungen | `feature_flags`, `fee_rules`, `plans`, `platform_roles`, `system_messages` | `getPublicPage`, `adminListFeatureFlags`, `adminSetFeatureFlag`, `adminListFeeRules`, `adminCreateFeeRule`, `adminEndFeeRule`, `listSystemMessages`, `adminListSystemMessages`, `adminCreateSystemMessage`, `adminEndSystemMessage` |  |
 | A-10 | Unveränderbares Audit-Protokoll aller Admin-Aktionen | `audit_log`, `mfa_factors` | `adminListAuditLog` | Datenbank verhindert Ändern und Löschen |
+| A-11 | Server ansehen: Platz, Auslastung, Dienste, Sicherung, Fassung, Warteschlangen, Fehler | keine | `adminGetServer` | Der Server schreibt den Bericht selbst, siehe deploy/vps |
 
 ## Abnahmekriterien der Stufe 1
 

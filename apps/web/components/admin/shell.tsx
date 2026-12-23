@@ -16,6 +16,7 @@ const ITEMS = [
   { key: 'payments', href: '/admin/zahlungen', icon: 'tips', admin: true },
   { key: 'metrics', href: '/admin/kennzahlen', icon: 'poll', admin: true },
   { key: 'platform', href: '/admin/plattform', icon: 'settings', admin: true },
+  { key: 'server', href: '/admin/server', icon: 'device', admin: true },
   { key: 'log', href: '/admin/protokoll', icon: 'clock', admin: true },
 ] as const satisfies { key: string; href: string; icon: IconName; admin?: true }[];
 export type AdminView = (typeof ITEMS)[number]['key'];

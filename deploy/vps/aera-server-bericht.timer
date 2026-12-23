@@ -1,0 +1,9 @@
+[Unit]
+Description=aera: Bericht über den Server jede Minute
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=1min
+
+[Install]
+WantedBy=timers.target
