@@ -2,9 +2,18 @@
 import { Icon } from './icons';
 import { useMessages } from './i18n';
 
-export function ColorPicker({ value, onChange }: { value: string; onChange: (color: string) => void }) {
+export function ColorPicker({
+  value,
+  onChange,
+  colors,
+}: {
+  value: string;
+  onChange: (color: string) => void;
+  /** Vorschläge mit ihrem Namen. Ohne Angabe die Farben für Schaltflächen und Akzente. */
+  colors?: Record<string, string>;
+}) {
   const t = useMessages().onboarding;
-  const presets = Object.entries(t.colors);
+  const presets = Object.entries(colors ?? t.colors);
   const own = !presets.some(([color]) => color === value);
   return (
     <div className="colors">

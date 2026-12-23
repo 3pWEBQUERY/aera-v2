@@ -55,6 +55,7 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 ## Konto
 
 - `/konto` zeigt links die Bereiche und rechts den gewählten; auf dem Handy zuerst nur die Liste. Jeder Bereich hat eine Adresse, etwa `/konto/sicherheit`. Liste und Reihenfolge stehen in `apps/web/lib/account.ts`.
+- Der Fokusrahmen ist grau und erscheint nur nach der Tabulatortaste. `components/input-mode.tsx` setzt bei Maus und Finger `data-pointer` am `<html>`, `globals.css` blendet ihn damit aus. Neue Rahmen beim Anklicken oder Auswählen nie in `--accent`.
 - «Darstellung» wählt die Farben (`users.color_mode`) und die Ansicht der eigenen Seite (`themes.layout`). Farben stehen als `light-dark(hell, dunkel)` in `globals.css`, das Attribut `data-theme` am `<html>` legt sie fest. Die Ansicht mit breitem Titelbild ist dasselbe Markup mit der Klasse `layout-banner` (`app/banner.css`).
 
 ## Onboarding
@@ -90,9 +91,30 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - Auswertungen (ST-3, V-8): `apps/api/src/lib/analytics.ts` rechnet Umsatz, Kündigungen und gerettete Zahlungen aus den Zahlungen und `subscription_events`. Umsatz steht vor Gebühren und nach Rückerstattungen. Besuche kommen als Tageswerte aus `analytics_daily` (`visits`, je Herkunft) und `post_stats_daily`; solange dort nichts steht, erscheinen sie im Studio nicht.
 - Exporte (ST-5, ST-6): `POST /v1/exports` legt einen Auftrag an, der Worker baut die Datei (`apps/worker/src/creator-export.ts`): Tabellen als CSV, Inhalte als ZIP mit einem Ordner je Beitrag. Medien fliessen stückweise aus dem Bucket ins Archiv und zurück, ohne ganz im Speicher zu liegen. Von jeder Art bleibt nur der neuste Export, höchstens sieben Tage; abgelaufene entfernt der Cron. Bilder sind in der Fassung der Seite dabei, weil das Original nach der Bearbeitung gelöscht wird. Lizenzschlüssel und Nachrichten fehlen.
 - Archivieren nimmt einen Beitrag von der Seite und behält sein Erscheinungsdatum. Angepinnt ist höchstens ein Beitrag.
-- Produkte (E-6) brauchen zum Erscheinen einen Preis in der Währung des Creators und etwas zu liefern: Dateien oder Lizenzschlüssel. Dateien laufen mit `purpose: product` über dieselben Uploads und Links wie in Beiträgen. Wer ein Produkt hat, entscheidet `can_access`; `GET /v1/products/:id/delivery` liefert dann Dateien und eigene Schlüssel, auch nach dem Archivieren. Schlüssel liegen verschlüsselt in der Datenbank (hängen an `APP_SECRET`), zugeteilt werden sie mit `assignLicenseKey` aus `@aera/db/license-keys`.
+- Produkte (E-6) brauchen zum Erscheinen einen Preis in der Währung des Creators und etwas zu liefern: Dateien oder Lizenzschlüssel. Dateien laufen mit `purpose: product` über dieselben Uploads und Links wie in Beiträgen. Wer ein Produkt hat, entscheidet `can_access`; `GET /v1/products/:id/delivery` liefert dann Dateien und eigene Schlüssel, auch nach dem Archivieren. Schlüssel liegen verschlüsselt in der Datenbank (hängen an `APP_SECRET`), zugeteilt werden sie beim Abschluss der Bestellung (`completeOrder`). Ist der Vorrat leer, verkauft die Kasse nichts mehr; wer den letzten Schlüssel knapp verpasst hat, bekommt den ersten neuen.
 - Kennzahlen kommen aus der Datenbank. Bis Zahlungen möglich sind, stehen sie auf null.
 - Die API zählt je IP und Minute 1200 lesende und 300 ändernde Anfragen, weil eine Ansicht über zehn Adressen liest.
+
+## Postfach
+
+Creator lesen und schreiben unter `/studio/postfach`, Fans unter `/postfach`. Das Gespräch beginnt der Fan über «Nachricht» auf der Seite des Creators (`/nachricht/<name>`, auf der Hauptdomain, weil nur dort die Anmeldung gilt).
+
+- Wer schreiben darf, legt der Creator unter «Regeln» fest (`inbox_settings.who_can_write`). Ohne Eintrag gilt: Mitglieder. Die Regel gilt für jede Nachricht, nicht nur für die erste. Wer gesperrt ist, erfährt nur, dass der Creator keine Nachrichten annimmt.
+- Neue Nachrichten kommen über einen WebSocket auf `/v1/realtime`. Er meldet nur, in welchem Gespräch sich etwas getan hat; den Inhalt holt die Seite über die API. Redis verteilt die Meldungen, darum dürfen mehrere APIs laufen. Fällt die Verbindung aus, baut die Seite sie neu auf und lädt nach.
+- Ein Proxy vor der Webseite muss die Kopffelder `Upgrade` und `Connection` durchreichen. Ohne das erscheinen neue Nachrichten erst nach dem Wechsel zurück ins Fenster oder beim Neuladen.
+- Bezahlte Nachrichten (`packages/db/src/inbox.ts`): Der Text entsteht mit der Bestellung und bleibt verborgen, bis die Zahlung da ist; erst dann beginnt die Frist. Jede Antwort des Creators erledigt alle offenen bezahlten Nachrichten des Gesprächs und gibt ihre Überweisung frei. Nach Ablauf der Frist erstattet der Worker innert einer Minute. Unter 18 gibt es keine bezahlten Nachrichten.
+- Anhänge schickt nur der Creator, höchstens zehn je Nachricht (Bild, Audio, Datei; `media_assets.purpose = 'message'`). Mit einem Preis (`message_unlocks`) sind alle Anhänge der Nachricht gesperrt: Der Fan sieht nur ihre Art und bei Bildern eine unkenntliche Fassung, nie den Dateinamen. Den Zugang entscheidet auch hier `can_access`. Einen Preis gibt es erst mit eingerichteter Auszahlung und ab 18.
+- Eine Nachricht hat höchstens 2000 Zeichen, je Creator gibt es höchstens 50 Vorlagen.
+
+## Stream-Alerts
+
+Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs an. Die Quelle selbst ist die Seite `/stream-alerts#<Token>`: durchsichtig, ohne Anmeldung, verbunden über `/v1/alert-stream`.
+
+- Das Token steht hinter dem Rautezeichen und im Unterprotokoll des WebSockets, damit es in keinem Protokoll eines Servers landet. In der Datenbank liegt nur sein Hash, darum zeigt das Studio den Link genau einmal.
+- Einen echten Alert hält `recordAlert` (`@aera/db/alerts`) in derselben Transaktion fest wie die Zahlung. Danach meldet `notifyAlert` (`@aera/core/alerts`) ihn an die offenen Quellen. Beides ruft der Worker auf, wenn er eine Zahlung einbucht (`stripe-event.ts`): bei Trinkgeld, neuen Mitgliedern und Käufen, nicht bei Verlängerungen und nicht bei bezahlten Nachrichten und Anhängen.
+- Die Quelle bestätigt jeden gezeigten Alert. Nach einem Abbruch holt sie Unbestätigte der letzten zehn Minuten nach.
+- Texte, Bild, Ton und Mindestbetrag liest die API bei jedem Alert neu. Änderungen gelten also ohne Neuladen in OBS.
+- Ohne eigenen Ton spielt die Quelle einen kurzen Zweiklang aus dem Browser.
 
 ## Admin-Bereich
 
@@ -110,9 +132,24 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - Hinweise (`system_messages`) stehen über jeder Seite, auch über den Seiten der Creator.
 - Die betroffene Person erhält eine E-Mail mit der Begründung. Ist `SUPPORT_EMAIL` beim Worker gesetzt, steht darin auch, wohin sie sich wenden kann.
 
+## Design der Creator-Seite
+
+- `/studio/design` ändert `themes`. Klassen und Farben jeder Creator-Seite kommen aus `pageLook` (`apps/web/lib/color.ts`), Schriften und Logo aus `app/design.css`. Eine neue Schrift braucht einen Eintrag in `PAGE_FONTS` (`packages/core/src/theme.ts`), in `openapi.yaml`, in `design.css` und in den Texten.
+- Mit eigenem Hintergrund leitet `palette` alle Töne aus zwei Farben ab und hält jeden Text über Kontrast 4.5. Ohne ihn gelten die Farben aus `globals.css`; `scheme-light` und `scheme-dark` legen die Helligkeit fest.
+- Der Hinweis «Erstellt mit aera» lässt sich nur im Pro-Tarif ausblenden (`plan_required`). Einen Schalter dafür gibt es erst, wenn der Tarif zu kaufen ist.
+
+## Link-Seite und Suchmaschinen
+
+- `/studio/links` und `/studio/suche` ändern die Seiten `links` und `home` eines Creators. Besucher sehen die Link-Seite unter `name.<Domain>/links`.
+- Titel, Vorschaubild und strukturierte Daten kommen aus `apps/web/lib/seo.ts`. Seiten im Entwurf sind nicht öffentlich und stehen in keiner Sitemap; von bezahlten Inhalten erscheint nur, was auch ohne Kauf zu lesen ist.
+- Ohne eigenes Bild zeichnet `/vorschaubild` eine Karte in den Farben der Seite. Neue öffentliche Bilder bekommen die Fassung `og_image` (JPEG, 1200 × 630), ältere fallen auf `display` zurück.
+- Jede Creator-Adresse hat ihre eigene `sitemap.xml` und `robots.txt`. Die Hauptdomain nennt nur ihre eigenen Seiten.
+
 ## Fans
 
 - Kommentare und Reaktionen (I-7) sieht und schreibt nur, wer Zugang zum Beitrag hat. Es gibt eine Ebene Antworten. Der Creator pinnt höchstens einen Kommentar an und verbirgt andere; Verborgenes sehen nur noch er und wer es geschrieben hat. `blocked` setzt allein die Plattform, dann ist der Kommentar für alle weg. Die Reaktionen zur Auswahl stehen in `packages/core/src/page.ts`.
+- Die Bibliothek (F-4) liegt unter `/bibliothek` auf der Hauptdomain und zeigt, wem man folgt, wo man Mitglied ist und was man gekauft hat. Einzeln Gekauftes bleibt auch nach dem Archivieren offen. Angemeldete setzen Audio dort fort, wo sie aufgehört haben (`content_progress`). Neue Bereiche für Fans kommen in `components/fan-shell.tsx` dazu.
+- Benachrichtigungen (F-6) stehen im Konto je Creator und Art. Neue Beiträge hängen allein an `follows.email_opt_in_at`, alle anderen Arten an `notification_prefs`. Eine weitere Art kommt in `FAN_NOTIFICATIONS` dazu, sobald der Worker sie verschickt. Antworten auf Kommentare gehen eine Minute später hinaus, damit man sie noch ändern oder löschen kann.
 
 ## Käufe
 
@@ -126,7 +163,7 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - `requestRefund` aus `@aera/db/refunds` merkt eine Erstattung in der laufenden Transaktion vor. Der Worker löst sie innert einer Minute bei Stripe aus. Das gilt auch für automatische Erstattungen, etwa bei unbeantworteten Nachrichten.
 - Der Creator gibt nur seinen Anteil zurück; die Zahlungsgebühr trägt die Plattform (AN-3). Vorgemerkte Überweisungen werden gekürzt, schon überwiesenes Geld holt `reverseTransfers` zurück.
 - Eine volle Erstattung entzieht den Zugriff. Betrifft sie die laufende Zeit einer Mitgliedschaft, endet diese sofort.
-- Eine Rückbuchung belastet den Creator, sobald Stripe das Geld abzieht. Gewinnt er den Streit, erhält er seinen Anteil wieder. Die Bearbeitungsgebühr von Stripe steht noch nicht im Kontobuch.
+- Eine Rückbuchung belastet den Creator, sobald Stripe das Geld abzieht. Gewinnt er den Streit, erhält er seinen Anteil wieder. Die Gebühr von Stripe für den Streitfall trägt die Plattform (`platform_cost`).
 
 ## Mitgliedschaften
 
@@ -135,6 +172,7 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - Teurer oder von Monat auf Jahr gilt sofort, der Unterschied wird belastet. Alles andere gilt ab der nächsten Abbuchung (`pending_price_id`).
 - Der Grund einer Kündigung ist freiwillig. Angeboten werden Pause, tiefere Stufe oder Jahresabo; einen persönlichen Rabatt gibt es noch nicht.
 - Belege entstehen beim Herunterladen als PDF (`apps/api/src/lib/receipt.ts`).
+- Unter `/konto/zahlungsarten` hat jede Währung einen Standard. Wer ihn wechselt oder eine Zahlungsart hinterlegt, stellt alle Mitgliedschaften dieser Währung um. Eingegeben wird sie direkt bei Stripe (SetupIntent). Mit dem Ereignis `setup_intent.succeeded` stellt der Worker alle Mitgliedschaften der Währung um und versucht offene Abbuchungen nochmals. Entfernen geht nur, solange keine Mitgliedschaft die Zahlungsart braucht.
 
 ## Kasse
 

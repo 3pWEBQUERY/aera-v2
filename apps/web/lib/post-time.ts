@@ -20,6 +20,10 @@ export const postDate = (at: Date | string, timeZone: string, locale: Locale) =>
     timeZone,
   }).format(new Date(at));
 
+/** «28. Dez.», wo wenig Platz ist. */
+export const shortDay = (at: Date | string, timeZone: string, locale: Locale) =>
+  new Intl.DateTimeFormat(TAG[locale], { day: 'numeric', month: 'short', timeZone }).format(new Date(at));
+
 /** Tag oder Monat des Kalenders, ausgeschrieben. */
 export const dayName = (day: string, locale: Locale) =>
   new Intl.DateTimeFormat(TAG[locale], {

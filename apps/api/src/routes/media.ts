@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { ALERT_SOUND_MAX_BYTES } from '@aera/core/alerts';
 import { downloadName, uploadProblem } from '@aera/core/uploads';
 import { z } from 'zod';
+import { attachmentAccess, requirePlayable } from '../lib/access';
 import { isOwner } from '../lib/creators';
 import { mediaView } from '../lib/media';
 import { invalidField, notFound, Problem } from '../lib/problem';
@@ -27,7 +29,10 @@ const uploadBody = z.strictObject({
 });
 const mediaParams = z.object({ mediaId: z.uuid() });
 
-/** Bilder der Seite, Dateien von Produkten sowie Bilder, Audio und Dateien in Beiträgen. Video folgt mit dem Video-Dienst. */
+/**
+ * Bilder der Seite, Dateien von Produkten sowie Bilder, Audio und Dateien in Beiträgen und Nachrichten. Video folgt mit
+ * dem Video-Dienst.
+ */
 export async function mediaRoutes(app: App) {
   const { db, redis, storage, processMedia } = app.ctx;
 
@@ -41,11 +46,13 @@ export async function mediaRoutes(app: App) {
     await requireFlag(db, 'uploads');
     const auth = requireCreator(request);
     const { kind, purpose, file_name, mime_type, size_bytes, duration_ms, checksum_sha256 } = request.body;
-    const only = { public_image: 'image', product: 'file' }[purpose as string];
-    if (purpose !== 'content' && only !== kind)
+    const only = { public_image: 'image', product: 'file', alert_sound: 'audio' }[purpose as string];
+    if (purpose !== 'content' && purpose !== 'message' && only !== kind)
       throw invalidField('purpose', 'unsupported', 'Noch nicht verfügbar');
     if (kind === 'video') throw invalidField('kind', 'unsupported', 'Noch nicht verfügbar');
-    const problem = uploadProblem(kind, { name: file_name, type: mime_type, size: size_bytes });
+    const problem =
+      uploadProblem(kind, { name: file_name, type: mime_type, size: size_bytes }) ??
+      (purpose === 'alert_sound' && size_bytes > ALERT_SOUND_MAX_BYTES ? 'too_large' : null);
     if (problem === 'unsupported') throw invalidField('mime_type', problem, 'Diese Art von Datei geht nicht');
     if (problem) throw invalidField('size_bytes', problem, 'Die Datei ist zu gross');
     const expiresIn = kind === 'image' ? UPLOAD_SECONDS : LARGE_UPLOAD_SECONDS;
@@ -123,32 +130,8 @@ export async function mediaRoutes(app: App) {
     { config: { fromPages: true }, schema: { params: mediaParams } },
     async (request) => {
       const { mediaId } = request.params;
-      const media = await db.media_assets.findFirst({
-        where: {
-          id: mediaId,
-          purpose: { in: ['content', 'product'] },
-          kind: { in: ['audio', 'file'] },
-          status: 'ready',
-          deleted_at: null,
-        },
-      });
-      if (!media?.storage_key) throw notFound();
-      const own = media.creator_id !== null && isOwner(request.auth, media.creator_id);
-      if (!own && !isStaff(request.auth)) {
-        const [use] =
-          media.purpose === 'product'
-            ? await db.$queryRaw<{ readable: boolean }[]>`
-          select coalesce(bool_or(can_access(${request.auth?.userId ?? null}::uuid, 'product', product_id)), false) as readable
-          from product_files where media_id = ${mediaId}::uuid`
-            : await db.$queryRaw<{ readable: boolean }[]>`
-          select coalesce(bool_or((not m.is_locked and p.locked_visibility = 'blurred')
-            or can_access(${request.auth?.userId ?? null}::uuid, 'post', p.id)), false) as readable
-          from post_media m join posts p on p.id = m.post_id join creators c on c.id = p.creator_id
-          where m.media_id = ${mediaId}::uuid and p.deleted_at is null and c.status = 'published'
-            and p.status in ('published', 'archived')
-            and (p.status = 'published' or can_access(${request.auth?.userId ?? null}::uuid, 'post', p.id))`;
-        if (!use?.readable) throw notFound();
-      }
+      const media = await requirePlayable(db, request.auth, mediaId, ['audio', 'file']);
+      if (!media.storage_key) throw notFound();
       const file = media.kind === 'file';
       const named =
         file && (await db.post_media.findFirst({ where: { media_id: mediaId, title: { not: null } } }));
@@ -173,7 +156,7 @@ export async function mediaRoutes(app: App) {
     '/images/:mediaId/:variant',
     {
       schema: {
-        params: mediaParams.extend({ variant: z.enum(['thumbnail', 'display', 'blur']) }),
+        params: mediaParams.extend({ variant: z.enum(['thumbnail', 'display', 'blur', 'og_image']) }),
         querystring: z.object({ blur: previewSettings.shape.blur.optional() }),
       },
     },
@@ -182,7 +165,7 @@ export async function mediaRoutes(app: App) {
       const media = await db.media_assets.findFirst({
         where: {
           id: mediaId,
-          purpose: { in: ['public_image', 'content'] },
+          purpose: { in: ['public_image', 'content', 'message'] },
           status: 'ready',
           deleted_at: null,
         },
@@ -192,23 +175,31 @@ export async function mediaRoutes(app: App) {
       const open = media.purpose === 'public_image';
       let kind: string = variant;
       if (!open) {
-        const [post] = await db.$queryRaw<{ readable: boolean; blur: string }[]>`
+        const [post] =
+          media.purpose === 'message'
+            ? [await attachmentAccess(db, request.auth, mediaId)]
+            : await db.$queryRaw<{ readable: boolean; blur: string }[]>`
           select * from (
             select coalesce(p.preview_settings ->> 'blur', c.preview_defaults ->> 'blur', 'medium') as blur,
-              (not m.is_locked and p.locked_visibility = 'blurred') or can_access(${request.auth?.userId ?? null}::uuid, 'post', p.id) as readable,
+              (p.status = 'published' and not m.is_locked and p.locked_visibility = 'blurred')
+                or can_access(${request.auth?.userId ?? null}::uuid, 'post', p.id) as readable,
+              p.status,
               p.locked_visibility
             from post_media m join posts p on p.id = m.post_id join creators c on c.id = p.creator_id
-            where ${mediaId}::uuid in (m.media_id, m.cover_media_id) and p.status = 'published' and p.deleted_at is null and c.status = 'published'
+            where ${mediaId}::uuid in (m.media_id, m.cover_media_id) and p.status in ('published', 'archived') and p.deleted_at is null and c.status = 'published'
           ) used
-          where readable or locked_visibility = 'blurred'
+          where readable or (status = 'published' and locked_visibility = 'blurred')
           order by readable desc limit 1`;
-        // Die Moderation sieht gemeldete Inhalte ganz (A-3).
+        // Die Moderation sieht gemeldete Inhalte ganz (A-3). Gespräche bleiben auch für sie privat.
         const own =
-          (media.creator_id !== null && isOwner(request.auth, media.creator_id)) || isStaff(request.auth);
+          (media.creator_id !== null && isOwner(request.auth, media.creator_id)) ||
+          (media.purpose !== 'message' && isStaff(request.auth));
         if (!own && !(variant === 'blur' ? post : post?.readable)) throw notFound();
         if (variant === 'blur') kind = `blur_${(own && request.query.blur) || (post?.blur ?? 'medium')}`;
       }
-      const file = media.media_variants.find((v) => v.kind === kind);
+      const find = (name: string) => media.media_variants.find((v) => v.kind === name);
+      // Bilder in Beiträgen und ältere Bilder der Seite haben keinen eigenen Zuschnitt für Vorschauen.
+      const file = find(kind) ?? (kind === 'og_image' ? find('display') : undefined);
       if (!file) throw notFound();
       // Kurz genug, dass ein gesperrtes Bild bald auch aus den Zwischenspeichern verschwindet.
       return reply

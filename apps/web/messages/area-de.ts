@@ -163,6 +163,12 @@ export const areaDe = {
         'Auf deiner Seite fehlt dieser Abschnitt, bis du sie einschaltest.',
         'Einschalten',
       ],
+      inboxOff: ['Das Postfach ist ausgeschaltet', 'Fans können dir nicht schreiben.', 'Einschalten'],
+      alertsOff: [
+        'Die Stream-Werkzeuge sind ausgeschaltet',
+        'Zahlungen lösen keine Alerts aus.',
+        'Einschalten',
+      ],
       events: [
         'Noch kein Termin',
         'Auftritt, Stream oder Treffen: Trag den nächsten ein.',
@@ -327,6 +333,9 @@ export const areaDe = {
       timeMissing: 'Wähle Datum und Uhrzeit.',
       timePast: 'Dieser Zeitpunkt ist schon vorbei.',
       timeFar: 'Wähle einen Zeitpunkt innerhalb eines Jahres.',
+      comments: 'Kommentare erlauben',
+      commentsText:
+        'Ausgeschaltet sieht niemand mehr Kommentare. Schaltest du sie wieder ein, sind sie noch da.',
       email: 'Auch als E-Mail schicken',
       emailText:
         'Geht beim Erscheinen an Follower, die E-Mails von dir möchten und den Beitrag lesen dürfen. Mit dem ganzen Text.',
@@ -496,6 +505,7 @@ export const areaDe = {
     },
   },
   site: {
+    wholePage: 'Zur ganzen Seite',
     once: 'einmalig',
     empty: 'Hier entsteht etwas',
     emptyText: (name: string) => `Folge ${name} kostenlos, dann bist du von Anfang an dabei.`,
@@ -525,7 +535,7 @@ export const areaDe = {
     deliveryFrom: (name: string) => `Von ${name}`,
     yourFiles: 'Deine Dateien',
     yourKeys: (n: number): string => (n === 1 ? 'Dein Lizenzschlüssel' : 'Deine Lizenzschlüssel'),
-    keyWaits: 'Dein Schlüssel ist noch nicht da. Lade die Seite in ein paar Minuten neu.',
+    keyWaits: 'Dein Schlüssel ist noch nicht da. Er erscheint hier, sobald es Nachschub gibt.',
     copyKey: 'Kopieren',
     keyCopied: 'Schlüssel kopiert.',
     keyCopyFailed: 'Kopieren ging nicht. Markiere den Schlüssel und kopiere ihn von Hand.',
