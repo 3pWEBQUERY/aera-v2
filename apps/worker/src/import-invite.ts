@@ -2,10 +2,13 @@ import { rowJob } from '@aera/core/queues';
 import { createToken, hashToken } from '@aera/core/tokens';
 import type { Db } from '@aera/db';
 import { deliver, isSuppressed, renderEmail, type EmailDeps, type EmailText } from './email';
-import { LEAVE, unsubscribeHeaders } from './post-email';
+import { emailBody, LEAVE, unsubscribeHeaders } from './post-email';
 
 /** So lange gilt der Wechselrabatt nach der Einladung. */
 const OFFER_DAYS = 60;
+
+const paragraphs = (texts: string[]) =>
+  emailBody(texts.map((text) => ({ kind: 'paragraph', content: { text } })));
 
 interface Terms {
   creator: string;
@@ -20,7 +23,7 @@ const texts: Record<'de' | 'en', (terms: Terms) => EmailText> = {
       creator,
       ` hat eine neue Seite bei aera und lädt dich ein mitzukommen${tier ? `, mit der Mitgliedschaft «${tier}»` : ''}.`,
     ],
-    body: [
+    body: paragraphs([
       ...(discount
         ? [
             discount.months === 1
@@ -29,7 +32,7 @@ const texts: Record<'de' | 'en', (terms: Terms) => EmailText> = {
           ]
         : []),
       'Deine Mitgliedschaft bei Patreon läuft unverändert weiter, bis du sie dort selbst kündigst. Wir haben keine Zahlungsdaten von dir.',
-    ],
+    ]),
     button: 'Einladung ansehen',
     note: `Du bekommst diese E-Mail, weil du ${creator} auf Patreon unterstützt.`,
   }),
@@ -40,7 +43,7 @@ const texts: Record<'de' | 'en', (terms: Terms) => EmailText> = {
       creator,
       ` has a new page on aera and invites you to come along${tier ? ` with the “${tier}” membership` : ''}.`,
     ],
-    body: [
+    body: paragraphs([
       ...(discount
         ? [
             discount.months === 1
@@ -49,7 +52,7 @@ const texts: Record<'de' | 'en', (terms: Terms) => EmailText> = {
           ]
         : []),
       'Your membership on Patreon continues unchanged until you cancel it there yourself. We have no payment details of yours.',
-    ],
+    ]),
     button: 'View invitation',
     note: `You’re getting this email because you support ${creator} on Patreon.`,
   }),
