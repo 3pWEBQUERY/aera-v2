@@ -1,5 +1,9 @@
+import { generateKeyPairSync } from 'node:crypto';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { randomUUID } from 'node:crypto';
 import { createMemoryStorage } from '@aera/core/testing';
+import { createApple } from '@aera/core/apple';
 import { createDb, type Db } from '@aera/db';
 import { createTestDatabase } from '@aera/db/testing';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -271,4 +275,52 @@ it('löscht die eigene Seite mit, aber nicht mit laufenden Mitgliedschaften', as
   expect(await db.pages.count({ where: { creator_id: creator.id, seo_title: { not: null } } })).toBe(0);
   expect(files.size).toBe(0);
   expect((await db.users.findUniqueOrThrow({ where: { id: busy.id } })).status).toBe('active');
+});
+
+it('widerruft den Zugang bei Apple und wartet höchstens drei Tage darauf', async () => {
+  const tokens: (string | null)[] = [];
+  let status = 500;
+  const server = createServer(async (req, res) => {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    tokens.push(new URLSearchParams(body).get('token'));
+    res.writeHead(status).end();
+  }).listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const apple = createApple(
+    {
+      APPLE_CLIENT_ID: 'app',
+      APPLE_TEAM_ID: 'team',
+      APPLE_KEY_ID: 'key',
+      APPLE_PRIVATE_KEY: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
+    },
+    `http://127.0.0.1:${(server.address() as AddressInfo).port}/revoke`,
+  )!;
+  const person = async (name: string, hours: number) => {
+    const { id } = await db.users.create({ data: { email: `${name}@icloud.com` } });
+    await db.oauth_accounts.create({
+      data: {
+        user_id: id,
+        provider: 'apple',
+        subject: name,
+        refresh_token_encrypted: apple.seal(name, `token-${name}`),
+      },
+    });
+    await request(id, hours);
+  };
+  try {
+    await person('nora', -1);
+    expect(await deleteAccounts(db, storage, apple)).toMatchObject({ deleted: 0 });
+    expect(await db.oauth_accounts.count({ where: { subject: 'nora' } })).toBe(1);
+    status = 200;
+    expect(await deleteAccounts(db, storage, apple)).toMatchObject({ deleted: 1 });
+    expect(await db.oauth_accounts.count({ where: { subject: 'nora' } })).toBe(0);
+    status = 500;
+    await person('otto', -80);
+    expect(await deleteAccounts(db, storage, apple)).toMatchObject({ deleted: 1 });
+    expect(tokens).toEqual(['token-nora', 'token-nora', 'token-otto']);
+  } finally {
+    server.close();
+  }
 });

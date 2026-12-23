@@ -34,7 +34,8 @@
     "./inbox": "./src/inbox.ts",
     "./realtime": "./src/realtime.ts",
     "./server-report": "./src/server-report.ts",
-    "./proof": "./src/proof.ts"
+    "./proof": "./src/proof.ts",
+    "./apple": "./src/apple.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",
