@@ -1,4 +1,9 @@
-import type { Prisma } from '@aera/db';
+import type { DbLike, Prisma, refunds } from '@aera/db';
+import { RefundError, requestRefund } from '@aera/db/refunds';
+import { z } from 'zod';
+import type { Env } from '../env';
+import { invalidField, Problem } from './problem';
+import { stableId } from './secrets';
 
 export const paymentInclude = {
   users: { select: { display_name: true } },
@@ -52,4 +57,54 @@ export function paymentView(row: Prisma.paymentsGetPayload<{ include: typeof pay
     transfer_status: transfer?.status ?? null,
     transfer_release_at: transfer?.status === 'scheduled' ? transfer.release_at : null,
   };
+}
+
+/** Schema `RefundInput`. */
+export const refundBody = z.strictObject({
+  amount_minor: z.int().min(1).optional(),
+  reason: z.enum(['requested', 'moderation', 'duplicate', 'fraud', 'withdrawal']),
+});
+
+/** Schema `Refund`. */
+export const refundView = (refund: refunds, currency: string) => ({
+  id: refund.id,
+  payment_id: refund.payment_id,
+  amount: { amount_minor: Number(refund.amount_minor), currency },
+  reason: refund.reason,
+  status: refund.status,
+  created_at: refund.created_at,
+});
+
+/** Merkt eine Erstattung vor. Auslösen und buchen erledigt der Worker; derselbe Schlüssel erstattet nur einmal. */
+export async function refundPayment(
+  tx: DbLike,
+  env: Env,
+  request: {
+    payment: { id: string };
+    input: z.infer<typeof refundBody>;
+    key: string;
+    userId: string;
+  },
+) {
+  const { payment, input, key, userId } = request;
+  const id = stableId(env, 'refund', payment.id, key);
+  try {
+    // Zuerst sperren, sonst hielten sich zwei gleiche Anfragen beide für die erste.
+    await tx.$queryRaw`select id from payments where id = ${payment.id}::uuid for update`;
+    const created = !(await tx.refunds.count({ where: { id } }));
+    const refund = await requestRefund(tx, {
+      id,
+      paymentId: payment.id,
+      reason: input.reason,
+      amount: input.amount_minor,
+      initiatedBy: userId,
+    });
+    return { refund, created };
+  } catch (err) {
+    if (!(err instanceof RefundError)) throw err;
+    if (err.code === 'too_much') {
+      throw invalidField('amount_minor', 'too_much', 'Mehr als der noch nicht erstattete Betrag');
+    }
+    throw new Problem(409, err.code, 'Diese Zahlung lässt sich nicht erstatten');
+  }
 }

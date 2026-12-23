@@ -3,12 +3,14 @@ import type { Page } from '@playwright/test';
 import { DATABASE_URL } from '../playwright.config';
 import {
   addAuthenticator,
+  chargeback,
   expect,
   expectAccessible,
   linkFor,
   newEmail,
   openArea,
   openVisitor,
+  payingFan,
   portrait,
   publishPage,
   shot,
@@ -338,4 +340,42 @@ test('Uploads ansehen, freigeben und sperren', async ({ page, browser, baseURL }
   await expect(card).toHaveCount(0);
   await admin.goto('/admin/uploads?stand=gesperrt');
   await expect(card.getByText('Nicht mehr sichtbar')).toBeVisible();
+});
+
+test('Rückbuchung sehen und eine Zahlung erstatten', async ({ page, browser, baseURL }) => {
+  test.setTimeout(120_000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  const fan = `Lea ${handle}`;
+  await chargeback(await payingFan(handle, fan, { months: 1 }));
+  const admin = await openVisitor(browser, baseURL);
+  await openAdmin(admin);
+  await admin.goto('/admin/zahlungen');
+  const row = admin.getByRole('listitem').filter({ hasText: fan });
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText('Rückbuchung, Antwort nötig');
+  await expect(row).toContainText('Antworten bis');
+  await expect(row.getByRole('link', { name: /^Bei Stripe antworten/ })).toHaveAttribute(
+    'href',
+    /^https:\/\/dashboard\.stripe\.com\//,
+  );
+  await expect(row.getByRole('button')).toHaveCount(0);
+  await expectAccessible(admin);
+  await shot(admin, 'admin-zahlungen');
+  await admin.getByRole('link', { name: 'Verdacht' }).click();
+  await expect(row.getByText('Hohes Risiko')).toBeVisible();
+
+  await admin.getByRole('link', { name: 'Alle', exact: true }).click();
+  await expect(row).toHaveCount(2);
+  await row.getByRole('button', { name: /^Erstatten/ }).click();
+  const dialog = admin.getByRole('dialog', { name: 'Zahlung erstatten' });
+  await dialog.getByLabel('Betrag').fill('3');
+  await dialog.getByLabel('Grund').selectOption('Doppelt bezahlt');
+  await expectAccessible(admin);
+  await shot(admin, 'admin-erstatten');
+  await dialog.getByRole('button', { name: /3 erstatten$/ }).click();
+  await expect(admin.getByText(/^Erstattung ausgelöst/)).toBeVisible();
+  await expect(row.filter({ hasText: 'Erstattung läuft' })).toHaveCount(1);
+  await admin.goto('/admin/protokoll');
+  await expect(admin.getByText('Zahlung erstattet').first()).toBeVisible();
 });

@@ -13,6 +13,7 @@ const ITEMS = [
   { key: 'uploads', href: '/admin/uploads', icon: 'eye' },
   { key: 'actions', href: '/admin/massnahmen', icon: 'lock' },
   { key: 'support', href: '/admin/support', icon: 'person', admin: true },
+  { key: 'payments', href: '/admin/zahlungen', icon: 'tips', admin: true },
   { key: 'metrics', href: '/admin/kennzahlen', icon: 'poll', admin: true },
   { key: 'platform', href: '/admin/plattform', icon: 'settings', admin: true },
   { key: 'log', href: '/admin/protokoll', icon: 'clock', admin: true },
