@@ -115,6 +115,7 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - Teurer oder von Monat auf Jahr gilt sofort, der Unterschied wird belastet. Alles andere gilt ab der nächsten Abbuchung (`pending_price_id`).
 - Der Grund einer Kündigung ist freiwillig. Angeboten werden Pause, tiefere Stufe oder Jahresabo; einen persönlichen Rabatt gibt es noch nicht.
 - Belege entstehen beim Herunterladen als PDF (`apps/api/src/lib/receipt.ts`).
+- Unter `/konto/zahlungsarten` hat jede Währung einen Standard. Wer ihn wechselt oder eine Zahlungsart hinterlegt, stellt alle Mitgliedschaften dieser Währung um. Eingegeben wird sie direkt bei Stripe (SetupIntent). Mit dem Ereignis `setup_intent.succeeded` stellt der Worker alle Mitgliedschaften der Währung um und versucht offene Abbuchungen nochmals. Entfernen geht nur, solange keine Mitgliedschaft die Zahlungsart braucht.
 
 ## Kasse
 

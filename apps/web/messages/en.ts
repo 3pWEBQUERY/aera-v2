@@ -2,6 +2,7 @@ import type { Messages } from '.';
 import { areaEn } from './area-en';
 import { fanEn } from './fan-en';
 import { checkoutEn } from './checkout-en';
+import { paymentMethodsEn } from './payment-methods-en';
 import { homeEn } from './home-en';
 import { onboardingEn } from './onboarding-en';
 import { studioEn } from './studio-en';
@@ -11,6 +12,7 @@ export const en: Messages = {
   ...areaEn,
   ...fanEn,
   ...checkoutEn,
+  ...paymentMethodsEn,
   ...homeEn,
   ...studioEn,
   signIn: {
@@ -67,6 +69,7 @@ export const en: Messages = {
       darstellung: 'Appearance',
       sicherheit: 'Second factor',
       geraete: 'Signed-in devices',
+      zahlungsarten: 'Payment methods',
       datenschutz: 'Privacy',
       seite: 'Your page',
     },
@@ -154,6 +157,7 @@ export const en: Messages = {
     already_member: 'You’re already a member here.',
     sold_out: 'All spots are taken.',
     sign_in_first: 'Sign in with this email address to continue.',
+    payment_method_in_use: 'A membership still needs it. Add another one first.',
     saved_method_failed: 'That payment method didn’t work. Choose another one.',
     publish_incomplete:
       'Something is still missing before you can publish. Reload the page and check the list.',
