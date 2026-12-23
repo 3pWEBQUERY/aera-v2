@@ -65,7 +65,10 @@ function useRelativeDate(now: number, timeZone: string) {
 }
 
 export function Account({ user, passkeys, sessions, methods, stripeKey, theme, notifications, now }: Props) {
-  const t = useMessages().account;
+  const {
+    account: t,
+    admin: { title: admin },
+  } = useMessages();
   const { run, error } = useAction();
   const [toast, setToast] = useState('');
   const chosen = accountSection(usePathname().split('/')[2]);
@@ -118,6 +121,12 @@ export function Account({ user, passkeys, sessions, methods, stripeKey, theme, n
       <header className="mast">
         <Brand />
         <div className="mast-tools">
+          {user.roles.length > 0 && (
+            <Link className="btn" href="/admin">
+              <Icon name="shield" size={18} />
+              {admin}
+            </Link>
+          )}
           {/* Eine angefangene Seite führt von dort weiter ins Onboarding. */}
           <Link className="btn" href={user.creator_id ? '/seite' : '/bibliothek'}>
             <Icon name="back" size={18} />

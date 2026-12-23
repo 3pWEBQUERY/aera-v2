@@ -1,6 +1,18 @@
+import type { AlertDesign, AlertEventKind } from '@aera/core/alerts';
+import type { WhoCanWrite } from '@aera/core/inbox';
+import type { ActionTarget, ModerationKind, ReportCategory, ReportTarget } from '@aera/core/moderation';
 import type { TextBlock } from '@aera/core/rich-text';
 import type { Feature } from '@aera/core/onboarding';
-import type { FAN_NOTIFICATIONS, PageEvent, PageLayout, Question, SectionKind } from '@aera/core/page';
+import type { PageFont, PageMode } from '@aera/core/theme';
+import type {
+  FAN_NOTIFICATIONS,
+  LinkSectionKind,
+  PageEvent,
+  PageLayout,
+  PageLink,
+  Question,
+  SectionKind,
+} from '@aera/core/page';
 
 /** Auszug aus docs/spec/openapi.yaml. */
 export type ColorMode = 'light' | 'dark' | 'auto';
@@ -12,6 +24,7 @@ export interface User {
   color_mode: ColorMode;
   time_zone: string;
   creator_id: string | null;
+  roles: ('moderator' | 'admin')[];
   mfa_enabled: boolean;
   mfa_verified: boolean;
   mfa_methods: ('totp' | 'passkey')[];
@@ -135,8 +148,17 @@ export interface SitePage {
   sections: Section[];
   seo_title: string | null;
   seo_description: string | null;
+  og_image: ApiImage | null;
   updated_at: string;
 }
+export interface LinkSection {
+  id?: string;
+  kind: LinkSectionKind;
+  is_visible: boolean;
+  content: { items?: PageLink[] };
+}
+/** Kompakte Link-Seite (S-5). */
+export type LinkPage = Omit<SitePage, 'sections'> & { sections: LinkSection[] };
 export interface Price {
   /** Fehlt, solange der Preis erst eingegeben ist. */
   id?: string;
@@ -348,10 +370,17 @@ export interface StudioHome {
   revenue_month: Money[];
   new_members_month: number;
   new_followers_month: number;
-  tasks: { kind: string; title: string; target_path: string }[];
+  tasks: { kind: string; title: string; due_at: string | null; target_path: string }[];
 }
 export interface Theme {
   accent_color: string;
+  /** Eigener Hintergrund. Ohne ihn gelten die Farben für hell und dunkel. */
+  background_color: string | null;
+  /** Nur mit eigenem Hintergrund; null wählt die Schrift passend dazu. */
+  text_color: string | null;
+  font: PageFont;
+  logo: ApiImage | null;
+  mode: PageMode;
   layout: PageLayout;
 }
 export interface PublicPage {
@@ -366,7 +395,136 @@ export interface PublicPage {
   tiers: Tier[];
   products: ProductView[];
   tips_enabled: boolean;
+  messages_enabled: boolean;
   show_platform_badge: boolean;
+}
+export interface ModerationTarget {
+  title: string;
+  status: string;
+  url: string | null;
+  creator_name: string | null;
+}
+export interface AdminReport {
+  id: string;
+  target_type: ReportTarget;
+  target: ModerationTarget | null;
+  category: ReportCategory;
+  description: string | null;
+  copyright_claim: {
+    rights_holder: string;
+    work_description: string;
+    original_url?: string;
+    signature: string;
+  } | null;
+  reporter_email: string | null;
+  status: 'open' | 'in_review' | 'actioned' | 'dismissed';
+  assigned_to: string | null;
+  due_at: string;
+  created_at: string;
+}
+export interface ModerationAction {
+  id: string;
+  target_type: ActionTarget;
+  target: ModerationTarget | null;
+  action: ModerationKind;
+  reason: string;
+  created_at: string;
+  lifted: boolean;
+  lifted_at: string | null;
+  lift_reason: string | null;
+}
+export interface AdminReportDetail {
+  report: AdminReport;
+  text: string | null;
+  media: { id: string; kind: MediaItem['kind']; title: string; status: string }[];
+  other_reports: number;
+  actions: ModerationAction[];
+  options: { target_type: ActionTarget; target_id: string; action: ModerationKind; active: boolean }[];
+}
+export interface AuditEntry {
+  id: string;
+  actor_name: string | null;
+  action: string;
+  target_type: string;
+  details: { reason?: string; note?: string; title?: string | null; role?: string };
+  created_at: string;
+}
+
+export interface Message {
+  id: string;
+  conversation_id: string;
+  from_creator: boolean;
+  body: string | null;
+  /** `media` fehlt, solange der Fan den Anhang nicht freigeschaltet hat (D-3). */
+  attachments: {
+    kind: MediaItem['kind'];
+    locked: boolean;
+    media: MediaItem | null;
+    blurred: { url: string } | null;
+  }[];
+  unlock: { id: string; price: Money; unlocked: boolean } | null;
+  /** Bezahlte Nachricht eines Fans (D-2). */
+  paid: { amount: Money; status: 'awaiting_reply' | 'answered' | 'refunded'; reply_due_at: string } | null;
+  created_at: string;
+}
+export interface Conversation {
+  id: string;
+  creator: PublicPage['creator'];
+  /** Leer, wenn der Fan keinen Namen angegeben hat. */
+  fan_name: string;
+  last_message: Message | null;
+  unread: boolean;
+  blocked: boolean;
+  /** Frist der dringendsten bezahlten Nachricht ohne Antwort. */
+  next_reply_due_at: string | null;
+}
+export interface ContactOptions {
+  can_write_free: boolean;
+  needs: 'follow' | 'membership' | null;
+  conversation_id: string | null;
+  paid_messages_enabled: boolean;
+  prices: Money[];
+  reply_deadline_days: number;
+}
+export interface InboxSettings {
+  who_can_write: WhoCanWrite;
+  paid_messages_enabled: boolean;
+  reply_deadline_days: number;
+  prices: Money[];
+}
+export interface MessageTemplate {
+  id: string;
+  kind: 'template' | 'quick_reply';
+  title: string;
+  body: string;
+  position: number;
+}
+
+/** Vorlage eines Alerts je Ereignis (SW-1). */
+export interface AlertRule {
+  event: AlertEventKind;
+  enabled: boolean;
+  message_template: string;
+  sound_media_id: string | null;
+  image_media_id: string | null;
+  duration_ms: number;
+  min_amounts: Money[];
+}
+export interface AlertWidget {
+  id: string;
+  name: string;
+  design: AlertDesign;
+  rules: AlertRule[];
+  last_shown_at: string | null;
+  connected: boolean;
+}
+export interface AlertEvent {
+  id: string;
+  event: AlertEventKind;
+  display_name: string;
+  amount: Money | null;
+  message: string | null;
+  created_at: string;
 }
 
 /** Zahlungsart im Konto. */
@@ -401,7 +559,7 @@ export interface Checkout {
 }
 export interface CheckoutStatus {
   status: 'processing' | 'paid' | 'failed' | 'expired';
-  kind: 'tier' | 'post' | 'product' | 'tip';
+  kind: 'tier' | 'post' | 'product' | 'tip' | 'paid_message' | 'message_unlock';
   has_access: boolean;
   access_by_email: boolean;
 }

@@ -1,15 +1,18 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { getMessages } from '@/lib/server';
-import type { User } from '@/lib/types';
+import { unreadPath } from '@/lib/inbox';
+import { getMessages, serverApi } from '@/lib/server';
+import type { Conversation, Page, User } from '@/lib/types';
 import { Brand } from './brand';
 import { initials } from './creator-page';
 import { Icon, type IconName } from './icons';
+import { FanUnread } from './inbox/fan-unread';
 
-export type FanView = 'library' | 'account';
+export type FanView = 'library' | 'inbox' | 'account';
 /** Bereiche der Fans. Einer kommt erst dazu, wenn es ihn gibt. */
 const ITEMS: { key: FanView; href: string; icon: IconName }[] = [
   { key: 'library', href: '/bibliothek', icon: 'library' },
+  { key: 'inbox', href: '/postfach', icon: 'inbox' },
   { key: 'account', href: '/konto', icon: 'person' },
 ];
 
@@ -28,7 +31,11 @@ export async function FanShell({
   actions?: ReactNode;
   children: ReactNode;
 }) {
-  const t = (await getMessages()).library;
+  const [messages, unread] = await Promise.all([
+    getMessages(),
+    serverApi<Page<Conversation>>(unreadPath('fan')),
+  ]);
+  const t = messages.library;
   const links = ITEMS.map((item) => (
     <Link
       key={item.key}
@@ -38,6 +45,7 @@ export async function FanShell({
     >
       <Icon name={item.icon} />
       {t[item.key]}
+      {item.key === 'inbox' && <FanUnread initial={Boolean(unread?.items.length)} />}
     </Link>
   ));
   const name = user.display_name ?? user.email;

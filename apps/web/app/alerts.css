@@ -1,0 +1,149 @@
+/* Stream-Alerts. Die Karte und die Quelle nennen ihre Farben selbst: Ältere Fassungen von OBS kennen light-dark() nicht. */
+html.see-through,
+html.see-through body {
+  overflow: hidden;
+  background: transparent;
+  color-scheme: normal;
+}
+.alert-source {
+  /* Ein Hundertstel der Breite; in hohen Quellen richtet es sich nach der Höhe. */
+  --u: min(1vw, 1.78vh);
+  position: fixed;
+  inset: 0;
+}
+.alert-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  padding: calc(var(--u) * 4);
+}
+.at-top {
+  align-items: flex-start;
+}
+.at-middle {
+  align-items: center;
+}
+.at-bottom {
+  align-items: flex-end;
+}
+.alert-card {
+  max-width: calc(var(--u) * 60);
+  padding: calc(var(--u) * 2) calc(var(--u) * 3);
+  border-radius: calc(var(--u) * 1.4);
+  font-size: calc(var(--u) * 1.7);
+  line-height: 1.35;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.alert-card.bare {
+  text-shadow:
+    0 0 calc(var(--u) * 0.2) #000,
+    0 calc(var(--u) * 0.1) calc(var(--u) * 0.6) #000c;
+}
+.alert-card.bare[style*='rgb(20, 22, 27)'] {
+  text-shadow:
+    0 0 calc(var(--u) * 0.2) #fff,
+    0 0 calc(var(--u) * 0.8) #fffc;
+}
+.alert-card img {
+  display: block;
+  max-width: calc(var(--u) * 24);
+  max-height: calc(var(--u) * 18);
+  margin: 0 auto calc(var(--u) * 1.2);
+  border-radius: calc(var(--u) * 0.8);
+}
+.alert-card strong {
+  display: block;
+  font-size: calc(var(--u) * 2.8);
+  font-weight: 650;
+  line-height: 1.2;
+}
+.alert-card p {
+  display: -webkit-box;
+  margin-top: calc(var(--u) * 0.6);
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+.alert-source .alert-card {
+  animation: alert-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+.alert-source .alert-card.leaving {
+  animation: alert-out 0.35s ease-in both;
+}
+@keyframes alert-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--u) * 2)) scale(0.96);
+  }
+}
+@keyframes alert-out {
+  to {
+    opacity: 0;
+    transform: translateY(calc(var(--u) * -1));
+  }
+}
+.alert-hint {
+  max-width: 460px;
+  margin: 24px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #14161b;
+  color: #fff;
+}
+.alert-preview {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--r-l);
+  /* Steht für das Bild des Streams: hell und dunkel zugleich. */
+  background: linear-gradient(135deg, #53607a, #9aa7bd);
+  container-type: inline-size;
+}
+.alert-preview .alert-stage {
+  --u: 1cqw;
+}
+
+/* Studio */
+.alert-row {
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 14px var(--in);
+}
+.alert-row .post-info {
+  flex: 1 1 220px;
+}
+.alert-row .post-info small {
+  white-space: normal;
+}
+.studio .alert-row .tag {
+  display: inline;
+}
+.alert-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.facts.numbered {
+  list-style: decimal;
+}
+.alert-rule {
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+}
+.alert-rule .between :is(strong, small) {
+  display: block;
+}
+.alert-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px;
+}
+input[type='range']#alert-volume {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  accent-color: var(--accent);
+}

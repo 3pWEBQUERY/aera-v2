@@ -1,20 +1,26 @@
+import { alertsEn } from './alerts-en';
 import type { Messages } from '.';
+import { adminEn } from './admin-en';
 import { areaEn } from './area-en';
 import { fanEn } from './fan-en';
 import { checkoutEn } from './checkout-en';
 import { paymentMethodsEn } from './payment-methods-en';
 import { homeEn } from './home-en';
+import { inboxEn } from './inbox-en';
 import { onboardingEn } from './onboarding-en';
 import { studioEn } from './studio-en';
 
 export const en: Messages = {
   ...onboardingEn,
+  ...adminEn,
   ...areaEn,
   ...fanEn,
   ...checkoutEn,
   ...paymentMethodsEn,
   ...homeEn,
+  ...inboxEn,
   ...studioEn,
+  ...alertsEn,
   signIn: {
     title: 'Good to see you',
     lead: 'Sign in or create an account. You don’t need a password.',
@@ -154,6 +160,7 @@ export const en: Messages = {
     not_for_sale: 'This isn’t for sale right now. Reload the page.',
     payments_unavailable: 'Payments aren’t available yet. Try again later.',
     checkout_in_progress: 'A payment for this is already in progress. Wait a moment, then reload the page.',
+    product_sold_out: 'This has just sold out. You haven’t been charged.',
     already_owned: 'You’ve already unlocked this. Reload the page.',
     already_member: 'You’re already a member here.',
     sold_out: 'All spots are taken.',
@@ -164,9 +171,22 @@ export const en: Messages = {
       'Something is still missing before you can publish. Reload the page and check the list.',
     creator_suspended: 'Your page is suspended. Write to us if you’d like to sort this out.',
     payouts_unavailable: 'Payouts can’t be set up at the moment. Your page can still go live.',
+    writing_not_allowed: 'You can’t write here right now.',
+    conversation_blocked: 'You blocked this fan. Unblock them to reply.',
+    alert_offline: 'OBS isn’t connected. Open the browser source with your link there.',
+    age_restricted: 'This is only available from age 18.',
+    recipient_unavailable: 'This account no longer exists.',
     guardian_consent_required: 'Your legal guardian needs to agree first.',
     payout_active: 'Payouts are already set up.',
     own_page: 'This is your own page.',
+    role_required: 'You don’t have permission to do this.',
+    already_reported: 'You’ve already reported this. We’re looking into it.',
+    report_closed: 'This report has already been decided. Reload the page.',
+    already_active: 'This action is already active. Reload the page.',
+    already_lifted: 'This action has already been lifted. Reload the page.',
+    target_is_staff: 'This account belongs to the team. Remove its role first.',
+    page_still_online: 'This account’s page is still online. Suspend the page first.',
+    account_still_suspended: 'This person’s account is still suspended. Lift that first.',
     post_not_draft: 'This post has already been published. Reload the page.',
     post_not_scheduled: 'This post has already been published. Reload the page.',
     post_not_published: 'This post is no longer published. Reload the page.',

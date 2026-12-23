@@ -1,14 +1,31 @@
 import type { DbLike } from '@aera/db';
-import type { Auth } from '../plugins/sessions';
+import { isStaff, needsSecondFactor, type Auth } from '../plugins/sessions';
 import { isOwner } from './creators';
 import { notFound } from './problem';
 
-/** Audio, Video oder Datei aus einem Beitrag oder Produkt, falls die Person sie öffnen darf. Sonst gibt es sie für sie nicht. */
+/** Zugang zu einem Anhang im eigenen Gespräch (D-3). Wer es nicht führt, erhält undefined. */
+export async function attachmentAccess(db: DbLike, auth: Auth | null, mediaId: string) {
+  if (!auth || needsSecondFactor(auth)) return undefined;
+  const [row] = await db.$queryRaw<{ readable: boolean; blur: string }[]>`
+    select bool_or(u.id is null or can_access(${auth.userId}::uuid, 'message_unlock', u.id)) as readable,
+      coalesce(min(cr.preview_defaults ->> 'blur'), 'medium') as blur
+    from message_attachments a
+    join messages m on m.id = a.message_id
+    join conversations c on c.id = m.conversation_id
+    join creators cr on cr.id = c.creator_id
+    left join message_unlocks u on u.message_id = m.id
+    where a.media_id = ${mediaId}::uuid and c.user_id = ${auth.userId}::uuid
+      and m.status = 'sent' and m.deleted_at is null
+    having count(*) > 0`;
+  return row;
+}
+
+/** Audio, Video oder Datei aus einem Beitrag, Produkt oder Gespräch, falls die Person sie öffnen darf. Sonst gibt es sie für sie nicht. */
 export async function requirePlayable(db: DbLike, auth: Auth | null, mediaId: string, kinds: string[]) {
   const media = await db.media_assets.findFirst({
     where: {
       id: mediaId,
-      purpose: { in: ['content', 'product'] },
+      purpose: { in: ['content', 'product', 'message'] },
       kind: { in: kinds },
       status: 'ready',
       deleted_at: null,
@@ -16,6 +33,13 @@ export async function requirePlayable(db: DbLike, auth: Auth | null, mediaId: st
   });
   if (!media) throw notFound();
   if (media.creator_id !== null && isOwner(auth, media.creator_id)) return media;
+  // Anhänge aus Gesprächen sind privat, auch für die Moderation.
+  if (media.purpose === 'message') {
+    if (!(await attachmentAccess(db, auth, mediaId))?.readable) throw notFound();
+    return media;
+  }
+  // Die Moderation öffnet gemeldete Dateien ganz (A-3).
+  if (isStaff(auth)) return media;
   const userId = auth?.userId ?? null;
   const [use] =
     media.purpose === 'product'

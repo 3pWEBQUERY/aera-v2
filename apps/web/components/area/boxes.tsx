@@ -10,7 +10,7 @@ import { Icon, type IconName } from '../icons';
 import { GuardianForm } from '../onboarding/guardian-form';
 import { useAction } from '../use-action';
 import { taskOf, useArea } from './area';
-import { hostOf } from './head';
+import { hostOf } from '@/lib/images';
 
 export function PublishBox() {
   const t = useMessages().area;
@@ -224,7 +224,7 @@ export function GuardianBox() {
 export function ColorBox() {
   const t = useMessages();
   const { data, close, refresh } = useArea();
-  const [color, setColor] = useState(data.color);
+  const [color, setColor] = useState(data.theme.accent_color);
   const { run, pending, error } = useAction();
   return (
     <Dialog title={t.area.color} onClose={close}>

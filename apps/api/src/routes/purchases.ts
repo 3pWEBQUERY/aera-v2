@@ -2,6 +2,7 @@ import type { Locale } from '@aera/core/queues';
 import type { Prisma } from '@aera/db';
 import { z } from 'zod';
 import { money, publicCreators } from '../lib/fan-views';
+import { licenseKeysOf } from '../lib/license-keys';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { notFound } from '../lib/problem';
 import { renderReceipt } from '../lib/receipt';
@@ -46,6 +47,14 @@ export async function purchaseRoutes(app: App) {
       rows.map((row) => row.creators),
       userId,
     );
+    const keys = await licenseKeysOf(
+      db,
+      env,
+      userId,
+      rows.flatMap((row) =>
+        row.order_items.flatMap(({ products }) => (products?.kind === 'license_key' ? [products.id] : [])),
+      ),
+    );
     return new Map(
       rows.map((row) => [
         row.id,
@@ -56,7 +65,7 @@ export async function purchaseRoutes(app: App) {
             kind: item.kind,
             label: itemLabel(item, locale),
             amount: money(item.amount_minor, row.currency),
-            license_key: null,
+            license_key: keys.get(item.id) ?? null,
           })),
           total: money(row.total_minor, row.currency),
           status: row.status,

@@ -1,14 +1,15 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useState } from 'react';
-import type { PublicPage } from '@/lib/types';
+import type { CheckoutStatus, PublicPage } from '@/lib/types';
 import { CheckoutDialog } from './dialog';
 
 /** Was ein Knopf verkauft. Den Preis bestimmt die API, die Währung und bei Stufen der Preis sind nur der Startwert. */
 export type BuyItem =
   | { kind: 'tier'; id: string; price_id: string; currency: string }
-  | { kind: 'post' | 'product'; id: string; currency: string }
-  | { kind: 'tip'; currency: string };
+  | { kind: 'post' | 'product' | 'message_unlock'; id: string; currency: string }
+  | { kind: 'tip'; currency: string }
+  | { kind: 'paid_message'; message: string; days: number; currency: string; currencies: string[] };
 
 const CheckoutContext = createContext<((item: BuyItem) => void) | null>(null);
 
@@ -20,12 +21,15 @@ export function CheckoutProvider({
   creator,
   stripeKey,
   origin,
+  onBought,
   children,
 }: {
   creator: Pick<PublicPage['creator'], 'id' | 'handle' | 'name'>;
   stripeKey: string | null;
   /** Hauptdomain, für Anmeldung und Nutzungsbedingungen. */
   origin: string;
+  /** Der Kauf ist bestätigt und die Kasse wieder zu. */
+  onBought?: (kind: CheckoutStatus['kind']) => void;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -59,6 +63,7 @@ export function CheckoutProvider({
             if (!bought) return;
             // Die Seite holt sich den freigeschalteten Inhalt, ohne neu zu laden (M-10).
             setUnlocked(true);
+            onBought?.(bought);
             router.refresh();
           }}
         />
@@ -72,12 +77,15 @@ export function BuyButton({
   item,
   preview,
   label,
+  className = 'bbtn',
   children,
 }: {
   item: BuyItem;
   preview?: boolean;
   /** Voller Name für Screenreader, wenn mehrere gleiche Knöpfe auf der Seite stehen. */
   label?: string;
+  /** Ausserhalb der Seite eines Creators fehlen ihre Farben. */
+  className?: string;
   children: React.ReactNode;
 }) {
   const buy = useCheckout();
@@ -85,7 +93,7 @@ export function BuyButton({
   return (
     <button
       type="button"
-      className="bbtn"
+      className={className}
       aria-label={label}
       onClick={preview ? undefined : () => buy?.(item)}
     >

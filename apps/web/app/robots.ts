@@ -1,0 +1,30 @@
+import type { MetadataRoute } from 'next';
+import { webOrigin } from '@/lib/config';
+
+/** Erst bei der Anfrage, denn die Adresse steht beim Bauen noch nicht fest. */
+export const dynamic = 'force-dynamic';
+
+export default function robots(): MetadataRoute.Robots {
+  return {
+    rules: {
+      userAgent: '*',
+      allow: '/',
+      disallow: [
+        '/admin',
+        '/melden',
+        '/konto',
+        '/bibliothek',
+        '/postfach',
+        '/nachricht/',
+        '/stream-alerts',
+        '/studio',
+        '/seite',
+        '/start',
+        '/anmelden/',
+        '/einwilligung',
+        '/folgen/',
+      ],
+    },
+    sitemap: `${webOrigin()}/sitemap.xml`,
+  };
+}
