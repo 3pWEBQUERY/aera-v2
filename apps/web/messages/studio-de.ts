@@ -124,6 +124,18 @@ export const studioDe = {
     memberships: 'Mitgliedschaften',
     products: 'Produkte',
     tips: 'Trinkgeld',
+    retention: {
+      title: 'Rabatt beim Kündigen',
+      text: 'Wer kündigt, weil es zu teuer ist, bekommt diesen Rabatt einmal angeboten. Ohne Rabatt schlägt der Ablauf eine tiefere Stufe oder die jährliche Zahlung vor.',
+      note: 'Gilt nur für monatliche Mitgliedschaften und höchstens einmal in zwölf Monaten. Du trägst ihn selbst.',
+      percent: 'Rabatt',
+      none: 'Kein Rabatt',
+      months: 'Dauer',
+      month: (n: number) => (n === 1 ? '1 Monat' : `${n} Monate`),
+      save: 'Rabatt speichern',
+      saved: 'Rabatt gespeichert',
+      off: 'Rabatt ausgeschaltet',
+    },
     offersOff: [
       'Mitgliedschaften, Produkte und Trinkgeld sind ausgeschaltet',
       'Schalte ein, was du anbieten willst.',

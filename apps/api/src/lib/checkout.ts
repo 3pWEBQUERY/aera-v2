@@ -262,15 +262,19 @@ export async function openCheckouts(db: DbLike, { creator, what }: Purchase, use
   return rows.map((row) => ({ id: row.id, session: row.stripe_checkout_session_id, stalled: isOld(row) }));
 }
 
+/** Ist auf dieser Stufe noch etwas frei? */
+export async function hasSeat(db: DbLike, tierId: string) {
+  const { member_limit } = await db.tiers.findUniqueOrThrow({ where: { id: tierId } });
+  if (member_limit === null) return true;
+  return (await db.subscriptions.count({ where: { tier_id: tierId, ended_at: null } })) < member_limit;
+}
+
 /** Reserviert einen Platz. Offene Zahlungen zählen mit, bis sie ablaufen. */
 export async function requireSeat(tx: DbLike, tierId: string) {
   const [tier] = await tx.$queryRaw<{ member_limit: number | null }[]>`
     select member_limit from tiers where id = ${tierId}::uuid for update`;
   if (tier?.member_limit == null) return;
-  const taken = await tx.subscriptions.count({
-    where: { tier_id: tierId, ended_at: null },
-  });
-  if (taken >= tier.member_limit) throw new Problem(409, 'sold_out', 'Alle Plätze sind vergeben');
+  if (!(await hasSeat(tx, tierId))) throw new Problem(409, 'sold_out', 'Alle Plätze sind vergeben');
 }
 
 /** Der Preis einer Stufe entsteht bei Stripe mit dem ersten Kauf. */

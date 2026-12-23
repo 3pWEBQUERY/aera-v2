@@ -109,6 +109,8 @@ export interface Creator {
   /** Startwerte für neue Beiträge; leer heisst: für alle. */
   post_defaults: Partial<SalesSettings>;
   preview_defaults: PreviewSettings;
+  /** Persönlicher Rabatt im Kündigungsablauf. */
+  retention_discount: { percent: number; months: number } | null;
 }
 export interface SalesSettings {
   access: { kind: string; tier_id?: string | null }[];
@@ -934,6 +936,7 @@ export interface Subscription {
   /** Vorgemerkter Wechsel zur nächsten Abbuchung. */
   pending_tier_name: string | null;
   pending_price: Price | null;
+  discount: { percent_off: number; ends_at: string } | null;
   payment_method: SavedMethod | null;
   /** Bis dahin bleibt der Zugang trotz offener Zahlung. */
   grace_ends_at: string | null;
@@ -945,9 +948,11 @@ export interface ChangePreview {
 }
 export interface RetentionOffer {
   feedback_id: string;
-  kind: 'pause' | 'lower_tier' | 'annual' | null;
+  kind: 'pause' | 'lower_tier' | 'discount' | 'annual' | null;
   tier_id: string | null;
   price_id: string | null;
+  percent_off: number | null;
+  duration_months: number | null;
 }
 export interface Payment {
   id: string;

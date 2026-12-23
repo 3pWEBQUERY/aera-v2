@@ -89,6 +89,10 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     where: { sender_user_id: userId },
     data: { body: null, deleted_at: now },
   });
+  await tx.cancellation_feedback.updateMany({
+    where: { subscriptions: { user_id } },
+    data: { comment: null },
+  });
   await tx.order_items.updateMany({
     where: { orders: { user_id }, tip_message: { not: null } },
     data: { tip_message: null },

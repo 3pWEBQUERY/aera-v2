@@ -165,6 +165,7 @@ export const fanEn: typeof fanDe = {
       changed: 'Tier changed',
       scheduled: 'Change scheduled',
       paused: 'Membership paused',
+      discount: 'Your discount starts with the next payment',
       resumed: 'Your membership continues',
       canceled: 'Membership cancelled',
       retried: 'Payment started. The new status will appear here shortly.',
@@ -198,15 +199,25 @@ export const fanEn: typeof fanDe = {
     },
     comment: 'Anything you’d like to add? (optional)',
     offer: {
-      pause: ['Pause for a month instead?', 'You pay nothing during that time. It then continues by itself.'],
-      lower_tier: ['A lower tier instead?', 'You stay a member and pay less from the next payment.'],
-      annual: ['Pay yearly instead?', 'You pay less per month. The difference is charged today.'],
+      pause: [
+        'Pause for a month instead?',
+        'You pay nothing and have no access during that time. It then continues by itself.',
+      ],
+      lower_tier: ['A lower tier instead?', 'You stay a member and pay less.'],
+      annual: ['Pay yearly instead?', 'You pay less per month.'],
+      discount: ['Stay for less instead?', ''],
     },
     accept: {
       pause: 'Pause for 1 month',
       lower_tier: (name: string) => `Change to ${name}`,
       annual: 'Pay yearly',
+      discount: 'Accept discount',
     },
+    discountText: (name: string, percent: number, payments: number) =>
+      `${name} gives you ${percent}% off your next ${payments === 1 ? 'payment' : `${payments} payments`}.`,
+    discountDue: (date: string, amount: string, before: string) =>
+      `On ${date} you pay ${amount} instead of ${before}.`,
+    discounted: (percent: number, date: string, amount: string) => `${percent}% off until ${date}: ${amount}`,
     cancelAnyway: 'Cancel anyway',
     close: 'Close',
   },

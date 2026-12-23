@@ -24,6 +24,14 @@ const REASONS = [
 type Texts = Messages['memberships'];
 type Task = 'change' | 'pause' | 'cancel';
 type Formats = { date: (iso: string | null) => string; price: (price: Price) => string };
+/** Angebot im Kündigungsablauf samt dem, was es kostet. */
+type Offer = RetentionOffer & { kind: NonNullable<RetentionOffer['kind']>; tier: string; cost: string };
+
+const amount = (price: Price) => formatPrice(price.amount_minor, price.currency);
+const reduced = (price: Price, percent: number): Price => ({
+  ...price,
+  amount_minor: price.amount_minor - Math.round((price.amount_minor * percent) / 100),
+});
 
 /** Schickt eine Änderung genau einmal, auch wenn die Antwort verloren geht und der Browser nochmals fragt. */
 const useSend = (id: string) => {
@@ -205,6 +213,15 @@ function Card({
       </div>
       <p className={late ? 'err' : 'sub'}>
         <span>{state}</span>
+        {item.discount && !item.cancel_at_period_end && (
+          <span>
+            {t.discounted(
+              item.discount.percent_off,
+              date(item.discount.ends_at),
+              price(reduced(item.price, item.discount.percent_off)),
+            )}
+          </span>
+        )}
         {item.pending_price && !item.cancel_at_period_end && (
           <span>
             {t.switching(
@@ -393,15 +410,48 @@ function PauseDialog({ item, onClose, onDone }: TaskProps) {
 }
 
 /** Kündigen geht in zwei Klicks (F-5). Wer einen Grund nennt, sieht dazu einmal ein passendes Angebot (B-2). */
-function CancelDialog({ item, formats: { date }, onClose, onDone }: TaskProps & { formats: Formats }) {
+function CancelDialog({ item, formats: { date, price }, onClose, onDone }: TaskProps & { formats: Formats }) {
   const t = useMessages().memberships;
   const id = useId();
   const { run, pending, error } = useMembershipAction(t);
   const send = useSend(item.id);
   const [reason, setReason] = useState<(typeof REASONS)[number] | null>(null);
   const [comment, setComment] = useState('');
-  const [offer, setOffer] = useState<(RetentionOffer & { tier: string }) | null>(null);
+  const [offer, setOffer] = useState<Offer | null>(null);
   const heading = useRef<HTMLParagraphElement>(null);
+
+  /** Was das Angebot kostet, sagt bei einem Wechsel die API. Fehlt die Antwort, gibt es kein Angebot. */
+  const priced = async (answer: RetentionOffer): Promise<Offer | null> => {
+    const { kind, tier_id, price_id, percent_off, duration_months } = answer;
+    if (!kind) return null;
+    if (kind === 'pause') return { ...answer, kind, tier: '', cost: '' };
+    if (kind === 'discount') {
+      const cost = [
+        t.discountText(item.creator.name, percent_off!, duration_months!),
+        t.discountDue(
+          date(item.current_period_end),
+          amount(reduced(item.price, percent_off!)),
+          amount(item.price),
+        ),
+      ].join(' ');
+      return { ...answer, kind, tier: '', cost };
+    }
+    try {
+      const [page, preview] = await Promise.all([
+        api<PublicPage>('GET', `/creators/${item.creator.handle}`),
+        api<ChangePreview>('POST', `/subscriptions/${item.id}/change-preview`, { tier_id, price_id }),
+      ]);
+      const tier = page.tiers.find((x) => x.id === tier_id)!;
+      const next = price(tier.prices.find((p) => p.id === price_id)!);
+      const { due_now, effective_at } = preview;
+      const cost = due_now.amount_minor
+        ? t.dueNow(formatPrice(due_now.amount_minor, due_now.currency), next)
+        : t.dueLater(date(effective_at), next);
+      return { ...answer, kind, tier: tier.name, cost };
+    } catch {
+      return null;
+    }
+  };
 
   const cancel = () =>
     run('cancel', async () => {
@@ -412,12 +462,9 @@ function CancelDialog({ item, formats: { date }, onClose, onDone }: TaskProps & 
           ...(comment.trim() && { comment: comment.trim() }),
         });
         feedback_id = answer.feedback_id;
-        if (answer.kind) {
-          const page =
-            answer.kind === 'lower_tier' &&
-            (await api<PublicPage>('GET', `/creators/${item.creator.handle}`).catch(() => null));
-          const tier = page ? page.tiers.find((x) => x.id === answer.tier_id)?.name : undefined;
-          setOffer({ ...answer, tier: tier ?? '' });
+        const next = await priced(answer);
+        if (next) {
+          setOffer(next);
           requestAnimationFrame(() => heading.current?.focus());
           return;
         }
@@ -426,12 +473,12 @@ function CancelDialog({ item, formats: { date }, onClose, onDone }: TaskProps & 
       onDone(t.toast.canceled);
     });
 
-  if (offer?.kind) {
+  if (offer) {
     const [title, text] = t.offer[offer.kind];
     return (
       <Dialog key="angebot" title={title!} onClose={onClose}>
         <p ref={heading} tabIndex={-1}>
-          {text}
+          {[text, offer.cost].filter(Boolean).join(' ')}
         </p>
         <p className="err" role="alert">
           {error}
@@ -448,9 +495,12 @@ function CancelDialog({ item, formats: { date }, onClose, onDone }: TaskProps & 
               run('accept', async () => {
                 await send('accept-offer', { feedback_id: offer.feedback_id });
                 onDone(
-                  { pause: t.toast.paused, lower_tier: t.toast.scheduled, annual: t.toast.changed }[
-                    offer.kind!
-                  ],
+                  {
+                    pause: t.toast.paused,
+                    lower_tier: t.toast.scheduled,
+                    annual: t.toast.changed,
+                    discount: t.toast.discount,
+                  }[offer.kind],
                 );
               })
             }

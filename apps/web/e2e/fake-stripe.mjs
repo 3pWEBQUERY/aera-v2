@@ -179,6 +179,7 @@ const routes = [
         if (body['items[0][id]'] !== item.id) fail('Die Position fehlt');
         item.price = find(body['items[0][price]']);
       }
+      if (body['discounts[0][coupon]']) subscription.discount = find(body['discounts[0][coupon]']);
       if (body.trial_end) {
         subscription.status = 'trialing';
         item.current_period_end = Number(body.trial_end);

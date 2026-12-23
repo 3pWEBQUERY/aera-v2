@@ -1,7 +1,8 @@
 import { hashToken } from '@aera/core/tokens';
-import type { DbLike, offers } from '@aera/db';
+import type { DbLike, offers, subscriptions } from '@aera/db';
 import type { Billing } from './billing';
 import type { CheckoutInput, Purchase } from './checkout';
+import { addMonths } from './months';
 
 /** Rabatt auf die ersten Monate einer Mitgliedschaft. */
 export interface Discount {
@@ -62,4 +63,55 @@ export async function stripeCoupon(db: DbLike, billing: Billing, offer: offers) 
   });
   await db.offers.update({ where: { id: offer.id }, data: { stripe_coupon_id: id } });
   return id;
+}
+
+/** Laufende Rabatte je Mitgliedschaft. Stripe zählt die Monate ab dem Tag, an dem der Rabatt begann. */
+export async function runningDiscounts(db: DbLike, rows: Pick<subscriptions, 'id'>[]) {
+  const offers = await db.offers.findMany({
+    where: {
+      redeemed_subscription_id: { in: rows.map((row) => row.id) },
+      redeemed_at: { not: null },
+      ended_at: null,
+    },
+  });
+  return new Map(
+    offers
+      .map((offer) => ({ offer, ends_at: addMonths(offer.redeemed_at!, offer.duration_months) }))
+      .filter(({ ends_at }) => ends_at > new Date())
+      .map(({ offer, ends_at }) => [
+        offer.redeemed_subscription_id!,
+        { percent_off: offer.percent_off / 100, ends_at },
+      ]),
+  );
+}
+
+export const endDiscount = (tx: DbLike, subscriptionId: string) =>
+  tx.offers.updateMany({
+    where: { redeemed_subscription_id: subscriptionId, ended_at: null },
+    data: { ended_at: new Date() },
+  });
+
+/**
+ * Darf diese Mitgliedschaft den Rabatt beim Kündigen bekommen (B-2)? Nur auf Monatspreise, nicht zu einem laufenden
+ * Rabatt dazu und höchstens einmal in zwölf Monaten, sonst lohnte sich regelmässiges Kündigen.
+ */
+export async function mayRetain(
+  db: DbLike,
+  row: Pick<subscriptions, 'id' | 'creator_id' | 'user_id' | 'pending_price_id' | 'current_period_end'>,
+  price: { billing_interval: string },
+) {
+  const now = new Date();
+  if (price.billing_interval !== 'month' || row.pending_price_id) return false;
+  // Nach einer Pause kann die nächste Abbuchung so weit weg sein, dass der Rabatt vorher abliefe.
+  if (!row.current_period_end || row.current_period_end > addMonths(now, 1)) return false;
+  if ((await runningDiscounts(db, [row])).size) return false;
+  const recent = await db.offers.count({
+    where: {
+      kind: 'retention',
+      creator_id: row.creator_id,
+      user_id: row.user_id,
+      redeemed_at: { gt: addMonths(now, -12) },
+    },
+  });
+  return !recent;
 }
