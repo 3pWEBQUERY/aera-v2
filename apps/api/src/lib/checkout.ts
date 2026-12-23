@@ -5,7 +5,7 @@ import type { creators, DbLike, prices } from '@aera/db';
 import type { Currency, OrderLine } from '@aera/db/purchases';
 import { z } from 'zod';
 import type { Env } from '../env';
-import type { ChargeMethod } from './billing';
+import type { Billing, ChargeMethod } from './billing';
 import { features, paidOffersVisible } from './creators';
 import { invalidField, notFound, Problem } from './problem';
 
@@ -203,6 +203,20 @@ export async function requireSeat(tx: DbLike, tierId: string) {
     where: { tier_id: tierId, ended_at: null },
   });
   if (taken >= tier.member_limit) throw new Problem(409, 'sold_out', 'Alle Plätze sind vergeben');
+}
+
+/** Der Preis einer Stufe entsteht bei Stripe mit dem ersten Kauf. */
+export async function stripePrice(db: DbLike, billing: Billing, price: prices, label: string) {
+  if (price.stripe_price_id) return price.stripe_price_id;
+  const id = await billing.createPrice({
+    priceId: price.id,
+    label,
+    amount: Number(price.amount_minor),
+    currency: price.currency as Currency,
+    interval: price.billing_interval as 'month' | 'year',
+  });
+  await db.prices.updateMany({ where: { id: price.id }, data: { stripe_price_id: id } });
+  return id;
 }
 
 /** Adresse, an die Stripe nach einer Bestätigung in der Bank oder in TWINT zurückführt. */

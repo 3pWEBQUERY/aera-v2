@@ -28,6 +28,8 @@ import { productRoutes } from './routes/products';
 import { publicPageRoutes } from './routes/public-page';
 import { stripeWebhook } from './routes/stripe-webhook';
 import { studioRoutes } from './routes/studio';
+import { purchaseRoutes } from './routes/purchases';
+import { subscriptionRoutes } from './routes/subscriptions';
 import { tierRoutes } from './routes/tiers';
 
 declare module 'fastify' {
@@ -83,6 +85,8 @@ export async function buildApp(ctx: Context) {
       collectionRoutes,
       pricingTemplateRoutes,
       paymentRoutes,
+      purchaseRoutes,
+      subscriptionRoutes,
       payoutRoutes,
       studioRoutes,
       publicPageRoutes,

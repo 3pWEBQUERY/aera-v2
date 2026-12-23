@@ -12,6 +12,7 @@ import {
   requireNew,
   requireSeat,
   returnUrl,
+  stripePrice,
   type CheckoutInput,
   type Purchase,
 } from '../lib/checkout';
@@ -129,21 +130,6 @@ export async function checkoutRoutes(app: App) {
       data: { ...key, stripe_customer_id: id },
       skipDuplicates: true,
     });
-    return id;
-  }
-
-  /** Der Preis einer Stufe entsteht bei Stripe mit dem ersten Kauf. */
-  async function stripePrice({ label, what, currency }: Purchase & { what: { kind: 'tier' } }) {
-    const { price } = what;
-    if (price.stripe_price_id) return price.stripe_price_id;
-    const id = await stripe().createPrice({
-      priceId: price.id,
-      label,
-      amount: Number(price.amount_minor),
-      currency,
-      interval: price.billing_interval as 'month' | 'year',
-    });
-    await db.prices.updateMany({ where: { id: price.id }, data: { stripe_price_id: id } });
     return id;
   }
 
@@ -293,7 +279,8 @@ export async function checkoutRoutes(app: App) {
       let secret: string | null = null;
       try {
         const customer = await customerFor(user, purchase);
-        const price = what.kind === 'tier' ? await stripePrice({ ...purchase, what }) : null;
+        const price =
+          what.kind === 'tier' ? await stripePrice(db, stripe(), what.price, purchase.label) : null;
         if (method) {
           const id = await stripe().subscribe({
             subscriptionId: row.id,

@@ -100,6 +100,14 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - Eine volle Erstattung entzieht den Zugriff. Betrifft sie die laufende Zeit einer Mitgliedschaft, endet diese sofort.
 - Eine Rückbuchung belastet den Creator, sobald Stripe das Geld abzieht. Gewinnt er den Streit, erhält er seinen Anteil wieder. Die Bearbeitungsgebühr von Stripe steht noch nicht im Kontobuch.
 
+## Mitgliedschaften
+
+- `apps/api/src/routes/subscriptions.ts`: ansehen, pausieren, wechseln, kündigen. Zuerst ändert die API den Stand bei Stripe, dann hält sie ihn mit `@aera/db/memberships` fest; das Ereignis von Stripe bestätigt ihn.
+- Eine Pause kennt Stripe nicht: Der Zugriff ruht hier, bei Stripe rückt nur die nächste Abbuchung um die Dauer der Pause nach hinten (`trial_end`). So geht keine bezahlte Zeit verloren. Der Worker beendet abgelaufene Pausen jede Minute.
+- Teurer oder von Monat auf Jahr gilt sofort, der Unterschied wird belastet. Alles andere gilt ab der nächsten Abbuchung (`pending_price_id`).
+- Der Grund einer Kündigung ist freiwillig. Angeboten werden Pause, tiefere Stufe oder Jahresabo; einen persönlichen Rabatt gibt es noch nicht.
+- Belege entstehen beim Herunterladen als PDF (`apps/api/src/lib/receipt.ts`).
+
 ## Kasse
 
 - Die Kasse ist ein Dialog auf der Creator-Seite (`apps/web/components/checkout`): Angaben, Zahlung, Bestätigung. Seiten umschliesst `CheckoutProvider`, jeder Kaufknopf ist ein `BuyButton` mit `item`. Bezahlt wird mit Stripe Checkout Sessions und dem Payment Element; Kartendaten erreichen Aera nie.

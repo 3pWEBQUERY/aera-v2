@@ -11,6 +11,7 @@ import {
 } from '@aera/core/queues';
 import { createStorage } from '@aera/core/storage';
 import { createDb } from '@aera/db';
+import { resumeMemberships } from '@aera/db/memberships';
 import { Queue, Worker, type Job, type RateLimiterOptions } from 'bullmq';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
@@ -98,6 +99,7 @@ const workers = [
   start(CLOCK_QUEUE, 1, {
     publish_posts: async () => {
       await publishDuePosts(db);
+      await resumeMemberships(db);
       await queuePostEmails(db, (ids) =>
         postEmails.addBulk(
           // Dieselbe Kennung verhindert, dass ein zweiter Anlauf eine Nachricht doppelt einreiht.

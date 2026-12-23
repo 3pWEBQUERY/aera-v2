@@ -199,6 +199,7 @@ export function createPayments(env: {
           cancelAtPeriodEnd: subscription.cancel_at_period_end,
           canceledAt: subscription.canceled_at ? date(subscription.canceled_at) : null,
           endedAt: subscription.ended_at ? date(subscription.ended_at) : null,
+          priceId: item.price.metadata.price_id ?? null,
         },
         method: method && typeof method === 'object' ? readMethod(method) : null,
       };

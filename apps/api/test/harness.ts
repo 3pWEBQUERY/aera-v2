@@ -61,6 +61,9 @@ export function createFakeBilling() {
     prices: 0,
     customers: 0,
     wallets: [] as string[],
+    /** Änderungen an Mitgliedschaften, in der Reihenfolge der Aufrufe. */
+    changes: [] as unknown[][],
+    deferred: false,
     decline: false,
   };
   const billing: Billing = {
@@ -81,6 +84,20 @@ export function createFakeBilling() {
       if (state.decline) throw new SavedMethodFailed('card_declined');
       subscriptions.push(input);
       return `sub_${subscriptions.length}`;
+    },
+    moveRenewal: async (...change) => void state.changes.push(['move', ...change]),
+    setCancel: async (...change) => void state.changes.push(['cancel', ...change]),
+    end: async (id) => void state.changes.push(['end', id]),
+    previewSwitch: async () => 350,
+    async switchNow(...change) {
+      if (state.decline) throw new SavedMethodFailed('card_declined');
+      state.changes.push(['now', ...change]);
+    },
+    switchLater: async (...change) => void state.changes.push(['later', ...change]),
+    isDeferred: async () => state.deferred,
+    async retryInvoice(id) {
+      if (state.decline) throw new SavedMethodFailed('card_declined');
+      state.changes.push(['retry', id]);
     },
     registerWallets: async (host) => void state.wallets.push(host),
   };

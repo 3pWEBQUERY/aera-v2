@@ -42,12 +42,38 @@ export interface Billing {
     stripePrice: string;
     paymentMethod: string;
   }): Promise<string>;
+  /** Verschiebt die nächste Abbuchung, ohne etwas zu verrechnen. */
+  moveRenewal(id: string, to: Date): Promise<void>;
+  /** Kündigt auf das Ende der bezahlten Zeit oder nimmt das zurück. */
+  setCancel(id: string, cancel: boolean): Promise<void>;
+  /** Beendet eine Mitgliedschaft sofort. */
+  end(id: string): Promise<void>;
+  /** Was ein sofortiger Wechsel heute kostet; die Restzeit des alten Preises ist angerechnet. */
+  previewSwitch(id: string, stripePrice: string): Promise<number>;
+  /** Wechselt sofort und belastet den Unterschied. */
+  switchNow(id: string, stripePrice: string): Promise<void>;
+  /** Der neue Preis gilt ab `from`, vorher kostet er nichts. */
+  switchLater(id: string, stripePrice: string, from: Date): Promise<void>;
+  /** Läuft die Zeit bis zur nächsten Abbuchung ohne bezahlte Rechnung, etwa nach einer Pause? */
+  isDeferred(id: string): Promise<boolean>;
+  /** Versucht die offene Rechnung nochmals. */
+  retryInvoice(id: string): Promise<void>;
   /** Apple Pay und Google Pay erscheinen nur auf angemeldeten Adressen. */
   registerWallets(host: string): Promise<void>;
 }
 
 /** So lange bleibt eine begonnene Zahlung offen; kürzer lässt Stripe nicht zu. */
 const OPEN_SECONDS = 31 * 60;
+
+/** Nur so verschiebt `trial_end` den Tag der Abbuchung für immer; Pause und Wechsel bauen darauf. */
+const BILLING_MODE = { type: 'classic' } as const;
+/** Eine abgelehnte Zahlung, im Unterschied zu einer Störung. */
+function rethrow(err: unknown): never {
+  if (err instanceof Stripe.errors.StripeError && err.statusCode === 402) {
+    throw new SavedMethodFailed(err.code, { cause: err });
+  }
+  throw err;
+}
 
 /** Zahlungen mit Stripe: Checkout Sessions mit eigener Oberfläche, Mitgliedschaften mit Stripe Billing. */
 export function createBilling(env: Env): Billing | null {
@@ -58,6 +84,12 @@ export function createBilling(env: Env): Billing | null {
     maxNetworkRetries: 2,
   });
   const { sessions } = stripe.checkout;
+  const seconds = (at: Date) => Math.floor(at.getTime() / 1000);
+  /** Eine Mitgliedschaft hat bei Stripe genau eine Position; sie bekommt den neuen Preis. */
+  const itemsWith = async (id: string, price: string) => {
+    const { items } = await stripe.subscriptions.retrieve(id);
+    return [{ id: items.data[0]!.id, price }];
+  };
   return {
     async createCustomer({ userId, email, currency }) {
       const customer = await stripe.customers.create(
@@ -109,7 +141,7 @@ export function createBilling(env: Env): Billing | null {
             : {
                 mode: 'subscription',
                 line_items: [{ quantity: 1, price: input.stripePrice }],
-                subscription_data: { metadata: reference },
+                subscription_data: { metadata: reference, billing_mode: BILLING_MODE },
               }),
         },
         { idempotencyKey: `checkout/${Object.values(reference)[0]}` },
@@ -142,16 +174,57 @@ export function createBilling(env: Env): Billing | null {
             off_session: true,
             payment_behavior: 'error_if_incomplete',
             metadata: { subscription_id: subscriptionId },
+            billing_mode: BILLING_MODE,
           },
           { idempotencyKey: `subscription/${subscriptionId}` },
         );
         return subscription.id;
       } catch (err) {
-        if (err instanceof Stripe.errors.StripeError && err.statusCode === 402) {
-          throw new SavedMethodFailed(err.code, { cause: err });
-        }
-        throw err;
+        return rethrow(err);
       }
+    },
+    async moveRenewal(id, to) {
+      await stripe.subscriptions.update(id, { trial_end: seconds(to), proration_behavior: 'none' });
+    },
+    async setCancel(id, cancel) {
+      await stripe.subscriptions.update(id, { cancel_at_period_end: cancel });
+    },
+    async end(id) {
+      const { status } = await stripe.subscriptions.retrieve(id);
+      if (status !== 'canceled') await stripe.subscriptions.cancel(id);
+    },
+    async previewSwitch(id, stripePrice) {
+      const invoice = await stripe.invoices.createPreview({
+        subscription: id,
+        subscription_details: {
+          items: await itemsWith(id, stripePrice),
+          proration_behavior: 'always_invoice',
+        },
+      });
+      return invoice.amount_due;
+    },
+    async switchNow(id, stripePrice) {
+      const items = await itemsWith(id, stripePrice);
+      await stripe.subscriptions
+        .update(id, {
+          items,
+          proration_behavior: 'always_invoice',
+          payment_behavior: 'error_if_incomplete',
+        })
+        .catch(rethrow);
+    },
+    async switchLater(id, stripePrice, from) {
+      await stripe.subscriptions.update(id, {
+        items: await itemsWith(id, stripePrice),
+        proration_behavior: 'none',
+        // Ein anderer Zeitraum begänne sonst sofort.
+        trial_end: seconds(from),
+      });
+    },
+    isDeferred: async (id) => (await stripe.subscriptions.retrieve(id)).status === 'trialing',
+    async retryInvoice(id) {
+      const { data } = await stripe.invoices.list({ subscription: id, status: 'open', limit: 1 });
+      if (data[0]) await stripe.invoices.pay(data[0].id, { off_session: true }).catch(rethrow);
     },
     async registerWallets(host) {
       await stripe.paymentMethodDomains.create({ domain_name: host });
