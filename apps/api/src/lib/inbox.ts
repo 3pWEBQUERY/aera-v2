@@ -213,6 +213,7 @@ async function publicCreators(db: DbLike, env: Env, ids: string[], user_id: stri
       handle: creator.handle,
       name: creator.name,
       bio: creator.bio,
+      default_currency: creator.default_currency,
       ...(await creatorImages(db, env, creator)),
       following: follows.some((f) => f.creator_id === creator.id),
       email_opt_in: follows.some((f) => f.creator_id === creator.id && f.email_opt_in_at !== null),

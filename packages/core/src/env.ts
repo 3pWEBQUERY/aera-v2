@@ -13,6 +13,22 @@ export function loadEnv<T extends z.ZodType>(schema: T, source: NodeJS.ProcessEn
   return result.data;
 }
 
+/** Zugang zu Stripe. Bis Stripe die Plattform freigegeben hat, sind nur Schlüssel des Testmodus zulässig. */
+export const stripeEnv = {
+  STRIPE_SECRET_KEY: z
+    .string()
+    .regex(/^(sk|rk)_test_/, 'muss ein Schlüssel aus dem Testmodus sein')
+    .optional(),
+  /** Nur für Tests: Adresse einer Nachbildung von Stripe. */
+  STRIPE_API_URL: z.url().optional(),
+};
+/** Verbindung für den Client von Stripe. */
+export function stripeConnection(env: { STRIPE_API_URL?: string }) {
+  if (!env.STRIPE_API_URL) return {};
+  const { protocol, hostname, port } = new URL(env.STRIPE_API_URL);
+  return { host: hostname, port, protocol: protocol === 'http:' ? ('http' as const) : ('https' as const) };
+}
+
 export const nodeEnv = z.enum(['development', 'test', 'production']).default('development');
 
 /** In Produktion ist HTTPS Pflicht, sonst gäbe es keine sicheren Cookies. Lokal ist http://localhost erlaubt. */

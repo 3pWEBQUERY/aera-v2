@@ -6,7 +6,10 @@
   "exports": {
     ".": "./src/index.ts",
     "./alerts": "./src/alerts.ts",
-    "./testing": "./src/testing.ts"
+    "./testing": "./src/testing.ts",
+    "./purchases": "./src/purchases.ts",
+    "./memberships": "./src/memberships.ts",
+    "./refunds": "./src/refunds.ts"
   },
   "scripts": {
     "postinstall": "prisma generate",
@@ -16,6 +19,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@aera/core": "workspace:*",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "pg": "^8.23.1",

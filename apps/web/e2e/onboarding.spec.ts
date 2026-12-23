@@ -200,7 +200,7 @@ test('holt unter 18 Jahren die Zustimmung der gesetzlichen Vertretung ein', asyn
   await expect(parent.getByRole('heading', { level: 1 })).toHaveText('Mira Vale braucht deine Zustimmung');
   await expectAccessible(parent);
   await shot(parent, '10-vertretung');
-  // Ohne Stripe-Schlüssel gibt es hier keine Ausweisprüfung; der Link bleibt gültig.
+  // Die Nachbildung von Stripe kennt keine Ausweisprüfung; der Link bleibt gültig.
   await parent.getByRole('button', { name: 'Zustimmen und ausweisen' }).click();
   await expect(parent.getByText('Die Ausweisprüfung ist gerade nicht möglich.')).toBeVisible();
   await parent.getByRole('button', { name: 'Ablehnen' }).click();

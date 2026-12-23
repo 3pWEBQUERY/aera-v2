@@ -120,6 +120,7 @@ export async function publicPageRoutes(app: App) {
           ...images,
           following: viewer.kind === 'user' ? follow !== null : viewer.kind !== 'visitor',
           email_opt_in: Boolean(follow?.email_opt_in_at),
+          default_currency: creator.default_currency,
           membership_tier_id: viewer.kind === 'tier' ? viewer.tierId : (member?.resource_id ?? null),
         },
         theme: themeView(theme),
