@@ -6,7 +6,7 @@ Fassung 2, 22. Dezember 2026 · @Alexander
 
 ## 1. Überblick
 
-Die Creator-Plattform (Arbeitstitel) ist ein Werkzeug, mit dem Creator unter eigener Marke Geld verdienen: Mitgliedschaften, Einzelkäufe, bezahlter Direktkontakt, Kurse und Live-Events laufen über einen einzigen Checkout. Patreon entwickelt sich zum sozialen Netzwerk mit eigenem Feed. Diese Plattform geht den umgekehrten Weg: Die Fans gehören dem Creator, die Seite trägt seine Marke, und jede Funktion wird daran gemessen, ob sie seinen Umsatz erhöht.
+Die Creator-Plattform (Arbeitstitel) ist ein Werkzeug, mit dem Creator unter eigener Marke Geld verdienen: Mitgliedschaften, Einzelkäufe, bezahlter Direktkontakt, Kurse und Live-Events laufen über einen einzigen Checkout. Patreon entwickelt sich zum sozialen Netzwerk mit eigenem Feed. Auf Creator-Seiten geht diese Plattform den umgekehrten Weg: Die Fans gehören dem Creator, die Seite trägt seine Marke, und jede Funktion wird daran gemessen, ob sie seinen Umsatz erhöht.
 
 ### Leitsätze
 
@@ -30,7 +30,7 @@ Die Creator-Plattform (Arbeitstitel) ist ein Werkzeug, mit dem Creator unter eig
 
 ### Nicht-Ziele
 
-- Kein plattformweiter Entdeckungs-Feed über Creator hinweg.
+- Kein Fremd-Feed auf Creator-Seiten: Dort stehen nie andere Creator. Entdecken und Neuigkeiten gibt es nur im Mitgliederbereich (F-10, F-11; Entscheid vom 23. Dezember 2026).
 - Keine Erwachseneninhalte (Begründung in Abschnitt 2).
 - Keine Werbeanzeigen im Produkt.
 - Kein Versand physischer Ware in den Stufen 1 bis 4.
@@ -468,6 +468,9 @@ Fans kaufen im Web in höchstens drei Schritten und finden alles Gekaufte in ein
 | F-7 | Datenexport und Kontolöschung im Konto | 1 |
 | F-8 | Installierbare Web-App mit Push-Mitteilungen und Offline-Leseliste | 2 |
 | F-9 | Native iOS-App für Fans und Creator: Inhalte, Postfach, Live, Push, Upload vom Gerät | 3 |
+| F-10 | Mitgliederbereich als Start nach der Anmeldung: neue Beiträge aller Creator, denen man folgt, und Vorschläge | 1 |
+| F-11 | Creator entdecken: Suche nach Name und Thema, auch ohne Konto | 1 |
+| F-12 | Registrierung auf der Creator-Seite; man folgt danach und hat mit demselben Konto den Mitgliederbereich | 1 |
 
 ### Zahlungsregeln in der iOS-App
 

@@ -180,6 +180,107 @@ describe('Schreiben (D-1)', () => {
     });
   });
 
+  it('hält Reaktionen und den Lesestand beider Seiten fest', async () => {
+    const [c, f, other] = [await creator(), await fan(), await fan()];
+    const { id, seen_at } = (await start(f, c)).json();
+    expect(seen_at).toBeNull();
+    const path = `/v1/conversations/${id}`;
+    const [message] = (await f.request('GET', `${path}/messages`)).json().items;
+    const react = (from: Client, emoji: string | null, to = message.id) =>
+      from.request('PUT', `${path}/messages/${to}/reaction`, { emoji });
+    const reactions = async () => (await f.request('GET', `${path}/messages`)).json().items[0].reactions;
+    expect((await react(c, '👍')).statusCode).toBe(204);
+    await react(c, '❤️');
+    await react(f, '😂');
+    expect(await reactions()).toEqual([
+      { emoji: '❤️', from_creator: true },
+      { emoji: '😂', from_creator: false },
+    ]);
+    await react(c, null);
+    expect(await reactions()).toEqual([{ emoji: '😂', from_creator: false }]);
+    expect(code(await react(f, '🍕'))[0]).toBe(422);
+    expect(code(await react(other, '👍'))[0]).toBe(404);
+    expect(code(await react(f, '👍', randomUUID()))[0]).toBe(404);
+
+    // Eine Reaktion ist keine Antwort und gilt nicht als gelesen.
+    expect((await f.request('GET', path)).json().seen_at).toBeNull();
+    await c.request('POST', `${path}/read`);
+    const seen = (await f.request('GET', path)).json().seen_at;
+    expect(Date.parse(seen)).toBeGreaterThanOrEqual(Date.parse(message.created_at));
+
+    await c.request('PUT', `${path}/block`);
+    expect(code(await react(f, '👍'))).toEqual([403, 'writing_not_allowed']);
+    expect(code(await react(c, '👍'))).toEqual([409, 'conversation_blocked']);
+  });
+
+  it('nimmt Dateien von Fans an, sobald der Creator geantwortet hat', async () => {
+    const [c, f, other] = [await creator(), await fan(), await fan()];
+    const { id } = (await start(f, c)).json();
+    const file = {
+      kind: 'file',
+      purpose: 'message',
+      file_name: 'noten.pdf',
+      mime_type: 'application/pdf',
+      size_bytes: 3,
+      conversation_id: id,
+    };
+    const upload = (from: Client, change = {}) => from.request('POST', '/v1/media', { ...file, ...change });
+    expect((await contact(f, c)).can_attach).toBe(false);
+    expect(code(await upload(f))).toEqual([403, 'attachments_not_allowed']);
+    await send(c, id, 'Schick mir die Noten');
+    expect((await contact(f, c)).can_attach).toBe(true);
+    expect(code(await upload(other))[0]).toBe(404);
+    expect(code(await upload(f, { conversation_id: undefined }))).toEqual([403, 'creator_required']);
+    expect(code(await upload(f, { purpose: 'content' }))[0]).toBe(422);
+    expect(code(await upload(f, { size_bytes: 51 * 1024 * 1024 }))[0]).toBe(422);
+
+    const media_id = (await upload(f)).json().media_id;
+    const { storage_key } = await h.db.media_assets.findUniqueOrThrow({ where: { id: media_id } });
+    h.files.set(storage_key!, Buffer.from('abc'));
+    expect((await other.request('POST', `/v1/media/${media_id}/complete`)).statusCode).toBe(404);
+    expect((await f.request('POST', `/v1/media/${media_id}/complete`)).json().status).toBe('ready');
+    const post = (from: Client, body: object) =>
+      from.request('POST', `/v1/conversations/${id}/messages`, body);
+    const link = async (from: Client) =>
+      (await from.request('POST', `/v1/media/${media_id}/link`)).statusCode;
+    // Vor dem Senden sieht nur der Fan seine Datei.
+    expect([await link(f), await link(c), await link(other)]).toEqual([200, 404, 404]);
+    expect(code(await post(c, { media_ids: [media_id] }))[0]).toBe(422);
+    const price = { currency: 'CHF', amount_minor: 500 };
+    expect(code(await post(f, { media_ids: [media_id], unlock_price: price }))[0]).toBe(422);
+    expect((await post(f, { media_ids: [media_id] })).json().attachments).toMatchObject([
+      { kind: 'file', locked: false, media: { file_name: 'noten.pdf' } },
+    ]);
+    expect([await link(f), await link(c), await link(other)]).toEqual([200, 200, 404]);
+  });
+
+  it('zeigt dem Creator Angaben zum Fan, auch wenn er nicht folgt', async () => {
+    const [c, f] = [await creator(), await fan('Noah')];
+    const { id } = (await start(f, c)).json();
+    const info = (from: Client) => from.request('GET', `/v1/conversations/${id}/fan`);
+    expect((await info(c)).json()).toEqual({
+      user_id: f.user.id,
+      name: 'Noah',
+      email: null,
+      status: null,
+      tier_name: null,
+      member_since: null,
+      months: 0,
+      total_spent: [],
+      purchases: 0,
+      note_count: 0,
+    });
+    // Die Adresse erscheint nur mit Zustimmung und zweitem Faktor.
+    await f.request('POST', `/v1/creators/${c.handle}/follow`, { email_opt_in: true });
+    expect((await info(c)).json()).toMatchObject({ status: 'follower', email: null });
+    await h.db.sessions.updateMany({
+      where: { user_id: c.user.id },
+      data: { mfa_verified_at: new Date() },
+    });
+    expect((await info(c)).json().email).toMatch(/^fan\d+@example\.com$/);
+    expect((await info(f)).statusCode).toBe(404);
+  });
+
   it('führt Gespräche weiter, wenn die Seite offline geht, und nimmt keine neuen an', async () => {
     const [c, f, late] = [await creator(), await fan(), await fan()];
     const { id } = (await start(f, c)).json();

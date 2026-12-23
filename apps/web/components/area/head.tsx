@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { hostOf, imagePath } from '@/lib/images';
+import { MEMBER_HOME } from '@/lib/paths';
 import { Brand } from '../brand';
 import { initials } from '../creator-page';
 import { useMessages } from '../i18n';
@@ -66,7 +67,7 @@ export function CreateMenu({ primary }: { primary?: boolean }) {
 export function AccountMenu() {
   const {
     area: t,
-    library: { library },
+    library: { memberArea },
   } = useMessages();
   const { data, say, act } = useArea();
   const { creator } = data;
@@ -80,9 +81,9 @@ export function AccountMenu() {
         <Icon name="person" />
         {t.account}
       </Link>
-      <Link href="/bibliothek">
-        <Icon name="library" />
-        {library}
+      <Link href={MEMBER_HOME}>
+        <Icon name="memberships" />
+        {memberArea}
       </Link>
       {creator.status === 'published' && (
         <>

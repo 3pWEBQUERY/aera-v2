@@ -29,7 +29,7 @@ test('zeigt Mitglieder, speichert Segmente und Notizen und gibt Zugang', async (
   const context = await browser.newContext({ locale: 'de-CH', baseURL: 'http://localhost:3100' });
   const fan = await context.newPage();
   await signIn(fan, newEmail());
-  await expect(fan).toHaveURL('/konto');
+  await expect(fan).toHaveURL('/uebersicht');
   await fan.goto(`/folgen/${handle}`);
   await fan.getByRole('button', { name: 'Kostenlos folgen' }).click();
   await expect(fan.getByRole('heading', { name: 'Du folgst Mira Vale' })).toBeVisible();

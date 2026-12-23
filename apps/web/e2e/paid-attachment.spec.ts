@@ -33,7 +33,7 @@ test('Ein Fan schaltet einen gesperrten Anhang frei', async ({ page, browser }) 
   const fan = await openFan(browser, page, '10.77.2.3');
   await withStripe(fan.context());
   await signIn(fan, newEmail());
-  await expect(fan).toHaveURL('/konto');
+  await expect(fan).toHaveURL('/uebersicht');
   await fan.goto(`/nachricht/${handle}`);
   await fan.getByLabel('Dein Name').fill('Noah Frei');
   await fan.getByLabel('Nachricht', { exact: true }).fill('Hast du die Aufnahme?');

@@ -108,7 +108,9 @@ Creator lesen und schreiben unter `/studio/postfach`, Fans unter `/postfach`. Da
 - Ein Proxy vor der Webseite muss die Kopffelder `Upgrade` und `Connection` durchreichen. Ohne das erscheinen neue Nachrichten erst nach dem Wechsel zurück ins Fenster oder beim Neuladen.
 - Bezahlte Nachrichten (`packages/db/src/inbox.ts`): Der Text entsteht mit der Bestellung und bleibt verborgen, bis die Zahlung da ist; erst dann beginnt die Frist. Jede Antwort des Creators erledigt alle offenen bezahlten Nachrichten des Gesprächs und gibt ihre Überweisung frei. Nach Ablauf der Frist erstattet der Worker innert einer Minute. Unter 18 gibt es keine bezahlten Nachrichten.
 - Hat ein Fan die Nachricht eines Creators nach fünf Minuten nicht gelesen, erhält er eine E-Mail. Weitere folgen erst, wenn er das Gespräch geöffnet hat. Abbestellen lässt sie sich je Creator im Konto (Art `message`).
-- Anhänge schickt nur der Creator, höchstens zehn je Nachricht (Bild, Audio, Datei; `media_assets.purpose = 'message'`). Mit einem Preis (`message_unlocks`) sind alle Anhänge der Nachricht gesperrt: Der Fan sieht nur ihre Art und bei Bildern eine unkenntliche Fassung, nie den Dateinamen. Den Zugang entscheidet auch hier `can_access`. Einen Preis gibt es erst mit eingerichteter Auszahlung und ab 18.
+- Jede Person kann auf eine Nachricht mit einem Smiley reagieren (`reactions.message_id`, Auswahl in `packages/core/src/inbox.ts`). Unter der letzten eigenen Nachricht steht «Gesendet» oder «Gelesen», bei beiden Seiten; `/v1/realtime` meldet das Lesen als `seen`.
+- Rechts vom Gespräch sieht der Creator Angaben zum Fan und seine Regeln, auf schmalen Bildschirmen hinter der Schaltfläche mit dem «i». Die E-Mail-Adresse steht dort unter denselben Bedingungen wie bei den Mitgliedern.
+- Anhänge: höchstens zehn je Nachricht (Bild, Audio, Datei; `media_assets.purpose = 'message'`). Fans dürfen sie schicken, sobald der Creator im Gespräch geantwortet hat, bis 50 MB je Datei; ihre Uploads liegen unter `uploads/fans/` und gehören keinem Creator. Nur der Creator kann einen Preis verlangen. Mit einem Preis (`message_unlocks`) sind alle Anhänge der Nachricht gesperrt: Der Fan sieht nur ihre Art und bei Bildern eine unkenntliche Fassung, nie den Dateinamen. Den Zugang entscheidet auch hier `can_access`. Einen Preis gibt es erst mit eingerichteter Auszahlung und ab 18.
 - Eine Nachricht hat höchstens 2000 Zeichen, je Creator gibt es höchstens 50 Vorlagen.
 
 ## Stream-Alerts
@@ -131,6 +133,7 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Unter «Creator» wird jede Seite vor der ersten Auszahlung gesichtet. Ohne `review_status = 'approved'` überweist der Worker nichts. In der Warteschlange stehen Seiten, die online sind oder auf Geld warten. Nach einer Ablehnung kann der Creator um eine neue Sichtung bitten.
 - Die Support-Ansicht zeigt nur Admins ein Konto, nur lesend, 30 Minuten lang und nur mit Grund. Jeder Abruf steht im Protokoll.
 - Jeder fertige Upload kommt in die Warteschlange unter `/admin/uploads` (`content_scans`, Art `manual_sample`), bis ein Prüfdienst angebunden ist. Er ist in dieser Zeit schon sichtbar. Anhänge privater Nachrichten bleiben aussen vor.
+- `/admin/zahlungen` zeigt Rückbuchungen, Erstattungen und was Stripe als riskant einstuft. Erstatten läuft über denselben Weg wie im Studio; Beweise zu einer Rückbuchung reicht man bei Stripe ein.
 - Kennzahlen rechnen direkt aus Zahlungen und Kontobuch, Tage beginnen um Mitternacht in Zürich. Der Trichter zum Einrichten zählt nur, wer der Messung zugestimmt hat.
 - Schalter stehen in `packages/core/src/flags.ts` und in der Tabelle `feature_flags`; eine Route fragt mit `requireFlag` nach. Fehlt der Eintrag, gilt die Funktion als eingeschaltet.
 - Eine Gebührenregel wird nie geändert, sondern durch eine neue abgelöst. Welche gilt, entscheidet der Zeitpunkt der Zahlung; eine Regel für einen Creator geht der allgemeinen vor.
@@ -165,8 +168,16 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Kaufen führt von einer eigenen Domain auf `name.<Domain>` und öffnet dort die Kasse (`?kaufen=…`), damit der Zugang danach gilt.
 - Anmelden und Folgen laufen auf der Hauptdomain und führen danach auf `name.<Domain>` zurück, denn das Sitzungs-Cookie gilt auf einer fremden Domain nicht.
 
+## Creator wirbt Creator
+
+- `/w/<code>` führt zur Registrierung. Der Code reist in der Adresse mit (`?werber=`), auch durch die Anmeldung per E-Mail, und zählt, wenn Schritt 1 den Creator anlegt.
+- Der Anteil steht im Kontobuch (`ledger_entries`, Konto `referral_share`). `bookReferralShare` läuft mit jeder Buchung einer Zahlung, Erstattung oder Rückbuchung in derselben Transaktion. Die Überweisung an den Werbenden (je Monat und Währung) fehlt noch.
+
 ## Fans
 
+- Jedes Konto ist zuerst ein Mitgliedskonto und landet nach dem Anmelden unter `/uebersicht` (F-10); eine eigene Seite kommt freiwillig über `/start` dazu. Dort stehen die neuen Beiträge aller Creator, denen man folgt oder bei denen man Mitglied ist (`GET /v1/feed`), auch gesperrte, aber nur mit dem, was auf der Seite des Creators ebenfalls zu sehen ist.
+- `/entdecken` (F-11) zeigt alle Seiten, die online sind und bei der Sichtung nicht abgelehnt wurden, auch ohne Konto (`GET /v1/creators`, `apps/api/src/lib/discover.ts`). Die Suche geht über Name, Adresse und Beschreibung, die Themen über `creators.creator_types`. Die neusten Seiten stehen zuerst, Zahlen zu Followern gibt es nicht.
+- Registrieren auf der Seite eines Creators (F-12, `components/join.tsx`) schickt einen Anmelde-Link, der sich das Folgen merkt (`login_tokens.follow_creator_id`). Erst das Öffnen des Links legt es an. Auf einer eigenen Domain führt der Knopf auf die Hauptdomain, weil die Anmeldung dort nicht gilt.
 - Kommentare und Reaktionen (I-7) sieht und schreibt nur, wer Zugang zum Beitrag hat. Es gibt eine Ebene Antworten. Der Creator pinnt höchstens einen Kommentar an und verbirgt andere; Verborgenes sehen nur noch er und wer es geschrieben hat. `blocked` setzt allein die Plattform, dann ist der Kommentar für alle weg. Die Reaktionen zur Auswahl stehen in `packages/core/src/page.ts`.
 - Die Bibliothek (F-4) liegt unter `/bibliothek` auf der Hauptdomain und zeigt, wem man folgt, wo man Mitglied ist und was man gekauft hat. Einzeln Gekauftes bleibt auch nach dem Archivieren offen. Angemeldete setzen Audio dort fort, wo sie aufgehört haben (`content_progress`). Neue Bereiche für Fans kommen in `components/fan-shell.tsx` dazu.
 - Benachrichtigungen (F-6) stehen im Konto je Creator und Art. Neue Beiträge hängen allein an `follows.email_opt_in_at`, alle anderen Arten an `notification_prefs`. Eine weitere Art kommt in `FAN_NOTIFICATIONS` dazu, sobald der Worker sie verschickt. Antworten auf Kommentare gehen eine Minute später hinaus, damit man sie noch ändern oder löschen kann.

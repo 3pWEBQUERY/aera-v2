@@ -6,6 +6,7 @@ import { ACCOUNT_SECTIONS, accountSection, type AccountSection } from '@/lib/acc
 import { api } from '@/lib/api';
 import { deviceName } from '@/lib/device';
 import { createPasskey } from '@/lib/passkeys';
+import { MEMBER_HOME } from '@/lib/paths';
 import type {
   Export,
   DeletionState,
@@ -147,9 +148,14 @@ export function Account({
             </Link>
           )}
           {/* Eine angefangene Seite führt von dort weiter ins Onboarding. */}
-          <Link className="btn" href={user.creator_id ? '/seite' : '/bibliothek'}>
+          {user.creator_id && (
+            <Link className="icon-btn" href={MEMBER_HOME} aria-label={t.toMembers} title={t.toMembers}>
+              <Icon name="home" />
+            </Link>
+          )}
+          <Link className="btn" href={user.creator_id ? '/seite' : MEMBER_HOME}>
             <Icon name="back" size={18} />
-            {user.creator_id ? t.toPage : t.toLibrary}
+            {user.creator_id ? t.toPage : t.toMembers}
           </Link>
           <button
             type="button"

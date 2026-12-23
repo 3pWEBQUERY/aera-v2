@@ -15,6 +15,7 @@ import type {
   Question,
   SectionKind,
 } from '@aera/core/page';
+import type { Messages } from '@/messages';
 import type { DomainProblem } from '@aera/core/domain';
 
 /** Auszug aus docs/spec/openapi.yaml. */
@@ -288,6 +289,7 @@ export interface PostDraft {
   access: { kind: 'public' | 'follower' | 'tier' | 'purchase'; tier_id: string | null }[];
 }
 export interface PostView {
+  excerpt?: string | null;
   id: string;
   type: PostDraft['type'];
   title: string;
@@ -345,6 +347,15 @@ export type CommentPage = Page<Comment> & {
   viewer: { role: 'visitor' | 'fan' | 'creator'; needs_name: boolean };
 };
 export type CreatorRef = Pick<Creator, 'id' | 'handle' | 'name' | 'avatar'>;
+export interface FeedItem {
+  creator: CreatorRef;
+  post: PostView;
+}
+export type DiscoveredCreator = PublicPage['creator'] & { creator_types: string[]; accent_color: string };
+export type Discovery = Page<DiscoveredCreator> & {
+  /** Tätigkeiten, zu denen es Seiten gibt. */
+  types: string[];
+};
 export interface LibraryItem {
   kind: 'post' | 'product';
   id: string;
@@ -562,6 +573,28 @@ export interface ContentScan {
   creator_name: string | null;
   created_at: string;
 }
+export interface RiskPayment {
+  payment: StudioPayment;
+  creator_id: string;
+  creator_name: string;
+  receipt_number: string | null;
+  stripe_url: string | null;
+  risk_level: 'normal' | 'elevated' | 'highest' | null;
+  dispute: {
+    id: string;
+    status: 'needs_response' | 'under_review' | 'won' | 'lost';
+    amount: Money;
+    reason: string | null;
+    evidence_due_at: string | null;
+  } | null;
+  refunds: {
+    id: string;
+    amount: Money;
+    reason: string;
+    status: 'pending' | 'succeeded' | 'failed';
+    created_at: string;
+  }[];
+}
 export interface PlatformMetrics {
   from: string;
   to: string;
@@ -610,6 +643,9 @@ export interface AuditEntry {
     item_kind?: FeeRule['item_kind'];
     fee_bps?: number;
     previous_bps?: number | null;
+    amount_minor?: number;
+    currency?: string;
+    refund_reason?: keyof Messages['payments']['refundReasons'];
   };
   created_at: string;
 }
@@ -640,6 +676,16 @@ export interface Domain {
   activated_at: string | null;
 }
 
+/** Creator wirbt Creator (W-2). */
+export interface Referral {
+  code: string;
+  url: string;
+  share_bps: number;
+  referred_count: number;
+  earned: Money[];
+  conversions: { creator_name: string | null; starts_at: string; ends_at: string; earned: Money[] }[];
+}
+
 export interface Message {
   id: string;
   conversation_id: string;
@@ -655,6 +701,8 @@ export interface Message {
   unlock: { id: string; price: Money; unlocked: boolean } | null;
   /** Bezahlte Nachricht eines Fans (D-2). */
   paid: { amount: Money; status: 'awaiting_reply' | 'answered' | 'refunded'; reply_due_at: string } | null;
+  /** Je Person höchstens eine. */
+  reactions: { emoji: string; from_creator: boolean }[];
   created_at: string;
 }
 export interface Conversation {
@@ -667,8 +715,26 @@ export interface Conversation {
   blocked: boolean;
   /** Frist der dringendsten bezahlten Nachricht ohne Antwort. */
   next_reply_due_at: string | null;
+  /** Bis wann das Gegenüber gelesen hat. */
+  seen_at: string | null;
+}
+/** Angaben zum Fan neben dem Gespräch. */
+export interface ConversationFan {
+  user_id: string;
+  name: string | null;
+  email: string | null;
+  /** Null: folgt nicht und ist nicht Mitglied. */
+  status: MemberStatus | null;
+  tier_name: string | null;
+  member_since: string | null;
+  months: number;
+  total_spent: Money[];
+  purchases: number;
+  note_count: number;
 }
 export interface ContactOptions {
+  /** Dateien gehen, sobald der Creator geantwortet hat. */
+  can_attach: boolean;
   can_write_free: boolean;
   needs: 'follow' | 'membership' | null;
   conversation_id: string | null;

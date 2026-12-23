@@ -132,6 +132,12 @@ const icons = {
       <circle cx="12" cy="12" r="3" />
     </>
   ),
+  discover: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m15.500 8.500-2 5-5 2 2-5z" />
+    </>
+  ),
   home: (
     <>
       <rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.5" />
@@ -243,6 +249,20 @@ const icons = {
     <>
       <rect x="3" y="5" width="18" height="16" rx="2.5" />
       <path d="M3 10h18M8 2.500V7m8-4.500V7" />
+    </>
+  ),
+  smile: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M8 14.500c1 1.500 2.400 2.200 4 2.200s3-.7 4-2.200" />
+      <path d="M9 9.500h.1M15 9.500h.1" strokeWidth="2.8" />
+    </>
+  ),
+  info: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5.500" />
+      <path d="M12 7.800h.1" strokeWidth="2.8" />
     </>
   ),
   person: (

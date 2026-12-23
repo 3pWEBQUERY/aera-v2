@@ -4,6 +4,7 @@ import {
   newEmail,
   openArea,
   openFan,
+  PHOTO,
   publishPage,
   shot,
   signIn,
@@ -44,7 +45,7 @@ test('Creator und Fan schreiben sich, ohne die Seite neu zu laden', async ({ pag
   await expect(page.getByText('Im Moment kann bei dir niemand Mitglied werden.')).toBeVisible();
   const fan = await openFan(browser, page, '10.77.1.2');
   await signIn(fan, newEmail());
-  await expect(fan).toHaveURL('/konto');
+  await expect(fan).toHaveURL('/uebersicht');
   await fan.goto(`/c/${handle}`);
   await expect(fan.getByRole('heading', { level: 1, name: 'Mira Vale' })).toBeVisible();
   await expect(fan.getByRole('link', { name: 'Nachricht', exact: true })).toBeHidden();
@@ -117,6 +118,9 @@ test('Creator und Fan schreiben sich, ohne die Seite neu zu laden', async ({ pag
   await expectAccessible(page);
   await expectAccessible(fan);
 
+  // Lesebestätigung beim Creator, sobald der Fan die Antwort sieht.
+  await expect(log).toContainText('Gelesen');
+
   // Am Computer sendet die Eingabetaste.
   const answer = fan.getByRole('textbox', { name: 'Nachricht' });
   await answer.fill('Super, bis Freitag!');
@@ -126,15 +130,60 @@ test('Creator und Fan schreiben sich, ohne die Seite neu zu laden', async ({ pag
   await shot(page, '77-gespraech-creator');
   await shot(fan, '78-gespraech-fan');
 
+  // Smileys setzt die Auswahl an der Schreibmarke ein.
+  await answer.fill('Bis Freitag');
+  await fan.getByRole('button', { name: 'Smileys' }).click();
+  await fan.getByRole('button', { name: '🎉' }).click();
+  await fan.getByRole('button', { name: '🎵' }).click();
+  await expect(answer).toHaveValue('Bis Freitag🎉🎵');
+  await expectAccessible(fan);
+  await shot(fan, '78b-smileys');
+  await fan.keyboard.press('Escape');
+  await answer.fill('');
+
+  // Eine Reaktion erscheint beim Gegenüber von selbst. Sie lässt sich ändern und zurücknehmen.
+  const said = log.getByRole('listitem').filter({ hasText: 'Super, bis Freitag!' });
+  const heard = fan.getByRole('log').getByRole('listitem').filter({ hasText: 'Super, bis Freitag!' });
+  await said.hover();
+  await said.getByRole('button', { name: 'Reagieren' }).click();
+  await expectAccessible(page);
+  await shot(page, '78c-reagieren');
+  await said.getByRole('button', { name: '👍' }).click();
+  await expect(heard.getByRole('button', { name: '👍 von Mira Vale' })).toBeVisible();
+  await heard.getByRole('button', { name: '👍 von Mira Vale' }).click();
+  await expect(said.getByRole('button', { name: '👍 von dir und Noah Frei' })).toBeVisible();
+  await said.getByRole('button', { name: '👍 von dir und Noah Frei' }).click();
+  await expect(heard.getByRole('button', { name: '👍 von dir', exact: true })).toBeVisible();
+
+  // Der Creator hat geantwortet, also darf der Fan Dateien schicken.
+  // Der Bucket lehnt den Kopf für die IP-Adresse ab, den nur der Test setzt.
+  await fan.context().setExtraHTTPHeaders({});
+  await fan.getByTestId('message-file').setInputFiles(PHOTO);
+  await expect(fan.getByRole('button', { name: /entfernen$/ })).toBeVisible({ timeout: 30_000 });
+  await fan.getByRole('button', { name: 'Senden' }).click();
+  const picture = log.getByRole('img', { name: /^Bild / });
+  await expect(picture).toBeVisible();
+  await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await shot(page, '78d-bild-vom-fan');
+
+  // Angaben zum Fan stehen am Computer rechts, auf dem Handy hinter einer Schaltfläche.
+  const about = page.getByRole('complementary', { name: 'Über Noah Frei' });
+  if (phone) await page.getByRole('button', { name: 'Über Noah Frei' }).click();
+  await expect(about.getByText('Follower', { exact: true })).toBeVisible();
+  await expect(about.getByText('Gesamtumsatz')).toBeVisible();
+  await expect(about.getByRole('link', { name: 'Profil und Notizen' })).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, '78e-angaben');
+
   // Sperren, zurücknehmen und nochmals sperren.
-  await page.getByRole('button', { name: 'Optionen für Noah Frei' }).click();
   await page.getByRole('button', { name: 'Fan sperren' }).click();
+  if (phone) await page.getByRole('button', { name: 'Zurück zum Gespräch' }).click();
   await expect(page.getByText('Du hast diesen Fan gesperrt.')).toBeVisible();
   await shot(page, '79-gesperrt');
   await expectAccessible(page);
   await answer.fill('Noch da?');
   await fan.getByRole('button', { name: 'Senden' }).click();
-  await expect(fan.locator('.composer').getByRole('alert')).not.toBeEmpty();
+  await expect(fan.locator('.composer').getByRole('alert').last()).not.toBeEmpty();
   await expect(answer).toHaveValue('Noch da?');
   await page.getByRole('button', { name: 'Sperre aufheben' }).click();
   await expect(field).toBeVisible();
@@ -152,7 +201,7 @@ test('Creator und Fan schreiben sich, ohne die Seite neu zu laden', async ({ pag
   // Fremde Gespräche gibt es nicht.
   const other = await openFan(browser, page, '10.77.1.3');
   await signIn(other, newEmail());
-  await expect(other).toHaveURL('/konto');
+  await expect(other).toHaveURL('/uebersicht');
   await other.goto(new URL(fan.url()).pathname);
   await expect(other.getByRole('log')).toHaveCount(0);
   await expect(other.getByText('Noah Frei')).toHaveCount(0);

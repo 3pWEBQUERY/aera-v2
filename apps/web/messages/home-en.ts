@@ -14,8 +14,9 @@ export const homeEn = {
       membership: 'Membership',
       forFans: 'For fans',
       prices: 'Pricing',
+      discover: 'Discover',
       signIn: 'Sign in',
-      account: 'My account',
+      account: 'My area',
       page: 'My page',
       create: 'Open a studio',
     },
@@ -86,7 +87,8 @@ export const homeEn = {
       titleSecond: 'their studios.',
       lede: 'Be there for the very first take. Ask questions before the episode comes out. On Aera, creative people share their work with the people who make it possible.',
       create: 'Create an account',
-      account: 'My account',
+      account: 'My area',
+      discover: 'Discover creators',
       facts: [
         {
           name: 'Buy without an account',

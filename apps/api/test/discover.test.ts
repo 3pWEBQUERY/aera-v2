@@ -1,0 +1,157 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { creator, fan, type Client } from './fans';
+import { code, createHarness, type Harness } from './harness';
+
+let h: Harness;
+beforeAll(async () => {
+  h = await createHarness();
+});
+afterAll(() => h?.close());
+
+type Creator = Awaited<ReturnType<typeof creator>>;
+let day = 0;
+const post = (c: Creator, title: string, kind: string, data: object = {}) =>
+  h.db.posts.create({
+    data: {
+      creator_id: c.id,
+      type: 'text',
+      title,
+      slug: randomUUID(),
+      status: 'published',
+      published_at: new Date(Date.UTC(2027, 0, ++day)),
+      post_access_rules: { create: { kind } },
+      ...data,
+    },
+  });
+const get = async (who: Pick<Client, 'request'>, path: string) => {
+  const response = await who.request('GET', `/v1${path}`);
+  expect(response.statusCode).toBe(200);
+  return response.json();
+};
+const handles = async (who: Pick<Client, 'request'>, query = '') =>
+  (await get(who, `/creators?limit=100${query}`)).items.map((c: { handle: string }) => c.handle);
+const follow = (who: Client, c: Creator) =>
+  who.request('POST', `/v1/creators/${c.handle}/follow`, { email_opt_in: false });
+const feed = async (who: Client) =>
+  (await get(who, '/feed')).items.map((i: { post: { title: string } }) => i.post.title);
+
+it('zeigt auch ohne Konto nur Seiten, die online sind', async () => {
+  const [c, draft, blocked, rejected] = [
+    await creator(h),
+    await creator(h),
+    await creator(h),
+    await creator(h),
+  ];
+  await h.db.creators.update({ where: { id: draft.id }, data: { status: 'draft' } });
+  await h.db.creators.update({ where: { id: blocked.id }, data: { status: 'suspended' } });
+  await h.db.creators.update({ where: { id: rejected.id }, data: { review_status: 'rejected' } });
+  const shown = await handles(h.browser());
+  expect(shown).toContain(c.handle);
+  for (const hidden of [draft, blocked, rejected]) expect(shown).not.toContain(hidden.handle);
+});
+
+it('sucht nach Name, Adresse und Beschreibung und filtert nach Tätigkeit', async () => {
+  const [music, art] = [await creator(h), await creator(h)];
+  await h.db.creators.update({
+    where: { id: music.id },
+    data: { name: 'Nils 100% Bass', bio: 'Synthesizer aus Bern', creator_types: ['music'] },
+  });
+  await h.db.creators.update({ where: { id: art.id }, data: { name: 'Ada', creator_types: ['art'] } });
+  const guest = h.browser();
+  expect(await handles(guest, '&query=nils')).toEqual([music.handle]);
+  expect(await handles(guest, '&query=synthesizer')).toEqual([music.handle]);
+  expect(await handles(guest, `&query=${art.handle}`)).toEqual([art.handle]);
+  // Platzhalter der Datenbank gelten als gewöhnliche Zeichen.
+  expect(await handles(guest, '&query=100%25')).toEqual([music.handle]);
+  expect(await handles(guest, '&types=art,photography')).toEqual([art.handle]);
+  expect((await get(guest, '/creators')).types).toEqual(['art', 'music']);
+  expect(code(await guest.request('GET', '/v1/creators?types=falsch'))[0]).toBe(400);
+  expect(code(await guest.request('GET', '/v1/creators?cursor=falsch'))).toEqual([400, 'bad_request']);
+});
+
+it('blättert ohne Lücken und schlägt nur Unbekannte vor', async () => {
+  const lea = await fan(h);
+  const [first, second] = [await creator(h), await creator(h)];
+  const all = await handles(lea);
+  const paged: string[] = [];
+  let cursor = '';
+  do {
+    const page = await get(lea, `/creators?limit=2${cursor && `&cursor=${cursor}`}`);
+    paged.push(...page.items.map((c: { handle: string }) => c.handle));
+    cursor = page.next_cursor ?? '';
+  } while (cursor);
+  expect(paged).toEqual(all);
+  await follow(lea, first);
+  const suggested = await handles(lea, '&suggested=true');
+  expect(suggested).toContain(second.handle);
+  expect(suggested).not.toContain(first.handle);
+  expect(await handles(first, '&suggested=true')).not.toContain(first.handle);
+  const item = (await get(lea, `/creators?query=${first.handle}`)).items[0];
+  expect(item).toMatchObject({ following: true, membership_tier_id: null });
+});
+
+it('führt neue Beiträge zusammen, Gesperrtes nur als Vorschau', async () => {
+  const [c, other, stranger] = [await creator(h), await creator(h), await creator(h)];
+  const lea = await fan(h);
+  expect(await feed(lea)).toEqual([]);
+  await follow(lea, c);
+  await follow(lea, other);
+  await post(c, 'Für Follower', 'follower');
+  await post(other, 'Für alle', 'public');
+  await post(stranger, 'Fremd', 'public');
+  const paid = await post(c, 'Zu kaufen', 'purchase');
+  await post(c, 'Verborgen', 'purchase', { locked_visibility: 'hidden' });
+  // Ohne Auszahlung ist nichts zu kaufen, der Beitrag wäre eine Sackgasse.
+  expect(await feed(lea)).toEqual(['Für alle', 'Für Follower', 'Hallo', 'Hallo']);
+  await h.db.payout_accounts.create({
+    data: {
+      creator_id: c.id,
+      stripe_account_id: `acct_${c.handle}`,
+      account_type: 'express',
+      country: 'CH',
+      payout_currency: 'CHF',
+      payouts_enabled: true,
+    },
+  });
+  expect((await feed(lea))[0]).toBe('Zu kaufen');
+  const { items, next_cursor } = await get(lea, '/feed?limit=1');
+  expect(items[0]).toMatchObject({
+    creator: { handle: c.handle },
+    post: { id: paid.id, has_access: false, blocks: [] },
+  });
+  expect((await get(lea, `/feed?limit=1&cursor=${next_cursor}`)).items[0].post.title).toBe('Für alle');
+  expect(code(await h.browser().request('GET', '/v1/feed'))[0]).toBe(401);
+});
+
+it('lässt nach der Registrierung auf einer Seite folgen, erst mit dem Link', async () => {
+  const c = await creator(h);
+  const page = h.browser();
+  const ask = (body: object, origin?: string) =>
+    page.request(
+      'POST',
+      '/v1/auth/email-link',
+      { email: 'neu@example.com', ...body },
+      origin ? { origin } : {},
+    );
+  const wish = { follow: { handle: c.handle, email_opt_in: true } };
+  // Die Seite eines Creators liegt unter der eigenen Domain, eine fremde darf nichts auslösen.
+  expect((await ask(wish, `https://${c.handle}.aera.example`)).statusCode).toBe(202);
+  expect(code(await ask(wish, 'https://fremd.example'))[0]).toBe(403);
+  expect(h.emails.at(-1)!.follow).toEqual({ creator_id: c.id, email_opt_in: true });
+  expect(code(await ask({ follow: { handle: 'gibtsnicht', email_opt_in: false } }))[0]).toBe(404);
+  expect(await h.db.follows.count({ where: { creator_id: c.id } })).toBe(0);
+
+  const redeem = async (email: string, follow_email_opt_in: boolean) => {
+    const token = await h.createLink(email, { follow_creator_id: c.id, follow_email_opt_in });
+    const response = await h.browser().request('POST', '/v1/auth/email-link/verify', { token });
+    expect(response.statusCode).toBe(200);
+    return h.db.follows.findFirst({ where: { creator_id: c.id, user_id: response.json().id } });
+  };
+  expect((await redeem('neu@example.com', true))?.email_opt_in_at).not.toBeNull();
+  // Ohne Haken bleibt eine frühere Zustimmung bestehen.
+  expect((await redeem('neu@example.com', false))?.email_opt_in_at).not.toBeNull();
+  expect((await redeem('leise@example.com', false))?.email_opt_in_at).toBeNull();
+  // Der eigenen Seite folgt niemand.
+  expect(await redeem(c.user.email, true)).toBeNull();
+});

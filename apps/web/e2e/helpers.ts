@@ -76,6 +76,9 @@ export async function signIn(page: Page, email: string, count = 1) {
 /** Wählt im Konto einen Bereich aus der Liste. */
 export async function openSection(page: Page, name: string) {
   const list = page.getByRole('navigation', { name: 'Dein Konto' });
+  // Erst wenn die Anmeldung durch ist; sonst bräche der Wechsel ins Konto sie ab.
+  await page.waitForURL(({ pathname }) => !pathname.startsWith('/anmelden'));
+  if (!new URL(page.url()).pathname.startsWith('/konto')) await page.goto('/konto');
   // Auf dem Handy ersetzt der offene Bereich die Liste.
   const { pathname } = new URL(page.url());
   if (page.viewportSize()!.width <= 820 && pathname.startsWith('/konto/'))
@@ -168,7 +171,7 @@ export async function addAuthenticator(page: Page) {
 export async function openArea(page: Page) {
   const handle = newHandle();
   await signIn(page, newEmail());
-  await expect(page).toHaveURL('/konto');
+  await expect(page).toHaveURL('/uebersicht');
   await page.goto('/start');
   await fillAddress(page, handle);
   for (const heading of [
@@ -425,6 +428,27 @@ export async function countedVisits(handle: string, source: string, count: numbe
       select c.id, p.id, current_date, $2, 1 from creators c join posts p on p.creator_id = c.id and p.title = 'Hallo'
       where c.handle = $1`,
       [handle, source],
+    );
+  } finally {
+    await db.end();
+  }
+}
+
+/** Bank bucht die neuste Zahlung eines Fans zurück und will bis dahin eine Antwort. */
+export async function chargeback(email: string) {
+  const db = new Client({ connectionString: DATABASE_URL });
+  await db.connect();
+  try {
+    await db.query(
+      `with paid as (
+        update payments set status = 'disputed', risk_level = 'highest', stripe_charge_id = 'ch_' || gen_random_uuid()
+        where id = (select p.id from payments p join users u on u.id = p.user_id where u.email = $1
+          order by p.paid_at desc limit 1)
+        returning *)
+      insert into disputes (creator_id, payment_id, stripe_dispute_id, amount_minor, reason, status, evidence_due_at)
+      select creator_id, id, 'dp_' || gen_random_uuid(), gross_minor, 'fraudulent', 'needs_response', now() + interval '9 days'
+      from paid`,
+      [email],
     );
   } finally {
     await db.end();
