@@ -4,6 +4,7 @@ import {
   jobOptions,
   MEDIA_QUEUE,
   POST_EMAIL_QUEUE,
+  messageEmailOptions,
   replyEmailOptions,
   type ReplyEmailJob,
   type RowJob,
@@ -25,7 +26,7 @@ const db = createDb(env.DATABASE_URL);
 const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 2 });
 const queueOptions = { connection: redis, defaultJobOptions: jobOptions };
 const emails = new Queue<SignInEmailJob | RowJob>(EMAIL_QUEUE, queueOptions);
-const postEmails = new Queue<ReplyEmailJob>(POST_EMAIL_QUEUE, queueOptions);
+const postEmails = new Queue<ReplyEmailJob | RowJob>(POST_EMAIL_QUEUE, queueOptions);
 const media = new Queue<RowJob>(MEDIA_QUEUE, queueOptions);
 const events = new Queue<RowJob>(EVENT_QUEUE, queueOptions);
 
@@ -42,6 +43,8 @@ const app = await buildApp({
   sendGuardianEmail: (job) => emails.add('guardian_consent', job),
   sendModerationEmail: (job) => emails.add('moderation', job, { jobId: job.id }),
   sendGuardianPayoutEmail: (job) => emails.add('guardian_payout', job),
+  sendMessageEmail: (job) =>
+    postEmails.add('message', job, { ...messageEmailOptions, jobId: `nachricht-${job.id}` }),
   sendReplyEmail: (job) =>
     postEmails.add('comment_reply', job, { ...replyEmailOptions, jobId: `antwort-${job.id}` }),
   processMedia: (job) => media.add('image', job, { jobId: job.id }),
