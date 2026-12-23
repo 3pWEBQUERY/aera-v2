@@ -36,6 +36,7 @@ export const checkoutDe = {
         : `Wechselrabatt: ${amount} im Monat, ${months} Monate lang`,
     after: (price: string) => `Danach ${price} im Monat.`,
     total: 'Total',
+    vat: (rate: string, amount: string) => `Darin enthalten: ${amount} MWST (${rate}).`,
     per: { month: 'im Monat', year: 'im Jahr' },
     renews: {
       month: 'Verlängert sich jeden Monat, bis du kündigst.',

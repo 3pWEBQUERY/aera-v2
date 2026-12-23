@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useId, useState } from 'react';
+import { includedVat, vatPercent } from '@aera/core/vat';
 import { api, ApiError } from '@/lib/api';
 import { formatPrice, parsePrice, priceText } from '@/lib/money';
 import type { Checkout, CheckoutQuote } from '@/lib/types';
@@ -314,6 +315,14 @@ export function Details({
           {interval && <small> {t.per[interval]}</small>}
         </strong>
       </div>
+      {total !== null && quote.tax_rate_bps && (
+        <p className="sub fine">
+          {t.vat(
+            vatPercent(quote.tax_rate_bps),
+            formatPrice(includedVat(total, quote.tax_rate_bps), currency),
+          )}
+        </p>
+      )}
       <p className="sub fine">
         {interval && `${t.renews[interval]} `}
         {quote.discount && price && `${t.after(formatPrice(price.amount_minor, currency))} `}

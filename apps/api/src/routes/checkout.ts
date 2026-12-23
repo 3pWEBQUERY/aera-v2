@@ -1,5 +1,6 @@
 import { purchasePath } from '@aera/core/page';
 import { hashToken } from '@aera/core/tokens';
+import { includedVat, vatFor } from '@aera/core/vat';
 import type { DbLike } from '@aera/db';
 import { abandonCheckout, createOrder } from '@aera/db/purchases';
 import type { FastifyRequest } from 'fastify';
@@ -67,11 +68,13 @@ export async function checkoutRoutes(app: App) {
             })
           : [];
       const saved = buyer ? await savedFor(buyer.id, purchase) : [];
+      const vat = vatFor(env, buyer?.country);
+      const total = purchase.amount - (discount?.amount ?? 0);
       return {
         item_label: purchase.label,
-        total: { amount_minor: purchase.amount - (discount?.amount ?? 0), currency },
-        // Stripe Tax folgt, sobald die Anmeldung zur Steuer steht.
-        tax: { amount_minor: 0, currency },
+        total: { amount_minor: total, currency },
+        tax: { amount_minor: vat ? includedVat(total, vat.rateBps) : 0, currency },
+        tax_rate_bps: vat?.rateBps ?? null,
         payment_methods: methods.flatMap((m) => (m === 'card' ? ['card', 'apple_pay', 'google_pay'] : [m])),
         prices: prices.map(priceView),
         discount: discount && { amount_minor: discount.amount, currency },

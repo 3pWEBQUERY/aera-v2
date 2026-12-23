@@ -37,6 +37,7 @@ export const checkoutEn: typeof checkoutDe = {
         : `Switching discount: ${amount} off per month for ${months} months`,
     after: (price: string) => `After that ${price} per month.`,
     total: 'Total',
+    vat: (rate, amount) => `Includes ${amount} VAT (${rate}).`,
     per: { month: 'per month', year: 'per year' },
     renews: {
       month: 'Renews every month until you cancel.',

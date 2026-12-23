@@ -870,6 +870,8 @@ export interface CheckoutQuote {
   total: Money;
   discount: Money | null;
   discount_months: number | null;
+  /** Satz der enthaltenen MWST; null ohne MWST. */
+  tax_rate_bps: number | null;
   prices: Price[];
   legal_name: string | null;
   legal_address: string | null;
