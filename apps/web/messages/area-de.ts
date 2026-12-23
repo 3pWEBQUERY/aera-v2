@@ -332,6 +332,9 @@ export const areaDe = {
       timeMissing: 'Wähle Datum und Uhrzeit.',
       timePast: 'Dieser Zeitpunkt ist schon vorbei.',
       timeFar: 'Wähle einen Zeitpunkt innerhalb eines Jahres.',
+      comments: 'Kommentare erlauben',
+      commentsText:
+        'Ausgeschaltet sieht niemand mehr Kommentare. Schaltest du sie wieder ein, sind sie noch da.',
       email: 'Auch als E-Mail schicken',
       emailText:
         'Geht beim Erscheinen an Follower, die E-Mails von dir möchten und den Beitrag lesen dürfen. Mit dem ganzen Text.',

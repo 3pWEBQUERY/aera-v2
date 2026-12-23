@@ -73,6 +73,7 @@ export const de = {
       profil: 'Profil',
       darstellung: 'Darstellung',
       sicherheit: 'Zweiter Faktor',
+      benachrichtigungen: 'Benachrichtigungen',
       geraete: 'Angemeldete Geräte',
       zahlungsarten: 'Zahlungsarten',
       datenschutz: 'Datenschutz',

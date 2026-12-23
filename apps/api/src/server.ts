@@ -3,6 +3,9 @@ import {
   EVENT_QUEUE,
   jobOptions,
   MEDIA_QUEUE,
+  POST_EMAIL_QUEUE,
+  replyEmailOptions,
+  type ReplyEmailJob,
   type RowJob,
   type SignInEmailJob,
 } from '@aera/core/queues';
@@ -22,6 +25,7 @@ const db = createDb(env.DATABASE_URL);
 const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 2 });
 const queueOptions = { connection: redis, defaultJobOptions: jobOptions };
 const emails = new Queue<SignInEmailJob | RowJob>(EMAIL_QUEUE, queueOptions);
+const postEmails = new Queue<ReplyEmailJob>(POST_EMAIL_QUEUE, queueOptions);
 const media = new Queue<RowJob>(MEDIA_QUEUE, queueOptions);
 const events = new Queue<RowJob>(EVENT_QUEUE, queueOptions);
 
@@ -38,13 +42,15 @@ const app = await buildApp({
   sendGuardianEmail: (job) => emails.add('guardian_consent', job),
   sendModerationEmail: (job) => emails.add('moderation', job, { jobId: job.id }),
   sendGuardianPayoutEmail: (job) => emails.add('guardian_payout', job),
+  sendReplyEmail: (job) =>
+    postEmails.add('comment_reply', job, { ...replyEmailOptions, jobId: `antwort-${job.id}` }),
   processMedia: (job) => media.add('image', job, { jobId: job.id }),
   processEvent: (job) => events.add('stripe', job, { jobId: job.id }),
 });
 redis.on('error', (err) => app.log.error({ err }, 'Redis ist nicht erreichbar'));
 
 app.addHook('onClose', async () => {
-  await Promise.all([emails.close(), media.close(), events.close()]);
+  await Promise.all([emails.close(), postEmails.close(), media.close(), events.close()]);
   await db.$disconnect();
   redis.disconnect();
 });

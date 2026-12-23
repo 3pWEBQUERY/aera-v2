@@ -5,6 +5,7 @@ import type { TextBlock } from '@aera/core/rich-text';
 import type { Feature } from '@aera/core/onboarding';
 import type { PageFont, PageMode } from '@aera/core/theme';
 import type {
+  FAN_NOTIFICATIONS,
   LinkSectionKind,
   PageEvent,
   PageLayout,
@@ -259,6 +260,7 @@ export interface PostDraft {
   locked_visibility: 'blurred' | 'title_only' | 'hidden';
   lock_message: string | null;
   send_as_email: boolean;
+  comments_enabled: boolean;
   preview_settings: PreviewSettings | null;
   access: { kind: 'public' | 'follower' | 'tier' | 'purchase'; tier_id: string | null }[];
 }
@@ -338,6 +340,11 @@ export interface LibraryCreator extends CreatorRef {
   email_opt_in: boolean;
   /** Name der Stufe, falls eine Mitgliedschaft läuft. */
   membership: string | null;
+}
+export type FanNotification = (typeof FAN_NOTIFICATIONS)[number];
+export interface NotificationSettings {
+  creators: CreatorRef[];
+  prefs: { creator_id: string; kind: FanNotification; email_enabled: boolean }[];
 }
 export interface Collection {
   id: string;

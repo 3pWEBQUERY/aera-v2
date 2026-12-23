@@ -132,3 +132,24 @@
     width: 100%;
   }
 }
+
+/* Benachrichtigungen im Konto */
+.notify fieldset {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+}
+.notify legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.notify .check {
+  padding-left: 52px;
+}
+@media (max-width: 480px) {
+  .notify .check {
+    padding-left: 0;
+  }
+}

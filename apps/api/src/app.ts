@@ -21,6 +21,7 @@ import { alertRoutes } from './routes/alerts';
 import { inboxRoutes } from './routes/inbox';
 import { meRoutes } from './routes/me';
 import { libraryRoutes } from './routes/library';
+import { notificationRoutes } from './routes/notifications';
 import { mediaRoutes } from './routes/media';
 import { mfaRoutes } from './routes/mfa';
 import { oauthRoutes } from './routes/oauth';
@@ -96,6 +97,7 @@ export async function buildApp(ctx: Context) {
       postRoutes,
       commentRoutes,
       libraryRoutes,
+      notificationRoutes,
       collectionRoutes,
       pricingTemplateRoutes,
       paymentRoutes,

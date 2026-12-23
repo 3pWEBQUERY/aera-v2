@@ -19,7 +19,7 @@ const write = { access: 'user', fromPages: true } as const;
 
 /** Kommentare und Reaktionen (I-7), nur für Leute mit Zugang zum Beitrag. */
 export async function commentRoutes(app: App) {
-  const { db, redis, env } = app.ctx;
+  const { db, redis, env, sendReplyEmail } = app.ctx;
 
   async function openPost(request: FastifyRequest, id: string) {
     const userId = request.auth?.userId ?? null;
@@ -133,6 +133,7 @@ export async function commentRoutes(app: App) {
       requireComments(post);
       await rateLimit(redis, `comment:${userId}`, 10, 60);
       let parent: string | null = null;
+      let notify: string | null = null;
       if (parent_id) {
         const visible = visibleComments(viewer);
         const target = await db.comments.findFirst({
@@ -146,6 +147,7 @@ export async function commentRoutes(app: App) {
         if (!target) throw invalidField('parent_id', 'not_found', 'Diesen Kommentar gibt es nicht mehr');
         // Es gibt nur eine Ebene: Wer auf eine Antwort antwortet, antwortet im selben Gespräch.
         parent = target.parent_id ?? target.id;
+        if (target.user_id !== userId) notify = target.user_id;
       }
       // Ein Name steht bei jedem Kommentar. Die eigene Seite des Creators hat schon einen.
       if (!viewer.moderator) {
@@ -160,6 +162,12 @@ export async function commentRoutes(app: App) {
       const { id } = await db.comments.create({
         data: { creator_id: creator.id, post_id: post.id, user_id: userId, parent_id: parent, body },
       });
+      if (notify) {
+        // Der Kommentar steht. Fällt die Warteschlange aus, fehlt nur die E-Mail dazu.
+        await sendReplyEmail({ id, user_id: notify }).catch((err) =>
+          request.log.error({ err, comment: id }, 'Antwort liess sich nicht melden'),
+        );
+      }
       return reply.code(201).send(await view(id, creator, viewer));
     },
   );

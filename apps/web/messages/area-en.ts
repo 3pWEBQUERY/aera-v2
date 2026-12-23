@@ -314,6 +314,8 @@ export const areaEn: typeof areaDe = {
       timeMissing: 'Choose a date and time.',
       timePast: 'This time has already passed.',
       timeFar: 'Choose a time within one year.',
+      comments: 'Allow comments',
+      commentsText: 'When off, nobody sees comments. Turn them back on and they’re still there.',
       email: 'Also send as an email',
       emailText:
         'Sent on publication to followers who want emails from you and can read the post. Includes the full text.',

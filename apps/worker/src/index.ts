@@ -26,6 +26,7 @@ import { sendMessageRefundedEmail } from './message-refunded-email';
 import { sendModerationEmail } from './moderation-email';
 import { createPayments } from './payments';
 import { queuePostEmails, sendPostEmail } from './post-email';
+import { sendReplyEmail } from './reply-email';
 import { publishDuePosts } from './scheduled-posts';
 import { sendReceiptEmail } from './receipt-email';
 import { bookOpenPayments, reverseTransfers, sendRefunds, sendTransfers } from './settlement';
@@ -90,8 +91,12 @@ const workers = [
   start(
     POST_EMAIL_QUEUE,
     5,
-    { new_post: (data) => sendPostEmail(deps, data) },
-    (job) =>
+    {
+      new_post: (data) => sendPostEmail(deps, data),
+      comment_reply: (data) => sendReplyEmail(deps, data),
+    },
+    async (job) =>
+      job.name === 'new_post' &&
       db.email_messages.updateMany({
         where: { id: job.data.id, status: 'queued' },
         data: { status: 'failed' },
