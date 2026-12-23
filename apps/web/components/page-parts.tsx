@@ -10,10 +10,10 @@ export type SiteSection = SectionKind | 'shop';
 export const sectionId = (kind: SiteSection) => `abschnitt-${kind}`;
 
 /** Teile, die Bearbeitung und öffentliche Seite gleich zeigen. */
-export const TipAmounts = () => (
+export const TipAmounts = ({ currency }: { currency?: string }) => (
   <div className="amounts">
     {[300, 500, 1000].map((amount) => (
-      <span key={amount}>{formatPrice(amount)}</span>
+      <span key={amount}>{formatPrice(amount, currency)}</span>
     ))}
   </div>
 );

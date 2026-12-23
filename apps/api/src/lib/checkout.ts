@@ -1,0 +1,224 @@
+import { PRICE_MAX, PRICE_MIN } from '@aera/core/onboarding';
+import { creatorUrl, purchasePath } from '@aera/core/page';
+import type { Locale } from '@aera/core/queues';
+import type { creators, DbLike, prices } from '@aera/db';
+import type { Currency, OrderLine } from '@aera/db/purchases';
+import { z } from 'zod';
+import type { Env } from '../env';
+import type { Billing, ChargeMethod } from './billing';
+import { features, paidOffersVisible } from './creators';
+import { invalidField, notFound, Problem } from './problem';
+
+const amount = z.number().int().positive();
+const item = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('tier'), id: z.uuid(), price_id: z.uuid() }),
+  z.strictObject({ kind: z.literal('post'), id: z.uuid(), amount_minor: amount.optional() }),
+  z.strictObject({ kind: z.literal('product'), id: z.uuid(), amount_minor: amount.optional() }),
+  z.strictObject({
+    kind: z.literal('tip'),
+    amount_minor: amount,
+    message: z.string().trim().max(300).optional(),
+  }),
+]);
+
+/** Schema `CheckoutInput`. Bezahlte Nachrichten, Rabatte und Einladungen kommen mit ihren eigenen Teilen. */
+export const checkoutInput = z.strictObject({
+  creator_id: z.uuid(),
+  item,
+  currency: z.enum(['CHF', 'EUR', 'USD']),
+  email: z.string().trim().toLowerCase().max(254).pipe(z.email()).optional(),
+  age_confirmed: z.boolean(),
+  withdrawal_waiver: z.boolean(),
+  payment_method_id: z.uuid().optional(),
+  tracking_code: z.string().max(60).optional(),
+  utm: z
+    .partialRecord(
+      z.enum(['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content']),
+      z.string().max(200),
+    )
+    .optional(),
+});
+export type CheckoutInput = z.infer<typeof checkoutInput>;
+
+/** Was gekauft wird, geprüft und mit Preis. */
+export interface Purchase {
+  creator: creators;
+  /** Steht auf dem Beleg und bei Stripe. */
+  label: string;
+  amount: number;
+  currency: Currency;
+  methods: ChargeMethod[];
+  /** Seite, zu der es nach der Zahlung geht; Pfad auf der Seite des Creators. */
+  path: string;
+  what: { kind: 'order'; line: OrderLine } | { kind: 'tier'; tierId: string; price: prices };
+}
+
+const notForSale = () => new Problem(409, 'not_for_sale', 'Dieses Angebot gibt es gerade nicht zu kaufen');
+
+/** Der Preis zählt, nicht die Anfrage. Nur bei freier Preiswahl bestimmt der Fan den Betrag. */
+function chosenAmount(price: prices, wanted: number | undefined, suggest: boolean) {
+  const least = Number(price.amount_minor);
+  if (price.model === 'fixed') return least;
+  if (suggest && wanted === undefined) return Number(price.suggested_minor ?? least);
+  if (wanted === undefined) throw invalidField('amount_minor', 'required', 'Der Betrag fehlt');
+  if (wanted < Math.max(least, PRICE_MIN)) throw invalidField('amount_minor', 'too_small', 'Betrag zu klein');
+  if (wanted > PRICE_MAX) throw invalidField('amount_minor', 'too_large', 'Betrag zu gross');
+  return wanted;
+}
+
+/** Zahlungsarten von Stripe für diesen Betrag: TWINT nur in Franken, Lastschrift nur für Mitgliedschaften in Euro. */
+function methodsFor(currency: Currency, total: number, recurring: boolean): ChargeMethod[] {
+  return [
+    'card',
+    ...(currency === 'CHF' && total <= 500_000 ? (['twint'] as const) : []),
+    ...(currency === 'EUR' && recurring ? (['sepa_debit'] as const) : []),
+  ];
+}
+
+/** Prüft ein Angebot so, wie es auf der öffentlichen Seite steht. */
+export async function findPurchase(
+  db: DbLike,
+  input: CheckoutInput,
+  locale: Locale,
+  /** Fehlt bei freier Preiswahl der Betrag, gilt der Vorschlag. */
+  suggest = false,
+): Promise<Purchase> {
+  const { creator_id, currency, item } = input;
+  const creator = await db.creators.findUnique({ where: { id: creator_id } });
+  if (!creator || creator.status !== 'published') throw notFound();
+  const [on, paid] = await Promise.all([features(db, creator_id), paidOffersVisible(db, creator_id)]);
+  if (!paid) throw notForSale();
+  const current = { creator_id, currency, valid_until: null };
+  const result = (label: string, total: number, what: Purchase['what'], path = ''): Purchase => {
+    if (creator.max_payment_minor !== null && total > Number(creator.max_payment_minor)) {
+      throw invalidField('amount_minor', 'too_large', 'Betrag zu gross');
+    }
+    const methods = methodsFor(currency, total, what.kind === 'tier');
+    return { creator, label, amount: total, currency, methods, path, what };
+  };
+
+  if (item.kind === 'tip') {
+    if (!on.has('tips')) throw notForSale();
+    const { amount_minor: total, message } = item;
+    if (total < PRICE_MIN) throw invalidField('amount_minor', 'too_small', 'Betrag zu klein');
+    if (total > PRICE_MAX) throw invalidField('amount_minor', 'too_large', 'Betrag zu gross');
+    const label = `${locale === 'de' ? 'Trinkgeld für' : 'Tip for'} ${creator.name}`;
+    const line = { kind: 'tip', amount: total, message: message || undefined } as const;
+    return result(label, total, { kind: 'order', line });
+  }
+  if (item.kind === 'tier') {
+    const tier = await db.tiers.findFirst({ where: { id: item.id, creator_id, status: 'published' } });
+    const price = await db.prices.findFirst({ where: { ...current, id: item.price_id, tier_id: item.id } });
+    if (!on.has('memberships') || !tier || !price) throw notForSale();
+    return result(`${tier.name}, ${creator.name}`, Number(price.amount_minor), {
+      kind: 'tier',
+      tierId: tier.id,
+      price,
+    });
+  }
+  if (item.kind === 'post') {
+    const post = await db.posts.findFirst({
+      where: {
+        id: item.id,
+        creator_id,
+        status: 'published',
+        deleted_at: null,
+        post_access_rules: {
+          some: { kind: 'purchase', OR: [{ available_from: null }, { available_from: { lte: new Date() } }] },
+        },
+      },
+    });
+    const price = await db.prices.findFirst({ where: { ...current, post_id: item.id } });
+    if (!on.has('posts') || !post || !price) throw notForSale();
+    const total = chosenAmount(price, item.amount_minor, suggest);
+    const line = { kind: 'post', postId: post.id, amount: total, priceId: price.id } as const;
+    return result(post.title, total, { kind: 'order', line }, purchasePath({ posts: post }));
+  }
+  // Lizenzschlüssel lassen sich erst verkaufen, wenn die Kasse sie auch zuteilt.
+  const product = await db.products.findFirst({
+    where: { id: item.id, creator_id, status: 'published', deleted_at: null, kind: { not: 'license_key' } },
+  });
+  const price = await db.prices.findFirst({ where: { ...current, product_id: item.id } });
+  if (!on.has('shop') || !product || !price) throw notForSale();
+  const total = chosenAmount(price, item.amount_minor, suggest);
+  const line = { kind: 'product', productId: product.id, amount: total, priceId: price.id } as const;
+  return result(product.name, total, { kind: 'order', line }, purchasePath({ products: product }));
+}
+
+/** Hat die Person das schon? Trinkgeld geht immer. */
+export async function requireNew(db: DbLike, { creator, what }: Purchase, userId: string) {
+  if (creator.owner_user_id === userId) throw new Problem(409, 'own_page', 'Das ist die eigene Seite');
+  if (what.kind === 'tier') {
+    const live = await db.subscriptions.count({
+      where: { creator_id: creator.id, user_id: userId, ended_at: null, status: { not: 'incomplete' } },
+    });
+    if (live) throw new Problem(409, 'already_member', 'Es läuft schon eine Mitgliedschaft');
+    return;
+  }
+  const { line } = what;
+  const id = line.kind === 'post' ? line.postId : line.kind === 'product' ? line.productId : null;
+  if (!id) return;
+  const [row] = await db.$queryRaw<{ owned: boolean }[]>`
+    select can_access(${userId}::uuid, ${line.kind}, ${id}::uuid) as owned`;
+  if (row?.owned) throw new Problem(409, 'already_owned', 'Das ist schon freigeschaltet');
+}
+
+/** Ohne Zahlung bei Stripe liegen geblieben, etwa nach einem Absturz mitten im Beginn. */
+const isOld = (row: { stripe_checkout_session_id: string | null; created_at: Date }) =>
+  !row.stripe_checkout_session_id && Date.now() - row.created_at.getTime() > 2 * 60_000;
+
+/** Begonnene, noch offene Käufe derselben Sache. */
+export async function openCheckouts(db: DbLike, { creator, what }: Purchase, userId: string) {
+  const mine = { creator_id: creator.id, user_id: userId };
+  if (what.kind === 'tier') {
+    const rows = await db.subscriptions.findMany({
+      where: { ...mine, status: 'incomplete', ended_at: null },
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      session: row.stripe_checkout_session_id,
+      stalled: !row.stripe_subscription_id && isOld(row),
+    }));
+  }
+  const { line } = what;
+  if (line.kind !== 'post' && line.kind !== 'product') return [];
+  const rows = await db.orders.findMany({
+    where: {
+      ...mine,
+      status: 'pending',
+      order_items: {
+        some: line.kind === 'post' ? { post_id: line.postId } : { product_id: line.productId },
+      },
+    },
+  });
+  return rows.map((row) => ({ id: row.id, session: row.stripe_checkout_session_id, stalled: isOld(row) }));
+}
+
+/** Reserviert einen Platz. Offene Zahlungen zählen mit, bis sie ablaufen. */
+export async function requireSeat(tx: DbLike, tierId: string) {
+  const [tier] = await tx.$queryRaw<{ member_limit: number | null }[]>`
+    select member_limit from tiers where id = ${tierId}::uuid for update`;
+  if (tier?.member_limit == null) return;
+  const taken = await tx.subscriptions.count({
+    where: { tier_id: tierId, ended_at: null },
+  });
+  if (taken >= tier.member_limit) throw new Problem(409, 'sold_out', 'Alle Plätze sind vergeben');
+}
+
+/** Der Preis einer Stufe entsteht bei Stripe mit dem ersten Kauf. */
+export async function stripePrice(db: DbLike, billing: Billing, price: prices, label: string) {
+  if (price.stripe_price_id) return price.stripe_price_id;
+  const id = await billing.createPrice({
+    priceId: price.id,
+    label,
+    amount: Number(price.amount_minor),
+    currency: price.currency as Currency,
+    interval: price.billing_interval as 'month' | 'year',
+  });
+  await db.prices.updateMany({ where: { id: price.id }, data: { stripe_price_id: id } });
+  return id;
+}
+
+/** Adresse, an die Stripe nach einer Bestätigung in der Bank oder in TWINT zurückführt. */
+export const returnUrl = (env: Env, { creator, path }: Purchase, token: string) =>
+  `${creatorUrl(env.WEB_ORIGIN, creator.handle)}${path || '/'}?kasse=${token}`;

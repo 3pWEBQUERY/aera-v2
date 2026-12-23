@@ -7,7 +7,7 @@ import { LicenseKeys } from '@/components/license-keys';
 import { FileDownload } from '@/components/post-media';
 import { webOrigin } from '@/lib/config';
 import { imagePath } from '@/lib/images';
-import { getMessages, requireUser, serverApi } from '@/lib/server';
+import { getMessages, getUser, requireUser, serverApi } from '@/lib/server';
 import type { ProductDelivery } from '@/lib/types';
 
 interface Props {
@@ -15,8 +15,12 @@ interface Props {
 }
 const load = cache(async (id: string) => {
   if (!/^[\da-f-]{36}$/i.test(id)) notFound();
-  await requireUser(`/bibliothek/produkt/${id}`);
-  return (await serverApi<ProductDelivery>(`/products/${id}/delivery`)) ?? notFound();
+  const path = `/bibliothek/produkt/${id}`;
+  if ((await getUser())?.mfa_required) await requireUser(path);
+  const delivery = await serverApi<ProductDelivery>(`/products/${id}/delivery`);
+  // Gäste sehen ihren Kauf ohne Konto. Wer gar nicht angemeldet ist, meldet sich zuerst an.
+  if (!delivery) await requireUser(path);
+  return delivery ?? notFound();
 });
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

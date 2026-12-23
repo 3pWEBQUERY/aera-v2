@@ -77,6 +77,11 @@ export function placeholderLines(counts: number[]) {
       lines.push(Math.min(rest, LINE_LENGTH));
   return lines;
 }
+/** Adresse des Gekauften auf der Seite des Creators; leer bei Trinkgeld und Mitgliedschaft. */
+export const purchasePath = (item?: {
+  posts?: { slug: string } | null;
+  products?: { slug: string } | null;
+}) => (item?.posts ? `/beitrag/${item.posts.slug}` : item?.products ? `/produkt/${item.products.slug}` : '');
 export const LOCK_MESSAGE_MAX = 200;
 
 /** Teil einer Adresse aus einem Titel: «Grüsse aus Zürich» wird zu «gruesse-aus-zuerich». */

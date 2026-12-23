@@ -137,6 +137,8 @@ export interface SitePage {
   updated_at: string;
 }
 export interface Price {
+  /** Fehlt, solange der Preis erst eingegeben ist. */
+  id?: string;
   currency: string;
   model: 'fixed' | 'pay_what_you_want';
   amount_minor: number;
@@ -261,6 +263,8 @@ export interface PostView {
     message: string | null;
     cheapest_offer: {
       kind: 'follow' | 'tier' | 'purchase';
+      /** Fehlt in der Ansicht des Editors. */
+      tier_id?: string | null;
       price: Price | null;
     } | null;
   } | null;
@@ -294,9 +298,10 @@ export interface Theme {
   layout: PageLayout;
 }
 export interface PublicPage {
-  creator: Pick<Creator, 'id' | 'handle' | 'name' | 'bio' | 'avatar' | 'cover' | 'default_currency'> & {
+  creator: Pick<Creator, 'id' | 'handle' | 'name' | 'bio' | 'avatar' | 'cover'> & {
     following: boolean;
     email_opt_in: boolean;
+    default_currency: string;
     membership_tier_id: string | null;
   };
   theme: Theme;
@@ -305,4 +310,32 @@ export interface PublicPage {
   products: ProductView[];
   tips_enabled: boolean;
   show_platform_badge: boolean;
+}
+
+/** Kasse. */
+export interface SavedMethod {
+  id: string;
+  type: 'card' | 'twint' | 'sepa_debit';
+  brand: string | null;
+  last4: string | null;
+}
+export interface CheckoutQuote {
+  item_label: string;
+  total: Money;
+  prices: Price[];
+  legal_name: string | null;
+  legal_address: string | null;
+  buyer: { email: string; age_confirmed: boolean } | null;
+  saved_methods: SavedMethod[];
+}
+export interface Checkout {
+  checkout_token: string;
+  client_secret: string | null;
+  total: Money;
+}
+export interface CheckoutStatus {
+  status: 'processing' | 'paid' | 'failed' | 'expired';
+  kind: 'tier' | 'post' | 'product' | 'tip';
+  has_access: boolean;
+  access_by_email: boolean;
 }

@@ -138,18 +138,19 @@ export async function guardianRoutes(app: App) {
       }
 
       if (consent.status !== 'requested') throw alreadyDecided();
-      if (!identity) {
-        throw new Problem(
-          409,
-          'identity_check_unavailable',
-          'Die Ausweisprüfung ist noch nicht eingerichtet',
-        );
-      }
-      const check = await identity.start({
-        consentId: consent.id,
-        reference: consent.identity_reference,
-        returnUrl: `${env.WEB_ORIGIN}/einwilligung/ausweis`,
-      });
+      const unavailable = () =>
+        new Problem(409, 'identity_check_unavailable', 'Die Ausweisprüfung ist gerade nicht möglich');
+      if (!identity) throw unavailable();
+      const check = await identity
+        .start({
+          consentId: consent.id,
+          reference: consent.identity_reference,
+          returnUrl: `${env.WEB_ORIGIN}/einwilligung/ausweis`,
+        })
+        .catch((err: unknown) => {
+          request.log.error({ err }, 'Ausweisprüfung lässt sich nicht beginnen');
+          throw unavailable();
+        });
       // Erteilt ist die Einwilligung erst, wenn der Ausweis geprüft ist. Das meldet Stripe dem Worker.
       const { count } = await db.guardian_consents.updateMany({
         where: open,

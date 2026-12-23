@@ -210,7 +210,7 @@ export async function productRoutes(app: App) {
   /** Dateien und Schlüssel für alle, die das Produkt haben, auch wenn es nicht mehr verkauft wird (F-4). */
   app.get(
     '/products/:productId/delivery',
-    { config: { access: 'user' }, schema: { params } },
+    { config: { access: 'user', guests: true }, schema: { params } },
     async (request) => {
       const { userId } = requireAuth(request);
       const { productId } = request.params;

@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
+import { CheckoutProvider } from '@/components/checkout/context';
 import { SiteProduct } from '@/components/site';
+import { stripeKey, webOrigin } from '@/lib/config';
 import { imagePath } from '@/lib/images';
 import { getLocale, getMessages } from '@/lib/server';
 import { loadProduct, loadSite, siteLinks } from '@/lib/site';
@@ -34,7 +36,13 @@ export default async function Page({ params }: Props) {
   const [t, locale, data] = await Promise.all([getMessages(), getLocale(), load(params)]);
   return (
     <main id="inhalt">
-      <SiteProduct {...data} t={t} locale={locale} />
+      <CheckoutProvider
+        creator={{ id: data.page.creator.id, handle: data.page.creator.handle, name: data.page.creator.name }}
+        stripeKey={stripeKey()}
+        origin={webOrigin()}
+      >
+        <SiteProduct {...data} t={t} locale={locale} />
+      </CheckoutProvider>
     </main>
   );
 }

@@ -1,16 +1,29 @@
-import { rowJob } from '@aera/core/queues';
+import { rowJob, type RowJob } from '@aera/core/queues';
 import type { Db, DbLike } from '@aera/db';
+import {
+  abandonCheckout,
+  bookPayment,
+  completeOrder,
+  recordPayment,
+  syncSubscription,
+} from '@aera/db/purchases';
+import { applyDispute, applyRefund } from '@aera/db/refunds';
 import { z } from 'zod';
+import type { Charge, Payments, SavedMethod } from './payments';
 
-const verifiedSession = z.object({
-  data: z.object({
-    object: z.object({ id: z.string(), metadata: z.object({ guardian_consent_id: z.uuid() }) }),
-  }),
-});
+export interface EventDeps {
+  db: Db;
+  /** Fehlt, solange Stripe nicht eingerichtet ist. */
+  payments: Payments | null;
+  /** Bestätigung einer Zahlung per E-Mail. */
+  sendReceipt(job: RowJob): Promise<unknown>;
+}
+
+const verifiedSession = z.object({ id: z.string(), metadata: z.object({ guardian_consent_id: z.uuid() }) });
 
 /** Der Ausweis ist geprüft: Damit gilt die Einwilligung, der die Vertretung zuvor zugestimmt hat (ON-9). */
-async function confirmGuardian(db: DbLike, payload: unknown) {
-  const { id, metadata } = verifiedSession.parse(payload).data.object;
+async function confirmGuardian(db: DbLike, object: unknown) {
+  const { id, metadata } = verifiedSession.parse(object);
   const { count } = await db.guardian_consents.updateMany({
     where: {
       id: metadata.guardian_consent_id,
@@ -28,24 +41,240 @@ async function confirmGuardian(db: DbLike, payload: unknown) {
   }
 }
 
-const handlers: Record<string, (db: DbLike, payload: unknown) => Promise<void>> = {
-  'identity.verification_session.verified': confirmGuardian,
+type Live = EventDeps & { payments: Payments };
+/** Holt den aktuellen Stand bei Stripe und übernimmt ihn. */
+type Handler = (deps: Live, tx: DbLike, id: string) => Promise<void>;
+
+async function saveCharge(
+  deps: EventDeps,
+  tx: DbLike,
+  owner: { creator_id: string; user_id: string },
+  target: { orderId: string } | { subscriptionId: string },
+  charge: Charge,
+  invoiceId?: string,
+) {
+  const isNew = !(await tx.payments.count({ where: { stripe_charge_id: charge.id } }));
+  const payment = await recordPayment(tx, {
+    creatorId: owner.creator_id,
+    userId: owner.user_id,
+    for: target,
+    method: charge.method,
+    currency: charge.currency,
+    gross: charge.amount,
+    // Stripe Tax folgt, sobald die Anmeldung zur Steuer steht.
+    tax: 0,
+    chargeId: charge.id,
+    invoiceId,
+    riskLevel: charge.riskLevel,
+    paidAt: charge.paidAt,
+  });
+  if (charge.costs) await bookPayment(tx, payment.id, charge.costs);
+  // Zuletzt, denn ein Auftrag lässt sich nicht zurückrollen. Findet er die Zahlung noch nicht, versucht er es nochmals.
+  if (isNew) await deps.sendReceipt({ id: payment.id });
+}
+
+/**
+ * Merkt sich die Zahlungsart einer Mitgliedschaft. Von TWINT gilt je Fan nur die neueste Ermächtigung; das Ergebnis
+ * nennt die Mitgliedschaften, die darum auf sie umziehen.
+ */
+async function saveMethod(
+  tx: DbLike,
+  row: { id: string; user_id: string; currency: string },
+  method: SavedMethod,
+) {
+  const { user_id, currency } = row;
+  let known = await tx.payment_methods.findUnique({ where: { stripe_payment_method_id: method.stripeId } });
+  if (!known) {
+    const older = { user_id, revoked_at: null, NOT: { stripe_payment_method_id: method.stripeId } };
+    await tx.payment_methods.updateMany({ where: { ...older, currency }, data: { is_default: false } });
+    if (method.type === 'twint') {
+      await tx.payment_methods.updateMany({
+        where: { ...older, type: 'twint' },
+        data: { revoked_at: new Date() },
+      });
+    }
+    known = await tx.payment_methods.create({
+      data: {
+        user_id,
+        currency,
+        type: method.type,
+        wallet: method.wallet,
+        stripe_payment_method_id: method.stripeId,
+        brand: method.brand,
+        last4: method.last4,
+        exp_month: method.expMonth,
+        exp_year: method.expYear,
+        is_default: true,
+      },
+    });
+  }
+  await tx.subscriptions.update({ where: { id: row.id }, data: { payment_method_id: known.id } });
+  if (method.type !== 'twint' || known.revoked_at) return [];
+  // Eine neue Ermächtigung hebt die alte auf; alle anderen Mitgliedschaften ziehen darum mit um.
+  const others = await tx.subscriptions.findMany({
+    where: {
+      user_id,
+      ended_at: null,
+      stripe_subscription_id: { not: null },
+      payment_methods: { type: 'twint', id: { not: known.id } },
+    },
+  });
+  await tx.subscriptions.updateMany({
+    where: { id: { in: others.map((other) => other.id) } },
+    data: { payment_method_id: known.id },
+  });
+  return others.map((other) => other.stripe_subscription_id!);
+}
+
+/** Übernimmt den Stand einer Mitgliedschaft. Ergibt null, wenn sie nicht aus der Kasse stammt. */
+async function updateMembership({ payments }: Live, tx: DbLike, stripeId: string) {
+  // Zwei Ereignisse zur selben Mitgliedschaft lesen nacheinander; sonst überschriebe ein älterer Stand den neueren.
+  await tx.$executeRaw`select pg_advisory_xact_lock(hashtextextended(${stripeId}, 0))`;
+  const { id, state, method } = await payments.membership(stripeId);
+  const row = id ? await tx.subscriptions.findUnique({ where: { id } }) : null;
+  if (!row) return null;
+  await syncSubscription(tx, row.id, state);
+  if (!method || state.status === 'canceled') return row;
+  const moved = await saveMethod(tx, row, method);
+  for (const other of moved) await payments.useMethod(other, method.stripeId);
+  return row;
+}
+
+const syncMembership: Handler = async (deps, tx, id) => {
+  await updateMembership(deps, tx, id);
 };
 
+const finishCheckout: Handler = async (deps, tx, id) => {
+  const { reference, status, charge, subscription } = await deps.payments.checkout(id);
+  if (subscription) return syncMembership(deps, tx, subscription);
+  if (!reference) return;
+  if (status === 'expired') return abandonCheckout(tx, reference, 'expired');
+  if (!('order_id' in reference) || !charge) return;
+  const order = await tx.orders.findUniqueOrThrow({ where: { id: reference.order_id } });
+  await completeOrder(tx, order.id, charge.paidAt);
+  await saveCharge(deps, tx, order, { orderId: order.id }, charge);
+};
+
+const failCheckout: Handler = async ({ payments }, tx, id) => {
+  const { reference } = await payments.checkout(id);
+  if (reference) await abandonCheckout(tx, reference, 'failed');
+};
+
+const payInvoice: Handler = async (deps, tx, id) => {
+  const { subscription, charge } = await deps.payments.invoice(id);
+  const row = subscription ? await updateMembership(deps, tx, subscription) : null;
+  // Eine Rechnung über null, etwa mit einem vollen Rabatt, hat keine Belastung.
+  if (row && charge) await saveCharge(deps, tx, row, { subscriptionId: row.id }, charge, id);
+};
+
+const missInvoice: Handler = async (deps, tx, id) => {
+  const { subscription } = await deps.payments.invoice(id);
+  if (subscription) await updateMembership(deps, tx, subscription);
+};
+
+/** Die Abrechnung einer Zahlung kommt oft erst nach dem Kauf. Unbekannte Zahlungen bucht später die Uhr. */
+const settleCharge: Handler = async ({ payments }, tx, id) => {
+  const payment = await tx.payments.findUnique({ where: { stripe_charge_id: id } });
+  const costs = payment && (await payments.charge(id)).costs;
+  if (payment && costs) await bookPayment(tx, payment.id, costs);
+};
+
+/** Zahlung zu einer Belastung, abgerechnet; ohne Abrechnung lässt sich nichts zurückbuchen. Fremde ergeben null. */
+async function bookedPayment(payments: Payments, tx: DbLike, chargeId: string | null) {
+  const payment = chargeId && (await tx.payments.findUnique({ where: { stripe_charge_id: chargeId } }));
+  if (!payment) return null;
+  if (payment.creator_net_minor === null) {
+    const { costs } = await payments.charge(payment.stripe_charge_id!);
+    if (costs) await bookPayment(tx, payment.id, costs);
+  }
+  return payment;
+}
+
+const syncRefund: Handler = async ({ payments }, tx, id) => {
+  const refund = await payments.readRefund(id);
+  const payment = await bookedPayment(payments, tx, refund.charge);
+  if (!payment) return;
+  await tx.$queryRaw`select id from payments where id = ${payment.id}::uuid for update`;
+  let row = await tx.refunds.findFirst({
+    where: refund.id ? { id: refund.id } : { stripe_refund_id: refund.stripeId },
+  });
+  // Im Dashboard von Stripe ausgelöst.
+  row ??= await tx.refunds.create({
+    data: {
+      creator_id: payment.creator_id,
+      payment_id: payment.id,
+      amount_minor: refund.amount,
+      reason: 'requested',
+      stripe_refund_id: refund.stripeId,
+    },
+  });
+  const ended = await applyRefund(tx, row.id, refund);
+  if (ended) await payments.endMembership(ended);
+};
+
+const syncDispute: Handler = async ({ payments }, tx, id) => {
+  const dispute = await payments.dispute(id);
+  const payment = await bookedPayment(payments, tx, dispute.charge);
+  if (!payment) return;
+  const ended = await applyDispute(tx, payment.id, dispute);
+  if (ended) await payments.endMembership(ended);
+};
+
+const handlers: Record<string, Handler> = {
+  'checkout.session.completed': finishCheckout,
+  'checkout.session.async_payment_succeeded': finishCheckout,
+  'checkout.session.expired': finishCheckout,
+  'checkout.session.async_payment_failed': failCheckout,
+  'customer.subscription.created': syncMembership,
+  'customer.subscription.updated': syncMembership,
+  'customer.subscription.deleted': syncMembership,
+  'invoice.paid': payInvoice,
+  'invoice.payment_failed': missInvoice,
+  'charge.updated': settleCharge,
+  'refund.created': syncRefund,
+  'refund.updated': syncRefund,
+  'refund.failed': syncRefund,
+  'charge.dispute.created': syncDispute,
+  'charge.dispute.updated': syncDispute,
+  'charge.dispute.closed': syncDispute,
+};
+
+const envelope = z.object({ data: z.object({ object: z.looseObject({ id: z.string() }) }) });
+
+async function handle(deps: EventDeps, tx: DbLike, type: string, payload: unknown) {
+  if (type === 'identity.verification_session.verified') {
+    return confirmGuardian(tx, envelope.parse(payload).data.object);
+  }
+  const handler = handlers[type];
+  if (!handler) return;
+  if (!deps.payments) throw new Error('STRIPE_SECRET_KEY fehlt, das Ereignis bleibt liegen');
+  await handler({ ...deps, payments: deps.payments }, tx, envelope.parse(payload).data.object.id);
+}
+
 /** Verarbeitet ein gespeichertes Ereignis genau einmal. */
-export async function processStripeEvent({ db }: { db: Db }, data: unknown) {
+export async function processStripeEvent(deps: EventDeps, data: unknown) {
+  const { db } = deps;
   const { id } = rowJob.parse(data);
   try {
-    await db.$transaction(async (tx) => {
-      const [event] = await tx.$queryRaw<{ type: string; payload: unknown; status: string }[]>`
-        select type, payload, status from webhook_events where id = ${id}::uuid for update`;
-      if (!event || event.status === 'processed') return;
-      await handlers[event.type]?.(tx, event.payload);
-      await tx.webhook_events.update({
-        where: { id },
-        data: { status: 'processed', processed_at: new Date(), attempts: { increment: 1 }, last_error: null },
-      });
-    });
+    await db.$transaction(
+      async (tx) => {
+        const [event] = await tx.$queryRaw<{ type: string; payload: unknown; status: string }[]>`
+          select type, payload, status from webhook_events where id = ${id}::uuid for update`;
+        if (!event || event.status === 'processed') return;
+        await handle(deps, tx, event.type, event.payload);
+        await tx.webhook_events.update({
+          where: { id },
+          data: {
+            status: 'processed',
+            processed_at: new Date(),
+            attempts: { increment: 1 },
+            last_error: null,
+          },
+        });
+      },
+      // Die Zeit reicht für mehrere Anfragen an Stripe.
+      { timeout: 60_000 },
+    );
   } catch (err) {
     await db.webhook_events.update({
       where: { id },
@@ -54,3 +283,16 @@ export async function processStripeEvent({ db }: { db: Db }, data: unknown) {
     throw err;
   }
 }
+
+/** Ereignisse, deren Versuche aufgebraucht sind, etwa weil Stripe eine Weile nicht erreichbar war. */
+export const stuckEvents = (db: Db) =>
+  db.webhook_events.findMany({
+    where: {
+      provider: 'stripe',
+      status: { not: 'processed' },
+      received_at: { lt: new Date(Date.now() - 10 * 60_000), gt: new Date(Date.now() - 3 * 24 * 3600_000) },
+    },
+    select: { id: true },
+    orderBy: { received_at: 'asc' },
+    take: 100,
+  });

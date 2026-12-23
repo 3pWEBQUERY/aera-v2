@@ -5,10 +5,13 @@ import {
   jobOptions,
   MEDIA_QUEUE,
   POST_EMAIL_QUEUE,
+  SETTLEMENT_QUEUE,
   postEmailOptions,
+  type RowJob,
 } from '@aera/core/queues';
 import { createStorage } from '@aera/core/storage';
 import { createDb } from '@aera/db';
+import { resumeMemberships } from '@aera/db/memberships';
 import { Queue, Worker, type Job, type RateLimiterOptions } from 'bullmq';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
@@ -17,17 +20,25 @@ import { saveExchangeRates } from './exchange-rates';
 import { sendGuardianEmail } from './guardian-email';
 import { processImage } from './image';
 import { createMailer } from './mailer';
+import { createPayments } from './payments';
 import { queuePostEmails, sendPostEmail } from './post-email';
 import { publishDuePosts } from './scheduled-posts';
+import { sendReceiptEmail } from './receipt-email';
+import { bookOpenPayments, reverseTransfers, sendRefunds, sendTransfers } from './settlement';
 import { sendSignInEmail } from './sign-in-email';
-import { processStripeEvent } from './stripe-event';
+import { processStripeEvent, stuckEvents } from './stripe-event';
 
 const env = readEnv();
 const log = pino();
 const db = createDb(env.DATABASE_URL);
 const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null });
+const emails = new Queue<RowJob>(EMAIL_QUEUE, { connection: redis, defaultJobOptions: jobOptions });
+const payments = createPayments(env);
 const deps = {
   db,
+  payments,
+  // Der Auftrag entsteht kurz vor dem Ende der Transaktion, darum die kleine Pause.
+  sendReceipt: (job: RowJob) => emails.add('receipt', job, { jobId: `receipt-${job.id}`, delay: 1000 }),
   sendMail: createMailer(env),
   webOrigin: env.WEB_ORIGIN,
   storage: createStorage(env),
@@ -64,6 +75,7 @@ const workers = [
   start(EMAIL_QUEUE, 10, {
     sign_in: (data) => sendSignInEmail(deps, data),
     guardian_consent: (data) => sendGuardianEmail(deps, data),
+    receipt: (data) => sendReceiptEmail(deps, data),
   }),
   start(
     POST_EMAIL_QUEUE,
@@ -89,6 +101,7 @@ const workers = [
     exchange_rates: () => saveExchangeRates(db),
     publish_posts: async () => {
       await publishDuePosts(db);
+      await resumeMemberships(db);
       await queuePostEmails(db, (ids) =>
         postEmails.addBulk(
           // Dieselbe Kennung verhindert, dass ein zweiter Anlauf eine Nachricht doppelt einreiht.
@@ -97,15 +110,33 @@ const workers = [
       );
     },
   }),
+  start(SETTLEMENT_QUEUE, 1, {
+    settle_payments: async () => {
+      if (!payments) return;
+      const report = (task: string) => (err: unknown, id: string) => log.error({ err, task, id }, 'Stripe');
+      for (const event of await stuckEvents(db)) {
+        await processStripeEvent(deps, event).catch((err) => report('event')(err, event.id));
+      }
+      await bookOpenPayments(db, payments, report('booking'));
+      // Zuerst zurück, dann hinaus: So geht kein Geld an den Creator, das dem Fan zusteht.
+      await sendRefunds(db, payments, report('refund'));
+      await reverseTransfers(db, payments, report('reversal'));
+      await sendTransfers(db, payments, report('transfer'));
+    },
+  }),
 ];
 // Der Plan liegt in Redis. Mehrere Worker teilen ihn sich, jede Minute läuft er einmal.
-const clock = new Queue(CLOCK_QUEUE, { connection: redis });
-await clock.upsertJobScheduler(
-  'publish_posts',
-  { every: 60_000 },
-  { name: 'publish_posts', opts: { removeOnComplete: true, removeOnFail: { age: 7 * 24 * 3600 } } },
+const clocks = Object.entries({ publish_posts: CLOCK_QUEUE, settle_payments: SETTLEMENT_QUEUE }).map(
+  ([name, queue]) => ({ name, queue: new Queue(queue, { connection: redis }) }),
 );
-await clock.upsertJobScheduler(
+for (const { name, queue } of clocks) {
+  await queue.upsertJobScheduler(
+    name,
+    { every: 60_000 },
+    { name, opts: { removeOnComplete: true, removeOnFail: { age: 7 * 24 * 3600 } } },
+  );
+}
+await clocks[0]!.queue.upsertJobScheduler(
   'exchange_rates',
   { every: 6 * 3600_000 },
   { name: 'exchange_rates', opts: { ...jobOptions, backoff: { type: 'exponential', delay: 60_000 } } },
@@ -114,7 +145,7 @@ log.info('Worker läuft');
 
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, async () => {
-    await Promise.all([...workers, clock, postEmails].map((w) => w.close()));
+    await Promise.all([...workers, ...clocks.map((c) => c.queue), emails, postEmails].map((w) => w.close()));
     await db.$disconnect();
     redis.disconnect();
     process.exit(0);
