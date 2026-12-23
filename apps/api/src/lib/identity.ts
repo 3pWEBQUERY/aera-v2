@@ -1,3 +1,4 @@
+import { stripeConnection } from '@aera/core/env';
 import Stripe from 'stripe';
 import type { Env } from '../env';
 
@@ -13,7 +14,10 @@ export interface IdentityCheck {
 /** Ausweisprüfung mit Stripe Identity. Das Ergebnis kommt per Webhook. */
 export function createIdentityCheck(env: Env): IdentityCheck | null {
   if (!env.STRIPE_SECRET_KEY) return null;
-  const { verificationSessions } = new Stripe(env.STRIPE_SECRET_KEY, { timeout: 10_000 }).identity;
+  const { verificationSessions } = new Stripe(env.STRIPE_SECRET_KEY, {
+    ...stripeConnection(env),
+    timeout: 10_000,
+  }).identity;
   return {
     async start({ consentId, reference, returnUrl }) {
       if (reference) {
