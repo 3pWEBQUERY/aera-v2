@@ -17,6 +17,7 @@ import { page as listPage, pageArgs, pageQuery } from '../lib/pagination';
 import { postInclude, postViews, readable, type PostRow, type Viewer } from '../lib/posts';
 import { currentPrices, priceView } from '../lib/prices';
 import { notFound, Problem } from '../lib/problem';
+import { siteUrl } from '../lib/site-url';
 import { byPrice, tierInclude, tierViews } from '../lib/tiers';
 import { requestLocale } from '../lib/users';
 import { requireAuth } from '../plugins/sessions';
@@ -135,6 +136,7 @@ export async function publicPageRoutes(app: App) {
           file_count: product._count.product_files,
           owned: false,
         })),
+        url: await siteUrl(db, env.WEB_ORIGIN, creator),
         status: creator.status,
         tips_enabled: offers && on.has('tips'),
         show_platform_badge: !(theme.hide_platform_badge && plan?.plan_code === 'pro'),

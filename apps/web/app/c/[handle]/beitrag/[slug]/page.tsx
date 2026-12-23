@@ -21,13 +21,13 @@ async function load(params: Props['params']) {
     page,
     collections: collections.items,
     post: posts.items[0] ?? notFound(),
-    links: siteLinks(handle),
+    links: await siteLinks(handle),
   };
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { page, post, links } = await load(params);
-  return postMetadata(page, post, links.home, links.post(post.slug));
+  const { page, post } = await load(params);
+  return postMetadata(page, post, page.url, `${page.url}/beitrag/${post.slug}`);
 }
 
 export default async function Page({ params }: Props) {
@@ -36,7 +36,7 @@ export default async function Page({ params }: Props) {
     <main id="inhalt">
       <Visit handle={data.page.creator.handle} postId={data.post.id} />
       <StructuredData
-        data={postData(data.page, data.post, data.links.home, data.links.post(data.post.slug))}
+        data={postData(data.page, data.post, data.page.url, `${data.page.url}/beitrag/${data.post.slug}`)}
       />
       <SitePost {...data} t={t} locale={locale} />
     </main>

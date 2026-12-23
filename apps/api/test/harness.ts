@@ -17,6 +17,7 @@ import { readEnv } from '../src/env';
 
 export const ORIGIN = 'https://aera.example';
 export const WEBHOOK_SECRET = 'whsec_beispiel';
+export const DOMAINS_TOKEN = 'a'.repeat(32);
 export const spec = parse(readFileSync(new URL('../../../docs/spec/openapi.yaml', import.meta.url), 'utf8'));
 
 const ajv = new Ajv2020({ strict: false });
@@ -54,6 +55,7 @@ export async function createHarness(
   options: {
     oauth?: (env: Context['env']) => Context['oauth'];
     identity?: Context['identity'];
+    domains?: Context['domains'];
     payouts?: (env: Context['env']) => Context['payouts'];
   } = {},
 ) {
@@ -65,6 +67,7 @@ export async function createHarness(
     DATABASE_URL: database.url,
     REDIS_URL: redisUrl,
     WEB_ORIGIN: ORIGIN,
+    DOMAINS_TOKEN,
     APP_SECRET: Buffer.alloc(32, 7).toString('base64'),
     GOOGLE_CLIENT_ID: 'google-client',
     GOOGLE_CLIENT_SECRET: 'google-secret',
@@ -92,6 +95,11 @@ export async function createHarness(
     storage,
     identity: options.identity ?? null,
     payouts: options.payouts?.(env) ?? null,
+    domains: options.domains ?? {
+      addresses: async () => ['203.0.113.7'],
+      dns: async () => 'no_record',
+      certificate: async () => false,
+    },
     sendSignInEmail: async (job) => emails.push(job),
     sendGuardianEmail: collect('guardian'),
     processMedia: collect('media'),

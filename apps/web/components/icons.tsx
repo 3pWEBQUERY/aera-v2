@@ -170,6 +170,12 @@ const icons = {
   left: <path d="m15 5-7 7 7 7" />,
   right: <path d="m9 5 7 7-7 7" />,
   pin: <path d="M9 3h6l-1 6 4 4H6l4-4zM12 13v8" />,
+  copy: (
+    <>
+      <rect x="8.5" y="8.5" width="11" height="11" rx="2" />
+      <path d="M15.5 8.5v-2a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2" />
+    </>
+  ),
   archive: <path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4" />,
   plus: (
     <>

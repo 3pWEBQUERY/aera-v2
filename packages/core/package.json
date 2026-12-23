@@ -16,7 +16,9 @@
     "./testing": "./src/testing.ts",
     "./uploads": "./src/uploads.ts",
     "./theme": "./src/theme.ts",
-    "./source": "./src/source.ts"
+    "./source": "./src/source.ts",
+    "./domain": "./src/domain.ts",
+    "./dns": "./src/dns.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",

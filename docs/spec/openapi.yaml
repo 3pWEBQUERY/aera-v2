@@ -1997,6 +1997,68 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/hosts/{hostname}:
+    get:
+      operationId: resolveHost
+      tags:
+      - Creator und Seite
+      summary: Seite zu einer eigenen Domain, für die Weiterleitung im Web
+      x-requirements:
+      - S-2
+      x-role: Alle
+      security:
+      - {}
+      parameters:
+      - name: hostname
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  handle:
+                    type: string
+                  primary:
+                    type: string
+                    description: Domain, unter der die Seite zu Hause ist
+                additionalProperties: false
+                required:
+                - handle
+                - primary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /internal/domains:
+    get:
+      operationId: listCertificateDomains
+      tags:
+      - Creator und Seite
+      summary: Domains, für die der Server ein Zertifikat braucht, eine je Zeile
+      x-requirements:
+      - S-2
+      x-role: Eigener Server
+      security:
+      - domainsToken: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            text/plain:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /v1/creators/{handle}:
     get:
       operationId: getPublicPage
@@ -9224,6 +9286,10 @@ components:
       in: header
       name: Sec-WebSocket-Protocol
       description: Token der Alert-Quelle als Unterprotokoll
+    domainsToken:
+      type: http
+      scheme: bearer
+      description: DOMAINS_TOKEN, nur für den Server, der die Zertifikate ausstellt
     webhookSignature:
       type: apiKey
       in: header
@@ -10416,6 +10482,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ProductView'
+        url:
+          type: string
+          format: uri
+          description: Hauptadresse der Seite, die eigene Domain oder name.<Domain>
         status:
           type: string
           enum:
@@ -10436,6 +10506,7 @@ components:
       - page
       - tiers
       - products
+      - url
       - status
       - tips_enabled
       - show_platform_badge

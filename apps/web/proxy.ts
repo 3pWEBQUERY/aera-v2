@@ -1,17 +1,44 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { API_URL, bucketOrigin, creatorHost, webOrigin } from './lib/config';
+import { hostname as readHostname, domainUrl } from '@aera/core/domain';
+import { API_URL, bucketOrigin, creatorHost, OWN_DOMAIN_HEADER, webOrigin } from './lib/config';
 
 /** Was ausser Startseite und Beiträgen auf der Domain eines Creators liegt. */
 const OWN = ['/links', '/vorschaubild', '/sitemap.xml', '/robots.txt'];
 
-/**
- * Pfad der Seite, wenn die Anfrage an die Domain eines Creators geht: «mira.aera.example/» zeigt «/c/mira». Alles
- * andere, etwa die Anmeldung, liegt auf der Hauptdomain; dafür ergibt sich null.
- */
-function creatorPath(host: string, pathname: string) {
+/** Name der Seite, wenn die Anfrage an «mira.aera.example» geht. */
+function subdomain(host: string) {
   const suffix = `.${creatorHost()}`;
-  const handle = host.toLowerCase().endsWith(suffix) ? host.slice(0, -suffix.length).toLowerCase() : '';
-  if (!/^[a-z0-9-]+$/.test(handle)) return '';
+  const handle = host.endsWith(suffix) ? host.slice(0, -suffix.length) : '';
+  return /^[a-z0-9-]+$/.test(handle) ? handle : '';
+}
+
+interface OwnDomain {
+  handle: string;
+  primary: string;
+}
+const known = new Map<string, { until: number; domain: OwnDomain | null }>();
+const REMEMBER = 60_000;
+/** Eigene Domain eines Creators (S-2). Die Antwort gilt eine Minute, damit nicht jeder Aufruf die API fragt. */
+async function ownDomain(host: string): Promise<OwnDomain | null> {
+  const name = host === creatorHost() ? null : readHostname(host.replace(/:\d+$/, ''));
+  if (!name || name === new URL(webOrigin()).hostname) return null;
+  const cached = known.get(name);
+  if (cached && cached.until > Date.now()) return cached.domain;
+  const response = await fetch(`${API_URL}/v1/hosts/${name}`, { cache: 'no-store' }).catch(() => null);
+  // Antwortet die API gerade nicht, gilt weiter, was zuletzt stimmte.
+  if (!response || (!response.ok && response.status !== 404)) return cached?.domain ?? null;
+  const domain = response.ok ? ((await response.json()) as OwnDomain) : null;
+  // Fremde können beliebige Namen schicken; der Speicher darf davon nicht wachsen.
+  if (known.size >= 1000) known.clear();
+  known.set(name, { until: Date.now() + REMEMBER, domain });
+  return domain;
+}
+
+/**
+ * Pfad der Seite auf der Adresse eines Creators: «mira.aera.example/» zeigt «/c/mira». Alles andere, etwa die
+ * Anmeldung, liegt auf der Hauptdomain; dafür ergibt sich null.
+ */
+function creatorPath(handle: string, pathname: string) {
   if (pathname === '/') return `/c/${handle}`;
   const own = pathname.startsWith('/beitrag/') || OWN.includes(pathname);
   return own ? `/c/${handle}${pathname}` : null;
@@ -21,11 +48,17 @@ function creatorPath(host: string, pathname: string) {
  * Leitet /v1 an die API weiter. Browser, Web und API teilen sich so eine Adresse, und das Sitzungs-Cookie
  * braucht keine Freigabe über Domains hinweg. Alle Seiten erhalten eine strenge Content-Security-Policy.
  */
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   if (pathname.startsWith('/v1/')) return NextResponse.rewrite(new URL(pathname + search, API_URL));
 
-  const site = creatorPath(request.headers.get('host') ?? '', pathname);
+  const host = (request.headers.get('host') ?? '').toLowerCase();
+  const sub = subdomain(host);
+  const own = sub ? null : await ownDomain(host);
+  const handle = sub || own?.handle;
+  const site = handle ? creatorPath(handle, pathname) : '';
+  if (own && domainUrl(webOrigin(), own.primary) !== domainUrl(webOrigin(), host.replace(/:\d+$/, '')))
+    return NextResponse.redirect(new URL(pathname + search, domainUrl(webOrigin(), own.primary)), 308);
   if (site === null) return NextResponse.redirect(new URL(pathname + search, webOrigin()));
 
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
@@ -45,6 +78,8 @@ export function proxy(request: NextRequest) {
   const headers = new Headers(request.headers);
   headers.set('content-security-policy', policy);
   headers.set('x-nonce', nonce);
+  headers.delete(OWN_DOMAIN_HEADER);
+  if (own) headers.set(OWN_DOMAIN_HEADER, own.primary);
   const response = site
     ? NextResponse.rewrite(new URL(site + search, request.url), { request: { headers } })
     : NextResponse.next({ request: { headers } });

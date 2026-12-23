@@ -1,13 +1,16 @@
 import {
   CLOCK_QUEUE,
+  DOMAIN_QUEUE,
   EMAIL_QUEUE,
   EVENT_QUEUE,
   MEDIA_QUEUE,
   POST_EMAIL_QUEUE,
   postEmailOptions,
 } from '@aera/core/queues';
+import { createDomainProbe } from '@aera/core/dns';
 import { createStorage } from '@aera/core/storage';
 import { createDb } from '@aera/db';
+import { checkDueDomains } from '@aera/db/domains';
 import { Queue, Worker, type Job, type RateLimiterOptions } from 'bullmq';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
@@ -57,6 +60,7 @@ function start(
   return worker;
 }
 
+const domains = createDomainProbe(env.WEB_ORIGIN);
 const postEmails = new Queue(POST_EMAIL_QUEUE, { connection: redis });
 const workers = [
   start(EMAIL_QUEUE, 10, {
@@ -83,6 +87,8 @@ const workers = [
     }),
   ),
   start(EVENT_QUEUE, 5, { stripe: (data) => processStripeEvent(deps, data) }),
+  // Eigene Schlange: Auf fremde Nameserver zu warten, darf keinen geplanten Beitrag aufhalten.
+  start(DOMAIN_QUEUE, 1, { check_domains: () => checkDueDomains(db, domains) }),
   start(CLOCK_QUEUE, 1, {
     publish_posts: async () => {
       await publishDuePosts(db);
@@ -97,16 +103,21 @@ const workers = [
 ];
 // Der Plan liegt in Redis. Mehrere Worker teilen ihn sich, jede Minute läuft er einmal.
 const clock = new Queue(CLOCK_QUEUE, { connection: redis });
-await clock.upsertJobScheduler(
-  'publish_posts',
-  { every: 60_000 },
-  { name: 'publish_posts', opts: { removeOnComplete: true, removeOnFail: { age: 7 * 24 * 3600 } } },
-);
+const domainClock = new Queue(DOMAIN_QUEUE, { connection: redis });
+for (const [queue, name] of [
+  [clock, 'publish_posts'],
+  [domainClock, 'check_domains'],
+] as const)
+  await queue.upsertJobScheduler(
+    name,
+    { every: 60_000 },
+    { name, opts: { removeOnComplete: true, removeOnFail: { age: 7 * 24 * 3600 } } },
+  );
 log.info('Worker läuft');
 
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, async () => {
-    await Promise.all([...workers, clock, postEmails].map((w) => w.close()));
+    await Promise.all([...workers, clock, domainClock, postEmails].map((w) => w.close()));
     await db.$disconnect();
     redis.disconnect();
     process.exit(0);

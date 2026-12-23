@@ -14,10 +14,9 @@ interface Props {
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const site = await loadSite((await params).handle);
-  const { home } = siteLinks(site.creator.handle);
   const search = await searchParams;
   return {
-    ...siteMetadata(site, home, home),
+    ...siteMetadata(site, site.url, site.url),
     // Listen und ältere Seiten führen zu den Beiträgen, sollen aber selbst nicht in Suchergebnissen stehen.
     ...((readFilter(search) || search.cursor) && { robots: { index: false, follow: true } }),
   };
@@ -45,7 +44,7 @@ export default async function Page({ params, searchParams }: Props) {
     posts: posts.items,
     t,
     locale,
-    links: siteLinks(handle, posts.next_cursor, filter),
+    links: await siteLinks(handle, posts.next_cursor, filter),
   };
   return (
     <main id="inhalt">
@@ -54,7 +53,7 @@ export default async function Page({ params, searchParams }: Props) {
         <SiteList {...shared} filter={filter} collection={collection} />
       ) : (
         <>
-          <StructuredData data={siteData(page, shared.links.home)} />
+          <StructuredData data={siteData(page, page.url)} />
           <Site {...shared} collections={collections} />
         </>
       )}

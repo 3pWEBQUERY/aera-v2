@@ -14,6 +14,8 @@ const schema = z
       .string()
       .refine((v) => Buffer.from(v, 'base64').length === 32, 'braucht 32 Bytes in Base64'),
     COOKIE_DOMAIN: z.string().optional(),
+    /** Schlüssel für die Liste der eigenen Domains, die der Server beim Ausstellen der Zertifikate abfragt. */
+    DOMAINS_TOKEN: z.string().min(32).optional(),
     TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).default(1),
     GOOGLE_CLIENT_ID: z.string().optional(),
     GOOGLE_CLIENT_SECRET: z.string().optional(),

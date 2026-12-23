@@ -2,6 +2,9 @@ export const API_URL = process.env.API_INTERNAL_URL ?? 'http://localhost:4000';
 
 export const webOrigin = () => new URL(process.env.WEB_ORIGIN ?? 'http://localhost:3000').origin;
 
+/** Setzt nur proxy.ts: die eigene Domain, unter der eine Creator-Seite aufgerufen wurde (S-2). */
+export const OWN_DOMAIN_HEADER = 'x-aera-own-domain';
+
 /** Unter dieser Domain liegen die Seiten der Creator: name.<host>. */
 export const creatorHost = () => new URL(webOrigin()).host;
 

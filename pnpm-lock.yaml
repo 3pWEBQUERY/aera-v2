@@ -176,6 +176,9 @@ importers:
       '@playwright/test':
         specifier: ^1.66.1
         version: 1.66.1
+      '@types/pg':
+        specifier: ^8.15.0
+        version: 8.23.1
       '@types/qrcode':
         specifier: ^1.5.5
         version: 1.5.6
@@ -188,6 +191,9 @@ importers:
       otpauth:
         specifier: ^9.6.0
         version: 9.6.0
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
 
   apps/worker:
     dependencies:
@@ -246,6 +252,9 @@ importers:
 
   packages/db:
     dependencies:
+      '@aera/core':
+        specifier: workspace:*
+        version: link:../core
       '@prisma/adapter-pg':
         specifier: 7.10.1
         version: 7.10.1

@@ -324,3 +324,64 @@
 .utm .field {
   margin-top: 14px;
 }
+
+/* Eigene Domain */
+.add-domain {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 4px 12px;
+}
+.add-domain .err {
+  grid-column: 1 / -1;
+}
+.dns {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.dns th {
+  color: var(--secondary);
+  font-weight: 500;
+}
+.dns :is(th, td) {
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: middle;
+}
+.copyable {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.copyable code {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .add-domain {
+    grid-template-columns: 1fr;
+    row-gap: 12px;
+  }
+  .dns thead {
+    display: none;
+  }
+  .dns tr {
+    display: block;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .dns td {
+    display: grid;
+    grid-template-columns: 56px 1fr;
+    align-items: center;
+    padding: 4px 0;
+    border: 0;
+  }
+  .dns td::before {
+    content: attr(data-label);
+    color: var(--secondary);
+  }
+  .copyable {
+    justify-content: space-between;
+  }
+}

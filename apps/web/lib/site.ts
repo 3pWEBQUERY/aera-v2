@@ -1,9 +1,11 @@
 import 'server-only';
+import { domainUrl } from '@aera/core/domain';
 import { creatorUrl, TAG_MAX } from '@aera/core/page';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import type { SiteLinks } from '@/components/site';
-import { webOrigin } from './config';
+import { headers } from 'next/headers';
+import { OWN_DOMAIN_HEADER, webOrigin } from './config';
 import { serverApi } from './server';
 import type { SearchParams } from './paths';
 import type { Collection, LinkPage, Page, PostView, PublicPage } from './types';
@@ -50,8 +52,14 @@ export function filterQuery(
   return { query: { collection: collection.id }, collection };
 }
 
-export function siteLinks(handle: string, older: string | null = null, filter: SiteFilter = null): SiteLinks {
-  const home = creatorUrl(webOrigin(), handle);
+/** Links bleiben auf der Adresse, unter der die Seite gerade offen ist: eigene Domain oder name.<Domain>. */
+export async function siteLinks(
+  handle: string,
+  older: string | null = null,
+  filter: SiteFilter = null,
+): Promise<SiteLinks> {
+  const own = (await headers()).get(OWN_DOMAIN_HEADER);
+  const home = own ? domainUrl(webOrigin(), own) : creatorUrl(webOrigin(), handle);
   return {
     home,
     links: `${home}/links`,
