@@ -113,6 +113,11 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - `proxy.ts` zeigt unter der eigenen Domain die Seite und leitet weitere Domains auf die Hauptadresse um. `siteUrl` (API) und `url` der öffentlichen Seite nennen die Hauptadresse; `siteLinks` bleibt auf der Adresse, die gerade offen ist.
 - Anmelden und Folgen laufen auf der Hauptdomain und führen danach auf `name.<Domain>` zurück, denn das Sitzungs-Cookie gilt auf einer fremden Domain nicht.
 
+## Creator wirbt Creator
+
+- `/w/<code>` führt zur Registrierung. Der Code reist in der Adresse mit (`?werber=`), auch durch die Anmeldung per E-Mail, und zählt, wenn Schritt 1 den Creator anlegt.
+- Der Anteil steht im Kontobuch (`ledger_entries`, Konto `referral_share`). Wer eine Zahlung oder Erstattung bucht, ruft in derselben Transaktion `bookReferralShare` aus `@aera/db/referrals` auf.
+
 ## Startseite
 
 - `/` stammt aus dem Vorgängerprojekt: Komponenten in `apps/web/components/home`, Texte in `messages/home-*.ts`, Bilder und Filme in `public/beispiele`.

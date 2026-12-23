@@ -9980,6 +9980,9 @@ components:
         from_patreon:
           type: boolean
           description: Der Creator will von Patreon umziehen. Der Import folgt nach dem Onboarding (W-1).
+        referral_code:
+          type: string
+          description: Code aus einem Werbelink (W-2). Unbekannte Codes bleiben ohne Folgen.
       additionalProperties: false
       required:
       - name
@@ -13374,7 +13377,10 @@ components:
       type: object
       properties:
         creator_name:
-          type: string
+          type:
+          - string
+          - 'null'
+          description: Leer, solange die Seite nicht veröffentlicht ist
         starts_at:
           type: string
           format: date-time

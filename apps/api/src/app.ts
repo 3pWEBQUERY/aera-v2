@@ -26,6 +26,7 @@ import { pricingTemplateRoutes } from './routes/pricing-templates';
 import { privacyRoutes } from './routes/privacy';
 import { productRoutes } from './routes/products';
 import { publicPageRoutes } from './routes/public-page';
+import { referralRoutes } from './routes/referrals';
 import { stripeWebhook } from './routes/stripe-webhook';
 import { studioRoutes } from './routes/studio';
 import { tierRoutes } from './routes/tiers';
@@ -88,6 +89,7 @@ export async function buildApp(ctx: Context) {
       studioRoutes,
       growthRoutes,
       domainRoutes,
+      referralRoutes,
       publicPageRoutes,
     ]) {
       await v1.register(routes, { prefix: '/v1' });
