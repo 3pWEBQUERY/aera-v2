@@ -2,6 +2,7 @@ import { creatorUrl } from '@aera/core/page';
 import { replyEmailJob } from '@aera/core/queues';
 import { createToken, hashToken } from '@aera/core/tokens';
 import { deliver, isSuppressed, renderEmail, type EmailDeps, type EmailText } from './email';
+import { emailBody } from './post-email';
 
 const texts: Record<'de' | 'en', (name: string, title: string) => EmailText> = {
   de: (name, title) => ({
@@ -75,7 +76,7 @@ export async function sendReplyEmail(deps: EmailDeps, data: unknown) {
         `${creatorUrl(webOrigin, creator.handle)}/beitrag/${post.slug}#kommentare`,
         {
           ...texts[locale](name, post.title),
-          body: [reply.body],
+          body: emailBody([{ kind: 'paragraph', content: { text: reply.body } }]),
           leave: { label: LEAVE[locale], url: `${webOrigin}/abmelden#${token}` },
         },
         webOrigin,
