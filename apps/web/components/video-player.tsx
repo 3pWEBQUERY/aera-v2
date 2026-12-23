@@ -3,6 +3,7 @@ import { titleFrom } from '@aera/core/uploads';
 import type Hls from 'hls.js/light';
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
+import { duration } from '@/lib/files';
 import { mediaPath } from '@/lib/images';
 import type { MediaItem } from '@/lib/types';
 import { useMessages } from './i18n';
@@ -33,6 +34,10 @@ export function VideoPlayer({
   const frame = useRef<HTMLElement>(null);
   const hls = useRef<Hls>(null);
   const token = useRef('');
+  /** Wie `token`, für die Untertitel. Neu bei jedem Laden. */
+  const [access, setAccess] = useState('');
+  /** Gewählte Untertitel, -1 ohne. */
+  const [caption, setCaption] = useState(-1);
 
   async function load() {
     const [{ default: Player }, link] = await Promise.all([
@@ -45,6 +50,7 @@ export function VideoPlayer({
     const video = player.element.current as HTMLVideoElement | null;
     if (!video) return;
     token.current = link.playback_token;
+    setAccess(link.playback_token);
     // Über die eigene Adresse, auch auf der Domain eines Creators.
     const { pathname, search } = new URL(link.url);
     hls.current?.destroy();
@@ -116,62 +122,129 @@ export function VideoPlayer({
     (player.element.current as { webkitEnterFullscreen?: () => void } | null)?.webkitEnterFullscreen?.();
   }
 
+  const captions = media.captions ?? [];
+  const captionCode = captions[caption]?.language.toUpperCase() ?? 'CC';
+  useEffect(() => {
+    const tracks = (player.element.current as HTMLVideoElement | null)?.textTracks;
+    for (let i = 0; i < (tracks?.length ?? 0); i++) tracks![i]!.mode = i === caption ? 'showing' : 'disabled';
+  }, [caption, access, player.element]);
+  /** Solange die Steuerung unten steht, rücken die Untertitel nach oben. */
+  useEffect(() => {
+    const track = (player.element.current as HTMLVideoElement | null)?.textTracks[caption];
+    if (!track) return;
+    const place = () => {
+      for (const cue of Array.from(track.cues ?? []) as VTTCue[])
+        if (cue.line === (hidden ? 0 : 'auto')) cue.line = hidden ? 'auto' : 0;
+    };
+    place();
+    // Gleich nach dem Einschalten fehlt der Text noch.
+    track.addEventListener('cuechange', place);
+    return () => track.removeEventListener('cuechange', place);
+  }, [hidden, caption, access, player.element]);
+
+  const chapters = media.chapters ?? [];
+  const current = started ? chapters.findLastIndex((item) => item.starts_at_ms <= player.time * 1000) : -1;
+
   const { handlers } = player;
   return (
-    <section
-      ref={frame}
-      className={`player film${hidden ? ' idle' : ''}`}
-      style={{ aspectRatio: media.width && media.height ? `${media.width} / ${media.height}` : undefined }}
-      aria-label={p.label('video', title)}
-      onPointerMove={(event) => event.pointerType === 'mouse' && wake()}
-      onKeyDown={wake}
-      onFocus={wake}
-    >
-      <video
-        ref={player.element as React.Ref<HTMLVideoElement>}
-        playsInline
-        muted={player.muted}
-        {...handlers}
-        onTimeUpdate={(event) => {
-          count(event.currentTarget.currentTime);
-          handlers.onTimeUpdate(event);
-        }}
-        onPlay={(event) => {
-          setStarted(true);
-          wake();
-          handlers.onPlay(event);
-        }}
-        onPause={(event) => {
-          report();
-          handlers.onPause(event);
-        }}
-        onClick={({ nativeEvent }) => {
-          // Beim Tippen erscheint zuerst die Steuerung, mit der Maus ist sie schon da.
-          if (hidden && (nativeEvent as PointerEvent).pointerType !== 'mouse') return wake();
-          wake();
-          player.toggle();
-        }}
-      />
-      {!started && <img src={cover} alt={media.alt_text ?? ''} />}
-      <div className="player-panel">
-        <div className="player-title">
-          <strong>{title}</strong>
-          <small>{artist}</small>
+    <>
+      <section
+        ref={frame}
+        className={`player film${hidden ? ' idle' : ''}`}
+        style={{ aspectRatio: media.width && media.height ? `${media.width} / ${media.height}` : undefined }}
+        aria-label={p.label('video', title)}
+        onPointerMove={(event) => event.pointerType === 'mouse' && wake()}
+        onKeyDown={wake}
+        onFocus={wake}
+      >
+        <video
+          ref={player.element as React.Ref<HTMLVideoElement>}
+          playsInline
+          muted={player.muted}
+          {...handlers}
+          onTimeUpdate={(event) => {
+            count(event.currentTarget.currentTime);
+            handlers.onTimeUpdate(event);
+          }}
+          onPlay={(event) => {
+            setStarted(true);
+            wake();
+            handlers.onPlay(event);
+          }}
+          onPause={(event) => {
+            report();
+            handlers.onPause(event);
+          }}
+          onClick={({ nativeEvent }) => {
+            // Beim Tippen erscheint zuerst die Steuerung, mit der Maus ist sie schon da.
+            if (hidden && (nativeEvent as PointerEvent).pointerType !== 'mouse') return wake();
+            wake();
+            player.toggle();
+          }}
+        >
+          {access &&
+            captions.map(({ id, language, label }) => (
+              <track
+                key={id}
+                kind="subtitles"
+                srcLang={language}
+                label={label}
+                src={`/v1/media/${media.id}/captions/${id}?token=${access}`}
+              />
+            ))}
+        </video>
+        {!started && <img src={cover} alt={media.alt_text ?? ''} />}
+        <div className="player-panel">
+          <div className="player-title">
+            <strong>{title}</strong>
+            <small>{artist}</small>
+          </div>
+          <PlayerControls
+            player={player}
+            kind="video"
+            title={title}
+            end={
+              <>
+                {captions.length > 0 && (
+                  <button
+                    type="button"
+                    className="player-speed"
+                    aria-label={p.captions(captionCode, captions[caption]?.label)}
+                    onClick={() => setCaption(caption + 1 < captions.length ? caption + 1 : -1)}
+                  >
+                    {captionCode}
+                  </button>
+                )}
+                <button type="button" aria-label={full ? p.exitFull : p.full} onClick={toggleFull}>
+                  <Icon name={full ? 'shrink' : 'expand'} size={20} />
+                </button>
+              </>
+            }
+          />
+          <p className="player-error" role="alert">
+            {player.error}
+          </p>
         </div>
-        <PlayerControls
-          player={player}
-          kind="video"
-          title={title}
-          end={
-            <button type="button" aria-label={full ? p.exitFull : p.full} onClick={toggleFull}>
-              <Icon name={full ? 'shrink' : 'expand'} size={20} />
-            </button>
-          }
-        />
-        <p className="player-error" role="alert">
-          {player.error}
-        </p>
-      </div>
-    </section>
+      </section>
+      {chapters.length > 0 && (
+        <ol className="chapters" aria-label={p.chapters}>
+          {chapters.map((item, i) => (
+            <li key={item.starts_at_ms}>
+              <button
+                type="button"
+                aria-current={i === current ? 'true' : undefined}
+                onClick={() => {
+                  player.seek(item.starts_at_ms / 1000);
+                  if (!player.playing) player.toggle();
+                }}
+              >
+                <span>{duration(item.starts_at_ms)}</span>
+                {item.title}
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
+    </>
   );
 }

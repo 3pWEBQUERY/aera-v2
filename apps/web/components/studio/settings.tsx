@@ -11,6 +11,7 @@ import { accessOf } from '../area/sections';
 import { Icon } from '../icons';
 import { useMessages } from '../i18n';
 import { Shell } from './shell';
+import { VideoUsage } from './video-usage';
 
 export function Settings() {
   const { area, exports, studio: t } = useMessages();
@@ -153,6 +154,7 @@ export function Settings() {
             />
           </div>
         </section>
+        <VideoUsage />
         <section className="panel" aria-labelledby="settings-account">
           <header>
             <h2 id="settings-account">{t.account}</h2>

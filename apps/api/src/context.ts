@@ -1,5 +1,5 @@
 import type { DomainProbe } from '@aera/core/dns';
-import type { ReplyEmailJob, RowJob, SignInEmailJob } from '@aera/core/queues';
+import type { ReplyEmailJob, RowJob, SignInEmailJob, VideoLimitJob } from '@aera/core/queues';
 import type { Storage } from '@aera/core/storage';
 import type { Db } from '@aera/db';
 import type { Redis } from 'ioredis';
@@ -37,5 +37,8 @@ export interface Context {
   runExport(name: 'creator' | 'personal_data', job: RowJob): Promise<unknown>;
   processMedia(job: RowJob): Promise<unknown>;
   processVideo(job: RowJob): Promise<unknown>;
+  /** Freier Ausschnitt eines gesperrten Videos. */
+  makeVideoClip(job: RowJob): Promise<unknown>;
+  sendVideoLimitEmail(job: VideoLimitJob): Promise<unknown>;
   processEvent(job: RowJob): Promise<unknown>;
 }
