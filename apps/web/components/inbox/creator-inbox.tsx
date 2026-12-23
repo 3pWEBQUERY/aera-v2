@@ -348,6 +348,11 @@ export function CreatorThread({
       conversation={conversation}
       initial={messages}
       zone={data.user.time_zone}
+      attach={{
+        currency: data.creator.default_currency,
+        sale:
+          data.guardian !== 'not_required' ? 'minor' : data.payout.status === 'active' ? 'open' : 'payout',
+      }}
       actions={
         !blocked && (
           <Menu className="icon-btn" label={t.options(name)} button={<Icon name="dots" />}>

@@ -718,6 +718,38 @@ describe('Bezahlte Nachricht', () => {
   });
 });
 
+describe('Bezahlter Anhang', () => {
+  it('schaltet frei, meldet es beiden Seiten und bezahlt den Creator sofort', async () => {
+    const s = await shop();
+    const fan = await s.user({ email_verified_at: new Date() });
+    const creator_id = s.creator.id;
+    const conversation = await db.conversations.create({ data: { creator_id, user_id: fan.id } });
+    const { id } = await db.messages.create({
+      data: {
+        creator_id,
+        conversation_id: conversation.id,
+        sender_user_id: s.creator.owner_user_id,
+        from_creator: true,
+      },
+    });
+    const lock = await db.message_unlocks.create({
+      data: { creator_id, message_id: id, currency: 'CHF', amount_minor: 1000 },
+    });
+    const o = await order(s, fan.id, { kind: 'message_unlock', messageUnlockId: lock.id, amount: 1000 });
+    await event('checkout.session.completed', o.session);
+    expect(await db.entitlements.count({ where: { user_id: fan.id, resource_id: lock.id } })).toBe(1);
+    expect(notices).toEqual([[fan.id, s.creator.owner_user_id]]);
+    expect(await db.transfers.findFirstOrThrow({ where: { creator_id } })).toMatchObject({
+      status: 'scheduled',
+    });
+    const sent: Mail[] = [];
+    const email = { db, webOrigin: 'https://aera.example', sendMail: async (m: Mail) => `${sent.push(m)}-a` };
+    await sendReceiptEmail(email, { id: receipts[0] });
+    expect(sent[0]!.subject).toBe('Freigeschaltet: Anhang von Mira Vale');
+    expect(sent[0]!.text).toContain(encodeURIComponent(`/nachricht/${s.creator.handle}`));
+  });
+});
+
 describe('Bestätigung per E-Mail', () => {
   const sent: Mail[] = [];
   const mail = async () => {

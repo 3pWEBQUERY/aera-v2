@@ -84,26 +84,28 @@ export async function answerPaidMessages(tx: DbLike, conversationId: string, ans
   }
 }
 
-/** Was nach einer Änderung an einer bezahlten Nachricht zu melden ist. */
-export interface PaidMessageNotice {
+/** Was nach einem Kauf oder einer Erstattung im Postfach zu melden ist. */
+export interface MessageNotice {
   message_id: string;
   conversation_id: string;
   /** Konten von Fan und Creator. */
   users: string[];
 }
 
-export async function paidMessageNotice(db: DbLike, orderId: string): Promise<PaidMessageNotice | null> {
-  const row = await db.paid_messages.findUnique({
-    where: { order_id: orderId },
-    include: { orders: { include: { creators: true } } },
+/** Welche Nachricht eine Bestellung betrifft; null, wenn sie nichts mit dem Postfach zu tun hat. */
+export async function messageNotice(db: DbLike, orderId: string): Promise<MessageNotice | null> {
+  const order = await db.orders.findUniqueOrThrow({
+    where: { id: orderId },
+    include: {
+      creators: true,
+      paid_messages: true,
+      order_items: { include: { message_unlocks: true } },
+    },
   });
-  if (!row) return null;
-  const { conversation_id } = await db.messages.findUniqueOrThrow({ where: { id: row.message_id } });
-  return {
-    message_id: row.message_id,
-    conversation_id,
-    users: [row.orders.user_id, row.orders.creators.owner_user_id],
-  };
+  const message_id = order.paid_messages?.message_id ?? order.order_items[0]?.message_unlocks?.message_id;
+  if (!message_id) return null;
+  const { conversation_id } = await db.messages.findUniqueOrThrow({ where: { id: message_id } });
+  return { message_id, conversation_id, users: [order.user_id, order.creators.owner_user_id] };
 }
 
 /** Erstattet bezahlte Nachrichten, deren Frist ohne Antwort abgelaufen ist. */
@@ -118,7 +120,7 @@ export async function refundUnanswered(db: Db, report: (err: unknown, id: string
       and p.status in ('succeeded', 'partially_refunded')
     order by pm.reply_due_at
     limit 50`;
-  const done: PaidMessageNotice[] = [];
+  const done: MessageNotice[] = [];
   for (const { message_id, order_id, payment_id } of due) {
     try {
       const refunded = await db.$transaction(async (tx) => {
@@ -136,7 +138,7 @@ export async function refundUnanswered(db: Db, report: (err: unknown, id: string
         }
         return true;
       });
-      const notice = refunded && (await paidMessageNotice(db, order_id));
+      const notice = refunded && (await messageNotice(db, order_id));
       if (notice) done.push(notice);
     } catch (err) {
       report(err, message_id);

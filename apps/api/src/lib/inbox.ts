@@ -11,7 +11,9 @@ import type { Env } from '../env';
 import type { Auth } from '../plugins/sessions';
 import { isMinor } from './birth-date';
 import { features, paidOffersVisible } from './creators';
-import { publicCreators } from './fan-views';
+import { money, publicCreators } from './fan-views';
+import { imageView } from './images';
+import { mediaView } from './media';
 import { notFound, Problem } from './problem';
 
 export type Side = 'fan' | 'creator';
@@ -114,6 +116,7 @@ export async function openConversation(db: DbLike, auth: Auth, id: string) {
 
 export const messageInclude = {
   message_unlocks: true,
+  message_attachments: { include: { media_assets: true }, orderBy: { position: 'asc' } },
   paid_messages_paid_messages_creator_id_message_idTomessages: { include: { orders: true } },
 } satisfies Prisma.messagesInclude;
 type MessageRow = Prisma.messagesGetPayload<{ include: typeof messageInclude }>;
@@ -121,24 +124,55 @@ type MessageRow = Prisma.messagesGetPayload<{ include: typeof messageInclude }>;
 /** Nur zugestellte Nachrichten. Unbezahlte und von der Moderation gesperrte sieht niemand. */
 export const delivered = { status: 'sent', deleted_at: null } satisfies Prisma.messagesWhereInput;
 
-/** Schema `Message`. Anhänge folgen mit den bezahlten Anhängen (D-3). */
-export const messageView = (message: MessageRow) => {
-  const paid = message.paid_messages_paid_messages_creator_id_message_idTomessages;
-  return {
-    id: message.id,
-    conversation_id: message.conversation_id,
-    from_creator: message.from_creator,
-    body: message.body,
-    attachments: [],
-    unlock: null,
-    paid: paid && {
-      amount: { amount_minor: Number(paid.orders.total_minor), currency: paid.orders.currency },
-      status: paid.status,
-      reply_due_at: paid.reply_due_at,
-    },
-    created_at: message.created_at,
-  };
-};
+/** Schema `Message`. Ein gesperrter Anhang zeigt dem Fan nur seine Art und ein unkenntliches Bild (D-3). */
+export async function messageViews(db: DbLike, env: Env, side: Side, rows: MessageRow[]) {
+  const locks = rows.flatMap((row) => row.message_unlocks?.id ?? []);
+  // Ob gekauft wurde, gilt für den Fan des Gesprächs, auch in der Ansicht des Creators.
+  const bought = locks.length
+    ? await db.$queryRaw<{ id: string }[]>`
+        select u.id from message_unlocks u
+        join messages m on m.id = u.message_id
+        join conversations c on c.id = m.conversation_id
+        where u.id = any(${locks}::uuid[]) and can_access(c.user_id, 'message_unlock', u.id)`
+    : [];
+  return rows.map((message) => {
+    const paid = message.paid_messages_paid_messages_creator_id_message_idTomessages;
+    const lock = message.message_unlocks;
+    const unlocked = bought.some((row) => row.id === lock?.id);
+    const locked = side === 'fan' && lock !== null && !unlocked;
+    return {
+      id: message.id,
+      conversation_id: message.conversation_id,
+      from_creator: message.from_creator,
+      body: message.body,
+      attachments: message.message_attachments.map(({ media_assets: media }) => {
+        const blurred = locked && media.kind === 'image' ? imageView(env, media) : null;
+        return {
+          kind: media.kind,
+          locked,
+          media: locked ? null : mediaView(media),
+          blurred: blurred && {
+            ...blurred,
+            url: `${env.WEB_ORIGIN}/v1/images/${media.id}/blur`,
+            // Die Beschreibung verriete, was gesperrt ist.
+            alt: null,
+          },
+        };
+      }),
+      unlock: lock && {
+        id: lock.id,
+        price: money(lock.amount_minor, lock.currency),
+        unlocked,
+      },
+      paid: paid && {
+        amount: money(paid.orders.total_minor, paid.orders.currency),
+        status: paid.status,
+        reply_due_at: paid.reply_due_at,
+      },
+      created_at: message.created_at,
+    };
+  });
+}
 
 interface ConversationRow {
   id: string;
@@ -199,11 +233,18 @@ export function conversationRows(
 }
 
 /** Schema `Conversation` aus openapi.yaml. */
-export async function conversationViews(db: DbLike, env: Env, auth: Auth, rows: ConversationRow[]) {
+export async function conversationViews(
+  db: DbLike,
+  env: Env,
+  auth: Auth,
+  side: Side,
+  rows: ConversationRow[],
+) {
   const messages = await db.messages.findMany({
     where: { id: { in: rows.map((r) => r.last_message_id).filter((id) => id !== null) } },
     include: messageInclude,
   });
+  const views = await messageViews(db, env, side, messages);
   const creators = await publicCreators(
     db,
     env,
@@ -211,13 +252,12 @@ export async function conversationViews(db: DbLike, env: Env, auth: Auth, rows: 
     auth.userId,
   );
   return rows.map((row) => {
-    const last = messages.find((m) => m.id === row.last_message_id);
     return {
       id: row.id,
       creator: creators.get(row.creator_id)!,
       fan_name: row.fan_name ?? '',
       fan_user_id: row.user_id,
-      last_message: last ? messageView(last) : null,
+      last_message: views.find((view) => view.id === row.last_message_id) ?? null,
       unread: row.unread,
       blocked: row.blocked,
       has_open_paid_message: row.next_reply_due_at !== null,
@@ -235,12 +275,17 @@ export async function addMessage(
     userId,
     body,
     replyTo,
+    mediaIds = [],
+    price,
   }: {
     conversation: { id: string; creator_id: string };
     side: Side;
     userId: string;
-    body: string;
+    body: string | null;
     replyTo?: string;
+    mediaIds?: string[];
+    /** Sperrt die Anhänge, bis der Fan bezahlt (D-3). */
+    price?: { amount_minor: number; currency: string };
   },
 ) {
   const now = new Date();
@@ -253,6 +298,10 @@ export async function addMessage(
       body,
       reply_to_id: replyTo,
       created_at: now,
+      message_attachments: {
+        create: mediaIds.map((media_id, position) => ({ media_id, position })),
+      },
+      message_unlocks: price && { create: price },
     },
     include: messageInclude,
   });

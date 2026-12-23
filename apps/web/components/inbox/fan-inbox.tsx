@@ -136,9 +136,12 @@ export function FanThread({
       creator={creator}
       stripeKey={stripeKey}
       origin={origin}
-      onBought={() => {
-        drafts.forget(id);
-        setRound(round + 1);
+      onBought={(kind) => {
+        // Ein freigeschalteter Anhang lässt den angefangenen Text stehen.
+        if (kind === 'paid_message') {
+          drafts.forget(id);
+          setRound(round + 1);
+        }
         announce({ type: 'message', conversation_id: id });
       }}
     >

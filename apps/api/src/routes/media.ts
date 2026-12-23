@@ -7,7 +7,7 @@ import { mediaView } from '../lib/media';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { rateLimit } from '../lib/rate-limit';
 import { previewSettings } from '../lib/sales';
-import { requireCreator } from '../plugins/sessions';
+import { needsSecondFactor, requireCreator, type Auth } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
 const UPLOAD_SECONDS = 10 * 60;
@@ -27,7 +27,7 @@ const uploadBody = z.strictObject({
 });
 const mediaParams = z.object({ mediaId: z.uuid() });
 
-/** Bilder der Seite sowie Bilder, Audio und Dateien in Beiträgen. Video folgt mit dem Video-Dienst. */
+/** Bilder der Seite sowie Bilder, Audio und Dateien in Beiträgen und Nachrichten. Video folgt mit dem Video-Dienst. */
 export async function mediaRoutes(app: App) {
   const { db, redis, storage, processMedia } = app.ctx;
 
@@ -37,11 +37,29 @@ export async function mediaRoutes(app: App) {
     return media;
   };
 
+  /** Zugang zu einem Anhang im eigenen Gespräch (D-3). Wer es nicht führt, erhält undefined. */
+  const attachment = async (auth: Auth | null, mediaId: string) => {
+    if (!auth || needsSecondFactor(auth)) return undefined;
+    const [row] = await db.$queryRaw<{ readable: boolean; blur: string }[]>`
+      select bool_or(u.id is null or can_access(${auth.userId}::uuid, 'message_unlock', u.id)) as readable,
+        coalesce(min(cr.preview_defaults ->> 'blur'), 'medium') as blur
+      from message_attachments a
+      join messages m on m.id = a.message_id
+      join conversations c on c.id = m.conversation_id
+      join creators cr on cr.id = c.creator_id
+      left join message_unlocks u on u.message_id = m.id
+      where a.media_id = ${mediaId}::uuid and c.user_id = ${auth.userId}::uuid
+        and m.status = 'sent' and m.deleted_at is null
+      having count(*) > 0`;
+    return row;
+  };
+
   app.post('/media', { config: { access: 'user' }, schema: { body: uploadBody } }, async (request, reply) => {
     const auth = requireCreator(request);
     const { kind, purpose, file_name, mime_type, size_bytes, duration_ms, checksum_sha256 } = request.body;
     const allowed =
       purpose === 'content' ||
+      purpose === 'message' ||
       (purpose === 'public_image' && kind === 'image') ||
       (purpose === 'alert_sound' && kind === 'audio');
     if (!allowed) throw invalidField('purpose', 'unsupported', 'Noch nicht verfügbar');
@@ -121,14 +139,17 @@ export async function mediaRoutes(app: App) {
       const media = await db.media_assets.findFirst({
         where: {
           id: mediaId,
-          purpose: 'content',
+          purpose: { in: ['content', 'message'] },
           kind: { in: ['audio', 'file'] },
           status: 'ready',
           deleted_at: null,
         },
       });
       if (!media?.storage_key) throw notFound();
-      if (media.creator_id === null || !isOwner(request.auth, media.creator_id)) {
+      const own = media.creator_id !== null && isOwner(request.auth, media.creator_id);
+      if (!own && media.purpose === 'message') {
+        if (!(await attachment(request.auth, mediaId))?.readable) throw notFound();
+      } else if (!own) {
         const [use] = await db.$queryRaw<{ readable: boolean }[]>`
           select coalesce(bool_or((not m.is_locked and p.locked_visibility = 'blurred')
             or can_access(${request.auth?.userId ?? null}::uuid, 'post', p.id)), false) as readable
@@ -171,7 +192,7 @@ export async function mediaRoutes(app: App) {
       const media = await db.media_assets.findFirst({
         where: {
           id: mediaId,
-          purpose: { in: ['public_image', 'content'] },
+          purpose: { in: ['public_image', 'content', 'message'] },
           status: 'ready',
           deleted_at: null,
         },
@@ -181,7 +202,10 @@ export async function mediaRoutes(app: App) {
       const open = media.purpose === 'public_image';
       let kind: string = variant;
       if (!open) {
-        const [post] = await db.$queryRaw<{ readable: boolean; blur: string }[]>`
+        const [post] =
+          media.purpose === 'message'
+            ? [await attachment(request.auth, mediaId)]
+            : await db.$queryRaw<{ readable: boolean; blur: string }[]>`
           select * from (
             select coalesce(p.preview_settings ->> 'blur', c.preview_defaults ->> 'blur', 'medium') as blur,
               (not m.is_locked and p.locked_visibility = 'blurred') or can_access(${request.auth?.userId ?? null}::uuid, 'post', p.id) as readable,

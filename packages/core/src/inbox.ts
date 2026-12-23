@@ -1,6 +1,8 @@
 /** Regeln des Postfachs, die API und Web gemeinsam nutzen (D-1, D-4). */
 
 export const MESSAGE_MAX = 2000;
+/** Anhänge je Nachricht (D-3). */
+export const ATTACHMENTS_MAX = 10;
 export const MESSAGE_TEMPLATES_MAX = 50;
 export const MESSAGE_TEMPLATE_TITLE_MAX = 60;
 

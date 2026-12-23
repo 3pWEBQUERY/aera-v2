@@ -101,10 +101,10 @@ export async function sendReceiptEmail(deps: EmailDeps, data: unknown) {
       : item?.kind === 'paid_message'
         ? 'message'
         : 'content';
-  const path =
-    kind === 'message'
-      ? `/nachricht/${creator.handle}`
-      : `/c/${creator.handle}${item?.posts ? `/beitrag/${item.posts.slug}` : ''}`;
+  const inTalk = item?.kind === 'paid_message' || item?.kind === 'message_unlock';
+  const path = inTalk
+    ? `/nachricht/${creator.handle}`
+    : `/c/${creator.handle}${item?.posts ? `/beitrag/${item.posts.slug}` : ''}`;
   const guest = user.email_verified_at === null;
   // Wer schon angemeldet ist, kommt von der Anmeldeseite gleich weiter.
   const url = new URL(guest ? '/anmelden/link' : '/anmelden', webOrigin);
@@ -124,7 +124,11 @@ export async function sendReceiptEmail(deps: EmailDeps, data: unknown) {
   }
   const locale = user.locale === 'en' ? 'en' : 'de';
   const text = texts[locale](kind, {
-    item: payment.item_name ?? '',
+    item:
+      payment.item_name ??
+      (item?.kind === 'message_unlock'
+        ? `${locale === 'de' ? 'Anhang von' : 'Attachment from'} ${creator.name}`
+        : ''),
     creator: creator.name,
     total: money(payment.gross_minor, payment.currency),
     receipt: payment.receipt_number!,

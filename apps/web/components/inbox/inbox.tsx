@@ -180,7 +180,7 @@ export function Inbox({
                         <strong>{name}</strong>
                         <small>
                           {own && `${t.you} `}
-                          {last?.body}
+                          {last && (last.body ?? t.onlyFiles)}
                         </small>
                       </span>
                       <span className="talk-side">

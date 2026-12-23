@@ -14,6 +14,7 @@ import type { Conversation, Message, Page } from '@/lib/types';
 import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
+import { Attachments, nothingAttached, useAttach, type Attached } from './attachments';
 import { Face, useDay, useOther } from './inbox';
 
 /** Näher beieinander tragen Nachrichten derselben Person nur eine Uhrzeit. */
@@ -42,6 +43,7 @@ export function Thread({
   closed,
   tools,
   pay,
+  attach,
   round = 0,
 }: {
   side: Side;
@@ -56,6 +58,8 @@ export function Thread({
   tools?: (insert: (text: string) => void) => React.ReactNode;
   /** Führt zur Kasse, statt die Nachricht gleich zu senden. */
   pay?: (body: string) => void;
+  /** Anhänge schickt nur der Creator (D-3). */
+  attach?: Parameters<typeof useAttach>[2];
   /** Jede neue Zahl leert das Textfeld. */
   round?: number;
 }) {
@@ -108,10 +112,10 @@ export function Thread({
       keep.current = box.current ? box.current.scrollHeight - box.current.scrollTop : 0;
       setPage((old) => ({ items: [...old.items, ...next.items], next_cursor: next.next_cursor }));
     });
-  const send = async (body: string) => {
+  const send = async (body: object) => {
     let sent = false;
     await run('send', async () => {
-      const message = await api<Message>('POST', `${path}/messages`, { body });
+      const message = await api<Message>('POST', `${path}/messages`, body);
       sent = true;
       keep.current = 0;
       setPage((old) => merge(old, { items: [message], next_cursor: null }));
@@ -166,7 +170,12 @@ export function Thread({
                   )}
                   <li className={`${fromMe(message) ? 'bubble mine' : 'bubble'}${last ? ' last' : ''}`}>
                     <span className="vh">{fromMe(message) ? t.fromYou : t.from(name)} </span>
-                    <p>{message.body}</p>
+                    {message.body && <p>{message.body}</p>}
+                    <Attachments
+                      message={message}
+                      mine={fromMe(message)}
+                      artist={conversation.creator.name}
+                    />
                     {message.paid && (
                       <small className={`paid ${message.paid.status}`} suppressHydrationWarning>
                         {t.paid[message.paid.status](
@@ -184,7 +193,7 @@ export function Thread({
         </div>
       </div>
       {closed || (
-        <Composer
+        <Writer
           key={round}
           id={conversation.id}
           busy={pending === 'send'}
@@ -192,9 +201,61 @@ export function Thread({
           send={send}
           pay={pay}
           tools={tools}
+          attach={attach}
         />
       )}
     </>
+  );
+}
+
+interface ComposerProps {
+  id: string;
+  busy: boolean;
+  error: string;
+  send: (body: object) => Promise<boolean>;
+  pay?: (body: string) => void;
+  tools?: (insert: (text: string) => void) => React.ReactNode;
+}
+
+function Writer({ attach, ...props }: ComposerProps & { attach?: Parameters<typeof useAttach>[2] }) {
+  return attach ? <FileComposer attach={attach} {...props} /> : <Composer {...props} />;
+}
+
+/** Gewählte Anhänge je Gespräch, wie die angefangenen Texte in `drafts`. */
+const waiting = new Map<string, Attached>();
+
+function FileComposer({ attach, ...props }: ComposerProps & { attach: Parameters<typeof useAttach>[2] }) {
+  const { id, send } = props;
+  const [value, setValue] = useState(() => waiting.get(id) ?? nothingAttached);
+  const files = useAttach(
+    value,
+    (update) => {
+      // Ein Hochladen kann enden, wenn schon ein anderes Gespräch offen ist.
+      const next = update(waiting.get(id) ?? nothingAttached);
+      waiting.set(id, next);
+      setValue(next);
+    },
+    attach,
+  );
+  return (
+    <Composer
+      {...props}
+      files={{ ...files, some: value.files.length > 0 }}
+      send={async (body) => {
+        const price = files.check();
+        if (price === undefined) return false;
+        const sent = await send({
+          ...body,
+          ...(value.files.length > 0 && { media_ids: value.files.map((file) => file.id) }),
+          ...(price && { unlock_price: price }),
+        });
+        if (sent) {
+          waiting.delete(id);
+          setValue(nothingAttached);
+        }
+        return sent;
+      }}
+    />
   );
 }
 
@@ -205,13 +266,9 @@ function Composer({
   send,
   pay,
   tools,
-}: {
-  id: string;
-  busy: boolean;
-  error: string;
-  send: (body: string) => Promise<boolean>;
-  pay?: (body: string) => void;
-  tools?: (insert: (text: string) => void) => React.ReactNode;
+  files,
+}: ComposerProps & {
+  files?: { busy: boolean; some: boolean; list: React.ReactNode; row: React.ReactNode };
 }) {
   const t = useMessages().inbox;
   const [text, setText] = useState(() => drafts.get(id));
@@ -221,14 +278,15 @@ function Composer({
     drafts.set(id, value);
     setText(value);
   };
+  const body = text.trim();
+  const off = busy || files?.busy || !(body || files?.some);
   const submit = async () => {
-    const body = text.trim();
     if (body && pay) return pay(body);
-    if (body && !busy && (await send(body))) {
-      // Was während des Sendens dazukam, bleibt stehen.
-      const now = drafts.get(id);
-      write(now.startsWith(text) ? now.slice(text.length) : now);
-    }
+    if (off) return field.current?.focus();
+    if (!(await send(body ? { body } : {}))) return;
+    // Was während des Sendens dazukam, bleibt stehen.
+    const now = drafts.get(id);
+    write(now.startsWith(text) ? now.slice(text.length) : now);
     field.current?.focus();
   };
   return (
@@ -243,7 +301,9 @@ function Composer({
         write(text.trim() ? `${text.trimEnd()}\n${value}` : value);
         field.current?.focus();
       })}
+      {files?.list}
       <div className="composer-row">
+        {files?.row}
         <textarea
           ref={field}
           aria-label={t.write}
@@ -260,7 +320,7 @@ function Composer({
             void submit();
           }}
         />
-        <button className="btn primary" aria-disabled={busy || !text.trim()}>
+        <button className="btn primary" aria-disabled={off}>
           {pay ? t.toPayment : t.send}
         </button>
       </div>

@@ -63,7 +63,7 @@ export async function checkoutRoutes(app: App) {
       const { currency, methods } = purchase;
       const { kind } = request.body.item;
       const prices =
-        'id' in request.body.item
+        'id' in request.body.item && kind !== 'message_unlock'
           ? await db.prices.findMany({
               ...currentPrices,
               where: { ...currentPrices.where, [`${kind}_id`]: request.body.item.id },
@@ -102,8 +102,9 @@ export async function checkoutRoutes(app: App) {
    */
   async function findBuyer(request: FastifyRequest, { email, age_confirmed, item }: CheckoutInput) {
     const current = await currentBuyer(request);
-    // Die Antwort steht im Postfach, und das braucht ein Konto.
-    if (item.kind === 'paid_message' && (!current || current.is_guest)) throw unauthorized();
+    // Beides steht im Postfach, und das braucht ein Konto.
+    if ((item.kind === 'paid_message' || item.kind === 'message_unlock') && (!current || current.is_guest))
+      throw unauthorized();
     if (current) {
       if (!current.age_confirmed_at) {
         if (!age_confirmed) throw invalidField('age_confirmed', 'required', 'Das Mindestalter ist 16 Jahre');
@@ -363,10 +364,9 @@ export async function checkoutRoutes(app: App) {
         kind: order ? order.order_items[0]!.kind : 'tier',
         has_access: paid && mine,
         access_by_email: !mine,
-        target_path:
-          order?.order_items[0]?.kind === 'paid_message'
-            ? `/nachricht/${creator.handle}`
-            : `/c/${creator.handle}${post ? `/beitrag/${post.slug}` : ''}`,
+        target_path: ['paid_message', 'message_unlock'].includes(order?.order_items[0]?.kind ?? '')
+          ? `/nachricht/${creator.handle}`
+          : `/c/${creator.handle}${post ? `/beitrag/${post.slug}` : ''}`,
         failure_code: canceled ? 'canceled' : null,
       };
     },

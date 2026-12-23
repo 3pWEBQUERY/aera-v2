@@ -1,6 +1,6 @@
 import { rowJob, type RowJob } from '@aera/core/queues';
 import type { Db, DbLike } from '@aera/db';
-import { paidMessageNotice, type PaidMessageNotice } from '@aera/db/inbox';
+import { messageNotice, type MessageNotice } from '@aera/db/inbox';
 import {
   abandonCheckout,
   bookPayment,
@@ -18,8 +18,8 @@ export interface EventDeps {
   payments: Payments | null;
   /** Bestätigung einer Zahlung per E-Mail. */
   sendReceipt(job: RowJob): Promise<unknown>;
-  /** Meldet eine zugestellte bezahlte Nachricht an die offenen Fenster beider Seiten. */
-  notifyMessage(notice: PaidMessageNotice): Promise<unknown>;
+  /** Meldet eine bezahlte Nachricht oder einen freigeschalteten Anhang an die offenen Fenster beider Seiten. */
+  notifyMessage(notice: MessageNotice): Promise<unknown>;
 }
 
 const verifiedSession = z.object({ id: z.string(), metadata: z.object({ guardian_consent_id: z.uuid() }) });
@@ -159,7 +159,7 @@ const finishCheckout: Handler = async (deps, tx, id) => {
   if (!('order_id' in reference) || !charge) return;
   const order = await tx.orders.findUniqueOrThrow({ where: { id: reference.order_id } });
   if (await completeOrder(tx, order.id, charge.paidAt)) {
-    const notice = await paidMessageNotice(tx, order.id);
+    const notice = await messageNotice(tx, order.id);
     if (notice) deps.after(() => deps.notifyMessage(notice));
   }
   await saveCharge(deps, tx, order, { orderId: order.id }, charge);

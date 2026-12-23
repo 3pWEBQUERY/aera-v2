@@ -52,6 +52,7 @@ export const checkoutEn: typeof checkoutDe = {
       tier: 'Welcome!',
       tip: 'Thank you!',
       paid_message: 'Message sent',
+      message_unlock: 'Unlocked',
     },
     doneText: {
       post: 'This post now belongs to your account.',
@@ -59,6 +60,7 @@ export const checkoutEn: typeof checkoutDe = {
       tier: 'Your membership has started.',
       tip: 'Your tip has arrived.',
       paid_message: 'You’ll find the reply in your inbox.',
+      message_unlock: 'The attachment is now open in your conversation.',
     },
     mailed: 'Your confirmation is on its way by email.',
     byEmail: 'There’s already an account for this email address. We’ve emailed you the way to your purchase.',

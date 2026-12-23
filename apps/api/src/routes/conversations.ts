@@ -1,5 +1,7 @@
+import { ATTACHMENTS_MAX } from '@aera/core/inbox';
+import { PRICE_MAX, PRICE_MIN } from '@aera/core/onboarding';
 import { notifyUsers, userChannel } from '@aera/core/realtime';
-import type { creators } from '@aera/db';
+import type { creators, DbLike } from '@aera/db';
 import { answerPaidMessages } from '@aera/db/inbox';
 import { z } from 'zod';
 import {
@@ -12,7 +14,7 @@ import {
   inboxSettings,
   messageInclude,
   messageText as text,
-  messageView,
+  messageViews,
   openConversation,
   paidMessageOffer,
   writingNotAllowed,
@@ -21,6 +23,8 @@ import {
 } from '../lib/inbox';
 import { pageQuery } from '../lib/pagination';
 import { invalidField, notFound, Problem } from '../lib/problem';
+import { paidOffersVisible } from '../lib/creators';
+import { isMinor } from '../lib/birth-date';
 import { rateLimit } from '../lib/rate-limit';
 import { timeCursor, timeCursorOf } from '../lib/time-cursor';
 import { requireOwnOrigin } from '../plugins/realtime';
@@ -28,12 +32,44 @@ import { requireAuth, requireCreator, type Auth } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
 const params = z.object({ conversationId: z.uuid() });
+const messageBody = z
+  .strictObject({
+    body: text.optional(),
+    reply_to_id: z.uuid().optional(),
+    media_ids: z
+      .array(z.uuid())
+      .max(ATTACHMENTS_MAX)
+      .refine((ids) => new Set(ids).size === ids.length, 'Jeder Anhang einmal')
+      .default([]),
+    unlock_price: z
+      .strictObject({
+        currency: z.enum(['CHF', 'EUR', 'USD']),
+        amount_minor: z.number().int().min(PRICE_MIN).max(PRICE_MAX),
+      })
+      .optional(),
+  })
+  .refine((m) => m.body || m.media_ids.length, { path: ['body'], message: 'Die Nachricht ist leer' })
+  .refine((m) => !m.unlock_price || m.media_ids.length, {
+    path: ['unlock_price'],
+    message: 'Ein Preis gehört zu einem Anhang',
+  });
 
 function readCursor(cursor: string | undefined) {
   if (cursor === undefined) return undefined;
   const result = timeCursor.safeParse(cursor);
   if (!result.success) throw new Problem(400, 'bad_request', 'Cursor ist ungültig');
   return result.data;
+}
+
+/** Unter 18 gibt es keinen bezahlten Direktkontakt (ON-9), und ohne Auszahlung könnte niemand bezahlen. */
+async function requirePaidContact(db: DbLike, creator: creators) {
+  const owner = await db.users.findUniqueOrThrow({ where: { id: creator.owner_user_id } });
+  if (isMinor(owner.birth_date)) {
+    throw new Problem(403, 'age_restricted', 'Bezahlte Anhänge gibt es erst ab 18 Jahren');
+  }
+  if (!(await paidOffersVisible(db, creator.id))) {
+    throw new Problem(409, 'payout_missing', 'Zuerst muss die Auszahlung eingerichtet sein');
+  }
 }
 
 /** Postfach zwischen Creator und Fan (D-1). Beide Seiten nutzen dieselben Routen. */
@@ -45,6 +81,7 @@ export async function conversationRoutes(app: App) {
       db,
       env,
       auth,
+      side,
       await conversationRows(db, auth, side, { id, take: 1 }),
     );
     if (!conversation) throw notFound();
@@ -108,7 +145,7 @@ export async function conversationRoutes(app: App) {
       const shown = rows.slice(0, limit);
       const last = rows.length > limit ? shown.at(-1) : undefined;
       return {
-        items: await conversationViews(db, env, auth, shown),
+        items: await conversationViews(db, env, auth, as, shown),
         next_cursor: last ? timeCursorOf(last.last_message_at, last.id) : null,
       };
     },
@@ -158,7 +195,7 @@ export async function conversationRoutes(app: App) {
     { config: { access: 'user' }, schema: { params, querystring: pageQuery } },
     async (request) => {
       const { limit, cursor } = request.query;
-      const { conversation } = await openConversation(
+      const { conversation, side } = await openConversation(
         db,
         requireAuth(request),
         request.params.conversationId,
@@ -179,7 +216,7 @@ export async function conversationRoutes(app: App) {
       const shown = rows.slice(0, limit);
       const last = rows.length > limit ? shown.at(-1) : undefined;
       return {
-        items: shown.map(messageView),
+        items: await messageViews(db, env, side, shown),
         next_cursor: last ? timeCursorOf(last.created_at, last.id) : null,
       };
     },
@@ -191,15 +228,16 @@ export async function conversationRoutes(app: App) {
       config: { access: 'user' },
       schema: {
         params,
-        // Anhänge und ihr Preis kommen mit den bezahlten Anhängen (D-3).
-        body: z.strictObject({ body: text, reply_to_id: z.uuid().optional() }),
+        body: messageBody,
       },
     },
     async (request, reply) => {
       const auth = requireAuth(request);
       const { conversation, creator, side } = await openConversation(db, auth, request.params.conversationId);
-      const { body, reply_to_id: replyTo } = request.body;
+      const { body = null, reply_to_id: replyTo, media_ids: mediaIds, unlock_price: price } = request.body;
       if (side === 'fan') {
+        if (mediaIds.length)
+          throw invalidField('media_ids', 'unsupported', 'Anhänge schickt nur der Creator');
         if (!(await writingRules(db, creator, auth.userId)).can_write_free) throw writingNotAllowed();
       } else {
         if (creator.status === 'suspended') {
@@ -210,6 +248,19 @@ export async function conversationRoutes(app: App) {
         }
         const reachable = await db.users.count({ where: { id: conversation.user_id, status: 'active' } });
         if (!reachable) throw new Problem(409, 'recipient_unavailable', 'Dieses Konto gibt es nicht mehr');
+        if (price) await requirePaidContact(db, creator);
+        const usable = await db.media_assets.count({
+          where: {
+            id: { in: mediaIds },
+            creator_id: creator.id,
+            purpose: 'message',
+            status: 'ready',
+            deleted_at: null,
+          },
+        });
+        if (usable !== mediaIds.length) {
+          throw invalidField('media_ids', 'not_found', 'Diese Datei gibt es nicht');
+        }
       }
       if (
         replyTo &&
@@ -221,12 +272,20 @@ export async function conversationRoutes(app: App) {
       }
       await rateLimit(redis, `message:${auth.userId}`, 60, 60);
       const message = await db.$transaction(async (tx) => {
-        const added = await addMessage(tx, { conversation, side, userId: auth.userId, body, replyTo });
+        const added = await addMessage(tx, {
+          conversation,
+          side,
+          userId: auth.userId,
+          body,
+          replyTo,
+          mediaIds,
+          price,
+        });
         if (side === 'creator') await answerPaidMessages(tx, conversation.id, added.id);
         return added;
       });
       await notify(creator, conversation.user_id, conversation.id);
-      return reply.code(201).send(messageView(message));
+      return reply.code(201).send((await messageViews(db, env, side, [message]))[0]);
     },
   );
 

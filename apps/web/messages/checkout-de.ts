@@ -52,6 +52,7 @@ export const checkoutDe = {
       tier: 'Willkommen!',
       tip: 'Danke!',
       paid_message: 'Nachricht gesendet',
+      message_unlock: 'Freigeschaltet',
     },
     doneText: {
       post: 'Der Beitrag gehört jetzt zu deinem Konto.',
@@ -59,6 +60,7 @@ export const checkoutDe = {
       tier: 'Deine Mitgliedschaft hat begonnen.',
       tip: 'Dein Trinkgeld ist angekommen.',
       paid_message: 'Die Antwort findest du in deinem Postfach.',
+      message_unlock: 'Der Anhang liegt jetzt offen im Gespräch.',
     },
     mailed: 'Die Bestätigung ist per E-Mail unterwegs.',
     byEmail:

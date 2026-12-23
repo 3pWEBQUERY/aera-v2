@@ -21,6 +21,7 @@ const item = z.discriminatedUnion('kind', [
     message: z.string().trim().max(300).optional(),
   }),
   z.strictObject({ kind: z.literal('paid_message'), message: messageText }),
+  z.strictObject({ kind: z.literal('message_unlock'), id: z.uuid() }),
 ]);
 
 /** Schema `CheckoutInput`. Rabatte und Einladungen kommen mit ihren eigenen Teilen. */
@@ -128,6 +129,19 @@ export async function findPurchase(
     } as const;
     return result(label, total, { kind: 'order', line }, `/nachricht/${creator.handle}`, true);
   }
+  if (item.kind === 'message_unlock') {
+    const lock = await db.message_unlocks.findFirst({
+      where: { id: item.id, creator_id, currency, messages: { status: 'sent', deleted_at: null } },
+    });
+    if (!on.has('inbox') || !lock) throw notForSale();
+    const label = `${locale === 'de' ? 'Anhang von' : 'Attachment from'} ${creator.name}`;
+    const line = {
+      kind: 'message_unlock',
+      messageUnlockId: lock.id,
+      amount: Number(lock.amount_minor),
+    } as const;
+    return result(label, line.amount, { kind: 'order', line }, `/nachricht/${creator.handle}`, true);
+  }
   if (item.kind === 'tier') {
     const tier = await db.tiers.findFirst({ where: { id: item.id, creator_id, status: 'published' } });
     const price = await db.prices.findFirst({ where: { ...current, id: item.price_id, tier_id: item.id } });
@@ -167,6 +181,15 @@ export async function findPurchase(
   return result(product.name, total, { kind: 'order', line });
 }
 
+const resourceOf = (line: OrderLine) =>
+  line.kind === 'post'
+    ? line.postId
+    : line.kind === 'product'
+      ? line.productId
+      : line.kind === 'message_unlock'
+        ? line.messageUnlockId
+        : null;
+
 /** Hat die Person das schon? Trinkgeld und Nachrichten gehen mehrmals. */
 export async function requireNew(db: DbLike, { creator, what }: Purchase, userId: string) {
   if (creator.owner_user_id === userId) throw new Problem(409, 'own_page', 'Das ist die eigene Seite');
@@ -183,7 +206,13 @@ export async function requireNew(db: DbLike, { creator, what }: Purchase, userId
     if ((await findConversation(db, creator.id, userId))?.blocked_at) throw notForSale();
     return;
   }
-  const id = line.kind === 'post' ? line.postId : line.kind === 'product' ? line.productId : null;
+  if (line.kind === 'message_unlock') {
+    const mine = await db.message_unlocks.count({
+      where: { id: line.messageUnlockId, messages: { conversations: { user_id: userId } } },
+    });
+    if (!mine) throw notForSale();
+  }
+  const id = resourceOf(line);
   if (!id) return;
   const [row] = await db.$queryRaw<{ owned: boolean }[]>`
     select can_access(${userId}::uuid, ${line.kind}, ${id}::uuid) as owned`;
@@ -208,13 +237,14 @@ export async function openCheckouts(db: DbLike, { creator, what }: Purchase, use
     }));
   }
   const { line } = what;
-  if (line.kind !== 'post' && line.kind !== 'product') return [];
+  const id = resourceOf(line);
+  if (!id) return [];
   const rows = await db.orders.findMany({
     where: {
       ...mine,
       status: 'pending',
       order_items: {
-        some: line.kind === 'post' ? { post_id: line.postId } : { product_id: line.productId },
+        some: { [`${line.kind}_id`]: id },
       },
     },
   });

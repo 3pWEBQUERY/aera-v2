@@ -204,6 +204,8 @@
   margin-bottom: 10px;
 }
 .bubble p {
+  width: fit-content;
+  max-width: 100%;
   padding: 9px 13px;
   border-radius: 16px;
   background: var(--press);
@@ -233,11 +235,81 @@
   align-self: flex-end;
 }
 .bubble.mine p {
+  margin-left: auto;
   background: var(--solid);
   color: var(--on-solid);
 }
 .bubble.mine :is(time, .paid) {
   text-align: right;
+}
+.sent-files {
+  --brand: var(--accent);
+  display: grid;
+  gap: 8px;
+  width: min(420px, 74vw);
+}
+.bubble p + .sent-files {
+  margin-top: 4px;
+}
+.sent-files img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 420px;
+  border-radius: 16px;
+  object-fit: cover;
+}
+.sent-files > a {
+  border-radius: 16px;
+}
+.sent-files .err:empty {
+  display: none;
+}
+.sealed {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 84px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--press);
+}
+.sealed img {
+  aspect-ratio: 4 / 3;
+}
+.sealed span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 99px;
+  font-size: 14px;
+  background: var(--surface);
+}
+.sealed img + span {
+  position: absolute;
+}
+.chosen-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chosen-files li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding-left: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 14px;
+}
+.chosen-files img {
+  width: 28px;
+  height: 28px;
+  margin-left: -4px;
+  border-radius: 6px;
+  object-fit: cover;
 }
 .composer {
   display: grid;
@@ -245,7 +317,7 @@
   padding: 12px 16px;
   border-top: 1px solid var(--rule);
 }
-.composer > .err:empty {
+.composer .err:empty {
   display: none;
 }
 .composer.closed {

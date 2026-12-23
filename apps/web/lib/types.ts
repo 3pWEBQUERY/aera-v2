@@ -297,6 +297,14 @@ export interface Message {
   conversation_id: string;
   from_creator: boolean;
   body: string | null;
+  /** `media` fehlt, solange der Fan den Anhang nicht freigeschaltet hat (D-3). */
+  attachments: {
+    kind: MediaItem['kind'];
+    locked: boolean;
+    media: MediaItem | null;
+    blurred: { url: string } | null;
+  }[];
+  unlock: { id: string; price: Money; unlocked: boolean } | null;
   /** Bezahlte Nachricht eines Fans (D-2). */
   paid: { amount: Money; status: 'awaiting_reply' | 'answered' | 'refunded'; reply_due_at: string } | null;
   created_at: string;
@@ -384,7 +392,7 @@ export interface Checkout {
 }
 export interface CheckoutStatus {
   status: 'processing' | 'paid' | 'failed' | 'expired';
-  kind: 'tier' | 'post' | 'product' | 'tip' | 'paid_message';
+  kind: 'tier' | 'post' | 'product' | 'tip' | 'paid_message' | 'message_unlock';
   has_access: boolean;
   access_by_email: boolean;
 }

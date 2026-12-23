@@ -194,3 +194,152 @@ describe('Bezahlte Nachricht (D-2)', () => {
     await refused(blocking);
   });
 });
+
+describe('Bezahlter Anhang (D-3)', () => {
+  /** Fertig hochgeladene Datei; Bilder samt den Fassungen, die sonst der Worker anlegt. */
+  async function media(c: Creator, kind: 'image' | 'audio' | 'file' = 'image', data: object = {}) {
+    const row = await h.db.media_assets.create({
+      data: {
+        creator_id: c.id,
+        uploaded_by: c.user.id,
+        kind,
+        purpose: 'message',
+        status: 'ready',
+        file_name: 'geheim.bin',
+        mime_type: kind === 'audio' ? 'audio/mpeg' : 'application/pdf',
+        size_bytes: 10,
+        storage_key: kind === 'image' ? null : `uploads/${randomUUID()}`,
+        ...data,
+      },
+    });
+    for (const variant of kind === 'image' ? ['display', 'blur_medium'] : []) {
+      const storage_key = `images/${row.id}/${variant}.webp`;
+      h.files.set(storage_key, Buffer.from(variant));
+      await h.db.media_variants.create({
+        data: { media_id: row.id, kind: variant, storage_key, mime_type: 'image/webp', width: 8, height: 8 },
+      });
+    }
+    return row.id;
+  }
+  const talk = (c: Creator, f: Client) =>
+    h.db.conversations.create({
+      data: { creator_id: c.id, user_id: f.user.id, last_message_at: new Date() },
+    });
+  const price = { amount_minor: 500, currency: 'CHF' };
+  const unlockItem = (id: string) => ({ item: { kind: 'message_unlock', id } });
+
+  it('bleibt gesperrt, bis der Fan bezahlt', async () => {
+    const [c, f, other] = [await creator(), await fan(), await fan()];
+    const { id } = await talk(c, f);
+    const path = `/v1/conversations/${id}/messages`;
+    const [image, song] = [await media(c), await media(c, 'audio')];
+    const sent = await c.request('POST', path, { media_ids: [image, song], unlock_price: price });
+    expect(sent.statusCode).toBe(201);
+    expect(sent.json()).toMatchObject({
+      body: null,
+      attachments: [
+        { kind: 'image', locked: false, media: { id: image } },
+        { kind: 'audio', locked: false, media: { id: song } },
+      ],
+      unlock: { price, unlocked: false },
+    });
+    const unlock = sent.json().unlock.id;
+
+    const image200 = async (client: Pick<Client, 'request'>, variant: string) =>
+      (await client.request('GET', `/v1/images/${image}/${variant}`)).statusCode === 200;
+    const link = async (client: Pick<Client, 'request'>) =>
+      (await client.request('POST', `/v1/media/${song}/link`)).statusCode;
+    const [locked] = (await f.request('GET', path)).json().items;
+    expect(locked.attachments).toEqual([
+      {
+        kind: 'image',
+        locked: true,
+        media: null,
+        blurred: {
+          media_id: image,
+          url: `${ORIGIN}/v1/images/${image}/blur`,
+          width: null,
+          height: null,
+          alt: null,
+        },
+      },
+      { kind: 'audio', locked: true, media: null, blurred: null },
+    ]);
+    expect(JSON.stringify(locked)).not.toContain('geheim');
+    expect([await image200(f, 'display'), await image200(f, 'blur'), await link(f)]).toEqual([
+      false,
+      true,
+      404,
+    ]);
+    expect([await image200(c, 'display'), await link(c)]).toEqual([true, 200]);
+
+    expect(code(await buy(other, c, unlockItem(unlock)))).toEqual([409, 'not_for_sale']);
+    expect(code(await buy(f, c, { ...unlockItem(unlock), currency: 'EUR' }))).toEqual([409, 'not_for_sale']);
+    const first = await buy(f, c, unlockItem(unlock));
+    expect(first.json().total).toEqual(price);
+    // Ein zweiter Beginn ersetzt den ersten, damit niemand doppelt bezahlt.
+    const second = await buy(f, c, unlockItem(unlock));
+    expect((await f.request('GET', `/v1/checkout/${first.json().checkout_token}`)).json().status).toBe(
+      'expired',
+    );
+    await pay(second.json().order_id);
+
+    const [open] = (await f.request('GET', path)).json().items;
+    expect(open).toMatchObject({
+      attachments: [
+        { locked: false, media: { id: image, file_name: 'geheim.bin' }, blurred: null },
+        { locked: false, media: { id: song } },
+      ],
+      unlock: { unlocked: true },
+    });
+    expect((await c.request('GET', path)).json().items[0].unlock.unlocked).toBe(true);
+    expect([await image200(f, 'display'), await link(f)]).toEqual([true, 200]);
+    for (const stranger of [other, h.browser()]) {
+      expect([await image200(stranger, 'display'), await image200(stranger, 'blur')]).toEqual([false, false]);
+      expect(await link(stranger)).toBe(404);
+    }
+    expect(code(await buy(f, c, unlockItem(unlock)))).toEqual([409, 'already_owned']);
+  });
+
+  it('geht auch ohne Preis und beantwortet eine bezahlte Nachricht', async () => {
+    const [c, f] = [await creator(), await fan()];
+    await pay((await buy(f, c)).json().order_id);
+    const [{ id }] = await talks(f, 'as=fan');
+    const path = `/v1/conversations/${id}/messages`;
+    const file = await media(c, 'file');
+    await c.request('POST', path, { body: 'Hier', media_ids: [file] });
+    const { items } = (await f.request('GET', path)).json();
+    expect(items).toMatchObject([
+      { attachments: [{ locked: false, media: { id: file } }], unlock: null },
+      { paid: { status: 'answered' } },
+    ]);
+    expect((await f.request('POST', `/v1/media/${file}/link`)).statusCode).toBe(200);
+  });
+
+  it('nimmt nur eigene, fertige Dateien und Preise von Erwachsenen an', async () => {
+    const [c, f, stranger] = [await creator({ who: 'everyone' }), await fan(), await creator()];
+    const { id } = await talk(c, f);
+    const post = (client: Client, body: object) =>
+      client.request('POST', `/v1/conversations/${id}/messages`, body);
+    const own = await media(c);
+    for (const body of [
+      {},
+      { body: 'Hallo', unlock_price: price },
+      { media_ids: [own, own] },
+      { media_ids: [await media(stranger)] },
+      { media_ids: [await media(c, 'file', { purpose: 'content' })] },
+      { media_ids: [await media(c, 'image', { status: 'processing' })] },
+      { media_ids: [own], unlock_price: { ...price, amount_minor: 1 } },
+    ]) {
+      expect(code(await post(c, body))).toEqual([422, 'invalid_input']);
+    }
+    expect(code(await post(f, { media_ids: [own] }))).toEqual([422, 'invalid_input']);
+
+    await h.db.payout_accounts.update({ where: { creator_id: c.id }, data: { payouts_enabled: false } });
+    expect(code(await post(c, { media_ids: [own], unlock_price: price }))).toEqual([409, 'payout_missing']);
+    const birth_date = new Date(`${new Date().getUTCFullYear() - 17}-01-01`);
+    await h.db.users.update({ where: { id: c.user.id }, data: { birth_date } });
+    expect(code(await post(c, { media_ids: [own], unlock_price: price }))).toEqual([403, 'age_restricted']);
+    expect((await post(c, { media_ids: [own] })).statusCode).toBe(201);
+  });
+});

@@ -12,7 +12,7 @@ import {
 import { notifyUsers } from '@aera/core/realtime';
 import { createStorage } from '@aera/core/storage';
 import { createDb } from '@aera/db';
-import { refundUnanswered, type PaidMessageNotice } from '@aera/db/inbox';
+import { refundUnanswered, type MessageNotice } from '@aera/db/inbox';
 import { resumeMemberships } from '@aera/db/memberships';
 import { Queue, Worker, type Job, type RateLimiterOptions } from 'bullmq';
 import { Redis } from 'ioredis';
@@ -41,7 +41,7 @@ const deps = {
   payments,
   // Der Auftrag entsteht kurz vor dem Ende der Transaktion, darum die kleine Pause.
   sendReceipt: (job: RowJob) => emails.add('receipt', job, { jobId: `receipt-${job.id}`, delay: 1000 }),
-  notifyMessage: ({ users, conversation_id }: PaidMessageNotice) =>
+  notifyMessage: ({ users, conversation_id }: MessageNotice) =>
     notifyUsers(redis, users, { type: 'message', conversation_id }),
   sendMail: createMailer(env),
   webOrigin: env.WEB_ORIGIN,
