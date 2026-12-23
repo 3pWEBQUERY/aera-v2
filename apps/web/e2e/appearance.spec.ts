@@ -126,3 +126,28 @@ test('zeigt die eigene Seite mit breitem Titelbild und Reitern', async ({ page }
     await shot(page, name, true);
   }
 });
+
+test('zeigt den Fokusrahmen nur bei Bedienung mit der Tastatur', async ({ page }) => {
+  await openArea(page);
+  await page.getByRole('link', { name: 'Studio' }).click();
+  await expect(page).toHaveURL('/studio');
+  await expect(page.getByRole('heading', { level: 1, name: 'Start' })).toBeVisible();
+  await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
+  await page.getByRole('button', { name: /^Beitrag Text, Bilder/ }).click();
+  const editor = page.getByRole('dialog');
+  await editor.getByLabel('Titel').fill('Test');
+  await shot(page, '89-feld');
+  await page.keyboard.press('Escape');
+
+  // Der Browser hält den Rahmen nach jedem Tastendruck für nötig, wir erst nach der Tabulatortaste.
+  const stay = page.getByRole('button', { name: 'Weiter bearbeiten' });
+  await expect(stay).toBeFocused();
+  expect(await stay.evaluate((button) => button.matches(':focus-visible'))).toBe(true);
+  await expect(stay).toHaveCSS('outline-color', 'rgba(0, 0, 0, 0)');
+  await shot(page, '89-klick');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(stay).toBeFocused();
+  await expect(stay).not.toHaveCSS('outline-color', 'rgba(0, 0, 0, 0)');
+  await shot(page, '89-tastatur');
+});
