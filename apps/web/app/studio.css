@@ -612,6 +612,17 @@ strong > .icon {
   background: var(--accent);
 }
 
+.export .actions {
+  flex: none;
+  flex-wrap: nowrap;
+}
+.export select {
+  width: auto;
+  min-height: 36px;
+  padding-block: 0;
+  font-size: 14px;
+}
+
 /* Kalender */
 .monthly {
   display: grid;

@@ -13,7 +13,7 @@ import { useMessages } from '../i18n';
 import { Shell } from './shell';
 
 export function Settings() {
-  const { area, studio: t } = useMessages();
+  const { area, exports, studio: t } = useMessages();
   const { data, open, act } = useArea();
   const { creator, payout } = data;
   const row = (title: React.ReactNode, text: string, action: React.ReactNode) => (
@@ -180,6 +180,13 @@ export function Settings() {
               t.accountText,
               <Link className="btn small" href="/konto">
                 {t.accountAction}
+              </Link>,
+            )}
+            {row(
+              t.exports,
+              exports.settings,
+              <Link className="btn small" href="/studio/exporte" aria-label={`${t.exports}: ${exports.open}`}>
+                {exports.open}
               </Link>,
             )}
           </ul>

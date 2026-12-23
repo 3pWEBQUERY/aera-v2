@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1196.0",
+    "@aws-sdk/lib-storage": "^3.1196.0",
     "@aws-sdk/s3-request-presigner": "^3.1196.0",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
@@ -20,11 +21,15 @@
     "nodemailer": "^11.1.0",
     "pino": "^10.0.0",
     "sharp": "^0.35.6",
+    "yazl": "^3.3.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@aera/core": "workspace:*",
     "@aera/db": "workspace:*",
-    "@types/nodemailer": "^8.0.2"
+    "@types/nodemailer": "^8.0.2",
+    "@types/yauzl": "^3.4.0",
+    "@types/yazl": "^3.3.1",
+    "yauzl": "^3.4.0"
   }
 }

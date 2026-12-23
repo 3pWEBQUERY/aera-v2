@@ -7,6 +7,7 @@ import type {
   AnalyticsSummary,
   Balance,
   BankPayout,
+  Export,
   Member,
   MemberDetail,
   Page,
@@ -82,3 +83,6 @@ export async function loadPostStats(id: string) {
   ]);
   return post && stats ? { post, stats } : redirect('/anmelden');
 }
+
+export const loadExports = async () =>
+  ((await serverApi<Page<Export>>('/exports?limit=100')) ?? redirect('/anmelden')).items;

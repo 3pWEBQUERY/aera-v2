@@ -9,7 +9,7 @@ import type { Balance, BankPayout, PayoutAccount, StudioPayment } from '@/lib/ty
 import { useArea } from '../area/area';
 import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
-import { PaymentRow, useDay, useSum } from './member-parts';
+import { ExportLink, PaymentRow, useDay, useSum } from './member-parts';
 import { Shell } from './shell';
 
 /** Saldo, Zahlungen mit allen Abzügen und Auszahlungen (ST-5). */
@@ -43,7 +43,7 @@ export function Income({
   const filtered = Boolean(loaded.kind) || loaded.period !== 'all';
   const [title, hint, action] = t.setUp;
   return (
-    <Shell view="income">
+    <Shell view="income" actions={<ExportLink />}>
       {data.payout.status === 'not_started' && (
         <div className="blank">
           <span>

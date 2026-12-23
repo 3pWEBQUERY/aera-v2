@@ -1,5 +1,6 @@
 import type { MemberFilter, MemberStatus } from '@aera/core/members';
 import { Prisma, type DbLike } from '@aera/db';
+import { people } from '@aera/db/members';
 import { Problem } from './problem';
 
 interface MemberRow {
@@ -13,49 +14,6 @@ interface MemberRow {
   member_since: Date;
   months: number;
 }
-
-/**
- * Wer folgt, eine Mitgliedschaft hat oder hatte oder gerade Zugang besitzt. Es zählt die laufende Mitgliedschaft vor der
- * beendeten. Die E-Mail-Adresse sieht der Creator nur bei Mitgliedern und bei Followern, die E-Mails zugestimmt haben.
- */
-const people = (creatorId: string) => Prisma.sql`
-  select u.id as user_id, u.display_name as name, p.since as member_since,
-    case when s.status is not null or f.email_opt_in_at is not null then u.email::text end as email,
-    coalesce(s.status, 'follower') as status,
-    case when s.status in ('active', 'past_due', 'paused') then s.tier_id else coalesce(m.tier_id, s.tier_id) end as tier_id,
-    coalesce(n.months, 0)::int as months
-  from (
-    select user_id, min(since) as since from (
-      select user_id, created_at as since from follows
-        where creator_id = ${creatorId}::uuid and unfollowed_at is null
-      union all
-      select user_id, created_at from subscriptions
-        where creator_id = ${creatorId}::uuid and status <> 'incomplete'
-      union all
-      select user_id, created_at from entitlements
-        where creator_id = ${creatorId}::uuid and revoked_at is null and (ends_at is null or ends_at > now())
-    ) every group by user_id
-  ) p
-  join users u on u.id = p.user_id and u.status <> 'deleted'
-  left join follows f on f.creator_id = ${creatorId}::uuid and f.user_id = u.id and f.unfollowed_at is null
-  left join lateral (
-    select status, tier_id from subscriptions
-    where creator_id = ${creatorId}::uuid and user_id = u.id and status <> 'incomplete'
-    order by array_position(array['active', 'past_due', 'paused', 'canceled'], status), created_at desc limit 1
-  ) s on true
-  left join lateral (
-    select resource_id as tier_id from entitlements
-    where creator_id = ${creatorId}::uuid and user_id = u.id and resource_type = 'tier' and source_type = 'manual'
-      and revoked_at is null and (ends_at is null or ends_at > now())
-    order by created_at desc limit 1
-  ) m on true
-  left join lateral (
-    select sum(extract(year from span) * 12 + extract(month from span) + 1) as months
-    from (
-      select age(coalesce(ended_at, now()) - interval '1 second', created_at) as span from subscriptions
-      where creator_id = ${creatorId}::uuid and user_id = u.id and status <> 'incomplete'
-    ) spans
-  ) n on true`;
 
 const matching = ({ status, tier_id, min_months, query }: MemberFilter) => {
   const text = `%${query?.replace(/[\\%_]/g, '\\$&')}%`;

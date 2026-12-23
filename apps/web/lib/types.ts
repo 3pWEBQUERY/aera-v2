@@ -391,3 +391,11 @@ export interface PostStats {
   revenue: Money[];
   sources: { source: string; views: number; purchases: number }[];
 }
+
+export interface Export {
+  id: string;
+  kind: string;
+  status: 'queued' | 'running' | 'ready' | 'failed' | 'expired';
+  expires_at: string | null;
+  created_at: string;
+}

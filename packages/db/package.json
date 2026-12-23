@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./testing": "./src/testing.ts"
+    "./testing": "./src/testing.ts",
+    "./members": "./src/members.ts"
   },
   "scripts": {
     "postinstall": "prisma generate",

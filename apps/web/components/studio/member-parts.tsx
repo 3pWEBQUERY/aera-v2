@@ -10,11 +10,14 @@ import { Icon } from '../icons';
 import { Shell } from './shell';
 
 /** Ohne zweiten Faktor bleiben Angaben zu Fans und Geld verborgen. */
-export function Locked({ view }: { view: 'people' | 'income' }) {
+export function Locked({ view }: { view: 'people' | 'income' | 'exports' }) {
   const t = useMessages();
-  const [title, hint, action] = (view === 'people' ? t.members : t.payments).locked;
+  const [title, hint, action] = { people: t.members, income: t.payments, exports: t.exports }[view].locked;
   return (
-    <Shell view={view}>
+    <Shell
+      view={view === 'exports' ? 'settings' : view}
+      title={view === 'exports' ? t.studio.exports : undefined}
+    >
       <div className="blank">
         <span>
           <strong>{title}</strong>
@@ -25,6 +28,16 @@ export function Locked({ view }: { view: 'people' | 'income' }) {
         </Link>
       </div>
     </Shell>
+  );
+}
+
+/** Weg zu den Exporten. */
+export function ExportLink() {
+  const { studio } = useMessages();
+  return (
+    <Link className="icon-btn" href="/studio/exporte" aria-label={studio.exports} title={studio.exports}>
+      <Icon name="download" />
+    </Link>
   );
 }
 

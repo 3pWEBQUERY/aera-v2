@@ -94,6 +94,7 @@ export async function createHarness(
     payouts: options.payouts?.(env) ?? null,
     sendSignInEmail: async (job) => emails.push(job),
     sendGuardianEmail: collect('guardian'),
+    runExport: collect('export'),
     processMedia: collect('media'),
     processEvent: collect('event'),
   });

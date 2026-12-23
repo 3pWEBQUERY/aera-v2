@@ -13,6 +13,7 @@ export const studioEn: typeof studioDe = {
     people: 'Members',
     income: 'Income',
     stats: 'Statistics',
+    exports: 'Export your data',
     settings: 'Settings',
     pageStatus: { draft: 'Draft', published: 'Public', suspended: 'Suspended' },
     openPage: 'View page',

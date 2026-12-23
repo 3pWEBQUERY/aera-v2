@@ -14,7 +14,7 @@ import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
-import { Face, MemberTag, useDay } from './member-parts';
+import { ExportLink, Face, MemberTag, useDay } from './member-parts';
 import { Shell } from './shell';
 
 const MONTHS = [3, 6, 12, 24];
@@ -50,7 +50,7 @@ export function Members({
   // Der eigene Wert bleibt wählbar, auch wenn er nur aus der Adresse kommt.
   const months = [...new Set([...MONTHS, ...(filter.min_months ? [filter.min_months] : [])])];
   return (
-    <Shell view="people">
+    <Shell view="people" actions={<ExportLink />}>
       {segments.length > 0 && (
         <nav className="chips" aria-label={t.segments}>
           {segments.map((segment) => (

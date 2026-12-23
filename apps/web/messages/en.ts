@@ -171,6 +171,7 @@ export const en: Messages = {
     already_decided: 'This request has already been decided.',
     offline: 'No connection. Check your internet and try again.',
     internal_error: 'That didn’t work. Try again in a few minutes.',
+    export_running: 'This export is already being prepared.',
     too_many_requests: 'Too many attempts. Wait a few minutes, then try again.',
     unauthorized: 'You are no longer signed in. Reload the page and sign in.',
     csrf_token_invalid: 'Your sign-in has changed. Reload the page.',

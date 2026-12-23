@@ -174,6 +174,7 @@ export const de = {
     already_decided: 'Über diese Anfrage ist schon entschieden.',
     offline: 'Keine Verbindung. Prüfe dein Internet und versuche es nochmals.',
     internal_error: 'Das hat nicht geklappt. Versuche es in ein paar Minuten nochmals.',
+    export_running: 'Dieser Export wird schon vorbereitet.',
     too_many_requests: 'Zu viele Versuche. Warte ein paar Minuten und versuche es dann nochmals.',
     unauthorized: 'Du bist nicht mehr angemeldet. Lade die Seite neu und melde dich an.',
     csrf_token_invalid: 'Deine Anmeldung hat sich geändert. Lade die Seite neu.',

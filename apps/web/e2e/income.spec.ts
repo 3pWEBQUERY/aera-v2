@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, expectAccessible, openArea, payingFan, publishPage, shot, test } from './helpers';
 
 test('zeigt Saldo, Zahlungen mit Abzügen und Auszahlungen', async ({ page }) => {
@@ -86,4 +87,32 @@ test('wertet Umsatz, Aufrufe und einzelne Beiträge aus', async ({ page, browser
   await expectAccessible(page);
   await shot(page, '98-beitrag', true);
   expect(problems).toEqual([]);
+});
+
+test('exportiert Mitglieder und das ganze Archiv', async ({ page }) => {
+  test.setTimeout(120_000);
+  const handle = await openArea(page);
+  await page.goto('/studio/exporte');
+  await expect(page.getByText('Zuerst der zweite Faktor')).toBeVisible();
+  await publishPage(page);
+  await payingFan(handle, 'Lea Brunner', { months: 2 });
+  await page.goto('/studio/mitglieder');
+  await page.getByRole('link', { name: 'Daten exportieren' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Daten exportieren' })).toBeVisible();
+  await expectAccessible(page);
+  for (const [kind, type] of [
+    ['Mitglieder', 'csv'],
+    ['Alles', 'zip'],
+  ] as const) {
+    await page.getByRole('button', { name: `${kind}: Erstellen` }).click();
+    const button = page.getByRole('button', { name: `${kind}: Herunterladen` });
+    await expect(button).toBeVisible({ timeout: 30_000 });
+    const [file] = await Promise.all([page.waitForEvent('download'), button.click()]);
+    expect(file.suggestedFilename()).toMatch(new RegExp(`^aera-${handle}-.+\\.${type}$`));
+    const content = await readFile(await file.path());
+    if (type === 'csv') expect(content.toString()).toContain('Lea Brunner;');
+    else expect(content.subarray(0, 2).toString()).toBe('PK');
+  }
+  await expectAccessible(page);
+  await shot(page, '99-exporte', true);
 });

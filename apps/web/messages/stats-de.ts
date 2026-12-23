@@ -55,4 +55,36 @@ export const statsDe = {
     views: 'Aufrufe',
     postRange: 'Zahlen seit höchstens 400 Tagen.',
   },
+  exports: {
+    intro:
+      'Deine Daten gehören dir. Wähle, was du brauchst; grössere Exporte dauern ein paar Minuten. Wenn die Datei bereit ist, bekommst du eine E-Mail.',
+    list: 'Exporte',
+    period: (name: string) => `Zeitraum: ${name}`,
+    lastYear: 'Letztes Jahr',
+    kind: {
+      creator_full: [
+        'Alles',
+        'Beiträge, Medien, Produkte, Mitglieder, Notizen und Zahlungen in einem Archiv (ZIP)',
+      ],
+      content: ['Inhalte', 'Beiträge, Bilder, Audio und Dateien (ZIP)'],
+      members: ['Mitglieder', 'Name, Status, Stufe und Bezahltes; E-Mail, wo du sie sehen darfst (CSV)'],
+      revenue: ['Zahlungen', 'Jede Zahlung mit allen Gebühren und deinem Anteil (CSV)'],
+      accounting: ['Buchhaltung', 'Jede Buchung einzeln, auch Rückerstattungen und Auszahlungen (CSV)'],
+    },
+    create: 'Erstellen',
+    again: 'Neu erstellen',
+    download: 'Herunterladen',
+    running: 'Wird vorbereitet',
+    failed: 'Der letzte Export hat nicht geklappt. Versuche es nochmals.',
+    downloadFailed: 'Die Datei lässt sich gerade nicht laden. Lade die Seite neu und versuche es nochmals.',
+    ready: (created: string, until: string) => `Vom ${created}, bereit bis ${until}`,
+    started: 'Der Export wird vorbereitet.',
+    settings: 'Mitglieder, Inhalte und Zahlungen als Datei',
+    open: 'Öffnen',
+    locked: [
+      'Zuerst der zweite Faktor',
+      'Hier geht es um Daten deiner Mitglieder. Darum braucht es einen zweiten Faktor für dein Konto.',
+      'Zweiten Faktor einrichten',
+    ],
+  },
 };

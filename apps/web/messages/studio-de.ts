@@ -12,6 +12,7 @@ export const studioDe = {
     people: 'Mitglieder',
     income: 'Einnahmen',
     stats: 'Auswertungen',
+    exports: 'Daten exportieren',
     settings: 'Einstellungen',
     pageStatus: { draft: 'Entwurf', published: 'Öffentlich', suspended: 'Gesperrt' },
     openPage: 'Seite ansehen',

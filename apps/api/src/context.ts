@@ -21,5 +21,7 @@ export interface Context {
   sendSignInEmail(job: SignInEmailJob): Promise<unknown>;
   sendGuardianEmail(job: RowJob): Promise<unknown>;
   processMedia(job: RowJob): Promise<unknown>;
+  /** Baut den Export eines Creators. */
+  runExport(job: RowJob): Promise<unknown>;
   processEvent(job: RowJob): Promise<unknown>;
 }

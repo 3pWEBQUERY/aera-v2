@@ -56,4 +56,36 @@ export const statsEn: typeof statsDe = {
     views: 'Views',
     postRange: 'Figures cover at most the last 400 days.',
   },
+  exports: {
+    intro:
+      'Your data belongs to you. Choose what you need; larger exports take a few minutes. You will get an email when the file is ready.',
+    list: 'Exports',
+    period: (name) => `Period: ${name}`,
+    lastYear: 'Last year',
+    kind: {
+      creator_full: [
+        'Everything',
+        'Posts, media, products, members, notes and payments in one archive (ZIP)',
+      ],
+      content: ['Content', 'Posts, images, audio and files (ZIP)'],
+      members: ['Members', 'Name, status, tier and amount paid; email where you may see it (CSV)'],
+      revenue: ['Payments', 'Every payment with all fees and your share (CSV)'],
+      accounting: ['Accounting', 'Every single booking, including refunds and payouts (CSV)'],
+    },
+    create: 'Create',
+    again: 'Create again',
+    download: 'Download',
+    running: 'Being prepared',
+    failed: 'The last export failed. Please try again.',
+    downloadFailed: 'The file can’t be downloaded right now. Reload the page and try again.',
+    ready: (created, until) => `From ${created}, available until ${until}`,
+    started: 'Your export is being prepared.',
+    settings: 'Members, content and payments as a file',
+    open: 'Open',
+    locked: [
+      'First, the second factor',
+      'This is about your members’ data. That is why your account needs a second factor.',
+      'Set up second factor',
+    ],
+  },
 };
