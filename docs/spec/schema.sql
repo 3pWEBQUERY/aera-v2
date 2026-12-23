@@ -1408,7 +1408,7 @@ create table email_messages (
   creator_id uuid references creators,
   user_id uuid references users,
   to_email citext not null,
-  kind text not null check (kind in ('sign_in', 'receipt', 'new_post', 'message', 'comment_reply', 'payment_failed', 'subscription', 'invite', 'guardian_consent', 'moderation', 'export_ready', 'creator_sales', 'creator_tasks')),
+  kind text not null check (kind in ('sign_in', 'receipt', 'new_post', 'message', 'comment_reply', 'payment_failed', 'subscription', 'invite', 'guardian_consent', 'moderation', 'export_ready', 'creator_sales', 'creator_tasks', 'account_deletion')),
   post_id uuid references posts,
   status text not null default 'queued' check (status in ('queued', 'sent', 'delivered', 'bounced', 'complained', 'failed')),
   provider_message_id text unique,
