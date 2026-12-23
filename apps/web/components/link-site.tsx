@@ -89,7 +89,7 @@ export function LinkSite({
             </section>
           ) : null;
         })}
-        <Foot page={page} t={t} links={links} />
+        <Foot page={page} t={t} links={links} path="/links" />
       </div>
     </div>
   );
