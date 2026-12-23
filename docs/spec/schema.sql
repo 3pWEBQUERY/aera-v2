@@ -1059,6 +1059,7 @@ create table payments (
   user_id uuid not null references users,
   order_id uuid,
   subscription_id uuid,
+  item_name text,
   status text not null check (status in ('processing', 'succeeded', 'failed', 'partially_refunded', 'refunded', 'disputed')),
   method text not null check (method in ('card', 'apple_pay', 'google_pay', 'twint', 'sepa_debit')),
   currency currency_code not null,
