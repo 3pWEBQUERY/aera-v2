@@ -156,8 +156,7 @@ it('prüft das Original vor dem Umwandeln und behält es bei einem Treffer', asy
 });
 
 it('prüft Videos in Nachrichten nur auf Viren, auch jene von Fans', async () => {
-  const { id } = await upload(Buffer.from('befallen'));
-  await db.media_assets.update({ where: { id }, data: { purpose: 'message', creator_id: null } });
+  const { id } = await upload(Buffer.from('befallen'), { purpose: 'message', creator_id: null });
   const never = async () => expect.unreachable('Private Nachrichten gehen nicht an Shield');
   const virus: Scanners['virus'] = async () => ({ result: 'flagged', labels: ['Eicar'] });
   expect(await convert(id, undefined, { virus, prohibited_content: never })).toBe('blocked');
