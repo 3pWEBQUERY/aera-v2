@@ -74,7 +74,7 @@ async function requirePaidContact(db: DbLike, creator: creators) {
 
 /** Postfach zwischen Creator und Fan (D-1). Beide Seiten nutzen dieselben Routen. */
 export async function conversationRoutes(app: App) {
-  const { db, env, redis } = app.ctx;
+  const { db, env, redis, sendMessageEmail } = app.ctx;
 
   const view = async (auth: Auth, side: Side, id: string) => {
     const [conversation] = await conversationViews(
@@ -285,6 +285,12 @@ export async function conversationRoutes(app: App) {
         return added;
       });
       await notify(creator, conversation.user_id, conversation.id);
+      if (side === 'creator') {
+        // Die Nachricht steht. Fällt die Warteschlange aus, fehlt nur der Hinweis per E-Mail.
+        await sendMessageEmail({ id: message.id }).catch((err) =>
+          request.log.error({ err, message: message.id }, 'Nachricht liess sich nicht per E-Mail melden'),
+        );
+      }
       return reply.code(201).send((await messageViews(db, env, side, [message]))[0]);
     },
   );

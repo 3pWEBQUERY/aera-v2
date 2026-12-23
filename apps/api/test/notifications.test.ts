@@ -78,3 +78,31 @@ it('meldet Antworten der Person, der sie gelten, und lässt sie per Link abbeste
   expect((await h.browser().request('POST', '/v1/email-unsubscribe', { token })).statusCode).toBe(204);
   expect(await prefs(lea)).toEqual({ new_post: true, comment_reply: false });
 });
+
+it('meldet dem Fan Nachrichten des Creators und lässt sie per Link abbestellen', async () => {
+  const [mira, lea] = [await creator(h), await fan(h)];
+  await h.db.creator_features.create({ data: { creator_id: mira.id, feature: 'inbox', enabled: true } });
+  await h.db.inbox_settings.create({ data: { creator_id: mira.id, who_can_write: 'everyone' } });
+  const talk = await lea.request('POST', '/v1/conversations', { creator_id: mira.id, body: 'Hallo' });
+  expect(talk.statusCode).toBe(201);
+  const path = `/v1/conversations/${talk.json().id}/messages`;
+  const answer = await mira.request('POST', path, { body: 'Hallo Lea' });
+  await lea.request('POST', path, { body: 'Danke' });
+  expect(h.jobs.filter(([name]) => name === 'message')).toEqual([['message', answer.json().id]]);
+  expect(await prefs(lea)).toEqual({ message: true, comment_reply: true });
+
+  const token = randomUUID();
+  await h.db.email_messages.create({
+    data: {
+      creator_id: mira.id,
+      user_id: lea.user.id,
+      to_email: 'lea@example.com',
+      kind: 'message',
+      unsubscribe_token_hash: hashToken(token),
+    },
+  });
+  await h.browser().request('POST', '/v1/email-unsubscribe', { token });
+  expect(await prefs(lea)).toEqual({ message: false, comment_reply: true });
+  expect((await set(lea, mira.id, 'message', true)).statusCode).toBe(200);
+  expect(await prefs(lea)).toEqual({ message: true, comment_reply: true });
+});

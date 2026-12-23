@@ -29,6 +29,8 @@ export interface Context {
   sendReviewEmail(job: RowJob): Promise<unknown>;
   /** Link zum Auszahlungskonto an die gesetzliche Vertretung; die Zeile ist ihre Einwilligung. */
   sendGuardianPayoutEmail(job: RowJob): Promise<unknown>;
+  /** Hinweis an den Fan auf eine Nachricht des Creators. */
+  sendMessageEmail(job: RowJob): Promise<unknown>;
   sendReplyEmail(job: ReplyEmailJob): Promise<unknown>;
   processMedia(job: RowJob): Promise<unknown>;
   /** Baut den Export eines Creators. */
