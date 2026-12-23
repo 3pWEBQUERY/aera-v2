@@ -185,7 +185,8 @@ export function PlayerControls({
     muted,
     setMuted,
   } = player;
-  const part = length ? Math.min(100, (time / length) * 100) : 0;
+  // Ganze Sekunden wie der Griff, sonst liefe ihm die Farbe bei kurzen Stücken davon.
+  const part = Math.min(100, (Math.floor(time) / Math.max(1, Math.floor(length))) * 100);
   return (
     <>
       <input

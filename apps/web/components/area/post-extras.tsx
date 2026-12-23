@@ -15,10 +15,12 @@ import { api } from '@/lib/api';
 import { mediaPath } from '@/lib/images';
 import { duration, fileSize } from '@/lib/files';
 import type { Attachment } from '@/lib/post-content';
+import type { Caption } from '@/lib/types';
 import { useLocale, useMessages } from '../i18n';
 import type { UploadedMedia } from '@/lib/upload';
 import { Icon, type IconName } from '../icons';
 import { useUpload } from '../use-upload';
+import { VideoDetails } from './video-details';
 
 export interface PollDraft {
   question: string;
@@ -53,12 +55,19 @@ export function PostExtras({
   onEdit: edit,
   live,
   onConverted,
+  onCaptions,
 }: {
   value: Extras;
   closed: boolean;
   /** Es gibt schon Stimmen: Frage und Antworten stehen fest. */
   voted: boolean;
-  errors: { video?: string; link?: string; poll?: string; closes?: string };
+  errors: {
+    video?: string;
+    chapters?: { id: string; text: string };
+    link?: string;
+    poll?: string;
+    closes?: string;
+  };
   upload: ReturnType<typeof useUpload>;
   onChange: (change: Partial<Extras>) => void;
   /** Nach dem Hochladen hat sich die Liste vielleicht geändert, darum eigens gemeldet. */
@@ -67,6 +76,7 @@ export function PostExtras({
   /** Der Beitrag ist schon erschienen. */
   live: boolean;
   /** Der Worker ist mit einem Video fertig, mit oder ohne Erfolg. */
+  onCaptions: (id: string, captions: Caption[]) => void;
   onConverted: (id: string, change: Pick<Attachment, 'status' | 'duration_ms'>) => void;
 }) {
   const t = useMessages().area.editor;
@@ -128,6 +138,7 @@ export function PostExtras({
             size_bytes: chosen.size,
             duration_ms: media.duration_ms,
             locked: true,
+            details: kind === 'video' ? { chapters: '', preview_seconds: null, captions: [] } : undefined,
           });
       }}
     />
@@ -224,6 +235,16 @@ export function PostExtras({
               >
                 <Icon name="close" size={16} />
               </button>
+              {item.details && item.status !== 'failed' && (
+                <VideoDetails
+                  item={item}
+                  details={item.details}
+                  locked={closed && item.locked}
+                  error={errors.chapters?.id === item.id ? errors.chapters.text : undefined}
+                  onChange={(details) => edit(item.id, { details })}
+                  onCaptions={(captions) => onCaptions(item.id, captions)}
+                />
+              )}
             </li>
           ))}
         </ul>

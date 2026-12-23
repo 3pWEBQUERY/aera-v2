@@ -2586,6 +2586,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -2839,6 +2841,48 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/media/{mediaId}/captions/{captionId}:
+    get:
+      operationId: getCaption
+      tags:
+      - Medien
+      summary: Untertitel als WebVTT
+      x-requirements:
+      - I-6
+      x-role: Alle mit gültigem Abspiel-Token
+      security:
+      - {}
+      parameters:
+      - name: mediaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: captionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: token
+        in: query
+        required: true
+        description: Abspiel-Token aus createMediaLink
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Untertitel
+          content:
+            text/vtt:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
     delete:
       operationId: deleteCaption
       tags:
@@ -2972,6 +3016,33 @@ paths:
             application/vnd.apple.mpegurl:
               schema:
                 type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/media/{mediaId}/preview:
+    get:
+      operationId: getVideoPreview
+      tags:
+      - Medien
+      summary: Freier Ausschnitt eines gesperrten Videos, als Weiterleitung in den Bucket
+      x-requirements:
+      - M-4
+      x-role: Alle
+      security:
+      - {}
+      parameters:
+      - name: mediaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '302':
+          description: Weiterleitung zum Ausschnitt
         '400':
           $ref: '#/components/responses/BadRequest'
         '404':
@@ -6325,6 +6396,89 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/conversations/{conversationId}/messages/{messageId}/reaction:
+    put:
+      operationId: reactToMessage
+      tags:
+      - Postfach
+      summary: Auf Nachricht reagieren
+      x-requirements:
+      - D-1
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageReactionInput'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/conversations/{conversationId}/fan:
+    get:
+      operationId: getConversationFan
+      tags:
+      - Postfach
+      summary: Angaben zum Fan neben dem Gespräch
+      x-requirements:
+      - D-1
+      x-role: Creator
+      security:
+      - session: []
+      parameters:
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationFan'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/conversations/{conversationId}/read:
     post:
       operationId: markConversationRead
@@ -9282,6 +9436,7 @@ paths:
       - name: risk_level
         in: query
         required: false
+        description: Mehrere mit Komma getrennt.
         schema:
           type: string
       - name: has_dispute
@@ -9289,6 +9444,16 @@ paths:
         required: false
         schema:
           type: boolean
+      - name: has_refund
+        in: query
+        required: false
+        schema:
+          type: boolean
+      - name: receipt_number
+        in: query
+        required: false
+        schema:
+          type: string
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
       x-second-factor: true
@@ -11509,6 +11674,10 @@ components:
           - product
           - message
           - alert_sound
+        conversation_id:
+          type: string
+          format: uuid
+          description: Gespräch, in das ein Fan die Datei schickt. Nur mit purpose message.
         file_name:
           type: string
         mime_type:
@@ -13944,6 +14113,9 @@ components:
           - 'null'
           format: uuid
           description: Schon bestehendes Gespräch mit diesem Creator.
+        can_attach:
+          type: boolean
+          description: Ob dieser Fan Dateien schicken darf. Erst, wenn der Creator geantwortet hat.
         paid_messages_enabled:
           type: boolean
         prices:
@@ -13957,6 +14129,7 @@ components:
       - can_write_free
       - needs
       - conversation_id
+      - can_attach
       - paid_messages_enabled
       - prices
       - reply_deadline_days
@@ -13990,6 +14163,12 @@ components:
           - string
           - 'null'
           format: date-time
+        seen_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Bis wann das Gegenüber gelesen hat.
       additionalProperties: false
       required:
       - id
@@ -14001,6 +14180,99 @@ components:
       - blocked
       - has_open_paid_message
       - next_reply_due_at
+      - seen_at
+    MessageReaction:
+      type: object
+      properties:
+        emoji:
+          type: string
+        from_creator:
+          type: boolean
+      additionalProperties: false
+      required:
+      - emoji
+      - from_creator
+    MessageReactionInput:
+      type: object
+      properties:
+        emoji:
+          type:
+          - string
+          - 'null'
+          enum:
+          - ❤️
+          - 👍
+          - 😂
+          - 😮
+          - 😢
+          - 🔥
+          - 👏
+          - null
+          description: Null nimmt die Reaktion zurück.
+      additionalProperties: false
+      required:
+      - emoji
+    ConversationFan:
+      type: object
+      description: Angaben zum Fan neben dem Gespräch.
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        name:
+          type:
+          - string
+          - 'null'
+        email:
+          type:
+          - string
+          - 'null'
+          format: email
+          description: Nur nach dem zweiten Faktor und nur bei Mitgliedern und Followern, die E-Mails zugestimmt haben
+        status:
+          type:
+          - string
+          - 'null'
+          enum:
+          - follower
+          - active
+          - past_due
+          - paused
+          - canceled
+          - null
+          description: Null, wenn der Fan weder folgt noch Mitglied ist.
+        tier_name:
+          type:
+          - string
+          - 'null'
+        member_since:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        months:
+          type: integer
+        total_spent:
+          type: array
+          items:
+            $ref: '#/components/schemas/Money'
+        purchases:
+          type: integer
+          description: Bezahlte Bestellungen
+        note_count:
+          type: integer
+      additionalProperties: false
+      required:
+      - user_id
+      - name
+      - email
+      - status
+      - tier_name
+      - member_since
+      - months
+      - total_spent
+      - purchases
+      - note_count
     Message:
       type: object
       properties:
@@ -14028,6 +14300,10 @@ components:
           anyOf:
           - $ref: '#/components/schemas/PaidMessage'
           - type: 'null'
+        reactions:
+          type: array
+          items:
+            $ref: '#/components/schemas/MessageReaction'
         created_at:
           type: string
           format: date-time
@@ -14040,6 +14316,7 @@ components:
       - attachments
       - unlock
       - paid
+      - reactions
       - created_at
     MessageAttachment:
       type: object
@@ -16340,6 +16617,18 @@ components:
         creator_id:
           type: string
           format: uuid
+        creator_name:
+          type: string
+        receipt_number:
+          type:
+          - string
+          - 'null'
+        stripe_url:
+          type:
+          - string
+          - 'null'
+          format: uri
+          description: Zahlung bei Stripe; dort reicht man Beweise zu einer Rückbuchung ein.
         risk_level:
           anyOf:
           - type: string
@@ -16360,6 +16649,9 @@ components:
       required:
       - payment
       - creator_id
+      - creator_name
+      - receipt_number
+      - stripe_url
       - risk_level
       - dispute
       - refunds

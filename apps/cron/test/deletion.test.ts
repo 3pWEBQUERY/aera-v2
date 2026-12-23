@@ -136,7 +136,7 @@ it('löscht die eigene Seite mit, aber nicht mit laufenden Mitgliedschaften', as
     },
   });
   const film = randomUUID();
-  for (const name of ['master.m3u8', 'high.m3u8', 'high.mp4', 'low.m3u8', 'low.mp4'])
+  for (const name of ['clip-15.mp4', 'de.vtt', 'master.m3u8', 'high.m3u8', 'high.mp4', 'low.m3u8', 'low.mp4'])
     files.set(`videos/${film}/${name}`, Buffer.from('x'));
   await db.media_assets.create({
     data: {
@@ -150,6 +150,10 @@ it('löscht die eigene Seite mit, aber nicht mit laufenden Mitgliedschaften', as
       file_name: 'noa.mp4',
       mime_type: 'video/mp4',
       size_bytes: 1,
+      media_captions: { create: { language: 'de', label: 'Deutsch', storage_key: `videos/${film}/de.vtt` } },
+      media_variants: {
+        create: { kind: 'preview_clip', storage_key: `videos/${film}/clip-15.mp4`, mime_type: 'video/mp4' },
+      },
     },
   });
   await db.pages.create({

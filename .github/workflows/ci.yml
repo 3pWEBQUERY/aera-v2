@@ -11,7 +11,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:16
@@ -33,7 +33,17 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      # Ein Paketserver, der nicht antwortet, soll den Lauf nicht aufhalten. Gilt auch für Playwright weiter unten.
+      - name: ffmpeg installieren
+        timeout-minutes: 8
+        run: |
+          echo 'Acquire::Retries "3"; Acquire::http::Timeout "15"; Acquire::https::Timeout "15"; DPkg::Lock::Timeout "60";' |
+            sudo tee /etc/apt/apt.conf.d/80-netz
+          for versuch in 1 2 3; do
+            sudo timeout -k 10 60 apt-get update || true
+            sudo timeout -k 10 90 apt-get install -y --no-install-recommends ffmpeg && break
+          done
+          ffmpeg -version && ffprobe -version
       - run: pnpm test
       - run: pnpm build
       # Als Schritt, weil Dienste oben keinen eigenen Startbefehl annehmen.

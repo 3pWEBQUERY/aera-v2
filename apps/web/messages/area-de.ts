@@ -245,6 +245,27 @@ export const areaDe = {
       stopUpload: 'Abbrechen',
       converting: 'Wird umgewandelt. Du kannst weiterschreiben und auch schon veröffentlichen.',
       convertingLive: 'Wird umgewandelt und erscheint danach im Beitrag.',
+      videoDetails: 'Kapitel, Untertitel und Ausschnitt',
+      chapters: 'Kapitel',
+      chaptersExample: '0:00 Anfang\n1:20 Die Skizze\n4:05 Farbe',
+      chaptersHint: 'Je Zeile die Stelle und ein Titel.',
+      chaptersInvalid:
+        'Schreib je Zeile eine Stelle und einen Titel, zum Beispiel «1:20 Die Skizze». Die Stellen müssen aufsteigen und im Video liegen.',
+      clip: 'Kostenloser Ausschnitt',
+      clipNone: 'Keiner',
+      clipLength: (seconds: number) =>
+        seconds < 60
+          ? `Die ersten ${seconds} Sekunden`
+          : seconds === 60
+            ? 'Die erste Minute'
+            : `Die ersten ${seconds / 60} Minuten`,
+      clipHint: 'Wer keinen Zugang hat, sieht nur diesen Teil.',
+      captions: 'Untertitel',
+      captionAdd: 'Datei hinzufügen',
+      captionReplace: 'Datei ersetzen',
+      captionRemove: (name: string) => `Untertitel ${name} entfernen`,
+      captionsHint: 'Als .srt oder .vtt. Änderungen gelten sofort.',
+      captionInvalid: 'In dieser Datei stehen keine Untertitel. Nimm eine .srt- oder .vtt-Datei bis 1 MB.',
       convertFailed: 'Dieses Video lässt sich nicht umwandeln. Entferne es und nimm eine andere Fassung.',
       videoReady: 'Dein Video ist bereit.',
       postAfterVideo: 'Der Beitrag erscheint, sobald dein Video umgewandelt ist.',
@@ -547,6 +568,7 @@ export const areaDe = {
     keyCopyFailed: 'Kopieren ging nicht. Markiere den Schlüssel und kopiere ihn von Hand.',
     hiddenImages: (n: number) => (n === 1 ? 'Ein Bild ist gesperrt.' : `${n} Bilder sind gesperrt.`),
     hiddenAudio: (time: string) => `Audio, ${time}`,
+    clip: 'Kostenloser Ausschnitt',
     hiddenVideo: (time: string) => `Video, ${time}`,
     hiddenFile: 'Eine Datei ist gesperrt.',
     play: 'Abspielen',
@@ -563,6 +585,8 @@ export const areaDe = {
       unmute: 'Ton ein',
       volume: 'Lautstärke',
       full: 'Vollbild',
+      captions: (code: string, name?: string) => `${code}, Untertitel: ${name ?? 'aus'}`,
+      chapters: 'Kapitel',
       exitFull: 'Vollbild beenden',
     },
     download: 'Herunterladen',

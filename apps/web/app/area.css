@@ -995,6 +995,39 @@ blockquote.cp-text {
     margin: 0 0 0 92px;
   }
 }
+/* Die Zeile darüber behält ihre Form, die Einzelheiten stehen in ganzer Breite darunter. */
+.attachments li:has(.video-details) {
+  flex-wrap: wrap;
+}
+.video-details {
+  flex: 0 0 100%;
+  order: 3;
+}
+.video-details summary {
+  width: fit-content;
+  padding-block: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+.video-details .stack {
+  margin-top: 8px;
+}
+.attachments .captions li {
+  justify-content: space-between;
+  padding: 0;
+  border: 0;
+}
+.caption-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.caption-add select {
+  flex: 1;
+  min-width: 150px;
+}
 .cover-pick,
 .file-mark {
   display: flex;
@@ -1348,6 +1381,40 @@ main:not(.stage) > .cpage,
 .film::before {
   pointer-events: none;
 }
+.chapters button {
+  border: 0;
+  background: none;
+  display: flex;
+  gap: 14px;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: var(--r);
+  text-align: left;
+}
+.chapters button:hover {
+  background: var(--hover);
+}
+.chapters [aria-current] {
+  font-weight: 700;
+}
+.chapters span {
+  min-width: 5ch;
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+}
+.clip {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.clip video {
+  width: 100%;
+  max-height: 80vh;
+  border-radius: var(--r-l);
+  background: #000;
+}
 .film:fullscreen {
   max-height: none;
   border-radius: 0;
@@ -1534,6 +1601,26 @@ main:not(.stage) > .cpage,
 @container (max-width: 339px) {
   .player-time span {
     display: none;
+  }
+}
+/* Mit der Taste für Untertitel reicht eine Zeile auf dem Handy nicht. */
+@container (max-width: 519px) {
+  .player-row:has(.player-end > :nth-child(5)) {
+    grid-template-columns: auto auto auto 1fr;
+    .player-time {
+      grid-column: 1 / -1;
+    }
+    .player-time span {
+      display: inline;
+    }
+  }
+}
+@container (max-width: 339px) {
+  .player-row:has(.player-end > :nth-child(5)) {
+    grid-template-columns: auto 1fr;
+    > button:not(.player-main) {
+      display: none;
+    }
   }
 }
 .attached {

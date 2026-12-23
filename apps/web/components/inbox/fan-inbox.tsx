@@ -183,6 +183,12 @@ function FanTalk({
           </a>
         </Menu>
       }
+      attach={{
+        currency: conversation.creator.default_currency,
+        sale: 'none',
+        conversationId: conversation.id,
+        wait: contact.can_attach ? undefined : t.attachLater(name),
+      }}
       closed={
         !contact.can_write_free &&
         !paid && (
