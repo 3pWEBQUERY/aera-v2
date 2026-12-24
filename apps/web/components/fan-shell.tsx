@@ -12,7 +12,16 @@ import { NoticeBell } from './fan-notices';
 import { FanUnread } from './inbox/fan-unread';
 
 export type FanView =
-  'home' | 'discover' | 'library' | 'inbox' | 'memberships' | 'purchases' | 'refer' | 'account' | 'notices';
+  | 'home'
+  | 'discover'
+  | 'library'
+  | 'inbox'
+  | 'memberships'
+  | 'purchases'
+  | 'requests'
+  | 'refer'
+  | 'account'
+  | 'notices';
 /** Bereiche der Fans. Einer kommt erst dazu, wenn es ihn gibt. */
 const ITEMS: { key: Exclude<FanView, 'notices'>; href: string; icon: IconName }[] = [
   { key: 'home', href: MEMBER_HOME, icon: 'home' },
@@ -21,12 +30,13 @@ const ITEMS: { key: Exclude<FanView, 'notices'>; href: string; icon: IconName }[
   { key: 'inbox', href: '/postfach', icon: 'inbox' },
   { key: 'memberships', href: '/mitgliedschaften', icon: 'card' },
   { key: 'purchases', href: '/kaeufe', icon: 'receipt' },
+  { key: 'requests', href: '/anfragen', icon: 'smile' },
   { key: 'refer', href: '/empfehlen', icon: 'share' },
   { key: 'account', href: '/konto', icon: 'person' },
 ];
 
 /** Auf dem Handy teilen sich diese vier einen Platz in der unteren Leiste und haben oben eine Auswahl. */
-const OWNED: FanView[] = ['library', 'memberships', 'purchases', 'refer'];
+const OWNED: FanView[] = ['library', 'memberships', 'purchases', 'requests', 'refer'];
 
 /** Rahmen des Fan-Bereichs: Seitenleiste wie im Studio, auf dem Handy eine untere Leiste. */
 export async function FanShell({

@@ -213,6 +213,24 @@ async function seed() {
   const broadcast = await db.broadcasts.create({
     data: { creator_id, created_by: c.user.id, body: SECRET, send_at: new Date(Date.now() + 86_400_000) },
   });
+  const requestType = await db.request_types.create({
+    data: { creator_id, kind: 'other', title: SECRET, description: SECRET },
+  });
+  const wish = await db.requests.create({
+    data: {
+      creator_id,
+      user_id,
+      order_id: order.id,
+      request_type_id: requestType.id,
+      conversation_id: talk.id,
+      kind: 'other',
+      title: SECRET,
+      delivery_days: 7,
+      status: 'open',
+      decide_by: new Date(Date.now() + 86_400_000),
+      due_at: new Date(Date.now() + 86_400_000),
+    },
+  });
   const reply = await db.message_templates.create({ data: { creator_id, title: SECRET, body: SECRET } });
   const widget = await db.alert_widgets.create({
     data: { creator_id, name: SECRET, token_hash: randomBytes(32) },
@@ -422,6 +440,16 @@ async function seed() {
       blocks: [{ kind: 'paragraph', content: { text: SECRET } }],
     },
   });
+  await db.discord_servers.create({
+    data: {
+      creator_id,
+      guild_id: randomUUID(),
+      name: SECRET,
+      discord_role_mappings: { create: { tier_id: tier.id, role_id: '10003', role_name: SECRET } },
+      discord_members: { create: { user_id, discord_user_id: '70001' } },
+    },
+  });
+  await db.discord_accounts.create({ data: { user_id, discord_user_id: randomUUID(), name: SECRET } });
   const flair = await db.forum_flairs.create({
     data: { creator_id, forum_id: forum.id, kind: 'member', label: 'Profi', color: '#112233' },
   });
@@ -486,6 +514,8 @@ async function seed() {
     message_id: message.id,
     loyalty_rule_id: loyalty.id,
     broadcast_id: broadcast.id,
+    request_type_id: requestType.id,
+    wish_request_id: wish.id,
     widget_id: widget.id,
     event_id: alert.id,
     overlay_id: overlay.id,
@@ -608,6 +638,14 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
     sendMessage: { body: 'Hallo' },
     createBroadcast: { body: 'Hallo', filter },
     updateBroadcast: { body: 'Hallo', filter },
+    updateRequestType: {
+      kind: 'other',
+      title: 'Wunsch',
+      delivery_days: 7,
+      fields: [],
+      prices: [{ currency: 'CHF', amount_minor: 500 }],
+      published: false,
+    },
     createSegment: { name: 'Auswahl', filter },
     updateSegment: { name: 'Auswahl', filter },
     createImport: { source: 'patreon_csv', file_media_id: ids.file_media_id },
@@ -619,6 +657,7 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
       mime_type: 'image/png',
       size_bytes: 10,
     },
+    setDiscordRoles: { items: [{ tier_id: ids.tier_id, role_id: '10003' }] },
     createForum: forum,
     updateForum: forum,
     createChatMessage: { blocks },

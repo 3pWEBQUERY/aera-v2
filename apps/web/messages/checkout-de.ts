@@ -23,6 +23,10 @@ export const checkoutDe = {
     waiverMessageText: 'Mir ist klar, dass ich mein Widerrufsrecht verliere, sobald die Antwort da ist.',
     deadline: (name: string, days: number) =>
       `Antwortet ${name} nicht innert ${days === 1 ? 'eines Tages' : `${days} Tagen`}, bekommst du dein Geld automatisch zurück.`,
+    delivery: (name: string, days: number) =>
+      `Lehnt ${name} ab oder kommt innert ${days === 1 ? 'eines Tages' : `${days} Tagen`} nichts, bekommst du dein Geld automatisch zurück.`,
+    waiverRequest: 'Die Arbeit an meiner Anfrage soll sofort beginnen.',
+    waiverRequestText: 'Mir ist klar, dass ich mein Widerrufsrecht verliere, sobald die Lieferung da ist.',
     waiverText: 'Mir ist klar, dass ich mein Widerrufsrecht verliere, sobald der Inhalt freigeschaltet ist.',
     method: 'Zahlungsart',
     saved: {
@@ -65,6 +69,7 @@ export const checkoutDe = {
       tip: 'Danke!',
       paid_message: 'Nachricht gesendet',
       message_unlock: 'Freigeschaltet',
+      request: 'Anfrage gesendet',
       gift: 'Dein Geschenk ist bereit',
     },
     doneText: {
@@ -74,6 +79,7 @@ export const checkoutDe = {
       tip: 'Dein Trinkgeld ist angekommen.',
       paid_message: 'Die Antwort findest du in deinem Postfach.',
       message_unlock: 'Der Anhang liegt jetzt offen im Gespräch.',
+      request: 'Du findest sie unter «Anfragen». Zur Entscheidung bekommst du eine E-Mail.',
       gift: 'Wer den Link öffnet, kann es einlösen. Du findest ihn auch unter «Käufe».',
     },
     mailed: 'Die Bestätigung ist per E-Mail unterwegs.',

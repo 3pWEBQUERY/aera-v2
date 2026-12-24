@@ -1,4 +1,5 @@
 import { isSecureOrigin, loadEnv, nodeEnv, stripeEnv, vatEnv, webOrigin } from '@aera/core/env';
+import { discordEnv } from '@aera/core/discord';
 import { channelEnv } from '@aera/core/integrations';
 import { pushEnv } from '@aera/core/push';
 import { bucketEnv } from '@aera/core/storage';
@@ -28,6 +29,7 @@ const schema = z
     ...stripeEnv,
     ...vatEnv,
     ...channelEnv,
+    ...discordEnv,
     ...pushEnv,
   })
   .refine(isSecureOrigin, { path: ['WEB_ORIGIN'], message: 'muss in Produktion mit https:// beginnen' })

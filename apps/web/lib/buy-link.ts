@@ -7,7 +7,15 @@ export type BuyItem =
   /** Ohne Monate ist es ein Beitrag, sonst eine Stufe. */
   | { kind: 'gift'; id: string; months?: GiftMonths; currency: string; currencies: string[] }
   | { kind: 'tip'; currency: string; amount_minor?: number }
-  | { kind: 'paid_message'; message: string; days: number; currency: string; currencies: string[] };
+  | { kind: 'paid_message'; message: string; days: number; currency: string; currencies: string[] }
+  | {
+      kind: 'request';
+      id: string;
+      answers: Record<string, string>;
+      days: number;
+      currency: string;
+      currencies: string[];
+    };
 
 /** Ein Kauf als Teil der Adresse, damit er den Wechsel von der eigenen Domain hierher übersteht (S-2). */
 export const BUY_PARAM = 'kaufen';

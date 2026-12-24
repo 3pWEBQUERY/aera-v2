@@ -8,7 +8,9 @@ import { checkoutDe } from './checkout-de';
 import { paymentMethodsDe } from './payment-methods-de';
 import { growthDe, growthErrorsDe } from './growth-de';
 import { contactDe } from './contact-de';
+import { requestsDe } from './requests-de';
 import { homeDe } from './home-de';
+import { discordDe } from './discord-de';
 import { chatDe } from './chat-de';
 import { forumDe } from './forum-de';
 import { linksDe } from './links-de';
@@ -38,10 +40,12 @@ export const de = {
   ...homeDe,
   ...inboxDe,
   ...contactDe,
+  ...requestsDe,
   ...keepDe,
   ...studioDe,
   ...forumDe,
   ...chatDe,
+  ...discordDe,
   ...linksDe,
   ...membersDe,
   ...statsDe,
@@ -241,7 +245,6 @@ export const de = {
     thread_closed: 'Dieses Thema nimmt keine Antworten mehr an.',
     own_entry: 'Eigene Einträge kannst du nicht werten.',
     already_exists: 'Diesen Beitrag gibt es in diesem Forum schon.',
-    limit_reached: 'Mehr davon geht nicht.',
     ...growthErrorsDe,
     message_sent: 'Die Nachricht ist schon gesendet.',
     video_too_long: 'Das Video ist zu lang. Erlaubt sind 3 Minuten.',
@@ -256,6 +259,8 @@ export const de = {
     payout_missing: 'Richte zuerst die Auszahlung ein.',
     broadcast_sent: 'Diese Rundnachricht ist schon unterwegs. Lade die Seite neu.',
     broadcast_limit: 'Mehr als fünf Rundnachrichten in 24 Stunden gehen nicht. Plane sie für später.',
+    request_closed: 'Diese Anfrage hat sich inzwischen geändert. Lade die Seite neu.',
+    limit_reached: 'Mehr davon gehen nicht. Lösche zuerst etwas, das du nicht mehr brauchst.',
     payouts_missing: 'Richte zuerst die Auszahlung ein.',
     tier_not_published: 'Eine zugeordnete Stufe ist noch ein Entwurf. Veröffentliche sie zuerst.',
     scan_closed: 'Über diesen Upload ist schon entschieden. Lade die Seite neu.',

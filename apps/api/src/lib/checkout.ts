@@ -1,5 +1,6 @@
 import { GIFT_MESSAGE_MAX, GIFT_MONTHS, GIFT_NAME_MAX, giftAmount, giftLabel } from '@aera/core/gifts';
 import { PRICE_MAX, PRICE_MIN } from '@aera/core/onboarding';
+import { ANSWER_MAX } from '@aera/core/requests';
 import { creatorUrl, purchasePath } from '@aera/core/page';
 import { promoCode } from '@aera/core/promo';
 import type { Locale } from '@aera/core/queues';
@@ -14,6 +15,7 @@ import type { Discount } from './discount';
 import { findConversation, messageText, paidMessageOffer } from './inbox';
 import { requireOffer, soldFor } from './post-rules';
 import { invalidField, notFound, Problem } from './problem';
+import { readAnswers, requestOffers } from './requests';
 
 const amount = z.number().int().positive();
 const emailInput = z.string().trim().toLowerCase().max(254).pipe(z.email());
@@ -28,6 +30,18 @@ const item = z.discriminatedUnion('kind', [
   }),
   z.strictObject({ kind: z.literal('paid_message'), message: messageText }),
   z.strictObject({ kind: z.literal('message_unlock'), id: z.uuid() }),
+  z.strictObject({
+    kind: z.literal('request'),
+    id: z.uuid(),
+    /** Je Frage des Angebots eine Antwort. */
+    answers: z.record(
+      z.string().max(36),
+      z
+        .string()
+        .transform((v) => v.replaceAll('\0', '').trim())
+        .pipe(z.string().max(ANSWER_MAX)),
+    ),
+  }),
   z.strictObject({
     kind: z.literal('gift'),
     id: z.uuid(),
@@ -176,6 +190,27 @@ export async function findPurchase(
     } as const;
     return result(label, line.amount, { kind: 'order', line }, `/nachricht/${creator.handle}`, true);
   }
+  if (item.kind === 'request') {
+    const offer = (await requestOffers(db, creator)).find(({ id }) => id === item.id);
+    const total = offer?.prices.find((price) => price.currency === currency)?.amount_minor;
+    if (!offer || !total) throw notForSale();
+    const line = {
+      kind: 'request',
+      amount: total,
+      typeId: offer.id,
+      type: offer.kind,
+      title: offer.title,
+      deliveryDays: offer.delivery_days,
+      answers: readAnswers(offer.fields, item.answers),
+    } as const;
+    return result(
+      `${offer.title}, ${creator.name}`,
+      total,
+      { kind: 'order', line },
+      `/anfragen/neu/${creator.handle}/${offer.id}`,
+      true,
+    );
+  }
   const { months } = item.kind === 'gift' ? item : {};
   if (item.kind === 'gift' && months) {
     const tier = await db.tiers.findFirst({
@@ -301,7 +336,7 @@ export async function requireNew(db: DbLike, { creator, what }: Purchase, userId
     return;
   }
   const { line } = what;
-  if (line.kind === 'paid_message') {
+  if (line.kind === 'paid_message' || line.kind === 'request') {
     // Gesperrte erfahren nicht, dass sie gesperrt sind.
     if ((await findConversation(db, creator.id, userId))?.blocked_at) throw notForSale();
     return;

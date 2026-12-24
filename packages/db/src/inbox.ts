@@ -1,5 +1,6 @@
 import type { Db, DbLike } from './index';
 import { RefundError, requestRefund } from './refunds';
+import { finishDelivery, undoDelivery } from './requests';
 import { creatorUsers } from './team';
 
 /*
@@ -91,6 +92,7 @@ export async function discardPrepared(tx: DbLike, id: string) {
   const [waiting] = await tx.$queryRaw<{ id: string }[]>`
     select id from messages where id = ${id}::uuid and status = 'preparing' for update`;
   if (!waiting) return false;
+  await undoDelivery(tx, id);
   await tx.message_unlocks.deleteMany({ where: { message_id: id } });
   await tx.message_attachments.deleteMany({ where: { message_id: id } });
   await tx.messages.delete({ where: { id } });
@@ -130,7 +132,10 @@ export async function deliverPrepared(db: Db, report: (err: unknown, id: string)
           });
           if (!count) return null;
           await tx.conversations.update({ where: { id: conversation_id }, data: { last_message_at: now } });
-          if (from_creator) await answerPaidMessages(tx, conversation_id, id);
+          if (from_creator) {
+            await answerPaidMessages(tx, conversation_id, id);
+            await finishDelivery(tx, id);
+          }
         }
         return {
           message_id: id,

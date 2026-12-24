@@ -1,4 +1,5 @@
 import { createDomainProbe } from '@aera/core/dns';
+import { createDiscord } from '@aera/core/discord';
 import { createChannels } from '@aera/core/integrations';
 import {
   CHANNEL_QUEUE,
@@ -76,6 +77,7 @@ const app = await buildApp({
   payouts: createPayouts(env),
   domains: createDomainProbe(env.WEB_ORIGIN),
   channels: createChannels(env),
+  discord: createDiscord(env),
   queues,
   sendSignInEmail: (job) => emails.add('sign_in', job),
   sendGuardianEmail: (job) => emails.add('guardian_consent', job),
@@ -101,6 +103,7 @@ const app = await buildApp({
   sendLinkRequestEmail: (job) =>
     postEmails.add(LINK_REQUEST, job, { ...postEmailOptions, jobId: `anfrage-${job.id}` }),
   sendLinkBookingEmail: (job) => emails.add(LINK_BOOKING, job),
+  sendRequestEmail: (job) => emails.add('request', job, { jobId: `request-${job.id}-${job.event}` }),
   sendTeamInviteEmail: (job) => emails.add(TEAM_INVITE, job),
   sendRecommendationEmail: (job) => emails.add('recommendation', job, { jobId: `empfehlung-${job.id}` }),
   sendWaitlistEmail: (job) => emails.add('waitlist', job),

@@ -11,7 +11,7 @@ const query = pageQuery.extend({
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
   kind: z
-    .enum(['subscription', 'post', 'product', 'tip', 'paid_message', 'message_unlock', 'gift'])
+    .enum(['subscription', 'post', 'product', 'tip', 'paid_message', 'message_unlock', 'request', 'gift'])
     .optional(),
 });
 

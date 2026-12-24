@@ -158,6 +158,20 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
           ],
         },
         {
+          title: 'Discord servers',
+          body: [
+            'Creators can connect their Discord server. As a member, joining is voluntary, and you sign in to Discord to do so.',
+            {
+              list: [
+                'From the creator we store the server’s identifier and name and the roles they assign to their tiers.',
+                'From you we store the identifier and name of your Discord account and which servers you joined through aera. We return the access Discord gives us for joining right afterwards.',
+                'Discord learns that you join the server and which role you have there. Depending on its settings, people on the server can see your role and therefore your tier.',
+              ],
+            },
+            'If you disconnect Discord under “Memberships” or delete your account, we remove your roles and delete these details. Discord also processes data in the USA, and [Discord’s privacy policy](https://discord.com/privacy) applies.',
+          ],
+        },
+        {
           title: 'Checking uploads',
           body: [
             'We automatically check every uploaded file for malware on our own server. If something is found, we block the file and tell the person by email. You can ask for a human to look at the case.',
@@ -172,7 +186,7 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
                 ['Name', 'What for'],
                 ['session, csrf', 'Keeps you signed in and protects against unauthorised access'],
                 ['locale', 'Remembers your language for one year'],
-                ['Sign-in with Apple or Google', 'Protects the sign-in for a few minutes'],
+                ['Sign-in with Apple, Google or Discord', 'Protects the sign-in for a few minutes'],
                 ['Measurement identifier', 'Only with your consent'],
                 [
                   'Web app',
