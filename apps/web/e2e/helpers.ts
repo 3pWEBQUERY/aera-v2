@@ -545,6 +545,21 @@ export async function countedVisits(handle: string, source: string, count: numbe
   }
 }
 
+/** Stripe lehnt die offenen Erstattungen eines Creators ab. */
+export async function rejectRefund(handle: string) {
+  const db = new Client({ connectionString: DATABASE_URL });
+  await db.connect();
+  try {
+    await db.query(
+      `update refunds set status = 'failed' where status = 'pending' and payment_id in (
+        select p.id from payments p join creators c on c.id = p.creator_id where c.handle = $1)`,
+      [handle],
+    );
+  } finally {
+    await db.end();
+  }
+}
+
 /** Bank bucht die neuste Zahlung eines Fans zurück und will bis dahin eine Antwort. */
 export async function chargeback(email: string) {
   const db = new Client({ connectionString: DATABASE_URL });

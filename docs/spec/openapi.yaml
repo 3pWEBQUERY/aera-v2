@@ -26639,6 +26639,9 @@ components:
         refund_pending_minor:
           description: Vorgemerkte Erstattungen, die der Zahlungsdienst noch nicht bestätigt hat
           type: integer
+        refund_failed_minor:
+          description: Betrag der neusten Erstattung, falls sie nicht geklappt hat, sonst 0
+          type: integer
         creator_returned_minor:
           description: Was vom Netto durch Erstattungen und Rückbuchungen wieder wegfiel
           type: integer
@@ -26670,6 +26673,7 @@ components:
       - creator_net_minor
       - refunded_minor
       - refund_pending_minor
+      - refund_failed_minor
       - creator_returned_minor
       - status
       - transfer_status
