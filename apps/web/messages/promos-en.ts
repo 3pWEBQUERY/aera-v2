@@ -20,6 +20,8 @@ export const promosEn: typeof promosDe = {
     maxSaleHint: 'After that, the regular price applies again.',
     sale: 'Sale',
     code: 'Code',
+    generate: 'Generate code',
+    generated: (code: string) => `New code: ${code}`,
     codeHint: 'Letters, digits and hyphens, for example SUMMER27. Upper or lower case doesn’t matter.',
     codeWrong: 'The code needs 3 to 30 characters: letters without accents, digits and hyphens.',
     percent: 'Discount in percent',
