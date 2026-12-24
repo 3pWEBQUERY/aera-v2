@@ -211,3 +211,58 @@ it('behält Gekauftes, wenn der Creator sein Konto löscht', async () => {
   expect((await tom.request('GET', `${url}?slug=${slug}`)).statusCode).toBe(404);
   expect((await tom.request('POST', `/v1/media/${media}/link`)).statusCode).toBe(404);
 });
+
+it('merkt Beiträge auf der Leseliste, solange man sie öffnen darf', async () => {
+  const c = await creator(h);
+  const lea = await fan(h);
+  const [free, members, draft] = [
+    await post(c, 'Frei', 'public'),
+    await post(c, 'Nur Follower', 'follower'),
+    await post(c, 'Entwurf', 'public', { status: 'draft' }),
+  ];
+  const put = (who: Client, id: string) => who.request('PUT', `/v1/library/reading-list/${id}`);
+  const list = async (query = '') =>
+    (await get(lea, `/v1/library/reading-list${query}`)).items.map((i: { title: string }) => i.title);
+  // Merken geht ohne zu folgen, aber nur, was man lesen darf. Der eigene Entwurf gehört nicht dazu.
+  expect((await put(lea, free.id)).statusCode).toBe(204);
+  expect((await put(lea, free.id)).statusCode).toBe(204);
+  expect((await put(lea, members.id)).statusCode).toBe(404);
+  expect((await put(c, draft.id)).statusCode).toBe(404);
+  await follow(lea, c);
+  expect((await put(lea, members.id)).statusCode).toBe(204);
+  expect(await list()).toEqual(['Nur Follower', 'Frei']);
+  expect(await list(`?post_id=${free.id}`)).toEqual(['Frei']);
+  expect((await get(lea, '/v1/library/reading-list')).items[0]).toMatchObject({
+    slug: members.slug,
+    creator: { handle: c.handle },
+    cover: null,
+  });
+  await lea.request('DELETE', `/v1/creators/${c.handle}/follow`);
+  expect(await list()).toEqual(['Frei']);
+  expect((await lea.request('DELETE', `/v1/library/reading-list/${free.id}`)).statusCode).toBe(204);
+  expect(await list()).toEqual([]);
+  // Mit dem Zugang kommt auch der gemerkte Beitrag zurück.
+  await follow(lea, c);
+  expect(await list()).toEqual(['Nur Follower']);
+});
+
+it('begrenzt die Leseliste, weil jedes Gerät sie ganz lädt', async () => {
+  const c = await creator(h);
+  const lea = await fan(h);
+  await h.db.posts.createMany({
+    data: Array.from({ length: 100 }, (_, i) => ({
+      creator_id: c.id,
+      type: 'text',
+      title: `${i}`,
+      slug: `teil-${i}`,
+      status: 'published',
+      published_at: new Date(),
+    })),
+  });
+  const posts = await h.db.posts.findMany({ where: { creator_id: c.id, slug: { startsWith: 'teil-' } } });
+  await h.db.reading_list_items.createMany({
+    data: posts.map((p) => ({ user_id: lea.user.id, post_id: p.id })),
+  });
+  const full = await lea.request('PUT', `/v1/library/reading-list/${c.postId}`);
+  expect([full.statusCode, full.json().code]).toEqual([409, 'reading_list_full']);
+});

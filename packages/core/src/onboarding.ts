@@ -29,8 +29,8 @@ export const FEATURES = [
 ] as const;
 export type Feature = (typeof FEATURES)[number];
 
-/** Forum folgt in Stufe 2, Kurse in Stufe 3. */
-const LATER: Feature[] = ['forum', 'courses'];
+/** Kurse folgen in Stufe 3. */
+const LATER: Feature[] = ['courses'];
 export const isAvailable = (feature: Feature) => !LATER.includes(feature);
 
 interface Preset {
@@ -84,6 +84,8 @@ export function suggestedPrices(types: string[]) {
 }
 
 export const NAME_MAX = 40;
+/** Längste Probezeit in Tagen (E-10). Kürzer als ein Monat, damit Rabattcodes für die ersten Monate ganz ankommen. */
+export const TRIAL_DAYS_MAX = 14;
 /** In diesen Währungen gibt es Preise (E-7). */
 export const CURRENCIES = ['CHF', 'EUR', 'USD'] as const;
 export type Currency = (typeof CURRENCIES)[number];

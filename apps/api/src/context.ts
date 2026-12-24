@@ -47,6 +47,10 @@ export interface Context {
   /** Hinweis an den Fan auf eine Nachricht des Creators. */
   sendMessageEmail(job: RowJob): Promise<unknown>;
   sendReplyEmail(job: ReplyEmailJob): Promise<unknown>;
+  /** Mitteilung aus einem Forum, die Zeile ist die in community_notices. */
+  sendCommunityEmail(job: RowJob): Promise<unknown>;
+  /** Holt Titel und Beschreibung zum Link eines Themas. */
+  fetchLinkPreview(job: RowJob): Promise<unknown>;
   /** Mitteilung auf die Geräte der Person. */
   sendPush(job: PushJob): Promise<unknown>;
   /** Meldet dem Creator eine Anfrage aus dem Kontaktformular. */
@@ -67,6 +71,8 @@ export interface Context {
   processMedia(job: RowJob): Promise<unknown>;
   /** Audio und Dateien: prüfen und freigeben. */
   processFile(job: RowJob): Promise<unknown>;
+  /** Zeichnet die persönliche Kopie einer Datei. */
+  markDownload(job: RowJob): Promise<unknown>;
   /** Einladungen aus dem Patreon-Import, je Zeile in import_members ein Auftrag. */
   sendImportInvites(memberIds: string[]): Promise<unknown>;
   processVideo(job: RowJob): Promise<unknown>;

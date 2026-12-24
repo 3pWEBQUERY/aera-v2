@@ -1,3 +1,4 @@
+import { giftPath } from '@aera/core/gifts';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { FanShell } from '@/components/fan-shell';
@@ -60,6 +61,11 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
                 <span className="amount">
                   {formatPrice(payment.amount.amount_minor, payment.amount.currency)}
                 </span>
+                {payment.gift_code && (
+                  <Link className="btn small" href={giftPath(payment.gift_code)}>
+                    {t.gifts.open}
+                  </Link>
+                )}
                 {payment.receipt_number ? (
                   <a
                     className="btn small"

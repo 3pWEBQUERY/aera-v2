@@ -6,8 +6,9 @@ import { StructuredData } from '@/components/structured-data';
 import { Visit } from '@/components/visit';
 import { stripeKey, webOrigin } from '@/lib/config';
 import { postData, postMetadata } from '@/lib/seo';
-import { getLocale, getMessages, getUser } from '@/lib/server';
+import { getLocale, getMessages, getUser, serverApi } from '@/lib/server';
 import { checkoutSite, loadCollections, loadComments, loadPosts, loadSite, siteLinks } from '@/lib/site';
+import type { ReadingItem } from '@/lib/types';
 
 interface Props {
   params: Promise<{ handle: string; slug: string }>;
@@ -35,9 +36,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function Page({ params }: Props) {
   const [t, locale, data] = await Promise.all([getMessages(), getLocale(), load(params)]);
   const { id, has_access, comments_enabled } = data.post;
-  const [user, comments] = await Promise.all([
-    getUser(),
+  const user = await getUser();
+  const [comments, reading] = await Promise.all([
     has_access && comments_enabled ? loadComments(id) : null,
+    has_access && user && !user.mfa_required
+      ? serverApi<{ items: ReadingItem[] }>(`/library/reading-list?post_id=${id}`)
+      : null,
   ]);
   return (
     <main id="inhalt">
@@ -51,7 +55,14 @@ export default async function Page({ params }: Props) {
         origin={webOrigin()}
         elsewhere={await checkoutSite(data.page.creator.handle)}
       >
-        <SitePost {...data} comments={comments} signedIn={user !== null} t={t} locale={locale} />
+        <SitePost
+          {...data}
+          comments={comments}
+          saved={Boolean(reading?.items.length)}
+          signedIn={user !== null}
+          t={t}
+          locale={locale}
+        />
       </CheckoutProvider>
     </main>
   );

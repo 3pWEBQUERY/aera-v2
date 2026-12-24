@@ -166,6 +166,48 @@ it('meldet Nachrichten der anderen Seite, solange sie ungelesen sind', async () 
   expect(await send({ kind: 'message', id: await write(false, 'Noch da?') })).toBe('obsolete');
 });
 
+it('meldet Antworten im Forum, ohne Verdecktes zu verraten', async () => {
+  await device(lea);
+  await db.users.update({ where: { id: lea }, data: { locale: 'de' } });
+  await db.creator_features.create({ data: { creator_id, feature: 'forum', enabled: true } });
+  const { id: forum_id } = await db.forums.create({ data: { creator_id, name: 'Küche', slug: 'kueche' } });
+  await db.forum_access_rules.create({ data: { creator_id, forum_id, action: 'read', kind: 'public' } });
+  const { id: thread_id } = await db.forum_threads.create({
+    data: { creator_id, forum_id, user_id: lea, type: 'text', title: 'Teig reisst', slug: 'teig-reisst' },
+  });
+  const comment_id = randomUUID();
+  await db.forum_comments.create({
+    data: {
+      id: comment_id,
+      path: [comment_id],
+      creator_id,
+      forum_id,
+      thread_id,
+      user_id: mira,
+      blocks: [
+        {
+          kind: 'paragraph',
+          content: { text: 'Es war die Butter', styles: [{ type: 'spoiler', from: 11, to: 17 }] },
+        },
+      ],
+    },
+  });
+  const { id } = await db.community_notices.create({
+    data: { creator_id, user_id: lea, kind: 'reply', thread_id, comment_id, actor_user_id: mira },
+  });
+  expect(await send({ kind: 'community', id })).toBe('sent');
+  expect(sent[0]![1]).toEqual({
+    title: 'Mira Vale hat in «Teig reisst» geantwortet',
+    body: 'Es war die …',
+    path: `/c/mira/forum/kueche/teig-reisst?ast=${comment_id}`,
+    tag: `thema-${thread_id}`,
+  });
+  await turnOff(lea, 'community');
+  expect(await send({ kind: 'community', id })).toBe('obsolete');
+  await db.community_notices.update({ where: { id }, data: { read_at: new Date() } });
+  expect(await send({ kind: 'community', id })).toBe('obsolete');
+});
+
 it('meldet Antworten auf Kommentare', async () => {
   await device(lea);
   await db.users.update({ where: { id: lea }, data: { locale: 'en' } });

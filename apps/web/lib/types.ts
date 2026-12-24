@@ -1,3 +1,4 @@
+import type { LoyaltyReward } from '@aera/core/loyalty';
 import type { Trigger } from '@aera/core/automations';
 import type { TeamRole } from '@aera/core/team';
 import type { CampaignState, RewardKind } from '@aera/core/growth';
@@ -16,6 +17,7 @@ import type { LinkBackground, LinkBlockKind, LinkContent, LinkSettings } from '@
 import type { Messages } from '@/messages';
 import type { DomainProblem } from '@aera/core/domain';
 import type { QueueName } from '@aera/core/queues';
+import type { PageLocale } from '@aera/core/translation';
 import type { ServerReport, ServerWarning } from '@aera/core/server-report';
 
 /** Auszug aus docs/spec/openapi.yaml. */
@@ -119,6 +121,10 @@ export interface Creator {
   post_defaults: Partial<SalesSettings>;
   preview_defaults: PreviewSettings;
   /** Persönlicher Rabatt im Kündigungsablauf. */
+  /** Fans dürfen Audio aus Beiträgen in ihrer Podcast-App hören (I-9). */
+  podcast_enabled: boolean;
+  /** PDF und Bilder zum Herunterladen tragen Name und Code der Person (I-10). */
+  watermark_downloads: boolean;
   retention_discount: { percent: number; months: number } | null;
 }
 export interface SalesSettings {
@@ -251,12 +257,17 @@ export interface Price {
   amount_minor: number;
   suggested_minor?: number | null;
   billing_interval: 'once' | 'month' | 'year';
+  /** Laufende Aktion, nur auf der Seite. */
+  sale?: { name: string; amount_minor: number; ends_at: string; months: number | null };
 }
 export interface Tier {
   id: string;
   name: string;
   description: string | null;
   benefits: string[];
+  member_limit: number | null;
+  trial_days: number | null;
+  giftable: boolean;
   status: 'draft' | 'published' | 'archived';
   prices: Price[];
 }
@@ -516,12 +527,39 @@ export interface LibraryItem {
   progress_ms: number | null;
   duration_ms: number | null;
 }
+/** Beitrag auf der Leseliste (F-8). */
+export interface ReadingItem {
+  id: string;
+  title: string;
+  slug: string;
+  post_type: PostDraft['type'];
+  creator: CreatorRef;
+  cover: ApiImage | null;
+  added_at: string;
+  updated_at: string;
+}
 export interface LibraryCreator extends CreatorRef {
   online: boolean;
   following: boolean;
   email_opt_in: boolean;
   /** Name der Stufe, falls eine Mitgliedschaft läuft. */
   membership: string | null;
+}
+/** Eigener Podcast-Feed bei einem Creator (I-9). */
+/** Wer eine Datei mit einem bestimmten Code geladen hat (I-10). */
+export interface DownloadMark {
+  code: string;
+  file_name: string;
+  user_id: string;
+  display_name: string | null;
+  created_at: string;
+}
+
+export interface PodcastFeed {
+  creator: CreatorRef;
+  episodes: number;
+  url: string | null;
+  last_opened_at: string | null;
 }
 export interface DeletionState {
   /** Hat das Team sie veranlasst, lässt sie sich nicht selbst zurückziehen. */
@@ -579,6 +617,17 @@ export interface Theme {
   /** Wirkt nur im Pro-Tarif. */
   hide_platform_badge: boolean;
 }
+/** Texte der Seite mit ihrer Übersetzung (S-8). */
+export interface PageTranslation {
+  page_locale: PageLocale;
+  locale: PageLocale;
+  is_published: boolean;
+  texts: {
+    source: string;
+    group: 'profile' | 'home' | 'offers' | 'products' | 'links';
+    text: string | null;
+  }[];
+}
 export interface RecommendedCreator {
   name: string;
   handle: string;
@@ -601,7 +650,12 @@ export interface PublicPage {
   products: ProductView[];
   tips_enabled: boolean;
   messages_enabled: boolean;
+  forum_enabled: boolean;
   show_platform_badge: boolean;
+  podcast_enabled: boolean;
+  /** Sprache, in der die Texte hier stehen, und alle, in denen es die Seite gibt. */
+  locale: PageLocale;
+  locales: PageLocale[];
   /** Verknüpfte Kanäle, die gerade senden (SA-2). */
   live: LiveChannel[];
   /** Wer hier Freunde wirbt, bekommt etwas dafür (W-4). */
@@ -889,10 +943,26 @@ export interface TrackingLink {
   revenue: Money[];
 }
 
-/** Rabattcode mit Ergebnis (E-10). */
+/** Verschenkte Mitgliedschaft (E-10). */
+export interface Gift {
+  code: string;
+  creator: PublicPage['creator'];
+  tier_name: string;
+  benefits: string[];
+  months: number;
+  sender_name: string | null;
+  message: string | null;
+  status: 'open' | 'redeemed' | 'unavailable';
+  mine: boolean;
+  starts_at: string | null;
+  ends_at: string | null;
+}
+
+/** Rabattcode oder Aktion ohne Code, mit Ergebnis (E-10). */
 export interface PromoCode {
   id: string;
-  code: string;
+  code: string | null;
+  name: string | null;
   percent: number;
   months: number;
   applies_to: 'all' | 'tier' | 'post' | 'product';
@@ -1021,6 +1091,7 @@ export interface ImportMember {
 }
 /** Persönliche Einladung, Schema `Invite`. */
 export interface ImportInvitation {
+  kind: 'patreon' | 'win_back';
   creator: PublicPage['creator'];
   tier: Tier | null;
   percent_off: number | null;
@@ -1221,6 +1292,7 @@ export interface Subscription {
   price: Price;
   status: 'active' | 'past_due' | 'paused' | 'canceled';
   current_period_end: string | null;
+  trial_ends_at: string | null;
   resumes_at: string | null;
   cancel_at_period_end: boolean;
   /** Vorgemerkter Wechsel zur nächsten Abbuchung. */
@@ -1228,6 +1300,10 @@ export interface Subscription {
   pending_price: Price | null;
   discount: { percent_off: number; ends_at: string } | null;
   payment_method: SavedMethod | null;
+  /** Günstigerer Jahrespreis derselben Stufe, nach zwei bezahlten Monaten. */
+  annual_offer: { price_id: string; saving: Money } | null;
+  /** Abzeichen für die Treue. */
+  badges: string[];
   /** Bis dahin bleibt der Zugang trotz offener Zahlung. */
   grace_ends_at: string | null;
 }
@@ -1235,6 +1311,32 @@ export interface ChangePreview {
   due_now: Money;
   effective_at: string;
   new_amount: Money;
+}
+/** Belohnung für so viele Monate Mitgliedschaft (B-5). */
+export interface LoyaltyRule {
+  id: string;
+  months: number;
+  message: string | null;
+  reward: {
+    type: LoyaltyReward;
+    badge?: string;
+    post_id?: string;
+    product_id?: string;
+    percent?: number;
+    months?: number;
+  };
+  title: string | null;
+  granted: number;
+}
+/** Angebot an frühere Mitglieder, so viele Tage nach dem Ende. */
+export interface WinBackStep {
+  days: number;
+  percent: number;
+  months: number;
+}
+/** Angebote, die Mitglieder automatisch bekommen. */
+export interface RetentionOffers {
+  annual: boolean;
 }
 export interface RetentionOffer {
   feedback_id: string;
@@ -1253,6 +1355,8 @@ export interface Payment {
   method: 'card' | 'apple_pay' | 'google_pay' | 'twint' | 'sepa_debit';
   paid_at: string | null;
   receipt_number: string | null;
+  /** Code, falls die Zahlung ein Geschenk war. */
+  gift_code: string | null;
 }
 
 export interface Member {
@@ -1264,6 +1368,8 @@ export interface Member {
   status: MemberStatus;
   member_since: string;
   months: number;
+  /** Seltener da als früher. */
+  at_risk: boolean;
   total_spent: Money[];
   note_count: number;
 }
@@ -1283,7 +1389,7 @@ export interface MemberAccess {
 export interface StudioPayment {
   id: string;
   paid_at: string | null;
-  kind: 'subscription' | 'post' | 'product' | 'tip' | 'paid_message' | 'message_unlock';
+  kind: 'subscription' | 'post' | 'product' | 'tip' | 'paid_message' | 'message_unlock' | 'gift';
   label: string;
   fan_name: string | null;
   currency: string;
@@ -1307,6 +1413,7 @@ export interface MemberDetail {
   payments: StudioPayment[];
   events: { type: string; occurred_at: string }[];
   access: MemberAccess[];
+  badges: string[];
 }
 export interface Segment {
   id: string;
@@ -1402,6 +1509,8 @@ export interface CheckoutQuote {
   credit: Money | null;
   credit_balance: Money | null;
   promo_code: string | null;
+  sale: { name: string; ends_at: string } | null;
+  trial: { days: number; ends_at: string; then: Money } | null;
   /** Satz der enthaltenen MWST; null ohne MWST. */
   tax_rate_bps: number | null;
   prices: Price[];
@@ -1417,8 +1526,10 @@ export interface Checkout {
 }
 export interface CheckoutStatus {
   status: 'processing' | 'paid' | 'failed' | 'expired';
-  kind: 'tier' | 'post' | 'product' | 'tip' | 'paid_message' | 'message_unlock';
+  kind: 'tier' | 'post' | 'product' | 'tip' | 'paid_message' | 'message_unlock' | 'gift';
   has_access: boolean;
+  /** Code eines gekauften Geschenks. */
+  gift_code: string | null;
   access_by_email: boolean;
 }
 

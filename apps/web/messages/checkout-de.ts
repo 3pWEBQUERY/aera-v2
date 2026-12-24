@@ -32,8 +32,8 @@ export const checkoutDe = {
     otherMethod: 'Andere Zahlungsart',
     discount: (amount: string, months: number) =>
       months === 1
-        ? `Wechselrabatt: ${amount} im ersten Monat`
-        : `Wechselrabatt: ${amount} im Monat, ${months} Monate lang`,
+        ? `Rabatt: ${amount} im ersten Monat`
+        : `Rabatt: ${amount} im Monat, ${months} Monate lang`,
     after: (price: string) => `Danach ${price} im Monat.`,
     credit: (amount: string) => `Dein Guthaben: ${amount} abgezogen`,
     covered: 'Dein Guthaben deckt den ganzen Betrag. Du bezahlst nichts.',
@@ -64,6 +64,7 @@ export const checkoutDe = {
       tip: 'Danke!',
       paid_message: 'Nachricht gesendet',
       message_unlock: 'Freigeschaltet',
+      gift: 'Dein Geschenk ist bereit',
     },
     doneText: {
       post: 'Der Beitrag gehört jetzt zu deinem Konto.',
@@ -72,6 +73,7 @@ export const checkoutDe = {
       tip: 'Dein Trinkgeld ist angekommen.',
       paid_message: 'Die Antwort findest du in deinem Postfach.',
       message_unlock: 'Der Anhang liegt jetzt offen im Gespräch.',
+      gift: 'Wer den Link öffnet, kann es einlösen. Du findest ihn auch unter «Käufe».',
     },
     mailed: 'Die Bestätigung ist per E-Mail unterwegs.',
     byEmail:

@@ -10,12 +10,14 @@ import { paymentMethodsEn } from './payment-methods-en';
 import { growthEn, growthErrorsEn } from './growth-en';
 import { contactEn } from './contact-en';
 import { homeEn } from './home-en';
+import { forumEn } from './forum-en';
 import { linksEn } from './links-en';
 import { membersEn } from './members-en';
 import { automationsEn } from './automations-en';
 import { keepEn } from './keep-en';
 import { inboxEn } from './inbox-en';
 import { onboardingEn } from './onboarding-en';
+import { giftsEn } from './gifts-en';
 import { searchEn } from './search-en';
 import { teamEn } from './team-en';
 import { promosEn } from './promos-en';
@@ -36,6 +38,7 @@ export const en: Messages = {
   ...contactEn,
   ...keepEn,
   ...studioEn,
+  ...forumEn,
   ...linksEn,
   ...membersEn,
   ...statsEn,
@@ -43,6 +46,7 @@ export const en: Messages = {
   ...teamEn,
   ...searchEn,
   ...promosEn,
+  ...giftsEn,
   ...alertsEn,
   ...streamEn,
   signIn: {
@@ -207,11 +211,26 @@ export const en: Messages = {
     action: (name: string) => `Go to ${name}’s page`,
     patreon:
       'Your membership on Patreon continues until you cancel it there yourself. It is best to cancel only once you have joined here.',
+    backTitle: (name) => `Welcome back to ${name}`,
+    backText: 'The discount works for any tier with a monthly price, and only once.',
+    backExpired: 'This offer has expired or has already been used. You can still become a member.',
     missing: 'This invitation does not exist',
     missingText: 'Check that you opened the whole link from the email.',
   },
   systemMessages: 'Notices from aera',
   errors: {
+    forum_locked: 'You don’t have access to this forum.',
+    muted: 'You are muted here and can’t write.',
+    banned: 'You are banned here and can’t write.',
+    account_too_new: 'Your account is too new to write here. Try again in a few days.',
+    reputation_too_low: 'You don’t have enough reputation to start topics here. You can already reply.',
+    too_fast: 'There is a short pause between two entries here. Try again in a moment.',
+    word_blocked: 'Your text contains a word that isn’t allowed here.',
+    links_blocked: 'Links from new people aren’t allowed here.',
+    thread_closed: 'This topic no longer takes replies.',
+    own_entry: 'You can’t vote on your own entries.',
+    already_exists: 'This post is already in this forum.',
+    limit_reached: 'You can’t add any more of these.',
     ...growthErrorsEn,
     message_sent: 'The message has already been sent.',
     video_too_long: 'The video is too long. The limit is 3 minutes.',
@@ -248,8 +267,11 @@ export const en: Messages = {
     already_owned: 'You’ve already unlocked this. Reload the page.',
     already_member: 'You’re already a member here.',
     sold_out: 'All spots are taken.',
+    gift_unavailable: 'This gift is no longer available.',
+    gift_redeemed: 'This gift has already been redeemed.',
+    sale_over: 'The sale has just ended. Close the checkout and open it again to see the current price.',
     promo_code_taken: 'This code already exists. Choose another one or end the old one.',
-    too_many_promo_codes: 'You can have up to 100 codes. End an old one first.',
+    too_many_promo_codes: 'You can have up to 100 codes and sales. End an old one first.',
     sign_in_first: 'Sign in with this email address to continue.',
     payment_method_plan: 'Your plan still needs it. Add another one first.',
     account_closing:
@@ -292,6 +314,7 @@ export const en: Messages = {
     post_not_published: 'This post is no longer published. Reload the page.',
     already_sold: 'Someone bought this post, so it can’t be deleted.',
     poll_has_votes: 'Someone has already voted in this poll. Reload the page.',
+    reading_list_full: 'Your reading list is full at 100 posts. Remove one first.',
     comments_closed: 'Comments are closed for this post.',
     poll_closed: 'This poll has ended.',
     segment_name_taken: 'There is already a segment with this name.',

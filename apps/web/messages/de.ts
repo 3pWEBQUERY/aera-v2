@@ -9,12 +9,14 @@ import { paymentMethodsDe } from './payment-methods-de';
 import { growthDe, growthErrorsDe } from './growth-de';
 import { contactDe } from './contact-de';
 import { homeDe } from './home-de';
+import { forumDe } from './forum-de';
 import { linksDe } from './links-de';
 import { membersDe } from './members-de';
 import { automationsDe } from './automations-de';
 import { keepDe } from './keep-de';
 import { inboxDe } from './inbox-de';
 import { onboardingDe } from './onboarding-de';
+import { giftsDe } from './gifts-de';
 import { searchDe } from './search-de';
 import { teamDe } from './team-de';
 import { promosDe } from './promos-de';
@@ -35,6 +37,7 @@ export const de = {
   ...contactDe,
   ...keepDe,
   ...studioDe,
+  ...forumDe,
   ...linksDe,
   ...membersDe,
   ...statsDe,
@@ -42,6 +45,7 @@ export const de = {
   ...teamDe,
   ...searchDe,
   ...promosDe,
+  ...giftsDe,
   ...alertsDe,
   ...streamDe,
   signIn: {
@@ -211,11 +215,26 @@ export const de = {
     action: (name: string) => `Zur Seite von ${name}`,
     patreon:
       'Deine Mitgliedschaft bei Patreon läuft weiter, bis du sie dort selbst kündigst. Kündige sie am besten erst, wenn du hier dabei bist.',
+    backTitle: (name: string) => `Willkommen zurück bei ${name}`,
+    backText: 'Der Rabatt gilt für jede Stufe mit Monatspreis und nur einmal.',
+    backExpired: 'Dieses Angebot ist abgelaufen oder schon eingelöst. Mitglied werden kannst du trotzdem.',
     missing: 'Diese Einladung gibt es nicht',
     missingText: 'Prüfe, ob du den ganzen Link aus der E-Mail geöffnet hast.',
   },
   systemMessages: 'Hinweise von aera',
   errors: {
+    forum_locked: 'Dafür fehlt dir der Zugang zu diesem Forum.',
+    muted: 'Du bist hier stummgeschaltet und kannst nicht schreiben.',
+    banned: 'Du bist hier gesperrt und kannst nicht schreiben.',
+    account_too_new: 'Dein Konto ist noch zu neu, um hier zu schreiben. Versuch es in ein paar Tagen wieder.',
+    reputation_too_low: 'Für eigene Themen fehlt dir hier noch Ansehen. Antworten kannst du schon.',
+    too_fast: 'Hier gilt eine kurze Pause zwischen zwei Einträgen. Versuch es gleich nochmals.',
+    word_blocked: 'Dein Text enthält ein Wort, das hier nicht erlaubt ist.',
+    links_blocked: 'Links sind hier für neue Leute nicht erlaubt.',
+    thread_closed: 'Dieses Thema nimmt keine Antworten mehr an.',
+    own_entry: 'Eigene Einträge kannst du nicht werten.',
+    already_exists: 'Diesen Beitrag gibt es in diesem Forum schon.',
+    limit_reached: 'Mehr davon geht nicht.',
     ...growthErrorsDe,
     message_sent: 'Die Nachricht ist schon gesendet.',
     video_too_long: 'Das Video ist zu lang. Erlaubt sind 3 Minuten.',
@@ -253,8 +272,12 @@ export const de = {
     already_owned: 'Das hast du schon freigeschaltet. Lade die Seite neu.',
     already_member: 'Du bist hier schon Mitglied.',
     sold_out: 'Alle Plätze sind vergeben.',
+    gift_unavailable: 'Dieses Geschenk gibt es nicht mehr.',
+    gift_redeemed: 'Dieses Geschenk ist schon eingelöst.',
+    sale_over:
+      'Die Aktion ist gerade zu Ende gegangen. Schliesse die Kasse und öffne sie nochmals, dann siehst du den aktuellen Preis.',
     promo_code_taken: 'Diesen Code gibt es schon. Wähle einen anderen oder beende den alten.',
-    too_many_promo_codes: 'Mehr als 100 Codes gehen nicht. Beende zuerst einen alten.',
+    too_many_promo_codes: 'Mehr als 100 Codes und Aktionen gehen nicht. Beende zuerst eine alte.',
     sign_in_first: 'Melde dich mit dieser E-Mail-Adresse an, um weiterzumachen.',
     payment_method_plan: 'Dein Tarif braucht sie noch. Hinterlege zuerst eine andere.',
     account_closing:
@@ -298,6 +321,7 @@ export const de = {
     post_not_published: 'Dieser Beitrag ist nicht mehr veröffentlicht. Lade die Seite neu.',
     already_sold: 'Diesen Beitrag hat jemand gekauft. Er lässt sich nicht löschen.',
     poll_has_votes: 'In dieser Umfrage wurde schon abgestimmt. Lade die Seite neu.',
+    reading_list_full: 'Deine Leseliste ist mit 100 Beiträgen voll. Nimm zuerst einen herunter.',
     comments_closed: 'Zu diesem Beitrag gibt es keine Kommentare mehr.',
     poll_closed: 'Diese Umfrage ist beendet.',
     segment_name_taken: 'Ein Segment mit diesem Namen gibt es schon.',

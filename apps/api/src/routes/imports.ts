@@ -1,7 +1,7 @@
 import { IMPORT_MAX_BYTES, readPatreonFile, type PatreonFile } from '@aera/core/patreon';
 import { NAME_MAX, PRICE_MAX, PRICE_MIN } from '@aera/core/onboarding';
 import { hashToken } from '@aera/core/tokens';
-import type { DbLike, import_members, imports } from '@aera/db';
+import type { creators, DbLike, import_members, imports, offers } from '@aera/db';
 import { z } from 'zod';
 import { creatorImages, editing, paidOffersVisible } from '../lib/creators';
 import { enableFeature } from '../lib/page';
@@ -324,48 +324,69 @@ export async function importRoutes(app: App) {
     },
   );
 
+  /** Schema `Invite`. */
+  async function inviteView(
+    kind: 'patreon' | 'win_back',
+    creator: creators,
+    tierId: string | null | undefined,
+    given: offers | null,
+    email: string,
+  ) {
+    const [images, tier] = await Promise.all([
+      creatorImages(db, env, creator),
+      tierId
+        ? db.tiers.findFirst({ where: { id: tierId, status: 'published' }, include: tierInclude })
+        : null,
+    ]);
+    const valid = given && !given.redeemed_at && (given.expires_at ?? new Date()) >= new Date();
+    const offer = valid ? given : null;
+    return {
+      kind,
+      creator: {
+        id: creator.id,
+        handle: creator.handle,
+        name: creator.name,
+        bio: creator.bio,
+        default_currency: creator.default_currency,
+        ...images,
+        following: false,
+        email_opt_in: false,
+        membership_tier_id: null,
+      },
+      tier: tier && (await tierViews(db, [tier]))[0],
+      percent_off: offer && offer.percent_off / 100,
+      duration_months: offer && offer.duration_months,
+      email_hint: email.replace(/^(.)[^@]*/, '$1…'),
+    };
+  }
+
+  /** Persönlicher Link aus einer E-Mail: Einladung aus dem Umzug von Patreon oder Angebot zur Rückkehr (B-4). */
   app.get(
     '/invites/:token',
     { config: { perMinute: 30 }, schema: { params: z.object({ token: z.string().min(1).max(200) }) } },
     async (request) => {
+      const hash = hashToken(request.params.token);
+      const back = await db.offers.findUnique({
+        where: { token_hash: hash },
+        include: {
+          creators: true,
+          users: true,
+          subscriptions_offers_creator_id_won_back_fromTosubscriptions: true,
+        },
+      });
+      if (back?.creators.status === 'published' && back.users?.email) {
+        const from = back.subscriptions_offers_creator_id_won_back_fromTosubscriptions;
+        return inviteView('win_back', back.creators, from?.tier_id, back, back.users.email);
+      }
       const member = await db.import_members.findUnique({
-        where: { invite_token_hash: hashToken(request.params.token) },
+        where: { invite_token_hash: hash },
         include: { imports: { include: { creators: true } }, import_tiers: true, offers: true },
       });
       const creator = member?.imports.creators;
       if (!member || creator?.status !== 'published') throw notFound();
       if (!member.opened_at)
         await db.import_members.update({ where: { id: member.id }, data: { opened_at: new Date() } });
-      const [images, tier] = await Promise.all([
-        creatorImages(db, env, creator),
-        member.import_tiers?.tier_id
-          ? db.tiers.findFirst({
-              where: { id: member.import_tiers.tier_id, status: 'published' },
-              include: tierInclude,
-            })
-          : null,
-      ]);
-      const offer =
-        member.offers && !member.offers.redeemed_at && (member.offers.expires_at ?? new Date()) >= new Date()
-          ? member.offers
-          : null;
-      return {
-        creator: {
-          id: creator.id,
-          handle: creator.handle,
-          name: creator.name,
-          bio: creator.bio,
-          default_currency: creator.default_currency,
-          ...images,
-          following: false,
-          email_opt_in: false,
-          membership_tier_id: null,
-        },
-        tier: tier && (await tierViews(db, [tier]))[0],
-        percent_off: offer && offer.percent_off / 100,
-        duration_months: offer && offer.duration_months,
-        email_hint: member.email.replace(/^(.)[^@]*/, '$1…'),
-      };
+      return inviteView('patreon', creator, member.import_tiers?.tier_id, member.offers, member.email);
     },
   );
 }

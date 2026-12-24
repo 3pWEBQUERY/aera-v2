@@ -20,12 +20,13 @@ export const BROADCASTS = '/studio/rundnachrichten';
 export function useAudience() {
   const { members: t, broadcasts } = useMessages();
   const { data } = useArea();
-  return ({ status, tier_id, min_months, purchase, product_id, query }: MemberFilter) => {
+  return ({ status, tier_id, min_months, at_risk, purchase, product_id, query }: MemberFilter) => {
     const product = data.products.find((x) => x.id === product_id)?.name;
     const parts = [
       status && broadcasts.only[status],
       data.tiers.find((tier) => tier.id === tier_id)?.name,
       min_months && t.fromMonth(min_months),
+      at_risk && t.fading,
       purchase && t.purchased[purchase],
       product && t.boughtProduct(product),
       query && broadcasts.named(query),

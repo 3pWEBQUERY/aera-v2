@@ -53,7 +53,7 @@ export async function imageFiles(id: string, original: Buffer, purpose: string) 
       height: info.height,
     });
   }
-  for (const { kind, size } of ['content', 'message'].includes(purpose) ? BLURRED : []) {
+  for (const { kind, size } of ['content', 'message', 'community'].includes(purpose) ? BLURRED : []) {
     const { data: body, info } = await sharp(original, { limitInputPixels: MAX_PIXELS })
       .rotate()
       .resize(size, size, { fit: 'inside' })

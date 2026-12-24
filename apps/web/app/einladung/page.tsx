@@ -8,7 +8,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getMessages()).importInvite.pageTitle, robots: { index: false } };
 }
 
-/** Einladung aus dem Umzug von Patreon (W-1). */
+/** Einladung aus dem Umzug von Patreon (W-1) oder Angebot zur Rückkehr (B-4). */
 export default function Page() {
   return (
     <>

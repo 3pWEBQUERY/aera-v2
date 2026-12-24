@@ -95,6 +95,7 @@ function About({ section, onChange, onDone }: Props) {
 
 /** Angebote auf der eigenen Seite. Das Studio zeigt dieselben Karten nach Art getrennt. */
 export function Offers({ only }: { only?: 'tiers' | 'products' | 'tips' }) {
+  const locale = useLocale();
   const messages = useMessages();
   const t = messages.area;
   const { data, open, say, refresh } = useArea();
@@ -152,7 +153,7 @@ export function Offers({ only }: { only?: 'tiers' | 'products' | 'tips' }) {
               <span className="tag warn">{product.status === 'blocked' ? t.suspended : t.isDraft}</span>
             )}
             <h3>{product.name}</h3>
-            <PriceLine prices={product.prices} currency={currency} t={messages} />
+            <PriceLine prices={product.prices} currency={currency} t={messages} locale={locale} />
             {product.description && <p className="sub clamp">{product.description}</p>}
             <p className={product.license_keys_left === 0 ? 'todo' : 'sub'}>
               {product.license_keys_left !== null

@@ -46,7 +46,7 @@ it('liest ältere Bausteine und lässt die Marken weg', () => {
     textBlocks([
       { kind: 'paragraph', content: { text: 'Alt' } },
       { kind: 'paywall_start', content: {} },
-      { kind: 'code', content: { text: 'x' } },
+      { kind: 'unbekannt', content: { text: 'x' } },
     ]),
   ).toEqual([
     { kind: 'paragraph', content: { text: 'Alt' } },

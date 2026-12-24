@@ -199,11 +199,14 @@ export async function createHarness(
     sendGuardianPayoutEmail: collect('guardian_payout'),
     processMedia: collect('media'),
     processFile: collect('file'),
+    markDownload: collect('mark'),
     sendImportInvites: async (ids) => ids.forEach((id) => jobs.push(['invite', id])),
     processVideo: collect('video'),
     makeVideoClip: collect('clip'),
     sendVideoLimitEmail: async ({ id, percent }) => jobs.push([`limit_${percent}`, id]),
     sendMessageEmail: collect('message'),
+    sendCommunityEmail: collect('community'),
+    fetchLinkPreview: collect('link_preview'),
     sendReplyEmail: async (job) => {
       replies.push(job);
       return jobs.push(['reply', job.id]);

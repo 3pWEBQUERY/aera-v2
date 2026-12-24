@@ -1,8 +1,17 @@
 import type { Locale } from '@/messages';
-import { api } from './api';
+import { api, ApiError } from './api';
 
-/** Kurzlebiger Link zu Audio oder Datei, nach Prüfung des Zugangs. */
-export const linkTo = async (id: string) => (await api<{ url: string }>('POST', `/media/${id}/link`)).url;
+const WAIT_MS = 1000;
+const MAX_WAITS = 90;
+/** Kurzlebiger Link zu Audio oder Datei, nach Prüfung des Zugangs. Eine Kopie mit Wasserzeichen braucht einen Moment. */
+export async function linkTo(id: string) {
+  for (let i = 0; i < MAX_WAITS; i++) {
+    const { url } = await api<{ url?: string }>('POST', `/media/${id}/link`);
+    if (url) return url;
+    await new Promise((resolve) => setTimeout(resolve, WAIT_MS));
+  }
+  throw new ApiError(503, 'internal_error');
+}
 
 /** «1,4 MB» */
 export function fileSize(bytes: number, locale: Locale) {
