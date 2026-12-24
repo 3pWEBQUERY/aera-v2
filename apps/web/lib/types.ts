@@ -25,6 +25,7 @@ import type { DomainProblem } from '@aera/core/domain';
 import type { QueueName } from '@aera/core/queues';
 import type { PageLocale } from '@aera/core/translation';
 import type { ServerReport, ServerWarning } from '@aera/core/server-report';
+import type { PAYMENT_KINDS } from './income';
 
 /** Auszug aus docs/spec/openapi.yaml. */
 export type ColorMode = 'light' | 'dark' | 'auto';
@@ -692,19 +693,11 @@ export interface StudioOverview {
 }
 export interface StudioActivity {
   id: string;
+  /** Neue Arten von Käufen kommen aus PAYMENT_KINDS; ohne eigenen Satz in `board.did` schlägt die Typprüfung an. */
   kind:
+    | Exclude<(typeof PAYMENT_KINDS)[number], 'subscription'>
     | 'joined'
     | 'renewed'
-    | 'post'
-    | 'product'
-    | 'tip'
-    | 'paid_message'
-    | 'message_unlock'
-    | 'request'
-    | 'booking'
-    | 'gift'
-    | 'bundle'
-    | 'pass'
     | 'purchase'
     | 'message'
     | 'comment'
