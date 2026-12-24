@@ -473,6 +473,50 @@ describe('Wechselrabatt (W-1)', () => {
     expect(await quote(c, 'wechsel')).toMatchObject({ discount: null });
   });
 
+  it('gilt auch aus dem Angebot zur Rückkehr (B-4)', async () => {
+    const c = await creator();
+    const former = await h.db.users.create({ data: { email: newEmail() } });
+    const { id: won_back_from } = await h.db.subscriptions.create({
+      data: {
+        creator_id: c.id,
+        user_id: former.id,
+        tier_id: c.tier.id,
+        price_id: c.monthly.id,
+        currency: 'CHF',
+        status: 'canceled',
+        ended_at: new Date(),
+      },
+    });
+    const { id } = await h.db.offers.create({
+      data: {
+        creator_id: c.id,
+        user_id: former.id,
+        kind: 'win_back',
+        percent_off: 5000,
+        duration_months: 2,
+        won_back_from,
+        win_back_days: 30,
+        token_hash: hashToken('rueckkehr'),
+        expires_at: new Date(Date.now() + 3600_000),
+      },
+    });
+    const look = async () => (await h.browser().request('GET', '/v1/invites/rueckkehr')).json();
+    expect(await look()).toMatchObject({
+      kind: 'win_back',
+      tier: { id: c.tier.id },
+      percent_off: 50,
+      duration_months: 2,
+    });
+    expect(await quote(c, 'rueckkehr')).toMatchObject({
+      total: { amount_minor: 400 },
+      discount: { amount_minor: 400 },
+      discount_months: 2,
+    });
+    await h.db.offers.update({ where: { id }, data: { expires_at: new Date(0) } });
+    expect(await quote(c, 'rueckkehr')).toMatchObject({ discount: null });
+    expect(await look()).toMatchObject({ kind: 'win_back', percent_off: null });
+  });
+
   it('gilt weder abgelaufen noch für eine andere Stufe oder Seite', async () => {
     const c = await creator();
     await invite(c, 'alt', { expires_at: new Date(0) });

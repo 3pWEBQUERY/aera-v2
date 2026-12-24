@@ -1,6 +1,16 @@
 import { Client } from 'pg';
 import { DATABASE_URL } from '../playwright.config';
-import { clickUntil, expect, expectAccessible, linkFor, newEmail, shot, test } from './helpers';
+import {
+  clickUntil,
+  expect,
+  expectAccessible,
+  linkFor,
+  mailsTo,
+  newEmail,
+  payingFan,
+  shot,
+  test,
+} from './helpers';
 import { openShop, visitor } from './shop';
 
 test.use({ actionTimeout: 15_000 });
@@ -104,31 +114,81 @@ test('begrüsst neue Mitglieder automatisch', async ({ page }) => {
   await expect(page.getByText('Alles gut bei dir?').last()).toBeVisible();
 });
 
+test('holt frühere Mitglieder mit einem Rabatt zurück', async ({ page }) => {
+  test.setTimeout(240_000);
+  const { handle } = await openShop(page);
+  await page.goto('/studio/bindung');
+  const panel = page.getByRole('region', { name: 'Frühere Mitglieder zurückholen' });
+  const month = panel.getByRole('group', { name: '30 Tage nach dem Ende' });
+  await clickUntil(panel.getByRole('button', { name: 'Angebote speichern' }), () =>
+    expect(page.getByText('Es gehen keine Angebote hinaus.')).toBeVisible({ timeout: 2000 }),
+  );
+  await month.getByLabel('Rabatt').selectOption('20');
+  await month.getByLabel('Dauer').selectOption('3');
+  await panel.getByRole('button', { name: 'Angebote speichern' }).click();
+  await expect(page.getByText('Die Angebote gehen automatisch hinaus.')).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, '80-rueckgewinnung', true);
+  await page.reload();
+  await expect(month.getByLabel('Rabatt')).toHaveValue('20');
+
+  const email = await payingFan(handle, 'Lea', { months: 4 });
+  await query(
+    `with s as (
+       update subscriptions set status = 'canceled', ended_at = now() - interval '31 days'
+       where user_id = (select id from users where email = $1) returning id, creator_id, user_id)
+     insert into payments (creator_id, user_id, subscription_id, status, method, currency, gross_minor, paid_at)
+     select creator_id, user_id, id, 'succeeded', 'card', 'CHF', 800, now() - interval '60 days' from s`,
+    [email],
+  );
+  // Der Worker verschickt im Minutentakt.
+  await expect
+    .poll(async () => (await mailsTo(email)).map((m) => m.subject), { timeout: 90_000 })
+    .toEqual([expect.stringMatching(/^20 % Rabatt bei/)]);
+  const { page: fan } = await visitor(page);
+  await fan.goto(await linkFor(email));
+  await expect(fan.getByRole('heading', { name: /^Willkommen zurück bei/ })).toBeVisible();
+  await expect(fan.getByText('20 % weniger in den ersten 3 Monaten')).toBeVisible();
+  await expectAccessible(fan);
+  await shot(fan, '81-willkommen-zurueck');
+  await fan.getByRole('link', { name: 'Mitglied werden' }).click();
+  await expect(
+    fan
+      .getByRole('dialog')
+      .getByText(/CHF 6\.40/)
+      .first(),
+  ).toBeVisible();
+});
+
 /** Stellt die Uhr des Mitglieds vor: zwei bezahlte Monate, früher oft da, zuletzt nicht mehr. Dazu ein Jahrespreis. */
 async function passTwoMonths(email: string) {
+  const rows = await query(
+    `update subscriptions s set created_at = now() - interval '57 days' from users u
+       where u.id = s.user_id and u.email = $1 returning s.id, s.creator_id, s.user_id, s.tier_id`,
+    [email],
+  );
+  const { id, creator_id, user_id, tier_id } = rows[0];
+  await query(
+    `insert into prices (creator_id, tier_id, currency, billing_interval, amount_minor) values ($1, $2, 'CHF', 'year', 8000)`,
+    [creator_id, tier_id],
+  );
+  await query(
+    `insert into payments (creator_id, user_id, subscription_id, status, method, currency, gross_minor, paid_at)
+       values ($1, $2, $3, 'succeeded', 'card', 'CHF', 800, now() - interval '57 days')`,
+    [creator_id, user_id, id],
+  );
+  await query('delete from member_activity where user_id = $1', [user_id]);
+  await query(
+    `insert into member_activity (creator_id, user_id, day) select $1, $2, current_date - n from unnest(array[33, 36, 40]) n`,
+    [creator_id, user_id],
+  );
+}
+
+async function query(sql: string, values: unknown[]) {
   const db = new Client({ connectionString: DATABASE_URL });
   await db.connect();
   try {
-    const { rows } = await db.query(
-      `update subscriptions s set created_at = now() - interval '57 days' from users u
-       where u.id = s.user_id and u.email = $1 returning s.id, s.creator_id, s.user_id, s.tier_id`,
-      [email],
-    );
-    const { id, creator_id, user_id, tier_id } = rows[0];
-    await db.query(
-      `insert into prices (creator_id, tier_id, currency, billing_interval, amount_minor) values ($1, $2, 'CHF', 'year', 8000)`,
-      [creator_id, tier_id],
-    );
-    await db.query(
-      `insert into payments (creator_id, user_id, subscription_id, status, method, currency, gross_minor, paid_at)
-       values ($1, $2, $3, 'succeeded', 'card', 'CHF', 800, now() - interval '57 days')`,
-      [creator_id, user_id, id],
-    );
-    await db.query('delete from member_activity where user_id = $1', [user_id]);
-    await db.query(
-      `insert into member_activity (creator_id, user_id, day) select $1, $2, current_date - n from unnest(array[33, 36, 40]) n`,
-      [creator_id, user_id],
-    );
+    return (await db.query(sql, values)).rows;
   } finally {
     await db.end();
   }

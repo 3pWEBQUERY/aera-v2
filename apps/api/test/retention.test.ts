@@ -159,3 +159,18 @@ it('schaltet das Angebot zum Jahresabo ein und aus (B-6)', async () => {
   expect((await c.request('PUT', path, { annual: false })).json()).toEqual({ annual: false });
   expect((await c.request('GET', path)).json()).toEqual({ annual: false });
 });
+
+it('speichert die Angebote zur Rückkehr je Zeitpunkt (B-4)', async () => {
+  const c = await creator(h);
+  const path = '/v1/retention/win-back';
+  const put = (steps: object[]) => c.request('PUT', path, { steps });
+  expect((await c.request('GET', path)).json()).toEqual({ steps: [] });
+  const steps = [
+    { days: 30, percent: 10, months: 1 },
+    { days: 90, percent: 50, months: 3 },
+  ];
+  expect((await put(steps.toReversed())).json()).toEqual({ steps });
+  expect((await put([steps[0]!, steps[0]!])).statusCode).toBe(422);
+  expect((await put([{ days: 45, percent: 10, months: 1 }])).statusCode).toBe(422);
+  expect((await put([])).json()).toEqual({ steps: [] });
+});
