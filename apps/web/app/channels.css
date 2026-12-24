@@ -52,6 +52,22 @@
   padding: 16px var(--in) var(--in);
 }
 
+/* Verknüpfte Kanäle unter dem Namen auf der Creator-Seite */
+.cp-channels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+.cp-channels a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  color: inherit;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 /* «Jetzt live» auf der Creator-Seite */
 .live-now h2 {
   display: flex;

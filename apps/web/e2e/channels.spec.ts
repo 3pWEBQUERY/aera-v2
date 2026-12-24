@@ -1,5 +1,6 @@
 import {
   addLiveChannel,
+  endStreams,
   expect,
   expectAccessible,
   openArea,
@@ -83,6 +84,12 @@ test('verknüpft Kanäle und zeigt den laufenden Stream auf der Seite', async ({
       route.fulfill({ contentType: 'text/html', body: '<p>Player</p>' }),
     );
   await visitor.goto(site);
+  const shown = visitor.getByRole('list', { name: 'Kanäle' });
+  await expect(shown.getByRole('link', { name: 'MiraTV auf Twitch' })).toHaveAttribute(
+    'href',
+    'https://www.twitch.tv/mira',
+  );
+  await expect(shown.getByRole('link')).toHaveCount(2);
   const live = visitor.getByRole('region', { name: 'Jetzt live' });
   await expect(live.getByText('MiraTV spielt')).toBeVisible();
   await expect(live.getByText('Mira Videos spielt')).toBeVisible();
@@ -101,6 +108,7 @@ test('verknüpft Kanäle und zeigt den laufenden Stream auf der Seite', async ({
   await visitor.goto(`${site}/?von=twitch`);
   await expect(live.getByText('MiraTV spielt')).toBeVisible();
   await expect(live.getByText('Mira Videos spielt')).toBeHidden();
+  await expect(shown.getByRole('link')).toHaveCount(1);
 
   await twitch.getByRole('button', { name: 'Optionen für MiraTV' }).click();
   await twitch.getByRole('button', { name: 'Trennen' }).click();
@@ -110,6 +118,14 @@ test('verknüpft Kanäle und zeigt den laufenden Stream auf der Seite', async ({
   await visitor.goto(site);
   await expect(live.getByText('Mira Videos spielt')).toBeVisible();
   await expect(live.getByText('MiraTV spielt')).toBeHidden();
+
+  // Ohne laufenden Stream bleibt der Kanal als Link stehen.
+  await endStreams(handle);
+  await visitor.goto(site);
+  await expect(shown.getByRole('link', { name: 'Mira Videos auf YouTube' })).toBeVisible();
+  await expect(live).toBeHidden();
+  await expectAccessible(visitor);
+  await shot(visitor, '84-kanaele-seite');
   await visitor.context().close();
   expect(problems).toEqual([]);
 });

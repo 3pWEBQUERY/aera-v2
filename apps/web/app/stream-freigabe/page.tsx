@@ -11,7 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Freigabe bezahlter Nachrichten ohne Konto. Das Token steht hinter dem Rautezeichen. */
 export default function Page() {
   return (
-    <div className="moderation">
+    <div className="stream-release">
       <Brand />
       <main id="inhalt">
         <StreamModeration />
