@@ -53,8 +53,10 @@ export default async function Page({ params, searchParams }: Props) {
   ]);
   // Wer aus dem Chat einer Plattform kommt, sieht keinen Stream einer anderen; Twitch untersagt solche Verweise.
   const from = PLATFORMS.find((platform) => platform === search[FROM_PARAM]);
+  const only = <T extends { platform: string }>(list: T[]) =>
+    from ? list.filter(({ platform }) => platform === from) : list;
   const shared = {
-    page: from ? { ...page, live: page.live.filter(({ platform }) => platform === from) } : page,
+    page: { ...page, channels: only(page.channels), live: only(page.live) },
     posts: posts.items,
     t,
     locale,

@@ -3,7 +3,7 @@ export const channelsDe = {
   channels: {
     title: 'Kanäle',
     intro:
-      'Verknüpfe deine Kanäle bei Twitch, YouTube oder Kick. Bist du live, zeigt deine Seite den Stream neben Trinkgeld und Mitgliedschaft.',
+      'Verknüpfe deine Kanäle bei Twitch, YouTube oder Kick. Sie stehen dann auf deiner Seite. Bist du live, zeigt sie auch den Stream, neben Trinkgeld und Mitgliedschaft.',
     link: (platform: string) => `${platform} verknüpfen`,
     add: 'Kanal verknüpfen',
     notReady: 'Kanäle lassen sich hier im Moment nicht verknüpfen.',
@@ -37,7 +37,8 @@ export const channelsDe = {
     removeText:
       'Wir löschen den Zugang zum Kanal. Live-Anzeige, Alerts daraus und der Chat-Befehl hören auf. Du kannst ihn jederzeit neu verknüpfen.',
     removed: 'Kanal getrennt',
-    showLive: 'Auf meiner Seite zeigen, wenn ich live bin',
+    showLive: 'Auf meiner Seite zeigen',
+    showLiveHint: 'Der Kanal steht unter deinem Namen. Bist du live, läuft dort auch dein Stream.',
     notify: 'Fans per E-Mail Bescheid geben',
     notifyHint: 'An Mitglieder und an Follower, die E-Mails wollen. Höchstens einmal in zwölf Stunden.',
     chat: 'Befehl im Chat',
@@ -59,6 +60,8 @@ export const channelsDe = {
     chatAllow: (platform: string) => `Weiter zu ${platform}`,
   },
   liveNow: {
+    channels: 'Kanäle',
+    on: (platform: string) => `auf ${platform}`,
     title: 'Jetzt live',
     play: (platform: string) => `Stream von ${platform} abspielen`,
     note: 'Lädt erst, wenn du tippst',
