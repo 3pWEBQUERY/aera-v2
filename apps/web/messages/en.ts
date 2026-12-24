@@ -11,6 +11,7 @@ import { linksEn } from './links-en';
 import { membersEn } from './members-en';
 import { inboxEn } from './inbox-en';
 import { onboardingEn } from './onboarding-en';
+import { promosEn } from './promos-en';
 import { statsEn } from './stats-en';
 import { studioEn } from './studio-en';
 
@@ -28,6 +29,7 @@ export const en: Messages = {
   ...linksEn,
   ...membersEn,
   ...statsEn,
+  ...promosEn,
   ...alertsEn,
   signIn: {
     title: 'Good to see you',
@@ -240,6 +242,8 @@ export const en: Messages = {
     already_owned: 'You’ve already unlocked this. Reload the page.',
     already_member: 'You’re already a member here.',
     sold_out: 'All spots are taken.',
+    promo_code_taken: 'This code already exists. Choose another one or end the old one.',
+    too_many_promo_codes: 'You can have up to 100 codes. End an old one first.',
     sign_in_first: 'Sign in with this email address to continue.',
     payment_method_plan: 'Your plan still needs it. Add another one first.',
     account_closing:
