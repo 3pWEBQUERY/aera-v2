@@ -11,7 +11,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function Page() {
-  const [data, plan, offers] = await Promise.all([loadArea('/studio/tarif'), loadPlan(), loadPlanOffers()]);
+  // Zuerst: Ein Teammitglied leitet das weiter, bevor es an fehlenden Rechten scheitert.
+  const data = await loadArea('/studio/tarif');
+  const [plan, offers] = await Promise.all([loadPlan(), loadPlanOffers()]);
   return (
     <AreaProvider data={data}>
       <Plan plan={plan} offers={offers} stripeKey={stripeKey()} />

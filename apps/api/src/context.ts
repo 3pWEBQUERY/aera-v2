@@ -38,6 +38,8 @@ export interface Context {
   sendLinkRequestEmail(job: RowJob): Promise<unknown>;
   /** Meldet einen gebuchten oder abgesagten Termin. */
   sendLinkBookingEmail(job: LinkBookingJob): Promise<unknown>;
+  /** Einladung in ein Team; die Zeile steht in creator_members. */
+  sendTeamInviteEmail(job: RowJob): Promise<unknown>;
   sendDeletionEmail(job: RowJob): Promise<unknown>;
   /** Baut den Export eines Creators oder den Datenexport eines Kontos. */
   runExport(name: 'creator' | 'personal_data', job: RowJob): Promise<unknown>;

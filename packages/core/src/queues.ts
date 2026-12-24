@@ -74,6 +74,9 @@ export const linkBookingJob = z.object({
 });
 export type LinkBookingJob = z.infer<typeof linkBookingJob>;
 
+/** Einladung in das Team eines Creators (ST-9). Als Auftrag in EMAIL_QUEUE. */
+export const TEAM_INVITE = 'team_invite';
+
 export const jobOptions = {
   attempts: 5,
   backoff: { type: 'exponential', delay: 2_000 },

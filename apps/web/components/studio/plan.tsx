@@ -133,6 +133,7 @@ export function Plan({
     t.storage(offer.video_storage_minutes / 60),
     t.free(offer.free_video_minutes_per_month),
     t.linkPages(offer.link_pages),
+    ...(offer.team_roles ? [t.team] : []),
     offer.can_hide_badge ? t.badge : t.badgeShown,
     ...(offer.priority_video ? [t.priority] : []),
     ...(offer.own_email_brand ? [t.ownEmail] : []),

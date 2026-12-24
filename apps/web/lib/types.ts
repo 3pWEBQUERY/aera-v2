@@ -1,3 +1,4 @@
+import type { TeamRole } from '@aera/core/team';
 import type { FEE_KINDS, Flag, MESSAGE_AUDIENCES, MESSAGE_SEVERITIES, PlanCode } from '@aera/core/flags';
 import type { MemberFilter, MemberStatus } from '@aera/core/members';
 import type { AlertDesign, AlertEventKind } from '@aera/core/alerts';
@@ -23,6 +24,10 @@ export interface User {
   color_mode: ColorMode;
   time_zone: string;
   creator_id: string | null;
+  /** Creator-Seite, für die diese Sitzung als Teammitglied handelt. */
+  team: { creator_id: string; name: string; roles: TeamRole[] } | null;
+  /** Teams samt offenen Einladungen. */
+  team_count: number;
   roles: ('moderator' | 'admin')[];
   mfa_enabled: boolean;
   mfa_verified: boolean;
@@ -293,6 +298,8 @@ export interface PlanOffer {
   priority_video: boolean;
   own_email_brand: boolean;
   link_pages: number;
+  /** Team mit Rollen (ST-9). */
+  team_roles: boolean;
 }
 export interface CreatorPlan {
   plan: PlanOffer['code'];
@@ -442,6 +449,35 @@ export interface Comment {
   reactions: ReactionCount[];
   created_at: string;
   edited: boolean;
+}
+/** Kommentar in der Übersicht des Studios. */
+export interface StudioComment {
+  comment: Comment;
+  post: { id: string; title: string; slug: string };
+}
+export interface TeamMember {
+  id: string;
+  email: string;
+  name: string | null;
+  roles: TeamRole[];
+  status: 'invited' | 'expired' | 'active';
+  invited_at: string;
+  accepted_at: string | null;
+}
+export interface Team {
+  /** Ob der Tarif Team-Rollen enthält. */
+  available: boolean;
+  limit: number;
+  items: TeamMember[];
+}
+/** Seite, in deren Team jemand ist oder eingeladen wurde. */
+export interface TeamMembership {
+  id: string;
+  creator: CreatorRef;
+  roles: TeamRole[];
+  status: 'active' | 'invited';
+  available: boolean;
+  current: boolean;
 }
 export type CommentPage = Page<Comment> & {
   viewer: { role: 'visitor' | 'fan' | 'creator'; needs_name: boolean };
@@ -832,6 +868,8 @@ export interface Message {
   id: string;
   conversation_id: string;
   from_creator: boolean;
+  /** Teammitglied, das für den Creator schrieb; nur auf dessen Seite gesetzt. */
+  sent_by: string | null;
   body: string | null;
   /** `preparing` wartet auf ein Video, bei `failed` liess es sich nicht umwandeln. Beides sieht nur, wer schreibt. */
   status: 'sent' | 'preparing' | 'failed';

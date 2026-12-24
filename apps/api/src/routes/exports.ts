@@ -4,7 +4,8 @@ import { z } from 'zod';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { invalidField, mfaRequired, notFound, Problem } from '../lib/problem';
 import { rateLimit } from '../lib/rate-limit';
-import { requireAuth, requireCreator, type Auth } from '../plugins/sessions';
+import { actsFor, requireAuth, requireCreator, teamRoleRequired, type Auth } from '../plugins/sessions';
+import type { FastifyRequest } from 'fastify';
 import type { App } from '../plugins/validation';
 
 const DAY_SECONDS = 24 * 3600;
@@ -28,6 +29,26 @@ const requireSecondFactor = ({ mfaVerified }: Auth) => {
   if (!mfaVerified) throw mfaRequired();
 };
 
+/** Das Team mit der Rolle Finanzen erhält nur Zahlen. Listen von Mitgliedern und Inhalten holt der Inhaber selbst. */
+const TEAM_EXPORTS: readonly string[] = PERIOD_EXPORTS;
+
+/**
+ * Selbst angeforderte Exporte. Jene einer Seite gibt es nur, solange die Person dort Inhaber ist oder für sie handelt,
+ * sonst kämen frühere Teammitglieder weiter an die Dateien.
+ */
+function mine(request: FastifyRequest) {
+  const auth = requireAuth(request);
+  const { team, creatorId } = auth;
+  const page =
+    team && actsFor(auth, team.creatorId, ['finance'])
+      ? { creator_id: team.creatorId, kind: { in: [...TEAM_EXPORTS] } }
+      : { creator_id: team ? undefined : (creatorId ?? undefined) };
+  return {
+    requested_by: auth.userId,
+    AND: { OR: [{ kind: 'personal_data' }, ...(page.creator_id ? [page] : [])] },
+  };
+}
+
 /**
  * Exporte für Creator (ST-5, ST-6) und die eigenen Daten eines Kontos (F-7). Der Worker baut die Datei, hier
  * entstehen Auftrag und Link.
@@ -37,11 +58,14 @@ export async function exportRoutes(app: App) {
 
   app.get(
     '/exports',
-    { config: { access: 'user' }, schema: { querystring: pageQuery.extend({ kind: kind.optional() }) } },
+    {
+      config: { access: 'user', team: ['finance'] },
+      schema: { querystring: pageQuery.extend({ kind: kind.optional() }) },
+    },
     async (request) => {
       const { where, ...args } = pageArgs(request.query);
       const rows = await db.export_jobs.findMany({
-        where: { ...where, requested_by: requireAuth(request).userId, kind: request.query.kind },
+        where: { ...where, ...mine(request), kind: request.query.kind },
         ...args,
       });
       return page(rows, request.query.limit, exportView);
@@ -50,13 +74,14 @@ export async function exportRoutes(app: App) {
 
   app.post(
     '/exports',
-    { config: { access: 'user' }, schema: { body: exportBody } },
+    { config: { access: 'user', team: ['finance'] }, schema: { body: exportBody } },
     async (request, reply) => {
       const auth = requireAuth(request);
       const { userId } = auth;
       const { kind, period_start, period_end } = request.body;
       const personal = kind === 'personal_data';
       const creator_id = personal ? null : requireCreator(request).creatorId;
+      if (auth.team && !personal && !TEAM_EXPORTS.includes(kind)) throw teamRoleRequired();
       if (!personal) requireSecondFactor(auth);
       if ((period_start || period_end) && (personal || !PERIOD_EXPORTS.includes(kind)))
         throw invalidField('period_start', 'not_allowed', 'Dieser Export umfasst immer alles');
@@ -97,13 +122,13 @@ export async function exportRoutes(app: App) {
 
   app.get(
     '/exports/:exportId/download',
-    { config: { access: 'user' }, schema: { params: z.object({ exportId: z.uuid() }) } },
+    { config: { access: 'user', team: ['finance'] }, schema: { params: z.object({ exportId: z.uuid() }) } },
     async (request) => {
       const auth = requireAuth(request);
       const job = await db.export_jobs.findFirst({
         where: {
           id: request.params.exportId,
-          requested_by: auth.userId,
+          ...mine(request),
           status: 'ready',
           expires_at: { gt: new Date() },
         },

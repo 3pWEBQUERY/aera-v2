@@ -1,8 +1,9 @@
 import { ATTACHMENTS_MAX, MESSAGE_REACTIONS } from '@aera/core/inbox';
 import { PRICE_MAX, PRICE_MIN } from '@aera/core/onboarding';
-import { notifyUsers, userChannel } from '@aera/core/realtime';
+import { notifyUsers, userChannel, type RealtimeEvent } from '@aera/core/realtime';
 import type { creators, DbLike } from '@aera/db';
 import { answerPaidMessages, discardPrepared } from '@aera/db/inbox';
+import { creatorUsers } from '@aera/db/team';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
@@ -87,7 +88,7 @@ export async function conversationRoutes(app: App) {
       request.log.error({ err, message: id }, 'Nachricht liess sich nicht per E-Mail melden'),
     );
 
-  const view = async (auth: Auth, side: Side, id: string) => {
+  const view = async (auth: Pick<Auth, 'userId' | 'creatorId'>, side: Side, id: string) => {
     const [conversation] = await conversationViews(
       db,
       env,
@@ -98,8 +99,13 @@ export async function conversationRoutes(app: App) {
     if (!conversation) throw notFound();
     return conversation;
   };
-  const notify = (creator: creators, fanId: string, conversation_id: string) =>
-    notifyUsers(redis, [creator.owner_user_id, fanId], { type: 'message', conversation_id });
+  /** Beide Seiten erfahren davon, beim Creator auch sein Team im Postfach. */
+  const notify = async (
+    creator: creators,
+    fanId: string,
+    conversation_id: string,
+    type: RealtimeEvent['type'] = 'message',
+  ) => notifyUsers(redis, [...(await creatorUsers(db, creator, 'inbox')), fanId], { type, conversation_id });
 
   app.get(
     '/realtime',
@@ -138,7 +144,7 @@ export async function conversationRoutes(app: App) {
   app.get(
     '/conversations',
     {
-      config: { access: 'user' },
+      config: { access: 'user', team: ['inbox'] },
       schema: {
         querystring: pageQuery.extend({
           as: z.enum(['fan', 'creator']).default('fan'),
@@ -199,7 +205,7 @@ export async function conversationRoutes(app: App) {
     async (request) => {
       const auth = requireAuth(request);
       const { conversation, side } = await openConversation(db, auth, request.params.conversationId);
-      return view(auth, side, conversation.id);
+      return view({ userId: auth.userId, creatorId: conversation.creator_id }, side, conversation.id);
     },
   );
 
@@ -334,10 +340,7 @@ export async function conversationRoutes(app: App) {
         where: { id: conversation.id },
         data: side === 'creator' ? { creator_read_at: now } : { user_read_at: now },
       });
-      await notifyUsers(redis, [creator.owner_user_id, conversation.user_id], {
-        type: 'seen',
-        conversation_id: conversation.id,
-      });
+      await notify(creator, conversation.user_id, conversation.id, 'seen');
       return reply.code(204).send();
     },
   );
@@ -394,6 +397,11 @@ export async function conversationRoutes(app: App) {
       if (!known) throw notFound();
       await rateLimit(redis, `reaction:${userId}`, 60, 60);
       const { emoji } = request.body;
+      // Der Creator hat je Nachricht eine Reaktion, auch wenn mehrere aus seinem Team antworten.
+      if (side === 'creator')
+        await db.reactions.deleteMany({
+          where: { message_id, user_id: { notIn: [conversation.user_id, userId] } },
+        });
       if (emoji) {
         await db.$executeRaw`
           insert into reactions (creator_id, user_id, message_id, emoji)
@@ -426,7 +434,7 @@ export async function conversationRoutes(app: App) {
     app.route({
       method,
       url: '/conversations/:conversationId/block',
-      config: { access: 'user' },
+      config: { access: 'user', team: ['inbox'] },
       schema: { params },
       handler: async (request, reply) => {
         const { count } = await db.conversations.updateMany({

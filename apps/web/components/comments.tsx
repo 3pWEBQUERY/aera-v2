@@ -74,7 +74,7 @@ export function Reactions({
 }
 
 /** Eingabe für einen neuen Kommentar, eine Antwort oder eine Änderung. */
-function Composer({
+export function Composer({
   label,
   action,
   initial = '',

@@ -9,6 +9,7 @@ import { linksDe } from './links-de';
 import { membersDe } from './members-de';
 import { inboxDe } from './inbox-de';
 import { onboardingDe } from './onboarding-de';
+import { teamDe } from './team-de';
 import { statsDe } from './stats-de';
 import { studioDe } from './studio-de';
 
@@ -25,6 +26,7 @@ export const de = {
   ...linksDe,
   ...membersDe,
   ...statsDe,
+  ...teamDe,
   ...alertsDe,
   signIn: {
     title: 'Schön, dass du da bist',
@@ -301,6 +303,11 @@ export const de = {
     link_invalid: 'Er ist abgelaufen oder wurde schon benutzt. Fordere einfach einen neuen an.',
     account_unavailable: 'Dieses Konto ist gesperrt oder gelöscht.',
     code_invalid: 'Der Code stimmt nicht. Warte auf den nächsten und versuche es nochmals.',
+    team_role_required: 'Deine Rolle im Team erlaubt das nicht.',
+    workspace_changed: 'Du arbeitest inzwischen für eine andere Seite. Lade dieses Fenster neu.',
+    team_unavailable: 'Der Tarif dieser Seite enthält kein Team mehr.',
+    plan_required: 'Dafür braucht es mindestens den Pro-Tarif.',
+    already_joined: 'Diese Person gehört schon dazu.',
     invalid_input: 'Prüfe deine Eingabe.',
     mfa_required: 'Melde dich mit deinem zweiten Faktor neu an, um das zu tun.',
     mfa_setup_expired: 'Die Einrichtung ist abgelaufen. Beginne nochmals von vorn.',

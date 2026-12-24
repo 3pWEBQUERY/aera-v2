@@ -15,7 +15,10 @@ export async function analyticsRoutes(app: App) {
 
   app.get(
     '/analytics',
-    { config: { access: 'user' }, schema: { querystring: z.object({ from: day, to: day }) } },
+    {
+      config: { access: 'user', team: ['finance'] },
+      schema: { querystring: z.object({ from: day, to: day }) },
+    },
     async (request) => {
       const { creatorId, userId } = requireCreator(request);
       const { from, to } = request.query;
@@ -27,7 +30,7 @@ export async function analyticsRoutes(app: App) {
   app.get(
     '/posts/:postId/stats',
     {
-      config: { access: 'user' },
+      config: { access: 'user', team: ['editorial', 'finance'] },
       schema: {
         params: z.object({ postId: z.uuid() }),
         querystring: z.object({ from: day.optional(), to: day.optional() }),

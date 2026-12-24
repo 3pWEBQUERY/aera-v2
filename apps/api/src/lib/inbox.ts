@@ -8,7 +8,7 @@ import {
 import { Prisma, type creators, type DbLike } from '@aera/db';
 import { z } from 'zod';
 import type { Env } from '../env';
-import type { Auth } from '../plugins/sessions';
+import { actsFor, type Auth } from '../plugins/sessions';
 import { isMinor } from './birth-date';
 import { features, paidOffersVisible } from './creators';
 import { money, publicCreators } from './fan-views';
@@ -118,13 +118,16 @@ export async function paidMessageOffer(db: DbLike, creator: creators) {
   return prices.length && !isMinor(owner.birth_date) ? { prices, reply_deadline_days } : null;
 }
 
-/** Gespräch und die Seite, auf der dieses Konto darin steht. Für alle anderen gibt es das Gespräch nicht. */
+/**
+ * Gespräch und die Seite, auf der dieses Konto darin steht, beim Creator auch als Teil seines Teams (ST-9). Für alle
+ * anderen gibt es das Gespräch nicht.
+ */
 export async function openConversation(db: DbLike, auth: Auth, id: string) {
   const conversation = await db.conversations.findUnique({ where: { id }, include: { creators: true } });
   const side: Side | null =
     conversation?.user_id === auth.userId
       ? 'fan'
-      : conversation && conversation.creator_id === auth.creatorId
+      : conversation && actsFor(auth, conversation.creator_id, ['inbox'])
         ? 'creator'
         : null;
   if (!conversation || !side) throw notFound();
@@ -132,7 +135,8 @@ export async function openConversation(db: DbLike, auth: Auth, id: string) {
 }
 
 export const messageInclude = {
-  conversations: { select: { user_id: true } },
+  conversations: { select: { user_id: true, creators: { select: { owner_user_id: true } } } },
+  users: { select: { display_name: true } },
   reactions: { orderBy: { id: 'asc' } },
   message_unlocks: true,
   message_attachments: { include: { media_assets: true }, orderBy: { position: 'asc' } },
@@ -170,6 +174,13 @@ export async function messageViews(db: DbLike, env: Env, side: Side, rows: Messa
       id: message.id,
       conversation_id: message.conversation_id,
       from_creator: message.from_creator,
+      // Im Studio steht, wer aus dem Team geschrieben hat. Der Fan sieht nur die Seite.
+      sent_by:
+        side === 'creator' &&
+        message.from_creator &&
+        message.sender_user_id !== message.conversations.creators.owner_user_id
+          ? (message.users.display_name ?? '')
+          : null,
       body: message.body,
       status:
         message.status !== 'preparing'
@@ -237,7 +248,7 @@ const FILTERS: Record<InboxFilter, Prisma.Sql> = {
 /** Gespräche einer Seite, das neuste zuerst. */
 export function conversationRows(
   db: DbLike,
-  auth: Auth,
+  auth: Pick<Auth, 'userId' | 'creatorId'>,
   side: Side,
   options: { id?: string; filter?: InboxFilter; before?: readonly [string, string]; take: number },
 ) {
@@ -276,7 +287,7 @@ export function conversationRows(
 export async function conversationViews(
   db: DbLike,
   env: Env,
-  auth: Auth,
+  auth: Pick<Auth, 'userId'>,
   side: Side,
   rows: ConversationRow[],
 ) {

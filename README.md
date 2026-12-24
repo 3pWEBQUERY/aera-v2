@@ -107,6 +107,15 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - Kennzahlen kommen aus der Datenbank. Bis Zahlungen möglich sind, stehen sie auf null.
 - Die API zählt je IP und Minute 1200 lesende und 300 ändernde Anfragen, weil eine Ansicht über zehn Adressen liest.
 
+## Team
+
+- Der Inhaber lädt unter `/studio/team` Personen ein und gibt ihnen Rollen (ST-9): Redaktion, Moderation, Postfach, Finanzen (`packages/core/src/team.ts`). Das gibt es in Tarifen mit `plans.team_roles`. Endet der Tarif, ruht der Zugang, die Liste bleibt.
+- Eine Einladung hängt an der E-Mail-Adresse und gilt 14 Tage. Annehmen kann sie nur, wer mit dieser Adresse angemeldet ist, darum steht im Link kein Geheimnis. Unter `/team` nimmt man an, wechselt die Seite oder verlässt ein Team.
+- Eine Sitzung handelt immer für genau eine Seite: `sessions.team_creator_id`, sonst die eigene. Für eine fremde Seite braucht es den zweiten Faktor. Browser schicken die offene Seite als `x-workspace` mit; hat jemand in einem anderen Fenster gewechselt, lehnt die API mit `workspace_changed` ab.
+- Rechte vergibt jede Route selbst: `config: { team: ['editorial'] }` lässt die Redaktion zu, `team: 'any'` jedes Mitglied. **Ohne Angabe kommt nur der Inhaber hinein.** Dieselben Rollen stehen als `x-team-roles` in `openapi.yaml`, und `apps/api/test/isolation.test.ts` prüft jede Rolle gegen jede Route. Ob jemand auf eine einzelne Seite zugreifen darf, beantwortet `actsFor`. Im Web entscheiden `may` und `mayOpen` (`apps/web/lib/team.ts`), was im Studio steht.
+- Was das Team schreibt, erscheint im Namen der Seite. In Nachrichten sieht nur die Seite, wer geschrieben hat (`sent_by`). Löscht ein Mitglied sein Konto, bleiben diese Texte; sie gehen mit der Seite (`packages/db/src/deletion.ts`).
+- Einladungen, geänderte Rollen und Erstattungen durch das Team stehen in `audit_log`.
+
 ## Postfach
 
 Creator lesen und schreiben unter `/studio/postfach`, Fans unter `/postfach`. Das Gespräch beginnt der Fan über «Nachricht» auf der Seite des Creators (`/nachricht/<name>`, auf der Hauptdomain, weil nur dort die Anmeldung gilt).

@@ -13,6 +13,7 @@ import {
   postEmailOptions,
   messageEmailOptions,
   replyEmailOptions,
+  TEAM_INVITE,
   VIDEO_QUEUE,
   videoOptions,
   type ReplyEmailJob,
@@ -70,6 +71,7 @@ const app = await buildApp({
   sendLinkRequestEmail: (job) =>
     postEmails.add(LINK_REQUEST, job, { ...postEmailOptions, jobId: `anfrage-${job.id}` }),
   sendLinkBookingEmail: (job) => emails.add(LINK_BOOKING, job),
+  sendTeamInviteEmail: (job) => emails.add(TEAM_INVITE, job),
   sendDeletionEmail: (job) => emails.add('account_deletion', job),
   runExport: (name, job) => exportJobs.add(name, job, { jobId: job.id }),
   processMedia: (job) => media.add('image', job, { jobId: job.id }),

@@ -9,11 +9,13 @@ import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
 import { Icon, type IconName } from '../icons';
 import { MEMBER_HOME } from '@/lib/paths';
+import { may, mayOpen } from '@/lib/team';
 import { useUnread } from '../inbox/use-unread';
 
 export type StudioView =
   | 'start'
   | 'posts'
+  | 'comments'
   | 'calendar'
   | 'collections'
   | 'inbox'
@@ -29,6 +31,7 @@ export type StudioView =
   | 'domain'
   | 'referral'
   | 'import'
+  | 'team'
   | 'tariff'
   | 'settings';
 interface Item {
@@ -39,6 +42,7 @@ interface Item {
 const ITEMS: Record<StudioView, Item> = {
   start: { key: 'start', href: '/studio', icon: 'home' },
   posts: { key: 'posts', href: '/studio/beitraege', icon: 'posts' },
+  comments: { key: 'comments', href: '/studio/kommentare', icon: 'text' },
   calendar: { key: 'calendar', href: '/studio/kalender', icon: 'calendar' },
   collections: { key: 'collections', href: '/studio/sammlungen', icon: 'collections' },
   inbox: { key: 'inbox', href: '/studio/postfach', icon: 'inbox' },
@@ -54,25 +58,37 @@ const ITEMS: Record<StudioView, Item> = {
   domain: { key: 'domain', href: '/studio/domain', icon: 'page' },
   referral: { key: 'referral', href: '/studio/werben', icon: 'community' },
   import: { key: 'import', href: '/studio/umzug', icon: 'upload' },
+  team: { key: 'team', href: '/studio/team', icon: 'person' },
   tariff: { key: 'tariff', href: '/studio/tarif', icon: 'card' },
   settings: { key: 'settings', href: '/studio/einstellungen', icon: 'settings' },
 };
 
-/** Zeigt nur, was eingeschaltet ist (SN-2). Bereiche kommen dazu, sobald es sie gibt. */
-function menu({ features }: AreaData): { group?: 'contents' | 'siteGroup'; items: Item[] }[] {
+/** Zeigt nur, was eingeschaltet ist (SN-2) und was die Rolle im Team erlaubt (ST-9). */
+function menu({ features, user }: AreaData): { group?: 'contents' | 'siteGroup'; items: Item[] }[] {
   const on = (...keys: string[]) => features.some((f) => f.enabled && keys.includes(f.key));
-  return [
+  const all = [
     { items: [ITEMS.start] },
     ...(on('posts')
-      ? [{ group: 'contents' as const, items: [ITEMS.posts, ITEMS.calendar, ITEMS.collections] }]
+      ? [
+          {
+            group: 'contents' as const,
+            items: [ITEMS.posts, ITEMS.calendar, ITEMS.collections, ITEMS.comments],
+          },
+        ]
       : []),
     ...(on('inbox') ? [{ items: [ITEMS.inbox] }] : []),
     ...(on('memberships', 'shop', 'tips') ? [{ items: [ITEMS.offers] }] : []),
     { items: [ITEMS.people, ITEMS.income, ITEMS.stats] },
     ...(on('stream_tools') ? [{ items: [ITEMS.alerts] }] : []),
-    { group: 'siteGroup', items: [ITEMS.design, ITEMS.links, ITEMS.tracking, ITEMS.seo, ITEMS.domain] },
-    { items: [ITEMS.import, ITEMS.referral, ITEMS.tariff, ITEMS.settings] },
+    {
+      group: 'siteGroup' as const,
+      items: [ITEMS.design, ITEMS.links, ITEMS.tracking, ITEMS.seo, ITEMS.domain],
+    },
+    { items: [ITEMS.import, ITEMS.referral, ITEMS.team, ITEMS.tariff, ITEMS.settings] },
   ];
+  return all
+    .map((part) => ({ ...part, items: part.items.filter((item) => mayOpen(user, item.href)) }))
+    .filter(({ items }) => items.length > 0);
 }
 const GROUP_ICONS = { contents: 'writing', siteGroup: 'page' } as const;
 /** So viele Punkte haben auf dem Handy neben «Mehr» Platz (SN-1). */
@@ -99,32 +115,36 @@ export function Shell({
     library: { memberArea },
   } = useMessages();
   const { data } = useArea();
-  const { creator } = data;
+  const { creator, user } = data;
   const [more, setMore] = useState(false);
   const unread = useUnread(
     'creator',
     data.unread,
-    data.features.some((f) => f.key === 'inbox' && f.enabled),
+    may(user, 'inbox') && data.features.some((f) => f.key === 'inbox' && f.enabled),
   );
   const nameOf = (key: StudioView) => (key === 'tariff' ? t.tariff.title : t[key]);
   const groups = menu(data);
   const every = groups.flatMap((g) => g.items);
-  /** Selten gebraucht, darum auf dem Handy immer unter «Mehr». */
-  const second = every.filter((item) =>
-    [
-      'calendar',
-      'collections',
-      'alerts',
-      'design',
-      'links',
-      'seo',
-      'tracking',
-      'domain',
-      'referral',
-      'import',
-      'tariff',
-      'settings',
-    ].includes(item.key),
+  /** Selten gebraucht, darum auf dem Handy immer unter «Mehr». Ein Teammitglied hat wenige Punkte. */
+  const second = every.filter(
+    (item) =>
+      !user.team &&
+      [
+        'calendar',
+        'collections',
+        'comments',
+        'alerts',
+        'design',
+        'links',
+        'seo',
+        'tracking',
+        'domain',
+        'referral',
+        'import',
+        'team',
+        'tariff',
+        'settings',
+      ].includes(item.key),
   );
   const all = every.filter((item) => !second.includes(item));
   const dock = all.slice(0, DOCK);
@@ -149,7 +169,7 @@ export function Shell({
     <div className="studio">
       <header className="side">
         <Brand />
-        <Views view="studio" />
+        {!user.team && <Views view="studio" />}
         <nav className="side-nav" aria-label={t.nav}>
           {groups.map(({ group, items }) =>
             group ? (
@@ -169,7 +189,7 @@ export function Shell({
           <AccountMenu />
           <span>
             <strong>{creator.name}</strong>
-            <small>{t.pageStatus[creator.status]}</small>
+            <small>{user.team ? t.inTeam : t.pageStatus[creator.status]}</small>
           </span>
         </div>
       </header>
@@ -205,6 +225,12 @@ export function Shell({
         <Dialog title={t.more} onClose={() => setMore(false)}>
           <nav className="more-list" aria-label={t.more} onClick={() => setMore(false)}>
             {rest.map((item) => link(item))}
+            {user.team_count > 0 && (
+              <Link href="/team" className="nav-item">
+                <Icon name="community" />
+                {t.switchTeam}
+              </Link>
+            )}
             <Link href={MEMBER_HOME} className="nav-item">
               <Icon name="memberships" />
               {memberArea}

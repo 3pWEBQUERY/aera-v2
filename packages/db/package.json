@@ -18,7 +18,8 @@
     "./memberships": "./src/memberships.ts",
     "./statements": "./src/statements.ts",
     "./refunds": "./src/refunds.ts",
-    "./deletion": "./src/deletion.ts"
+    "./deletion": "./src/deletion.ts",
+    "./team": "./src/team.ts"
   },
   "scripts": {
     "postinstall": "prisma generate",

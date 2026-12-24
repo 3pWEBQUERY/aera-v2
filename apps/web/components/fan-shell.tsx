@@ -52,6 +52,14 @@ export async function FanShell({
     </Link>
   );
   const name = user.display_name ?? user.email;
+  /** Dorthin, wo diese Person arbeitet. Wer eine Seite und ein Team hat, wechselt im Studio. */
+  const way: { href: string; icon: IconName; name: string } = user.team
+    ? { href: '/studio', icon: 'page', name: user.team.name }
+    : user.creator_id
+      ? { href: '/seite', icon: 'page', name: t.page }
+      : user.team_count > 0
+        ? { href: '/team', icon: 'community', name: messages.team.teams }
+        : { href: '/start', icon: 'page', name: t.createPage };
   return (
     <div className="studio fan">
       <header className="side">
@@ -59,9 +67,9 @@ export async function FanShell({
         <nav className="side-nav" aria-label={t.nav}>
           {ITEMS.map((item) => link(item))}
         </nav>
-        <Link className="btn small fan-page" href={user.creator_id ? '/seite' : '/start'}>
-          <Icon name="page" size={18} />
-          {user.creator_id ? t.page : t.createPage}
+        <Link className="btn small fan-page" href={way.href}>
+          <Icon name={way.icon} size={18} />
+          {way.name}
         </Link>
         <div className="side-foot">
           <span className="face" aria-hidden="true">

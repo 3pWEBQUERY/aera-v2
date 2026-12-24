@@ -9,11 +9,18 @@ export const studioDe = {
     posts: 'Beiträge',
     calendar: 'Kalender',
     collections: 'Sammlungen',
+    comments: 'Kommentare',
     inbox: 'Postfach',
     alerts: 'Stream-Alerts',
     unread: 'ungelesene Nachrichten',
     offers: 'Angebote',
     people: 'Mitglieder',
+    team: 'Team',
+    teamText: 'Andere arbeiten auf deiner Seite mit',
+    /** Für Teammitglieder, die gerade für eine fremde Seite handeln. */
+    inTeam: 'Du arbeitest im Team',
+    switchTeam: 'Seite wechseln',
+    teamDraft: 'Diese Seite ist noch nicht veröffentlicht.',
     income: 'Einnahmen',
     stats: 'Auswertungen',
     exports: 'Daten exportieren',
@@ -386,6 +393,7 @@ export const studioDe = {
       priority: 'Videos beim Umwandeln bevorzugt',
       ownEmail: 'Beiträge per E-Mail in deinem Namen, ohne aera',
       linkPages: (n: number) => `Bis zu ${n} weitere Link-Seiten`,
+      team: 'Team mit Rollen',
       /** Nur nach der Gebühr gerechnet; die übrigen Vorteile zählen nicht mit. */
       worth: (plans: [name: string, amount: string][]) =>
         `Allein wegen der Gebühr lohnt sich ${plans.map(([name, amount]) => `${name} ab etwa ${amount}`).join(' und ')} Umsatz im Monat, Trinkgeld nicht mitgerechnet.`,

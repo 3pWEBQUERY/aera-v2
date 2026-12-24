@@ -57,7 +57,9 @@ export async function sendReplyEmail(deps: EmailDeps, data: unknown) {
   const token = createToken();
   const locale = person.locale === 'en' ? 'en' : 'de';
   const name =
-    reply.user_id === creator.owner_user_id ? creator.name : (reply.users.display_name ?? creator.name);
+    reply.by_team || reply.user_id === creator.owner_user_id
+      ? creator.name
+      : (reply.users.display_name ?? creator.name);
   await deliver(
     deps,
     {

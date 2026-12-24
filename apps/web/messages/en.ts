@@ -10,6 +10,7 @@ import { linksEn } from './links-en';
 import { membersEn } from './members-en';
 import { inboxEn } from './inbox-en';
 import { onboardingEn } from './onboarding-en';
+import { teamEn } from './team-en';
 import { statsEn } from './stats-en';
 import { studioEn } from './studio-en';
 
@@ -26,6 +27,7 @@ export const en: Messages = {
   ...linksEn,
   ...membersEn,
   ...statsEn,
+  ...teamEn,
   ...alertsEn,
   signIn: {
     title: 'Good to see you',
@@ -294,6 +296,11 @@ export const en: Messages = {
     link_invalid: 'It has expired or was already used. Just request a new one.',
     account_unavailable: 'This account is suspended or deleted.',
     code_invalid: 'That code isn’t right. Wait for the next one and try again.',
+    team_role_required: 'Your role on this team doesn’t allow that.',
+    workspace_changed: 'You’re now working on another page. Reload this window.',
+    team_unavailable: 'This page’s plan no longer includes a team.',
+    plan_required: 'This needs at least the Pro plan.',
+    already_joined: 'This person is already on the team.',
     invalid_input: 'Check your input.',
     mfa_required: 'Sign in again with your second factor to do this.',
     mfa_setup_expired: 'The setup has expired. Start again.',

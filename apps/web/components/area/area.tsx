@@ -1,7 +1,7 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { ApiError } from '@/lib/api';
+import { ApiError, setWorkspace } from '@/lib/api';
 import type { AreaData } from '@/lib/area';
 import type { AlertWidget, PostDraft } from '@/lib/types';
 import { errorText } from '@/messages';
@@ -98,6 +98,10 @@ export function AreaProvider({
     return { data, open: setTask, close, say, refresh, act };
   }, [data, close, router, messages, t]);
 
+  useEffect(() => {
+    setWorkspace(data.creator.id);
+    return () => setWorkspace(null);
+  }, [data.creator.id]);
   useEffect(() => {
     if (start) history.replaceState(null, '', location.pathname);
   }, [start]);
