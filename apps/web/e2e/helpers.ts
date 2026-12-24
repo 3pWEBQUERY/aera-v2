@@ -555,12 +555,12 @@ export async function endStreams(handle: string) {
 export async function countedVisits(handle: string, source: string, count: number) {
   const db = new Client({ connectionString: DATABASE_URL });
   await db.connect();
-  // Gezählt wird nach dem Tag des Creators. Kurz nach seiner Mitternacht ist das nicht jener der Datenbank.
-  const today = '(now() at time zone (select time_zone from users where id = c.owner_user_id))::date';
+  // Gezählt wird nach Schweizer Tagen (STATS_ZONE). Kurz nach Mitternacht ist das nicht der Tag der Datenbank.
+  const today = "(now() at time zone 'Europe/Zurich')::date";
   try {
     await db.query(
       `insert into analytics_daily (creator_id, day, metric, dimension, value)
-      select c.id, ${today}, 'visits', $2, $3 from creators c where c.handle = $1`,
+      select id, ${today}, 'visits', $2, $3 from creators where handle = $1`,
       [handle, source, count],
     );
     await db.query(
