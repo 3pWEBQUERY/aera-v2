@@ -770,6 +770,7 @@ export interface AdminUser {
   is_guest: boolean;
   email_verified: boolean;
   role: 'admin' | 'moderator' | null;
+  avatar: ApiImage | null;
   creator: Pick<Creator, 'id' | 'handle' | 'name' | 'status'> | null;
   deletion: DeletionState['request'];
   last_seen_at: string | null;
