@@ -6,6 +6,7 @@ import {
   openArea,
   openCheckout,
   openFan,
+  openTasks,
   publishPage,
   send,
   setUpPayouts,
@@ -71,6 +72,7 @@ test('Ein Fan bezahlt für eine Nachricht, der Creator antwortet innert Frist', 
 
   // Der Creator sieht die Frist in der Übersicht, in der Liste und im Gespräch.
   await page.goto('/studio');
+  await openTasks(page);
   await expect(page.getByText('Eine bezahlte Nachricht beantworten')).toBeVisible();
   await shot(page, '84-aufgabe');
   await page.getByRole('link', { name: /Eine bezahlte Nachricht beantworten/ }).click();

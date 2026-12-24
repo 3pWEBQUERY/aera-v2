@@ -1,13 +1,13 @@
 import type { Locator, Page } from '@playwright/test';
 import {
   addAuthenticator,
-  clickUntil,
   expect,
   expectAccessible,
   linkFor,
   mailsTo,
   newEmail,
   openArea,
+  openTasks,
   openVisitor,
   PHOTO,
   publishPage,
@@ -192,11 +192,7 @@ test('zeigt nach dem Veröffentlichen echte Zahlen und offene Aufgaben', async (
   await expect(page.locator('.metric').first()).toContainText('0');
   await expect(page.getByText('Noch nichts geplant.')).toBeVisible();
   await expect(page.getByText(/^Noch nichts passiert/)).toBeVisible();
-  await clickUntil(page.getByRole('button', { name: /^Aufgaben/ }), () =>
-    expect(page.getByRole('button', { name: /^Aufgaben/ })).toHaveAttribute('aria-pressed', 'true', {
-      timeout: 1000,
-    }),
-  );
+  await openTasks(page);
   await expect(page.getByRole('button', { name: /Öffnen: Auszahlung einrichten/ })).toBeVisible();
   await expectAccessible(page);
   await shot(page, '56-start', true);
