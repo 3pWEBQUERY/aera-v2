@@ -269,6 +269,17 @@
   overflow-wrap: anywhere;
 }
 @media (max-width: 640px) {
+  .code-row {
+    flex-wrap: wrap;
+  }
+  .code-row .post-info {
+    flex-basis: 100%;
+  }
+  .code-row .short-result {
+    justify-items: start;
+    margin-right: auto;
+    text-align: left;
+  }
   .add-domain {
     grid-template-columns: 1fr;
     row-gap: 12px;
