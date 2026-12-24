@@ -15,6 +15,7 @@ import type {
   PublicPage,
 } from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
+import { MeetingTime } from './calls/meeting-time';
 import { BuyButton } from './checkout/context';
 import { initials } from './creator-page';
 import { SiteGoal } from './goal';
@@ -69,6 +70,8 @@ export interface SiteLinks {
   request: ((offerId: string) => string) | null;
   /** Zeit für einen Video-Call wählen. */
   call: ((offerId: string) => string) | null;
+  /** Gruppen-Session ansehen und einen Platz kaufen. */
+  group: ((sessionId: string) => string) | null;
   /** Mitgliederbereich und Anmeldung auf der Hauptdomain. */
   members?: string;
   enter?: (path?: string) => string;
@@ -407,13 +410,28 @@ export function Site({
   ...shared
 }: ListShared & { page: PublicPage; collections: Collection[] }) {
   const { t, locale, links, preview } = shared;
-  const { creator, tiers, products, request_offers, call_offers, bundles, passes, pass_ends_at } = page;
+  const {
+    creator,
+    tiers,
+    products,
+    request_offers,
+    call_offers,
+    group_offers,
+    bundles,
+    passes,
+    pass_ends_at,
+  } = page;
   const { post_display: display } = page.theme;
   const body = {
     header: () => null,
     about: ({ text }: { text?: string }) => (text?.trim() ? <p className="cp-text">{text}</p> : null),
     offers: () =>
-      tiers.length || passes.length || page.tips_enabled || request_offers.length || call_offers.length ? (
+      tiers.length ||
+      passes.length ||
+      page.tips_enabled ||
+      request_offers.length ||
+      call_offers.length ||
+      group_offers.length ? (
         <div className="offers">
           {tiers.map((tier) => {
             const months = tier.prices.filter((p) => p.billing_interval === 'month');
@@ -530,6 +548,40 @@ export function Site({
                 ) : (
                   <button type="button" className="bbtn" aria-label={label}>
                     {t.calls.fan.book}
+                  </button>
+                )}
+              </div>
+            );
+          })}
+          {group_offers.map((offer) => {
+            const price =
+              offer.prices.find((p) => p.currency === creator.default_currency) ?? offer.prices[0]!;
+            // Wer schon einen Platz hat, findet ihn auch bei einer ausgebuchten Session.
+            const [text, label] = offer.seats_left
+              ? [t.groups.fan.book, t.groups.fan.bookLabel(offer.title)]
+              : [t.groups.fan.view, t.groups.fan.viewLabel(offer.title)];
+            return (
+              <div className="offer" key={offer.id}>
+                <h3>{offer.title}</h3>
+                <p className="price-line">{formatPrice(price.amount_minor, price.currency)}</p>
+                <p>
+                  <strong>
+                    <MeetingTime at={offer.starts_at} />
+                  </strong>
+                </p>
+                {offer.description && <p className="offer-text">{offer.description}</p>}
+                <p className="sub">
+                  {t.groups.kind(t.calls.duration(offer.minutes))}
+                  <br />
+                  {t.groups.left(offer.seats_left, offer.seats)}
+                </p>
+                {links.group ? (
+                  <a className="bbtn" aria-label={label} href={links.group(offer.id)}>
+                    {text}
+                  </a>
+                ) : (
+                  <button type="button" className="bbtn" aria-label={label}>
+                    {text}
                   </button>
                 )}
               </div>

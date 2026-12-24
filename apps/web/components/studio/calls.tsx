@@ -18,15 +18,22 @@ import { Shell } from './shell';
 export const CALLS = '/studio/calls';
 export const CALL_OFFERS = `${CALLS}/angebote`;
 const TIMES = `${CALLS}/zeiten`;
+export const GROUPS = `${CALLS}/gruppen`;
 
-export function CallTabs({ here }: { here: 'list' | 'offers' | 'hours' }) {
-  const t = useMessages().calls.studio;
-  const tabs = { list: CALLS, offers: CALL_OFFERS, hours: TIMES };
+export function CallTabs({ here }: { here: 'list' | 'offers' | 'groups' | 'hours' }) {
+  const { calls, groups } = useMessages();
+  const t = calls.studio;
+  const tabs = {
+    list: [CALLS, t.list],
+    offers: [CALL_OFFERS, t.offers],
+    groups: [GROUPS, groups.studio.tab],
+    hours: [TIMES, t.hours],
+  } as const;
   return (
     <nav className="segments self-start" aria-label={t.tabs}>
-      {(['list', 'offers', 'hours'] as const).map((key) => (
-        <Link key={key} href={tabs[key]} aria-current={here === key ? 'page' : undefined}>
-          {t[key]}
+      {Object.entries(tabs).map(([key, [href, label]]) => (
+        <Link key={key} href={href} aria-current={here === key ? 'page' : undefined}>
+          {label}
         </Link>
       ))}
     </nav>
@@ -184,7 +191,7 @@ export function CallDetail({ call }: { call: Call }) {
             <span role="status" className="self-start">
               <CallTag call={call} />
             </span>
-            <RoomLink call={call} zone={zone} />
+            {status === 'booked' && <RoomLink room={call} href={`/calls/${call.id}/raum`} zone={zone} />}
             <p>{text}</p>
             <Told title={all.note} text={call.note} />
             <Told title={all.topic} text={call.topic} />

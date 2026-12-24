@@ -36,7 +36,7 @@ Sobald es die Domain gibt, sind die Link-Seiten zusätzlich unter `https://<kurz
 
 Bild und Ton gehen verschlüsselt über coturn. So kommen Calls auch hinter strengen Netzen zustande, und Fan und Creator erfahren die IP-Adresse der anderen Seite nicht. Ohne coturn verbinden sich die Browser direkt; dann scheitert ein Teil der Calls, und die Adressen sind für die andere Seite sichtbar.
 
-1. `apt-get install coturn`. Der Dienst braucht wenig Speicher und fast keine Rechenleistung, aber Bandbreite: rund 3 Mbit/s je Call und Richtung.
+1. `apt-get install coturn`. Der Dienst braucht wenig Speicher und fast keine Rechenleistung, aber Bandbreite: rund 3 Mbit/s je Call und Richtung, bei einer vollen Gruppen-Session rund 9 Mbit/s. Sie belegt zwölf der 40 Verbindungen, die `turnserver.conf` zulässt; so gehen drei zugleich oder entsprechend mehr Calls.
 2. `openssl rand -hex 32` erzeugt das Geheimnis. `turnserver.conf` aus diesem Ordner nach `/etc/turnserver.conf` kopieren, die Platzhalter ersetzen und die Rechte einschränken: `chown root:turnserver` und `chmod 640`.
 3. In der Firewall öffnen: 3478 für TCP und UDP, 49160 bis 49200 für UDP.
 4. `systemctl enable --now coturn`, dann `journalctl -u coturn` ansehen.

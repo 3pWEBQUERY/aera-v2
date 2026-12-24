@@ -11179,6 +11179,555 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/group-sessions:
+    get:
+      operationId: listGroupSessions
+      tags:
+      - Postfach
+      summary: Gruppen-Sessions als Fan oder Creator, anstehende nach Zeit, vergangene die neusten zuerst
+      x-requirements:
+      - D-8
+      x-role: Fan oder Creator
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: as
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - fan
+          - creator
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - open
+          - done
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                - next_cursor
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/GroupSession'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createGroupSession
+      tags:
+      - Postfach
+      summary: Gruppen-Session ansetzen, als Entwurf oder gleich zum Verkauf
+      x-requirements:
+      - D-8
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupSessionInput'
+      responses:
+        '201':
+          description: Angelegt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupSession'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/group-sessions/{sessionId}:
+    get:
+      operationId: getGroupSession
+      tags:
+      - Postfach
+      summary: Eine Gruppen-Session; wer dabei ist, sieht sie auch nach dem Verkauf
+      x-requirements:
+      - D-8
+      x-role: Öffentlich
+      security: []
+      parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupSession'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      operationId: updateGroupSession
+      tags:
+      - Postfach
+      summary: Gruppen-Session ändern; mit verkauften Plätzen stehen Zeit und Dauer fest
+      x-requirements:
+      - D-8
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupSessionInput'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupSession'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteGroupSession
+      tags:
+      - Postfach
+      summary: Gruppen-Session ohne verkaufte Plätze löschen
+      x-requirements:
+      - D-8
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/group-sessions/{sessionId}/seats:
+    get:
+      operationId: listGroupSeats
+      tags:
+      - Postfach
+      summary: Wer einen Platz hat oder hatte
+      x-requirements:
+      - D-8
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/GroupSeat'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/group-sessions/{sessionId}/cancel:
+    post:
+      operationId: cancelGroupSession
+      tags:
+      - Postfach
+      summary: Ganze Session absagen; alle bekommen ihr Geld zurück
+      x-requirements:
+      - D-8
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                note:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 500
+                  description: Nachricht an alle, die dabei gewesen wären
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupSession'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/group-sessions/{sessionId}/leave:
+    post:
+      operationId: leaveGroupSession
+      tags:
+      - Postfach
+      summary: Eigenen Platz rechtzeitig aufgeben und das Geld zurückbekommen
+      x-requirements:
+      - D-8
+      x-role: Fan
+      security:
+      - session: []
+      parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupSession'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/group-sessions/{sessionId}/room:
+    get:
+      operationId: enterGroupRoom
+      tags:
+      - Postfach
+      summary: Zugang zum Video-Raum, zehn Minuten vor dem Beginn bis zehn Minuten nach dem Ende
+      x-requirements:
+      - D-8
+      x-role: Creator oder Fan mit Platz
+      security:
+      - session: []
+      parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupRoom'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/group-sessions/{sessionId}/signals:
+    post:
+      operationId: sendGroupSignal
+      tags:
+      - Postfach
+      summary: Angaben für die direkte Verbindung an eine Person im Raum
+      x-requirements:
+      - D-8
+      x-role: Creator oder Fan mit Platz
+      security:
+      - session: []
+      parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupSignal'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/group-sessions/{sessionId}/live:
+    get:
+      operationId: openGroupRoom
+      tags:
+      - Eingehend
+      summary: WebSocket mit den Meldungen der anderen im Raum; hält fest, wer im Raum war
+      x-requirements:
+      - D-8
+      x-role: Creator oder Fan mit Platz
+      security:
+      - session: []
+      parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: session
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: Kennung des Fensters
+      responses:
+        '101':
+          description: Wechsel zu WebSocket
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/group-sessions/{sessionId}/room/mute:
+    post:
+      operationId: muteGroupGuest
+      tags:
+      - Postfach
+      summary: Browser einer Person bitten, das Mikrofon auszuschalten; sie kann es selbst wieder einschalten
+      x-requirements:
+      - D-8
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - seat_id
+              properties:
+                seat_id:
+                  type: string
+                  format: uuid
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/group-sessions/{sessionId}/room/remove:
+    post:
+      operationId: removeGroupGuest
+      tags:
+      - Postfach
+      summary: Person aus dem Video-Raum entfernen; sie kommt nicht mehr hinein
+      x-requirements:
+      - D-8
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - seat_id
+              properties:
+                seat_id:
+                  type: string
+                  format: uuid
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/broadcasts:
     get:
       operationId: listBroadcasts
@@ -22179,6 +22728,7 @@ components:
           - contact
           - form
           - booking
+          - group_session
         position:
           type: integer
         is_visible:
@@ -22222,6 +22772,7 @@ components:
           - contact
           - form
           - booking
+          - group_session
         is_visible:
           type: boolean
         content:
@@ -22634,6 +23185,11 @@ components:
           items:
             $ref: '#/components/schemas/CallOffer'
           description: Leer, solange Fans hier keine Video-Calls buchen können.
+        group_offers:
+          type: array
+          items:
+            $ref: '#/components/schemas/GroupOffer'
+          description: Anstehende Gruppen-Sessions, auch ausgebuchte
         request_offers:
           type: array
           items:
@@ -22698,6 +23254,7 @@ components:
       - tips_enabled
       - funding_goal
       - call_offers
+      - group_offers
       - request_offers
       - messages_enabled
       - channels
@@ -26381,6 +26938,7 @@ components:
           - message_unlock
           - request
           - booking
+          - group_session
           - question
           - tier
           - gift
@@ -26443,7 +27001,7 @@ components:
       additionalProperties: false
       required:
       - kind
-      description: id ist der Beitrag, das Produkt, das Bundle, der Zeitpass, die Stufe oder der gesperrte Anhang, beim Geschenk die verschenkte Stufe oder der Beitrag, bei Wunsch-Anfrage und Video-Call das Angebot, bei einer Frage das Thema der Fragerunde. amount_minor nur bei Trinkgeld und freier Preiswahl, message bei Trinkgeld und bezahlter Nachricht.
+      description: id ist der Beitrag, das Produkt, das Bundle, der Zeitpass, die Stufe oder der gesperrte Anhang, beim Geschenk die verschenkte Stufe oder der Beitrag, bei Wunsch-Anfrage und Video-Call das Angebot, bei der Gruppen-Session sie selbst, bei einer Frage das Thema der Fragerunde. amount_minor nur bei Trinkgeld und freier Preiswahl, message bei Trinkgeld und bezahlter Nachricht.
     CheckoutInput:
       type: object
       properties:
@@ -26689,6 +27247,7 @@ components:
           - message_unlock
           - request
           - booking
+          - group_session
           - question
           - tier
           - gift
@@ -28271,6 +28830,307 @@ components:
       required:
       - side
       - ice_servers
+    GroupOffer:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        starts_at:
+          type: string
+          format: date-time
+        minutes:
+          type: integer
+        seats:
+          type: integer
+          description: Plätze für Fans
+        seats_left:
+          type: integer
+          description: Noch frei; begonnene Zahlungen halten ihren Platz gut eine halbe Stunde
+        cancel_hours:
+          type: integer
+          description: So viele Stunden vorher sagen Fans noch kostenlos ab
+        prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/Money'
+      additionalProperties: false
+      required:
+      - id
+      - title
+      - description
+      - starts_at
+      - minutes
+      - seats
+      - seats_left
+      - cancel_hours
+      - prices
+      description: Gruppen-Session, wie Fans sie auf der Seite sehen. [D-8]
+    GroupSession:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        starts_at:
+          type: string
+          format: date-time
+        minutes:
+          type: integer
+        seats:
+          type: integer
+          description: Plätze für Fans
+        seats_left:
+          type: integer
+          description: Noch frei; begonnene Zahlungen halten ihren Platz gut eine halbe Stunde
+        cancel_hours:
+          type: integer
+          description: So viele Stunden vorher sagen Fans noch kostenlos ab
+        prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/Money'
+        creator:
+          $ref: '#/components/schemas/PublicCreator'
+        side:
+          type: string
+          enum:
+          - creator
+          - fan
+          description: creator heisst, die eigene Session
+        ends_at:
+          type: string
+          format: date-time
+        room_opens_at:
+          type: string
+          format: date-time
+        room_closes_at:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - draft
+          - published
+          - completed
+          - missed
+          - canceled
+          description: missed heisst, der Creator kam nicht; alle erhalten ihr Geld zurück.
+        note:
+          type:
+          - string
+          - 'null'
+          description: Nachricht des Creators zur Absage
+        seat:
+          anyOf:
+          - type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              status:
+                type: string
+                enum:
+                - booked
+                - completed
+                - missed
+                - canceled
+                - refunded
+              canceled_by:
+                type:
+                - string
+                - 'null'
+                description: creator, fan oder leer, wenn der Platz während der Zahlung vergeben wurde
+              price:
+                $ref: '#/components/schemas/Money'
+              free_until:
+                type: string
+                format: date-time
+              can_leave:
+                type: boolean
+            additionalProperties: false
+            required:
+            - id
+            - status
+            - canceled_by
+            - price
+            - free_until
+            - can_leave
+          - type: 'null'
+          description: Eigener Platz, nur für Fans
+      additionalProperties: false
+      required:
+      - id
+      - title
+      - description
+      - starts_at
+      - minutes
+      - seats
+      - seats_left
+      - cancel_hours
+      - prices
+      - creator
+      - side
+      - ends_at
+      - room_opens_at
+      - room_closes_at
+      - status
+      - note
+      - seat
+      description: Video-Runde mit festem Termin und begrenzten Plätzen. Das Geld wird nach der Session frei. [D-8]
+    GroupSessionInput:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 80
+        description:
+          type:
+          - string
+          - 'null'
+          maxLength: 1000
+        starts_at:
+          type: string
+          format: date-time
+        minutes:
+          type: integer
+          enum:
+          - 30
+          - 45
+          - 60
+          - 90
+          - 120
+          - 180
+        seats:
+          type: integer
+          minimum: 2
+          maximum: 3
+        cancel_hours:
+          type: integer
+          enum:
+          - 2
+          - 12
+          - 24
+          - 48
+          - 72
+          - 168
+        prices:
+          type: array
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/Money'
+        published:
+          type: boolean
+          description: false heisst Entwurf
+      additionalProperties: false
+      required:
+      - title
+      - starts_at
+      - minutes
+      - seats
+      - cancel_hours
+      - prices
+      - published
+      description: Gruppen-Session ansetzen oder ändern. [D-8]
+    GroupSeat:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        fan:
+          type: object
+          properties:
+            user_id:
+              type: string
+              format: uuid
+            display_name:
+              type:
+              - string
+              - 'null'
+          additionalProperties: false
+          required:
+          - user_id
+          - display_name
+        status:
+          type: string
+          enum:
+          - booked
+          - completed
+          - missed
+          - canceled
+          - refunded
+        joined:
+          type: boolean
+          description: War im Video-Raum
+        booked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - fan
+      - status
+      - joined
+      - booked_at
+      description: Platz in einer Gruppen-Session, wie der Creator ihn sieht. [D-8]
+    GroupRoom:
+      type: object
+      properties:
+        me:
+          type: string
+          description: Eigene Kennung im Raum, creator oder die des Platzes
+        ice_servers:
+          type: array
+          description: Vermittler mit Zugangsdaten auf Zeit. Leer heisst, die Browser verbinden sich ohne ihn.
+          items:
+            type: object
+            properties:
+              urls:
+                type: array
+                items:
+                  type: string
+              username:
+                type: string
+              credential:
+                type: string
+            additionalProperties: false
+            required:
+            - urls
+            - username
+            - credential
+      additionalProperties: false
+      required:
+      - me
+      - ice_servers
+    GroupSignal:
+      type: object
+      properties:
+        to:
+          type: string
+          maxLength: 36
+          description: Kennung der Person im Raum, creator oder die ihres Platzes
+        signal:
+          $ref: '#/components/schemas/CallSignal'
+      additionalProperties: false
+      required:
+      - to
+      - signal
     CallSignal:
       type: object
       properties:
@@ -31207,6 +32067,7 @@ components:
           - message_unlock
           - request
           - booking
+          - group_session
           - question
           - gift
           - bundle
@@ -31234,7 +32095,7 @@ components:
           type:
           - string
           - 'null'
-          description: Titel des Beitrags, Name des Produkts, des Kurses oder der Stufe.
+          description: Titel des Beitrags oder der Gruppen-Session, Name des Produkts, des Kurses oder der Stufe.
         amount:
           anyOf:
           - $ref: '#/components/schemas/Money'
@@ -33808,6 +34669,7 @@ components:
           - message_unlock
           - request
           - booking
+          - group_session
           - question
           - gift
           - course
@@ -33865,6 +34727,7 @@ components:
           - message_unlock
           - request
           - booking
+          - group_session
           - question
           - gift
           - course

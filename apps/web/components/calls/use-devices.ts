@@ -73,6 +73,11 @@ export function useDevices(active: boolean, onChange: (kind: Kind, track: MediaS
     };
   }, [active]);
 
+  const listen = (audio: MediaStreamTrack, enabled: boolean) => {
+    audio.enabled = enabled;
+    setTracks({ ...live.current });
+    latest.current('audio', audio);
+  };
   return {
     tracks,
     ready,
@@ -88,9 +93,11 @@ export function useDevices(active: boolean, onChange: (kind: Kind, track: MediaS
     async toggleMicrophone() {
       const { audio } = live.current;
       if (!audio) return open('audio').catch(() => {});
-      audio.enabled = !audio.enabled;
-      setTracks({ ...live.current });
-      latest.current('audio', audio);
+      listen(audio, !audio.enabled);
+    },
+    mute() {
+      const { audio } = live.current;
+      if (audio?.enabled) listen(audio, false);
     },
   };
 }

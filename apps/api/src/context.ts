@@ -8,6 +8,7 @@ import type {
   ReplyEmailJob,
   CallEmailJob,
   RequestEmailJob,
+  SessionEmailJob,
   RowJob,
   SplitEmailJob,
   SignInEmailJob,
@@ -67,6 +68,8 @@ export interface Context {
   sendRequestEmail(job: RequestEmailJob): Promise<unknown>;
   /** Meldet, was mit einem Video-Call geschehen ist. */
   sendCallEmail(job: CallEmailJob): Promise<unknown>;
+  /** Meldet, was mit einer Gruppen-Session geschehen ist. */
+  sendSessionEmail(job: SessionEmailJob): Promise<unknown>;
   /** Einladung in ein Team; die Zeile steht in creator_members. */
   sendTeamInviteEmail(job: RowJob): Promise<unknown>;
   /** Meldet Einladung, Antwort und Ende eines geteilten Umsatzes. */

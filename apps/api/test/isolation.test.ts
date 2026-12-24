@@ -288,6 +288,28 @@ async function seed() {
       status: 'booked',
     },
   });
+  const group = await db.group_sessions.create({
+    data: {
+      creator_id,
+      title: SECRET,
+      description: SECRET,
+      seats: 2,
+      cancel_hours: 24,
+      status: 'published',
+      starts_at: callStart,
+      ends_at: new Date(callStart.getTime() + 1_800_000),
+    },
+  });
+  const groupSeat = await db.group_seats.create({
+    data: {
+      creator_id,
+      session_id: group.id,
+      user_id,
+      order_id: order.id,
+      cancel_hours: 24,
+      status: 'booked',
+    },
+  });
   const reply = await db.message_templates.create({ data: { creator_id, title: SECRET, body: SECRET } });
   const widget = await db.alert_widgets.create({
     data: { creator_id, name: SECRET, token_hash: randomBytes(32) },
@@ -596,6 +618,8 @@ async function seed() {
     wish_request_id: wish.id,
     booking_type_id: callType.id,
     call_id: call.id,
+    group_session_id: group.id,
+    seat_id: groupSeat.id,
     widget_id: widget.id,
     event_id: alert.id,
     overlay_id: overlay.id,
@@ -731,6 +755,17 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
       prices: [{ currency: 'CHF', amount_minor: 500 }],
       published: false,
     },
+    updateGroupSession: {
+      title: 'Runde',
+      starts_at: new Date(Date.now() + 86_400_000).toISOString(),
+      minutes: 60,
+      seats: 2,
+      cancel_hours: 24,
+      prices: [{ currency: 'CHF', amount_minor: 500 }],
+      published: false,
+    },
+    muteGroupGuest: { seat_id: ids.seat_id },
+    removeGroupGuest: { seat_id: ids.seat_id },
     updateRequestType: {
       kind: 'other',
       title: 'Wunsch',
@@ -850,6 +885,7 @@ async function attack(
         message_id: mira.chat[1],
         parent_id: mira.chat[1],
       }),
+      ...(path.includes('/group-sessions/') && { session_id: mira.ids.group_session_id }),
       ...(path.includes('system-messages') && { message_id: mira.notice }),
     };
     const payload = body && (bodies(known)[id] ?? (example(body, known) as object));

@@ -64,10 +64,12 @@ export function Details({
   const letter = item.kind === 'paid_message' ? item : null;
   const wish = item.kind === 'request' ? item : null;
   const call = item.kind === 'booking' ? item : null;
+  const session = item.kind === 'group_session' ? item : null;
+  const meeting = call ?? session;
   const gift = item.kind === 'gift' ? item : null;
   const question = item.kind === 'question' ? item : null;
   /** Hat einen festen Preis, der nicht aus der Liste der Preise kommt. */
-  const priced = letter ?? wish ?? call ?? gift ?? question;
+  const priced = letter ?? wish ?? meeting ?? gift ?? question;
   const body = {
     creator_id: shop.creator.id,
     currency,
@@ -87,8 +89,8 @@ export function Details({
     ? [t.waiverMessage, t.waiverMessageText]
     : wish
       ? [t.waiverRequest, t.waiverRequestText]
-      : call
-        ? [t.waiverCall, t.waiverCallText(call.cancel_hours)]
+      : meeting
+        ? [call ? t.waiverCall : t.waiverSession, t.waiverCallText(meeting.cancel_hours)]
         : question
           ? [t.waiverQuestion, t.waiverQuestionText]
           : [t.waiver, t.waiverText];
@@ -363,9 +365,9 @@ export function Details({
       {letter && <p>{t.deadline(shop.creator.name, letter.days)}</p>}
       {question && <p>{t.answerUntil(shop.creator.name, question.until)}</p>}
       {wish && <p>{t.delivery(shop.creator.name, wish.days)}</p>}
-      {call && (
+      {meeting && (
         <p>
-          <strong>{call.when}</strong>
+          <strong>{meeting.when}</strong>
           <br />
           {messages.calls.fan.promise(shop.creator.name)}
         </p>

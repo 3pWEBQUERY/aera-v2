@@ -42,7 +42,7 @@ export function FanCall({ call, zone }: { call: Call; zone: string }) {
             <strong>{t.fan.with(creator.name)}</strong>
             <CallTag call={call} />
           </div>
-          <RoomLink call={call} zone={zone} />
+          {status === 'booked' && <RoomLink room={call} href={`/calls/${call.id}/raum`} zone={zone} />}
           <p suppressHydrationWarning>{state()}</p>
           <Told title={t.note} text={call.note} />
           <Told title={t.topic} text={call.topic} />

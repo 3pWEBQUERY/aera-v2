@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import type { CallEmailJob, PlanEmailJob } from '@aera/core/queues';
+import type { CallEmailJob, PlanEmailJob, SessionEmailJob } from '@aera/core/queues';
 import { hashToken } from '@aera/core/tokens';
 import type { Vat } from '@aera/core/vat';
 import { createDb, type Db } from '@aera/db';
 import { callSlots, settleBookings, SlotTaken } from '@aera/db/bookings';
 import { answerQuestion, refundQuestions } from '@aera/db/forum';
 import { answerPaidMessages, refundUnanswered } from '@aera/db/inbox';
+import { cancelSession, SessionFull, settleSessions } from '@aera/db/group-sessions';
 import { dunningNotice, endUnpaid, queueDunning } from '@aera/db/dunning';
 import { bookPayment, createOrder, type OrderLine } from '@aera/db/purchases';
 import { queueGifts, redeemGift } from '@aera/db/gifts';
@@ -16,6 +17,7 @@ import { planAt, videoPriority } from '@aera/db/plans';
 import { createTestDatabase } from '@aera/db/testing';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { sendCallEmail } from '../src/call-email';
+import { sendSessionEmail } from '../src/session-email';
 import type { Mail } from '../src/mailer';
 import { sendMessageRefundedEmail } from '../src/message-refunded-email';
 import {
@@ -101,6 +103,7 @@ let told: string[] = [];
 let alerts: string[] = [];
 let requested: { id: string; event: string }[] = [];
 let called: CallEmailJob[] = [];
+let seated: SessionEmailJob[] = [];
 let planMails: PlanEmailJob[] = [];
 const deps = {
   db: undefined as unknown as Db,
@@ -110,6 +113,7 @@ const deps = {
   notifyMessage: async ({ users }: { users: string[] }) => notices.push(users),
   sendRequestEmail: async (job: { id: string; event: string }) => requested.push(job),
   sendCallEmail: async (job: CallEmailJob) => called.push(job),
+  sendSessionEmail: async (job: SessionEmailJob) => seated.push(job),
   tellMessage: async ({ id }: { id: string }) => mailed.push(id),
   tellCommunity: async (rows: { id: string }[]) => told.push(...rows.map(({ id }) => id)),
   notifyAlert: async (_creator: string, id: string) => alerts.push(id),
@@ -124,6 +128,7 @@ beforeEach(() => {
   alerts = [];
   requested = [];
   called = [];
+  seated = [];
   planMails = [];
   stripe.moved = [];
   stripe.retried = [];
@@ -1329,6 +1334,94 @@ describe('Video-Call', () => {
     expect(await email(call.id, 'fan', 'missed')).toBe('obsolete');
     await db.bookings.update({ where: { id: call.id }, data: { status: 'canceled', note: 'Leider krank' } });
     expect(await email(call.id, 'fan', 'canceled')).toBe('sent');
+    expect(mails.at(-1)!.text).toContain('Leider krank');
+    expect(mails.at(-1)!.attachments![0]!.content).toContain('STATUS:CANCELLED');
+  });
+});
+
+describe('Gruppen-Session', () => {
+  it('bucht den Platz nach der Zahlung, meldet sich bei beiden und wartet mit der Überweisung', async () => {
+    const s = await shop();
+    const contact = (name: string) => ({
+      email: `${name}@example.com`,
+      email_verified_at: new Date(),
+      display_name: 'Noah <3',
+    });
+    const [fan, other] = [await s.user(contact('noah-group')), await s.user(contact('lea-group'))];
+    await db.users.update({
+      where: { id: s.creator.owner_user_id },
+      data: { email: 'creator-group@example.com' },
+    });
+    const starts_at = new Date(Date.now() + 3 * 86_400_000);
+    const session = await db.group_sessions.create({
+      data: {
+        creator_id: s.creator.id,
+        title: 'Schreibwerkstatt',
+        seats: 2,
+        cancel_hours: 24,
+        status: 'published',
+        starts_at,
+        ends_at: new Date(starts_at.getTime() + 3_600_000),
+      },
+    });
+    const line = { kind: 'group_session', amount: 1000, sessionId: session.id } as const;
+    // Einer der beiden Plätze ist schon verkauft.
+    const guest = await order(s, (await s.user(contact('mara-group'))).id, line);
+    await event('checkout.session.completed', guest.session);
+    seated = [];
+    const first = await order(s, fan.id, line);
+    await expect(order(s, other.id, line)).rejects.toThrow(SessionFull);
+    await db.orders.update({ where: { id: first.id }, data: { status: 'expired' } });
+    const second = await order(s, other.id, line);
+    await event('checkout.session.completed', second.session);
+    await event('checkout.session.completed', second.session);
+    const seat = await db.group_seats.findUniqueOrThrow({ where: { order_id: second.id } });
+    expect(seat.status).toBe('booked');
+    expect(seated).toEqual([
+      { id: session.id, seat_id: seat.id, to: 'fan', event: 'booked' },
+      { id: session.id, seat_id: seat.id, to: 'creator', event: 'booked' },
+    ]);
+    const { status } = await db.transfers.findFirstOrThrow({ where: { payments: { order_id: second.id } } });
+    expect(status).toBe('awaiting_delivery');
+
+    // Die erste Zahlung kommt doch noch an: Der Platz ist weg, das Geld geht zurück.
+    await event('checkout.session.completed', first.session);
+    const late = await db.group_seats.findUniqueOrThrow({ where: { order_id: first.id } });
+    expect(late.status).toBe('taken');
+    expect(
+      await settleSessions(db, (err) => {
+        throw err;
+      }),
+    ).toEqual([{ id: session.id, seat_id: late.id, event: 'taken' }]);
+
+    const mails: Mail[] = [];
+    const email = (name: string, to: string, seat_id?: string) =>
+      sendSessionEmail(
+        { db, webOrigin: 'https://aera.example', sendMail: async (mail) => (mails.push(mail), randomUUID()) },
+        { id: session.id, seat_id, to, event: name },
+      );
+    expect(await email('booked', 'creator', seat.id)).toBe('sent');
+    expect(mails[0]).toMatchObject({
+      to: 'creator-group@example.com',
+      subject: 'Noah <3 nimmt an Schreibwerkstatt teil',
+    });
+    expect(mails[0]!.html).not.toContain('Noah <3');
+    expect(mails[0]!.text).toContain('2 von 2 Plätzen');
+    expect(mails[0]!.text).toContain(`https://aera.example/studio/calls/gruppen/${session.id}`);
+    expect(await email('booked', 'fan', seat.id)).toBe('sent');
+    expect(mails[1]!.text).toContain('kostenlos absagen');
+    expect(mails[1]!.text).toContain(`https://aera.example/calls/gruppe/${session.id}`);
+    expect(mails[1]!.attachments![0]!.content).toContain(`UID:${session.id}@aera`);
+    expect(await email('soon', 'creator')).toBe('sent');
+    expect(await email('tomorrow', 'fan', seat.id)).toBe('sent');
+    expect(await email('taken', 'fan', late.id)).toBe('sent');
+    expect(await email('missed', 'fan', seat.id)).toBe('obsolete');
+
+    await db.$transaction((tx) =>
+      cancelSession(tx, session.id, { note: 'Leider krank', initiatedBy: s.creator.owner_user_id }),
+    );
+    expect(await email('soon', 'fan', seat.id)).toBe('obsolete');
+    expect(await email('canceled', 'fan', seat.id)).toBe('sent');
     expect(mails.at(-1)!.text).toContain('Leider krank');
     expect(mails.at(-1)!.attachments![0]!.content).toContain('STATUS:CANCELLED');
   });

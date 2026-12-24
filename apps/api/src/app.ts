@@ -83,6 +83,8 @@ import { retentionRoutes } from './routes/retention';
 import { reportRoutes } from './routes/reports';
 import { callRoutes } from './routes/calls';
 import { callRoomRoutes } from './routes/call-room';
+import { groupSessionRoutes } from './routes/group-sessions';
+import { groupRoomRoutes } from './routes/group-room';
 import { requestRoutes } from './routes/requests';
 import { emailWebhook } from './routes/email-webhook';
 import { stripeWebhook } from './routes/stripe-webhook';
@@ -210,6 +212,8 @@ export async function buildApp(ctx: Context) {
       broadcastRoutes,
       callRoutes,
       callRoomRoutes,
+      groupSessionRoutes,
+      groupRoomRoutes,
       requestRoutes,
       alertRoutes,
       integrationRoutes,

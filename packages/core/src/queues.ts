@@ -79,6 +79,8 @@ export const pushJob = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('message'), id: z.uuid() }),
   /** Ein Video-Call beginnt bald (D-7). */
   z.object({ kind: z.literal('call'), id: z.uuid(), user_id: z.uuid() }),
+  /** Eine Gruppen-Session beginnt bald (D-8). */
+  z.object({ kind: z.literal('group_session'), id: z.uuid(), user_id: z.uuid() }),
   z.object({ kind: z.literal('community'), id: z.uuid() }),
   /** Kommentar zu einem Beitrag, für den Creator; `id` ist die Mitteilung dazu. */
   z.object({ kind: z.literal('post_comment'), id: z.uuid() }),
@@ -140,6 +142,15 @@ export const callEmails = (id: string, event: CallEmailJob['event']): CallEmailJ
   { id, to: 'fan', event },
   { id, to: 'creator', event },
 ];
+
+/** Was mit einer Gruppen-Session geschehen ist (D-8). Mit Platz geht es um diese eine Person. Als Auftrag in EMAIL_QUEUE. */
+export const sessionEmailJob = z.object({
+  id: z.uuid(),
+  seat_id: z.uuid().optional(),
+  to: z.enum(['creator', 'fan']),
+  event: z.enum(['booked', 'left', 'canceled', 'tomorrow', 'soon', 'missed', 'taken']),
+});
+export type SessionEmailJob = z.infer<typeof sessionEmailJob>;
 
 export const jobOptions = {
   attempts: 5,

@@ -35,7 +35,8 @@ export const callsDe = {
 
     fan: {
       none: 'Noch keine Video-Calls',
-      noneText: 'Auf der Seite mancher Creator kannst du ein Gespräch zu zweit buchen.',
+      noneText:
+        'Auf der Seite mancher Creator kannst du ein Gespräch zu zweit oder einen Platz in einer Runde buchen.',
       noneOpen: 'Gerade ist nichts gebucht.',
       with: (name: string) => `Mit ${name}`,
       book: 'Zeit wählen',

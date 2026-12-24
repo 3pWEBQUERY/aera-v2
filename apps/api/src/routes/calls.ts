@@ -310,10 +310,15 @@ export async function callRoutes(app: App) {
       if (!settings || settings.creators.status === 'deleted') throw notFound();
       const { creator_id, creators: creator } = settings;
       const recent = { gt: new Date(Date.now() - 30 * DAY) };
-      const [calls, appointments] = await Promise.all([
+      const [calls, sessions, appointments] = await Promise.all([
         db.bookings.findMany({
           where: { creator_id, status: { in: ['booked', 'completed'] }, ends_at: recent },
           include: { users: { select: { display_name: true } } },
+          orderBy: { starts_at: 'asc' },
+          take: 500,
+        }),
+        db.group_sessions.findMany({
+          where: { creator_id, status: { in: ['published', 'completed'] }, ends_at: recent },
           orderBy: { starts_at: 'asc' },
           take: 500,
         }),
@@ -331,6 +336,14 @@ export async function callRoutes(app: App) {
           from: call.starts_at,
           to: call.ends_at,
           sequence: calendarSequence(call.planned_at),
+        })),
+        ...sessions.map((session) => ({
+          id: session.id,
+          title: session.title,
+          place: `${env.WEB_ORIGIN}/studio/calls/gruppen/${session.id}`,
+          from: session.starts_at,
+          to: session.ends_at,
+          sequence: calendarSequence(session.updated_at),
         })),
         ...appointments.map((row) => ({
           id: row.id,

@@ -41,6 +41,7 @@ export function ActivityRows({ items }: { items: StudioActivity[] }) {
       paid_message: '/studio/postfach?filter=paid',
       request: '/studio/anfragen',
       booking: '/studio/calls',
+      group_session: '/studio/calls/gruppen',
       question: '/studio/forum',
       comment: '/studio/kommentare',
     }[kind as string];

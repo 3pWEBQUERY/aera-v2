@@ -1,8 +1,8 @@
-import { callChannel, roomTimes, type CallEvent, type CallSignal } from '@aera/core/calls';
+import { callChannel, roomTimes, type CallEvent } from '@aera/core/calls';
 import type { bookings } from '@aera/db';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { iceServers } from '../lib/calls';
+import { callSignal, iceServers } from '../lib/calls';
 import type { Side } from '../lib/inbox';
 import { notFound, Problem } from '../lib/problem';
 import { rateLimit } from '../lib/rate-limit';
@@ -11,27 +11,6 @@ import { actsFor, requireAuth } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
 const params = z.object({ callId: z.uuid() });
-const session = z.uuid();
-const signal = z
-  .discriminatedUnion('kind', [
-    z.strictObject({
-      kind: z.literal('description'),
-      session,
-      data: z.strictObject({ type: z.enum(['offer', 'answer']), sdp: z.string().max(60_000) }),
-    }),
-    z.strictObject({
-      kind: z.literal('candidate'),
-      session,
-      data: z.strictObject({
-        candidate: z.string().max(2000),
-        sdpMid: z.string().max(100).nullable(),
-        sdpMLineIndex: z.number().int().min(0).max(100).nullable(),
-      }),
-    }),
-    z.strictObject({ kind: z.enum(['here', 'restart']), session }),
-  ])
-  .transform(({ session, ...rest }) => ({ session, message: rest satisfies CallSignal }));
-
 /**
  * Video-Raum (D-7). Bild und Ton gehen nicht durch die API: Sie reicht nur weiter, was beide Browser für ihre Verbindung
  * brauchen, und hält fest, wer da war.
@@ -63,7 +42,7 @@ export async function callRoomRoutes(app: App) {
 
   app.post(
     '/bookings/:callId/signals',
-    { config, schema: { params, body: signal } },
+    { config, schema: { params, body: callSignal } },
     async (request, reply) => {
       const { callId } = request.params;
       const { side } = await enter(request, callId);
@@ -78,7 +57,7 @@ export async function callRoomRoutes(app: App) {
     '/bookings/:callId/live',
     {
       config,
-      schema: { params, querystring: z.object({ session }) },
+      schema: { params, querystring: z.object({ session: z.uuid() }) },
       preValidation: requireOwnOrigin,
       // Wer nicht hineindarf, bekommt eine Antwort statt einer Verbindung.
       preHandler: async (request) => {
