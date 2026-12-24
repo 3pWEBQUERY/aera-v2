@@ -627,6 +627,8 @@ test('Konten verwalten: anlegen, ändern, Rechte, sperren und löschen', async (
   await dialog.getByLabel('Begründung').fill('Betrug mit Karten');
   await dialog.getByRole('button', { name: 'Sperren' }).click();
   await expect(status).toHaveText('Konto gesperrt');
+  // Die Meldung kommt vor dem neuen Stand. Erst mit ihm wechselt der Knopf die Farbe.
+  await expect(staff.getByRole('button', { name: 'Freischalten', exact: true })).toBeVisible();
   await expectAccessible(staff);
   await shot(staff, 'admin-konto-gesperrt', true);
   const visitor = await openVisitor(browser, baseURL);

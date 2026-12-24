@@ -343,6 +343,22 @@ const routes = [
       return {};
     },
   ],
+  // Der Worker schickt Erstattungen jede Minute weg, also auch mitten in einem Test. Sie bleiben hier unterwegs.
+  [
+    'POST',
+    /^\/v1\/refunds$/,
+    (body) => {
+      need(body, 'charge', 'amount', 'metadata[refund_id]');
+      const { charge, amount } = body;
+      return save('re', {
+        object: 'refund',
+        charge,
+        amount: Number(amount),
+        status: 'pending',
+        metadata: metadata(body),
+      });
+    },
+  ],
   ['GET', /^\/health$/, () => ({})],
 ];
 
