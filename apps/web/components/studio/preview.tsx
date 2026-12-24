@@ -13,6 +13,7 @@ export const NOWHERE: SiteLinks = {
   message: '#',
   request: () => '#',
   call: () => '#',
+  group: () => '#',
   list: () => '#',
   follow: null,
   signIn: () => null,

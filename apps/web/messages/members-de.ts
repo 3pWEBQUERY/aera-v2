@@ -137,6 +137,7 @@ export const membersDe = {
       message_unlock: 'Freigeschaltete Nachricht',
       request: 'Wunsch-Anfrage',
       booking: 'Video-Call',
+      group_session: 'Gruppen-Session',
       gift: 'Geschenk',
       bundle: 'Bundle',
       pass: 'Zeitpass',

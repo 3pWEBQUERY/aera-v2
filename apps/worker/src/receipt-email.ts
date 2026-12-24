@@ -11,7 +11,8 @@ import {
   type EmailText,
 } from './email';
 
-type Kind = 'content' | 'request' | 'booking' | 'gift' | 'tip' | 'message' | 'joined' | 'renewed';
+type Kind =
+  'content' | 'request' | 'booking' | 'group_session' | 'gift' | 'tip' | 'message' | 'joined' | 'renewed';
 interface Purchase {
   /** Beitrag, Produkt oder Stufe. */
   item: string;
@@ -32,13 +33,14 @@ const texts: Record<'de' | 'en', (kind: Kind, p: Purchase) => EmailText> = {
       message: `Deine Nachricht an ${p.creator} ist angekommen`,
       request: `Deine Anfrage ist bei ${p.creator}`,
       booking: `Zahlung für deinen Call mit ${p.creator}`,
+      group_session: `Zahlung für deinen Platz bei ${p.creator}`,
       joined: `Willkommen bei ${p.creator}`,
       renewed: `Deine Mitgliedschaft bei ${p.creator} läuft weiter`,
     }[kind],
     intro: [
       'Deine Zahlung von ',
       p.total,
-      `${['joined', 'renewed', 'request', 'booking', 'gift'].includes(kind) ? ` für ${p.item}` : ''} ist eingegangen. Belegnummer ${p.receipt}.`,
+      `${['joined', 'renewed', 'request', 'booking', 'group_session', 'gift'].includes(kind) ? ` für ${p.item}` : ''} ist eingegangen. Belegnummer ${p.receipt}.`,
     ],
     button:
       kind === 'content'
@@ -51,7 +53,9 @@ const texts: Record<'de' | 'en', (kind: Kind, p: Purchase) => EmailText> = {
               ? 'Anfrage ansehen'
               : kind === 'booking'
                 ? 'Call ansehen'
-                : `Zur Seite von ${p.creator}`,
+                : kind === 'group_session'
+                  ? 'Session ansehen'
+                  : `Zur Seite von ${p.creator}`,
     note: p.gift
       ? `Schick diesen Link weiter: ${p.gift}. Wer ihn öffnet, löst das Geschenk mit einem Konto ein. Es verlängert sich nicht. Den Link findest du auch unter «Käufe».`
       : p.guest
@@ -62,7 +66,9 @@ const texts: Record<'de' | 'en', (kind: Kind, p: Purchase) => EmailText> = {
             ? 'Lehnt der Creator ab oder liefert er nicht rechtzeitig, erhältst du dein Geld automatisch zurück.'
             : kind === 'booking'
               ? 'Die Zeit und alles Weitere steht in der E-Mail zu deinem Call.'
-              : 'Deinen Kauf findest du in deinem Konto, wenn du mit dieser E-Mail-Adresse angemeldet bist.',
+              : kind === 'group_session'
+                ? 'Die Zeit und alles Weitere steht in der E-Mail zu deiner Session.'
+                : 'Deinen Kauf findest du in deinem Konto, wenn du mit dieser E-Mail-Adresse angemeldet bist.',
   }),
   en: (kind, p) => ({
     subject: {
@@ -72,13 +78,14 @@ const texts: Record<'de' | 'en', (kind: Kind, p: Purchase) => EmailText> = {
       message: `Your message to ${p.creator} was delivered`,
       request: `Your request is with ${p.creator}`,
       booking: `Payment for your call with ${p.creator}`,
+      group_session: `Payment for your spot with ${p.creator}`,
       joined: `Welcome to ${p.creator}`,
       renewed: `Your ${p.creator} membership continues`,
     }[kind],
     intro: [
       'We received your payment of ',
       p.total,
-      `${['joined', 'renewed', 'request', 'booking', 'gift'].includes(kind) ? ` for ${p.item}` : ''}. Receipt number ${p.receipt}.`,
+      `${['joined', 'renewed', 'request', 'booking', 'group_session', 'gift'].includes(kind) ? ` for ${p.item}` : ''}. Receipt number ${p.receipt}.`,
     ],
     button:
       kind === 'content'
@@ -91,7 +98,9 @@ const texts: Record<'de' | 'en', (kind: Kind, p: Purchase) => EmailText> = {
               ? 'View request'
               : kind === 'booking'
                 ? 'View call'
-                : `Go to ${p.creator}`,
+                : kind === 'group_session'
+                  ? 'View session'
+                  : `Go to ${p.creator}`,
     note: p.gift
       ? `Share this link: ${p.gift}. Whoever opens it can redeem the gift with an account. It doesn’t renew. You’ll also find the link under “Purchases”.`
       : p.guest
@@ -102,7 +111,9 @@ const texts: Record<'de' | 'en', (kind: Kind, p: Purchase) => EmailText> = {
             ? 'If the creator declines or doesn’t deliver in time, you’ll get your money back automatically.'
             : kind === 'booking'
               ? 'You’ll find the time and everything else in the email about your call.'
-              : 'You’ll find your purchase when you’re signed in with this email address.',
+              : kind === 'group_session'
+                ? 'You’ll find the time and everything else in the email about your session.'
+                : 'You’ll find your purchase when you’re signed in with this email address.',
   }),
 };
 
@@ -144,14 +155,14 @@ export async function sendReceiptEmail(deps: EmailDeps, data: unknown) {
         ? 'gift'
         : item?.kind === 'paid_message'
           ? 'message'
-          : item?.kind === 'request' || item?.kind === 'booking'
+          : item?.kind === 'request' || item?.kind === 'booking' || item?.kind === 'group_session'
             ? item.kind
             : 'content';
   const inTalk = item?.kind === 'paid_message' || item?.kind === 'message_unlock';
   const path =
     kind === 'request'
       ? '/anfragen'
-      : kind === 'booking'
+      : kind === 'booking' || kind === 'group_session'
         ? '/calls'
         : inTalk
           ? `/nachricht/${creator.handle}`

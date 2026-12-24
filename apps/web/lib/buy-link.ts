@@ -26,6 +26,15 @@ export type BuyItem =
       cancel_hours: number;
       currency: string;
       currencies: string[];
+    }
+  /** Zeit und Frist zeigt die Kasse nur an. */
+  | {
+      kind: 'group_session';
+      id: string;
+      when: string;
+      cancel_hours: number;
+      currency: string;
+      currencies: string[];
     };
 
 /** Ein Kauf als Teil der Adresse, damit er den Wechsel von der eigenen Domain hierher übersteht (S-2). */

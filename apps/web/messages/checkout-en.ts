@@ -28,6 +28,7 @@ export const checkoutEn: typeof checkoutDe = {
       `If ${name} declines or nothing arrives within ${days === 1 ? 'one day' : `${days} days`}, you’ll get your money back automatically.`,
     waiverRequest: 'Start working on my request right away.',
     waiverRequestText: 'I understand that I lose my right of withdrawal once it is delivered.',
+    waiverSession: 'I’m making a firm booking for my spot.',
     waiverCall: 'I’m making a firm booking for this time.',
     waiverCallText: (hours: number) =>
       `I can cancel for free until ${hours < 48 ? `${hours} hours` : `${hours / 24} days`} before, but not after that.`,
@@ -74,6 +75,7 @@ export const checkoutEn: typeof checkoutDe = {
       message_unlock: 'Unlocked',
       request: 'Request sent',
       booking: 'Booked',
+      group_session: 'You’re in',
       gift: 'Your gift is ready',
       bundle: 'Purchased',
       pass: 'Your pass is active',
@@ -86,6 +88,7 @@ export const checkoutEn: typeof checkoutDe = {
       paid_message: 'You’ll find the reply in your inbox.',
       message_unlock: 'The attachment is now open in your conversation.',
       request: 'You’ll find it under “Requests”. We’ll email you the decision.',
+      group_session: 'We’ll email you all the details and an entry for your calendar.',
       booking: 'We’ll email you all the details and an entry for your calendar.',
       bundle: 'All the products inside now belong to your account.',
       pass: 'You can now read every post included in the pass.',

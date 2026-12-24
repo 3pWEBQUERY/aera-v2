@@ -5,6 +5,7 @@ import {
   type CallEmailJob,
   type RequestEmailJob,
   type RowJob,
+  type SessionEmailJob,
 } from '@aera/core/queues';
 import { includedVat, type Vat } from '@aera/core/vat';
 import type { Db, DbLike, payment_methods } from '@aera/db';
@@ -38,6 +39,8 @@ export interface EventDeps {
   sendRequestEmail(job: RequestEmailJob): Promise<unknown>;
   /** Bestätigt beiden Seiten einen gebuchten Video-Call. */
   sendCallEmail(job: CallEmailJob): Promise<unknown>;
+  /** Bestätigt beiden Seiten einen Platz in einer Gruppen-Session. */
+  sendSessionEmail(job: SessionEmailJob): Promise<unknown>;
   /** Meldet eine bezahlte Nachricht auch per E-Mail. */
   tellMessage(job: { id: string }): Promise<unknown>;
   /** Meldet einen Stream-Alert an die offenen Quellen des Creators. */
@@ -280,6 +283,13 @@ const finishCheckout: Handler = async (deps, tx, id) => {
     const call = await tx.bookings.findUnique({ where: { order_id: order.id } });
     if (call?.status === 'booked')
       deps.after(() => Promise.all(callEmails(call.id, 'booked').map(deps.sendCallEmail)));
+    const seat = await tx.group_seats.findUnique({ where: { order_id: order.id } });
+    if (seat?.status === 'booked') {
+      const job = { id: seat.session_id, seat_id: seat.id, event: 'booked' } as const;
+      deps.after(() =>
+        Promise.all((['fan', 'creator'] as const).map((to) => deps.sendSessionEmail({ ...job, to }))),
+      );
+    }
   }
   await saveCharge(deps, tx, order, { orderId: order.id }, charge);
 };

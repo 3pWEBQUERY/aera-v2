@@ -384,6 +384,8 @@ model creators {
   forum_votes                                                          forum_votes[]
   forums                                                               forums[]
   gifts                                                                gifts[]
+  group_seats                                                          group_seats[]
+  group_sessions                                                       group_sessions[]
   guardian_consents                                                    guardian_consents?
   imports                                                              imports[]
   inbox_settings                                                       inbox_settings?
@@ -1196,6 +1198,7 @@ model orders {
   credit_minor               BigInt              @default(0)
   bookings                   bookings?
   credits                    credits[]
+  group_seats                group_seats?
   order_items                order_items[]
   fan_referral_links         fan_referral_links? @relation(fields: [creator_id, fan_referral_link_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
   creators                   creators            @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -2139,6 +2142,7 @@ model users {
   forum_threads                                                          forum_threads[]
   forum_votes                                                            forum_votes[]
   gifts                                                                  gifts[]
+  group_seats                                                            group_seats[]
   idempotency_keys                                                       idempotency_keys[]
   loyalty_grants                                                         loyalty_grants[]
   media_assets_media_assets_uploaded_byTousers                           media_assets[]            @relation("media_assets_uploaded_byTousers")
@@ -3534,4 +3538,73 @@ model comment_media {
 
   @@id([comment_id, media_id])
   @@index([media_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model group_seats {
+  id               String         @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id       String         @db.Uuid
+  session_id       String         @db.Uuid
+  user_id          String         @db.Uuid
+  order_id         String         @unique @db.Uuid
+  cancel_hours     Int            @db.SmallInt
+  status           String         @default("awaiting_payment")
+  canceled_by      String?
+  booked_at        DateTime?      @db.Timestamptz(6)
+  joined_at        DateTime?      @db.Timestamptz(6)
+  removed_at       DateTime?      @db.Timestamptz(6)
+  reminded_day_at  DateTime?      @db.Timestamptz(6)
+  reminded_soon_at DateTime?      @db.Timestamptz(6)
+  closed_at        DateTime?      @db.Timestamptz(6)
+  created_at       DateTime       @default(now()) @db.Timestamptz(6)
+  creators         creators       @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  orders           orders         @relation(fields: [creator_id, order_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  group_sessions   group_sessions @relation(fields: [creator_id, session_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  users            users          @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([creator_id, order_id], map: "group_seats_creator_id_order_id_idx")
+  @@unique([session_id, user_id], map: "group_seats_one_each", where: raw("(status = 'booked'::text)"))
+  @@index([creator_id, session_id])
+  @@index([user_id, id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model group_session_prices {
+  creator_id     String         @db.Uuid
+  session_id     String         @db.Uuid
+  currency       String
+  amount_minor   BigInt
+  group_sessions group_sessions @relation(fields: [creator_id, session_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([session_id, currency])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model group_sessions {
+  id                   String                 @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id           String                 @db.Uuid
+  title                String
+  description          String?
+  seats                Int                    @db.SmallInt
+  starts_at            DateTime               @db.Timestamptz(6)
+  ends_at              DateTime               @db.Timestamptz(6)
+  cancel_hours         Int                    @db.SmallInt
+  status               String                 @default("draft")
+  note                 String?
+  creator_joined_at    DateTime?              @db.Timestamptz(6)
+  reminded_day_at      DateTime?              @db.Timestamptz(6)
+  reminded_soon_at     DateTime?              @db.Timestamptz(6)
+  closed_at            DateTime?              @db.Timestamptz(6)
+  created_at           DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime               @default(now()) @db.Timestamptz(6)
+  group_seats          group_seats[]
+  group_session_prices group_session_prices[]
+  creators             creators               @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([creator_id, id])
+  @@index([creator_id, starts_at])
+  @@index([ends_at], where: raw("(status = 'published'::text)"))
 }

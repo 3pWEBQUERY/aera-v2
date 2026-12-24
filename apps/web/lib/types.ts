@@ -730,6 +730,7 @@ export interface PublicPage {
   tips_enabled: boolean;
   request_offers: RequestOffer[];
   call_offers: CallOffer[];
+  group_offers: GroupOffer[];
   messages_enabled: boolean;
   forum_enabled: boolean;
   chat_enabled: boolean;
@@ -1305,6 +1306,43 @@ export interface Call {
   created_at: string;
   closed_at: string | null;
 }
+/** Gruppen-Session, wie Fans sie auf der Seite sehen (D-8). */
+export interface GroupOffer extends CallOffer {
+  starts_at: string;
+  seats: number;
+  seats_left: number;
+  cancel_hours: number;
+}
+export interface GroupSession extends GroupOffer {
+  creator: PublicPage['creator'];
+  side: CallSide;
+  ends_at: string;
+  room_opens_at: string;
+  room_closes_at: string;
+  status: 'draft' | 'published' | 'completed' | 'missed' | 'canceled';
+  note: string | null;
+  /** Eigener Platz, nur für Fans. */
+  seat: {
+    id: string;
+    status: Call['status'];
+    canceled_by: 'creator' | 'fan' | null;
+    price: Money;
+    free_until: string;
+    can_leave: boolean;
+  } | null;
+}
+export interface GroupSeat {
+  id: string;
+  fan: { user_id: string; display_name: string | null };
+  status: Call['status'];
+  joined: boolean;
+  booked_at: string | null;
+}
+export interface GroupRoom {
+  /** Eigene Kennung im Raum. */
+  me: string;
+  ice_servers: RTCIceServer[];
+}
 export interface CallRoom {
   side: CallSide;
   ice_servers: RTCIceServer[];
@@ -1600,6 +1638,7 @@ export interface StudioPayment {
     | 'message_unlock'
     | 'request'
     | 'booking'
+    | 'group_session'
     | 'gift'
     | 'bundle'
     | 'pass';
@@ -1752,6 +1791,7 @@ export interface CheckoutStatus {
     | 'message_unlock'
     | 'request'
     | 'booking'
+    | 'group_session'
     | 'gift'
     | 'bundle'
     | 'pass';

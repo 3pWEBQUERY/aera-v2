@@ -33,6 +33,7 @@ import {
   type PlanEmailJob,
   type CallEmailJob,
   type RequestEmailJob,
+  type SessionEmailJob,
   type PushJob,
   type RowJob,
 } from '@aera/core/queues';
@@ -44,6 +45,7 @@ import { vatFor } from '@aera/core/vat';
 import { conversionKey } from '@aera/core/video';
 import { createDb } from '@aera/db';
 import { bookingsDueSoon, settleBookings } from '@aera/db/bookings';
+import { sessionsDueSoon, settleSessions } from '@aera/db/group-sessions';
 import { grantLoyalty } from '@aera/db/loyalty';
 import { queueAnnualOffers } from '@aera/db/annual';
 import { sendBroadcasts } from '@aera/db/broadcasts';
@@ -67,6 +69,7 @@ import { Redis } from 'ioredis';
 import { pino } from 'pino';
 import { syncCalendars } from './calendar-sync';
 import { sendCallEmail } from './call-email';
+import { sendSessionEmail } from './session-email';
 import { sendAnnualEmail } from './annual-email';
 import { exportCreatorData } from './creator-export';
 import { sendAccountEmail } from './account-email';
@@ -153,6 +156,7 @@ const deps = {
     // Verspätet, weil der Auftrag kurz vor dem Ende der Transaktion entstehen kann.
     emails.add('request', job, { jobId: `request-${job.id}-${job.event}`, delay: 1000 }),
   sendCallEmail: (job: CallEmailJob) => emails.add('call', job),
+  sendSessionEmail: (job: SessionEmailJob) => emails.add('group_session', job),
   notifyMessage: ({ users, conversation_id }: MessageNotice) =>
     notifyUsers(redis, users, { type: 'message', conversation_id }),
   channels: createChannels(env),
@@ -280,6 +284,7 @@ const workers = [
     message_refunded: (data) => sendMessageRefundedEmail(deps, data),
     request: (data) => sendRequestEmail(deps, data),
     call: (data) => sendCallEmail(deps, data),
+    group_session: (data) => sendSessionEmail(deps, data),
     plan: (data) => sendPlanEmail(deps, data),
     [LINK_BOOKING]: (data) => sendLinkBookingEmail(deps, data),
     [TEAM_INVITE]: (data) => sendTeamInviteEmail(deps, data),
@@ -431,6 +436,10 @@ const workers = [
         const jobs = users.map((user_id): PushJob => ({ kind: 'call', id, user_id }));
         await pushes.addBulk(jobs.map((job) => ({ name: 'push', data: job, opts: pushOptions(job) })));
       }
+      for (const { id, seat_id, event, user_id } of await sessionsDueSoon(db)) {
+        await deps.sendSessionEmail({ id, event, ...(seat_id ? { seat_id, to: 'fan' } : { to: 'creator' }) });
+        if (push && event === 'soon') await addPushes([{ kind: 'group_session', id, user_id }]);
+      }
       await resumeMemberships(db);
       await sendAutomations();
       await queueAnnualOffers(db, (id) =>
@@ -487,6 +496,8 @@ const workers = [
         await deps.sendRequestEmail({ id, event: 'expired' });
       for (const { id, event } of await settleBookings(db, report('booking')))
         await Promise.all(callEmails(id, event).map(deps.sendCallEmail));
+      for (const { event, ...notice } of await settleSessions(db, report('group_session')))
+        await deps.sendSessionEmail({ ...notice, event, to: notice.seat_id ? 'fan' : 'creator' });
       // Zuerst zurück, dann hinaus: So geht kein Geld an den Creator, das dem Fan zusteht.
       await sendRefunds(db, payments, report('refund'));
       await reverseTransfers(db, payments, report('reversal'));

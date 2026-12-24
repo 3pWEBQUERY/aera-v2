@@ -26,7 +26,15 @@ export function CallTag({ call }: { call: Call }) {
 }
 
 /** Weg in den Video-Raum, sobald er offen ist. Vorher steht da, wann er öffnet. */
-export function RoomLink({ call, zone }: { call: Call; zone: string }) {
+export function RoomLink({
+  room,
+  href,
+  zone,
+}: {
+  room: { room_opens_at: string; room_closes_at: string };
+  href: string;
+  zone: string;
+}) {
   const t = useMessages().calls;
   const locale = useLocale();
   const [now, setNow] = useState<number | null>(null);
@@ -35,15 +43,14 @@ export function RoomLink({ call, zone }: { call: Call; zone: string }) {
     const timer = setInterval(() => setNow(Date.now()), 10_000);
     return () => clearInterval(timer);
   }, []);
-  if (call.status !== 'booked') return null;
-  if (now !== null && now >= Date.parse(call.room_opens_at) && now <= Date.parse(call.room_closes_at))
+  if (now !== null && now >= Date.parse(room.room_opens_at) && now <= Date.parse(room.room_closes_at))
     // Lädt neu: Kamera und Mikrofon erlaubt der Browser nur auf der Seite des Raums selbst.
     return (
-      <a className="btn primary self-start" href={`/calls/${call.id}/raum`}>
+      <a className="btn primary self-start" href={href}>
         {t.enter}
       </a>
     );
-  return <p suppressHydrationWarning>{t.opens(meetingTime(call.room_opens_at, zone, locale))}</p>;
+  return <p suppressHydrationWarning>{t.opens(meetingTime(room.room_opens_at, zone, locale))}</p>;
 }
 
 function CallRows({
@@ -166,6 +173,7 @@ export function CallFacts({ call, zone, fan }: { call: Call; zone: string; fan?:
     </section>
   );
 }
+
 /** Text einer Seite, von ihr selbst geschrieben. */
 export const Told = ({ title, text }: { title: string; text: string | null }) =>
   text && (

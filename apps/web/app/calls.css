@@ -169,6 +169,128 @@
 .mirror .room-bar {
   bottom: 12px;
 }
+.round.small {
+  width: 36px;
+  height: 36px;
+}
+.round[data-on] {
+  color: var(--on-solid);
+  background: var(--solid);
+}
+
+/* Video-Raum einer Gruppe */
+.room.crowd {
+  grid-template-rows: minmax(0, 1fr);
+  padding: 12px 12px calc(88px + env(safe-area-inset-bottom));
+}
+.room.crowd[data-screen] {
+  grid-template-rows: minmax(0, 3fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.room-screen {
+  overflow: hidden;
+  border-radius: 14px;
+  background: #000;
+}
+.room-screen video {
+  object-fit: contain;
+}
+/* Höchstens vier Personen, zwei nebeneinander. Bleibt eine übrig, nimmt sie die ganze Breite. */
+.room-grid {
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  min-height: 0;
+  padding: 0;
+  list-style: none;
+}
+.room-tile:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.room-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  min-height: 0;
+  border-radius: 14px;
+  background: var(--press);
+}
+.room-tile video {
+  position: absolute;
+  inset: 0;
+  object-fit: cover;
+}
+.room video.mirrored {
+  transform: scaleX(-1);
+}
+.room-tile .face {
+  width: 72px;
+  height: 72px;
+  font-size: 24px;
+}
+.room-name {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 16px);
+  padding: 4px 10px;
+  border-radius: 99px;
+  font-size: 14px;
+  background: #101114cc;
+}
+.room-name > span:not(.vh) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.room-tools {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 6px;
+}
+.room-top {
+  position: absolute;
+  top: max(20px, env(safe-area-inset-top));
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.room-top > * {
+  pointer-events: auto;
+}
+.room-top .room-status {
+  position: static;
+  max-width: 100%;
+  transform: none;
+}
+.room.crowd[data-screen] .room-grid {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+.room.crowd[data-screen] .room-tile {
+  grid-column: auto;
+}
+@media (max-width: 560px) {
+  .room-tile:nth-child(-n + 2):nth-last-child(-n + 2) {
+    grid-column: 1 / -1;
+  }
+  .room-bar {
+    gap: 8px;
+  }
+}
 @media (max-width: 560px) {
   .week li {
     grid-template-columns: minmax(0, 1fr) auto;
