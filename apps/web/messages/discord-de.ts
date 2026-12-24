@@ -6,7 +6,7 @@ export const discordDe = {
     intro:
       'Verbinde deinen Server bei Discord. Wer Mitglied wird, bekommt dort von selbst die Rolle zu seiner Stufe und verliert sie, wenn die Mitgliedschaft endet.',
     permissions:
-      'Discord fragt dich nach zwei Rechten für unseren Bot: Rollen verwalten und Personen einladen. Nachrichten liest er nicht.',
+      'Discord fragt dich nach zwei Rechten für unseren Bot: Rollen verwalten und Personen einladen. Nachrichten liest er nicht. Ausserdem zeigt Discord uns deinen Benutzernamen, den speichern wir nicht.',
     notReady: 'Discord lässt sich hier im Moment nicht verbinden.',
     connected: 'Dein Server ist verbunden. Ordne jetzt jeder Stufe eine Rolle zu.',
     failed: {
