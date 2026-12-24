@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { activityText } from '@/lib/activity';
 import { formatPrice } from '@/lib/money';
 import { postDate, shortAgo } from '@/lib/post-time';
 import { mayOpen } from '@/lib/team';
@@ -52,7 +53,7 @@ export function ActivityRows({ items }: { items: StudioActivity[] }) {
       {items.map((item) => (
         <li key={`${item.kind} ${item.id}`}>
           <Link className="happening" href={target(item)}>
-            <Face name={item.fan_name} />
+            <Face name={item.fan_name} image={item.fan_avatar} />
             <span className="happening-body">
               <span className="happening-top">
                 <strong>{item.fan_name || t.someone}</strong>
@@ -60,7 +61,7 @@ export function ActivityRows({ items }: { items: StudioActivity[] }) {
                   <Ago at={item.at} />
                 </small>
               </span>
-              <span className="happening-text">{t.did[item.kind](item.label ?? '')}</span>
+              <span className="happening-text">{activityText(t.did, item)}</span>
             </span>
             {item.amount ? (
               <span className="happening-end">

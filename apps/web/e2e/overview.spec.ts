@@ -1,3 +1,6 @@
+import { activityText } from '../lib/activity';
+import type { StudioActivity } from '../lib/types';
+import { studioDe } from '../messages/studio-de';
 import {
   addPaidMessage,
   clickUntil,
@@ -10,6 +13,14 @@ import {
   shot,
   test,
 } from './helpers';
+
+test('nennt unbekannte Arten von Aktivität einen Kauf', () => {
+  const text = (kind: string, label: string | null) =>
+    activityText(studioDe.studio.board.did, { kind: kind as StudioActivity['kind'], label });
+  expect(text('tip', null)).toBe('hat dir Trinkgeld gegeben');
+  expect(text('etwas-neues', 'Atelier')).toBe('hat «Atelier» gekauft');
+  expect(text('etwas-neues', null)).toBe('hat etwas gekauft');
+});
 
 test('zeigt Zahlen, Beiträge und Aktivität auf der Startseite des Studios', async ({ page }) => {
   test.setTimeout(120_000);

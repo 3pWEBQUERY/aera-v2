@@ -31561,6 +31561,10 @@ components:
           - string
           - 'null'
           description: Null ohne Namen und, bei Zahlungen und Followern, ohne zweiten Faktor.
+        fan_avatar:
+          anyOf:
+          - $ref: '#/components/schemas/Image'
+          - type: 'null'
         label:
           type:
           - string
@@ -31584,6 +31588,7 @@ components:
       - at
       - user_id
       - fan_name
+      - fan_avatar
       - label
       - amount
       - conversation_id

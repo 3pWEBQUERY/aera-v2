@@ -171,6 +171,8 @@ test('legt einen Kurs mit Modulen, Video und Quiz an und verkauft ihn', async ({
   await expect(page.getByText('Enthalten in Backstage')).toBeVisible();
   await publish.click();
   await expect(toast).toContainText('Dein Kurs ist auf deiner Seite.');
+  // Die Meldung kommt vor dem neuen Stand der Seite; sonst wechselt der Knopf mitten in der Prüfung die Farbe.
+  await expect(page.getByRole('button', { name: 'Zurücknehmen' })).toBeVisible();
   await expect(page.getByText('Ein Video wird noch umgewandelt.')).toHaveCount(0, { timeout: 90_000 });
   await expectAccessible(page);
   await shot(page, '133-kurs-studio', true);
