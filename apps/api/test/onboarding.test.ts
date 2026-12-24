@@ -66,7 +66,7 @@ describe('Schritte', () => {
       step: 1,
       completed: false,
       name: null,
-      features: expect.arrayContaining([{ key: 'courses', enabled: false, available: false }]),
+      features: expect.arrayContaining([{ key: 'courses', enabled: false, available: true }]),
       suggested_features: ['posts', 'memberships'],
     });
 
@@ -187,7 +187,6 @@ describe('Schritte', () => {
     const other = await creator();
     expect(await field(2, { creator_types: ['zauberer'] }, other)).toBe('creator_types.0');
     await save(other, 2, { creator_types: [] });
-    expect(await field(3, { features: [{ key: 'courses', enabled: true }] }, other)).toBe('features');
     await save(other, 3, { features: [] });
     expect(await field(4, { accent_color: 'rot' }, other)).toBe('accent_color');
     await save(other, 4, {});

@@ -16,6 +16,7 @@ import type {
   Page,
   PostView,
   BundleView,
+  PublicCourse,
   ProductView,
   PublicLinkPage,
   PublicPage,
@@ -45,6 +46,12 @@ export const loadProduct = cache(async (handle: string, slug: string) =>
 export const loadBundle = cache(async (handle: string, slug: string) =>
   load<BundleView>(
     `/creators/${encodeURIComponent(handle)}/bundles/${encodeURIComponent(slug)}?locale=${await getLocale()}`,
+  ),
+);
+
+export const loadCourse = cache(async (handle: string, slug: string) =>
+  load<PublicCourse>(
+    `/creators/${encodeURIComponent(handle)}/courses/${encodeURIComponent(slug)}?locale=${await getLocale()}`,
   ),
 );
 
@@ -116,6 +123,8 @@ export async function siteLinks(
     post: (slug) => `${home}/beitrag/${slug}`,
     product: (slug) => `${home}/produkt/${slug}`,
     bundle: (slug) => `${home}/bundle/${slug}`,
+    course: (slug) => `${home}/kurs/${slug}`,
+    learn: (id) => `${webOrigin()}/bibliothek/kurs/${id}`,
     delivery: (id) => `${webOrigin()}/bibliothek/produkt/${id}`,
     list: (chosen) => `${home}?${new URLSearchParams(chosen)}`,
     follow: `${webOrigin()}/folgen/${handle}`,

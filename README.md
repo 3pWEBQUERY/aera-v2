@@ -397,6 +397,16 @@ Unter `/studio/discord` verbindet ein Creator seinen Server und ordnet jeder Stu
 - Die Bestellung hält fest, was im Bundle war (`order_items.bundle_product_ids`). Käufer behalten diesen Inhalt, auch wenn der Creator das Bundle später ändert.
 - Die Gebühr folgt bei Bundles den Produkten, beim Zeitpass den Beiträgen. Rabattcodes und Aktionen für «Alles» gelten auch hier.
 
+## Kurse
+
+Ein Kurs (`courses`) besteht aus Modulen und Lektionen (`modules`, `lessons`; K-1 bis K-4). Eine Lektion ist ein Video, ein Text, eine Datei oder ein Quiz, jede kann dazu einen Text haben. Regeln für API und Web stehen in `packages/core/src/courses.ts`.
+
+- **Studio:** `/studio/kurse` listet die Kurse, `/studio/kurse/<id>` zeigt Module und Lektionen. Kurse bearbeitet nur der Inhaber. Erscheinen kann ein Kurs erst mit einer Lektion und mit einem Preis oder einer Stufe.
+- **Zugang:** `can_access` kennt `course` und `lesson`. Wer kauft, behält den Kurs, auch wenn er später zurückgenommen oder gelöscht wird. Über eine Stufe (`course_tiers`) gilt er, solange die Mitgliedschaft läuft und der Kurs veröffentlicht ist. Ein Bundle kann Kurse enthalten (`bundle_courses`).
+- **Zeitplan:** Ein Modul öffnet sofort, nach `release_days` oder an `release_at`. Tage zählen ab dem ersten Zugang der Person, frühestens ab dem Erscheinen des Kurses (`module_opens_at`).
+- **Lernen:** `/bibliothek/kurs/<id>` öffnet die Lektion, bei der es weitergeht. `lesson_progress` hält Öffnen, Abschluss und das beste Ergebnis im Quiz fest, die Stelle im Video steht wie bei Beiträgen in `content_progress`. Die Lösung eines Quiz verlässt den Server nur für den Creator.
+- **Zertifikat:** Nach der letzten Lektion stellt sich die Person ein PDF aus (`certificates`). Name und Nummer stehen danach fest, das PDF bleibt auch nach dem Ende des Zugangs abrufbar.
+
 ## Finanzierungsziel
 
 - Unter `/studio/ziel` sammelt ein Creator für etwas Bestimmtes (E-11). Es ist höchstens ein Ziel offen; es steht zuoberst auf der Seite und im Overlay `goal`.

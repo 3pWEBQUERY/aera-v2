@@ -44,11 +44,12 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
       from notification_prefs n left join creators c on c.id = n.creator_id where n.user_id = ${user}`,
     mitteilungen_auf_geraeten: Prisma.sql`select split_part(p.endpoint, '/', 3) as dienst, s.user_agent, p.created_at
       from push_subscriptions p join sessions s on s.id = p.session_id where p.user_id = ${user}`,
-    zugang: Prisma.sql`select c.name as creator, e.resource_type, coalesce(t.name, p.title, d.name) as title, e.source_type, e.starts_at, e.ends_at, e.revoked_at
+    zugang: Prisma.sql`select c.name as creator, e.resource_type, coalesce(t.name, p.title, d.name, k.name) as title, e.source_type, e.starts_at, e.ends_at, e.revoked_at
       from entitlements e join creators c on c.id = e.creator_id
       left join tiers t on e.resource_type = 'tier' and t.id = e.resource_id
       left join posts p on e.resource_type = 'post' and p.id = e.resource_id
       left join products d on e.resource_type = 'product' and d.id = e.resource_id
+      left join courses k on e.resource_type = 'course' and k.id = e.resource_id
       where e.user_id = ${user}`,
     mitgliedschaften: Prisma.sql`select c.name as creator, t.name as tier, s.status, s.currency, s.created_at, s.current_period_end, s.canceled_at, s.ended_at
       from subscriptions s join creators c on c.id = s.creator_id join tiers t on t.id = s.tier_id where s.user_id = ${user}`,
@@ -60,9 +61,9 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
       from loyalty_grants g join loyalty_rules r on r.id = g.rule_id join creators c on c.id = g.creator_id
       left join posts p on p.id = r.post_id left join products d on d.id = r.product_id where g.user_id = ${user}`,
     bestellungen: Prisma.sql`select o.id, c.name as creator, o.status, o.currency, o.total_minor, o.created_at, o.paid_at,
-        (select jsonb_agg(jsonb_build_object('kind', i.kind, 'title', coalesce(p.title, d.name, b.name), 'amount_minor', i.amount_minor, 'tip_message', i.tip_message))
+        (select jsonb_agg(jsonb_build_object('kind', i.kind, 'title', coalesce(p.title, d.name, k.name, b.name), 'amount_minor', i.amount_minor, 'tip_message', i.tip_message))
           from order_items i left join posts p on p.id = i.post_id left join products d on d.id = i.product_id
-            left join bundles b on b.id = i.bundle_id where i.order_id = o.id) as items
+            left join courses k on k.id = i.course_id left join bundles b on b.id = i.bundle_id where i.order_id = o.id) as items
       from orders o join creators c on c.id = o.creator_id where o.user_id = ${user}`,
     geschenke: Prisma.sql`select c.name as creator, coalesce(t.name, b.title) as geschenk, g.months, g.sender_name, g.recipient_email, g.message, g.created_at, g.redeemed_at,
         g.redeemed_by = ${user} as selbst_eingeloest
@@ -105,6 +106,11 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
       from community_reports r join creators c on c.id = r.creator_id where r.user_id = ${user}`,
     gehoert: Prisma.sql`select a.file_name, g.position_ms, g.completed_at, g.updated_at
       from content_progress g join media_assets a on a.id = g.media_id where g.user_id = ${user}`,
+    lektionen: Prisma.sql`select c.name as creator, k.name as kurs, l.title as lektion, g.opened_at, g.completed_at, g.quiz_score, g.quiz_attempts
+      from lesson_progress g join lessons l on l.id = g.lesson_id join courses k on k.id = g.course_id join creators c on c.id = g.creator_id
+      where g.user_id = ${user}`,
+    zertifikate: Prisma.sql`select z.number, z.holder_name, z.course_name as kurs, z.creator_name as creator, z.issued_at
+      from certificates z where z.user_id = ${user}`,
     besuche_als_mitglied: Prisma.sql`select c.name as creator, a.day from member_activity a join creators c on c.id = a.creator_id
       where a.user_id = ${user}`,
     leseliste: Prisma.sql`select c.name as creator, p.title as post, r.created_at

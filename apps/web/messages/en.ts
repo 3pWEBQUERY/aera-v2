@@ -23,6 +23,7 @@ import { inboxEn } from './inbox-en';
 import { onboardingEn } from './onboarding-en';
 import { goalErrorsEn, goalsEn } from './goals-en';
 import { giftsEn } from './gifts-en';
+import { coursesEn } from './courses-en';
 import { packsEn } from './packs-en';
 import { postDisplayEn } from './post-display-en';
 import { salesRulesEn } from './sales-rules-en';
@@ -64,6 +65,7 @@ export const en: Messages = {
   ...goalsEn,
   ...salesRulesEn,
   ...packsEn,
+  ...coursesEn,
   ...sidebarEn,
   ...alertsEn,
   ...streamEn,
@@ -285,6 +287,8 @@ export const en: Messages = {
     scan_closed: 'This upload has already been decided. Reload the page.',
     feature_paused: 'This is turned off for now. Try again later.',
     not_refundable: 'This payment can no longer be refunded. Reload the page.',
+    quiz_changed: 'The quiz has changed in the meantime. Reload the page.',
+    course_incomplete: 'You get the certificate after the last lesson.',
     rates_unavailable: 'There is no current exchange rate right now. Enter the prices yourself.',
     membership_ended: 'This membership has already ended. Reload the page.',
     membership_paused: 'This membership is paused. Resume it first.',

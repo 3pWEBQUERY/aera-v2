@@ -56,7 +56,7 @@ export async function libraryRoutes(app: App) {
       schema: {
         querystring: pageQuery.extend({
           creator_id: z.uuid().optional(),
-          kind: z.enum(['post', 'product']).optional(),
+          kind: z.enum(['post', 'product', 'course']).optional(),
           query: z.string().trim().max(100).optional(),
           state: z.enum(['in_progress']).optional(),
         }),
@@ -76,32 +76,38 @@ export async function libraryRoutes(app: App) {
       });
       const shown = rows.slice(0, limit);
       const ids = (kind: string) => shown.filter((r) => r.kind === kind).map((r) => r.id);
-      const [posts, products] = await Promise.all([
+      const [posts, products, courses] = await Promise.all([
         db.posts.findMany({ where: { id: { in: ids('post') } }, include: postPart }),
         db.products.findMany({
           where: { id: { in: ids('product') } },
+          include: { ...creatorPart, media_assets: true },
+        }),
+        db.courses.findMany({
+          where: { id: { in: ids('course') } },
           include: { ...creatorPart, media_assets: true },
         }),
       ]);
       const covers = await coversOf(posts);
       const items = shown.map((row) => {
         const post = row.kind === 'post' ? posts.find((p) => p.id === row.id)! : null;
-        const product = post ? null : products.find((p) => p.id === row.id)!;
-        const { creators: creator } = (post ?? product)!;
+        const other = post ? null : [...products, ...courses].find((p) => p.id === row.id)!;
+        const { creators: creator } = (post ?? other)!;
         return {
           kind: row.kind,
           id: row.id,
-          title: post?.title ?? product!.name,
-          slug: (post ?? product)!.slug,
+          title: post?.title ?? other!.name,
+          slug: (post ?? other)!.slug,
           post_type: post?.type ?? null,
           creator: creatorView(creator),
-          cover: imageView(env, post ? postImage(post, covers) : product!.media_assets),
+          cover: imageView(env, post ? postImage(post, covers) : other!.media_assets),
           source: row.source,
           added_at: row.added_at,
           ends_at: row.ends_at,
           progress_ms: row.progress_ms,
           duration_ms: row.duration_ms,
           last_opened_at: row.last_opened_at,
+          lessons: row.lessons,
+          lessons_done: row.lessons_done,
         };
       });
       const last = rows.length > limit ? shown.at(-1) : undefined;

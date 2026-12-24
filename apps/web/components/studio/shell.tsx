@@ -20,6 +20,7 @@ export type StudioView =
   | 'comments'
   | 'calendar'
   | 'collections'
+  | 'courses'
   | 'inbox'
   | 'broadcasts'
   | 'requests'
@@ -63,6 +64,7 @@ const ITEMS: Record<StudioView, Item> = {
   comments: { key: 'comments', href: '/studio/kommentare', icon: 'text' },
   calendar: { key: 'calendar', href: '/studio/kalender', icon: 'calendar' },
   collections: { key: 'collections', href: '/studio/sammlungen', icon: 'collections' },
+  courses: { key: 'courses', href: '/studio/kurse', icon: 'education' },
   inbox: { key: 'inbox', href: '/studio/postfach', icon: 'inbox' },
   broadcasts: { key: 'broadcasts', href: '/studio/rundnachrichten', icon: 'share' },
   requests: { key: 'requests', href: '/studio/anfragen', icon: 'smile' },
@@ -111,10 +113,16 @@ const GROUP_ICONS: Record<GroupKey, IconName> = {
 /** Zeigt nur, was eingeschaltet ist (SN-2) und was die Rolle im Team erlaubt (ST-9). */
 function menu({ features, user }: AreaData): { group?: GroupKey; items: Item[] }[] {
   const on = (...keys: string[]) => features.some((f) => f.enabled && keys.includes(f.key));
-  const selling = on('memberships', 'shop', 'tips');
+  const selling = on('memberships', 'shop', 'tips', 'courses');
   const all: { group?: GroupKey; items: (Item | false)[] }[] = [
     { items: [ITEMS.start, on('inbox') && ITEMS.inbox] },
-    { group: 'contents', items: on('posts') ? [ITEMS.posts, ITEMS.calendar, ITEMS.collections] : [] },
+    {
+      group: 'contents',
+      items: [
+        ...(on('posts') ? [ITEMS.posts, ITEMS.calendar, ITEMS.collections] : []),
+        on('courses') && ITEMS.courses,
+      ],
+    },
     {
       group: 'community',
       items: [

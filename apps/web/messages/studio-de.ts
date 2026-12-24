@@ -18,6 +18,7 @@ export const studioDe = {
     posts: 'Beiträge',
     calendar: 'Kalender',
     collections: 'Sammlungen',
+    courses: 'Kurse',
     comments: 'Kommentare',
     inbox: 'Postfach',
     broadcasts: 'Rundnachrichten',
@@ -94,6 +95,7 @@ export const studioDe = {
         renewed: (name: string) => (name ? `hat «${name}» verlängert` : 'hat die Mitgliedschaft verlängert'),
         post: (name: string) => (name ? `hat «${name}» gekauft` : 'hat einen Beitrag gekauft'),
         product: (name: string) => (name ? `hat «${name}» gekauft` : 'hat ein Produkt gekauft'),
+        course: (name: string) => (name ? `hat «${name}» gekauft` : 'hat einen Kurs gekauft'),
         bundle: (name: string) => (name ? `hat «${name}» gekauft` : 'hat ein Bundle gekauft'),
         pass: () => 'hat einen Zeitpass gekauft',
         tip: () => 'hat dir Trinkgeld gegeben',
@@ -443,6 +445,7 @@ export const studioDe = {
         home: 'Seite',
         offers: 'Mitgliedschaft',
         products: 'Produkte',
+        courses: 'Kurse',
         links: 'Link-Seite',
       },
       changed:

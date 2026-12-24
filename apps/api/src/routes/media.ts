@@ -385,7 +385,9 @@ export async function mediaRoutes(app: App) {
       const copy = file ? await personalCopy(app.ctx, request.auth, media) : null;
       if (copy && !copy.storage_key) return reply.code(202).send({ preparing: true });
       const named =
-        file && (await db.post_media.findFirst({ where: { media_id: mediaId, title: { not: null } } }));
+        file &&
+        ((await db.post_media.findFirst({ where: { media_id: mediaId, title: { not: null } } })) ??
+          (await db.lessons.findFirst({ where: { media_id: mediaId } })));
       return {
         url: await storage.downloadUrl({
           key: copy?.storage_key ?? media.storage_key,
@@ -501,6 +503,9 @@ export async function mediaRoutes(app: App) {
               p.locked_visibility
             from post_media m join posts p on p.id = m.post_id join creators c on c.id = p.creator_id
             where ${mediaId}::uuid in (m.media_id, m.cover_media_id) and p.status in ('published', 'archived') and p.deleted_at is null and c.status in ('published', 'deleted')
+            union all
+            select 'medium', can_access(${request.auth?.userId ?? null}::uuid, 'lesson', l.id), 'lesson', 'hidden'
+            from lessons l where l.media_id = ${mediaId}::uuid
           ) used
           where readable or (status = 'published' and locked_visibility = 'blurred')
           order by readable desc limit 1`;

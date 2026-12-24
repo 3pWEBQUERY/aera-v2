@@ -44,8 +44,14 @@ export async function requireOwnImage(
   if (!usable) throw invalidField(field, 'not_found', 'Dieses Bild gibt es nicht');
 }
 
-/** Bild, Audio oder Datei für einen Beitrag. */
-export async function requireOwnContent(db: DbLike, creator_id: string, id: string, kind?: string) {
+/** Bild, Audio, Video oder Datei für einen Beitrag oder eine Lektion. */
+export async function requireOwnContent(
+  db: DbLike,
+  creator_id: string,
+  id: string,
+  kind?: string,
+  field = 'media',
+) {
   const usable = await db.media_assets.count({
     where: {
       id,
@@ -57,7 +63,7 @@ export async function requireOwnContent(db: DbLike, creator_id: string, id: stri
       OR: [{ status: 'ready' }, { kind: 'video', status: 'processing' }],
     },
   });
-  if (!usable) throw invalidField('media', 'not_found', 'Diese Datei gibt es nicht');
+  if (!usable) throw invalidField(field, 'not_found', 'Diese Datei gibt es nicht');
 }
 
 export async function features(db: DbLike, creatorId: string) {
