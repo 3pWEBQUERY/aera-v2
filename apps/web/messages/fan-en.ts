@@ -131,6 +131,7 @@ export const fanEn: typeof fanDe = {
     always: 'Sign-in links and receipts always arrive.',
     kinds: {
       new_post: 'New posts',
+      live: 'When someone goes live',
       message: 'Messages',
       comment_reply: 'Replies to your comments',
       creator_tasks: 'Messages from fans',

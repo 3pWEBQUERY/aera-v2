@@ -22,6 +22,7 @@ export type StudioView =
   | 'inbox'
   | 'broadcasts'
   | 'alerts'
+  | 'channels'
   | 'offers'
   | 'promos'
   | 'people'
@@ -55,6 +56,7 @@ const ITEMS: Record<StudioView, Item> = {
   inbox: { key: 'inbox', href: '/studio/postfach', icon: 'inbox' },
   broadcasts: { key: 'broadcasts', href: '/studio/rundnachrichten', icon: 'share' },
   alerts: { key: 'alerts', href: '/studio/stream-alerts', icon: 'stream_tools' },
+  channels: { key: 'channels', href: '/studio/kanaele', icon: 'film' },
   offers: { key: 'offers', href: '/studio/angebote', icon: 'shop' },
   promos: { key: 'promos', href: '/studio/rabatte', icon: 'percent' },
   people: { key: 'people', href: '/studio/mitglieder', icon: 'community' },
@@ -103,7 +105,7 @@ function menu({
         ITEMS.stats,
       ],
     },
-    ...(on('stream_tools') ? [{ items: [ITEMS.alerts] }] : []),
+    ...(on('stream_tools') ? [{ items: [ITEMS.alerts, ITEMS.channels] }] : []),
     {
       group: 'siteGroup' as const,
       items: [ITEMS.design, ITEMS.links, ITEMS.tracking, ITEMS.seo, ITEMS.domain],
@@ -180,6 +182,7 @@ export function Shell({
         'comments',
         'broadcasts',
         'alerts',
+        'channels',
         'keep',
         'automations',
         'promos',

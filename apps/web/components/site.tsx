@@ -8,6 +8,7 @@ import type { Collection, CommentPage, PostDraft, PostView, ProductView, PublicP
 import type { Locale, Messages } from '@/messages';
 import { BuyButton } from './checkout/context';
 import { initials } from './creator-page';
+import { LivePlayer } from './live-now';
 import { JoinButton } from './join';
 import { RichText } from './rich-text';
 import { Icon, type IconName } from './icons';
@@ -443,6 +444,8 @@ export function Site({
         </ul>
       ),
     });
+  const joinable =
+    tiers.length > 0 && !creator.membership_tier_id && sections.some(({ kind }) => kind === 'offers');
   return (
     <div {...pageLook(page.theme)}>
       <div className="cp">
@@ -484,6 +487,34 @@ export function Site({
           <SectionTabs items={sections.map(({ kind, title }) => ({ kind, title }))} />
         )}
         <div className="cp-main">
+          {page.live.length > 0 && (
+            <section className="live-now" aria-labelledby="jetzt-live">
+              <h2 id="jetzt-live">
+                <i className="live-dot" />
+                {t.liveNow.title}
+              </h2>
+              <div className="live-list">
+                {page.live.map((live) => (
+                  <LivePlayer key={live.url} live={live} preview={preview} />
+                ))}
+              </div>
+              {(page.tips_enabled || joinable) && (
+                <div className="live-support">
+                  <strong>{t.liveNow.support}</strong>
+                  {page.tips_enabled && (
+                    <BuyButton preview={preview} item={{ kind: 'tip', currency: creator.default_currency }}>
+                      {t.page.tip}
+                    </BuyButton>
+                  )}
+                  {joinable && (
+                    <a className="bbtn" href={`#${sectionId('offers')}`}>
+                      {t.page.join}
+                    </a>
+                  )}
+                </div>
+              )}
+            </section>
+          )}
           {sections.map(({ kind, title, body }) => (
             <section key={kind} id={sectionId(kind)}>
               <h2>{title}</h2>

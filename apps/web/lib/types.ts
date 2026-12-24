@@ -4,6 +4,7 @@ import type { CampaignState, RewardKind } from '@aera/core/growth';
 import type { FEE_KINDS, Flag, MESSAGE_AUDIENCES, MESSAGE_SEVERITIES, PlanCode } from '@aera/core/flags';
 import type { MemberFilter, MemberStatus } from '@aera/core/members';
 import type { AlertDesign, AlertEventKind } from '@aera/core/alerts';
+import type { Platform } from '@aera/core/channels';
 import type { WhoCanWrite } from '@aera/core/inbox';
 import type { ActionTarget, ModerationKind, ReportCategory, ReportTarget } from '@aera/core/moderation';
 import type { TextBlock } from '@aera/core/rich-text';
@@ -134,7 +135,13 @@ export interface PreviewSettings {
   show: string[];
 }
 export type ChecklistKey =
-  'guardian_consent' | 'second_factor' | 'first_post' | 'tiers_ready' | 'payout_account' | 'publish_page';
+  | 'guardian_consent'
+  | 'second_factor'
+  | 'first_post'
+  | 'tiers_ready'
+  | 'payout_account'
+  | 'link_channel'
+  | 'publish_page';
 export interface PublishState {
   status: Creator['status'];
   can_publish: boolean;
@@ -594,9 +601,41 @@ export interface PublicPage {
   tips_enabled: boolean;
   messages_enabled: boolean;
   show_platform_badge: boolean;
+  /** Verknüpfte Kanäle, die gerade senden (SA-2). */
+  live: LiveChannel[];
   /** Wer hier Freunde wirbt, bekommt etwas dafür (W-4). */
   fan_referrals_enabled: boolean;
   recommendations: (RecommendedCreator & { note: string | null })[];
+}
+export interface LiveChannel {
+  platform: Platform;
+  /** Name des Kanals. */
+  channel: string;
+  /** Titel des Streams. */
+  title: string | null;
+  url: string;
+  player_url: string;
+  started_at: string;
+}
+/** Verknüpfter Kanal im Studio (SA-1). */
+export interface Integration {
+  id: string;
+  platform: Platform;
+  title: string;
+  url: string;
+  status: 'active' | 'disconnected';
+  show_live: boolean;
+  notify_fans: boolean;
+  /** Fehlt bei YouTube, das den Chat nicht freigibt. */
+  chat: { enabled: boolean; command: string; text: string; url: string; allowed: boolean } | null;
+  live: LiveChannel | null;
+  checked_at: string | null;
+  created_at: string;
+}
+export interface Integrations {
+  /** Plattformen, bei denen sich hier ein Kanal verknüpfen lässt. */
+  platforms: Platform[];
+  items: Integration[];
 }
 export interface ModerationTarget {
   title: string;
@@ -1120,6 +1159,8 @@ export interface AlertRule {
   image_media_id: string | null;
   duration_ms: number;
   min_amounts: Money[];
+  /** Untergrenze für verschenkte Abos und für Bits und Kicks. */
+  min_count: number;
 }
 export interface AlertWidget {
   id: string;
@@ -1134,6 +1175,9 @@ export interface AlertEvent {
   event: AlertEventKind;
   display_name: string;
   amount: Money | null;
+  /** Bei Ereignissen eines verknüpften Kanals (SA-3). */
+  platform: Platform | null;
+  quantity: number | null;
   message: string | null;
   created_at: string;
 }

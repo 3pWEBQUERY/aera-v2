@@ -2,9 +2,12 @@ import { generateKeyPairSync } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { randomUUID } from 'node:crypto';
+import { createChannels } from '@aera/core/integrations';
 import { createMemoryStorage } from '@aera/core/testing';
+import { createFakePlatforms } from '@aera/core/testing-channels';
 import { createApple } from '@aera/core/apple';
 import { createDb, type Db } from '@aera/db';
+import { sealedTokens } from '@aera/db/channels';
 import { createTestDatabase } from '@aera/db/testing';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { deleteAccounts } from '../src/deletion';
@@ -323,6 +326,40 @@ it('widerruft den Zugang bei Apple und wartet höchstens drei Tage darauf', asyn
   } finally {
     server.close();
   }
+});
+
+it('gibt den Zugang zu verknüpften Kanälen zurück und löscht sie', async () => {
+  const fake = createFakePlatforms();
+  const channels = createChannels(
+    { WEB_ORIGIN: '', KICK_CLIENT_ID: 'kick-id', KICK_CLIENT_SECRET: 'kick-geheim' },
+    fake.fetch,
+  );
+  const { owner, creator } = await page('streamt');
+  const account = { platform: 'kick', external_id: '100' };
+  await db.integration_accounts.create({
+    data: {
+      ...account,
+      creator_id: creator.id,
+      login: 'mira',
+      title: 'Mira',
+      chat_command: '!support',
+      chat_text: 'x',
+      ...sealedTokens(channels.kick!, account, {
+        access: 'zugang',
+        refresh: 'erneuern',
+        expiresAt: null,
+        scopes: [],
+      }),
+    },
+  });
+  await db.alert_events.create({
+    data: { creator_id: creator.id, event: 'channel_follow', platform: 'kick', display_name: 'Noa' },
+  });
+  await request(owner.id, -1);
+  expect(await deleteAccounts(db, storage, null, channels)).toMatchObject({ deleted: 1 });
+  expect(fake.state.revoked).toEqual(['erneuern', 'zugang']);
+  expect(await db.integration_accounts.count({ where: { creator_id: creator.id } })).toBe(0);
+  expect(await db.alert_events.count({ where: { creator_id: creator.id } })).toBe(0);
 });
 
 it('lässt stehen, was ein Teammitglied für die Seite schrieb, bis die Seite selbst geht', async () => {

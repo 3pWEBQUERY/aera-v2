@@ -29,3 +29,26 @@ export async function recordAlert(db: DbLike, alert: NewAlert): Promise<string |
     returning id`;
   return row?.id ?? null;
 }
+
+export interface NewChannelAlert {
+  creator_id: string;
+  integration_event_id: string;
+  event: 'channel_follow' | 'channel_sub' | 'channel_gift' | 'channel_cheer';
+  platform: string;
+  display_name: string;
+  quantity: number;
+  message: string | null;
+}
+/** Dasselbe für ein Ereignis von Twitch oder Kick (SA-3), je Meldung höchstens einmal. */
+export async function recordChannelAlert(db: DbLike, alert: NewChannelAlert): Promise<string | null> {
+  const [row] = await db.$queryRaw<{ id: string }[]>`
+    insert into alert_events (creator_id, event, integration_event_id, platform, display_name, quantity, message)
+    select ${alert.creator_id}::uuid, ${alert.event}, ${alert.integration_event_id}::uuid, ${alert.platform},
+      ${alert.display_name}, ${alert.quantity}::int, ${alert.message}
+    where exists (select 1 from alert_widgets where creator_id = ${alert.creator_id}::uuid)
+      and exists (select 1 from creator_features where creator_id = ${alert.creator_id}::uuid
+        and feature = 'stream_tools' and enabled)
+    on conflict (integration_event_id) do nothing
+    returning id`;
+  return row?.id ?? null;
+}

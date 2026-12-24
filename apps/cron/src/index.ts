@@ -1,5 +1,6 @@
 import { appleEnv, createApple } from '@aera/core/apple';
 import { loadEnv } from '@aera/core/env';
+import { channelEnv, createChannels } from '@aera/core/integrations';
 import { bucketEnv, createStorage } from '@aera/core/storage';
 import { createDb } from '@aera/db';
 import { createStatements } from '@aera/db/statements';
@@ -7,6 +8,7 @@ import { z } from 'zod';
 import {
   cleanUpFiles,
   cleanUpLogins,
+  cleanUpNotices,
   cleanUpRequests,
   cleanUpWaitlists,
   cleanUpUploads,
@@ -17,12 +19,15 @@ import {
 import { deleteAccounts } from './deletion';
 
 // Railway Cron startet diesen Prozess nach Zeitplan. Er erledigt seine Aufgaben und endet.
-const env = loadEnv(z.object({ DATABASE_URL: z.url(), ...bucketEnv, ...appleEnv }));
+const env = loadEnv(z.object({ DATABASE_URL: z.url(), ...bucketEnv, ...appleEnv, ...channelEnv }));
 const db = createDb(env.DATABASE_URL);
 const storage = createStorage(env);
+// Zurückgeben lässt sich der Zugang ohne die eigene Adresse.
+const channels = createChannels({ ...env, WEB_ORIGIN: '' });
 const tasks = {
   cleanUpLogins: () => cleanUpLogins(db),
   cleanUpRequests: () => cleanUpRequests(db),
+  cleanUpNotices: () => cleanUpNotices(db),
   cleanUpWaitlists: () => cleanUpWaitlists(db),
   cleanUpUploads: () => cleanUpUploads(db, storage),
   purgePosts: () => purgePosts(db),
@@ -30,7 +35,7 @@ const tasks = {
   cleanUpVideos: () => cleanUpVideos(db, storage),
   expireExports: () => expireExports(db, storage),
   createStatements: () => createStatements(db),
-  deleteAccounts: () => deleteAccounts(db, storage, createApple(env)),
+  deleteAccounts: () => deleteAccounts(db, storage, createApple(env), channels),
 };
 try {
   for (const [task, run] of Object.entries(tasks)) {

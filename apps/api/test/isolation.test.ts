@@ -309,6 +309,17 @@ async function seed() {
       time_zone: 'Europe/Zurich',
     },
   });
+  const channel = await db.integration_accounts.create({
+    data: {
+      creator_id,
+      platform: 'twitch',
+      external_id: '1',
+      login: SECRET,
+      title: SECRET,
+      chat_command: '!hallo',
+      chat_text: SECRET,
+    },
+  });
   const session = await db.sessions.findFirstOrThrow({ where: { user_id: c.user.id } });
   const passkey = await db.passkeys.findFirstOrThrow({ where: { user_id: c.user.id } });
   await db.stripe_customers.create({ data: { user_id, currency: 'CHF', stripe_customer_id: 'cus_geheim' } });
@@ -393,6 +404,7 @@ async function seed() {
     block_id: block.id,
     request_id: request.id,
     booking_id: booking.id,
+    integration_id: channel.id,
     recommendation_id: recommendation.id,
     campaign_id: campaign.id,
     fan_referral_link_id: friend.id,
@@ -494,6 +506,7 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
     },
     updateCampaign: { offer: { kind: 'tier', id: ids.tier_id } },
     createReport: { target_type: 'post', target_id: ids.post_id, category: 'spam' },
+    updateIntegration: { show_live: false },
     quoteCheckout: purchase,
     createCheckout: purchase,
   };
@@ -528,6 +541,7 @@ async function attack(
   /** Werte, die keine Kennung sind, aber gültig sein müssen. */
   const plain: Record<string, string> = {
     provider: 'google',
+    platform: 'twitch',
     step: '1',
     feature: 'posts',
     kind: 'home',
