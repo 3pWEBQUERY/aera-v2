@@ -163,6 +163,8 @@ export const fanEn: typeof fanDe = {
     scheduledText: 'Until then, everything works as before.',
     scheduledPage:
       'Your page no longer sells anything. If memberships or payouts are still running by then, we wait until they’re done.',
+    scheduledByStaff:
+      'The aera team is deleting this account. Until then, download anything you want to keep.',
     keep: 'Keep account',
     requested: 'Deletion requested',
     kept: 'Your account stays',

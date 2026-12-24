@@ -7,7 +7,7 @@ import type { Env } from '../env';
 import { SavedMethodFailed, type Billing } from '../lib/billing';
 import { hasSeat, requireSeat, stripePrice } from '../lib/checkout';
 import { features } from '../lib/creators';
-import { endDiscount, mayRetain, runningDiscounts, stripeCoupon } from '../lib/discount';
+import { endDiscount, losesDiscount, mayRetain, runningDiscounts, stripeCoupon } from '../lib/discount';
 import { methodView, money, publicCreators } from '../lib/fan-views';
 import { addMonths } from '../lib/months';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
@@ -236,7 +236,10 @@ export async function subscriptionRoutes(app: App) {
         CALL,
       );
       return {
-        due_now: money(now ? await stripe().previewSwitch(id, stripeId, yearly(price)) : 0, row.currency),
+        due_now: money(
+          now ? await stripe().previewSwitch(id, stripeId, await losesDiscount(db, row.id, price)) : 0,
+          row.currency,
+        ),
         effective_at: now ? new Date() : row.current_period_end,
         new_amount: money(price.amount_minor, row.currency),
       };
@@ -249,19 +252,20 @@ export async function subscriptionRoutes(app: App) {
     target: z.infer<typeof changeBody>,
   ) {
     const { price, back, now, stripeId } = await findChange(tx, row, target);
+    const ends = await losesDiscount(tx, row.id, price);
     if (now) {
       try {
-        await stripe().switchNow(row.stripe, stripeId, yearly(price));
+        await stripe().switchNow(row.stripe, stripeId, ends);
       } catch (err) {
         if (!(err instanceof SavedMethodFailed)) throw err;
         throw conflict('saved_method_failed', 'Die gespeicherte Zahlungsart geht nicht');
       }
       await switchPrice(tx, row.id, price.id);
-      if (yearly(price)) await endDiscount(tx, row.id);
+      if (ends) await endDiscount(tx, row.id);
       return;
     }
-    await stripe().switchLater(row.stripe, stripeId, row.end, yearly(price));
-    if (yearly(price)) await endDiscount(tx, row.id);
+    await stripe().switchLater(row.stripe, stripeId, row.end, ends);
+    if (ends) await endDiscount(tx, row.id);
     await updateMembership(tx, row.id, {
       pending_tier_id: back ? null : price.tier_id,
       pending_price_id: back ? null : price.id,

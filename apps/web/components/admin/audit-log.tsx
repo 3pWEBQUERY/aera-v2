@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { formatPrice } from '@/lib/money';
 import { postTime } from '@/lib/post-time';
 import type { AuditEntry, User } from '@/lib/types';
@@ -18,7 +19,7 @@ export function AuditLog({
   next_cursor: string | null;
   paged: boolean;
 }) {
-  const { admin: t, payments } = useMessages();
+  const { admin: t, accounts, payments } = useMessages();
   const { percent } = useNumbers();
   const locale = useLocale();
   return (
@@ -26,17 +27,23 @@ export function AuditLog({
       <section className="panel" aria-label={t.log}>
         {items.length ? (
           <ul className="entries">
-            {items.map(({ id, action, actor_name, target_type, details, created_at }) => {
+            {items.map(({ id, action, actor_name, target_type, target_id, details, created_at }) => {
               const note = details.reason ?? details.note;
               return (
                 <li key={id}>
                   <div>
                     <strong>{(t.events as Record<string, string>)[action] ?? action}</strong>
                     <small>
-                      {(t.types as Record<string, string>)[target_type] ?? target_type}
+                      {target_type === 'user' ? (
+                        <Link href={`/admin/konten/${target_id}`}>{t.types.user}</Link>
+                      ) : (
+                        ((t.types as Record<string, string>)[target_type] ?? target_type)
+                      )}
                       {details.title && ` «${details.title}»`}
                     </small>
                     {note && <p>{note}</p>}
+                    {details.role && <p>{t.role[details.role]}</p>}
+                    {details.fields && <p>{details.fields.map((key) => accounts.fields[key]).join(', ')}</p>}
                     {details.amount_minor !== undefined && (
                       <p>
                         {formatPrice(details.amount_minor, details.currency)}

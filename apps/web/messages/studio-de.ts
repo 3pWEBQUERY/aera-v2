@@ -14,6 +14,7 @@ export const studioDe = {
     unread: 'ungelesene Nachrichten',
     offers: 'Angebote',
     people: 'Mitglieder',
+    keep: 'Mitglieder halten',
     income: 'Einnahmen',
     stats: 'Auswertungen',
     exports: 'Daten exportieren',
