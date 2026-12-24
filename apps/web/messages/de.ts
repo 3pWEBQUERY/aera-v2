@@ -1,4 +1,5 @@
 import { alertsDe } from './alerts-de';
+import { streamDe } from './stream-de';
 import { adminDe } from './admin-de';
 import { areaDe } from './area-de';
 import { fanDe } from './fan-de';
@@ -50,6 +51,7 @@ export const de = {
   ...giftsDe,
   ...salesRulesDe,
   ...alertsDe,
+  ...streamDe,
   signIn: {
     title: 'Schön, dass du da bist',
     lead: 'Melde dich an oder erstelle ein Konto. Ein Passwort brauchst du nicht.',
@@ -345,6 +347,8 @@ export const de = {
     identity_check_unavailable:
       'Die Ausweisprüfung ist gerade nicht möglich. Versuche es später mit demselben Link.',
     already_decided: 'Über diese Anfrage ist schon entschieden.',
+    live_not_enabled:
+      'YouTube hat Livestreams für diesen Kanal noch nicht freigeschaltet. Du kannst sie in YouTube Studio aktivieren.',
     platform_unavailable: 'Die Plattform antwortet gerade nicht. Versuche es in ein paar Minuten nochmals.',
     offline: 'Keine Verbindung. Prüfe dein Internet und versuche es nochmals.',
     proof_missing: 'Das hat zu lange gedauert. Lade die Seite neu und versuche es nochmals.',

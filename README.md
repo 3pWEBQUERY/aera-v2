@@ -142,7 +142,7 @@ Creator lesen und schreiben unter `/studio/postfach`, Fans unter `/postfach`. Da
 - Auslöser: neues Mitglied, Kündigung, Ende der Mitgliedschaft, Folgen, Kauf, Trinkgeld. Vor jedem Schritt prüft der Worker, ob der Anlass noch gilt: Wer die Kündigung zurücknimmt, nicht mehr folgt oder sein Geld zurückbekommen hat, ist ausgenommen. Löscht der Creator sein Konto, ruhen alle Automationen.
 - Eigene Automationen (ST-8): `/studio/automationen`, höchstens 20 mit je fünf Schritten (`kind = 'custom'`). Ein Schritt schickt eine Nachricht oder schenkt Zugang (`giveAccess` in `packages/db/src/access.ts`, wie von Hand unter Mitglieder). Folgen läuft über `followCreator` (`packages/db/src/follows.ts`) und zählt je Person einmal. Mit einem neuen Auslöser verfällt, was schon geplant war. Nur der Inhaber sieht und ändert Automationen.
 - Automatische Nachrichten gehen über `sendAutomatic` und tragen `messages.automatic`. Sie zählen nicht als Antwort: Bezahlte Nachrichten bleiben offen, das Gespräch gilt weiter als unbeantwortet, und der Fan darf dadurch noch keine Dateien schicken. Nur der Creator sieht den Vermerk «Automatisch».
-- Willkommensablauf (B-8): `/studio/bindung`, bis zu fünf Nachrichten an neue Mitglieder. Er ist die Automation mit `kind = 'welcome'`, je Creator höchstens eine. Wer kündigt, bekommt nach dem Ende der Mitgliedschaft nichts mehr; wer zurückkommt, wird nicht nochmals begrüsst.
+- Willkommensablauf (B-8): `/studio/bindung`, bis zu fünf Nachrichten an neue Mitglieder. Er ist die Automation mit `kind = 'welcome'`, je Creator höchstens eine. Wer kündigt, bekommt nach dem Ende der Mitgliedschaft nichts mehr; wer zurückkommt, wird nicht nochmals begrüsst. Eine eingelöste Geschenk-Mitgliedschaft löst ihn ebenfalls aus.
 
 ## Mitglieder halten
 
@@ -163,6 +163,15 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Texte, Bild, Ton und Mindestbetrag liest die API bei jedem Alert neu. Änderungen gelten also ohne Neuladen in OBS.
 - Ohne eigenen Ton spielt die Quelle einen kurzen Zweiklang aus dem Browser.
 
+### Overlays und Nachrichten im Stream
+
+Beides steht ebenfalls unter `/studio/stream-alerts`, die API in `routes/stream.ts`, die Abfragen in `packages/db/src/stream.ts`.
+
+- Ein Overlay ist die Seite `/stream-overlay#<Token>` und zeigt die letzten Unterstützer oder die Bestenliste. Sie fragt alle zehn Sekunden nach, das Token reist im Kopf `x-overlay-token`. Erstattete Zahlungen und bezahlte Nachrichten aus dem Postfach zählen nicht mit. Die Bestenliste rechnet mit `fx_rates` in die Währung des Creators um und lässt Fans ohne Namen weg.
+- Mit Freigabe hält `recordAlert` den Alert zurück: `alert_events.released_at` bleibt leer, die Nachricht wartet in `stream_messages`. Erst die Entscheidung (`decideMessage`) gibt ihn frei, abgelehnt ohne die Nachricht.
+- Die Moderation braucht kein Konto. Sie öffnet `/stream-freigabe#<Token>`; ein neuer Link oder «Sperren» beendet den alten sofort.
+- Zum Vorlesen braucht die API das Programm `espeak-ng`. Es erhält den Text über die Standardeingabe und nichts verlässt den Server. Fehlt es, spricht der Browser der Quelle, sofern er eine Stimme hat; OBS hat meist keine.
+
 ## Kanäle bei Twitch, YouTube und Kick
 
 Unter `/studio/kanaele` verknüpft ein Creator seine Kanäle. Regeln stehen in `packages/core/src/channels.ts`, die Anbindung an die drei Plattformen in `integrations.ts`, der Abgleich in `packages/db/src/channels.ts`.
@@ -172,6 +181,7 @@ Unter `/studio/kanaele` verknüpft ein Creator seine Kanäle. Regeln stehen in `
 - Die Tokens liegen verschlüsselt in `integration_accounts` (Schlüssel aus dem Geheimnis der jeweiligen Plattform; wechselt es, müssen Creator neu verknüpfen). Weist eine Plattform sie zurück, gilt der Kanal als getrennt, und die Einstellungen bleiben.
 - Jede Meldung steht einmal in `integration_events`. Der Worker macht daraus den Live-Status, Alerts und die Antwort im Chat. Nachrichten aus dem Chat speichern wir nicht.
 - YouTube meldet nichts von selbst. Der Worker fragt nach, mindestens alle zwei Minuten und je mehr Kanäle, desto seltener, damit das Tageskontingent von 10'000 Einheiten reicht.
+- Verknüpfte Kanäle stehen als Link unter dem Namen auf der Creator-Seite (`channels` der öffentlichen Seite), auch ohne laufenden Stream und wenn die Plattform uns nicht mehr zulässt. `live` nennt nur, was gerade läuft. Für beides gilt der Schalter `show_live`.
 - Die E-Mail «ist live» geht zwei Minuten nach dem Beginn raus, falls der Stream noch läuft, höchstens einmal in zwölf Stunden je Creator.
 - Der Chat-Befehl nennt die Creator-Seite mit `?von=<Plattform>`. Sie zeigt dann nur den Stream dieser Plattform, weil Twitch Verweise auf Livestreams anderswo untersagt.
 - Tests bilden die Plattformen mit `createFakePlatforms` (`@aera/core/testing-channels`) nach.
