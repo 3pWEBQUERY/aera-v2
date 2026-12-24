@@ -46,6 +46,8 @@ export const sourceWhere = (creator_id: string) =>
     status: { in: ['ready', 'processing'] },
     deleted_at: null,
     storage_key: { not: null },
+    // Das Video aus einem Gast-Beitrag gehört dem Gast.
+    copied_from: null,
     duration_ms: { gte: HIGHLIGHT_SOURCE_MIN_MS },
   }) satisfies Prisma.media_assetsWhereInput;
 export const sourceInclude = {

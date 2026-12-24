@@ -64,6 +64,7 @@ describe('Highlights', () => {
     const media = await video(c, 40);
     await video(c, 0.5);
     await video(c, 5, { status: 'failed' });
+    await video(c, 5, { copied_from: media.id });
     const sources = (await c.request('GET', '/v1/creators/me/highlight-sources')).json().items;
     expect(sources).toMatchObject([{ id: media.id, title: 'gespraech', duration_ms: 2_400_000 }]);
 
