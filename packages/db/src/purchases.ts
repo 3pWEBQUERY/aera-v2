@@ -38,6 +38,8 @@ export async function createOrder(
     line: OrderLine;
     checkoutTokenHash: Uint8Array<ArrayBuffer>;
     withdrawalWaiverAt: Date | null;
+    /** Eingelöster Rabattcode; `line.amount` ist schon der Betrag danach. */
+    discount?: { promoCodeId: string; amount: number };
     /** Herkunft des Kaufs (W-3). */
     trackingLinkId?: string;
     utm?: Prisma.InputJsonObject;
@@ -50,6 +52,8 @@ export async function createOrder(
       user_id: order.userId,
       currency: order.currency,
       total_minor: line.amount,
+      promo_code_id: order.discount?.promoCodeId,
+      discount_minor: order.discount?.amount,
       checkout_token_hash: order.checkoutTokenHash,
       withdrawal_waiver_at: order.withdrawalWaiverAt,
       tracking_link_id: order.trackingLinkId,
