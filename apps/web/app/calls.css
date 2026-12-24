@@ -280,12 +280,26 @@
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
 }
-.room.crowd[data-screen] .room-tile {
+.room.crowd[data-screen] .room-tile.room-tile {
   grid-column: auto;
 }
 @media (max-width: 560px) {
-  .room-tile:nth-child(-n + 2):nth-last-child(-n + 2) {
+  .room-tile:first-child:nth-last-child(2),
+  .room-tile:first-child:nth-last-child(2) + .room-tile {
     grid-column: 1 / -1;
+  }
+  /* Uhr über den Knöpfen, nebeneinander ist es zu eng. */
+  .room.crowd {
+    padding-bottom: calc(118px + env(safe-area-inset-bottom));
+  }
+  .crowd > .room-bar {
+    flex-wrap: wrap;
+    justify-content: center;
+    width: calc(100% - 24px);
+  }
+  .crowd .room-clock {
+    flex-basis: 100%;
+    text-align: center;
   }
   .room-bar {
     gap: 8px;
