@@ -8,6 +8,7 @@ import { paymentMethodsDe } from './payment-methods-de';
 import { growthDe, growthErrorsDe } from './growth-de';
 import { contactDe } from './contact-de';
 import { homeDe } from './home-de';
+import { chatDe } from './chat-de';
 import { forumDe } from './forum-de';
 import { linksDe } from './links-de';
 import { membersDe } from './members-de';
@@ -37,6 +38,7 @@ export const de = {
   ...keepDe,
   ...studioDe,
   ...forumDe,
+  ...chatDe,
   ...linksDe,
   ...membersDe,
   ...statsDe,
@@ -222,6 +224,7 @@ export const de = {
   systemMessages: 'Hinweise von aera',
   errors: {
     forum_locked: 'Dafür fehlt dir der Zugang zu diesem Forum.',
+    too_long: 'Der Text ist zu lang. Kürze ihn oder schick ihn in mehreren Teilen.',
     muted: 'Du bist hier stummgeschaltet und kannst nicht schreiben.',
     banned: 'Du bist hier gesperrt und kannst nicht schreiben.',
     account_too_new: 'Dein Konto ist noch zu neu, um hier zu schreiben. Versuch es in ein paar Tagen wieder.',

@@ -1,4 +1,4 @@
-import type { COMMENT_SORTS, ForumAction, LINK_RULES, ThreadType } from '@aera/core/forum';
+import type { COMMENT_SORTS, ForumAction, ForumKind, LINK_RULES, ThreadType } from '@aera/core/forum';
 import type { TextBlock } from '@aera/core/rich-text';
 import type { ApiImage, MediaItem, Page, Poll, PostView, Price } from './types';
 
@@ -16,6 +16,8 @@ export interface ForumRule {
 type LinkRule = (typeof LINK_RULES)[number];
 interface ForumBase {
   id: string;
+  /** `chat` ist ein Kanal in Echtzeit (C-1). */
+  kind: ForumKind;
   name: string;
   slug: string;
   description: string | null;
@@ -51,6 +53,8 @@ export interface Forum extends ForumBase {
   offers: Record<ForumAction, ForumOffer | null>;
   thread_count: number;
   last_thread_at: string | null;
+  /** Ungelesene Nachrichten in einem Kanal. */
+  unread: number;
 }
 export interface CommunityViewer {
   user_id: string | null;
@@ -128,6 +132,25 @@ export interface ForumComment {
   mine: boolean;
   edited: boolean;
 }
+/** Nachricht in einem Kanal (C-2). */
+export interface ChatMessage extends Omit<ForumComment, 'thread_id' | 'depth' | 'score' | 'vote'> {
+  forum_id: string;
+  last_reply_at: string | null;
+  media: MediaItem[];
+  reactions: { emoji: string; count: number; mine: boolean }[];
+}
+/** Nachrichten in der Reihenfolge, in der sie kamen. */
+export interface ChatPage {
+  items: ChatMessage[];
+  more: boolean;
+}
+/** Profil eines Mitglieds (C-4). */
+export interface CommunityMember extends Omit<CommunityAuthor, 'flair'> {
+  since: string;
+  entry_count: number;
+  flairs: { forum: string; label: string; color: string }[];
+  ban: { id: string; kind: 'mute' | 'ban'; reason: string; ends_at: string | null } | null;
+}
 export type ForumHit = { thread: ForumThread; comment: { id: string; excerpt: string } | null };
 export type ForumList = Page<Forum> & { viewer: CommunityViewer };
 export interface ForumThreadPage {
@@ -143,8 +166,12 @@ export interface QueueItem {
   status_reason: string | null;
   thread: { id: string; title: string; slug: string };
   forum: ForumRef;
+  /** Pfad auf der Seite des Creators. */
+  path: string;
   author: CommunityAuthor;
   excerpt: string;
+  /** Wie viele Bilder dabei sind. */
+  images: number;
   created_at: string;
   reports: { reason: string | null; reporter: string | null; created_at: string }[];
 }

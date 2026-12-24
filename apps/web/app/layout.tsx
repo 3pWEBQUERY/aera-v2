@@ -7,6 +7,7 @@ import './forum.css';
 import './studio.css';
 import './banner.css';
 import './inbox.css';
+import './chat.css';
 import './alerts.css';
 import './looks.css';
 import './design.css';

@@ -12,6 +12,7 @@ import {
   type QueueItem,
   type WordFilter,
 } from '@/lib/community';
+import { loadChats } from '@/lib/forum';
 import { textParam, type SearchParams } from '@/lib/paths';
 import { getMessages } from '@/lib/server';
 import { load } from '@/lib/site';
@@ -41,7 +42,7 @@ export default async function Page({ params, searchParams }: Props) {
   const { handle } = await params;
   const query = await searchParams;
   const { shared, forums } = await forumShared(handle);
-  const { viewer, items } = forums;
+  const { viewer } = forums;
   if (!moderates(viewer)) notFound();
   const { links, t, locale } = shared;
   const m = t.forum.moderation;
@@ -55,8 +56,12 @@ export default async function Page({ params, searchParams }: Props) {
       case 'bans':
         return <Bans first={await load<ApiPage<CommunityBan>>(`${base}/bans`)} handle={handle} />;
       case 'team': {
-        const team = await load<{ items: Moderator[] }>(`${base}/moderators`);
-        return <Team first={team.items} forums={items.map(({ id }) => id)} handle={handle} />;
+        const [team, chats] = await Promise.all([
+          load<{ items: Moderator[] }>(`${base}/moderators`),
+          loadChats(handle),
+        ]);
+        const places = [...forums.items, ...chats.items].map(({ id }) => id);
+        return <Team first={team.items} forums={places} handle={handle} />;
       }
       case 'words':
         return (
@@ -103,7 +108,7 @@ export default async function Page({ params, searchParams }: Props) {
             first={await load<ApiPage<QueueItem>>(`${base}/queue?status=${view}`)}
             status={view}
             handle={handle}
-            forum={links.forum!}
+            home={links.home}
             self={viewer.user_id}
           />
         );

@@ -1,4 +1,4 @@
-import type { ForumAction } from '@aera/core/forum';
+import type { ForumAction, ForumKind } from '@aera/core/forum';
 import { placeholderLines } from '@aera/core/page';
 import type { Locale } from '@aera/core/queues';
 import { textBlocks, textLines } from '@aera/core/rich-text';
@@ -120,6 +120,7 @@ const flairView = ({ id, kind, label, color }: ForumRow['forum_flairs'][number])
 /** Schema `ForumSettings`: alles, was der Creator einstellt. */
 export const forumSettings = (env: Env, forum: ForumRow) => ({
   id: forum.id,
+  kind: forum.kind,
   name: forum.name,
   slug: forum.slug,
   description: forum.description,
@@ -148,12 +149,13 @@ export async function forumViews(
   viewer: ForumViewer,
 ) {
   const ids = rows.map((r) => r.id);
-  const [rights, tiers, counts] = await Promise.all([
+  const [rights, tiers, unread, counts] = await Promise.all([
     forumRights(db, viewer, ids),
     db.tiers.findMany({ where: { creator_id: creator.id, status: 'published' }, include: tierInclude }),
+    unreadChats(db, viewer, rows),
     db.forum_threads.groupBy({
       by: ['forum_id'],
-      where: { forum_id: { in: ids }, status: 'visible', deleted_at: null },
+      where: { type: { not: 'chat' }, forum_id: { in: ids }, status: 'visible', deleted_at: null },
       _count: true,
       _max: { created_at: true },
     }),
@@ -173,6 +175,7 @@ export async function forumViews(
     const can = (action: ForumAction) => allowed?.[action] === true;
     return {
       id: forum.id,
+      kind: forum.kind,
       name: forum.name,
       slug: forum.slug,
       description: forum.description,
@@ -192,17 +195,31 @@ export async function forumViews(
         thread: can('thread') ? null : offer(forum, 'thread'),
         comment: can('comment') ? null : offer(forum, 'comment'),
       },
+      unread: can('read') ? (unread.get(forum.id) ?? 0) : 0,
       thread_count: count?._count ?? 0,
       last_thread_at: count?._max.created_at ?? null,
     };
   });
 }
 
+/** Neue Nachrichten je Kanal seit dem letzten Besuch, höchstens 100. Wer noch nie da war, hat nichts verpasst. */
+async function unreadChats(db: DbLike, { userId }: ForumViewer, rows: ForumRow[]) {
+  const ids = rows.filter((row) => row.kind === 'chat').map((row) => row.id);
+  if (!userId || !ids.length) return new Map<string, number>();
+  const found = await db.$queryRaw<{ forum_id: string; count: number }[]>`
+    select r.forum_id, (select count(*)::int from (
+      select from forum_threads t join forum_comments c on c.thread_id = t.id
+      where t.forum_id = r.forum_id and t.type = 'chat' and c.parent_id is null and c.created_at > r.read_at
+        and c.user_id <> r.user_id and c.status = 'visible' and c.deleted_at is null limit 100) x) as count
+    from chat_reads r where r.user_id = ${userId}::uuid and r.forum_id = any(${ids}::uuid[])`;
+  return new Map(found.map((row) => [row.forum_id, row.count]));
+}
+
 /** Ohne eingeschalteten Bereich sieht nur der Creator seine Foren. */
 export async function openForum(
   db: DbLike,
   request: FastifyRequest,
-  where: { id: string } | { slug: string; creators: { handle: string } },
+  where: { id: string } | { slug: string; kind: ForumKind; creators: { handle: string } },
 ) {
   const forum = await db.forums.findFirst({
     where: { ...where, deleted_at: null },
@@ -507,11 +524,17 @@ export async function communityMediaAccess(
   if (isStaff(auth)) return { readable: true, blur: 'medium' };
   const [row] = await db.$queryRaw<{ readable: boolean; glass: boolean; blur: string }[]>`
     select bool_or(can_access(${auth?.userId ?? null}::uuid, 'forum_thread', t.id)) as readable,
-      bool_or(t.status = 'visible' and f.titles_public and c.status = 'published') as glass,
+      bool_or(f.kind = 'forum' and t.status = 'visible' and f.titles_public and c.status = 'published') as glass,
       coalesce(min(c.preview_defaults ->> 'blur'), 'medium') as blur
-    from forum_thread_media m join forum_threads t on t.id = m.thread_id join forums f on f.id = t.forum_id
+    from (
+      select thread_id from forum_thread_media where media_id = ${mediaId}::uuid
+      union all select c.thread_id from forum_comment_media m join forum_comments c on c.id = m.comment_id
+        where m.media_id = ${mediaId}::uuid and c.deleted_at is null
+          and (c.status = 'visible' or c.status <> 'blocked'
+            and (c.user_id = ${auth?.userId ?? null}::uuid or is_moderator(${auth?.userId ?? null}::uuid, c.creator_id)))
+    ) m join forum_threads t on t.id = m.thread_id join forums f on f.id = t.forum_id
     join creators c on c.id = t.creator_id
-    where m.media_id = ${mediaId}::uuid and t.deleted_at is null and f.deleted_at is null
+    where t.deleted_at is null and f.deleted_at is null
     having count(*) > 0`;
   return row && (row.readable || row.glass) ? row : undefined;
 }

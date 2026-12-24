@@ -33,6 +33,12 @@ export const forumDe = {
     months: (n: number) =>
       n < 1 ? 'neu' : n < 12 ? `${n} Mt.` : n < 24 ? '1 Jahr' : `${Math.floor(n / 12)} Jahre`,
     reputation: 'Ansehen',
+    profile: {
+      open: (name: string) => `Profil von ${name}`,
+      noTier: 'Ohne Mitgliedschaft',
+      since: 'Schreibt hier seit',
+      entries: 'Einträge',
+    },
     pinned: 'Angepinnt',
     announcement: 'Ankündigung',
     answered: 'Beantwortet',
@@ -184,6 +190,7 @@ export const forumDe = {
       selected: (n: number) => `${n} gewählt`,
       decided: (n: number) => (n === 1 ? 'Eintrag erledigt.' : `${n} Einträge erledigt.`),
       answerIn: (title: string) => `Antwort in «${title}»`,
+      images: (n: number) => (n === 1 ? 'Mit einem Bild' : `Mit ${n} Bildern`),
       reportedBy: (name: string, reason: string | null) =>
         reason ? `${name}: ${reason}` : `Gemeldet von ${name}`,
       restrict: 'Einschränken',
