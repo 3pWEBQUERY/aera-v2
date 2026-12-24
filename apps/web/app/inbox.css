@@ -599,7 +599,7 @@
 }
 @media (min-width: 1280px) {
   .studio > main:has(> .inbox) {
-    max-width: 1480px;
+    max-width: calc(1480px + var(--gain));
   }
   .inbox:has(.talk-info) {
     grid-template-columns: 300px minmax(0, 1fr);

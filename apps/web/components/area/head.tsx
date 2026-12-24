@@ -19,20 +19,22 @@ const VIEWS = [
   ['fan', '/seite/ansicht'],
 ] as const;
 
-/** Umschalter zwischen Seite, Studio und Ansicht als Fan (MB-3). */
-export function Views({ view }: { view: View }) {
+export function ViewLinks({ view }: { view: View }) {
   const t = useMessages().area;
   const names = { page: t.page, studio: t.studio, fan: t.asFan };
-  return (
-    <nav className="segments" aria-label={t.views}>
-      {VIEWS.map(([key, href]) => (
-        <Link key={key} href={href} aria-current={key === view ? 'page' : undefined}>
-          {names[key]}
-        </Link>
-      ))}
-    </nav>
-  );
+  return VIEWS.map(([key, href]) => (
+    <Link key={key} href={href} aria-current={key === view ? 'page' : undefined}>
+      {names[key]}
+    </Link>
+  ));
 }
+
+/** Umschalter zwischen Seite, Studio und Ansicht als Fan (MB-3). */
+export const Views = ({ view }: { view: View }) => (
+  <nav className="segments" aria-label={useMessages().area.views}>
+    <ViewLinks view={view} />
+  </nav>
+);
 
 /** «Erstellen» in jeder Ansicht (MB-4). */
 export function CreateMenu({ primary }: { primary?: boolean }) {

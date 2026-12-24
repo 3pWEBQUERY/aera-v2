@@ -187,6 +187,7 @@ export const legalDe = ({ name, address, email, site }: Operator): LegalTexts =>
                 ['Name', 'Wozu'],
                 ['session, csrf', 'Hält dich angemeldet und schützt vor fremden Zugriffen'],
                 ['locale', 'Merkt sich deine Sprache, ein Jahr lang'],
+                ['sidebar', 'Merkt sich, wie du die Seitenleiste eingestellt hast, ein Jahr lang'],
                 ['Anmeldung mit Apple, Google oder Discord', 'Schützt die Anmeldung, wenige Minuten lang'],
                 ['Kennung für die Messung', 'Nur mit deiner Einwilligung'],
                 [

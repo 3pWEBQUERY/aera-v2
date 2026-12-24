@@ -226,5 +226,12 @@ test('zeigt alle Seiten im Studio gleich breit wie das Postfach', async ({ page,
   }
   const width = widths['/studio/postfach']!;
   expect(width).toBeGreaterThan(1300);
+  // Mit eingeklappter Seitenleiste wächst jede Seite um denselben Platz.
+  await page.getByRole('button', { name: 'Seitenleiste einklappen' }).click();
+  for (const path of ['/studio/postfach', '/studio/design']) {
+    await page.goto(path);
+    const box = page.locator('main > :not(.heading)').last();
+    await expect.poll(async () => Math.round((await box.boundingBox())!.width)).toBe(width + 172);
+  }
   expect(Object.entries(widths).filter(([, other]) => other !== width)).toEqual([]);
 });

@@ -53,6 +53,7 @@ export const adminEn: typeof adminDe = {
   admin: {
     title: 'Admin',
     nav: 'Sections',
+    groups: { review: 'Review', users: 'People', operations: 'Operations' },
     account: 'Go to account',
     reports: 'Reports',
     actions: 'Actions',
