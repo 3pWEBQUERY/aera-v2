@@ -9,8 +9,9 @@ const part = z.object({ done_ms: z.number(), words: wordsSchema });
 export type Transcribe = (
   sound: string,
   tools: Pick<VideoTools, 'signal' | 'turns' | 'threads'>,
-  onProgress: (doneMs: number) => void,
-) => Promise<Word[]>;
+  /** Nach jedem Stück: bis wohin es reicht und die Wörter darin. */
+  onPart: (doneMs: number, words: Word[]) => void,
+) => Promise<void>;
 
 /**
  * Spracherkennung auf dem eigenen Server (Parakeet, 25 Sprachen Europas). Der Ton verlässt ihn nicht. `program` ist sonst
@@ -21,8 +22,7 @@ export function createTranscribe(model: string, program?: string): Transcribe {
     import.meta.url.endsWith('.ts') ? './transcribe.ts' : './transcribe.js',
     import.meta.url,
   );
-  return async (sound, tools, onProgress) => {
-    const words: Word[] = [];
+  return async (sound, tools, onPart) => {
     let rest = '';
     const args = [program ?? fileURLToPath(own), model, sound, String(tools.threads)];
     // Beim Entwickeln läuft der Worker mit tsx; ein Kind erbt das nur auf diesem Weg.
@@ -30,11 +30,9 @@ export function createTranscribe(model: string, program?: string): Transcribe {
       const lines = (rest + text).split('\n');
       rest = lines.pop()!;
       for (const line of lines) {
-        const { done_ms, words: more } = part.parse(JSON.parse(line));
-        words.push(...more);
-        onProgress(done_ms);
+        const { done_ms, words } = part.parse(JSON.parse(line));
+        onPart(done_ms, words);
       }
     });
-    return words;
   };
 }

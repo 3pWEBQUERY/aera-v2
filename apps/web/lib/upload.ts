@@ -30,7 +30,59 @@ export interface UploadOptions {
   /** Anteil, der schon angekommen ist, von 0 bis 1. */
   onProgress?: (part: number) => void;
 }
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Ein Abbruch beendet auch das Warten. */
+const wait = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+    signal?.addEventListener('abort', () => resolve(), { once: true });
+  });
+
+let holding = 0;
+const waiting = new Set<() => void>();
+const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+/**
+ * Solange `task` läuft, bleibt die Seite stehen: Neu geladen, ginge der Upload verloren. Wer sie schliessen will, wird
+ * gefragt.
+ */
+export async function holdPage<T>(task: () => Promise<T>) {
+  if (!holding++) addEventListener('beforeunload', warn);
+  try {
+    return await task();
+  } finally {
+    if (!--holding) {
+      removeEventListener('beforeunload', warn);
+      for (const refresh of waiting) refresh();
+      waiting.clear();
+    }
+  }
+}
+/**
+ * Holt die Seite neu, aber nie während eines Uploads. Nach dem Ausrollen einer neuen Fassung lädt der Browser sie dabei
+ * nämlich ganz neu.
+ */
+export function refreshWhenFree(refresh: () => void) {
+  if (holding) waiting.add(refresh);
+  else refresh();
+}
+
+/** Wartezeiten, wenn Server oder Leitung kurz weg sind, zusammen rund zwei Minuten. */
+const PAUSES_MS = [1, 2, 4, 8, 15, 30, 60].map((seconds) => seconds * 1000);
+/** Ob es beim nächsten Mal klappen kann. Der Bucket meldet auch eine gestörte Leitung mit 400; 403 heisst, der Link gilt nicht mehr. */
+const passing = ({ status, code }: ApiError) =>
+  status === 0 || status >= 500 || (code === 'upload_failed' && status !== 403);
+/** Versucht es nochmals, wenn keine brauchbare Antwort kam. Für Anfragen, die doppelt ankommen dürfen. */
+export async function patiently<T>(task: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  for (let i = 0; ; i++) {
+    signal?.throwIfAborted();
+    try {
+      return await task();
+    } catch (err) {
+      const pause = PAUSES_MS[i];
+      if (!pause || !(err instanceof ApiError) || !passing(err)) throw err;
+      await wait(pause, signal);
+    }
+  }
+}
 
 /** Schickt die Datei direkt in den Bucket. fetch meldet keinen Fortschritt, darum XMLHttpRequest. */
 const send = (
@@ -80,27 +132,29 @@ const CHECK_MS = 10 * 60_000;
  * Lädt eine Datei hoch und wartet, bis der Worker sie geprüft und aufbereitet hat. Ein Video umzuwandeln dauert Minuten,
  * sein Eintrag kommt darum schon vorher zurück.
  */
-export async function uploadMedia(file: File, options: UploadOptions): Promise<UploadedMedia> {
-  const { kind, purpose, conversationId, forumId, postId, signal } = options;
-  const upload = await api<{ media_id: string; upload_url: string; headers: Record<string, string> }>(
-    'POST',
-    '/media',
-    {
-      kind,
-      purpose,
-      conversation_id: conversationId,
-      forum_id: forumId,
-      post_id: postId,
-      file_name: file.name.slice(-200) || 'bild',
-      mime_type: file.type || 'application/octet-stream',
-      size_bytes: file.size,
-      duration_ms: kind === 'audio' || kind === 'video' ? await durationOf(file, kind) : undefined,
-    },
-  );
-  signal?.throwIfAborted();
-  await send(upload.upload_url, upload.headers, file, options);
+export const uploadMedia = (file: File, options: UploadOptions) => holdPage(() => transfer(file, options));
 
-  let media = await api<UploadedMedia>('POST', `/media/${upload.media_id}/complete`);
+async function transfer(file: File, options: UploadOptions): Promise<UploadedMedia> {
+  const { kind, purpose, conversationId, forumId, postId, signal } = options;
+  const duration_ms = kind === 'audio' || kind === 'video' ? await durationOf(file, kind) : undefined;
+  const upload = await patiently(
+    () =>
+      api<{ media_id: string; upload_url: string; headers: Record<string, string> }>('POST', '/media', {
+        kind,
+        purpose,
+        conversation_id: conversationId,
+        forum_id: forumId,
+        post_id: postId,
+        file_name: file.name.slice(-200) || 'bild',
+        mime_type: file.type || 'application/octet-stream',
+        size_bytes: file.size,
+        duration_ms,
+      }),
+    signal,
+  );
+  await patiently(() => send(upload.upload_url, upload.headers, file, options), signal);
+
+  let media = await patiently(() => api<UploadedMedia>('POST', `/media/${upload.media_id}/complete`), signal);
   if (kind === 'video') return media;
   const deadline = Date.now() + (kind === 'image' ? 60_000 : CHECK_MS);
   for (
@@ -108,9 +162,9 @@ export async function uploadMedia(file: File, options: UploadOptions): Promise<U
     media.status === 'processing' && Date.now() < deadline;
     pause = Math.min(pause * 1.5, 3000)
   ) {
-    await wait(pause);
+    await wait(pause, signal);
     signal?.throwIfAborted();
-    media = await api<UploadedMedia>('GET', `/media/${media.id}`);
+    media = await patiently(() => api<UploadedMedia>('GET', `/media/${upload.media_id}`), signal);
   }
   if (media.status === 'processing') throw new ApiError(0, 'upload_failed');
   if (media.status !== 'ready') {

@@ -3,6 +3,7 @@ import {
   DeleteObjectsCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
   PutBucketCorsCommand,
   PutObjectCommand,
   S3Client,
@@ -39,6 +40,8 @@ export interface Storage {
   getStream(key: string, end?: number, start?: number): Promise<Readable>;
   putStream(key: string, body: Readable, type: string): Promise<void>;
   remove(keys: string[]): Promise<void>;
+  /** Löscht alles, was mit `prefix` beginnt. */
+  removeFolder(prefix: string): Promise<void>;
   /** Erlaubt dem Browser Uploads von dieser Adresse und legt einen lokalen Bucket bei Bedarf an. */
   setUp(origin: string): Promise<void>;
 }
@@ -53,7 +56,7 @@ export function createStorage(env: BucketEnv): Storage {
     requestChecksumCalculation: 'WHEN_REQUIRED',
   });
   const Bucket = env.BUCKET_NAME;
-  return {
+  const storage: Storage = {
     uploadUrl: ({ key, type, size, expiresIn }) =>
       getSignedUrl(s3, new PutObjectCommand({ Bucket, Key: key, ContentType: type, ContentLength: size }), {
         expiresIn,
@@ -111,6 +114,14 @@ export function createStorage(env: BucketEnv): Storage {
       );
       if (Errors?.length) throw new Error(`Löschen im Bucket gescheitert: ${Errors[0]!.Code}`);
     },
+    async removeFolder(Prefix) {
+      // Eine Antwort nennt höchstens 1000 Dateien.
+      for (;;) {
+        const { Contents = [], IsTruncated } = await s3.send(new ListObjectsV2Command({ Bucket, Prefix }));
+        await storage.remove(Contents.map(({ Key }) => Key!));
+        if (!IsTruncated) return;
+      }
+    },
     async setUp(origin) {
       if (env.BUCKET_URL_STYLE === 'path') {
         await s3.send(new CreateBucketCommand({ Bucket })).catch((err: Error) => {
@@ -143,4 +154,5 @@ export function createStorage(env: BucketEnv): Storage {
       );
     },
   };
+  return storage;
 }
