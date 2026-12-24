@@ -12,7 +12,14 @@ import { createTestDatabase } from '@aera/db/testing';
 import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { clipOverlay } from '../src/captions';
-import { createChoose, sentences, toPassages, transcript, type Passage } from '../src/highlight-choice';
+import {
+  createChoose,
+  sentences,
+  toPassages,
+  transcript,
+  type ChoiceUsage,
+  type Passage,
+} from '../src/highlight-choice';
 import {
   cutClip,
   findHighlights,
@@ -324,6 +331,7 @@ it('macht aus der Antwort von OpenAI brauchbare Stellen', () => {
 
 it('fragt OpenAI nur mit dem Text und verwirft eine Ablehnung', async () => {
   const asked: { input: string; model: string; store: boolean }[] = [];
+  const used: ChoiceUsage[] = [];
   let reason: string | null = null;
   const server = createServer(async (request, response) => {
     let body = '';
@@ -339,18 +347,31 @@ it('fragt OpenAI nur mit dem Text und verwirft eine Ablehnung', async () => {
         ...{ id: 'resp_1', object: 'response', model: 'gpt-6.2-sol' },
         status: reason && reason !== 'refusal' ? 'incomplete' : 'completed',
         incomplete_details: reason && reason !== 'refusal' ? { reason } : null,
+        usage: {
+          ...{ input_tokens: 900, output_tokens: 300, total_tokens: 1200 },
+          output_tokens_details: { reasoning_tokens: 120 },
+        },
         output: [{ id: 'msg_1', type: 'message', role: 'assistant', status: 'completed', content: [part] }],
       }),
     );
   }).listen(0);
   const baseURL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const choose = createChoose({ apiKey: 'test', baseURL });
+  const choose = createChoose({ apiKey: 'test', baseURL, onUsage: (usage) => used.push(usage) });
   expect(await choose(spoken, 75_000, 'de')).toEqual([
     { title: 'Mut', reason: 'Klar', post_text: 'Text #mut', starts_at_ms: 4850, ends_at_ms: 20_250 },
   ]);
   expect(asked[0]).toMatchObject({ model: 'gpt-6.2-sol', store: false });
   expect(asked[0]!.input).toContain('2 [0:05] w10 w11');
   expect(JSON.stringify(asked[0])).not.toMatch(/mira|clip@example/i);
+  expect(used).toEqual([
+    {
+      model: 'gpt-6.2-sol',
+      words: spoken.length,
+      input_tokens: 900,
+      output_tokens: 300,
+      reasoning_tokens: 120,
+    },
+  ]);
   reason = 'refusal';
   expect(await choose(spoken, 75_000, 'en')).toEqual([]);
   reason = 'content_filter';
