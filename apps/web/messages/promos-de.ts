@@ -2,9 +2,22 @@
 export const promosDe = {
   promos: {
     title: 'Rabatte',
-    none: 'Mit einem Rabattcode gibst du allen, die ihn kennen, einen Teil des Preises nach. Du trägst den Rabatt selbst.',
+    none: 'Mit einem Rabattcode gibst du allen, die ihn kennen, einen Teil des Preises nach. Eine Aktion gilt ohne Code für alle und endet von selbst. Du trägst den Rabatt selbst.',
     add: 'Rabattcode anlegen',
     create: 'Anlegen und Link kopieren',
+    addSale: 'Aktion anlegen',
+    createSale: 'Aktion starten',
+    planned: 'Aktion angelegt',
+    name: 'Name der Aktion',
+    nameHint: 'Er steht auf deiner Seite neben dem Preis, zum Beispiel Winteraktion.',
+    nameWrong: 'Gib der Aktion einen Namen.',
+    saleHint:
+      'Deine Seite zeigt den Aktionspreis und daneben den normalen Preis. Das ist nur zulässig, wenn du den normalen Preis vorher auch wirklich verlangt hast.',
+    lastSale: 'Letzter Tag',
+    lastMissing: 'Wähle einen letzten Tag, der noch nicht vorbei ist und nicht vor dem Anfang liegt.',
+    maxSale: 'Höchstzahl Käufe (freiwillig)',
+    maxSaleHint: 'Danach gilt wieder der normale Preis.',
+    sale: 'Aktion',
     code: 'Code',
     codeHint: 'Buchstaben, Ziffern und Bindestriche, zum Beispiel SOMMER27. Gross oder klein ist egal.',
     codeWrong: 'Der Code braucht 3 bis 30 Zeichen: Buchstaben ohne Umlaute, Ziffern und Bindestriche.',
@@ -41,8 +54,11 @@ export const promosDe = {
       'Der Code gilt ab sofort nicht mehr und verschwindet aus dieser Liste. Wer ihn schon eingelöst hat, behält seinen Rabatt.',
     archiveAction: 'Beenden',
     archived: 'Rabattcode beendet',
+    archiveSaleText:
+      'Ab sofort gilt wieder der normale Preis, und die Aktion verschwindet aus dieser Liste. Wer schon gekauft hat, behält den Rabatt.',
+    archivedSale: 'Aktion beendet',
     more: 'Weitere laden',
-    linkHint: 'Der Link führt auf deine Seite. In der Kasse ist der Code dann schon eingetragen.',
+    linkHint: 'Der Link eines Codes führt auf deine Seite. In der Kasse ist der Code dann schon eingetragen.',
   },
   promoField: {
     open: 'Rabattcode eingeben',
@@ -57,6 +73,7 @@ export const promosDe = {
     year: (code: string, amount: string) => `${code}: ${amount} günstiger im ersten Jahr`,
     afterYear: (price: string) => `Danach ${price} im Jahr.`,
     better: 'Dein Wechselrabatt ist höher als dieser Code, darum gilt er.',
+    betterSale: 'Die laufende Aktion ist günstiger als dieser Code. Du kannst ihn später noch einlösen.',
     reasons: {
       unknown: 'Diesen Code gibt es nicht.',
       expired: 'Dieser Code ist abgelaufen.',
@@ -65,6 +82,12 @@ export const promosDe = {
       not_applicable: 'Dieser Code gilt nicht für dieses Angebot.',
       invalid: 'Prüfe die Schreibweise des Codes.',
     },
+  },
+  sale: {
+    until: (name: string, day: string) => `${name}, bis ${day}`,
+    before: 'statt',
+    for: (months: number) => (months === 1 ? 'im ersten Monat' : `im Monat, ${months} Monate lang`),
+    firstYear: 'im ersten Jahr',
   },
   trial: {
     field: 'Probezeit',

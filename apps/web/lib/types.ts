@@ -236,6 +236,8 @@ export interface Price {
   amount_minor: number;
   suggested_minor?: number | null;
   billing_interval: 'once' | 'month' | 'year';
+  /** Laufende Aktion, nur auf der Seite. */
+  sale?: { name: string; amount_minor: number; ends_at: string; months: number | null };
 }
 export interface Tier {
   id: string;
@@ -800,10 +802,11 @@ export interface TrackingLink {
   revenue: Money[];
 }
 
-/** Rabattcode mit Ergebnis (E-10). */
+/** Rabattcode oder Aktion ohne Code, mit Ergebnis (E-10). */
 export interface PromoCode {
   id: string;
-  code: string;
+  code: string | null;
+  name: string | null;
   percent: number;
   months: number;
   applies_to: 'all' | 'tier' | 'post' | 'product';
@@ -1161,6 +1164,7 @@ export interface CheckoutQuote {
   discount: Money | null;
   discount_months: number | null;
   promo_code: string | null;
+  sale: { name: string; ends_at: string } | null;
   trial: { days: number; ends_at: string; then: Money } | null;
   /** Satz der enthaltenen MWST; null ohne MWST. */
   tax_rate_bps: number | null;

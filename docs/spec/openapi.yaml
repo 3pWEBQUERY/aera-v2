@@ -13651,6 +13651,28 @@ components:
         valid_from:
           type: string
           format: date-time
+        sale:
+          type: object
+          description: Laufende Aktion, nur auf der Seite des Creators. `amount_minor` ist der Preis, solange sie läuft.
+          properties:
+            name:
+              type: string
+            amount_minor:
+              type: integer
+            ends_at:
+              type: string
+              format: date-time
+            months:
+              type:
+              - integer
+              - 'null'
+              description: So viele Monate gilt der Aktionspreis bei monatlicher Zahlung.
+          additionalProperties: false
+          required:
+          - name
+          - amount_minor
+          - ends_at
+          - months
       additionalProperties: false
       required:
       - id
@@ -14371,7 +14393,14 @@ components:
           type: string
           format: uuid
         code:
-          type: string
+          type:
+          - string
+          - 'null'
+        name:
+          type:
+          - string
+          - 'null'
+          description: Name einer Aktion. Sie hat keinen Code und gilt von selbst.
         percent:
           type: integer
         months:
@@ -14437,6 +14466,7 @@ components:
       required:
       - id
       - code
+      - name
       - percent
       - months
       - applies_to
@@ -14451,13 +14481,18 @@ components:
       - redemptions
       - revenue
       - url
-      description: Rabattcode, je Person einmal einlösbar.
+      description: Rabattcode, je Person einmal einlösbar, oder befristete Aktion ohne Code für alle.
     PromoCodeInput:
       type: object
       properties:
         code:
           type: string
           maxLength: 60
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          description: Statt eines Codes; dann ist es eine Aktion und `ends_at` ist Pflicht.
         percent:
           type: integer
           minimum: 5
@@ -14503,7 +14538,6 @@ components:
           minimum: 1
       additionalProperties: false
       required:
-      - code
       - percent
     PromoCodeUpdate:
       type: object
@@ -15317,6 +15351,21 @@ components:
           - string
           - 'null'
           description: Der Rabattcode, der hier gilt.
+        sale:
+          anyOf:
+          - type: object
+            properties:
+              name:
+                type: string
+              ends_at:
+                type: string
+                format: date-time
+            additionalProperties: false
+            required:
+            - name
+            - ends_at
+          - type: 'null'
+          description: Die Aktion, aus der der Rabatt kommt.
         trial:
           anyOf:
           - type: object
@@ -15375,6 +15424,7 @@ components:
       - discount
       - discount_months
       - promo_code
+      - sale
       - trial
       - legal_name
       - legal_address

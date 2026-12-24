@@ -682,6 +682,77 @@ describe('Rabattcode (E-10)', () => {
   });
 });
 
+describe('Befristete Aktion (E-10)', () => {
+  const sale = (c: Creator, more: object = {}) =>
+    h.db.promo_codes.create({
+      data: {
+        creator_id: c.id,
+        name: 'Winteraktion',
+        percent_off: 2000,
+        ends_at: new Date(Date.now() + 3600_000),
+        ...more,
+      },
+    });
+  const quote = async (body: object) =>
+    (await h.browser().request('POST', '/v1/checkout/quote', body)).json();
+
+  it('gilt ohne Code für alle, bis sie endet oder aufgebraucht ist', async () => {
+    const c = await creator();
+    const { id } = await sale(c, { max_redemptions: 1 });
+    const seen = await quote(unlock(c));
+    expect(seen).toMatchObject({
+      total: { amount_minor: 360 },
+      promo_code: null,
+      sale: { name: 'Winteraktion' },
+    });
+    const start = () => buy(h.browser(), unlock(c, { email: newEmail() }));
+    const [first, second] = await Promise.all([start(), start()]);
+    // Wer die letzte knapp verpasst, zahlt nicht ungefragt den vollen Preis.
+    const lost = [first, second].filter((answer) => answer.statusCode !== 201);
+    expect(lost.length).toBeLessThanOrEqual(1);
+    for (const answer of lost) expect(code(answer)).toEqual([409, 'sale_over']);
+    const orders = await h.db.orders.findMany({ where: { creator_id: c.id, promo_code_id: id } });
+    expect(orders).toMatchObject([{ total_minor: 360n, discount_minor: 90n }]);
+    expect(await quote(unlock(c))).toMatchObject({ total: { amount_minor: 450 }, sale: null });
+
+    const ended = await creator();
+    await sale(ended, { starts_at: new Date(0), ends_at: new Date(1000) });
+    await sale(ended, { starts_at: new Date(Date.now() + 60_000) });
+    expect(await quote(unlock(ended))).toMatchObject({ total: { amount_minor: 450 }, sale: null });
+  });
+
+  it('gilt auch beim zweiten Kauf derselben Person und für die ersten Monate einer Mitgliedschaft', async () => {
+    const c = await creator();
+    await sale(c, { duration_months: 2 });
+    const fan = h.browser();
+    const first = (await buy(fan, unlock(c, { email: newEmail() }))).json();
+    await h.db.$transaction((tx) => completeOrder(tx, first.order_id, new Date()));
+    const joined = (await buy(fan, join(c))).json();
+    expect(joined.total.amount_minor).toBe(640);
+    expect(stripe.coupons.at(-1)).toMatchObject({ percent: 20, months: 2 });
+  });
+
+  it('weicht einem höheren Code und verbraucht einen tieferen nicht', async () => {
+    const c = await creator();
+    await sale(c);
+    for (const [name, percent_off] of [
+      ['HOCH', 5000],
+      ['TIEF', 1000],
+    ] as const)
+      await h.db.promo_codes.create({ data: { creator_id: c.id, code: name, percent_off } });
+    expect(await quote(unlock(c, { promo_code: 'HOCH' }))).toMatchObject({
+      total: { amount_minor: 225 },
+      promo_code: 'HOCH',
+      sale: null,
+    });
+    expect(await quote(unlock(c, { promo_code: 'TIEF' }))).toMatchObject({
+      total: { amount_minor: 360 },
+      promo_code: null,
+      sale: { name: 'Winteraktion' },
+    });
+  });
+});
+
 describe('Wiederholung', () => {
   it('beantwortet dieselbe Anfrage zweimal gleich', async () => {
     const c = await creator();

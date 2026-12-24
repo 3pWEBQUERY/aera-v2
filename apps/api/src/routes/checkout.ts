@@ -61,6 +61,7 @@ export async function checkoutRoutes(app: App) {
       if (buyer) await requireNew(db, purchase, buyer.id);
       const { currency, methods } = purchase;
       const discount = await findDiscount(db, request.body, purchase, buyer?.id);
+      const promo = discount && 'promo' in discount.source ? discount.source.promo : null;
       const { kind } = request.body.item;
       const prices =
         'id' in request.body.item && kind !== 'message_unlock'
@@ -80,7 +81,7 @@ export async function checkoutRoutes(app: App) {
         tax: { amount_minor: vat ? includedVat(total, vat.rateBps) : 0, currency },
         tax_rate_bps: vat?.rateBps ?? null,
         payment_methods: methods.flatMap((m) => (m === 'card' ? ['card', 'apple_pay', 'google_pay'] : [m])),
-        prices: prices.map(priceView),
+        prices: prices.map((price) => priceView(price)),
         discount: discount && { amount_minor: discount.amount, currency },
         discount_months: discount && discount.months,
         trial: trialDays && {
@@ -88,7 +89,8 @@ export async function checkoutRoutes(app: App) {
           ends_at: new Date(Date.now() + trialDays * DAY),
           then: { amount_minor: charge, currency },
         },
-        promo_code: discount && 'promo' in discount.source ? discount.source.promo.code : null,
+        promo_code: promo?.code ?? null,
+        sale: promo?.name ? { name: promo.name, ends_at: promo.ends_at! } : null,
         legal_name: env.LEGAL_NAME ?? null,
         legal_address: env.LEGAL_ADDRESS ?? null,
         buyer: buyer && { email: buyer.email, age_confirmed: buyer.age_confirmed_at !== null },

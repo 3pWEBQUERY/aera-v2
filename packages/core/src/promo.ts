@@ -9,6 +9,7 @@ export const PROMO_PERCENT_MIN = 5;
 export const PROMO_PERCENT_MAX = 90;
 /** So viele Codes kann eine Seite gleichzeitig führen. */
 export const PROMO_CODES_MAX = 100;
+export const SALE_NAME_MAX = 60;
 /** In der Adresse einer Seite füllt «?rabatt=SOMMER» den Code in der Kasse aus. */
 export const PROMO_PARAM = 'rabatt';
 

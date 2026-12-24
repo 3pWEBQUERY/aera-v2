@@ -2096,7 +2096,7 @@ model link_bookings {
 model promo_codes {
   id              String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
   creator_id      String    @db.Uuid
-  code            String    @db.Citext
+  code            String?   @db.Citext
   percent_off     Int
   duration_months Int       @default(1) @db.SmallInt
   applies_to      String    @default("all")
@@ -2108,6 +2108,7 @@ model promo_codes {
   max_redemptions Int?
   archived_at     DateTime? @db.Timestamptz(6)
   created_at      DateTime  @default(now()) @db.Timestamptz(6)
+  name            String?
   offers          offers[]
   orders          orders[]
   creators        creators  @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)

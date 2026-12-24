@@ -13,6 +13,7 @@ import {
   themeInclude,
   themeView,
 } from '../lib/creators';
+import { runningSales } from '../lib/discount';
 import { inboxSettings, paidMessageOffer } from '../lib/inbox';
 import { linkPageView } from '../lib/link-page';
 import { pageInclude, pageView } from '../lib/page';
@@ -124,7 +125,7 @@ export async function publicPageRoutes(app: App) {
       if (!page) throw notFound();
       // In der Vorschau sieht der Creator seine Angebote schon, bevor Stripe die Auszahlung bestätigt hat.
       const offers = paid || viewer.kind !== 'user';
-      const [tiers, products] = await Promise.all([
+      const [tiers, products, sales] = await Promise.all([
         offers && on.has('memberships')
           ? db.tiers.findMany({ where: { creator_id, status: 'published' }, include: tierInclude })
           : [],
@@ -135,6 +136,7 @@ export async function publicPageRoutes(app: App) {
               orderBy: { id: 'desc' },
             })
           : [],
+        offers ? runningSales(db, creator_id) : [],
       ]);
       /** «Nachricht» erscheint nur, wenn dahinter jemand schreiben kann: frei, als Mitglied oder gegen Bezahlung. */
       const writable = async () => {
@@ -161,8 +163,14 @@ export async function publicPageRoutes(app: App) {
         },
         theme: themeView(env, theme),
         page: { ...view, sections: view.sections.filter((s) => s.is_visible) },
-        tiers: await tierViews(db, tiers.sort(byPrice(creator.default_currency))),
-        products: await publicProductViews(db, env, products, viewer.kind === 'user' ? viewer.userId : null),
+        tiers: await tierViews(db, tiers.sort(byPrice(creator.default_currency)), sales),
+        products: await publicProductViews(
+          db,
+          env,
+          products,
+          viewer.kind === 'user' ? viewer.userId : null,
+          sales,
+        ),
         url: await siteUrl(db, env.WEB_ORIGIN, creator),
         status: creator.status,
         tips_enabled: offers && on.has('tips'),
@@ -195,7 +203,15 @@ export async function publicPageRoutes(app: App) {
         }),
       ]);
       if (!product || !on.has('shop') || (!paid && viewer.kind === 'user')) throw notFound();
-      return (await publicProductViews(db, env, [product], viewer.kind === 'user' ? viewer.userId : null))[0];
+      return (
+        await publicProductViews(
+          db,
+          env,
+          [product],
+          viewer.kind === 'user' ? viewer.userId : null,
+          await runningSales(db, creator.id),
+        )
+      )[0];
     },
   );
 

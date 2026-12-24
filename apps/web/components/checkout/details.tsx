@@ -352,7 +352,20 @@ export function Details({
           onApply={applyPromo}
         />
       )}
-      {quote.discount && quote.discount_months && !quote.promo_code && (
+      {quote.sale && quote.discount && (
+        <p className="ok-line">
+          {interval === 'year'
+            ? messages.promoField.year(quote.sale.name, formatPrice(quote.discount.amount_minor, currency))
+            : quote.discount_months
+              ? messages.promoField.months(
+                  quote.sale.name,
+                  formatPrice(quote.discount.amount_minor, currency),
+                  quote.discount_months,
+                )
+              : messages.promoField.once(quote.sale.name, formatPrice(quote.discount.amount_minor, currency))}
+        </p>
+      )}
+      {quote.discount && quote.discount_months && !quote.promo_code && !quote.sale && (
         <p className="ok-line">
           {t.discount(formatPrice(quote.discount.amount_minor, currency), quote.discount_months)}
         </p>

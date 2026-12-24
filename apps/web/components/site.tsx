@@ -19,6 +19,7 @@ import {
   Benefits,
   eventDate,
   priceIn,
+  Amount,
   PriceLine,
   sectionId,
   TipAmounts,
@@ -272,11 +273,13 @@ const Shelf = ({
   products,
   currency,
   t,
+  locale,
   links,
 }: {
   products: ProductView[];
   currency: string;
   t: Messages;
+  locale: Locale;
   links: SiteLinks;
 }) => (
   <div className="cp-posts shelf">
@@ -293,7 +296,7 @@ const Shelf = ({
           )}
         </span>
         <strong>{product.name}</strong>
-        <PriceLine prices={product.prices} currency={currency} t={t} />
+        <PriceLine prices={product.prices} currency={currency} t={t} locale={locale} />
       </a>
     ))}
   </div>
@@ -320,11 +323,7 @@ export function Site({
             return (
               <div className="offer" key={tier.id}>
                 <h3>{tier.name}</h3>
-                {price && (
-                  <p className="price-line">
-                    {formatPrice(price.amount_minor, price.currency)} <small>{t.page.month}</small>
-                  </p>
-                )}
+                {price && <Amount price={price} t={t} locale={locale} />}
                 {tier.trial_days && !creator.membership_tier_id && (
                   <p className="ok-line">{t.trial.offer(tier.trial_days)}</p>
                 )}
@@ -418,7 +417,15 @@ export function Site({
       parts.push({
         kind: 'shop',
         title: (!main && own) || t.site.shop,
-        body: <Shelf products={products} currency={creator.default_currency} t={t} links={links} />,
+        body: (
+          <Shelf
+            products={products}
+            currency={creator.default_currency}
+            t={t}
+            locale={locale}
+            links={links}
+          />
+        ),
       });
     return parts;
   });
@@ -638,13 +645,7 @@ export function SitePost({
                   {file.name ? `${file.name} · ${fileSize(file.size_bytes ?? 0, locale)}` : t.site.hiddenFile}
                 </p>
               ))}
-              {offer?.price && (
-                <p className="price-line">
-                  {offer.price.model === 'pay_what_you_want' && <small>{t.site.from} </small>}
-                  {formatPrice(offer.price.amount_minor, offer.price.currency)}{' '}
-                  <small>{offer.kind === 'tier' ? t.page.month : t.site.once}</small>
-                </p>
-              )}
+              {offer?.price && <Amount price={offer.price} t={t} locale={locale} />}
               {offer?.kind === 'purchase' && offer.price && (
                 <BuyButton
                   preview={preview}
@@ -727,7 +728,7 @@ export function SiteProduct({
         </div>
         <div className="product-text">
           <h1>{product.name}</h1>
-          <PriceLine prices={product.prices} currency={currency} t={t} />
+          <PriceLine prices={product.prices} currency={currency} t={t} locale={locale} />
           {price?.model === 'pay_what_you_want' && (
             <p className="sub">
               {t.site.minimum}
