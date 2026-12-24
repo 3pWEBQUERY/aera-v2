@@ -8,6 +8,7 @@ import type { BundleView, Collection, CommentPage, PostView, ProductView, Public
 import type { Locale, Messages } from '@/messages';
 import { BuyButton } from './checkout/context';
 import { initials } from './creator-page';
+import { SiteGoal } from './goal';
 import { FeedPost } from './feed-post';
 import { ChannelLinks, LivePlayer } from './live-now';
 import { JoinButton } from './join';
@@ -593,6 +594,31 @@ export function Site({
       return parts;
     },
   );
+  // Das Ziel steht zuoberst, damit es auch sieht, wer nur kurz vorbeischaut.
+  const goal = page.funding_goal;
+  if (goal)
+    sections.unshift({
+      kind: 'goal',
+      title: t.goals.section,
+      body: (
+        <SiteGoal
+          goal={goal}
+          name={creator.name}
+          currency={creator.default_currency}
+          tips={page.tips_enabled}
+          offers={
+            goal.counts === 'all'
+              ? (sections
+                  .filter(({ kind }) => kind === 'offers' || kind === 'shop')
+                  .map(({ kind }) => `#${sectionId(kind)}`)[0] ?? null)
+              : null
+          }
+          preview={preview}
+          t={t.goals}
+          locale={locale}
+        />
+      ),
+    });
   if (page.recommendations.length)
     sections.push({
       kind: 'recommendations',

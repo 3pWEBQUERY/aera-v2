@@ -35,6 +35,7 @@ import { linkBookingRoutes } from './routes/link-bookings';
 import { linkPagesRoutes } from './routes/link-pages';
 import { linkRequestRoutes } from './routes/link-requests';
 import { linkPageRoutes } from './routes/links';
+import { goalRoutes } from './routes/goals';
 import { growthRoutes, shortLinkRoutes } from './routes/growth';
 import { fanLinkRoutes, fanReferralRoutes } from './routes/fan-referrals';
 import { exportRoutes } from './routes/exports';
@@ -193,6 +194,7 @@ export async function buildApp(ctx: Context) {
       fanReferralRoutes,
       recommendationRoutes,
       campaignRoutes,
+      goalRoutes,
       importRoutes,
       publicPageRoutes,
       conversationRoutes,
