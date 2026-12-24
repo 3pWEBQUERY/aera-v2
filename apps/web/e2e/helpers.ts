@@ -3,7 +3,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { randomBytes, randomInt } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import {
   expect,
@@ -205,6 +205,26 @@ export async function openArea(page: Page) {
   await page.getByRole('button', { name: 'Fertig' }).click();
   await expect(page).toHaveURL('/seite');
   return handle;
+}
+
+/** Datei direkt über die API; die Oberfläche zum Hochladen prüft area.spec.ts. */
+export async function uploadFile(page: Page, file: string, kind: 'image' | 'video' = 'image') {
+  const data = await readFile(resolve(import.meta.dirname, '..', file));
+  const { media_id, upload_url, headers } = await send(page, 'POST', '/media', {
+    kind,
+    purpose: 'content',
+    file_name: basename(file),
+    mime_type: kind === 'image' ? 'image/jpeg' : 'video/mp4',
+    size_bytes: data.length,
+  });
+  await page.request.put(upload_url, { headers, data });
+  await send(page, 'POST', `/media/${media_id}/complete`, {});
+  await expect
+    .poll(async () => (await (await page.request.get(`/v1/media/${media_id}`)).json()).status, {
+      timeout: 90_000,
+    })
+    .toBe('ready');
+  return media_id as string;
 }
 
 /** Leises Audio als WAV, ohne eine Datei im Repository. */

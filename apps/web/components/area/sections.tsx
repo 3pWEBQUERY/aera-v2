@@ -5,9 +5,11 @@ import { useState } from 'react';
 import { api } from '@/lib/api';
 import { imagePath, mediaPath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
+import { timeAgo } from '@/lib/post-time';
 import type { Section } from '@/lib/types';
 import { Dialog } from '../dialog';
 import { useLocale, useMessages } from '../i18n';
+import { FeedHead } from '../feed-post';
 import { Icon } from '../icons';
 import { Benefits, eventDate, PriceLine, TipAmounts, TipHead } from '../page-parts';
 import { useAction } from '../use-action';
@@ -213,6 +215,7 @@ export const accessOf = (post: { access: { kind: string; available_from?: string
 function Posts() {
   const messages = useMessages();
   const t = messages.area;
+  const locale = useLocale();
   const { data, open, refresh } = useArea();
   const { run } = useAction();
   if (!data.features.some((f) => f.key === 'posts' && f.enabled)) {
@@ -231,6 +234,7 @@ function Posts() {
   if (!data.posts.length) return <Blank text={t.empty.posts} onClick={() => open({ kind: 'post' })} />;
   // Wie auf der öffentlichen Seite, nur bleibt der Titel hier immer lesbar.
   const { post_display: display, layout } = data.theme;
+  const feed = display.view === 'feed';
   return (
     <>
       <PostTiles
@@ -250,6 +254,13 @@ function Posts() {
               style={tileStyle(shapeOf(media.find((m) => m.id === image)))}
               onClick={() => open({ kind: 'post', id: post.id })}
             >
+              {feed && (
+                <span className="feed-head">
+                  <FeedHead by={data.creator}>
+                    {post.published_at && timeAgo(post.published_at, 'Europe/Zurich', locale)}
+                  </FeedHead>
+                </span>
+              )}
               <TileBody image={image && mediaPath(image)} icon={POST_ICONS[post.type]}>
                 <strong>{post.title || t.untitled}</strong>
                 <small>

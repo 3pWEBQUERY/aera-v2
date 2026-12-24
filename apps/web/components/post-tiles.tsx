@@ -39,7 +39,7 @@ const LANDSCAPE = 4 / 3;
 export const shapeOf = (size?: { width?: number | null; height?: number | null }) =>
   size?.width && size.height ? Math.min(2.2, Math.max(0.6, size.width / size.height)) : LANDSCAPE;
 /** Form dessen, was die Kachel zeigt: eigenes Bild, sonst das unkenntliche. Von einem Cover kennen wir sie nicht. */
-const postShape = (post: PostView) => {
+export const postShape = (post: PostView) => {
   const own = firstImage(post.media);
   return shapeOf(own ? post.media.find((m) => m.id === own) : post.locked?.blurred_images[0]);
 };
@@ -58,7 +58,9 @@ export function PostTiles({
 }) {
   const { view, columns, phone_columns: phone, corners, spacing } = display;
   // Ohne eigene Wahl gilt, was zur Ansicht der Seite passt.
-  const frame = display.frame === 'auto' ? (layout === 'banner' ? 'card' : 'none') : display.frame;
+  // Im Feed trennt eine feine Linie die Beiträge.
+  const frame =
+    display.frame === 'auto' ? (layout === 'banner' && view !== 'feed' ? 'card' : 'none') : display.frame;
   const ratio = display.ratio === 'auto' && view === 'feed' ? 'original' : display.ratio;
   const classes = [
     'cp-posts',
@@ -75,7 +77,7 @@ export function PostTiles({
     '--phone': phone,
     '--middle': Math.min(columns ?? 3, 3),
     '--wide': columns ?? 3,
-    '--shape': ratio === 'original' ? 'var(--own)' : ratio === 'auto' ? undefined : RATIOS[ratio],
+    '--shape': ratio === 'original' || ratio === 'auto' ? undefined : RATIOS[ratio],
   } as React.CSSProperties;
   return (
     <div className="posts-box">
@@ -127,6 +129,21 @@ export function TileBody({
     </>
   );
 }
+/** Wer den Beitrag sehen darf, auf Wunsch mit dem Preis. */
+export function LockLabel({ post, price, t }: { post: PostView; price: boolean; t: Messages }) {
+  const offer = post.locked?.cheapest_offer;
+  const cost = price && offer?.price;
+  return (
+    <span>
+      {offer?.kind === 'follow'
+        ? t.site.follower
+        : offer?.kind === 'purchase'
+          ? t.site.single
+          : t.site.member}
+      {cost && ` · ${formatPrice(cost.sale?.amount_minor ?? cost.amount_minor, cost.currency)}`}
+    </span>
+  );
+}
 export const tileStyle = (shape: number) => ({ '--own': shape.toFixed(3) }) as React.CSSProperties;
 
 export function PostCard({
@@ -147,7 +164,6 @@ export function PostCard({
 }) {
   const own = firstImage(post.media);
   const blurred = behindGlass(post);
-  const offer = post.locked?.cheapest_offer;
   const shows = (detail: PostDetail) => display.details.includes(detail);
   const text = shows('excerpt') && titlePlace(display) === 'below' && opening(post);
   const reactions = post.reactions.reduce((sum, { count }) => sum + count, 0);
@@ -172,7 +188,6 @@ export function PostCard({
       </span>
     ),
   ].filter(Boolean);
-  const price = shows('price') && offer?.price;
   return (
     <a className="post" href={href} style={tileStyle(picture ? shapeOf(picture) : postShape(post))}>
       <TileBody
@@ -181,18 +196,7 @@ export function PostCard({
         glass={!post.has_access}
         badge={shows('type') ? t.postDisplay.kinds[post.type] : undefined}
         hideText={titlePlace(display) === 'hidden'}
-        lock={
-          !post.has_access && (
-            <span>
-              {offer?.kind === 'follow'
-                ? t.site.follower
-                : offer?.kind === 'purchase'
-                  ? t.site.single
-                  : t.site.member}
-              {price && ` · ${formatPrice(price.sale?.amount_minor ?? price.amount_minor, price.currency)}`}
-            </span>
-          )
-        }
+        lock={!post.has_access && <LockLabel post={post} price={shows('price')} t={t} />}
       >
         <strong>
           {post.pinned && (
