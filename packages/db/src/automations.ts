@@ -143,6 +143,15 @@ const STILL_VALID: Record<Trigger, (tx: DbLike, run: automation_runs) => Promise
   member_started: async (tx, run) =>
     (await tx.subscriptions.count({
       where: { id: run.source_key, status: LIVE },
+    })) > 0 ||
+    // Der Anlass kann auch ein eingelöstes Geschenk sein (E-10).
+    (await tx.entitlements.count({
+      where: {
+        source_type: 'gift',
+        source_id: run.source_key,
+        revoked_at: null,
+        ends_at: { gt: new Date() },
+      },
     })) > 0,
   member_canceling: async (tx, run) =>
     (await tx.subscriptions.count({
