@@ -21,6 +21,7 @@ import { keepDe } from './keep-de';
 import { inboxDe } from './inbox-de';
 import { onboardingDe } from './onboarding-de';
 import { goalErrorsDe, goalsDe } from './goals-de';
+import { highlightErrorsDe, highlightsDe } from './highlights-de';
 import { giftsDe } from './gifts-de';
 import { packsDe } from './packs-de';
 import { postDisplayDe } from './post-display-de';
@@ -61,6 +62,7 @@ export const de = {
   ...promosDe,
   ...giftsDe,
   ...goalsDe,
+  ...highlightsDe,
   ...salesRulesDe,
   ...packsDe,
   ...sidebarDe,
@@ -265,6 +267,7 @@ export const de = {
     already_exists: 'Diesen Beitrag gibt es in diesem Forum schon.',
     ...growthErrorsDe,
     ...goalErrorsDe,
+    ...highlightErrorsDe,
     message_sent: 'Die Nachricht ist schon gesendet.',
     video_too_long: 'Das Video ist zu lang. Erlaubt sind 3 Minuten.',
     video_unreadable: 'Dieses Video lässt sich nicht umwandeln. Nimm eine andere Fassung.',

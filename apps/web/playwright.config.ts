@@ -60,6 +60,11 @@ export const env = {
   DISCORD_CLIENT_SECRET: 'geheim',
   DISCORD_BOT_TOKEN: 'geheim',
   DISCORD_URL: 'http://localhost:4201',
+  // Highlights: Spracherkennung und Claude sind Nachbildungen, der Ordner muss nur gesetzt sein.
+  SPEECH_MODEL_DIR: tmpdir(),
+  SPEECH_PROGRAM: join(import.meta.dirname, 'e2e/fake-speech.mjs'),
+  ANTHROPIC_API_KEY: 'geheim',
+  ANTHROPIC_BASE_URL: 'http://localhost:4202',
   LINK_ORIGIN: `http://kurz.test:${WEB}`,
 };
 
@@ -88,6 +93,7 @@ export default defineConfig({
   webServer: [
     { command: 'node e2e/fake-scanners.mjs', wait: { stdout: /Prüfdienste laufen/ }, env },
     { command: 'node e2e/fake-discord.mjs', url: `${env.DISCORD_URL}/health`, env },
+    { command: 'node e2e/fake-claude.mjs', url: env.ANTHROPIC_BASE_URL, env },
     { command: 'node e2e/fake-stripe.mjs', url: `${STRIPE}/health`, env: { ...env, PORT: '4200' } },
     {
       command: 'node dist/setup-bucket.js && node dist/server.js',

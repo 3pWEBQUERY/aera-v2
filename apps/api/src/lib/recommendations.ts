@@ -1,7 +1,7 @@
 import type { creators, DbLike } from '@aera/db';
 import type { Env } from '../env';
 import { creatorImages } from './creators';
-import { siteUrl } from './site-url';
+import { siteUrl } from '@aera/db/domains';
 
 /** Zeigt sich nur, solange beide Seiten online sind. */
 const online = { status: 'published', review_status: { not: 'rejected' } };

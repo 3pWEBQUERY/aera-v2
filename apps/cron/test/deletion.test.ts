@@ -247,6 +247,16 @@ it('löscht die eigene Seite mit, aber nicht mit laufenden Mitgliedschaften', as
       },
     },
   });
+  files.set('highlights/clip.mp4', Buffer.from('x'));
+  const clip = { position: 1, title: 'Noa erzählt', starts_at_ms: 0, ends_at_ms: 9000 };
+  await db.highlight_runs.create({
+    data: {
+      ...{ creator_id: creator.id, media_id: film, source_ms: 60_000 },
+      highlight_clips: {
+        create: { ...clip, creator_id: creator.id, storage_key: 'highlights/clip.mp4' },
+      },
+    },
+  });
   await db.pages.create({
     data: {
       creator_id: creator.id,
@@ -313,6 +323,7 @@ it('löscht die eigene Seite mit, aber nicht mit laufenden Mitgliedschaften', as
   expect(await db.import_members.findMany({ select: { import_id: true, email: true } })).toEqual([
     { import_id: list.id, email: 'bleibt@example.com' },
   ]);
+  expect(await db.highlight_clips.count({ where: { creator_id: creator.id } })).toBe(0);
   expect(await db.custom_domains.count({ where: { creator_id: creator.id } })).toBe(0);
   expect(await db.link_requests.findMany({ select: { creator_id: true } })).toEqual([
     { creator_id: full.id },

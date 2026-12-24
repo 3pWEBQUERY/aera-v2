@@ -1,4 +1,6 @@
 import type { GoalCounts } from '@aera/core/goals';
+import type { CaptionLine, Framing } from '@aera/core/highlights';
+import type { Conversion } from '@aera/core/video';
 import type { PassHours } from '@aera/core/passes';
 import type { PostDisplay } from '@aera/core/post-display';
 import type { LoyaltyReward } from '@aera/core/loyalty';
@@ -360,6 +362,7 @@ export interface PlanOffer {
   video_storage_minutes: number;
   free_video_minutes_per_month: number;
   priority_video: boolean;
+  highlight_minutes_per_month: number;
   own_email_brand: boolean;
   link_pages: number;
   /** Team mit Rollen (ST-9). */
@@ -1826,4 +1829,48 @@ export interface ServerStatus {
   workers: number;
   queues: { name: QueueName; waiting: number; active: number; failed: number }[];
   failed_jobs: { queue: QueueName; name: string; failed_at: string }[];
+}
+
+/** Video, in dem sich nach Highlights suchen lässt. */
+export interface HighlightSource {
+  id: string;
+  title: string;
+  duration_ms: number;
+  poster: ApiImage | null;
+  created_at: string;
+}
+export interface HighlightRun {
+  id: string;
+  source: HighlightSource;
+  status: 'queued' | 'transcribing' | 'choosing' | 'ready' | 'failed';
+  /** Das Video wird noch umgewandelt. */
+  converting: boolean;
+  error: 'no_speech' | 'no_highlights' | 'interrupted' | null;
+  progress: Conversion | null;
+  clip_count: number;
+  created_at: string;
+}
+export interface HighlightOverview {
+  available: boolean;
+  usage: { limit_minutes: number; used_minutes: number; resets_at: string };
+  items: HighlightRun[];
+}
+export interface HighlightClip {
+  id: string;
+  title: string;
+  reason: string;
+  post_text: string;
+  starts_at_ms: number;
+  ends_at_ms: number;
+  framing: Framing;
+  focus: number;
+  show_captions: boolean;
+  show_link: boolean;
+  captions: CaptionLine[];
+  status: 'queued' | 'ready' | 'failed';
+  revision: number;
+  url: string | null;
+}
+export interface HighlightRunDetail extends HighlightRun {
+  clips: HighlightClip[];
 }

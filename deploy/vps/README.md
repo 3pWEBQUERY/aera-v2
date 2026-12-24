@@ -69,3 +69,25 @@ nginx reicht `/v1` samt WebSockets schon durch; für `/v1/bookings/<id>/live` is
 4. Prüfen: `systemctl start aera-server-bericht.service`, dann `journalctl -u aera-server-bericht`. Jede Messung, die ausfällt, steht dort mit einer Zeile.
 
 Aus den Logs gehen nur Art und erste Zeile eines Fehlers in den Bericht. E-Mail-Adressen, Links, IP-Adressen, lange Zahlen, Schlüssel und alles in Anführungszeichen schwärzt das Skript vorher.
+
+# Highlights (HL-1)
+
+Der Worker schreibt bei langen Videos mit, was gesprochen wird, und braucht dafür ein Sprachmodell (rund 670 MB). Es liegt neben dem Image auf dem Server, damit nicht jede neue Fassung es mitträgt.
+
+1. Modell holen und prüfen:
+
+   ```sh
+   mkdir -p /opt/aera/sprachmodell
+   cd /opt/aera/sprachmodell
+   curl -fLO https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2
+   echo "daf34ca320386195087cf4a8fe1080b50cc3da2a5648a6a06291f69be5ca18e8  sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2" | sha256sum -c
+   tar xjf sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2 --strip-components=1
+   rm sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2
+   chmod -R a+rX /opt/aera/sprachmodell
+   ```
+
+2. Den Ordner nur lesbar in den Container des Workers einhängen, etwa `/opt/aera/sprachmodell:/sprachmodell:ro`, und dort `SPEECH_MODEL_DIR=/sprachmodell` setzen.
+3. Speichergrenze des Workers auf 3.5 GB anheben: Das Modell braucht rund 1.5 GB, daneben kann ein kurzes Video umgewandelt werden.
+4. Schlüssel von Anthropic als `ANTHROPIC_API_KEY` nur beim Worker eintragen, in einer Datei, die nur root lesen darf (`/etc/aera/anthropic.env`, Rechte 600). Danach den Worker neu starten.
+
+Gemessen am 24.12.2026 mit 3 Kernen: rund 7 bis 8 Minuten für eine Stunde Ton. Fehlt Modell oder Schlüssel, läuft alles andere weiter, und das Studio zeigt, dass Highlights noch eingerichtet werden.

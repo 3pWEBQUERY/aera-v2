@@ -25,6 +25,12 @@ const schema = z
     SHIELD_URL: z.url().default('https://shield.projectarachnid.com/'),
     /** So viele Kerne darf das Umwandeln eines Videos höchstens beanspruchen. */
     VIDEO_THREADS: z.coerce.number().int().min(1).max(16).default(2),
+    /** Ordner mit dem Sprachmodell und Schlüssel von Anthropic. Ohne beide gibt es keine Highlights. */
+    SPEECH_MODEL_DIR: z.string().optional(),
+    ANTHROPIC_API_KEY: z.string().optional(),
+    /** Nur für die Browser-Tests: Nachbildungen von Claude und der Spracherkennung. */
+    ANTHROPIC_BASE_URL: z.url().optional(),
+    SPEECH_PROGRAM: z.string().optional(),
     ...bucketEnv,
     ...stripeEnv,
     ...vatEnv,

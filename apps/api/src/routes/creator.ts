@@ -19,7 +19,7 @@ import { invalidField, notFound, Problem } from '../lib/problem';
 import { publishState } from '../lib/publish';
 import { previewSettings, requireTiers, salesSettings, templateRules, tierIds } from '../lib/sales';
 import { requireCreator } from '../plugins/sessions';
-import { siteUrl } from '../lib/site-url';
+import { siteUrl } from '@aera/db/domains';
 import { parseBody, type App } from '../plugins/validation';
 
 /** Adresse und Währung folgen mit den Einstellungen im Studio. */

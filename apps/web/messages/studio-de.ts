@@ -532,6 +532,7 @@ export const studioDe = {
       badge: 'Hinweis «Erstellt mit aera» abschaltbar',
       badgeShown: 'Mit Hinweis «Erstellt mit aera»',
       priority: 'Videos beim Umwandeln bevorzugt',
+      highlights: (n: string) => `Highlights: kurze Clips aus ${n} Stunden Video im Monat`,
       ownEmail: 'Beiträge per E-Mail in deinem Namen, ohne aera',
       linkPages: (n: number) => `Bis zu ${n} weitere Link-Seiten`,
       team: 'Team mit Rollen',

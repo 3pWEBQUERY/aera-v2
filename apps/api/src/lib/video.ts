@@ -77,6 +77,7 @@ export async function videoUsage(db: DbLike, creator_id: string) {
         and (
           exists (select from message_attachments m where m.media_id = a.id)
           or exists (select from broadcast_attachments b where b.media_id = a.id)
+          or exists (select from highlight_runs h where h.media_id = a.id and h.deleted_at is null)
           or exists (select from post_media m join posts p on p.id = m.post_id where m.media_id = a.id and p.deleted_at is null)
           or (a.created_at > now() - interval '1 day' and not exists (select from post_media m where m.media_id = a.id)))`,
   ]);

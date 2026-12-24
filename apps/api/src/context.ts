@@ -87,6 +87,10 @@ export interface Context {
   processVideo(job: RowJob): Promise<unknown>;
   /** Freier Ausschnitt eines gesperrten Videos. */
   makeVideoClip(job: RowJob): Promise<unknown>;
+  /** Sucht in einem Video nach Highlights; die Zeile steht in highlight_runs. */
+  findHighlights(job: RowJob): Promise<unknown>;
+  /** Schneidet einen Clip in dieser Fassung. */
+  cutClip(job: RowJob, revision: number): Promise<unknown>;
   sendVideoLimitEmail(job: VideoLimitJob): Promise<unknown>;
   /** Meldet einen verknüpften Kanal bei seiner Plattform an. */
   syncChannel(job: RowJob): Promise<unknown>;

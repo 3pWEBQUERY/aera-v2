@@ -69,6 +69,7 @@ const CREATOR = [
     'empfehlungen',
     'exporte',
     'forum',
+    'highlights',
     'forum/neu',
     'chat',
     'chat/neu',
@@ -150,6 +151,7 @@ const ELSEWHERE: Record<string, string> = {
   '/studio/auswertungen/[postId]': 'income.spec.ts',
   '/studio/chat/[id]': 'chat.spec.ts',
   '/studio/forum/[id]': 'forum.spec.ts',
+  '/studio/highlights/[id]': 'highlights.spec.ts',
   '/studio/mitglieder/[userId]': 'members.spec.ts',
   '/termin': 'links-booking.spec.ts',
 };

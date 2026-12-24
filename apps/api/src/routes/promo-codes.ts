@@ -12,7 +12,7 @@ import { editing } from '../lib/creators';
 import { used } from '../lib/discount';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { invalidField, notFound, Problem } from '../lib/problem';
-import { siteUrl } from '../lib/site-url';
+import { siteUrl } from '@aera/db/domains';
 import { requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 

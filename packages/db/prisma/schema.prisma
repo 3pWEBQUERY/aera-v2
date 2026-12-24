@@ -386,6 +386,8 @@ model creators {
   funding_goals                                                        funding_goals?
   gifts                                                                gifts[]
   guardian_consents                                                    guardian_consents?
+  highlight_clips                                                      highlight_clips[]
+  highlight_runs                                                       highlight_runs[]
   imports                                                              imports[]
   inbox_settings                                                       inbox_settings?
   integration_accounts                                                 integration_accounts[]
@@ -872,6 +874,7 @@ model media_assets {
   forum_comment_media                                             forum_comment_media[]
   forum_thread_media                                              forum_thread_media[]
   forums                                                          forums[]
+  highlight_runs                                                  highlight_runs[]
   imports                                                         imports[]
   creators_media_assets_creator_idTocreators                      creators?               @relation("media_assets_creator_idTocreators", fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   users_media_assets_uploaded_byTousers                           users                   @relation("media_assets_uploaded_byTousers", fields: [uploaded_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -1408,6 +1411,7 @@ model plans {
   stripe_price_id                                       String?         @unique
   priority_video                                        Boolean         @default(false)
   own_email_brand                                       Boolean         @default(false)
+  highlight_minutes_per_month                           Int             @default(0)
   creator_plans_creator_plans_pending_plan_codeToplans  creator_plans[] @relation("creator_plans_pending_plan_codeToplans")
   creator_plans                                         creator_plans[]
   creator_plans_creator_plans_previous_plan_codeToplans creator_plans[] @relation("creator_plans_previous_plan_codeToplans")
@@ -2140,6 +2144,7 @@ model users {
   forum_threads                                                          forum_threads[]
   forum_votes                                                            forum_votes[]
   gifts                                                                  gifts[]
+  highlight_runs                                                         highlight_runs[]
   idempotency_keys                                                       idempotency_keys[]
   loyalty_grants                                                         loyalty_grants[]
   media_assets_media_assets_uploaded_byTousers                           media_assets[]            @relation("media_assets_uploaded_byTousers")
@@ -3557,4 +3562,57 @@ model funding_goals {
   creators     creators  @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([creator_id, id(sort: Desc)])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model highlight_clips {
+  id             String         @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  run_id         String         @db.Uuid
+  creator_id     String         @db.Uuid
+  position       Int
+  title          String
+  reason         String         @default("")
+  post_text      String         @default("")
+  starts_at_ms   Int
+  ends_at_ms     Int
+  words          Json           @default("[]")
+  framing        String         @default("fill")
+  focus          Int            @default(50)
+  show_captions  Boolean        @default(true)
+  show_link      Boolean        @default(true)
+  status         String         @default("queued")
+  revision       Int            @default(1)
+  storage_key    String?
+  size_bytes     BigInt?
+  created_at     DateTime       @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime       @default(now()) @db.Timestamptz(6)
+  creators       creators       @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  highlight_runs highlight_runs @relation(fields: [run_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([run_id, position])
+  @@index([creator_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model highlight_runs {
+  id              String            @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id      String            @db.Uuid
+  media_id        String            @db.Uuid
+  created_by      String?           @db.Uuid
+  status          String            @default("queued")
+  error           String?
+  source_ms       BigInt
+  words           Json?
+  created_at      DateTime          @default(now()) @db.Timestamptz(6)
+  finished_at     DateTime?         @db.Timestamptz(6)
+  deleted_at      DateTime?         @db.Timestamptz(6)
+  highlight_clips highlight_clips[]
+  users           users?            @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  creators        creators          @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  media_assets    media_assets      @relation(fields: [media_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([creator_id, id(sort: Desc)])
+  @@index([media_id])
 }

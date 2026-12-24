@@ -32,7 +32,7 @@ import { callOffers } from '../lib/calls';
 import { requestOffers } from '../lib/requests';
 import { publicRecommendations } from '../lib/recommendations';
 import { productInclude, publicProductViews } from '../lib/products';
-import { siteUrl } from '../lib/site-url';
+import { siteUrl } from '@aera/db/domains';
 import { byPrice, tierInclude, tierViews } from '../lib/tiers';
 import { translator } from '../lib/translation';
 import { requestLocale } from '../lib/users';

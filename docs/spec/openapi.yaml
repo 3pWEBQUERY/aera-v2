@@ -12495,6 +12495,288 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/me/highlights:
+    get:
+      operationId: listHighlightRuns
+      tags:
+      - Medien
+      summary: Suchen nach Highlights samt Verbrauch des Monats
+      x-requirements:
+      - HL-1
+      x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HighlightOverview'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createHighlightRun
+      tags:
+      - Medien
+      summary: In einem Video nach Highlights suchen
+      x-requirements:
+      - HL-1
+      x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HighlightRunInput'
+      responses:
+        '201':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HighlightRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/me/highlight-sources:
+    get:
+      operationId: listHighlightSources
+      tags:
+      - Medien
+      summary: Eigene Videos ab einer Minute, in denen sich suchen lässt
+      x-requirements:
+      - HL-1
+      x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HighlightSourceList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/me/highlights/{highlightRunId}:
+    get:
+      operationId: getHighlightRun
+      tags:
+      - Medien
+      summary: Eine Suche mit ihren Clips
+      x-requirements:
+      - HL-1
+      x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
+      security:
+      - session: []
+      parameters:
+      - name: highlightRunId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HighlightRunDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteHighlightRun
+      tags:
+      - Medien
+      summary: Suche samt Clips löschen; das Video bleibt
+      x-requirements:
+      - HL-1
+      x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
+      security:
+      - session: []
+      parameters:
+      - name: highlightRunId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/me/highlight-clips/{highlightClipId}:
+    patch:
+      operationId: updateHighlightClip
+      tags:
+      - Medien
+      summary: Clip ändern; alles ausser Titel und Beitragstext schneidet ihn neu
+      x-requirements:
+      - HL-1
+      x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
+      security:
+      - session: []
+      parameters:
+      - name: highlightClipId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HighlightClipUpdate'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HighlightClip'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteHighlightClip
+      tags:
+      - Medien
+      summary: Clip löschen
+      x-requirements:
+      - HL-1
+      x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
+      security:
+      - session: []
+      parameters:
+      - name: highlightClipId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/me/highlight-clips/{highlightClipId}/download:
+    post:
+      operationId: downloadHighlightClip
+      tags:
+      - Medien
+      summary: Kurzlebiger Link zum Speichern des Clips
+      x-requirements:
+      - HL-1
+      x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
+      security:
+      - session: []
+      parameters:
+      - name: highlightClipId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HighlightDownload'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/funding-goals:
     get:
       operationId: listFundingGoals
@@ -27917,6 +28199,350 @@ components:
           type: boolean
           description: Beendet das Ziel oder öffnet es wieder
       additionalProperties: false
+    HighlightSource:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        duration_ms:
+          type: integer
+        poster:
+          oneOf:
+          - $ref: '#/components/schemas/Image'
+          - type: 'null'
+        created_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - title
+      - duration_ms
+      - poster
+      - created_at
+    HighlightSourceList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/HighlightSource'
+      additionalProperties: false
+      required:
+      - items
+    HighlightProgress:
+      type: object
+      properties:
+        state:
+          type: string
+          enum:
+          - waiting
+          - running
+          - paused
+        percent:
+          type: integer
+        seconds_left:
+          type:
+          - integer
+          - 'null'
+      additionalProperties: false
+      required:
+      - state
+      - percent
+      - seconds_left
+    HighlightRun:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        source:
+          $ref: '#/components/schemas/HighlightSource'
+        status:
+          type: string
+          enum:
+          - queued
+          - transcribing
+          - choosing
+          - ready
+          - failed
+        converting:
+          type: boolean
+          description: Das Video wird noch umgewandelt, danach beginnt die Suche
+        error:
+          type:
+          - string
+          - 'null'
+          enum:
+          - no_speech
+          - no_highlights
+          - interrupted
+          - null
+        progress:
+          oneOf:
+          - $ref: '#/components/schemas/HighlightProgress'
+          - type: 'null'
+        clip_count:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - source
+      - status
+      - converting
+      - error
+      - progress
+      - clip_count
+      - created_at
+    HighlightRunDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        source:
+          $ref: '#/components/schemas/HighlightSource'
+        status:
+          type: string
+          enum:
+          - queued
+          - transcribing
+          - choosing
+          - ready
+          - failed
+        converting:
+          type: boolean
+          description: Das Video wird noch umgewandelt, danach beginnt die Suche
+        error:
+          type:
+          - string
+          - 'null'
+          enum:
+          - no_speech
+          - no_highlights
+          - interrupted
+          - null
+        progress:
+          oneOf:
+          - $ref: '#/components/schemas/HighlightProgress'
+          - type: 'null'
+        clip_count:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        clips:
+          type: array
+          items:
+            $ref: '#/components/schemas/HighlightClip'
+      additionalProperties: false
+      required:
+      - id
+      - source
+      - status
+      - converting
+      - error
+      - progress
+      - clip_count
+      - created_at
+      - clips
+    HighlightRunInput:
+      type: object
+      properties:
+        media_id:
+          type: string
+          format: uuid
+      additionalProperties: false
+      required:
+      - media_id
+    HighlightUsage:
+      type: object
+      properties:
+        limit_minutes:
+          type: integer
+          description: Minuten Video je Monat im Tarif, 0 = nicht dabei
+        used_minutes:
+          type: integer
+        resets_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - limit_minutes
+      - used_minutes
+      - resets_at
+    HighlightOverview:
+      type: object
+      properties:
+        available:
+          type: boolean
+          description: false, solange der Server nicht dafür eingerichtet ist
+        usage:
+          $ref: '#/components/schemas/HighlightUsage'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/HighlightRun'
+      additionalProperties: false
+      required:
+      - available
+      - usage
+      - items
+    HighlightCaption:
+      type: object
+      properties:
+        starts_at_ms:
+          type: integer
+        ends_at_ms:
+          type: integer
+        text:
+          type: string
+      additionalProperties: false
+      required:
+      - starts_at_ms
+      - ends_at_ms
+      - text
+    HighlightClip:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        position:
+          type: integer
+        reason:
+          type: string
+          description: Warum die Stelle funktioniert
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        post_text:
+          type: string
+          maxLength: 2200
+          description: Fertiger Text für den Beitrag, samt Hashtags
+        starts_at_ms:
+          type: integer
+          minimum: 0
+          description: Beginn im ganzen Video
+        ends_at_ms:
+          type: integer
+          description: 5 bis 90 Sekunden nach dem Beginn
+        framing:
+          type: string
+          enum:
+          - fill
+          - fit
+          description: fill = Bild gefüllt und beschnitten, fit = ganzes Bild vor unscharfem Hintergrund
+        focus:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Bei fill der sichtbare Teil, 0 = ganz links, 100 = ganz rechts
+        show_captions:
+          type: boolean
+        show_link:
+          type: boolean
+          description: Adresse der Seite oben im Bild
+        captions:
+          type: array
+          items:
+            $ref: '#/components/schemas/HighlightCaption'
+        status:
+          type: string
+          enum:
+          - queued
+          - ready
+          - failed
+        revision:
+          type: integer
+        size_bytes:
+          type:
+          - integer
+          - 'null'
+        url:
+          type:
+          - string
+          - 'null'
+          description: Zum Abspielen, eine Stunde gültig
+      additionalProperties: false
+      required:
+      - id
+      - position
+      - reason
+      - title
+      - post_text
+      - starts_at_ms
+      - ends_at_ms
+      - framing
+      - focus
+      - show_captions
+      - show_link
+      - captions
+      - status
+      - revision
+      - size_bytes
+      - url
+    HighlightClipUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        post_text:
+          type: string
+          maxLength: 2200
+          description: Fertiger Text für den Beitrag, samt Hashtags
+        starts_at_ms:
+          type: integer
+          minimum: 0
+          description: Beginn im ganzen Video
+        ends_at_ms:
+          type: integer
+          description: 5 bis 90 Sekunden nach dem Beginn
+        framing:
+          type: string
+          enum:
+          - fill
+          - fit
+          description: fill = Bild gefüllt und beschnitten, fit = ganzes Bild vor unscharfem Hintergrund
+        focus:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Bei fill der sichtbare Teil, 0 = ganz links, 100 = ganz rechts
+        show_captions:
+          type: boolean
+        show_link:
+          type: boolean
+          description: Adresse der Seite oben im Bild
+        captions:
+          type: array
+          maxItems: 500
+          items:
+            type: string
+            maxLength: 80
+          description: Alle Zeilen der Untertitel in ihrer Reihenfolge; eine leere fällt weg
+      additionalProperties: false
+    HighlightDownload:
+      type: object
+      properties:
+        url:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - url
+      - expires_at
     PublicFundingGoal:
       type: object
       properties:
@@ -29496,6 +30122,9 @@ components:
         priority_video:
           type: boolean
           description: Videos kommen beim Umwandeln bevorzugt an die Reihe
+        highlight_minutes_per_month:
+          type: integer
+          description: Minuten Video, die sich je Monat nach Highlights absuchen lassen
         own_email_brand:
           type: boolean
           description: Beiträge per E-Mail nur unter dem Namen des Creators
@@ -29513,6 +30142,7 @@ components:
       - video_storage_minutes
       - free_video_minutes_per_month
       - priority_video
+      - highlight_minutes_per_month
       - own_email_brand
       - link_pages
     VideoUsage:

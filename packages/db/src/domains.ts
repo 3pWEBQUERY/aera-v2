@@ -1,5 +1,7 @@
 import type { DomainProbe } from '@aera/core/dns';
-import type { custom_domains, Db } from './index';
+import { domainUrl } from '@aera/core/domain';
+import { creatorUrl } from '@aera/core/page';
+import type { creators, custom_domains, Db, DbLike } from './index';
 
 /** Eigene Domains (S-2): warten auf DNS, warten auf das Zertifikat, aktiv. API und Worker prüfen auf demselben Weg. */
 
@@ -60,4 +62,13 @@ export async function checkDueDomains(db: Db, probe: DomainProbe) {
   // Zehn aufs Mal, damit eine langsame Domain die anderen nicht aufhält.
   for (let i = 0; i < due.length; i += 10)
     await Promise.all(due.slice(i, i + 10).map((domain) => checkDomain(db, probe, domain)));
+}
+
+/** Hauptadresse der Seite: die eigene Domain, sobald sie aktiv ist, sonst name.<Domain>. */
+export async function siteUrl(db: DbLike, webOrigin: string, creator: Pick<creators, 'id' | 'handle'>) {
+  const own = await db.custom_domains.findFirst({
+    where: { creator_id: creator.id, is_primary: true, status: 'active' },
+    select: { hostname: true },
+  });
+  return own ? domainUrl(webOrigin, own.hostname) : creatorUrl(webOrigin, creator.handle);
 }
