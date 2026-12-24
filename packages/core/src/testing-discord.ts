@@ -7,7 +7,7 @@ export function createFakeDiscord() {
     /** Rolle unseres Bots steht auf Platz 5. */
     roles: [
       { id: '10001', name: 'Moderation', position: 9, managed: false },
-      { id: '10002', name: 'aera', position: 5, managed: true },
+      { id: '10002', name: 'Ovateo', position: 5, managed: true },
       { id: '10003', name: 'Gold', position: 3, managed: false },
       { id: '10004', name: 'Silber', position: 2, managed: false },
       { id: '90001', name: '@everyone', position: 0, managed: false },
@@ -54,7 +54,7 @@ export function createFakeDiscord() {
     if (path === '/users/@me')
       return json(
         auth.startsWith('Bot ')
-          ? { id: '1', username: 'aera' }
+          ? { id: '1', username: 'Ovateo' }
           : /\d/.test(auth)
             ? { ...state.person, id: auth.slice('Bearer '.length) }
             : state.person,

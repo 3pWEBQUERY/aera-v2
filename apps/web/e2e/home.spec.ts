@@ -14,7 +14,7 @@ test('zeigt Fremden die Startseite und führt zur Registrierung', async ({ page 
   page.on('pageerror', (e) => problems.push(e.message));
   await page.goto('/');
   await ready(page);
-  await expect(page).toHaveTitle('Aera – Verdiene mit deiner Arbeit, unter deinem Namen');
+  await expect(page).toHaveTitle('Ovateo – Verdiene mit deiner Arbeit, unter deinem Namen');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     'Verdiene mit deiner Arbeit. Unter deinem Namen.',
   );
@@ -74,7 +74,7 @@ test('rechnet die Gebühr aus dem PRD vor', async ({ page }) => {
   await ready(page);
   const prices = page.locator('#preise');
   await expect(prices).toContainText('im Pro-Tarif für CHF 39 im Monat noch 2 %');
-  await expect(prices).toContainText('Auf Trinkgeld verlangt Aera keine Plattformgebühr.');
+  await expect(prices).toContainText('Auf Trinkgeld verlangt Ovateo keine Plattformgebühr.');
   const result = prices.locator('[aria-live]');
   await expect(result).toContainText('CHF 900 mehr im Jahr als bei 10 % Plattformgebühr');
   // 10 Mitglieder zu CHF 6: 57.00 statt 54.00 im Monat.

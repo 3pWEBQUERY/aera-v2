@@ -224,7 +224,7 @@ export const membersDe = {
     refund: 'Erstatten',
     refundTitle: 'Zahlung erstatten',
     refundText:
-      'Das Geld geht auf dem gleichen Weg an den Fan zurück. Du gibst nur deinen Anteil zurück, die Gebühren übernimmt aera. Bei einer vollen Erstattung endet auch der Zugang.',
+      'Das Geld geht auf dem gleichen Weg an den Fan zurück. Du gibst nur deinen Anteil zurück, die Gebühren übernimmt Ovateo. Bei einer vollen Erstattung endet auch der Zugang.',
     refundAmount: 'Betrag',
     refundAll: (amount: string) => `Höchstens ${amount}`,
     refundInvalid: (amount: string) => `Gib einen Betrag bis ${amount} ein.`,

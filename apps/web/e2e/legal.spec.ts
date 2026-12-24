@@ -6,7 +6,7 @@ test('zeigt Impressum, Datenschutz, Richtlinie und Bedingungen in beiden Sprache
   const title = page.getByRole('heading', { level: 1 });
   await expect(title).toHaveText('Impressum');
   // Name aus LEGAL_NAME, wie er auch in der Kasse steht.
-  await expect(page.getByText('aera', { exact: true }).last()).toBeVisible();
+  await expect(page.getByText('Ovateo', { exact: true }).last()).toBeVisible();
   const other = page.getByRole('navigation', { name: 'Weitere Texte' });
   for (const [link, heading] of [
     ['Datenschutz', 'Datenschutzerklärung'],

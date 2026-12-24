@@ -133,7 +133,7 @@ it('schickt den ganzen Text mit Link zum Beitrag und zum Abmelden', async () => 
   expect(await sendPostEmail(deps(), { id: queued[0] })).toBe('obsolete');
   expect(sent).toHaveLength(1);
   const [mail] = sent;
-  expect(mail).toMatchObject({ subject: 'Neues <Lied>', from_name: 'Mira Vale (aera)' });
+  expect(mail).toMatchObject({ subject: 'Neues <Lied>', from_name: 'Mira Vale (Ovateo)' });
   expect(mail!.text).toContain('Mira Vale published a new post.');
   expect(mail!.text).toContain('Geheimer Teil');
   expect(mail!.text).toContain(`https://mira.aera.example/beitrag/${slug}`);
@@ -208,6 +208,6 @@ it('verschickt Beiträge von Premium nur unter dem Namen des Creators', async ()
   }
   expect(sent[0]!.from_name).toBe('Mira Vale');
   // Übrig bleiben nur Adressen, keine Marke und kein Logo.
-  expect(sent[0]!.html).not.toMatch(/>\s*aera|alt="aera"|\/email\/logo/);
+  expect(sent[0]!.html).not.toMatch(/>\s*Ovateo|alt="Ovateo"|\/email\/logo/);
   expect(sent[0]!.html).toContain('mira.aera.example');
 });

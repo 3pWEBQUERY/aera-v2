@@ -24,13 +24,13 @@ const texts: Record<'de' | 'en', (date: string) => EmailText> = {
 const staffTexts: Record<'de' | 'en', (date: string) => EmailText> = {
   de: (date) => ({
     subject: 'Dein Konto wird gelöscht',
-    intro: ['Das Team von aera löscht dein Konto ', `am ${date}`, ' oder kurz danach.'],
+    intro: ['Das Team von Ovateo löscht dein Konto ', `am ${date}`, ' oder kurz danach.'],
     button: 'Zum Datenschutz',
     note: 'Bis dahin kannst du dort noch einen Export deiner Daten anfordern.',
   }),
   en: (date) => ({
     subject: 'Your account will be deleted',
-    intro: ['The aera team will delete your account ', `on ${date}`, ' or shortly after.'],
+    intro: ['The Ovateo team will delete your account ', `on ${date}`, ' or shortly after.'],
     button: 'Go to privacy settings',
     note: 'Until then you can request an export of your data there.',
   }),

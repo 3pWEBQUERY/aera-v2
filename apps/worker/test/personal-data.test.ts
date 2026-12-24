@@ -103,5 +103,5 @@ it('bestätigt den Antrag auf Löschung mit dem Datum', async () => {
   expect(await sendDeletionEmail(deps(), { id })).toBe('obsolete');
   await db.deletion_requests.update({ where: { id }, data: { status: 'scheduled', by_staff: true } });
   expect(await sendDeletionEmail(deps(), { id })).toBe('sent');
-  expect(sent.at(-1)!.text).toMatch(/Das Team von aera löscht dein Konto am \d+/);
+  expect(sent.at(-1)!.text).toMatch(/Das Team von Ovateo löscht dein Konto am \d+/);
 });

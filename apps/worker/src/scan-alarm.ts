@@ -38,7 +38,7 @@ export async function sendScanAlarm(deps: EmailDeps, data: unknown) {
     where: { target_type: 'media', target_id: id, action: 'block_content' },
     orderBy: { created_at: 'desc' },
   });
-  const name = media.creators_media_assets_creator_idTocreators?.name ?? 'aera';
+  const name = media.creators_media_assets_creator_idTocreators?.name ?? 'Ovateo';
   return tellAdmins(deps, '/admin/uploads?stand=gesperrt', (locale) => {
     const t = texts[locale];
     return {

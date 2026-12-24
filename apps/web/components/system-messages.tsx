@@ -1,7 +1,7 @@
 import { getMessages, serverApi } from '@/lib/server';
 import type { SystemMessage } from '@/lib/types';
 
-/** Hinweise von aera über jeder Seite. Antwortet die API nicht, bleibt die Seite trotzdem benutzbar. */
+/** Hinweise von Ovateo über jeder Seite. Antwortet die API nicht, bleibt die Seite trotzdem benutzbar. */
 export async function SystemMessages() {
   const [t, result] = await Promise.all([
     getMessages(),

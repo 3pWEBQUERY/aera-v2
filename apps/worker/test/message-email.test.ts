@@ -63,7 +63,7 @@ it('meldet eine ungelesene Nachricht einmal, bis der Fan das Gespräch öffnet',
   expect(mail).toMatchObject({
     to: 'lea@example.com',
     subject: 'Mira Vale hat dir geschrieben',
-    from_name: 'Mira Vale (aera)',
+    from_name: 'Mira Vale (Ovateo)',
   });
   expect(mail!.text).toContain('Komm <vorbei>');
   expect(mail!.text).toContain(`https://aera.example/postfach/${talk}`);

@@ -139,7 +139,7 @@ export async function planRoutes(app: App) {
     if (!price) {
       price = await stripe().createPrice({
         priceId: planPriceId(code, currency, amount),
-        label: `Aera ${PLAN_NAMES[code]}`,
+        label: `Ovateo ${PLAN_NAMES[code]}`,
         amount,
         currency,
         interval: 'month',

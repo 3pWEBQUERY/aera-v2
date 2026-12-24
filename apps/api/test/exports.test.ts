@@ -28,7 +28,7 @@ it('nimmt Exporte an und gibt die Datei nur dem Creator selbst', async () => {
   await h.db.export_jobs.update({ where: { id }, data });
   expect((await mira.get('/exports')).items).toMatchObject([{ id, kind: 'members', status: 'ready' }]);
   const link = (await mira.request('GET', url)).json().url;
-  expect(link).toMatch(/exports\/x\.csv\?name=aera-mitglieder\d+-mitglieder-\d{4}-\d\d-\d\d\.csv$/);
+  expect(link).toMatch(/exports\/x\.csv\?name=ovateo-mitglieder\d+-mitglieder-\d{4}-\d\d-\d\d\.csv$/);
   expect((await noah.request('GET', url)).statusCode).toBe(404);
   expect((await noah.get('/exports')).items).toEqual([]);
   await h.db.export_jobs.update({ where: { id }, data: { expires_at: new Date(0) } });

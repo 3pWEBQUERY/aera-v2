@@ -224,7 +224,7 @@ export const membersEn: typeof membersDe = {
     refund: 'Refund',
     refundTitle: 'Refund payment',
     refundText:
-      'The money goes back to the fan the way it came. You only return your share; aera covers the fees. A full refund also ends access.',
+      'The money goes back to the fan the way it came. You only return your share; Ovateo covers the fees. A full refund also ends access.',
     refundAmount: 'Amount',
     refundAll: (amount: string) => `At most ${amount}`,
     refundInvalid: (amount: string) => `Enter an amount up to ${amount}.`,

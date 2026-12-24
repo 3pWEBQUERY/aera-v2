@@ -70,17 +70,17 @@ test('gestaltet die Seite mit Farben, Schrift und Logo', async ({ page }) => {
     await shot(page, name, true);
   }
   expect((await look(page)).font).toBe('Fraunces Variable');
-  await expect(page.getByText('Erstellt mit aera')).toBeVisible();
+  await expect(page.getByText('Erstellt mit Ovateo')).toBeVisible();
 });
 
 test('zeigt jede Schrift lesbar in der Vorschau', async ({ page }) => {
   await openArea(page);
   await page.goto('/studio/design');
-  for (const name of ['Newsreader', 'Space Grotesk', 'Nunito', 'Archivo', 'aera']) {
+  for (const name of ['Newsreader', 'Space Grotesk', 'Nunito', 'Archivo', 'Ovateo']) {
     await page.getByRole('radio', { name: new RegExp(`^${name}`) }).check();
     await expect
       .poll(async () => (await look(page)).font)
-      .toContain(name === 'aera' ? 'Instrument Serif' : name);
+      .toContain(name === 'Ovateo' ? 'Instrument Serif' : name);
     await expectAccessible(page);
     await shot(page, `94-schrift-${name}`);
   }

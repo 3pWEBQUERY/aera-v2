@@ -100,7 +100,7 @@ it('bietet das Jahr nach zwei bezahlten Monaten einmal per E-Mail an', async () 
   expect(sent[0]).toMatchObject({
     to: lea.email,
     subject: 'Jährlich zahlen und CHF\u00a020.00 sparen',
-    from_name: 'Mira Vale (aera)',
+    from_name: 'Mira Vale (Ovateo)',
   });
   expect(sent[0]!.text).toContain('weiter=%2Fmitgliedschaften');
   expect(sent[0]!.text).toMatch(/abmelden#\S+/);

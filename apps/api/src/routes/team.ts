@@ -27,7 +27,7 @@ export async function teamRoutes(app: App) {
   const { db, env, redis, sendTeamInviteEmail } = app.ctx;
   const owner = { access: 'second_factor' } as const;
 
-  /** Bremst Einladungen, damit niemand über aera fremde Postfächer füllt. */
+  /** Bremst Einladungen, damit niemand über Ovateo fremde Postfächer füllt. */
   const limit = (creatorId: string) => rateLimit(redis, `team-invite:${creatorId}`, 30, 24 * 3600);
 
   app.get('/team', { config: { access: 'user' } }, async (request) => {

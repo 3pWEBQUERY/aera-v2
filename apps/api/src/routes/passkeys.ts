@@ -99,7 +99,7 @@ export async function passkeyRoutes(app: App) {
       throw new Problem(409, 'passkey_limit_reached', `Mehr als ${MAX_PASSKEYS} Passkeys sind nicht möglich`);
     }
     const public_key = await generateRegistrationOptions({
-      rpName: 'aera',
+      rpName: 'Ovateo',
       rpID,
       userID: new TextEncoder().encode(userId),
       userName: user.email ?? userId,

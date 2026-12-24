@@ -13,7 +13,7 @@ const consentTexts: Texts = {
     intro: [
       '',
       name,
-      ' möchte bei aera eine eigene Seite betreiben und ist noch nicht 18. Dafür braucht es die Zustimmung der gesetzlichen Vertretung. Hier siehst du, worum es geht, und kannst zustimmen oder ablehnen.',
+      ' möchte bei Ovateo eine eigene Seite betreiben und ist noch nicht 18. Dafür braucht es die Zustimmung der gesetzlichen Vertretung. Hier siehst du, worum es geht, und kannst zustimmen oder ablehnen.',
     ],
     button: 'Anfrage ansehen',
     note: `Der Link gilt ${VALID_DAYS} Tage. Du kennst diese Person nicht? Dann kannst du diese E-Mail ignorieren.`,
@@ -23,7 +23,7 @@ const consentTexts: Texts = {
     intro: [
       '',
       name,
-      ' wants to run their own page on aera and is not yet 18. This requires the consent of a legal guardian. Here you can see what it is about and agree or decline.',
+      ' wants to run their own page on Ovateo and is not yet 18. This requires the consent of a legal guardian. Here you can see what it is about and agree or decline.',
     ],
     button: 'View request',
     note: `The link is valid for ${VALID_DAYS} days. Don’t know this person? You can ignore this email.`,

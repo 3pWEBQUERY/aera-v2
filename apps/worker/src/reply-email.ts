@@ -77,7 +77,7 @@ export async function sendReplyEmail(deps: EmailDeps, data: unknown) {
     deps,
     {
       to: email,
-      from_name: `${creator.name} (aera)`,
+      from_name: `${creator.name} (Ovateo)`,
       headers: {
         'List-Unsubscribe': `<${webOrigin}/v1/email-unsubscribe/one-click?token=${token}>`,
         'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',

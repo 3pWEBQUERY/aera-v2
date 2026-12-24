@@ -59,7 +59,7 @@ export const searchDe = {
         'Avatare für Mitglieder',
         'profilbild paket bilder initialen anfangsbuchstaben motive hochladen eigene',
       ],
-      badge: ['Hinweis «Erstellt mit aera»', 'badge logo branding ausblenden'],
+      badge: ['Hinweis «Erstellt mit Ovateo»', 'badge logo branding ausblenden'],
       features: ['Funktionen ein- und ausschalten', 'mitgliedschaften shop trinkgeld postfach beiträge'],
       defaults: ['Vorgaben für neue Beiträge', 'zugang preis vorlage milchglas vorschau anriss'],
       video: ['Speicher für Videos', 'minuten stunden platz grenze'],

@@ -313,7 +313,7 @@ export const studioEn: typeof studioDe = {
     referrals: {
       title: 'Your invitation link',
       text: (percent: number) =>
-        `When someone signs up through your link and opens a page, you receive ${percent}% of the fee aera earns there for twelve months. Nothing changes for the person you invite.`,
+        `When someone signs up through your link and opens a page, you receive ${percent}% of the fee Ovateo earns there for twelve months. Nothing changes for the person you invite.`,
       list: 'Invited by you',
       earned: (sum: string) => `Earned: ${sum}`,
       none: 'Nobody has opened a page through your link yet.',
@@ -499,7 +499,7 @@ export const studioEn: typeof studioDe = {
       lowContrast: 'This text is too close to the background. Pick a darker or lighter shade.',
       font: 'Font',
       fonts: {
-        system: ['aera', 'Elegant and calm'],
+        system: ['Ovateo', 'Elegant and calm'],
         fraunces: ['Fraunces', 'Soft and warm'],
         newsreader: ['Newsreader', 'Like a newspaper'],
         grotesk: ['Space Grotesk', 'Technical and clear'],
@@ -513,9 +513,9 @@ export const studioEn: typeof studioDe = {
       logoChange: 'Choose another logo',
       logoRemove: 'Remove logo',
       foot: 'Footer',
-      footText: 'The bottom of your page says “Made with aera”. You can hide this from the Pro plan up.',
+      footText: 'The bottom of your page says “Made with Ovateo”. You can hide this from the Pro plan up.',
       footAction: 'Go to your plan',
-      badge: 'Show “Made with aera”',
+      badge: 'Show “Made with Ovateo”',
       badgeText: 'The note appears at the bottom of your page.',
       preview: 'Preview',
       previewScheme: 'Show preview in',
@@ -524,7 +524,7 @@ export const studioEn: typeof studioDe = {
       title: 'Plan',
       settings: {
         standard: 'Standard, no monthly price',
-        pro: 'Pro, with a lower fee and no mention of aera',
+        pro: 'Pro, with a lower fee and no mention of Ovateo',
         premium: 'Premium, with more video and emails in your name',
         business: 'Business, with no platform fee',
       },
@@ -548,11 +548,11 @@ export const studioEn: typeof studioDe = {
       storage: (hours: number) => `Store ${hours} hours of video`,
       free: (minutes: number) =>
         `${minutes.toLocaleString('en-GB')} minutes a month for visitors and followers to watch for free`,
-      badge: '“Made with aera” can be hidden',
-      badgeShown: 'Shows “Made with aera”',
+      badge: '“Made with Ovateo” can be hidden',
+      badgeShown: 'Shows “Made with Ovateo”',
       priority: 'Priority video conversion',
       highlights: (n: string) => `Highlights: short clips from ${n} hours of video a month`,
-      ownEmail: 'Post emails in your name, without aera',
+      ownEmail: 'Post emails in your name, without Ovateo',
       linkPages: (n: number) => `Up to ${n} additional link pages`,
       team: 'Team with roles',
       worth: (plans) =>

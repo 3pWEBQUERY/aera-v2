@@ -9,7 +9,7 @@ export const adminEn: typeof adminDe = {
     addressTitle: 'What do you want to report?',
     address: 'Address of the page or post',
     addressHint: 'You’ll find it at the top of your browser.',
-    addressWrong: 'There’s nothing public on aera at this address. Please check it again.',
+    addressWrong: 'There’s nothing public on Ovateo at this address. Please check it again.',
     next: 'Continue',
     other: 'Report something else',
     target: {
@@ -287,7 +287,7 @@ export const adminEn: typeof adminDe = {
     refundStatus: { pending: 'Refund in progress', succeeded: 'Refunded', failed: 'Refund failed' },
     refundAutomatic: 'automatic',
     refundText: (creator: string) =>
-      `The money goes back to the fan the same way it came. ${creator} only returns their own share, aera covers the fees. A full refund also ends access.`,
+      `The money goes back to the fan the same way it came. ${creator} only returns their own share, Ovateo covers the fees. A full refund also ends access.`,
     openAtStripe: 'At Stripe',
     answerAtStripe: 'Respond at Stripe',
     cancel: 'Cancel',

@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 export const DOMAINS_MAX = 5;
 /** Unter diesem Namen steht der Eintrag, der die Domain bestätigt. */
-export const VERIFY_LABEL = '_aera';
+export const VERIFY_LABEL = '_ovateo';
 
 /** Was an den DNS-Einträgen nicht stimmt. */
 export const DOMAIN_PROBLEMS = ['no_record', 'wrong_target', 'ipv6', 'no_txt', 'caa', 'certificate'] as const;

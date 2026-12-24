@@ -12,7 +12,7 @@ import { LanguageSwitch } from './i18n';
 const operator = (): Operator => ({
   name: process.env.LEGAL_NAME || undefined,
   address: process.env.LEGAL_ADDRESS || undefined,
-  email: process.env.SUPPORT_EMAIL || 'support@trakoro.app',
+  email: process.env.SUPPORT_EMAIL || 'support@ovateo.com',
   site: webOrigin(),
 });
 

@@ -210,7 +210,7 @@ export async function purchaseRoutes(app: App) {
         locale,
         number: payment.receipt_number!,
         paidAt: payment.paid_at!,
-        seller: { name: env.LEGAL_NAME ?? 'aera', address: env.LEGAL_ADDRESS ?? null },
+        seller: { name: env.LEGAL_NAME ?? 'Ovateo', address: env.LEGAL_ADDRESS ?? null },
         buyer: payment.users.email ?? '',
         creator: payment.creators.name,
         item: paymentLabel(payment, locale),
@@ -222,7 +222,7 @@ export async function purchaseRoutes(app: App) {
       });
       return reply
         .type('application/pdf')
-        .header('content-disposition', `attachment; filename="aera-${payment.receipt_number}.pdf"`)
+        .header('content-disposition', `attachment; filename="ovateo-${payment.receipt_number}.pdf"`)
         .header('cache-control', 'private, no-store')
         .send(pdf);
     },

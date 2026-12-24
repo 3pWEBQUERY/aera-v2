@@ -121,7 +121,7 @@ export const Bars = () => (
 const Wordmark = ({ className }: { className?: string }) => (
   <Link className={cx(styles.word, className)} href="/" aria-label={useMessages().home.nav.home}>
     <Bars />
-    aera
+    Ovateo
   </Link>
 );
 

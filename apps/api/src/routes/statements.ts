@@ -40,7 +40,7 @@ export async function statementRoutes(app: App) {
       const start = periodStart(row);
       const pdf = await renderStatement({
         locale: requestLocale(request),
-        issuer: { name: env.LEGAL_NAME ?? 'aera', address: env.LEGAL_ADDRESS ?? null },
+        issuer: { name: env.LEGAL_NAME ?? 'Ovateo', address: env.LEGAL_ADDRESS ?? null },
         creator: row.creators.name,
         periodStart: start,
         currency: row.currency,
@@ -50,7 +50,7 @@ export async function statementRoutes(app: App) {
         .type('application/pdf')
         .header(
           'content-disposition',
-          `attachment; filename="aera-abrechnung-${start.slice(0, 7)}-${row.currency}.pdf"`,
+          `attachment; filename="ovateo-abrechnung-${start.slice(0, 7)}-${row.currency}.pdf"`,
         )
         .header('cache-control', 'private, no-store')
         .send(pdf);

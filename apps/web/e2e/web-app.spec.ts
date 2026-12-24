@@ -47,7 +47,7 @@ test('schaltet Mitteilungen auf dem Gerät ein und aus', async ({ page }) => {
   const saved = page.waitForResponse((r) => r.url().endsWith('/me/push-subscription'));
   await toggle.click();
   expect((await saved).status()).toBe(204);
-  await expect(page.getByText('erscheinen auch, wenn aera geschlossen ist')).toBeVisible();
+  await expect(page.getByText('erscheinen auch, wenn Ovateo geschlossen ist')).toBeVisible();
   await shot(page, '95-mitteilungen');
   await page.reload();
   await expect(toggle).toBeChecked();
