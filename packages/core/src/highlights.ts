@@ -8,7 +8,8 @@ export const CLIP_MAX_MS = 90_000;
 export const CLIP_TITLE_MAX = 100;
 export const CLIP_TEXT_MAX = 2200;
 export const CAPTION_LINE_MAX = 80;
-export const FRAMINGS = ['fill', 'fit'] as const;
+/** Den Personen folgen, fester Ausschnitt oder das ganze Bild. */
+export const FRAMINGS = ['follow', 'fill', 'fit'] as const;
 export type Framing = (typeof FRAMINGS)[number];
 /** Grösse der fertigen Clips. */
 export const CLIP_WIDTH = 1080;

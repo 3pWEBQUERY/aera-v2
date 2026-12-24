@@ -18,6 +18,7 @@ import { z } from 'zod';
 import { clipOverlay, copyFonts } from './captions';
 import type { Choose } from './highlight-choice';
 import type { Transcribe } from './speech';
+import { findCamera, type Move } from './camera';
 import {
   even,
   follow,
@@ -48,6 +49,8 @@ export interface HighlightTools extends VideoTools {
     clear: (id: string) => Promise<unknown>;
   };
   cutClip: (job: RowJob, revision: number) => Promise<unknown>;
+  /** Fehler, die den Clip nicht verhindern. */
+  report?: (err: unknown) => void;
 }
 
 /** Mit weniger Wörtern gibt es nichts auszuwählen, etwa bei reiner Musik. */
@@ -223,16 +226,35 @@ async function listen(
   });
 }
 
-/** Bild im Hochformat: gefüllt und an den Seiten beschnitten, oder ganz vor einem unscharfen Hintergrund. */
-export function framingFilter(width: number, height: number, framing: Framing, focus: number) {
-  const size = `${CLIP_WIDTH}:${CLIP_HEIGHT}`;
+/** Sichtbarer Teil im Hochformat. */
+function cropOf(width: number, height: number) {
   const target = CLIP_WIDTH / CLIP_HEIGHT;
-  const wide = width / height > target;
-  const cropped = wide ? { w: even(height * target), h: height } : { w: width, h: even(width / target) };
-  const x = Math.round(((width - cropped.w) * focus) / 100);
+  return width / height > target
+    ? { w: even(height * target), h: height }
+    : { w: width, h: even(width / target) };
+}
+/** Bild im Hochformat: gefüllt und an den Seiten beschnitten, oder ganz vor einem unscharfen Hintergrund. */
+export function framingFilter(
+  width: number,
+  height: number,
+  framing: Framing,
+  focus: number,
+  /** Weg des Ausschnitts, falls er sich bewegt, und die Datei mit den Befehlen dazu. */
+  camera?: { moves: Move[]; file: string },
+) {
+  const size = `${CLIP_WIDTH}:${CLIP_HEIGHT}`;
+  const cropped = cropOf(width, height);
+  const x = Math.round((width - cropped.w) * (focus / 100));
   const y = Math.round((height - cropped.h) / 2);
+  if (camera?.moves.length)
+    return [
+      `sendcmd=f=${camera.file}`,
+      // Ohne exact ginge es nur in Schritten von zwei Punkten.
+      `crop=${cropped.w}:${cropped.h}:${Math.round(camera.moves[0]!.x * width)}:${y}:exact=1`,
+      `scale=${size}:flags=bicubic,setsar=1`,
+    ].join(',');
   const fill = `crop=${cropped.w}:${cropped.h}:${x}:${y}`;
-  if (framing === 'fill') return `${fill},scale=${size}:flags=bicubic,setsar=1`;
+  if (framing !== 'fit') return `${fill},scale=${size}:flags=bicubic,setsar=1`;
   // Der Hintergrund entsteht klein: unscharf ist er ohnehin, und so kostet er kaum Zeit.
   return [
     `split[hinten][vorn]`,
@@ -310,9 +332,29 @@ export async function cutClip(tools: HighlightTools, data: unknown) {
       const words = clip.show_captions ? wordsSchema.parse(clip.words) : [];
       await copyFonts(folder);
       await writeFile(overlay, clipOverlay({ words, start, length, link }));
+      const cropped = cropOf(width, height);
+      const camera = { moves: [] as Move[], file: join(folder, 'kamera.txt') };
+      if (clip.framing === 'follow' && cropped.w < width) {
+        const view = cropped.w / width;
+        try {
+          camera.moves = await findCamera(tools, source, folder, info, {
+            ...{ from: (start - offsetMs) / 1000, length: length / 1000 },
+            ...{ view, rest: (1 - view) * (clip.focus / 100), pixel: 1 / width },
+          });
+        } catch (err) {
+          if (signal?.aborted) throw err;
+          // Lieber ein Clip mit festem Ausschnitt als keiner.
+          tools.report?.(err);
+        }
+        // Kurz vorher, damit ein Schnitt schon im ersten Bild danach sitzt.
+        const commands = camera.moves.map(
+          ({ at, x }) => `${Math.max(0, at - 0.001).toFixed(4)} crop x ${Math.round(x * width)};`,
+        );
+        await writeFile(camera.file, commands.join('\n'));
+      }
       const seconds = (ms: number) => (ms / 1000).toFixed(3);
       const n = String(threads);
-      const filter = `${pictureOf(info)},${framingFilter(width, height, clip.framing as Framing, clip.focus)},ass=${overlay}:fontsdir=${folder},format=yuv420p[v]`;
+      const filter = `${pictureOf(info)},${framingFilter(width, height, clip.framing as Framing, clip.focus, camera)},ass=${overlay}:fontsdir=${folder},format=yuv420p[v]`;
       await run(
         'ffmpeg',
         [

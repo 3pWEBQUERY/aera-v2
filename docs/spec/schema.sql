@@ -1376,7 +1376,7 @@ create table highlight_clips (
   starts_at_ms int not null check (starts_at_ms >= 0),
   ends_at_ms int not null,
   words jsonb not null default '[]',
-  framing text not null default 'fill' check (framing in ('fill', 'fit')),
+  framing text not null default 'follow' check (framing in ('follow', 'fill', 'fit')),
   focus int not null default 50 check (focus between 0 and 100),
   show_captions boolean not null default true,
   show_link boolean not null default true,
@@ -1391,7 +1391,7 @@ create table highlight_clips (
 );
 create index on highlight_clips (creator_id);
 comment on table highlight_clips is 'Ein Clip aus einem Video. Jede Änderung am Bild erhöht revision; der Worker verwirft, was er für eine ältere geschnitten hat.';
-comment on column highlight_clips.focus is 'Welcher Teil eines breiten Bildes zu sehen ist: 0 ganz links, 100 ganz rechts.';
+comment on column highlight_clips.focus is 'Welcher Teil eines breiten Bildes zu sehen ist: 0 ganz links, 100 ganz rechts. Folgt der Ausschnitt den Personen, gilt es dort, wo niemand zu sehen ist.';
 
 create table funding_goals (
   id uuid primary key default uuid_v7(),
