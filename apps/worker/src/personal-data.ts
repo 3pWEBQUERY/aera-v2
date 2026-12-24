@@ -23,7 +23,8 @@ const texts: Record<'de' | 'en', EmailText> = {
 const parts = (id: string): Record<string, Prisma.Sql> => {
   const user = Prisma.sql`${id}::uuid`;
   return {
-    konto: Prisma.sql`select id, email, email_verified_at, display_name, birth_date, locale, color_mode, time_zone, country, created_at
+    konto: Prisma.sql`select id, email, email_verified_at, display_name,
+        (select file_name from media_assets where id = users.avatar_media_id) as profilbild, birth_date, locale, color_mode, time_zone, country, created_at
       from users where id = ${user}`,
     anmeldungen: Prisma.sql`select host(ip) as ip, user_agent, created_at, last_seen_at, revoked_at from sessions where user_id = ${user}`,
     passkeys: Prisma.sql`select label, created_at, last_used_at from passkeys where user_id = ${user}`,

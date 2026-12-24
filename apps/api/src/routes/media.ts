@@ -42,7 +42,7 @@ const LINK_SECONDS = 5 * 60;
 
 const uploadBody = z.strictObject({
   kind: z.enum(['image', 'video', 'audio', 'file']),
-  purpose: z.enum(['content', 'public_image', 'product', 'message', 'alert_sound', 'community']),
+  purpose: z.enum(['content', 'public_image', 'product', 'message', 'alert_sound', 'community', 'avatar']),
   /** Forum, in dem die Datei erscheinen soll. */
   forum_id: z.uuid().optional(),
   /** Beitrag, unter dem die Datei in einem Kommentar erscheinen soll. */
@@ -138,10 +138,16 @@ export async function mediaRoutes(app: App) {
     async (request, reply) => {
       await requireFlag(db, 'uploads');
       const auth = requireAuth(request);
-      const fan = (await communityUpload(request, request.body)) || (await fanUpload(auth, request.body));
+      // Ein Profilbild gehört der Person, auch wenn sie selbst Creator ist.
+      const fan =
+        request.body.purpose === 'avatar' ||
+        (await communityUpload(request, request.body)) ||
+        (await fanUpload(auth, request.body));
       const creatorId = fan ? null : requireCreator(request).creatorId;
       const { kind, purpose, file_name, mime_type, size_bytes, duration_ms, checksum_sha256 } = request.body;
-      const only = { public_image: 'image', product: 'file', alert_sound: 'audio' }[purpose as string];
+      const only = { public_image: 'image', product: 'file', alert_sound: 'audio', avatar: 'image' }[
+        purpose as string
+      ];
       if (creatorId && !isCreatorFile(auth, { creator_id: creatorId, purpose })) throw teamRoleRequired();
       if (!['content', 'message', 'community'].includes(purpose) && only !== kind)
         throw invalidField('purpose', 'unsupported', 'Noch nicht verfügbar');
@@ -465,14 +471,20 @@ export async function mediaRoutes(app: App) {
       const media = await db.media_assets.findFirst({
         where: {
           id: mediaId,
-          purpose: { in: ['public_image', 'content', 'message', 'community'] },
+          purpose: { in: ['public_image', 'content', 'message', 'community', 'avatar'] },
           status: 'ready',
           deleted_at: null,
         },
-        include: { media_variants: true },
+        include: {
+          media_variants: true,
+          _count: { select: { users_users_avatar_media_idTomedia_assets: true } },
+        },
       });
       if (!media) throw notFound();
-      const open = media.purpose === 'public_image';
+      // Ein Profilbild sehen alle, solange es jemand trägt. Danach sieht es nur noch, wer es hochgeladen hat.
+      const open =
+        media.purpose === 'public_image' ||
+        (media.purpose === 'avatar' && media._count.users_users_avatar_media_idTomedia_assets > 0);
       let kind: string = variant;
       if (!open) {
         const [post] =
@@ -480,7 +492,9 @@ export async function mediaRoutes(app: App) {
             ? [await attachmentAccess(db, request.auth, mediaId)]
             : media.purpose === 'community'
               ? [await communityAccess(db, request.auth, mediaId)]
-              : await db.$queryRaw<{ readable: boolean; blur: string }[]>`
+              : media.purpose === 'avatar'
+                ? []
+                : await db.$queryRaw<{ readable: boolean; blur: string }[]>`
           select * from (
             select coalesce(p.preview_settings ->> 'blur', c.preview_defaults ->> 'blur', 'medium') as blur,
               (p.status = 'published' and not m.is_locked and p.locked_visibility = 'blurred')

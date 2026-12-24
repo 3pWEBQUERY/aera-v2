@@ -200,6 +200,23 @@ export async function cleanUpFiles(db: Db, storage: Storage, now = new Date()) {
   return { files: rows.length };
 }
 
+/** Löscht Profilbilder einen Tag nach dem Hochladen, wenn sie niemand mehr trägt. Gesperrte bleiben als Beleg. */
+export async function cleanUpAvatars(db: Db, storage: Storage, now = new Date()) {
+  const rows = await db.media_assets.findMany({
+    where: {
+      purpose: 'avatar',
+      status: 'ready',
+      created_at: { lt: new Date(now.getTime() - DAY) },
+      users_users_avatar_media_idTomedia_assets: { none: {} },
+    },
+    include: { media_variants: true },
+    take: 300,
+  });
+  await storage.remove(rows.flatMap((row) => row.media_variants.map((file) => file.storage_key)));
+  await db.media_assets.deleteMany({ where: { id: { in: rows.map((row) => row.id) } } });
+  return { avatars: rows.length };
+}
+
 /**
  * Videos brauchen am meisten Platz. Darum gehen jene, die in keinem Beitrag mehr stehen, nach einer Woche weg, und jene
  * gelöschter Beiträge, sobald sich diese nicht mehr zurückholen lassen. Je Lauf höchstens 100.

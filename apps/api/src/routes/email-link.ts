@@ -21,7 +21,7 @@ async function followFromLink(db: DbLike, user_id: string, creator_id: string, e
 }
 
 export async function emailLinkRoutes(app: App) {
-  const { db, redis } = app.ctx;
+  const { db, env, redis } = app.ctx;
 
   app.post(
     '/auth/email-link',
@@ -78,7 +78,7 @@ export async function emailLinkRoutes(app: App) {
         }
         return user_id;
       });
-      return userView(db, await startSession(request, reply, userId, { secondFactor: false }));
+      return userView(db, env, await startSession(request, reply, userId, { secondFactor: false }));
     },
   );
 

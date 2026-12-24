@@ -1,9 +1,11 @@
 import type { Locale } from '@aera/core/queues';
 import type { Db, DbLike } from '@aera/db';
 import type { FastifyRequest } from 'fastify';
+import type { Env } from '../env';
 import { needsSecondFactor, type Auth } from '../plugins/sessions';
 import { invitesFor } from './team';
 import { hasAnalyticsConsent } from './consent';
+import { imageView, userImage } from './images';
 import { Problem } from './problem';
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
@@ -45,9 +47,9 @@ export async function resolveVerifiedUser(db: DbLike, email: string, locale: Loc
 }
 
 /** Schema `User` aus openapi.yaml. */
-export async function userView(db: Db, auth: Omit<Auth, 'sessionId'>) {
+export async function userView(db: Db, env: Env, auth: Omit<Auth, 'sessionId'>) {
   const [user, analytics_consent, team, teams] = await Promise.all([
-    db.users.findUniqueOrThrow({ where: { id: auth.userId } }),
+    db.users.findUniqueOrThrow({ where: { id: auth.userId }, include: userImage }),
     hasAnalyticsConsent(db, auth.userId),
     auth.team &&
       db.creators.findUnique({ where: { id: auth.team.creatorId }, select: { id: true, name: true } }),
@@ -63,8 +65,7 @@ export async function userView(db: Db, auth: Omit<Auth, 'sessionId'>) {
     email: user.email,
     email_verified: user.email_verified_at !== null,
     display_name: user.display_name,
-    // Bilder folgen mit dem Medien-Teil.
-    avatar: null,
+    avatar: imageView(env, user.media_assets_users_avatar_media_idTomedia_assets),
     birth_date: user.birth_date?.toISOString().slice(0, 10) ?? null,
     locale: user.locale,
     color_mode: user.color_mode,

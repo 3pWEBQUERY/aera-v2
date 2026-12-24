@@ -46,6 +46,56 @@ describe('Kommentare', () => {
     ]);
   });
 
+  it('zeigt das Profilbild, das jemand im Konto gewählt hat', async () => {
+    const c = await creator();
+    const [lea, tim] = [await fan(), await fan('Tim')];
+    await write(lea, c.comments, 'Mit Bild');
+    const upload = await lea.request('POST', '/v1/media', {
+      kind: 'image',
+      purpose: 'avatar',
+      file_name: 'lea.png',
+      mime_type: 'image/png',
+      size_bytes: 10,
+    });
+    expect(upload.statusCode).toBe(201);
+    const { media_id } = upload.json();
+    const choose = (who: Client, id: string | null) =>
+      who.request('PATCH', '/v1/me', { avatar_media_id: id });
+    // Erst nach der Prüfung durch den Worker, und nur für die Person selbst.
+    expect((await choose(lea, media_id)).statusCode).toBe(422);
+    await h.db.media_assets.update({
+      where: { id: media_id },
+      data: {
+        status: 'ready',
+        media_variants: { create: { kind: 'display', storage_key: 'lea', mime_type: 'image/webp' } },
+      },
+    });
+    h.files.set('lea', Buffer.from('bild'));
+    expect((await choose(tim, media_id)).statusCode).toBe(422);
+    const visitor = h.browser();
+    const image = async (who: Pick<Client, 'request'>) =>
+      (await who.request('GET', `/v1/images/${media_id}/display`)).statusCode;
+    expect([await image(visitor), await image(lea)]).toEqual([404, 200]);
+
+    expect((await choose(lea, media_id)).json().avatar).toMatchObject({ media_id });
+    const avatar = async (who: Pick<Client, 'request'>, path: string) => {
+      const [item] = (await read(who, path)).items;
+      return (item.comment ?? item).author.avatar;
+    };
+    expect(await avatar(visitor, c.comments)).toMatchObject({ media_id });
+    expect(await avatar(c, '/v1/comments')).toMatchObject({ media_id });
+    expect(await image(visitor)).toBe(200);
+
+    // Gesperrtes und Entferntes sieht niemand mehr.
+    await h.db.media_assets.update({ where: { id: media_id }, data: { status: 'blocked' } });
+    expect(await avatar(visitor, c.comments)).toBeNull();
+    expect(await image(visitor)).toBe(404);
+    await h.db.media_assets.update({ where: { id: media_id }, data: { status: 'ready' } });
+    expect((await choose(lea, null)).json().avatar).toBeNull();
+    expect(await avatar(visitor, c.comments)).toBeNull();
+    expect(await image(visitor)).toBe(404);
+  });
+
   it('verlangt Anmeldung, Zugang und einen Namen', async () => {
     const c = await creator('follower');
     const lea = await fan(null);
