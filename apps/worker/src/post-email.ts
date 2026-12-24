@@ -80,8 +80,12 @@ export const unsubscribeHeaders = (webOrigin: string, token: string) => ({
   'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
 });
 
-function runHtml({ text, bold, italic, strike, href }: Run) {
+/** Was im Forum verdeckt ist, steht auch in der E-Mail nicht offen da. */
+const SPOILER = '▒▒▒▒▒';
+function runHtml({ text, bold, italic, strike, code, spoiler, href }: Run) {
+  if (spoiler) return SPOILER;
   let html = escapeHtml(text);
+  if (code) html = `<code>${html}</code>`;
   if (bold) html = `<strong>${html}</strong>`;
   if (italic) html = `<em>${html}</em>`;
   if (strike) html = `<s>${html}</s>`;
@@ -90,8 +94,8 @@ function runHtml({ text, bold, italic, strike, href }: Run) {
     : html;
 }
 /** Im reinen Text steht die Adresse eines Links dahinter, ausser sie ist schon der Text. */
-const runText = ({ text, href }: Run) =>
-  href && !(text.includes('.') && href.includes(text)) ? `${text} (${href})` : text;
+const runText = ({ text, spoiler, href }: Run) =>
+  spoiler ? SPOILER : href && !(text.includes('.') && href.includes(text)) ? `${text} (${href})` : text;
 
 /** Der Beitrag als Text und als HTML. Die Farben im dunklen Modus kommen aus den Klassen der Vorlage. */
 export function emailBody(blocks: TextBlock[]) {
@@ -107,6 +111,8 @@ export function emailBody(blocks: TextBlock[]) {
       const items = lines.map((line) => `<li style="margin:0 0 6px">${line}</li>`).join('');
       return `<${tag} class="strong" style="${style};padding-left:24px">${items}</${tag}>`;
     }
+    if (kind === 'code')
+      return `<pre class="strong" style="${style};font-size:14px;line-height:21px;white-space:pre-wrap">${lines.join('\n')}</pre>`;
     if (kind === 'quote')
       return `<blockquote class="strong" style="${style};padding-left:16px;border-left:3px solid #8f8f8f">${lines.join('<br>')}</blockquote>`;
     return `<p class="strong" style="${style}">${lines.join('<br>')}</p>`;

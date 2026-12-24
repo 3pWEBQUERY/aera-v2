@@ -9,6 +9,8 @@ import {
   FILE_QUEUE,
   IMPORT_INVITE,
   LINK_BOOKING,
+  COMMUNITY_NOTICE,
+  LINK_PREVIEW,
   TEAM_INVITE,
   LINK_REQUEST,
   jobOptions,
@@ -83,6 +85,8 @@ import { endUnpaidPlans, sendPlanEmail } from './plan';
 import { exportPersonalData } from './personal-data';
 import { createPush, queueLivePushes, queuePostPushes, sendPushNotice } from './push';
 import { queuePostEmails, sendPostEmail } from './post-email';
+import { sendCommunityEmail } from './community-email';
+import { fetchLinkPreview, loadPage } from './link-preview';
 import { sendReplyEmail } from './reply-email';
 import { publishDuePosts } from './scheduled-posts';
 import { sendReceiptEmail } from './receipt-email';
@@ -265,6 +269,7 @@ const workers = [
     {
       new_post: (data) => sendPostEmail(deps, data),
       comment_reply: (data) => sendReplyEmail(deps, data),
+      [COMMUNITY_NOTICE]: (data) => sendCommunityEmail(deps, data),
       [IMPORT_INVITE]: (data) => sendImportInvite(deps, data),
       message: (data) => sendMessageEmail(deps, data),
       live: (data) => sendLiveEmail(deps, data),
@@ -284,7 +289,15 @@ const workers = [
     // Resend nimmt je Konto zehn Anfragen pro Sekunde an. Die Hälfte bleibt für Anmeldungen frei.
     { limiter: { max: 5, duration: 1000 } },
   ),
-  start(MEDIA_QUEUE, 2, { image: (data) => processImage(deps, data) }, giveUpMedia),
+  start(
+    MEDIA_QUEUE,
+    2,
+    {
+      image: (data) => processImage(deps, data),
+      [LINK_PREVIEW]: (data) => fetchLinkPreview({ db, load: loadPage }, data),
+    },
+    async (job) => job.name === 'image' && giveUpMedia(job),
+  ),
   start(FILE_QUEUE, 2, { file: (data) => processFile(deps, data) }, giveUpMedia),
   start(MARK_QUEUE, 1, { mark: (data) => markDownload(deps, data) }, (job) => giveUpMark(db, job.data)),
   start(SCAN_QUEUE, 1, { scan_missing: () => scanMissing(deps) }),

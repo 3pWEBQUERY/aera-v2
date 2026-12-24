@@ -186,6 +186,7 @@ export const fanEn: typeof fanDe = {
       live: 'When someone goes live',
       message: 'Messages',
       comment_reply: 'Replies to your comments',
+      community: 'Replies and mentions in the forum',
       creator_tasks: 'Messages from fans',
     },
     empty: 'Once you follow someone, you can choose here which emails you get.',

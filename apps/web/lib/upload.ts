@@ -13,7 +13,9 @@ export interface UploadOptions {
   kind: UploadKind;
   /** Gespräch, in das ein Fan die Datei schickt. */
   conversationId?: string;
-  purpose: 'public_image' | 'content' | 'product' | 'message' | 'alert_sound';
+  /** Forum, in dem die Datei erscheinen soll. */
+  forumId?: string;
+  purpose: 'public_image' | 'content' | 'product' | 'message' | 'alert_sound' | 'community';
   signal?: AbortSignal;
   /** Anteil, der schon angekommen ist, von 0 bis 1. */
   onProgress?: (part: number) => void;
@@ -64,7 +66,7 @@ const CHECK_MS = 10 * 60_000;
  * sein Eintrag kommt darum schon vorher zurück.
  */
 export async function uploadMedia(file: File, options: UploadOptions): Promise<UploadedMedia> {
-  const { kind, purpose, conversationId, signal } = options;
+  const { kind, purpose, conversationId, forumId, signal } = options;
   const upload = await api<{ media_id: string; upload_url: string; headers: Record<string, string> }>(
     'POST',
     '/media',
@@ -72,6 +74,7 @@ export async function uploadMedia(file: File, options: UploadOptions): Promise<U
       kind,
       purpose,
       conversation_id: conversationId,
+      forum_id: forumId,
       file_name: file.name.slice(-200) || 'bild',
       mime_type: file.type || 'application/octet-stream',
       size_bytes: file.size,
