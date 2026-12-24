@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { AreaData } from '@/lib/area';
 import { useArea } from '../area/area';
 import { AccountMenu, CreateMenu, Views } from '../area/head';
@@ -149,6 +149,14 @@ function menu({
     .filter(({ items }) => items.length > 0);
 }
 const GROUP_ICONS = { contents: 'writing', contactGroup: 'inbox', siteGroup: 'page' } as const;
+const never = () => () => {};
+/** Tasten für die Suche, wie sie auf diesem Gerät heissen. Der Server kennt es nicht und lässt sie weg. */
+const useSearchKeys = (ctrl: string) =>
+  useSyncExternalStore(
+    never,
+    () => (/Mac|iP/.test(navigator.platform) ? '⌘ K' : `${ctrl} K`),
+    () => null,
+  );
 /** So viele Punkte haben auf dem Handy neben «Mehr» Platz (SN-1). */
 const DOCK = 4;
 
@@ -177,6 +185,7 @@ export function Shell({
   } = useMessages();
   const { data } = useArea();
   const { creator, user } = data;
+  const searchKeys = useSearchKeys(find.keys.ctrl);
   const [more, setMore] = useState(false);
   const [search, setSearch] = useState(false);
   useEffect(() => {
@@ -273,13 +282,14 @@ export function Shell({
         <nav className="side-nav" aria-label={t.nav}>
           <button
             type="button"
-            className="nav-item"
+            className="nav-item find-open"
             aria-haspopup="dialog"
             aria-keyshortcuts="Control+K Meta+K"
             onClick={() => setSearch(true)}
           >
             <Icon name="search" />
             {find.open}
+            {searchKeys && <kbd aria-hidden="true">{searchKeys}</kbd>}
           </button>
           {groups.map(({ group, items }) =>
             group ? (
@@ -296,6 +306,15 @@ export function Shell({
           )}
         </nav>
         <div className="side-foot">
+          <button
+            type="button"
+            className="icon-btn find-quick"
+            aria-label={find.open}
+            aria-haspopup="dialog"
+            onClick={() => setSearch(true)}
+          >
+            <Icon name="search" />
+          </button>
           <AccountMenu />
           <span>
             <strong>{creator.name}</strong>
