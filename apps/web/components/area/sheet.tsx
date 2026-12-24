@@ -5,10 +5,10 @@ import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useArea } from './area';
 
-/** Editor über die ganze Fläche. Fragt nach, bevor ungespeicherte Änderungen verloren gehen. */
+/** Editor oder Auswahl über die ganze Fläche. Fragt nach, bevor ungespeicherte Änderungen verloren gehen. */
 export function Sheet({
   title,
-  dirty,
+  dirty = false,
   onSubmit,
   onClose,
   side,
@@ -16,12 +16,12 @@ export function Sheet({
   children,
 }: {
   title: string;
-  dirty: boolean;
-  onSubmit: (form: HTMLFormElement) => void;
+  dirty?: boolean;
+  onSubmit?: (form: HTMLFormElement) => void;
   /** Ohne Angabe schliesst sich der Editor, der über `open` aufging. */
   onClose?: () => void;
   side?: React.ReactNode;
-  footer: React.ReactNode;
+  footer?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const t = useMessages().area;
@@ -34,7 +34,9 @@ export function Sheet({
     const dialog = ref.current;
     dialog?.showModal();
     // Mit Tastatur gleich losschreiben. Auf dem Handy würde sonst die Bildschirmtastatur aufspringen.
-    if (matchMedia('(hover: hover)').matches) dialog?.querySelector('input')?.focus();
+    if (matchMedia('(hover: hover)').matches) {
+      (dialog?.querySelector('input') ?? dialog?.querySelector('textarea'))?.focus();
+    }
     return () => dialog?.close();
   }, []);
   useEffect(() => {
@@ -64,7 +66,7 @@ export function Sheet({
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          onSubmit(event.currentTarget);
+          onSubmit?.(event.currentTarget);
         }}
       >
         <header>
@@ -77,7 +79,7 @@ export function Sheet({
           <div className="stack wide">{children}</div>
           {side && <aside className="stack wide">{side}</aside>}
         </div>
-        <footer>{footer}</footer>
+        {footer && <footer>{footer}</footer>}
       </form>
       {asking && (
         <Dialog title={t.editor.discardTitle} onClose={() => setAsking(false)}>

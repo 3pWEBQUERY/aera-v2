@@ -16,8 +16,7 @@ import { useArea } from '../area/area';
 import { Menu } from '../area/menu';
 import { PriceField } from '../area/offer-editors';
 import { inRange } from '../area/price-range';
-import { FormSheet } from '../area/sheet';
-import { Dialog } from '../dialog';
+import { FormSheet, Sheet } from '../area/sheet';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
@@ -191,7 +190,7 @@ export function Rules({ settings, onClose }: { settings: InboxSettings; onClose:
 
 /** Vorlagen und Schnellantworten verwalten (D-4). */
 function Templates({ templates, onClose }: { templates: MessageTemplate[]; onClose: () => void }) {
-  const { inbox: t, area } = useMessages();
+  const t = useMessages().inbox;
   const { refresh } = useArea();
   const { run, pending, error } = useAction();
   const [edited, setEdited] = useState<MessageTemplate | 'new' | null>(null);
@@ -200,7 +199,21 @@ function Templates({ templates, onClose }: { templates: MessageTemplate[]; onClo
       <TemplateForm key="form" template={edited === 'new' ? null : edited} onDone={() => setEdited(null)} />
     );
   return (
-    <Dialog key="list" title={t.templates} onClose={onClose}>
+    <Sheet
+      key="list"
+      title={t.templates}
+      onClose={onClose}
+      footer={
+        <>
+          <p className="err" role="alert">
+            {error}
+          </p>
+          <button type="button" className="btn primary" onClick={() => setEdited('new')}>
+            {t.templateAdd}
+          </button>
+        </>
+      }
+    >
       <p className="sub">{t.templatesText}</p>
       {templates.length ? (
         <ul className="rows">
@@ -242,18 +255,7 @@ function Templates({ templates, onClose }: { templates: MessageTemplate[]; onClo
       ) : (
         <p>{t.templatesNone}</p>
       )}
-      <p className="err" role="alert">
-        {error}
-      </p>
-      <div className="actions">
-        <button type="button" className="btn" onClick={onClose}>
-          {area.close}
-        </button>
-        <button type="button" className="btn primary" onClick={() => setEdited('new')}>
-          {t.templateAdd}
-        </button>
-      </div>
-    </Dialog>
+    </Sheet>
   );
 }
 
