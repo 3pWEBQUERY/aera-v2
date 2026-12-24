@@ -52,7 +52,8 @@ async function ownDomain(host: string): Promise<OwnDomain | null> {
 function creatorPath(handle: string, pathname: string) {
   if (pathname === '/') return `/c/${handle}`;
   const own =
-    /^\/(aktion|beitrag|produkt|bundle|links|forum|chat|kaufen)\//.test(pathname) || OWN.includes(pathname);
+    /^\/(aktion|beitrag|produkt|bundle|kurs|links|forum|chat|kaufen)\//.test(pathname) ||
+    OWN.includes(pathname);
   return own ? `/c/${handle}${pathname}` : null;
 }
 

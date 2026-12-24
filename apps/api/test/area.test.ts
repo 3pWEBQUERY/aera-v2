@@ -374,7 +374,7 @@ describe('Seite bearbeiten', () => {
     expect((await c.get('/tiers')).items).toHaveLength(1);
     const { checklist } = await c.get('/creators/me/publish-state');
     expect(checklist.map((i: { key: string }) => i.key)).not.toContain('tiers_ready');
-    expect(code(await set('courses', true))).toEqual([422, 'invalid_input']);
+    expect((await set('courses', true)).statusCode).toBeLessThan(300);
 
     const page = await c.get('/pages/home');
     await c.send('PATCH', '/v1/pages/home', { sections: [{ ...page.sections[0], position: undefined }] });

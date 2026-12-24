@@ -132,7 +132,9 @@ export async function sendReceiptEmail(deps: EmailDeps, data: unknown) {
       users: true,
       orders: {
         include: {
-          order_items: { include: { posts: true, products: true, bundles: true, gifts: true } },
+          order_items: {
+            include: { posts: true, products: true, courses: true, bundles: true, gifts: true },
+          },
           forum_paid_questions: { include: { forum_threads: { include: { forums: true } } } },
         },
       },

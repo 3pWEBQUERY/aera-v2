@@ -2,12 +2,28 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { AreaProvider } from '@/components/area/area';
 import { FanView } from '@/components/area/fan-view';
-import { Site, SiteBundle, SiteList, SitePost, SiteProduct, type SiteLinks } from '@/components/site';
+import {
+  Site,
+  SiteBundle,
+  SiteCourse,
+  SiteList,
+  SitePost,
+  SiteProduct,
+  type SiteLinks,
+} from '@/components/site';
 import { loadArea } from '@/lib/area';
 import type { SearchParams } from '@/lib/paths';
 import { getLocale, getMessages, serverApi } from '@/lib/server';
 import { filterQuery, postOrder, readFilter } from '@/lib/site';
-import type { BundleView, Collection, Page as ApiPage, PostView, ProductView, PublicPage } from '@/lib/types';
+import type {
+  BundleView,
+  Collection,
+  Page as ApiPage,
+  PostView,
+  ProductView,
+  PublicCourse,
+  PublicPage,
+} from '@/lib/types';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getMessages()).area.asFan };
@@ -16,7 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Als Fan ansehen. Rolle, Breite und Beitrag stehen in der Adresse. */
 export default async function Page({ searchParams }: { searchParams: SearchParams }) {
   const search = await searchParams;
-  const { als, breite, beitrag, produkt, bundle: paket, cursor, sprache } = search;
+  const { als, breite, beitrag, produkt, bundle: paket, kurs, cursor, sprache } = search;
   const chosen = readFilter(search);
   const data = await loadArea('/seite/ansicht');
   const tier = data.tiers.find((x) => x.id === als && x.status === 'published');
@@ -38,7 +54,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
           ...(typeof cursor === 'string' && { cursor }),
         },
   );
-  const [t, locale, page, posts, product, bundle] = await Promise.all([
+  const [t, locale, page, posts, product, bundle, course] = await Promise.all([
     getMessages(),
     getLocale(),
     serverApi<PublicPage>(`${path}?${translated}`),
@@ -48,6 +64,9 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
       : null,
     typeof paket === 'string'
       ? serverApi<BundleView>(`${path}/bundles/${encodeURIComponent(paket)}?${translated}`)
+      : null,
+    typeof kurs === 'string'
+      ? serverApi<PublicCourse>(`${path}/courses/${encodeURIComponent(kurs)}?${translated}`)
       : null,
   ]);
   if (!page || !posts) notFound();
@@ -64,6 +83,8 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
     post: (slug) => href({ beitrag: slug }),
     product: (slug) => href({ produkt: slug }),
     bundle: (slug) => href({ bundle: slug }),
+    course: (slug) => href({ kurs: slug }),
+    learn: () => href({}),
     delivery: () => href({}),
     list: (selected) => href(selected),
     keep: { als: role, ...(phone && { breite: 'handy' }), ...(language && { sprache: language }) },
@@ -83,7 +104,9 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
         ? { produkt }
         : typeof paket === 'string'
           ? { bundle: paket }
-          : { ...chosen };
+          : typeof kurs === 'string'
+            ? { kurs }
+            : { ...chosen };
   const roles = ['visitor', 'follower', ...data.tiers.map((x) => x.id)];
   const shared = { page, t, locale, links, preview: true };
   return (
@@ -103,6 +126,8 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
           <SiteProduct product={product} {...shared} />
         ) : bundle ? (
           <SiteBundle bundle={bundle} {...shared} />
+        ) : course ? (
+          <SiteCourse course={course} {...shared} />
         ) : chosen ? (
           <SiteList posts={posts.items} filter={chosen} collection={collection} {...shared} />
         ) : (

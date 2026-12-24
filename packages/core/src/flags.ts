@@ -18,6 +18,7 @@ export const FEE_KINDS = [
   'booking',
   'question',
   'gift',
+  'course',
   'bundle',
   'pass',
 ] as const;

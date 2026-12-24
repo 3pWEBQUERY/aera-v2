@@ -7,6 +7,7 @@ import { may, mayOpen } from './team';
 import type {
   Bundle,
   Collection,
+  Course,
   Conversation,
   Creator,
   FeatureState,
@@ -38,6 +39,7 @@ export interface AreaData {
   tiers: Tier[];
   products: Product[];
   bundles: Bundle[];
+  courses: Course[];
   passes: Pass[];
   posts: PostDraft[];
   collections: Collection[];
@@ -86,6 +88,7 @@ export async function loadArea(path: string): Promise<AreaData> {
     tiers,
     products,
     bundles,
+    courses,
     passes,
     posts,
     collections,
@@ -103,6 +106,7 @@ export async function loadArea(path: string): Promise<AreaData> {
     load<Page<Tier>>('/tiers?limit=100'),
     load<Page<Product>>('/products?limit=100'),
     load<Page<Bundle>>('/bundles?limit=100'),
+    load<Page<Course>>('/courses?limit=100'),
     load<Page<Pass>>('/passes'),
     load<Page<PostDraft>>('/posts?limit=50'),
     load<Page<Collection>>('/collections?limit=100'),
@@ -123,6 +127,7 @@ export async function loadArea(path: string): Promise<AreaData> {
     tiers: tiers.items,
     products: products.items,
     bundles: bundles.items,
+    courses: courses.items,
     passes: passes.items,
     posts: posts.items,
     collections: collections.items,
@@ -169,6 +174,7 @@ async function loadTeamArea(user: User, path: string): Promise<AreaData> {
     tiers: tiers.items,
     products: [],
     bundles: [],
+    courses: [],
     passes: [],
     posts: posts.items,
     collections: collections.items,

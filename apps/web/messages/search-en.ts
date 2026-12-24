@@ -38,6 +38,7 @@ export const searchEn: typeof searchDe = {
     },
     tier: 'Tier',
     product: 'Product',
+    course: 'Course',
     collection: 'Collection',
     series: 'Series',
     allPosts: 'All matching posts',

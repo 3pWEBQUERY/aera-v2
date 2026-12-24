@@ -401,6 +401,24 @@ Unter `/studio/discord` verbindet ein Creator seinen Server und ordnet jeder Stu
 - Die Bestellung hält fest, was im Bundle war (`order_items.bundle_product_ids`). Käufer behalten diesen Inhalt, auch wenn der Creator das Bundle später ändert.
 - Die Gebühr folgt bei Bundles den Produkten, beim Zeitpass den Beiträgen. Rabattcodes und Aktionen für «Alles» gelten auch hier.
 
+## Umsatz teilen
+
+- Unter `/studio/kooperationen` bietet ein Creator anderen einen Anteil an (P-1, P-3): an einem Beitrag, einem Produkt, einem Kurs oder an der ganzen Seite, dort nach Einnahmen getrennt. Eingeladen wird per E-Mail oder Adresse der Seite, gültig 30 Tage. Die Regeln stehen in `packages/core/src/splits.ts`.
+- Der Anteil gilt ab der Zusage (`splits`) und wird nie geändert, nur beendet und neu angeboten. Beenden kann jede Seite sofort; massgebend ist, wann der Fan bezahlt hat. Annehmen geht nur mit aktivem Auszahlungskonto, sonst bliebe das Geld liegen. Wer noch keine Seite hat, sieht die Einladung unter `/beteiligungen`.
+- Gerechnet wird von dem, was dem Creator nach allen Gebühren bleibt: zuerst die Anteile an den Inhalten, danach vom Rest jene an der ganzen Seite. Abgerundet wird zugunsten des Creators, je Ziel gehen höchstens 90 % weg. Bei Bundles verteilt sich der Betrag nach dem normalen Preis der Produkte und Kurse (`order_items.bundle_values`).
+- `bookPayment` bucht die Zahlung wie bisher ganz für den Creator und verschiebt die Anteile mit einer zweiten Buchung (Art `split`, `packages/db/src/splits.ts`). Jede Seite bekommt eine eigene Überweisung. Eine Erstattung oder Rückbuchung holt von allen den gleichen Teil zurück.
+- Wer einen Anteil bekommt, sieht Betrag und Inhalt, aber nie den Fan (`GET /v1/me/split-income`). In der Monatsabrechnung stehen weitergegebene und erhaltene Anteile für sich.
+
+## Kurse
+
+Ein Kurs (`courses`) besteht aus Modulen und Lektionen (`modules`, `lessons`; K-1 bis K-4). Eine Lektion ist ein Video, ein Text, eine Datei oder ein Quiz, jede kann dazu einen Text haben. Regeln für API und Web stehen in `packages/core/src/courses.ts`.
+
+- **Studio:** `/studio/kurse` listet die Kurse, `/studio/kurse/<id>` zeigt Module und Lektionen. Kurse bearbeitet nur der Inhaber. Erscheinen kann ein Kurs erst mit einer Lektion und mit einem Preis oder einer Stufe.
+- **Zugang:** `can_access` kennt `course` und `lesson`. Wer kauft, behält den Kurs, auch wenn er später zurückgenommen oder gelöscht wird. Über eine Stufe (`course_tiers`) gilt er, solange die Mitgliedschaft läuft und der Kurs veröffentlicht ist. Ein Bundle kann Kurse enthalten (`bundle_courses`).
+- **Zeitplan:** Ein Modul öffnet sofort, nach `release_days` oder an `release_at`. Tage zählen ab dem ersten Zugang der Person, frühestens ab dem Erscheinen des Kurses (`module_opens_at`).
+- **Lernen:** `/bibliothek/kurs/<id>` öffnet die Lektion, bei der es weitergeht. `lesson_progress` hält Öffnen, Abschluss und das beste Ergebnis im Quiz fest, die Stelle im Video steht wie bei Beiträgen in `content_progress`. Die Lösung eines Quiz verlässt den Server nur für den Creator.
+- **Zertifikat:** Nach der letzten Lektion stellt sich die Person ein PDF aus (`certificates`). Name und Nummer stehen danach fest, das PDF bleibt auch nach dem Ende des Zugangs abrufbar.
+
 ## Finanzierungsziel
 
 - Unter `/studio/ziel` sammelt ein Creator für etwas Bestimmtes (E-11). Es ist höchstens ein Ziel offen; es steht zuoberst auf der Seite und im Overlay `goal`.

@@ -90,7 +90,7 @@ async function alertFor(
   }
   const item = await tx.order_items.findFirst({ where: { order_id: target.orderId } });
   if (item?.kind === 'tip') return { event: 'tip', message: item.tip_message };
-  return item?.kind === 'post' || item?.kind === 'product' ? { event: 'purchase' } : null;
+  return ['post', 'product', 'course'].includes(item?.kind ?? '') ? { event: 'purchase' } : null;
 }
 
 async function saveCharge(

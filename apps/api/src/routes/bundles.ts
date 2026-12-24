@@ -22,6 +22,10 @@ const fields = {
     .array(z.uuid())
     .max(BUNDLE_MAX)
     .refine((ids) => new Set(ids).size === ids.length, 'Jedes Produkt nur einmal'),
+  course_ids: z
+    .array(z.uuid())
+    .max(BUNDLE_MAX)
+    .refine((ids) => new Set(ids).size === ids.length, 'Jeden Kurs nur einmal'),
 };
 const createBody = z.strictObject(fields).partial().required({ name: true });
 const updateBody = z.strictObject(fields).partial();
@@ -41,7 +45,7 @@ const freeSlug = (db: DbLike, creator_id: string, name: string, own?: string) =>
     }),
   );
 
-/** Bundles aus mehreren Produkten zu einem gemeinsamen Festpreis (E-9). */
+/** Bundles aus mehreren Produkten und Kursen zu einem gemeinsamen Festpreis (E-9). */
 export async function bundleRoutes(app: App) {
   const { db, env } = app.ctx;
 
@@ -56,12 +60,29 @@ export async function bundleRoutes(app: App) {
     });
   }
 
-  /** Beim Veröffentlichen muss alles da sein. Verschwindet später ein Produkt, ruht das Bundle von selbst. */
+  async function setCourses(tx: DbLike, creator_id: string, bundle_id: string, ids: string[]) {
+    const usable = await tx.courses.count({
+      where: { id: { in: ids }, creator_id, status: { not: 'archived' } },
+    });
+    if (usable !== ids.length) throw invalidField('course_ids', 'not_found', 'Diesen Kurs gibt es nicht');
+    await tx.bundle_courses.deleteMany({ where: { bundle_id } });
+    await tx.bundle_courses.createMany({
+      data: ids.map((course_id, position) => ({ creator_id, bundle_id, course_id, position })),
+    });
+  }
+
+  /** Beim Veröffentlichen muss alles da sein. Verschwindet später ein Teil, ruht das Bundle von selbst. */
   async function checked(tx: DbLike, creator: creators, id: string, publishing: boolean) {
     const bundle = await findBundle(tx, creator.id, id);
+    if (bundle.bundle_items.length + bundle.bundle_courses.length > BUNDLE_MAX)
+      throw invalidField('product_ids', 'too_many', `Ein Bundle hat höchstens ${BUNDLE_MAX} Teile`);
     if (publishing) {
       if (!isComplete(bundle))
-        throw invalidField('product_ids', 'missing', 'Ein Bundle braucht mehrere Produkte aus dem Shop');
+        throw invalidField(
+          'product_ids',
+          'missing',
+          'Ein Bundle braucht mehrere veröffentlichte Produkte oder Kurse',
+        );
       if (!bundle.prices.some((price) => price.currency === creator.default_currency))
         throw invalidField('prices', 'missing', 'Der Preis fehlt');
     }
@@ -82,13 +103,14 @@ export async function bundleRoutes(app: App) {
     '/bundles',
     { config: { access: 'user' }, schema: { body: createBody } },
     async (request, reply) => {
-      const { prices = [], product_ids = [], ...data } = request.body;
+      const { prices = [], product_ids = [], course_ids = [], ...data } = request.body;
       const view = await editing(request, async (tx, creator, auth) => {
         if (data.cover_media_id) await requireOwnImage(tx, creator.id, 'cover_media_id', data.cover_media_id);
         const { id } = await tx.bundles.create({
           data: { ...data, slug: await freeSlug(tx, creator.id, data.name), creator_id: creator.id },
         });
         await setItems(tx, creator.id, id, product_ids);
+        await setCourses(tx, creator.id, id, course_ids);
         await setPrices(tx, creator, auth, { type: 'bundle', id }, prices);
         await enableFeature(tx, creator.id, 'shop');
         return checked(tx, creator, id, data.status === 'published');
@@ -102,7 +124,7 @@ export async function bundleRoutes(app: App) {
     { config: { access: 'user' }, schema: { params, body: updateBody } },
     (request) =>
       editing(request, async (tx, creator, auth) => {
-        const { prices, product_ids, ...data } = request.body;
+        const { prices, product_ids, course_ids, ...data } = request.body;
         const { id, ...bundle } = await findBundle(tx, creator.id, request.params.bundleId);
         if (data.cover_media_id && data.cover_media_id !== bundle.cover_media_id)
           await requireOwnImage(tx, creator.id, 'cover_media_id', data.cover_media_id);
@@ -113,13 +135,14 @@ export async function bundleRoutes(app: App) {
             : undefined;
         await tx.bundles.update({ where: { id }, data: { ...data, slug } });
         if (product_ids) await setItems(tx, creator.id, id, product_ids);
+        if (course_ids) await setCourses(tx, creator.id, id, course_ids);
         if (prices) await setPrices(tx, creator, auth, { type: 'bundle', id }, prices);
         const live = (data.status ?? bundle.status) === 'published';
-        return checked(tx, creator, id, live && Boolean(data.status || prices || product_ids));
+        return checked(tx, creator, id, live && Boolean(data.status || prices || product_ids || course_ids));
       }),
   );
 
-  /** Käufer behalten die Produkte. */
+  /** Käufer behalten den Inhalt. */
   app.delete(
     '/bundles/:bundleId',
     { config: { access: 'user' }, schema: { params } },

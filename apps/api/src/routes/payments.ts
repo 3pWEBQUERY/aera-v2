@@ -22,6 +22,7 @@ const query = pageQuery.extend({
       'booking',
       'question',
       'gift',
+      'course',
       'bundle',
       'pass',
     ])

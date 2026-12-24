@@ -1295,10 +1295,49 @@ dialog .phone {
   min-height: 44px;
 }
 /* Verschenken nur als Symbol vor «Mitglied werden». */
-.offer-acts > .gift-btn {
-  flex: none;
+.gift-btn {
   width: 44px;
+  min-height: 44px;
   padding: 0;
+}
+.has-tooltip {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.tooltip {
+  position: absolute;
+  z-index: 5;
+  bottom: calc(100% + 8px);
+  left: 0;
+  width: max-content;
+  max-width: 230px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--solid);
+  color: var(--on-solid);
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+/* Hält den Hinweis offen, wenn die Maus vom Knopf zu ihm wandert. */
+.tooltip::before {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 8px;
+}
+/* Pfeil zur Mitte des Knopfs. */
+.tooltip::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 16px;
+  width: 12px;
+  height: 6px;
+  background: var(--solid);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
 .offer > .amounts + .bbtn {
   width: 100%;
