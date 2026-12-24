@@ -99,5 +99,10 @@ export const postEmailOptions = {
 export const replyEmailOptions = { ...postEmailOptions, delay: 60_000 };
 /** Anfrage aus dem Kontaktformular der Link-Seite, als Auftrag in POST_EMAIL_QUEUE. */
 export const LINK_REQUEST = 'link_request';
+/** Mitteilung aus einem Forum (FO-12), als Auftrag in POST_EMAIL_QUEUE. */
+export const COMMUNITY_NOTICE = 'community_notice';
+/** Vorschau zum Link eines Themas (FO-3), als Auftrag in MEDIA_QUEUE. Fremde Seiten fragt der Worker nur wenige Male. */
+export const LINK_PREVIEW = 'link_preview';
+export const linkPreviewOptions = { ...jobOptions, attempts: 2 };
 /** Wer gerade mitliest, braucht keine E-Mail zur neuen Nachricht. */
 export const messageEmailOptions = { ...postEmailOptions, delay: 5 * 60_000 };

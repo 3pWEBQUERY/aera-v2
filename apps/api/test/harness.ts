@@ -199,6 +199,8 @@ export async function createHarness(
     makeVideoClip: collect('clip'),
     sendVideoLimitEmail: async ({ id, percent }) => jobs.push([`limit_${percent}`, id]),
     sendMessageEmail: collect('message'),
+    sendCommunityEmail: collect('community'),
+    fetchLinkPreview: collect('link_preview'),
     sendReplyEmail: async (job) => {
       replies.push(job);
       return jobs.push(['reply', job.id]);

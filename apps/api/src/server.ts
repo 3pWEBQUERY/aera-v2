@@ -6,6 +6,9 @@ import {
   FILE_QUEUE,
   IMPORT_INVITE,
   LINK_BOOKING,
+  COMMUNITY_NOTICE,
+  LINK_PREVIEW,
+  linkPreviewOptions,
   LINK_REQUEST,
   jobOptions,
   MEDIA_QUEUE,
@@ -67,6 +70,9 @@ const app = await buildApp({
     postEmails.add('message', job, { ...messageEmailOptions, jobId: `nachricht-${job.id}` }),
   sendReplyEmail: (job) =>
     postEmails.add('comment_reply', job, { ...replyEmailOptions, jobId: `antwort-${job.id}` }),
+  sendCommunityEmail: (job) =>
+    postEmails.add(COMMUNITY_NOTICE, job, { ...replyEmailOptions, jobId: `community-${job.id}` }),
+  fetchLinkPreview: (job) => media.add(LINK_PREVIEW, job, linkPreviewOptions),
   sendLinkRequestEmail: (job) =>
     postEmails.add(LINK_REQUEST, job, { ...postEmailOptions, jobId: `anfrage-${job.id}` }),
   sendLinkBookingEmail: (job) => emails.add(LINK_BOOKING, job),

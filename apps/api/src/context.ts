@@ -34,6 +34,10 @@ export interface Context {
   /** Hinweis an den Fan auf eine Nachricht des Creators. */
   sendMessageEmail(job: RowJob): Promise<unknown>;
   sendReplyEmail(job: ReplyEmailJob): Promise<unknown>;
+  /** Mitteilung aus einem Forum, die Zeile ist die in community_notices. */
+  sendCommunityEmail(job: RowJob): Promise<unknown>;
+  /** Holt Titel und Beschreibung zum Link eines Themas. */
+  fetchLinkPreview(job: RowJob): Promise<unknown>;
   /** Meldet dem Creator eine Anfrage aus dem Kontaktformular. */
   sendLinkRequestEmail(job: RowJob): Promise<unknown>;
   /** Meldet einen gebuchten oder abgesagten Termin. */

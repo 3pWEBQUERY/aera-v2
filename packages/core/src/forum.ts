@@ -8,6 +8,7 @@ export const FORUM_TEXT_MAX = 20_000;
 export const THREAD_TITLE_MAX = 200;
 export const THREAD_BLOCKS_MAX = 200;
 export const THREAD_IMAGES_MAX = 10;
+export const THREADS_PINNED_MAX = 5;
 export const FLAIRS_MAX = 20;
 export const FLAIR_MAX = 30;
 export const WORD_FILTERS_MAX = 500;
