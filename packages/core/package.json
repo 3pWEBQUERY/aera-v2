@@ -26,6 +26,7 @@
     "./source": "./src/source.ts",
     "./domain": "./src/domain.ts",
     "./dns": "./src/dns.ts",
+    "./payout-requirements": "./src/payout-requirements.ts",
     "./patreon": "./src/patreon.ts",
     "./moderation": "./src/moderation.ts",
     "./alerts": "./src/alerts.ts",

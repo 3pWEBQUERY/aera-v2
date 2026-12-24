@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { hashToken } from '@aera/core/tokens';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Payouts, PayoutStatus } from '../src/lib/payouts';
+import { openRequirements, type Payouts, type PayoutStatus } from '../src/lib/payouts';
 import { code, createHarness, type Harness } from './harness';
 
 let h: Harness;
@@ -1309,6 +1309,42 @@ describe('Auszahlung und Übersicht', () => {
       tasks: [],
     });
   });
+
+  it('zählt nur Angaben, die Stripe jetzt vom Creator braucht', () => {
+    const entry = (
+      description: string,
+      status: string,
+      awaiting_action_from: 'user' | 'stripe' = 'user',
+    ) => ({
+      description,
+      awaiting_action_from,
+      minimum_deadline: { status },
+    });
+    expect(
+      openRequirements([
+        entry('a', 'past_due'),
+        entry('b', 'currently_due'),
+        entry('c', 'eventually_due'),
+        entry('d', 'past_due', 'stripe'),
+      ]),
+    ).toEqual(['a', 'b']);
+  });
+
+  it('nimmt den Hinweis weg, sobald Stripe nichts mehr braucht, auch ohne Meldung von Stripe', async () => {
+    const c = await online();
+    await c.send('POST', '/v1/payout-account', { country: 'CH', payout_currency: 'CHF' });
+    const document = 'identity.individual.documents.primary_verification';
+    stripe = { active: true, requirements: [document] };
+    expect(await c.get('/payout-account')).toMatchObject({ status: 'active', requirements_due: [document] });
+    expect((await c.get('/studio/home')).tasks).toMatchObject([
+      { title: 'Stripe braucht noch Angaben für die Auszahlung: Ausweis' },
+    ]);
+    stripe = { active: true, requirements: [] };
+    await h.app.ctx.redis.del(`payout-sync:acct_${c.id}`);
+    expect(await c.get('/payout-account')).toMatchObject({ status: 'active', requirements_due: [] });
+    expect((await c.get('/studio/home')).tasks).toEqual([]);
+  });
+
   it('führt die Auszahlung unter 18 über die gesetzliche Vertretung und ab 18 über ein eigenes Konto', async () => {
     const c = await creator({ minor: true });
     await secondFactor(c);
