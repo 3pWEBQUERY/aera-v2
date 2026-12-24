@@ -16,14 +16,18 @@ type Creator = Awaited<ReturnType<Fixtures['creator']>>;
 /** Was der Worker jede Minute tut. */
 async function send() {
   const told: string[] = [];
+  const pushed: string[] = [];
   const mails: string[] = [];
   const errors: unknown[] = [];
   await sendBroadcasts(h.db, {
     notify: async (users) => told.push(...users),
+    push: async (ids) => pushed.push(...ids),
     email: async (ids) => mails.push(...ids),
     report: (err) => errors.push(err),
   });
   expect(errors).toEqual([]);
+  // Jede Person bekommt auch eine Mitteilung auf ihre Geräte.
+  expect(pushed).toHaveLength(told.length);
   return { told, mails };
 }
 const post = (c: Creator, body: object) => c.request('POST', '/v1/broadcasts', { body: 'Hallo', ...body });

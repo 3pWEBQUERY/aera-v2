@@ -49,12 +49,12 @@ function readCursor(cursor: string | undefined) {
 
 /** Postfach zwischen Creator und Fan (D-1). Beide Seiten nutzen dieselben Routen. */
 export async function conversationRoutes(app: App) {
-  const { db, env, redis, sendMessageEmail } = app.ctx;
+  const { db, env, redis, sendMessageEmail, sendPush } = app.ctx;
 
-  /** Hinweis per E-Mail an die andere Seite. Die Nachricht steht schon; fällt die Warteschlange aus, fehlt nur er. */
+  /** Hinweis an die andere Seite. Die Nachricht steht schon; fällt die Warteschlange aus, fehlt nur er. */
   const tell = (request: FastifyRequest, id: string) =>
-    sendMessageEmail({ id }).catch((err) =>
-      request.log.error({ err, message: id }, 'Nachricht liess sich nicht per E-Mail melden'),
+    Promise.all([sendMessageEmail({ id }), sendPush({ kind: 'message', id })]).catch((err) =>
+      request.log.error({ err, message: id }, 'Nachricht liess sich nicht melden'),
     );
 
   const view = async (auth: Auth, side: Side, id: string) => {

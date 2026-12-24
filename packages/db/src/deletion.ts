@@ -76,7 +76,8 @@ const BATCH = 50;
 
 /**
  * Kündigt die Mitgliedschaften einer Seite, deren Inhaber sein Konto löscht. Bezahlte Zeit läuft zu Ende; wo keine mehr
- * ist, endet die Mitgliedschaft sofort, und den neuen Stand meldet Stripe.
+ * ist, endet die Mitgliedschaft sofort, und den neuen Stand meldet Stripe. Löscht das Team ein Konto, gilt dasselbe für
+ * die eigenen Mitgliedschaften dieser Person und ihren Tarif.
  */
 export async function closeMemberships(
   db: Db,
@@ -84,9 +85,10 @@ export async function closeMemberships(
   report: (err: unknown, id: string) => void,
 ) {
   const due = await db.$queryRaw<{ id: string; stripe: string; status: string }[]>`
-    select s.id, s.stripe_subscription_id as stripe, s.status from subscriptions s
+    select distinct s.id, s.stripe_subscription_id as stripe, s.status from subscriptions s
     join creators c on c.id = s.creator_id
-    join deletion_requests d on d.user_id = c.owner_user_id and d.status = 'scheduled'
+    join deletion_requests d on d.status = 'scheduled'
+      and (d.user_id = c.owner_user_id or (d.by_staff and d.user_id = s.user_id))
     where s.status in ('active', 'past_due', 'paused') and s.stripe_subscription_id is not null
       and (not s.cancel_at_period_end or s.status = 'past_due')
     order by s.id limit ${BATCH}`;
@@ -100,6 +102,20 @@ export async function closeMemberships(
       await db.$transaction((tx) =>
         updateMembership(tx, id, { cancel_at_period_end: true, canceled_at: new Date() }, 'cancel_scheduled'),
       );
+    } catch (err) {
+      report(err, id);
+    }
+  }
+  const plans = await db.$queryRaw<{ id: string; stripe: string }[]>`
+    select p.id, p.stripe_subscription_id as stripe from creator_plans p
+    join creators c on c.id = p.creator_id
+    join deletion_requests d on d.user_id = c.owner_user_id and d.status = 'scheduled' and d.by_staff
+    where p.stripe_subscription_id is not null and p.ended_at is null and not p.cancel_at_period_end
+    limit ${BATCH}`;
+  for (const { id, stripe: stripeId } of plans) {
+    try {
+      await stripe.cancelMembership(stripeId);
+      await db.creator_plans.update({ where: { id }, data: { cancel_at_period_end: true } });
     } catch (err) {
       report(err, id);
     }
@@ -169,6 +185,7 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     await tx.link_requests.deleteMany({ where: { email } });
     await tx.link_bookings.deleteMany({ where: { email } });
   }
+  await tx.push_subscriptions.deleteMany({ where: { user_id } });
   await tx.sessions.deleteMany({ where: { user_id } });
   await tx.oauth_accounts.deleteMany({ where: { user_id } });
   await tx.passkeys.deleteMany({ where: { user_id } });
@@ -183,6 +200,7 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
   });
 
   await tx.follows.deleteMany({ where: { user_id } });
+  await tx.automation_runs.deleteMany({ where: { user_id } });
   await tx.content_progress.deleteMany({ where: { user_id } });
   await tx.notification_prefs.deleteMany({ where: { user_id } });
   await tx.privacy_consents.deleteMany({ where: { user_id } });
@@ -270,6 +288,7 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     await tx.imports.deleteMany({ where: { creator_id: creator.id } });
     await tx.link_requests.deleteMany({ where: { creator_id: creator.id } });
     await tx.link_bookings.deleteMany({ where: { creator_id: creator.id } });
+    await tx.automations.deleteMany({ where: { creator_id: creator.id } });
     await tx.alert_widgets.deleteMany({ where: { creator_id: creator.id } });
     await tx.guardian_consents.deleteMany({ where: { creator_id: creator.id } });
     await tx.creators.update({

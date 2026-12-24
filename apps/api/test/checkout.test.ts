@@ -489,6 +489,149 @@ describe('Wechselrabatt (W-1)', () => {
   });
 });
 
+describe('Rabattcode (E-10)', () => {
+  const promo = (c: Creator, more: object = {}) =>
+    h.db.promo_codes.create({ data: { creator_id: c.id, code: 'SOMMER', percent_off: 2000, ...more } });
+  const quote = (client: Client, body: object) => client.request('POST', '/v1/checkout/quote', body);
+  const reason = async (response: ReturnType<typeof buy>) => {
+    const { errors, code } = (await response).json();
+    return errors ? [errors[0].field, errors[0].code] : code;
+  };
+  const begin = (id: string, stripeId: string) =>
+    h.db.$transaction((tx) =>
+      syncSubscription(tx, id, {
+        stripeId,
+        status: 'active',
+        priceId: null,
+        periodStart: new Date(),
+        periodEnd: new Date(Date.now() + 30 * 24 * 3600 * 1000),
+        cancelAtPeriodEnd: false,
+        canceledAt: null,
+        endedAt: null,
+      }),
+    );
+
+  it('macht einen Beitrag günstiger, je Person einmal', async () => {
+    const c = await creator();
+    const { id } = await promo(c);
+    const fan = h.browser();
+    expect((await quote(fan, unlock(c, { promo_code: ' sommer' }))).json()).toMatchObject({
+      total: { amount_minor: 360 },
+      discount: { amount_minor: 90 },
+      discount_months: null,
+      promo_code: 'SOMMER',
+    });
+    const email = newEmail();
+    const made = (await buy(fan, unlock(c, { promo_code: 'SOMMER', email }))).json();
+    expect(made.total.amount_minor).toBe(360);
+    const order = await h.db.orders.findUniqueOrThrow({ where: { id: made.order_id } });
+    expect(order).toMatchObject({ total_minor: 360n, discount_minor: 90n, promo_code_id: id });
+    expect(stripe.checkouts.get(order.stripe_checkout_session_id!)).toMatchObject({ amount: 360 });
+    // Ein abgebrochener Kauf verbraucht den Code nicht.
+    const again = (await buy(fan, unlock(c, { promo_code: 'SOMMER' }))).json();
+    await h.db.$transaction((tx) => completeOrder(tx, again.order_id, new Date()));
+
+    const tier = join(c, { promo_code: 'SOMMER' });
+    expect(await reason(quote(fan, tier))).toEqual(['promo_code', 'already_used']);
+    expect(await reason(buy(fan, tier))).toEqual(['promo_code', 'already_used']);
+    // Wer die E-Mail nur eintippt, erfährt nichts über das Konto.
+    expect(await reason(buy(h.browser(), { ...tier, email }))).toBe('sign_in_first');
+  });
+
+  it('gilt für die ersten Monate einer Mitgliedschaft und bei jährlicher Zahlung für die erste Rechnung', async () => {
+    const c = await creator();
+    await promo(c, { duration_months: 3 });
+    const fan = h.browser();
+    const body = join(c, { promo_code: 'SOMMER', email: newEmail() });
+    const key = randomUUID();
+    const made = (await buy(fan, body, key)).json();
+    expect(made.total.amount_minor).toBe(640);
+    expect((await buy(fan, body, key)).json()).toEqual(made);
+    const [offer] = await h.db.offers.findMany({ where: { creator_id: c.id } });
+    expect(offer).toMatchObject({ kind: 'promo', redeemed_at: null, duration_months: 3 });
+    expect(stripe.coupons.at(-1)).toEqual({ offerId: offer!.id, percent: 20, months: 3 });
+    await begin(made.subscription_id, `sub_${made.subscription_id}`);
+    expect((await h.db.offers.findUniqueOrThrow({ where: { id: offer!.id } })).redeemed_at).not.toBeNull();
+
+    const yearly = await h.db.prices.create({
+      data: {
+        creator_id: c.id,
+        tier_id: c.tier.id,
+        currency: 'CHF',
+        billing_interval: 'year',
+        amount_minor: 8000,
+      },
+    });
+    const item = { kind: 'tier', id: c.tier.id, price_id: yearly.id };
+    const year = { ...body, item, email: newEmail() };
+    expect((await quote(h.browser(), year)).json()).toMatchObject({
+      total: { amount_minor: 6400 },
+      discount_months: null,
+    });
+    expect((await buy(h.browser(), year)).statusCode).toBe(201);
+    expect(stripe.coupons.at(-1)).toMatchObject({ percent: 20, months: 1 });
+  });
+
+  it('nennt den Grund, statt zum vollen Preis zu verkaufen', async () => {
+    const c = await creator();
+    const other = await creator();
+    await promo(other, { code: 'FREMD' });
+    await promo(c, { code: 'BALD', starts_at: new Date(Date.now() + 60_000) });
+    await promo(c, { code: 'VORBEI', starts_at: new Date(0), ends_at: new Date(1000) });
+    await promo(c, { code: 'STUFE', applies_to: 'tier', tier_id: c.tier.id });
+    await promo(c, { code: 'ENDE', archived_at: new Date() });
+    const tried = async (promo_code: string, body = unlock(c)) =>
+      (await reason(buy(h.browser(), { ...body, promo_code, email: newEmail() })))[1];
+    for (const code of ['FREMD', 'BALD', 'ENDE', 'NIE']) expect(await tried(code)).toBe('unknown');
+    expect(await tried('VORBEI')).toBe('expired');
+    expect(await tried('STUFE')).toBe('not_applicable');
+    const tip = { ...base(c), item: { kind: 'tip', amount_minor: 700 } } as unknown as ReturnType<
+      typeof unlock
+    >;
+    await promo(c);
+    expect(await tried('SOMMER', tip)).toBe('not_applicable');
+    const open = await creator({ model: 'pay_what_you_want' });
+    await promo(open);
+    const chosen = unlock(open, { item: { kind: 'post', id: open.post.id, amount_minor: 900 } });
+    expect(await tried('SOMMER', chosen)).toBe('not_applicable');
+  });
+
+  it('hält die Höchstzahl auch bei gleichzeitigen Käufen ein', async () => {
+    const c = await creator();
+    await promo(c, { max_redemptions: 2 });
+    const start = () => buy(h.browser(), unlock(c, { promo_code: 'SOMMER', email: newEmail() }));
+    const answers = await Promise.all([start(), start(), start(), start()]);
+    expect(answers.map((a) => a.statusCode).sort()).toEqual([201, 201, 422, 422]);
+    expect(await reason(start())).toEqual(['promo_code', 'used_up']);
+  });
+
+  it('weicht einem höheren Wechselrabatt', async () => {
+    const c = await creator();
+    await promo(c);
+    const offer = await h.db.offers.create({
+      data: { creator_id: c.id, kind: 'switch_from_patreon', percent_off: 5000, duration_months: 2 },
+    });
+    const { id: import_id } = await h.db.imports.create({
+      data: { creator_id: c.id, source: 'patreon_csv' },
+    });
+    await h.db.import_members.create({
+      data: {
+        creator_id: c.id,
+        import_id,
+        email: newEmail(),
+        offer_id: offer.id,
+        invite_token_hash: hashToken('beides'),
+      },
+    });
+    const both = join(c, { invite_token: 'beides', promo_code: 'SOMMER' });
+    expect((await quote(h.browser(), both)).json()).toMatchObject({
+      total: { amount_minor: 400 },
+      discount_months: 2,
+      promo_code: null,
+    });
+  });
+});
+
 describe('Wiederholung', () => {
   it('beantwortet dieselbe Anfrage zweimal gleich', async () => {
     const c = await creator();

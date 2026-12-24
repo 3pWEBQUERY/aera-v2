@@ -60,7 +60,7 @@ const changed = () => new Problem(409, 'request_closed', 'Diese Anfrage ist scho
 
 /** Wunsch-Anfragen (D-6): Angebote des Creators und was Fans daraus gekauft haben. Verkauft werden sie in der Kasse. */
 export async function requestRoutes(app: App) {
-  const { db, env, redis, sendRequestEmail } = app.ctx;
+  const { db, env, redis, sendRequestEmail, sendMessageEmail, sendPush } = app.ctx;
   const config = { access: 'user' } as const;
 
   const typeView = (row: Parameters<typeof offerView>[0]) => ({ ...offerView(row), status: row.status });
@@ -278,9 +278,10 @@ export async function requestRoutes(app: App) {
         conversation_id: conversation.id,
       });
       if (!preparing)
-        await app.ctx
-          .sendMessageEmail({ id: message.id })
-          .catch((err) => request.log.error({ err, message: message.id }, 'Lieferung nicht gemeldet'));
+        await Promise.all([
+          sendMessageEmail({ id: message.id }),
+          sendPush({ kind: 'message', id: message.id }),
+        ]).catch((err) => request.log.error({ err, message: message.id }, 'Lieferung nicht gemeldet'));
       return view(request, id);
     },
   );

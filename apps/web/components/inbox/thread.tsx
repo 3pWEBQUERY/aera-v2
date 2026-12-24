@@ -163,7 +163,9 @@ export function Thread({
   const items = [...page.items].reverse();
   const lastMine = page.items.find((m) => fromMe(m) && m.status === 'sent')?.id;
   // Ob schon früher eine Antwort kam, steht in `attach.wait`; hier zählt nur, was seither dazukam.
-  const answered = page.items.some((m) => m.from_creator && !initial.items.some(({ id }) => id === m.id));
+  const answered = page.items.some(
+    (m) => m.from_creator && !m.automatic && !initial.items.some(({ id }) => id === m.id),
+  );
   return (
     <>
       <header className="talk-head">
@@ -270,6 +272,7 @@ export function Thread({
                       <small className="when">
                         {message.broadcast && `${t.broadcast} · `}
                         <time dateTime={message.created_at}>{time}</time>
+                        {message.automatic && fromMe(message) && ` · ${t.automatic}`}
                         {message.id === lastMine &&
                           ` · ${seenAt && seenAt >= message.created_at ? t.seen : t.sent}`}
                       </small>

@@ -43,7 +43,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
         methods={(methods ?? empty).items}
         stripeKey={stripeKey()}
         theme={theme}
-        notifications={notifications ?? { creators: [], prefs: [] }}
+        notifications={notifications ?? { push_key: null, creators: [], prefs: [] }}
         exports={(exports ?? empty).items}
         deletion={deletion ?? { request: null, blocked_by: null }}
         now={Date.now()}

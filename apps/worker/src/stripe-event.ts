@@ -28,9 +28,9 @@ export interface EventDeps {
   /** Meldet eine bezahlte Nachricht oder einen freigeschalteten Anhang an die offenen Fenster beider Seiten. */
   notifyMessage(notice: MessageNotice): Promise<unknown>;
   /** Meldet eine bezahlte Nachricht auch per E-Mail. */
-  sendMessageEmail(job: { id: string }): Promise<unknown>;
   /** Meldet dem Creator eine neue Wunsch-Anfrage. */
   sendRequestEmail(job: RequestEmailJob): Promise<unknown>;
+  tellMessage(job: { id: string }): Promise<unknown>;
   /** Meldet einen Stream-Alert an die offenen Quellen des Creators. */
   notifyAlert(creatorId: string, alertId: string): Promise<unknown>;
   /** MWST auf Zahlungen von Fans aus diesem Land. */
@@ -264,7 +264,7 @@ const finishCheckout: Handler = async (deps, tx, id) => {
       deps.after(() => deps.notifyMessage(notice));
       // Wer nur einen Anhang gekauft hat, hat die Nachricht schon vor sich.
       if (await tx.paid_messages.count({ where: { order_id: order.id } }))
-        deps.after(() => deps.sendMessageEmail({ id: notice.message_id }));
+        deps.after(() => deps.tellMessage({ id: notice.message_id }));
     }
     const request = await tx.requests.findUnique({ where: { order_id: order.id } });
     if (request) deps.after(() => deps.sendRequestEmail({ id: request.id, event: 'new' }));

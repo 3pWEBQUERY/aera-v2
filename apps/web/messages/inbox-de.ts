@@ -52,6 +52,7 @@ export const inboxDe = {
     reactedYou: 'dir',
     reactedBy: (names: string[]) => `von ${names.join(' und ')}`,
     broadcast: 'Rundnachricht',
+    automatic: 'Automatisch',
     seen: 'Gelesen',
     sent: 'Gesendet',
     dueNote: (until: string) =>

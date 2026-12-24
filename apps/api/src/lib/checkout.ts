@@ -1,6 +1,7 @@
 import { PRICE_MAX, PRICE_MIN } from '@aera/core/onboarding';
 import { ANSWER_MAX } from '@aera/core/requests';
 import { creatorUrl, purchasePath } from '@aera/core/page';
+import { promoCode } from '@aera/core/promo';
 import type { Locale } from '@aera/core/queues';
 import type { creators, DbLike, prices } from '@aera/db';
 import type { Currency, OrderLine } from '@aera/db/purchases';
@@ -49,6 +50,7 @@ export const checkoutInput = z.strictObject({
   payment_method_id: z.uuid().optional(),
   /** Persönliche Einladung aus dem Patreon-Import; bringt den Wechselrabatt. */
   invite_token: z.string().max(200).optional(),
+  promo_code: promoCode.optional(),
   tracking_code: z.string().max(60).optional(),
   utm: z
     .partialRecord(
@@ -67,6 +69,8 @@ export interface Purchase {
   amount: number;
   currency: Currency;
   methods: ChargeMethod[];
+  /** Der Creator hat den Betrag festgelegt; nur darauf gibt es Rabatt. */
+  fixed: boolean;
   /** Seite, zu der es nach der Zahlung geht; Pfad auf der Seite des Creators oder beim Postfach auf der Hauptdomain. */
   path: string;
   onMainDomain: boolean;
@@ -120,7 +124,8 @@ export async function findPurchase(
       throw invalidField('amount_minor', 'too_large', 'Betrag zu gross');
     }
     const methods = methodsFor(currency, total, what.kind === 'tier');
-    return { creator, label, amount: total, currency, methods, path, onMainDomain, what };
+    const fixed = what.kind === 'tier';
+    return { creator, label, amount: total, currency, methods, fixed, path, onMainDomain, what };
   };
 
   if (item.kind === 'tip') {
@@ -205,7 +210,8 @@ export async function findPurchase(
     if (!on.has('posts') || !post || !price) throw notForSale();
     const total = chosenAmount(price, item.amount_minor, suggest);
     const line = { kind: 'post', postId: post.id, amount: total, priceId: price.id } as const;
-    return result(post.title, total, { kind: 'order', line }, purchasePath({ posts: post, products: null }));
+    const path = purchasePath({ posts: post, products: null });
+    return { ...result(post.title, total, { kind: 'order', line }, path), fixed: price.model === 'fixed' };
   }
   const product = await db.products.findFirst({
     where: { id: item.id, creator_id, status: 'published', deleted_at: null },
@@ -219,12 +225,8 @@ export async function findPurchase(
     throw new Problem(409, 'product_sold_out', 'Das Produkt ist ausverkauft');
   const total = chosenAmount(price, item.amount_minor, suggest);
   const line = { kind: 'product', productId: product.id, amount: total, priceId: price.id } as const;
-  return result(
-    product.name,
-    total,
-    { kind: 'order', line },
-    purchasePath({ posts: null, products: product }),
-  );
+  const path = purchasePath({ posts: null, products: product });
+  return { ...result(product.name, total, { kind: 'order', line }, path), fixed: price.model === 'fixed' };
 }
 
 const resourceOf = (line: OrderLine) =>
