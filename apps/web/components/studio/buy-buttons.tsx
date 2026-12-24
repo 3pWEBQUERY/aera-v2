@@ -80,7 +80,7 @@ export function BuyButtons({ home }: { home: string }) {
             <h2 id={`${id}-button`}>{t.button}</h2>
             <p className="sub">{t.text}</p>
           </header>
-          <div className="inner design-form">
+          <div className="inner design-form buy-button">
             <div className="field">
               <label htmlFor={`${id}-offer`}>{t.offer}</label>
               <select
