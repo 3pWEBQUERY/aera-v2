@@ -344,6 +344,13 @@ const icons = {
       <path d="M12 16.500h.1" strokeWidth="2.8" />
     </>
   ),
+  target: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 12h.1" strokeWidth="2.6" />
+    </>
+  ),
   percent: <path d="M6 18 18 6M7.500 7.500h.1M16.500 16.500h.1" strokeWidth="2.4" />,
   phone: (
     <path d="M6 3h3l1.500 5-2 1.500a12 12 0 0 0 6 6l1.500-2 5 1.500v3a2.500 2.500 0 0 1-2.700 2.500C10.500 20 4 13.500 3.500 5.700A2.500 2.500 0 0 1 6 3z" />

@@ -54,6 +54,7 @@
     "./apple": "./src/apple.ts",
     "./channels": "./src/channels.ts",
     "./stream": "./src/stream.ts",
+    "./goals": "./src/goals.ts",
     "./integrations": "./src/integrations.ts",
     "./team": "./src/team.ts",
     "./push": "./src/push.ts",

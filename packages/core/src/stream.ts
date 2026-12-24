@@ -1,5 +1,5 @@
-/** Regeln der Overlays (SW-2) und der bezahlten Nachricht im Stream (SW-3), gemeinsam für API und Web. */
-export const OVERLAY_KINDS = ['recent', 'top'] as const;
+/** Regeln der Overlays (SW-2, E-11) und der bezahlten Nachricht im Stream (SW-3), gemeinsam für API und Web. */
+export const OVERLAY_KINDS = ['recent', 'top', 'goal'] as const;
 export type OverlayKind = (typeof OVERLAY_KINDS)[number];
 export const OVERLAY_PERIODS = ['day', 'week', 'month', 'all'] as const;
 export type OverlayPeriod = (typeof OVERLAY_PERIODS)[number];
@@ -18,6 +18,15 @@ export interface OverlayDesign {
 }
 export const OVERLAY_DESIGN: OverlayDesign = { background: '#14161b', color: '#ffffff', show_amount: true };
 
+export interface OverlayGoal {
+  title: string;
+  percent: number;
+  supporters: number;
+  state: 'running' | 'ended';
+  /** Leer, wenn der Creator keine Beträge zeigt. */
+  amounts: { raised_minor: number; target_minor: number; currency: string } | null;
+}
+
 /** Was die Quelle zeigt. Ein leerer Name steht für einen Fan ohne Namen. */
 export interface OverlayShow {
   kind: OverlayKind;
@@ -25,6 +34,8 @@ export interface OverlayShow {
   design: OverlayDesign;
   locale: 'de' | 'en';
   items: { name: string; amount: { amount_minor: number; currency: string } | null }[];
+  /** Nur beim Overlay für das Finanzierungsziel (E-11). Ohne offenes Ziel zeigt es nichts. */
+  goal: OverlayGoal | null;
 }
 
 export const OVERLAY_TOKEN_HEADER = 'x-overlay-token';

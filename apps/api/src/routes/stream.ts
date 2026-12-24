@@ -1,4 +1,5 @@
 import { ALERT_NAME_MAX, localeOf, notifyAlert } from '@aera/core/alerts';
+import { goalPercent } from '@aera/core/goals';
 import { PRICE_MAX } from '@aera/core/onboarding';
 import {
   MODERATION_TOKEN_HEADER,
@@ -19,6 +20,7 @@ import { decideMessage, recentSupporters, topSupporters } from '@aera/db/stream'
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { editing } from '../lib/creators';
+import { publicOpenGoal } from '../lib/goals';
 import { invalidField, notFound, Problem, unauthorized } from '../lib/problem';
 import { requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
@@ -63,7 +65,7 @@ const tokenIn = (request: FastifyRequest, header: string) => {
   return typeof value === 'string' && value ? hashToken(value) : null;
 };
 
-/** Overlays für letzte Unterstützer und Bestenliste (SW-2), Freigabe bezahlter Nachrichten im Stream (SW-3). */
+/** Overlays für letzte Unterstützer, Bestenliste und Finanzierungsziel (SW-2, E-11), Freigabe bezahlter Nachrichten im Stream (SW-3). */
 export async function streamRoutes(app: App) {
   const { db, env, redis } = app.ctx;
 
@@ -159,11 +161,13 @@ export async function streamRoutes(app: App) {
     const { creators: creator, creator_id, item_count: count } = row;
     const period = row.period as OverlayPeriod;
     const on = creator.creator_features.some((f) => f.feature === 'stream_tools' && f.enabled);
-    const list = !on
-      ? []
-      : row.kind === 'top'
-        ? await topSupporters(db, creator_id, { count, period, currency: creator.default_currency })
-        : await recentSupporters(db, creator_id, count);
+    const goal = on && row.kind === 'goal' ? await publicOpenGoal(db, creator_id) : null;
+    const list =
+      !on || row.kind === 'goal'
+        ? []
+        : row.kind === 'top'
+          ? await topSupporters(db, creator_id, { count, period, currency: creator.default_currency })
+          : await recentSupporters(db, creator_id, count);
     const look = design(row);
     return {
       kind: row.kind as OverlayKind,
@@ -174,6 +178,15 @@ export async function streamRoutes(app: App) {
         name,
         amount: look.show_amount ? { amount_minor: Number(amount_minor), currency } : null,
       })),
+      goal: goal && {
+        title: goal.title,
+        percent: goalPercent(goal),
+        supporters: goal.supporters,
+        state: goal.state,
+        amounts: look.show_amount
+          ? { raised_minor: goal.raised_minor, target_minor: goal.target_minor, currency: goal.currency }
+          : null,
+      },
     };
   });
 

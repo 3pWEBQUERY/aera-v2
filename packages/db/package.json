@@ -8,6 +8,7 @@
     "./access": "./src/access.ts",
     "./alerts": "./src/alerts.ts",
     "./stream": "./src/stream.ts",
+    "./goals": "./src/goals.ts",
     "./annual": "./src/annual.ts",
     "./channels": "./src/channels.ts",
     "./discord": "./src/discord.ts",
