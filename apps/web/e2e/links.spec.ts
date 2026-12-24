@@ -1,6 +1,7 @@
 import {
   expect,
   expectAccessible,
+  expectFullScreen,
   openArea,
   openVisitor,
   PHOTO,
@@ -42,6 +43,7 @@ test('baut eine Link-Seite aus Bausteinen und zählt ihre Klicks', async ({ page
   // Eine eingefügte Adresse wird zum passenden Baustein.
   await paste('kein Link');
   await expect(dialog.getByText('Diese Adresse stimmt noch nicht')).toBeVisible();
+  await expectFullScreen(dialog);
   await expectAccessible(page);
   await shot(page, '95-links-neu');
   await dialog.getByLabel('Adresse einfügen').fill('instagram.com/miravale');

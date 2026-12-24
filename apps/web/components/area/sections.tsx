@@ -9,7 +9,6 @@ import { formatPrice } from '@/lib/money';
 import { postFact } from '@/lib/post-facts';
 import { timeAgo } from '@/lib/post-time';
 import type { Section } from '@/lib/types';
-import { Dialog } from '../dialog';
 import { useLocale, useMessages } from '../i18n';
 import { FeedHead } from '../feed-post';
 import { Icon } from '../icons';
@@ -18,6 +17,7 @@ import { useAction } from '../use-action';
 import { useArea } from './area';
 import { Editable } from './editable';
 import { byPrice, monthlyPrice } from './offers';
+import { FormSheet } from './sheet';
 import { firstImage, opening, PostTiles, shapeOf, TileBody, TileText, tileStyle } from '../post-tiles';
 
 interface Props {
@@ -352,62 +352,56 @@ function Events({ section, onChange, onDone }: Props) {
       )}
       {items.length > 0 && items.length < EVENTS_MAX && <More label={t.moreEvent} onClick={add} />}
       {adding && (
-        <Dialog title={t.empty.events[2]!} onClose={() => setAdding(false)}>
-          <form
-            className="stack"
-            noValidate
-            onSubmit={(event) => {
-              event.preventDefault();
-              const missing = {
-                ...(!title.trim() && { title: t.eventTitleMissing }),
-                ...(!date && { date: t.eventDateMissing }),
-              };
-              setErrors(missing);
-              if (missing.title || missing.date) {
-                document.getElementById(missing.title ? 'event-title' : 'event-date')?.focus();
-                return;
-              }
-              const next = [...items, { title: title.trim(), date }];
-              onChange({ items: next.sort((a, b) => a.date.localeCompare(b.date)) });
-              setAdding(false);
-            }}
-          >
-            <div className="field">
-              <label htmlFor="event-title">{t.eventTitle}</label>
-              <input
-                id="event-title"
-                maxLength={120}
-                value={title}
-                onChange={({ target }) => setTitle(target.value)}
-                aria-invalid={Boolean(errors.title)}
-                aria-describedby="event-title-error"
-              />
-              <p className="err" id="event-title-error">
-                {errors.title}
-              </p>
-            </div>
-            <div className="field">
-              <label htmlFor="event-date">{t.eventDate}</label>
-              <input
-                id="event-date"
-                type="date"
-                value={date}
-                onChange={({ target }) => setDate(target.value)}
-                aria-invalid={Boolean(errors.date)}
-                aria-describedby="event-date-error"
-              />
-              <p className="err" id="event-date-error">
-                {errors.date}
-              </p>
-            </div>
-            <div className="actions">
-              <button type="button" className="btn" onClick={() => setAdding(false)}>
-                {t.cancel}
-              </button>
-              <button className="btn primary">{t.save}</button>
-            </div>
-          </form>
-        </Dialog>
+        <FormSheet
+          title={t.empty.events[2]!}
+          action={t.save}
+          pending={false}
+          error=""
+          onClose={() => setAdding(false)}
+          onSubmit={() => {
+            const missing = {
+              ...(!title.trim() && { title: t.eventTitleMissing }),
+              ...(!date && { date: t.eventDateMissing }),
+            };
+            setErrors(missing);
+            if (missing.title || missing.date) {
+              document.getElementById(missing.title ? 'event-title' : 'event-date')?.focus();
+              return;
+            }
+            const next = [...items, { title: title.trim(), date }];
+            onChange({ items: next.sort((a, b) => a.date.localeCompare(b.date)) });
+            setAdding(false);
+          }}
+        >
+          <div className="field">
+            <label htmlFor="event-title">{t.eventTitle}</label>
+            <input
+              id="event-title"
+              maxLength={120}
+              value={title}
+              onChange={({ target }) => setTitle(target.value)}
+              aria-invalid={Boolean(errors.title)}
+              aria-describedby="event-title-error"
+            />
+            <p className="err" id="event-title-error">
+              {errors.title}
+            </p>
+          </div>
+          <div className="field">
+            <label htmlFor="event-date">{t.eventDate}</label>
+            <input
+              id="event-date"
+              type="date"
+              value={date}
+              onChange={({ target }) => setDate(target.value)}
+              aria-invalid={Boolean(errors.date)}
+              aria-describedby="event-date-error"
+            />
+            <p className="err" id="event-date-error">
+              {errors.date}
+            </p>
+          </div>
+        </FormSheet>
       )}
     </>
   );

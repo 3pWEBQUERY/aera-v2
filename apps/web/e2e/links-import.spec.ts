@@ -1,4 +1,4 @@
-import { expect, expectAccessible, openArea, shot, test } from './helpers';
+import { expect, expectAccessible, expectFullScreen, openArea, shot, test } from './helpers';
 
 /** Aufbau wie bei einer im Browser kopierten Seite: Karten, Profile nur als Zeichen, Links des Anbieters. */
 const COPY = `<meta charset="utf-8"><div><h1>@mira</h1>
@@ -37,6 +37,7 @@ test('übernimmt die Links einer kopierten Seite', async ({ page }) => {
     await open.click({ timeout: 1000 });
     await expect(dialog).toBeVisible({ timeout: 1000 });
   }).toPass();
+  await expectFullScreen(dialog);
   await field.fill('nur Text');
   await expect(dialog.getByText('Darin stehen keine Links.')).toBeVisible();
   await expectAccessible(page);

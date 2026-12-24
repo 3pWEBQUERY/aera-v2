@@ -4,7 +4,7 @@ import { useId, useState } from 'react';
 import { hostOf } from '@/lib/images';
 import type { DraftBlock } from '@/lib/link-blocks';
 import { fromHtml, fromText, present, type Found } from '@/lib/link-import';
-import { Dialog } from '../dialog';
+import { Sheet } from '../area/sheet';
 import { useMessages } from '../i18n';
 import { SocialIcon } from '../social-icons';
 
@@ -21,8 +21,7 @@ export function ImportLinks({
   onImport: (found: Found[]) => void;
   onClose: () => void;
 }) {
-  const messages = useMessages();
-  const t = messages.linkStudio.move;
+  const t = useMessages().linkStudio.move;
   const id = useId();
   const [found, setFound] = useState<Found[] | null>(null);
   const [off, setOff] = useState<string[]>([]);
@@ -38,7 +37,39 @@ export function ImportLinks({
   const room = LINK_BLOCKS_MAX - blocks.length - (blocks.some((b) => b.kind === 'socials') ? 0 : 1);
   const many = chosen.filter((item) => !item.network).length > room;
   return (
-    <Dialog title={t.title} onClose={onClose}>
+    <Sheet
+      title={t.title}
+      dirty={Boolean(found || text.trim())}
+      onClose={onClose}
+      onSubmit={() => {
+        if (found) {
+          if (chosen.length && !many) onImport(chosen);
+        } else if (!read(fromText(text))) document.getElementById(id)?.focus();
+      }}
+      footer={
+        found ? (
+          <>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setFound(null);
+                setText('');
+              }}
+            >
+              {t.again}
+            </button>
+            <button className="btn primary" aria-disabled={!chosen.length || many}>
+              {t.take(chosen.length)}
+            </button>
+          </>
+        ) : (
+          <button className="btn primary" aria-disabled={!text.trim()}>
+            {t.search}
+          </button>
+        )
+      }
+    >
       {found ? (
         <>
           <p role="status">{t.found(found.length)}</p>
@@ -66,36 +97,9 @@ export function ImportLinks({
           <p className="err" role="alert">
             {many && t.many(Math.max(0, room))}
           </p>
-          <div className="actions">
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                setFound(null);
-                setText('');
-              }}
-            >
-              {t.again}
-            </button>
-            <button
-              type="button"
-              className="btn primary"
-              aria-disabled={!chosen.length || many}
-              onClick={() => chosen.length && !many && onImport(chosen)}
-            >
-              {t.take(chosen.length)}
-            </button>
-          </div>
         </>
       ) : (
-        <form
-          className="stack"
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!read(fromText(text))) document.getElementById(id)?.focus();
-          }}
-        >
+        <>
           <ol className="import-steps">
             {t.steps.map((step) => (
               <li key={step}>{step}</li>
@@ -106,7 +110,6 @@ export function ImportLinks({
             <textarea
               id={id}
               rows={4}
-              autoFocus
               value={text}
               aria-describedby={`${id}-hint ${id}-error`}
               onChange={({ target }) => setText(target.value)}
@@ -124,16 +127,8 @@ export function ImportLinks({
               {text.trim() && !fromText(text).length && t.none}
             </p>
           </div>
-          <div className="actions">
-            <button type="button" className="btn" onClick={onClose}>
-              {messages.area.cancel}
-            </button>
-            <button className="btn primary" aria-disabled={!text.trim()}>
-              {t.search}
-            </button>
-          </div>
-        </form>
+        </>
       )}
-    </Dialog>
+    </Sheet>
   );
 }

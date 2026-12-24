@@ -11,6 +11,7 @@ import { Icon, type IconName } from '../icons';
 import { GuardianForm } from '../onboarding/guardian-form';
 import { useAction } from '../use-action';
 import { taskOf, useArea } from './area';
+import { Sheet } from './sheet';
 import { hostOf } from '@/lib/images';
 import { errorText } from '@/messages';
 
@@ -351,17 +352,11 @@ export function FeatureSwitches() {
 
 export function FeatureBox() {
   const t = useMessages().area;
-  const { close } = useArea();
   return (
-    <Dialog title={t.studioView.functions} onClose={close}>
+    <Sheet title={t.studioView.functions}>
       <p className="sub">{t.studioView.functionsText}</p>
       <FeatureSwitches />
-      <div className="actions">
-        <button type="button" className="btn" onClick={close}>
-          {t.close}
-        </button>
-      </div>
-    </Dialog>
+    </Sheet>
   );
 }
 
@@ -380,7 +375,7 @@ export function OfferBox() {
     </button>
   );
   return (
-    <Dialog title={t.offerChoice} onClose={close}>
+    <Sheet title={t.offerChoice}>
       {tile('memberships', t.createTier, () => open({ kind: 'tier' }))}
       {tile('shop', t.createProduct, () => open({ kind: 'product' }))}
       {!tips &&
@@ -394,11 +389,6 @@ export function OfferBox() {
       <p className="err" role="alert">
         {error}
       </p>
-      <div className="actions">
-        <button type="button" className="btn" onClick={close}>
-          {t.cancel}
-        </button>
-      </div>
-    </Dialog>
+    </Sheet>
   );
 }

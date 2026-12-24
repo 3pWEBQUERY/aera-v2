@@ -5,6 +5,7 @@ import {
   clickUntil,
   expect,
   expectAccessible,
+  expectFullScreen,
   expectRound,
   newEmail,
   openArea,
@@ -292,4 +293,26 @@ test.describe('im dunklen Modus auf einem schmalen Bildschirm', () => {
       await shot(page, `53-dunkel-${task}`);
     }
   });
+});
+
+test('öffnet Auswahl und Termin über die ganze Fläche', async ({ page }) => {
+  await openArea(page);
+  await page.goto('/seite');
+  const dialog = page.getByRole('dialog');
+  await clickUntil(page.getByRole('button', { name: 'Abschnitt hinzufügen' }), () =>
+    expect(dialog).toBeVisible({ timeout: 1000 }),
+  );
+  await expectFullScreen(dialog);
+  await expectAccessible(page);
+  await shot(page, '44-abschnitt-hinzufuegen');
+  await dialog.getByRole('button', { name: /^Termine/ }).click();
+  await page.getByRole('button', { name: /Termin eintragen/ }).click();
+  await expectFullScreen(dialog);
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog.getByLabel('Was findet statt?')).toBeFocused();
+  await dialog.getByLabel('Was findet statt?').fill('Konzert in Zürich');
+  await dialog.getByLabel('Datum').fill('2099-05-01');
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('Konzert in Zürich')).toBeVisible();
 });
