@@ -1792,6 +1792,7 @@ export interface StudioPayment {
     | 'gift'
     | 'bundle'
     | 'pass'
+    | 'question'
     | 'course';
   label: string;
   fan_name: string | null;
@@ -1954,6 +1955,7 @@ export interface CheckoutStatus {
     | 'gift'
     | 'bundle'
     | 'pass'
+    | 'question'
     | 'course';
   has_access: boolean;
   /** Code eines gekauften Geschenks. */
@@ -2011,4 +2013,19 @@ export interface HighlightClip {
 }
 export interface HighlightRunDetail extends HighlightRun {
   clips: HighlightClip[];
+}
+/** Auswertung der Foren (FO-20). */
+export interface ForumAnalytics {
+  from: string;
+  to: string;
+  active_members: number;
+  new_threads: number;
+  replies: number;
+  asked: number;
+  answered_bps: number | null;
+  answer_seconds: number | null;
+  /** Null, solange eine der Gruppen zu klein ist. */
+  retention: Record<'active' | 'others', { members: number; stayed_bps: number }> | null;
+  forums: { id: string; name: string; active_members: number; new_threads: number; replies: number }[];
+  series: { day: string; active_members: number; new_threads: number; replies: number }[];
 }

@@ -140,6 +140,7 @@ export const membersDe = {
       gift: 'Geschenk',
       bundle: 'Bundle',
       pass: 'Zeitpass',
+      question: 'Bezahlte Frage',
       course: 'Kurs',
     },
     status: {

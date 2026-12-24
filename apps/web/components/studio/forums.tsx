@@ -54,6 +54,12 @@ export function Forums({
           <FeatureOff feature="forum" />
           <div className="actions start">
             {own && forums.length < FORUMS_MAX && add}
+            {kind === 'forum' && (
+              <Link className="btn" href="/studio/forum/auswertung">
+                <Icon name="poll" size={18} />
+                {t.forumStudio.stats.title}
+              </Link>
+            )}
             {live && (
               <a className="btn" href={moderation}>
                 <Icon name="shield" size={18} />

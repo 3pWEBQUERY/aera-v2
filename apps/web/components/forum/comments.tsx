@@ -1,117 +1,35 @@
 'use client';
 import { COMMENT_SORTS, type CommentSort } from '@aera/core/forum';
 import type { TextBlock } from '@aera/core/rich-text';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import {
   COMMENT_PARAMS,
+  QUESTION_PARAMS,
   moderates,
   withQuery,
   type CommunityViewer,
   type Forum,
   type ForumComment,
   type ForumThread,
+  type QuestionFilter,
 } from '@/lib/community';
+import { formatPrice } from '@/lib/money';
+import { postTime } from '@/lib/post-time';
 import type { Page } from '@/lib/types';
 import { Menu } from '../area/menu';
 import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { RichText } from '../rich-text';
 import { useAction } from '../use-action';
+import { AskForm } from './ask';
+import { ForumComposer } from './composer';
 import { Time } from './parts';
 import { MemberName } from './member';
 import { FlairDialog, hasMemberFlairs } from './flair';
 import { BanDialog, ReasonDialog, ReportEntry } from './report';
 import { useSaid } from './said';
-import { ForumText } from './text';
 import { Votes } from './votes';
-
-/** Eingabe für eine Antwort oder eine Änderung daran. */
-export function ForumComposer({
-  label,
-  action,
-  forumId,
-  initial = [],
-  needsName = false,
-  autoFocus = false,
-  onSend,
-  onCancel,
-}: {
-  label: string;
-  action: string;
-  forumId: string;
-  initial?: TextBlock[];
-  needsName?: boolean;
-  autoFocus?: boolean;
-  onSend: (blocks: TextBlock[], name?: string) => Promise<unknown>;
-  onCancel?: () => void;
-}) {
-  const t = useMessages();
-  const id = useId();
-  const [blocks, setBlocks] = useState(initial);
-  const [name, setName] = useState('');
-  const [missing, setMissing] = useState<'text' | 'name' | null>(null);
-  /** Nach dem Senden beginnt ein leeres Feld. */
-  const [round, setRound] = useState(0);
-  const { run, pending, error } = useAction();
-  return (
-    <form
-      className="composer"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const gap = !blocks.length ? 'text' : needsName && !name.trim() ? 'name' : null;
-        setMissing(gap);
-        if (gap) return document.getElementById(gap === 'text' ? id : `${id}-name`)?.focus();
-        void run('send', async () => {
-          await onSend(blocks, needsName ? name.trim() : undefined);
-          setBlocks([]);
-          setRound((n) => n + 1);
-        });
-      }}
-    >
-      <ForumText
-        key={round}
-        id={id}
-        label={label}
-        hint={label}
-        value={round ? [] : initial}
-        forumId={forumId}
-        invalid={missing === 'text'}
-        describedBy={`${id}-fehler`}
-        autoFocus={autoFocus}
-        onChange={setBlocks}
-      />
-      {needsName && (
-        <div className="field">
-          <label htmlFor={`${id}-name`}>{t.comments.name}</label>
-          <input
-            id={`${id}-name`}
-            autoComplete="nickname"
-            maxLength={80}
-            value={name}
-            aria-invalid={missing === 'name'}
-            aria-describedby={`${id}-hinweis ${id}-fehler`}
-            onChange={({ target }) => setName(target.value)}
-          />
-          <small id={`${id}-hinweis`}>{t.comments.nameHint}</small>
-        </div>
-      )}
-      <p className="err" role="alert" id={`${id}-fehler`}>
-        {missing === 'text' ? t.comments.missing : missing === 'name' ? t.comments.nameMissing : error}
-      </p>
-      <div className="actions">
-        {onCancel && (
-          <button type="button" className="btn small quiet" onClick={onCancel}>
-            {t.comments.cancel}
-          </button>
-        )}
-        <button className="bbtn" aria-disabled={pending !== null}>
-          {action}
-        </button>
-      </div>
-    </form>
-  );
-}
 
 type Ask = { kind: 'report' | 'remove' | 'ban' | 'flair'; comment: ForumComment };
 
@@ -121,8 +39,11 @@ export function ForumComments({
   forum,
   viewer,
   handle,
+  creator,
+  zone,
   first,
   sort,
+  filter,
   branch,
   base,
   signIn,
@@ -132,8 +53,12 @@ export function ForumComments({
   forum: Forum;
   viewer: CommunityViewer;
   handle: string;
+  creator: { name: string; currency: string };
+  zone: string;
   first: Page<ForumComment>;
   sort: CommentSort;
+  /** Welche Fragen einer Fragerunde da stehen. */
+  filter: QuestionFilter;
   /** Nur dieser Ast ist offen. */
   branch?: string;
   /** Adresse des Themas. */
@@ -147,7 +72,10 @@ export function ForumComments({
   const locale = useLocale();
   const [items, setItems] = useState(first.items);
   const [cursor, setCursor] = useState(first.next_cursor);
-  const [count, setCount] = useState(thread.comment_count);
+  const { round } = thread;
+  // In einer Fragerunde zählen die Fragen, sonst alle Antworten.
+  const [count, setCount] = useState(round ? round.question_count : thread.comment_count);
+  const counts = (comment: ForumComment) => comment.status === 'visible' && (!round || !comment.parent_id);
   const [answer, setAnswer] = useState(thread.answer_comment_id);
   const [needsName, setNeedsName] = useState(viewer.needs_name);
   const [replying, setReplying] = useState<string | null>(null);
@@ -161,6 +89,15 @@ export function ForumComments({
   const open = !thread.closed && thread.status === 'visible';
   const canWrite = forum.can_comment && (open || moderator);
 
+  // Nach dem Kauf einer Frage kommt die Seite neu vom Server. Weitere geladene Antworten bleiben stehen.
+  useEffect(() => {
+    setItems((list) => [
+      ...first.items,
+      ...list.filter((c) => !first.items.some((fresh) => fresh.id === c.id)),
+    ]);
+    if (round) setCount(round.question_count);
+  }, [first]);
+
   const put = (next: ForumComment) =>
     setItems((list) => list.map((c) => (c.id === next.id ? { ...next, reply_count: c.reply_count } : c)));
 
@@ -172,12 +109,20 @@ export function ForumComments({
     });
     setItems((list) => [
       made,
-      ...list.map((c) => (c.id === made.parent_id ? { ...c, reply_count: c.reply_count + 1 } : c)),
+      ...list.map((c) =>
+        c.id === made.parent_id
+          ? {
+              ...c,
+              reply_count: c.reply_count + 1,
+              question: viewer.role === 'creator' ? answeredNow(c.question) : c.question,
+            }
+          : c,
+      ),
     ]);
-    if (made.status === 'visible') setCount((n) => n + 1);
+    if (counts(made)) setCount((n) => n + 1);
     setNeedsName(false);
     setReplying(null);
-    setSaid(made.status === 'visible' ? f.sent : f.waits);
+    setSaid(made.status !== 'visible' ? f.waits : round && !parent_id ? f.round.sent : f.sent);
   }
   const remove = (comment: ForumComment) =>
     run('delete', async () => {
@@ -190,7 +135,7 @@ export function ForumComments({
             )
           : list.filter((c) => c.id !== comment.id),
       );
-      if (comment.status === 'visible') setCount((n) => n - 1);
+      if (counts(comment)) setCount((n) => n - 1);
       setSaid(f.deleted);
       heading.current?.focus();
     });
@@ -225,6 +170,7 @@ export function ForumComments({
     const list = [
       comment.mine && canWrite && button('edit', t.comments.edit, () => setEditing(comment.id)),
       visible &&
+        !round &&
         (thread.mine || moderator) &&
         (answer === comment.id
           ? button('close', f.notAnswer, () => mark(null))
@@ -265,6 +211,7 @@ export function ForumComments({
     const children = items.filter((c) => c.parent_id === comment.id);
     const closed = shut.includes(comment.id);
     const rest = comment.reply_count - children.length;
+    const by = comment.question ? f.round.by(name) : f.by(name);
     const classes = [
       'fcomment',
       author?.role === 'creator' && 'by-creator',
@@ -273,7 +220,7 @@ export function ForumComments({
     ];
     return (
       <li key={comment.id} id={`antwort-${comment.id}`}>
-        <article className={classes.filter(Boolean).join(' ')} aria-label={author ? f.by(name) : undefined}>
+        <article className={classes.filter(Boolean).join(' ')} aria-label={author ? by : undefined}>
           <header>
             {author ? (
               <MemberName author={author} handle={handle} signedIn={viewer.user_id !== null} />
@@ -290,6 +237,7 @@ export function ForumComments({
               <Icon name="ok" size={14} /> {f.theAnswer}
             </span>
           )}
+          {comment.question && author && <QuestionMarks question={comment.question} zone={zone} />}
           {(comment.status === 'pending' || comment.status === 'removed') && author && (
             <p className="sub">
               {f.gone[comment.status]}
@@ -319,7 +267,7 @@ export function ForumComments({
               {author && comment.status === 'visible' && (
                 <Votes
                   target={{ comment_id: comment.id }}
-                  name={f.by(name)}
+                  name={by}
                   score={comment.score ?? 0}
                   vote={comment.vote}
                   can={forum.can_comment && !comment.mine}
@@ -379,11 +327,19 @@ export function ForumComments({
 
   const known = new Set(items.map((c) => c.id));
   const roots = items.filter((c) => !c.parent_id || !known.has(c.parent_id));
+  /** Dieselbe Ansicht mit einer anderen Auswahl. */
+  const address = (next: { fragen?: string | null; antworten?: string | null }) =>
+    withQuery(base, {
+      ast: branch,
+      fragen: filter === 'all' ? null : QUESTION_PARAMS[filter],
+      antworten: sort === 'best' ? null : COMMENT_PARAMS[sort],
+      ...next,
+    });
   const illegal = (comment: ForumComment) => `${report}&kommentar=${comment.id}`;
   return (
     <section className="comments fcomments" aria-labelledby="antworten">
       <h2 id="antworten" ref={heading} tabIndex={-1}>
-        {f.answers(count)}
+        {round ? f.round.questions(count) : f.answers(count)}
       </h2>
       {branch && (
         <p className="notice good">
@@ -394,7 +350,30 @@ export function ForumComments({
         <p className="sub">
           {signIn && <a href={signIn}>{t.comments.signIn}</a>} {f.signInText}
         </p>
-      ) : canWrite ? (
+      ) : round && !branch ? (
+        viewer.role === 'creator' ? (
+          <p className="sub">{f.round.below}</p>
+        ) : round.state === 'open' && forum.can_comment ? (
+          <AskForm
+            threadId={thread.id}
+            forumId={forum.id}
+            round={round}
+            creator={creator}
+            zone={zone}
+            questions={items}
+            needsName={needsName && !replying}
+            onSend={(blocks, author) => send(blocks, undefined, author)}
+          />
+        ) : (
+          <p className="sub">
+            {round.state === 'open'
+              ? !viewer.ban && f.gate.comment
+              : round.state === 'closed'
+                ? f.round.closedText
+                : f.round.from(postTime(round.starts_at, zone, locale))}
+          </p>
+        )
+      ) : round ? null : canWrite ? (
         <ForumComposer
           label={f.reply}
           action={t.comments.reply}
@@ -408,12 +387,25 @@ export function ForumComments({
       <p className="err" role="alert">
         {error}
       </p>
+      {round && !branch && round.question_count > 0 && (
+        <nav className="choices" aria-label={f.round.filter}>
+          {(Object.keys(QUESTION_PARAMS) as QuestionFilter[]).map((key) => (
+            <a
+              key={key}
+              href={address({ fragen: key === 'all' ? null : QUESTION_PARAMS[key] })}
+              aria-current={key === filter ? 'true' : undefined}
+            >
+              {f.round.filters[key]}
+            </a>
+          ))}
+        </nav>
+      )}
       {items.length > 1 && (
         <nav className="choices" aria-label={f.sortAnswers}>
           {COMMENT_SORTS.map((key) => (
             <a
               key={key}
-              href={withQuery(base, { ast: branch, antworten: key === 'best' ? null : COMMENT_PARAMS[key] })}
+              href={address({ antworten: key === 'best' ? null : COMMENT_PARAMS[key] })}
               aria-current={key === sort ? 'true' : undefined}
             >
               {f.commentSorts[key]}
@@ -421,6 +413,7 @@ export function ForumComments({
           ))}
         </nav>
       )}
+      {round && !roots.length && filter !== 'all' && <p className="sub">{f.round.none[filter]}</p>}
       <ul>{roots.map((comment) => entry(comment))}</ul>
       {cursor && (
         <button
@@ -431,7 +424,12 @@ export function ForumComments({
             run('more', async () => {
               const page = await api<Page<ForumComment>>(
                 'GET',
-                withQuery(`/threads/${thread.id}/comments`, { sort, cursor, parent_id: branch }),
+                withQuery(`/threads/${thread.id}/comments`, {
+                  sort,
+                  cursor,
+                  parent_id: branch,
+                  questions: filter === 'all' ? null : filter,
+                }),
               );
               setItems((list) => [...list, ...page.items.filter((c) => !list.some((x) => x.id === c.id))]);
               setCursor(page.next_cursor);
@@ -452,7 +450,11 @@ export function ForumComments({
       {ask?.kind === 'remove' && (
         <ReasonDialog
           title={f.removeTitle}
-          text={f.removeText}
+          text={
+            ask.comment.question?.paid && !ask.comment.question.answered
+              ? `${f.removeText} ${f.round.refundNote}`
+              : f.removeText
+          }
           action={f.remove}
           danger
           required
@@ -484,5 +486,43 @@ export function ForumComments({
       )}
       {toast}
     </section>
+  );
+}
+
+type Question = ForumComment['question'];
+/** Die Antwort des Creators ist da: Eine bezahlte Frage ist damit erledigt. */
+const answeredNow = (question: Question): Question =>
+  question && {
+    ...question,
+    answered: true,
+    sale: question.sale?.status === 'open' ? { ...question.sale, status: 'answered' } : question.sale,
+  };
+
+/** Ob eine Frage bezahlt und beantwortet ist; Betrag und Frist nur für die beiden, die es angeht. */
+function QuestionMarks({ question, zone }: { question: NonNullable<Question>; zone: string }) {
+  const t = useMessages().forum;
+  const locale = useLocale();
+  const { answered, paid, sale } = question;
+  if (!answered && !paid && !sale) return null;
+  const amount = sale ? formatPrice(sale.amount.amount_minor, sale.amount.currency) : '';
+  return (
+    <p className="thread-meta">
+      {paid && <span className="tag">{t.round.paid}</span>}
+      {answered && (
+        <span className="fmark good">
+          <Icon name="ok" size={14} />
+          {t.answered}
+        </span>
+      )}
+      {sale && (
+        <span>
+          {sale.status === 'open' && sale.answer_due_at
+            ? t.round.saleOpen(amount, postTime(sale.answer_due_at, zone, locale))
+            : sale.status === 'refunded'
+              ? t.round.saleBack(amount)
+              : t.round.saleDone(amount)}
+        </span>
+      )}
+    </p>
   );
 }

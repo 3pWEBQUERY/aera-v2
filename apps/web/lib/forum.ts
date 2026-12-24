@@ -12,6 +12,9 @@ import type {
   ForumSettings,
   ForumThread,
   ForumThreadPage,
+  Wiki,
+  WikiPage,
+  WikiRevision,
   NoticePage,
 } from './community';
 import { serverApi } from './server';
@@ -40,6 +43,14 @@ export const searchThreads = (handle: string, query: Record<string, string>) =>
   load<Page<ForumHit>>(`${site(handle)}/threads?${new URLSearchParams(query)}`);
 export const loadRanking = (forumId: string) =>
   load<{ items: CommunityAuthor[] }>(`/forums/${forumId}/ranking`);
+
+export const loadWiki = cache((handle: string, forum: string) =>
+  load<WikiPage>(`${site(handle)}/forums/${encodeURIComponent(forum)}/wiki`),
+);
+export const loadWikiRevisions = async (forumId: string) =>
+  (await load<{ items: WikiRevision[] }>(`/forums/${forumId}/wiki/revisions`)).items;
+export const loadWikiRevision = (forumId: string, revision: string) =>
+  load<Wiki>(`/forums/${forumId}/wiki/revisions/${encodeURIComponent(revision)}`);
 
 export const loadForumSettings = async (kind: ForumKind = 'forum') =>
   ((await serverApi<Page<ForumSettings>>(`/forums?kind=${kind}`)) ?? redirect('/anmelden')).items;

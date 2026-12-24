@@ -216,6 +216,7 @@ export const areaDe = {
     untitled: 'Ohne Titel',
     tipsOff: 'Trinkgeld ausschalten',
     tipsOffDone: 'Trinkgeld ist ausgeschaltet.',
+    tipsOnDone: 'Trinkgeld ist eingeschaltet.',
     offerChoice: 'Was möchtest du anbieten?',
     tips: ['Trinkgeld', 'Fans geben, wann sie wollen'],
     waitsForPayout: 'Wartet auf deine Auszahlung',

@@ -15237,6 +15237,57 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/analytics/forums:
+    get:
+      operationId: getForumAnalytics
+      tags:
+      - Studio
+      summary: Aktive Mitglieder, neue Themen, Antwortzeit des Creators und Mitgliederbindung
+      x-requirements:
+      - FO-20
+      x-role: Creator (Inhaber)
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      - name: forum_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForumAnalytics'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/members:
     get:
       operationId: listMembers
@@ -18753,6 +18804,223 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/{handle}/forums/{forumSlug}/wiki:
+    get:
+      operationId: getForumWiki
+      tags:
+      - Community
+      summary: Wiki-Seite eines Forums. Ohne Zugang oder ohne Inhalt ist wiki null
+      x-requirements:
+      - FO-19
+      x-role: Alle
+      x-team-roles:
+      - moderation
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: handle
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: forumSlug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  forum:
+                    $ref: '#/components/schemas/Forum'
+                  viewer:
+                    $ref: '#/components/schemas/CommunityViewer'
+                  wiki:
+                    anyOf:
+                    - $ref: '#/components/schemas/ForumWiki'
+                    - type: 'null'
+                additionalProperties: false
+                required:
+                - forum
+                - viewer
+                - wiki
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/forums/{forumId}/wiki:
+    put:
+      operationId: saveForumWiki
+      tags:
+      - Community
+      summary: Wiki-Seite speichern. Hat inzwischen jemand anderes gespeichert, folgt 409 wiki_changed
+      x-requirements:
+      - FO-19
+      x-role: Creator und Moderation
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - name: forumId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                blocks:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/ForumBlock'
+                  maxItems: 200
+                  description: Leer nimmt die Seite für Besucher weg
+                revision:
+                  type: integer
+                  minimum: 0
+                  description: Fassung, auf der die Änderung beruht; 0, solange es keine gibt
+              additionalProperties: false
+              required:
+              - blocks
+              - revision
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForumWiki'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/forums/{forumId}/wiki/revisions:
+    get:
+      operationId: listForumWikiRevisions
+      tags:
+      - Community
+      summary: Die letzten 50 Fassungen der Wiki-Seite, die neuste zuerst
+      x-requirements:
+      - FO-19
+      x-role: Creator und Moderation
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - name: forumId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        revision:
+                          type: integer
+                        created_at:
+                          type: string
+                          format: date-time
+                        author:
+                          type: string
+                      additionalProperties: false
+                      required:
+                      - revision
+                      - created_at
+                      - author
+                additionalProperties: false
+                required:
+                - items
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/forums/{forumId}/wiki/revisions/{revision}:
+    get:
+      operationId: getForumWikiRevision
+      tags:
+      - Community
+      summary: Eine Fassung der Wiki-Seite
+      x-requirements:
+      - FO-19
+      x-role: Creator und Moderation
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - name: forumId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: revision
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForumWiki'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/creators/{handle}/threads:
     get:
       operationId: searchForumThreads
@@ -19344,6 +19612,14 @@ paths:
           - best
           - new
           - old
+      - name: questions
+        in: query
+        schema:
+          type: string
+          enum:
+          - open
+          - answered
+        description: In einer Fragerunde nur Fragen ohne oder mit Antwort des Creators. Bezahlte stehen immer oben
       - name: parent_id
         in: query
         schema:
@@ -26387,6 +26663,7 @@ components:
           - message_unlock
           - request
           - booking
+          - question
           - tier
           - gift
           - course
@@ -26417,6 +26694,18 @@ components:
           type: string
           maxLength: 1000
           description: Nur bei einem Video-Call, was der Fan besprechen möchte
+        blocks:
+          type: array
+          items:
+            $ref: '#/components/schemas/ForumBlock'
+          minItems: 1
+          maxItems: 200
+          description: Nur bei einer Frage, ihr Text
+        author_name:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: Nur bei einer Frage, wenn das Konto noch keinen Namen hat
         months:
           type: integer
           enum:
@@ -26436,7 +26725,7 @@ components:
       additionalProperties: false
       required:
       - kind
-      description: id ist der Beitrag, das Produkt, das Bundle, der Zeitpass, die Stufe oder der gesperrte Anhang, beim Geschenk die verschenkte Stufe oder der Beitrag, bei Wunsch-Anfrage und Video-Call das Angebot. amount_minor nur bei Trinkgeld und freier Preiswahl, message bei Trinkgeld und bezahlter Nachricht.
+      description: id ist der Beitrag, das Produkt, das Bundle, der Zeitpass, die Stufe oder der gesperrte Anhang, beim Geschenk die verschenkte Stufe oder der Beitrag, bei Wunsch-Anfrage und Video-Call das Angebot, bei einer Frage das Thema der Fragerunde. amount_minor nur bei Trinkgeld und freier Preiswahl, message bei Trinkgeld und bezahlter Nachricht.
     CheckoutInput:
       type: object
       properties:
@@ -26682,6 +26971,7 @@ components:
           - message_unlock
           - request
           - booking
+          - question
           - tier
           - gift
           - course
@@ -31543,6 +31833,7 @@ components:
           - message_unlock
           - request
           - booking
+          - question
           - gift
           - bundle
           - pass
@@ -31617,6 +31908,7 @@ components:
           - paid_message_due
           - call_soon
           - request_due
+          - question_due
           - members_fading
           - payout_requirements
           - checklist
@@ -34146,6 +34438,7 @@ components:
           - message_unlock
           - request
           - booking
+          - question
           - gift
           - course
           - bundle
@@ -34202,6 +34495,7 @@ components:
           - message_unlock
           - request
           - booking
+          - question
           - gift
           - course
           - bundle
@@ -35020,6 +35314,8 @@ components:
         unread:
           type: integer
           description: Neue Nachrichten im Kanal seit dem letzten Besuch, höchstens 100
+        has_wiki:
+          type: boolean
         thread_count:
           type: integer
         last_thread_at:
@@ -35047,6 +35343,7 @@ components:
       - can_comment
       - offers
       - unread
+      - has_wiki
       - thread_count
       - last_thread_at
     CommunityViewer:
@@ -35433,6 +35730,230 @@ components:
         - type
         - title
         - post_id
+      - type: object
+        properties:
+          type:
+            const: questions
+            description: Fragerunde, nur für den Creator
+          title:
+            type: string
+            minLength: 1
+            maxLength: 200
+          blocks:
+            type: array
+            items:
+              $ref: '#/components/schemas/ForumBlock'
+            maxItems: 200
+          flair_id:
+            type:
+            - string
+            - 'null'
+            format: uuid
+          author_name:
+            type: string
+            minLength: 1
+            maxLength: 80
+            description: Nötig beim ersten Eintrag, wenn das Konto noch keinen Namen hat
+          round:
+            type: object
+            properties:
+              starts_at:
+                type:
+                - string
+                - 'null'
+                format: date-time
+                description: Ohne Angabe beginnt sie sofort
+              ends_at:
+                type: string
+                format: date-time
+                description: Höchstens 14 Tage nach dem Beginn
+              prices:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Money'
+                maxItems: 3
+                description: Preis einer bezahlten Frage je Währung. Ohne Preis gibt es nur kostenlose Fragen
+            additionalProperties: false
+            required:
+            - ends_at
+        additionalProperties: false
+        required:
+        - type
+        - title
+        - round
+    ForumWiki:
+      type: object
+      properties:
+        blocks:
+          type: array
+          items:
+            $ref: '#/components/schemas/ForumBlock'
+        revision:
+          type: integer
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          type: string
+      additionalProperties: false
+      required:
+      - blocks
+      - revision
+      - updated_at
+      - updated_by
+    QuestionRound:
+      type: object
+      description: Fragerunde. Die Antworten der obersten Ebene sind die Fragen
+      properties:
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        state:
+          type: string
+          enum:
+          - upcoming
+          - open
+          - closed
+        prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/Money'
+          description: Preis einer bezahlten Frage je Währung; leer, wenn es keine zu kaufen gibt
+        answer_days:
+          type: integer
+          description: So viele Tage nach dem Ende ist eine bezahlte Frage spätestens beantwortet, sonst wird sie erstattet
+        question_count:
+          type: integer
+        answered_count:
+          type: integer
+        paid_open_count:
+          type:
+          - integer
+          - 'null'
+          description: Bezahlte Fragen ohne Antwort, nur für Creator und Moderation
+      additionalProperties: false
+      required:
+      - starts_at
+      - ends_at
+      - state
+      - prices
+      - answer_days
+      - question_count
+      - answered_count
+      - paid_open_count
+    ForumAnalytics:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        active_members:
+          type: integer
+        new_threads:
+          type: integer
+        replies:
+          type: integer
+        asked:
+          type: integer
+          description: Themen anderer und Fragen in Fragerunden
+        answered_bps:
+          type:
+          - integer
+          - 'null'
+          description: Anteil davon, auf den der Creator geantwortet hat
+        answer_seconds:
+          type:
+          - integer
+          - 'null'
+          description: Mittlere Zeit (Median) bis zur ersten Antwort des Creators
+        retention:
+          type:
+          - object
+          - 'null'
+          description: Mitglieder am Anfang des Zeitraums, die am Ende noch Mitglied sind. active war in den 30 Tagen davor im Forum aktiv. Null, wenn eine Gruppe weniger als 5 Personen hat
+          properties:
+            active:
+              $ref: '#/components/schemas/RetentionGroup'
+            others:
+              $ref: '#/components/schemas/RetentionGroup'
+          additionalProperties: false
+          required:
+          - active
+          - others
+        forums:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              active_members:
+                type: integer
+              new_threads:
+                type: integer
+              replies:
+                type: integer
+            additionalProperties: false
+            required:
+            - id
+            - name
+            - active_members
+            - new_threads
+            - replies
+        series:
+          type: array
+          description: Nur Tage, an denen etwas war
+          items:
+            type: object
+            properties:
+              day:
+                type: string
+                format: date
+              active_members:
+                type: integer
+              new_threads:
+                type: integer
+              replies:
+                type: integer
+            additionalProperties: false
+            required:
+            - day
+            - active_members
+            - new_threads
+            - replies
+      additionalProperties: false
+      required:
+      - from
+      - to
+      - active_members
+      - new_threads
+      - replies
+      - asked
+      - answered_bps
+      - answer_seconds
+      - retention
+      - forums
+      - series
+    RetentionGroup:
+      type: object
+      properties:
+        members:
+          type: integer
+        stayed_bps:
+          type: integer
+      additionalProperties: false
+      required:
+      - members
+      - stayed_bps
     ForumThreadUpdate:
       type: object
       description: Titel und Text ändert nur, wer das Thema geschrieben hat. Anpinnen, schliessen, ankündigen und verschieben kann nur die Moderation
@@ -35496,6 +36017,7 @@ components:
           - link
           - poll
           - post
+          - questions
         title:
           type: string
         slug:
@@ -35654,6 +36176,10 @@ components:
           anyOf:
           - $ref: '#/components/schemas/PostView'
           - type: 'null'
+        round:
+          anyOf:
+          - $ref: '#/components/schemas/QuestionRound'
+          - type: 'null'
         answer_comment_id:
           type:
           - string
@@ -35692,6 +36218,7 @@ components:
       - link
       - poll
       - post
+      - round
       - answer_comment_id
     ForumComment:
       type: object
@@ -35748,6 +36275,45 @@ components:
           type: boolean
         edited:
           type: boolean
+        question:
+          type:
+          - object
+          - 'null'
+          description: Nur bei Fragen in einer Fragerunde
+          properties:
+            answered:
+              type: boolean
+              description: Der Creator hat direkt darunter geantwortet
+            paid:
+              type: boolean
+              description: Bezahlt und nicht erstattet. Solche Fragen stehen oben
+            sale:
+              type:
+              - object
+              - 'null'
+              description: Nur für den Creator und die Person, die gefragt hat
+              properties:
+                status:
+                  type: string
+                  enum:
+                  - open
+                  - answered
+                  - refunded
+                amount:
+                  $ref: '#/components/schemas/Money'
+                answer_due_at:
+                  type: string
+                  format: date-time
+              additionalProperties: false
+              required:
+              - status
+              - amount
+              - answer_due_at
+          additionalProperties: false
+          required:
+          - answered
+          - paid
+          - sale
       additionalProperties: false
       required:
       - id
@@ -35764,6 +36330,7 @@ components:
       - vote
       - mine
       - edited
+      - question
     ChatMessage:
       type: object
       properties:
@@ -36111,6 +36678,7 @@ components:
           - approved
           - removed
           - post_comment
+          - question
         creator:
           type: object
           properties:

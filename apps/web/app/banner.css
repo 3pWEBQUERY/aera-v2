@@ -42,14 +42,23 @@
   padding: 0 4px;
   background: none;
 }
-/* Nur im Kopf der Creator-Seite: Die Link-Seite trägt dieselbe Klasse, stellt aber alles in die Mitte. */
-.layout-banner .cp-intro > .cp-ava {
+/* Nur im Kopf der Creator-Seite: Die Link-Seite trägt dieselbe Klasse, stellt aber alles in die Mitte.
+   Ohne «>», denn beim Bearbeiten liegt das Profilbild mit seinen Knöpfen in .face-edit. */
+.layout-banner .cp-intro .cp-ava {
   width: 96px;
   height: 96px;
   margin: 0 0 6px 12px;
   background: var(--press);
   box-shadow: 0 0 0 5px var(--canvas);
   font-size: 30px;
+}
+/* Die Knöpfe sitzen auf dem Rand des grösseren Bildes, trotz des Abstands darunter. */
+.layout-banner .face-edit .round-btn {
+  right: -2px;
+  bottom: 4px;
+}
+.layout-banner .face-edit .round-btn.second {
+  right: -40px;
 }
 /* Schmale Schnitte derselben Schrift geben Name und Titeln ihr Gewicht. */
 .layout-banner .cp-name {
@@ -171,7 +180,7 @@
     align-self: center;
     margin-top: 0;
   }
-  .layout-banner .cp-intro > .cp-ava {
+  .layout-banner .cp-intro .cp-ava {
     margin-left: 20px;
   }
   .layout-banner :is(.offers, .cp-posts) {

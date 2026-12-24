@@ -15,6 +15,7 @@ const ICONS: Record<CommunityNotice['kind'], IconName> = {
   approved: 'ok',
   removed: 'trash',
   post_comment: 'chat',
+  question: 'help',
 };
 
 /** Antworten, Erwähnungen und Entscheide der Moderation aus allen Foren, dazu Kommentare zu den eigenen Beiträgen. */

@@ -1,14 +1,192 @@
 'use client';
+import { useState } from 'react';
 import { api } from '@/lib/api';
+import { formatPrice } from '@/lib/money';
+import type { Tier } from '@/lib/types';
 import { useArea } from '../area/area';
-import { Blank, Offers as Cards } from '../area/sections';
+import { byPrice, monthlyPrice } from '../area/offers';
+import { Blank } from '../area/sections';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
+import { Benefits, TipAmounts } from '../page-parts';
 import { useAction } from '../use-action';
 import { Bundles } from './bundles';
 import { DiscountFields, readDiscount } from './discount-fields';
+import { OfferRow } from './offer-row';
 import { Passes } from './passes';
 import { Shell } from './shell';
+
+/** Bis hierhin steht «Stufe anlegen» als Feld neben den Stufen, danach oben als Knopf. */
+const TILE_UNTIL = 3;
+/** So viele Spalten, dass keine Stufe allein in der letzten Reihe steht. */
+const columnsFor = (cells: number) =>
+  cells <= 4 ? Math.max(2, cells) : cells % 3 === 0 || cells === 5 ? 3 : 4;
+
+function Tiers() {
+  const { area: t, studio } = useMessages();
+  const { data, open } = useArea();
+  const tiers = [...data.tiers].sort(byPrice(data.creator.default_currency));
+  const tile = tiers.length <= TILE_UNTIL;
+  const add = () => open({ kind: 'tier' });
+  const label = (
+    <>
+      <Icon name="plus" size={tile ? 20 : 16} />
+      {t.empty.tier[2]}
+    </>
+  );
+  return (
+    <section className="group" aria-labelledby="offers-tiers">
+      <div className="between">
+        <h2 id="offers-tiers">{studio.memberships}</h2>
+        {!tile && (
+          <button type="button" className="btn small" onClick={add}>
+            {label}
+          </button>
+        )}
+      </div>
+      {tiers.length ? (
+        <div className="tiers" data-columns={columnsFor(tiers.length + (tile ? 1 : 0))}>
+          {tiers.map((tier) => (
+            <TierCard key={tier.id} tier={tier} />
+          ))}
+          {tile && (
+            <button type="button" className="tier-add" onClick={add}>
+              {label}
+            </button>
+          )}
+        </div>
+      ) : (
+        <Blank text={t.empty.tier} onClick={add} />
+      )}
+    </section>
+  );
+}
+
+/** Die ganze Karte öffnet den Editor. */
+function TierCard({ tier }: { tier: Tier }) {
+  const { area: t, page, studio } = useMessages();
+  const { data, open } = useArea();
+  const price = monthlyPrice(tier, data.creator.default_currency);
+  const action = tier.benefits.length ? t.tierEdit : t.benefitsAdd;
+  const facts = [
+    tier.trial_days && studio.trialDays(tier.trial_days),
+    tier.member_limit && studio.places(tier.member_limit),
+  ].filter(Boolean);
+  return (
+    <div className="tier opens-all">
+      <div className="tier-name">
+        <h3>{tier.name}</h3>
+        {tier.status === 'draft' && <span className="tag warn">{t.isDraft}</span>}
+      </div>
+      {price && (
+        <p className="price-line">
+          {formatPrice(price.amount_minor, price.currency)} <small>{page.month}</small>
+        </p>
+      )}
+      {tier.benefits.length ? <Benefits list={tier.benefits} /> : <p className="todo">{t.benefitsMissing}</p>}
+      {facts.length > 0 && <p className="sub">{facts.join(' · ')}</p>}
+      <button
+        type="button"
+        className="opener"
+        aria-label={`${tier.name}: ${action}`}
+        onClick={() => open({ kind: 'tier', id: tier.id })}
+      >
+        <Icon name="edit" size={16} />
+        {action}
+      </button>
+    </div>
+  );
+}
+
+function Products() {
+  const { area: t, studio } = useMessages();
+  const { data, open } = useArea();
+  const add = () => open({ kind: 'product' });
+  return (
+    <section className="group" aria-labelledby="offers-products">
+      <div className="between">
+        <h2 id="offers-products">{studio.products}</h2>
+        {data.products.length > 0 && (
+          <button type="button" className="btn small" onClick={add}>
+            <Icon name="plus" size={16} />
+            {t.empty.product[2]}
+          </button>
+        )}
+      </div>
+      {data.products.length ? (
+        <ul className="panel">
+          {data.products.map((product) => {
+            const { license_keys_left: keys, files, status } = product;
+            const stock = keys !== null ? t.keysLeft(keys) : files.length ? t.files(files.length) : t.noFiles;
+            return (
+              <OfferRow
+                key={product.id}
+                item={product}
+                icon={keys === null ? 'file' : 'key'}
+                action={t.productEdit}
+                tag={status === 'published' ? null : status === 'blocked' ? t.suspended : t.isDraft}
+                onClick={() => open({ kind: 'product', id: product.id })}
+              >
+                <small className={keys === 0 ? 'todo' : undefined}>{stock}</small>
+              </OfferRow>
+            );
+          })}
+        </ul>
+      ) : (
+        <Blank text={t.empty.product} onClick={add} />
+      )}
+    </section>
+  );
+}
+
+/** Trinkgeld gilt sofort, darum ein Schalter statt eines Formulars. */
+function Tips({ first }: { first: boolean }) {
+  const { area: t } = useMessages();
+  const { say, refresh } = useArea();
+  const { run, error } = useAction();
+  const [on, setOn] = useState(first);
+  const change = (enabled: boolean) =>
+    run('tips', async () => {
+      setOn(enabled);
+      try {
+        await api('PATCH', '/creators/me/features/tips', { enabled });
+      } catch (err) {
+        setOn(!enabled);
+        throw err;
+      }
+      say(enabled ? t.tipsOnDone : t.tipsOffDone, enabled ? undefined : () => void change(true));
+      refresh();
+    });
+  const [title, text] = t.tips;
+  return (
+    <section className="panel" aria-labelledby="offers-tips">
+      <header className="tips-head">
+        <span>
+          <h2 id="offers-tips">{title}</h2>
+          <p className="sub">{text}</p>
+        </span>
+        <input
+          className="switch"
+          type="checkbox"
+          role="switch"
+          aria-labelledby="offers-tips"
+          checked={on}
+          onChange={({ target }) => void change(target.checked)}
+        />
+      </header>
+      {(on || error) && (
+        <div className="inner">
+          {on && <TipAmounts />}
+          {error && (
+            <p className="err" role="alert">
+              {error}
+            </p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
 
 /** Rabatt für Mitglieder, denen es zu teuer wird (B-2). */
 function RetentionDiscount() {
@@ -19,7 +197,7 @@ function RetentionDiscount() {
   return (
     <section className="panel" aria-labelledby="retention">
       <header>
-        <h3 id="retention">{t.title}</h3>
+        <h2 id="retention">{t.title}</h2>
         <p className="sub">{t.text}</p>
       </header>
       <form
@@ -49,50 +227,34 @@ function RetentionDiscount() {
   );
 }
 
-/** Stufen, Produkte und Trinkgeld, jeweils nur, was eingeschaltet ist. */
+/** Oben die Stufen, darunter links alles zum Kaufen und rechts, was sich nur einstellen lässt. */
 export function Offers() {
-  const { area, studio: t } = useMessages();
+  const { studio: t } = useMessages();
   const { data, open } = useArea();
   const on = (key: string) => data.features.some((f) => f.key === key && f.enabled);
-  const groups = [
-    on('memberships') && {
-      key: 'tiers' as const,
-      title: t.memberships,
-      add: data.tiers.length ? area.empty.tier[2] : null,
-      kind: 'tier' as const,
-    },
-    on('shop') && {
-      key: 'products' as const,
-      title: t.products,
-      add: data.products.length ? area.empty.product[2] : null,
-      kind: 'product' as const,
-    },
-    on('tips') && { key: 'tips' as const, title: t.tips, add: null, kind: 'tier' as const },
-  ].filter((group) => group !== false);
+  const [memberships, shop, tips, courses] = ['memberships', 'shop', 'tips', 'courses'].map(on);
+  const bundles = (shop && data.products.length > 0) || (courses && data.courses.length > 0);
   return (
     <Shell view="offers">
-      {!groups.length && !on('courses') && (
+      {!memberships && !shop && !tips && !courses && (
         <Blank text={t.offersOff} onClick={() => open({ kind: 'features' })} />
       )}
-      {groups.map(({ key, title, add, kind }) => (
-        <section key={key} className="group" aria-labelledby={`offers-${key}`}>
-          <div className="between">
-            <h2 id={`offers-${key}`}>{title}</h2>
-            {add && (
-              <button type="button" className="btn small" onClick={() => open({ kind })}>
-                <Icon name="plus" size={16} />
-                {add}
-              </button>
-            )}
+      <div className="offer-page">
+        {memberships && <Tiers />}
+        <div className="offer-split">
+          {(shop || bundles) && (
+            <div className="offer-lists">
+              {shop && <Products />}
+              {bundles && <Bundles />}
+            </div>
+          )}
+          <div className="offer-side">
+            <Tips first={Boolean(tips)} />
+            {on('posts') && <Passes />}
+            {memberships && data.tiers.length > 0 && <RetentionDiscount />}
           </div>
-          <Cards only={key} />
-          {key === 'tiers' && data.tiers.length > 0 && <RetentionDiscount />}
-        </section>
-      ))}
-      {((on('shop') && data.products.length > 0) || (on('courses') && data.courses.length > 0)) && (
-        <Bundles />
-      )}
-      {on('posts') && <Passes />}
+        </div>
+      </div>
     </Shell>
   );
 }

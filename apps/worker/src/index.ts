@@ -28,6 +28,7 @@ import {
   SCAN_QUEUE,
   SETTLEMENT_QUEUE,
   postEmailOptions,
+  replyEmailOptions,
   VIDEO_QUEUE,
   cutOptions,
   highlightOptions,
@@ -58,6 +59,7 @@ import { releaseRewards } from '@aera/db/fan-referrals';
 import { endUnpaid, queueDunning } from '@aera/db/dunning';
 import { checkDueDomains } from '@aera/db/domains';
 import { runDueAutomations } from '@aera/db/automations';
+import { refundQuestions, type NoticeRow } from '@aera/db/forum';
 import { deliverPrepared, preparedNotices, refundUnanswered, type MessageNotice } from '@aera/db/inbox';
 import { resumeMemberships } from '@aera/db/memberships';
 import { expireRequests, requestsDueSoon } from '@aera/db/requests';
@@ -105,6 +107,7 @@ import { sendTeamInviteEmail } from './team-invite-email';
 import { sendLinkRequestEmail } from './link-request-email';
 import { sendMessageEmail } from './message-email';
 import { sendMessageRefundedEmail } from './message-refunded-email';
+import { sendQuestionRefundedEmail } from './question-refunded-email';
 import { sendDunningEmail } from './dunning-email';
 import { sendModerationEmail } from './moderation-email';
 import { createPayments } from './payments';
@@ -177,6 +180,16 @@ const deps = {
     const job: PushJob = { kind: 'message', id };
     if (push) await pushes.add('push', job, pushOptions(job, MESSAGE_PUSH_DELAY));
     await postEmails.add('message', { id }, { ...messageEmailOptions, jobId: `nachricht-${id}` });
+  },
+  tellCommunity: async (notices: NoticeRow[]) => {
+    await notifyUsers(
+      redis,
+      notices.map((n) => n.user_id),
+      { type: 'community' },
+    );
+    for (const { id } of notices)
+      await postEmails.add(COMMUNITY_NOTICE, { id }, { ...replyEmailOptions, jobId: `community-${id}` });
+    if (push) await addPushes(notices.map(({ id }) => ({ kind: 'community', id })));
   },
   notifyAlert: (creatorId: string, id: string) => notifyAlert(redis, creatorId, id),
   vatFor: (country: string | null) => vatFor(env, country),
@@ -309,6 +322,7 @@ const workers = [
     video_limit: (data) => sendVideoLimitEmail(deps, data),
     video_failed: (data) => sendVideoFailedEmail(deps, data),
     message_refunded: (data) => sendMessageRefundedEmail(deps, data),
+    question_refunded: (data) => sendQuestionRefundedEmail(deps, data),
     request: (data) => sendRequestEmail(deps, data),
     call: (data) => sendCallEmail(deps, data),
     plan: (data) => sendPlanEmail(deps, data),
@@ -522,6 +536,8 @@ const workers = [
       }
       for (const id of await expireRequests(db, report('request')))
         await deps.sendRequestEmail({ id, event: 'expired' });
+      for (const id of await refundQuestions(db, report('question')))
+        await emails.add('question_refunded', { id }, { jobId: `question-refunded-${id}` });
       for (const { id, event } of await settleBookings(db, report('booking')))
         await Promise.all(callEmails(id, event).map(deps.sendCallEmail));
       // Zuerst zurück, dann hinaus: So geht kein Geld an den Creator, das dem Fan zusteht.

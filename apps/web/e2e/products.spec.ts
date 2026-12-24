@@ -30,7 +30,7 @@ test('verkauft Dateien und Lizenzschlüssel', async ({ page }) => {
   await openArea(page);
   const dialog = page.getByRole('dialog');
   const toast = page.locator('.toast');
-  const card = (name: string) => page.locator('.offer').filter({ hasText: name });
+  const card = (name: string) => page.locator('.offer-row').filter({ hasText: name });
   await page.goto('/studio/angebote');
 
   // Ohne Datei und Preis erscheint nichts, und der Fokus zeigt, was fehlt.
