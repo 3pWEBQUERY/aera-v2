@@ -88,7 +88,7 @@ export function AlertEditor({ widget }: { widget: AlertWidget }) {
         ...rule,
         seconds: String(duration_ms / 1000),
         minimum: least ? priceText(least.amount_minor) : '',
-        count: min_count ? String(min_count) : '',
+        count: min_count > 1 ? String(min_count) : '',
       };
     }),
   );
@@ -143,7 +143,7 @@ export function AlertEditor({ widget }: { widget: AlertWidget }) {
               ...old.min_amounts.filter((m) => m.currency !== currency),
               ...(least ? [{ currency, amount_minor: least }] : []),
             ],
-            min_count: Number(count),
+            min_count: Number(count) || 1,
           };
         }),
       });
