@@ -38,6 +38,7 @@ test('wechselt zu Pro, blendet den Hinweis aus und kündigt', async ({ page, bro
   await expect(
     page.getByText(/lohnt sich Pro ab etwa CHF.1.300 und Business ab etwa CHF.5.500 Umsatz/),
   ).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Pro', exact: true }).getByText('Beliebt')).toBeVisible();
   await expectAccessible(page);
   await shot(page, '120-tarif', true);
 
@@ -59,7 +60,12 @@ test('wechselt zu Pro, blendet den Hinweis aus und kündigt', async ({ page, bro
   await expect(page.getByText('Visa •••• 4242')).toBeVisible();
   await expect(page.getByRole('link', { name: /^Rechnung vom .+ als PDF laden$/ })).toBeVisible();
   await expectAccessible(page);
+  await expect(page.getByRole('region', { name: 'Pro', exact: true }).getByText('Aktiv')).toBeVisible();
   await shot(page, '122-tarif-pro', true);
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 1720, height: 1100 });
+  await shot(page, '129-tarif-breit');
+  await page.setViewportSize(size);
 
   const fan = await openVisitor(browser, baseURL);
   await fan.goto(`/c/${handle}`);
