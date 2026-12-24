@@ -38,6 +38,10 @@ export interface Context {
   sendLinkRequestEmail(job: RowJob): Promise<unknown>;
   /** Meldet einen gebuchten oder abgesagten Termin. */
   sendLinkBookingEmail(job: LinkBookingJob): Promise<unknown>;
+  /** Fragt einen Creator, ob er eine gegenseitige Empfehlung möchte. */
+  sendRecommendationEmail(job: RowJob): Promise<unknown>;
+  /** Bittet um die Bestätigung eines Eintrags auf einer Warteliste. */
+  sendWaitlistEmail(job: RowJob): Promise<unknown>;
   sendDeletionEmail(job: RowJob): Promise<unknown>;
   /** Baut den Export eines Creators oder den Datenexport eines Kontos. */
   runExport(name: 'creator' | 'personal_data', job: RowJob): Promise<unknown>;

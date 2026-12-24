@@ -64,6 +64,8 @@ export async function purgePosts(db: Db, now = new Date()) {
     db.entitlements.deleteMany({ where: { resource_type: 'post', resource_id: { in: ids } } }),
     db.email_messages.updateMany({ where: { post_id: { in: ids } }, data: { post_id: null } }),
     db.prices.deleteMany({ where: { post_id: { in: ids } } }),
+    db.waitlist_entries.deleteMany({ where: { campaign_pages: { post_id: { in: ids } } } }),
+    db.campaign_pages.deleteMany({ where: { post_id: { in: ids } } }),
     db.posts.deleteMany({ where: { id: { in: ids } } }),
   ]);
   return { posts: ids.length };
