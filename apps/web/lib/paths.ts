@@ -2,6 +2,10 @@ import { safeRedirectPath } from '@aera/core/redirect';
 
 export type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
+/** Ein Wert aus der Adresse. Fehlt er oder steht er mehrfach da, ist er leer. */
+export const textParam = (value: string | string[] | undefined) =>
+  typeof value === 'string' ? value.trim().slice(0, 500) : '';
+
 /** Start des Mitgliederbereichs. Jedes Konto beginnt hier, auch das eines Creators. */
 export const MEMBER_HOME = '/uebersicht';
 /** Registrierung ohne eigene Seite; ohne den Zusatz führt sie ins Onboarding für Creator. */

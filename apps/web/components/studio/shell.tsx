@@ -18,6 +18,7 @@ export type StudioView =
   | 'collections'
   | 'inbox'
   | 'alerts'
+  | 'forum'
   | 'offers'
   | 'people'
   | 'income'
@@ -43,6 +44,7 @@ const ITEMS: Record<StudioView, Item> = {
   collections: { key: 'collections', href: '/studio/sammlungen', icon: 'collections' },
   inbox: { key: 'inbox', href: '/studio/postfach', icon: 'inbox' },
   alerts: { key: 'alerts', href: '/studio/stream-alerts', icon: 'stream_tools' },
+  forum: { key: 'forum', href: '/studio/forum', icon: 'community' },
   offers: { key: 'offers', href: '/studio/angebote', icon: 'shop' },
   people: { key: 'people', href: '/studio/mitglieder', icon: 'community' },
   income: { key: 'income', href: '/studio/einnahmen', icon: 'tips' },
@@ -67,6 +69,7 @@ function menu({ features }: AreaData): { group?: 'contents' | 'siteGroup'; items
       ? [{ group: 'contents' as const, items: [ITEMS.posts, ITEMS.calendar, ITEMS.collections] }]
       : []),
     ...(on('inbox') ? [{ items: [ITEMS.inbox] }] : []),
+    ...(on('forum') ? [{ items: [ITEMS.forum] }] : []),
     ...(on('memberships', 'shop', 'tips') ? [{ items: [ITEMS.offers] }] : []),
     { items: [ITEMS.people, ITEMS.income, ITEMS.stats] },
     ...(on('stream_tools') ? [{ items: [ITEMS.alerts] }] : []),
@@ -115,6 +118,7 @@ export function Shell({
       'calendar',
       'collections',
       'alerts',
+      'forum',
       'design',
       'links',
       'seo',

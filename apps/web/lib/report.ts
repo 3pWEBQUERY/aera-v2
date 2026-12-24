@@ -2,6 +2,7 @@ import 'server-only';
 import { hostname } from '@aera/core/domain';
 import type { ReportTarget } from '@aera/core/moderation';
 import { creatorHost, webOrigin } from './config';
+import { loadThread } from './forum';
 import { inboxPath } from './inbox';
 import { getUser, serverApi } from './server';
 import { loadPosts, loadProduct, loadSite } from './site';
@@ -19,12 +20,12 @@ export interface Reported {
 
 /**
  * Zerlegt «mira.aera.example/beitrag/hallo», «mira.example/beitrag/hallo» (eigene Domain) oder
- * «aera.example/c/mira/beitrag/hallo». Die Link-Seite zählt als Seite.
+ * «aera.example/c/mira/beitrag/hallo». Die Link-Seite und ein Forum als Ganzes zählen als Seite.
  */
 async function parseAddress(address: string) {
   const text = /^https?:\/\//i.test(address) ? address : `https://${address}`;
   if (!URL.canParse(text)) return null;
-  const { host, pathname } = new URL(text);
+  const { host, pathname, searchParams } = new URL(text);
   const suffix = `.${creatorHost()}`;
   let path = pathname;
   if (host.endsWith(suffix)) path = `/c/${host.slice(0, -suffix.length)}${pathname}`;
@@ -35,9 +36,20 @@ async function parseAddress(address: string) {
     if (!own) return null;
     path = `/c/${own.handle}${pathname}`;
   }
-  const [, handle, kind, slug] =
-    path.match(/^\/c\/([a-z0-9-]+)(?:\/links|\/(beitrag|produkt)\/([^/]+))?\/?$/i) ?? [];
-  return handle ? { handle, kind, slug: slug && decodeURIComponent(slug) } : null;
+  const [, handle, kind, slug, thread] =
+    path.match(
+      /^\/c\/([a-z0-9-]+)(?:\/(?:links|forum)|\/(beitrag|produkt|forum)\/([^/]+)(?:\/([^/]+))?)?\/?$/i,
+    ) ?? [];
+  if (!handle || (thread && kind !== 'forum')) return null;
+  const name = (part?: string) => part && decodeURIComponent(part);
+  // Ein Link auf eine Antwort im Forum nennt sie in der Adresse.
+  return {
+    handle,
+    kind,
+    slug: name(slug),
+    thread: name(thread),
+    branch: searchParams.get('ast') ?? undefined,
+  };
 }
 
 /** Findet eine Nachricht aus einem eigenen Gespräch. Ob es sie gibt, prüft die API beim Senden. */
@@ -58,10 +70,18 @@ export async function findReported(address: string, comment?: string): Promise<R
   try {
     const place = await parseAddress(address.trim());
     if (!place) return null;
-    const { handle, kind, slug } = place;
+    const { handle, kind, slug, thread, branch } = place;
     const site = await loadSite(handle);
     const home = `${webOrigin()}/c/${handle}`;
-    if (!slug) {
+    if (kind === 'forum' && slug && thread) {
+      const { thread: found } = await loadThread(handle, slug, thread);
+      const url = `${home}/forum/${slug}/${thread}`;
+      const answer = comment ?? branch;
+      return answer
+        ? { type: 'forum_comment', id: answer, title: found.title, url }
+        : { type: 'forum_thread', id: found.id, title: found.title, url };
+    }
+    if (!slug || kind === 'forum') {
       return { type: 'creator', id: site.creator.id, title: site.creator.name, url: home };
     }
     if (kind === 'produkt') {

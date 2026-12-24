@@ -435,7 +435,7 @@ it('hält Neues nach den automatischen Regeln zurück (FO-14, FO-15)', async () 
   expect(edited.status).toBe('pending');
   await ok(c, 'PATCH', `/forums/${forum.id}`, { auto: { seconds_between: 600 } });
   await post(lea, forum, 'Drittes');
-  expect(await create()).toBe('429 too_many_requests');
+  expect(await create()).toBe('429 too_fast');
 });
 
 it('moderiert mit Moderatoren, Gründen, Stummschalten und Sperren (C-3, FO-14)', async () => {
@@ -556,7 +556,7 @@ it('verschiebt Themen, sucht, speichert und benachrichtigt (FO-7, FO-12, FO-13, 
   ]);
   await ok(c, 'PUT', `/forums/${forum.id}/members/${tom.user.id}/flair`, { flair_id: forum.flairs[0].id });
   const [shown] = (await ok(null, 'GET', `/threads/${thread.id}/comments`)).items;
-  expect(shown.author.flair).toEqual({ label: 'Profi', color: '#112233' });
+  expect(shown.author.flair).toEqual({ id: forum.flairs[0].id, label: 'Profi', color: '#112233' });
   await ok(ida, 'PUT', '/votes', { comment_id: first.id, value: 1 });
   const moved = await ok(c, 'PATCH', `/threads/${thread.id}`, { forum_id: other.id });
   expect(moved.forum.id).toBe(other.id);
@@ -570,6 +570,24 @@ it('verschiebt Themen, sucht, speichert und benachrichtigt (FO-7, FO-12, FO-13, 
   ]);
   await ok(lea, 'DELETE', `/threads/${thread.id}`);
   expect(await search('query=kamera')).toEqual([]);
+});
+
+it('nennt offene Foren auf der Seite und in der Sitemap (FO-17)', async () => {
+  const c = await creator(h);
+  await h.db.pages.create({ data: { creator_id: c.id, kind: 'home' } });
+  const state = async () => {
+    const page = await ok(null, 'GET', `/creators/${c.handle}`);
+    const { items } = await ok(null, 'GET', `/creators/${c.handle}/sitemap`);
+    const paths = items.map((entry: { path: string }) => entry.path);
+    return [page.forum_enabled, paths.filter((path: string) => path.startsWith('/forum'))];
+  };
+  expect(await state()).toEqual([false, []]);
+  const forum = await ok(c, 'POST', '/forums', { name: 'Offen', ...OPEN });
+  const read = { action: 'read', kind: 'follower' };
+  const rest = ['thread', 'comment'].map((action) => ({ action, kind: 'follower' }));
+  await ok(c, 'POST', '/forums', { name: 'Zu', titles_public: false, access: [read, ...rest] });
+  const thread = await post(await follower(c, 'Lea'), forum, 'Hallo');
+  expect(await state()).toEqual([true, ['/forum/offen', `/forum/offen/${thread.slug}`]]);
 });
 
 it('gibt Gemeldetes der Plattform weiter und sperrt es (A-3)', async () => {

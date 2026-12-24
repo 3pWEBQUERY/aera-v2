@@ -5,6 +5,7 @@ import { fanDe } from './fan-de';
 import { checkoutDe } from './checkout-de';
 import { paymentMethodsDe } from './payment-methods-de';
 import { homeDe } from './home-de';
+import { forumDe } from './forum-de';
 import { linksDe } from './links-de';
 import { membersDe } from './members-de';
 import { inboxDe } from './inbox-de';
@@ -22,6 +23,7 @@ export const de = {
   ...homeDe,
   ...inboxDe,
   ...studioDe,
+  ...forumDe,
   ...linksDe,
   ...membersDe,
   ...statsDe,
@@ -198,6 +200,18 @@ export const de = {
   },
   systemMessages: 'Hinweise von aera',
   errors: {
+    forum_locked: 'Dafür fehlt dir der Zugang zu diesem Forum.',
+    muted: 'Du bist hier stummgeschaltet und kannst nicht schreiben.',
+    banned: 'Du bist hier gesperrt und kannst nicht schreiben.',
+    account_too_new: 'Dein Konto ist noch zu neu, um hier zu schreiben. Versuch es in ein paar Tagen wieder.',
+    reputation_too_low: 'Für eigene Themen fehlt dir hier noch Ansehen. Antworten kannst du schon.',
+    too_fast: 'Hier gilt eine kurze Pause zwischen zwei Einträgen. Versuch es gleich nochmals.',
+    word_blocked: 'Dein Text enthält ein Wort, das hier nicht erlaubt ist.',
+    links_blocked: 'Links sind hier für neue Leute nicht erlaubt.',
+    thread_closed: 'Dieses Thema nimmt keine Antworten mehr an.',
+    own_entry: 'Eigene Einträge kannst du nicht werten.',
+    already_exists: 'Diesen Beitrag gibt es in diesem Forum schon.',
+    limit_reached: 'Mehr davon geht nicht.',
     message_sent: 'Die Nachricht ist schon gesendet.',
     video_too_long: 'Das Video ist zu lang. Erlaubt sind 3 Minuten.',
     video_unreadable: 'Dieses Video lässt sich nicht umwandeln. Nimm eine andere Fassung.',

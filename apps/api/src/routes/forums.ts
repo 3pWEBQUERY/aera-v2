@@ -150,7 +150,9 @@ export async function forumRoutes(app: App) {
         const { name, access, ...rest } = request.body;
         const position = await tx.forums.count({ where: { creator_id, deleted_at: null } });
         if (position >= FORUMS_MAX) throw new Problem(409, 'limit_reached', 'Mehr Foren gehen nicht');
-        const slug = await uniqueSlug(toSlug(name) || 'forum', (startsWith) =>
+        // Unter /forum/moderation liegt die Moderation.
+        const base = toSlug(name) || 'forum';
+        const slug = await uniqueSlug(base === 'moderation' ? 'forum-moderation' : base, (startsWith) =>
           tx.forums.findMany({
             where: { creator_id, slug: { startsWith }, deleted_at: null },
             select: { slug: true },

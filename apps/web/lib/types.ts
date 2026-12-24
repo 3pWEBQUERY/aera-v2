@@ -545,6 +545,7 @@ export interface PublicPage {
   products: ProductView[];
   tips_enabled: boolean;
   messages_enabled: boolean;
+  forum_enabled: boolean;
   show_platform_badge: boolean;
 }
 export interface ModerationTarget {

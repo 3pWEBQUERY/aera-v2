@@ -113,6 +113,7 @@ export const fanDe = {
       new_post: 'Neue Beiträge',
       message: 'Nachrichten',
       comment_reply: 'Antworten auf deine Kommentare',
+      community: 'Antworten und Erwähnungen im Forum',
       creator_tasks: 'Nachrichten von Fans',
     },
     empty: 'Sobald du jemandem folgst, stellst du hier ein, welche E-Mails du bekommst.',

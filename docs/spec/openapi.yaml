@@ -14249,6 +14249,9 @@ components:
         messages_enabled:
           type: boolean
           description: Ob Fans hier überhaupt schreiben können. Wer genau, sagt getContactOptions.
+        forum_enabled:
+          type: boolean
+          description: Ob die Seite Foren hat
         show_platform_badge:
           type: boolean
         system_messages:
@@ -20866,6 +20869,9 @@ components:
           - allowed
           - held
           - blocked
+        read_public:
+          type: boolean
+          description: Lesen dürfen alle, auch ohne Konto
         can_read:
           type: boolean
         can_thread:
@@ -21000,6 +21006,7 @@ components:
       - show_ranking
       - flairs
       - links
+      - read_public
       - can_read
       - can_thread
       - can_comment
@@ -21077,12 +21084,16 @@ components:
           - object
           - 'null'
           properties:
+            id:
+              type: string
+              format: uuid
             label:
               type: string
             color:
               type: string
           additionalProperties: false
           required:
+          - id
           - label
           - color
         reputation:

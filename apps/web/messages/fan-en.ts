@@ -110,6 +110,7 @@ export const fanEn: typeof fanDe = {
       new_post: 'New posts',
       message: 'Messages',
       comment_reply: 'Replies to your comments',
+      community: 'Replies and mentions in the forum',
       creator_tasks: 'Messages from fans',
     },
     empty: 'Once you follow someone, you can choose here which emails you get.',

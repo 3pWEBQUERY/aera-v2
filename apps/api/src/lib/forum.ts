@@ -173,6 +173,7 @@ export async function forumViews(
       show_ranking: forum.show_ranking,
       flairs: forum.forum_flairs.map(flairView),
       links: forum.forum_auto_rules?.links ?? 'allowed',
+      read_public: forum.forum_access_rules.some((r) => r.action === 'read' && r.kind === 'public'),
       can_read: can('read'),
       can_thread: can('thread'),
       can_comment: can('comment'),
@@ -248,13 +249,13 @@ export async function authorViews(db: DbLike, env: Env, creator: creators, entri
     const user = users.find((u) => u.id === user_id);
     const member = members.find((m) => m.user_id === user_id && m.forum_id === forum_id);
     const tier = byCreator ? undefined : tiers.find((t) => t.user_id === user_id);
-    const { label, color } = member?.forum_flairs ?? {};
+    const flair = member?.forum_flairs;
     return {
       user_id,
       name: byCreator ? creator.name : (user?.display_name ?? ''),
       avatar: byCreator ? (images?.avatar ?? null) : null,
       role: byCreator ? 'creator' : moderators.some((m) => m.user_id === user_id) ? 'moderator' : 'member',
-      flair: label && color ? { label, color } : null,
+      flair: flair ? { id: flair.id, label: flair.label, color: flair.color } : null,
       reputation: member?.reputation ?? 0,
       badge: tier ? { tier: tier.name, months: months(tier.since) } : null,
     };

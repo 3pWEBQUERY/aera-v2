@@ -13,6 +13,7 @@ import {
   themeInclude,
   themeView,
 } from '../lib/creators';
+import { forumsOpen } from '../lib/forum';
 import { inboxSettings, paidMessageOffer } from '../lib/inbox';
 import { linkPageView } from '../lib/link-page';
 import { pageInclude, pageView } from '../lib/page';
@@ -167,6 +168,8 @@ export async function publicPageRoutes(app: App) {
         status: creator.status,
         tips_enabled: offers && on.has('tips'),
         messages_enabled: on.has('inbox') && (await writable()),
+        forum_enabled:
+          on.has('forum') && (await db.forums.count({ where: { creator_id, deleted_at: null } })) > 0,
         show_platform_badge: !(theme.hide_platform_badge && plan),
         system_messages: await currentMessages(db, request),
       };
@@ -332,7 +335,7 @@ export async function publicPageRoutes(app: App) {
       const base = await listed(creator, { kind: 'user', userId: null });
       const shop =
         !cursor && (await features(db, creator.id)).has('shop') && (await paidOffersVisible(db, creator.id));
-      const [pages, products, posts] = await Promise.all([
+      const [pages, products, forums, posts] = await Promise.all([
         cursor
           ? []
           : db.pages.findMany({
@@ -346,6 +349,7 @@ export async function publicPageRoutes(app: App) {
               orderBy: { id: 'desc' },
             })
           : [],
+        cursor ? [] : openForums(creator),
         base
           ? db.posts.findMany({
               where: { ...base, ...where },
@@ -372,6 +376,7 @@ export async function publicPageRoutes(app: App) {
             path: `/produkt/${product.slug}`,
             updated_at: product.updated_at,
           })),
+          ...forums,
           ...shown
             .filter((post) => post.locked_visibility !== 'hidden' || access.has(post.id))
             .map((post) => ({ path: `/beitrag/${post.slug}`, updated_at: post.updated_at })),
@@ -380,6 +385,39 @@ export async function publicPageRoutes(app: App) {
       };
     },
   );
+
+  /** Foren und die neusten Themen, deren Titel alle sehen (FO-17). */
+  async function openForums(creator: creators) {
+    if (!(await forumsOpen(db, creator))) return [];
+    const forums = await db.forums.findMany({
+      where: {
+        creator_id: creator.id,
+        deleted_at: null,
+        OR: [{ titles_public: true }, { forum_access_rules: { some: { action: 'read', kind: 'public' } } }],
+      },
+      orderBy: { position: 'asc' },
+    });
+    if (!forums.length) return [];
+    const threads = await db.forum_threads.findMany({
+      where: {
+        forum_id: { in: forums.map((forum) => forum.id) },
+        status: 'visible',
+        deleted_at: null,
+        // Ein Beitrag steht schon unter seiner eigenen Adresse.
+        post_id: null,
+      },
+      select: { slug: true, updated_at: true, forums: { select: { slug: true } } },
+      orderBy: { id: 'desc' },
+      take: 5000,
+    });
+    return [
+      ...forums.map(({ slug, updated_at }) => ({ path: `/forum/${slug}`, updated_at })),
+      ...threads.map((row) => ({
+        path: `/forum/${row.forums.slug}/${row.slug}`,
+        updated_at: row.updated_at,
+      })),
+    ];
+  }
 
   /** Nennt nur Beiträge, die auf der Seite auch zu sehen sind. Leere Sammlungen fehlen ganz. */
   app.get(

@@ -303,7 +303,7 @@ export async function forumThreadRoutes(app: App) {
     await rateLimit(redis, `forum:${viewer.userId}`, 10, 60);
     const seconds = forum.forum_auto_rules!.seconds_between;
     if (seconds && !moderates(viewer))
-      await rateLimit(redis, `forum-pace:${forum.id}:${viewer.userId}`, 1, seconds);
+      await rateLimit(redis, `forum-pace:${forum.id}:${viewer.userId}`, 1, seconds, 'too_fast');
   }
 
   async function requireFlair(tx: DbLike, forum_id: string, id: string | null | undefined) {

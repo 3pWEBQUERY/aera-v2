@@ -3,6 +3,7 @@ import '@fontsource/instrument-serif/400-italic.css';
 import './globals.css';
 import './area.css';
 import './comments.css';
+import './forum.css';
 import './studio.css';
 import './banner.css';
 import './inbox.css';

@@ -394,6 +394,9 @@ export async function payingFan(
         follow as (
           insert into follows (creator_id, user_id, source, created_at)
           select creator_id, user_id, 'checkout', created_at from sub),
+        access as (
+          insert into entitlements (creator_id, user_id, resource_type, resource_id, source_type, source_id, starts_at)
+          select creator_id, user_id, 'tier', tier_id, 'subscription', id, created_at from sub where status = 'active'),
         event as (
           insert into subscription_events (creator_id, subscription_id, type, mrr_delta_minor, occurred_at)
           select sub.creator_id, sub.id, 'started', offer.amount_minor, sub.created_at from sub, offer)

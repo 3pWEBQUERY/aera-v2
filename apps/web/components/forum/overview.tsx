@@ -1,0 +1,299 @@
+import type { Forum, ForumHit, ForumList, ForumThread } from '@/lib/community';
+import { moderates, PERIOD_PARAMS, SORT_PARAMS, withQuery, type CommunityAuthor } from '@/lib/community';
+import { imagePath } from '@/lib/images';
+import type { Page } from '@/lib/types';
+import type { ThreadPeriod, ThreadSort } from '@aera/core/forum';
+import { Icon } from '../icons';
+import { ForumGate } from './gate';
+import { Author, ForumFrame, ForumSearch, Threads, Time, type ForumShared } from './parts';
+
+/** Stummgeschaltet oder gesperrt: Die Person erfährt warum und bis wann. */
+export const BanNote = ({
+  viewer,
+  t,
+  locale,
+}: Pick<ForumShared, 't' | 'locale'> & { viewer: ForumList['viewer'] }) =>
+  viewer.ban && (
+    <div className="notice">
+      <strong>{t.forum.ban[viewer.ban.kind]}</strong>
+      <p>{viewer.ban.reason}</p>
+      {viewer.ban.ends_at && (
+        <p>
+          {t.forum.ban.until} <Time at={viewer.ban.ends_at} locale={locale} />
+        </p>
+      )}
+    </div>
+  );
+
+const Tools = ({
+  viewer,
+  links,
+  t,
+  saved,
+}: Pick<ForumShared, 'links' | 't'> & { viewer: ForumList['viewer']; saved?: boolean }) =>
+  viewer.user_id && (
+    <nav className="actions start" aria-label={t.forum.yours}>
+      <a className="btn small" href={`${links.platform}/mitteilungen`}>
+        <Icon name="bell" size={16} />
+        {t.forum.notices.title}
+        {viewer.unread_notices > 0 && <b className="count">{viewer.unread_notices}</b>}
+      </a>
+      <a
+        className="btn small"
+        href={`${links.forum}?gespeichert=ja`}
+        aria-current={saved ? 'page' : undefined}
+      >
+        <Icon name="bookmark" size={16} />
+        {t.forum.savedThreads}
+      </a>
+      {moderates(viewer) && (
+        <a className="btn small" href={`${links.forum}/moderation`}>
+          <Icon name="shield" size={16} />
+          {t.forum.moderation.title}
+        </a>
+      )}
+    </nav>
+  );
+
+/** Alle Foren einer Seite. */
+export function ForumOverview({ forums, ...shared }: ForumShared & { forums: ForumList }) {
+  const { page, links, t, locale } = shared;
+  const f = t.forum;
+  return (
+    <ForumFrame {...shared} path="/forum">
+      <h1>{f.of(page.creator.name)}</h1>
+      <BanNote viewer={forums.viewer} t={t} locale={locale} />
+      <Tools viewer={forums.viewer} links={links} t={t} />
+      {forums.items.length ? (
+        <>
+          <ForumSearch t={t} />
+          <ul className="forums">
+            {forums.items.map((forum) => (
+              <ForumCard key={forum.id} forum={forum} {...shared} />
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p className="sub">{f.none}</p>
+      )}
+    </ForumFrame>
+  );
+}
+
+/** Treffer einer Suche in allen Foren oder in einem (FO-13), oder die gespeicherten Themen (FO-12). */
+export function ForumFound({
+  found,
+  viewer,
+  query,
+  forum,
+  ...shared
+}: ForumShared & {
+  found: Page<ForumHit>;
+  viewer: ForumList['viewer'];
+  /** Ohne Suchwort stehen hier die gespeicherten Themen. */
+  query?: string;
+  forum?: Forum;
+}) {
+  const { links, t, locale } = shared;
+  const f = t.forum;
+  const path = forum ? `/forum/${forum.slug}` : '/forum';
+  const base = forum ? `${links.forum}/${forum.slug}` : links.forum!;
+  return (
+    <ForumFrame
+      {...shared}
+      path={path}
+      trail={[{ label: f.title, href: links.forum! }, ...(forum ? [{ label: forum.name, href: base }] : [])]}
+    >
+      <h1>{query ? t.site.results(query) : f.savedThreads}</h1>
+      <Tools viewer={viewer} links={links} t={t} saved={!query} />
+      <ForumSearch t={t} value={query} />
+      {found.items.length ? (
+        <Threads threads={found.items} showForum={!forum} links={links} t={t} locale={locale} />
+      ) : (
+        <p className="sub">{query ? f.noHits : f.savedNone}</p>
+      )}
+      {found.next_cursor && (
+        <a
+          className="btn small more"
+          href={withQuery(base, {
+            suche: query,
+            gespeichert: query ? null : 'ja',
+            cursor: found.next_cursor,
+          })}
+        >
+          {f.older}
+        </a>
+      )}
+    </ForumFrame>
+  );
+}
+
+function ForumCard({ forum, links, t, locale }: ForumShared & { forum: Forum }) {
+  const f = t.forum;
+  const offer = forum.offers.read;
+  return (
+    <li>
+      <span className="forum-icon" aria-hidden="true">
+        {forum.icon ?? <Icon name="community" />}
+      </span>
+      <div>
+        <h2>
+          <a href={`${links.forum}/${forum.slug}`}>{forum.name}</a>
+        </h2>
+        {forum.description && <p>{forum.description}</p>}
+        <p className="thread-meta">
+          {!forum.can_read && (
+            <span className="fmark">
+              <Icon name="lock" size={14} />
+              {offer?.kind === 'follow' ? t.site.follower : t.site.member}
+            </span>
+          )}
+          <span>{f.threads(forum.thread_count)}</span>
+          {forum.last_thread_at && (
+            <span>
+              {f.last} <Time at={forum.last_thread_at} locale={locale} />
+            </span>
+          )}
+        </p>
+      </div>
+    </li>
+  );
+}
+
+/** Ein Forum mit seinen Themen. */
+export function ForumBoard({
+  forum,
+  viewer,
+  threads,
+  ranking,
+  chosen,
+  ...shared
+}: ForumShared & {
+  forum: Forum;
+  viewer: ForumList['viewer'];
+  /** Fehlt, wenn auch die Titel verborgen sind. */
+  threads: Page<ForumThread> | null;
+  ranking: CommunityAuthor[];
+  chosen: { sort: ThreadSort; period: ThreadPeriod; flair?: string };
+}) {
+  const { links, t, locale } = shared;
+  const f = t.forum;
+  const base = `${links.forum}/${forum.slug}`;
+  const path = `/forum/${forum.slug}`;
+  const flairs = forum.flairs.filter((flair) => flair.kind === 'thread');
+  const to = (next: Partial<typeof chosen> & { cursor?: string | null }) => {
+    const { sort, period, flair, cursor } = { ...chosen, cursor: null, ...next };
+    return withQuery(base, {
+      sortierung: sort === 'hot' ? null : SORT_PARAMS[sort],
+      zeitraum: sort === 'top' && period !== 'all' ? PERIOD_PARAMS[period] : null,
+      kennzeichen: flair,
+      cursor,
+    });
+  };
+  const keys = <K extends string>(params: Record<K, string>) => Object.keys(params) as K[];
+  return (
+    <ForumFrame {...shared} path={path} trail={[{ label: f.title, href: links.forum! }]}>
+      {forum.cover && (
+        <img className="forum-cover" src={imagePath(forum.cover)} alt={forum.cover.alt ?? ''} />
+      )}
+      <div className="forum-head">
+        <h1>
+          {forum.icon && <span aria-hidden="true">{forum.icon} </span>}
+          {forum.name}
+        </h1>
+        {forum.can_thread ? (
+          <a className="bbtn" href={`${base}/neu`}>
+            {f.write}
+          </a>
+        ) : (
+          !viewer.user_id &&
+          forum.can_read && (
+            <a className="bbtn" href={links.enter?.(`${path}/neu`)}>
+              {f.write}
+            </a>
+          )
+        )}
+      </div>
+      {forum.description && <p className="cp-text">{forum.description}</p>}
+      <BanNote viewer={viewer} t={t} locale={locale} />
+      {forum.rules && (
+        <details className="forum-rules">
+          <summary>{f.rules}</summary>
+          <p>{forum.rules}</p>
+        </details>
+      )}
+      {!forum.can_read && <ForumGate {...shared} title={f.gate.read} offer={forum.offers.read} />}
+      {forum.can_read && viewer.user_id && !viewer.ban && !forum.can_thread && forum.offers.thread && (
+        <ForumGate {...shared} title={f.gate.thread} offer={forum.offers.thread} />
+      )}
+      {threads && (
+        <>
+          {forum.can_read && <ForumSearch t={t} />}
+          <nav className="choices" aria-label={f.sort}>
+            {keys(SORT_PARAMS).map((sort) => (
+              <a key={sort} href={to({ sort })} aria-current={sort === chosen.sort ? 'true' : undefined}>
+                {f.sorts[sort]}
+              </a>
+            ))}
+          </nav>
+          {chosen.sort === 'top' && (
+            <nav className="choices" aria-label={f.period}>
+              {keys(PERIOD_PARAMS).map((period) => (
+                <a
+                  key={period}
+                  href={to({ period })}
+                  aria-current={period === chosen.period ? 'true' : undefined}
+                >
+                  {f.periods[period]}
+                </a>
+              ))}
+            </nav>
+          )}
+          {flairs.length > 0 && (
+            <nav className="choices" aria-label={f.flairs}>
+              {flairs.map((flair) => {
+                const on = flair.id === chosen.flair;
+                return (
+                  <a
+                    key={flair.id}
+                    href={to({ flair: on ? undefined : flair.id })}
+                    aria-current={on ? 'true' : undefined}
+                  >
+                    {flair.label}
+                  </a>
+                );
+              })}
+            </nav>
+          )}
+          {threads.items.length ? (
+            <Threads
+              threads={threads.items.map((thread) => ({ thread }))}
+              links={links}
+              t={t}
+              locale={locale}
+            />
+          ) : (
+            <p className="sub">{f.empty}</p>
+          )}
+          {threads.next_cursor && (
+            <a className="btn small more" href={to({ cursor: threads.next_cursor })}>
+              {f.older}
+            </a>
+          )}
+        </>
+      )}
+      {ranking.length > 0 && (
+        <section className="ranking" aria-labelledby="rangliste">
+          <h2 id="rangliste">{f.ranking}</h2>
+          <ol>
+            {ranking.map((author) => (
+              <li key={author.user_id}>
+                <Author author={author} t={t} />
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+    </ForumFrame>
+  );
+}
