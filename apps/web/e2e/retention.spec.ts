@@ -192,7 +192,10 @@ test('holt frühere Mitglieder mit einem Rabatt zurück', async ({ page }) => {
   await query(
     `with s as (
        update subscriptions set status = 'canceled', ended_at = now() - interval '31 days'
-       where user_id = (select id from users where email = $1) returning id, creator_id, user_id)
+       where user_id = (select id from users where email = $1) returning id, creator_id, user_id),
+     e as (
+       update entitlements set revoked_at = now(), revoke_reason = 'ended'
+       where source_type = 'subscription' and source_id in (select id from s))
      insert into payments (creator_id, user_id, subscription_id, status, method, currency, gross_minor, paid_at)
      select creator_id, user_id, id, 'succeeded', 'card', 'CHF', 800, now() - interval '60 days' from s`,
     [email],
