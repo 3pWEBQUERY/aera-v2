@@ -6,7 +6,7 @@ import type { Env } from '../env';
 export interface PayoutStatus {
   /** Stripe darf Geld auf dieses Konto übertragen. */
   active: boolean;
-  /** Was der Creator bei Stripe noch angeben muss. */
+  /** Was der Creator bei Stripe jetzt angeben muss. */
   requirements: string[];
 }
 
@@ -45,6 +45,18 @@ export interface Payouts {
   /** Prüft die Signatur und nennt das Konto, um das es geht. Wirft bei falscher Signatur. */
   readNotification(body: Buffer, signature: string): string | null;
 }
+
+type Entry = Pick<Stripe.V2.Core.Account.Requirements.Entry, 'awaiting_action_from' | 'description'> & {
+  minimum_deadline: { status: string };
+};
+/**
+ * Was jetzt zu tun ist. «eventually_due» will Stripe erst später, etwa ab einem höheren Umsatz; das zählt nicht, sonst
+ * bliebe der Hinweis im Studio nach der Freigabe für immer stehen.
+ */
+export const openRequirements = (entries: Entry[] = []) =>
+  entries
+    .filter((e) => e.awaiting_action_from === 'user' && e.minimum_deadline.status !== 'eventually_due')
+    .map((e) => e.description);
 
 /**
  * Auszahlungskonten mit Stripe Connect (Accounts v2). Creator sind Empfänger: Die Plattform nimmt das Geld ein und
@@ -101,9 +113,7 @@ export function createPayouts(env: Env): Payouts | null {
       const { stripe_transfers } = account.configuration?.recipient?.capabilities?.stripe_balance ?? {};
       return {
         active: stripe_transfers?.status === 'active',
-        requirements: (account.requirements?.entries ?? [])
-          .filter((entry) => entry.awaiting_action_from === 'user')
-          .map((entry) => entry.description),
+        requirements: openRequirements(account.requirements?.entries),
       };
     },
     async balance(stripeAccount) {

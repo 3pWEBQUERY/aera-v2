@@ -1,11 +1,12 @@
 'use client';
 import { PAYOUT_COUNTRIES, type PayoutCountry } from '@aera/core/page';
+import { missingDetails } from '@aera/core/payout-requirements';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import type { FeatureState } from '@/lib/types';
 import { ColorPicker } from '../color-picker';
 import { Dialog } from '../dialog';
-import { useMessages } from '../i18n';
+import { useLocale, useMessages } from '../i18n';
 import { Icon, type IconName } from '../icons';
 import { GuardianForm } from '../onboarding/guardian-form';
 import { useAction } from '../use-action';
@@ -107,6 +108,7 @@ interface Invitation {
 export function PayoutBox() {
   const t = useMessages().area;
   const b = t.payoutBox;
+  const locale = useLocale();
   const { data, close, refresh } = useArea();
   const { payout, user, guardian } = data;
   const rejected = payout.review_status === 'rejected';
@@ -119,7 +121,9 @@ export function PayoutBox() {
   const grownUp = !minor && payout.holder === 'guardian';
   const needsAccount = payout.status === 'not_started' || grownUp;
   const needsConsent = minor && needsAccount && guardian !== 'granted';
-  const acts = !sentTo && !needsConsent && (payout.status !== 'active' || grownUp);
+  /** Auch ein bestätigtes Konto kann noch Angaben brauchen, sonst hält Stripe die Auszahlung später an. */
+  const missing = payout.requirements_due.length > 0;
+  const acts = !sentTo && !needsConsent && (payout.status !== 'active' || missing || grownUp);
 
   const start = () =>
     run('go', async () => {
@@ -141,14 +145,23 @@ export function PayoutBox() {
             not_started: minor ? [b.minorTitle, b.minorText] : [b.title, b.text],
             requirements_due: [b.dueTitle, viaGuardian ? b.minorDueText : b.dueText],
             verifying: [viaGuardian ? b.minorWaitTitle : b.waitTitle, b.waitText],
-            active: [b.doneTitle, b.doneText],
+            active: missing
+              ? [b.dueTitle, viaGuardian ? b.minorDueText : b.dueActiveText]
+              : [b.doneTitle, b.doneText],
           }[payout.status];
   const action = viaGuardian && !grownUp ? (needsAccount ? b.send : b.sendAgain) : null;
   return (
     <Dialog title={title!} onClose={close}>
       <p role={sentTo ? 'status' : undefined}>{text}</p>
-      {!sentTo && !grownUp && payout.status === 'requirements_due' && (
-        <p className="sub">{b.due(payout.requirements_due.length)}</p>
+      {!sentTo && !grownUp && missing && (
+        <div>
+          <p className="sub">{b.due}</p>
+          <ul className="facts">
+            {missingDetails(payout.requirements_due, locale).map((detail) => (
+              <li key={detail}>{detail}</li>
+            ))}
+          </ul>
+        </div>
       )}
       {rejected ? (
         <p className="notice">
@@ -156,6 +169,7 @@ export function PayoutBox() {
         </p>
       ) : (
         payout.status === 'active' &&
+        !missing &&
         payout.review_status === 'pending' && <p className="sub">{b.reviewing}</p>
       )}
       {acts && !user.mfa_enabled && <p className="notice">{b.factor}</p>}
