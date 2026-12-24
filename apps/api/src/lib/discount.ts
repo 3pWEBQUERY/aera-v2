@@ -30,7 +30,7 @@ export async function findDiscount(
 }
 
 /**
- * Wechselrabatt aus einer Einladung (W-1). Er gilt für Monatspreise und, wenn die Einladung eine Stufe nennt, nur für
+ * Rabatt aus einem persönlichen Link: Wechsel von Patreon (W-1) oder Rückkehr (B-4). Er gilt für Monatspreise und, wenn die Einladung eine Stufe nennt, nur für
  * diese. Passt etwas nicht, gilt der normale Preis; die Kasse zeigt vor der Zahlung immer den Betrag.
  */
 async function switchDiscount(
@@ -39,11 +39,12 @@ async function switchDiscount(
   { creator, what }: Purchase,
 ): Promise<Discount | null> {
   if (!invite_token || what.kind !== 'tier' || what.price.billing_interval !== 'month') return null;
-  const member = await db.import_members.findUnique({
-    where: { invite_token_hash: hashToken(invite_token) },
-    include: { offers: true },
-  });
-  const offer = member?.offers;
+  const hash = hashToken(invite_token);
+  const [member, own] = await Promise.all([
+    db.import_members.findUnique({ where: { invite_token_hash: hash }, include: { offers: true } }),
+    db.offers.findUnique({ where: { token_hash: hash } }),
+  ]);
+  const offer = member?.offers ?? own;
   if (!offer || offer.creator_id !== creator.id || offer.redeemed_at) return null;
   if (offer.expires_at && offer.expires_at < new Date()) return null;
   if (offer.tier_id && offer.tier_id !== what.tierId) return null;

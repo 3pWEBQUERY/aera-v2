@@ -838,6 +838,7 @@ export interface ImportMember {
 }
 /** Persönliche Einladung, Schema `Invite`. */
 export interface ImportInvitation {
+  kind: 'patreon' | 'win_back';
   creator: PublicPage['creator'];
   tier: Tier | null;
   percent_off: number | null;
@@ -983,6 +984,12 @@ export interface ChangePreview {
   due_now: Money;
   effective_at: string;
   new_amount: Money;
+}
+/** Angebot an frühere Mitglieder, so viele Tage nach dem Ende. */
+export interface WinBackStep {
+  days: number;
+  percent: number;
+  months: number;
 }
 /** Angebote, die Mitglieder automatisch bekommen. */
 export interface RetentionOffers {

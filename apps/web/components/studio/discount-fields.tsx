@@ -8,10 +8,13 @@ const MONTHS = [1, 2, 3, 6, 12];
 export function DiscountFields({
   percent,
   months,
+  prefix = '',
   texts: t,
 }: {
   percent: number;
   months: number;
+  /** Unterscheidet mehrere Rabatte im selben Formular. */
+  prefix?: string;
   texts: { percent: string; none: string; months: string; month: (n: number) => string };
 }) {
   const id = useId();
@@ -19,7 +22,7 @@ export function DiscountFields({
     <div className="discount-row">
       <div className="field">
         <label htmlFor={`${id}-percent`}>{t.percent}</label>
-        <select id={`${id}-percent`} name="percent" defaultValue={percent}>
+        <select id={`${id}-percent`} name={`${prefix}percent`} defaultValue={percent}>
           <option value={0}>{t.none}</option>
           {PERCENTS.map((n) => (
             <option key={n} value={n}>
@@ -30,7 +33,7 @@ export function DiscountFields({
       </div>
       <div className="field">
         <label htmlFor={`${id}-months`}>{t.months}</label>
-        <select id={`${id}-months`} name="months" defaultValue={months}>
+        <select id={`${id}-months`} name={`${prefix}months`} defaultValue={months}>
           {MONTHS.map((n) => (
             <option key={n} value={n}>
               {t.month(n)}
@@ -42,7 +45,7 @@ export function DiscountFields({
   );
 }
 
-export function readDiscount(form: FormData) {
-  const percent = Number(form.get('percent'));
-  return percent ? { percent, months: Number(form.get('months')) } : null;
+export function readDiscount(form: FormData, prefix = '') {
+  const percent = Number(form.get(`${prefix}percent`));
+  return percent ? { percent, months: Number(form.get(`${prefix}months`)) } : null;
 }

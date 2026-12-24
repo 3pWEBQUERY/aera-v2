@@ -193,6 +193,9 @@ export const en: Messages = {
     action: (name: string) => `Go to ${name}’s page`,
     patreon:
       'Your membership on Patreon continues until you cancel it there yourself. It is best to cancel only once you have joined here.',
+    backTitle: (name) => `Welcome back to ${name}`,
+    backText: 'The discount works for any tier with a monthly price, and only once.',
+    backExpired: 'This offer has expired or has already been used. You can still become a member.',
     missing: 'This invitation does not exist',
     missingText: 'Check that you opened the whole link from the email.',
   },

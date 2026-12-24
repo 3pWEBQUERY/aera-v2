@@ -35,5 +35,20 @@ export const keepDe = {
       saved: 'Das Jahresabo wird angeboten.',
       savedOff: 'Das Jahresabo wird nicht mehr angeboten.',
     },
+    winBack: {
+      title: 'Frühere Mitglieder zurückholen',
+      text: 'Wer nicht mehr Mitglied ist, bekommt zu diesen Zeitpunkten eine E-Mail mit einem persönlichen Rabatt.',
+      after: (days: number) => `${days} Tage nach dem Ende`,
+      fields: {
+        percent: 'Rabatt',
+        none: 'Kein Angebot',
+        months: 'Dauer',
+        month: (n: number) => (n === 1 ? 'Ein Monat' : `${n} Monate`),
+      },
+      hint: 'Ein Angebot gilt 14 Tage und auf Monatspreise. Es geht nur an Personen, die ab jetzt oder in den letzten Tagen so lange weg sind, und höchstens einmal in zwölf Monaten lässt es sich einlösen.',
+      save: 'Angebote speichern',
+      saved: 'Gespeichert. Die Angebote gehen automatisch hinaus.',
+      savedOff: 'Gespeichert. Es gehen keine Angebote hinaus.',
+    },
   },
 };

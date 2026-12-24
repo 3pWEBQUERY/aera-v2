@@ -36,6 +36,7 @@ import { runDueAutomations } from '@aera/db/automations';
 import { deliverPrepared, preparedNotices, refundUnanswered, type MessageNotice } from '@aera/db/inbox';
 import { resumeMemberships } from '@aera/db/memberships';
 import { videoPriority } from '@aera/db/plans';
+import { queueWinBacks } from '@aera/db/win-back';
 import { Queue, Worker, type Job, type RateLimiterOptions } from 'bullmq';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
@@ -77,6 +78,7 @@ import { sendSignInEmail } from './sign-in-email';
 import { processStripeEvent, stuckEvents } from './stripe-event';
 import { sendVideoFailedEmail, sendVideoLimitEmail } from './video-email';
 import { makeClip, processVideo, type ConvertTools } from './video';
+import { sendWinBackEmail } from './win-back-email';
 import { createTurns } from './video-turns';
 
 const env = readEnv();
@@ -218,6 +220,7 @@ const workers = [
       [IMPORT_INVITE]: (data) => sendImportInvite(deps, data),
       message: (data) => sendMessageEmail(deps, data),
       annual_offer: (data) => sendAnnualEmail(deps, data),
+      win_back: (data) => sendWinBackEmail(deps, data),
       [LINK_REQUEST]: (data) => sendLinkRequestEmail(deps, data),
     },
     async (job) => {
@@ -285,6 +288,9 @@ const workers = [
       await queueAnnualOffers(db, (id) =>
         postEmails.add('annual_offer', { id }, { ...postEmailOptions, jobId: `jahresabo-${id}` }),
       ).catch((err) => log.error({ err }, 'Jahresangebote warten'));
+      await queueWinBacks(db, (id) =>
+        postEmails.add('win_back', { id }, { ...postEmailOptions, jobId: `rueckkehr-${id}` }),
+      ).catch((err) => log.error({ err }, 'Angebote zur Rückkehr warten'));
       await queuePostEmails(db, (ids) =>
         postEmails.addBulk(
           // Dieselbe Kennung verhindert, dass ein zweiter Anlauf eine Nachricht doppelt einreiht.

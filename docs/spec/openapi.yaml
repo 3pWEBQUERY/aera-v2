@@ -7273,6 +7273,67 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/retention/win-back:
+    get:
+      operationId: getWinBack
+      tags:
+      - Studio
+      summary: Angebote an frühere Mitglieder nach 30, 60 und 90 Tagen
+      x-requirements:
+      - B-4
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WinBack'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      operationId: updateWinBack
+      tags:
+      - Studio
+      summary: Angebote an frühere Mitglieder festlegen; ohne Eintrag geht zu diesem Zeitpunkt nichts hinaus
+      x-requirements:
+      - B-4
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WinBack'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WinBack'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/retention/offers:
     get:
       operationId: getRetentionOffers
@@ -8199,6 +8260,7 @@ paths:
       summary: Einladung ansehen
       x-requirements:
       - W-1
+      - B-4
       x-role: Alle
       security:
       - {}
@@ -15921,6 +15983,37 @@ components:
       additionalProperties: false
       required:
       - annual
+    WinBack:
+      type: object
+      properties:
+        steps:
+          type: array
+          items:
+            type: object
+            properties:
+              days:
+                type: integer
+                enum:
+                - 30
+                - 60
+                - 90
+                description: Tage nach dem Ende der Mitgliedschaft
+              percent:
+                type: integer
+                minimum: 1
+                maximum: 50
+              months:
+                type: integer
+                minimum: 1
+                maximum: 12
+            additionalProperties: false
+            required:
+            - days
+            - percent
+            - months
+      additionalProperties: false
+      required:
+      - steps
     WelcomeFlow:
       type: object
       properties:
@@ -16345,6 +16438,11 @@ components:
     Invite:
       type: object
       properties:
+        kind:
+          type: string
+          enum:
+          - patreon
+          - win_back
         creator:
           $ref: '#/components/schemas/PublicCreator'
         tier:
@@ -16355,7 +16453,7 @@ components:
           type:
           - integer
           - 'null'
-          description: Wechselrabatt in Prozent.
+          description: Rabatt in Prozent.
         duration_months:
           type:
           - integer
@@ -16364,6 +16462,7 @@ components:
           type: string
       additionalProperties: false
       required:
+      - kind
       - creator
       - tier
       - percent_off

@@ -36,5 +36,20 @@ export const keepEn: typeof keepDe = {
       saved: 'Yearly billing is offered.',
       savedOff: 'Yearly billing is no longer offered.',
     },
+    winBack: {
+      title: 'Win back former members',
+      text: 'People who are no longer members get an email with a personal discount at these times.',
+      after: (days) => `${days} days after the end`,
+      fields: {
+        percent: 'Discount',
+        none: 'No offer',
+        months: 'Duration',
+        month: (n) => (n === 1 ? 'One month' : `${n} months`),
+      },
+      hint: 'An offer is valid for 14 days and applies to monthly prices. It only goes to people who reach that time from now on or did so in the last few days, and it can be used at most once in twelve months.',
+      save: 'Save offers',
+      saved: 'Saved. The offers go out automatically.',
+      savedOff: 'Saved. No offers go out.',
+    },
   },
 };

@@ -11,6 +11,7 @@ import {
   type EmailDeps,
   type EmailText,
 } from './email';
+import { unsubscribeHeaders } from './post-email';
 import { money } from './receipt-email';
 
 interface Offer {
@@ -83,10 +84,7 @@ export async function sendAnnualEmail(deps: EmailDeps, data: unknown) {
     {
       to: user.email,
       from_name: `${creator.name} (aera)`,
-      headers: {
-        'List-Unsubscribe': `<${webOrigin}/v1/email-unsubscribe/one-click?token=${token}>`,
-        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-      },
+      headers: unsubscribeHeaders(webOrigin, token),
       ...renderEmail(locale, url, {
         ...text,
         leave: { label: leave, url: `${webOrigin}/abmelden#${token}` },

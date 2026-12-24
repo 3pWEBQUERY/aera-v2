@@ -373,6 +373,7 @@ model creators {
   tracking_links                                         tracking_links[]
   transfers                                              transfers[]
   video_usage_monthly                                    video_usage_monthly[]
+  win_back_steps                                         win_back_steps[]
 
   @@unique([id, avatar_media_id], map: "creators_id_avatar_media_id_idx")
   @@unique([id, cover_media_id], map: "creators_id_cover_media_id_idx")
@@ -1018,29 +1019,34 @@ model oauth_accounts {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model offers {
-  id                       String                  @id @default(dbgenerated("uuid_v7()")) @db.Uuid
-  creator_id               String                  @db.Uuid
-  kind                     String
-  user_id                  String?                 @db.Uuid
-  tier_id                  String?                 @db.Uuid
-  percent_off              Int
-  duration_months          Int                     @db.SmallInt
-  stripe_coupon_id         String?
-  expires_at               DateTime?               @db.Timestamptz(6)
-  redeemed_subscription_id String?                 @db.Uuid
-  redeemed_at              DateTime?               @db.Timestamptz(6)
-  created_at               DateTime                @default(now()) @db.Timestamptz(6)
-  ended_at                 DateTime?               @db.Timestamptz(6)
-  promo_code_id            String?                 @db.Uuid
-  cancellation_feedback    cancellation_feedback[]
-  import_members           import_members[]
-  creators                 creators                @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  promo_codes              promo_codes?            @relation(fields: [creator_id, promo_code_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
-  subscriptions            subscriptions?          @relation(fields: [creator_id, redeemed_subscription_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
-  tiers                    tiers?                  @relation(fields: [creator_id, tier_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
-  users                    users?                  @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  id                                                           String                  @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id                                                   String                  @db.Uuid
+  kind                                                         String
+  user_id                                                      String?                 @db.Uuid
+  tier_id                                                      String?                 @db.Uuid
+  percent_off                                                  Int
+  duration_months                                              Int                     @db.SmallInt
+  stripe_coupon_id                                             String?
+  expires_at                                                   DateTime?               @db.Timestamptz(6)
+  redeemed_subscription_id                                     String?                 @db.Uuid
+  redeemed_at                                                  DateTime?               @db.Timestamptz(6)
+  created_at                                                   DateTime                @default(now()) @db.Timestamptz(6)
+  ended_at                                                     DateTime?               @db.Timestamptz(6)
+  promo_code_id                                                String?                 @db.Uuid
+  token_hash                                                   Bytes?                  @unique
+  won_back_from                                                String?                 @db.Uuid
+  win_back_days                                                Int?                    @db.SmallInt
+  cancellation_feedback                                        cancellation_feedback[]
+  import_members                                               import_members[]
+  creators                                                     creators                @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  promo_codes                                                  promo_codes?            @relation(fields: [creator_id, promo_code_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  subscriptions                                                subscriptions?          @relation(fields: [creator_id, redeemed_subscription_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  tiers                                                        tiers?                  @relation(fields: [creator_id, tier_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  subscriptions_offers_creator_id_won_back_fromTosubscriptions subscriptions?          @relation("offers_creator_id_won_back_fromTosubscriptions", fields: [creator_id, won_back_from], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  users                                                        users?                  @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([creator_id, id])
+  @@unique([won_back_from, win_back_days])
   @@index([user_id])
   @@index([creator_id, redeemed_subscription_id])
   @@index([promo_code_id], where: raw("(promo_code_id IS NOT NULL)"))
@@ -1786,6 +1792,7 @@ model subscriptions {
   dunning_cases                                            dunning_cases[]
   import_members                                           import_members[]
   offers                                                   offers[]
+  offers_offers_creator_id_won_back_fromTosubscriptions    offers[]                @relation("offers_creator_id_won_back_fromTosubscriptions")
   payments                                                 payments[]
   subscription_events                                      subscription_events[]
   prices_subscriptions_creator_id_pending_price_idToprices prices?                 @relation("subscriptions_creator_id_pending_price_idToprices", fields: [creator_id, pending_price_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
@@ -1801,6 +1808,7 @@ model subscriptions {
   @@index([resumes_at], where: raw("(status = 'paused'::text)"))
   @@index([user_id])
   @@index([current_period_end], where: raw("((status = 'active'::text) AND (annual_offered_at IS NULL))"))
+  @@index([ended_at], where: raw("(status = 'canceled'::text)"))
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
@@ -2147,6 +2155,10 @@ model member_activity {
   @@id([creator_id, user_id, day])
   @@index([day])
   @@index([user_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model promo_codes {
   id              String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
   creator_id      String    @db.Uuid
@@ -2172,4 +2184,16 @@ model promo_codes {
   @@unique([creator_id, code], map: "promo_codes_active", where: raw("(archived_at IS NULL)"))
   @@unique([creator_id, id])
   @@index([post_id], where: raw("(post_id IS NOT NULL)"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model win_back_steps {
+  creator_id      String   @db.Uuid
+  days            Int      @db.SmallInt
+  percent_off     Int
+  duration_months Int      @db.SmallInt
+  creators        creators @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([creator_id, days])
 }

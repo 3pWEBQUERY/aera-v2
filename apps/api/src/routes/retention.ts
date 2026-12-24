@@ -30,12 +30,30 @@ async function welcomeFlow(db: DbLike, creator_id: string) {
   };
 }
 
+const winBackBody = z.strictObject({
+  steps: z
+    .array(
+      z.strictObject({
+        days: z.literal([30, 60, 90]),
+        percent: z.number().int().min(1).max(50),
+        months: z.number().int().min(1).max(12),
+      }),
+    )
+    .refine((steps) => new Set(steps.map((s) => s.days)).size === steps.length, 'Jeder Zeitpunkt einmal'),
+});
+const winBack = async (db: DbLike, creator_id: string) => {
+  const steps = await db.win_back_steps.findMany({ where: { creator_id }, orderBy: { days: 'asc' } });
+  return {
+    steps: steps.map((s) => ({ days: s.days, percent: s.percent_off / 100, months: s.duration_months })),
+  };
+};
+
 const offers = async (db: DbLike, id: string) => {
   const { annual_offer } = await db.creators.findUniqueOrThrow({ where: { id } });
   return { annual: annual_offer };
 };
 
-/** Mitglieder halten: Willkommensablauf (B-8) und Angebote (B-6). */
+/** Mitglieder halten: Willkommensablauf (B-8) und Angebote (B-4, B-6). */
 export async function retentionRoutes(app: App) {
   const { db } = app.ctx;
 
@@ -72,6 +90,25 @@ export async function retentionRoutes(app: App) {
         });
       }
       return welcomeFlow(tx, creator_id);
+    }),
+  );
+
+  app.get('/retention/win-back', { config: { access: 'user' } }, (request) =>
+    winBack(db, requireCreator(request).creatorId),
+  );
+
+  app.put('/retention/win-back', { config: { access: 'user' }, schema: { body: winBackBody } }, (request) =>
+    editing(request, async (tx, { id: creator_id }) => {
+      await tx.win_back_steps.deleteMany({ where: { creator_id } });
+      await tx.win_back_steps.createMany({
+        data: request.body.steps.map(({ days, percent, months }) => ({
+          creator_id,
+          days,
+          percent_off: percent * 100,
+          duration_months: months,
+        })),
+      });
+      return winBack(tx, creator_id);
     }),
   );
 

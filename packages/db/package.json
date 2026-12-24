@@ -17,6 +17,7 @@
     "./members": "./src/members.ts",
     "./plans": "./src/plans.ts",
     "./purchases": "./src/purchases.ts",
+    "./win-back": "./src/win-back.ts",
     "./memberships": "./src/memberships.ts",
     "./statements": "./src/statements.ts",
     "./refunds": "./src/refunds.ts",
