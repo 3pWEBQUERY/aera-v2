@@ -1285,15 +1285,20 @@ dialog .phone {
 .offer-acts {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: 8px;
   width: 100%;
   margin-top: auto;
   padding-top: 6px;
 }
 .offer-acts > button {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-height: 44px;
+}
+/* Verschenken nur als Symbol vor «Mitglied werden». */
+.offer-acts > .gift-btn {
+  flex: none;
+  width: 44px;
+  padding: 0;
 }
 .offer > .amounts + .bbtn {
   width: 100%;
