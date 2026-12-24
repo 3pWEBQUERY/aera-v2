@@ -97,6 +97,7 @@ export function Confirm({
   title,
   text,
   action,
+  tone = 'danger',
   pending,
   onConfirm,
   onClose,
@@ -104,6 +105,7 @@ export function Confirm({
   title: string;
   text: string;
   action: string;
+  tone?: 'danger' | 'primary';
   pending: boolean;
   onConfirm: () => void;
   onClose: () => void;
@@ -116,7 +118,7 @@ export function Confirm({
         <button type="button" className="btn" onClick={onClose}>
           {t.cancel}
         </button>
-        <button type="button" className="btn danger" aria-disabled={pending} onClick={onConfirm}>
+        <button type="button" className={`btn ${tone}`} aria-disabled={pending} onClick={onConfirm}>
           {action}
         </button>
       </div>

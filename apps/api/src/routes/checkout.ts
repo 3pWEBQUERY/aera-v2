@@ -21,7 +21,7 @@ import {
   type CheckoutInput,
   type Purchase,
 } from '../lib/checkout';
-import { discountOn, findDiscount, reserveDiscount, stripeCoupon } from '../lib/discount';
+import { claimPromo, discountOn, findDiscount, reserveDiscount, stripeCoupon } from '../lib/discount';
 import { methodView } from '../lib/fan-views';
 import { customerFor, registerWallets, savedMethods } from '../lib/payment-methods';
 import { currentPrices, priceView } from '../lib/prices';
@@ -68,7 +68,7 @@ export async function checkoutRoutes(app: App) {
       const purchase = await findPurchase(db, request.body, requestLocale(request), true);
       if (buyer) await requireNew(db, purchase, buyer.id);
       const { currency, methods } = purchase;
-      const discount = await findDiscount(db, request.body, purchase);
+      const discount = await findDiscount(db, request.body, purchase, buyer?.id);
       const { kind } = request.body.item;
       const prices =
         'id' in request.body.item && kind !== 'message_unlock'
@@ -93,7 +93,8 @@ export async function checkoutRoutes(app: App) {
         discount: discount && { amount_minor: discount.amount, currency },
         credit: credit ? { amount_minor: credit, currency } : null,
         credit_balance: balance ? { amount_minor: balance, currency } : null,
-        discount_months: discount && discount.offer.duration_months,
+        discount_months: discount && discount.months,
+        promo_code: discount && 'promo' in discount.source ? discount.source.promo.code : null,
         legal_name: env.LEGAL_NAME ?? null,
         legal_address: env.LEGAL_ADDRESS ?? null,
         buyer: buyer && { email: buyer.email, age_confirmed: buyer.age_confirmed_at !== null },
@@ -197,23 +198,23 @@ export async function checkoutRoutes(app: App) {
       stripe();
       const purchase = await findPurchase(db, input, requestLocale(request));
       const { what, creator, currency } = purchase;
-      const discount = await findDiscount(db, input, purchase);
+      const discount = await findDiscount(db, input, purchase, undefined);
       const amount = purchase.amount - (discount?.amount ?? 0);
       const tip = what.kind === 'order' && what.line.kind === 'tip';
       if (!tip && !input.withdrawal_waiver) {
         throw invalidField('withdrawal_waiver', 'required', 'Die Zustimmung zum sofortigen Beginn fehlt');
       }
       const { user, here, created } = await findBuyer(request, input);
-      const requireFresh = async (tx: DbLike) => {
+      /** Ohne Anmeldung erfährt niemand, was zu dieser E-Mail gehört. */
+      const discreet = async <T>(check: Promise<T>) => {
         try {
-          await requireNew(tx, purchase, user.id);
+          return await check;
         } catch (err) {
-          // Ohne Anmeldung erfährt niemand, was zu dieser E-Mail gehört.
           if (!here) throw new Problem(409, 'sign_in_first', 'Bitte zuerst anmelden');
           throw err;
         }
       };
-      await requireFresh(db);
+      await discreet(requireNew(db, purchase, user.id));
       const method =
         input.payment_method_id && here
           ? (await savedFor(user.id, purchase)).find((m) => m.id === input.payment_method_id)
@@ -236,10 +237,11 @@ export async function checkoutRoutes(app: App) {
       const friend = input.referral_code
         ? await referralLink(db, input.referral_code, creator.id, user.id)
         : null;
-      const { row, credit } = await db.$transaction(async (tx) => {
+      const { row, credit, offer } = await db.$transaction(async (tx) => {
         await tx.$queryRaw`select id from users where id = ${user.id}::uuid for update`;
-        await requireFresh(tx);
+        await discreet(requireNew(tx, purchase, user.id));
         if ((await openCheckouts(tx, purchase, user.id)).length) throw inProgress();
+        const promo = await discreet(claimPromo(tx, discount, user.id));
         if (what.kind === 'order') {
           // Erst hier, denn die Sperre auf dem Konto verhindert, dass zwei Käufe dasselbe Guthaben verbrauchen.
           const credit = here ? usableCredit(amount, await creditOf(tx, user.id, purchase)) : 0;
@@ -247,7 +249,8 @@ export async function checkoutRoutes(app: App) {
             creatorId: creator.id,
             userId: user.id,
             currency,
-            line: what.line,
+            line: { ...what.line, amount },
+            discount: promo && discount ? { promoCodeId: promo.id, amount: discount.amount } : undefined,
             checkoutTokenHash: hash,
             withdrawalWaiverAt: input.withdrawal_waiver ? new Date() : null,
             trackingLinkId: link?.id,
@@ -257,7 +260,7 @@ export async function checkoutRoutes(app: App) {
           });
           // Deckt das Guthaben alles, gibt es nichts zu bezahlen und Stripe erfährt nichts davon.
           if (credit === amount) await completeOrder(tx, order.id, new Date());
-          return { row: order, credit };
+          return { row: order, credit, offer: null };
         }
         await requireSeat(tx, what.tierId);
         const made = await tx.subscriptions.create({
@@ -275,8 +278,9 @@ export async function checkoutRoutes(app: App) {
             utm: input.utm,
           },
         });
-        if (discount && !(await reserveDiscount(tx, discount, made.id))) throw inProgress();
-        return { row: made, credit: 0 };
+        const offer = discount && (await reserveDiscount(tx, discount, made));
+        if (discount && !offer) throw inProgress();
+        return { row: made, credit: 0, offer };
       });
       const rest = { amount_minor: amount - credit, currency };
       if (!rest.amount_minor) return answer({ kind: what.kind, id: row.id }, rest, null);
@@ -286,7 +290,7 @@ export async function checkoutRoutes(app: App) {
         const customer = await customerFor(db, stripe(), user, currency);
         const price =
           what.kind === 'tier' ? await stripePrice(db, stripe(), what.price, purchase.label) : null;
-        const coupon = discount ? await stripeCoupon(db, stripe(), discount.offer) : undefined;
+        const coupon = offer ? await stripeCoupon(db, stripe(), offer) : undefined;
         if (method) {
           const id = await stripe().subscribe({
             subscriptionId: row.id,

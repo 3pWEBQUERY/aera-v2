@@ -34,8 +34,10 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
       from creator_plans p join creators c on c.id = p.creator_id where c.owner_user_id = ${user}`,
     gefolgt: Prisma.sql`select c.name as creator, c.handle, f.source, f.email_opt_in_at, f.created_at, f.unfollowed_at
       from follows f join creators c on c.id = f.creator_id where f.user_id = ${user}`,
-    benachrichtigungen: Prisma.sql`select c.name as creator, n.kind, n.email_enabled, n.updated_at
+    benachrichtigungen: Prisma.sql`select c.name as creator, n.kind, n.email_enabled, n.push_enabled, n.updated_at
       from notification_prefs n left join creators c on c.id = n.creator_id where n.user_id = ${user}`,
+    mitteilungen_auf_geraeten: Prisma.sql`select split_part(p.endpoint, '/', 3) as dienst, s.user_agent, p.created_at
+      from push_subscriptions p join sessions s on s.id = p.session_id where p.user_id = ${user}`,
     zugang: Prisma.sql`select c.name as creator, e.resource_type, coalesce(t.name, p.title, d.name) as title, e.source_type, e.starts_at, e.ends_at, e.revoked_at
       from entitlements e join creators c on c.id = e.creator_id
       left join tiers t on e.resource_type = 'tier' and t.id = e.resource_id
@@ -68,6 +70,8 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
           where t.message_id = m.id and a.uploaded_by = ${user}) as attachments
       from messages m join conversations v on v.id = m.conversation_id join creators c on c.id = v.creator_id
       where v.user_id = ${user} and m.deleted_at is null and m.status = 'sent'`,
+    rundnachrichten: Prisma.sql`select b.body, b.currency, b.amount_minor, b.status, b.send_at, b.sent_at, b.created_at
+      from broadcasts b where b.created_by = ${user}`,
     einladungen: Prisma.sql`select c.name as creator, m.email, m.name, m.member_since, m.invited_at, m.opened_at, m.unsubscribed_at
       from import_members m join creators c on c.id = m.creator_id join users u on u.email = m.email where u.id = ${user}`,
     kontaktanfragen: Prisma.sql`select c.name as creator, r.form_title, r.name, r.email, r.phone, r.message, r.answers, r.created_at

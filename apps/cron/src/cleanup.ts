@@ -54,6 +54,7 @@ export async function cleanUpUploads(db: Db, storage: Storage, now = new Date())
       // Ein gescheitertes Video kann schon in einem Entwurf oder einer wartenden Nachricht stehen.
       post_media: { none: {} },
       message_attachments: { none: {} },
+      broadcast_attachments: { none: {} },
       created_at: { lt: new Date(now.getTime() - DAY) },
     },
     select: { id: true, storage_key: true },
@@ -107,6 +108,7 @@ export async function cleanUpFiles(db: Db, storage: Storage, now = new Date()) {
       products: { none: {} },
       product_files: { none: {} },
       message_attachments: { none: {} },
+      broadcast_attachments: { none: {} },
     },
     include: { media_variants: true, media_captions: true },
     take: 500,
@@ -130,6 +132,7 @@ export async function cleanUpVideos(db: Db, storage: Storage, now = new Date()) 
     select a.id, a.storage_key from media_assets a
     where a.kind = 'video' and a.storage_key is not null and a.status in ('ready', 'failed') and a.created_at < ${ago(7)}
       and not exists (select from message_attachments m where m.media_id = a.id)
+      and not exists (select from broadcast_attachments b where b.media_id = a.id)
       and not exists (
         select from post_media m join posts p on p.id = m.post_id
         where m.media_id = a.id and (p.deleted_at is null or p.deleted_at > ${ago(31)}))

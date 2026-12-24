@@ -13,10 +13,12 @@ import { adminPaymentRoutes } from './routes/admin-payments';
 import { adminPlatformRoutes } from './routes/admin-platform';
 import { adminScanRoutes } from './routes/admin-scans';
 import { adminServerRoutes } from './routes/admin-server';
+import { adminUserRoutes } from './routes/admin-users';
 import { analyticsRoutes } from './routes/analytics';
 import { campaignRoutes } from './routes/campaigns';
 import { checkoutRoutes } from './routes/checkout';
 import { collectionRoutes } from './routes/collections';
+import { broadcastRoutes } from './routes/broadcasts';
 import { conversationRoutes } from './routes/conversations';
 import { commentRoutes } from './routes/comments';
 import { creatorRoutes } from './routes/creator';
@@ -52,12 +54,14 @@ import { planRoutes } from './routes/plans';
 import { postRoutes } from './routes/posts';
 import { priceSuggestionRoutes } from './routes/price-suggestions';
 import { pricingTemplateRoutes } from './routes/pricing-templates';
+import { promoCodeRoutes } from './routes/promo-codes';
 import { privacyRoutes } from './routes/privacy';
 import { productRoutes } from './routes/products';
 import { publicPageRoutes } from './routes/public-page';
 import { importRoutes } from './routes/imports';
 import { referralRoutes } from './routes/referrals';
 import { recommendationRoutes } from './routes/recommendations';
+import { retentionRoutes } from './routes/retention';
 import { reportRoutes } from './routes/reports';
 import { emailWebhook } from './routes/email-webhook';
 import { stripeWebhook } from './routes/stripe-webhook';
@@ -136,11 +140,13 @@ export async function buildApp(ctx: Context) {
       personalDataRoutes,
       collectionRoutes,
       pricingTemplateRoutes,
+      promoCodeRoutes,
       paymentRoutes,
       statementRoutes,
       paymentMethodRoutes,
       purchaseRoutes,
       subscriptionRoutes,
+      retentionRoutes,
       payoutRoutes,
       memberRoutes,
       analyticsRoutes,
@@ -156,6 +162,7 @@ export async function buildApp(ctx: Context) {
       publicPageRoutes,
       conversationRoutes,
       inboxRoutes,
+      broadcastRoutes,
       alertRoutes,
       reportRoutes,
       adminRoutes,
@@ -164,6 +171,7 @@ export async function buildApp(ctx: Context) {
       adminPlatformRoutes,
       adminScanRoutes,
       adminServerRoutes,
+      adminUserRoutes,
       supportRoutes,
       checkoutRoutes,
     ]) {

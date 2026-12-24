@@ -1,6 +1,7 @@
 import { creatorUrl } from '@aera/core/page';
-import { replyEmailJob } from '@aera/core/queues';
+import { replyEmailJob, type ReplyEmailJob } from '@aera/core/queues';
 import { createToken, hashToken } from '@aera/core/tokens';
+import type { Db } from '@aera/db';
 import { deliver, isSuppressed, renderEmail, wantsEmail, type EmailDeps, type EmailText } from './email';
 import { emailBody } from './post-email';
 
@@ -20,13 +21,8 @@ const texts: Record<'de' | 'en', (name: string, title: string) => EmailText> = {
 };
 const LEAVE = { de: 'Antworten abbestellen', en: 'Turn off reply emails' };
 
-/**
- * Meldet eine Antwort auf einen Kommentar (F-6). Zwischen Antwort und Versand liegt etwas Zeit; was bis dahin
- * gelöscht, verborgen oder abbestellt ist, geht nicht mehr hinaus.
- */
-export async function sendReplyEmail(deps: EmailDeps, data: unknown) {
-  const { id, user_id } = replyEmailJob.parse(data);
-  const { db, webOrigin } = deps;
+/** Antwort auf einen Kommentar, solange sie steht und die Person den Beitrag lesen darf. */
+export async function loadReply(db: Db, { id, user_id }: ReplyEmailJob) {
   const reply = await db.comments.findFirst({
     where: {
       id,
@@ -43,25 +39,42 @@ export async function sendReplyEmail(deps: EmailDeps, data: unknown) {
     },
     include: { users: true, posts: { include: { creators: true } } },
   });
-  const person = await db.users.findFirst({ where: { id: user_id, status: 'active', email: { not: null } } });
-  if (!reply || !person?.email) return 'obsolete';
+  const person = await db.users.findFirst({ where: { id: user_id, status: 'active' } });
+  if (!reply || !person) return null;
   const { posts: post } = reply;
   const { creators: creator } = post;
-  const [[access], wanted, suppressed] = await Promise.all([
-    db.$queryRaw<{ ok: boolean }[]>`select can_access(${user_id}::uuid, 'post', ${post.id}::uuid) as ok`,
+  const [access] = await db.$queryRaw<{ ok: boolean }[]>`
+    select can_access(${user_id}::uuid, 'post', ${post.id}::uuid) as ok`;
+  if (!access?.ok) return null;
+  const name =
+    reply.user_id === creator.owner_user_id ? creator.name : (reply.users.display_name ?? creator.name);
+  return { reply, post, creator, person, name };
+}
+
+/**
+ * Meldet eine Antwort auf einen Kommentar (F-6). Zwischen Antwort und Versand liegt etwas Zeit; was bis dahin
+ * gelöscht, verborgen oder abbestellt ist, geht nicht mehr hinaus.
+ */
+export async function sendReplyEmail(deps: EmailDeps, data: unknown) {
+  const job = replyEmailJob.parse(data);
+  const { db, webOrigin } = deps;
+  const { user_id } = job;
+  const found = await loadReply(db, job);
+  if (!found?.person.email) return 'obsolete';
+  const { reply, post, creator, person, name } = found;
+  const email = found.person.email;
+  const [wanted, suppressed] = await Promise.all([
     wantsEmail(db, { user_id, creator_id: creator.id, kind: 'comment_reply' }),
-    isSuppressed(db, person.email),
+    isSuppressed(db, email),
   ]);
-  if (!access?.ok || suppressed || !wanted) return 'obsolete';
+  if (suppressed || !wanted) return 'obsolete';
 
   const token = createToken();
   const locale = person.locale === 'en' ? 'en' : 'de';
-  const name =
-    reply.user_id === creator.owner_user_id ? creator.name : (reply.users.display_name ?? creator.name);
   await deliver(
     deps,
     {
-      to: person.email,
+      to: email,
       from_name: `${creator.name} (aera)`,
       headers: {
         'List-Unsubscribe': `<${webOrigin}/v1/email-unsubscribe/one-click?token=${token}>`,

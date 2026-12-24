@@ -1,5 +1,6 @@
 import { splitPayment } from '@aera/core/fees';
 import type { Vat } from '@aera/core/vat';
+import { triggerAutomations } from './automations';
 import { deliverPaidMessage, draftPaidMessage } from './inbox';
 import type { DbLike, orders, payments, prices, Prisma, subscriptions } from './index';
 import { planAt } from './plans';
@@ -39,6 +40,8 @@ export async function createOrder(
     line: OrderLine;
     checkoutTokenHash: Uint8Array<ArrayBuffer>;
     withdrawalWaiverAt: Date | null;
+    /** Eingelöster Rabattcode; `line.amount` ist schon der Betrag danach. */
+    discount?: { promoCodeId: string; amount: number };
     /** Herkunft des Kaufs (W-3). */
     trackingLinkId?: string;
     /** Fan, der den Creator empfohlen hat (W-4). */
@@ -56,6 +59,8 @@ export async function createOrder(
       currency: order.currency,
       total_minor: line.amount - (order.credit ?? 0),
       credit_minor: order.credit ?? 0,
+      promo_code_id: order.discount?.promoCodeId,
+      discount_minor: order.discount?.amount,
       checkout_token_hash: order.checkoutTokenHash,
       withdrawal_waiver_at: order.withdrawalWaiverAt,
       tracking_link_id: order.trackingLinkId,
@@ -317,6 +322,13 @@ export async function syncSubscription(tx: DbLike, subscriptionId: string, now: 
   if (events.includes('started')) {
     await follow(tx, creator_id, user_id);
     await finishInvite(tx, subscription);
+    await triggerAutomations(tx, {
+      creator_id,
+      user_id,
+      trigger: 'member_started',
+      source_key: subscription.id,
+      data: { tier_id: subscription.tier_id },
+    });
   }
   return { subscription, events };
 }

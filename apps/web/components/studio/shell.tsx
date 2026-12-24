@@ -17,9 +17,12 @@ export type StudioView =
   | 'calendar'
   | 'collections'
   | 'inbox'
+  | 'broadcasts'
   | 'alerts'
   | 'offers'
+  | 'promos'
   | 'people'
+  | 'keep'
   | 'income'
   | 'stats'
   | 'design'
@@ -44,9 +47,12 @@ const ITEMS: Record<StudioView, Item> = {
   calendar: { key: 'calendar', href: '/studio/kalender', icon: 'calendar' },
   collections: { key: 'collections', href: '/studio/sammlungen', icon: 'collections' },
   inbox: { key: 'inbox', href: '/studio/postfach', icon: 'inbox' },
+  broadcasts: { key: 'broadcasts', href: '/studio/rundnachrichten', icon: 'share' },
   alerts: { key: 'alerts', href: '/studio/stream-alerts', icon: 'stream_tools' },
   offers: { key: 'offers', href: '/studio/angebote', icon: 'shop' },
+  promos: { key: 'promos', href: '/studio/rabatte', icon: 'percent' },
   people: { key: 'people', href: '/studio/mitglieder', icon: 'community' },
+  keep: { key: 'keep', href: '/studio/bindung', icon: 'memberships' },
   income: { key: 'income', href: '/studio/einnahmen', icon: 'tips' },
   stats: { key: 'stats', href: '/studio/auswertungen', icon: 'poll' },
   design: { key: 'design', href: '/studio/design', icon: 'art' },
@@ -63,22 +69,26 @@ const ITEMS: Record<StudioView, Item> = {
 };
 
 /** Zeigt nur, was eingeschaltet ist (SN-2). Bereiche kommen dazu, sobald es sie gibt. */
-function menu({ features }: AreaData): { group?: 'contents' | 'siteGroup'; items: Item[] }[] {
+function menu({
+  features,
+}: AreaData): { group?: 'contents' | 'contactGroup' | 'siteGroup'; items: Item[] }[] {
   const on = (...keys: string[]) => features.some((f) => f.enabled && keys.includes(f.key));
   return [
     { items: [ITEMS.start] },
     ...(on('posts')
       ? [{ group: 'contents' as const, items: [ITEMS.posts, ITEMS.calendar, ITEMS.collections] }]
       : []),
-    ...(on('inbox') ? [{ items: [ITEMS.inbox] }] : []),
-    ...(on('memberships', 'shop', 'tips') ? [{ items: [ITEMS.offers, ITEMS.campaigns] }] : []),
-    { items: [ITEMS.people, ITEMS.income, ITEMS.stats] },
+    ...(on('inbox') ? [{ group: 'contactGroup' as const, items: [ITEMS.inbox, ITEMS.broadcasts] }] : []),
+    ...(on('memberships', 'shop', 'tips') ? [{ items: [ITEMS.offers, ITEMS.promos, ITEMS.campaigns] }] : []),
+    {
+      items: [ITEMS.people, ...(on('memberships') ? [ITEMS.keep] : []), ITEMS.income, ITEMS.stats],
+    },
     ...(on('stream_tools') ? [{ items: [ITEMS.alerts] }] : []),
     { group: 'siteGroup', items: [ITEMS.design, ITEMS.links, ITEMS.tracking, ITEMS.seo, ITEMS.domain] },
     { items: [ITEMS.recommend, ITEMS.import, ITEMS.referral, ITEMS.tariff, ITEMS.settings] },
   ];
 }
-const GROUP_ICONS = { contents: 'writing', siteGroup: 'page' } as const;
+const GROUP_ICONS = { contents: 'writing', contactGroup: 'inbox', siteGroup: 'page' } as const;
 /** So viele Punkte haben auf dem Handy neben «Mehr» Platz (SN-1). */
 const DOCK = 4;
 
@@ -100,6 +110,7 @@ export function Shell({
 }) {
   const {
     studio: t,
+    promos,
     library: { memberArea },
   } = useMessages();
   const { data } = useArea();
@@ -110,7 +121,8 @@ export function Shell({
     data.unread,
     data.features.some((f) => f.key === 'inbox' && f.enabled),
   );
-  const nameOf = (key: StudioView) => (key === 'tariff' ? t.tariff.title : t[key]);
+  const nameOf = (key: StudioView) =>
+    key === 'tariff' ? t.tariff.title : key === 'promos' ? promos.title : t[key];
   const groups = menu(data);
   const every = groups.flatMap((g) => g.items);
   /** Selten gebraucht, darum auf dem Handy immer unter «Mehr». */
@@ -118,7 +130,10 @@ export function Shell({
     [
       'calendar',
       'collections',
+      'broadcasts',
       'alerts',
+      'keep',
+      'promos',
       'design',
       'links',
       'seo',

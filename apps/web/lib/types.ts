@@ -479,14 +479,17 @@ export interface LibraryCreator extends CreatorRef {
   membership: string | null;
 }
 export interface DeletionState {
-  request: { id: string; execute_at: string } | null;
+  /** Hat das Team sie veranlasst, lässt sie sich nicht selbst zurückziehen. */
+  request: { id: string; execute_at: string; by_staff: boolean } | null;
   /** Laufende Mitgliedschaft oder Zahlungen auf der eigenen Seite. */
   blocked_by: 'membership' | 'plan' | null;
 }
 export type FanNotification = (typeof NOTIFICATIONS)[number];
 export interface NotificationSettings {
+  /** Null, solange es keine Mitteilungen gibt. */
+  push_key: string | null;
   creators: CreatorRef[];
-  prefs: { creator_id: string; kind: FanNotification; email_enabled: boolean }[];
+  prefs: { creator_id: string; kind: FanNotification; email_enabled: boolean; push_enabled: boolean }[];
 }
 export interface Collection {
   id: string;
@@ -600,6 +603,33 @@ export interface AdminReportDetail {
   other_reports: number;
   actions: ModerationAction[];
   options: { target_type: ActionTarget; target_id: string; action: ModerationKind; active: boolean }[];
+}
+/** Ein Konto in der Verwaltung (A-12). */
+export interface AdminUser {
+  id: string;
+  email: string;
+  display_name: string | null;
+  status: 'active' | 'suspended';
+  is_guest: boolean;
+  email_verified: boolean;
+  role: 'admin' | 'moderator' | null;
+  creator: Pick<Creator, 'id' | 'handle' | 'name' | 'status'> | null;
+  deletion: DeletionState['request'];
+  last_seen_at: string | null;
+  created_at: string;
+}
+export interface AdminUserDetail {
+  user: AdminUser;
+  own: boolean;
+  locale: string;
+  country: string | null;
+  birth_date: string | null;
+  birth_date_locked: boolean;
+  mfa_enabled: boolean;
+  sessions: number;
+  memberships: number;
+  orders: number;
+  actions: ModerationAction[];
 }
 export interface AdminCreator {
   id: string;
@@ -749,11 +779,13 @@ export interface AuditEntry {
   actor_name: string | null;
   action: string;
   target_type: string;
+  target_id: string | null;
   details: {
     reason?: string;
     note?: string;
     title?: string | null;
-    role?: string;
+    role?: 'admin' | 'moderator' | null;
+    fields?: (keyof Messages['accounts']['fields'])[];
     plan?: FeeRule['plan'];
     item_kind?: FeeRule['item_kind'];
     fee_bps?: number;
@@ -778,6 +810,23 @@ export interface TrackingLink {
   clicks: number;
   purchases: number;
   revenue: Money[];
+}
+
+/** Rabattcode mit Ergebnis (E-10). */
+export interface PromoCode {
+  id: string;
+  code: string;
+  percent: number;
+  months: number;
+  applies_to: 'all' | 'tier' | 'post' | 'product';
+  target_label: string | null;
+  starts_at: string;
+  ends_at: string | null;
+  max_redemptions: number | null;
+  status: 'scheduled' | 'active' | 'ended' | 'used_up';
+  redemptions: number;
+  revenue: Money[];
+  url: string;
 }
 
 /** Eigene Domain (S-2). */
@@ -906,6 +955,8 @@ export interface Message {
   id: string;
   conversation_id: string;
   from_creator: boolean;
+  /** Von einer Automation verschickt (B-8). */
+  automatic: boolean;
   body: string | null;
   /** `preparing` wartet auf ein Video, bei `failed` liess es sich nicht umwandeln. Beides sieht nur, wer schreibt. */
   status: 'sent' | 'preparing' | 'failed';
@@ -921,7 +972,22 @@ export interface Message {
   paid: { amount: Money; status: 'awaiting_reply' | 'answered' | 'refunded'; reply_due_at: string } | null;
   /** Je Person höchstens eine. */
   reactions: { emoji: string; from_creator: boolean }[];
+  /** Aus einer Rundnachricht. Das erfährt nur der Creator (D-5). */
+  broadcast: boolean;
   created_at: string;
+}
+export interface Broadcast {
+  id: string;
+  body: string | null;
+  filter: MemberFilter;
+  attachments: MediaItem[];
+  unlock_price: Money | null;
+  send_as_email: boolean;
+  status: 'scheduled' | 'sending' | 'sent' | 'failed';
+  send_at: string;
+  sent_at: string | null;
+  created_at: string;
+  stats: { recipients: number; read: number; sales: number; revenue: Money | null };
 }
 export interface Conversation {
   id: string;
@@ -972,6 +1038,12 @@ export interface MessageTemplate {
   title: string;
   body: string;
   position: number;
+}
+
+/** Automatische Nachrichten an neue Mitglieder (B-8). */
+export interface WelcomeFlow {
+  enabled: boolean;
+  messages: { delay_hours: number; text: string }[];
 }
 
 /** Vorlage eines Alerts je Ereignis (SW-1). */
@@ -1188,6 +1260,7 @@ export interface CheckoutQuote {
   /** Guthaben, das der Kauf verbraucht; in `total` schon abgezogen. */
   credit: Money | null;
   credit_balance: Money | null;
+  promo_code: string | null;
   /** Satz der enthaltenen MWST; null ohne MWST. */
   tax_rate_bps: number | null;
   prices: Price[];

@@ -959,6 +959,7 @@ paths:
       summary: Benachrichtigungen je Creator und Art
       x-requirements:
       - F-6
+      - F-8
       x-role: Angemeldet
       security:
       - session: []
@@ -1010,6 +1011,60 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/me/push-subscription:
+    put:
+      operationId: enablePush
+      tags:
+      - Konto
+      summary: Mitteilungen auf diesem Gerät einschalten
+      description: 'Gilt für die laufende Sitzung. Wer sich abmeldet, bekommt auf dem Gerät keine Mitteilungen mehr.'
+      x-requirements:
+      - F-8
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushSubscription'
+      responses:
+        '204':
+          description: Erfolg ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: disablePush
+      tags:
+      - Konto
+      summary: Mitteilungen auf diesem Gerät ausschalten
+      x-requirements:
+      - F-8
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erfolg ohne Inhalt
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/email-unsubscribe:
@@ -5152,6 +5207,163 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/promo-codes:
+    get:
+      operationId: listPromoCodes
+      tags:
+      - Angebote
+      summary: Rabattcodes mit Einlösungen und Umsatz
+      x-requirements:
+      - E-10
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                - next_cursor
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PromoCode'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createPromoCode
+      tags:
+      - Angebote
+      summary: Rabattcode anlegen
+      x-requirements:
+      - E-10
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PromoCodeInput'
+      responses:
+        '201':
+          description: Angelegt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromoCode'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/promo-codes/{promoCodeId}:
+    patch:
+      operationId: updatePromoCode
+      tags:
+      - Angebote
+      summary: Ende und Höchstzahl eines Rabattcodes ändern
+      x-requirements:
+      - E-10
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: promoCodeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PromoCodeUpdate'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromoCode'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: archivePromoCode
+      tags:
+      - Angebote
+      summary: Rabattcode beenden; eingelöste Rabatte laufen weiter
+      x-requirements:
+      - E-10
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: promoCodeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/tiers:
     get:
       operationId: listTiers
@@ -7116,6 +7328,67 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/retention/welcome:
+    get:
+      operationId: getWelcomeFlow
+      tags:
+      - Studio
+      summary: Automatische Nachrichten an neue Mitglieder
+      x-requirements:
+      - B-8
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WelcomeFlow'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      operationId: updateWelcomeFlow
+      tags:
+      - Studio
+      summary: Willkommensablauf ändern; gilt für alle, die danach Mitglied werden
+      x-requirements:
+      - B-8
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WelcomeFlow'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WelcomeFlow'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/inbox/settings:
     get:
       operationId: getInboxSettings
@@ -7315,6 +7588,269 @@ paths:
       - session: []
       parameters:
       - name: templateId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/broadcasts:
+    get:
+      operationId: listBroadcasts
+      tags:
+      - Postfach
+      summary: Eigene Rundnachrichten, die neusten zuerst
+      x-requirements:
+      - D-5
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                - next_cursor
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Broadcast'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createBroadcast
+      tags:
+      - Postfach
+      summary: Rundnachricht verschicken oder planen; der Worker stellt sie zu
+      x-requirements:
+      - D-5
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BroadcastInput'
+      responses:
+        '201':
+          description: Angelegt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Broadcast'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/broadcasts/audience:
+    get:
+      operationId: countBroadcastAudience
+      tags:
+      - Postfach
+      summary: Wie viele Personen eine Auswahl erreicht
+      x-requirements:
+      - D-5
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: tier_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: min_months
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: purchase
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - any
+          - none
+      - name: product_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: query
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - count
+                - email_count
+                properties:
+                  count:
+                    type: integer
+                  email_count:
+                    type: integer
+                    description: Wer davon den Hinweis per E-Mail erhalten kann
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/broadcasts/{broadcastId}:
+    get:
+      operationId: getBroadcast
+      tags:
+      - Postfach
+      summary: Einzelne Rundnachricht
+      x-requirements:
+      - D-5
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: broadcastId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Broadcast'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      operationId: updateBroadcast
+      tags:
+      - Postfach
+      summary: Rundnachricht ändern oder nach einem Fehler nochmals verschicken, solange sie nicht unterwegs ist
+      x-requirements:
+      - D-5
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: broadcastId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BroadcastInput'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Broadcast'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteBroadcast
+      tags:
+      - Postfach
+      summary: Rundnachricht löschen, solange sie nicht unterwegs ist
+      x-requirements:
+      - D-5
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: broadcastId
         in: path
         required: true
         schema:
@@ -8964,6 +9500,20 @@ paths:
         required: false
         schema:
           type: integer
+      - name: purchase
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - any
+          - none
+      - name: product_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
       - name: query
         in: query
         required: false
@@ -10343,6 +10893,548 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AdminCreator'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/admin/users:
+    get:
+      operationId: adminListUsers
+      tags:
+      - Admin
+      summary: Alle Konten, die neusten zuerst
+      x-requirements:
+      - A-12
+      x-role: Plattform-Admin
+      security:
+      - session: []
+      parameters:
+      - name: group
+        in: query
+        required: false
+        description: Creator haben eine Seite, `member` sind alle übrigen Konten ohne Gäste.
+        schema:
+          type: string
+          enum:
+          - creator
+          - member
+          - guest
+          - team
+          - suspended
+      - name: query
+        in: query
+        required: false
+        description: Teil der E-Mail, des Namens oder der Adresse der Seite.
+        schema:
+          type: string
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      x-second-factor: true
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                - next_cursor
+                - total
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AdminUser'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                  total:
+                    type: integer
+                    description: So viele Konten passen zur Auswahl.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: adminCreateUser
+      tags:
+      - Admin
+      summary: Konto anlegen
+      x-requirements:
+      - A-12
+      x-role: Plattform-Admin
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      x-second-factor: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - email
+              - locale
+              - notify
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+                display_name:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                locale:
+                  type: string
+                  enum:
+                  - de
+                  - en
+                notify:
+                  type: boolean
+                  description: Der Person eine E-Mail schicken.
+      responses:
+        '201':
+          description: Angelegt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/admin/users/{userId}:
+    get:
+      operationId: adminGetUser
+      tags:
+      - Admin
+      summary: Konto mit Rechten, Sperren und Stand
+      x-requirements:
+      - A-12
+      x-role: Plattform-Admin
+      security:
+      - session: []
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-second-factor: true
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      operationId: adminUpdateUser
+      tags:
+      - Admin
+      summary: Konto ändern
+      description: Eine neue E-Mail-Adresse meldet das Konto überall ab. Die alte Adresse erhält eine Nachricht.
+      x-requirements:
+      - A-12
+      x-role: Plattform-Admin
+      security:
+      - session: []
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      x-second-factor: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+                display_name:
+                  type:
+                  - string
+                  - 'null'
+                  minLength: 1
+                  maxLength: 80
+                locale:
+                  type: string
+                  enum:
+                  - de
+                  - en
+                birth_date:
+                  type:
+                  - string
+                  - 'null'
+                  format: date
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/admin/users/{userId}/suspend:
+    post:
+      operationId: adminSuspendUser
+      tags:
+      - Admin
+      summary: Konto sperren, samt der Seite, wenn sie online ist
+      x-requirements:
+      - A-12
+      x-role: Plattform-Admin
+      security:
+      - session: []
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      x-second-factor: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/admin/users/{userId}/unsuspend:
+    post:
+      operationId: adminUnsuspendUser
+      tags:
+      - Admin
+      summary: Konto freischalten
+      x-requirements:
+      - A-12
+      x-role: Plattform-Admin
+      security:
+      - session: []
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      x-second-factor: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - reason
+              - include_page
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+                include_page:
+                  type: boolean
+                  description: Auch die Seite wieder freigeben.
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/admin/users/{userId}/sign-out:
+    post:
+      operationId: adminSignOutUser
+      tags:
+      - Admin
+      summary: Konto auf allen Geräten abmelden
+      x-requirements:
+      - A-12
+      x-role: Plattform-Admin
+      security:
+      - session: []
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      x-second-factor: true
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/admin/users/{userId}/role:
+    put:
+      operationId: adminSetUserRole
+      tags:
+      - Admin
+      summary: Rechte im Admin-Bereich vergeben oder entziehen
+      x-requirements:
+      - A-12
+      x-role: Plattform-Admin
+      security:
+      - session: []
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      x-second-factor: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - role
+              properties:
+                role:
+                  type:
+                  - string
+                  - 'null'
+                  enum:
+                  - admin
+                  - moderator
+                  - null
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/admin/users/{userId}/deletion:
+    post:
+      operationId: adminDeleteUser
+      tags:
+      - Admin
+      summary: Löschung eines Kontos planen
+      description: Ausgeführt wird sie nachts, sobald keine bezahlte Zeit und kein offenes Geld mehr im Weg steht.
+      x-requirements:
+      - A-12
+      x-role: Plattform-Admin
+      security:
+      - session: []
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      x-second-factor: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - reason
+              - when
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+                when:
+                  type: string
+                  description: Mit `now` in der nächsten Nacht, mit `later` nach 14 Tagen.
+                  enum:
+                  - now
+                  - later
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: adminKeepUser
+      tags:
+      - Admin
+      summary: Geplante Löschung zurücknehmen
+      x-requirements:
+      - A-12
+      x-role: Plattform-Admin
+      security:
+      - session: []
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      x-second-factor: true
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserDetail'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -14389,6 +15481,161 @@ components:
         send_as_email:
           type: boolean
       additionalProperties: false
+    PromoCode:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        percent:
+          type: integer
+        months:
+          type: integer
+          description: So viele Monate gilt der Rabatt bei monatlicher Zahlung. Bei jährlicher gilt er für das erste Jahr.
+        applies_to:
+          type: string
+          enum:
+          - all
+          - tier
+          - post
+          - product
+        tier_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        post_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        product_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        target_label:
+          type:
+          - string
+          - 'null'
+          description: Name des einen Angebots, für das der Code gilt; null, wenn er für alle seiner Art gilt.
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        max_redemptions:
+          type:
+          - integer
+          - 'null'
+        status:
+          type: string
+          enum:
+          - scheduled
+          - active
+          - ended
+          - used_up
+        redemptions:
+          type: integer
+        revenue:
+          type: array
+          items:
+            $ref: '#/components/schemas/Money'
+        url:
+          type: string
+          format: uri
+          description: Seite des Creators mit dem Code; die Kasse füllt ihn dort aus.
+      additionalProperties: false
+      required:
+      - id
+      - code
+      - percent
+      - months
+      - applies_to
+      - tier_id
+      - post_id
+      - product_id
+      - target_label
+      - starts_at
+      - ends_at
+      - max_redemptions
+      - status
+      - redemptions
+      - revenue
+      - url
+      description: Rabattcode, je Person einmal einlösbar.
+    PromoCodeInput:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 60
+        percent:
+          type: integer
+          minimum: 5
+          maximum: 90
+        months:
+          type: integer
+          minimum: 1
+          maximum: 12
+        applies_to:
+          type: string
+          enum:
+          - all
+          - tier
+          - post
+          - product
+        tier_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        post_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        product_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        max_redemptions:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+      additionalProperties: false
+      required:
+      - code
+      - percent
+    PromoCodeUpdate:
+      type: object
+      properties:
+        ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        max_redemptions:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+      additionalProperties: false
     PricingTemplate:
       type: object
       properties:
@@ -15114,6 +16361,9 @@ components:
           format: uuid
         invite_token:
           type: string
+        promo_code:
+          type: string
+          description: Rabattcode. Gilt er nicht, antwortet die Kasse mit 422 und dem Grund (unknown, expired, used_up, already_used, not_applicable). Zusammen mit einer Einladung zählt der höhere Rabatt.
         tracking_code:
           type: string
         referral_code:
@@ -15176,7 +16426,12 @@ components:
           type:
           - integer
           - 'null'
-          description: So viele Monate gilt der Rabatt.
+          description: So viele Monate gilt der Rabatt. Null bei einmaligen Käufen und bei jährlicher Zahlung, dort gilt er für das erste Jahr.
+        promo_code:
+          type:
+          - string
+          - 'null'
+          description: Der Rabattcode, der hier gilt.
         legal_name:
           type:
           - string
@@ -15218,6 +16473,7 @@ components:
       - credit
       - credit_balance
       - discount_months
+      - promo_code
       - legal_name
       - legal_address
       - buyer
@@ -15977,6 +17233,9 @@ components:
           format: uuid
         from_creator:
           type: boolean
+        automatic:
+          type: boolean
+          description: Von einer Automation verschickt. Zählt nicht als Antwort.
         body:
           type:
           - string
@@ -16004,14 +17263,19 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/MessageReaction'
+        broadcast:
+          type: boolean
+          description: Kam aus einer Rundnachricht. Das erfährt nur der Creator, für den Fan steht immer false.
         created_at:
           type: string
           format: date-time
       additionalProperties: false
       required:
+      - broadcast
       - id
       - conversation_id
       - from_creator
+      - automatic
       - body
       - status
       - attachments
@@ -16110,6 +17374,105 @@ components:
       required:
       - creator_id
       - body
+    Broadcast:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        body:
+          type:
+          - string
+          - 'null'
+        filter:
+          type: object
+          additionalProperties: true
+          description: Dieselbe Auswahl wie bei einem Segment. Leer sind es alle Follower und Mitglieder.
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Media'
+        unlock_price:
+          anyOf:
+          - $ref: '#/components/schemas/Money'
+          - type: 'null'
+        send_as_email:
+          type: boolean
+        status:
+          type: string
+          enum:
+          - scheduled
+          - sending
+          - sent
+          - failed
+        send_at:
+          type: string
+          format: date-time
+        sent_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        stats:
+          type: object
+          properties:
+            recipients:
+              type: integer
+            read:
+              type: integer
+            sales:
+              type: integer
+            revenue:
+              anyOf:
+              - $ref: '#/components/schemas/Money'
+              - type: 'null'
+          additionalProperties: false
+          required:
+          - recipients
+          - read
+          - sales
+          - revenue
+      additionalProperties: false
+      required:
+      - id
+      - body
+      - filter
+      - attachments
+      - unlock_price
+      - send_as_email
+      - status
+      - send_at
+      - sent_at
+      - created_at
+      - stats
+    BroadcastInput:
+      type: object
+      properties:
+        body:
+          type: string
+          maxLength: 2000
+        media_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        unlock_price:
+          $ref: '#/components/schemas/Money'
+        filter:
+          type: object
+          additionalProperties: true
+        send_as_email:
+          type: boolean
+        send_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Ohne Zeitpunkt geht sie gleich raus.
+      additionalProperties: false
     MessageTemplate:
       type: object
       properties:
@@ -16134,6 +17497,35 @@ components:
       - title
       - body
       - position
+    WelcomeFlow:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        messages:
+          type: array
+          maxItems: 5
+          description: Aufsteigend nach Zeitpunkt. {name} steht für den Namen der Person.
+          items:
+            type: object
+            properties:
+              delay_hours:
+                type: integer
+                minimum: 0
+                maximum: 1440
+                description: Stunden nach dem Beitritt
+              text:
+                type: string
+                minLength: 1
+                maxLength: 2000
+            additionalProperties: false
+            required:
+            - delay_hours
+            - text
+      additionalProperties: false
+      required:
+      - enabled
+      - messages
     MessageTemplateInput:
       type: object
       properties:
@@ -18133,14 +19525,41 @@ components:
           - link_booking
         email_enabled:
           type: boolean
+        push_enabled:
+          type: boolean
       additionalProperties: false
       required:
       - creator_id
       - kind
       - email_enabled
+      - push_enabled
+    PushSubscription:
+      type: object
+      description: Angaben aus PushSubscription.toJSON() des Browsers
+      properties:
+        endpoint:
+          type: string
+          format: uri
+          maxLength: 2000
+        p256dh:
+          type: string
+          maxLength: 200
+        auth:
+          type: string
+          maxLength: 200
+      additionalProperties: false
+      required:
+      - endpoint
+      - p256dh
+      - auth
     NotificationSettings:
       type: object
       properties:
+        push_key:
+          type:
+          - string
+          - 'null'
+          description: Öffentlicher Schlüssel zum Einschalten von Mitteilungen; null, solange es keine gibt
         creators:
           type: array
           items:
@@ -18151,6 +19570,7 @@ components:
             $ref: '#/components/schemas/NotificationPref'
       additionalProperties: false
       required:
+      - push_key
       - creators
       - prefs
       description: 'Creator, von denen E-Mails kommen können, und der geltende Stand je Art.'
@@ -18160,7 +19580,27 @@ components:
         prefs:
           type: array
           items:
-            $ref: '#/components/schemas/NotificationPref'
+            type: object
+            description: Ändert nur, was mitkommt; mindestens eines von beiden.
+            properties:
+              creator_id:
+                type: string
+                format: uuid
+              kind:
+                type: string
+                enum:
+                - new_post
+                - message
+                - comment_reply
+                - creator_tasks
+              email_enabled:
+                type: boolean
+              push_enabled:
+                type: boolean
+            additionalProperties: false
+            required:
+            - creator_id
+            - kind
       additionalProperties: false
       required:
       - prefs
@@ -18199,11 +19639,15 @@ components:
           - scheduled
           - canceled
           - completed
+        by_staff:
+          type: boolean
+          description: Vom Team veranlasst. Die Person kann sie nicht selbst zurückziehen.
       additionalProperties: false
       required:
       - id
       - execute_at
       - status
+      - by_staff
     PrivacyConsentInput:
       type: object
       properties:
@@ -18563,6 +20007,129 @@ components:
       - lifted
       - lifted_at
       - lift_reason
+    AdminUser:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - email
+      - display_name
+      - status
+      - is_guest
+      - email_verified
+      - role
+      - creator
+      - deletion
+      - last_seen_at
+      - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type:
+          - string
+          - 'null'
+        display_name:
+          type:
+          - string
+          - 'null'
+        status:
+          type: string
+          enum:
+          - active
+          - suspended
+        is_guest:
+          type: boolean
+        email_verified:
+          type: boolean
+        role:
+          type:
+          - string
+          - 'null'
+          enum:
+          - admin
+          - moderator
+          - null
+        creator:
+          oneOf:
+          - type: object
+            additionalProperties: false
+            required:
+            - id
+            - handle
+            - name
+            - status
+            properties:
+              id:
+                type: string
+                format: uuid
+              handle:
+                type: string
+              name:
+                type: string
+              status:
+                type: string
+          - type: 'null'
+        deletion:
+          oneOf:
+          - $ref: '#/components/schemas/DeletionRequest'
+          - type: 'null'
+        last_seen_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+    AdminUserDetail:
+      type: object
+      additionalProperties: false
+      required:
+      - user
+      - own
+      - locale
+      - country
+      - birth_date
+      - birth_date_locked
+      - mfa_enabled
+      - sessions
+      - memberships
+      - orders
+      - actions
+      properties:
+        user:
+          $ref: '#/components/schemas/AdminUser'
+        own:
+          type: boolean
+          description: Das eigene Konto.
+        locale:
+          type: string
+        country:
+          type:
+          - string
+          - 'null'
+        birth_date:
+          type:
+          - string
+          - 'null'
+          format: date
+        birth_date_locked:
+          type: boolean
+        mfa_enabled:
+          type: boolean
+        sessions:
+          type: integer
+          description: Geräte, auf denen das Konto angemeldet ist.
+        memberships:
+          type: integer
+        orders:
+          type: integer
+        actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModerationAction'
     AdminCreator:
       type: object
       properties:

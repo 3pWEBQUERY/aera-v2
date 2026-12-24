@@ -15,6 +15,10 @@ export const memberFilter = z.object({
   tier_id: z.uuid().optional(),
   /** Mindestens so viele Monate Mitglied; der angebrochene Monat zählt mit. */
   min_months: z.coerce.number().int().min(1).max(120).optional(),
+  /** Hat schon einmal etwas einzeln gekauft oder noch nie. Mitgliedschaften und Trinkgeld zählen nicht. */
+  purchase: z.enum(['any', 'none']).optional(),
+  /** Hat dieses Produkt gekauft. */
+  product_id: z.uuid().optional(),
   query: z.string().trim().max(MEMBER_QUERY_MAX).optional(),
 });
 export type MemberFilter = z.infer<typeof memberFilter>;

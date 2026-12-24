@@ -160,3 +160,46 @@ it('schaltet ohne Zahlung frei, wenn das Guthaben alles deckt', async () => {
     balance: [{ amount_minor: 100, currency: 'CHF' }],
   });
 });
+
+it('rechnet erst den Rabattcode, dann das Guthaben', async () => {
+  const [c, lea, tom] = [await creator(), await fan(h), await fan(h, 'Tom')];
+  const promo = await h.db.promo_codes.create({
+    data: { creator_id: c.id, code: 'SOMMER', percent_off: 2000 },
+  });
+  const body = post(c, { promo_code: 'SOMMER' });
+  const quote = async (client: Client) => (await client.request('POST', '/v1/checkout/quote', body)).json();
+  const stored = (id: string) => h.db.orders.findUnique({ where: { id }, include: { order_items: true } });
+
+  await give(c, lea, 500);
+  expect(await quote(lea)).toMatchObject({
+    total: { amount_minor: 220 },
+    discount: { amount_minor: 180 },
+    credit: { amount_minor: 500 },
+    promo_code: 'SOMMER',
+  });
+  const part = (await buy(lea, body)).json();
+  expect(part).toMatchObject({ total: { amount_minor: 220 }, requires_payment: true });
+  expect([...stripe.checkouts.values()].at(-1)).toMatchObject({ amount: 220 });
+  expect(await stored(part.order_id)).toMatchObject({
+    total_minor: 220n,
+    discount_minor: 180n,
+    credit_minor: 500n,
+    order_items: [{ amount_minor: 720n }],
+  });
+
+  // Deckt das Guthaben den Rest, ist auch der Code eingelöst.
+  await give(c, tom, 1000);
+  const before = stripe.checkouts.size;
+  const whole = (await buy(tom, body)).json();
+  expect(whole).toMatchObject({ total: { amount_minor: 0 }, requires_payment: false });
+  expect(stripe.checkouts.size).toBe(before);
+  expect(await stored(whole.order_id)).toMatchObject({
+    status: 'paid',
+    promo_code_id: promo.id,
+    total_minor: 0n,
+    credit_minor: 720n,
+  });
+  expect((await mine(tom))[0].balance).toEqual([{ amount_minor: 280, currency: 'CHF' }]);
+  const tier = { kind: 'tier', id: c.tier.id, price_id: c.tier.price };
+  expect(code(await buy(tom, purchase(c, tier, { promo_code: 'SOMMER' })))).toEqual([422, 'invalid_input']);
+});

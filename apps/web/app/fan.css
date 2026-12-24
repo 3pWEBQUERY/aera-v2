@@ -154,6 +154,27 @@
   }
 }
 
+/* Art, dahinter E-Mail und Mitteilung */
+.notify-kind {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 8px 24px;
+  padding-left: 52px;
+}
+.notify .notify-kind .check {
+  padding-left: 0;
+}
+@media (max-width: 480px) {
+  .notify-kind {
+    grid-template-columns: auto 1fr;
+    padding-left: 0;
+  }
+  .notify-kind > span {
+    grid-column: 1 / -1;
+  }
+}
+
 /* Mitgliedschaften und Käufe */
 .memberships {
   display: grid;

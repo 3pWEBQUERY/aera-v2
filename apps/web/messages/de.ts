@@ -5,11 +5,14 @@ import { fanDe } from './fan-de';
 import { checkoutDe } from './checkout-de';
 import { paymentMethodsDe } from './payment-methods-de';
 import { growthDe, growthErrorsDe } from './growth-de';
+import { contactDe } from './contact-de';
 import { homeDe } from './home-de';
 import { linksDe } from './links-de';
 import { membersDe } from './members-de';
+import { keepDe } from './keep-de';
 import { inboxDe } from './inbox-de';
 import { onboardingDe } from './onboarding-de';
+import { promosDe } from './promos-de';
 import { statsDe } from './stats-de';
 import { studioDe } from './studio-de';
 
@@ -23,10 +26,13 @@ export const de = {
   ...growthDe,
   ...homeDe,
   ...inboxDe,
+  ...contactDe,
+  ...keepDe,
   ...studioDe,
   ...linksDe,
   ...membersDe,
   ...statsDe,
+  ...promosDe,
   ...alertsDe,
   signIn: {
     title: 'Schön, dass du da bist',
@@ -211,6 +217,9 @@ export const de = {
     import_too_large: 'Die Datei ist grösser als 10 MB.',
     import_not_mapped: 'Speichere zuerst die Zuordnung der Stufen.',
     page_not_published: 'Veröffentliche zuerst deine Seite.',
+    payout_missing: 'Richte zuerst die Auszahlung ein.',
+    broadcast_sent: 'Diese Rundnachricht ist schon unterwegs. Lade die Seite neu.',
+    broadcast_limit: 'Mehr als fünf Rundnachrichten in 24 Stunden gehen nicht. Plane sie für später.',
     payouts_missing: 'Richte zuerst die Auszahlung ein.',
     tier_not_published: 'Eine zugeordnete Stufe ist noch ein Entwurf. Veröffentliche sie zuerst.',
     scan_closed: 'Über diesen Upload ist schon entschieden. Lade die Seite neu.',
@@ -234,6 +243,8 @@ export const de = {
     already_owned: 'Das hast du schon freigeschaltet. Lade die Seite neu.',
     already_member: 'Du bist hier schon Mitglied.',
     sold_out: 'Alle Plätze sind vergeben.',
+    promo_code_taken: 'Diesen Code gibt es schon. Wähle einen anderen oder beende den alten.',
+    too_many_promo_codes: 'Mehr als 100 Codes gehen nicht. Beende zuerst einen alten.',
     sign_in_first: 'Melde dich mit dieser E-Mail-Adresse an, um weiterzumachen.',
     payment_method_plan: 'Dein Tarif braucht sie noch. Hinterlege zuerst eine andere.',
     account_closing:
@@ -263,7 +274,13 @@ export const de = {
     review_unchanged: 'So ist schon entschieden. Lade die Seite neu.',
     not_rejected: 'Deine Seite wird schon geprüft. Lade die Seite neu.',
     already_lifted: 'Diese Massnahme ist schon aufgehoben. Lade die Seite neu.',
-    target_is_staff: 'Dieses Konto gehört zum Team. Entzieh ihm zuerst die Rolle.',
+    target_is_staff: 'Dieses Konto gehört zum Team. Entzieh ihm zuerst die Rechte.',
+    email_taken: 'Zu dieser E-Mail-Adresse gibt es schon ein Konto.',
+    not_suspended: 'Dieses Konto ist nicht mehr gesperrt. Lade die Seite neu.',
+    own_account: 'Deine eigenen Rechte ändert jemand anderes.',
+    account_not_ready: 'Diese Person muss sich zuerst einmal anmelden.',
+    birth_date_locked: 'Das Geburtsdatum lässt sich nicht mehr ändern.',
+    deletion_by_staff: 'Diese Löschung hat das Team von aera veranlasst. Du kannst sie nicht zurückziehen.',
     page_still_online: 'Die Seite dieses Kontos ist noch online. Sperr zuerst die Seite.',
     account_still_suspended: 'Das Konto dieser Person ist noch gesperrt. Heb zuerst diese Sperre auf.',
     post_not_draft: 'Dieser Beitrag ist inzwischen erschienen. Lade die Seite neu.',

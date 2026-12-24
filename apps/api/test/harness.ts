@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import type { ReplyEmailJob, SignInEmailJob } from '@aera/core/queues';
+import type { PushJob, ReplyEmailJob, SignInEmailJob } from '@aera/core/queues';
 import { PROOF_HEADER, solveProof } from '@aera/core/proof';
 import { createMemoryStorage } from '@aera/core/testing';
 import { createToken, hashToken } from '@aera/core/tokens';
@@ -159,6 +159,7 @@ export async function createHarness(
     STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
     STRIPE_ACCOUNT_WEBHOOK_SECRET: WEBHOOK_SECRET,
     RESEND_WEBHOOK_SECRET: WEBHOOK_SECRET,
+    VAPID_PRIVATE_KEY: Buffer.alloc(32, 7).toString('base64url'),
   });
   const db = createDb(database.url);
   const redis = new Redis(redisUrl);
@@ -167,6 +168,7 @@ export async function createHarness(
   const { files, storage } = createMemoryStorage();
   /** Aufträge an den Worker in der Reihenfolge ihrer Entstehung. */
   const replies: ReplyEmailJob[] = [];
+  const pushes: PushJob[] = [];
   const jobs: [name: string, id: string][] = [];
   const collect = (name: string) => async (job: { id: string }) => jobs.push([name, job.id]);
   const app = await buildApp({
@@ -203,11 +205,13 @@ export async function createHarness(
       replies.push(job);
       return jobs.push(['reply', job.id]);
     },
+    sendPush: async (job) => pushes.push(job),
     sendLinkRequestEmail: collect('link_request'),
     sendLinkBookingEmail: async ({ id, to, event }) => jobs.push([`${event}_${to}`, id]),
     sendRecommendationEmail: collect('recommendation'),
     sendWaitlistEmail: collect('waitlist'),
     sendDeletionEmail: collect('deletion'),
+    sendAccountEmail: async ({ id, change }) => jobs.push([`account_${change}`, id]),
     runExport: async (_name, job) => jobs.push(['export', job.id]),
     processEvent: collect('event'),
   });
@@ -289,6 +293,7 @@ export async function createHarness(
     jobs,
     /** Antworten auf Kommentare samt Empfänger. */
     replies,
+    pushes,
     browser,
     createLink,
     signIn,
