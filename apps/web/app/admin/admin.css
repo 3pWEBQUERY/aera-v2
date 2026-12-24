@@ -118,6 +118,9 @@
   grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
   gap: 12px;
 }
+.two-fields .field {
+  align-content: start;
+}
 .fees {
   width: 100%;
   border-collapse: collapse;
@@ -260,4 +263,32 @@
 }
 .figures.thirds:has(> :nth-child(3):last-child) > div {
   flex: 1 1 min(260px, 50% - 1px);
+}
+
+/* Konten */
+.count {
+  padding: 12px var(--in) 0;
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.radios label > span :is(strong, small) {
+  display: block;
+}
+.radios label > span strong {
+  font-weight: 550;
+}
+/* Bleibt sichtbar, wenn die Schaltfläche weiter unten steht. */
+.notice.stay {
+  position: sticky;
+  z-index: 3;
+  top: 12px;
+}
+@media (max-width: 1020px) {
+  .notice.stay {
+    top: 76px;
+  }
 }
