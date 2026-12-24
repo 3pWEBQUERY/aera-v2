@@ -18,7 +18,17 @@ export const highlightsDe = {
     stop: 'Abbrechen',
     later: 'Dein Video wird umgewandelt. Danach findest du es unter «Video wählen».',
     time: 'Eine Stunde Video braucht rund eine Viertelstunde. Im Video muss gesprochen werden.',
-    notInPlan: 'Highlights sind ab dem Tarif Pro dabei.',
+    teaser: {
+      tag: 'Ab dem Tarif Pro',
+      title: 'Aus einem langen Video bis zu zehn Clips',
+      text: 'Highlights findet die stärksten Stellen und schneidet sie im Hochformat, bereit für TikTok, Reels und Shorts.',
+      points: [
+        'Untertitel, in denen jedes gesprochene Wort aufleuchtet',
+        'Die Adresse deiner Seite in jedem Clip',
+        'Titel, Text und Ausschnitt änderst du selbst',
+      ],
+      askOwner: 'Den Tarif wechselt, wem diese Seite gehört.',
+    },
     toPlans: 'Tarife ansehen',
     unavailable: 'Highlights sind bald verfügbar. Wir richten sie gerade ein.',
     runs: 'Deine Videos',

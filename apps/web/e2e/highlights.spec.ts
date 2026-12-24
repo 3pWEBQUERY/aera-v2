@@ -14,9 +14,10 @@ test('macht aus einem langen Video Clips, die sich ändern und herunterladen las
   test.setTimeout(360_000);
   const handle = await openArea(page);
   await page.goto('/studio/highlights');
-  await expect(page.getByText('Highlights sind ab dem Tarif Pro dabei.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Aus einem langen Video bis zu zehn Clips' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Tarife ansehen' })).toHaveAttribute('href', '/studio/tarif');
-  await shot(page, '130-highlights-ohne-tarif');
+  await expectAccessible(page);
+  await shot(page, '130-highlights-ohne-tarif', true);
 
   await givePlan(handle, 'pro');
   await page.reload();

@@ -16,6 +16,7 @@ import { Confirm, FormSheet } from '../area/sheet';
 import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
+import { HighlightTeaser } from './highlight-teaser';
 import { Shell } from './shell';
 
 const POLL_MS = 4000;
@@ -155,72 +156,66 @@ export function Highlights({
       }
     });
 
-  const add =
-    usage.limit_minutes === 0 ? (
-      <>
-        <p>{t.notInPlan}</p>
-        {mayOpen(data.user, '/studio/tarif') && (
-          <Link className="btn primary" href="/studio/tarif">
-            {t.toPlans}
-          </Link>
-        )}
-      </>
-    ) : !available ? (
-      <p>{t.unavailable}</p>
-    ) : part !== null ? (
-      <div className="loading hl-loading">
-        <progress aria-label={t.uploading} value={part} />
-        <span className="sub">{t.uploading}</span>
-        <button type="button" className="btn small" onClick={() => upload.current?.abort()}>
-          {t.stop}
+  const add = !available ? (
+    <p>{t.unavailable}</p>
+  ) : part !== null ? (
+    <div className="loading hl-loading">
+      <progress aria-label={t.uploading} value={part} />
+      <span className="sub">{t.uploading}</span>
+      <button type="button" className="btn small" onClick={() => upload.current?.abort()}>
+        {t.stop}
+      </button>
+    </div>
+  ) : (
+    <>
+      <div className="refer-actions hl-start">
+        <button type="button" className="btn primary" onClick={() => setPicking(true)}>
+          <Icon name="film" size={18} />
+          {t.pick}
         </button>
+        <button
+          type="button"
+          className="btn"
+          aria-disabled={pending !== null}
+          onClick={() => pending === null && file.current?.click()}
+        >
+          <Icon name="upload" size={18} />
+          {t.upload}
+        </button>
+        <input
+          ref={file}
+          type="file"
+          hidden
+          aria-label={t.upload}
+          accept={VIDEO_TYPES.join(',')}
+          onChange={({ target }) => {
+            const [chosen] = target.files ?? [];
+            target.value = '';
+            if (chosen) void send(chosen);
+          }}
+        />
       </div>
-    ) : (
-      <>
-        <div className="refer-actions hl-start">
-          <button type="button" className="btn primary" onClick={() => setPicking(true)}>
-            <Icon name="film" size={18} />
-            {t.pick}
-          </button>
-          <button
-            type="button"
-            className="btn"
-            aria-disabled={pending !== null}
-            onClick={() => pending === null && file.current?.click()}
-          >
-            <Icon name="upload" size={18} />
-            {t.upload}
-          </button>
-          <input
-            ref={file}
-            type="file"
-            hidden
-            aria-label={t.upload}
-            accept={VIDEO_TYPES.join(',')}
-            onChange={({ target }) => {
-              const [chosen] = target.files ?? [];
-              target.value = '';
-              if (chosen) void send(chosen);
-            }}
-          />
-        </div>
-        <p className="sub">{t.time}</p>
-      </>
-    );
+      <p className="sub">{t.time}</p>
+    </>
+  );
   return (
     <Shell view="highlights">
-      <p className="sub">{t.intro}</p>
-      <section className="panel" aria-labelledby="hl-new">
-        <header className="between">
-          <h2 id="hl-new">{t.fresh}</h2>
-          {usage.limit_minutes > 0 && (
-            <span className="sub">
-              {t.left(free.toLocaleString(locale), usage.limit_minutes.toLocaleString(locale))}
-            </span>
-          )}
-        </header>
-        <div className="nothing">{add}</div>
-      </section>
+      {usage.limit_minutes === 0 ? (
+        <HighlightTeaser canUpgrade={mayOpen(data.user, '/studio/tarif')} />
+      ) : (
+        <>
+          <p className="sub">{t.intro}</p>
+          <section className="panel" aria-labelledby="hl-new">
+            <header className="between">
+              <h2 id="hl-new">{t.fresh}</h2>
+              <span className="sub">
+                {t.left(free.toLocaleString(locale), usage.limit_minutes.toLocaleString(locale))}
+              </span>
+            </header>
+            <div className="nothing">{add}</div>
+          </section>
+        </>
+      )}
       <p className="err" role="alert">
         {error}
       </p>
