@@ -37,6 +37,7 @@ import {
   type PlanEmailJob,
   type CallEmailJob,
   type RequestEmailJob,
+  type SessionEmailJob,
   type PushJob,
   type RowJob,
 } from '@aera/core/queues';
@@ -48,6 +49,7 @@ import { vatFor } from '@aera/core/vat';
 import { conversionKey } from '@aera/core/video';
 import { createDb } from '@aera/db';
 import { bookingsDueSoon, settleBookings } from '@aera/db/bookings';
+import { sessionsDueSoon, settleSessions } from '@aera/db/group-sessions';
 import { grantLoyalty } from '@aera/db/loyalty';
 import { queueAnnualOffers } from '@aera/db/annual';
 import { sendBroadcasts } from '@aera/db/broadcasts';
@@ -72,6 +74,7 @@ import { Redis } from 'ioredis';
 import { pino } from 'pino';
 import { syncCalendars } from './calendar-sync';
 import { sendCallEmail } from './call-email';
+import { sendSessionEmail } from './session-email';
 import { sendAnnualEmail } from './annual-email';
 import { exportCreatorData } from './creator-export';
 import { sendAccountEmail } from './account-email';
@@ -102,6 +105,8 @@ import { giveUpInvite, sendImportInvite } from './import-invite';
 import { createMailer } from './mailer';
 import { sendLiveEmail } from './live-email';
 import { sendLinkBookingEmail } from './link-booking-email';
+import { sendBundleEmail } from './bundle-email';
+import { sendGuestPostEmail } from './guest-post-email';
 import { sendSplitEmail } from './split-email';
 import { sendTeamInviteEmail } from './team-invite-email';
 import { sendLinkRequestEmail } from './link-request-email';
@@ -170,6 +175,7 @@ const deps = {
     // Verspätet, weil der Auftrag kurz vor dem Ende der Transaktion entstehen kann.
     emails.add('request', job, { jobId: `request-${job.id}-${job.event}`, delay: 1000 }),
   sendCallEmail: (job: CallEmailJob) => emails.add('call', job),
+  sendSessionEmail: (job: SessionEmailJob) => emails.add('group_session', job),
   notifyMessage: ({ users, conversation_id }: MessageNotice) =>
     notifyUsers(redis, users, { type: 'message', conversation_id }),
   channels: createChannels(env),
@@ -325,10 +331,13 @@ const workers = [
     question_refunded: (data) => sendQuestionRefundedEmail(deps, data),
     request: (data) => sendRequestEmail(deps, data),
     call: (data) => sendCallEmail(deps, data),
+    group_session: (data) => sendSessionEmail(deps, data),
     plan: (data) => sendPlanEmail(deps, data),
     [LINK_BOOKING]: (data) => sendLinkBookingEmail(deps, data),
     [TEAM_INVITE]: (data) => sendTeamInviteEmail(deps, data),
     split: (data) => sendSplitEmail(deps, data),
+    bundle: (data) => sendBundleEmail(deps, data),
+    guest_post: (data) => sendGuestPostEmail(deps, data),
     referral_reward: (data) => sendRewardEmail(deps, data),
     recommendation: (data) => sendRecommendationEmail(deps, data),
     waitlist: (data) => sendWaitlistEmail(deps, data),
@@ -482,6 +491,10 @@ const workers = [
         const jobs = users.map((user_id): PushJob => ({ kind: 'call', id, user_id }));
         await pushes.addBulk(jobs.map((job) => ({ name: 'push', data: job, opts: pushOptions(job) })));
       }
+      for (const { id, seat_id, event, user_id } of await sessionsDueSoon(db)) {
+        await deps.sendSessionEmail({ id, event, ...(seat_id ? { seat_id, to: 'fan' } : { to: 'creator' }) });
+        if (push && event === 'soon') await addPushes([{ kind: 'group_session', id, user_id }]);
+      }
       await resumeMemberships(db);
       await sendAutomations();
       await queueAnnualOffers(db, (id) =>
@@ -540,6 +553,8 @@ const workers = [
         await emails.add('question_refunded', { id }, { jobId: `question-refunded-${id}` });
       for (const { id, event } of await settleBookings(db, report('booking')))
         await Promise.all(callEmails(id, event).map(deps.sendCallEmail));
+      for (const { event, ...notice } of await settleSessions(db, report('group_session')))
+        await deps.sendSessionEmail({ ...notice, event, to: notice.seat_id ? 'fan' : 'creator' });
       // Zuerst zurück, dann hinaus: So geht kein Geld an den Creator, das dem Fan zusteht.
       await sendRefunds(db, payments, report('refund'));
       await reverseTransfers(db, payments, report('reversal'));

@@ -96,9 +96,13 @@ export async function studioRoutes(app: App) {
         select count(*)::int as count, min(case status when 'open' then decide_by else due_at end) as due
         from requests where creator_id = ${creatorId}::uuid and status in ('open', 'accepted')`,
       db.$queryRaw<{ count: number; due: Date | null }[]>`
-        select count(*)::int as count, min(starts_at) as due from bookings
-        where creator_id = ${creatorId}::uuid and status = 'booked' and ends_at > now()
-          and starts_at < now() + interval '24 hours'`,
+        select count(*)::int as count, min(starts_at) as due from (
+          select starts_at, ends_at from bookings where creator_id = ${creatorId}::uuid and status = 'booked'
+          union all
+          select s.starts_at, s.ends_at from group_sessions s where s.creator_id = ${creatorId}::uuid and s.status = 'published'
+            and exists (select 1 from group_seats t where t.session_id = s.id and t.status = 'booked')
+        ) as planned
+        where ends_at > now() and starts_at < now() + interval '24 hours'`,
       db.forum_paid_questions.findMany({
         where: { creator_id: creatorId, status: 'open' },
         select: {

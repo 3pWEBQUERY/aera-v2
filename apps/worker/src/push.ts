@@ -254,6 +254,30 @@ const notices: {
       tag: `call-${id}`,
     };
   },
+  async group_session(db, { id, user_id }) {
+    const session = await db.group_sessions.findFirst({
+      where: { id, status: 'published', starts_at: { gt: new Date() } },
+      include: {
+        creators: { include: { users_creators_owner_user_idTousers: true } },
+        group_seats: { where: { user_id, status: 'booked' }, include: { users: true } },
+      },
+    });
+    if (!session) return null;
+    const { creators: creator } = session;
+    const owner = creator.users_creators_owner_user_idTousers;
+    const fan = session.group_seats[0]?.users;
+    const person = fan ?? (owner.id === user_id ? owner : null);
+    if (!person) return null;
+    return {
+      user_id,
+      creator_id: creator.id,
+      pref: fan ? 'message' : 'creator_tasks',
+      title: creator.name,
+      body: texts[localeOf(person)].call(session.title, toLocal(session.starts_at, person.time_zone).time),
+      path: `${fan ? '/calls/gruppe' : '/studio/calls/gruppen'}/${id}`,
+      tag: `session-${id}`,
+    };
+  },
   async live(db, { id, user_id }) {
     const creator = Prisma.sql`${id}::uuid`;
     const [streams, [person], page] = await Promise.all([

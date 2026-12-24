@@ -23,18 +23,37 @@ export class SlotTaken extends Error {}
 export const lockCalendar = (tx: DbLike, creatorId: string) =>
   tx.$queryRaw`select id from creators where id = ${creatorId}::uuid for no key update`;
 
-/** Was in der Agenda eines Creators steht: Calls, Termine von der Link-Seite und der eigene Kalender. */
+/** Was in der Agenda eines Creators steht: Calls, Gruppen-Sessions, Termine von der Link-Seite und der eigene Kalender. */
 export async function busyTimes(db: DbLike, creator_id: string, except?: string): Promise<Busy[]> {
+  const rows = await Promise.all([
+    appointments(db, creator_id, { call: except }),
+    db.calendar_busy.findMany({
+      where: { creator_id, ends_at: { gt: new Date() } },
+      select: { starts_at: true, ends_at: true },
+    }),
+  ]);
+  return rows.flat();
+}
+
+/** Dasselbe ohne den eigenen Kalender, also nur, was andere hier gebucht haben. `except` nennt, was selbst wechselt. */
+export async function appointments(
+  db: DbLike,
+  creator_id: string,
+  except: { call?: string; session?: string } = {},
+): Promise<Busy[]> {
   const now = new Date();
   const later = { creator_id, ends_at: { gt: now } };
   const select = { starts_at: true, ends_at: true };
   const rows = await Promise.all([
     db.link_bookings.findMany({ where: { ...later, canceled_at: null }, select }),
-    db.calendar_busy.findMany({ where: later, select }),
+    db.group_sessions.findMany({
+      where: { ...later, status: 'published', id: except.session && { not: except.session } },
+      select,
+    }),
     db.bookings.findMany({
       where: {
         ...later,
-        id: except && { not: except },
+        id: except.call && { not: except.call },
         OR: [
           { status: 'booked' },
           {

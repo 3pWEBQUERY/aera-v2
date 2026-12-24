@@ -2,6 +2,7 @@ import {
   expect,
   expectAccessible,
   expectFullScreen,
+  linkFor,
   newEmail,
   openCheckout,
   openFan,
@@ -56,7 +57,9 @@ test('teilt den Umsatz eines Beitrags und zeigt beiden Seiten, was ankommt', asy
   await expect(page.getByText(email)).toBeVisible();
 
   const guest = await visitor(page);
-  await signIn(guest.page, email);
+  // Zuerst die Einladung abwarten, sonst gilt ihr Link als jener zur Anmeldung.
+  await linkFor(email);
+  await signIn(guest.page, email, 2);
   await expect(guest.page).toHaveURL('/uebersicht');
   await guest.page.goto('/beteiligungen');
   await expect(guest.page.getByText(/Du bekommst 10 % von Mitgliedschaften, Beiträgen/)).toBeVisible();

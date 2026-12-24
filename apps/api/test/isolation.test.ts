@@ -288,6 +288,28 @@ async function seed() {
       status: 'booked',
     },
   });
+  const group = await db.group_sessions.create({
+    data: {
+      creator_id,
+      title: SECRET,
+      description: SECRET,
+      seats: 2,
+      cancel_hours: 24,
+      status: 'published',
+      starts_at: callStart,
+      ends_at: new Date(callStart.getTime() + 1_800_000),
+    },
+  });
+  const groupSeat = await db.group_seats.create({
+    data: {
+      creator_id,
+      session_id: group.id,
+      user_id,
+      order_id: order.id,
+      cancel_hours: 24,
+      status: 'booked',
+    },
+  });
   const reply = await db.message_templates.create({ data: { creator_id, title: SECRET, body: SECRET } });
   const widget = await db.alert_widgets.create({
     data: { creator_id, name: SECRET, token_hash: randomBytes(32) },
@@ -393,6 +415,26 @@ async function seed() {
       share_bps: 1000,
       invited_by: c.user.id,
     },
+  });
+  const guestPost = await db.guest_posts.create({
+    data: {
+      creator_id,
+      guest_id: partner.id,
+      share_bps: 1000,
+      topic: SECRET,
+      note: SECRET,
+      invited_by: c.user.id,
+    },
+  });
+  // Mira ist selbst Partnerin, damit auch die Seite geschützt ist, die mitmacht.
+  const joint = await db.bundles.create({
+    data: {
+      creator_id: partner.id,
+      name: `${SECRET} zusammen`,
+      slug: 'zusammen',
+      bundle_partners: { create: { partner_id: creator_id, share_bps: 1000, invited_by: partner.user.id } },
+    },
+    include: { bundle_partners: true },
   });
   const goal = await db.funding_goals.create({
     data: { creator_id, title: SECRET, text: SECRET, currency: 'CHF', target_minor: 100_000 },
@@ -610,6 +652,8 @@ async function seed() {
     wish_request_id: wish.id,
     booking_type_id: callType.id,
     call_id: call.id,
+    group_session_id: group.id,
+    seat_id: groupSeat.id,
     widget_id: widget.id,
     event_id: alert.id,
     overlay_id: overlay.id,
@@ -632,6 +676,8 @@ async function seed() {
     integration_id: channel.id,
     recommendation_id: recommendation.id,
     split_id: split.id,
+    guest_post_id: guestPost.id,
+    bundle_partner_id: joint.bundle_partners[0]!.id,
     campaign_id: campaign.id,
     fan_referral_link_id: friend.id,
     session_id: session.id,
@@ -713,6 +759,9 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
   };
   return {
     createSplit: { to: 'neu@example.com', scope: 'post', post_id: ids.post_id, share_bps: 1000 },
+    inviteGuestPost: { to: 'seite1', share_bps: 1000 },
+    inviteBundlePartner: { to: 'seite1', share_bps: 1000 },
+    acceptBundleOffer: { product_ids: [ids.product_id], invited_at: new Date().toISOString() },
     createCourseLesson: { module_id: ids.module_id, kind: 'text', title: 'Neu' },
     updateCourseLesson: { title: 'Neu', blocks },
     orderCourse: { modules: [{ id: ids.module_id, lesson_ids: [ids.lesson_id] }] },
@@ -747,6 +796,17 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
       prices: [{ currency: 'CHF', amount_minor: 500 }],
       published: false,
     },
+    updateGroupSession: {
+      title: 'Runde',
+      starts_at: new Date(Date.now() + 86_400_000).toISOString(),
+      minutes: 60,
+      seats: 2,
+      cancel_hours: 24,
+      prices: [{ currency: 'CHF', amount_minor: 500 }],
+      published: false,
+    },
+    muteGroupGuest: { seat_id: ids.seat_id },
+    removeGroupGuest: { seat_id: ids.seat_id },
     updateRequestType: {
       kind: 'other',
       title: 'Wunsch',
@@ -866,6 +926,7 @@ async function attack(
         message_id: mira.chat[1],
         parent_id: mira.chat[1],
       }),
+      ...(path.includes('/group-sessions/') && { session_id: mira.ids.group_session_id }),
       ...(path.includes('system-messages') && { message_id: mira.notice }),
     };
     const payload = body && (bodies(known)[id] ?? (example(body, known) as object));

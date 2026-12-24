@@ -32,6 +32,15 @@ export type BuyItem =
       currency: string;
       currencies: string[];
     }
+  /** Zeit und Frist zeigt die Kasse nur an. */
+  | {
+      kind: 'group_session';
+      id: string;
+      when: string;
+      cancel_hours: number;
+      currency: string;
+      currencies: string[];
+    }
   | {
       kind: 'question';
       /** Fragerunde, in der die Frage erscheint. */

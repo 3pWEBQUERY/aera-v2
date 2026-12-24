@@ -13,3 +13,5 @@ export const passLabel = (locale: Locale, hours: number) =>
 /** Bundle (E-9): Produkte je Bundle. */
 export const BUNDLE_MIN = 2;
 export const BUNDLE_MAX = 20;
+/** Höchstens so viele andere machen bei einem gemeinsamen Bundle mit (P-2). */
+export const BUNDLE_PARTNERS_MAX = 5;

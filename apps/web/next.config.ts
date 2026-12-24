@@ -20,9 +20,9 @@ const config: NextConfig = {
           : []),
       ],
     },
-    // Nur der Video-Raum darf Kamera und Mikrofon benutzen (D-7).
+    // Nur die Video-Räume dürfen Kamera und Mikrofon benutzen (D-7, D-8).
     {
-      source: '/calls/:id/raum',
+      source: '/calls/:path*/raum',
       headers: [{ key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), geolocation=()' }],
     },
   ],

@@ -327,10 +327,39 @@ export interface Bundle {
   cover: ApiImage | null;
   status: 'draft' | 'published' | 'archived';
   prices: Price[];
+  /** Nur eigene Produkte; die der Partner stehen bei ihnen. */
   product_ids: string[];
   course_ids: string[];
-  /** Alles darin steht auch einzeln auf der Seite. */
+  partners: BundlePartner[];
+  /** Alles darin ist auch einzeln veröffentlicht, und alle Partner haben zugesagt. */
   complete: boolean;
+}
+/** Seite, mit der jemand zusammenarbeitet. */
+export interface CollabPartner {
+  name: string;
+  handle: string;
+  avatar: ApiImage | null;
+  url: string | null;
+}
+/** Andere Seite, die bei einem Bundle mitmacht oder eingeladen ist (P-2). */
+export interface BundlePartner {
+  id: string;
+  partner: CollabPartner;
+  share_bps: number;
+  status: 'invited' | 'active';
+  products: { id: string; name: string }[];
+}
+/** Gemeinsames Bundle aus der Sicht eines Partners. */
+export interface BundleOffer extends Pick<Bundle, 'name' | 'description' | 'prices' | 'product_ids'> {
+  id: string;
+  status: 'invited' | 'active';
+  /** War schon dabei; seither hat sich der Preis geändert. */
+  changed: boolean;
+  seller: CollabPartner;
+  share_bps: number;
+  others: { name: string; creator_name: string }[];
+  on_sale: boolean;
+  invited_at: string;
 }
 export interface BundleView extends Pick<
   Bundle,
@@ -338,6 +367,10 @@ export interface BundleView extends Pick<
 > {
   products: ProductView[];
   courses: CourseView[];
+  /** Seite, die das Bundle verkauft; auf der Seite eines Partners nicht die eigene. */
+  seller: { name: string; handle: string };
+  url: string;
+  partners: (CollabPartner & { product_ids: string[] })[];
   sold_out: boolean;
   owned: boolean;
 }
@@ -531,6 +564,8 @@ export interface PostDraft {
   id: string;
   type: 'text' | 'image' | 'video' | 'audio' | 'file' | 'poll' | 'link';
   title: string;
+  /** Name des Gasts, der den Beitrag geschrieben hat (P-4). */
+  guest_name: string | null;
   slug: string;
   status: 'draft' | 'scheduled' | 'published' | 'archived' | 'blocked';
   publish_at: string | null;
@@ -569,6 +604,8 @@ export interface PostView {
   type: PostDraft['type'];
   title: string;
   slug: string;
+  /** Seite des Gasts, der den Beitrag geschrieben hat (P-4). Fehlt in der Ansicht des Editors. */
+  guest?: CollabPartner | null;
   published_at: string;
   pinned: boolean;
   has_access: boolean;
@@ -871,6 +908,7 @@ export interface PublicPage {
   funding_goal: PublicGoal | null;
   request_offers: RequestOffer[];
   call_offers: CallOffer[];
+  group_offers: GroupOffer[];
   messages_enabled: boolean;
   forum_enabled: boolean;
   chat_enabled: boolean;
@@ -1292,7 +1330,7 @@ export interface Split {
   target: { id: string; title: string | null } | null;
   role: string | null;
   share_bps: number;
-  partner: { name: string; handle: string; avatar: ApiImage | null; url: string | null } | null;
+  partner: CollabPartner | null;
   email: string | null;
   invited_at: string;
   expires_at: string | null;
@@ -1302,6 +1340,20 @@ export interface MySplits {
   has_page: boolean;
   payout_ready: boolean;
   items: Split[];
+}
+/** Einladung zu einem Gast-Beitrag und was daraus wurde (P-4). */
+export interface GuestPost {
+  id: string;
+  /** `removed`: Die andere Seite hat den Beitrag gelöscht. */
+  status: 'invited' | 'submitted' | 'published' | 'removed' | 'declined' | 'ended';
+  share_bps: number;
+  topic: string | null;
+  note: string | null;
+  partner: CollabPartner;
+  /** Für den Gast sein eigener Beitrag, sonst die Kopie auf der Seite. */
+  post: { id: string; title: string; url: string | null } | null;
+  invited_at: string;
+  submitted_at: string | null;
 }
 /** Erhaltener Anteil an einer Zahlung. */
 export interface SplitShare extends Pick<StudioPayment, 'id' | 'paid_at' | 'kind' | 'label' | 'currency'> {
@@ -1493,6 +1545,43 @@ export interface Call {
   can_move: boolean;
   created_at: string;
   closed_at: string | null;
+}
+/** Gruppen-Session, wie Fans sie auf der Seite sehen (D-8). */
+export interface GroupOffer extends CallOffer {
+  starts_at: string;
+  seats: number;
+  seats_left: number;
+  cancel_hours: number;
+}
+export interface GroupSession extends GroupOffer {
+  creator: PublicPage['creator'];
+  side: CallSide;
+  ends_at: string;
+  room_opens_at: string;
+  room_closes_at: string;
+  status: 'draft' | 'published' | 'completed' | 'missed' | 'canceled';
+  note: string | null;
+  /** Eigener Platz, nur für Fans. */
+  seat: {
+    id: string;
+    status: Call['status'];
+    canceled_by: 'creator' | 'fan' | null;
+    price: Money;
+    free_until: string;
+    can_leave: boolean;
+  } | null;
+}
+export interface GroupSeat {
+  id: string;
+  fan: { user_id: string; display_name: string | null };
+  status: Call['status'];
+  joined: boolean;
+  booked_at: string | null;
+}
+export interface GroupRoom {
+  /** Eigene Kennung im Raum. */
+  me: string;
+  ice_servers: RTCIceServer[];
 }
 export interface CallRoom {
   side: CallSide;
@@ -1789,6 +1878,7 @@ export interface StudioPayment {
     | 'message_unlock'
     | 'request'
     | 'booking'
+    | 'group_session'
     | 'gift'
     | 'bundle'
     | 'pass'
@@ -1952,6 +2042,7 @@ export interface CheckoutStatus {
     | 'message_unlock'
     | 'request'
     | 'booking'
+    | 'group_session'
     | 'gift'
     | 'bundle'
     | 'pass'

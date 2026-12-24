@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { channelViews, liveViews } from '../lib/channels';
 import { collectionInclude, collectionView, searchPosts } from '../lib/collections';
 import { courseInclude, publicCourseViews, publicOutline } from '../lib/courses';
-import { bundleInclude, isComplete, publicBundles, translateBundle } from '../lib/bundles';
+import { bundleInclude, isComplete, joinedBundles, publicBundles, translateBundle } from '../lib/bundles';
 import {
   creatorImages,
   features,
@@ -30,6 +30,7 @@ import { passEnds, passInclude, passView } from '../lib/passes';
 import { postInclude, postViews, readable, type PostRow, type Viewer } from '../lib/posts';
 import { notFound, Problem } from '../lib/problem';
 import { callOffers } from '../lib/calls';
+import { groupOffers } from '../lib/group-sessions';
 import { requestOffers } from '../lib/requests';
 import { publicRecommendations } from '../lib/recommendations';
 import { productInclude, publicProductViews } from '../lib/products';
@@ -226,7 +227,10 @@ export async function publicPageRoutes(app: App) {
           membershipsOn: on.has('memberships'),
         }),
         bundles: (offers && on.has('shop')
-          ? await publicBundles(db, env, { creator_id }, userId, sales)
+          ? [
+              ...(await publicBundles(db, env, { creator_id }, userId, sales)),
+              ...(await joinedBundles(db, env, creator_id, userId)),
+            ]
           : []
         ).map((bundle) => translateBundle(bundle, tr.t)),
         passes: passes.map((pass) => passView(pass, sales)),
@@ -239,6 +243,7 @@ export async function publicPageRoutes(app: App) {
         tips_enabled: offers && on.has('tips'),
         funding_goal: goal && { ...goal, title: tr.t(goal.title), text: tr.t(goal.text) },
         call_offers: await callOffers(db, creator, { preview: viewer.kind !== 'user' }),
+        group_offers: await groupOffers(db, creator, { preview: viewer.kind !== 'user' }),
         request_offers: await requestOffers(db, creator, { preview: viewer.kind !== 'user' }),
         messages_enabled: on.has('inbox') && (await writable()),
         forum_enabled: has('forum'),

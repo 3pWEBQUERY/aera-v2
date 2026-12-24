@@ -6,6 +6,7 @@ import { hashToken } from '@aera/core/tokens';
 import { includedVat, vatFor } from '@aera/core/vat';
 import { SlotTaken } from '@aera/db/bookings';
 import type { DbLike } from '@aera/db';
+import { SessionFull } from '@aera/db/group-sessions';
 import { creditBalance } from '@aera/db/credits';
 import { referralLink } from '@aera/db/fan-referrals';
 import { abandonCheckout, completeOrder, createOrder } from '@aera/db/purchases';
@@ -26,6 +27,7 @@ import {
   type Purchase,
 } from '../lib/checkout';
 import { slotTaken } from '../lib/calls';
+import { soldOut } from '../lib/group-sessions';
 import {
   claimPromo,
   discountOn,
@@ -59,7 +61,7 @@ const targetPath = (
   item: (NonNullable<Parameters<typeof purchasePath>[0]> & { kind: string }) | undefined,
 ) => {
   if (item?.kind === 'request') return '/anfragen';
-  if (item?.kind === 'booking') return '/calls';
+  if (item?.kind === 'booking' || item?.kind === 'group_session') return '/calls';
   if (item?.kind === 'paid_message' || item?.kind === 'message_unlock') return `/nachricht/${handle}`;
   return `/c/${handle}${purchasePath(item)}`;
 };
@@ -103,7 +105,7 @@ export async function checkoutRoutes(app: App) {
       const { kind } = request.body.item;
       const prices =
         'id' in request.body.item &&
-        !['message_unlock', 'request', 'booking', 'question', 'gift'].includes(kind)
+        !['message_unlock', 'request', 'booking', 'group_session', 'question', 'gift'].includes(kind)
           ? await db.prices.findMany({
               ...currentPrices,
               where: { ...currentPrices.where, [`${kind}_id`]: request.body.item.id },
@@ -158,7 +160,9 @@ export async function checkoutRoutes(app: App) {
     const current = await currentBuyer(request);
     // Das alles steht im Postfach oder im Forum und braucht ein Konto.
     if (
-      ['paid_message', 'message_unlock', 'request', 'booking', 'question'].includes(item.kind) &&
+      ['paid_message', 'message_unlock', 'request', 'booking', 'group_session', 'question'].includes(
+        item.kind,
+      ) &&
       (!current || current.is_guest)
     )
       throw unauthorized();
@@ -343,7 +347,7 @@ export async function checkoutRoutes(app: App) {
             credit,
             utm: input.utm,
           }).catch((err) => {
-            throw err instanceof SlotTaken ? slotTaken() : err;
+            throw err instanceof SlotTaken ? slotTaken() : err instanceof SessionFull ? soldOut() : err;
           });
           // Deckt das Guthaben alles, gibt es nichts zu bezahlen und Stripe erfährt nichts davon.
           if (credit === amount) await completeOrder(tx, order.id, new Date());

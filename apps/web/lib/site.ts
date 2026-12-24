@@ -130,6 +130,7 @@ export async function siteLinks(
     follow: `${webOrigin()}/folgen/${handle}`,
     message: `${webOrigin()}/nachricht/${handle}`,
     call: (id) => `${webOrigin()}/calls/neu/${handle}/${id}`,
+    group: (id) => `${webOrigin()}/calls/gruppe/${id}`,
     request: (id) => `${webOrigin()}/anfragen/neu/${handle}/${id}`,
     members: webOrigin() + MEMBER_HOME,
     enter: (path = '') => `${webOrigin()}/anmelden?weiter=${encodeURIComponent(`/c/${handle}${path}`)}`,

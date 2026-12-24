@@ -4,13 +4,15 @@ import type { SplitKind, SplitScope } from '@aera/core/splits';
 import { useId, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { formatPrice, parsePrice } from '@/lib/money';
-import type { MySplits, Split, SplitShare } from '@/lib/types';
+import type { BundleOffer, GuestPost, MySplits, Split, SplitShare } from '@/lib/types';
 import { useArea } from '../area/area';
 import { Confirm, FormSheet } from '../area/sheet';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { percentOf, ReceivedSplits, SecondFactorLink, SplitFace, SplitHint, useAbout } from '../splits';
 import { useAction } from '../use-action';
+import { GuestPosts } from './guest-posts';
+import { JointOffers } from './joint-offers';
 import { useDay } from './member-parts';
 import { Shell } from './shell';
 
@@ -194,14 +196,20 @@ function ShareDialog({ onDone, onClose }: { onDone: (split: Split) => void; onCl
   );
 }
 
-/** Kooperationen: Umsatz mit anderen teilen (P-1, P-3). */
+/** Kooperationen: Umsatz teilen, gemeinsame Bundles, Gast-Beiträge (P-1 bis P-4). */
 export function Collab({
   first,
   mine,
+  offers,
+  hosting,
+  writing,
   income,
 }: {
   first: Split[];
   mine: MySplits;
+  offers: BundleOffer[];
+  hosting: GuestPost[];
+  writing: GuestPost[];
   /** Null ohne zweiten Faktor. */
   income: SplitShare[] | null;
 }) {
@@ -226,6 +234,9 @@ export function Collab({
       }
     });
   const secured = user.mfa_verified;
+  const needsPayout =
+    mine.items.length + offers.length > 0 ||
+    writing.some(({ status, share_bps }) => status === 'invited' && share_bps > 0);
   return (
     <Shell
       view="collab"
@@ -244,7 +255,7 @@ export function Collab({
           <SecondFactorLink user={user} path="/studio/kooperationen" />
         </SplitHint>
       )}
-      {secured && !mine.payout_ready && mine.items.length > 0 && (
+      {secured && !mine.payout_ready && needsPayout && (
         <SplitHint text={t.needsPayout}>
           <button type="button" className="btn primary" onClick={() => open({ kind: 'payout' })}>
             {t.needsPayoutAction}
@@ -314,39 +325,44 @@ export function Collab({
           </div>
         )}
       </section>
-      {income && (income.length > 0 || mine.items.some(({ status }) => status === 'active')) && (
-        <section className="panel" aria-labelledby="splits-income">
-          <header>
-            <h2 id="splits-income">{t.income}</h2>
-          </header>
-          {income.length ? (
-            <ul className="rows inner-rows">
-              {income.map((share) => (
-                <li className="between" key={share.id}>
-                  <span>
-                    <strong>{share.label || payments.kind[share.kind]}</strong>
-                    <small>
-                      {[t.incomeFrom(share.creator_name), share.role, share.paid_at && day(share.paid_at)]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </small>
-                  </span>
-                  <span className="worth">
-                    <strong>{formatPrice(share.amount_minor - share.returned_minor, share.currency)}</strong>
-                    <small>
-                      {share.returned_minor
-                        ? t.incomeReturned(formatPrice(share.returned_minor, share.currency))
-                        : share.transfer_status && payments.transferStatus[share.transfer_status]}
-                    </small>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="nothing">{t.incomeNone}</p>
-          )}
-        </section>
-      )}
+      <JointOffers offers={offers} ready={secured && mine.payout_ready} />
+      <GuestPosts hosting={hosting} writing={writing} payoutReady={mine.payout_ready} />
+      {income &&
+        (income.length > 0 || [...mine.items, ...offers].some(({ status }) => status === 'active')) && (
+          <section className="panel" aria-labelledby="splits-income">
+            <header>
+              <h2 id="splits-income">{t.income}</h2>
+            </header>
+            {income.length ? (
+              <ul className="rows inner-rows">
+                {income.map((share) => (
+                  <li className="between" key={share.id}>
+                    <span>
+                      <strong>{share.label || payments.kind[share.kind]}</strong>
+                      <small>
+                        {[t.incomeFrom(share.creator_name), share.role, share.paid_at && day(share.paid_at)]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </small>
+                    </span>
+                    <span className="worth">
+                      <strong>
+                        {formatPrice(share.amount_minor - share.returned_minor, share.currency)}
+                      </strong>
+                      <small>
+                        {share.returned_minor
+                          ? t.incomeReturned(formatPrice(share.returned_minor, share.currency))
+                          : share.transfer_status && payments.transferStatus[share.transfer_status]}
+                      </small>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="nothing">{t.incomeNone}</p>
+            )}
+          </section>
+        )}
       {adding && (
         <ShareDialog
           onClose={() => setAdding(false)}
