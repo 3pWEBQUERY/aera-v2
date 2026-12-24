@@ -20,7 +20,7 @@ export const paymentInclude = {
       },
     },
   },
-  refunds: { where: { status: { not: 'failed' } }, select: { amount_minor: true, status: true } },
+  refunds: { orderBy: { created_at: 'desc' }, select: { amount_minor: true, status: true } },
   // Meist eine; nach einer gewonnenen Rückbuchung kommt eine zweite dazu, dann zählt die neuste.
   transfers: { where: { kind: 'sale' }, orderBy: { id: 'desc' }, take: 1 },
   ledger_transactions: {
@@ -37,6 +37,7 @@ const amount = (value: bigint | null) => (value === null ? null : Number(value))
 export function paymentView(row: Prisma.paymentsGetPayload<{ include: typeof paymentInclude }>) {
   const item = row.orders?.order_items[0];
   const [transfer] = row.transfers;
+  const [lastRefund] = row.refunds;
   return {
     id: row.id,
     paid_at: row.paid_at,
@@ -58,6 +59,8 @@ export function paymentView(row: Prisma.paymentsGetPayload<{ include: typeof pay
     creator_net_minor: amount(row.creator_net_minor),
     refunded_minor: total(row.refunds.filter((refund) => refund.status === 'succeeded')),
     refund_pending_minor: total(row.refunds.filter((refund) => refund.status === 'pending')),
+    // Nur die neuste zählt: Klappt ein weiterer Versuch, ist die abgelehnte erledigt.
+    refund_failed_minor: lastRefund?.status === 'failed' ? Number(lastRefund.amount_minor) : 0,
     creator_returned_minor: total(row.ledger_transactions.flatMap((booking) => booking.ledger_entries)),
     status: row.status,
     transfer_status: transfer?.status ?? null,

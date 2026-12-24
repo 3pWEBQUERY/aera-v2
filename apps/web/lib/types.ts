@@ -1539,6 +1539,8 @@ export interface StudioPayment {
   creator_net_minor: number | null;
   refunded_minor: number;
   refund_pending_minor: number;
+  /** Betrag der neusten Erstattung, falls sie nicht geklappt hat. */
+  refund_failed_minor: number;
   creator_returned_minor: number;
   status: 'processing' | 'succeeded' | 'failed' | 'partially_refunded' | 'refunded' | 'disputed';
   transfer_status:

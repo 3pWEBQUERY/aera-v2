@@ -211,6 +211,9 @@ export const membersDe = {
     creatorNet: 'Für dich',
     refunded: 'Davon erstattet',
     refunding: 'Erstattung läuft',
+    refundFailed: 'Erstattung fehlgeschlagen',
+    refundFailedText: (amount: string) =>
+      `Die Erstattung von ${amount} hat nicht geklappt, das Geld ging nicht an den Fan. Versuch es nochmals. Klappt es wieder nicht, melde dich beim Support.`,
     returned: 'Dein Anteil zurück',
     kept: 'Bleibt dir',
     refund: 'Erstatten',
