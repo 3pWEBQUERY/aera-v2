@@ -16,6 +16,7 @@ const TASKS = {
     rejected: 'Deine Seite ist noch nicht für Auszahlungen freigegeben',
     replies: (n: number) =>
       n === 1 ? 'Eine bezahlte Nachricht beantworten' : `${n} bezahlte Nachrichten beantworten`,
+    requests: (n: number) => (n === 1 ? 'Eine Wunsch-Anfrage erledigen' : `${n} Wunsch-Anfragen erledigen`),
     fading: (n: number) =>
       n === 1 ? 'Ein Mitglied ist seltener da als früher' : `${n} Mitglieder sind seltener da als früher`,
   },
@@ -25,6 +26,7 @@ const TASKS = {
     tiers: 'Finish your tiers so fans can see them',
     rejected: 'Your page has not been approved for payouts yet',
     replies: (n: number) => (n === 1 ? 'Reply to a paid message' : `Reply to ${n} paid messages`),
+    requests: (n: number) => (n === 1 ? 'Take care of a request' : `Take care of ${n} requests`),
     fading: (n: number) =>
       n === 1 ? 'One member is around less than before' : `${n} members are around less than before`,
   },
@@ -42,35 +44,39 @@ export async function studioRoutes(app: App) {
       db.users.findUniqueOrThrow({ where: { id: userId }, select: { time_zone: true } }),
     ]);
     const zone = user.time_zone;
-    const [revenue, [counts], account, paid, { view }, offers, unanswered, fading] = await Promise.all([
-      db.$queryRaw<{ currency: 'CHF' | 'EUR' | 'USD'; today: bigint; month: bigint }[]>`
+    const [revenue, [counts], account, paid, { view }, offers, unanswered, requested, fading] =
+      await Promise.all([
+        db.$queryRaw<{ currency: 'CHF' | 'EUR' | 'USD'; today: bigint; month: bigint }[]>`
         select currency::text as currency, sum(gross_minor)::bigint as month,
           coalesce(sum(gross_minor) filter (where paid_at >= date_trunc('day', now(), ${zone})), 0)::bigint as today
         from payments
         where creator_id = ${creatorId}::uuid and status in ('succeeded', 'partially_refunded')
           and paid_at >= date_trunc('month', now(), ${zone})
         group by currency order by currency`,
-      db.$queryRaw<{ members: number; followers: number }[]>`
+        db.$queryRaw<{ members: number; followers: number }[]>`
         select
           (select count(distinct user_id)::int from subscriptions where creator_id = ${creatorId}::uuid
             and status <> 'incomplete' and created_at >= date_trunc('month', now(), ${zone})) as members,
           (select count(*)::int from follows where creator_id = ${creatorId}::uuid
             and unfollowed_at is null and created_at >= date_trunc('month', now(), ${zone})) as followers`,
-      db.payout_accounts.findUnique({ where: { creator_id: creatorId } }),
-      paidOffersVisible(db, creatorId),
-      publishState(db, creator),
-      db.tiers.count({ where: { creator_id: creatorId, status: 'published' } }),
-      db.paid_messages.aggregate({
-        where: {
-          creator_id: creatorId,
-          status: 'awaiting_reply',
-          messages_paid_messages_creator_id_message_idTomessages: { status: 'sent' },
-        },
-        _count: true,
-        _min: { reply_due_at: true },
-      }),
-      countFading(db, creatorId),
-    ]);
+        db.payout_accounts.findUnique({ where: { creator_id: creatorId } }),
+        paidOffersVisible(db, creatorId),
+        publishState(db, creator),
+        db.tiers.count({ where: { creator_id: creatorId, status: 'published' } }),
+        db.paid_messages.aggregate({
+          where: {
+            creator_id: creatorId,
+            status: 'awaiting_reply',
+            messages_paid_messages_creator_id_message_idTomessages: { status: 'sent' },
+          },
+          _count: true,
+          _min: { reply_due_at: true },
+        }),
+        db.$queryRaw<{ count: number; due: Date | null }[]>`
+        select count(*)::int as count, min(case status when 'open' then decide_by else due_at end) as due
+        from requests where creator_id = ${creatorId}::uuid and status in ('open', 'accepted')`,
+        countFading(db, creatorId),
+      ]);
     const amounts = (key: 'today' | 'month') => {
       const list = revenue.map((r) => ({ amount_minor: Number(r[key]), currency: r.currency }));
       return list.length ? list : [{ amount_minor: 0, currency: creator.default_currency }];
@@ -95,6 +101,11 @@ export async function studioRoutes(app: App) {
           '/studio/postfach?filter=paid',
           unanswered._min.reply_due_at,
         ),
+      );
+    }
+    if (requested[0]!.count && may('inbox')) {
+      tasks.push(
+        task('request_due', texts.requests(requested[0]!.count), '/studio/anfragen', requested[0]!.due),
       );
     }
     const missing = (account?.requirements_due ?? []) as string[];

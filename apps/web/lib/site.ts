@@ -112,6 +112,7 @@ export async function siteLinks(
     list: (chosen) => `${home}?${new URLSearchParams(chosen)}`,
     follow: `${webOrigin()}/folgen/${handle}`,
     message: `${webOrigin()}/nachricht/${handle}`,
+    request: (id) => `${webOrigin()}/anfragen/neu/${handle}/${id}`,
     members: webOrigin() + MEMBER_HOME,
     enter: (path = '') => `${webOrigin()}/anmelden?weiter=${encodeURIComponent(`/c/${handle}${path}`)}`,
     report: (path = '') => reportUrl(home + path),

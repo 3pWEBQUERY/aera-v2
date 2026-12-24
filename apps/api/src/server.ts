@@ -103,6 +103,7 @@ const app = await buildApp({
   sendLinkRequestEmail: (job) =>
     postEmails.add(LINK_REQUEST, job, { ...postEmailOptions, jobId: `anfrage-${job.id}` }),
   sendLinkBookingEmail: (job) => emails.add(LINK_BOOKING, job),
+  sendRequestEmail: (job) => emails.add('request', job, { jobId: `request-${job.id}-${job.event}` }),
   sendTeamInviteEmail: (job) => emails.add(TEAM_INVITE, job),
   sendRecommendationEmail: (job) => emails.add('recommendation', job, { jobId: `empfehlung-${job.id}` }),
   sendWaitlistEmail: (job) => emails.add('waitlist', job),

@@ -6,6 +6,7 @@ import type {
   LinkBookingJob,
   PushJob,
   ReplyEmailJob,
+  RequestEmailJob,
   RowJob,
   SignInEmailJob,
   VideoLimitJob,
@@ -60,6 +61,8 @@ export interface Context {
   sendLinkRequestEmail(job: RowJob): Promise<unknown>;
   /** Meldet einen gebuchten oder abgesagten Termin. */
   sendLinkBookingEmail(job: LinkBookingJob): Promise<unknown>;
+  /** Meldet Zusage, Absage oder Rückzug einer Wunsch-Anfrage. */
+  sendRequestEmail(job: RequestEmailJob): Promise<unknown>;
   /** Einladung in ein Team; die Zeile steht in creator_members. */
   sendTeamInviteEmail(job: RowJob): Promise<unknown>;
   /** Fragt einen Creator, ob er eine gegenseitige Empfehlung möchte. */

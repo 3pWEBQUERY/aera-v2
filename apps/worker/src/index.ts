@@ -30,6 +30,7 @@ import {
   videoOptions,
   rowJob,
   type PlanEmailJob,
+  type RequestEmailJob,
   type PushJob,
   type RowJob,
 } from '@aera/core/queues';
@@ -53,6 +54,7 @@ import { checkDueDomains } from '@aera/db/domains';
 import { runDueAutomations } from '@aera/db/automations';
 import { deliverPrepared, preparedNotices, refundUnanswered, type MessageNotice } from '@aera/db/inbox';
 import { resumeMemberships } from '@aera/db/memberships';
+import { expireRequests, requestsDueSoon } from '@aera/db/requests';
 import { videoPriority } from '@aera/db/plans';
 import { queueWinBacks } from '@aera/db/win-back';
 import { queueGifts } from '@aera/db/gifts';
@@ -102,6 +104,7 @@ import { sendTrialEmail } from './trial-email';
 import { processFile, scanMissing } from './scan';
 import { sendScanAlarm } from './scan-alarm';
 import { createScanners } from './scanners';
+import { sendRequestEmail } from './request-email';
 import { sendReviewEmail } from './review-email';
 import {
   bookOpenPayments,
@@ -141,6 +144,9 @@ const deps = {
   // Der Auftrag entsteht kurz vor dem Ende der Transaktion, darum die kleine Pause.
   sendReceipt: (job: RowJob) => emails.add('receipt', job, { jobId: `receipt-${job.id}`, delay: 1000 }),
   sendPlanEmail: (job: PlanEmailJob) => emails.add('plan', job),
+  sendRequestEmail: (job: RequestEmailJob) =>
+    // Verspätet, weil der Auftrag kurz vor dem Ende der Transaktion entstehen kann.
+    emails.add('request', job, { jobId: `request-${job.id}-${job.event}`, delay: 1000 }),
   notifyMessage: ({ users, conversation_id }: MessageNotice) =>
     notifyUsers(redis, users, { type: 'message', conversation_id }),
   channels: createChannels(env),
@@ -266,6 +272,7 @@ const workers = [
     video_limit: (data) => sendVideoLimitEmail(deps, data),
     video_failed: (data) => sendVideoFailedEmail(deps, data),
     message_refunded: (data) => sendMessageRefundedEmail(deps, data),
+    request: (data) => sendRequestEmail(deps, data),
     plan: (data) => sendPlanEmail(deps, data),
     [LINK_BOOKING]: (data) => sendLinkBookingEmail(deps, data),
     [TEAM_INVITE]: (data) => sendTeamInviteEmail(deps, data),
@@ -406,6 +413,7 @@ const workers = [
           ),
         report: (err, id) => log.error({ err, broadcast: id }, 'Rundnachricht'),
       });
+      for (const { id } of await requestsDueSoon(db)) await deps.sendRequestEmail({ id, event: 'due' });
       await resumeMemberships(db);
       await sendAutomations();
       await queueAnnualOffers(db, (id) =>
@@ -458,6 +466,8 @@ const workers = [
         await emails.add('message_refunded', { id }, { jobId: `message-refunded-${id}` });
         await deps.notifyMessage(notice);
       }
+      for (const id of await expireRequests(db, report('request')))
+        await deps.sendRequestEmail({ id, event: 'expired' });
       // Zuerst zurück, dann hinaus: So geht kein Geld an den Creator, das dem Fan zusteht.
       await sendRefunds(db, payments, report('refund'));
       await reverseTransfers(db, payments, report('reversal'));

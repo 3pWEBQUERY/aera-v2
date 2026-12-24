@@ -13,6 +13,7 @@ export const studioDe = {
     inbox: 'Postfach',
     contactGroup: 'Direktkontakt',
     broadcasts: 'Rundnachrichten',
+    requests: 'Anfragen',
     alerts: 'Stream-Alerts',
     forum: 'Forum',
     chat: 'Chat',

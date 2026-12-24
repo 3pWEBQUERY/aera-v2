@@ -9,6 +9,7 @@ import { checkoutEn } from './checkout-en';
 import { paymentMethodsEn } from './payment-methods-en';
 import { growthEn, growthErrorsEn } from './growth-en';
 import { contactEn } from './contact-en';
+import { requestsEn } from './requests-en';
 import { homeEn } from './home-en';
 import { discordEn } from './discord-en';
 import { chatEn } from './chat-en';
@@ -40,6 +41,7 @@ export const en: Messages = {
   ...homeEn,
   ...inboxEn,
   ...contactEn,
+  ...requestsEn,
   ...keepEn,
   ...studioEn,
   ...forumEn,
@@ -239,7 +241,6 @@ export const en: Messages = {
     thread_closed: 'This topic no longer takes replies.',
     own_entry: 'You can’t vote on your own entries.',
     already_exists: 'This post is already in this forum.',
-    limit_reached: 'You can’t add any more of these.',
     ...growthErrorsEn,
     message_sent: 'The message has already been sent.',
     video_too_long: 'The video is too long. The limit is 3 minutes.',
@@ -254,6 +255,8 @@ export const en: Messages = {
     payout_missing: 'Set up payouts first.',
     broadcast_sent: 'This broadcast is already on its way. Reload the page.',
     broadcast_limit: 'You can send up to five broadcasts in 24 hours. Schedule it for later.',
+    request_closed: 'This request has changed in the meantime. Reload the page.',
+    limit_reached: 'You can’t add more. Delete something you no longer need first.',
     payouts_missing: 'Set up payouts first.',
     tier_not_published: 'A matched tier is still a draft. Publish it first.',
     scan_closed: 'This upload has already been decided. Reload the page.',

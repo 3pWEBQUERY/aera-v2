@@ -9,7 +9,15 @@ import { bookReferralShare } from './referrals';
  */
 
 export type RefundReason =
-  'requested' | 'message_unanswered' | 'moderation' | 'duplicate' | 'fraud' | 'withdrawal';
+  | 'requested'
+  | 'message_unanswered'
+  | 'request_declined'
+  | 'request_canceled'
+  | 'request_expired'
+  | 'moderation'
+  | 'duplicate'
+  | 'fraud'
+  | 'withdrawal';
 
 /** Darum geht eine Erstattung nicht: `not_refundable` (nicht bezahlt, ganz erstattet, Streitfall) oder `too_much`. */
 export class RefundError extends Error {
@@ -195,6 +203,10 @@ async function settle(tx: DbLike, paymentId: string) {
       await tx.paid_messages.updateMany({
         where: { order_id: payment.order_id, status: 'awaiting_reply' },
         data: { status: 'refunded', resolved_at: new Date() },
+      });
+      await tx.requests.updateMany({
+        where: { order_id: payment.order_id, status: { in: ['open', 'accepted', 'delivering'] } },
+        data: { status: 'refunded', closed_at: new Date() },
       });
     } else {
       await tx.entitlements.updateMany({

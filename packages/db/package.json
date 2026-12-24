@@ -33,6 +33,7 @@
     "./gifts": "./src/gifts.ts",
     "./trials": "./src/trials.ts",
     "./refunds": "./src/refunds.ts",
+    "./requests": "./src/requests.ts",
     "./deletion": "./src/deletion.ts",
     "./team": "./src/team.ts"
   },
