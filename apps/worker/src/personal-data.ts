@@ -82,6 +82,10 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
       from forum_members m join forums f on f.id = m.forum_id join creators c on c.id = m.creator_id left join forum_flairs l on l.id = m.flair_id where m.user_id = ${user}`,
     forum_gemerkt: Prisma.sql`select c.name as creator, t.title as thread, s.saved_at, s.followed_at
       from forum_thread_follows s join forum_threads t on t.id = s.thread_id join creators c on c.id = s.creator_id where s.user_id = ${user}`,
+    chat_reaktionen: Prisma.sql`select c.name as creator, r.emoji, r.created_at
+      from forum_reactions r join forum_comments m on m.id = r.comment_id join creators c on c.id = m.creator_id where r.user_id = ${user}`,
+    chat_gelesen: Prisma.sql`select c.name as creator, f.name as kanal, r.read_at
+      from chat_reads r join forums f on f.id = r.forum_id join creators c on c.id = f.creator_id where r.user_id = ${user}`,
     community_moderation: Prisma.sql`select c.name as creator, m.created_at from forum_moderators m join creators c on c.id = m.creator_id where m.user_id = ${user}`,
     community_sperren: Prisma.sql`select c.name as creator, b.kind, b.reason, b.created_at, b.ends_at, b.lifted_at
       from community_bans b join creators c on c.id = b.creator_id where b.user_id = ${user}`,

@@ -43,6 +43,22 @@ it('schreibt die eigenen Daten in eine Datei, aber keine von anderen', async () 
   const thread = { creator_id: creator.id, forum_id: forum.id, type: 'text' };
   await db.forum_threads.create({ data: { ...thread, user_id: lea.id, title: 'Mein Thema', slug: 'a' } });
   await db.forum_threads.create({ data: { ...thread, user_id: mira.id, title: 'Fremdes Thema', slug: 'b' } });
+  const chat = await db.forums.create({
+    data: { creator_id: creator.id, kind: 'chat', name: 'Allgemein', slug: 'allgemein' },
+  });
+  const place = { creator_id: creator.id, forum_id: chat.id };
+  const { id: thread_id } = await db.forum_threads.create({
+    data: { ...place, user_id: mira.id, type: 'chat', title: 'Allgemein', slug: 'chat' },
+  });
+  const messageId = randomUUID();
+  await db.forum_comments.create({
+    data: { ...place, id: messageId, thread_id, user_id: mira.id, path: [messageId], search_text: 'Hallo' },
+  });
+  for (const { id: user_id } of [lea, mira])
+    await db.forum_reactions.create({
+      data: { comment_id: messageId, user_id, emoji: user_id === lea.id ? '👍' : '🔥' },
+    });
+  await db.chat_reads.create({ data: { forum_id: chat.id, user_id: lea.id, read_at: new Date() } });
   const { id } = await db.export_jobs.create({ data: { requested_by: lea.id, kind: 'personal_data' } });
 
   expect(await exportPersonalData(deps(), { id })).toBe('ready');
@@ -54,6 +70,8 @@ it('schreibt die eigenen Daten in eine Datei, aber keine von anderen', async () 
   expect(content.kommentare).toMatchObject([{ body: 'Mein Kommentar', post: 'Nachtfahrt' }]);
   expect(content.forum_themen).toMatchObject([{ title: 'Mein Thema', forum: 'Küche' }]);
   expect(content.community_sperren).toEqual([]);
+  expect(content.chat_reaktionen).toMatchObject([{ emoji: '👍' }]);
+  expect(content.chat_gelesen).toHaveLength(1);
   expect(text).not.toContain('Fremdes Thema');
   expect(content.bestellungen).toEqual([]);
   expect(content.tarife).toEqual([]);

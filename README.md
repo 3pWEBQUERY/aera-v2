@@ -304,6 +304,13 @@ Unter `/studio/kanaele` verknüpft ein Creator seine Kanäle. Regeln stehen in `
 - Der Worker liest für Themen mit Link nur Titel und Beschreibung der fremden Seite, nie über private Adressen. Der Cron löscht Entferntes nach 30 Tagen endgültig.
 - Hochgeladen wird auch von Creator-Adressen aus. Die Freigabe dafür setzt `setup:bucket` vor dem Start der API.
 
+## Chat-Kanäle
+
+- Ein Kanal ist ein Forum mit `forums.kind = 'chat'` und genau einem verborgenen Thema (`forum_threads.type = 'chat'`). Seine Nachrichten sind `forum_comments` darin. Zugriff, Wortfilter, Moderation, Meldungen, Mitteilungen, Export und Löschung gelten darum für Foren und Kanäle gleich. Dazu kommen nur Bilder (`forum_comment_media`), Reaktionen (`forum_reactions`) und der gelesene Stand (`chat_reads`).
+- Creator legen Kanäle unter `/studio/chat` an, Besucher finden sie unter `name.<Domain>/chat`. `?nachricht=<id>` führt zu einer Nachricht und öffnet ihre Unterhaltung.
+- `/v1/realtime?creator=<handle>` meldet nur Kennungen (`packages/core/src/realtime.ts`), den Inhalt lädt der Browser über die API, die den Zugriff jedes Mal prüft. Die Verbindung kommt auch von `name.<Domain>`, nginx muss WebSockets dort also durchreichen. Steht keine, fragt die Seite alle 15 Sekunden nach.
+- Grenzen stehen in `packages/core/src/forum.ts`: 4000 Zeichen, vier Bilder, zehn Reaktionen zur Auswahl, Antworten eine Ebene tief.
+
 ## Käufe
 
 - Bestellung, Freischaltung und Buchung stehen in `packages/db/src/purchases.ts`; API und Worker benutzen nur diese Funktionen. `createOrder` legt eine Bestellung an, `completeOrder` schliesst sie nach der Zahlung ab und schaltet frei, `syncSubscription` übernimmt den Stand einer Mitgliedschaft, `recordPayment` und `bookPayment` halten die Zahlung und ihre Verteilung fest. Alle dürfen mehrmals laufen, ohne doppelt zu wirken.

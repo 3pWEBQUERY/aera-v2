@@ -225,6 +225,8 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
   await tx.forum_poll_votes.deleteMany({ where: { user_id } });
   await tx.forum_thread_follows.deleteMany({ where: { user_id } });
   await tx.community_notices.deleteMany({ where: { OR: [{ user_id }, { actor_user_id: userId }] } });
+  await tx.forum_reactions.deleteMany({ where: { user_id } });
+  await tx.chat_reads.deleteMany({ where: { user_id } });
   await tx.forum_moderators.deleteMany({ where: { user_id } });
   await tx.forum_members.deleteMany({ where: { user_id } });
   await tx.community_bans.deleteMany({ where: { user_id } });
@@ -238,8 +240,9 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     where: { user_id, type: 'link' },
     data: { type: 'text', link_url: null, link_title: null, link_description: null },
   });
+  // Das verborgene Thema eines Kanals trägt die Nachrichten aller und bleibt.
   await tx.forum_threads.updateMany({
-    where: { user_id },
+    where: { user_id, type: { not: 'chat' } },
     data: {
       title: '',
       blocks: [],
@@ -248,6 +251,7 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
       pinned_at: null,
     },
   });
+  await tx.forum_comment_media.deleteMany({ where: { forum_comments: { user_id } } });
   await tx.forum_comments.updateMany({
     where: { user_id },
     data: { blocks: [], search_text: '', deleted_at: now },

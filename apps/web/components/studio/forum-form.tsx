@@ -1,5 +1,6 @@
 'use client';
 import {
+  CHAT_DEFAULTS,
   FLAIR_MAX,
   FLAIRS_MAX,
   FORUM_ACTIONS,
@@ -9,6 +10,7 @@ import {
   FORUM_RULES_MAX,
   LINK_RULES,
   type ForumAction,
+  type ForumKind,
 } from '@aera/core/forum';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -20,12 +22,15 @@ import { Confirm } from '../area/sheet';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
+import { useForumTexts } from './forums';
 import { PicturePicker } from './picture-picker';
 import { Shell } from './shell';
 import { Toggle } from './toggle';
 
 type FlairDraft = Omit<ForumFlair, 'id'> & { id?: string };
-const NEW: Omit<ForumSettings, 'id' | 'slug' | 'flairs'> & { flairs: FlairDraft[] } = {
+type ForumDraft = Omit<ForumSettings, 'id' | 'slug' | 'flairs'> & { flairs: FlairDraft[] };
+const fresh = (kind: ForumKind, defaults = kind === 'chat' ? CHAT_DEFAULTS : FORUM_DEFAULTS): ForumDraft => ({
+  kind,
   name: '',
   description: null,
   icon: null,
@@ -33,10 +38,10 @@ const NEW: Omit<ForumSettings, 'id' | 'slug' | 'flairs'> & { flairs: FlairDraft[
   rules: null,
   titles_public: true,
   show_ranking: false,
-  access: FORUM_DEFAULTS.access.map((rule) => ({ ...rule })),
-  auto: { ...FORUM_DEFAULTS.auto },
+  access: defaults.access.map((rule) => ({ ...rule })),
+  auto: { ...defaults.auto },
   flairs: [],
-};
+});
 const NUMBERS = {
   approve_first: 20,
   min_account_days: 365,
@@ -45,13 +50,15 @@ const NUMBERS = {
 } as const;
 const COLORS = ['#3057ee', '#0a7a52', '#b8253b', '#a2430f', '#7a3fd1', '#0f7c8f'];
 
-/** Einstellungen eines Forums (FO-1, FO-2, FO-7, FO-10, FO-14). Gesichert wird mit der Schaltfläche. */
-export function ForumForm({ forum }: { forum?: ForumSettings }) {
+/** Einstellungen eines Forums (FO-1, FO-2, FO-7, FO-10, FO-14) oder eines Kanals (C-1, C-3). Gesichert wird mit der Schaltfläche. */
+export function ForumForm({ forum, kind = 'forum' }: { forum?: ForumSettings; kind?: ForumKind }) {
   const t = useMessages();
-  const f = t.forumStudio;
+  const f = useForumTexts(kind);
+  const chat = kind === 'chat';
+  const area = `/studio/${kind}`;
   const router = useRouter();
   const { data, say } = useArea();
-  const [draft, setDraft] = useState(forum ?? NEW);
+  const [draft, setDraft] = useState<ForumDraft>(() => forum ?? fresh(kind));
   const [dirty, setDirty] = useState(false);
   const [missing, setMissing] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -82,9 +89,19 @@ export function ForumForm({ forum }: { forum?: ForumSettings }) {
         rules,
         titles_public,
         show_ranking,
-        access,
+        // Im Kanal gibt es keine Themen, dort gilt überall dasselbe Recht zum Schreiben.
+        access: chat
+          ? access.flatMap((rule) =>
+              rule.action === 'thread'
+                ? []
+                : rule.action === 'comment'
+                  ? [rule, { ...rule, action: 'thread' as const }]
+                  : [rule],
+            )
+          : access,
         auto,
         flairs,
+        ...(!forum && { kind }),
       };
       const saved = await api<ForumSettings>(
         forum ? 'PATCH' : 'POST',
@@ -94,7 +111,7 @@ export function ForumForm({ forum }: { forum?: ForumSettings }) {
       setDraft(saved);
       setDirty(false);
       say(forum ? t.area.saved : f.created);
-      if (!forum) router.replace(`/studio/forum/${saved.id}`);
+      if (!forum) router.replace(`${area}/${saved.id}`);
       router.refresh();
     });
   }
@@ -114,16 +131,20 @@ export function ForumForm({ forum }: { forum?: ForumSettings }) {
       </small>
     </div>
   );
+  const numbers = (Object.keys(NUMBERS) as (keyof typeof NUMBERS)[]).filter(
+    // Eigene Themen gibt es im Kanal nicht.
+    (key) => !chat || key !== 'min_reputation',
+  );
   const readable = draft.access.some((r) => r.action === 'read' && r.kind === 'public');
   return (
     <Shell
-      view="forum"
+      view={kind}
       title={forum ? forum.name : f.add}
-      back={{ href: '/studio/forum', label: t.studio.forum }}
+      back={{ href: area, label: t.studio[kind] }}
       actions={
         forum &&
         data.creator.status === 'published' && (
-          <a className="btn" href={`${data.creator.url}/forum/${forum.slug}`}>
+          <a className="btn" href={`${data.creator.url}/${kind}/${forum.slug}`}>
             <Icon name="external" size={18} />
             {f.open}
           </a>
@@ -136,20 +157,22 @@ export function ForumForm({ forum }: { forum?: ForumSettings }) {
           {text('name', FORUM_NAME_MAX)}
           {text('description', FORUM_DESCRIPTION_MAX)}
           {text('icon', 16)}
+          {!chat && (
+            <div className="field">
+              <span>{f.cover}</span>
+              <PicturePicker
+                image={draft.cover}
+                className="forum-cover-small"
+                texts={f.coverTexts}
+                testId="forum-cover"
+                onChange={async (id) =>
+                  change({ cover: id ? ({ media_id: id, url: coverUrl(id), alt: null } as ApiImage) : null })
+                }
+              />
+            </div>
+          )}
           <div className="field">
-            <span>{f.cover}</span>
-            <PicturePicker
-              image={draft.cover}
-              className="forum-cover-small"
-              texts={f.coverTexts}
-              testId="forum-cover"
-              onChange={async (id) =>
-                change({ cover: id ? ({ media_id: id, url: coverUrl(id), alt: null } as ApiImage) : null })
-              }
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="forum-rules">{t.forum.rules}</label>
+            <label htmlFor="forum-rules">{chat ? t.chat.rules : t.forum.rules}</label>
             <textarea
               id="forum-rules"
               rows={5}
@@ -163,17 +186,18 @@ export function ForumForm({ forum }: { forum?: ForumSettings }) {
         </section>
         <section className="panel inner stack wide" aria-labelledby="forum-access">
           <h2 id="forum-access">{f.access}</h2>
-          {FORUM_ACTIONS.map((action) => (
+          {FORUM_ACTIONS.filter((action) => !chat || action !== 'thread').map((action) => (
             <Access
               key={action}
               action={action}
+              label={f.actions[action]}
               rules={draft.access.filter((rule) => rule.action === action)}
               onChange={(rules) =>
                 change({ access: [...draft.access.filter((rule) => rule.action !== action), ...rules] })
               }
             />
           ))}
-          {!readable && (
+          {!chat && !readable && (
             <Toggle
               title={f.titles}
               text={f.titlesHint}
@@ -185,7 +209,7 @@ export function ForumForm({ forum }: { forum?: ForumSettings }) {
         <section className="panel inner stack wide" aria-labelledby="forum-auto">
           <h2 id="forum-auto">{f.auto}</h2>
           <p className="sub">{f.autoHint}</p>
-          {(Object.keys(NUMBERS) as (keyof typeof NUMBERS)[]).map((key) => (
+          {numbers.map((key) => (
             <div className="field" key={key}>
               <label htmlFor={`forum-${key}`}>{f.rule[key][0]}</label>
               <input
@@ -227,20 +251,24 @@ export function ForumForm({ forum }: { forum?: ForumSettings }) {
         </section>
         <section className="panel inner stack wide" aria-labelledby="forum-flairs">
           <h2 id="forum-flairs">{f.flairs}</h2>
-          {(['thread', 'member'] as const).map((kind) => (
-            <Flairs
-              key={kind}
-              kind={kind}
-              flairs={draft.flairs}
-              onChange={(flairs) => change({ flairs } as object)}
+          {(['thread', 'member'] as const)
+            .filter((kind) => !chat || kind === 'member')
+            .map((kind) => (
+              <Flairs
+                key={kind}
+                kind={kind}
+                flairs={draft.flairs}
+                onChange={(flairs) => change({ flairs } as object)}
+              />
+            ))}
+          {!chat && (
+            <Toggle
+              title={f.ranking}
+              text={f.rankingHint}
+              checked={draft.show_ranking}
+              onChange={(show_ranking) => change({ show_ranking })}
             />
-          ))}
-          <Toggle
-            title={f.ranking}
-            text={f.rankingHint}
-            checked={draft.show_ranking}
-            onChange={(show_ranking) => change({ show_ranking })}
-          />
+          )}
         </section>
         <p className="err" role="alert">
           {error}
@@ -266,7 +294,7 @@ export function ForumForm({ forum }: { forum?: ForumSettings }) {
             run('delete', async () => {
               await api('DELETE', `/forums/${forum.id}`);
               setDirty(false);
-              router.replace('/studio/forum');
+              router.replace(area);
               router.refresh();
             })
           }
@@ -281,10 +309,12 @@ const coverUrl = (id: string) => new URL(`/v1/images/${id}/display`, location.or
 /** Wer etwas darf: alle, wer folgt, oder ausgewählte Stufen. */
 function Access({
   action,
+  label,
   rules,
   onChange,
 }: {
   action: ForumAction;
+  label: string;
   rules: ForumRule[];
   onChange: (rules: ForumRule[]) => void;
 }) {
@@ -301,7 +331,7 @@ function Access({
     );
   return (
     <fieldset className="stack">
-      <legend>{f.actions[action]}</legend>
+      <legend>{label}</legend>
       <div className="radios">
         {(['public', 'follower', ...(open.length ? (['tier'] as const) : [])] as const).map((key) => (
           <label key={key}>

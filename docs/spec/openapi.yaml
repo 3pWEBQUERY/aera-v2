@@ -14053,6 +14053,15 @@ paths:
       - moderation
       security:
       - session: []
+      parameters:
+      - name: kind
+        in: query
+        schema:
+          type: string
+          enum:
+          - forum
+          - chat
+          default: forum
       responses:
         '200':
           description: Erfolg
@@ -14270,6 +14279,14 @@ paths:
         required: true
         schema:
           type: string
+      - name: kind
+        in: query
+        schema:
+          type: string
+          enum:
+          - forum
+          - chat
+          default: forum
       responses:
         '200':
           description: Erfolg
@@ -15816,6 +15833,348 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/chats/{forumId}/messages:
+    get:
+      operationId: listChatMessages
+      tags:
+      - Community
+      summary: Nachrichten eines Kanals in ihrer Reihenfolge, ohne Angabe die neusten
+      x-requirements:
+      - C-1
+      - C-2
+      x-role: Alle
+      x-team-roles:
+      - moderation
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: forumId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: parent_id
+        in: query
+        description: Unterhaltung unter dieser Nachricht
+        schema:
+          type: string
+          format: uuid
+      - name: before
+        in: query
+        description: Ältere als diese Nachricht
+        schema:
+          type: string
+          format: uuid
+      - name: from
+        in: query
+        description: Ab dieser Nachricht
+        schema:
+          type: string
+          format: uuid
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ChatMessage'
+                  more:
+                    type: boolean
+                    description: In dieser Richtung gibt es weitere
+                additionalProperties: false
+                required:
+                - items
+                - more
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createChatMessage
+      tags:
+      - Community
+      summary: Nachricht schreiben. Je nach Regeln wartet sie auf Freigabe (status pending)
+      x-requirements:
+      - C-2
+      - C-3
+      x-role: Angemeldet
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - name: forumId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                blocks:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/ForumBlock'
+                  maxItems: 200
+                media_ids:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                  maxItems: 4
+                parent_id:
+                  type:
+                  - string
+                  - 'null'
+                  format: uuid
+                author_name:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                  description: Nötig beim ersten Eintrag, wenn das Konto noch keinen Namen hat
+              additionalProperties: false
+              required: []
+      responses:
+        '201':
+          description: Angelegt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatMessage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/chats/{forumId}/messages/{messageId}:
+    get:
+      operationId: getChatMessage
+      tags:
+      - Community
+      summary: Eine Nachricht nach einer Änderung
+      x-requirements:
+      - C-2
+      x-role: Alle
+      x-team-roles:
+      - moderation
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: forumId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatMessage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/chats/{forumId}/messages/{messageId}/reactions:
+    put:
+      operationId: reactToChatMessage
+      tags:
+      - Community
+      summary: Reaktion setzen oder zurücknehmen
+      x-requirements:
+      - C-2
+      x-role: Angemeldet
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - name: forumId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                emoji:
+                  type: string
+                  enum:
+                  - 👍
+                  - ❤️
+                  - 😂
+                  - 🎉
+                  - 😮
+                  - 😢
+                  - 🔥
+                  - 👏
+                  - 🙏
+                  - 👀
+                'on':
+                  type: boolean
+              additionalProperties: false
+              required:
+              - emoji
+              - 'on'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatMessage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/chats/{forumId}/read:
+    put:
+      operationId: readChat
+      tags:
+      - Community
+      summary: Kanal als gelesen merken
+      x-requirements:
+      - C-1
+      x-role: Angemeldet
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - name: forumId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/{handle}/community/members/{userId}:
+    get:
+      operationId: getCommunityMember
+      tags:
+      - Community
+      summary: Profil eines Mitglieds mit Abzeichen für Stufe und Dauer
+      x-requirements:
+      - C-4
+      x-role: Angemeldet
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - name: handle
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommunityMember'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/community-reports:
     post:
       operationId: reportToCommunity
@@ -15966,9 +16325,16 @@ paths:
       x-requirements:
       - D-1
       - M-10
+      - C-1
       x-role: Angemeldet
       security:
       - session: []
+      parameters:
+      - name: creator
+        in: query
+        description: Name einer Seite, aus deren Kanälen Meldungen kommen sollen
+        schema:
+          type: string
       responses:
         '101':
           description: Wechsel zu WebSocket
@@ -17750,6 +18116,9 @@ components:
         forum_enabled:
           type: boolean
           description: Ob die Seite Foren hat
+        chat_enabled:
+          type: boolean
+          description: Ob die Seite Kanäle hat
         live:
           type: array
           description: Verknüpfte Kanäle, die gerade senden
@@ -25903,6 +26272,12 @@ components:
     ForumInput:
       type: object
       properties:
+        kind:
+          type: string
+          enum:
+          - forum
+          - chat
+          default: forum
         name:
           type: string
           minLength: 1
@@ -26052,6 +26427,11 @@ components:
         id:
           type: string
           format: uuid
+        kind:
+          type: string
+          enum:
+          - forum
+          - chat
         name:
           type: string
         slug:
@@ -26122,6 +26502,7 @@ components:
       additionalProperties: false
       required:
       - id
+      - kind
       - name
       - slug
       - description
@@ -26139,6 +26520,11 @@ components:
         id:
           type: string
           format: uuid
+        kind:
+          type: string
+          enum:
+          - forum
+          - chat
         name:
           type: string
         slug:
@@ -26290,6 +26676,9 @@ components:
           - read
           - thread
           - comment
+        unread:
+          type: integer
+          description: Neue Nachrichten im Kanal seit dem letzten Besuch, höchstens 100
         thread_count:
           type: integer
         last_thread_at:
@@ -26300,6 +26689,7 @@ components:
       additionalProperties: false
       required:
       - id
+      - kind
       - name
       - slug
       - description
@@ -26315,6 +26705,7 @@ components:
       - can_thread
       - can_comment
       - offers
+      - unread
       - thread_count
       - last_thread_at
     CommunityViewer:
@@ -27026,6 +27417,185 @@ components:
       - vote
       - mine
       - edited
+    ChatMessage:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        forum_id:
+          type: string
+          format: uuid
+        parent_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        reply_count:
+          type: integer
+        last_reply_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - visible
+          - pending
+          - removed
+          - deleted
+          description: Von Entferntem und Gelöschtem bleibt ein Platzhalter, solange darunter etwas steht
+        status_reason:
+          type:
+          - string
+          - 'null'
+        author:
+          anyOf:
+          - $ref: '#/components/schemas/CommunityAuthor'
+          - type: 'null'
+        blocks:
+          type: array
+          items:
+            $ref: '#/components/schemas/ForumBlock'
+        media:
+          type: array
+          items:
+            $ref: '#/components/schemas/Media'
+        reactions:
+          type: array
+          items:
+            type: object
+            properties:
+              emoji:
+                type: string
+              count:
+                type: integer
+              mine:
+                type: boolean
+            additionalProperties: false
+            required:
+            - emoji
+            - count
+            - mine
+        mine:
+          type: boolean
+        edited:
+          type: boolean
+      additionalProperties: false
+      required:
+      - id
+      - forum_id
+      - parent_id
+      - reply_count
+      - last_reply_at
+      - created_at
+      - status
+      - status_reason
+      - author
+      - blocks
+      - media
+      - reactions
+      - mine
+      - edited
+    CommunityMember:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        avatar:
+          anyOf:
+          - $ref: '#/components/schemas/Image'
+          - type: 'null'
+        role:
+          type: string
+          enum:
+          - creator
+          - moderator
+          - member
+        reputation:
+          type: integer
+          description: Ansehen aus allen Foren, die diese Person lesen darf
+        badge:
+          type:
+          - object
+          - 'null'
+          properties:
+            tier:
+              type: string
+            months:
+              type: integer
+          additionalProperties: false
+          required:
+          - tier
+          - months
+        since:
+          type: string
+          format: date-time
+          description: Erster Eintrag in dieser Community
+        entry_count:
+          type: integer
+        flairs:
+          type: array
+          items:
+            type: object
+            properties:
+              forum:
+                type: string
+              label:
+                type: string
+              color:
+                type: string
+            additionalProperties: false
+            required:
+            - forum
+            - label
+            - color
+        ban:
+          type:
+          - object
+          - 'null'
+          properties:
+            id:
+              type: string
+              format: uuid
+            kind:
+              type: string
+              enum:
+              - mute
+              - ban
+            reason:
+              type: string
+            ends_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+          additionalProperties: false
+          required:
+          - id
+          - kind
+          - reason
+          - ends_at
+          description: Nur für die Moderation
+      additionalProperties: false
+      required:
+      - user_id
+      - name
+      - avatar
+      - role
+      - reputation
+      - badge
+      - since
+      - entry_count
+      - flairs
+      - ban
     CommunityQueueItem:
       type: object
       properties:
@@ -27077,10 +27647,16 @@ components:
           - id
           - name
           - slug
+        path:
+          type: string
+          description: Pfad auf der Seite des Creators
         author:
           $ref: '#/components/schemas/CommunityAuthor'
         excerpt:
           type: string
+        images:
+          type: integer
+          description: Zahl der Bilder an einer Nachricht im Kanal
         created_at:
           type: string
           format: date-time
@@ -27113,8 +27689,10 @@ components:
       - status_reason
       - thread
       - forum
+      - path
       - author
       - excerpt
+      - images
       - created_at
       - reports
     CommunityModerators:

@@ -66,6 +66,7 @@ export async function cleanUpUploads(db: Db, storage: Storage, now = new Date())
       post_media: { none: {} },
       message_attachments: { none: {} },
       forum_thread_media: { none: {} },
+      forum_comment_media: { none: {} },
       broadcast_attachments: { none: {} },
       created_at: { lt: new Date(now.getTime() - DAY) },
     },
@@ -112,9 +113,11 @@ export async function purgeForums(db: Db, now = new Date()) {
     where r.target_type in ('forum_thread', 'forum_comment') and r.status in ('open', 'in_review')`;
   const threadReported = Prisma.sql`(t.id in (${reported})
     or exists (select from forum_comments c where c.thread_id = t.id and c.id in (${reported})))`;
-  const [, forums, threads, comments] = await db.$transaction([
+  const [, , forums, threads, comments] = await db.$transaction([
     db.$executeRaw`update forum_comments c set blocks = '[]', search_text = ''
       where c.deleted_at < ${old} and c.blocks <> '[]' and c.id not in (${reported})`,
+    db.$executeRaw`delete from forum_comment_media m using forum_comments c
+      where c.id = m.comment_id and c.deleted_at < ${old} and c.id not in (${reported})`,
     db.$executeRaw`delete from forums f where f.deleted_at < ${old}
       and not exists (select from forum_threads t where t.forum_id = f.id and ${threadReported})`,
     db.$executeRaw`delete from forum_threads t where t.deleted_at < ${old} and not ${threadReported}`,
@@ -152,6 +155,7 @@ export async function cleanUpFiles(db: Db, storage: Storage, now = new Date()) {
       product_files: { none: {} },
       message_attachments: { none: {} },
       forum_thread_media: { none: {} },
+      forum_comment_media: { none: {} },
       // Zuerst räumt expireCopies die gezeichneten Kopien weg.
       download_marks: { none: { storage_key: { not: null } } },
       broadcast_attachments: { none: {} },
