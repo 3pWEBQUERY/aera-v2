@@ -125,6 +125,7 @@ export const membersEn: typeof membersDe = {
       tip: 'Tip',
       paid_message: 'Paid message',
       message_unlock: 'Unlocked message',
+      request: 'Custom request',
     },
     status: {
       processing: 'Processing',

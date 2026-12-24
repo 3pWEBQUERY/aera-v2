@@ -175,7 +175,7 @@ export function TaskRows({ home }: { home: NonNullable<AreaData['home']> }) {
                 : undefined
             }
             action={
-              item.kind === 'paid_message_due' ? (
+              ['paid_message_due', 'request_due'].includes(item.kind) ? (
                 <Link className="btn small" aria-label={label} href={item.target_path}>
                   {t.overview.open}
                 </Link>

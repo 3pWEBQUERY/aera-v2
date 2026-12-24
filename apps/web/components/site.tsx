@@ -41,6 +41,8 @@ export interface SiteLinks {
   keep?: Record<string, string>;
   follow: string | null;
   message: string | null;
+  /** Formular für eine Wunsch-Anfrage. */
+  request: ((offerId: string) => string) | null;
   /** Mitgliederbereich und Anmeldung auf der Hauptdomain. */
   members?: string;
   enter?: (path?: string) => string;
@@ -307,12 +309,12 @@ export function Site({
   ...shared
 }: Shared & { page: PublicPage; posts: PostView[]; collections: Collection[] }) {
   const { t, locale, links, preview } = shared;
-  const { creator, tiers, products } = page;
+  const { creator, tiers, products, request_offers } = page;
   const body = {
     header: () => null,
     about: ({ text }: { text?: string }) => (text?.trim() ? <p className="cp-text">{text}</p> : null),
     offers: () =>
-      tiers.length || page.tips_enabled ? (
+      tiers.length || page.tips_enabled || request_offers.length ? (
         <div className="offers">
           {tiers.map((tier) => {
             const months = tier.prices.filter((p) => p.billing_interval === 'month');
@@ -342,6 +344,28 @@ export function Site({
                       {t.page.join}
                     </BuyButton>
                   )
+                )}
+              </div>
+            );
+          })}
+          {request_offers.map((offer) => {
+            const price =
+              offer.prices.find((p) => p.currency === creator.default_currency) ?? offer.prices[0]!;
+            const label = t.requests.fan.orderLabel(offer.title);
+            return (
+              <div className="offer" key={offer.id}>
+                <h3>{offer.title}</h3>
+                <p className="price-line">{formatPrice(price.amount_minor, price.currency)}</p>
+                {offer.description && <p className="offer-text">{offer.description}</p>}
+                <p className="sub">{t.requests.days(offer.delivery_days)}</p>
+                {links.request ? (
+                  <a className="bbtn" aria-label={label} href={links.request(offer.id)}>
+                    {t.requests.fan.order}
+                  </a>
+                ) : (
+                  <button type="button" className="bbtn" aria-label={label}>
+                    {t.requests.fan.order}
+                  </button>
                 )}
               </div>
             );

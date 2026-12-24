@@ -23,6 +23,10 @@ export const checkoutEn: typeof checkoutDe = {
     waiverMessageText: 'I understand that I lose my right of withdrawal once I get a reply.',
     deadline: (name: string, days: number) =>
       `If ${name} doesn’t reply within ${days === 1 ? 'one day' : `${days} days`}, you’ll get your money back automatically.`,
+    delivery: (name: string, days: number) =>
+      `If ${name} declines or nothing arrives within ${days === 1 ? 'one day' : `${days} days`}, you’ll get your money back automatically.`,
+    waiverRequest: 'Start working on my request right away.',
+    waiverRequestText: 'I understand that I lose my right of withdrawal once it is delivered.',
     waiverText: 'I understand that I lose my right of withdrawal once the content is unlocked.',
     method: 'Payment method',
     saved: {
@@ -61,6 +65,7 @@ export const checkoutEn: typeof checkoutDe = {
       tip: 'Thank you!',
       paid_message: 'Message sent',
       message_unlock: 'Unlocked',
+      request: 'Request sent',
     },
     doneText: {
       post: 'This post now belongs to your account.',
@@ -69,6 +74,7 @@ export const checkoutEn: typeof checkoutDe = {
       tip: 'Your tip has arrived.',
       paid_message: 'You’ll find the reply in your inbox.',
       message_unlock: 'The attachment is now open in your conversation.',
+      request: 'You’ll find it under “Requests”. We’ll email you the decision.',
     },
     mailed: 'Your confirmation is on its way by email.',
     byEmail: 'There’s already an account for this email address. We’ve emailed you the way to your purchase.',

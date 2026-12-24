@@ -18,6 +18,7 @@ export type StudioView =
   | 'collections'
   | 'inbox'
   | 'broadcasts'
+  | 'requests'
   | 'alerts'
   | 'offers'
   | 'people'
@@ -44,6 +45,7 @@ const ITEMS: Record<StudioView, Item> = {
   collections: { key: 'collections', href: '/studio/sammlungen', icon: 'collections' },
   inbox: { key: 'inbox', href: '/studio/postfach', icon: 'inbox' },
   broadcasts: { key: 'broadcasts', href: '/studio/rundnachrichten', icon: 'share' },
+  requests: { key: 'requests', href: '/studio/anfragen', icon: 'smile' },
   alerts: { key: 'alerts', href: '/studio/stream-alerts', icon: 'stream_tools' },
   offers: { key: 'offers', href: '/studio/angebote', icon: 'shop' },
   people: { key: 'people', href: '/studio/mitglieder', icon: 'community' },
@@ -70,7 +72,9 @@ function menu({
     ...(on('posts')
       ? [{ group: 'contents' as const, items: [ITEMS.posts, ITEMS.calendar, ITEMS.collections] }]
       : []),
-    ...(on('inbox') ? [{ group: 'contactGroup' as const, items: [ITEMS.inbox, ITEMS.broadcasts] }] : []),
+    ...(on('inbox')
+      ? [{ group: 'contactGroup' as const, items: [ITEMS.inbox, ITEMS.requests, ITEMS.broadcasts] }]
+      : []),
     ...(on('memberships', 'shop', 'tips') ? [{ items: [ITEMS.offers] }] : []),
     { items: [ITEMS.people, ITEMS.income, ITEMS.stats] },
     ...(on('stream_tools') ? [{ items: [ITEMS.alerts] }] : []),
@@ -119,6 +123,7 @@ export function Shell({
       'calendar',
       'collections',
       'broadcasts',
+      'requests',
       'alerts',
       'design',
       'links',

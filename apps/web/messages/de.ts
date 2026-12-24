@@ -5,6 +5,7 @@ import { fanDe } from './fan-de';
 import { checkoutDe } from './checkout-de';
 import { paymentMethodsDe } from './payment-methods-de';
 import { contactDe } from './contact-de';
+import { requestsDe } from './requests-de';
 import { homeDe } from './home-de';
 import { linksDe } from './links-de';
 import { membersDe } from './members-de';
@@ -23,6 +24,7 @@ export const de = {
   ...homeDe,
   ...inboxDe,
   ...contactDe,
+  ...requestsDe,
   ...studioDe,
   ...linksDe,
   ...membersDe,
@@ -213,6 +215,8 @@ export const de = {
     payout_missing: 'Richte zuerst die Auszahlung ein.',
     broadcast_sent: 'Diese Rundnachricht ist schon unterwegs. Lade die Seite neu.',
     broadcast_limit: 'Mehr als fünf Rundnachrichten in 24 Stunden gehen nicht. Plane sie für später.',
+    request_closed: 'Diese Anfrage hat sich inzwischen geändert. Lade die Seite neu.',
+    limit_reached: 'Mehr davon gehen nicht. Lösche zuerst etwas, das du nicht mehr brauchst.',
     payouts_missing: 'Richte zuerst die Auszahlung ein.',
     tier_not_published: 'Eine zugeordnete Stufe ist noch ein Entwurf. Veröffentliche sie zuerst.',
     scan_closed: 'Über diesen Upload ist schon entschieden. Lade die Seite neu.',

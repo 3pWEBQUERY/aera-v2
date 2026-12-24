@@ -13,6 +13,7 @@ export const studioEn: typeof studioDe = {
     inbox: 'Inbox',
     contactGroup: 'Direct contact',
     broadcasts: 'Broadcasts',
+    requests: 'Requests',
     alerts: 'Stream alerts',
     unread: 'unread messages',
     offers: 'Offers',

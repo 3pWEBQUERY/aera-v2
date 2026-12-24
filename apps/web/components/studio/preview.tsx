@@ -10,6 +10,7 @@ export const NOWHERE: SiteLinks = {
   product: () => '#',
   delivery: () => '#',
   message: '#',
+  request: () => '#',
   list: () => '#',
   follow: null,
   signIn: () => null,

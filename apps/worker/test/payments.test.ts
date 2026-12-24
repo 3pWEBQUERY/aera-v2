@@ -967,7 +967,11 @@ describe('Erstattung und Rückbuchung', () => {
 describe('Wunsch-Anfrage', () => {
   it('meldet sich nach der Zahlung beim Creator und wartet mit der Überweisung', async () => {
     const s = await shop();
-    const fan = await s.user({ email: 'noah@example.com', email_verified_at: new Date(), display_name: 'Noah' });
+    const fan = await s.user({
+      email: 'noah@example.com',
+      email_verified_at: new Date(),
+      display_name: 'Noah',
+    });
     const type = await db.request_types.create({
       data: { creator_id: s.creator.id, kind: 'greeting', title: 'Gruss' },
     });

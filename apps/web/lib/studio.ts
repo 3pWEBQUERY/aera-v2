@@ -14,6 +14,8 @@ import type {
   MemberDetail,
   Page,
   PlanOffer,
+  RequestType,
+  WishRequest,
   PostDraft,
   PostStats,
   Segment,
@@ -72,6 +74,15 @@ export const loadBroadcasts = async (cursor?: string) =>
   redirect('/anmelden');
 export const loadBroadcast = async (id: string) =>
   (await serverApi<Broadcast>(`/broadcasts/${encodeURIComponent(id)}`)) ?? redirect('/anmelden');
+
+export const loadRequests = async (state: 'open' | 'done', cursor?: string) =>
+  (await serverApi<Page<WishRequest>>(
+    `/requests?${new URLSearchParams({ as: 'creator', state, ...(cursor && { cursor }) })}`,
+  )) ?? redirect('/anmelden');
+export const loadRequest = async (id: string) =>
+  (await serverApi<WishRequest>(`/requests/${encodeURIComponent(id)}`)) ?? redirect('/anmelden');
+export const loadRequestTypes = async () =>
+  ((await serverApi<{ items: RequestType[] }>('/request-types')) ?? redirect('/anmelden')).items;
 
 export const loadBalance = async () => (await serverApi<Balance>('/balance')) ?? redirect('/anmelden');
 export const loadPayouts = async () =>

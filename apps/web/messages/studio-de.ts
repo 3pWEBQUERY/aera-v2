@@ -12,6 +12,7 @@ export const studioDe = {
     inbox: 'Postfach',
     contactGroup: 'Direktkontakt',
     broadcasts: 'Rundnachrichten',
+    requests: 'Anfragen',
     alerts: 'Stream-Alerts',
     unread: 'ungelesene Nachrichten',
     offers: 'Angebote',

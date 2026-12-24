@@ -2,6 +2,7 @@ import type { FEE_KINDS, Flag, MESSAGE_AUDIENCES, MESSAGE_SEVERITIES, PlanCode }
 import type { MemberFilter, MemberStatus } from '@aera/core/members';
 import type { AlertDesign, AlertEventKind } from '@aera/core/alerts';
 import type { WhoCanWrite } from '@aera/core/inbox';
+import type { RequestAnswer, RequestField, RequestKind } from '@aera/core/requests';
 import type { ActionTarget, ModerationKind, ReportCategory, ReportTarget } from '@aera/core/moderation';
 import type { TextBlock } from '@aera/core/rich-text';
 import type { Feature } from '@aera/core/onboarding';
@@ -544,6 +545,7 @@ export interface PublicPage {
   tiers: Tier[];
   products: ProductView[];
   tips_enabled: boolean;
+  request_offers: RequestOffer[];
   messages_enabled: boolean;
   show_platform_badge: boolean;
 }
@@ -864,6 +866,37 @@ export interface Broadcast {
   created_at: string;
   stats: { recipients: number; read: number; sales: number; revenue: Money | null };
 }
+/** Angebot für Wunsch-Anfragen, wie Fans es sehen (D-6). */
+export interface RequestOffer {
+  id: string;
+  kind: RequestKind;
+  title: string;
+  description: string | null;
+  delivery_days: number;
+  fields: RequestField[];
+  prices: Money[];
+}
+export interface RequestType extends RequestOffer {
+  status: 'draft' | 'published';
+}
+export interface WishRequest {
+  id: string;
+  creator: PublicPage['creator'];
+  /** Nur für den Creator. */
+  fan: { user_id: string; display_name: string | null } | null;
+  kind: RequestKind;
+  title: string;
+  answers: RequestAnswer[];
+  price: Money;
+  status: 'open' | 'accepted' | 'delivering' | 'delivered' | 'declined' | 'canceled' | 'expired' | 'refunded';
+  decide_by: string | null;
+  due_at: string | null;
+  /** Begründung der Absage. */
+  note: string | null;
+  conversation_id: string;
+  created_at: string;
+  closed_at: string | null;
+}
 export interface Conversation {
   id: string;
   creator: PublicPage['creator'];
@@ -1019,7 +1052,7 @@ export interface MemberAccess {
 export interface StudioPayment {
   id: string;
   paid_at: string | null;
-  kind: 'subscription' | 'post' | 'product' | 'tip' | 'paid_message' | 'message_unlock';
+  kind: 'subscription' | 'post' | 'product' | 'tip' | 'paid_message' | 'message_unlock' | 'request';
   label: string;
   fan_name: string | null;
   currency: string;
@@ -1141,7 +1174,7 @@ export interface Checkout {
 }
 export interface CheckoutStatus {
   status: 'processing' | 'paid' | 'failed' | 'expired';
-  kind: 'tier' | 'post' | 'product' | 'tip' | 'paid_message' | 'message_unlock';
+  kind: 'tier' | 'post' | 'product' | 'tip' | 'paid_message' | 'message_unlock' | 'request';
   has_access: boolean;
   access_by_email: boolean;
 }

@@ -51,6 +51,9 @@ export function Details({
   const { currency } = item;
   const tip = item.kind === 'tip';
   const letter = item.kind === 'paid_message' ? item : null;
+  const wish = item.kind === 'request' ? item : null;
+  /** Was erst später kommt, hat eine Frist. */
+  const timed = letter ?? wish;
   const body = {
     creator_id: shop.creator.id,
     currency,
@@ -59,6 +62,7 @@ export function Details({
       ...('id' in item && { id: item.id }),
       ...('price_id' in item && { price_id: item.price_id }),
       ...(letter && { message: letter.message }),
+      ...(wish && { answers: wish.answers }),
     },
   };
 
@@ -111,8 +115,8 @@ export function Details({
   const total = free ? parsePrice(amount) : quote.total.amount_minor;
   const currencies = tip
     ? CURRENCIES
-    : letter
-      ? letter.currencies
+    : timed
+      ? timed.currencies
       : [...new Set(prices.map((p) => p.currency))];
   const intervals = prices.filter((p) => p.currency === currency && p.billing_interval !== 'once');
   const chooseCurrency = (next: string) => {
@@ -242,6 +246,7 @@ export function Details({
         </div>
       )}
       {letter && <p>{t.deadline(shop.creator.name, letter.days)}</p>}
+      {wish && <p>{t.delivery(shop.creator.name, wish.days)}</p>}
       {buyer ? (
         <p className="sub">{t.buyer(buyer.email)}</p>
       ) : (
@@ -298,8 +303,8 @@ export function Details({
             onChange={({ target }) => setWaiver(target.checked)}
           />
           <span>
-            <strong>{letter ? t.waiverMessage : t.waiver}</strong>
-            <small>{letter ? t.waiverMessageText : t.waiverText}</small>
+            <strong>{letter ? t.waiverMessage : wish ? t.waiverRequest : t.waiver}</strong>
+            <small>{letter ? t.waiverMessageText : wish ? t.waiverRequestText : t.waiverText}</small>
           </span>
         </label>
       )}

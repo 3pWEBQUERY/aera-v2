@@ -3,7 +3,15 @@ export type BuyItem =
   | { kind: 'tier'; id: string; price_id: string; currency: string }
   | { kind: 'post' | 'product' | 'message_unlock'; id: string; currency: string }
   | { kind: 'tip'; currency: string }
-  | { kind: 'paid_message'; message: string; days: number; currency: string; currencies: string[] };
+  | { kind: 'paid_message'; message: string; days: number; currency: string; currencies: string[] }
+  | {
+      kind: 'request';
+      id: string;
+      answers: Record<string, string>;
+      days: number;
+      currency: string;
+      currencies: string[];
+    };
 
 /** Ein Kauf als Teil der Adresse, damit er den Wechsel von der eigenen Domain hierher übersteht (S-2). */
 export const BUY_PARAM = 'kaufen';
