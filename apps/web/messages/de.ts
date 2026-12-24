@@ -10,6 +10,7 @@ import { growthDe, growthErrorsDe } from './growth-de';
 import { contactDe } from './contact-de';
 import { requestsDe } from './requests-de';
 import { homeDe } from './home-de';
+import { discordDe } from './discord-de';
 import { chatDe } from './chat-de';
 import { forumDe } from './forum-de';
 import { linksDe } from './links-de';
@@ -43,6 +44,7 @@ export const de = {
   ...studioDe,
   ...forumDe,
   ...chatDe,
+  ...discordDe,
   ...linksDe,
   ...membersDe,
   ...statsDe,

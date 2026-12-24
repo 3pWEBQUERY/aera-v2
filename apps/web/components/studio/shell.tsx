@@ -25,6 +25,7 @@ export type StudioView =
   | 'alerts'
   | 'forum'
   | 'chat'
+  | 'discord'
   | 'channels'
   | 'offers'
   | 'promos'
@@ -64,6 +65,7 @@ const ITEMS: Record<StudioView, Item> = {
   alerts: { key: 'alerts', href: '/studio/stream-alerts', icon: 'stream_tools' },
   forum: { key: 'forum', href: '/studio/forum', icon: 'community' },
   chat: { key: 'chat', href: '/studio/chat', icon: 'chat' },
+  discord: { key: 'discord', href: '/studio/discord', icon: 'community' },
   channels: { key: 'channels', href: '/studio/kanaele', icon: 'film' },
   offers: { key: 'offers', href: '/studio/angebote', icon: 'shop' },
   promos: { key: 'promos', href: '/studio/rabatte', icon: 'percent' },
@@ -107,7 +109,12 @@ function menu({
     ...(on('inbox')
       ? [{ group: 'contactGroup' as const, items: [ITEMS.inbox, ITEMS.requests, ITEMS.broadcasts] }]
       : []),
-    ...(on('forum') ? [{ items: [ITEMS.forum, ITEMS.chat] }] : []),
+    {
+      items: [
+        ...(on('forum') ? [ITEMS.forum, ITEMS.chat] : []),
+        ...(on('memberships') ? [ITEMS.discord] : []),
+      ],
+    },
     ...(on('memberships', 'shop', 'tips')
       ? [{ items: [ITEMS.offers, ITEMS.promos, ITEMS.campaigns, ITEMS.buttons] }]
       : []),
@@ -201,6 +208,7 @@ export function Shell({
         'channels',
         'forum',
         'chat',
+        'discord',
         'keep',
         'automations',
         'promos',

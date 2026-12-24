@@ -1,3 +1,4 @@
+import { loyaltyBadges } from '@aera/db/loyalty';
 import type { ForumAction, ForumKind } from '@aera/core/forum';
 import { placeholderLines } from '@aera/core/page';
 import type { Locale } from '@aera/core/queues';
@@ -252,7 +253,7 @@ const months = (since: Date) => {
 export async function authorViews(db: DbLike, env: Env, creator: creators, entries: Entry[]) {
   const ids = [...new Set(entries.map((e) => e.user_id))];
   const forumIds = [...new Set(entries.map((e) => e.forum_id))];
-  const [users, moderators, members, tiers, images] = await Promise.all([
+  const [users, moderators, members, tiers, badges, images] = await Promise.all([
     db.users.findMany({ where: { id: { in: ids } }, select: { id: true, display_name: true, status: true } }),
     moderatorsAmong(db, creator.id, ids),
     db.forum_members.findMany({
@@ -269,6 +270,7 @@ export async function authorViews(db: DbLike, env: Env, creator: creators, entri
       where e.creator_id = ${creator.id}::uuid and e.user_id = any(${ids}::uuid[]) and e.resource_type = 'tier'
         and e.revoked_at is null and e.starts_at <= now() and (e.ends_at is null or e.ends_at > now())
       order by e.user_id, t.rank desc`,
+    loyaltyBadges(db, [creator.id], ids),
     ids.includes(creator.owner_user_id) ? creatorImages(db, env, creator) : null,
   ]);
   return ({ forum_id, user_id }: Entry) => {
@@ -285,6 +287,8 @@ export async function authorViews(db: DbLike, env: Env, creator: creators, entri
       flair: flair ? { id: flair.id, label: flair.label, color: flair.color } : null,
       reputation: member?.reputation ?? 0,
       badge: tier ? { tier: tier.name, months: months(tier.since) } : null,
+      /** Für die Treue (B-5), das jüngste zuerst. */
+      loyalty: badges(creator.id, user_id),
     };
   };
 }

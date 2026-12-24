@@ -1,5 +1,6 @@
 import { appleEnv } from '@aera/core/apple';
 import { isSecureOrigin, loadEnv, nodeEnv, stripeEnv, vatEnv, webOrigin } from '@aera/core/env';
+import { discordEnv } from '@aera/core/discord';
 import { channelEnv } from '@aera/core/integrations';
 import { pushEnv } from '@aera/core/push';
 import { bucketEnv } from '@aera/core/storage';
@@ -31,6 +32,7 @@ const schema = z
     ...stripeEnv,
     ...vatEnv,
     ...channelEnv,
+    ...discordEnv,
     ...pushEnv,
     STRIPE_WEBHOOK_SECRET: z.string().optional(),
     RESEND_WEBHOOK_SECRET: z.string().startsWith('whsec_').optional(),

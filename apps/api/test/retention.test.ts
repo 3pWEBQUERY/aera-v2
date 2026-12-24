@@ -236,6 +236,18 @@ it('verwaltet Treue-Belohnungen und zeigt Abzeichen (B-5)', async () => {
   });
   const badges = async () => (await lea.request('GET', '/v1/subscriptions')).json().items[0].badges;
   expect(await badges()).toEqual(['Treu']);
+  // Dasselbe steht neben Kommentaren, im Chat und im Profil (C-4).
+  await h.db.post_access_rules.create({ data: { creator_id: c.id, post_id: post.id, kind: 'public' } });
+  await h.db.follows.create({ data: { creator_id: c.id, user_id: lea.user.id } });
+  const comment = await lea.request('POST', `/v1/posts/${post.id}/comments`, { body: 'Hallo' });
+  expect(comment.json().author).toMatchObject({ is_creator: false, loyalty: ['Treu'] });
+  const chat = (await c.request('POST', '/v1/forums', { kind: 'chat', name: 'Runde' })).json();
+  const message = await lea.request('POST', `/v1/chats/${chat.id}/messages`, {
+    blocks: [{ kind: 'paragraph', content: { text: 'Hallo' } }],
+  });
+  expect(message.json().author.loyalty).toEqual(['Treu']);
+  const profile = await c.request('GET', `/v1/creators/${c.handle}/community/members/${lea.user.id}`);
+  expect(profile.json().loyalty).toEqual(['Treu']);
   expect((await c.request('GET', path)).json().rules[0].granted).toBe(1);
   expect((await c.request('DELETE', `${path}/${saved.id}`)).statusCode).toBe(204);
   expect((await c.request('GET', path)).json()).toEqual({ rules: [] });

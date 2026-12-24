@@ -59,6 +59,15 @@ it('schreibt die eigenen Daten in eine Datei, aber keine von anderen', async () 
       data: { comment_id: messageId, user_id, emoji: user_id === lea.id ? '👍' : '🔥' },
     });
   await db.chat_reads.create({ data: { forum_id: chat.id, user_id: lea.id, read_at: new Date() } });
+  await db.discord_accounts.create({ data: { user_id: lea.id, discord_user_id: '70001', name: 'lea' } });
+  await db.discord_servers.create({
+    data: {
+      creator_id: creator.id,
+      guild_id: '90001',
+      name: 'Miras Runde',
+      discord_members: { create: { user_id: lea.id, discord_user_id: '70001' } },
+    },
+  });
   const { id } = await db.export_jobs.create({ data: { requested_by: lea.id, kind: 'personal_data' } });
 
   expect(await exportPersonalData(deps(), { id })).toBe('ready');
@@ -72,6 +81,8 @@ it('schreibt die eigenen Daten in eine Datei, aber keine von anderen', async () 
   expect(content.community_sperren).toEqual([]);
   expect(content.chat_reaktionen).toMatchObject([{ emoji: '👍' }]);
   expect(content.chat_gelesen).toHaveLength(1);
+  expect(content.discord).toMatchObject([{ name: 'lea', kennung: '70001' }]);
+  expect(content.discord_server).toMatchObject([{ creator: 'Mira Vale', server: 'Miras Runde' }]);
   expect(text).not.toContain('Fremdes Thema');
   expect(content.bestellungen).toEqual([]);
   expect(content.tarife).toEqual([]);

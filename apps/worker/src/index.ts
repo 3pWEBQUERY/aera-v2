@@ -1,6 +1,7 @@
 import { notifyAlert } from '@aera/core/alerts';
 import {
   CHANNEL_QUEUE,
+  DISCORD_QUEUE,
   CLOCK_QUEUE,
   DOMAIN_QUEUE,
   EMAIL_QUEUE,
@@ -43,6 +44,8 @@ import { createDb } from '@aera/db';
 import { grantLoyalty } from '@aera/db/loyalty';
 import { queueAnnualOffers } from '@aera/db/annual';
 import { sendBroadcasts } from '@aera/db/broadcasts';
+import { createDiscord } from '@aera/core/discord';
+import { syncDiscord } from '@aera/db/discord';
 import { checkChannels, processNotice, queueLiveNotices, stuckNotices, syncChannel } from '@aera/db/channels';
 import { closeMemberships } from '@aera/db/deletion';
 import { releaseRewards } from '@aera/db/fan-referrals';
@@ -126,6 +129,7 @@ const postEmails = new Queue(POST_EMAIL_QUEUE, { connection: redis });
 const pushes = new Queue<PushJob>(PUSH_QUEUE, { connection: redis });
 const push = createPush(env);
 const payments = createPayments(env);
+const discord = createDiscord(env);
 /** Einem Kanal gefolgt, entfolgt und wieder gefolgt: Das zählt einmal am Tag. */
 async function isNewFollow(person: string, eventId: string) {
   const key = `channel-follow:${person}`;
@@ -366,6 +370,9 @@ const workers = [
       );
     },
   }),
+  start(DISCORD_QUEUE, 1, {
+    sync_discord: () => syncDiscord(db, discord, (err, id) => log.error({ err, id }, 'Rollen bei Discord')),
+  }),
   start(
     EXPORT_QUEUE,
     1,
@@ -486,6 +493,7 @@ const clocks = Object.entries({
   scan_missing: SCAN_QUEUE,
   check_domains: DOMAIN_QUEUE,
   check_channels: CHANNEL_QUEUE,
+  sync_discord: DISCORD_QUEUE,
 }).map(([name, queue]) => ({ name, queue: new Queue(queue, { connection: redis }) }));
 for (const { name, queue } of clocks) {
   await queue.upsertJobScheduler(

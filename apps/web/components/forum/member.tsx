@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import type { CommunityAuthor, CommunityMember } from '@/lib/community';
 import { imagePath } from '@/lib/images';
+import { Badges } from '../badges';
 import { initials } from '../creator-page';
 import { Dialog } from '../dialog';
 import { useLocale, useMessages } from '../i18n';
@@ -53,7 +54,7 @@ function MemberDialog({
     );
   }, []);
   const name = author.name || t.comments.unnamed;
-  const { role, badge, avatar } = member ?? author;
+  const { role, badge, loyalty, avatar } = member ?? author;
   return (
     <Dialog title={name} onClose={onClose}>
       <div className="member-card" aria-busy={!member && !error}>
@@ -68,7 +69,8 @@ function MemberDialog({
               <small>{f.memberSince(badge.months)}</small>
             </span>
           )}
-          {role === 'member' && !badge && <span className="sub">{p.noTier}</span>}
+          <Badges list={loyalty} />
+          {role === 'member' && !badge && loyalty.length === 0 && <span className="sub">{p.noTier}</span>}
         </div>
       </div>
       <p className="err" role="alert">

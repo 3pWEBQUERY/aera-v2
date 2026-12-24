@@ -47,6 +47,11 @@
   overflow-wrap: anywhere;
 }
 
+/* Rollen bei Discord */
+.discord-roles {
+  padding: 16px var(--in) var(--in);
+}
+
 /* «Jetzt live» auf der Creator-Seite */
 .live-now h2 {
   display: flex;
