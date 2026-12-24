@@ -68,7 +68,7 @@ export function Amount({ price, t, locale }: { price: Price; t: Messages; locale
     );
   }
   // Gespeichert ist Mitternacht nach dem letzten Tag.
-  const last = postDate(new Date(Date.parse(sale.ends_at) - 1), 'Europe/Zurich', locale);
+  const last = sale.ends_at && postDate(new Date(Date.parse(sale.ends_at) - 1), 'Europe/Zurich', locale);
   return (
     <>
       <p className="price-line">
@@ -79,7 +79,10 @@ export function Amount({ price, t, locale }: { price: Price; t: Messages; locale
           {t.sale.before} <s>{full}</s>
         </small>
       </p>
-      <p className="ok-line">{t.sale.until(sale.name, last)}</p>
+      <p className="ok-line">
+        {last ? t.sale.until(sale.name, last) : sale.name}
+        {sale.left !== null && `, ${t.rules.firstLeft(sale.left)}`}
+      </p>
     </>
   );
 }

@@ -5,16 +5,18 @@ import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { formatPrice } from '@/lib/money';
 import { postTime } from '@/lib/post-time';
-import type { AlertEvent, AlertWidget, Page } from '@/lib/types';
+import type { AlertEvent, AlertWidget, OverlayWidget, Page, StreamMessages as Messages } from '@/lib/types';
 import { useArea } from '../area/area';
 import { Menu } from '../area/menu';
-import { Confirm } from '../area/sheet';
-import { Dialog } from '../dialog';
 import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { FeatureOff } from '../studio/feature-off';
 import { Shell } from '../studio/shell';
 import { useAction } from '../use-action';
+import { LinkBox } from './link-box';
+import { Overlays } from './overlays';
+import { SourceOptions } from './source-options';
+import { StreamMessages } from './stream-messages';
 
 /** So oft fragt die offene Seite nach, ob OBS inzwischen verbunden ist. */
 const CHECK_MS = 5000;
@@ -25,7 +27,17 @@ interface Created {
 }
 
 /** Stream-Alerts im Studio (SW-1): Quellen, Testalarm und die letzten Alerts zum Wiederholen. */
-export function Alerts({ widgets, events }: { widgets: AlertWidget[]; events: Page<AlertEvent> }) {
+export function Alerts({
+  widgets,
+  events,
+  overlays,
+  messages,
+}: {
+  widgets: AlertWidget[];
+  events: Page<AlertEvent>;
+  overlays: OverlayWidget[];
+  messages: Messages | null;
+}) {
   const t = useMessages().alerts;
   const { refresh } = useArea();
   const { run, pending, error } = useAction();
@@ -95,8 +107,18 @@ export function Alerts({ widgets, events }: { widgets: AlertWidget[]; events: Pa
           </div>
         )}
       </section>
+      {messages && <StreamMessages initial={messages} />}
+      <Overlays overlays={overlays} />
       {any && <Log initial={events} />}
-      {link && <LinkBox url={link} onClose={() => setLink('')} />}
+      {link && (
+        <LinkBox
+          title={t.linkTitle}
+          text={t.linkText}
+          steps={t.steps}
+          url={link}
+          onClose={() => setLink('')}
+        />
+      )}
     </Shell>
   );
 }
@@ -105,9 +127,7 @@ function Source({ widget, onLink }: { widget: AlertWidget; onLink: (url: string)
   const messages = useMessages();
   const t = messages.alerts;
   const locale = useLocale();
-  const { data, open, act, say, refresh } = useArea();
-  const { run, pending, error } = useAction();
-  const [asking, setAsking] = useState<'renew' | 'remove' | null>(null);
+  const { data, open, act } = useArea();
   const { id, name, connected, last_shown_at } = widget;
   const path = `/alert-widgets/${id}`;
   const test = (event: AlertEventKind) => void act(() => api('POST', `${path}/test`, { event }), t.tested);
@@ -135,92 +155,9 @@ function Source({ widget, onLink }: { widget: AlertWidget; onLink: (url: string)
         <button type="button" className="btn small" onClick={() => open({ kind: 'alerts', widget })}>
           {t.edit}
         </button>
-        <Menu className="icon-btn" label={t.options(name)} button={<Icon name="dots" />}>
-          <button type="button" onClick={() => setAsking('renew')}>
-            <Icon name="link" />
-            {t.renew}
-          </button>
-          <button type="button" onClick={() => setAsking('remove')}>
-            <Icon name="trash" />
-            {t.remove}
-          </button>
-        </Menu>
+        <SourceOptions name={name} path={path} removeText={t.removeText} onLink={onLink} />
       </div>
-      {asking === 'renew' && (
-        <Confirm
-          title={t.renewTitle}
-          text={error || t.renewText}
-          action={t.renew}
-          pending={pending !== null}
-          onClose={() => setAsking(null)}
-          onConfirm={() =>
-            run('renew', async () => {
-              const { source_url } = await api<Created>('POST', `${path}/rotate-token`);
-              setAsking(null);
-              onLink(source_url);
-              refresh();
-            })
-          }
-        />
-      )}
-      {asking === 'remove' && (
-        <Confirm
-          title={t.removeTitle(name)}
-          text={error || t.removeText}
-          action={t.remove}
-          pending={pending !== null}
-          onClose={() => setAsking(null)}
-          onConfirm={() =>
-            run('remove', async () => {
-              await api('DELETE', path);
-              setAsking(null);
-              refresh();
-              say(t.removed);
-            })
-          }
-        />
-      )}
     </li>
-  );
-}
-
-/** Der geheime Link, nur gleich nach dem Anlegen oder Erneuern. */
-function LinkBox({ url, onClose }: { url: string; onClose: () => void }) {
-  const t = useMessages().alerts;
-  const [copied, setCopied] = useState<boolean | null>(null);
-  return (
-    <Dialog title={t.linkTitle} onClose={onClose}>
-      <p>{t.linkText}</p>
-      <div className="field">
-        <label htmlFor="alert-link">{t.link}</label>
-        <input id="alert-link" readOnly value={url} onFocus={({ target }) => target.select()} />
-      </div>
-      <ol className="facts numbered">
-        {t.steps.map((step) => (
-          <li key={step}>{step}</li>
-        ))}
-      </ol>
-      <p role="status" className={copied === false ? 'err' : 'sub'}>
-        {copied === null ? '' : copied ? t.copied : t.copyFailed}
-      </p>
-      <div className="actions">
-        <button type="button" className="btn" onClick={onClose}>
-          {t.done}
-        </button>
-        <button
-          type="button"
-          className="btn primary"
-          onClick={() =>
-            navigator.clipboard.writeText(url).then(
-              () => setCopied(true),
-              () => setCopied(false),
-            )
-          }
-        >
-          {t.copy}
-        </button>
-      </div>
-    </Dialog>
   );
 }
 

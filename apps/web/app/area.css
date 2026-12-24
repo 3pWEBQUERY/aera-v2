@@ -1021,6 +1021,26 @@ blockquote.cp-text {
 .video-details .stack {
   margin-top: 8px;
 }
+.more-rules summary {
+  width: fit-content;
+  padding-block: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.more-rules summary small {
+  color: var(--secondary);
+  font-weight: 400;
+}
+.more-rules .stack {
+  margin-top: 8px;
+}
+.more-rules .moment {
+  grid-template-columns: 1fr 1fr;
+}
+.more-rules .percent {
+  grid-template-columns: 1fr 96px;
+  align-items: center;
+}
 .attachments .captions li {
   justify-content: space-between;
   padding: 0;

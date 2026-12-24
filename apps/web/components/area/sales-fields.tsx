@@ -4,12 +4,14 @@ import { fromLocal } from '@aera/core/time';
 import { useMemo } from 'react';
 import { formatPrice, parsePrice } from '@/lib/money';
 import { inAWeek, salesFields, type LaterFor, type SalesForm, type Who } from '@/lib/sales';
+import { activeRules, readRules, type RuleErrors } from '@/lib/sales-rules';
 import type { Price, SalesSettings } from '@/lib/types';
 import { useMessages } from '../i18n';
 import { useArea } from './area';
 import { PriceField } from './offer-editors';
 import { monthlyPrice } from './offers';
 import { inRange } from './price-range';
+import { SalesRulesFields } from './sales-rules-fields';
 
 const VISIBILITY = ['blurred', 'title_only', 'hidden'] as const;
 export interface SalesErrors {
@@ -17,6 +19,13 @@ export interface SalesErrors {
   later?: string;
   price?: string;
   suggested?: string;
+  members?: string;
+  intro?: string;
+  first?: string;
+  later_price?: string;
+  ends?: string;
+  quantity?: string;
+  free?: string;
 }
 /** Felder in der Reihenfolge, in der sie stehen: Der Fokus springt auf das erste mit einem Fehler. */
 export const SALES_FIELDS: [keyof SalesErrors, string][] = [
@@ -24,7 +33,21 @@ export const SALES_FIELDS: [keyof SalesErrors, string][] = [
   ['later', 'post-later-day'],
   ['price', 'post-price'],
   ['suggested', 'post-suggested'],
+  ['members', 'rule-members'],
+  ['intro', 'rule-introPrice'],
+  ['first', 'rule-firstCount'],
+  ['later_price', 'rule-laterDays'],
+  ['quantity', 'rule-quantity'],
+  ['ends', 'rule-endsDay'],
+  ['free', 'rule-freeDays'],
 ];
+/** Springt zu einem Feld, auch wenn es zugeklappt ist. */
+export function focusField(id: string) {
+  const field = document.getElementById(id);
+  const closed = field?.closest('details');
+  if (closed) closed.open = true;
+  field?.focus();
+}
 
 export type PriceForm = Pick<SalesForm, 'free' | 'price' | 'suggested'>;
 
@@ -58,9 +81,9 @@ export function useOncePrice({ free, price: text, suggested }: PriceForm) {
   }, [free, text, suggested, currency, area, onboarding]);
 }
 
-/** Was aus den Feldern wird. `priceNeeded`: Ein Entwurf darf noch ohne Preis sein. */
-export function useSales(form: SalesForm) {
-  const { area } = useMessages();
+/** Was aus den Feldern wird. `priceNeeded`: Ein Entwurf darf noch ohne Preis sein. `published`: Tag des Erscheinens. */
+export function useSales(form: SalesForm, published: string | null = null) {
+  const { area, rules: ruleTexts } = useMessages();
   const { tiers, user } = useArea().data;
   const once = useOncePrice(form);
   return useMemo(() => {
@@ -70,8 +93,19 @@ export function useSales(form: SalesForm) {
     const next = { available_from: at?.toISOString() };
     const rest = tiers.filter((tier) => !chosen.includes(tier.id));
     const sold = who === 'purchase' || (who === 'tier' && single);
+    const { rules, errors: ruleErrors } = readRules(form.rules, ruleTexts, {
+      sold,
+      fixed: !form.free,
+      full: once.price[0]?.amount_minor ?? null,
+      zone: user.time_zone,
+      tiers: (who === 'tier' ? rest : tiers).map((tier) => tier.id),
+      published,
+      before: form.known,
+      inRange,
+    });
     return {
       sold,
+      rules,
       closed: who !== 'public',
       access: [
         ...(who === 'tier' ? chosen.map((tier_id) => ({ kind: 'tier', tier_id })) : [{ kind: who }]),
@@ -89,10 +123,16 @@ export function useSales(form: SalesForm) {
         ...(later && !at && { later: area.editor.timeMissing }),
         ...(at && !opensLater(next) && { later: area.editor.timePast }),
         ...(sold && once.errors(priceNeeded)),
+        ...(who !== 'public' && renamed(ruleErrors)),
       }),
     };
-  }, [form, once, area, tiers, user]);
+  }, [form, once, area, ruleTexts, tiers, user, published]);
 }
+/** «later» heisst bei den Feldern schon der spätere Zugang. */
+const renamed = ({ later, ...rest }: RuleErrors): SalesErrors => ({
+  ...rest,
+  ...(later && { later_price: later }),
+});
 
 /** Festpreis oder freie Preiswahl mit Mindestpreis (E-4), für Beiträge und Produkte. */
 export function OncePrice({
@@ -178,7 +218,7 @@ export function SalesFields({
   const e = t.editor;
   const { data, say } = useArea();
   const { tiers, creator, user } = data;
-  const { sold } = useSales(value);
+  const { sold, rules } = useSales(value);
   const { who, chosen, single, later } = value;
   const others = tiers.some((tier) => !chosen.includes(tier.id));
   const set = (change: Partial<SalesForm>) => onChange({ ...value, ...change });
@@ -321,6 +361,17 @@ export function SalesFields({
           <OncePrice id="post" value={value} errors={errors} onChange={set} />
           {live && <p className="sub">{e.singleNote}</p>}
         </fieldset>
+      )}
+      {who !== 'public' && (
+        <SalesRulesFields
+          value={value.rules}
+          onChange={(rules) => set({ rules })}
+          errors={{ ...errors, later: errors.later_price }}
+          sold={sold}
+          fixed={!value.free}
+          tiers={who === 'tier' ? tiers.filter((tier) => !chosen.includes(tier.id)) : tiers}
+          active={activeRules(rules)}
+        />
       )}
       {(who === 'tier' || who === 'purchase') && !data.state.paid_offers_visible && (
         <p className="sub">{e.payoutFirst}</p>
