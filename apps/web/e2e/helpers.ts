@@ -633,3 +633,25 @@ export async function givePlan(handle: string, plan: 'pro' | 'premium' | 'busine
     await db.end();
   }
 }
+
+/** Bezahlte Rechnung für einen Tarif, so wie der Worker sie bucht. */
+export async function payPlan(handle: string, plan: 'pro' | 'premium' | 'business') {
+  const db = new Client({ connectionString: DATABASE_URL });
+  await db.connect();
+  try {
+    await db.query(
+      `with booked as (
+        insert into ledger_transactions (kind, source_key) values ('payment', 'plan/py_' || gen_random_uuid()) returning id
+      ), entries as (
+        insert into ledger_entries (transaction_id, account, currency, amount_minor)
+        select b.id, e.account, p.currency, e.sign * p.monthly_price_minor
+        from booked b, plans p, (values ('gross', 1), ('platform_fee', -1)) e (account, sign) where p.code = $2
+      )
+      insert into plan_payments (id, creator_id, plan_code, paid_at)
+      select b.id, c.id, $2, now() from booked b, creators c where c.handle = $1`,
+      [handle, plan],
+    );
+  } finally {
+    await db.end();
+  }
+}

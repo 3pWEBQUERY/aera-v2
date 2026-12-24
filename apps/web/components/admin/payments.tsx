@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { formatPrice } from '@/lib/money';
 import { postDate, postTime } from '@/lib/post-time';
-import type { RiskPayment, User } from '@/lib/types';
+import type { PlanPayment, RiskPayment, User } from '@/lib/types';
 import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { RefundDialog } from '../refund-dialog';
@@ -30,7 +30,7 @@ export function Payments({
   paged,
 }: {
   user: User;
-  items: RiskPayment[];
+  items: (RiskPayment | PlanPayment)[];
   next_cursor: string | null;
   tab: PaymentTab;
   receipt: string;
@@ -71,14 +71,18 @@ export function Payments({
         </div>
         {items.length ? (
           <ul className="entries">
-            {items.map((item) => (
-              <PaymentItem
-                key={item.payment.id}
-                item={item}
-                user={user}
-                onRefund={() => setRefunding(item)}
-              />
-            ))}
+            {items.map((item) =>
+              'plan' in item ? (
+                <PlanItem key={item.id} item={item} user={user} />
+              ) : (
+                <PaymentItem
+                  key={item.payment.id}
+                  item={item}
+                  user={user}
+                  onRefund={() => setRefunding(item)}
+                />
+              ),
+            )}
           </ul>
         ) : (
           <p className="nothing">{t.noRiskPayments[tab]}</p>
@@ -171,6 +175,41 @@ function PaymentItem({ item, user, onRefund }: { item: RiskPayment; user: User; 
           </span>
         </button>
       )}
+    </li>
+  );
+}
+
+/** Tarif eines Creators. Erstatten lässt er sich nur bei Stripe. */
+function PlanItem({ item, user }: { item: PlanPayment; user: User }) {
+  const { admin: t } = useMessages();
+  const locale = useLocale();
+  const { currency } = item.amount;
+  const label = t.planPayment(t.plans[item.plan]);
+  return (
+    <li>
+      <div>
+        <strong>
+          {formatPrice(item.amount.amount_minor, currency)}, {label}
+        </strong>
+        <small>
+          <Link href={`/admin/creator/${item.creator_id}`}>{item.creator_name}</Link> {t.planTo},{' '}
+          {postTime(item.paid_at, user.time_zone, locale)}
+        </small>
+        {item.refunded_minor > 0 && (
+          <p>
+            {t.refundStatus.succeeded}: {formatPrice(item.refunded_minor, currency)}
+          </p>
+        )}
+      </div>
+      <span className="tag">{t.planTag}</span>
+      <span className={`tag ${item.status === 'disputed' ? 'warn' : 'calm'}`}>
+        {t.paymentStatus[item.status]}
+      </span>
+      <a className="btn small" href={item.stripe_url} target="_blank" rel="noopener">
+        <Icon name="external" size={16} />
+        {item.status === 'disputed' ? t.answerAtStripe : t.openAtStripe}
+        <span className="vh">: {label}</span>
+      </a>
     </li>
   );
 }
