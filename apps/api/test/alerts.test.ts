@@ -1,4 +1,4 @@
-import { ALERT_DESIGN, notifyAlert, type AlertShow } from '@aera/core/alerts';
+import { ALERT_DESIGN, ALERT_EVENTS, notifyAlert, type AlertShow } from '@aera/core/alerts';
 import { recordAlert } from '@aera/db/alerts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { code, createHarness, type Harness } from './harness';
@@ -82,7 +82,7 @@ describe('Quellen (SW-1)', () => {
     const made = await widget(c);
     expect(made.source_url).toMatch(/^https:\/\/aera\.example\/stream-alerts#[\w-]{43}$/);
     expect(made).toMatchObject({ design: ALERT_DESIGN, connected: false, last_shown_at: null });
-    expect(made.rules.map((r: { event: string }) => r.event)).toEqual(['tip', 'new_member', 'purchase']);
+    expect(made.rules.map((r: { event: string }) => r.event)).toEqual([...ALERT_EVENTS]);
     const list = await c.request('GET', '/v1/alert-widgets');
     expect(list.body).not.toContain(made.token);
 

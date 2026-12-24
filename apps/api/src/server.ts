@@ -1,5 +1,7 @@
 import { createDomainProbe } from '@aera/core/dns';
+import { createChannels } from '@aera/core/integrations';
 import {
+  CHANNEL_QUEUE,
   EMAIL_QUEUE,
   EVENT_QUEUE,
   EXPORT_QUEUE,
@@ -8,6 +10,7 @@ import {
   LINK_BOOKING,
   LINK_REQUEST,
   jobOptions,
+  MARK_QUEUE,
   MEDIA_QUEUE,
   MESSAGE_PUSH_DELAY,
   POST_EMAIL_QUEUE,
@@ -51,9 +54,11 @@ const postEmails = new Queue<ReplyEmailJob | RowJob>(POST_EMAIL_QUEUE, queueOpti
 const pushes = new Queue<PushJob>(PUSH_QUEUE, { connection: redis });
 const media = new Queue<RowJob>(MEDIA_QUEUE, queueOptions);
 const files = new Queue<RowJob>(FILE_QUEUE, queueOptions);
+const marks = new Queue<RowJob>(MARK_QUEUE, queueOptions);
 const videos = new Queue<RowJob>(VIDEO_QUEUE, { connection: redis, defaultJobOptions: videoOptions });
 const exportJobs = new Queue<RowJob>(EXPORT_QUEUE, queueOptions);
 const events = new Queue<RowJob>(EVENT_QUEUE, queueOptions);
+const channelJobs = new Queue<RowJob>(CHANNEL_QUEUE, queueOptions);
 const queues = createQueueReader(redis);
 
 const app = await buildApp({
@@ -66,6 +71,7 @@ const app = await buildApp({
   billing: createBilling(env),
   payouts: createPayouts(env),
   domains: createDomainProbe(env.WEB_ORIGIN),
+  channels: createChannels(env),
   queues,
   sendSignInEmail: (job) => emails.add('sign_in', job),
   sendGuardianEmail: (job) => emails.add('guardian_consent', job),
@@ -96,20 +102,23 @@ const app = await buildApp({
   runExport: (name, job) => exportJobs.add(name, job, { jobId: job.id }),
   processMedia: (job) => media.add('image', job, { jobId: job.id }),
   processFile: (job) => files.add('file', job, { jobId: job.id }),
+  markDownload: (job) => marks.add('mark', job, { jobId: job.id, attempts: 2, removeOnFail: true }),
   sendImportInvites: (ids) =>
     postEmails.addBulk(ids.map((id) => ({ name: IMPORT_INVITE, data: { id }, opts: postEmailOptions }))),
   makeVideoClip: (job) => videos.add('clip', job),
   sendVideoLimitEmail: (job) => emails.add('video_limit', job),
   processVideo: async (job) =>
     videos.add('convert', job, { jobId: job.id, priority: await videoPriority(db, job.id) }),
+  syncChannel: (job) => channelJobs.add('sync', job),
+  processNotice: (job) => channelJobs.add('notice', job, { jobId: job.id }),
   processEvent: (job) => events.add('stripe', job, { jobId: job.id }),
 });
 redis.on('error', (err) => app.log.error({ err }, 'Redis ist nicht erreichbar'));
 
 app.addHook('onClose', async () => {
   await Promise.all(
-    [emails, postEmails, pushes, media, files, videos, events, exportJobs, queues].map((queue) =>
-      queue.close(),
+    [emails, postEmails, pushes, media, files, marks, videos, events, channelJobs, exportJobs, queues].map(
+      (queue) => queue.close(),
     ),
   );
   await db.$disconnect();

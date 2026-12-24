@@ -3,7 +3,8 @@ import type { PushJob } from '@aera/core/queues';
 import { createDb, type Db } from '@aera/db';
 import { createTestDatabase } from '@aera/db/testing';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
-import { queuePostPushes, sendPushNotice, type PushText, type SendPush } from '../src/push';
+import { queueLiveNotices } from '@aera/db/channels';
+import { queueLivePushes, queuePostPushes, sendPushNotice, type PushText, type SendPush } from '../src/push';
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let db: Db;
@@ -181,4 +182,55 @@ it('meldet Antworten auf Kommentare', async () => {
   });
   await db.comments.update({ where: { id }, data: { deleted_at: new Date() } });
   expect(await send({ kind: 'comment_reply', id, user_id: lea })).toBe('obsolete');
+});
+
+it('meldet einen Stream einmal, ohne E-Mail-Zustimmung, und schweigt danach', async () => {
+  await device(mira);
+  const { endpoint } = await device(lea);
+  await db.creator_features.create({ data: { creator_id, feature: 'stream_tools', enabled: true } });
+  await db.users.update({ where: { id: lea }, data: { locale: 'de' } });
+  const { id } = await db.integration_accounts.create({
+    data: {
+      creator_id,
+      platform: 'twitch',
+      external_id: '7',
+      login: 'mira',
+      title: 'Mira',
+      chat_command: '!support',
+      chat_text: 'x',
+      live_started_at: new Date(Date.now() - 5 * 60_000),
+      live_title: 'Wir malen',
+    },
+  });
+  const jobs: PushJob[] = [];
+  const mails: string[] = [];
+  const run = () =>
+    queueLiveNotices(
+      db,
+      async (ids) => mails.push(...ids),
+      (creator) => queueLivePushes(db, creator, async (list) => jobs.push(...list)),
+    );
+  await run();
+  await run();
+  expect(mails).toEqual([]);
+  expect(jobs).toEqual([{ kind: 'live', id: creator_id, user_id: lea }]);
+  expect(await send(jobs[0]!)).toBe('sent');
+  expect(sent).toEqual([
+    [
+      endpoint,
+      {
+        title: 'Mira Vale ist jetzt live',
+        body: 'Wir malen · Twitch',
+        path: '/c/mira',
+        tag: `live-${creator_id}`,
+      },
+    ],
+  ]);
+  await turnOff(lea, 'live');
+  expect(await send(jobs[0]!)).toBe('obsolete');
+  await queueLivePushes(db, creator_id, async (list) => jobs.push(...list));
+  expect(jobs).toHaveLength(1);
+  await db.notification_prefs.deleteMany();
+  await db.integration_accounts.update({ where: { id }, data: { live_started_at: null } });
+  expect(await send(jobs[0]!)).toBe('obsolete');
 });

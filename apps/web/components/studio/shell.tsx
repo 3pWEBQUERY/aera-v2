@@ -22,8 +22,10 @@ export type StudioView =
   | 'inbox'
   | 'broadcasts'
   | 'alerts'
+  | 'channels'
   | 'offers'
   | 'promos'
+  | 'buttons'
   | 'people'
   | 'keep'
   | 'automations'
@@ -32,6 +34,7 @@ export type StudioView =
   | 'design'
   | 'links'
   | 'seo'
+  | 'languages'
   | 'tracking'
   | 'domain'
   | 'referral'
@@ -55,8 +58,10 @@ const ITEMS: Record<StudioView, Item> = {
   inbox: { key: 'inbox', href: '/studio/postfach', icon: 'inbox' },
   broadcasts: { key: 'broadcasts', href: '/studio/rundnachrichten', icon: 'share' },
   alerts: { key: 'alerts', href: '/studio/stream-alerts', icon: 'stream_tools' },
+  channels: { key: 'channels', href: '/studio/kanaele', icon: 'film' },
   offers: { key: 'offers', href: '/studio/angebote', icon: 'shop' },
   promos: { key: 'promos', href: '/studio/rabatte', icon: 'percent' },
+  buttons: { key: 'buttons', href: '/studio/knoepfe', icon: 'card' },
   people: { key: 'people', href: '/studio/mitglieder', icon: 'community' },
   keep: { key: 'keep', href: '/studio/bindung', icon: 'memberships' },
   automations: { key: 'automations', href: '/studio/automationen', icon: 'automation' },
@@ -65,6 +70,7 @@ const ITEMS: Record<StudioView, Item> = {
   design: { key: 'design', href: '/studio/design', icon: 'art' },
   links: { key: 'links', href: '/studio/links', icon: 'link' },
   seo: { key: 'seo', href: '/studio/suche', icon: 'search' },
+  languages: { key: 'languages', href: '/studio/sprachen', icon: 'globe' },
   tracking: { key: 'tracking', href: '/studio/kurzlinks', icon: 'external' },
   domain: { key: 'domain', href: '/studio/domain', icon: 'page' },
   referral: { key: 'referral', href: '/studio/werben', icon: 'community' },
@@ -93,7 +99,9 @@ function menu({
         ]
       : []),
     ...(on('inbox') ? [{ group: 'contactGroup' as const, items: [ITEMS.inbox, ITEMS.broadcasts] }] : []),
-    ...(on('memberships', 'shop', 'tips') ? [{ items: [ITEMS.offers, ITEMS.promos, ITEMS.campaigns] }] : []),
+    ...(on('memberships', 'shop', 'tips')
+      ? [{ items: [ITEMS.offers, ITEMS.promos, ITEMS.campaigns, ITEMS.buttons] }]
+      : []),
     {
       items: [
         ITEMS.people,
@@ -103,10 +111,10 @@ function menu({
         ITEMS.stats,
       ],
     },
-    ...(on('stream_tools') ? [{ items: [ITEMS.alerts] }] : []),
+    ...(on('stream_tools') ? [{ items: [ITEMS.alerts, ITEMS.channels] }] : []),
     {
       group: 'siteGroup' as const,
-      items: [ITEMS.design, ITEMS.links, ITEMS.tracking, ITEMS.seo, ITEMS.domain],
+      items: [ITEMS.design, ITEMS.links, ITEMS.tracking, ITEMS.seo, ITEMS.languages, ITEMS.domain],
     },
     { items: [ITEMS.recommend, ITEMS.import, ITEMS.referral, ITEMS.team, ITEMS.tariff, ITEMS.settings] },
   ];
@@ -180,12 +188,15 @@ export function Shell({
         'comments',
         'broadcasts',
         'alerts',
+        'channels',
         'keep',
         'automations',
         'promos',
+        'buttons',
         'design',
         'links',
         'seo',
+        'languages',
         'tracking',
         'domain',
         'referral',

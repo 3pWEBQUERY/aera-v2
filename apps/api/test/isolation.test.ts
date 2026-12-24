@@ -309,6 +309,17 @@ async function seed() {
       time_zone: 'Europe/Zurich',
     },
   });
+  const channel = await db.integration_accounts.create({
+    data: {
+      creator_id,
+      platform: 'twitch',
+      external_id: '1',
+      login: SECRET,
+      title: SECRET,
+      chat_command: '!hallo',
+      chat_text: SECRET,
+    },
+  });
   const session = await db.sessions.findFirstOrThrow({ where: { user_id: c.user.id } });
   const passkey = await db.passkeys.findFirstOrThrow({ where: { user_id: c.user.id } });
   await db.stripe_customers.create({ data: { user_id, currency: 'CHF', stripe_customer_id: 'cus_geheim' } });
@@ -393,6 +404,7 @@ async function seed() {
     block_id: block.id,
     request_id: request.id,
     booking_id: booking.id,
+    integration_id: channel.id,
     recommendation_id: recommendation.id,
     campaign_id: campaign.id,
     fan_referral_link_id: friend.id,
@@ -494,6 +506,7 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
     },
     updateCampaign: { offer: { kind: 'tier', id: ids.tier_id } },
     createReport: { target_type: 'post', target_id: ids.post_id, category: 'spam' },
+    updateIntegration: { show_live: false },
     quoteCheckout: purchase,
     createCheckout: purchase,
   };
@@ -501,8 +514,11 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
 
 /** Hier handelt jeder als Besucher einer öffentlichen Seite, und die Zeile gehört danach Miras Seite. */
 const AS_VISITOR = ['followCreator', 'unfollowCreator', 'recordVisit'];
-/** Nennt je Beitrag, warum er unverändert blieb; eine gespeicherte Auswahl wirkt nur auf eigene Mitglieder. */
-const HARMLESS = ['bulkUpdatePosts', 'createSegment'];
+/**
+ * Nennt je Beitrag, warum er unverändert blieb; eine gespeicherte Auswahl wirkt nur auf eigene Mitglieder; von der
+ * eigenen Leseliste lässt sich nehmen, was nicht darauf steht.
+ */
+const HARMLESS = ['bulkUpdatePosts', 'createSegment', 'removeFromReadingList'];
 /** Beendet die eigene Sitzung oder das eigene Konto des Angreifers und hat keine fremde Kennung. */
 const OWN_SESSION = ['signOut', 'signOutEverywhere', 'requestDeletion', 'revokeOtherSessions'];
 
@@ -528,6 +544,7 @@ async function attack(
   /** Werte, die keine Kennung sind, aber gültig sein müssen. */
   const plain: Record<string, string> = {
     provider: 'google',
+    platform: 'twitch',
     step: '1',
     feature: 'posts',
     kind: 'home',
@@ -536,6 +553,9 @@ async function attack(
     variant: 'display',
     playlist: 'high.m3u8',
     checkoutToken: 'x'.repeat(43),
+    markCode: 'GEHE-1M00',
+    feedToken: 'x'.repeat(65),
+    episodeFile: `${randomUUID()}.mp3`,
     token: 'x'.repeat(43),
     code: 'geheim2',
     key: 'signups',
