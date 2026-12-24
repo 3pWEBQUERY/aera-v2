@@ -104,6 +104,8 @@ export const studioEn: typeof studioDe = {
         message_unlock: () => 'unlocked a message',
         request: () => 'sent you a request',
         booking: () => 'booked a video call',
+        group_session: (name: string) =>
+          name ? `booked a spot in “${name}”` : 'booked a spot in a group session',
         question: () => 'asked a paid question',
         gift: () => 'bought a gift',
         purchase: (name: string) => (name ? `bought “${name}”` : 'made a purchase'),

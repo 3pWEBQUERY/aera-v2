@@ -36,7 +36,7 @@ export const callsEn: typeof callsDe = {
 
     fan: {
       none: 'No video calls yet',
-      noneText: 'On some creators’ pages you can book a one-to-one conversation.',
+      noneText: 'On some creators’ pages you can book a one-to-one conversation or a spot in a group.',
       noneOpen: 'Nothing booked at the moment.',
       with: (name) => `With ${name}`,
       book: 'Pick a time',

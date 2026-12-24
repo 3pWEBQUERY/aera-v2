@@ -11,6 +11,7 @@ const openMoney = Prisma.sql`
   or exists (select 1 from paid_messages m where m.creator_id = c.id and m.status = 'awaiting_reply')
   or exists (select 1 from requests q where q.creator_id = c.id and q.status in ('open', 'accepted', 'delivering'))
   or exists (select 1 from bookings b where b.creator_id = c.id and b.status in ('booked', 'taken'))
+  or exists (select 1 from group_seats g where g.creator_id = c.id and g.status in ('booked', 'taken'))
   or exists (select 1 from forum_paid_questions f where f.creator_id = c.id and f.status = 'open')
   or exists (select 1 from refunds r where r.creator_id = c.id and r.status = 'pending')
   or exists (select 1 from disputes d where d.creator_id = c.id and d.status in ('needs_response', 'under_review'))`;
@@ -61,8 +62,10 @@ export async function pageNeededUntil(db: DbLike, userId: string) {
       (select max(t.release_at) from transfers t where t.creator_id = c.id and t.status = 'scheduled'),
       (select max(m.reply_due_at) from paid_messages m where m.creator_id = c.id and m.status = 'awaiting_reply'),
       (select max(q.due_at) from requests q where q.creator_id = c.id and q.status in ('open', 'accepted', 'delivering')),
-      (select max(f.answer_due_at) from forum_paid_questions f where f.creator_id = c.id and f.status = 'open'),
-      (select max(b.ends_at) from bookings b where b.creator_id = c.id and b.status = 'booked')
+      (select max(b.ends_at) from bookings b where b.creator_id = c.id and b.status = 'booked'),
+      (select max(s.ends_at) from group_seats g join group_sessions s on s.id = g.session_id
+        where g.creator_id = c.id and g.status = 'booked'),
+      (select max(f.answer_due_at) from forum_paid_questions f where f.creator_id = c.id and f.status = 'open')
     ) as "until"
     from creators c where c.owner_user_id = ${userId}::uuid and c.status <> 'deleted'`;
   return row?.until ?? null;
@@ -402,6 +405,14 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
       data: { status: 'archived', description: null },
     });
     await tx.booking_settings.deleteMany({ where: { creator_id: creator.id } });
+    await tx.group_sessions.updateMany({
+      where: { creator_id: creator.id, status: { in: ['draft', 'published'] } },
+      data: { status: 'canceled', closed_at: now },
+    });
+    await tx.group_sessions.updateMany({
+      where: { creator_id: creator.id },
+      data: { description: null, note: null },
+    });
     await tx.page_sections.deleteMany({ where: { creator_id: creator.id } });
     await tx.page_translations.deleteMany({ where: { creator_id: creator.id } });
     await tx.podcast_feeds.deleteMany({ where: { creator_id: creator.id } });

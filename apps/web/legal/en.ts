@@ -2,7 +2,7 @@ import type { LegalTexts, Operator } from './types';
 
 export const legalEn = ({ name, address, email, site }: Operator): LegalTexts => ({
   draft: 'This text is a draft. It will be reviewed by a lawyer before launch and may still change.',
-  updated: 'Last updated: 23 December 2026',
+  updated: 'Last updated: 24 December 2026',
   others: 'More legal texts',
   names: {
     impressum: 'Legal notice',
@@ -64,6 +64,7 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
                 'Files you upload. We remove location data from images.',
                 'Reports, contact form requests and booking requests.',
                 'Video calls: the time, the topic and when both sides were in the room. Picture and sound travel encrypted from browser to browser or through our server and are not recorded. If a creator connects a calendar, we only store when they are busy.',
+                'Group sessions: the time, your spot and when you were in the room. Everyone in the group sees your name and whatever you share through your camera and microphone. Picture and sound travel encrypted from browser to browser or through our server and are not recorded.',
                 'Downloads: when you download a protected file, it carries your name and a code. The creator can use it to see who downloaded it.',
                 'Podcast feeds: when your personal link was last used and, for one day, from how many connections.',
                 'Technical logs: our servers record requests with the IP address to detect errors and attacks.',

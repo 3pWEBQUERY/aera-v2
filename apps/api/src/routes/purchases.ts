@@ -19,6 +19,7 @@ export const orderInclude = {
   payments: true,
   requests: { select: { title: true } },
   bookings: { select: { title: true } },
+  group_seats: { select: { group_sessions: { select: { title: true } } } },
   order_items: {
     include: {
       posts: true,
@@ -44,6 +45,7 @@ const names = {
     message_unlock: 'Anhang',
     request: 'Wunsch-Anfrage',
     booking: 'Video-Call',
+    group_session: 'Gruppen-Session',
     question: 'Frage im Forum',
     other: 'Kauf',
   },
@@ -53,13 +55,13 @@ const names = {
     message_unlock: 'Attachment',
     request: 'Request',
     booking: 'Video call',
+    group_session: 'Group session',
     question: 'Forum question',
     other: 'Purchase',
   },
 };
 const kindName = (kind: string | undefined, locale: Locale) =>
-  names[locale][kind as 'tip' | 'paid_message' | 'message_unlock' | 'request' | 'booking' | 'question'] ??
-  names[locale].other;
+  names[locale][kind as keyof (typeof names)['de']] ?? names[locale].other;
 const itemLabel = (item: OrderRow['order_items'][number], locale: Locale, requested?: string) =>
   (item.gifts && giftLabel(locale, giftName(item.gifts), item.gifts.months)) ??
   item.posts?.title ??
@@ -102,7 +104,11 @@ export async function orderViews(
         creator: creators.get(row.creator_id)!,
         items: row.order_items.map((item) => ({
           kind: item.kind,
-          label: itemLabel(item, locale, row.requests?.title ?? row.bookings?.title),
+          label: itemLabel(
+            item,
+            locale,
+            row.requests?.title ?? row.bookings?.title ?? row.group_seats?.group_sessions.title,
+          ),
           amount: money(item.amount_minor, row.currency),
           // Die Schlüssel aus einem Bundle stehen beim einzelnen Produkt in der Bibliothek.
           license_key: (item.product_id && keys?.get(item.id)) || null,

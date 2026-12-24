@@ -2,7 +2,7 @@ import type { LegalTexts, Operator } from './types';
 
 export const legalDe = ({ name, address, email, site }: Operator): LegalTexts => ({
   draft: 'Dieser Text ist ein Entwurf. Er wird vor dem Start rechtlich geprüft und kann sich noch ändern.',
-  updated: 'Stand: 23. Dezember 2026',
+  updated: 'Stand: 24. Dezember 2026',
   others: 'Weitere Texte',
   names: {
     impressum: 'Impressum',
@@ -64,6 +64,7 @@ export const legalDe = ({ name, address, email, site }: Operator): LegalTexts =>
                 'Dateien, die du hochlädst. Standortangaben entfernen wir aus Bildern.',
                 'Meldungen, Anfragen aus Kontaktformularen und Terminanfragen.',
                 'Video-Calls: Zeit, Thema und wann beide Seiten im Raum waren. Bild und Ton gehen verschlüsselt von Browser zu Browser oder über unseren Server und werden nicht aufgezeichnet. Verbindet ein Creator seinen Kalender, speichern wir daraus nur, wann er besetzt ist.',
+                'Gruppen-Sessions: Zeit, Platz und wann du im Raum warst. Alle in der Runde sehen deinen Namen und, was du über Kamera und Mikrofon zeigst. Bild und Ton gehen verschlüsselt von Browser zu Browser oder über unseren Server und werden nicht aufgezeichnet.',
                 'Downloads: Lädst du eine geschützte Datei, trägt sie deinen Namen und einen Code. Der Creator kann damit nachsehen, wer sie geladen hat.',
                 'Podcast-Feeds: wann dein persönlicher Link zuletzt genutzt wurde und einen Tag lang, von wie vielen Anschlüssen.',
                 'Technisches Protokoll: Unsere Server halten Aufrufe mit IP-Adresse fest, um Fehler und Angriffe zu erkennen.',

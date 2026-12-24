@@ -11,6 +11,7 @@ import { splitErrorsDe, splitsDe } from './splits-de';
 import { guestErrorsDe, guestsDe } from './guests-de';
 import { contactDe } from './contact-de';
 import { callsDe } from './calls-de';
+import { groupsDe } from './groups-de';
 import { requestsDe } from './requests-de';
 import { homeDe } from './home-de';
 import { discordDe } from './discord-de';
@@ -51,6 +52,7 @@ export const de = {
   ...contactDe,
   ...requestsDe,
   ...callsDe,
+  ...groupsDe,
   ...keepDe,
   ...studioDe,
   ...forumDe,
@@ -292,6 +294,10 @@ export const de = {
     broadcast_sent: 'Diese Rundnachricht ist schon unterwegs. Lade die Seite neu.',
     broadcast_limit: 'Mehr als fünf Rundnachrichten in 24 Stunden gehen nicht. Plane sie für später.',
     request_closed: 'Diese Anfrage hat sich inzwischen geändert. Lade die Seite neu.',
+    session_closed: 'Diese Session ist vorbei oder schon abgesagt. Lade die Seite neu.',
+    session_sold: 'Inzwischen ist ein Platz verkauft. Lade die Seite neu.',
+    calendar_busy: 'Zu dieser Zeit hast du schon einen Call oder Termin. Wähle eine andere.',
+    room_removed: 'Du wurdest aus diesem Raum entfernt.',
     slot_taken: 'Diese Zeit ist nicht mehr frei. Wähle eine andere.',
     booking_closed: 'Dieser Call ist vorbei oder schon abgesagt. Lade die Seite neu.',
     too_late: 'Dafür ist es zu spät. Lade die Seite neu.',

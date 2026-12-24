@@ -18,6 +18,8 @@ import type {
   PlanOffer,
   Call,
   CallSettings,
+  GroupSeat,
+  GroupSession,
   CallType,
   RequestType,
   WishRequest,
@@ -101,6 +103,18 @@ export const loadCallTypes = async () =>
   ((await serverApi<{ items: CallType[] }>('/booking-types')) ?? redirect('/anmelden')).items;
 export const loadCallSettings = async () =>
   (await serverApi<CallSettings>('/booking-settings')) ?? redirect('/anmelden');
+
+export const loadSessions = async (state: 'open' | 'done', cursor?: string) =>
+  (await serverApi<Page<GroupSession>>(
+    `/group-sessions?${new URLSearchParams({ as: 'creator', state, ...(cursor && { cursor }) })}`,
+  )) ?? redirect('/anmelden');
+export const loadSession = async (id: string) =>
+  (await serverApi<GroupSession>(`/group-sessions/${encodeURIComponent(id)}`)) ?? redirect('/anmelden');
+export const loadSeats = async (id: string) =>
+  (
+    (await serverApi<{ items: GroupSeat[] }>(`/group-sessions/${encodeURIComponent(id)}/seats`)) ??
+    redirect('/anmelden')
+  ).items;
 
 export const loadRequests = async (state: 'open' | 'done', cursor?: string) =>
   (await serverApi<Page<WishRequest>>(

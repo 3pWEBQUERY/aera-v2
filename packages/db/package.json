@@ -14,6 +14,7 @@
     "./discord": "./src/discord.ts",
     "./automations": "./src/automations.ts",
     "./bookings": "./src/bookings.ts",
+    "./group-sessions": "./src/group-sessions.ts",
     "./forum": "./src/forum.ts",
     "./follows": "./src/follows.ts",
     "./broadcasts": "./src/broadcasts.ts",

@@ -767,6 +767,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
               message: null,
               request: null,
               call: null,
+              group: null,
               list: () => '#',
               signIn: () => null,
               older: null,

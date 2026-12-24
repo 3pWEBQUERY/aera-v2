@@ -15,6 +15,7 @@ import type { Env } from '../env';
 import type { Billing, ChargeMethod } from './billing';
 import { bundleInclude, isComplete } from './bundles';
 import { callOffers } from './calls';
+import { buyableSession } from './group-sessions';
 import { features, paidOffersVisible } from './creators';
 import type { Discount } from './discount';
 import { checkMentions, forumBlocks } from './forum-write';
@@ -65,6 +66,8 @@ const item = z.discriminatedUnion('kind', [
       .pipe(z.string().max(TOPIC_MAX))
       .optional(),
   }),
+  /** Ein Platz in einer Gruppen-Session. */
+  z.strictObject({ kind: z.literal('group_session'), id: z.uuid() }),
   z.strictObject({
     kind: z.literal('question'),
     /** Das Thema der Fragerunde. */
@@ -262,6 +265,18 @@ export async function findPurchase(
       total,
       { kind: 'order', line },
       `/calls/neu/${creator.handle}/${offer.id}`,
+      true,
+    );
+  }
+  if (item.kind === 'group_session') {
+    const offer = await buyableSession(db, creator, item.id);
+    const total = offer?.prices.find((price) => price.currency === currency)?.amount_minor;
+    if (!offer || !total) throw notForSale();
+    return result(
+      `${offer.title}, ${creator.name}`,
+      total,
+      { kind: 'order', line: { kind: 'group_session', amount: total, sessionId: offer.id } },
+      `/calls/gruppe/${offer.id}`,
       true,
     );
   }
@@ -471,9 +486,13 @@ export async function requireNew(db: DbLike, { creator, what }: Purchase, userId
   }
   const { line } = what;
   if (line.kind === 'question') await questionHeld(db, creator, line, userId);
-  if (['paid_message', 'request', 'booking', 'question'].includes(line.kind)) {
+  if (['paid_message', 'request', 'booking', 'group_session', 'question'].includes(line.kind)) {
     // Gesperrte erfahren nicht, dass sie gesperrt sind.
     if ((await findConversation(db, creator.id, userId))?.blocked_at) throw notForSale();
+    if (line.kind === 'group_session') {
+      const where = { session_id: line.sessionId, user_id: userId, status: 'booked' };
+      if (await db.group_seats.count({ where })) throw alreadyOwned();
+    }
     return;
   }
   if (line.kind === 'message_unlock') {
@@ -523,14 +542,14 @@ export async function openCheckouts(db: DbLike, { creator, what }: Purchase, use
   const id = resourceOf(line);
   // Wer eine andere Zeit wählt, gibt die zuerst reservierte wieder frei.
   const same = line.kind === 'booking' ? { kind: line.kind } : id ? { [`${line.kind}_id`]: id } : null;
-  if (!same) return [];
+  if (!same && line.kind !== 'group_session') return [];
   const rows = await db.orders.findMany({
     where: {
       ...mine,
       status: 'pending',
-      order_items: {
-        some: same,
-      },
+      ...(line.kind === 'group_session'
+        ? { group_seats: { session_id: line.sessionId } }
+        : { order_items: { some: same! } }),
     },
   });
   return rows.map((row) => ({ id: row.id, session: row.stripe_checkout_session_id, stalled: isOld(row) }));
