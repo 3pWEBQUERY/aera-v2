@@ -7,6 +7,25 @@ const LIGHT = 'rgb(244, 245, 247)';
 const DARK = 'rgb(16, 17, 20)';
 const saved = (page: Page) => expect(page.locator('.toast')).toHaveText('Gespeichert');
 
+/** Lage und Rand des Profilbilds und Lage des Namens, gemessen ab der Ecke des Titelbilds. */
+async function faceAndName(page: Page) {
+  await expect(page.locator('.cp-hero > img')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  return page.locator('.cp-hero').evaluate((hero) => {
+    const from = hero.getBoundingClientRect();
+    const face = hero.querySelector('.cp-ava')!;
+    const box = (element: Element) => {
+      const { x, y, height } = element.getBoundingClientRect();
+      return [x - from.x, y - from.y, height].map(Math.round);
+    };
+    return {
+      face: box(face),
+      border: getComputedStyle(face).boxShadow,
+      name: box(hero.querySelector('.cp-name')!),
+    };
+  });
+}
+
 test('stellt die Farben für das ganze Konto um', async ({ page }) => {
   await signIn(page, newEmail());
   await expect(page).toHaveURL('/uebersicht');
@@ -103,6 +122,22 @@ test('zeigt die eigene Seite mit breitem Titelbild und Reitern', async ({ page }
   const head = (await page.locator('.area-head').boundingBox())!;
   expect(bar.y).toBeGreaterThanOrEqual(head.y + head.height - 1);
   await shot(page, '83-reiter');
+
+  // Profilbild und Name stehen beim Bearbeiten genau dort, wo Fans sie sehen.
+  const screen = page.viewportSize()!;
+  for (const [width, name] of [
+    [screen.width, ''],
+    [390, '-schmal'],
+  ] as const) {
+    await page.setViewportSize({ width, height: screen.height });
+    await page.goto('/seite');
+    const own = await faceAndName(page);
+    await shot(page, `82-kopf${name}`);
+    await page.goto('/seite/ansicht');
+    expect(own).toEqual(await faceAndName(page));
+    await shot(page, `84-kopf${name}`);
+  }
+  await page.setViewportSize(screen);
 
   await page.goto('/seite/ansicht');
   await expect(page.getByRole('heading', { level: 1, name: 'Mira Vale' })).toBeVisible();
