@@ -4,9 +4,9 @@ export const streamEn: typeof streamDe = {
   stream: {
     overlays: 'Overlays',
     overlaysIntro:
-      'Show on your stream who supported you last or who gave the most. Each overlay is a browser source of its own.',
+      'Show on your stream who supported you last, who gave the most, or how close you are to your funding goal. Each overlay is a browser source of its own.',
     add: 'Add overlay',
-    kinds: { recent: 'Recent supporters', top: 'Leaderboard' },
+    kinds: { recent: 'Recent supporters', top: 'Leaderboard', goal: 'Funding goal' },
     periods: { day: 'Last 24 hours', week: 'Last 7 days', month: 'Last 30 days', all: 'All time' },
     recentTitle: 'Recent supporters',
     topTitle: {
@@ -24,6 +24,10 @@ export const streamEn: typeof streamDe = {
     showAmount: 'Show amounts',
     showAmountRecent: 'The amount appears next to each name.',
     showAmountTop: 'The total in your currency appears next to each name. Fans without a name don’t count.',
+    showAmountGoal: 'Without amounts, it only shows the percentage reached.',
+    goalExample: 'New microphone',
+    goalNote: 'The overlay shows the goal on your page. If there is none, it stays empty on stream.',
+    toGoal: 'Go to funding goal',
     removeText: 'This overlay will no longer appear in OBS. This can’t be undone.',
     linkText:
       'Copy it now, we won’t show it again. Anyone with this link can see this overlay, so don’t show it on stream.',

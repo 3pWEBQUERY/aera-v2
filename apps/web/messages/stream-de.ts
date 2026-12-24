@@ -3,9 +3,9 @@ export const streamDe = {
   stream: {
     overlays: 'Overlays',
     overlaysIntro:
-      'Zeig in deinem Stream, wer dich zuletzt unterstützt hat oder wer am meisten gegeben hat. Jedes Overlay ist eine eigene Browser-Quelle.',
+      'Zeig in deinem Stream, wer dich zuletzt unterstützt hat, wer am meisten gegeben hat, oder wie weit dein Finanzierungsziel ist. Jedes Overlay ist eine eigene Browser-Quelle.',
     add: 'Overlay anlegen',
-    kinds: { recent: 'Letzte Unterstützer', top: 'Bestenliste' },
+    kinds: { recent: 'Letzte Unterstützer', top: 'Bestenliste', goal: 'Finanzierungsziel' },
     periods: { day: 'Letzte 24 Stunden', week: 'Letzte 7 Tage', month: 'Letzte 30 Tage', all: 'Seit Beginn' },
     recentTitle: 'Letzte Unterstützer',
     topTitle: {
@@ -23,6 +23,11 @@ export const streamDe = {
     showAmount: 'Beträge zeigen',
     showAmountRecent: 'Neben jedem Namen steht der Betrag.',
     showAmountTop: 'Neben jedem Namen steht die Summe in deiner Währung. Fans ohne Namen zählen nicht mit.',
+    showAmountGoal: 'Ohne Beträge steht nur da, wie viel Prozent erreicht sind.',
+    goalExample: 'Neues Mikrofon',
+    goalNote:
+      'Das Overlay zeigt das Ziel, das auf deiner Seite steht. Gibt es keines, bleibt es im Stream leer.',
+    toGoal: 'Zum Finanzierungsziel',
     removeText: 'In OBS erscheint dieses Overlay nicht mehr. Das lässt sich nicht rückgängig machen.',
     linkText:
       'Kopiere ihn jetzt, später zeigen wir ihn nicht nochmals. Wer den Link hat, sieht dieses Overlay. Zeig ihn darum nicht im Stream.',
