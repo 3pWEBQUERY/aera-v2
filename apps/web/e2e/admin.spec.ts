@@ -528,3 +528,116 @@ test('Zustand des Servers ansehen', async ({ page }) => {
   await expectAccessible(page);
   await shot(page, 'admin-server');
 });
+
+test('Konten verwalten: anlegen, ändern, Rechte, sperren und löschen', async ({ page, browser, baseURL }) => {
+  test.setTimeout(180_000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  const owner = await (await page.request.get('/v1/me')).json();
+  const staff = await openVisitor(browser, baseURL);
+  await openAdmin(staff);
+  const status = staff.getByRole('main').getByRole('status');
+  const dialog = staff.getByRole('dialog');
+
+  await staff.goto('/admin/konten');
+  await expect(staff.getByText(/^\d+ Konten$/)).toBeVisible();
+  await expectAccessible(staff);
+  await shot(staff, 'admin-konten');
+
+  // Anlegen. Die Person meldet sich mit ihrer Adresse an.
+  const email = newEmail();
+  await clickUntil(staff.getByRole('button', { name: 'Konto anlegen' }), () =>
+    expect(dialog).toBeVisible({ timeout: 2000 }),
+  );
+  await dialog.getByRole('button', { name: 'Anlegen' }).click();
+  await expect(dialog.getByText('Diese E-Mail-Adresse stimmt noch nicht.')).toBeVisible();
+  await dialog.getByLabel('E-Mail', { exact: true }).fill(email);
+  await dialog.getByLabel('Name').fill('Nora Test');
+  await expectAccessible(staff);
+  await shot(staff, 'admin-konto-anlegen');
+  await dialog.getByRole('button', { name: 'Anlegen' }).click();
+  await expect(staff.getByRole('heading', { name: 'Nora Test', level: 1 })).toBeVisible();
+  await expect(staff.getByText('Rechte gibt es erst')).toBeVisible();
+  const address = staff.url();
+  expect(await linkFor(email)).toContain('/anmelden');
+  const nora = await openVisitor(browser, baseURL);
+  await signIn(nora, email, 2);
+  await expect(nora).toHaveURL('/uebersicht');
+
+  // Rechte vergeben, ändern und wieder nehmen.
+  await staff.goto(address);
+  const rights = staff.getByRole('group', { name: 'Rechte' });
+  await rights.getByLabel('Moderation').check();
+  await expectAccessible(staff);
+  await shot(staff, 'admin-konto', true);
+  await staff.getByRole('button', { name: 'Rechte speichern' }).click();
+  await expect(status).toHaveText('Dieses Konto gehört jetzt zur Moderation.');
+  await expect(staff.getByText('Zum Sperren oder Löschen musst du zuerst')).toBeVisible();
+  expect(await linkFor(email, 3)).toContain('/admin');
+  await nora.goto('/admin');
+  await expect(nora.getByRole('heading', { name: 'Zuerst ein zweiter Faktor' })).toBeVisible();
+  await rights.getByLabel('Keine').check();
+  await staff.getByRole('button', { name: 'Rechte speichern' }).click();
+  await expect(status).toHaveText('Dieses Konto hat keine Rechte mehr.');
+  expect((await nora.goto('/admin'))!.status()).toBe(404);
+
+  // Ändern
+  await staff.getByLabel('Name').fill('Nora Vale');
+  await staff.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(status).toHaveText('Gespeichert');
+  await shot(staff, 'admin-konto-gespeichert');
+  await expect(staff.getByRole('heading', { name: 'Nora Vale', level: 1 })).toBeVisible();
+
+  // Löschen planen und zurücknehmen. Die Person kann das nicht selbst.
+  await staff.getByRole('button', { name: 'Konto löschen …' }).click();
+  await dialog.getByLabel('In der nächsten Nacht').check();
+  await dialog.getByLabel('Begründung').fill('Wunsch per Post');
+  await expectAccessible(staff);
+  await shot(staff, 'admin-konto-loeschen');
+  await dialog.getByRole('button', { name: 'Löschung planen' }).click();
+  await expect(status).toHaveText('Löschung geplant');
+  await expect(status).toBeInViewport();
+  await expect(staff.getByText('Wird gelöscht')).toBeVisible();
+  await expectAccessible(staff);
+  await shot(staff, 'admin-konto-geplant');
+  await nora.goto('/konto/datenschutz');
+  await expect(nora.getByText('Das Team von aera hat die Löschung veranlasst.')).toBeVisible();
+  await expect(nora.getByRole('button', { name: 'Konto behalten' })).toHaveCount(0);
+  await expectAccessible(nora);
+  await staff.getByRole('button', { name: 'Löschung zurücknehmen' }).click();
+  await expect(status).toHaveText('Das Konto bleibt');
+
+  // Einen Creator suchen und samt Seite sperren.
+  await staff.goto('/admin/konten');
+  await staff.getByRole('searchbox').fill(handle);
+  await staff.getByRole('searchbox').press('Enter');
+  await expect(staff.getByText('Ein Konto', { exact: true })).toBeVisible();
+  await staff.getByRole('link', { name: new RegExp(owner.email) }).click();
+  await clickUntil(staff.getByRole('button', { name: 'Sperren', exact: true }), () =>
+    expect(dialog).toBeVisible({ timeout: 2000 }),
+  );
+  await dialog.getByRole('button', { name: 'Sperren' }).click();
+  await expect(dialog.getByText('Schreib eine Begründung.')).toBeVisible();
+  await dialog.getByLabel('Begründung').fill('Betrug mit Karten');
+  await dialog.getByRole('button', { name: 'Sperren' }).click();
+  await expect(status).toHaveText('Konto gesperrt');
+  await expectAccessible(staff);
+  await shot(staff, 'admin-konto-gesperrt', true);
+  const visitor = await openVisitor(browser, baseURL);
+  expect((await visitor.goto(`/c/${handle}`))!.status()).toBe(404);
+  await page.goto('/studio');
+  await expect(page).toHaveURL(/anmelden/);
+
+  await staff.getByRole('button', { name: 'Freischalten', exact: true }).click();
+  await expect(dialog.getByRole('switch')).toBeChecked();
+  await dialog.getByLabel('Begründung').fill('War ein Irrtum');
+  await expectAccessible(staff);
+  await dialog.getByRole('button', { name: 'Freischalten', exact: true }).click();
+  await expect(status).toHaveText('Konto freigeschaltet');
+  expect((await visitor.goto(`/c/${handle}`))!.status()).toBe(200);
+
+  await staff.goto('/admin/protokoll');
+  await expect(staff.getByText('Rechte vergeben').first()).toBeVisible();
+  await expectAccessible(staff);
+  await shot(staff, 'admin-konten-protokoll');
+});

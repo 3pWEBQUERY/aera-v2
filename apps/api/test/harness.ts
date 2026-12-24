@@ -206,6 +206,7 @@ export async function createHarness(
     sendLinkRequestEmail: collect('link_request'),
     sendLinkBookingEmail: async ({ id, to, event }) => jobs.push([`${event}_${to}`, id]),
     sendDeletionEmail: collect('deletion'),
+    sendAccountEmail: async ({ id, change }) => jobs.push([`account_${change}`, id]),
     runExport: async (_name, job) => jobs.push(['export', job.id]),
     processEvent: collect('event'),
   });
