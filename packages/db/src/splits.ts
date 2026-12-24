@@ -11,7 +11,8 @@ const rulesAt = (tx: DbLike, creator_id: string, at: Date) =>
   tx.splits.findMany({
     where: {
       creator_id,
-      accepted_at: { lte: at },
+      // Stripe nennt die Zeit einer Zahlung nur auf die Sekunde; sie liegt darum bis zu einer Sekunde zu früh.
+      accepted_at: { lt: new Date(at.getTime() + 1000) },
       OR: [{ ended_at: null }, { ended_at: { gt: at } }],
       creators_splits_recipient_idTocreators: { status: { not: 'deleted' } },
     },
