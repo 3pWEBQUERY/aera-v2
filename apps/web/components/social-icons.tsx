@@ -63,20 +63,40 @@ const PATHS: Partial<Record<Network, string>> = {
     'M23.9765 6.4168c-.105 2.338-1.739 5.5429-4.894 9.6088-3.2679 4.247-6.0258 6.3699-8.2898 6.3699-1.409 0-2.578-1.294-3.553-3.881l-1.9179-7.1138c-.719-2.584-1.488-3.878-2.312-3.878-.179 0-.806.378-1.8809 1.132l-1.129-1.457a315.06 315.06 0 003.501-3.1279c1.579-1.368 2.765-2.085 3.5539-2.159 1.867-.18 3.016 1.1 3.447 3.838.465 2.953.789 4.789.971 5.5069.5389 2.45 1.1309 3.674 1.7759 3.674.502 0 1.256-.796 2.265-2.385 1.004-1.589 1.54-2.797 1.612-3.628.144-1.371-.395-2.061-1.614-2.061-.574 0-1.167.121-1.777.391 1.186-3.8679 3.434-5.7568 6.7619-5.6368 2.4729.06 3.6279 1.664 3.4929 4.7969z',
 };
 
+/** Originalfarben der Marken. `under` ist die weisse Fläche hinter den Aussparungen im Zeichen. */
+const LOGOS: Partial<Record<Network, { color: string; under?: string }>> = {
+  discord: { color: '#5865f2' },
+  youtube: { color: '#f00', under: 'M9 8h8v8H9z' },
+  twitch: { color: '#9146ff', under: 'M6.857 1.714h13.714v9.429l-3.428 3.428h-3.429l-3 3v-3H6.857z' },
+  kick: { color: '#53fc18' },
+};
+
 export const SocialIcon = ({ network, size = 22 }: { network: Network; size?: number }) => {
   const path = PATHS[network];
-  return path ? (
+  const logo = LOGOS[network];
+  if (!path) return <Icon name={network === 'email' ? 'inbox' : 'globe'} size={size} />;
+  return (
     <svg
       aria-hidden="true"
-      className="icon"
+      className={logo ? `icon logo logo-${network}` : 'icon'}
       width={size}
       height={size}
       viewBox="0 0 24 24"
-      fill="currentColor"
+      fill={logo?.color ?? 'currentColor'}
     >
-      <path d={path} />
+      {network === 'kick' ? (
+        // Das Grün ist nur auf Schwarz zu erkennen, so zeigt es auch Kick.
+        <>
+          <rect width="24" height="24" rx="5" fill="#000" />
+          <path d={path} transform="translate(4.8 4.8) scale(.6)" />
+        </>
+      ) : (
+        <>
+          {logo && <rect className="logo-plate" x="-4" y="-4" width="32" height="32" rx="7" fill="#fff" />}
+          {logo?.under && <path d={logo.under} fill="#fff" />}
+          <path d={path} />
+        </>
+      )}
     </svg>
-  ) : (
-    <Icon name={network === 'email' ? 'inbox' : 'globe'} size={size} />
   );
 };

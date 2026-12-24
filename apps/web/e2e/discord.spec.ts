@@ -29,10 +29,10 @@ test('verbindet einen Server bei Discord und gibt Mitgliedern ihre Rolle', async
 
   const role = page.getByLabel('Backstage');
   await expect(role.getByRole('option', { name: 'Moderation (steht über unserem Bot)' })).toBeDisabled();
-  // Vor dem Start von React ginge die Wahl verloren.
+  // Vor dem Start von React ginge die Wahl verloren, und der Klick kann hängen bleiben.
   await expect(async () => {
     await role.selectOption('Gold');
-    await page.getByRole('button', { name: 'Speichern' }).click();
+    await page.getByRole('button', { name: 'Speichern' }).click({ timeout: 2000 });
     await expect(page.getByText('Gespeichert')).toBeVisible({ timeout: 2000 });
   }).toPass();
   await expectAccessible(page);

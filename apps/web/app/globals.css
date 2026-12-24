@@ -631,6 +631,23 @@ dialog > .stack {
 .icon {
   flex: none;
 }
+/* Logos behalten ihre Originalfarben. Auf farbigem oder frei gewähltem Grund liegt eine weisse Fläche dahinter. */
+.logo {
+  overflow: visible;
+}
+.logo-plate {
+  display: none;
+}
+:is(.btn.primary, .link-page, .cp-channels) .logo-plate {
+  display: block;
+}
+/* Kick bringt seine schwarze Fläche mit, sie wird so gross wie die weissen. */
+:is(.btn.primary, .link-page, .cp-channels) .logo-kick {
+  scale: 1.333;
+}
+:is(.btn.primary, .cp-channels) .logo {
+  margin-inline: 3px;
+}
 fieldset {
   display: grid;
   gap: 9px;
