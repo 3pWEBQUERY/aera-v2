@@ -11,12 +11,24 @@ export type SiteSection = SectionKind | 'shop' | 'recommendations';
 export const sectionId = (kind: SiteSection) => `abschnitt-${kind}`;
 
 /** Teile, die Bearbeitung und öffentliche Seite gleich zeigen. */
+export const TIP_AMOUNTS = [300, 500, 1000];
 export const TipAmounts = ({ currency }: { currency?: string }) => (
   <div className="amounts">
-    {[300, 500, 1000].map((amount) => (
+    {TIP_AMOUNTS.map((amount) => (
       <span key={amount}>{formatPrice(amount, currency)}</span>
     ))}
   </div>
+);
+export const TipHead = ({ t }: { t: Messages['page'] }) => (
+  <>
+    <div className="tip-head">
+      <span className="tip-icon">
+        <Icon name="heart" size={20} />
+      </span>
+      <h3>{t.tip}</h3>
+    </div>
+    <p className="sub">{t.tipText}</p>
+  </>
 );
 export const Benefits = ({ list }: { list: string[] }) => (
   <ul className="benefits">
