@@ -9,6 +9,7 @@ export const may = ({ team }: Acting, ...roles: TeamRole[]) =>
 
 /** Bereiche des Studios, die auch das Team öffnen darf. Was fehlt, gehört dem Inhaber. */
 const AREAS: [path: string, ...roles: TeamRole[]][] = [
+  ['/studio/aktivitaet', 'moderation', 'inbox', 'finance'],
   ['/studio/beitraege', 'editorial'],
   ['/studio/kalender', 'editorial'],
   ['/studio/sammlungen', 'editorial'],

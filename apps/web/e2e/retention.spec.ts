@@ -8,6 +8,7 @@ import {
   linkFor,
   mailsTo,
   newEmail,
+  openTasks,
   payingFan,
   shot,
   signIn,
@@ -98,6 +99,7 @@ test('begrüsst neue Mitglieder automatisch', async ({ page }) => {
 
   // Dasselbe Mitglied kam früher öfter: Das Studio weist darauf hin und führt zu einer Nachricht.
   await page.goto('/studio');
+  await openTasks(page);
   await expect(page.getByText('Ein Mitglied ist seltener da als früher')).toBeVisible();
   await page.goto('/studio/mitglieder?sinkt=true');
   await expect(page.getByLabel('Aktivität')).toHaveValue('fading');

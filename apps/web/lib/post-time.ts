@@ -43,6 +43,18 @@ export function timeAgo(at: Date | string, timeZone: string, locale: Locale, now
   return postDate(at, timeZone, locale);
 }
 
+/** «vor 4 Min.», «gestern», nach einer Woche «17. Dez.»: für Zeilen, in denen wenig Platz ist. */
+export function shortAgo(at: string, timeZone: string, locale: Locale, now: number) {
+  let past = Math.max(0, now - Date.parse(at)) / 60_000;
+  const relative = new Intl.RelativeTimeFormat(TAG[locale], { numeric: 'auto', style: 'short' });
+  if (past < 1) return relative.format(0, 'second');
+  for (const [unit, size] of STEPS.slice(0, 3)) {
+    if (past < size) return relative.format(-Math.floor(past), unit);
+    past /= size;
+  }
+  return shortDay(at, timeZone, locale);
+}
+
 /** «Do., 24. Dez. 2026, 18:00», wo es auf den Wochentag ankommt. */
 export const meetingTime = (at: Date | string, timeZone: string, locale: Locale) =>
   new Intl.DateTimeFormat(TAG[locale], {
