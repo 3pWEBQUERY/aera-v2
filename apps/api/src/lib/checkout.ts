@@ -104,7 +104,7 @@ export interface Purchase {
   amount: number;
   currency: Currency;
   methods: ChargeMethod[];
-  /** Der Creator hat den Betrag festgelegt; nur darauf gibt es Rabatt. */
+  /** Der Creator hat den Betrag allein festgelegt; nur darauf gibt es Rabatt. */
   fixed: boolean;
   /** Seite, zu der es nach der Zahlung geht; Pfad auf der Seite des Creators oder beim Postfach auf der Hauptdomain. */
   path: string;
@@ -368,11 +368,16 @@ export async function findPurchase(
       bundleId: bundle.id,
       productIds,
       courseIds: bundle.bundle_courses.map((row) => row.course_id),
+      partners: bundle.bundle_partners.length
+        ? Object.fromEntries(bundle.bundle_partners.map((row) => [row.partner_id, row.share_bps]))
+        : undefined,
       amount: Number(price.amount_minor),
       priceId: price.id,
     } as const;
     const path = purchasePath({ bundles: bundle });
-    return { ...result(bundle.name, line.amount, { kind: 'order', line }, path), fixed: true };
+    // Den Preis eines gemeinsamen Bundles haben alle zugesagt, darum gilt darauf kein Rabatt.
+    const fixed = !line.partners;
+    return { ...result(bundle.name, line.amount, { kind: 'order', line }, path), fixed };
   }
   const product = await db.products.findFirst({
     where: { id: item.id, creator_id, status: 'published', deleted_at: null },
@@ -452,6 +457,9 @@ export async function requireNew(db: DbLike, { creator, what }: Purchase, userId
   // Ein weiterer Zeitpass verlängert den laufenden.
   if (!id || line.kind === 'pass') return;
   if (line.kind === 'bundle') {
+    const own = { id: { in: Object.keys(line.partners ?? {}) }, owner_user_id: userId };
+    if (await db.creators.count({ where: own }))
+      throw new Problem(409, 'own_page', 'Da ist die eigene Seite dabei');
     const [all] = await db.$queryRaw<{ owned: boolean }[]>`
       select bool_and(can_access(${userId}::uuid, kind, id)) as owned from (
         select 'product' as kind, unnest(${line.productIds}::uuid[]) as id

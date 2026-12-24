@@ -346,6 +346,7 @@ model creators {
   booking_types                                                        booking_types[]
   bookings                                                             bookings[]
   broadcasts                                                           broadcasts[]
+  bundle_partners                                                      bundle_partners[]
   bundles                                                              bundles[]
   campaign_pages                                                       campaign_pages[]
   collections                                                          collections[]
@@ -1168,6 +1169,7 @@ model order_items {
   course_id          String?          @db.Uuid
   bundle_course_ids  String[]         @default([]) @db.Uuid
   bundle_values      Json?
+  bundle_shares      Json?
   gifts              gifts?
   license_keys       license_keys[]
   bundles            bundles?         @relation(fields: [creator_id, bundle_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
@@ -2119,6 +2121,7 @@ model users {
   automation_runs                                                        automation_runs[]
   bookings                                                               bookings[]
   broadcasts                                                             broadcasts[]
+  bundle_partners                                                        bundle_partners[]
   certificates                                                           certificates[]
   chat_reads                                                             chat_reads[]
   comments                                                               comments[]
@@ -3495,12 +3498,13 @@ model calendar_busy {
 }
 
 model bundle_items {
-  creator_id String   @db.Uuid
-  bundle_id  String   @db.Uuid
-  product_id String   @db.Uuid
-  position   Int
-  bundles    bundles  @relation(fields: [creator_id, bundle_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
-  products   products @relation(fields: [creator_id, product_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  creator_id         String   @db.Uuid
+  bundle_id          String   @db.Uuid
+  product_id         String   @db.Uuid
+  position           Int
+  product_creator_id String   @db.Uuid
+  bundles            bundles  @relation(fields: [creator_id, bundle_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  products           products @relation(fields: [product_creator_id, product_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@id([bundle_id, product_id])
   @@index([product_id])
@@ -3509,21 +3513,22 @@ model bundle_items {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model bundles {
-  id             String           @id @default(dbgenerated("uuid_v7()")) @db.Uuid
-  creator_id     String           @db.Uuid
-  name           String
-  slug           String
-  description    String?
-  cover_media_id String?          @db.Uuid
-  status         String           @default("draft")
-  created_at     DateTime         @default(now()) @db.Timestamptz(6)
-  updated_at     DateTime         @default(now()) @db.Timestamptz(6)
-  bundle_courses bundle_courses[]
-  bundle_items   bundle_items[]
-  media_assets   media_assets?    @relation(fields: [creator_id, cover_media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
-  creators       creators         @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  order_items    order_items[]
-  prices         prices[]
+  id              String            @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id      String            @db.Uuid
+  name            String
+  slug            String
+  description     String?
+  cover_media_id  String?           @db.Uuid
+  status          String            @default("draft")
+  created_at      DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime          @default(now()) @db.Timestamptz(6)
+  bundle_courses  bundle_courses[]
+  bundle_items    bundle_items[]
+  bundle_partners bundle_partners[]
+  media_assets    media_assets?     @relation(fields: [creator_id, cover_media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  creators        creators          @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  order_items     order_items[]
+  prices          prices[]
 
   @@unique([creator_id, id])
   @@unique([creator_id, slug])
@@ -3762,4 +3767,27 @@ model funding_goals {
   creators     creators  @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([creator_id, id(sort: Desc)])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model bundle_partners {
+  id          String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id  String    @db.Uuid
+  bundle_id   String    @db.Uuid
+  partner_id  String    @db.Uuid
+  share_bps   Int
+  status      String    @default("invited")
+  invited_by  String    @db.Uuid
+  invited_at  DateTime  @default(now()) @db.Timestamptz(6)
+  accepted_at DateTime? @db.Timestamptz(6)
+  ended_at    DateTime? @db.Timestamptz(6)
+  created_at  DateTime  @default(now()) @db.Timestamptz(6)
+  bundles     bundles   @relation(fields: [creator_id, bundle_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  users       users     @relation(fields: [invited_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  creators    creators  @relation(fields: [partner_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([bundle_id, partner_id], map: "bundle_partners_open", where: raw("(status = ANY (ARRAY['invited'::text, 'active'::text]))"))
+  @@index([creator_id])
+  @@index([partner_id])
 }

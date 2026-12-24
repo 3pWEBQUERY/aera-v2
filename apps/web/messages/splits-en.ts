@@ -106,5 +106,7 @@ export const splitsEn: typeof splitsDe = {
 export const splitErrorsEn: typeof splitErrorsDe = {
   payout_required: 'Set up payouts first, then you can accept.',
   creator_required: 'You need a page of your own for this.',
+  offer_changed: 'The offer has just changed. Reload the page and have another look.',
+  too_many_partners: 'That’s the maximum number of partners for a bundle.',
   too_many_splits: 'That’s the maximum number of shares. End one first.',
 };

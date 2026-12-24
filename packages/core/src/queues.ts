@@ -125,6 +125,12 @@ export const splitEmailJob = z.object({
   event: z.enum(['invited', 'accepted', 'declined', 'ended_by_creator', 'ended_by_recipient']),
 });
 export type SplitEmailJob = z.infer<typeof splitEmailJob>;
+/** Was mit einem gemeinsamen Bundle geschehen ist (P-2). Nach `invited`, `changed` und `ended_by_creator` schreibt es dem Partner, sonst dem Creator des Bundles. */
+export const bundleEmailJob = z.object({
+  id: z.uuid(),
+  event: z.enum(['invited', 'changed', 'accepted', 'declined', 'ended_by_creator', 'ended_by_partner']),
+});
+export type BundleEmailJob = z.infer<typeof bundleEmailJob>;
 /** Einladung in das Team eines Creators (ST-9). Als Auftrag in EMAIL_QUEUE. */
 export const TEAM_INVITE = 'team_invite';
 

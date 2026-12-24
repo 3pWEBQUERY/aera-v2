@@ -324,10 +324,39 @@ export interface Bundle {
   cover: ApiImage | null;
   status: 'draft' | 'published' | 'archived';
   prices: Price[];
+  /** Nur eigene Produkte; die der Partner stehen bei ihnen. */
   product_ids: string[];
   course_ids: string[];
-  /** Alles darin steht auch einzeln auf der Seite. */
+  partners: BundlePartner[];
+  /** Alles darin ist auch einzeln veröffentlicht, und alle Partner haben zugesagt. */
   complete: boolean;
+}
+/** Seite, mit der jemand zusammenarbeitet. */
+export interface CollabPartner {
+  name: string;
+  handle: string;
+  avatar: ApiImage | null;
+  url: string | null;
+}
+/** Andere Seite, die bei einem Bundle mitmacht oder eingeladen ist (P-2). */
+export interface BundlePartner {
+  id: string;
+  partner: CollabPartner;
+  share_bps: number;
+  status: 'invited' | 'active';
+  products: { id: string; name: string }[];
+}
+/** Gemeinsames Bundle aus der Sicht eines Partners. */
+export interface BundleOffer extends Pick<Bundle, 'name' | 'description' | 'prices' | 'product_ids'> {
+  id: string;
+  status: 'invited' | 'active';
+  /** War schon dabei; seither hat sich der Preis geändert. */
+  changed: boolean;
+  seller: CollabPartner;
+  share_bps: number;
+  others: { name: string; creator_name: string }[];
+  on_sale: boolean;
+  invited_at: string;
 }
 export interface BundleView extends Pick<
   Bundle,
@@ -335,6 +364,10 @@ export interface BundleView extends Pick<
 > {
   products: ProductView[];
   courses: CourseView[];
+  /** Seite, die das Bundle verkauft; auf der Seite eines Partners nicht die eigene. */
+  seller: { name: string; handle: string };
+  url: string;
+  partners: (CollabPartner & { product_ids: string[] })[];
   sold_out: boolean;
   owned: boolean;
 }
@@ -1296,7 +1329,7 @@ export interface Split {
   target: { id: string; title: string | null } | null;
   role: string | null;
   share_bps: number;
-  partner: { name: string; handle: string; avatar: ApiImage | null; url: string | null } | null;
+  partner: CollabPartner | null;
   email: string | null;
   invited_at: string;
   expires_at: string | null;

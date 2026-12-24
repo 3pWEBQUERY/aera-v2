@@ -2,24 +2,26 @@
 import { PRODUCT_TEXT_MAX } from '@aera/core/page';
 import { BUNDLE_MAX, BUNDLE_MIN } from '@aera/core/passes';
 import { useRef, useState } from 'react';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { formatPrice, parsePrice, priceText } from '@/lib/money';
 import type { Bundle } from '@/lib/types';
 import { useMessages } from '../i18n';
 import { useAction } from '../use-action';
 import { useUpload } from '../use-upload';
 import { useArea } from './area';
+import { BundlePartners, useInviteError, type Invite } from './bundle-partners';
 import { NameField, PriceField } from './offer-editors';
 import { OtherPrices, otherPriceForm, readOtherPrices } from './other-prices';
 import { inRange } from './price-range';
 import { Cover } from './product-editor';
 import { Sheet } from './sheet';
 
-type Errors = { name?: string; contents?: string; price?: string };
+type Errors = { name?: string; contents?: string; partners?: string; price?: string };
 /** Felder in der Reihenfolge, in der sie stehen. */
 const FIELDS: [keyof Errors, string][] = [
   ['name', 'offer-name'],
   ['contents', 'bundle-products'],
+  ['partners', 'bundle-partner-to'],
   ['price', 'bundle-price'],
 ];
 
@@ -44,7 +46,12 @@ export function BundleEditor({ id }: { id?: string }) {
   const [wrong, setWrong] = useState<string[]>([]);
   const [errors, setErrors] = useState<Errors>({});
   const [dirty, setDirty] = useState(false);
+  const [invites, setInvites] = useState<Invite[]>([]);
+  const [removed, setRemoved] = useState<string[]>([]);
+  /** Noch nicht übernommene Eingabe; beim Speichern zählt sie mit. */
+  const [draft, setDraft] = useState<Invite>({ to: '', percent: '' });
   const { run, pending, error } = useAction();
+  const inviteError = useInviteError();
   const picture = useUpload('public_image');
   const saved = useRef(bundle?.id);
   const change =
@@ -67,8 +74,17 @@ export function BundleEditor({ id }: { id?: string }) {
     .map((item) => item.prices.find((p) => p.currency === currency && p.model === 'fixed')?.amount_minor);
   const sum = singles.reduce<number | null>((all, one) => (all === null || !one ? null : all + one), 0);
 
+  const partners = (bundle?.partners ?? []).filter(({ id }) => !removed.includes(id));
+
+  const cut = [
+    ...partners.map((row) => row.share_bps),
+    ...[...invites, draft].map(({ percent }) => parsePrice(percent) ?? 0),
+  ].reduce((all, one) => all + one, 0);
+
   function submit(finish: boolean) {
     if (picture.busy) return;
+    const asked = draft.to.trim() || draft.percent.trim() ? [...invites, draft] : invites;
+    const joint = asked.length + partners.length > 0;
     const main = parsePrice(price);
     const other = readOtherPrices(others);
     const next: Errors = {
@@ -76,7 +92,10 @@ export function BundleEditor({ id }: { id?: string }) {
       ...(chosen.length > BUNDLE_MAX
         ? { contents: t.contentsMany }
         : finish &&
-          (ready.length < BUNDLE_MIN || ready.length < chosen.length) && { contents: t.contentsMissing }),
+          (ready.length < (joint ? 1 : BUNDLE_MIN) || ready.length < chosen.length) && {
+            contents: joint ? t.contentsOwn : t.contentsMissing,
+          }),
+      ...(asked.length > invites.length && inviteError(draft) && { partners: inviteError(draft) }),
       ...((finish || price.trim()) && !inRange(main) && { price: t.amountMissing }),
     };
     setErrors(next);
@@ -98,13 +117,41 @@ export function BundleEditor({ id }: { id?: string }) {
               billing_interval: 'once',
             }))
           : [],
-        ...(finish && { status: 'published' }),
       };
-      // Scheitert ein späterer Schritt, legt ein neuer Versuch kein zweites Bundle an.
-      const { id } = await (saved.current
-        ? api<Bundle>('PATCH', `/bundles/${saved.current}`, body)
-        : api<Bundle>('POST', '/bundles', body));
-      saved.current = id;
+      const status = finish && { status: 'published' };
+      // Scheitert ein späterer Schritt, legt ein neuer Versuch kein zweites Bundle an und lädt niemanden nochmals ein.
+      if (!saved.current) {
+        const { id } = await api<Bundle>('POST', '/bundles', { ...body, ...(!joint && status) });
+        saved.current = id;
+      }
+      const path = `/bundles/${saved.current}`;
+      for (const id of removed) {
+        await api('DELETE', `${path}/partners/${id}`);
+        setRemoved((list) => list.filter((one) => one !== id));
+        refresh();
+      }
+      let open = asked;
+      setInvites(open);
+      setDraft({ to: '', percent: '' });
+      for (const invite of asked) {
+        try {
+          await api('POST', `${path}/partners`, {
+            to: invite.to.trim(),
+            share_bps: parsePrice(invite.percent),
+          });
+        } catch (err) {
+          const [code] = err instanceof ApiError ? Object.values(err.fields) : [];
+          if (!code) throw err;
+          setErrors({
+            partners: `${invite.to}: ${messages.splits.wrong[code] ?? messages.splits.wrong.not_found}`,
+          });
+          document.getElementById('bundle-partner-to')?.focus();
+          return;
+        }
+        open = open.filter((one) => one !== invite);
+        setInvites(open);
+      }
+      await api('PATCH', path, { ...body, ...status });
       close();
       refresh();
       say(
@@ -112,9 +159,11 @@ export function BundleEditor({ id }: { id?: string }) {
           ? e.saved
           : !finish
             ? e.draftSaved
-            : data.creator.status === 'published' && data.state.paid_offers_visible
-              ? t.live
-              : t.ready,
+            : asked.length || partners.some((row) => row.status === 'invited')
+              ? t.invited
+              : data.creator.status === 'published' && data.state.paid_offers_visible
+                ? t.live
+                : t.ready,
       );
     });
   }
@@ -151,7 +200,9 @@ export function BundleEditor({ id }: { id?: string }) {
               error={errors.price}
               onChange={change(setPrice)}
             />
-            {sum !== null && sum > 0 && <p className="sub">{t.single(formatPrice(sum, currency))}</p>}
+            {cut > 0 && <p className="sub">{t.partnersCut(String(cut / 100))}</p>}
+            {sum !== null && sum > 0 && !cut && <p className="sub">{t.single(formatPrice(sum, currency))}</p>}
+            {partners.some(({ status }) => status === 'active') && <p className="sub">{t.priceNote}</p>}
           </fieldset>
           <OtherPrices
             value={others}
@@ -190,7 +241,7 @@ export function BundleEditor({ id }: { id?: string }) {
       <fieldset aria-describedby="bundle-hint bundle-products-error">
         <legend>{t.contents}</legend>
         <p className="sub" id="bundle-hint">
-          {t.contentsHint}
+          {cut ? t.contentsHintJoint : t.contentsHint}
           {live && ` ${t.contentsNote}`}
         </p>
         {contents.map((item, i) => (
@@ -214,6 +265,16 @@ export function BundleEditor({ id }: { id?: string }) {
           {errors.contents}
         </p>
       </fieldset>
+      <BundlePartners
+        partners={partners}
+        invites={invites}
+        draft={draft}
+        error={errors.partners}
+        onRemove={(id) => change(setRemoved)([...removed, id])}
+        onInvites={change(setInvites)}
+        onDraft={change(setDraft)}
+        onError={(text) => setErrors({ partners: text })}
+      />
       <div className="field">
         <label htmlFor="bundle-text">{e.description}</label>
         <textarea

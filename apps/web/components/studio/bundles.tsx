@@ -1,5 +1,4 @@
 'use client';
-import { BUNDLE_MIN } from '@aera/core/passes';
 import { imagePath } from '@/lib/images';
 import { useArea } from '../area/area';
 import { useLocale, useMessages } from '../i18n';
@@ -12,8 +11,8 @@ export function Bundles() {
   const locale = useLocale();
   const t = messages.packs;
   const { data, open } = useArea();
-  const enough =
-    [...data.products, ...data.courses].filter((item) => item.status === 'published').length >= BUNDLE_MIN;
+  // Eines genügt, denn die anderen Teile können von einem Partner kommen (P-2).
+  const enough = [...data.products, ...data.courses].some((item) => item.status === 'published');
   return (
     <section className="group" aria-labelledby="bundles">
       <div className="between">
@@ -39,8 +38,28 @@ export function Bundles() {
                 t={messages}
                 locale={locale}
               />
-              <p className="sub">{t.count(bundle.product_ids.length, bundle.course_ids.length)}</p>
-              {bundle.status === 'published' && !bundle.complete && <p className="todo">{t.incomplete}</p>}
+              <p className="sub">
+                {[
+                  t.count(
+                    bundle.partners.reduce(
+                      (sum, { products }) => sum + products.length,
+                      bundle.product_ids.length,
+                    ),
+                    bundle.course_ids.length,
+                  ),
+                  bundle.partners.length > 0 &&
+                    t.with(
+                      new Intl.ListFormat(locale).format(bundle.partners.map((row) => row.partner.name)),
+                    ),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+              {bundle.partners.some(({ status }) => status === 'invited') ? (
+                <p className="todo">{t.waiting}</p>
+              ) : (
+                bundle.status === 'published' && !bundle.complete && <p className="todo">{t.incomplete}</p>
+              )}
               <button
                 type="button"
                 className="btn small"

@@ -1094,6 +1094,69 @@ describe('Erstattung und Rückbuchung', () => {
       await s.zero();
     });
 
+    it('verteilt ein gemeinsames Bundle zuerst auf die Partner und dann nach deren Vereinbarungen', async () => {
+      const [mira, jon, cut, host] = [await shop(), await shop(), await shop(), await shop()];
+      const product = (s: Shop) =>
+        db.products.create({
+          data: {
+            creator_id: s.creator.id,
+            name: 'Farben',
+            slug: 'farben',
+            kind: 'file',
+            status: 'published',
+          },
+        });
+      const [brush, paint] = [await product(mira), await product(jon)];
+      const agreed = (from: Shop, to: Shop, data: object) => ({
+        creator_id: from.creator.id,
+        recipient_id: to.creator.id,
+        invited_by: from.creator.owner_user_id,
+        status: 'active',
+        accepted_at: new Date(Date.now() - DAY),
+        scope: 'page',
+        share_bps: 1000,
+        ...data,
+      });
+      await db.splits.createMany({
+        data: [
+          agreed(mira, cut, { scope: 'product', product_id: brush.id, share_bps: 5000 }),
+          agreed(jon, host, { kinds: ['products'] }),
+          // Was Jon ihr abgibt, bleibt bei Mira, ohne dass Geld hin und her geht.
+          agreed(jon, mira, { kinds: ['products'] }),
+        ],
+      });
+      const bundle = await db.bundles.create({
+        data: { creator_id: mira.creator.id, name: 'Malset', slug: 'malset', status: 'published' },
+      });
+      const s = await sale(false, mira, {
+        kind: 'bundle',
+        bundleId: bundle.id,
+        productIds: [brush.id, paint.id],
+        courseIds: [],
+        partners: { [jon.creator.id]: 4000 },
+        amount: 1000,
+      });
+      // 891 netto: 356 für Jon, davon je 35 an die Moderation und an Mira; von Miras 535 die Hälfte für den Schnitt.
+      const parts = [303, 286, 267, 35];
+      const everyone = [mira, jon, cut, host];
+      const owed = () =>
+        Promise.all(
+          everyone.map(
+            async ({ creator }) =>
+              0 - ((await balance(creator.id)) as { creator_balance: number }).creator_balance,
+          ),
+        );
+      expect(await owed()).toEqual(parts);
+      expect((await s.state()).access).toBe(2);
+      stripe.transfers = [];
+      await run(sendTransfers);
+      const sent = Object.fromEntries(stripe.transfers.map(({ account, amount }) => [account, amount]));
+      expect(everyone.map(({ creator }) => sent[`acct_${creator.handle}`])).toEqual(parts);
+      await s.refund();
+      expect(await owed()).toEqual([0, 0, 0, 0]);
+      expect((await s.state()).access).toBe(0);
+    });
+
     it('verteilt den Kauf eines Kurses und eines Bundles mit einem Kurs', async () => {
       const [s, cut, host] = [await shop(), await shop(), await shop()];
       const creator_id = s.creator.id;

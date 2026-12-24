@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { channelViews, liveViews } from '../lib/channels';
 import { collectionInclude, collectionView, searchPosts } from '../lib/collections';
 import { courseInclude, publicCourseViews, publicOutline } from '../lib/courses';
-import { bundleInclude, isComplete, publicBundles, translateBundle } from '../lib/bundles';
+import { bundleInclude, isComplete, joinedBundles, publicBundles, translateBundle } from '../lib/bundles';
 import {
   creatorImages,
   features,
@@ -226,7 +226,10 @@ export async function publicPageRoutes(app: App) {
           membershipsOn: on.has('memberships'),
         }),
         bundles: (offers && on.has('shop')
-          ? await publicBundles(db, env, { creator_id }, userId, sales)
+          ? [
+              ...(await publicBundles(db, env, { creator_id }, userId, sales)),
+              ...(await joinedBundles(db, env, creator_id, userId)),
+            ]
           : []
         ).map((bundle) => translateBundle(bundle, tr.t)),
         passes: passes.map((pass) => passView(pass, sales)),

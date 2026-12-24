@@ -380,6 +380,16 @@ async function seed() {
       invited_by: c.user.id,
     },
   });
+  // Mira ist selbst Partnerin, damit auch die Seite geschützt ist, die mitmacht.
+  const joint = await db.bundles.create({
+    data: {
+      creator_id: partner.id,
+      name: `${SECRET} zusammen`,
+      slug: 'zusammen',
+      bundle_partners: { create: { partner_id: creator_id, share_bps: 1000, invited_by: partner.user.id } },
+    },
+    include: { bundle_partners: true },
+  });
   const goal = await db.funding_goals.create({
     data: { creator_id, title: SECRET, text: SECRET, currency: 'CHF', target_minor: 100_000 },
   });
@@ -616,6 +626,7 @@ async function seed() {
     integration_id: channel.id,
     recommendation_id: recommendation.id,
     split_id: split.id,
+    bundle_partner_id: joint.bundle_partners[0]!.id,
     campaign_id: campaign.id,
     fan_referral_link_id: friend.id,
     session_id: session.id,
@@ -697,6 +708,8 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
   };
   return {
     createSplit: { to: 'neu@example.com', scope: 'post', post_id: ids.post_id, share_bps: 1000 },
+    inviteBundlePartner: { to: 'seite1', share_bps: 1000 },
+    acceptBundleOffer: { product_ids: [ids.product_id], invited_at: new Date().toISOString() },
     createCourseLesson: { module_id: ids.module_id, kind: 'text', title: 'Neu' },
     updateCourseLesson: { title: 'Neu', blocks },
     orderCourse: { modules: [{ id: ids.module_id, lesson_ids: [ids.lesson_id] }] },
