@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { imagePath } from '@/lib/images';
 import { unreadPath } from '@/lib/inbox';
 import { MEMBER_HOME } from '@/lib/paths';
 import { getMessages, serverApi } from '@/lib/server';
@@ -90,7 +91,7 @@ export async function FanShell({
         </Link>
         <div className="side-foot">
           <span className="face" aria-hidden="true">
-            {initials(name)}
+            {user.avatar ? <img src={imagePath(user.avatar)} alt="" /> : initials(name)}
           </span>
           <span>
             <strong>{name}</strong>

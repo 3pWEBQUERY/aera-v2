@@ -70,7 +70,7 @@ export async function mfaRoutes(app: App) {
         (await db.$transaction((tx) => redeemRecoveryCode(tx, auth.userId, code)));
       if (!valid) throw invalidCode();
       await db.sessions.update({ where: { id: auth.sessionId }, data: { mfa_verified_at: new Date() } });
-      return userView(db, { ...auth, mfaVerified: true });
+      return userView(db, env, { ...auth, mfaVerified: true });
     },
   );
 
@@ -118,6 +118,6 @@ export async function mfaRoutes(app: App) {
       db.sessions.update({ where: { id: auth.sessionId }, data: { mfa_verified_at: now } }),
     ]);
     await redis.del(setupKey(userId));
-    return userView(db, { ...auth, hasTotp: true, mfaVerified: true });
+    return userView(db, env, { ...auth, hasTotp: true, mfaVerified: true });
   });
 }
