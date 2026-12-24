@@ -101,23 +101,6 @@ const announce = async ({ subscription, invoice }) => {
 };
 
 const routes = [
-  // Bleibt unterwegs: Der Worker schickt Erstattungen im Minutentakt ab, auch mitten in einem Test. Zahlungen aus den
-  // Testdaten haben keine Belastung bei Stripe, darum ist «charge» hier nicht nötig.
-  [
-    'POST',
-    /^\/v1\/refunds$/,
-    (body) => {
-      need(body, 'amount', 'metadata[refund_id]');
-      return save('re', {
-        object: 'refund',
-        amount: Number(body.amount),
-        charge: body.charge || null,
-        status: 'pending',
-        metadata: metadata(body),
-      });
-    },
-  ],
-  ['GET', /^\/v1\/refunds\/(\w+)$/, (_body, id) => find(id)],
   ['POST', /^\/v1\/customers$/, (body) => (need(body, 'email'), save('cus', { object: 'customer' }))],
   [
     'POST',
