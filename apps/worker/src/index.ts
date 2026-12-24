@@ -40,6 +40,7 @@ import { Queue, Worker, type Job, type RateLimiterOptions } from 'bullmq';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
 import { exportCreatorData } from './creator-export';
+import { sendAccountEmail } from './account-email';
 import { sendDeletionEmail } from './deletion-email';
 import { readEnv } from './env';
 import { saveExchangeRates } from './exchange-rates';
@@ -201,6 +202,7 @@ const workers = [
     message_refunded: (data) => sendMessageRefundedEmail(deps, data),
     plan: (data) => sendPlanEmail(deps, data),
     [LINK_BOOKING]: (data) => sendLinkBookingEmail(deps, data),
+    account: (data) => sendAccountEmail(deps, data),
     account_deletion: (data) => sendDeletionEmail(deps, data),
   }),
   start(

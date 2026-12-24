@@ -72,4 +72,7 @@ it('bestätigt den Antrag auf Löschung mit dem Datum', async () => {
   expect(sent.at(-1)!.text).toMatch(/Am \d+\. \S+ \d{4} löschen wir dein Konto/);
   await db.deletion_requests.update({ where: { id }, data: { status: 'canceled' } });
   expect(await sendDeletionEmail(deps(), { id })).toBe('obsolete');
+  await db.deletion_requests.update({ where: { id }, data: { status: 'scheduled', by_staff: true } });
+  expect(await sendDeletionEmail(deps(), { id })).toBe('sent');
+  expect(sent.at(-1)!.text).toMatch(/Das Team von aera löscht dein Konto am \d+/);
 });
