@@ -49,6 +49,7 @@ const CREATOR = [
     'einstellungen',
     'exporte',
     'kalender',
+    'knoepfe',
     'kurzlinks',
     'links',
     'mitglieder',

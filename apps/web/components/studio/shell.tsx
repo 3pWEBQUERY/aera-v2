@@ -20,6 +20,7 @@ export type StudioView =
   | 'alerts'
   | 'offers'
   | 'promos'
+  | 'buttons'
   | 'people'
   | 'keep'
   | 'income'
@@ -48,6 +49,7 @@ const ITEMS: Record<StudioView, Item> = {
   alerts: { key: 'alerts', href: '/studio/stream-alerts', icon: 'stream_tools' },
   offers: { key: 'offers', href: '/studio/angebote', icon: 'shop' },
   promos: { key: 'promos', href: '/studio/rabatte', icon: 'percent' },
+  buttons: { key: 'buttons', href: '/studio/knoepfe', icon: 'card' },
   people: { key: 'people', href: '/studio/mitglieder', icon: 'community' },
   keep: { key: 'keep', href: '/studio/bindung', icon: 'memberships' },
   income: { key: 'income', href: '/studio/einnahmen', icon: 'tips' },
@@ -73,7 +75,7 @@ function menu({ features }: AreaData): { group?: 'contents' | 'siteGroup'; items
       ? [{ group: 'contents' as const, items: [ITEMS.posts, ITEMS.calendar, ITEMS.collections] }]
       : []),
     ...(on('inbox') ? [{ items: [ITEMS.inbox] }] : []),
-    ...(on('memberships', 'shop', 'tips') ? [{ items: [ITEMS.offers, ITEMS.promos] }] : []),
+    ...(on('memberships', 'shop', 'tips') ? [{ items: [ITEMS.offers, ITEMS.promos, ITEMS.buttons] }] : []),
     {
       items: [ITEMS.people, ...(on('memberships') ? [ITEMS.keep] : []), ITEMS.income, ITEMS.stats],
     },
@@ -130,6 +132,7 @@ export function Shell({
       'alerts',
       'keep',
       'promos',
+      'buttons',
       'design',
       'links',
       'seo',

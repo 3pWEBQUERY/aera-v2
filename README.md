@@ -208,6 +208,11 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Jeder Aufruf meldet sich bei `POST /v1/visits` und erhöht Tageswerte in `analytics_daily`: `page_views`, `visits` je Kanal, `link_clicks` je Kurzlink. Je Beitrag zählt `post_stats_daily`; die Herkunft `page` heisst dort: von der Seite des Creators. Eigene Besuche, Suchmaschinen und Neuladen zählen nicht.
 - Käufe und Umsatz eines Kurzlinks kommen aus `orders`, `subscriptions` und `payments` über `tracking_link_id`.
 
+## Kauf-Buttons für andere Websites
+
+- `/studio/knoepfe` erzeugt einen Link als HTML mit eigenem Aussehen (`packages/core/src/buy-button.ts`). Es gibt kein Skript und keinen Rahmen: Die Kasse öffnet sich immer auf der Seite des Creators, denn `frame-ancestors` verbietet das Einbetten.
+- `/kaufen/tip`, `/kaufen/tier.<id>` und `/kaufen/product.<id>` auf der Adresse des Creators suchen den heutigen Preis und leiten in die Kasse. Diese Adressen stehen auf fremden Websites und dürfen sich nie ändern. Gibt es das Angebot nicht mehr, erscheint die Seite.
+
 ## Eigene Domain
 
 - `/studio/domain` verbindet bis zu fünf Domains. Nötig sind ein A- oder CNAME-Eintrag und ein TXT-Eintrag, der den Besitz beweist. Erst danach ist eine Domain für andere vergeben.

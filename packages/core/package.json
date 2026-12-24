@@ -39,6 +39,7 @@
     "./proof": "./src/proof.ts",
     "./apple": "./src/apple.ts",
     "./push": "./src/push.ts",
+    "./buy-button": "./src/buy-button.ts",
     "./translation": "./src/translation.ts"
   },
   "scripts": {

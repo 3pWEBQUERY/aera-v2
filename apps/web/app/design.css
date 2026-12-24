@@ -361,3 +361,16 @@
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+
+/* Kauf-Button: so, wie er auf einer anderen Website steht. */
+.button-stage {
+  display: grid;
+  place-items: center;
+  padding: 32px 16px;
+  border-radius: 14px;
+  background: var(--canvas);
+}
+.button-stage a {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
