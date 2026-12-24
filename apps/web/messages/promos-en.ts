@@ -72,7 +72,7 @@ export const promosEn: typeof promosDe = {
         : `${code}: ${amount} off per month for ${months} months`,
     year: (code, amount) => `${code}: ${amount} off the first year`,
     afterYear: (price) => `Then ${price} per year.`,
-    better: 'Your switching discount is higher than this code, so it applies instead.',
+    better: 'Your personal discount is higher than this code, so it applies instead.',
     betterSale: 'The current sale is cheaper than this code. You can still use the code later.',
     reasons: {
       unknown: 'This code doesn’t exist.',

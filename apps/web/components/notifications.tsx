@@ -89,7 +89,8 @@ export function Notifications({
                     <div className="notify-kind" key={kind}>
                       <span>{name}</span>
                       {box(pref, 'email_enabled', t.email, `${name}: ${t.email}`)}
-                      {box(pref, 'push_enabled', t.push, `${name}: ${t.push}`)}
+                      {/* Angebote kommen nur per E-Mail. */}
+                      {kind !== 'offer' && box(pref, 'push_enabled', t.push, `${name}: ${t.push}`)}
                     </div>
                   );
                 })}

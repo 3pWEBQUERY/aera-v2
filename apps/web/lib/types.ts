@@ -1,3 +1,4 @@
+import type { LoyaltyReward } from '@aera/core/loyalty';
 import type { Trigger } from '@aera/core/automations';
 import type { TeamRole } from '@aera/core/team';
 import type { CampaignState, RewardKind } from '@aera/core/growth';
@@ -1115,6 +1116,7 @@ export interface ImportMember {
 }
 /** Persönliche Einladung, Schema `Invite`. */
 export interface ImportInvitation {
+  kind: 'patreon' | 'win_back';
   creator: PublicPage['creator'];
   tier: Tier | null;
   percent_off: number | null;
@@ -1300,6 +1302,10 @@ export interface Subscription {
   pending_price: Price | null;
   discount: { percent_off: number; ends_at: string } | null;
   payment_method: SavedMethod | null;
+  /** Günstigerer Jahrespreis derselben Stufe, nach zwei bezahlten Monaten. */
+  annual_offer: { price_id: string; saving: Money } | null;
+  /** Abzeichen für die Treue. */
+  badges: string[];
   /** Bis dahin bleibt der Zugang trotz offener Zahlung. */
   grace_ends_at: string | null;
 }
@@ -1307,6 +1313,32 @@ export interface ChangePreview {
   due_now: Money;
   effective_at: string;
   new_amount: Money;
+}
+/** Belohnung für so viele Monate Mitgliedschaft (B-5). */
+export interface LoyaltyRule {
+  id: string;
+  months: number;
+  message: string | null;
+  reward: {
+    type: LoyaltyReward;
+    badge?: string;
+    post_id?: string;
+    product_id?: string;
+    percent?: number;
+    months?: number;
+  };
+  title: string | null;
+  granted: number;
+}
+/** Angebot an frühere Mitglieder, so viele Tage nach dem Ende. */
+export interface WinBackStep {
+  days: number;
+  percent: number;
+  months: number;
+}
+/** Angebote, die Mitglieder automatisch bekommen. */
+export interface RetentionOffers {
+  annual: boolean;
 }
 export interface RetentionOffer {
   feedback_id: string;
@@ -1338,6 +1370,8 @@ export interface Member {
   status: MemberStatus;
   member_since: string;
   months: number;
+  /** Seltener da als früher. */
+  at_risk: boolean;
   total_spent: Money[];
   note_count: number;
 }
@@ -1381,6 +1415,7 @@ export interface MemberDetail {
   payments: StudioPayment[];
   events: { type: string; occurred_at: string }[];
   access: MemberAccess[];
+  badges: string[];
 }
 export interface Segment {
   id: string;

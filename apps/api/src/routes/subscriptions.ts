@@ -1,4 +1,6 @@
 import type { DbLike, offers, Prisma } from '@aera/db';
+import { annualOffers } from '@aera/db/annual';
+import { loyaltyBadges } from '@aera/db/loyalty';
 import { switchPrice, updateMembership } from '@aera/db/memberships';
 import { GRACE_MS, inTrial } from '@aera/db/purchases';
 import type { FastifyRequest } from 'fastify';
@@ -47,14 +49,27 @@ export const started = { status: { not: 'incomplete' }, current_period_start: { 
 /** Schema `Subscription`, je Kennung. */
 export async function subscriptionViews(tx: DbLike, env: Env, rows: Row[], userId: string) {
   const creators = await tx.creators.findMany({ where: { id: { in: rows.map((r) => r.creator_id) } } });
-  const [people, tiers, discounts] = await Promise.all([
+  const [people, tiers, discounts, annual, badges] = await Promise.all([
     publicCreators(tx, env, creators, userId),
     tierViews(
       tx,
       rows.map((row) => row.tiers_subscriptions_creator_id_tier_idTotiers),
     ),
     runningDiscounts(tx, rows),
+    annualOffers(
+      tx,
+      rows.map((row) => row.id),
+    ),
+    loyaltyBadges(
+      tx,
+      rows.map((row) => row.creator_id),
+      [userId],
+    ),
   ]);
+  const annualView = (id: string) => {
+    const offer = annual.get(id);
+    return offer ? { price_id: offer.price_id, saving: money(offer.saving_minor, offer.currency) } : null;
+  };
   return new Map(
     rows.map((row, i) => [
       row.id,
@@ -75,6 +90,8 @@ export async function subscriptionViews(tx: DbLike, env: Env, rows: Row[], userI
           priceView(row.prices_subscriptions_creator_id_pending_price_idToprices),
         discount: discounts.get(row.id) ?? null,
         payment_method: row.payment_methods && methodView(row.payment_methods),
+        annual_offer: annualView(row.id),
+        badges: ['active', 'past_due', 'paused'].includes(row.status) ? badges(row.creator_id, userId) : [],
         grace_ends_at:
           row.status === 'past_due' ? new Date(row.current_period_start!.getTime() + GRACE_MS) : null,
       },

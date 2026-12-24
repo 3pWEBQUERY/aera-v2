@@ -10,6 +10,7 @@ import {
 import { deviceOf } from '@aera/core/link-page';
 import { toLocal } from '@aera/core/time';
 import type { DbLike, tracking_links } from '@aera/db';
+import { recordActivity } from '@aera/db/members';
 import { z } from 'zod';
 import { editing, findPublicCreator } from '../lib/creators';
 import { addDaily, countable, STATS_ZONE } from '../lib/daily';
@@ -166,6 +167,8 @@ export async function growthRoutes(app: App) {
       const agent = request.headers['user-agent'];
       if (creator.status !== 'published' || !countable(creator.id, auth, agent))
         return reply.code(204).send();
+
+      if (auth) await recordActivity(db, creator.id, auth.userId);
 
       const from = referrer && URL.canParse(referrer) ? new URL(referrer).origin : undefined;
       // Die Seite meldet den Aufruf selbst; kommt der Klick von derselben Adresse, war die Person schon da.

@@ -280,6 +280,9 @@ async function seed() {
   const request = await db.link_requests.create({
     data: { creator_id, form_title: SECRET, name: SECRET, email: 'geheim@example.com', message: SECRET },
   });
+  const loyalty = await db.loyalty_rules.create({
+    data: { creator_id, months: 3, reward: 'badge', badge: SECRET, message: SECRET },
+  });
   const starts_at = new Date(Date.now() + 86_400_000);
   const partner = await creator(h);
   const recommendation = await db.creator_recommendations.create({
@@ -440,6 +443,7 @@ async function seed() {
     entitlement_id: entitlement.id,
     conversation_id: talk.id,
     message_id: message.id,
+    loyalty_rule_id: loyalty.id,
     broadcast_id: broadcast.id,
     widget_id: widget.id,
     event_id: alert.id,
@@ -547,6 +551,8 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
     createPromoCode: { code: 'NEU', percent: 10, applies_to: 'tier', tier_id: ids.tier_id },
     createPricingTemplate: template,
     updatePricingTemplate: template,
+    createLoyaltyRule: { months: 3, message: null, reward: { type: 'post', post_id: ids.post_id } },
+    updateLoyaltyRule: { months: 3, message: null, reward: { type: 'badge', badge: 'Neu' } },
     updateMyCreator: { post_defaults: { access } },
     sendMessage: { body: 'Hallo' },
     createBroadcast: { body: 'Hallo', filter },

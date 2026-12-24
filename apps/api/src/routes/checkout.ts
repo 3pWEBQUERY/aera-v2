@@ -95,7 +95,7 @@ export async function checkoutRoutes(app: App) {
       const saved = buyer ? await savedFor(buyer.id, purchase) : [];
       const vat = vatFor(env, buyer?.country);
       const price = purchase.amount - (discount?.amount ?? 0);
-      const trialDays = await trialFor(db, purchase, buyer?.id);
+      const trialDays = await trialFor(db, purchase, buyer?.id, discount);
       const balance = buyer ? await creditOf(db, buyer.id, purchase) : 0;
       const credit = usableCredit(price, balance);
       const total = trialDays ? 0 : price - credit;
@@ -236,7 +236,7 @@ export async function checkoutRoutes(app: App) {
       const purchase = await findPurchase(db, input, requestLocale(request));
       const { what, creator, currency } = purchase;
       let discount = await findDiscount(db, input, purchase, undefined);
-      const offered = await trialFor(db, purchase, undefined);
+      const offered = await trialFor(db, purchase, undefined, discount);
       // Ein Geschenk beginnt erst mit dem Einlösen, bis dahin bleibt das Widerrufsrecht.
       const later = what.kind === 'order' && ['tip', 'gift'].includes(what.line.kind);
       if (!later && !input.withdrawal_waiver) {
@@ -257,7 +257,7 @@ export async function checkoutRoutes(app: App) {
       const own = here ? await ruleDiscount(db, purchase, user.id) : null;
       if (own && own.amount >= (discount?.amount ?? 0)) discount = own;
       const amount = purchase.amount - (discount?.amount ?? 0);
-      const trialDays = offered && (await trialFor(db, purchase, user.id));
+      const trialDays = offered && (await trialFor(db, purchase, user.id, discount));
       // Die Kasse zeigte eine Probezeit, und dieses Konto hatte schon eine Mitgliedschaft.
       if (offered && !trialDays && !here) throw new Problem(409, 'sign_in_first', 'Bitte zuerst anmelden');
       const method =

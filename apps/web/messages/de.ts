@@ -215,6 +215,9 @@ export const de = {
     action: (name: string) => `Zur Seite von ${name}`,
     patreon:
       'Deine Mitgliedschaft bei Patreon läuft weiter, bis du sie dort selbst kündigst. Kündige sie am besten erst, wenn du hier dabei bist.',
+    backTitle: (name: string) => `Willkommen zurück bei ${name}`,
+    backText: 'Der Rabatt gilt für jede Stufe mit Monatspreis und nur einmal.',
+    backExpired: 'Dieses Angebot ist abgelaufen oder schon eingelöst. Mitglied werden kannst du trotzdem.',
     missing: 'Diese Einladung gibt es nicht',
     missingText: 'Prüfe, ob du den ganzen Link aus der E-Mail geöffnet hast.',
   },
