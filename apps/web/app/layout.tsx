@@ -30,7 +30,6 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: 'aera', template: '%s · aera' },
     ...((await onMainDomain()) && {
       manifest: '/app.webmanifest',
-      icons: { apple: '/app/apple-180.png' },
       appleWebApp: { capable: true, title: 'aera' },
     }),
   };
