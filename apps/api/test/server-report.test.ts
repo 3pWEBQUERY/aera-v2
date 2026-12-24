@@ -140,6 +140,32 @@ describe('Skript auf dem Server', () => {
     expect(JSON.stringify(errors)).not.toMatch(/Muster|example|sk_live|203\.0|token|756123/);
     expect(errors.find((e) => e.text.includes('P2002'))).toBeTruthy();
   });
+
+  it('zählt denselben Fehler von Stripe zusammen, auch wenn die Nummer der Anfrage anders ist', async () => {
+    await rm(join(dir, 'zustand'), { recursive: true });
+    const lines = [
+      'req_YOJkDFtAcUZjAd',
+      'req_7aBcDeFgHiJkLm',
+      'req_aBcDeFgHiJkLm7',
+      'req_AbCdEfGhIjKlMn',
+    ].map((id) => {
+      const err = {
+        type: 'StripeInvalidRequestError',
+        code: 'property_expansion_max_depth',
+        message: `Stripe: [${id}] You cannot expand more than 4 levels`,
+      };
+      return `${new Date().toISOString()} ${JSON.stringify({ level: 50, err, msg: err.message })}`;
+    });
+    await writeFile(join(dir, 'bin', 'log'), `${lines.join('\n')}\n`);
+    await run(SCRIPT, { env });
+    const { errors } = await read();
+    expect(errors.map((e) => [e.text, e.count])).toEqual([
+      [
+        'StripeInvalidRequestError property_expansion_max_depth: Stripe: [‹…›] You cannot expand more than 4 levels',
+        4,
+      ],
+    ]);
+  });
 });
 
 describe('Warnungen', () => {

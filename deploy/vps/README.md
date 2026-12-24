@@ -68,7 +68,7 @@ nginx reicht `/v1` samt WebSockets schon durch; für `/v1/bookings/<id>/live` is
 3. Den Ordner `/var/lib/aera-bericht` nur lesend in den Container der API einbinden, nicht die einzelne Datei: `/var/lib/aera-bericht:/bericht:ro`. Dazu bei der API `SERVER_REPORT_FILE=/bericht/server.json` setzen und sie neu starten.
 4. Prüfen: `systemctl start aera-server-bericht.service`, dann `journalctl -u aera-server-bericht`. Jede Messung, die ausfällt, steht dort mit einer Zeile.
 
-Aus den Logs gehen nur Art und erste Zeile eines Fehlers in den Bericht. E-Mail-Adressen, Links, IP-Adressen, lange Zahlen, Schlüssel und alles in Anführungszeichen schwärzt das Skript vorher.
+Aus den Logs gehen nur Art und erste Zeile eines Fehlers in den Bericht. E-Mail-Adressen, Links, IP-Adressen, lange Zahlen, Schlüssel, Kennungen von Stripe und alles in Anführungszeichen schwärzt das Skript vorher.
 
 # Highlights (HL-1)
 
