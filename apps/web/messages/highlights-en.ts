@@ -37,7 +37,7 @@ export const highlightsEn: typeof highlightsDe = {
     toPlans: 'See plans',
     unavailable: 'Highlights are coming soon. We’re setting them up.',
     runs: 'Your videos',
-    converting: 'Your video is being converted, then the search begins.',
+    converting: 'Your video is being prepared. The search starts by itself.',
     states: {
       queued: 'Waiting for other videos to finish.',
       transcribing: 'Turning the sound into text.',

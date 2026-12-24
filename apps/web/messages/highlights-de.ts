@@ -36,7 +36,7 @@ export const highlightsDe = {
     toPlans: 'Tarife ansehen',
     unavailable: 'Highlights sind bald verfügbar. Wir richten sie gerade ein.',
     runs: 'Deine Videos',
-    converting: 'Dein Video wird umgewandelt, danach beginnt die Suche.',
+    converting: 'Dein Video wird vorbereitet. Die Suche beginnt von selbst.',
     states: {
       queued: 'Wartet, bis andere Videos fertig sind.',
       transcribing: 'Der Ton wird in Text umgewandelt.',

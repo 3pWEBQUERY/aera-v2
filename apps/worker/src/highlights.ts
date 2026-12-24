@@ -18,7 +18,18 @@ import { z } from 'zod';
 import { clipOverlay, copyFonts } from './captions';
 import type { Choose } from './highlight-choice';
 import type { Transcribe } from './speech';
-import { even, follow, inspect, run, Unusable, type VideoTools } from './video';
+import {
+  even,
+  follow,
+  INPUT,
+  inspect,
+  pictureOf,
+  run,
+  sizeOf,
+  Unusable,
+  type Original,
+  type VideoTools,
+} from './video';
 import { SAMPLE_RATE } from './windows';
 
 /** Text bis zu einer Stelle im Video. */
@@ -54,7 +65,7 @@ const inFolder = async <T>(task: (folder: string) => Promise<T>) => {
 };
 
 /** Sucht in einem Video die besten Stellen: Ton holen, Text erkennen, Stellen wählen, Clips in Auftrag geben. */
-export async function findHighlights(tools: HighlightTools, data: unknown) {
+export async function findHighlights(tools: HighlightTools, data: unknown, original?: Original) {
   const { db } = tools;
   const { id } = rowJob.parse(data);
   const row = await db.highlight_runs.findUnique({
@@ -82,8 +93,9 @@ export async function findHighlights(tools: HighlightTools, data: unknown) {
   };
 
   // Die Dauer aus dem Browser galt nur, bis das Video umgewandelt war. Wer dort eine kürzere angab, umginge die Grenze.
-  const { status, duration_ms } = row.media_assets;
-  if (status !== 'ready' || !duration_ms) return fail('interrupted');
+  const { status, duration_ms: converted } = row.media_assets;
+  const duration_ms = original?.duration_ms ?? (status === 'ready' && converted);
+  if (!duration_ms) return fail('interrupted');
   if (Number(duration_ms) > Number(row.source_ms) * 1.05 + 5000) return fail('interrupted');
   const { transcribe, choose } = tools;
   if (!transcribe || !choose) throw new Error('Highlights sind auf diesem Server nicht eingerichtet');
@@ -91,7 +103,7 @@ export async function findHighlights(tools: HighlightTools, data: unknown) {
   let words = row.words === null ? null : wordsSchema.parse(row.words);
   if (!words) {
     await db.highlight_runs.updateMany({ where: open, data: { status: 'transcribing' } });
-    words = await listen(tools, id, row.media_id, Number(row.source_ms), transcribe);
+    words = await listen(tools, row, transcribe, original);
     // Gespeichert, damit ein neuer Versuch bei der Auswahl beginnt.
     await db.highlight_runs.updateMany({ where: open, data: { words } });
     await tools.heard.clear(id);
@@ -122,33 +134,73 @@ export async function findHighlights(tools: HighlightTools, data: unknown) {
   return clips.length ? 'ready' : 'obsolete';
 }
 
+/**
+ * Sucht schon im Original, bevor ein langes Video umgewandelt wird. Die Clips sind so viel früher da. Was hier scheitert,
+ * kommt nach dem Umwandeln nochmals dran.
+ */
+export async function searchOriginal(
+  tools: HighlightTools,
+  media_id: string,
+  original: Original,
+  report: (err: unknown, run: string) => void,
+) {
+  const { db, transcribe, choose, signal } = tools;
+  if (!transcribe || !choose) return;
+  const runs = await db.highlight_runs.findMany({
+    where: {
+      ...{ media_id, deleted_at: null },
+      OR: [
+        { status: { notIn: ['ready', 'failed'] } },
+        { status: 'ready', highlight_clips: { some: { status: 'queued' } } },
+      ],
+    },
+  });
+  for (const { id } of runs) {
+    try {
+      await findHighlights(tools, { id }, original);
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      report(err, id);
+      await db.highlight_runs.updateMany({
+        where: { id, status: { notIn: ['ready', 'failed'] } },
+        data: { status: 'queued' },
+      });
+    }
+  }
+}
+
 /** Holt den Ton eines Videos und lässt ihn erkennen. Ohne Tonspur ist die Liste leer. */
 async function listen(
   tools: HighlightTools,
-  id: string,
-  mediaId: string,
-  durationMs: number,
+  { id, media_id, source_ms }: { id: string; media_id: string; source_ms: bigint },
   transcribe: Transcribe,
+  original?: Original,
 ) {
   const { storage, signal, heard } = tools;
-  const keys = videoKeys(mediaId);
+  const keys = videoKeys(media_id);
   let known = (await heard.load(id)) ?? { done_ms: 0, words: [] };
   const from = known.done_ms;
   return inFolder(async (folder) => {
-    const source = join(folder, 'video.mp4');
+    const source = original?.file ?? join(folder, 'video.mp4');
     const sound = join(folder, 'ton.pcm');
-    // Beide Fassungen haben denselben Ton; die kleine ist schneller geholt.
-    const key = (await storage.size(keys.file('low'))) === null ? keys.file('high') : keys.file('low');
-    await pipeline(await storage.getStream(key), createWriteStream(source), { signal });
+    if (!original) {
+      // Beide Fassungen haben denselben Ton; die kleine ist schneller geholt.
+      const key = (await storage.size(keys.file('low'))) === null ? keys.file('high') : keys.file('low');
+      await pipeline(await storage.getStream(key), createWriteStream(source), { signal });
+    }
     if (!(await inspect(source, tools)).hasAudio) return [];
+    // Beginnt der Ton später als das Bild, steht davor Stille. Sonst kämen die Untertitel zu früh.
     const format = ['-ar', String(SAMPLE_RATE), '-ac', '1', '-f', 's16le', sound];
     await run(
       'ffmpeg',
-      ['-nostdin', '-v', 'error', '-ss', String(from / 1000), '-i', source, '-vn', ...format],
+      [
+        ...['-nostdin', '-v', 'error', ...INPUT, '-ss', String(from / 1000), '-i', source],
+        ...['-map', '0:a:0', '-af', 'aresample=async=1:first_pts=0', ...format],
+      ],
       tools,
     );
-    await rm(source);
-    const follower = follow(id, durationMs, tools, from);
+    if (!original) await rm(source);
+    const follower = follow(id, Number(source_ms), tools, from);
     // Ein Fehler hier darf die Erkennung nicht aufhalten.
     const save = () => heard.save(id, known).catch(() => {});
     let saved = Date.now();
@@ -233,33 +285,41 @@ export async function cutClip(tools: HighlightTools, data: unknown) {
       const source = join(folder, 'teil.mp4');
       const overlay = join(folder, 'text.ass');
       const result = join(folder, 'clip.mp4');
-      if (media.status !== 'ready' || !media.storage_key) throw new Unusable('Das Video ist weg');
+      if (!['ready', 'processing'].includes(media.status) || !media.storage_key)
+        throw new Unusable('Das Video ist weg');
       const keys = videoKeys(media.id);
-      const parts = neededParts(String(await storage.get(keys.playlist('high'))), start, end);
-      for (const [flags, [from, to]] of [
-        ['w', parts.head],
-        ['a', [parts.from, parts.to]],
-      ] as const)
-        await pipeline(
-          await storage.getStream(keys.file('high'), to, from),
-          createWriteStream(source, { flags }),
-          { signal },
-        );
-      const { width, height, hasAudio } = await inspect(source, tools);
+      let offsetMs = 0;
+      if (media.status === 'ready') {
+        const parts = neededParts(String(await storage.get(keys.playlist('high'))), start, end);
+        offsetMs = parts.offsetMs;
+        for (const [flags, [from, to]] of [
+          ['w', parts.head],
+          ['a', [parts.from, parts.to]],
+        ] as const)
+          await pipeline(
+            await storage.getStream(keys.file('high'), to, from),
+            createWriteStream(source, { flags }),
+            { signal },
+          );
+      }
+      // Noch nicht umgewandelt: Dann aus dem Original, das der Worker vor der Suche geprüft hat.
+      else await pipeline(await storage.getStream(media.storage_key), createWriteStream(source), { signal });
+      const info = await inspect(source, tools);
+      const { width, height } = sizeOf(info, 'high');
       const link = clip.show_link ? new URL(await siteUrl(db, webOrigin, clip.creators)).host : null;
       const words = clip.show_captions ? wordsSchema.parse(clip.words) : [];
       await copyFonts(folder);
       await writeFile(overlay, clipOverlay({ words, start, length, link }));
       const seconds = (ms: number) => (ms / 1000).toFixed(3);
       const n = String(threads);
-      const filter = `[0:v:0]${framingFilter(width, height, clip.framing as Framing, clip.focus)},ass=${overlay}:fontsdir=${folder},format=yuv420p[v]`;
+      const filter = `${pictureOf(info)},${framingFilter(width, height, clip.framing as Framing, clip.focus)},ass=${overlay}:fontsdir=${folder},format=yuv420p[v]`;
       await run(
         'ffmpeg',
         [
-          ...['-nostdin', '-v', 'error', '-y', '-threads', n],
-          ...['-ss', seconds(start - parts.offsetMs), '-i', source, '-t', seconds(length)],
+          ...['-nostdin', '-v', 'error', '-y', '-threads', n, ...INPUT],
+          ...['-ss', seconds(start - offsetMs), '-i', source, '-t', seconds(length)],
           ...['-filter_complex_threads', n, '-filter_complex', filter, '-map', '[v]'],
-          ...(hasAudio ? ['-map', '0:a:0', '-c:a', 'aac', '-b:a', '160k'] : []),
+          ...(info.hasAudio ? ['-map', '0:a:0', '-c:a', 'aac', '-b:a', '160k'] : []),
           ...['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-maxrate', '8M', '-bufsize', '16M'],
           ...['-fpsmax', '30', '-threads', n, '-map_metadata', '-1', '-movflags', '+faststart', result],
         ],
@@ -300,6 +360,8 @@ export async function releaseHighlights(
   ready: boolean,
   start: (job: RowJob) => Promise<unknown>,
 ) {
-  const runs = await db.highlight_runs.findMany({ where: { media_id, status: 'queued', deleted_at: null } });
+  const runs = await db.highlight_runs.findMany({
+    where: { media_id, status: { notIn: ['ready', 'failed'] }, deleted_at: null },
+  });
   for (const { id } of runs) await (ready ? start({ id }) : giveUpHighlights({ db }, { id }));
 }

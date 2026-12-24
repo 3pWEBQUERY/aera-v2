@@ -39,7 +39,7 @@ test('macht aus einem langen Video Clips, die sich ändern und herunterladen las
   await expect(page.getByText('Das Video muss mindestens eine Minute dauern.')).toBeVisible();
   await upload.setInputFiles(film('atelier.mp4', 62));
   // Die Suche beginnt von selbst, sobald das Video umgewandelt ist.
-  await expect(page.getByText('Dein Video wird umgewandelt, danach beginnt die Suche.')).toBeVisible();
+  await expect(page.getByText('Dein Video wird vorbereitet. Die Suche beginnt von selbst.')).toBeVisible();
   await shot(page, '131-highlights-laeuft');
   await expectAccessible(page);
 
