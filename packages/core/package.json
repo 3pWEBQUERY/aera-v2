@@ -10,6 +10,7 @@
     "./env": "./src/env.ts",
     "./exports": "./src/exports.ts",
     "./onboarding": "./src/onboarding.ts",
+    "./promo": "./src/promo.ts",
     "./members": "./src/members.ts",
     "./page": "./src/page.ts",
     "./link-page": "./src/link-page.ts",
