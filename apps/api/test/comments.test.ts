@@ -33,7 +33,7 @@ describe('Kommentare', () => {
     const visitor = h.browser();
     const list = await read(visitor, c.comments);
     expect(bodies(list)).toEqual(['Zweiter', 'Erster', 'Danke', 'Gern']);
-    expect(list.viewer).toEqual({ role: 'visitor', needs_name: false });
+    expect(list.viewer).toEqual({ role: 'visitor', needs_name: false, may_write: true });
     expect(list.items[0]).toMatchObject({ mine: false, author: { name: 'Lea', is_creator: false } });
     expect((await shown(visitor, c)).comment_count).toBe(4);
 
@@ -53,7 +53,7 @@ describe('Kommentare', () => {
     expect((await h.browser().request('POST', c.comments, { body: 'Hallo' })).statusCode).toBe(401);
     expect((await lea.request('POST', c.comments, { body: 'Hallo' })).statusCode).toBe(404);
     await lea.request('POST', `/v1/creators/${c.handle}/follow`, { email_opt_in: false });
-    expect((await read(lea, c.comments)).viewer).toEqual({ role: 'fan', needs_name: true });
+    expect((await read(lea, c.comments)).viewer).toEqual({ role: 'fan', needs_name: true, may_write: true });
     const unnamed = await lea.request('POST', c.comments, { body: 'Hallo' });
     expect(unnamed.json().errors).toMatchObject([{ field: 'author_name', code: 'missing' }]);
     expect((await lea.request('POST', c.comments, { body: '  ' })).statusCode).toBe(422);

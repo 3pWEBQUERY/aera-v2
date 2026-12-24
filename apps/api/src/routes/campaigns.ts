@@ -171,8 +171,11 @@ export async function campaignRoutes(app: App) {
   }
 
   app.get('/creators/:handle/campaigns/:slug', { schema: { params: publicParams } }, async (request) => {
-    const { row } = await open(request, request.params.handle, request.params.slug);
-    return publicCampaign(db, env, row, request.auth?.userId ?? null);
+    const { creator, row } = await open(request, request.params.handle, request.params.slug);
+    return publicCampaign(db, env, creator, row, {
+      userId: request.auth?.userId ?? null,
+      locale: requestLocale(request),
+    });
   });
 
   /**

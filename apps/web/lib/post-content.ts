@@ -1,6 +1,9 @@
+import { PRICE_MIN } from '@aera/core/onboarding';
 import { isMark, lockBlocks, opensLater, placeholderLines } from '@aera/core/page';
 import { teaserOf, textBlocks, trimText, type TextBlock } from '@aera/core/rich-text';
+import { offerState, ruleName, rulePrice, type SalesRules } from '@aera/core/sales-rules';
 import { parseChapters } from '@aera/core/video';
+import type { Locale } from '@/messages';
 import type {
   Caption,
   Creator,
@@ -73,6 +76,7 @@ export function previewOf(
     poll: Poll | null;
     access: { kind: string; tier_id?: string | null; available_from?: string | null }[];
     prices: Price[];
+    rules: SalesRules;
     visibility: 'blurred' | 'title_only' | 'hidden';
     message: string;
     glass: PreviewSettings;
@@ -80,10 +84,19 @@ export function previewOf(
   role: Role,
   creator: Creator,
   tiers: Tier[],
+  locale: Locale,
 ): PostView | null {
   const rule = (kind: string, tier?: string) =>
     post.access.some((r) => r.kind === kind && (!tier || r.tier_id === tier) && !opensLater(r));
-  const next = post.access.find(opensLater);
+  const { rules } = post;
+  // Ein Entwurf ist noch nicht erschienen, die Tage zählen darum ab jetzt.
+  const next = rules.free_after_days
+    ? {
+        kind: 'public',
+        tier_id: null,
+        available_from: new Date(Date.now() + rules.free_after_days * 86_400_000).toISOString(),
+      }
+    : post.access.find(opensLater);
   const open = rule('public');
   const has_access =
     open || (role !== 'visitor' && rule('follower')) || (typeof role === 'object' && rule('tier', role.tier));
@@ -104,7 +117,18 @@ export function previewOf(
     .filter((tier) => tier.status === 'published' && rule('tier', tier.id))
     .flatMap((tier) => monthlyPrice(tier, creator.default_currency) ?? [])
     .sort((a, b) => a.amount_minor - b.amount_minor)[0];
-  const [single] = post.prices;
+  const [normal] = post.prices;
+  const special =
+    normal?.model === 'fixed' &&
+    rulePrice(
+      rules,
+      { amount_minor: normal.amount_minor, own_currency: true },
+      { sold: 0, mine: typeof role === 'object' ? [role.tier] : [], least: PRICE_MIN },
+    );
+  const single: Price | undefined =
+    normal && special
+      ? { ...normal, sale: { ...special, name: ruleName(locale, rules, special), months: null } }
+      : normal;
   const buy = single && (!monthly || single.amount_minor <= monthly.amount_minor);
   return {
     id: 'vorschau',
@@ -115,6 +139,17 @@ export function previewOf(
     published_at: new Date().toISOString(),
     pinned: false,
     has_access,
+    offer:
+      normal && !open && rule('purchase')
+        ? {
+            state: offerState(rules, 0),
+            left: rules.quantity,
+            ends_at: rules.offer_ends_at,
+            access_hours: rules.access_hours,
+            giftable: rules.giftable,
+            currency: normal.currency,
+          }
+        : null,
     blocks: [
       ...(glass ? teaser.shown : []),
       ...shown(

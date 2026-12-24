@@ -18,6 +18,7 @@ import { linkAddress } from '@/lib/files';
 import { previewOf, toBlocks, toParts, type Role } from '@/lib/post-content';
 import { postTime } from '@/lib/post-time';
 import { salesFields, type SalesForm } from '@/lib/sales';
+import { withoutDates } from '@/lib/sales-rules';
 import type { Poll, PostDraft, Price, SalesSettings } from '@/lib/types';
 import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
@@ -27,7 +28,14 @@ import { useArea } from './area';
 import { SitePost } from '../site';
 import { PostExtras, type Extras } from './post-extras';
 import { GlassFields } from './glass';
-import { SALES_FIELDS, SalesFields, useSales, VisibilityField, type SalesErrors } from './sales-fields';
+import {
+  focusField,
+  SALES_FIELDS,
+  SalesFields,
+  useSales,
+  VisibilityField,
+  type SalesErrors,
+} from './sales-fields';
 import { Sheet } from './sheet';
 import { TagField, withTags } from './tag-field';
 import { TemplateDialog } from './template-dialog';
@@ -140,7 +148,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
     ),
   );
   const { visibility } = sale;
-  const { access, closed, price, errors: salesErrors } = useSales(sale);
+  const { access, closed, price, rules, errors: salesErrors } = useSales(sale, post?.published_at);
   /** Ein Beitrag, den man erst kaufen muss, hat beim Erscheinen noch keine Leser. */
   const emailable = access.some((rule) => rule.kind !== 'purchase');
   const [glass, setGlass] = useState(post?.preview_settings ?? creator.preview_defaults);
@@ -194,13 +202,14 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
     access: access.filter((rule) => !opensLater(rule)),
     prices,
     locked_visibility: visibility,
+    sales_rules: withoutDates(rules),
   };
   /** Eine Vorlage ohne gültigen Preis oder ohne Stufe hülfe später nicht. */
   function keep() {
     const wrong = salesErrors(true);
     setErrors(wrong);
     const first = SALES_FIELDS.find(([key]) => wrong[key]);
-    if (first) document.getElementById(first[1])?.focus();
+    if (first) focusField(first[1]);
     else setSaving(true);
   }
   const has = (kind: string) => files.some((file) => file.kind === kind);
@@ -247,6 +256,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
     },
     access,
     prices,
+    sales_rules: rules,
     locked_visibility: visibility,
     lock_message: message.trim() || null,
     comments_enabled: comments,
@@ -290,6 +300,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
             },
             access,
             prices,
+            rules,
             visibility,
             message: message.trim(),
             glass,
@@ -297,6 +308,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
           as,
           creator,
           tiers,
+          locale,
         );
 
   function submit(publish: boolean) {
@@ -345,12 +357,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
       // Die Felder zum Schreiben stehen erst wieder da, wenn die Ansicht zu ist.
       setRole(null);
       setTimeout(() => {
-        const field = document.getElementById(
-          first[0] === 'chapters' ? `video-chapters-${wrong!.id}` : first[1],
-        );
-        const closed = field?.closest('details');
-        if (closed) closed.open = true;
-        field?.focus();
+        focusField(first[0] === 'chapters' ? `video-chapters-${wrong!.id}` : first[1]);
       });
       return;
     }
