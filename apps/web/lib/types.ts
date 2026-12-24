@@ -677,19 +677,23 @@ export interface PublicPage {
   /** Sprache, in der die Texte hier stehen, und alle, in denen es die Seite gibt. */
   locale: PageLocale;
   locales: PageLocale[];
+  /** Verknüpfte Kanäle, die der Creator zeigt, auch ohne laufenden Stream. */
+  channels: PublicChannel[];
   /** Verknüpfte Kanäle, die gerade senden (SA-2). */
   live: LiveChannel[];
   /** Wer hier Freunde wirbt, bekommt etwas dafür (W-4). */
   fan_referrals_enabled: boolean;
   recommendations: (RecommendedCreator & { note: string | null })[];
 }
-export interface LiveChannel {
+export interface PublicChannel {
   platform: Platform;
   /** Name des Kanals. */
   channel: string;
+  url: string;
+}
+export interface LiveChannel extends PublicChannel {
   /** Titel des Streams. */
   title: string | null;
-  url: string;
   player_url: string;
   started_at: string;
 }
