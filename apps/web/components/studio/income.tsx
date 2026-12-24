@@ -341,6 +341,9 @@ function PaymentDialog({ payment, onClose }: { payment: StudioPayment; onClose: 
           </div>
         ))}
       </dl>
+      {payment.refund_failed_minor > 0 && (
+        <p className="err">{t.refundFailedText(formatPrice(payment.refund_failed_minor, currency))}</p>
+      )}
       {net === null && payment.status !== 'failed' && <p className="sub">{t.feesLater}</p>}
       <div className="actions">
         <button type="button" className="btn" onClick={onClose}>
