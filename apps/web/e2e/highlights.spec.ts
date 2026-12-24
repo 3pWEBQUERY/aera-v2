@@ -21,7 +21,12 @@ test('macht aus einem langen Video Clips, die sich ändern und herunterladen las
 
   await givePlan(handle, 'pro');
   await page.reload();
-  await expect(page.getByText('Noch 300 von 300 Minuten diesen Monat')).toBeVisible();
+  await expect(page.getByRole('meter', { name: 'Freie Minuten' })).toHaveAttribute(
+    'aria-valuetext',
+    'Noch 300 von 300 Minuten diesen Monat',
+  );
+  await expectAccessible(page);
+  await shot(page, '130-highlights-minuten', true);
   const pick = page.getByRole('dialog', { name: 'Video wählen' });
   await clickUntil(page.getByRole('button', { name: 'Video wählen' }), () =>
     expect(pick).toBeVisible({ timeout: 500 }),
@@ -80,7 +85,10 @@ test('macht aus einem langen Video Clips, die sich ändern und herunterladen las
   await page.getByRole('button', { name: 'Clip löschen' }).click();
   await expect(clips).toHaveCount(1);
   await page.goto('/studio/highlights');
-  await expect(page.getByText('Noch 298 von 300 Minuten diesen Monat')).toBeVisible();
+  await expect(page.getByRole('meter', { name: 'Freie Minuten' })).toHaveAttribute(
+    'aria-valuetext',
+    'Noch 298 von 300 Minuten diesen Monat',
+  );
   // Dasselbe Video steht jetzt zur Auswahl.
   await clickUntil(page.getByRole('button', { name: 'Video wählen' }), () =>
     expect(pick).toBeVisible({ timeout: 500 }),

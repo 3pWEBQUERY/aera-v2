@@ -274,7 +274,13 @@ const highlightTools: HighlightTools = {
   ...videoTools,
   webOrigin: env.WEB_ORIGIN,
   transcribe: model ? createTranscribe(model, env.SPEECH_PROGRAM) : undefined,
-  choose: apiKey ? createChoose({ apiKey, baseURL: env.OPENAI_BASE_URL }) : undefined,
+  choose: apiKey
+    ? createChoose({
+        apiKey,
+        baseURL: env.OPENAI_BASE_URL,
+        onUsage: (usage) => log.info(usage, 'Highlights ausgewählt'),
+      })
+    : undefined,
   cutClip: ({ id }, revision) => shortVideos.add('cut', { id }, cutOptions(id, revision)),
 };
 const giveUpVideo = async (job: Job) => {

@@ -130,8 +130,24 @@ export const transcript = (list: Sentence[]) =>
 /** Findet die besten Stellen in einem Text. */
 export type Choose = (words: Word[], durationMs: number, locale: Locale) => Promise<Passage[]>;
 
+/** Was eine Auswahl verbraucht hat. Das Nachdenken ist in der Ausgabe enthalten und kostet gleich viel. */
+export interface ChoiceUsage {
+  model: string;
+  words: number;
+  input_tokens: number;
+  output_tokens: number;
+  reasoning_tokens: number;
+}
+
 /** Auswahl mit OpenAI. Dorthin geht nur der gesprochene Text, weder Bild noch Ton noch Name. */
-export function createChoose(options: { apiKey: string; baseURL?: string }): Choose {
+export function createChoose({
+  onUsage,
+  ...options
+}: {
+  apiKey: string;
+  baseURL?: string;
+  onUsage?: (usage: ChoiceUsage) => void;
+}): Choose {
   const client = new OpenAI({ ...options, timeout: 9 * 60_000 });
   return async (words, durationMs, locale) => {
     const list = sentences(words);
@@ -145,6 +161,14 @@ export function createChoose(options: { apiKey: string; baseURL?: string }): Cho
       reasoning: { effort: 'medium' },
       text: { format: zodTextFormat(answer, 'clips') },
     });
+    if (reply.usage)
+      onUsage?.({
+        model: MODEL,
+        words: words.length,
+        input_tokens: reply.usage.input_tokens,
+        output_tokens: reply.usage.output_tokens,
+        reasoning_tokens: reply.usage.output_tokens_details.reasoning_tokens,
+      });
     // Das Modell will diesen Text nicht bearbeiten. Ein neuer Versuch ändert daran nichts.
     const refused = reply.output.some(
       (item) => item.type === 'message' && item.content.some((part) => part.type === 'refusal'),

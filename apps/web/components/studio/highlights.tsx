@@ -16,6 +16,7 @@ import { Confirm, FormSheet } from '../area/sheet';
 import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
+import { HighlightMinutes } from './highlight-minutes';
 import { HighlightTeaser } from './highlight-teaser';
 import { Shell } from './shell';
 
@@ -203,18 +204,16 @@ export function Highlights({
       {usage.limit_minutes === 0 ? (
         <HighlightTeaser canUpgrade={mayOpen(data.user, '/studio/tarif')} />
       ) : (
-        <>
-          <p className="sub">{t.intro}</p>
-          <section className="panel" aria-labelledby="hl-new">
-            <header className="between">
+        <section className="panel" aria-labelledby="hl-new">
+          <div className="hl-new">
+            <div>
               <h2 id="hl-new">{t.fresh}</h2>
-              <span className="sub">
-                {t.left(free.toLocaleString(locale), usage.limit_minutes.toLocaleString(locale))}
-              </span>
-            </header>
-            <div className="nothing">{add}</div>
-          </section>
-        </>
+              <p>{t.intro}</p>
+              {add}
+            </div>
+            <HighlightMinutes usage={usage} />
+          </div>
+        </section>
       )}
       <p className="err" role="alert">
         {error}

@@ -147,6 +147,126 @@
   flex-basis: 100%;
 }
 
+/* Neues Video links, freie Minuten rechts */
+.hl-new {
+  display: grid;
+  grid-template-columns: 1fr auto;
+}
+.hl-new > div {
+  padding: 28px var(--in);
+}
+.hl-new > div:first-child {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 14px;
+  min-width: 0;
+  color: var(--secondary);
+}
+.hl-new h2 {
+  color: var(--text);
+}
+.hl-new p {
+  max-width: 62ch;
+}
+.hl-minutes {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 16px;
+  min-width: 260px;
+  border-left: 1px solid var(--line);
+  text-align: center;
+}
+.hl-minutes p {
+  display: grid;
+  gap: 2px;
+}
+.hl-minutes p strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.hl-minutes small {
+  color: var(--secondary);
+  font-size: 13px;
+}
+.hl-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 148px;
+  aspect-ratio: 1;
+}
+.hl-ring svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+.hl-ring circle {
+  fill: none;
+  stroke-width: 9;
+}
+.hl-ring circle:first-of-type {
+  stroke: var(--press);
+}
+.hl-ring circle + circle {
+  stroke-linecap: round;
+  transition: stroke-dasharray 0.6s ease;
+}
+.hl-ring stop {
+  stop-color: #3b82f6;
+}
+.hl-ring stop + stop {
+  stop-color: #8b5cf6;
+}
+[data-low] .hl-ring stop {
+  stop-color: #f59e0b;
+}
+[data-low] .hl-ring stop + stop {
+  stop-color: #ef4444;
+}
+.hl-ring span {
+  position: relative;
+  display: grid;
+  gap: 2px;
+}
+.hl-ring span strong {
+  color: var(--text);
+  font-size: 32px;
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hl-ring circle + circle {
+    transition: none;
+  }
+}
+@media (max-width: 760px) {
+  .hl-new {
+    grid-template-columns: 1fr;
+  }
+  .hl-minutes {
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    justify-items: start;
+    gap: 20px;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+    text-align: left;
+  }
+  .hl-ring {
+    width: 124px;
+    text-align: center;
+  }
+  .hl-ring span strong {
+    font-size: 27px;
+  }
+  .hl-minutes .hl-ring small {
+    font-size: 12px;
+  }
+}
+
 /* Ohne passenden Tarif. Immer dunkel, damit die Bilder wirken. */
 .hl-teaser {
   position: relative;
