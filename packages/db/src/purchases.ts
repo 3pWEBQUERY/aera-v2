@@ -33,8 +33,9 @@ export type Currency = 'CHF' | 'EUR' | 'USD';
 export type OrderLine = { amount: number; priceId?: string } & (
   | { kind: 'post'; postId: string; accessHours?: number }
   | { kind: 'product'; productId: string }
-  /** `productIds`: was im Moment des Kaufs im Bundle steckt. */
-  | { kind: 'bundle'; bundleId: string; productIds: string[] }
+  | { kind: 'course'; courseId: string }
+  /** `productIds` und `courseIds`: was im Moment des Kaufs im Bundle steckt. */
+  | { kind: 'bundle'; bundleId: string; productIds: string[]; courseIds: string[] }
   /** `accessHours`: Dauer des Zeitpasses. */
   | { kind: 'pass'; passId: string; accessHours: number }
   | { kind: 'tip'; message?: string }
@@ -102,7 +103,11 @@ export async function createOrder(
           bundle_id: line.kind === 'bundle' ? line.bundleId : undefined,
           bundle_product_ids: line.kind === 'bundle' ? line.productIds : undefined,
           bundle_values:
-            line.kind === 'bundle' ? await bundleValues(tx, line.productIds, order.currency) : undefined,
+            line.kind === 'bundle'
+              ? await bundleValues(tx, [...line.productIds, ...line.courseIds], order.currency)
+              : undefined,
+          bundle_course_ids: line.kind === 'bundle' ? line.courseIds : undefined,
+          course_id: line.kind === 'course' ? line.courseId : undefined,
           pass_id: line.kind === 'pass' ? line.passId : undefined,
           tip_message: line.kind === 'tip' ? line.message : undefined,
           gifts:
@@ -198,10 +203,17 @@ export async function completeOrder(tx: DbLike, orderId: string, paidAt: Date): 
   const products = order.order_items.flatMap((item) =>
     [...item.bundle_product_ids, ...(item.product_id ? [item.product_id] : [])].map((id) => ({ item, id })),
   );
+  const courses = order.order_items.flatMap((item) => [
+    ...item.bundle_course_ids,
+    ...(item.course_id ? [item.course_id] : []),
+  ]);
   const access: Pick<
     Prisma.entitlementsCreateManyInput,
     'resource_type' | 'resource_id' | 'starts_at' | 'ends_at'
-  >[] = products.map(({ id }) => ({ resource_type: 'product', resource_id: id }));
+  >[] = [
+    ...products.map(({ id }) => ({ resource_type: 'product', resource_id: id })),
+    ...courses.map((id) => ({ resource_type: 'course', resource_id: id })),
+  ];
   for (const item of order.order_items) {
     const resource_id = item.post_id ?? item.message_unlock_id ?? item.pass_id;
     if (!resource_id) continue;
@@ -239,6 +251,7 @@ export async function completeOrder(tx: DbLike, orderId: string, paidAt: Date): 
       await assignLicenseKey(tx, id, item.id);
   const item_ids = [
     ...products.map(({ id }) => id),
+    ...courses,
     ...order.order_items.flatMap((item) => item.post_id ?? []),
   ];
   const trigger =
@@ -464,6 +477,7 @@ async function itemName(tx: DbLike, target: { orderId: string } | { subscription
     include: {
       posts: true,
       products: true,
+      courses: true,
       bundles: true,
       passes: true,
       gifts: { include: { tiers: true, posts: true } },
@@ -476,6 +490,7 @@ async function itemName(tx: DbLike, target: { orderId: string } | { subscription
   return (
     item?.posts?.title ??
     item?.products?.name ??
+    item?.courses?.name ??
     item?.bundles?.name ??
     item?.orders.requests?.title ??
     item?.orders.bookings?.title ??

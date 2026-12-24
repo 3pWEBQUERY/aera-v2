@@ -249,6 +249,7 @@ export function Find({
         ? [
             ...data.tiers.map((tier) => ({ ...tier, kind: 'tier' as const, cover: null })),
             ...data.products.map((product) => ({ ...product, kind: 'product' as const })),
+            ...data.courses.map((course) => ({ ...course, kind: 'course' as const })),
           ]
             .filter((item) => item.status !== 'archived' && matches(query, item.name))
             .map(({ id, name, kind, cover, status, prices }) => ({
@@ -260,10 +261,10 @@ export function Find({
                   <img src={imagePath(cover)} alt="" />
                 </span>
               ) : (
-                <Sign name={kind === 'tier' ? 'memberships' : 'shop'} />
+                <Sign name={({ tier: 'memberships', product: 'shop', course: 'education' } as const)[kind]} />
               ),
               aside: status === 'published' ? price(prices) : <PostTag status={status} />,
-              task: { kind, id },
+              ...(kind === 'course' ? { href: `/studio/kurse/${id}` } : { task: { kind, id } }),
             }))
         : [],
     ],

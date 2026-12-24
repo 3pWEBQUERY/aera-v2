@@ -23,6 +23,7 @@ import { inboxDe } from './inbox-de';
 import { onboardingDe } from './onboarding-de';
 import { goalErrorsDe, goalsDe } from './goals-de';
 import { giftsDe } from './gifts-de';
+import { coursesDe } from './courses-de';
 import { packsDe } from './packs-de';
 import { postDisplayDe } from './post-display-de';
 import { salesRulesDe } from './sales-rules-de';
@@ -65,6 +66,7 @@ export const de = {
   ...goalsDe,
   ...salesRulesDe,
   ...packsDe,
+  ...coursesDe,
   ...sidebarDe,
   ...alertsDe,
   ...streamDe,
@@ -292,6 +294,8 @@ export const de = {
     scan_closed: 'Über diesen Upload ist schon entschieden. Lade die Seite neu.',
     feature_paused: 'Das ist vorübergehend ausgeschaltet. Versuche es später nochmals.',
     not_refundable: 'Diese Zahlung lässt sich nicht mehr erstatten. Lade die Seite neu.',
+    quiz_changed: 'Das Quiz hat sich inzwischen geändert. Lade die Seite neu.',
+    course_incomplete: 'Das Zertifikat gibt es erst nach der letzten Lektion.',
     rates_unavailable: 'Im Moment gibt es keinen aktuellen Kurs. Trag die Preise selbst ein.',
     membership_ended: 'Diese Mitgliedschaft ist schon beendet. Lade die Seite neu.',
     membership_paused: 'Diese Mitgliedschaft pausiert. Setze sie zuerst fort.',

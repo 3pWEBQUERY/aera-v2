@@ -8,6 +8,7 @@ import { siteUrl } from './site-url';
 export const splitInclude = {
   posts: { select: { id: true, title: true } },
   products: { select: { id: true, name: true } },
+  courses: { select: { id: true, name: true } },
   creators_splits_creator_idTocreators: true,
   creators_splits_recipient_idTocreators: true,
 } satisfies Prisma.splitsInclude;
@@ -27,11 +28,8 @@ async function partnerView(db: DbLike, env: Env, creator: creators) {
 export async function splitView(db: DbLike, env: Env, row: Row, direction: 'given' | 'received') {
   const giver = row.creators_splits_creator_idTocreators;
   const partner = direction === 'given' ? row.creators_splits_recipient_idTocreators : giver;
-  const target = row.posts
-    ? { id: row.posts.id, title: row.posts.title }
-    : row.products
-      ? { id: row.products.id, title: row.products.name }
-      : null;
+  const named = row.products ?? row.courses;
+  const target = row.posts ?? (named && { id: named.id, title: named.name });
   return {
     id: row.id,
     direction,

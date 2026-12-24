@@ -105,7 +105,7 @@ export const membersEn: typeof membersDe = {
       manual: 'given by you',
     },
     until: (date) => `until ${date}`,
-    kinds: { tier: 'Tiers', product: 'Products', post: 'Posts' },
+    kinds: { tier: 'Tiers', product: 'Products', course: 'Courses', post: 'Posts' },
 
     payments: 'Recent payments',
     paymentsNone: 'No payments yet.',
@@ -140,6 +140,7 @@ export const membersEn: typeof membersDe = {
       gift: 'Gift',
       bundle: 'Bundle',
       pass: 'Pass',
+      course: 'Course',
     },
     status: {
       processing: 'Processing',

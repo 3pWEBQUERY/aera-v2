@@ -23,7 +23,7 @@ const FIELDS: [keyof Errors, string][] = [
   ['price', 'bundle-price'],
 ];
 
-/** Mehrere Produkte zu einem gemeinsamen Preis (E-9). */
+/** Mehrere Produkte und Kurse zu einem gemeinsamen Preis (E-9). */
 export function BundleEditor({ id }: { id?: string }) {
   const messages = useMessages();
   const t = messages.packs;
@@ -38,7 +38,7 @@ export function BundleEditor({ id }: { id?: string }) {
   const [name, setName] = useState(bundle?.name ?? '');
   const [description, setDescription] = useState(bundle?.description ?? '');
   const [cover, setCover] = useState(bundle?.cover?.media_id ?? null);
-  const [chosen, setChosen] = useState(bundle?.product_ids ?? []);
+  const [chosen, setChosen] = useState(() => [...(bundle?.product_ids ?? []), ...(bundle?.course_ids ?? [])]);
   const [price, setPrice] = useState(amount ? priceText(amount) : '');
   const [others, setOthers] = useState(() => otherPriceForm(bundle?.prices ?? [], currency));
   const [wrong, setWrong] = useState<string[]>([]);
@@ -56,15 +56,15 @@ export function BundleEditor({ id }: { id?: string }) {
       setWrong([]);
     };
   // Was schon im Bundle steckt, bleibt wählbar, auch wenn es gerade nicht im Shop steht.
-  const products = data.products.filter(
-    (product) => product.status === 'published' || bundle?.product_ids.includes(product.id),
-  );
-  const ready = products.filter((product) => chosen.includes(product.id) && product.status === 'published');
-  const singles = products
-    .filter((product) => chosen.includes(product.id))
-    .map(
-      (product) => product.prices.find((p) => p.currency === currency && p.model === 'fixed')?.amount_minor,
-    );
+  const offered = <T extends { id: string; status: string }>(items: T[], inside: string[] = []) =>
+    items.filter((item) => item.status === 'published' || inside.includes(item.id));
+  const products = offered(data.products, bundle?.product_ids);
+  const courses = offered(data.courses, bundle?.course_ids);
+  const contents = [...products, ...courses];
+  const ready = contents.filter((item) => chosen.includes(item.id) && item.status === 'published');
+  const singles = contents
+    .filter((item) => chosen.includes(item.id))
+    .map((item) => item.prices.find((p) => p.currency === currency && p.model === 'fixed')?.amount_minor);
   const sum = singles.reduce<number | null>((all, one) => (all === null || !one ? null : all + one), 0);
 
   function submit(finish: boolean) {
@@ -88,7 +88,8 @@ export function BundleEditor({ id }: { id?: string }) {
         name: name.trim(),
         description: description.trim() || null,
         cover_media_id: cover,
-        product_ids: chosen,
+        product_ids: chosen.filter((id) => !courses.some((course) => course.id === id)),
+        course_ids: chosen.filter((id) => courses.some((course) => course.id === id)),
         prices: inRange(main)
           ? [{ currency, amount_minor: main }, ...other.prices].map(({ currency, amount_minor }) => ({
               currency,
@@ -192,21 +193,20 @@ export function BundleEditor({ id }: { id?: string }) {
           {t.contentsHint}
           {live && ` ${t.contentsNote}`}
         </p>
-        {products.map((product, i) => (
-          <label className="check" key={product.id}>
+        {contents.map((item, i) => (
+          <label className="check" key={item.id}>
             <input
               id={i ? undefined : 'bundle-products'}
               type="checkbox"
-              checked={chosen.includes(product.id)}
+              checked={chosen.includes(item.id)}
               onChange={({ target }) =>
-                change(setChosen)(
-                  target.checked ? [...chosen, product.id] : chosen.filter((x) => x !== product.id),
-                )
+                change(setChosen)(target.checked ? [...chosen, item.id] : chosen.filter((x) => x !== item.id))
               }
             />
             <span>
-              {product.name}
-              {product.status !== 'published' && <small>{a.isDraft}</small>}
+              {item.name}
+              {i >= products.length && <span className="sub"> · {messages.payments.kind.course}</span>}
+              {item.status !== 'published' && <small>{a.isDraft}</small>}
             </span>
           </label>
         ))}

@@ -130,6 +130,7 @@ export const areaEn: typeof areaDe = {
       header: 'Header',
       about: 'About me',
       offers: 'Offers',
+      courses: 'Courses',
       posts: 'Posts',
       events: 'Dates',
       faq: 'Questions and answers',
@@ -138,6 +139,7 @@ export const areaEn: typeof areaDe = {
       header: '',
       about: 'Who you are and what fans get',
       offers: 'Tiers, products and tips',
+      courses: 'Your published courses',
       posts: 'Your latest posts',
       events: 'Shows, streams or meetups',
       faq: 'Answers you often give',
@@ -168,6 +170,7 @@ export const areaEn: typeof areaDe = {
       ],
       inboxOff: ['Your inbox is turned off', 'Fans can’t write to you.', 'Turn on'],
       forumOff: ['Your forum is turned off', 'It isn’t visible on your page.', 'Turn on'],
+      coursesOff: ['Courses are turned off', 'They aren’t visible on your page.', 'Turn on'],
       alertsOff: [
         'Stream tools are turned off',
         'Payments don’t trigger alerts and your channels don’t show on your page.',

@@ -29,6 +29,7 @@ const body = z
     scope: z.enum(SPLIT_SCOPES),
     post_id: z.uuid().optional(),
     product_id: z.uuid().optional(),
+    course_id: z.uuid().optional(),
     kinds: z.array(z.enum(SPLIT_KINDS)).max(SPLIT_KINDS.length).default([]),
     role: z
       .string()
@@ -40,6 +41,7 @@ const body = z
   })
   .refine(({ scope, post_id }) => (scope === 'post') === Boolean(post_id), { path: ['post_id'] })
   .refine(({ scope, product_id }) => (scope === 'product') === Boolean(product_id), { path: ['product_id'] })
+  .refine(({ scope, course_id }) => (scope === 'course') === Boolean(course_id), { path: ['course_id'] })
   .refine(({ scope, kinds }) => (scope === 'page') === kinds.length > 0, { path: ['kinds'] });
 type Input = z.infer<typeof body>;
 
@@ -70,12 +72,15 @@ export async function splitRoutes(app: App) {
     return { email: null, recipient_id: found.id };
   }
 
-  async function requireTarget(tx: DbLike, creator_id: string, { post_id, product_id }: Input) {
+  async function requireTarget(tx: DbLike, creator_id: string, { post_id, product_id, course_id }: Input) {
     if (post_id && !(await tx.posts.count({ where: { id: post_id, creator_id, deleted_at: null } })))
       throw invalidField('post_id', 'not_found', 'Diesen Beitrag gibt es nicht');
     const product = { id: product_id, creator_id, status: { not: 'archived' } };
     if (product_id && !(await tx.products.count({ where: product })))
       throw invalidField('product_id', 'not_found', 'Dieses Produkt gibt es nicht');
+    const course = { id: course_id, creator_id, status: { not: 'archived' } };
+    if (course_id && !(await tx.courses.count({ where: course })))
+      throw invalidField('course_id', 'not_found', 'Diesen Kurs gibt es nicht');
   }
 
   app.get('/splits', { config: { access: 'user' } }, async (request) => {
@@ -110,6 +115,7 @@ export async function splitRoutes(app: App) {
           scope: input.scope,
           post_id: input.post_id,
           product_id: input.product_id,
+          course_id: input.course_id,
           ...(input.scope === 'page' && { kinds: { hasSome: kinds } }),
           ...counting(),
         },
@@ -141,6 +147,7 @@ export async function splitRoutes(app: App) {
           scope: input.scope,
           post_id: input.post_id,
           product_id: input.product_id,
+          course_id: input.course_id,
           kinds,
           role: input.role,
           share_bps: input.share_bps,

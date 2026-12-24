@@ -16,6 +16,7 @@ import type { CallSide } from '@aera/core/calls';
 import type { RequestAnswer, RequestField, RequestKind } from '@aera/core/requests';
 import type { ActionTarget, ModerationKind, ReportCategory, ReportTarget } from '@aera/core/moderation';
 import type { RentalHours, SalesRules } from '@aera/core/sales-rules';
+import type { LessonKind, Quiz } from '@aera/core/courses';
 import type { TextBlock } from '@aera/core/rich-text';
 import type { Feature } from '@aera/core/onboarding';
 import type { PageFont, PageMode } from '@aera/core/theme';
@@ -324,7 +325,8 @@ export interface Bundle {
   status: 'draft' | 'published' | 'archived';
   prices: Price[];
   product_ids: string[];
-  /** Alle Produkte stehen im Shop. */
+  course_ids: string[];
+  /** Alles darin steht auch einzeln auf der Seite. */
   complete: boolean;
 }
 export interface BundleView extends Pick<
@@ -332,8 +334,104 @@ export interface BundleView extends Pick<
   'id' | 'name' | 'slug' | 'description' | 'cover' | 'prices'
 > {
   products: ProductView[];
+  courses: CourseView[];
   sold_out: boolean;
   owned: boolean;
+}
+/** Kurs aus Modulen und Lektionen (K-1). */
+export interface Course {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  cover: ApiImage | null;
+  status: 'draft' | 'published' | 'archived';
+  certificate: boolean;
+  prices: Price[];
+  tier_ids: string[];
+  modules: CourseModule[];
+  participants: number;
+  completed: number;
+  published_at: string | null;
+  updated_at: string;
+}
+export interface CourseModule {
+  id: string;
+  title: string;
+  /** So viele Tage nach dem Beginn öffnet es, oder an einem festen Tag. Ohne beides sofort (K-3). */
+  release_days: number | null;
+  release_at: string | null;
+  lessons: LessonSummary[];
+}
+export interface LessonSummary {
+  id: string;
+  kind: LessonKind;
+  title: string;
+  duration_ms: number | null;
+  media_status: MediaItem['status'] | null;
+}
+/** Lektion samt der Lösung des Quiz, nur für den Creator. */
+export interface CourseLesson {
+  id: string;
+  course_id: string;
+  module_id: string;
+  kind: LessonKind;
+  title: string;
+  blocks: TextBlock[];
+  media: MediaItem | null;
+  quiz: Quiz | null;
+}
+/** Was alle vom Kurs sehen. */
+export interface CourseView extends Pick<
+  Course,
+  'id' | 'name' | 'slug' | 'description' | 'cover' | 'certificate' | 'prices'
+> {
+  /** Stufen, die den Kurs enthalten. */
+  tiers: { id: string; name: string }[];
+  lesson_count: number;
+  video_ms: number;
+  owned: boolean;
+}
+export interface PublicCourse extends CourseView {
+  modules: (Pick<CourseModule, 'title' | 'release_days' | 'release_at'> & {
+    lessons: Pick<LessonSummary, 'title' | 'kind' | 'duration_ms'>[];
+  })[];
+}
+/** Ein Kurs mit dem eigenen Fortschritt (K-2). */
+export interface LearningCourse extends Pick<Course, 'id' | 'name' | 'slug' | 'description' | 'cover'> {
+  creator: { name: string; handle: string };
+  modules: {
+    id: string;
+    title: string;
+    opens_at: string | null;
+    is_open: boolean;
+    lessons: (Omit<LessonSummary, 'media_status'> & { completed: boolean })[];
+  }[];
+  lesson_count: number;
+  completed_count: number;
+  /** Hier geht es weiter. Null, wenn alles Offene erledigt ist. */
+  next_lesson_id: string | null;
+  certificate_enabled: boolean;
+  certificate: { number: string; holder_name: string; issued_at: string } | null;
+}
+export interface LearningLesson extends Pick<
+  CourseLesson,
+  'id' | 'module_id' | 'kind' | 'title' | 'blocks' | 'media'
+> {
+  position_ms: number;
+  quiz: {
+    pass_percent: number;
+    questions: { question: string; multiple: boolean; answers: string[] }[];
+  } | null;
+  quiz_score: number | null;
+  quiz_attempts: number;
+  completed: boolean;
+}
+export interface QuizResult {
+  /** Je Frage, ob sie stimmt. Die Lösung bleibt auf dem Server. */
+  correct: boolean[];
+  score: number;
+  passed: boolean;
 }
 /** Zeitpass für alle Beiträge (E-8). */
 export interface Pass {
@@ -592,7 +690,7 @@ export type Discovery = Page<DiscoveredCreator> & {
   types: string[];
 };
 export interface LibraryItem {
-  kind: 'post' | 'product';
+  kind: 'post' | 'product' | 'course';
   id: string;
   title: string;
   slug: string;
@@ -604,6 +702,9 @@ export interface LibraryItem {
   ends_at: string | null;
   progress_ms: number | null;
   duration_ms: number | null;
+  /** Nur bei Kursen: alle Lektionen und die schon erledigten. */
+  lessons: number | null;
+  lessons_done: number | null;
 }
 /** Beitrag auf der Leseliste (F-8). */
 export interface ReadingItem {
@@ -740,7 +841,7 @@ export interface PageTranslation {
   is_published: boolean;
   texts: {
     source: string;
-    group: 'profile' | 'home' | 'offers' | 'products' | 'links';
+    group: 'profile' | 'home' | 'offers' | 'products' | 'courses' | 'links';
     text: string | null;
   }[];
 }
@@ -765,6 +866,7 @@ export interface PublicPage {
   tiers: Tier[];
   products: ProductView[];
   bundles: BundleView[];
+  courses: CourseView[];
   passes: Pass[];
   /** Bis dann reicht der eigene Zeitpass. */
   pass_ends_at: string | null;
@@ -1692,7 +1794,8 @@ export interface StudioPayment {
     | 'booking'
     | 'gift'
     | 'bundle'
-    | 'pass';
+    | 'pass'
+    | 'course';
   label: string;
   fan_name: string | null;
   currency: string;
@@ -1853,7 +1956,8 @@ export interface CheckoutStatus {
     | 'booking'
     | 'gift'
     | 'bundle'
-    | 'pass';
+    | 'pass'
+    | 'course';
   has_access: boolean;
   /** Code eines gekauften Geschenks. */
   gift_code: string | null;

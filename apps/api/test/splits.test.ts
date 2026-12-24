@@ -122,6 +122,14 @@ it('weist Unbekanntes, sich selbst, Doppeltes und zu viel ab', async () => {
   expect(field(await mira.offer(eva.handle, { share_bps: 3001 }))).toEqual([422, 'share_bps', 'too_much']);
   expect((await mira.offer(eva.handle, { share_bps: 3000 })).statusCode).toBe(201);
 
+  const course = await h.db.courses.create({ data: { creator_id: mira.id, name: 'Licht', slug: 'licht' } });
+  const learn = { scope: 'course', post_id: undefined, course_id: course.id };
+  expect((await mira.offer(jon.handle, learn)).json()).toMatchObject({
+    scope: 'course',
+    target: { id: course.id, title: 'Licht' },
+  });
+  expect(field(await jon.offer(mira.handle, learn))).toEqual([422, 'course_id', 'not_found']);
+
   // An der ganzen Seite zählt jede Einnahmeart für sich.
   const whole = (kinds: string[], share_bps: number) => ({
     scope: 'page',

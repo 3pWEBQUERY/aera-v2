@@ -847,10 +847,10 @@ describe('Erstattung und Rückbuchung', () => {
     await task(db, payments, (err) => errors.push(err));
     return errors;
   };
-  async function sale(sent: boolean, given?: Shop) {
+  async function sale(sent: boolean, given?: Shop, line?: OrderLine) {
     const s = given ?? (await shop());
     const fan = await s.user();
-    const o = await order(s, fan.id);
+    const o = await order(s, fan.id, line);
     await event('checkout.session.completed', o.session);
     const where = { order_id: o.id };
     const payment = await db.payments.findFirstOrThrow({ where });
@@ -1092,6 +1092,50 @@ describe('Erstattung und Rückbuchung', () => {
       await run(sendTransfers);
       expect(stripe.transfers.map(({ amount }) => amount).sort((a, b) => b - a)).toEqual([603, 222, 66]);
       await s.zero();
+    });
+
+    it('verteilt den Kauf eines Kurses und eines Bundles mit einem Kurs', async () => {
+      const [s, cut, host] = [await shop(), await shop(), await shop()];
+      const creator_id = s.creator.id;
+      const priced = { currency: 'CHF', model: 'fixed', billing_interval: 'once', creator_id };
+      const course = await db.courses.create({
+        data: { creator_id, name: 'Licht', slug: 'licht' },
+      });
+      const product = await db.products.create({
+        data: { creator_id, kind: 'file', name: 'Pinsel', slug: 'pinsel' },
+      });
+      const bundle = await db.bundles.create({ data: { creator_id, name: 'Alles', slug: 'alles' } });
+      await db.prices.createMany({
+        data: [
+          { ...priced, course_id: course.id, amount_minor: 3000 },
+          { ...priced, product_id: product.id, amount_minor: 1000 },
+        ],
+      });
+      const common = {
+        creator_id,
+        status: 'active',
+        invited_by: s.creator.owner_user_id,
+        accepted_at: new Date(Date.now() - DAY),
+      };
+      await db.splits.createMany({
+        data: [
+          { ...common, recipient_id: cut.creator.id, scope: 'course', course_id: course.id, share_bps: 5000 },
+          { ...common, recipient_id: host.creator.id, scope: 'page', kinds: ['products'], share_bps: 1000 },
+        ],
+      });
+      const shares = async (line: OrderLine) => {
+        const { payment } = await sale(false, s, line);
+        const rows = await db.split_shares.findMany({ where: { payment_id: payment.id } });
+        const of = (id: string) => Number(rows.find((row) => row.creator_id === id)!.amount_minor);
+        const [net, a, b] = [Number(payment.creator_net_minor), of(cut.creator.id), of(host.creator.id)];
+        expect(b).toBe(Math.floor((net - a) / 10));
+        return a / net;
+      };
+      expect(await shares({ kind: 'course', courseId: course.id, amount: 1000 })).toBeCloseTo(0.5, 2);
+      // Der Kurs macht drei Viertel des Bundles aus, davon geht die Hälfte weg.
+      const inBundle = { productIds: [product.id], courseIds: [course.id], amount: 1000 };
+      expect(await shares({ kind: 'bundle', bundleId: bundle.id, ...inBundle })).toBeCloseTo(0.375, 2);
+      await run(sendTransfers);
     });
 
     it('zeigt in der Monatsabrechnung, was gegeben und erhalten wurde', async () => {

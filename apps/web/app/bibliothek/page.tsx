@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { FanShell } from '@/components/fan-shell';
 import { Icon } from '@/components/icons';
-import { Library } from '@/components/library';
+import { KIND_PATHS, Library } from '@/components/library';
 import { webOrigin } from '@/lib/config';
 import type { SearchParams } from '@/lib/paths';
 import { getLocale, getMessages, requireUser, serverApi } from '@/lib/server';
@@ -30,13 +30,14 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
     return all.length ? `/bibliothek?${new URLSearchParams(all)}` : '/bibliothek';
   };
   const user = await requireUser(href({ cursor }));
-  const kind = chosen.art === 'beitraege' ? 'post' : chosen.art === 'produkte' ? 'product' : null;
+  const kinds = Object.keys(KIND_PATHS) as LibraryItem['kind'][];
+  const kind = kinds.find((key) => KIND_PATHS[key] === chosen.art) ?? null;
   const creators = (await serverApi<{ items: LibraryCreator[] }>('/library/creators'))?.items ?? [];
   const creator = chosen.creator ? (creators.find((c) => c.handle === chosen.creator) ?? notFound()) : null;
   const filtered = Boolean(creator || kind || chosen.suche || cursor);
   const load = (query: Record<string, string>) =>
     serverApi<ApiPage<LibraryItem>>(`/library?${new URLSearchParams(query)}`);
-  const [t, locale, items, started, products, podcasts] = await Promise.all([
+  const [t, locale, items, started, podcasts, ...found] = await Promise.all([
     getMessages(),
     getLocale(),
     load({
@@ -47,9 +48,9 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
       ...(cursor && { cursor }),
     }),
     filtered ? null : load({ state: 'in_progress', limit: '3' }),
-    // Die Auswahl nach Art hilft erst, wenn es beide gibt.
-    kind ? null : load({ kind: 'product', limit: '1', ...(creator && { creator_id: creator.id }) }),
     serverApi<{ items: PodcastFeed[] }>('/library/podcasts'),
+    // Zur Auswahl steht nur, was es gibt.
+    ...kinds.map((key) => load({ kind: key, limit: '1', ...(creator && { creator_id: creator.id }) })),
   ]);
   return (
     <FanShell
@@ -78,7 +79,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
         items={items?.items ?? []}
         started={started?.items ?? []}
         kind={kind}
-        kinds={kind !== null || Boolean(products?.items.length)}
+        kinds={kinds.filter((key, i) => key === kind || found[i]?.items.length)}
         query={chosen.suche}
         links={{
           creator: (handle) => href({ creator: handle }),

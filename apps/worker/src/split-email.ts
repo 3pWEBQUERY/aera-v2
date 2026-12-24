@@ -88,14 +88,14 @@ const KINDS: Record<'de' | 'en', Record<SplitKind, string>> = {
   de: {
     memberships: 'Mitgliedschaften',
     posts: 'Beiträgen',
-    products: 'Produkten',
+    products: 'Produkten und Kursen',
     contact: 'Nachrichten, Anfragen und Calls',
     tips: 'Trinkgeld',
   },
   en: {
     memberships: 'memberships',
     posts: 'posts',
-    products: 'products',
+    products: 'products and courses',
     contact: 'messages, requests and calls',
     tips: 'tips',
   },
@@ -120,6 +120,7 @@ export async function sendSplitEmail(deps: EmailDeps, data: unknown) {
     include: {
       posts: { select: { title: true } },
       products: { select: { name: true } },
+      courses: { select: { name: true } },
       creators_splits_creator_idTocreators: owner,
       creators_splits_recipient_idTocreators: owner,
     },
@@ -142,6 +143,7 @@ export async function sendSplitEmail(deps: EmailDeps, data: unknown) {
   const about =
     split.posts?.title ??
     split.products?.name ??
+    split.courses?.name ??
     list.format(split.kinds.map((kind) => KINDS[locale][kind as SplitKind]));
   const percent = `${split.share_bps / 100} %`;
   const of = split.scope === 'page' ? about : locale === 'de' ? `«${about}»` : `“${about}”`;

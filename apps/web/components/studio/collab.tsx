@@ -31,7 +31,11 @@ function ShareDialog({ onDone, onClose }: { onDone: (split: Split) => void; onCl
     product: data.products
       .filter(({ status }) => status !== 'archived')
       .map(({ id: value, name }) => ({ value, name })),
+    course: data.courses
+      .filter(({ status }) => status !== 'archived')
+      .map(({ id: value, name }) => ({ value, name })),
   };
+  const none = { post: t.noPosts, product: t.noProducts, course: t.noCourses };
   const options = scope === 'page' ? [] : targets[scope];
   // «25» sind 2500 Basispunkte, so wie 25 Franken 2500 Rappen sind.
   const bps = parsePrice(percent);
@@ -78,10 +82,10 @@ function ShareDialog({ onDone, onClose }: { onDone: (split: Split) => void; onCl
             );
           } catch (err) {
             if (!(err instanceof ApiError)) throw err;
-            const { to: person, share_bps, post_id, product_id } = err.fields;
+            const { to: person, share_bps, post_id, product_id, course_id } = err.fields;
             if (person) return show('to', person);
             if (share_bps) return show('percent', share_bps);
-            if (post_id || product_id) return show('target', 'target');
+            if (post_id || product_id || course_id) return show('target', 'target');
             throw err;
           }
         });
@@ -105,7 +109,7 @@ function ShareDialog({ onDone, onClose }: { onDone: (split: Split) => void; onCl
       <fieldset className="field">
         <legend>{t.what}</legend>
         <div className="radios">
-          {(['post', 'product', 'page'] satisfies (typeof SPLIT_SCOPES)[number][]).map((option) => (
+          {(['post', 'product', 'course', 'page'] satisfies (typeof SPLIT_SCOPES)[number][]).map((option) => (
             <label key={option}>
               <input type="radio" name="scope" checked={scope === option} onChange={() => setScope(option)} />
               {t.scope[option]}
@@ -147,7 +151,7 @@ function ShareDialog({ onDone, onClose }: { onDone: (split: Split) => void; onCl
               ))}
             </select>
           ) : (
-            <p className="sub">{scope === 'post' ? t.noPosts : t.noProducts}</p>
+            <p className="sub">{none[scope]}</p>
           )}
           <p className="sub" id={`${id}-target-hint`}>
             {scope === 'post' && t.postNote}

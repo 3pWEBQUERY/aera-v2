@@ -76,9 +76,9 @@ export async function splitSale(
     bps: row.share_bps,
   });
   const about = (id: string) =>
-    rules.filter((row) => row.post_id === id || row.product_id === id).map(ruleOf);
+    rules.filter((row) => [row.post_id, row.product_id, row.course_id].includes(id)).map(ruleOf);
   const values = item?.bundle_values as Record<string, number> | null | undefined;
-  const single = item?.post_id ?? item?.product_id ?? item?.gifts?.post_id;
+  const single = item?.post_id ?? item?.product_id ?? item?.course_id ?? item?.gifts?.post_id;
   const items = values
     ? Object.entries(values).map(([id, value]) => ({ value, rules: about(id) }))
     : single
@@ -123,18 +123,25 @@ export async function returnShares(
   );
 }
 
-/** Normaler Preis jedes Produkts eines Bundles in dieser Währung. Fehlt einer, zählen alle gleich viel. */
+/** Normaler Preis jedes Produkts und Kurses eines Bundles in dieser Währung. Fehlt einer, zählen alle gleich viel. */
 export async function bundleValues(
   tx: DbLike,
-  productIds: string[],
+  ids: string[],
   currency: Prisma.pricesWhereInput['currency'],
 ): Promise<Record<string, number>> {
   const prices = await tx.prices.findMany({
-    where: { product_id: { in: productIds }, currency, valid_until: null, amount_minor: { gt: 0 } },
+    where: {
+      OR: [{ product_id: { in: ids } }, { course_id: { in: ids } }],
+      currency,
+      valid_until: null,
+      amount_minor: { gt: 0 },
+    },
   });
-  const known = new Map(prices.map((price) => [price.product_id!, Number(price.amount_minor)]));
-  const complete = productIds.every((id) => known.has(id));
-  return Object.fromEntries(productIds.map((id) => [id, complete ? known.get(id)! : 1]));
+  const known = new Map(
+    prices.map((price) => [(price.product_id ?? price.course_id)!, Number(price.amount_minor)]),
+  );
+  const complete = ids.every((id) => known.has(id));
+  return Object.fromEntries(ids.map((id) => [id, complete ? known.get(id)! : 1]));
 }
 
 /** Älteste Einladung, die sich noch annehmen lässt. */

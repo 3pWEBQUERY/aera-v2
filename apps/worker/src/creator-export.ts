@@ -1,4 +1,5 @@
 import { PassThrough } from 'node:stream';
+import type { Quiz } from '@aera/core/courses';
 import { EXPORT_DAYS, isCreatorExport, type CreatorExport } from '@aera/core/exports';
 import { rowJob } from '@aera/core/queues';
 import { textBlocks } from '@aera/core/rich-text';
@@ -155,9 +156,9 @@ async function notesTable({ db, creator, zone, t }: Source) {
 const sale = Prisma.sql`
   left join users u on u.id = p.user_id
   left join lateral (
-    select i.kind, coalesce(post.title, product.name, bundle.name) as title from order_items i
+    select i.kind, coalesce(post.title, product.name, course.name, bundle.name) as title from order_items i
     left join posts post on post.id = i.post_id left join products product on product.id = i.product_id
-    left join bundles bundle on bundle.id = i.bundle_id
+    left join courses course on course.id = i.course_id left join bundles bundle on bundle.id = i.bundle_id
     where i.order_id = p.order_id limit 1
   ) i on true
   left join subscriptions s on s.id = p.subscription_id left join tiers t on t.id = s.tier_id`;
@@ -295,7 +296,13 @@ const safe = (text: string) =>
     .join('')
     .replace(/^\.+|[. ]+$/g, '') || 'datei';
 
-/** Beiträge, Produkte und ihre Dateien, beim vollständigen Export dazu alle Tabellen. */
+const list = (items: string[]) => (items.length ? `<ul>${items.join('')}</ul>` : '');
+const htmlPage = (title: string, parts: (string | null | undefined)[]) =>
+  Buffer.from(
+    `<!doctype html><html><meta charset="utf-8"><title>${escapeHtml(title)}</title><body>\n${parts.filter(Boolean).join('\n')}\n</body></html>\n`,
+  );
+
+/** Beiträge, Produkte, Kurse und ihre Dateien, beim vollständigen Export dazu alle Tabellen. */
 async function zip(source: Source, key: string) {
   const { db, storage, job, creator, zone, t } = source;
   const archive = new ZipFile();
@@ -354,7 +361,6 @@ async function zip(source: Source, key: string) {
         const path = addMedia(m.media_assets, folder, i + 1);
         return path ? [{ path, title: m.title ?? m.media_assets.file_name }] : [];
       });
-      const list = (items: string[]) => (items.length ? `<ul>${items.join('')}</ul>` : '');
       const html = [
         `<h1>${escapeHtml(post.title)}</h1>`,
         emailBody(textBlocks(post.post_blocks)).html,
@@ -368,8 +374,7 @@ async function zip(source: Source, key: string) {
           }),
         ),
       ];
-      const page = `<!doctype html><html><meta charset="utf-8"><title>${escapeHtml(post.title)}</title><body>\n${html.filter(Boolean).join('\n')}\n</body></html>\n`;
-      archive.addBuffer(Buffer.from(page), `${folder}/${t.files.post}`);
+      archive.addBuffer(htmlPage(post.title, html), `${folder}/${t.files.post}`);
       postRows.push([
         post.title,
         name(t.postType, post.type),
@@ -407,6 +412,54 @@ async function zip(source: Source, key: string) {
         ]),
       ),
       t.files.productList,
+    );
+
+    const courses = await db.courses.findMany({
+      where: { creator_id: creator.id },
+      include: {
+        prices: { where: { valid_until: null } },
+        modules: {
+          orderBy: { position: 'asc' },
+          include: { lessons: { orderBy: { position: 'asc' }, include: { media_assets: withFile } } },
+        },
+      },
+      orderBy: { id: 'asc' },
+    });
+    for (const course of courses)
+      course.modules.forEach((module, m) =>
+        module.lessons.forEach((lesson, l) => {
+          const place = `${String(m + 1).padStart(2, '0')}-${String(l + 1).padStart(2, '0')}`;
+          const folder = `${t.files.courses}/${safe(course.slug)}/${place}-${safe(lesson.title)}`;
+          const path = lesson.media_assets && addMedia(lesson.media_assets, folder, 1);
+          const file = path?.slice(folder.length + 1);
+          const quiz = lesson.quiz as Quiz | null;
+          const html = [
+            `<p>${escapeHtml(course.name)}, ${escapeHtml(module.title)}</p>`,
+            `<h1>${escapeHtml(lesson.title)}</h1>`,
+            emailBody(textBlocks(lesson.blocks as unknown as Parameters<typeof textBlocks>[0])).html,
+            file && `<p><a href="${escapeHtml(encodeURIComponent(file))}">${escapeHtml(file)}</a></p>`,
+            ...(quiz?.questions ?? []).flatMap((q) => [
+              `<h2>${escapeHtml(q.question)}</h2>`,
+              list(
+                q.answers.map((a) => `<li>${escapeHtml(a.text)}${a.correct ? ` (${t.correct})` : ''}</li>`),
+              ),
+            ]),
+          ];
+          archive.addBuffer(htmlPage(lesson.title, html), `${folder}/${t.files.lesson}`);
+        }),
+      );
+    archive.addBuffer(
+      toCsv(
+        t.products,
+        courses.map((course) => [
+          course.name,
+          course.description,
+          name(t.postStatus, course.status),
+          course.prices.map((p) => `${p.currency} ${money(p.amount_minor)}`).join(', '),
+          course.modules.length ? `${t.files.courses}/${safe(course.slug)}` : null,
+        ]),
+      ),
+      t.files.courseList,
     );
 
     // Profilbild, Titelbild, Cover und was noch in keinem Beitrag steckt.

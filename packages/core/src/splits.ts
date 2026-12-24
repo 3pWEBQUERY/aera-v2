@@ -8,7 +8,7 @@ export const SPLIT_ROLE_MAX = 40;
 /** So lange lässt sich eine Einladung annehmen. */
 export const SPLIT_INVITE_DAYS = 30;
 
-export const SPLIT_SCOPES = ['page', 'post', 'product'] as const;
+export const SPLIT_SCOPES = ['page', 'post', 'product', 'course'] as const;
 export type SplitScope = (typeof SPLIT_SCOPES)[number];
 /** Einnahmen, an denen ein fester Anteil an der ganzen Seite gelten kann. */
 export const SPLIT_KINDS = ['memberships', 'posts', 'products', 'contact', 'tips'] as const;
@@ -19,6 +19,7 @@ const KINDS: Record<string, SplitKind> = {
   post: 'posts',
   pass: 'posts',
   product: 'products',
+  course: 'products',
   bundle: 'products',
   paid_message: 'contact',
   message_unlock: 'contact',

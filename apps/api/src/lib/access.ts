@@ -49,7 +49,7 @@ export const communityAccess = async (db: DbLike, auth: Auth | null, mediaId: st
   (await communityMediaAccess(db, auth, mediaId)) ??
   ((await commentMediaAccess(db, auth, mediaId)) ? { readable: true, blur: 'medium' } : undefined);
 
-/** Audio, Video oder Datei aus einem Beitrag, Produkt oder Gespräch, falls die Person sie öffnen darf. Sonst gibt es sie für sie nicht. */
+/** Audio, Video oder Datei aus einem Beitrag, Produkt, Kurs oder Gespräch, falls die Person sie öffnen darf. Sonst gibt es sie für sie nicht. */
 export async function requirePlayable(db: DbLike, auth: Auth | null, mediaId: string, kinds: string[]) {
   const media = await db.media_assets.findFirst({
     where: {
@@ -83,7 +83,9 @@ export async function requirePlayable(db: DbLike, auth: Auth | null, mediaId: st
     from product_files where media_id = ${mediaId}::uuid`
       : await db.$queryRaw<{ readable: boolean }[]>`
     select coalesce(bool_or((not m.is_locked and p.locked_visibility = 'blurred')
-      or can_access(${userId}::uuid, 'post', p.id)), false) as readable
+      or can_access(${userId}::uuid, 'post', p.id)), false)
+      -- Dieselbe Datei kann auch in einer Lektion stecken (K-1).
+      or exists (select from lessons l where l.media_id = ${mediaId}::uuid and can_access(${userId}::uuid, 'lesson', l.id)) as readable
     from post_media m join posts p on p.id = m.post_id join creators c on c.id = p.creator_id
     where m.media_id = ${mediaId}::uuid and p.deleted_at is null and c.status in ('published', 'deleted')
       and p.status in ('published', 'archived')

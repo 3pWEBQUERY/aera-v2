@@ -4,9 +4,10 @@ create table splits (
   creator_id uuid not null references creators,
   recipient_id uuid references creators,
   email citext,
-  scope text not null check (scope in ('page', 'post', 'product')),
+  scope text not null check (scope in ('page', 'post', 'product', 'course')),
   post_id uuid,
   product_id uuid,
+  course_id uuid,
   kinds text[] not null default '{}' check (kinds <@ array['memberships', 'posts', 'products', 'contact', 'tips']),
   role text,
   share_bps int not null check (share_bps between 100 and 9000),
@@ -18,6 +19,7 @@ create table splits (
   created_at timestamptz not null default now(),
   foreign key (creator_id, post_id) references posts (creator_id, id),
   foreign key (creator_id, product_id) references products (creator_id, id),
+  foreign key (creator_id, course_id) references courses (creator_id, id),
   check (recipient_id <> creator_id),
   check (status = 'ended' or status = 'declined' or num_nonnulls(recipient_id, email) > 0),
   check (status <> 'active' or recipient_id is not null),
@@ -25,12 +27,13 @@ create table splits (
   check ((status in ('declined', 'ended')) = (ended_at is not null)),
   check ((scope = 'post') = (post_id is not null)),
   check ((scope = 'product') = (product_id is not null)),
+  check ((scope = 'course') = (course_id is not null)),
   check ((scope = 'page') = (cardinality(kinds) > 0))
 );
 create index on splits (creator_id);
 create index on splits (recipient_id);
 create index on splits (email) where recipient_id is null;
-comment on table splits is 'Vereinbarung über einen Anteil an künftigen Zahlungen: an einem Beitrag, einem Produkt oder an der ganzen Seite. Gilt vom Annehmen bis zum Beenden und wird nie geändert, nur beendet und neu angelegt. [P-1, P-3]';
+comment on table splits is 'Vereinbarung über einen Anteil an künftigen Zahlungen: an einem Beitrag, einem Produkt, einem Kurs oder an der ganzen Seite. Gilt vom Annehmen bis zum Beenden und wird nie geändert, nur beendet und neu angelegt. [P-1, P-3]';
 comment on column splits.recipient_id is 'Seite, die den Anteil bekommt. Bei einer Einladung per E-Mail erst nach dem Annehmen gesetzt.';
 comment on column splits.kinds is 'Nur bei scope page: an welchen Einnahmen der Anteil gilt.';
 comment on column splits.role is 'Wofür der Anteil ist, etwa Schnitt oder Moderation. Freier Text.';

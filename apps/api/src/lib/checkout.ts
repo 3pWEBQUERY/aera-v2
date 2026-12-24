@@ -28,6 +28,7 @@ const item = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('tier'), id: z.uuid(), price_id: z.uuid() }),
   z.strictObject({ kind: z.literal('post'), id: z.uuid(), amount_minor: amount.optional() }),
   z.strictObject({ kind: z.literal('product'), id: z.uuid(), amount_minor: amount.optional() }),
+  z.strictObject({ kind: z.literal('course'), id: z.uuid(), amount_minor: amount.optional() }),
   z.strictObject({ kind: z.literal('bundle'), id: z.uuid() }),
   z.strictObject({ kind: z.literal('pass'), id: z.uuid() }),
   z.strictObject({
@@ -340,6 +341,15 @@ export async function findPurchase(
       fixed: true,
     };
   }
+  if (item.kind === 'course') {
+    const course = await db.courses.findFirst({ where: { id: item.id, creator_id, status: 'published' } });
+    const price = await db.prices.findFirst({ where: { ...current, course_id: item.id } });
+    if (!on.has('courses') || !course || !price) throw notForSale();
+    const total = chosenAmount(price, item.amount_minor, suggest);
+    const line = { kind: 'course', courseId: course.id, amount: total, priceId: price.id } as const;
+    const path = purchasePath({ courses: course });
+    return { ...result(course.name, total, { kind: 'order', line }, path), fixed: price.model === 'fixed' };
+  }
   if (item.kind === 'bundle') {
     const bundle = await db.bundles.findFirst({
       where: { id: item.id, creator_id, status: 'published' },
@@ -357,6 +367,7 @@ export async function findPurchase(
       kind: 'bundle',
       bundleId: bundle.id,
       productIds,
+      courseIds: bundle.bundle_courses.map((row) => row.course_id),
       amount: Number(price.amount_minor),
       priceId: price.id,
     } as const;
@@ -405,11 +416,13 @@ const resourceOf = (line: OrderLine) =>
       ? line.productId
       : line.kind === 'message_unlock'
         ? line.messageUnlockId
-        : line.kind === 'bundle'
-          ? line.bundleId
-          : line.kind === 'pass'
-            ? line.passId
-            : null;
+        : line.kind === 'course'
+          ? line.courseId
+          : line.kind === 'bundle'
+            ? line.bundleId
+            : line.kind === 'pass'
+              ? line.passId
+              : null;
 
 const alreadyOwned = () => new Problem(409, 'already_owned', 'Das ist schon freigeschaltet');
 
@@ -440,7 +453,10 @@ export async function requireNew(db: DbLike, { creator, what }: Purchase, userId
   if (!id || line.kind === 'pass') return;
   if (line.kind === 'bundle') {
     const [all] = await db.$queryRaw<{ owned: boolean }[]>`
-      select bool_and(can_access(${userId}::uuid, 'product', id)) as owned from unnest(${line.productIds}::uuid[]) as id`;
+      select bool_and(can_access(${userId}::uuid, kind, id)) as owned from (
+        select 'product' as kind, unnest(${line.productIds}::uuid[]) as id
+        union all select 'course', unnest(${line.courseIds}::uuid[])
+      ) as content`;
     if (all?.owned) throw alreadyOwned();
     return;
   }

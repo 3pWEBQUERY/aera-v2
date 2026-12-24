@@ -38,7 +38,7 @@ async function parseAddress(address: string) {
   }
   const [, handle, kind, slug, thread] =
     path.match(
-      /^\/c\/([a-z0-9-]+)(?:\/(?:links|forum|chat)|\/(beitrag|produkt|bundle|forum|chat)\/([^/]+)(?:\/([^/]+))?)?\/?$/i,
+      /^\/c\/([a-z0-9-]+)(?:\/(?:links|forum|chat)|\/(beitrag|produkt|bundle|kurs|forum|chat)\/([^/]+)(?:\/([^/]+))?)?\/?$/i,
     ) ?? [];
   if (!handle || (thread && kind !== 'forum')) return null;
   const name = (part?: string) => part && decodeURIComponent(part);
@@ -87,8 +87,8 @@ export async function findReported(address: string, comment?: string): Promise<R
       const url = `${home}/chat/${slug}`;
       return { type: 'forum_comment', id: (comment ?? branch)!, title: chat.name, url };
     }
-    // Ein Bundle besteht aus Produkten; gemeldet wird die Seite.
-    if (!slug || kind === 'forum' || kind === 'chat' || kind === 'bundle') {
+    // Ein Bundle besteht aus Produkten und Kursen, ein Kurs aus Lektionen; gemeldet wird die Seite.
+    if (!slug || ['forum', 'chat', 'bundle', 'kurs'].includes(kind!)) {
       return { type: 'creator', id: site.creator.id, title: site.creator.name, url: home };
     }
     if (kind === 'produkt') {

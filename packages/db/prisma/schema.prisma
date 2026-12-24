@@ -355,6 +355,7 @@ model creators {
   community_notices                                                    community_notices[]
   community_reports                                                    community_reports[]
   conversations                                                        conversations[]
+  courses                                                              courses[]
   creator_features                                                     creator_features[]
   creator_members                                                      creator_members[]
   creator_plans                                                        creator_plans?
@@ -869,6 +870,7 @@ model media_assets {
   comment_media                                                   comment_media[]
   content_progress                                                content_progress[]
   content_scans                                                   content_scans[]
+  courses                                                         courses[]
   creators_creators_id_avatar_media_idTomedia_assets              creators?               @relation("creators_id_avatar_media_idTomedia_assets")
   creators_creators_id_cover_media_idTomedia_assets               creators?               @relation("creators_id_cover_media_idTomedia_assets")
   download_marks                                                  download_marks[]
@@ -876,6 +878,7 @@ model media_assets {
   forum_thread_media                                              forum_thread_media[]
   forums                                                          forums[]
   imports                                                         imports[]
+  lessons                                                         lessons[]
   creators_media_assets_creator_idTocreators                      creators?               @relation("media_assets_creator_idTocreators", fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   users_media_assets_uploaded_byTousers                           users                   @relation("media_assets_uploaded_byTousers", fields: [uploaded_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   media_captions                                                  media_captions[]
@@ -1162,10 +1165,13 @@ model order_items {
   bundle_id          String?          @db.Uuid
   pass_id            String?          @db.Uuid
   bundle_product_ids String[]         @default([]) @db.Uuid
+  course_id          String?          @db.Uuid
+  bundle_course_ids  String[]         @default([]) @db.Uuid
   bundle_values      Json?
   gifts              gifts?
   license_keys       license_keys[]
   bundles            bundles?         @relation(fields: [creator_id, bundle_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  courses            courses?         @relation(fields: [creator_id, course_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
   orders             orders           @relation(fields: [creator_id, order_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
   passes             passes?          @relation(fields: [creator_id, pass_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
   posts              posts?           @relation(fields: [creator_id, post_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
@@ -1631,9 +1637,11 @@ model prices {
   created_by                                                      String?         @db.Uuid
   bundle_id                                                       String?         @db.Uuid
   pass_id                                                         String?         @db.Uuid
+  course_id                                                       String?         @db.Uuid
   order_items                                                     order_items[]
   users                                                           users?          @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   bundles                                                         bundles?        @relation(fields: [creator_id, bundle_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  courses                                                         courses?        @relation(fields: [creator_id, course_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
   passes                                                          passes?         @relation(fields: [creator_id, pass_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
   posts                                                           posts?          @relation(fields: [creator_id, post_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
   products                                                        products?       @relation(fields: [creator_id, product_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
@@ -2031,6 +2039,7 @@ model tiers {
   trial_days                                                    Int?                   @db.SmallInt
   giftable                                                      Boolean                @default(true)
   campaign_pages                                                campaign_pages[]
+  course_tiers                                                  course_tiers[]
   discord_role_mappings                                         discord_role_mappings?
   forum_access_rules                                            forum_access_rules[]
   gifts                                                         gifts[]
@@ -2110,6 +2119,7 @@ model users {
   automation_runs                                                        automation_runs[]
   bookings                                                               bookings[]
   broadcasts                                                             broadcasts[]
+  certificates                                                           certificates[]
   chat_reads                                                             chat_reads[]
   comments                                                               comments[]
   community_bans_community_bans_created_byTousers                        community_bans[]          @relation("community_bans_created_byTousers")
@@ -2149,6 +2159,7 @@ model users {
   forum_votes                                                            forum_votes[]
   gifts                                                                  gifts[]
   idempotency_keys                                                       idempotency_keys[]
+  lesson_progress                                                        lesson_progress[]
   loyalty_grants                                                         loyalty_grants[]
   media_assets_media_assets_uploaded_byTousers                           media_assets[]            @relation("media_assets_uploaded_byTousers")
   member_activity                                                        member_activity[]
@@ -3498,18 +3509,19 @@ model bundle_items {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model bundles {
-  id             String         @id @default(dbgenerated("uuid_v7()")) @db.Uuid
-  creator_id     String         @db.Uuid
+  id             String           @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id     String           @db.Uuid
   name           String
   slug           String
   description    String?
-  cover_media_id String?        @db.Uuid
-  status         String         @default("draft")
-  created_at     DateTime       @default(now()) @db.Timestamptz(6)
-  updated_at     DateTime       @default(now()) @db.Timestamptz(6)
+  cover_media_id String?          @db.Uuid
+  status         String           @default("draft")
+  created_at     DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime         @default(now()) @db.Timestamptz(6)
+  bundle_courses bundle_courses[]
   bundle_items   bundle_items[]
-  media_assets   media_assets?  @relation(fields: [creator_id, cover_media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
-  creators       creators       @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  media_assets   media_assets?    @relation(fields: [creator_id, cover_media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  creators       creators         @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   order_items    order_items[]
   prices         prices[]
 
@@ -3548,6 +3560,139 @@ model comment_media {
   @@index([media_id])
 }
 
+model bundle_courses {
+  creator_id String  @db.Uuid
+  bundle_id  String  @db.Uuid
+  course_id  String  @db.Uuid
+  position   Int
+  bundles    bundles @relation(fields: [creator_id, bundle_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  courses    courses @relation(fields: [creator_id, course_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([bundle_id, course_id])
+  @@index([course_id])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model certificates {
+  id           String   @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  number       String   @unique
+  user_id      String   @db.Uuid
+  creator_id   String   @db.Uuid
+  course_id    String   @db.Uuid
+  holder_name  String
+  course_name  String
+  creator_name String
+  issued_at    DateTime @default(now()) @db.Timestamptz(6)
+  courses      courses  @relation(fields: [creator_id, course_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  users        users    @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([user_id, course_id])
+}
+
+model course_tiers {
+  creator_id String  @db.Uuid
+  course_id  String  @db.Uuid
+  tier_id    String  @db.Uuid
+  courses    courses @relation(fields: [creator_id, course_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  tiers      tiers   @relation(fields: [creator_id, tier_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([course_id, tier_id])
+  @@index([tier_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model courses {
+  id              String            @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id      String            @db.Uuid
+  name            String
+  slug            String
+  description     String?
+  cover_media_id  String?           @db.Uuid
+  status          String            @default("draft")
+  certificate     Boolean           @default(true)
+  published_at    DateTime?         @db.Timestamptz(6)
+  created_at      DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime          @default(now()) @db.Timestamptz(6)
+  bundle_courses  bundle_courses[]
+  certificates    certificates[]
+  course_tiers    course_tiers[]
+  media_assets    media_assets?     @relation(fields: [creator_id, cover_media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  creators        creators          @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  lesson_progress lesson_progress[]
+  lessons         lessons[]
+  modules         modules[]
+  order_items     order_items[]
+  prices          prices[]
+  splits          splits[]
+
+  @@unique([creator_id, id])
+  @@unique([creator_id, slug])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model lesson_progress {
+  user_id       String    @db.Uuid
+  lesson_id     String    @db.Uuid
+  course_id     String    @db.Uuid
+  creator_id    String    @db.Uuid
+  opened_at     DateTime  @default(now()) @db.Timestamptz(6)
+  completed_at  DateTime? @db.Timestamptz(6)
+  quiz_attempts Int       @default(0)
+  quiz_score    Int?
+  lessons       lessons   @relation(fields: [course_id, lesson_id], references: [course_id, id], onDelete: Cascade, onUpdate: NoAction)
+  courses       courses   @relation(fields: [creator_id, course_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  users         users     @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([user_id, lesson_id])
+  @@index([course_id, user_id])
+  @@index([user_id, opened_at(sort: Desc)])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model lessons {
+  id              String            @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id      String            @db.Uuid
+  course_id       String            @db.Uuid
+  module_id       String            @db.Uuid
+  kind            String
+  title           String
+  position        Int
+  blocks          Json              @default("[]")
+  media_id        String?           @db.Uuid
+  quiz            Json?
+  created_at      DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime          @default(now()) @db.Timestamptz(6)
+  lesson_progress lesson_progress[]
+  modules         modules           @relation(fields: [course_id, module_id], references: [course_id, id], onDelete: Cascade, onUpdate: NoAction)
+  courses         courses           @relation(fields: [creator_id, course_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  media_assets    media_assets?     @relation(fields: [creator_id, media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([course_id, id])
+  @@index([media_id], where: raw("(media_id IS NOT NULL)"))
+  @@index([module_id, position])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model modules {
+  id           String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id   String    @db.Uuid
+  course_id    String    @db.Uuid
+  title        String
+  position     Int
+  release_days Int?
+  release_at   DateTime? @db.Timestamptz(6)
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime  @default(now()) @db.Timestamptz(6)
+  lessons      lessons[]
+  courses      courses   @relation(fields: [creator_id, course_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([course_id, id])
+}
+
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
@@ -3576,6 +3721,7 @@ model splits {
   scope                                  String
   post_id                                String?        @db.Uuid
   product_id                             String?        @db.Uuid
+  course_id                              String?        @db.Uuid
   kinds                                  String[]       @default([])
   role                                   String?
   share_bps                              Int
@@ -3586,6 +3732,7 @@ model splits {
   ended_at                               DateTime?      @db.Timestamptz(6)
   created_at                             DateTime       @default(now()) @db.Timestamptz(6)
   split_shares                           split_shares[]
+  courses                                courses?       @relation(fields: [creator_id, course_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
   creators_splits_creator_idTocreators   creators       @relation("splits_creator_idTocreators", fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   posts                                  posts?         @relation(fields: [creator_id, post_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
   products                               products?      @relation(fields: [creator_id, product_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
