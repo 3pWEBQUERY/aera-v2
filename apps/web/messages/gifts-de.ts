@@ -1,7 +1,6 @@
 /** Geschenke: Mitgliedschaften (E-10) und Beiträge (V-14): kaufen, ansehen, einlösen. */
 export const giftsDe = {
   gifts: {
-    give: 'Verschenken',
     giveTier: (tier: string) => `${tier} verschenken`,
     allow: 'Fans dürfen diese Stufe verschenken',
     allowHint: 'Für 1, 3, 6 oder 12 Monate, einmal bezahlt. Mit begrenzten Plätzen geht es nicht.',
