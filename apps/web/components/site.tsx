@@ -41,6 +41,7 @@ import {
   type SiteSection,
 } from './page-parts';
 import { SectionTabs } from './section-tabs';
+import { Tooltip } from './tooltip';
 
 /** Wohin die Links der Seite führen; in der Ansicht als Fan bleiben sie dort. */
 export interface SiteLinks {
@@ -427,21 +428,22 @@ export function Site({
                 <Benefits list={tier.benefits} />
                 <div className="offer-acts">
                   {tier.giftable && tier.member_limit === null && price && (
-                    <BuyButton
-                      preview={preview}
-                      className="btn gift-btn"
-                      item={{
-                        kind: 'gift',
-                        id: tier.id,
-                        months: 3,
-                        currency: price.currency,
-                        currencies: months.map((p) => p.currency),
-                      }}
-                      label={t.gifts.giveTier(tier.name)}
-                      title={t.gifts.giveTier(tier.name)}
-                    >
-                      <Icon name="gift" size={20} />
-                    </BuyButton>
+                    <Tooltip text={t.gifts.giveTier(tier.name)}>
+                      <BuyButton
+                        preview={preview}
+                        className="btn gift-btn"
+                        item={{
+                          kind: 'gift',
+                          id: tier.id,
+                          months: 3,
+                          currency: price.currency,
+                          currencies: months.map((p) => p.currency),
+                        }}
+                        label={t.gifts.giveTier(tier.name)}
+                      >
+                        <Icon name="gift" size={20} />
+                      </BuyButton>
+                    </Tooltip>
                   )}
                   {creator.membership_tier_id === tier.id ? (
                     <span className="tag">
