@@ -258,7 +258,9 @@ export async function discordRoutes(app: App) {
       request.log.warn({ err }, 'Verbinden mit Discord');
       return fail('anbieter');
     }
-    const { id: guild_id, name } = guild;
+    const { id: guild_id, name, access } = guild;
+    // Das Konto des Creators brauchen wir nicht.
+    await discord!.revoke(access).catch((err) => request.log.warn({ err }, 'Token bei Discord'));
     const before = await db.$transaction(async (tx) => {
       // Reiht gleichzeitige Verbindungen derselben Seite auf.
       await tx.$queryRaw`select id from creators where id = ${creator_id}::uuid for update`;

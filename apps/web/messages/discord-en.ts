@@ -7,7 +7,7 @@ export const discordEn: typeof discordDe = {
     intro:
       'Connect your Discord server. New members get the role for their tier automatically and lose it when their membership ends.',
     permissions:
-      'Discord will ask you for two permissions for our bot: manage roles and create invites. It doesn’t read messages.',
+      'Discord will ask you for two permissions for our bot: manage roles and create invites. It doesn’t read messages. Discord also shows us your username, which we don’t store.',
     notReady: 'Discord can’t be connected here right now.',
     connected: 'Your server is connected. Now choose a role for each tier.',
     failed: {

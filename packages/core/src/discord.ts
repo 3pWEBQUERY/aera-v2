@@ -110,14 +110,18 @@ export function createDiscord(env: DiscordEnv, fetcher: Fetch = fetch) {
   const REASON = 'Mitgliedschaft';
 
   return {
-    /** Führt den Creator zur Wahl seines Servers. */
-    serverUrl: (state: string) => authorizeUrl({ scope: 'bot', permissions: PERMISSIONS, state }),
+    /**
+     * Führt den Creator zur Wahl seines Servers. Einen Code sagt Discord nur zu, wenn neben `bot` noch ein Recht
+     * verlangt wird. `identify` ist das kleinste, wir nutzen es nicht.
+     */
+    serverUrl: (state: string) => authorizeUrl({ scope: 'identify bot', permissions: PERMISSIONS, state }),
     /** Führt den Fan zur Anmeldung. Danach dürfen wir ihn auf den Server lassen. */
     memberUrl: (state: string) => authorizeUrl({ scope: 'identify guilds.join', state }),
 
     /** Der Server steht in der Antwort auf den Code. Der Adresse der Rückkehr allein wäre nicht zu trauen. */
     async server(code: string) {
-      return z.object({ guild }).parse(await exchange(code)).guild;
+      const answer = z.object({ guild, access_token: z.string() }).parse(await exchange(code));
+      return { ...answer.guild, access: answer.access_token };
     },
     async member(code: string) {
       const { access_token } = z.object({ access_token: z.string() }).parse(await exchange(code));
