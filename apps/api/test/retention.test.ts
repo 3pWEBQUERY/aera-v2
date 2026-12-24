@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { creator, fan } from './fans';
+import { ago, fixtures } from './fixtures';
 import { code, createHarness, type Harness } from './harness';
 
 let h: Harness;
@@ -71,4 +72,82 @@ it('zählt eine automatische Nachricht nicht als Antwort', async () => {
   await c.request('POST', `/v1/conversations/${talk.id}/messages`, { body: 'Antwort' });
   expect(await open()).toEqual([]);
   expect(await attach()).toBe(true);
+});
+
+describe('Sinkende Aktivität (B-7)', () => {
+  const daysAgo = (n: number) =>
+    new Date(new Date(Date.now() - n * 24 * 3600_000).toISOString().slice(0, 10));
+  const names = (list: { items: { name: string }[] }) => list.items.map((m) => m.name).sort();
+
+  it('findet Mitglieder, die seltener da sind, und vergisst sie nach einer Nachricht in den Aufgaben', async () => {
+    const f = fixtures(h);
+    const c = await f.creator();
+    const tier = await c.tier('Backstage', 1);
+    const member = async (name: string, days: number[], options = {}) => {
+      const { id } = await f.fan(c, name, { since: ago(4) });
+      const subscription = await f.subscribe(c, id, tier, { months: 4, ...options });
+      await h.db.member_activity.createMany({
+        data: days.map((n) => ({ creator_id: c.id, user_id: id, day: daysAgo(n) })),
+      });
+      return { id, subscription };
+    };
+    const lea = await member('Lea', [5, 32, 35, 40]);
+    await member('Weg', [60, 65, 70]);
+    await member('Treu', [2, 5, 9, 32, 35, 40]);
+    await member('Neu', [2, 40, 45]);
+    await member('Ende', [32, 35, 40], { status: 'canceled', ended_at: ago(0.1) });
+    const leaving = await member('Kündigt', [32, 35, 40]);
+    await h.db.subscriptions.update({
+      where: { id: leaving.subscription },
+      data: { cancel_at_period_end: true },
+    });
+
+    expect(names(await c.get('/members?at_risk=true'))).toEqual(['Lea', 'Weg']);
+    expect((await c.get(`/members/${lea.id}`)).member.at_risk).toBe(true);
+    const segment = await c.request('POST', '/v1/segments', { name: 'Seltener', filter: { at_risk: true } });
+    expect(segment.json()).toMatchObject({ filter: { at_risk: true }, member_count: 2 });
+    const task = async () =>
+      (await c.get('/studio/home')).tasks.find((t: { kind: string }) => t.kind === 'members_fading');
+    expect(await task()).toMatchObject({
+      title: '2 Mitglieder sind seltener da als früher',
+      target_path: '/studio/mitglieder?sinkt=true',
+    });
+
+    const sent = await c.request('POST', `/v1/members/${lea.id}/messages`, { body: 'Alles gut bei dir?' });
+    expect(sent.statusCode).toBe(201);
+    expect(sent.json()).toMatchObject({ fan_name: 'Lea', last_message: { body: 'Alles gut bei dir?' } });
+    expect(await task()).toMatchObject({ title: 'Ein Mitglied ist seltener da als früher' });
+  });
+
+  it('schreibt nur Mitgliedern zuerst und nicht in gesperrte Gespräche', async () => {
+    const f = fixtures(h);
+    const c = await f.creator();
+    const tier = await c.tier('Backstage', 1);
+    const { id: user_id } = await f.fan(c, 'Noah');
+    const write = async () =>
+      code(await c.request('POST', `/v1/members/${user_id}/messages`, { body: 'Hallo' }))[0];
+    expect(await write()).toBe(404);
+    await f.subscribe(c, user_id, tier);
+    expect(await write()).toBe(201);
+    await h.db.conversations.updateMany({ where: { user_id }, data: { blocked_at: new Date() } });
+    expect(await write()).toBe(409);
+  });
+
+  it('hält nur Tage von Mitgliedern fest', async () => {
+    const f = fixtures(h);
+    const c = await f.creator();
+    const tier = await c.tier('Backstage', 1);
+    const { handle } = await h.db.creators.findUniqueOrThrow({ where: { id: c.id } });
+    const reader = await h.signIn(`leserin-${c.id.slice(-8)}@example.com`);
+    const visit = async () => {
+      expect((await reader.request('POST', '/v1/visits', { handle })).statusCode).toBe(204);
+      return h.db.member_activity.count({ where: { creator_id: c.id } });
+    };
+    expect(await visit()).toBe(0);
+    await f.subscribe(c, reader.user.id, tier);
+    expect(await visit()).toBe(1);
+    expect(await visit()).toBe(1);
+    expect((await c.request('POST', '/v1/visits', { handle })).statusCode).toBe(204);
+    expect(await h.db.member_activity.count({ where: { creator_id: c.id } })).toBe(1);
+  });
 });

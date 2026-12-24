@@ -59,7 +59,7 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
                 'Sessions: IP address, browser and time of last use, so you can spot sign-ins that aren’t yours.',
                 'Creators: date of birth, name and content of the page, and for people under 18 the name and email address of their legal guardian.',
                 'Purchases: what you bought, amount, currency, receipts, and the brand and last four digits of the card. We never see the full card number.',
-                'Use with an account: who you follow, comments, reactions, poll answers, messages and how far you have watched or listened.',
+                'Use with an account: who you follow, comments, reactions, poll answers, messages, how far you have watched or listened and, while you are a member, on which days you visited the creator’s page. The creator only learns that you visit less than before. We delete these days after 90 days.',
                 'Files you upload. We remove location data from images.',
                 'Reports, contact form requests and booking requests.',
                 'Technical logs: our servers record requests with the IP address to detect errors and attacks.',

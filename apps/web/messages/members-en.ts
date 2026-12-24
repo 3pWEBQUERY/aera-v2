@@ -31,6 +31,14 @@ export const membersEn: typeof membersDe = {
     newest: 'Back to newest',
     noName: 'No name',
     granted: 'Access given by you',
+    activity: 'Activity',
+    anyActivity: 'Any activity',
+    fading: 'Around less',
+    fadingText:
+      'Visited your page much less in the last four weeks than before. A personal message may help.',
+    write: 'Write a message',
+    writeTo: (name) => `Message to ${name}`,
+    send: 'Send',
     since: (date) => `since ${date}`,
 
     segments: 'Segments',

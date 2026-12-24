@@ -5,6 +5,7 @@ import { createDb } from '@aera/db';
 import { createStatements } from '@aera/db/statements';
 import { z } from 'zod';
 import {
+  cleanUpActivity,
   cleanUpFiles,
   cleanUpLogins,
   cleanUpRequests,
@@ -22,6 +23,7 @@ const storage = createStorage(env);
 const tasks = {
   cleanUpLogins: () => cleanUpLogins(db),
   cleanUpRequests: () => cleanUpRequests(db),
+  cleanUpActivity: () => cleanUpActivity(db),
   cleanUpUploads: () => cleanUpUploads(db, storage),
   purgePosts: () => purgePosts(db),
   cleanUpFiles: () => cleanUpFiles(db, storage),

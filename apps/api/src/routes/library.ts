@@ -1,4 +1,5 @@
 import type { media_assets } from '@aera/db';
+import { recordActivity } from '@aera/db/members';
 import { z } from 'zod';
 import { requirePlayable } from '../lib/access';
 import { imageView } from '../lib/images';
@@ -175,6 +176,7 @@ export async function libraryRoutes(app: App) {
         create: { user_id, media_id, ...data },
         update: data,
       });
+      if (media.creator_id) await recordActivity(db, media.creator_id, user_id);
       return reply.code(204).send();
     },
   );

@@ -2,6 +2,7 @@ import { paidOffersVisible } from '../lib/creators';
 import { publishState } from '../lib/publish';
 import { requestLocale } from '../lib/users';
 import { currentMessages } from '../lib/platform';
+import { countFading } from '../lib/members';
 import { requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
@@ -13,6 +14,8 @@ const TASKS = {
     rejected: 'Deine Seite ist noch nicht für Auszahlungen freigegeben',
     replies: (n: number) =>
       n === 1 ? 'Eine bezahlte Nachricht beantworten' : `${n} bezahlte Nachrichten beantworten`,
+    fading: (n: number) =>
+      n === 1 ? 'Ein Mitglied ist seltener da als früher' : `${n} Mitglieder sind seltener da als früher`,
   },
   en: {
     payout: 'Set up payouts so your paid offers appear',
@@ -20,6 +23,8 @@ const TASKS = {
     tiers: 'Finish your tiers so fans can see them',
     rejected: 'Your page has not been approved for payouts yet',
     replies: (n: number) => (n === 1 ? 'Reply to a paid message' : `Reply to ${n} paid messages`),
+    fading: (n: number) =>
+      n === 1 ? 'One member is around less than before' : `${n} members are around less than before`,
   },
 };
 
@@ -34,7 +39,7 @@ export async function studioRoutes(app: App) {
       db.users.findUniqueOrThrow({ where: { id: userId }, select: { time_zone: true } }),
     ]);
     const zone = user.time_zone;
-    const [revenue, [counts], account, paid, { view }, offers, unanswered] = await Promise.all([
+    const [revenue, [counts], account, paid, { view }, offers, unanswered, fading] = await Promise.all([
       db.$queryRaw<{ currency: 'CHF' | 'EUR' | 'USD'; today: bigint; month: bigint }[]>`
         select currency::text as currency, sum(gross_minor)::bigint as month,
           coalesce(sum(gross_minor) filter (where paid_at >= date_trunc('day', now(), ${zone})), 0)::bigint as today
@@ -61,6 +66,7 @@ export async function studioRoutes(app: App) {
         _count: true,
         _min: { reply_due_at: true },
       }),
+      countFading(db, creatorId),
     ]);
     const amounts = (key: 'today' | 'month') => {
       const list = revenue.map((r) => ({ amount_minor: Number(r[key]), currency: r.currency }));
@@ -96,6 +102,7 @@ export async function studioRoutes(app: App) {
     if (view.checklist.some((i) => i.key === 'tiers_ready' && i.required && !i.done)) {
       tasks.push(task('checklist', texts.tiers, '/seite?aufgabe=tiers_ready'));
     }
+    if (fading) tasks.push(task('members_fading', texts.fading(fading), '/studio/mitglieder?sinkt=true'));
     return {
       revenue_today: amounts('today'),
       revenue_month: amounts('month'),

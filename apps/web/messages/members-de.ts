@@ -30,6 +30,14 @@ export const membersDe = {
     newest: 'Zu den neusten',
     noName: 'Ohne Namen',
     granted: 'Zugang geschenkt',
+    activity: 'Aktivität',
+    anyActivity: 'Jede Aktivität',
+    fading: 'Seltener da',
+    fadingText:
+      'War in den letzten vier Wochen deutlich seltener auf deiner Seite als davor. Vielleicht hilft eine persönliche Nachricht.',
+    write: 'Nachricht schreiben',
+    writeTo: (name: string) => `Nachricht an ${name}`,
+    send: 'Senden',
     since: (date: string) => `seit ${date}`,
 
     segments: 'Segmente',

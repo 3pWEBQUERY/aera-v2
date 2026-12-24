@@ -5,6 +5,7 @@ import { createDb, type Db } from '@aera/db';
 import { createTestDatabase } from '@aera/db/testing';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import {
+  cleanUpActivity,
   cleanUpFiles,
   cleanUpLogins,
   cleanUpRequests,
@@ -284,4 +285,18 @@ it('entfernt gelöschte Beiträge nach 30 Tagen samt ihren Dateien', async () =>
   expect(files.has('original/gesperrt')).toBe(true);
   await db.reports.update({ where: { id: report.id }, data: { status: 'dismissed' } });
   expect(await purgePosts(db)).toEqual({ posts: 1 });
+});
+
+it('vergisst nach 90 Tagen, wann ein Mitglied da war', async () => {
+  const day = (ago: number) =>
+    new Date(new Date(Date.now() - ago * 24 * 3600 * 1000).toISOString().slice(0, 10));
+  const user = await db.users.create({ data: { email: `${randomUUID()}@example.com` } });
+  const creator = await db.creators.create({
+    data: { owner_user_id: user.id, handle: `aktiv-${randomUUID().slice(0, 8)}`, name: 'Mira' },
+  });
+  await db.member_activity.createMany({
+    data: [1, 89, 92].map((n) => ({ creator_id: creator.id, user_id: user.id, day: day(n) })),
+  });
+  expect(await cleanUpActivity(db)).toEqual({ days: 1 });
+  expect(await db.member_activity.count()).toBe(2);
 });

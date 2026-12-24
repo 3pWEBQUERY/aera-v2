@@ -344,6 +344,7 @@ model creators {
   link_requests                                          link_requests[]
   login_tokens                                           login_tokens[]
   media_assets_media_assets_creator_idTocreators         media_assets[]        @relation("media_assets_creator_idTocreators")
+  member_activity                                        member_activity[]
   member_notes                                           member_notes[]
   member_segments                                        member_segments[]
   message_templates                                      message_templates[]
@@ -1968,6 +1969,7 @@ model users {
   follows                                                                follows[]
   idempotency_keys                                                       idempotency_keys[]
   media_assets_media_assets_uploaded_byTousers                           media_assets[]            @relation("media_assets_uploaded_byTousers")
+  member_activity                                                        member_activity[]
   member_notes_member_notes_author_user_idTousers                        member_notes[]            @relation("member_notes_author_user_idTousers")
   member_notes_member_notes_user_idTousers                               member_notes[]            @relation("member_notes_user_idTousers")
   messages                                                               messages[]
@@ -2118,4 +2120,17 @@ model automations {
   @@unique([creator_id, id])
   @@unique([creator_id, kind], map: "automations_one_welcome", where: raw("(kind = 'welcome'::text)"))
   @@index([creator_id, trigger], where: raw("enabled"))
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model member_activity {
+  creator_id String   @db.Uuid
+  user_id    String   @db.Uuid
+  day        DateTime @db.Date
+  creators   creators @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users      users    @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([creator_id, user_id, day])
+  @@index([day])
+  @@index([user_id])
 }

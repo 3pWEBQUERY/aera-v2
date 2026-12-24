@@ -993,6 +993,8 @@ export interface Member {
   status: MemberStatus;
   member_since: string;
   months: number;
+  /** Seltener da als früher. */
+  at_risk: boolean;
   total_spent: Money[];
   note_count: number;
 }

@@ -63,9 +63,10 @@ export const Face = ({ name }: { name: string | null }) => (
   </span>
 );
 
-export function MemberTag({ status }: { status: Member['status'] }) {
-  const t = useMessages().members.status;
+export function MemberTag({ status, at_risk }: Pick<Member, 'status'> & Partial<Pick<Member, 'at_risk'>>) {
+  const { status: t, fading } = useMessages().members;
   if (status === 'follower') return null;
+  if (at_risk) return <span className="tag warn">{fading}</span>;
   const tone = { active: '', past_due: 'warn', paused: 'calm', canceled: 'calm' }[status];
   return <span className={`tag ${tone}`}>{t[status]}</span>;
 }

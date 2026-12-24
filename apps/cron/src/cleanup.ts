@@ -2,6 +2,7 @@ import { REQUEST_DAYS } from '@aera/core/link-page';
 import type { Storage } from '@aera/core/storage';
 import { allVideoKeys } from '@aera/core/video';
 import type { Db } from '@aera/db';
+import { ACTIVITY_DAYS } from '@aera/db/members';
 
 const DAY = 24 * 3600 * 1000;
 
@@ -25,6 +26,14 @@ export async function cleanUpRequests(db: Db, now = new Date()) {
     db.link_bookings.deleteMany({ where: { ends_at: old } }),
   ]);
   return { requests: requests.count, bookings: bookings.count };
+}
+
+/** Vergisst, an welchen Tagen Mitglieder da waren, sobald der Vergleich sie nicht mehr braucht (B-7). */
+export async function cleanUpActivity(db: Db, now = new Date()) {
+  const { count } = await db.member_activity.deleteMany({
+    where: { day: { lt: new Date(now.getTime() - ACTIVITY_DAYS * DAY) } },
+  });
+  return { days: count };
 }
 
 /** Entfernt angemeldete, aber nie abgeschlossene Uploads und unlesbare Dateien nach einem Tag, je Lauf höchstens 1000. */

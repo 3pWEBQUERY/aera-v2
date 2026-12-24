@@ -59,7 +59,7 @@ export const legalDe = ({ name, address, email, site }: Operator): LegalTexts =>
                 'Sitzungen: IP-Adresse, Browser und Zeitpunkt der letzten Nutzung, damit du fremde Anmeldungen erkennst.',
                 'Creator: Geburtsdatum, Name und Inhalte der Seite, bei Personen unter 18 auch Name und E-Mail-Adresse der gesetzlichen Vertretung.',
                 'Käufe: was du gekauft hast, Betrag, Währung, Belege, Marke und letzte vier Ziffern der Karte. Die ganze Kartennummer sehen wir nie.',
-                'Nutzung mit Konto: wem du folgst, Kommentare, Reaktionen, Antworten in Umfragen, Nachrichten und wie weit du etwas angesehen hast.',
+                'Nutzung mit Konto: wem du folgst, Kommentare, Reaktionen, Antworten in Umfragen, Nachrichten, wie weit du etwas angesehen hast und, solange du Mitglied bist, an welchen Tagen du auf der Seite des Creators warst. Er erfährt nur, dass du seltener da bist als früher. Die Tage löschen wir nach 90 Tagen.',
                 'Dateien, die du hochlädst. Standortangaben entfernen wir aus Bildern.',
                 'Meldungen, Anfragen aus Kontaktformularen und Terminanfragen.',
                 'Technisches Protokoll: Unsere Server halten Aufrufe mit IP-Adresse fest, um Fehler und Angriffe zu erkennen.',

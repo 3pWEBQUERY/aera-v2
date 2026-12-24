@@ -13,9 +13,10 @@ interface MemberRow {
   since: string;
   member_since: Date;
   months: number;
+  at_risk: boolean;
 }
 
-const matching = ({ status, tier_id, min_months, query }: MemberFilter) => {
+const matching = ({ status, tier_id, min_months, at_risk, query }: MemberFilter) => {
   const text = `%${query?.replace(/[\\%_]/g, '\\$&')}%`;
   return Prisma.join(
     [
@@ -23,6 +24,7 @@ const matching = ({ status, tier_id, min_months, query }: MemberFilter) => {
       ...(status ? [Prisma.sql`status = ${status}`] : []),
       ...(tier_id ? [Prisma.sql`tier_id = ${tier_id}::uuid`] : []),
       ...(min_months ? [Prisma.sql`months >= ${min_months}`] : []),
+      ...(at_risk ? [Prisma.sql`at_risk`] : []),
       ...(query ? [Prisma.sql`(name ilike ${text} or email ilike ${text})`] : []),
     ],
     ' and ',
@@ -32,6 +34,17 @@ const matching = ({ status, tier_id, min_months, query }: MemberFilter) => {
 export async function countMembers(db: DbLike, creatorId: string, filter: MemberFilter) {
   const [row] = await db.$queryRaw<{ count: number }[]>`
     select count(*)::int as count from (${people(creatorId)}) people where ${matching(filter)}`;
+  return row!.count;
+}
+
+/** Mitglieder mit sinkender Aktivität, denen der Creator in den letzten vier Wochen nicht geschrieben hat (B-7). */
+export async function countFading(db: DbLike, creatorId: string) {
+  const [row] = await db.$queryRaw<{ count: number }[]>`
+    select count(*)::int as count from (${people(creatorId)}) people
+    where at_risk and not exists (
+      select from messages m join conversations c on c.id = m.conversation_id
+      where c.creator_id = ${creatorId}::uuid and c.user_id = people.user_id
+        and m.from_creator and not m.automatic and m.created_at > now() - interval '28 days')`;
   return row!.count;
 }
 

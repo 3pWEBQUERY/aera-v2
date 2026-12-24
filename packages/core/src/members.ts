@@ -15,6 +15,11 @@ export const memberFilter = z.object({
   tier_id: z.uuid().optional(),
   /** Mindestens so viele Monate Mitglied; der angebrochene Monat zählt mit. */
   min_months: z.coerce.number().int().min(1).max(120).optional(),
+  /** Nur Mitglieder, die seltener da sind als früher (B-7). In der Adresse steht «true» als Text. */
+  at_risk: z
+    .union([z.literal(true), z.literal('true')])
+    .transform(() => true as const)
+    .optional(),
   query: z.string().trim().max(MEMBER_QUERY_MAX).optional(),
 });
 export type MemberFilter = z.infer<typeof memberFilter>;

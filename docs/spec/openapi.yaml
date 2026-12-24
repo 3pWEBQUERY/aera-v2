@@ -8311,6 +8311,14 @@ paths:
         required: false
         schema:
           type: integer
+      - name: at_risk
+        in: query
+        required: false
+        description: Nur Mitglieder, die seltener da sind als früher (B-7)
+        schema:
+          type: boolean
+          enum:
+          - true
       - name: query
         in: query
         required: false
@@ -8382,6 +8390,52 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/members/{userId}/messages:
+    post:
+      operationId: writeToMember
+      tags:
+      - Studio
+      summary: Einem Mitglied zuerst schreiben
+      x-requirements:
+      - B-7
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MemberMessageInput'
+      responses:
+        '201':
+          description: Angelegt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/members/{userId}/notes:
@@ -16087,6 +16141,7 @@ components:
           type: string
           enum:
           - paid_message_due
+          - members_fading
           - payout_requirements
           - checklist
           - report_action
@@ -16266,6 +16321,9 @@ components:
         months:
           type: integer
           description: Monate als Mitglied, der angebrochene zählt mit
+        at_risk:
+          type: boolean
+          description: Seltener da als früher (B-7)
         total_spent:
           type: array
           items:
@@ -16281,8 +16339,18 @@ components:
       - status
       - member_since
       - months
+      - at_risk
       - total_spent
       - note_count
+    MemberMessageInput:
+      type: object
+      properties:
+        body:
+          type: string
+          maxLength: 2000
+      additionalProperties: false
+      required:
+      - body
     MemberDetail:
       type: object
       properties:

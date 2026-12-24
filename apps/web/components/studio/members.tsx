@@ -82,6 +82,7 @@ export function Members({
             {filter.status && <input type="hidden" name="status" value={filter.status} />}
             {filter.tier_id && <input type="hidden" name="stufe" value={filter.tier_id} />}
             {filter.min_months && <input type="hidden" name="monate" value={filter.min_months} />}
+            {filter.at_risk && <input type="hidden" name="sinkt" value="true" />}
             <input
               type="search"
               name="suche"
@@ -120,6 +121,14 @@ export function Members({
                     {t.fromMonth(n)}
                   </option>
                 ))}
+            </select>
+            <select
+              aria-label={t.activity}
+              value={filter.at_risk ? 'fading' : ''}
+              onChange={({ target }) => pick({ at_risk: target.value ? true : undefined })}
+            >
+              <option value="">{t.anyActivity}</option>
+              <option value="fading">{t.fading}</option>
             </select>
             {filtered && !current && (
               <button type="button" className="btn small" onClick={() => setNaming('new')}>
@@ -190,7 +199,7 @@ function MemberRow({ member }: { member: Member }) {
           <strong>{member.name || member.email || t.noName}</strong>
           <small>{facts.filter(Boolean).join(' · ')}</small>
         </span>
-        <MemberTag status={member.status} />
+        <MemberTag {...member} />
       </Link>
     </li>
   );

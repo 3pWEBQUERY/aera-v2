@@ -193,6 +193,53 @@ export async function conversationRoutes(app: App) {
     },
   );
 
+  /** Der Creator schreibt einem Mitglied zuerst, etwa wenn es seltener da ist (B-7). Follower schreiben selbst an. */
+  app.post(
+    '/members/:userId/messages',
+    {
+      config: { access: 'user' },
+      schema: { params: z.object({ userId: z.uuid() }), body: z.strictObject({ body: text }) },
+    },
+    async (request, reply) => {
+      const { creatorId: creator_id, ...auth } = requireCreator(request);
+      const { userId: user_id } = request.params;
+      const creator = await db.creators.findUniqueOrThrow({ where: { id: creator_id } });
+      if (creator.status === 'suspended')
+        throw new Problem(403, 'creator_suspended', 'Diese Seite ist gesperrt');
+      const member = await db.subscriptions.count({
+        where: {
+          creator_id,
+          user_id,
+          status: { in: ['active', 'past_due', 'paused'] },
+          users: { status: 'active' },
+        },
+      });
+      if (!member) throw notFound();
+      await rateLimit(redis, `message:${auth.userId}`, 60, 60);
+      const { id, message_id } = await db.$transaction(async (tx) => {
+        const key = { creator_id, user_id };
+        const conversation = await tx.conversations.upsert({
+          where: { creator_id_user_id: key },
+          create: key,
+          update: {},
+        });
+        if (conversation.blocked_at)
+          throw new Problem(409, 'conversation_blocked', 'Zuerst muss die Sperre weg');
+        const message = await addMessage(tx, {
+          conversation,
+          side: 'creator',
+          userId: auth.userId,
+          body: request.body.body,
+        });
+        await answerPaidMessages(tx, conversation.id, message.id);
+        return { id: conversation.id, message_id: message.id };
+      });
+      await notify(creator, user_id, id);
+      await tell(request, message_id);
+      return reply.code(201).send(await view(requireAuth(request), 'creator', id));
+    },
+  );
+
   app.get(
     '/conversations/:conversationId',
     { config: { access: 'user' }, schema: { params } },
