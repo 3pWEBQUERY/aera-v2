@@ -1,7 +1,9 @@
 import { addDays, fromLocal } from '@aera/core/time';
 import type { TeamRole } from '@aera/core/team';
 import { Prisma, type DbLike } from '@aera/db';
+import type { Env } from '../env';
 import { revenue, today } from './analytics';
+import { imageView, userImage } from './images';
 import { Problem } from './problem';
 import { timeCursor, timeCursorOf } from './time-cursor';
 
@@ -65,6 +67,7 @@ interface Event {
   kind: string;
   at: Date;
   user_id: string;
+  named: boolean;
   name: string | null;
   label: string | null;
   amount: bigint | null;
@@ -76,6 +79,7 @@ interface Event {
 /** Was Fans zuletzt getan haben (ST-2), das Neuste zuerst. Jede Rolle im Team sieht nur ihren Teil davon. */
 export async function activity(
   db: DbLike,
+  env: Env,
   {
     creatorId,
     ownerId,
@@ -90,7 +94,7 @@ export async function activity(
     /** Ob jemand aus dem Team fragt. */
     team: boolean;
     may: Allowed;
-    /** Ohne zweiten Faktor bleiben die Namen bei Zahlungen und Followern verborgen, wie bei den Mitgliedern. */
+    /** Ohne zweiten Faktor bleiben Namen und Bilder bei Zahlungen und Followern verborgen, wie bei den Mitgliedern. */
     names: boolean;
     cursor?: string;
     limit: number;
@@ -155,16 +159,25 @@ export async function activity(
   ].filter((source) => source !== false);
   if (!parts.length) return { items: [], next_cursor: null };
   const rows = await db.$queryRaw<Event[]>`
-    select e.id, e.kind, e.at, e.user_id, case when e.named then u.display_name end as name, e.label, e.amount,
+    select e.id, e.kind, e.at, e.user_id, e.named, case when e.named then u.display_name end as name, e.label, e.amount,
       e.currency, e.conversation_id, e.open
     from (${Prisma.join(parts.map(part), ' union all ')}) e join users u on u.id = e.user_id
     order by e.at desc, e.id desc limit ${limit + 1}`;
   const last = rows.length > limit ? rows[limit - 1] : undefined;
+  const shown = rows.slice(0, limit);
+  const users = await db.users.findMany({
+    where: { id: { in: shown.filter((row) => row.named).map((row) => row.user_id) } },
+    select: { id: true, ...userImage },
+  });
+  const faces = new Map(
+    users.map((user) => [user.id, imageView(env, user.media_assets_users_avatar_media_idTomedia_assets)]),
+  );
   return {
-    items: rows.slice(0, limit).map(({ user_id, name, amount, currency, open, ...row }) => ({
+    items: shown.map(({ user_id, named, name, amount, currency, open, ...row }) => ({
       ...row,
       user_id,
       fan_name: name,
+      fan_avatar: (named && faces.get(user_id)) || null,
       amount: amount === null ? null : { amount_minor: Number(amount), currency: currency! },
       needs_reply: open,
     })),

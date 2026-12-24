@@ -39,7 +39,7 @@ const TASKS = {
 
 /** Übersicht nach dem Veröffentlichen (MB-9). Umsatz ist der bezahlte Betrag vor Gebühren. */
 export async function studioRoutes(app: App) {
-  const { db } = app.ctx;
+  const { db, env } = app.ctx;
 
   app.get('/studio/home', { config: { access: 'user', team: 'any' } }, async (request) => {
     const { creatorId, userId, team } = requireCreator(request);
@@ -171,7 +171,7 @@ export async function studioRoutes(app: App) {
         where: { id: creatorId },
         select: { owner_user_id: true },
       });
-      return activity(db, {
+      return activity(db, env, {
         creatorId,
         ownerId: owner_user_id,
         team: Boolean(team),
