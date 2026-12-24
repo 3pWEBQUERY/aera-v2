@@ -9,9 +9,16 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  check:
+  # Alles, was ohne Browser geht, und daneben die Browser-Tests in vier Teilen, jeder mit eigener Datenbank.
+  teil:
+    name: ${{ matrix.teil }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      # Ein Fehler in einem Teil soll die Fehler der anderen nicht verdecken.
+      fail-fast: false
+      matrix:
+        teil: [Dienste, Browser 1/4, Browser 2/4, Browser 3/4, Browser 4/4]
     services:
       postgres:
         image: postgres:16
@@ -31,8 +38,11 @@ jobs:
         with: { node-version-file: .nvmrc, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
+        if: matrix.teil == 'Dienste'
       - run: pnpm lint
+        if: matrix.teil == 'Dienste'
       - run: pnpm typecheck
+        if: matrix.teil == 'Dienste'
       # Ein Paketserver, der nicht antwortet, soll den Lauf nicht aufhalten. Gilt auch für Playwright weiter unten.
       # Manchmal ist er nur langsam. Darum reichlich Zeit je Versuch; was schon geladen ist, bleibt liegen.
       - name: ffmpeg installieren
@@ -46,10 +56,27 @@ jobs:
           done
           ffmpeg -version && ffprobe -version
       - run: pnpm test
+        if: matrix.teil == 'Dienste'
       - run: pnpm build
+        if: matrix.teil != 'Dienste'
       # Als Schritt, weil Dienste oben keinen eigenen Startbefehl annehmen.
       - run: >-
           docker run -d -p 7070:7070 -e ROOT_ACCESS_KEY=aera -e ROOT_SECRET_KEY=aera-lokal
           versity/versitygw:latest --port :7070 posix /tmp
+        if: matrix.teil != 'Dienste'
       - run: pnpm --filter @aera/web exec playwright install --with-deps chromium
-      - run: pnpm test:e2e
+        if: matrix.teil != 'Dienste'
+      - run: pnpm test:e2e --shard="${TEIL#Browser }"
+        if: matrix.teil != 'Dienste'
+        env: { TEIL: '${{ matrix.teil }}' }
+
+  # Das eine Ergebnis für den ganzen Lauf. Es erscheint erst, wenn alle Teile fertig sind.
+  check:
+    needs: teil
+    # Sonst fiele es bei einem Fehler aus, und ein ausgelassenes Ergebnis gilt bei GitHub als bestanden.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "$ERGEBNIS" = success
+        env: { ERGEBNIS: '${{ needs.teil.result }}' }
