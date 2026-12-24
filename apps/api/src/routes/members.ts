@@ -210,7 +210,7 @@ export async function memberRoutes(app: App) {
 
   app.get(
     '/segments',
-    { config: { access: 'user' }, schema: { querystring: pageQuery } },
+    { config: { access: 'user', team: ['inbox'] }, schema: { querystring: pageQuery } },
     async (request) => {
       const { where, ...args } = pageArgs(request.query);
       const rows = await db.member_segments.findMany({

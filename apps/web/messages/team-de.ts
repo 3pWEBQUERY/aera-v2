@@ -10,7 +10,7 @@ export const teamDe = {
     roles: {
       editorial: ['Redaktion', 'Schreibt, plant und veröffentlicht Beiträge und ordnet Sammlungen.'],
       moderation: ['Moderation', 'Beantwortet Kommentare, verbirgt sie und zeigt sie wieder.'],
-      inbox: ['Postfach', 'Liest und beantwortet Nachrichten von Fans.'],
+      inbox: ['Postfach', 'Beantwortet Nachrichten von Fans und verschickt Rundnachrichten.'],
       finance: ['Finanzen', 'Sieht Einnahmen und Auswertungen und kann Zahlungen erstatten.'],
     },
     status: { invited: 'Eingeladen', expired: 'Abgelaufen' },

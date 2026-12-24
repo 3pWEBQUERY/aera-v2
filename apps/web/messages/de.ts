@@ -4,6 +4,8 @@ import { areaDe } from './area-de';
 import { fanDe } from './fan-de';
 import { checkoutDe } from './checkout-de';
 import { paymentMethodsDe } from './payment-methods-de';
+import { growthDe, growthErrorsDe } from './growth-de';
+import { contactDe } from './contact-de';
 import { homeDe } from './home-de';
 import { linksDe } from './links-de';
 import { membersDe } from './members-de';
@@ -24,8 +26,10 @@ export const de = {
   ...fanDe,
   ...checkoutDe,
   ...paymentMethodsDe,
+  ...growthDe,
   ...homeDe,
   ...inboxDe,
+  ...contactDe,
   ...keepDe,
   ...studioDe,
   ...linksDe,
@@ -208,6 +212,7 @@ export const de = {
   },
   systemMessages: 'Hinweise von aera',
   errors: {
+    ...growthErrorsDe,
     message_sent: 'Die Nachricht ist schon gesendet.',
     video_too_long: 'Das Video ist zu lang. Erlaubt sind 3 Minuten.',
     video_unreadable: 'Dieses Video lässt sich nicht umwandeln. Nimm eine andere Fassung.',
@@ -218,6 +223,9 @@ export const de = {
     import_too_large: 'Die Datei ist grösser als 10 MB.',
     import_not_mapped: 'Speichere zuerst die Zuordnung der Stufen.',
     page_not_published: 'Veröffentliche zuerst deine Seite.',
+    payout_missing: 'Richte zuerst die Auszahlung ein.',
+    broadcast_sent: 'Diese Rundnachricht ist schon unterwegs. Lade die Seite neu.',
+    broadcast_limit: 'Mehr als fünf Rundnachrichten in 24 Stunden gehen nicht. Plane sie für später.',
     payouts_missing: 'Richte zuerst die Auszahlung ein.',
     tier_not_published: 'Eine zugeordnete Stufe ist noch ein Entwurf. Veröffentliche sie zuerst.',
     scan_closed: 'Über diesen Upload ist schon entschieden. Lade die Seite neu.',

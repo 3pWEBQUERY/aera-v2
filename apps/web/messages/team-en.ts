@@ -11,7 +11,7 @@ export const teamEn: typeof teamDe = {
     roles: {
       editorial: ['Editorial', 'Writes, schedules and publishes posts and organizes collections.'],
       moderation: ['Moderation', 'Replies to comments, hides them and shows them again.'],
-      inbox: ['Inbox', 'Reads and answers messages from fans.'],
+      inbox: ['Inbox', 'Answers messages from fans and sends broadcasts.'],
       finance: ['Finance', 'Sees income and analytics and can refund payments.'],
     },
     status: { invited: 'Invited', expired: 'Expired' },

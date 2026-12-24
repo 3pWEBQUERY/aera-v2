@@ -11,6 +11,9 @@ import {
   TEAM_INVITE,
   LINK_REQUEST,
   jobOptions,
+  MESSAGE_PUSH_DELAY,
+  PUSH_QUEUE,
+  pushOptions,
   LONG_VIDEO_QUEUE,
   messageEmailOptions,
   MEDIA_QUEUE,
@@ -21,6 +24,7 @@ import {
   VIDEO_QUEUE,
   videoOptions,
   type PlanEmailJob,
+  type PushJob,
   type RowJob,
 } from '@aera/core/queues';
 import { createDomainProbe } from '@aera/core/dns';
@@ -29,7 +33,9 @@ import { createStorage } from '@aera/core/storage';
 import { vatFor } from '@aera/core/vat';
 import { conversionKey } from '@aera/core/video';
 import { createDb } from '@aera/db';
+import { sendBroadcasts } from '@aera/db/broadcasts';
 import { closeMemberships } from '@aera/db/deletion';
+import { releaseRewards } from '@aera/db/fan-referrals';
 import { endUnpaid, queueDunning } from '@aera/db/dunning';
 import { checkDueDomains } from '@aera/db/domains';
 import { runDueAutomations } from '@aera/db/automations';
@@ -44,6 +50,13 @@ import { sendAccountEmail } from './account-email';
 import { sendDeletionEmail } from './deletion-email';
 import { readEnv } from './env';
 import { saveExchangeRates } from './exchange-rates';
+import {
+  queueWaitlists,
+  sendRecommendationEmail,
+  sendRewardEmail,
+  sendWaitlistEmail,
+  sendWaitlistOpenEmail,
+} from './growth-email';
 import { sendGuardianEmail, sendGuardianPayoutEmail } from './guardian-email';
 import { ALARM_PAUSE_SECONDS, sendHealthAlarms } from './health-alarm';
 import { processImage } from './image';
@@ -59,6 +72,7 @@ import { sendModerationEmail } from './moderation-email';
 import { createPayments } from './payments';
 import { endUnpaidPlans, sendPlanEmail } from './plan';
 import { exportPersonalData } from './personal-data';
+import { createPush, queuePostPushes, sendPushNotice } from './push';
 import { queuePostEmails, sendPostEmail } from './post-email';
 import { sendReplyEmail } from './reply-email';
 import { publishDuePosts } from './scheduled-posts';
@@ -86,6 +100,8 @@ const db = createDb(env.DATABASE_URL);
 const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null });
 const emails = new Queue<RowJob>(EMAIL_QUEUE, { connection: redis, defaultJobOptions: jobOptions });
 const postEmails = new Queue(POST_EMAIL_QUEUE, { connection: redis });
+const pushes = new Queue<PushJob>(PUSH_QUEUE, { connection: redis });
+const push = createPush(env);
 const payments = createPayments(env);
 const deps = {
   db,
@@ -95,8 +111,13 @@ const deps = {
   sendPlanEmail: (job: PlanEmailJob) => emails.add('plan', job),
   notifyMessage: ({ users, conversation_id }: MessageNotice) =>
     notifyUsers(redis, users, { type: 'message', conversation_id }),
-  sendMessageEmail: (job: RowJob) =>
-    postEmails.add('message', job, { ...messageEmailOptions, jobId: `nachricht-${job.id}` }),
+  push,
+  /** Hinweis auf eine Nachricht: gleich auf die Geräte, später per E-Mail, falls sie ungelesen bleibt. */
+  tellMessage: async ({ id }: RowJob) => {
+    const job: PushJob = { kind: 'message', id };
+    if (push) await pushes.add('push', job, pushOptions(job, MESSAGE_PUSH_DELAY));
+    await postEmails.add('message', { id }, { ...messageEmailOptions, jobId: `nachricht-${id}` });
+  },
   notifyAlert: (creatorId: string, id: string) => notifyAlert(redis, creatorId, id),
   vatFor: (country: string | null) => vatFor(env, country),
   sendMail: createMailer(env),
@@ -175,14 +196,14 @@ async function sendPrepared() {
   for (const notice of await deliverPrepared(db, report)) {
     const { message_id: id } = notice;
     await deps.notifyMessage(notice);
-    await deps.sendMessageEmail({ id });
+    await deps.tellMessage({ id });
   }
 }
 async function sendAutomations() {
   const report = (err: unknown, run: string) => log.error({ err, run }, 'Automation gescheitert');
   for (const notice of await runDueAutomations(db, report)) {
     await deps.notifyMessage(notice);
-    await deps.sendMessageEmail({ id: notice.message_id });
+    await deps.tellMessage({ id: notice.message_id });
   }
 }
 async function reportFailedVideo(job: RowJob) {
@@ -209,6 +230,9 @@ const workers = [
     plan: (data) => sendPlanEmail(deps, data),
     [LINK_BOOKING]: (data) => sendLinkBookingEmail(deps, data),
     [TEAM_INVITE]: (data) => sendTeamInviteEmail(deps, data),
+    referral_reward: (data) => sendRewardEmail(deps, data),
+    recommendation: (data) => sendRecommendationEmail(deps, data),
+    waitlist: (data) => sendWaitlistEmail(deps, data),
     account: (data) => sendAccountEmail(deps, data),
     account_deletion: (data) => sendDeletionEmail(deps, data),
   }),
@@ -221,6 +245,7 @@ const workers = [
       [IMPORT_INVITE]: (data) => sendImportInvite(deps, data),
       message: (data) => sendMessageEmail(deps, data),
       [LINK_REQUEST]: (data) => sendLinkRequestEmail(deps, data),
+      waitlist_open: (data) => sendWaitlistOpenEmail(deps, data),
     },
     async (job) => {
       if (job.name === IMPORT_INVITE) return giveUpInvite(db, job.data);
@@ -282,6 +307,27 @@ const workers = [
     publish_posts: async () => {
       await publishDuePosts(db);
       await sendPrepared();
+      await sendBroadcasts(db, {
+        notify: (users, conversation_id) => notifyUsers(redis, users, { type: 'message', conversation_id }),
+        push: async (ids) => {
+          if (!push) return;
+          await pushes.addBulk(
+            ids.map((id) => {
+              const data: PushJob = { kind: 'message', id };
+              return { name: 'push', data, opts: pushOptions(data, MESSAGE_PUSH_DELAY) };
+            }),
+          );
+        },
+        email: (ids) =>
+          postEmails.addBulk(
+            ids.map((id) => ({
+              name: 'message',
+              data: { id },
+              opts: { ...messageEmailOptions, jobId: `nachricht-${id}` },
+            })),
+          ),
+        report: (err, id) => log.error({ err, broadcast: id }, 'Rundnachricht'),
+      });
       await resumeMemberships(db);
       await sendAutomations();
       await queuePostEmails(db, (ids) =>
@@ -290,8 +336,22 @@ const workers = [
           ids.map((id) => ({ name: 'new_post', data: { id }, opts: { ...postEmailOptions, jobId: id } })),
         ),
       );
+      await queueWaitlists(db, (ids) =>
+        postEmails.addBulk(
+          ids.map((id) => ({
+            name: 'waitlist_open',
+            data: { id },
+            opts: { ...postEmailOptions, jobId: `start-${id}` },
+          })),
+        ),
+      );
+      if (push)
+        await queuePostPushes(db, (jobs) =>
+          pushes.addBulk(jobs.map((job) => ({ name: 'push', data: job, opts: pushOptions(job) }))),
+        );
     },
   }),
+  start(PUSH_QUEUE, 10, { push: (data) => sendPushNotice(deps, data) }),
   start(SETTLEMENT_QUEUE, 1, {
     settle_payments: async () => {
       if (!payments) return;
@@ -316,6 +376,11 @@ const workers = [
       await reverseTransfers(db, payments, report('reversal'));
       await planReferralShares(db).catch((err) => report('referral_share')(err, 'plan'));
       await sendTransfers(db, payments, report('transfer'));
+      const rewards = await releaseRewards(db, payments.moveRenewal, report('reward')).catch((err) => {
+        report('reward')(err, 'release');
+        return [];
+      });
+      for (const id of rewards) await emails.add('referral_reward', { id }, { jobId: `belohnung-${id}` });
       await sendHealthAlarms(
         deps,
         async (kind) => (await redis.set(`alarm:${kind}`, '1', 'EX', ALARM_PAUSE_SECONDS, 'NX')) === 'OK',
@@ -348,7 +413,9 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, async () => {
     stopping.abort();
     await Promise.all(
-      [...workers, ...clocks.map((c) => c.queue), emails, postEmails, longVideos].map((w) => w.close()),
+      [...workers, ...clocks.map((c) => c.queue), emails, postEmails, pushes, longVideos].map((w) =>
+        w.close(),
+      ),
     );
     await db.$disconnect();
     redis.disconnect();

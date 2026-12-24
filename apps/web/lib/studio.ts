@@ -8,6 +8,7 @@ import type {
   Balance,
   BankPayout,
   Cohort,
+  Broadcast,
   CreatorPlan,
   Export,
   Member,
@@ -68,6 +69,12 @@ export const loadMember = async (id: string) =>
   (await serverApi<MemberDetail>(`/members/${encodeURIComponent(id)}`)) ?? redirect('/anmelden');
 export const loadSegments = async () =>
   ((await serverApi<Page<Segment>>('/segments?limit=100')) ?? redirect('/anmelden')).items;
+
+export const loadBroadcasts = async (cursor?: string) =>
+  (await serverApi<Page<Broadcast>>(`/broadcasts?${new URLSearchParams(cursor ? { cursor } : {})}`)) ??
+  redirect('/anmelden');
+export const loadBroadcast = async (id: string) =>
+  (await serverApi<Broadcast>(`/broadcasts/${encodeURIComponent(id)}`)) ?? redirect('/anmelden');
 
 export const loadBalance = async () => (await serverApi<Balance>('/balance')) ?? redirect('/anmelden');
 export const loadPayouts = async () =>

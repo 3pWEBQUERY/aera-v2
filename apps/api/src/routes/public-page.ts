@@ -20,6 +20,7 @@ import { pageInclude, pageView } from '../lib/page';
 import { page as listPage, pageArgs, pageQuery } from '../lib/pagination';
 import { postInclude, postViews, readable, type PostRow, type Viewer } from '../lib/posts';
 import { notFound, Problem } from '../lib/problem';
+import { publicRecommendations } from '../lib/recommendations';
 import { productInclude, publicProductViews } from '../lib/products';
 import { siteUrl } from '../lib/site-url';
 import { byPrice, tierInclude, tierViews } from '../lib/tiers';
@@ -104,24 +105,26 @@ export async function publicPageRoutes(app: App) {
     async (request) => {
       const { creator, viewer } = await open(request, request.params.handle, request.query);
       const creator_id = creator.id;
-      const [page, theme, images, on, paid, plan, follow, member, { who_can_write }] = await Promise.all([
-        db.pages.findUnique({
-          where: {
-            creator_id_kind_slug: { creator_id, kind: request.query.page, slug: request.query.slug },
-          },
-          include: pageInclude,
-        }),
-        db.themes.findUniqueOrThrow({ where: { creator_id }, include: themeInclude }),
-        creatorImages(db, env, creator),
-        features(db, creator_id),
-        paidOffersVisible(db, creator_id),
-        db.creator_plans.findFirst({ where: { creator_id, ended_at: null } }),
-        viewer.kind === 'user' && viewer.userId
-          ? db.follows.findFirst({ where: { creator_id, user_id: viewer.userId, unfollowed_at: null } })
-          : null,
-        membership(creator, viewer),
-        inboxSettings(db, creator_id),
-      ]);
+      const [page, theme, images, on, paid, plan, follow, member, { who_can_write }, program] =
+        await Promise.all([
+          db.pages.findUnique({
+            where: {
+              creator_id_kind_slug: { creator_id, kind: request.query.page, slug: request.query.slug },
+            },
+            include: pageInclude,
+          }),
+          db.themes.findUniqueOrThrow({ where: { creator_id }, include: themeInclude }),
+          creatorImages(db, env, creator),
+          features(db, creator_id),
+          paidOffersVisible(db, creator_id),
+          db.creator_plans.findFirst({ where: { creator_id, ended_at: null } }),
+          viewer.kind === 'user' && viewer.userId
+            ? db.follows.findFirst({ where: { creator_id, user_id: viewer.userId, unfollowed_at: null } })
+            : null,
+          membership(creator, viewer),
+          inboxSettings(db, creator_id),
+          db.fan_referral_programs.findUnique({ where: { creator_id } }),
+        ]);
       if (!page) throw notFound();
       // In der Vorschau sieht der Creator seine Angebote schon, bevor Stripe die Auszahlung bestätigt hat.
       const offers = paid || viewer.kind !== 'user';
@@ -168,6 +171,8 @@ export async function publicPageRoutes(app: App) {
         status: creator.status,
         tips_enabled: offers && on.has('tips'),
         messages_enabled: on.has('inbox') && (await writable()),
+        fan_referrals_enabled: Boolean(program?.enabled),
+        recommendations: page.kind === 'home' ? await publicRecommendations(db, env, creator_id) : [],
         show_platform_badge: !(theme.hide_platform_badge && plan),
         system_messages: await currentMessages(db, request),
       };
@@ -322,7 +327,7 @@ export async function publicPageRoutes(app: App) {
     },
   );
 
-  /** Adressen für Suchmaschinen: Startseite, Link-Seite, Produkte und jeder Beitrag, der ohne Anmeldung zu sehen ist (M-11). */
+  /** Adressen für Suchmaschinen: Startseite, Link-Seite, Produkte, Aktionen und jeder Beitrag, der ohne Anmeldung zu sehen ist (M-11). */
   app.get(
     '/creators/:handle/sitemap',
     { schema: { params: handleParams, querystring: pageQuery } },
@@ -333,7 +338,7 @@ export async function publicPageRoutes(app: App) {
       const base = await listed(creator, { kind: 'user', userId: null });
       const shop =
         !cursor && (await features(db, creator.id)).has('shop') && (await paidOffersVisible(db, creator.id));
-      const [pages, products, posts] = await Promise.all([
+      const [pages, products, campaigns, posts] = await Promise.all([
         cursor
           ? []
           : db.pages.findMany({
@@ -347,6 +352,18 @@ export async function publicPageRoutes(app: App) {
               orderBy: { id: 'desc' },
             })
           : [],
+        cursor
+          ? []
+          : db.campaign_pages.findMany({
+              where: {
+                creator_id: creator.id,
+                status: 'published',
+                deleted_at: null,
+                OR: [{ ends_at: null }, { ends_at: { gt: new Date() } }],
+              },
+              select: { slug: true, updated_at: true },
+              orderBy: { id: 'desc' },
+            }),
         base
           ? db.posts.findMany({
               where: { ...base, ...where },
@@ -372,6 +389,10 @@ export async function publicPageRoutes(app: App) {
           ...products.map((product) => ({
             path: `/produkt/${product.slug}`,
             updated_at: product.updated_at,
+          })),
+          ...campaigns.map((campaign) => ({
+            path: `/aktion/${campaign.slug}`,
+            updated_at: campaign.updated_at,
           })),
           ...shown
             .filter((post) => post.locked_visibility !== 'hidden' || access.has(post.id))

@@ -114,7 +114,7 @@ export function Account({
   const content: Record<AccountSection, ReactNode> = {
     profil: <Profile user={user} onDone={setToast} />,
     darstellung: <Appearance mode={user.color_mode} layout={theme?.layout ?? null} onDone={setToast} />,
-    benachrichtigungen: <Notifications initial={notifications} onDone={setToast} />,
+    benachrichtigungen: <Notifications userId={user.id} initial={notifications} onDone={setToast} />,
     sicherheit: <Security user={user} passkeys={passkeys} now={now} onDone={setToast} />,
     geraete: <Sessions first={sessions} user={user} now={now} onDone={setToast} />,
     zahlungsarten: (

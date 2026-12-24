@@ -27,6 +27,7 @@ test('lädt ins Team ein, und jede Rolle sieht nur ihren Teil', async ({ page, b
   const dialog = page.getByRole('dialog');
   const handle = await openArea(page);
   await publishPage(page);
+  await send(page, 'PATCH', '/creators/me/features/inbox', { enabled: true });
 
   // Ohne bezahlten Tarif steht dort, ab wann es ein Team gibt.
   await page.goto('/studio/team');
@@ -101,7 +102,19 @@ test('lädt ins Team ein, und jede Rolle sieht nur ihren Teil', async ({ page, b
   await expectAccessible(helper);
   await shot(helper, '203-studio-moderation');
   // Alles andere führt zurück, auch über die Adresse.
-  for (const path of ['/seite', '/studio/einnahmen', '/studio/postfach', '/studio/team', '/studio/tarif']) {
+  for (const path of [
+    '/seite',
+    '/studio/einnahmen',
+    '/studio/postfach',
+    '/studio/team',
+    '/studio/tarif',
+    '/studio/rabatte',
+    '/studio/bindung',
+    '/studio/automationen',
+    '/studio/rundnachrichten',
+    '/studio/empfehlungen',
+    '/studio/aktionsseiten',
+  ]) {
     await helper.goto(path);
     await expect(helper).toHaveURL('/studio');
   }
@@ -128,7 +141,7 @@ test('lädt ins Team ein, und jede Rolle sieht nur ihren Teil', async ({ page, b
   await expect(helper.getByRole('button', { name: 'Kommentar von Lea Brunner wieder zeigen' })).toBeVisible();
   await expect(helper.getByText('Ja, am Freitag.')).toBeHidden();
 
-  // Der Creator tauscht die Rolle: Ab sofort sind es die Beiträge und die Finanzen.
+  // Der Creator tauscht die Rolle: Ab sofort sind es die Beiträge, das Postfach und die Finanzen.
   await page.reload();
   await clickUntil(page.getByRole('button', { name: /^Möglichkeiten für / }), () =>
     expect(page.getByRole('button', { name: 'Rollen ändern' })).toBeVisible({ timeout: 1000 }),
@@ -137,6 +150,7 @@ test('lädt ins Team ein, und jede Rolle sieht nur ihren Teil', async ({ page, b
   await dialog.getByRole('checkbox', { name: /Moderation/ }).uncheck();
   await dialog.getByRole('checkbox', { name: /Redaktion/ }).check();
   await dialog.getByRole('checkbox', { name: /Finanzen/ }).check();
+  await dialog.getByRole('checkbox', { name: /Postfach/ }).check();
   await dialog.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByText('Rollen gespeichert.')).toBeVisible();
   await helper.goto('/studio/kommentare');
@@ -154,6 +168,9 @@ test('lädt ins Team ein, und jede Rolle sieht nur ihren Teil', async ({ page, b
     ['/studio/beitraege', 'Beiträge'],
     ['/studio/kalender', 'Kalender'],
     ['/studio/sammlungen', 'Sammlungen'],
+    ['/studio/postfach', 'Postfach'],
+    ['/studio/rundnachrichten', 'Rundnachrichten'],
+    ['/studio/rundnachrichten/neu', 'Neue Rundnachricht'],
     ['/studio/einnahmen', 'Einnahmen'],
     ['/studio/auswertungen', 'Auswertungen'],
     ['/studio/exporte', 'Daten exportieren'],

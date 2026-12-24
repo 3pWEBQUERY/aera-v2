@@ -182,6 +182,7 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
   if (email) {
     await tx.link_requests.deleteMany({ where: { email } });
     await tx.link_bookings.deleteMany({ where: { email } });
+    await tx.waitlist_entries.deleteMany({ where: { email } });
   }
   // Mitarbeit in fremden Teams, offene Einladungen dazu und das eigene Team.
   await tx.creator_members.deleteMany({
@@ -189,6 +190,8 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
       OR: [{ user_id }, ...(email ? [{ email }] : []), ...(creator ? [{ creator_id: creator.id }] : [])],
     },
   });
+  await tx.waitlist_entries.deleteMany({ where: { user_id } });
+  await tx.push_subscriptions.deleteMany({ where: { user_id } });
   await tx.sessions.deleteMany({ where: { user_id } });
   await tx.oauth_accounts.deleteMany({ where: { user_id } });
   await tx.passkeys.deleteMany({ where: { user_id } });
@@ -230,6 +233,7 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     },
     data: { body: null, deleted_at: now },
   });
+  await tx.broadcasts.deleteMany({ where: { created_by: userId } });
   await tx.cancellation_feedback.updateMany({
     where: { subscriptions: { user_id } },
     data: { comment: null },
@@ -290,6 +294,12 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     await tx.imports.deleteMany({ where: { creator_id: creator.id } });
     await tx.link_requests.deleteMany({ where: { creator_id: creator.id } });
     await tx.link_bookings.deleteMany({ where: { creator_id: creator.id } });
+    await tx.waitlist_entries.deleteMany({ where: { creator_id: creator.id } });
+    await tx.campaign_pages.deleteMany({ where: { creator_id: creator.id } });
+    await tx.fan_referral_programs.deleteMany({ where: { creator_id: creator.id } });
+    await tx.creator_recommendations.deleteMany({
+      where: { OR: [{ creator_id: creator.id }, { partner_id: creator.id }] },
+    });
     await tx.automations.deleteMany({ where: { creator_id: creator.id } });
     await tx.alert_widgets.deleteMany({ where: { creator_id: creator.id } });
     await tx.guardian_consents.deleteMany({ where: { creator_id: creator.id } });
