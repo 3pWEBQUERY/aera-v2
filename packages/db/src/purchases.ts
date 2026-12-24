@@ -3,6 +3,7 @@ import { giftLabel } from '@aera/core/gifts';
 import { passLabel } from '@aera/core/passes';
 import type { Vat } from '@aera/core/vat';
 import { draftBooking, openBooking, type BookingDraft } from './bookings';
+import { draftQuestion, openQuestion, type QuestionDraft } from './forum';
 import { giftCode, giftName } from './gifts';
 import { triggerAutomations, triggerMembership } from './automations';
 import { deliverPaidMessage, draftPaidMessage } from './inbox';
@@ -41,6 +42,7 @@ export type OrderLine = { amount: number; priceId?: string } & (
   | { kind: 'message_unlock'; messageUnlockId: string }
   | ({ kind: 'request' } & RequestDraft)
   | ({ kind: 'booking' } & BookingDraft)
+  | ({ kind: 'question' } & QuestionDraft)
   | {
       /** Eine Stufe für einige Monate oder ein Beitrag. */
       kind: 'gift';
@@ -124,6 +126,7 @@ export async function createOrder(
   if (line.kind === 'paid_message') await draftPaidMessage(tx, row, line);
   if (line.kind === 'request') await draftRequest(tx, row, line);
   if (line.kind === 'booking') await draftBooking(tx, row, line);
+  if (line.kind === 'question') await draftQuestion(tx, row, line);
   if (order.credit) await alignCredit(tx, row.id);
   return row;
 }
@@ -226,6 +229,7 @@ export async function completeOrder(tx: DbLike, orderId: string, paidAt: Date): 
   if (order.order_items.some((item) => item.kind === 'paid_message')) await deliverPaidMessage(tx, order.id);
   if (order.order_items.some((item) => item.kind === 'request')) await openRequest(tx, order.id, paidAt);
   if (order.order_items.some((item) => item.kind === 'booking')) await openBooking(tx, order.id, paidAt);
+  if (order.order_items.some((item) => item.kind === 'question')) await openQuestion(tx, order, paidAt);
   const licensed = await tx.products.findMany({
     where: { id: { in: products.map(({ id }) => id) }, kind: 'license_key' },
   });
@@ -626,14 +630,16 @@ export async function bookPayment(
       where: { creator_id, paid_at: { not: null } },
       _min: { paid_at: true },
     });
-    // Im Direktkontakt fliesst das Geld erst nach der Antwort, der Lieferung oder dem Call (D-2, D-6, D-7). Das kann
+    // Im Direktkontakt fliesst das Geld erst nach der Antwort, der Lieferung oder dem Call (D-2, D-6, D-7, FO-18). Das kann
     // vor der Abrechnung geschehen.
     const order_id = payment.order_id!;
     const waiting =
       (kind === 'paid_message' &&
         !(await tx.paid_messages.count({ where: { order_id, status: 'answered' } }))) ||
       (kind === 'request' && !(await tx.requests.count({ where: { order_id, status: 'delivered' } }))) ||
-      (kind === 'booking' && !(await tx.bookings.count({ where: { order_id, status: 'completed' } })));
+      (kind === 'booking' && !(await tx.bookings.count({ where: { order_id, status: 'completed' } }))) ||
+      (kind === 'question' &&
+        !(await tx.forum_paid_questions.count({ where: { order_id, status: 'answered' } })));
     const isNew = paid_at!.getTime() - first._min.paid_at!.getTime() < NEW_CREATOR_MS;
     await tx.transfers.create({
       data: {

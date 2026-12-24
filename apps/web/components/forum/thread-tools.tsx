@@ -194,7 +194,7 @@ export function ThreadBody({
       {ask === 'delete' && (
         <Confirm
           title={f.deleteTitle}
-          text={f.deleteText}
+          text={thread.round?.paid_open_count ? `${f.deleteText} ${f.round.deleteNote}` : f.deleteText}
           action={t.comments.remove}
           pending={pending !== null}
           onConfirm={() =>

@@ -140,6 +140,7 @@ export const membersEn: typeof membersDe = {
       gift: 'Gift',
       bundle: 'Bundle',
       pass: 'Pass',
+      question: 'Paid question',
     },
     status: {
       processing: 'Processing',

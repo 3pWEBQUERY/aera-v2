@@ -43,6 +43,7 @@ const names = {
     message_unlock: 'Anhang',
     request: 'Wunsch-Anfrage',
     booking: 'Video-Call',
+    question: 'Frage im Forum',
     other: 'Kauf',
   },
   en: {
@@ -51,11 +52,12 @@ const names = {
     message_unlock: 'Attachment',
     request: 'Request',
     booking: 'Video call',
+    question: 'Forum question',
     other: 'Purchase',
   },
 };
 const kindName = (kind: string | undefined, locale: Locale) =>
-  names[locale][kind as 'tip' | 'paid_message' | 'message_unlock' | 'request' | 'booking'] ??
+  names[locale][kind as 'tip' | 'paid_message' | 'message_unlock' | 'request' | 'booking' | 'question'] ??
   names[locale].other;
 const itemLabel = (item: OrderRow['order_items'][number], locale: Locale, requested?: string) =>
   (item.gifts && giftLabel(locale, giftName(item.gifts), item.gifts.months)) ??

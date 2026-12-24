@@ -1,4 +1,5 @@
 import type { GiftMonths } from '@aera/core/gifts';
+import type { TextBlock } from '@aera/core/rich-text';
 
 /** Was ein Knopf verkauft. Den Preis bestimmt die API, die Währung und bei Stufen der Preis sind nur der Startwert. */
 export type BuyItem =
@@ -24,6 +25,17 @@ export type BuyItem =
       /** Gewählte Zeit, wie die Kasse sie zeigt. */
       when: string;
       cancel_hours: number;
+      currency: string;
+      currencies: string[];
+    }
+  | {
+      kind: 'question';
+      /** Fragerunde, in der die Frage erscheint. */
+      id: string;
+      blocks: TextBlock[];
+      author_name?: string;
+      /** Bis wann die Antwort kommt, wie die Kasse es zeigt. */
+      until: string;
       currency: string;
       currencies: string[];
     };

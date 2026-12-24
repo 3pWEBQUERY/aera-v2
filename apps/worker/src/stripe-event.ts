@@ -9,6 +9,7 @@ import {
 import { includedVat, type Vat } from '@aera/core/vat';
 import type { Db, DbLike, payment_methods } from '@aera/db';
 import { recordAlert, type NewAlert } from '@aera/db/alerts';
+import { questionNotices, type NoticeRow } from '@aera/db/forum';
 import { messageNotice, type MessageNotice } from '@aera/db/inbox';
 import { openDunning, wasMissed } from '@aera/db/dunning';
 import { adoptMethod } from '@aera/db/memberships';
@@ -38,6 +39,8 @@ export interface EventDeps {
   sendRequestEmail(job: RequestEmailJob): Promise<unknown>;
   /** Bestätigt beiden Seiten einen gebuchten Video-Call. */
   sendCallEmail(job: CallEmailJob): Promise<unknown>;
+  /** Meldet eine bezahlte Frage im Forum, im Konto und per E-Mail. */
+  tellCommunity(notices: NoticeRow[]): Promise<unknown>;
   /** Meldet eine bezahlte Nachricht auch per E-Mail. */
   tellMessage(job: { id: string }): Promise<unknown>;
   /** Meldet einen Stream-Alert an die offenen Quellen des Creators. */
@@ -280,6 +283,8 @@ const finishCheckout: Handler = async (deps, tx, id) => {
     const call = await tx.bookings.findUnique({ where: { order_id: order.id } });
     if (call?.status === 'booked')
       deps.after(() => Promise.all(callEmails(call.id, 'booked').map(deps.sendCallEmail)));
+    const asked = await questionNotices(tx, order.id);
+    if (asked.length) deps.after(() => deps.tellCommunity(asked));
   }
   await saveCharge(deps, tx, order, { orderId: order.id }, charge);
 };

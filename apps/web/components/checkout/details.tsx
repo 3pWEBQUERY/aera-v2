@@ -65,8 +65,9 @@ export function Details({
   const wish = item.kind === 'request' ? item : null;
   const call = item.kind === 'booking' ? item : null;
   const gift = item.kind === 'gift' ? item : null;
+  const question = item.kind === 'question' ? item : null;
   /** Hat einen festen Preis, der nicht aus der Liste der Preise kommt. */
-  const priced = letter ?? wish ?? call ?? gift;
+  const priced = letter ?? wish ?? call ?? gift ?? question;
   const body = {
     creator_id: shop.creator.id,
     currency,
@@ -78,6 +79,7 @@ export function Details({
       ...(wish && { answers: wish.answers }),
       ...(call && { start: call.start, topic: call.topic }),
       ...(gift && { months: gift.months }),
+      ...(question && { blocks: question.blocks, author_name: question.author_name }),
     },
   };
 
@@ -87,7 +89,9 @@ export function Details({
       ? [t.waiverRequest, t.waiverRequestText]
       : call
         ? [t.waiverCall, t.waiverCallText(call.cancel_hours)]
-        : [t.waiver, t.waiverText];
+        : question
+          ? [t.waiverQuestion, t.waiverQuestionText]
+          : [t.waiver, t.waiverText];
   const sells = ['tier', 'post', 'product', 'bundle', 'pass'].includes(item.kind);
   const promoCode = sells && promo ? { promo_code: promo } : {};
   /** Ohne gültigen Code gilt wieder der normale Preis. */
@@ -357,6 +361,7 @@ export function Details({
         </>
       )}
       {letter && <p>{t.deadline(shop.creator.name, letter.days)}</p>}
+      {question && <p>{t.answerUntil(shop.creator.name, question.until)}</p>}
       {wish && <p>{t.delivery(shop.creator.name, wish.days)}</p>}
       {call && (
         <p>

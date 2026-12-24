@@ -28,6 +28,10 @@ export const checkoutEn: typeof checkoutDe = {
       `If ${name} declines or nothing arrives within ${days === 1 ? 'one day' : `${days} days`}, you’ll get your money back automatically.`,
     waiverRequest: 'Start working on my request right away.',
     waiverRequestText: 'I understand that I lose my right of withdrawal once it is delivered.',
+    answerUntil: (name: string, until: string) =>
+      `If ${name} doesn’t answer your question by ${until}, you’ll get your money back automatically.`,
+    waiverQuestion: 'Post my question in the forum right away.',
+    waiverQuestionText: 'I understand that I lose my right of withdrawal once I get an answer.',
     waiverCall: 'I’m making a firm booking for this time.',
     waiverCallText: (hours: number) =>
       `I can cancel for free until ${hours < 48 ? `${hours} hours` : `${hours / 24} days`} before, but not after that.`,
@@ -74,6 +78,7 @@ export const checkoutEn: typeof checkoutDe = {
       message_unlock: 'Unlocked',
       request: 'Request sent',
       booking: 'Booked',
+      question: 'Question asked',
       gift: 'Your gift is ready',
       bundle: 'Purchased',
       pass: 'Your pass is active',
@@ -89,6 +94,7 @@ export const checkoutEn: typeof checkoutDe = {
       booking: 'We’ll email you all the details and an entry for your calendar.',
       bundle: 'All the products inside now belong to your account.',
       pass: 'You can now read every post included in the pass.',
+      question: 'It’s now at the top of the Q&A. We’ll let you know when it’s answered.',
       gift: 'Whoever opens the link can redeem it. You’ll also find it under “Purchases”.',
     },
     mailed: 'Your confirmation is on its way by email.',

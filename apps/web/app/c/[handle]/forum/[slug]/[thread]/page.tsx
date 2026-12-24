@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { ForumThreadView } from '@/components/forum/thread';
 import { StructuredData } from '@/components/structured-data';
-import { COMMENT_PARAMS, fromParam } from '@/lib/community';
+import { COMMENT_PARAMS, fromParam, QUESTION_PARAMS } from '@/lib/community';
 import { loadForumComments, loadThread } from '@/lib/forum';
 import { textParam, type SearchParams } from '@/lib/paths';
 import { forumMetadata, threadData } from '@/lib/seo';
@@ -37,11 +37,15 @@ export default async function Page({ params, searchParams }: Props) {
   const [{ shared, forums }, data] = await Promise.all([forumShared(handle), loadThread(handle, slug, name)]);
   const { thread } = data;
   const sort = fromParam(COMMENT_PARAMS, query.antworten, 'best');
+  const filter = thread.round ? fromParam(QUESTION_PARAMS, query.fragen, 'all') : 'all';
   const asked = textParam(query.ast);
   const branch = UUID.test(asked) ? asked : undefined;
-  const comments = thread.locked
-    ? null
-    : await loadForumComments(thread.id, { sort, ...(branch && { parent_id: branch }) });
+  const choice = [
+    ['sort', sort],
+    ['parent_id', branch ?? ''],
+    ['questions', filter === 'all' ? '' : filter],
+  ].filter(([, value]) => value);
+  const comments = thread.locked ? null : await loadForumComments(thread.id, Object.fromEntries(choice));
   const { page } = shared;
   return (
     <ForumMain shared={shared}>
@@ -62,6 +66,7 @@ export default async function Page({ params, searchParams }: Props) {
         forums={forums.items}
         comments={comments}
         sort={sort}
+        filter={filter}
         branch={branch}
       />
     </ForumMain>

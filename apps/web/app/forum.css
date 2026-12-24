@@ -149,6 +149,7 @@
   border-radius: 3px;
 }
 .fmark.good {
+  background: none;
   color: var(--up);
 }
 .forum-head {
@@ -369,6 +370,74 @@
 .file-btn:focus-within {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* Fragerunde und Wiki */
+.question-round {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  color: var(--secondary);
+}
+.question-round[data-state='open'] {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.question-round > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--body);
+}
+.question-round strong {
+  color: var(--text);
+}
+.question-round a {
+  color: inherit;
+}
+.wiki-contents {
+  display: grid;
+  gap: 8px;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+.wiki-contents h2 {
+  font-size: 15px;
+}
+.wiki-contents ol {
+  display: grid;
+}
+.wiki-contents li.deep {
+  padding-left: 18px;
+}
+.wiki-contents a {
+  display: inline-block;
+  padding: 4px 0;
+  color: var(--accent-text);
+  overflow-wrap: anywhere;
+}
+.wiki-text {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.wiki-text [id] {
+  scroll-margin-top: 80px;
+}
+.stats-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.stats-choice select {
+  width: auto;
+  max-width: 100%;
 }
 
 /* Moderation */

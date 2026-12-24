@@ -21,7 +21,7 @@ export function requireRange(from: string, to: string) {
 export const today = (zone: string) => toLocal(new Date(), zone).day;
 
 /** Zeitpunkte, zwischen denen der Zeitraum liegt; das Ende zählt nicht mehr dazu. */
-const bounds = ({ from, to, zone }: Range) => ({
+export const bounds = ({ from, to, zone }: Range) => ({
   start: fromLocal(from, '00:00', zone),
   end: fromLocal(addDays(to, 1), '00:00', zone),
 });

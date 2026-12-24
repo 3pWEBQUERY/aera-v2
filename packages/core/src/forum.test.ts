@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { hasLink, matchFilter } from './forum';
+import { hasLink, matchFilter, roundState } from './forum';
 import { forumContent, richContent, textLines } from './rich-text';
 
 const filters = [
@@ -36,4 +36,13 @@ it('kennt Spoiler, Code und Erwähnungen nur im Forum', () => {
     { text: 'bt' },
   ]);
   expect(forumContent.code.parse({ text: '  a\n    b\n\n' }).text).toBe('  a\n    b');
+});
+
+it('öffnet eine Fragerunde nur in ihrem Zeitraum', () => {
+  const round = { starts_at: '2026-12-24T10:00:00Z', ends_at: '2026-12-25T10:00:00Z' };
+  const at = (time: string, closed = false) => roundState(round, closed, Date.parse(time));
+  expect(at('2026-12-24T09:59:59Z')).toBe('upcoming');
+  expect(at('2026-12-24T10:00:00Z')).toBe('open');
+  expect(at('2026-12-25T10:00:00Z')).toBe('closed');
+  expect(at('2026-12-24T12:00:00Z', true)).toBe('closed');
 });

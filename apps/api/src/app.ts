@@ -26,6 +26,7 @@ import { chatRoutes } from './routes/chat';
 import { communityRoutes } from './routes/community';
 import { forumRoutes } from './routes/forums';
 import { forumThreadRoutes } from './routes/forum-threads';
+import { forumWikiRoutes } from './routes/forum-wiki';
 import { creatorRoutes } from './routes/creator';
 import { certificateRoutes, domainRoutes } from './routes/domains';
 import { downloadRoutes } from './routes/downloads';
@@ -161,6 +162,7 @@ export async function buildApp(ctx: Context) {
       commentRoutes,
       forumRoutes,
       forumThreadRoutes,
+      forumWikiRoutes,
       communityRoutes,
       chatRoutes,
       discoverRoutes,
