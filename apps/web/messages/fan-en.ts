@@ -48,6 +48,7 @@ export const fanEn: typeof fanDe = {
     memberships: 'Memberships',
     purchases: 'Purchases',
     requests: 'Requests',
+    refer: 'Refer',
     manage: 'Manage membership',
     account: 'Account',
     page: 'Your page',

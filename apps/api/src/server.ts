@@ -88,6 +88,8 @@ const app = await buildApp({
     postEmails.add(LINK_REQUEST, job, { ...postEmailOptions, jobId: `anfrage-${job.id}` }),
   sendLinkBookingEmail: (job) => emails.add(LINK_BOOKING, job),
   sendRequestEmail: (job) => emails.add('request', job, { jobId: `request-${job.id}-${job.event}` }),
+  sendRecommendationEmail: (job) => emails.add('recommendation', job, { jobId: `empfehlung-${job.id}` }),
+  sendWaitlistEmail: (job) => emails.add('waitlist', job),
   sendDeletionEmail: (job) => emails.add('account_deletion', job),
   sendAccountEmail: (job) => emails.add('account', job),
   runExport: (name, job) => exportJobs.add(name, job, { jobId: job.id }),

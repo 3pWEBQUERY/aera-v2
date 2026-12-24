@@ -40,6 +40,9 @@ export const checkoutEn: typeof checkoutDe = {
         ? `Switching discount: ${amount} off the first month`
         : `Switching discount: ${amount} off per month for ${months} months`,
     after: (price: string) => `After that ${price} per month.`,
+    credit: (amount: string) => `Your credit: ${amount} off`,
+    covered: 'Your credit covers the full amount. You pay nothing.',
+    redeem: 'Unlock with credit',
     total: 'Total',
     vat: (rate, amount) => `Includes ${amount} VAT (${rate}).`,
     per: { month: 'per month', year: 'per year' },

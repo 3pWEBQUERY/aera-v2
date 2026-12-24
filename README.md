@@ -76,7 +76,7 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - `/seite` ist die Arbeitsfläche: Texte, Bilder und Abschnitte ändert der Creator direkt auf der Seite, jede Eingabe wird gesichert. `/seite/ansicht` zeigt die Seite als Besucher, Follower oder Mitglied.
 - Was vor dem Veröffentlichen fehlt, entscheidet allein die API (`apps/api/src/lib/publish.ts`): Zustimmung unter 18, zweiter Faktor, erster Beitrag, fertige Stufen. Die Auszahlung ist nicht Pflicht; bis sie bestätigt ist, bleiben bezahlte Angebote verborgen.
 - Öffentliche Seiten liegen unter `name.<Domain>` und brauchen dafür einen DNS-Eintrag und ein Zertifikat für `*.<Domain>`. `proxy.ts` leitet sie auf `/c/name`. Läuft Aera unter einer blossen IP-Adresse, gilt `/c/name` direkt. Damit Fans auch auf diesen Seiten angemeldet sind, muss `COOKIE_DOMAIN` gesetzt sein (`.<Domain>`).
-- Auszahlungskonten legt die API bei Stripe Connect an (Accounts v2). Ereignisziel: `<API>/webhooks/stripe/accounts` mit `v2.core.account[requirements].updated` und `v2.core.account[configuration.recipient].capability_status_updated`. Ohne Stripe-Schlüssel meldet die Seite, dass die Einrichtung gerade nicht möglich ist.
+- Auszahlungskonten legt die API bei Stripe Connect an (Accounts v2). Ereignisziel: `<API>/webhooks/stripe/accounts` mit `v2.core.account[requirements].updated` und `v2.core.account[configuration.recipient].capability_status_updated`, eingestellt auf Ereignisse des eigenen Kontos («Your account», `@self`), nicht der verbundenen. Fehlt eine Meldung, fragt `GET /v1/payout-account` den Stand selbst ab: bei offenen Angaben höchstens alle 20 Sekunden, sonst stündlich. Als offen zählt nur, was Stripe jetzt braucht (`openRequirements`), nicht `eventually_due`. Ohne Stripe-Schlüssel meldet die Seite, dass die Einrichtung gerade nicht möglich ist.
 - Unter 18 lautet das Auszahlungskonto auf die gesetzliche Vertretung (`payout_accounts.holder = guardian`). Voraussetzung ist ihre erteilte Einwilligung. Den Weg zu Stripe bekommt sie per E-Mail auf `/einwilligung/auszahlung`; der Link gilt, bis die Auszahlung bestätigt ist, höchstens 14 Tage. Ab 18 kann der Creator ein eigenes Konto anlegen. Es ersetzt das bisherige sofort, bezahlte Angebote ruhen bis zur Bestätigung.
 
 ## Studio
@@ -215,6 +215,18 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - `/w/<code>` führt zur Registrierung. Der Code reist in der Adresse mit (`?werber=`), auch durch die Anmeldung per E-Mail, und zählt, wenn Schritt 1 den Creator anlegt.
 - Der Anteil steht im Kontobuch (`ledger_entries`, Konto `referral_share`). `bookReferralShare` läuft mit jeder Buchung einer Zahlung, Erstattung oder Rückbuchung in derselben Transaktion.
 - Der Worker überweist ihn am Monatsanfang (`planReferralShares` in `apps/worker/src/settlement.ts`), je Creator und Währung einmal und nur an geprüfte Creator mit aktiver Auszahlung; sonst sammelt er sich an. Erstattungen kürzen die nächste Überweisung. Diese Überweisungen hängen an keiner Zahlung und brauchen verfügbares Guthaben auf dem Stripe-Konto der Plattform; fehlt es, versucht der Worker es stündlich wieder. Automatische Auszahlungen der Plattform dürfen das Konto darum nicht leeren.
+
+## Empfehlungen
+
+- Fans werben Fans (W-4): Der Creator schaltet das Programm unter `/studio/empfehlungen` ein und wählt Freimonat oder Guthaben (`fan_referral_programs`). Follower finden ihren Link unter `/empfehlen`. `/e/<code>` leitet auf die Seite weiter, der Code reist als `?von=` mit und geht erst mit dem Kauf an die API (`referralCode` in `apps/web/lib/visit.ts`).
+- Die erste Zahlung einer geworbenen Person merkt eine Belohnung vor (`planReward`), im selben Schritt wie die Zahlung. Der Worker gibt sie nach 14 Tagen frei (`releaseRewards`), sofern nichts erstattet ist. Ein Freimonat verschiebt bei Stripe die nächste Abbuchung und wartet bis zu einem Jahr auf eine laufende Mitgliedschaft. Die Grenzen stehen in `packages/core/src/growth.ts`.
+- Guthaben (`credits`) ist ein Journal je Fan, Creator und Währung. Es gilt nur für Beiträge und Produkte und lässt sich nicht auszahlen. Die Kasse zieht es zuletzt ab, also nach einem Rabattcode; `orders.total_minor` ist der Rest, `credit_minor` der eingelöste Teil. Deckt es alles, schliesst die API die Bestellung ohne Stripe ab. `alignCredit` gibt es bei Abbruch und voller Erstattung zurück.
+- Creator empfehlen sich gegenseitig (W-5, `creator_recommendations`): Eine Seite fragt an, die andere sagt zu. Erst dann stehen beide auf der Seite des anderen. Wer ablehnt, wird von derselben Seite nicht nochmals gefragt. Geld fliesst keines.
+
+## Aktionsseiten
+
+- `/aktion/<slug>` (W-6, `campaign_pages`) kündigt eine Stufe, ein Produkt oder einen Beitrag an. Vor dem Start nennt die API das Angebot nicht. Die Seite selbst verkauft nichts zu früh oder zu spät: Zu kaufen ist, was veröffentlicht ist, und das steuert der Creator beim Angebot.
+- Auf die Warteliste kommen Angemeldete mit einem Klick, alle anderen nach der Bestätigung unter `/warteliste`. Zum Start schickt der Worker genau eine E-Mail, aber erst, wenn das Angebot zu kaufen ist (`queueWaitlists`). Der Cron löscht die Adressen eine Woche danach (`cleanUpWaitlists`).
 
 ## Fans
 

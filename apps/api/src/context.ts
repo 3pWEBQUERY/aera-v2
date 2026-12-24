@@ -51,6 +51,10 @@ export interface Context {
   sendLinkBookingEmail(job: LinkBookingJob): Promise<unknown>;
   /** Meldet Zusage, Absage oder Rückzug einer Wunsch-Anfrage. */
   sendRequestEmail(job: RequestEmailJob): Promise<unknown>;
+  /** Fragt einen Creator, ob er eine gegenseitige Empfehlung möchte. */
+  sendRecommendationEmail(job: RowJob): Promise<unknown>;
+  /** Bittet um die Bestätigung eines Eintrags auf einer Warteliste. */
+  sendWaitlistEmail(job: RowJob): Promise<unknown>;
   sendDeletionEmail(job: RowJob): Promise<unknown>;
   /** Sagt einer Person, was ein Admin an ihrem Konto geändert hat. */
   sendAccountEmail(job: AccountEmailJob): Promise<unknown>;

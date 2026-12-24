@@ -32,6 +32,8 @@ export type StudioView =
   | 'tracking'
   | 'domain'
   | 'referral'
+  | 'recommend'
+  | 'campaigns'
   | 'import'
   | 'tariff'
   | 'settings';
@@ -61,6 +63,8 @@ const ITEMS: Record<StudioView, Item> = {
   tracking: { key: 'tracking', href: '/studio/kurzlinks', icon: 'external' },
   domain: { key: 'domain', href: '/studio/domain', icon: 'page' },
   referral: { key: 'referral', href: '/studio/werben', icon: 'community' },
+  recommend: { key: 'recommend', href: '/studio/empfehlungen', icon: 'share' },
+  campaigns: { key: 'campaigns', href: '/studio/aktionsseiten', icon: 'clock' },
   import: { key: 'import', href: '/studio/umzug', icon: 'upload' },
   tariff: { key: 'tariff', href: '/studio/tarif', icon: 'card' },
   settings: { key: 'settings', href: '/studio/einstellungen', icon: 'settings' },
@@ -79,13 +83,13 @@ function menu({
     ...(on('inbox')
       ? [{ group: 'contactGroup' as const, items: [ITEMS.inbox, ITEMS.requests, ITEMS.broadcasts] }]
       : []),
-    ...(on('memberships', 'shop', 'tips') ? [{ items: [ITEMS.offers, ITEMS.promos] }] : []),
+    ...(on('memberships', 'shop', 'tips') ? [{ items: [ITEMS.offers, ITEMS.promos, ITEMS.campaigns] }] : []),
     {
       items: [ITEMS.people, ...(on('memberships') ? [ITEMS.keep] : []), ITEMS.income, ITEMS.stats],
     },
     ...(on('stream_tools') ? [{ items: [ITEMS.alerts] }] : []),
     { group: 'siteGroup', items: [ITEMS.design, ITEMS.links, ITEMS.tracking, ITEMS.seo, ITEMS.domain] },
-    { items: [ITEMS.import, ITEMS.referral, ITEMS.tariff, ITEMS.settings] },
+    { items: [ITEMS.recommend, ITEMS.import, ITEMS.referral, ITEMS.tariff, ITEMS.settings] },
   ];
 }
 const GROUP_ICONS = { contents: 'writing', contactGroup: 'inbox', siteGroup: 'page' } as const;
@@ -141,6 +145,8 @@ export function Shell({
       'tracking',
       'domain',
       'referral',
+      'recommend',
+      'campaigns',
       'import',
       'tariff',
       'settings',

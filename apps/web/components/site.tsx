@@ -87,7 +87,7 @@ export const behindGlass = ({ locked }: PostView) =>
 type PageHead = Pick<PublicPage, 'creator' | 'theme' | 'show_platform_badge'>;
 
 /** Weg zurück zur Seite, mit dem Logo statt des Namens, wenn es eines gibt. */
-const Back = ({
+export const Back = ({
   page: { creator, theme },
   t,
   links,
@@ -427,22 +427,46 @@ export function Site({
     },
   };
   // Leere Abschnitte sieht nur der Creator.
-  const sections = page.page.sections.flatMap((section) => {
-    const { kind, content } = section;
-    const main = body[kind](content);
-    const own = content.title;
-    const parts: { kind: SiteSection; title: string; body: React.ReactNode }[] = main
-      ? [{ kind, title: own || t.area.sections[kind], body: main }]
-      : [];
-    // Produkte folgen den übrigen Angeboten. Stehen sie allein, gilt der Titel des Abschnitts für sie.
-    if (kind === 'offers' && products.length)
-      parts.push({
-        kind: 'shop',
-        title: (!main && own) || t.site.shop,
-        body: <Shelf products={products} currency={creator.default_currency} t={t} links={links} />,
-      });
-    return parts;
-  });
+  const sections: { kind: SiteSection; title: string; body: React.ReactNode }[] = page.page.sections.flatMap(
+    (section) => {
+      const { kind, content } = section;
+      const main = body[kind](content);
+      const own = content.title;
+      const parts: { kind: SiteSection; title: string; body: React.ReactNode }[] = main
+        ? [{ kind, title: own || t.area.sections[kind], body: main }]
+        : [];
+      // Produkte folgen den übrigen Angeboten. Stehen sie allein, gilt der Titel des Abschnitts für sie.
+      if (kind === 'offers' && products.length)
+        parts.push({
+          kind: 'shop',
+          title: (!main && own) || t.site.shop,
+          body: <Shelf products={products} currency={creator.default_currency} t={t} links={links} />,
+        });
+      return parts;
+    },
+  );
+  if (page.recommendations.length)
+    sections.push({
+      kind: 'recommendations',
+      title: t.siteGrowth.recommendations,
+      body: (
+        <ul className="recommended">
+          {page.recommendations.map((other) => (
+            <li key={other.handle}>
+              <a href={preview ? undefined : `${other.url}/?utm_source=empfehlung`}>
+                <span className="cp-ava" aria-hidden="true">
+                  {other.avatar ? <img src={imagePath(other.avatar)} alt="" /> : initials(other.name)}
+                </span>
+                <span>
+                  <strong>{other.name}</strong>
+                  {(other.note ?? other.bio) && <small>{other.note ?? other.bio}</small>}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      ),
+    });
   return (
     <div {...pageLook(page.theme)}>
       <div className="cp">
@@ -472,6 +496,11 @@ export function Site({
                     {t.page.message}
                   </button>
                 ))}
+              {page.fan_referrals_enabled && creator.following && links.platform && (
+                <a className="bbtn line" href={`${links.platform}/empfehlen`}>
+                  {t.siteGrowth.invite}
+                </a>
+              )}
             </div>
           </div>
         </div>
