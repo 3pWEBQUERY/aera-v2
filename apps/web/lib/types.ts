@@ -1,3 +1,4 @@
+import type { PostDisplay } from '@aera/core/post-display';
 import type { LoyaltyReward } from '@aera/core/loyalty';
 import type { Trigger } from '@aera/core/automations';
 import type { TeamRole } from '@aera/core/team';
@@ -454,7 +455,12 @@ export interface PostView {
   comment_count: number | null;
   comments_enabled: boolean;
   locked: {
-    blurred_images: { media_id: string; blur?: PreviewSettings['blur'] }[];
+    blurred_images: {
+      media_id: string;
+      blur?: PreviewSettings['blur'];
+      width?: number | null;
+      height?: number | null;
+    }[];
     cover_media_id: string | null;
     /** Wie `blur` oben, für das Cover. */
     cover_blur?: PreviewSettings['blur'];
@@ -635,6 +641,8 @@ export interface Theme {
   logo: ApiImage | null;
   mode: PageMode;
   layout: PageLayout;
+  /** Anordnung und Aussehen der Beiträge. */
+  post_display: PostDisplay;
   /** Wirkt nur im Pro-Tarif. */
   hide_platform_badge: boolean;
 }

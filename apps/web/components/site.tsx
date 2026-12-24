@@ -4,15 +4,16 @@ import { duration, fileSize } from '@/lib/files';
 import { glassPath, imagePath, mediaPath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
 import { postDate, postTime } from '@/lib/post-time';
-import type { Collection, CommentPage, PostDraft, PostView, ProductView, PublicPage } from '@/lib/types';
+import type { Collection, CommentPage, PostView, ProductView, PublicPage } from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
 import { BuyButton } from './checkout/context';
 import { initials } from './creator-page';
 import { ChannelLinks, LivePlayer } from './live-now';
 import { JoinButton } from './join';
+import { behindGlass, PostCard, PostTiles } from './post-tiles';
 import { SavePost } from './reading-list';
 import { RichText } from './rich-text';
-import { Icon, type IconName } from './icons';
+import { Icon } from './icons';
 import { AudioPlayer } from './audio-player';
 import { VideoPlayer } from './video-player';
 import { Comments, Reactions } from './comments';
@@ -68,26 +69,6 @@ interface Shared {
   /** Ansicht als Fan: Schaltflächen zeigen sich, bleiben aber ohne Wirkung. */
   preview?: boolean;
 }
-
-/** Bild einer Kachel, solange der Beitrag kein eigenes hat. */
-export const POST_ICONS: Record<PostDraft['type'], IconName> = {
-  text: 'writing',
-  image: 'art',
-  video: 'video',
-  audio: 'music',
-  file: 'file',
-  poll: 'poll',
-  link: 'link',
-};
-/** Das erste Bild, sonst das erste Cover, sonst das Standbild des ersten Videos. */
-export const firstImage = (media: { id: string; kind: string; cover_media_id?: string | null }[]) =>
-  media.find((m) => m.kind === 'image')?.id ??
-  media.find((m) => m.cover_media_id)?.cover_media_id ??
-  media.find((m) => m.kind === 'video')?.id;
-/** Was unkenntlich durchscheint. Die Stärke gilt für Bilder und Cover gleich. */
-export const behindGlass = ({ locked }: PostView) =>
-  locked?.blurred_images[0] ??
-  (locked?.cover_media_id ? { media_id: locked.cover_media_id, blur: locked.cover_blur } : undefined);
 
 type PageHead = Pick<
   PublicPage,
@@ -225,41 +206,6 @@ export function Follow({
   );
 }
 
-function PostCard({ post, t, links }: { post: PostView; t: Messages; links: SiteLinks }) {
-  const own = firstImage(post.media);
-  const image = own && mediaPath(own);
-  const blurred = behindGlass(post);
-  const kind = post.locked?.cheapest_offer?.kind;
-  return (
-    <a className="post" href={links.post(post.slug)}>
-      <span className={post.has_access ? 'art' : 'art glass'}>
-        {image ? (
-          <img src={image} alt="" />
-        ) : blurred ? (
-          <img src={glassPath(blurred)} alt="" />
-        ) : (
-          <Icon name={POST_ICONS[post.type]} size={26} />
-        )}
-        {!post.has_access && (
-          <span className="lock">
-            <Icon name="lock" size={14} />
-            {kind === 'follow' ? t.site.follower : kind === 'purchase' ? t.site.single : t.site.member}
-          </span>
-        )}
-      </span>
-      <strong>
-        {post.pinned && (
-          <>
-            <Icon name="pin" size={15} />
-            <span className="vh">{t.studio.pinned}: </span>
-          </>
-        )}
-        {post.title}
-      </strong>
-    </a>
-  );
-}
-
 /** Suche in Titeln und freiem Text. Ohne `action` bleibt sie auf derselben Adresse. */
 const SiteSearch = ({ t, links, value }: { t: Messages; links: SiteLinks; value?: string }) => (
   <form role="search" className="search">
@@ -283,13 +229,32 @@ const SiteSearch = ({ t, links, value }: { t: Messages; links: SiteLinks; value?
 /** Ab so vielen Beiträgen lohnt sich eine Suche. */
 const SEARCH_FROM = 6;
 
-const PostGrid = ({ posts, t, links }: { posts: PostView[]; t: Messages; links: SiteLinks }) => (
+const PostGrid = ({
+  posts,
+  theme: { post_display: display, layout },
+  t,
+  locale,
+  links,
+}: {
+  posts: PostView[];
+  theme: PageHead['theme'];
+  t: Messages;
+  locale: Locale;
+  links: SiteLinks;
+}) => (
   <>
-    <div className="cp-posts">
+    <PostTiles display={display} layout={layout}>
       {posts.map((post) => (
-        <PostCard key={post.id} post={post} t={t} links={links} />
+        <PostCard
+          key={post.id}
+          post={post}
+          display={display}
+          t={t}
+          locale={locale}
+          href={links.post(post.slug)}
+        />
       ))}
-    </div>
+    </PostTiles>
     {links.older && (
       <a className="btn small more" href={links.older}>
         {t.site.more}
@@ -340,6 +305,7 @@ export function Site({
 }: Shared & { page: PublicPage; posts: PostView[]; collections: Collection[] }) {
   const { t, locale, links, preview } = shared;
   const { creator, tiers, products } = page;
+  const { post_display: display } = page.theme;
   const body = {
     header: () => null,
     about: ({ text }: { text?: string }) => (text?.trim() ? <p className="cp-text">{text}</p> : null),
@@ -430,8 +396,10 @@ export function Site({
     posts: () =>
       posts.length ? (
         <>
-          {(posts.length >= SEARCH_FROM || links.older) && <SiteSearch t={t} links={links} />}
-          {collections.length > 0 && (
+          {display.show_search && (posts.length >= SEARCH_FROM || links.older) && (
+            <SiteSearch t={t} links={links} />
+          )}
+          {display.show_collections && collections.length > 0 && (
             <nav className="choices" aria-label={t.site.collections}>
               {collections.map((item) => (
                 <a key={item.id} href={links.list({ sammlung: item.slug })}>
@@ -440,7 +408,7 @@ export function Site({
               ))}
             </nav>
           )}
-          <PostGrid posts={posts} t={t} links={links} />
+          <PostGrid posts={posts} theme={page.theme} t={t} locale={locale} links={links} />
         </>
       ) : null,
     events: ({ items = [] }: { items?: unknown[] }) => {
@@ -641,6 +609,7 @@ export function SiteList({
   filter,
   collection,
   t,
+  locale,
   links,
   signedIn,
 }: Shared & {
@@ -650,6 +619,12 @@ export function SiteList({
   collection?: Collection;
 }) {
   const query = 'suche' in filter ? filter.suche : undefined;
+  const { post_display: display } = page.theme;
+  // Unter Treffern ist keiner wichtiger als die anderen.
+  const theme = {
+    ...page.theme,
+    post_display: display.view === 'magazine' ? { ...display, view: 'grid' as const } : display,
+  };
   return (
     <div {...pageLook(page.theme)}>
       <div className="article">
@@ -661,7 +636,7 @@ export function SiteList({
         {collection?.description && <p className="cp-text">{collection.description}</p>}
         {query !== undefined && <SiteSearch t={t} links={links} value={query} />}
         {posts.length ? (
-          <PostGrid posts={posts} t={t} links={links} />
+          <PostGrid posts={posts} theme={theme} t={t} locale={locale} links={links} />
         ) : (
           <p className="cp-text">{t.site.nothing}</p>
         )}

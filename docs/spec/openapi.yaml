@@ -3325,6 +3325,17 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: sort
+        in: query
+        required: false
+        description: 'Reihenfolge ausserhalb von Suche und Sammlungen. popular: am meisten Reaktionen.'
+        schema:
+          type: string
+          enum:
+          - newest
+          - oldest
+          - popular
+          default: newest
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
       responses:
@@ -18440,6 +18451,8 @@ components:
           enum:
           - split
           - banner
+        post_display:
+          $ref: '#/components/schemas/PostDisplay'
         hide_platform_badge:
           type: boolean
       additionalProperties: false
@@ -18451,6 +18464,7 @@ components:
       - logo
       - mode
       - layout
+      - post_display
       - hide_platform_badge
     ThemeUpdate:
       type: object
@@ -18491,9 +18505,118 @@ components:
           enum:
           - split
           - banner
+        post_display:
+          $ref: '#/components/schemas/PostDisplay'
         hide_platform_badge:
           type: boolean
       additionalProperties: false
+    PostDisplay:
+      type: object
+      description: Wie die Seite ihre Beiträge zeigt. Beim Ändern immer vollständig.
+      properties:
+        view:
+          type: string
+          description: 'magazine: der erste Beitrag gross. gallery: Bilder in ihrer eigenen Form. feed: einer nach dem anderen.'
+          enum:
+          - grid
+          - list
+          - magazine
+          - gallery
+          - feed
+        columns:
+          type:
+          - integer
+          - 'null'
+          description: Spalten am Computer; null passt sie der Breite an.
+          enum:
+          - 2
+          - 3
+          - 4
+          - null
+        phone_columns:
+          type: integer
+          enum:
+          - 1
+          - 2
+        ratio:
+          type: string
+          description: 'Form der Bilder. auto folgt der Ansicht der Seite, original behält die Form des Bildes.'
+          enum:
+          - auto
+          - landscape
+          - wide
+          - square
+          - portrait
+          - original
+        title:
+          type: string
+          enum:
+          - below
+          - over
+          - hidden
+        frame:
+          type: string
+          enum:
+          - auto
+          - none
+          - card
+        corners:
+          type: string
+          enum:
+          - round
+          - soft
+          - square
+        spacing:
+          type: string
+          enum:
+          - tight
+          - normal
+          - wide
+        details:
+          type: array
+          maxItems: 7
+          items:
+            type: string
+            enum:
+            - excerpt
+            - date
+            - type
+            - price
+            - reactions
+            - comments
+            - tags
+        sort:
+          type: string
+          enum:
+          - newest
+          - oldest
+          - popular
+        per_page:
+          type: integer
+          enum:
+          - 6
+          - 12
+          - 24
+          - 48
+        show_search:
+          type: boolean
+        show_collections:
+          type: boolean
+      additionalProperties: false
+      required:
+      - view
+      - columns
+      - phone_columns
+      - ratio
+      - title
+      - frame
+      - corners
+      - spacing
+      - details
+      - sort
+      - per_page
+      - show_search
+      - show_collections
     PageSection:
       type: object
       properties:
