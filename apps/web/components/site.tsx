@@ -264,7 +264,7 @@ const SEARCH_FROM = 6;
 const PostGrid = ({ posts, page, saved = [], list, ...shared }: ListShared & { list?: boolean }) => {
   const { t, locale, links, signedIn, preview } = shared;
   const { theme, creator } = page;
-  const { post_display: display, layout } = theme;
+  const { post_display: display } = theme;
   // Beitreten, solange es Stufen gibt und man noch keine hat, sonst wenigstens folgen.
   const joinable =
     page.tiers.length > 0 &&
@@ -279,7 +279,7 @@ const PostGrid = ({ posts, page, saved = [], list, ...shared }: ListShared & { l
   );
   return (
     <>
-      <PostTiles display={display} layout={layout}>
+      <PostTiles display={display}>
         {posts.map((post) =>
           display.view === 'feed' ? (
             <FeedPost
@@ -303,6 +303,7 @@ const PostGrid = ({ posts, page, saved = [], list, ...shared }: ListShared & { l
             <PostCard
               key={post.id}
               post={post}
+              by={creator}
               display={display}
               t={t}
               locale={locale}

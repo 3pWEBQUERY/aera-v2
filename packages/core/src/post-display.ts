@@ -13,7 +13,16 @@ export const POST_TITLES = ['below', 'over', 'hidden'] as const;
 export const POST_FRAMES = ['auto', 'none', 'card'] as const;
 export const POST_CORNERS = ['round', 'soft', 'square'] as const;
 export const POST_SPACINGS = ['tight', 'normal', 'wide'] as const;
-export const POST_DETAILS = ['excerpt', 'date', 'type', 'price', 'reactions', 'comments', 'tags'] as const;
+export const POST_DETAILS = [
+  'author',
+  'date',
+  'excerpt',
+  'type',
+  'price',
+  'reactions',
+  'comments',
+  'tags',
+] as const;
 export type PostDetail = (typeof POST_DETAILS)[number];
 export const POST_SORTS = ['newest', 'oldest', 'popular'] as const;
 export type PostSort = (typeof POST_SORTS)[number];
@@ -47,7 +56,7 @@ export const POST_DISPLAY: PostDisplay = {
   frame: 'auto',
   corners: 'round',
   spacing: 'normal',
-  details: [],
+  details: [...POST_DETAILS],
   sort: 'newest',
   per_page: 24,
   show_search: true,

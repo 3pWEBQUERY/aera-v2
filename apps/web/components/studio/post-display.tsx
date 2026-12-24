@@ -95,6 +95,7 @@ export function PostDisplaySettings() {
               {fits('phone_columns') && (
                 <Choice
                   title={t.phoneColumns}
+                  hint={t.phoneHint}
                   options={[
                     [1, '1'],
                     [2, '2'],
@@ -234,7 +235,7 @@ export function PostDisplaySettings() {
 }
 
 /** Steht im Feed immer dabei. */
-const FEED_ALWAYS: PostDetail[] = ['excerpt', 'date', 'reactions', 'comments'];
+const FEED_ALWAYS: PostDetail[] = ['author', 'excerpt', 'date', 'reactions', 'comments'];
 
 function Choice<T extends string | number | null>({
   title,
@@ -275,12 +276,14 @@ const PREVIEW_MIN = 6;
 const PREVIEW_MAX = 12;
 const EXAMPLES = [
   { file: 'weg-beitrag', width: 1200, height: 1500, type: 'image' },
-  { file: 'atelier-kobalt', width: 1200, height: 900, type: 'video' },
+  { file: 'atelier-kobalt', width: 1200, height: 900, type: 'video', fact: '12:48' },
   { file: 'fan-tram', width: 1800, height: 1200, type: 'image' },
-  { file: 'zimmerlautstaerke', width: 1200, height: 900, type: 'audio' },
-  { file: 'weg-produkt', width: 1200, height: 1500, type: 'file' },
+  { file: 'zimmerlautstaerke', width: 1200, height: 900, type: 'audio', fact: '34:10' },
+  { file: 'weg-produkt', width: 1200, height: 1500, type: 'file', fact: 'PDF' },
   { file: 'yuna-park', width: 1200, height: 900, type: 'text' },
-] as const;
+] satisfies { file: string; width: number; height: number; type: PostView['type']; fact?: string }[];
+/** Dieses Beispiel ist gesperrt, damit man auch das vor sich hat. */
+const LOCKED = 2;
 const example = (index: number, t: Messages['postDisplay']): PostView => ({
   id: `beispiel-${index}`,
   type: EXAMPLES[index]!.type,
@@ -288,7 +291,7 @@ const example = (index: number, t: Messages['postDisplay']): PostView => ({
   slug: '',
   published_at: new Date(Date.now() - (1 + 3 * index) * 86_400_000).toISOString(),
   pinned: false,
-  has_access: true,
+  has_access: index !== LOCKED,
   tags: [t.exampleTag],
   blocks: [{ kind: 'paragraph', content: { text: t.exampleText } }],
   media: [],
@@ -298,7 +301,21 @@ const example = (index: number, t: Messages['postDisplay']): PostView => ({
   comment_count: 1 + index,
   comments_enabled: true,
   offer: null,
-  locked: null,
+  locked:
+    index === LOCKED
+      ? {
+          blurred_images: [],
+          cover_media_id: null,
+          in_pass: false,
+          placeholder_line_lengths: [],
+          hidden_media_count: 1,
+          duration_ms: null,
+          files: [],
+          message: null,
+          opens: null,
+          cheapest_offer: { kind: 'follow', price: null },
+        }
+      : null,
 });
 /** Breite der Beiträge auf der echten Seite, je nach Ansicht und Gerät. */
 const WIDTHS = { split: 720, banner: 1012, phone: 350 };
@@ -388,15 +405,15 @@ function PostPreview({ display }: { display: PostDisplay }) {
           <div className="post-sheet" style={{ width: width * fit.scale, height: fit.height }}>
             <div className="cp-main" ref={sheet} style={{ width, transform: `scale(${fit.scale})` }}>
               {posts && (
-                <PostTiles display={display} layout={theme.layout}>
+                <PostTiles display={display}>
                   {posts.map((post) => (
                     <Post key={post.id} post={post} {...shared} />
                   ))}
-                  {EXAMPLES.slice(0, examples).map(({ file, width, height }, i) => (
+                  {EXAMPLES.slice(0, examples).map(({ file, width, height, fact }, i) => (
                     <Post
                       key={file}
                       post={example(i, t)}
-                      picture={{ src: `/beispiele/${file}.jpg`, width, height }}
+                      picture={{ src: `/beispiele/${file}.jpg`, width, height, fact }}
                       {...shared}
                     />
                   ))}

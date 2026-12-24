@@ -23659,12 +23659,13 @@ components:
           - wide
         details:
           type: array
-          maxItems: 7
+          maxItems: 8
           items:
             type: string
             enum:
-            - excerpt
+            - author
             - date
+            - excerpt
             - type
             - price
             - reactions

@@ -76,15 +76,24 @@ test('stellt ein, wie die Beiträge auf der Seite stehen', async ({ page, browse
   expect(start).toHaveLength(6);
   expect(columns(start)).toBe(2);
   expect(start[0]!.ratio).toBeCloseTo(4 / 3, 1);
+  // Ohne eigene Wahl steht alles dabei, was es zum Beitrag gibt.
+  const first = tiles.filter({ hasText: 'Blatt 5' });
+  await expect(first.locator('.kind')).toContainText('Bild');
+  await expect(first.locator('time')).toHaveText('Gerade eben');
+  // In schmalen Kacheln auf dem Handy bleiben nur Titel, Zeit und Zahlen.
+  for (const part of ['.post-by b', '.post-excerpt', '.post-tags', '.post-go'])
+    await expect(first.locator(part)).toBeVisible({ visible: !phone });
 
   // Raster nach eigener Wahl
   await save(() => page.getByRole('radio', { name: 'Quadrat' }).check());
   await save(() => page.getByRole('group', { name: 'Spalten am Computer' }).getByLabel('4').check());
   await save(() => page.getByRole('group', { name: 'Spalten auf dem Handy' }).getByLabel('1').check());
   await save(() => page.getByRole('radio', { name: 'Auf dem Bild' }).check());
-  for (const name of [/^Datum/, /^Preis/, /^Art/])
-    await save(() => page.getByRole('switch', { name }).check());
+  await save(() => page.getByRole('switch', { name: /^Art und Umfang/ }).uncheck());
+  await save(() => page.getByRole('switch', { name: /^Profilbild/ }).uncheck());
   const grid = await visit('97-raster-eigen');
+  await expect(tiles.locator('.kind')).toHaveCount(0);
+  await expect(tiles.locator('.post-by b')).toHaveCount(0);
   expect(columns(grid)).toBe(phone ? 1 : 4);
   expect(grid[0]!.ratio).toBeCloseTo(1, 1);
   await expect(tiles.first().locator('time')).toBeVisible();
@@ -115,7 +124,8 @@ test('stellt ein, wie die Beiträge auf der Seite stehen', async ({ page, browse
 
   await save(() => page.getByRole('radio', { name: 'Magazin' }).check());
   await save(() => page.getByRole('radio', { name: 'Unter dem Bild' }).check());
-  await save(() => page.getByRole('switch', { name: /^Textanfang/ }).check());
+  await save(() => page.getByRole('switch', { name: /^Art und Umfang/ }).check());
+  await save(() => page.getByRole('switch', { name: /^Profilbild/ }).check());
   const magazine = await visit('99-magazin');
   expect(columns(magazine)).toBe(1);
   if (!phone) expect(magazine[0]!.width).toBeGreaterThan(magazine[1]!.width * 1.8);
@@ -123,7 +133,6 @@ test('stellt ein, wie die Beiträge auf der Seite stehen', async ({ page, browse
 
   await save(() => page.getByRole('radio', { name: 'Liste' }).check());
   await save(() => page.getByRole('radio', { name: 'Mit Rahmen' }).check());
-  await save(() => page.getByRole('switch', { name: /^Schlagworte/ }).check());
   await save(() => page.getByRole('radio', { name: 'Älteste zuerst' }).check());
   await expect(preview.first()).toContainText('Hallo');
   await save(() => page.getByRole('group', { name: 'Beiträge je Seite' }).getByLabel('6').check());
