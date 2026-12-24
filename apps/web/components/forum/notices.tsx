@@ -14,9 +14,10 @@ const ICONS: Record<CommunityNotice['kind'], IconName> = {
   mention: 'at',
   approved: 'ok',
   removed: 'trash',
+  post_comment: 'chat',
 };
 
-/** Antworten, Erwähnungen und Entscheide der Moderation aus allen Foren. */
+/** Antworten, Erwähnungen und Entscheide der Moderation aus allen Foren, dazu Kommentare zu den eigenen Beiträgen. */
 export function Notices({ first, sites }: { first: NoticePage; sites: Record<string, string> }) {
   const t = useMessages();
   const n = t.forum.notices;
@@ -57,7 +58,10 @@ export function Notices({ first, sites }: { first: NoticePage; sites: Record<str
                   <a href={`${sites[notice.creator.handle]}${notice.path}`}>
                     <strong>
                       {fresh && <span className="vh">{n.fresh}: </span>}
-                      {n.kinds[notice.kind](notice.actor || t.comments.unnamed, notice.thread.title)}
+                      {n.kinds[notice.kind](
+                        notice.actor || t.comments.unnamed,
+                        (notice.post ?? notice.thread)?.title ?? '',
+                      )}
                     </strong>
                     {notice.excerpt && <span className="clamp">{notice.excerpt}</span>}
                     {notice.reason && (

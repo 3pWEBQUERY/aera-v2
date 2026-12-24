@@ -864,7 +864,15 @@ strong > .icon {
     right: 9px;
     margin: 0;
   }
+  .side-foot .notice-bell {
+    flex: none;
+    margin-left: auto;
+  }
+  [data-rail] .side-foot .notice-bell {
+    margin: 0;
+  }
   [data-rail] .side-foot {
+    flex-direction: column-reverse;
     justify-content: center;
     padding: 6px 0;
   }
@@ -1497,6 +1505,9 @@ dialog.find::backdrop {
     display: flex;
     align-items: center;
     gap: 6px;
+  }
+  .side-foot .notice-bell {
+    order: -1;
   }
   .find-quick {
     display: inline-grid;

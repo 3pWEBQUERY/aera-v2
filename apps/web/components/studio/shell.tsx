@@ -5,6 +5,7 @@ import type { AreaData } from '@/lib/area';
 import { useArea } from '../area/area';
 import { AccountMenu, CreateMenu, ViewLinks, Views } from '../area/head';
 import { Dialog } from '../dialog';
+import { NoticeBell } from '../fan-notices';
 import { useMessages } from '../i18n';
 import { Icon, type IconName } from '../icons';
 import { MEMBER_HOME } from '@/lib/paths';
@@ -311,6 +312,7 @@ export function Shell({
               <strong>{creator.name}</strong>
               <small>{status}</small>
             </span>
+            {!user.team && <NoticeBell initial={data.notices} here={false} />}
           </div>
         }
       />

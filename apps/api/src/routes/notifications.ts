@@ -74,29 +74,33 @@ export async function notificationRoutes(app: App) {
         avatar: imageView(env, c.media_assets_creators_id_avatar_media_idTomedia_assets),
       })),
       prefs: creators.flatMap((c) =>
-        (c.owner_user_id === userId ? (['creator_tasks', 'community'] as const) : FAN_NOTIFICATIONS).flatMap(
-          (kind): z.infer<typeof pref>[] => {
-            if (kind === 'community' && !inForum.has(c.id)) return [];
-            const row =
-              saved.find((p) => p.kind === kind && p.creator_id === c.id) ??
-              saved.find((p) => p.kind === kind && p.creator_id === null);
-            const push_enabled = row?.push_enabled ?? true;
-            const follow = c.follows[0];
-            if (kind === 'new_post')
-              return follow
-                ? [{ creator_id: c.id, kind, email_enabled: follow.email_opt_in_at !== null, push_enabled }]
-                : [];
-            const member = memberships.some((m) => m.creator_id === c.id);
-            if (kind === 'live' && !follow && !member) return [];
-            // Ein Gespräch beginnt immer der Fan. Vorher gibt es dazu nichts einzustellen.
-            if (kind === 'message' && !c.conversations.length) return [];
-            // Angebote bekommt, wer Mitglied ist oder war.
-            if (kind === 'offer' && !subscribed.some((m) => m.creator_id === c.id)) return [];
-            // E-Mails zu Streams gehen an Mitglieder und an alle, die beim Folgen E-Mails zugestimmt haben.
-            const start = kind !== 'live' || member || Boolean(follow?.email_opt_in_at);
-            return [{ creator_id: c.id, kind, email_enabled: row?.email_enabled ?? start, push_enabled }];
-          },
-        ),
+        (c.owner_user_id === userId
+          ? (['creator_tasks', 'post_comment', 'community'] as const)
+          : FAN_NOTIFICATIONS
+        ).flatMap((kind): z.infer<typeof pref>[] => {
+          if (kind === 'community' && !inForum.has(c.id)) return [];
+          const row =
+            saved.find((p) => p.kind === kind && p.creator_id === c.id) ??
+            saved.find((p) => p.kind === kind && p.creator_id === null);
+          const push_enabled = row?.push_enabled ?? true;
+          // Zu Kommentaren gibt es keine E-Mail, es wären schnell viele. Der Schalter gilt für Glocke und Geräte.
+          if (kind === 'post_comment')
+            return [{ creator_id: c.id, kind, email_enabled: false, push_enabled }];
+          const follow = c.follows[0];
+          if (kind === 'new_post')
+            return follow
+              ? [{ creator_id: c.id, kind, email_enabled: follow.email_opt_in_at !== null, push_enabled }]
+              : [];
+          const member = memberships.some((m) => m.creator_id === c.id);
+          if (kind === 'live' && !follow && !member) return [];
+          // Ein Gespräch beginnt immer der Fan. Vorher gibt es dazu nichts einzustellen.
+          if (kind === 'message' && !c.conversations.length) return [];
+          // Angebote bekommt, wer Mitglied ist oder war.
+          if (kind === 'offer' && !subscribed.some((m) => m.creator_id === c.id)) return [];
+          // E-Mails zu Streams gehen an Mitglieder und an alle, die beim Folgen E-Mails zugestimmt haben.
+          const start = kind !== 'live' || member || Boolean(follow?.email_opt_in_at);
+          return [{ creator_id: c.id, kind, email_enabled: row?.email_enabled ?? start, push_enabled }];
+        }),
       ),
     };
   }
@@ -116,7 +120,13 @@ export async function notificationRoutes(app: App) {
       const { userId } = requireAuth(request);
       const known = (await load(userId)).prefs;
       const { prefs } = request.body;
-      prefs.forEach(({ creator_id, kind }, i) => {
+      prefs.forEach(({ creator_id, kind, email_enabled }, i) => {
+        if (kind === 'post_comment' && email_enabled)
+          throw invalidField(
+            `prefs.${i}.email_enabled`,
+            'unsupported',
+            'Zu Kommentaren gibt es keine E-Mails',
+          );
         if (!known.some((p) => p.creator_id === creator_id && p.kind === kind))
           throw invalidField(`prefs.${i}.creator_id`, 'not_found', 'Dazu gibt es keine Benachrichtigungen');
       });

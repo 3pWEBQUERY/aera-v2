@@ -168,8 +168,8 @@ export const FAN_NOTIFICATIONS = [
   'community',
   'offer',
 ] as const;
-/** Dazu, was nur die eigene Seite betrifft: Nachrichten von Fans (D-1). */
-export const NOTIFICATIONS = [...FAN_NOTIFICATIONS, 'creator_tasks'] as const;
+/** Dazu, was nur die eigene Seite betrifft: Nachrichten von Fans (D-1) und Kommentare zu den Beiträgen (I-7). */
+export const NOTIFICATIONS = [...FAN_NOTIFICATIONS, 'creator_tasks', 'post_comment'] as const;
 export const COMMENT_MAX = 2000;
 /** Bilder und Videos an einem Kommentar. */
 export const COMMENT_MEDIA_MAX = 4;

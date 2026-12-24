@@ -518,7 +518,14 @@ export async function communityRoutes(app: App) {
     async (request) => {
       const { userId: user_id } = requireAuth(request);
       const { where, ...args } = pageArgs(request.query);
-      const shown = { user_id, forum_threads: { deleted_at: null }, creators: { status: 'published' } };
+      const shown = {
+        user_id,
+        creators: { status: 'published' },
+        OR: [
+          { forum_threads: { deleted_at: null } },
+          { comments: { deleted_at: null, status: { not: 'blocked' }, posts: { deleted_at: null } } },
+        ],
+      };
       const [rows, unread] = await Promise.all([
         db.community_notices.findMany({
           where: { ...where, ...shown },
@@ -527,6 +534,7 @@ export async function communityRoutes(app: App) {
             users_community_notices_actor_user_idTousers: { select: { display_name: true } },
             forum_threads: { include: { forums: { select: { slug: true, name: true, kind: true } } } },
             forum_comments: true,
+            comments: { include: { posts: { select: { id: true, title: true, slug: true } } } },
           },
           ...args,
         }),
@@ -534,24 +542,39 @@ export async function communityRoutes(app: App) {
       ]);
       return {
         ...page(rows, request.query.limit, (row) => {
-          const thread = row.forum_threads!;
-          const entry = row.forum_comments ?? thread;
           const byCreator = row.actor_user_id === row.creators.owner_user_id;
-          // Was inzwischen entfernt oder gelöscht ist, erscheint nur noch bei der Person, die es geschrieben hat.
-          const open = entry.user_id === user_id || (entry.status === 'visible' && entry.deleted_at === null);
-          return {
+          const head = {
             id: row.id,
             kind: row.kind,
             creator: { id: row.creators.id, name: row.creators.name, handle: row.creators.handle },
             actor: byCreator
               ? row.creators.name
               : (row.users_community_notices_actor_user_idTousers?.display_name ?? null),
+            read: row.read_at !== null,
+            created_at: row.created_at,
+          };
+          if (row.comments) {
+            const { posts: post, body } = row.comments;
+            return {
+              ...head,
+              thread: null,
+              post: { id: post.id, title: post.title },
+              path: `/beitrag/${post.slug}#kommentare`,
+              excerpt: body.slice(0, 200),
+              reason: null,
+            };
+          }
+          const thread = row.forum_threads!;
+          const entry = row.forum_comments ?? thread;
+          // Was inzwischen entfernt oder gelöscht ist, erscheint nur noch bei der Person, die es geschrieben hat.
+          const open = entry.user_id === user_id || (entry.status === 'visible' && entry.deleted_at === null);
+          return {
+            ...head,
             thread: { id: thread.id, title: thread.title },
+            post: null,
             path: entryPath(thread, row.comment_id),
             excerpt: open ? excerptOf(entry.blocks) : '',
             reason: row.kind === 'removed' && entry.status === 'removed' ? entry.status_reason : null,
-            read: row.read_at !== null,
-            created_at: row.created_at,
           };
         }),
         unread,
@@ -559,16 +582,28 @@ export async function communityRoutes(app: App) {
     },
   );
 
-  /** Als gelesen markieren: alle, oder die eines Themas, sobald jemand es öffnet. */
+  /** Als gelesen markieren: alle, oder die eines Themas, eines Beitrags oder zu allen Beiträgen, sobald jemand sie öffnet. */
   app.post(
     '/community-notices/read',
-    { config: write, schema: { body: z.strictObject({ thread_id: z.uuid().optional() }) } },
+    {
+      config: write,
+      schema: {
+        body: z.strictObject({
+          thread_id: z.uuid().optional(),
+          post_id: z.uuid().optional(),
+          kind: z.literal('post_comment').optional(),
+        }),
+      },
+    },
     async (request, reply) => {
+      const { thread_id, post_id, kind } = request.body;
       await db.community_notices.updateMany({
         where: {
           user_id: requireAuth(request).userId,
           read_at: null,
-          thread_id: request.body.thread_id,
+          thread_id,
+          kind,
+          ...(post_id && { comments: { post_id } }),
         },
         data: { read_at: new Date() },
       });

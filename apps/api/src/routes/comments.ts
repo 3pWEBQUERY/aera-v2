@@ -1,5 +1,6 @@
 import { matchFilter } from '@aera/core/forum';
 import { COMMENT_MAX, COMMENT_MEDIA_MAX, COMMENT_REACTIONS, REACTIONS } from '@aera/core/page';
+import { notifyUsers } from '@aera/core/realtime';
 import type { creators } from '@aera/db';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -58,6 +59,30 @@ export async function commentRoutes(app: App) {
   async function view(id: string, creator: creators, viewer: CommentViewer) {
     const row = await db.comments.findUniqueOrThrow({ where: { id }, include: commentInclude });
     return (await commentViews(db, env, creator, [row], viewer))[0];
+  }
+
+  /**
+   * Mitteilung an den Creator (I-7), ausser er hat sie abgestellt. Bei einer Antwort auf seinen eigenen Kommentar
+   * kommt aufs Gerät schon die Meldung dazu. Fällt etwas aus, steht der Kommentar trotzdem.
+   */
+  async function tellCreator(request: FastifyRequest, creator: creators, comment: string, answered: boolean) {
+    const { owner_user_id: owner } = creator;
+    try {
+      const [notice] = await db.$queryRaw<{ id: string }[]>`
+        insert into community_notices (creator_id, user_id, kind, actor_user_id, post_comment_id)
+        select m.creator_id, ${owner}::uuid, 'post_comment', m.user_id, m.id from comments m
+        where m.id = ${comment}::uuid and coalesce((
+          select n.push_enabled from notification_prefs n
+          where n.user_id = ${owner}::uuid and n.kind = 'post_comment'
+            and (n.creator_id = m.creator_id or n.creator_id is null)
+          order by n.creator_id nulls last limit 1), true)
+        returning id`;
+      if (!notice) return;
+      await notifyUsers(redis, [owner], { type: 'community' });
+      if (!answered) await sendPush({ kind: 'post_comment', id: notice.id });
+    } catch (err) {
+      request.log.error({ err, comment }, 'Kommentar liess sich dem Creator nicht melden');
+    }
   }
 
   /** Eine Seite zählt Kommentare der obersten Ebene; ihre Antworten folgen jeweils direkt darauf, älteste zuerst. */
@@ -286,6 +311,7 @@ export async function commentRoutes(app: App) {
           sendPush({ kind: 'comment_reply', id, user_id: notify }),
         ]).catch((err) => request.log.error({ err, comment: id }, 'Antwort liess sich nicht melden'));
       }
+      if (!viewer.moderator) await tellCreator(request, creator, id, notify === creator.owner_user_id);
       return reply.code(201).send(await view(id, creator, viewer));
     },
   );
