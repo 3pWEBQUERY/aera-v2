@@ -1,20 +1,22 @@
 import {
+  ATTACHMENTS_MAX,
   DUE_SOON_HOURS,
   INBOX_FILTERS,
   MESSAGE_MAX,
   type InboxFilter,
   type WhoCanWrite,
 } from '@aera/core/inbox';
+import { PRICE_MAX, PRICE_MIN } from '@aera/core/onboarding';
 import { Prisma, type creators, type DbLike } from '@aera/db';
 import { z } from 'zod';
 import type { Env } from '../env';
-import type { Auth } from '../plugins/sessions';
+import { actsFor, type Auth } from '../plugins/sessions';
 import { isMinor } from './birth-date';
 import { features, paidOffersVisible } from './creators';
 import { money, publicCreators } from './fan-views';
 import { imageView } from './images';
 import { mediaView } from './media';
-import { notFound, Problem } from './problem';
+import { invalidField, notFound, Problem } from './problem';
 
 export type Side = 'fan' | 'creator';
 export const inboxFilter = z.enum(INBOX_FILTERS);
@@ -23,6 +25,66 @@ export const messageText = z
   .string()
   .transform((v) => v.replaceAll('\0', '').trim())
   .pipe(z.string().min(1).max(MESSAGE_MAX));
+/** Text, Anhänge und Preis einer Nachricht oder Rundnachricht. */
+export const messageContent = <T extends z.ZodRawShape>(more: T) =>
+  z
+    .strictObject({
+      ...more,
+      body: messageText.optional(),
+      media_ids: z
+        .array(z.uuid())
+        .max(ATTACHMENTS_MAX)
+        .refine((ids) => new Set(ids).size === ids.length, 'Jeder Anhang einmal')
+        .default([]),
+      unlock_price: z
+        .strictObject({
+          currency: z.enum(['CHF', 'EUR', 'USD']),
+          amount_minor: z.number().int().min(PRICE_MIN).max(PRICE_MAX),
+        })
+        .optional(),
+    })
+    .superRefine((given, ctx) => {
+      const { body, media_ids, unlock_price } = given as {
+        body?: string;
+        media_ids: string[];
+        unlock_price?: object;
+      };
+      if (!body && !media_ids.length)
+        ctx.addIssue({ code: 'custom', path: ['body'], message: 'Die Nachricht ist leer' });
+      if (unlock_price && !media_ids.length)
+        ctx.addIssue({ code: 'custom', path: ['unlock_price'], message: 'Ein Preis gehört zu einem Anhang' });
+    });
+
+/** Unter 18 gibt es keinen bezahlten Direktkontakt (ON-9), und ohne Auszahlung könnte niemand bezahlen. */
+export async function requirePaidContact(db: DbLike, creator: creators) {
+  const owner = await db.users.findUniqueOrThrow({ where: { id: creator.owner_user_id } });
+  if (isMinor(owner.birth_date)) {
+    throw new Problem(403, 'age_restricted', 'Bezahlte Anhänge gibt es erst ab 18 Jahren');
+  }
+  if (!(await paidOffersVisible(db, creator.id))) {
+    throw new Problem(409, 'payout_missing', 'Zuerst muss die Auszahlung eingerichtet sein');
+  }
+}
+
+/** Prüft die Anhänge einer Nachricht. Ergibt true, wenn ein Video noch umgewandelt wird. */
+export async function requireMessageFiles(db: DbLike, owner: Prisma.media_assetsWhereInput, ids: string[]) {
+  const files = await db.media_assets.findMany({
+    where: {
+      id: { in: ids },
+      ...owner,
+      purpose: 'message',
+      deleted_at: null,
+      OR: [{ status: 'ready' }, { kind: 'video', status: { in: ['processing', 'failed', 'blocked'] } }],
+    },
+    select: { status: true },
+  });
+  if (files.some(({ status }) => status === 'failed'))
+    throw new Problem(422, 'video_unreadable', 'Dieses Video lässt sich nicht umwandeln');
+  if (files.some(({ status }) => status === 'blocked'))
+    throw new Problem(422, 'file_blocked', 'Diese Datei wurde gesperrt');
+  if (files.length !== ids.length) throw invalidField('media_ids', 'not_found', 'Diese Datei gibt es nicht');
+  return files.some(({ status }) => status === 'processing');
+}
 
 /** Ohne Zeile gilt, was die Datenbank als Startwert setzt: Follower und Mitglieder dürfen schreiben. */
 export async function inboxSettings(db: DbLike, creator_id: string) {
@@ -94,11 +156,15 @@ export async function writingRules(
 
 /**
  * Darf dieser Fan Dateien schicken? Erst, wenn der Creator in diesem Gespräch geschrieben hat. So bekommt niemand
- * ungefragt Bilder von Unbekannten.
+ * ungefragt Bilder von Unbekannten. Eine Rundnachricht zählt nicht.
  */
 export async function fanMayAttach(db: DbLike, creator: creators, conversation_id: string, userId: string) {
   if (!(await writingRules(db, creator, userId)).can_write_free) return false;
-  return (await db.messages.count({ where: { conversation_id, from_creator: true, ...delivered } })) > 0;
+  return (
+    (await db.messages.count({
+      where: { conversation_id, from_creator: true, automatic: false, broadcast_id: null, ...delivered },
+    })) > 0
+  );
 }
 
 /**
@@ -118,13 +184,16 @@ export async function paidMessageOffer(db: DbLike, creator: creators) {
   return prices.length && !isMinor(owner.birth_date) ? { prices, reply_deadline_days } : null;
 }
 
-/** Gespräch und die Seite, auf der dieses Konto darin steht. Für alle anderen gibt es das Gespräch nicht. */
+/**
+ * Gespräch und die Seite, auf der dieses Konto darin steht, beim Creator auch als Teil seines Teams (ST-9). Für alle
+ * anderen gibt es das Gespräch nicht.
+ */
 export async function openConversation(db: DbLike, auth: Auth, id: string) {
   const conversation = await db.conversations.findUnique({ where: { id }, include: { creators: true } });
   const side: Side | null =
     conversation?.user_id === auth.userId
       ? 'fan'
-      : conversation && conversation.creator_id === auth.creatorId
+      : conversation && actsFor(auth, conversation.creator_id, ['inbox'])
         ? 'creator'
         : null;
   if (!conversation || !side) throw notFound();
@@ -132,7 +201,8 @@ export async function openConversation(db: DbLike, auth: Auth, id: string) {
 }
 
 export const messageInclude = {
-  conversations: { select: { user_id: true } },
+  conversations: { select: { user_id: true, creators: { select: { owner_user_id: true } } } },
+  users: { select: { display_name: true } },
   reactions: { orderBy: { id: 'asc' } },
   message_unlocks: true,
   message_attachments: { include: { media_assets: true }, orderBy: { position: 'asc' } },
@@ -170,6 +240,14 @@ export async function messageViews(db: DbLike, env: Env, side: Side, rows: Messa
       id: message.id,
       conversation_id: message.conversation_id,
       from_creator: message.from_creator,
+      // Im Studio steht, wer aus dem Team geschrieben hat. Der Fan sieht nur die Seite.
+      sent_by:
+        side === 'creator' &&
+        message.from_creator &&
+        message.sender_user_id !== message.conversations.creators.owner_user_id
+          ? (message.users.display_name ?? '')
+          : null,
+      automatic: message.automatic,
       body: message.body,
       status:
         message.status !== 'preparing'
@@ -207,6 +285,8 @@ export async function messageViews(db: DbLike, env: Env, side: Side, rows: Messa
         emoji: row.emoji,
         from_creator: row.user_id !== message.conversations.user_id,
       })),
+      // Der Fan sieht nicht, dass andere dasselbe bekommen haben.
+      broadcast: side === 'creator' && message.broadcast_id !== null,
       created_at: message.created_at,
     };
   });
@@ -217,7 +297,7 @@ interface ConversationRow {
   creator_id: string;
   user_id: string;
   fan_name: string | null;
-  last_message_at: Date;
+  last_message_at: Date | null;
   blocked: boolean;
   unread: boolean;
   last_message_id: string | null;
@@ -234,10 +314,13 @@ const FILTERS: Record<InboxFilter, Prisma.Sql> = {
   due_soon: Prisma.sql`c.next_reply_due_at < now() + make_interval(hours => ${DUE_SOON_HOURS}::int)`,
 };
 
-/** Gespräche einer Seite, das neuste zuerst. */
+/**
+ * Gespräche einer Seite, das neuste zuerst. Beim Creator zählen Rundnachrichten nicht mit: Sie rücken nichts nach oben,
+ * und wo es sonst nichts gibt, erscheint das Gespräch erst, wenn der Fan antwortet.
+ */
 export function conversationRows(
   db: DbLike,
-  auth: Auth,
+  auth: Pick<Auth, 'userId' | 'creatorId'>,
   side: Side,
   options: { id?: string; filter?: InboxFilter; before?: readonly [string, string]; take: number },
 ) {
@@ -246,26 +329,32 @@ export function conversationRows(
     ? Prisma.sql`c.creator_id = ${auth.creatorId}::uuid`
     : Prisma.sql`c.user_id = ${auth.userId}::uuid`;
   const readAt = creator ? Prisma.sql`c.creator_read_at` : Prisma.sql`c.user_read_at`;
+  const lastAt = creator ? Prisma.sql`c.creator_last_at` : Prisma.sql`c.last_message_at`;
   const seenAt = creator ? Prisma.sql`c.user_read_at` : Prisma.sql`c.creator_read_at`;
   const { id, before } = options;
   return db.$queryRaw<ConversationRow[]>`
     select * from (
-      select c.id, c.creator_id, c.user_id, u.display_name as fan_name, c.last_message_at, ${seenAt} as seen_at,
+      select c.id, c.creator_id, c.user_id, u.display_name as fan_name, ${lastAt} as last_message_at, ${seenAt} as seen_at,
         ${creator ? Prisma.sql`c.blocked_at is not null` : Prisma.sql`false`} as blocked,
         exists (select 1 from messages m where m.conversation_id = c.id and m.from_creator = ${!creator}
           and m.status = 'sent' and m.deleted_at is null
           and m.created_at > coalesce(${readAt}, '-infinity')) as unread,
-        l.id as last_message_id, coalesce(l.from_creator = ${creator}, true) as last_from_me,
+        l.id as last_message_id,
+        -- Eine automatische Nachricht beantwortet nichts.
+        coalesce((select a.from_creator = ${creator} from messages a
+          where a.conversation_id = c.id and a.status = 'sent' and a.deleted_at is null and not a.automatic
+          order by a.created_at desc, a.id desc limit 1), true) as last_from_me,
         (select min(p.reply_due_at) from paid_messages p join messages m on m.id = p.message_id
           where m.conversation_id = c.id and m.status = 'sent' and p.status = 'awaiting_reply') as next_reply_due_at
       from conversations c join users u on u.id = c.user_id
       left join lateral (
-        select m.id, m.from_creator from messages m
+        select m.id from messages m
         where m.conversation_id = c.id and m.status = 'sent' and m.deleted_at is null
+          ${creator ? Prisma.sql`and m.broadcast_id is null` : Prisma.empty}
         order by m.created_at desc, m.id desc limit 1
       ) l on true
-      where ${mine} and c.last_message_at is not null ${id ? Prisma.sql`and c.id = ${id}::uuid` : Prisma.empty}
-        ${before ? Prisma.sql`and (c.last_message_at, c.id) < (${before[0]}::timestamptz, ${before[1]}::uuid)` : Prisma.empty}
+      where ${mine} and ${id ? Prisma.sql`c.id = ${id}::uuid and c.last_message_at is not null` : Prisma.sql`${lastAt} is not null`}
+        ${before ? Prisma.sql`and (${lastAt}, c.id) < (${before[0]}::timestamptz, ${before[1]}::uuid)` : Prisma.empty}
     ) c
     where ${FILTERS[options.filter ?? 'all']}
     order by c.last_message_at desc, c.id desc
@@ -276,7 +365,7 @@ export function conversationRows(
 export async function conversationViews(
   db: DbLike,
   env: Env,
-  auth: Auth,
+  auth: Pick<Auth, 'userId'>,
   side: Side,
   rows: ConversationRow[],
 ) {

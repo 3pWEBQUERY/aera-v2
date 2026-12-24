@@ -5,13 +5,20 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./access": "./src/access.ts",
     "./alerts": "./src/alerts.ts",
+    "./automations": "./src/automations.ts",
+    "./follows": "./src/follows.ts",
+    "./broadcasts": "./src/broadcasts.ts",
     "./inbox": "./src/inbox.ts",
     "./license-keys": "./src/license-keys.ts",
     "./testing": "./src/testing.ts",
     "./domains": "./src/domains.ts",
     "./dunning": "./src/dunning.ts",
     "./referrals": "./src/referrals.ts",
+    "./credits": "./src/credits.ts",
+    "./fan-referrals": "./src/fan-referrals.ts",
+    "./campaigns": "./src/campaigns.ts",
     "./members": "./src/members.ts",
     "./plans": "./src/plans.ts",
     "./purchases": "./src/purchases.ts",
@@ -20,7 +27,8 @@
     "./gifts": "./src/gifts.ts",
     "./trials": "./src/trials.ts",
     "./refunds": "./src/refunds.ts",
-    "./deletion": "./src/deletion.ts"
+    "./deletion": "./src/deletion.ts",
+    "./team": "./src/team.ts"
   },
   "scripts": {
     "postinstall": "prisma generate",

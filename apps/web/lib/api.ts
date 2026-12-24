@@ -18,6 +18,15 @@ const cookie = (name: string) =>
     .find((c) => c.startsWith(`${name}=`))
     ?.slice(name.length + 1);
 
+/**
+ * Creator-Seite, die gerade offen ist. Die API lehnt eine Änderung ab, wenn die Sitzung inzwischen für eine andere
+ * handelt, etwa nach einem Wechsel in einem zweiten Fenster (ST-9).
+ */
+let workspace: string | null = null;
+export const setWorkspace = (creatorId: string | null) => {
+  workspace = creatorId;
+};
+
 /** Anfrage aus dem Browser. Schickt das Sicherheitsmerkmal der Sitzung mit. */
 export async function api<T = void>(
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
@@ -34,6 +43,7 @@ export async function api<T = void>(
       method,
       keepalive,
       headers: {
+        ...(workspace && { 'x-workspace': workspace }),
         ...headers,
         ...(body && { 'content-type': 'application/json' }),
         ...(csrf && { 'x-csrf-token': decodeURIComponent(csrf) }),

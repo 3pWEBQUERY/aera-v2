@@ -2,6 +2,7 @@ import type { Locale } from '@aera/core/queues';
 import type { Db, DbLike } from '@aera/db';
 import type { FastifyRequest } from 'fastify';
 import { needsSecondFactor, type Auth } from '../plugins/sessions';
+import { invitesFor } from './team';
 import { hasAnalyticsConsent } from './consent';
 import { Problem } from './problem';
 
@@ -45,9 +46,17 @@ export async function resolveVerifiedUser(db: DbLike, email: string, locale: Loc
 
 /** Schema `User` aus openapi.yaml. */
 export async function userView(db: Db, auth: Omit<Auth, 'sessionId'>) {
-  const [user, analytics_consent] = await Promise.all([
+  const [user, analytics_consent, team, teams] = await Promise.all([
     db.users.findUniqueOrThrow({ where: { id: auth.userId } }),
     hasAnalyticsConsent(db, auth.userId),
+    auth.team &&
+      db.creators.findUnique({ where: { id: auth.team.creatorId }, select: { id: true, name: true } }),
+    db.creator_members.count({
+      where: {
+        OR: [{ user_id: auth.userId }, await invitesFor(db, auth.userId)],
+        creators: { status: { not: 'deleted' } },
+      },
+    }),
   ]);
   return {
     id: user.id,
@@ -62,6 +71,8 @@ export async function userView(db: Db, auth: Omit<Auth, 'sessionId'>) {
     time_zone: user.time_zone,
     country: user.country,
     creator_id: auth.creatorId,
+    team: team && { creator_id: team.id, name: team.name, roles: auth.team!.roles },
+    team_count: teams,
     roles: auth.roles,
     mfa_enabled: auth.hasTotp || auth.hasPasskey,
     mfa_verified: auth.mfaVerified,

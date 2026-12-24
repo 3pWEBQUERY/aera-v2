@@ -15,6 +15,8 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   const referral = typeof werber === 'string' ? werber.slice(0, 40) : undefined;
   const here = referral ? `/start?${new URLSearchParams({ werber: referral })}` : '/start';
   const user = await requireUser(here);
+  // Solange jemand für eine andere Seite handelt, gehören alle Änderungen dorthin.
+  if (user.team) redirect('/team');
   // Mit der Seite wird der zweite Faktor zur Pflicht, darum zählt er schon vor der ersten Eingabe.
   if (!user.creator_id && user.mfa_enabled && !user.mfa_verified) redirect(`${confirmPath(here)}&vorab=1`);
   const data = await serverApi<Data>('/onboarding');

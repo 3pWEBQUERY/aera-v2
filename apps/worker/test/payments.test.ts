@@ -62,6 +62,7 @@ const stripe = {
   refunds: new Map<string, RefundState>(),
   disputes: new Map<string, Awaited<ReturnType<Payments['dispute']>>>(),
   ended: [] as string[],
+  postponed: [] as [string, Date][],
   canceled: [] as string[],
 };
 const payments: Payments = {
@@ -81,6 +82,7 @@ const payments: Payments = {
   },
   readRefund: async (id) => stripe.refunds.get(id)!,
   dispute: async (id) => stripe.disputes.get(id)!,
+  moveRenewal: async (id, to) => void stripe.postponed.push([id, to]),
   endMembership: async (id) => void stripe.ended.push(id),
   cancelMembership: async (id) => void stripe.canceled.push(id),
 };
@@ -95,7 +97,7 @@ const deps = {
   sendReceipt: async ({ id }: { id: string }) => receipts.push(id),
   sendPlanEmail: async (job: PlanEmailJob) => planMails.push(job),
   notifyMessage: async ({ users }: { users: string[] }) => notices.push(users),
-  sendMessageEmail: async ({ id }: { id: string }) => mailed.push(id),
+  tellMessage: async ({ id }: { id: string }) => mailed.push(id),
   notifyAlert: async (_creator: string, id: string) => alerts.push(id),
   vatFor: (_country: string | null): Vat | null => null,
 };

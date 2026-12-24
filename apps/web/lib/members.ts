@@ -1,7 +1,14 @@
 import type { MemberFilter } from '@aera/core/members';
 
 /** Namen der Filter in der Adresse der Seite. */
-const NAMES = { status: 'status', tier_id: 'stufe', min_months: 'monate', query: 'suche' } as const;
+const NAMES = {
+  status: 'status',
+  tier_id: 'stufe',
+  min_months: 'monate',
+  purchase: 'kauf',
+  product_id: 'produkt',
+  query: 'suche',
+} as const;
 const KEYS = Object.keys(NAMES) as (keyof typeof NAMES)[];
 
 export const fromAddress = (params: Record<string, unknown>) =>

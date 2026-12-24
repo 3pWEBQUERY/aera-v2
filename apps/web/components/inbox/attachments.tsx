@@ -113,13 +113,15 @@ export interface AttachOptions {
   conversationId?: string;
   /** Warum es gerade noch nicht geht. */
   wait?: string;
+  /** Schaltfläche mit Text statt nur mit Zeichen. */
+  named?: boolean;
 }
 
 /** Wahl der Dateien im Textfeld. `row` steht neben dem Textfeld, `list` darüber. */
 export function useAttach(
   value: Attached,
   change: (update: (old: Attached) => Attached) => void,
-  { currency, sale, conversationId, wait }: AttachOptions,
+  { currency, sale, conversationId, wait, named }: AttachOptions,
 ) {
   const { inbox: t, onboarding } = useMessages();
   const upload = useUpload('message', conversationId);
@@ -166,15 +168,16 @@ export function useAttach(
         />
         <button
           type="button"
-          className="icon-btn"
-          aria-label={t.attach}
+          className={named ? 'btn small' : 'icon-btn'}
+          aria-label={named ? undefined : t.attach}
           aria-disabled={upload.busy || full}
           onClick={() => {
             if (wait) return setProblem(problem ? '' : wait);
             if (!upload.busy && !full) input.current?.click();
           }}
         >
-          <Icon name="plus" />
+          <Icon name="plus" size={named ? 16 : undefined} />
+          {named && t.attach}
         </button>
       </>
     ),

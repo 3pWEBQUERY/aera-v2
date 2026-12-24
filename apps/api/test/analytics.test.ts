@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { cohorts } from '../src/lib/analytics';
 import { fixtures, type Fixtures } from './fixtures';
 import { createHarness, type Harness } from './harness';
 
@@ -225,4 +226,51 @@ it('liest gezählte Besuche und den Kaufanteil der Vorschau', async () => {
     conversion_bps: null,
   });
   expect((await (await f.creator()).request('GET', `/v1/posts/${open.id}/stats`)).statusCode).toBe(404);
+});
+
+it('zeigt je Eintrittsmonat, wie viele geblieben sind', async () => {
+  const c = await f.creator();
+  const tier = await c.tier('Backstage', 1);
+  await h.db.subscription_events.deleteMany({ where: { creator_id: c.id } });
+  const event = (subscription_id: string, type: string, day: string) =>
+    h.db.subscription_events.create({
+      data: { creator_id: c.id, subscription_id, type, occurred_at: at(day) },
+    });
+  const join = async (name: string, started: string, canceled?: string) => {
+    const fan = await f.fan(c, name);
+    const subscription_id = await f.subscribe(c, fan.id, tier);
+    await h.db.subscription_events.deleteMany({ where: { subscription_id } });
+    await event(subscription_id, 'started', started);
+    if (canceled) await event(subscription_id, 'canceled', canceled);
+    return { ...fan, subscription_id };
+  };
+  const lea = await join('Lea', '2026-01-10');
+  await join('Noah', '2026-01-31', '2026-03-05');
+  await join('Kurz', '2026-01-12', '2026-02-01');
+  await join('Neu', '2026-04-20');
+  // Zu lange her für die Auswertung.
+  await join('Alt', '2025-03-31');
+  // Geht und kommt wieder: zählt nur im ersten Monat und fehlt dazwischen.
+  const ida = await join('Ida', '2026-01-05', '2026-02-20');
+  await h.db.subscriptions.update({
+    where: { id: ida.subscription_id },
+    data: { ended_at: at('2026-02-20') },
+  });
+  const again = await f.subscribe(c, ida.id, tier);
+  await h.db.subscription_events.deleteMany({ where: { subscription_id: again } });
+  await event(again, 'started', '2026-04-01');
+  await sale(c, lea.id, 800, '2026-01-10', { subscription_id: lea.subscription_id });
+  await sale(c, lea.id, 800, '2026-02-10', { subscription_id: lea.subscription_id });
+
+  expect(await cohorts(h.db, c.id, 'Europe/Zurich', at('2026-05-15'))).toEqual([
+    { month: '2026-04', members: 1, retained: [], revenue: [] },
+    {
+      month: '2026-01',
+      members: 4,
+      // Nach einem Monat fehlt Kurz, nach zweien auch Noah und Ida, nach dreien ist Ida zurück.
+      retained: [3, 1, 2],
+      revenue: [{ amount_minor: 1600, currency: 'CHF' }],
+    },
+  ]);
+  expect(await (await f.creator()).get('/analytics/cohorts')).toEqual({ items: [] });
 });

@@ -2,9 +2,12 @@ import { splitPayment } from '@aera/core/fees';
 import { giftLabel } from '@aera/core/gifts';
 import type { Vat } from '@aera/core/vat';
 import { giftCode, giftName } from './gifts';
+import { triggerAutomations, triggerMembership } from './automations';
 import { deliverPaidMessage, draftPaidMessage } from './inbox';
 import type { DbLike, orders, payments, prices, Prisma, subscriptions } from './index';
 import { planAt } from './plans';
+import { alignCredit } from './credits';
+import { planReward } from './fan-referrals';
 import { bookReferralShare } from './referrals';
 import { assignLicenseKey } from './license-keys';
 
@@ -55,6 +58,10 @@ export async function createOrder(
     discount?: { promoCodeId?: string; amount: number };
     /** Herkunft des Kaufs (W-3). */
     trackingLinkId?: string;
+    /** Fan, der den Creator empfohlen hat (W-4). */
+    fanReferralLinkId?: string;
+    /** So viel bezahlt das Guthaben (W-4). */
+    credit?: number;
     utm?: Prisma.InputJsonObject;
   },
 ) {
@@ -64,12 +71,14 @@ export async function createOrder(
       creator_id,
       user_id: order.userId,
       currency: order.currency,
-      total_minor: line.amount,
+      total_minor: line.amount - (order.credit ?? 0),
+      credit_minor: order.credit ?? 0,
       promo_code_id: order.discount?.promoCodeId,
       discount_minor: order.discount?.amount,
       checkout_token_hash: order.checkoutTokenHash,
       withdrawal_waiver_at: order.withdrawalWaiverAt,
       tracking_link_id: order.trackingLinkId,
+      fan_referral_link_id: order.fanReferralLinkId,
       utm: order.utm,
       order_items: {
         create: {
@@ -101,20 +110,27 @@ export async function createOrder(
     },
   });
   if (line.kind === 'paid_message') await draftPaidMessage(tx, row, line);
+  if (order.credit) await alignCredit(tx, row.id);
   return row;
 }
 
 /** Welche Zeile zu einer Zahlung gehört; Stripe trägt diese Angabe in jedem Ereignis. */
 export type CheckoutReference = { order_id: string } | { subscription_id: string };
 
-/** Schliesst einen Kauf, der nie bezahlt wurde. Ein bezahlter bleibt, wie er ist. */
+/** Schliesst einen Kauf, der nie bezahlt wurde; eingesetztes Guthaben kommt zurück. Ein bezahlter bleibt, wie er ist. */
 export async function abandonCheckout(
   tx: DbLike,
   reference: CheckoutReference,
   status: 'expired' | 'failed',
 ) {
   if ('order_id' in reference) {
-    await tx.orders.updateMany({ where: { id: reference.order_id, status: 'pending' }, data: { status } });
+    // Stand und Guthaben in einer Anweisung, denn manche rufen diese Funktion ohne Transaktion auf.
+    await tx.$executeRaw`
+      with closed as (
+        update orders set status = ${status} where id = ${reference.order_id}::uuid and status = 'pending' returning *
+      )
+      insert into credits (creator_id, user_id, currency, order_id, amount_minor, reason)
+      select creator_id, user_id, currency, id, credit_minor, 'returned' from closed where credit_minor > 0`;
   } else {
     await tx.subscriptions.updateMany({
       where: { id: reference.subscription_id, status: 'incomplete' },
@@ -145,6 +161,8 @@ export async function completeOrder(tx: DbLike, orderId: string, paidAt: Date): 
     where: { id: orderId },
     include: { order_items: { include: { products: { select: { kind: true } } } } },
   });
+  // War der Kauf schon abgelaufen, ist das Guthaben zurück und muss nochmals weg.
+  await alignCredit(tx, order.id);
   const access = order.order_items.flatMap((item) => {
     const resource_id = item.post_id ?? item.product_id ?? item.message_unlock_id;
     // Eine Miete läuft ab der Zahlung (V-12).
@@ -167,6 +185,16 @@ export async function completeOrder(tx: DbLike, orderId: string, paidAt: Date): 
   for (const item of order.order_items) {
     // Ist der letzte Schlüssel während der Zahlung weggegangen, wartet der Kauf auf Nachschub.
     if (item.products?.kind === 'license_key') await assignLicenseKey(tx, item.product_id!, item.id);
+  }
+  const item_ids = order.order_items.flatMap((item) => item.post_id ?? item.product_id ?? []);
+  const trigger = item_ids.length
+    ? 'purchased'
+    : order.order_items.some((item) => item.kind === 'tip')
+      ? 'tipped'
+      : null;
+  if (trigger) {
+    const { creator_id, user_id } = order;
+    await triggerAutomations(tx, { creator_id, user_id, trigger, source_key: order.id, data: { item_ids } });
   }
   return order;
 }
@@ -358,7 +386,10 @@ export async function syncSubscription(tx: DbLike, subscriptionId: string, now: 
   if (events.includes('started')) {
     await follow(tx, creator_id, user_id);
     await finishInvite(tx, subscription);
+    await triggerMembership(tx, subscription, 'member_started');
   }
+  if (events.includes('cancel_scheduled')) await triggerMembership(tx, subscription, 'member_canceling');
+  if (events.includes('canceled')) await triggerMembership(tx, subscription, 'member_ended');
   return { subscription, events };
 }
 
@@ -413,7 +444,7 @@ export async function recordPayment(
   const known = await tx.payments.findUnique({ where: { stripe_charge_id: payment.chargeId } });
   if (known) return known;
   const [receipt] = await tx.$queryRaw<{ n: bigint }[]>`select nextval('receipt_numbers') as n`;
-  return tx.payments.create({
+  const row = await tx.payments.create({
     data: {
       creator_id: payment.creatorId,
       user_id: payment.userId,
@@ -447,6 +478,8 @@ export async function recordPayment(
         }),
     },
   });
+  await planReward(tx, row);
+  return row;
 }
 
 /**

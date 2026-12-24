@@ -647,6 +647,7 @@ export const adminDe = {
       clock: 'Geplante Beiträge und Wechselkurse',
       scans: 'Nachgeholte Virenprüfung',
       domains: 'Eigene Domains',
+      push: 'Mitteilungen auf Geräte',
     },
     name: 'Name',
     waiting: 'Warten',

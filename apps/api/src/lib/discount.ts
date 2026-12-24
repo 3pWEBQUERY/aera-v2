@@ -1,8 +1,9 @@
 import { PRICE_MIN } from '@aera/core/onboarding';
 import { reduced } from '@aera/core/promo';
 import { hashToken } from '@aera/core/tokens';
-import { rulesOf, type RulePrice } from '@aera/core/sales-rules';
-import type { DbLike, offers, prices, promo_codes, subscriptions } from '@aera/db';
+import type { Locale } from '@aera/core/queues';
+import { ruleName, rulesOf, type RulePrice } from '@aera/core/sales-rules';
+import type { creators, DbLike, offers, posts, prices, promo_codes, subscriptions } from '@aera/db';
 import type { Billing } from './billing';
 import type { CheckoutInput, Purchase } from './checkout';
 import { addMonths } from './months';
@@ -189,6 +190,21 @@ export function salePrice(
       left: null,
     }
   );
+}
+
+/** Preis eines Beitrags aus einer Aktion oder seinen eigenen Regeln, je nachdem was günstiger ist; null ohne beides. */
+export function postPrice(
+  creator: Pick<creators, 'default_currency'>,
+  post: Pick<posts, 'id' | 'sales_rules'>,
+  price: prices,
+  { sales, sold, mine, locale }: { sales: promo_codes[]; sold: number; mine: string[]; locale: Locale },
+) {
+  const rules = rulesOf(post);
+  const sale = rules.discounts_allowed ? salePrice(sales, { kind: 'post', id: post.id }, price) : null;
+  const own = ownPrice(creator, post, price, sold, mine);
+  if (!own || (sale && sale.amount_minor <= own.amount_minor)) return sale;
+  const { amount_minor, ends_at, left } = own;
+  return { name: ruleName(locale, rules, own), amount_minor, ends_at, months: null, left };
 }
 
 async function requireUnused(db: DbLike, promo: promo_codes, userId: string | undefined) {

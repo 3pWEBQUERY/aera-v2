@@ -1,3 +1,6 @@
+import type { Trigger } from '@aera/core/automations';
+import type { TeamRole } from '@aera/core/team';
+import type { CampaignState, RewardKind } from '@aera/core/growth';
 import type { FEE_KINDS, Flag, MESSAGE_AUDIENCES, MESSAGE_SEVERITIES, PlanCode } from '@aera/core/flags';
 import type { MemberFilter, MemberStatus } from '@aera/core/members';
 import type { AlertDesign, AlertEventKind } from '@aera/core/alerts';
@@ -24,6 +27,10 @@ export interface User {
   color_mode: ColorMode;
   time_zone: string;
   creator_id: string | null;
+  /** Creator-Seite, für die diese Sitzung als Teammitglied handelt. */
+  team: { creator_id: string; name: string; roles: TeamRole[] } | null;
+  /** Teams samt offenen Einladungen. */
+  team_count: number;
   roles: ('moderator' | 'admin')[];
   mfa_enabled: boolean;
   mfa_verified: boolean;
@@ -307,6 +314,8 @@ export interface PlanOffer {
   priority_video: boolean;
   own_email_brand: boolean;
   link_pages: number;
+  /** Team mit Rollen (ST-9). */
+  team_roles: boolean;
 }
 export interface CreatorPlan {
   plan: PlanOffer['code'];
@@ -469,6 +478,35 @@ export interface Comment {
   created_at: string;
   edited: boolean;
 }
+/** Kommentar in der Übersicht des Studios. */
+export interface StudioComment {
+  comment: Comment;
+  post: { id: string; title: string; slug: string };
+}
+export interface TeamMember {
+  id: string;
+  email: string;
+  name: string | null;
+  roles: TeamRole[];
+  status: 'invited' | 'expired' | 'active';
+  invited_at: string;
+  accepted_at: string | null;
+}
+export interface Team {
+  /** Ob der Tarif Team-Rollen enthält. */
+  available: boolean;
+  limit: number;
+  items: TeamMember[];
+}
+/** Seite, in deren Team jemand ist oder eingeladen wurde. */
+export interface TeamMembership {
+  id: string;
+  creator: CreatorRef;
+  roles: TeamRole[];
+  status: 'active' | 'invited';
+  available: boolean;
+  current: boolean;
+}
 export type CommentPage = Page<Comment> & {
   viewer: { role: 'visitor' | 'fan' | 'creator'; needs_name: boolean; may_write: boolean };
 };
@@ -511,8 +549,10 @@ export interface DeletionState {
 }
 export type FanNotification = (typeof NOTIFICATIONS)[number];
 export interface NotificationSettings {
+  /** Null, solange es keine Mitteilungen gibt. */
+  push_key: string | null;
   creators: CreatorRef[];
-  prefs: { creator_id: string; kind: FanNotification; email_enabled: boolean }[];
+  prefs: { creator_id: string; kind: FanNotification; email_enabled: boolean; push_enabled: boolean }[];
 }
 export interface Collection {
   id: string;
@@ -557,6 +597,13 @@ export interface Theme {
   /** Wirkt nur im Pro-Tarif. */
   hide_platform_badge: boolean;
 }
+export interface RecommendedCreator {
+  name: string;
+  handle: string;
+  bio: string | null;
+  avatar: ApiImage | null;
+  url: string;
+}
 export interface PublicPage {
   creator: Pick<Creator, 'id' | 'handle' | 'name' | 'bio' | 'avatar' | 'cover'> & {
     following: boolean;
@@ -573,6 +620,9 @@ export interface PublicPage {
   tips_enabled: boolean;
   messages_enabled: boolean;
   show_platform_badge: boolean;
+  /** Wer hier Freunde wirbt, bekommt etwas dafür (W-4). */
+  fan_referrals_enabled: boolean;
+  recommendations: (RecommendedCreator & { note: string | null })[];
 }
 export interface ModerationTarget {
   title: string;
@@ -884,6 +934,69 @@ export interface Referral {
   conversions: { creator_name: string | null; starts_at: string; ends_at: string; earned: Money[] }[];
 }
 
+/** Was Fans für Empfehlungen bekommen (W-4). */
+export interface FanReferralProgram {
+  enabled: boolean;
+  reward_kind: RewardKind;
+  credit: Money | null;
+  /** Währung, in der ein neues Guthaben gilt. */
+  currency: string;
+  waiting_count: number;
+  rewarded_count: number;
+}
+export interface FanReferral {
+  creator: Pick<RecommendedCreator, 'name' | 'handle' | 'avatar'>;
+  /** Fehlt, wenn das Programm aus ist oder die Person nicht mehr folgt. */
+  url: string | null;
+  reward_kind: RewardKind | null;
+  credit: Money | null;
+  waiting_count: number;
+  rewarded_count: number;
+  /** Fällige Freimonate, denen eine laufende Mitgliedschaft fehlt. */
+  held_months: number;
+  balance: Money[];
+}
+/** Gegenseitige Empfehlung (W-5). */
+export interface Recommendation {
+  id: string;
+  status: 'pending' | 'active';
+  direction: 'sent' | 'received';
+  partner: RecommendedCreator;
+  note: string | null;
+  partner_note: string | null;
+  created_at: string;
+}
+
+/** Aktionsseite im Studio (W-6). */
+export interface Campaign {
+  id: string;
+  slug: string;
+  title: string;
+  text: string;
+  image: ApiImage | null;
+  starts_at: string;
+  ends_at: string | null;
+  state: CampaignState;
+  status: 'draft' | 'published';
+  offer: { kind: 'tier' | 'product' | 'post'; id: string; name: string; for_sale: boolean };
+  waitlist_count: number;
+  notified_at: string | null;
+}
+/** Was alle davon sehen. Das Angebot fehlt, solange es nicht zu kaufen ist. */
+export interface CampaignView extends Pick<
+  Campaign,
+  'id' | 'slug' | 'title' | 'text' | 'image' | 'starts_at' | 'ends_at' | 'state'
+> {
+  offer: {
+    kind: Campaign['offer']['kind'];
+    id: string;
+    name: string;
+    path: string | null;
+    prices: Price[];
+  } | null;
+  on_waitlist: boolean;
+}
+
 /** Umzug von Patreon (W-1), Schema `Import`. */
 export interface Migration {
   id: string;
@@ -926,6 +1039,10 @@ export interface Message {
   id: string;
   conversation_id: string;
   from_creator: boolean;
+  /** Teammitglied, das für den Creator schrieb; nur auf dessen Seite gesetzt. */
+  sent_by: string | null;
+  /** Von einer Automation verschickt (B-8). */
+  automatic: boolean;
   body: string | null;
   /** `preparing` wartet auf ein Video, bei `failed` liess es sich nicht umwandeln. Beides sieht nur, wer schreibt. */
   status: 'sent' | 'preparing' | 'failed';
@@ -941,7 +1058,22 @@ export interface Message {
   paid: { amount: Money; status: 'awaiting_reply' | 'answered' | 'refunded'; reply_due_at: string } | null;
   /** Je Person höchstens eine. */
   reactions: { emoji: string; from_creator: boolean }[];
+  /** Aus einer Rundnachricht. Das erfährt nur der Creator (D-5). */
+  broadcast: boolean;
   created_at: string;
+}
+export interface Broadcast {
+  id: string;
+  body: string | null;
+  filter: MemberFilter;
+  attachments: MediaItem[];
+  unlock_price: Money | null;
+  send_as_email: boolean;
+  status: 'scheduled' | 'sending' | 'sent' | 'failed';
+  send_at: string;
+  sent_at: string | null;
+  created_at: string;
+  stats: { recipients: number; read: number; sales: number; revenue: Money | null };
 }
 export interface Conversation {
   id: string;
@@ -992,6 +1124,38 @@ export interface MessageTemplate {
   title: string;
   body: string;
   position: number;
+}
+
+/** Automatische Nachrichten an neue Mitglieder (B-8). */
+export interface WelcomeFlow {
+  enabled: boolean;
+  messages: { delay_hours: number; text: string }[];
+}
+
+/** Schritt einer Automation (ST-8). */
+export type AutomationStep = { delay_hours: number } & (
+  | { type: 'message'; text: string }
+  | {
+      type: 'access';
+      resource_type: 'tier' | 'post' | 'product';
+      resource_id: string;
+      /** `null` gilt unbefristet. */
+      days: number | null;
+    }
+);
+export interface AutomationInput {
+  name: string;
+  trigger: Trigger;
+  tier_ids: string[];
+  item_ids: string[];
+  once: boolean;
+  enabled: boolean;
+  steps: AutomationStep[];
+}
+export interface Automation extends AutomationInput {
+  id: string;
+  runs: { done: number; waiting: number; failed: number };
+  created_at: string;
 }
 
 /** Vorlage eines Alerts je Ereignis (SW-1). */
@@ -1180,6 +1344,14 @@ export interface AnalyticsSummary {
   cancellation_reasons: NamedCount[];
   series: { day: string; metric: string; value: number; currency: string | null }[];
 }
+/** Mitglieder mit demselben Eintrittsmonat (ST-7). */
+export interface Cohort {
+  month: string;
+  members: number;
+  /** Wer 1, 2, 3 … Monate nach dem Eintritt noch Mitglied war. */
+  retained: number[];
+  revenue: Money[];
+}
 export interface PostStats {
   views: number;
   preview_views: number;
@@ -1208,6 +1380,9 @@ export interface CheckoutQuote {
   total: Money;
   discount: Money | null;
   discount_months: number | null;
+  /** Guthaben, das der Kauf verbraucht; in `total` schon abgezogen. */
+  credit: Money | null;
+  credit_balance: Money | null;
   promo_code: string | null;
   sale: { name: string; ends_at: string | null } | null;
   /** Miete in Stunden ab der Zahlung. */

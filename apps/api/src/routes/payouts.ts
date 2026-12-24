@@ -17,6 +17,8 @@ const accountBody = z.strictObject({
 });
 const tokenBody = z.strictObject({ token: z.string().min(1).max(200) });
 const SYNC_SECONDS = 20;
+/** Ein bestätigtes Konto ohne offene Angaben ändert sich selten; die Abfrage fängt verlorene Meldungen auf. */
+const CONFIRMED_SYNC_SECONDS = 3600;
 const syncKey = (account: { stripe_account_id: string }) => `payout-sync:${account.stripe_account_id}`;
 
 /** Übernimmt den Stand von Stripe. Ob Geld fliessen darf, entscheidet allein diese Abfrage. */
@@ -87,10 +89,9 @@ export async function payoutRoutes(app: App) {
 
   /** Meldungen von Stripe können sich verspäten; wer zurückkommt, soll trotzdem den neuen Stand sehen. */
   async function refresh(account: payout_accounts, log: FastifyBaseLogger) {
-    const due =
-      !account.payouts_enabled &&
-      payouts &&
-      (await redis.set(syncKey(account), '1', 'EX', SYNC_SECONDS, 'NX'));
+    const settled = account.payouts_enabled && !missing(account).length;
+    const seconds = settled ? CONFIRMED_SYNC_SECONDS : SYNC_SECONDS;
+    const due = payouts && (await redis.set(syncKey(account), '1', 'EX', seconds, 'NX'));
     if (!due) return account;
     try {
       return await sync(db, payouts, account);
@@ -133,7 +134,7 @@ export async function payoutRoutes(app: App) {
     return { creator, account: creator.payout_accounts };
   }
 
-  app.get('/payout-account', { config: { access: 'user' } }, async (request) => {
+  app.get('/payout-account', { config: { access: 'user', team: ['finance'] } }, async (request) => {
     const { creator, account } = await load(requireCreator(request).creatorId);
     return payoutView(creator, account && (await refresh(account, request.log)));
   });
@@ -205,7 +206,7 @@ export async function payoutRoutes(app: App) {
     },
   );
 
-  app.get('/balance', { config: { access: 'second_factor' } }, async (request) => {
+  app.get('/balance', { config: { access: 'second_factor', team: ['finance'] } }, async (request) => {
     const { creator, account } = await load(requireCreator(request).creatorId);
     const [transfers, available] = await Promise.all([
       db.transfers.findMany({
@@ -254,7 +255,7 @@ export async function payoutRoutes(app: App) {
 
   app.get(
     '/payouts',
-    { config: { access: 'second_factor' }, schema: { querystring: pageQuery } },
+    { config: { access: 'second_factor', team: ['finance'] }, schema: { querystring: pageQuery } },
     async (request) => {
       const { creatorId: creator_id } = requireCreator(request);
       const { account } = await load(creator_id);
@@ -308,7 +309,10 @@ export async function payoutRoutes(app: App) {
     { config: { perMinute: 20 }, schema: { body: tokenBody } },
     async (request) => {
       const { creator, account } = await findGuardianAccount(request.body.token);
-      return { creator_name: creator.name, status: identityStatus(await refresh(account, request.log)) };
+      const now = await refresh(account, request.log);
+      // Auch nach der Freigabe kann Stripe noch etwas brauchen; dann muss die Vertretung dorthin kommen.
+      const status = missing(now).length ? 'requirements_due' : identityStatus(now);
+      return { creator_name: creator.name, status };
     },
   );
 
@@ -318,7 +322,8 @@ export async function payoutRoutes(app: App) {
     async (request) => {
       const { account } = await findGuardianAccount(request.body.token);
       // Danach ändert die Vertretung ihre Angaben in ihrem eigenen Bereich bei Stripe, nicht über eine alte E-Mail.
-      if (account.payouts_enabled) throw new Problem(409, 'payout_active', 'Die Auszahlung ist eingerichtet');
+      if (account.payouts_enabled && !missing(account).length)
+        throw new Problem(409, 'payout_active', 'Die Auszahlung ist eingerichtet');
       return { url: await onboarding(account) };
     },
   );
