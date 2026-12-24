@@ -148,6 +148,8 @@ def services():
 
 # Angaben zu Personen und Geheimnisse bleiben auf dem Server. Lieber zu viel schwärzen als zu wenig.
 PRIVATE = [
+    # Kennungen von Stripe wie req_… zuerst und ganz. Bliebe ein Teil stehen, zählte jede Wiederholung als eigener Fehler.
+    (re.compile(r"\b[a-z]{2,8}_((test|live)_)?(?=[a-z]*[A-Z0-9])[A-Za-z0-9]{10,}"), "‹…›"),
     (re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+"), "‹E-Mail›"),
     (re.compile(r"\b[a-z][a-z0-9+.-]*://\S+", re.I), "‹Adresse›"),
     (re.compile(r"\"[^\"]*\"|'[^']*'|`[^`]*`|«[^»]*»|“[^”]*”"), "‹…›"),
