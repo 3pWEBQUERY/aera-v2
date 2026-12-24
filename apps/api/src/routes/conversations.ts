@@ -1,5 +1,5 @@
 import { MESSAGE_REACTIONS } from '@aera/core/inbox';
-import { notifyUsers, userChannel, type RealtimeEvent } from '@aera/core/realtime';
+import { notifyUsers, userChannel } from '@aera/core/realtime';
 import type { creators } from '@aera/db';
 import { answerPaidMessages, discardPrepared } from '@aera/db/inbox';
 import { creatorUsers } from '@aera/db/team';
@@ -31,10 +31,11 @@ import {
 } from '../lib/inbox';
 import { pageQuery } from '../lib/pagination';
 import { invalidField, notFound, Problem } from '../lib/problem';
+import { chatRelay } from '../lib/chat';
 import { fanDetail } from '../lib/members';
 import { rateLimit } from '../lib/rate-limit';
 import { timeCursor, timeCursorOf } from '../lib/time-cursor';
-import { requireOwnOrigin } from '../plugins/realtime';
+import { requireOurOrigin } from '../plugins/realtime';
 import { requireAuth, requireCreator, type Auth } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
@@ -74,14 +75,26 @@ export async function conversationRoutes(app: App) {
     creator: creators,
     fanId: string,
     conversation_id: string,
-    type: RealtimeEvent['type'] = 'message',
+    type: 'message' | 'seen' = 'message',
   ) => notifyUsers(redis, [...(await creatorUsers(db, creator, 'inbox')), fanId], { type, conversation_id });
 
+  /** Meldungen für dieses Konto, mit `creator` auch aus den Kanälen seiner Seite, die es lesen darf. */
   app.get(
     '/realtime',
-    { config: { access: 'user' }, preValidation: requireOwnOrigin, websocket: true },
-    (socket, request) => {
-      void app.relay(socket, [userChannel(requireAuth(request).userId)], (message) => socket.send(message));
+    {
+      config: { access: 'user' },
+      schema: { querystring: z.object({ creator: z.string().max(60).optional() }) },
+      preValidation: requireOurOrigin,
+      websocket: true,
+    },
+    async (socket, request) => {
+      const { userId } = requireAuth(request);
+      const own = userChannel(userId);
+      const chat = request.query.creator ? await chatRelay(db, request, request.query.creator) : null;
+      if (socket.readyState !== socket.OPEN) return;
+      void app.relay(socket, chat ? [own, chat.channel] : [own], (message) => {
+        if (!chat || chat.shows(message)) socket.send(message);
+      });
     },
   );
 

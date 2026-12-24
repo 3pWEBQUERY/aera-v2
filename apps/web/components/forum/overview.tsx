@@ -25,12 +25,18 @@ export const BanNote = ({
     </div>
   );
 
-const Tools = ({
+export const Tools = ({
   viewer,
   links,
   t,
   saved,
-}: Pick<ForumShared, 'links' | 't'> & { viewer: ForumList['viewer']; saved?: boolean }) =>
+  chat,
+}: Pick<ForumShared, 'links' | 't'> & {
+  viewer: ForumList['viewer'];
+  saved?: boolean;
+  /** Über dem Chat. Gespeichert werden nur Themen. */
+  chat?: boolean;
+}) =>
   viewer.user_id && (
     <nav className="actions start" aria-label={t.forum.yours}>
       <a className="btn small" href={`${links.platform}/mitteilungen`}>
@@ -38,14 +44,16 @@ const Tools = ({
         {t.forum.notices.title}
         {viewer.unread_notices > 0 && <b className="count">{viewer.unread_notices}</b>}
       </a>
-      <a
-        className="btn small"
-        href={`${links.forum}?gespeichert=ja`}
-        aria-current={saved ? 'page' : undefined}
-      >
-        <Icon name="bookmark" size={16} />
-        {t.forum.savedThreads}
-      </a>
+      {!chat && (
+        <a
+          className="btn small"
+          href={`${links.forum}?gespeichert=ja`}
+          aria-current={saved ? 'page' : undefined}
+        >
+          <Icon name="bookmark" size={16} />
+          {t.forum.savedThreads}
+        </a>
+      )}
       {moderates(viewer) && (
         <a className="btn small" href={`${links.forum}/moderation`}>
           <Icon name="shield" size={16} />
@@ -128,17 +136,18 @@ export function ForumFound({
   );
 }
 
-function ForumCard({ forum, links, t, locale }: ForumShared & { forum: Forum }) {
+export function ForumCard({ forum, links, t, locale }: ForumShared & { forum: Forum }) {
   const f = t.forum;
+  const chat = forum.kind === 'chat';
   const offer = forum.offers.read;
   return (
     <li>
       <span className="forum-icon" aria-hidden="true">
-        {forum.icon ?? <Icon name="community" />}
+        {forum.icon ?? <Icon name={chat ? 'chat' : 'community'} />}
       </span>
       <div>
         <h2>
-          <a href={`${links.forum}/${forum.slug}`}>{forum.name}</a>
+          <a href={`${chat ? links.chat : links.forum}/${forum.slug}`}>{forum.name}</a>
         </h2>
         {forum.description && <p>{forum.description}</p>}
         <p className="thread-meta">
@@ -148,8 +157,13 @@ function ForumCard({ forum, links, t, locale }: ForumShared & { forum: Forum }) 
               {offer?.kind === 'follow' ? t.site.follower : t.site.member}
             </span>
           )}
-          <span>{f.threads(forum.thread_count)}</span>
-          {forum.last_thread_at && (
+          {forum.unread > 0 && (
+            <b className="count">
+              {forum.unread} {t.chat.unread}
+            </b>
+          )}
+          {!chat && <span>{f.threads(forum.thread_count)}</span>}
+          {!chat && forum.last_thread_at && (
             <span>
               {f.last} <Time at={forum.last_thread_at} locale={locale} />
             </span>

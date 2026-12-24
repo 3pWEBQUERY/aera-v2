@@ -1,12 +1,13 @@
-import { FORUM_TEXT_MAX, hasLink, matchFilter, THREAD_BLOCKS_MAX } from '@aera/core/forum';
+import { CHAT_TEXT_MAX, FORUM_TEXT_MAX, hasLink, matchFilter, THREAD_BLOCKS_MAX } from '@aera/core/forum';
 import { forumContent } from '@aera/core/rich-text';
-import { notifyUsers } from '@aera/core/realtime';
+import { notifyChat, notifyUsers } from '@aera/core/realtime';
 import { Prisma, type creators, type DbLike } from '@aera/db';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Context } from '../context';
-import { moderates, plainText, type ForumRow, type ForumViewer } from './forum';
+import { activeBan, forumRights, moderates, plainText, type ForumRow, type ForumViewer } from './forum';
 import { invalidField, Problem } from './problem';
+import { rateLimit } from './rate-limit';
 
 const block = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('paragraph'), content: forumContent.paragraph }),
@@ -111,6 +112,8 @@ export const joinForum = (
 
 /** Zählt neu, was am Thema und am Ansehen seiner Verfasser hängt. */
 export async function recount(db: DbLike, { threadId, authors }: { threadId: string; authors: string[] }) {
+  // Kanäle zeigen weder Anzahl noch Ansehen, und dort wäre das Zählen teuer.
+  if (await db.forum_threads.count({ where: { id: threadId, type: 'chat' } })) return;
   await db.$executeRaw`update forum_threads t set comment_count = (
     select count(*) from forum_comments c where c.thread_id = t.id and c.status = 'visible' and c.deleted_at is null)
     where t.id = ${threadId}::uuid`;
@@ -127,7 +130,7 @@ interface Written {
 
 /**
  * Mitteilungen zu einem Eintrag, der eben sichtbar wurde (FO-12): an Erwähnte, an die Person darüber und an alle, die
- * dem Thema folgen. Jede erhält höchstens eine, und nur, wenn sie das Thema lesen darf.
+ * dem Thema folgen, im Kanal an alle aus derselben Unterhaltung. Jede erhält höchstens eine, und nur, wenn sie das Thema lesen darf.
  */
 export async function announce(db: DbLike, entry: Written) {
   const { thread_id, comment_id = null, user_id: actor } = entry;
@@ -140,6 +143,8 @@ export async function announce(db: DbLike, entry: Written) {
         where c.id = ${comment_id}::uuid and p.deleted_at is null
       union all select f.user_id, 'reply' from forum_thread_follows f
         where f.thread_id = t.id and f.followed_at is not null and ${comment_id}::uuid is not null
+      union all select o.user_id, 'reply' from forum_comments c join forum_comments o on o.parent_id = c.parent_id
+        where c.id = ${comment_id}::uuid and t.type = 'chat' and o.status = 'visible' and o.deleted_at is null
     ) x join users u on u.id = x.user_id and u.status = 'active'
     where t.id = ${thread_id}::uuid and x.user_id <> ${actor}::uuid and can_access(x.user_id, 'forum_thread', t.id)
     group by t.creator_id, t.id, x.user_id
@@ -185,4 +190,72 @@ export async function vote(
   await db.$executeRaw`select forum_recount_member(forum_id, ${author}::uuid) from forum_threads where id = ${thread_id}::uuid`;
   const [row] = await db.$queryRaw<{ score: number }[]>`select score from ${table} where id = ${id}::uuid`;
   return row!.score;
+}
+
+/** Bricht mit dem Grund ab, wenn jemand hier nicht schreiben darf. */
+export async function requireRight(
+  db: DbLike,
+  forum: ForumRow,
+  viewer: ForumViewer,
+  action: 'thread' | 'comment',
+) {
+  const rights = (await forumRights(db, viewer, [forum.id])).get(forum.id);
+  if (rights?.[action]) return;
+  const ban = await activeBan(db, forum.creator_id, viewer.userId);
+  if (ban) throw new Problem(403, ban.kind === 'ban' ? 'banned' : 'muted', 'Du kannst hier nicht schreiben');
+  throw new Problem(403, 'forum_locked', 'Dafür fehlt der Zugang zu diesem Forum');
+}
+
+/** Ein Name steht bei jedem Eintrag. Die eigene Seite des Creators hat schon einen. */
+export async function requireName(db: DbLike, viewer: ForumViewer, name: string | undefined) {
+  if (viewer.role === 'creator') return;
+  const id = viewer.userId!;
+  if (name) await db.users.updateMany({ where: { id, display_name: null }, data: { display_name: name } });
+  if (!(await db.users.count({ where: { id, display_name: { not: null } } })))
+    throw invalidField('author_name', 'missing', 'Zum Schreiben braucht es einen Namen');
+}
+
+/** Bremse je Forum (FO-15) und eine Grenze über alle Foren. Im Chat schreibt man kürzer und öfter. */
+export async function pace({ redis }: Pick<Context, 'redis'>, forum: ForumRow, viewer: ForumViewer) {
+  if (forum.kind === 'chat') await rateLimit(redis, `chat:${viewer.userId}`, 40, 60);
+  else await rateLimit(redis, `forum:${viewer.userId}`, 10, 60);
+  const seconds = forum.forum_auto_rules!.seconds_between;
+  if (seconds && !moderates(viewer))
+    await rateLimit(redis, `forum-pace:${forum.id}:${viewer.userId}`, 1, seconds, 'too_fast');
+}
+
+/** Eigene Uploads, die noch nirgends stehen. Ein Video darf noch in Arbeit sein. */
+export async function requireUploads(db: DbLike, uploaded_by: string, ids: string[], kind: string) {
+  const found = await db.media_assets.count({
+    where: {
+      id: { in: ids },
+      uploaded_by,
+      kind,
+      purpose: 'community',
+      deleted_at: null,
+      status: { in: kind === 'video' ? ['ready', 'processing'] : ['ready'] },
+      forum_thread_media: { none: {} },
+      forum_comment_media: { none: {} },
+    },
+  });
+  if (found !== ids.length) throw invalidField('media_ids', 'not_found', 'Diese Datei gibt es nicht');
+}
+
+/** Sagt offenen Fenstern, dass sich im Kanal etwas geändert hat. In Foren geschieht nichts. */
+export async function chatChanged(
+  { redis }: Pick<Context, 'redis'>,
+  request: FastifyRequest,
+  forum: { id: string; kind: string; creator_id: string },
+  { id, parent_id }: { id: string; parent_id: string | null },
+) {
+  if (forum.kind !== 'chat') return;
+  await notifyChat(redis, forum.creator_id, { type: 'chat', forum_id: forum.id, id, parent_id }).catch(
+    (err) => request.log.error({ err }, 'Änderung im Kanal liess sich nicht melden'),
+  );
+}
+
+/** Nachrichten im Kanal sind kürzer als Einträge im Forum. */
+export function requireChatText(blocks: ForumBlocks) {
+  if (plainText(blocks).length > CHAT_TEXT_MAX)
+    throw invalidField('blocks', 'too_long', 'Der Text ist zu lang');
 }

@@ -1,10 +1,10 @@
-import { COMMUNITY_REASON_MAX, WORD_FILTERS_MAX, WORD_MAX } from '@aera/core/forum';
+import { COMMUNITY_REASON_MAX, entryPath, WORD_FILTERS_MAX, WORD_MAX } from '@aera/core/forum';
 import type { creators, DbLike } from '@aera/db';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { editing, findPublicCreator, isOwner } from '../lib/creators';
 import { authorViews, canOpenThread, excerptOf, moderatorsAmong, requireModerator } from '../lib/forum';
-import { announce, deliverNotices, forumBlocks, joinForum, recount } from '../lib/forum-write';
+import { announce, chatChanged, deliverNotices, forumBlocks, joinForum, recount } from '../lib/forum-write';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { rateLimit } from '../lib/rate-limit';
@@ -27,6 +27,7 @@ interface Entry {
   user_id: string;
   status: string;
   blocks: unknown;
+  parent_id: string | null;
 }
 
 /** Moderation der Community (C-3, FO-14) und Mitteilungen (FO-12). Kanäle nutzen dieselben Wege. */
@@ -91,7 +92,7 @@ export async function communityRoutes(app: App) {
       } as const;
       const [threads, comments] = await Promise.all([
         db.forum_threads.findMany({
-          where: { ...filter, forums: { deleted_at: null } },
+          where: { ...filter, type: { not: 'chat' }, forums: { deleted_at: null } },
           include: { ...include, forums: true },
           ...args,
         }),
@@ -102,6 +103,7 @@ export async function communityRoutes(app: App) {
           },
           include: {
             ...include,
+            forum_comment_media: true,
             forum_threads_forum_comments_creator_id_thread_idToforum_threads: { include: { forums: true } },
           },
           ...args,
@@ -123,8 +125,10 @@ export async function communityRoutes(app: App) {
         status_reason: row.status_reason,
         thread: { id: row.thread.id, title: row.thread.title, slug: row.thread.slug },
         forum: { id: row.thread.forums.id, name: row.thread.forums.name, slug: row.thread.forums.slug },
+        path: entryPath(row.thread, row.type === 'comment' ? row.id : null),
         author: authorOf(row),
         excerpt: excerptOf(row.blocks),
+        images: 'forum_comment_media' in row ? row.forum_comment_media.length : 0,
         created_at: row.created_at,
         reports: row.community_reports.map((r) => ({
           reason: r.reason,
@@ -141,7 +145,7 @@ export async function communityRoutes(app: App) {
       tx.forum_comments.findMany({ where: { creator_id, id: { in: commentIds }, deleted_at: null } }),
     ]);
     return [
-      ...threads.map((row): Entry => ({ ...row, type: 'thread', thread_id: row.id })),
+      ...threads.map((row): Entry => ({ ...row, type: 'thread', thread_id: row.id, parent_id: null })),
       ...comments.map((row): Entry => ({ ...row, type: 'comment' })),
     ];
   };
@@ -232,6 +236,13 @@ export async function communityRoutes(app: App) {
         return all;
       });
       await deliverNotices(app.ctx, request, notices);
+      const chats = await db.forums.findMany({
+        where: { id: { in: entries.map((entry) => entry.forum_id) }, kind: 'chat' },
+      });
+      for (const entry of entries) {
+        const chat = chats.find((forum) => forum.id === entry.forum_id);
+        if (chat) await chatChanged(app.ctx, request, chat, entry);
+      }
       return reply.code(204).send();
     },
   );
@@ -436,7 +447,9 @@ export async function communityRoutes(app: App) {
         include: {
           users_community_log_actor_user_idTousers: { select: { display_name: true } },
           users_community_log_target_user_idTousers: { select: { display_name: true } },
-          forum_threads: { select: { title: true, slug: true, forums: { select: { slug: true } } } },
+          forum_threads: {
+            select: { title: true, slug: true, forums: { select: { slug: true, kind: true } } },
+          },
         },
         ...args,
       });
@@ -450,7 +463,10 @@ export async function communityRoutes(app: App) {
         reason: row.reason,
         thread: row.forum_threads && {
           title: row.forum_threads.title,
-          path: `/forum/${row.forum_threads.forums.slug}/${row.forum_threads.slug}`,
+          path: entryPath(
+            row.forum_threads,
+            row.forum_threads.forums.kind === 'chat' ? row.comment_id : null,
+          ),
         },
         created_at: row.created_at,
       }));
@@ -480,7 +496,8 @@ export async function communityRoutes(app: App) {
           })
         : await db.forum_threads.findFirst({ where: { id: thread_id, status: 'visible', deleted_at: null } });
       const at = entry && ('thread_id' in entry ? entry.thread_id : entry.id);
-      if (!entry || !(await canOpenThread(db, userId, at!))) throw notFound();
+      if (!entry || ('type' in entry && entry.type === 'chat') || !(await canOpenThread(db, userId, at!)))
+        throw notFound();
       const ref = comment_id ? { comment_id } : { thread_id };
       const known = await db.community_reports.count({
         where: { ...ref, user_id: userId, resolved_at: null },
@@ -506,7 +523,7 @@ export async function communityRoutes(app: App) {
           include: {
             creators: true,
             users_community_notices_actor_user_idTousers: { select: { display_name: true } },
-            forum_threads: { include: { forums: { select: { slug: true, name: true } } } },
+            forum_threads: { include: { forums: { select: { slug: true, name: true, kind: true } } } },
             forum_comments: true,
           },
           ...args,
@@ -528,7 +545,7 @@ export async function communityRoutes(app: App) {
               ? row.creators.name
               : (row.users_community_notices_actor_user_idTousers?.display_name ?? null),
             thread: { id: thread.id, title: thread.title },
-            path: `/forum/${thread.forums.slug}/${thread.slug}${row.comment_id ? `?ast=${row.comment_id}` : ''}`,
+            path: entryPath(thread, row.comment_id),
             excerpt: open ? excerptOf(entry.blocks) : '',
             reason: row.kind === 'removed' && entry.status === 'removed' ? entry.status_reason : null,
             read: row.read_at !== null,

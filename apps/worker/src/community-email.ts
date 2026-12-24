@@ -1,3 +1,4 @@
+import { entryPath } from '@aera/core/forum';
 import { creatorUrl } from '@aera/core/page';
 import { rowJob } from '@aera/core/queues';
 import { textBlocks } from '@aera/core/rich-text';
@@ -117,7 +118,7 @@ export async function loadCommunityNotice(db: Db, id: string) {
     locale,
     blocks,
     text: texts[locale][kind](name, thread.title),
-    path: `/forum/${thread.forums.slug}/${thread.slug}${comment_id ? `?ast=${comment_id}` : ''}`,
+    path: entryPath(thread, comment_id),
   } as const;
 }
 

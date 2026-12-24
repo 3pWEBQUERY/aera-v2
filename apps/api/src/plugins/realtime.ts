@@ -4,6 +4,7 @@ import type { FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
 import type { WebSocket } from 'ws';
 import { Problem } from '../lib/problem';
+import { isPage } from './protection';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -26,6 +27,11 @@ export async function requireOwnOrigin(request: FastifyRequest) {
   if (request.headers.origin !== request.server.ctx.env.WEB_ORIGIN) {
     throw new Problem(403, 'origin_mismatch', 'Anfrage kommt von einer fremden Seite');
   }
+}
+
+/** Wie oben, dazu die Seiten der Creator unter name.<Domain>. Dort läuft der Chat (C-1). */
+export async function requireOurOrigin(request: FastifyRequest) {
+  if (!isPage(request.headers.origin, request.server.ctx.env.WEB_ORIGIN)) await requireOwnOrigin(request);
 }
 
 /** WebSocket. Mehrere Prozesse der API teilen sich die Meldungen über Redis. */

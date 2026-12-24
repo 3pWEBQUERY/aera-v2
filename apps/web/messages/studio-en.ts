@@ -17,6 +17,7 @@ export const studioEn: typeof studioDe = {
     requests: 'Requests',
     alerts: 'Stream alerts',
     forum: 'Forum',
+    chat: 'Chat',
     channels: 'Channels',
     unread: 'unread messages',
     offers: 'Offers',

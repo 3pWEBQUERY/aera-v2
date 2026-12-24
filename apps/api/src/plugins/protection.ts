@@ -17,7 +17,7 @@ declare module 'fastify' {
 const isWrite = (method: string) => !['GET', 'HEAD', 'OPTIONS'].includes(method);
 
 /** «https://mira.aera.example» gehört zu «https://aera.example». */
-function isPage(origin: string | undefined, web: string) {
+export function isPage(origin: string | undefined, web: string) {
   if (!origin || !URL.canParse(origin)) return false;
   const [page, main] = [new URL(origin), new URL(web)];
   return page.protocol === main.protocol && page.host.endsWith(`.${main.host}`);

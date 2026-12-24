@@ -159,6 +159,10 @@ export async function publicPageRoutes(app: App) {
         if (who_can_write === 'members' && (member || tiers.length)) return true;
         return (await paidMessageOffer(db, creator)) !== null;
       };
+      const community = on.has('forum')
+        ? await db.forums.groupBy({ by: ['kind'], where: { creator_id, deleted_at: null } })
+        : [];
+      const has = (kind: string) => community.some((row) => row.kind === kind);
       const following = viewer.kind === 'user' ? follow !== null : viewer.kind !== 'visitor';
       const view =
         page.kind === 'links' ? await linkPageView(db, env, page, { following }) : pageView(env, page);
@@ -202,8 +206,8 @@ export async function publicPageRoutes(app: App) {
         tips_enabled: offers && on.has('tips'),
         request_offers: await requestOffers(db, creator, { preview: viewer.kind !== 'user' }),
         messages_enabled: on.has('inbox') && (await writable()),
-        forum_enabled:
-          on.has('forum') && (await db.forums.count({ where: { creator_id, deleted_at: null } })) > 0,
+        forum_enabled: has('forum'),
+        chat_enabled: has('chat'),
         live: on.has('stream_tools') ? await liveViews(db, creator_id) : [],
         fan_referrals_enabled: Boolean(program?.enabled),
         recommendations: page.kind === 'home' ? await publicRecommendations(db, env, creator_id) : [],
@@ -453,6 +457,7 @@ export async function publicPageRoutes(app: App) {
     const forums = await db.forums.findMany({
       where: {
         creator_id: creator.id,
+        kind: 'forum',
         deleted_at: null,
         OR: [{ titles_public: true }, { forum_access_rules: { some: { action: 'read', kind: 'public' } } }],
       },

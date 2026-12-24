@@ -4,6 +4,7 @@ import {
   type ModerationKind,
   type ReportTarget,
 } from '@aera/core/moderation';
+import { entryPath } from '@aera/core/forum';
 import { creatorUrl } from '@aera/core/page';
 import { Prisma, type creators, type DbLike } from '@aera/db';
 import type { Env } from '../env';
@@ -98,9 +99,8 @@ export async function findTarget(db: DbLike, env: Env, type: string, id: string)
       if (!thread) return null;
       const creator = await db.creators.findUniqueOrThrow({ where: { id: thread.creator_id } });
       const { status, user_id } = comment ?? thread;
-      const url = `${creatorUrl(env.WEB_ORIGIN, creator.handle)}/forum/${thread.forums.slug}/${thread.slug}`;
-      const at = comment ? `${url}?ast=${comment.id}` : url;
-      return found({ type, title: thread.title, status, user_id, url: at, thread_id: thread.id }, creator);
+      const url = `${creatorUrl(env.WEB_ORIGIN, creator.handle)}${entryPath(thread, comment?.id)}`;
+      return found({ type, title: thread.title, status, user_id, url, thread_id: thread.id }, creator);
     }
     case 'product': {
       const product = await db.products.findFirst({

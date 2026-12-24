@@ -1,17 +1,18 @@
+import type { ForumKind } from '@aera/core/forum';
 import type { ReactNode } from 'react';
 import { CheckoutProvider } from '@/components/checkout/context';
 import type { ForumShared } from '@/components/forum/parts';
 import { Visit } from '@/components/visit';
 import { stripeKey, webOrigin } from '@/lib/config';
-import { loadForums } from '@/lib/forum';
+import { loadChats, loadForums } from '@/lib/forum';
 import { getLocale, getMessages, getUser } from '@/lib/server';
 import { checkoutSite, loadSite, siteLinks } from '@/lib/site';
 
-/** Was jede Seite im Forum braucht. */
-export async function forumShared(handle: string) {
+/** Was jede Seite im Forum oder im Chat braucht. */
+export async function forumShared(handle: string, kind: ForumKind = 'forum') {
   const [page, forums, links, user, t, locale] = await Promise.all([
     loadSite(handle),
-    loadForums(handle),
+    kind === 'chat' ? loadChats(handle) : loadForums(handle),
     siteLinks(handle),
     getUser(),
     getMessages(),

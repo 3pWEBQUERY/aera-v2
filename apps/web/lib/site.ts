@@ -98,6 +98,7 @@ export async function siteLinks(
     home,
     links: `${home}/links`,
     forum: `${home}/forum`,
+    chat: `${home}/chat`,
     post: (slug) => `${home}/beitrag/${slug}`,
     product: (slug) => `${home}/produkt/${slug}`,
     delivery: (id) => `${webOrigin()}/bibliothek/produkt/${id}`,

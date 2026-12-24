@@ -16,6 +16,7 @@ export const studioDe = {
     requests: 'Anfragen',
     alerts: 'Stream-Alerts',
     forum: 'Forum',
+    chat: 'Chat',
     channels: 'Kanäle',
     unread: 'ungelesene Nachrichten',
     offers: 'Angebote',

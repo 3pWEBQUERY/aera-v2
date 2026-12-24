@@ -34,6 +34,7 @@ export interface SiteLinks {
   home: string;
   /** Übersicht der Foren. */
   forum?: string;
+  chat?: string;
   /** Kompakte Link-Seite. */
   links?: string;
   post: (slug: string) => string;
@@ -562,6 +563,16 @@ export function Site({
                 ) : (
                   <button type="button" className="bbtn line">
                     {t.forum.title}
+                  </button>
+                ))}
+              {page.chat_enabled &&
+                (links.chat ? (
+                  <a className="bbtn line" href={links.chat}>
+                    {t.chat.title}
+                  </a>
+                ) : (
+                  <button type="button" className="bbtn line">
+                    {t.chat.title}
                   </button>
                 ))}
               {page.fan_referrals_enabled && creator.following && links.platform && (
