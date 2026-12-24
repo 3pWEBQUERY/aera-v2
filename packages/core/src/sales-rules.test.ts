@@ -22,9 +22,7 @@ describe('rulePrice', () => {
       rule: 'member',
       amount_minor: 500,
     });
-    expect(
-      rulePrice(rules, price, { ...at, sold: 3, now: new Date('2027-01-11T00:00:00Z') }),
-    ).toBeNull();
+    expect(rulePrice(rules, price, { ...at, sold: 3, now: new Date('2027-01-11T00:00:00Z') })).toBeNull();
   });
 
   it('lässt in fremder Währung nur Prozente gelten und nie unter dem Mindestbetrag', () => {

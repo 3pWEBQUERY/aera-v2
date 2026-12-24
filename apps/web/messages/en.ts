@@ -11,6 +11,7 @@ import { membersEn } from './members-en';
 import { inboxEn } from './inbox-en';
 import { onboardingEn } from './onboarding-en';
 import { giftsEn } from './gifts-en';
+import { salesRulesEn } from './sales-rules-en';
 import { promosEn } from './promos-en';
 import { statsEn } from './stats-en';
 import { studioEn } from './studio-en';
@@ -30,6 +31,7 @@ export const en: Messages = {
   ...statsEn,
   ...promosEn,
   ...giftsEn,
+  ...salesRulesEn,
   ...alertsEn,
   signIn: {
     title: 'Good to see you',
@@ -227,6 +229,9 @@ export const en: Messages = {
     payments_unavailable: 'Payments aren’t available yet. Try again later.',
     checkout_in_progress: 'A payment for this is already in progress. Wait a moment, then reload the page.',
     product_sold_out: 'This has just sold out. You haven’t been charged.',
+    post_sold_out: 'This post has sold out in the meantime. You weren’t charged.',
+    offer_ended: 'This offer has ended. You weren’t charged.',
+    comments_buyers_only: 'Only buyers and members can join in here.',
     already_owned: 'You’ve already unlocked this. Reload the page.',
     already_member: 'You’re already a member here.',
     sold_out: 'All spots are taken.',

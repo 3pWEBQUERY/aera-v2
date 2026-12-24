@@ -10,7 +10,8 @@ export const giftCode = () => [part(), part(), part()].join('-');
 export const giftName = (gift: { tiers: { name: string } | null; posts: { title: string } | null }) =>
   gift.tiers?.name ?? gift.posts?.title ?? '';
 
-export type GiftProblem = 'already_owned' | 'gift_unavailable' | 'gift_redeemed' | 'own_page' | 'already_member';
+export type GiftProblem =
+  'already_owned' | 'gift_unavailable' | 'gift_redeemed' | 'own_page' | 'already_member';
 export class GiftError extends Error {
   constructor(readonly code: GiftProblem) {
     super(code);

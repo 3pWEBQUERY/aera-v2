@@ -34,7 +34,8 @@ export async function applyLaterPrices(db: Db) {
       const rules = rulesOf(post);
       const { later_price: later } = rules;
       // Gerade eben hat jemand die Regel geändert.
-      if (!later || !post.published_at || post.published_at.getTime() + later.after_days * DAY > Date.now()) return;
+      if (!later || !post.published_at || post.published_at.getTime() + later.after_days * DAY > Date.now())
+        return;
       const { creator_id } = post;
       const old = post.prices.find((p) => p.currency === post.creators.default_currency);
       if (old && old.model === 'fixed' && Number(old.amount_minor) !== later.amount_minor) {

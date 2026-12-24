@@ -1,4 +1,5 @@
 import { purchasePath } from '@aera/core/page';
+import { ruleName, rulesOf } from '@aera/core/sales-rules';
 import { hashToken } from '@aera/core/tokens';
 import { includedVat, vatFor } from '@aera/core/vat';
 import { abandonCheckout, createOrder } from '@aera/db/purchases';
@@ -18,11 +19,18 @@ import {
   type CheckoutInput,
   type Purchase,
 } from '../lib/checkout';
-import { claimPromo, discountOn, findDiscount, reserveDiscount, ruleDiscount, stripeCoupon } from '../lib/discount';
+import {
+  claimPromo,
+  discountOn,
+  findDiscount,
+  reserveDiscount,
+  ruleDiscount,
+  stripeCoupon,
+} from '../lib/discount';
 import { methodView } from '../lib/fan-views';
 import { customerFor, registerWallets, savedMethods } from '../lib/payment-methods';
 import { currentPrices, priceView } from '../lib/prices';
-import { claimPost, ruleName } from '../lib/post-rules';
+import { claimPost } from '../lib/post-rules';
 import { requireProof } from '../lib/proof';
 import { invalidField, mfaRequired, notFound, Problem, unauthorized } from '../lib/problem';
 import { checkoutToken } from '../lib/secrets';
@@ -95,7 +103,10 @@ export async function checkoutRoutes(app: App) {
         },
         promo_code: promo?.code ?? null,
         sale: rule
-          ? { name: ruleName(requestLocale(request), purchase.post!.row, rule), ends_at: rule.ends_at }
+          ? {
+              name: ruleName(requestLocale(request), rulesOf(purchase.post!.row), rule),
+              ends_at: rule.ends_at,
+            }
           : promo?.name
             ? { name: promo.name, ends_at: promo.ends_at! }
             : null,

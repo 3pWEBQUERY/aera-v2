@@ -1,5 +1,4 @@
 import { PRICE_MIN } from '@aera/core/onboarding';
-import type { Locale } from '@aera/core/queues';
 import {
   NO_PRICE_RULES,
   NO_SINGLE_RULES,
@@ -147,25 +146,13 @@ export const ownPrice = (
   price.model === 'fixed'
     ? rulePrice(
         rulesOf(post),
-        { amount_minor: Number(price.amount_minor), own_currency: price.currency === creator.default_currency },
+        {
+          amount_minor: Number(price.amount_minor),
+          own_currency: price.currency === creator.default_currency,
+        },
         { sold, mine, least: PRICE_MIN },
       )
     : null;
-
-const NAMES: Record<Locale, Record<RulePrice['rule'], (rules: SalesRules) => string>> = {
-  de: {
-    intro: () => 'Einführungspreis',
-    first: (r) => `Preis für die ersten ${r.first_buyers!.count}`,
-    member: () => 'Preis für Mitglieder',
-  },
-  en: {
-    intro: () => 'Introductory price',
-    first: (r) => `Price for the first ${r.first_buyers!.count}`,
-    member: () => 'Member price',
-  },
-};
-export const ruleName = (locale: Locale, post: Pick<posts, 'sales_rules'>, { rule }: RulePrice) =>
-  NAMES[locale][rule](rulesOf(post));
 
 const soldOut = () => new Problem(409, 'post_sold_out', 'Dieser Beitrag ist ausverkauft');
 /** Lässt sich der Beitrag noch kaufen (V-10, V-11)? */

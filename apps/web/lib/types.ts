@@ -3,6 +3,7 @@ import type { MemberFilter, MemberStatus } from '@aera/core/members';
 import type { AlertDesign, AlertEventKind } from '@aera/core/alerts';
 import type { WhoCanWrite } from '@aera/core/inbox';
 import type { ActionTarget, ModerationKind, ReportCategory, ReportTarget } from '@aera/core/moderation';
+import type { RentalHours, SalesRules } from '@aera/core/sales-rules';
 import type { TextBlock } from '@aera/core/rich-text';
 import type { Feature } from '@aera/core/onboarding';
 import type { PageFont, PageMode } from '@aera/core/theme';
@@ -113,6 +114,7 @@ export interface Creator {
   retention_discount: { percent: number; months: number } | null;
 }
 export interface SalesSettings {
+  sales_rules?: SalesRules;
   access: { kind: string; tier_id?: string | null; available_from?: string | null }[];
   prices: Price[];
   locked_visibility: PostDraft['locked_visibility'] | null;
@@ -237,7 +239,14 @@ export interface Price {
   suggested_minor?: number | null;
   billing_interval: 'once' | 'month' | 'year';
   /** Laufende Aktion, nur auf der Seite. */
-  sale?: { name: string; amount_minor: number; ends_at: string; months: number | null };
+  sale?: {
+    name: string;
+    amount_minor: number;
+    ends_at: string | null;
+    months: number | null;
+    /** So viele Käufe gelten noch zu diesem Preis. */
+    left: number | null;
+  };
 }
 export interface Tier {
   id: string;
@@ -378,6 +387,7 @@ export interface PostDraft {
   link_url: string | null;
   poll: Poll | null;
   prices: Price[];
+  sales_rules: SalesRules;
   tags: string[];
   collection_ids: string[];
   locked_visibility: 'blurred' | 'title_only' | 'hidden';
@@ -400,6 +410,17 @@ export interface PostView {
   published_at: string;
   pinned: boolean;
   has_access: boolean;
+  /** Ende einer Miete. */
+  access_ends_at?: string | null;
+  /** Einzelkauf; null, wenn es keinen gibt. */
+  offer: {
+    state: 'open' | 'sold_out' | 'ended';
+    left: number | null;
+    ends_at: string | null;
+    access_hours: RentalHours | null;
+    giftable: boolean;
+    currency: string;
+  } | null;
   tags: string[];
   blocks: PostBlock[];
   media: MediaItem[];
@@ -449,7 +470,7 @@ export interface Comment {
   edited: boolean;
 }
 export type CommentPage = Page<Comment> & {
-  viewer: { role: 'visitor' | 'fan' | 'creator'; needs_name: boolean };
+  viewer: { role: 'visitor' | 'fan' | 'creator'; needs_name: boolean; may_write: boolean };
 };
 export type CreatorRef = Pick<Creator, 'id' | 'handle' | 'name' | 'avatar'>;
 export interface FeedItem {
@@ -808,9 +829,14 @@ export interface TrackingLink {
 export interface Gift {
   code: string;
   creator: PublicPage['creator'];
-  tier_name: string;
+  kind: 'tier' | 'post';
+  name: string;
   benefits: string[];
-  months: number;
+  /** Nur bei Mitgliedschaften. */
+  months: number | null;
+  /** Nur bei einem Beitrag zum Leihen. */
+  access_hours: RentalHours | null;
+  target_path: string | null;
   sender_name: string | null;
   message: string | null;
   status: 'open' | 'redeemed' | 'unavailable';
@@ -1183,7 +1209,9 @@ export interface CheckoutQuote {
   discount: Money | null;
   discount_months: number | null;
   promo_code: string | null;
-  sale: { name: string; ends_at: string } | null;
+  sale: { name: string; ends_at: string | null } | null;
+  /** Miete in Stunden ab der Zahlung. */
+  access_hours: RentalHours | null;
   trial: { days: number; ends_at: string; then: Money } | null;
   /** Satz der enthaltenen MWST; null ohne MWST. */
   tax_rate_bps: number | null;

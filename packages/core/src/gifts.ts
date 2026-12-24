@@ -23,5 +23,5 @@ export const giftLabel = (locale: 'de' | 'en', name: string, months?: number | n
   !months
     ? `${locale === 'de' ? 'Geschenk' : 'Gift'}: ${name}`
     : locale === 'de'
-    ? `Geschenk: ${name}, ${months === 1 ? '1 Monat' : `${months} Monate`}`
-    : `Gift: ${name}, ${months === 1 ? '1 month' : `${months} months`}`;
+      ? `Geschenk: ${name}, ${months === 1 ? '1 Monat' : `${months} Monate`}`
+      : `Gift: ${name}, ${months === 1 ? '1 month' : `${months} months`}`;

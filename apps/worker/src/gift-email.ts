@@ -27,7 +27,9 @@ const texts: Record<'de' | 'en', (g: Gift) => EmailText> = {
     note: 'Es verlängert sich nicht und kostet dich nichts. Kennst du die Person nicht, ignoriere diese E-Mail einfach.',
   }),
   en: (g) => ({
-    subject: g.from ? `${g.from} is giving you ${g.months ? 'a membership' : 'a post'}` : `You’ve been given ${g.months ? 'a membership' : 'a post'}`,
+    subject: g.from
+      ? `${g.from} is giving you ${g.months ? 'a membership' : 'a post'}`
+      : `You’ve been given ${g.months ? 'a membership' : 'a post'}`,
     intro: g.months
       ? [
           `${g.months === 1 ? 'One month' : `${g.months} months`} of `,

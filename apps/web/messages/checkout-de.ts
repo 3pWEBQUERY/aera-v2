@@ -64,7 +64,7 @@ export const checkoutDe = {
       gift: 'Dein Geschenk ist bereit',
     },
     doneText: {
-      post: 'Der Beitrag gehört jetzt zu deinem Konto.',
+      post: 'Du kannst den Beitrag jetzt ansehen.',
       product: 'Der Kauf gehört jetzt zu deinem Konto.',
       tier: 'Deine Mitgliedschaft hat begonnen.',
       tip: 'Dein Trinkgeld ist angekommen.',

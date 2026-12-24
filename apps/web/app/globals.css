@@ -1408,8 +1408,12 @@ dialog .phone {
   background: var(--danger);
   color: #fff;
 }
-/* Verschenken steht unter «Mitglied werden» und tritt zurück. */
+/* Verschenken steht unter dem Knopf zum Kaufen und tritt zurück. */
 .gift-link {
+  justify-self: start;
+  border: 0;
+  background: none;
+  cursor: pointer;
   padding: 4px 0;
   color: var(--secondary);
   font-size: 14px;

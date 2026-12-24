@@ -109,3 +109,13 @@ export function rulePrice(
       .sort((a, b) => a.amount_minor - b.amount_minor)[0] ?? null
   );
 }
+
+/** Name des besonderen Preises auf der Seite und in der Kasse. */
+export function ruleName(locale: 'de' | 'en', rules: SalesRules, { rule }: RulePrice) {
+  const de = locale === 'de';
+  if (rule === 'intro') return de ? 'Einführungspreis' : 'Introductory price';
+  if (rule === 'member') return de ? 'Preis für Mitglieder' : 'Member price';
+  const { count } = rules.first_buyers!;
+  if (count === 1) return de ? 'Preis für den ersten Kauf' : 'Price for the first buyer';
+  return de ? `Preis für die ersten ${count}` : `Price for the first ${count}`;
+}

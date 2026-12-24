@@ -68,7 +68,8 @@ it('setzt den späteren Preis, sobald seine Tage um sind (V-13)', async () => {
   const young = await add('jung', 6);
   expect(await applyLaterPrices(db)).toBe(1);
   expect(await applyLaterPrices(db)).toBe(0);
-  const prices = (post_id: string) => db.prices.findMany({ where: { post_id }, orderBy: { valid_from: 'asc' } });
+  const prices = (post_id: string) =>
+    db.prices.findMany({ where: { post_id }, orderBy: { valid_from: 'asc' } });
   const [before, after] = await prices(old.id);
   expect(before!.valid_until).not.toBeNull();
   expect(after).toMatchObject({ amount_minor: 500n, valid_until: null });

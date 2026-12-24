@@ -45,7 +45,9 @@ export async function ruleDiscount(
   if (!post) return null;
   const mine = await memberTiers(db, creator.id, userId);
   const rule = ownPrice(creator, post.row, post.price, post.sold, mine);
-  return rule && { amount: Number(post.price.amount_minor) - rule.amount_minor, months: null, source: { rule } };
+  return (
+    rule && { amount: Number(post.price.amount_minor) - rule.amount_minor, months: null, source: { rule } }
+  );
 }
 
 /**

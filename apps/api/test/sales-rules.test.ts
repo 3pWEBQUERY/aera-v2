@@ -79,7 +79,12 @@ const body = (c: Creator, post: { id: string }, item: object = {}) => ({
   item: { kind: 'post', id: post.id, ...item },
 });
 const buy = (client: Client, c: Creator, post: { id: string }, more: object = {}, item: object = {}) =>
-  client.request('POST', '/v1/checkout', { ...body(c, post, item), ...more }, { 'idempotency-key': randomUUID() });
+  client.request(
+    'POST',
+    '/v1/checkout',
+    { ...body(c, post, item), ...more },
+    { 'idempotency-key': randomUUID() },
+  );
 const quote = async (client: Client, c: Creator, post: { id: string }, more: object = {}) =>
   (await client.request('POST', '/v1/checkout/quote', { ...body(c, post), ...more })).json();
 const view = async (client: Client, c: Creator) => {
@@ -87,7 +92,13 @@ const view = async (client: Client, c: Creator) => {
   expect(answer.statusCode, answer.body).toBe(200);
   return answer.json().items[0];
 };
-const pay = async (client: Client, c: Creator, post: { id: string }, more: object = {}, item: object = {}) => {
+const pay = async (
+  client: Client,
+  c: Creator,
+  post: { id: string },
+  more: object = {},
+  item: object = {},
+) => {
   const made = await buy(client, c, post, more, item);
   expect(made.statusCode, made.body).toBe(201);
   await h.db.$transaction((tx) => completeOrder(tx, made.json().order_id, new Date()));
@@ -156,7 +167,10 @@ describe('Zeitregeln (V-10)', () => {
     expect((await view(guest, c)).locked.opens).toBeNull();
 
     await c.client.request('PATCH', `/v1/posts/${post.id}`, { sales_rules: { free_after_days: 14 } });
-    await h.db.posts.update({ where: { id: post.id }, data: { published_at: new Date(Date.now() - 15 * DAY) } });
+    await h.db.posts.update({
+      where: { id: post.id },
+      data: { published_at: new Date(Date.now() - 15 * DAY) },
+    });
     const kept = await c.client.request('PATCH', `/v1/posts/${post.id}`, {
       access: [{ kind: 'purchase' }],
       sales_rules: { free_after_days: 14 },
@@ -186,14 +200,21 @@ describe('Zeitregeln (V-10)', () => {
     const guest = h.browser();
     expect(await view(guest, c)).toMatchObject({
       offer: { state: 'open', left: null, access_hours: null, giftable: true },
-      locked: { cheapest_offer: { price: { amount_minor: 1000, sale: { name: 'Einführungspreis', amount_minor: 600 } } } },
+      locked: {
+        cheapest_offer: {
+          price: { amount_minor: 1000, sale: { name: 'Einführungspreis', amount_minor: 600 } },
+        },
+      },
     });
     expect((await quote(guest, c, post)).total.amount_minor).toBe(600);
     const set = (sales_rules: object) => h.db.posts.update({ where: { id: post.id }, data: { sales_rules } });
     await set({ intro_price: { amount_minor: 600, ends_at: inDays(-1) } });
     expect((await quote(guest, c, post)).total.amount_minor).toBe(1000);
     await set({ offer_ends_at: inDays(-1) });
-    expect(await view(guest, c)).toMatchObject({ offer: { state: 'ended' }, locked: { cheapest_offer: null } });
+    expect(await view(guest, c)).toMatchObject({
+      offer: { state: 'ended' },
+      locked: { cheapest_offer: null },
+    });
     expect(code(await buy(guest, c, post, { email: newEmail() }))).toEqual([409, 'offer_ended']);
   });
 });
@@ -265,7 +286,11 @@ describe('Schalter (V-14)', () => {
 
   it('verschenkt einen Beitrag, wenn der Creator es erlaubt', async () => {
     const c = await creator();
-    const post = await c.publish({ access_hours: 168, quantity: 2, first_buyers: { count: 5, amount_minor: 100 } });
+    const post = await c.publish({
+      access_hours: 168,
+      quantity: 2,
+      first_buyers: { count: 5, amount_minor: 100 },
+    });
     const giver = h.browser();
     const made = await pay(
       giver,
@@ -341,11 +366,17 @@ describe('Prüfung der Regeln', () => {
     const free = (
       await c.write(
         { quantity: 3, first_buyers: { count: 1, amount_minor: 200 } },
-        { prices: [{ currency: 'CHF', model: 'pay_what_you_want', amount_minor: 1000, billing_interval: 'once' }] },
+        {
+          prices: [
+            { currency: 'CHF', model: 'pay_what_you_want', amount_minor: 1000, billing_interval: 'once' },
+          ],
+        },
       )
     ).json();
     expect(free.sales_rules).toMatchObject({ quantity: 3, first_buyers: null });
-    const open = (await c.write({ quantity: 3, free_after_days: 2 }, { access: [{ kind: 'public' }] })).json();
+    const open = (
+      await c.write({ quantity: 3, free_after_days: 2 }, { access: [{ kind: 'public' }] })
+    ).json();
     expect(open.sales_rules).toMatchObject({ quantity: null, free_after_days: null });
   });
 
@@ -361,7 +392,10 @@ describe('Prüfung der Regeln', () => {
     expect((await template({ offer_ends_at: inDays(3) })).statusCode).toBe(422);
     const { id } = (await template({ later_price: { after_days: 7, amount_minor: 500 } })).json();
     const post = (await c.write({})).json();
-    const done = await c.client.request('PATCH', '/v1/posts', { post_ids: [post.id], pricing_template_id: id });
+    const done = await c.client.request('PATCH', '/v1/posts', {
+      post_ids: [post.id],
+      pricing_template_id: id,
+    });
     expect(done.json()).toEqual({ updated: 1, failed: [] });
     const draft = (await c.client.request('GET', `/v1/posts/${post.id}/draft`)).json();
     expect(draft.sales_rules.later_price).toEqual({ after_days: 7, amount_minor: 500 });

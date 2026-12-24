@@ -1,4 +1,4 @@
-import { offerState, rulesOf } from '@aera/core/sales-rules';
+import { offerState, ruleName, rulesOf } from '@aera/core/sales-rules';
 import type { creators, DbLike, posts, Prisma } from '@aera/db';
 import { isMark, opensLater, placeholderLines } from '@aera/core/page';
 import type { Locale } from '@aera/core/queues';
@@ -7,7 +7,7 @@ import type { Env } from '../env';
 import { commentCounts, reactionCounts } from './comments';
 import { runningSales, salePrice } from './discount';
 import { mediaView } from './media';
-import { isRelease, memberTiers, ownPrice, ruleName, soldFor } from './post-rules';
+import { isRelease, memberTiers, ownPrice, soldFor } from './post-rules';
 import type { PreviewSettings } from './sales';
 import { currentPrices, priceView } from './prices';
 import { byPrice, monthlyPrice, tierInclude } from './tiers';
@@ -162,7 +162,13 @@ const LABELS = {
     buy: 'Freischalten',
     rent: 'Leihen',
   },
-  en: { locked: 'Locked content', follow: 'Follow for free', join: 'Become a member', buy: 'Unlock', rent: 'Rent' },
+  en: {
+    locked: 'Locked content',
+    follow: 'Follow for free',
+    join: 'Become a member',
+    buy: 'Unlock',
+    rent: 'Rent',
+  },
 };
 
 /** Schema `PostView` aus openapi.yaml. Gesperrtes steht nur als Vorschau darin. */
@@ -273,7 +279,7 @@ export async function postViews(
     const own = ownPrice(creator, post, price, sold.get(post.id) ?? 0, member);
     if (!own || (sale && sale.amount_minor <= own.amount_minor)) return sale;
     const { amount_minor, ends_at, left } = own;
-    return { name: ruleName(locale, post, own), amount_minor, ends_at, months: null, left };
+    return { name: ruleName(locale, rulesOf(post), own), amount_minor, ends_at, months: null, left };
   };
 
   const locked = (post: PostRow) => {
@@ -412,4 +418,6 @@ export async function postViews(
 /** Einzelverkaufte Beiträge bleiben Käufern erhalten und lassen sich nur archivieren (AN-14). */
 export const wasSold = async (db: DbLike, post: Pick<posts, 'id'>) =>
   (await db.entitlements.count({ where: { resource_type: 'post', resource_id: post.id } })) > 0 ||
-  (await db.gifts.count({ where: { post_id: post.id, order_items: { orders: { paid_at: { not: null } } } } })) > 0;
+  (await db.gifts.count({
+    where: { post_id: post.id, order_items: { orders: { paid_at: { not: null } } } },
+  })) > 0;

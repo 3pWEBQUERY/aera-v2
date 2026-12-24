@@ -1,6 +1,12 @@
 import { opensLater } from '@aera/core/page';
 import { PRICE_MAX, PRICE_MIN } from '@aera/core/onboarding';
-import { MEMBER_PERCENT, NO_RULES, RENTAL_HOURS, RULE_COUNT_MAX, RULE_DAYS_MAX } from '@aera/core/sales-rules';
+import {
+  MEMBER_PERCENT,
+  NO_RULES,
+  RENTAL_HOURS,
+  RULE_COUNT_MAX,
+  RULE_DAYS_MAX,
+} from '@aera/core/sales-rules';
 import type { creators, DbLike } from '@aera/db';
 import { z } from 'zod';
 import { oncePrices } from './prices';
@@ -73,7 +79,7 @@ export const salesRules = z.strictObject({
   comments_buyers_only: z.boolean().default(false),
 });
 /** Eine Vorlage gilt immer wieder, ein festes Datum darin wäre bald vorbei. */
-const templateRules = salesRules.refine((rules) => !rules.intro_price && !rules.offer_ends_at, {
+export const templateRules = salesRules.refine((rules) => !rules.intro_price && !rules.offer_ends_at, {
   message: 'Vorlagen haben kein festes Datum',
 });
 

@@ -1,4 +1,4 @@
-/** Geschenk-Mitgliedschaften (E-10): kaufen, ansehen, einlösen. */
+/** Geschenke: Mitgliedschaften (E-10) und Beiträge (V-14): kaufen, ansehen, einlösen. */
 export const giftsDe = {
   gifts: {
     give: 'Verschenken',
@@ -16,6 +16,7 @@ export const giftsDe = {
     email: 'Deine E-Mail',
     emailHint: 'Dorthin schicken wir die Bestätigung und den Link zum Geschenk.',
     once: 'Du zahlst einmal. Das Geschenk verlängert sich nicht, und die Zeit beginnt erst mit dem Einlösen.',
+    oncePost: 'Du zahlst einmal. Wer das Geschenk einlöst, kann den Beitrag ansehen.',
     link: 'Link zum Geschenk',
     copy: 'Link kopieren',
     copied: 'Link kopiert',
@@ -23,6 +24,10 @@ export const giftsDe = {
     title: 'Geschenk',
     from: (name: string) => `Von ${name}`,
     headline: (time: string, creator: string) => `${time} bei ${creator} geschenkt`,
+    postHeadline: (creator: string) => `Ein Beitrag von ${creator} geschenkt`,
+    postText: 'Schon bezahlt. Löse das Geschenk ein, dann kannst du ihn ansehen.',
+    postDone: 'Der Beitrag ist jetzt in deinem Konto freigeschaltet.',
+    toPost: 'Beitrag ansehen',
     text: 'Schon bezahlt. Die Zeit beginnt, wenn du das Geschenk einlöst, und endet danach von selbst.',
     redeem: 'Geschenk einlösen',
     signIn: 'Anmelden und einlösen',
