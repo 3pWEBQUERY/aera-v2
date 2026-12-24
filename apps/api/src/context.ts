@@ -1,5 +1,13 @@
 import type { DomainProbe } from '@aera/core/dns';
-import type { LinkBookingJob, ReplyEmailJob, RowJob, SignInEmailJob, VideoLimitJob } from '@aera/core/queues';
+import type {
+  AccountEmailJob,
+  LinkBookingJob,
+  PushJob,
+  ReplyEmailJob,
+  RowJob,
+  SignInEmailJob,
+  VideoLimitJob,
+} from '@aera/core/queues';
 import type { Storage } from '@aera/core/storage';
 import type { Db } from '@aera/db';
 import type { Redis } from 'ioredis';
@@ -34,11 +42,15 @@ export interface Context {
   /** Hinweis an den Fan auf eine Nachricht des Creators. */
   sendMessageEmail(job: RowJob): Promise<unknown>;
   sendReplyEmail(job: ReplyEmailJob): Promise<unknown>;
+  /** Mitteilung auf die Geräte der Person. */
+  sendPush(job: PushJob): Promise<unknown>;
   /** Meldet dem Creator eine Anfrage aus dem Kontaktformular. */
   sendLinkRequestEmail(job: RowJob): Promise<unknown>;
   /** Meldet einen gebuchten oder abgesagten Termin. */
   sendLinkBookingEmail(job: LinkBookingJob): Promise<unknown>;
   sendDeletionEmail(job: RowJob): Promise<unknown>;
+  /** Sagt einer Person, was ein Admin an ihrem Konto geändert hat. */
+  sendAccountEmail(job: AccountEmailJob): Promise<unknown>;
   /** Baut den Export eines Creators oder den Datenexport eines Kontos. */
   runExport(name: 'creator' | 'personal_data', job: RowJob): Promise<unknown>;
   processMedia(job: RowJob): Promise<unknown>;

@@ -103,8 +103,30 @@ export const fanEn: typeof fanDe = {
     other: 'Other ways to sign in',
     close: 'Close',
   },
+  webApp: {
+    description: 'Posts, messages and purchases from all your creators',
+    push: 'Notifications on this device',
+    pushState: {
+      on: 'New posts and messages show up even when aera is closed.',
+      off: 'Hear about new posts and messages right away, even when aera is closed.',
+      denied: 'Your browser is blocking them. Allow notifications for aera in its settings.',
+      install: 'On iPhone and iPad, install aera first, then open it from your Home Screen.',
+      unsupported: 'This browser can’t show notifications.',
+    },
+    install: 'aera as an app',
+    installText: 'With its own icon and no browser bars.',
+    installNow: 'Install',
+    installApple: 'In your browser, tap “Share”, then “Add to Home Screen”.',
+    offline: 'No connection',
+    offlineText: 'This page needs the internet. Check your connection and try again.',
+    retry: 'Try again',
+  },
   notifications: {
     hint: 'Choose what each creator can email you about. Changes apply right away.',
+    hintBoth:
+      'Choose what each creator can send you by email and as a notification on your devices. Changes apply right away.',
+    email: 'Email',
+    push: 'Notification',
     always: 'Sign-in links and receipts always arrive.',
     kinds: {
       new_post: 'New posts',
@@ -141,6 +163,8 @@ export const fanEn: typeof fanDe = {
     scheduledText: 'Until then, everything works as before.',
     scheduledPage:
       'Your page no longer sells anything. If memberships or payouts are still running by then, we wait until they’re done.',
+    scheduledByStaff:
+      'The aera team is deleting this account. Until then, download anything you want to keep.',
     keep: 'Keep account',
     requested: 'Deletion requested',
     kept: 'Your account stays',

@@ -9,8 +9,10 @@ import { contactEn } from './contact-en';
 import { homeEn } from './home-en';
 import { linksEn } from './links-en';
 import { membersEn } from './members-en';
+import { keepEn } from './keep-en';
 import { inboxEn } from './inbox-en';
 import { onboardingEn } from './onboarding-en';
+import { promosEn } from './promos-en';
 import { statsEn } from './stats-en';
 import { studioEn } from './studio-en';
 
@@ -24,10 +26,12 @@ export const en: Messages = {
   ...homeEn,
   ...inboxEn,
   ...contactEn,
+  ...keepEn,
   ...studioEn,
   ...linksEn,
   ...membersEn,
   ...statsEn,
+  ...promosEn,
   ...alertsEn,
   signIn: {
     title: 'Good to see you',
@@ -231,6 +235,8 @@ export const en: Messages = {
     already_owned: 'You’ve already unlocked this. Reload the page.',
     already_member: 'You’re already a member here.',
     sold_out: 'All spots are taken.',
+    promo_code_taken: 'This code already exists. Choose another one or end the old one.',
+    too_many_promo_codes: 'You can have up to 100 codes. End an old one first.',
     sign_in_first: 'Sign in with this email address to continue.',
     payment_method_plan: 'Your plan still needs it. Add another one first.',
     account_closing:
@@ -259,7 +265,13 @@ export const en: Messages = {
     review_unchanged: 'This has already been decided. Reload the page.',
     not_rejected: 'Your page is already being reviewed. Reload the page.',
     already_lifted: 'This action has already been lifted. Reload the page.',
-    target_is_staff: 'This account belongs to the team. Remove its role first.',
+    target_is_staff: 'This account belongs to the team. Remove its rights first.',
+    email_taken: 'There is already an account with this email address.',
+    not_suspended: 'This account is no longer suspended. Reload the page.',
+    own_account: 'Someone else has to change your own rights.',
+    account_not_ready: 'This person has to sign in once first.',
+    birth_date_locked: 'The date of birth can no longer be changed.',
+    deletion_by_staff: 'The aera team requested this deletion. You can’t cancel it.',
     page_still_online: 'This account’s page is still online. Suspend the page first.',
     account_still_suspended: 'This person’s account is still suspended. Lift that first.',
     post_not_draft: 'This post has already been published. Reload the page.',

@@ -1,23 +1,41 @@
+import { PRICE_MIN } from '@aera/core/onboarding';
+import { reduced } from '@aera/core/promo';
 import { hashToken } from '@aera/core/tokens';
-import type { DbLike, offers, subscriptions } from '@aera/db';
+import type { DbLike, offers, promo_codes, subscriptions } from '@aera/db';
 import type { Billing } from './billing';
 import type { CheckoutInput, Purchase } from './checkout';
 import { addMonths } from './months';
+import { invalidField } from './problem';
 
-/** Rabatt auf die ersten Monate einer Mitgliedschaft. */
+/** Rabatt auf einen Kauf oder auf die ersten Monate einer Mitgliedschaft. */
 export interface Discount {
-  offer: offers;
   /** Was die erste Zahlung günstiger wird. */
   amount: number;
+  /** So viele Monate gilt er; null bei einmaligen Käufen und bei jährlicher Zahlung. */
+  months: number | null;
+  source: { offer: offers } | { promo: promo_codes };
+}
+type Asked = Pick<CheckoutInput, 'invite_token' | 'promo_code'>;
+
+/** Es gilt der höhere Rabatt, nie beide. */
+export async function findDiscount(
+  db: DbLike,
+  input: Asked,
+  purchase: Purchase,
+  userId: string | undefined,
+): Promise<Discount | null> {
+  const invited = await switchDiscount(db, input, purchase);
+  const promo = input.promo_code ? await promoDiscount(db, input.promo_code, purchase, userId) : null;
+  return promo && promo.amount > (invited?.amount ?? 0) ? promo : invited;
 }
 
 /**
  * Wechselrabatt aus einer Einladung (W-1). Er gilt für Monatspreise und, wenn die Einladung eine Stufe nennt, nur für
  * diese. Passt etwas nicht, gilt der normale Preis; die Kasse zeigt vor der Zahlung immer den Betrag.
  */
-export async function findDiscount(
+async function switchDiscount(
   db: DbLike,
-  { invite_token }: Pick<CheckoutInput, 'invite_token'>,
+  { invite_token }: Asked,
   { creator, what }: Purchase,
 ): Promise<Discount | null> {
   if (!invite_token || what.kind !== 'tier' || what.price.billing_interval !== 'month') return null;
@@ -29,25 +47,127 @@ export async function findDiscount(
   if (!offer || offer.creator_id !== creator.id || offer.redeemed_at) return null;
   if (offer.expires_at && offer.expires_at < new Date()) return null;
   if (offer.tier_id && offer.tier_id !== what.tierId) return null;
-  return { offer, amount: discountOn(offer, Number(what.price.amount_minor)) };
+  const amount = discountOn(offer, Number(what.price.amount_minor));
+  return { amount, months: offer.duration_months, source: { offer } };
+}
+
+const refused = (code: string, message: string) => invalidField('promo_code', code, message);
+
+/** Eingelöst oder gerade in einer offenen Zahlung. */
+export const used = (promo_code_id: string | { in: string[] }) => ({
+  orders: { promo_code_id, status: { notIn: ['failed', 'expired'] } },
+  offers: {
+    promo_code_id,
+    OR: [{ redeemed_at: { not: null } }, { subscriptions: { ended_at: null } }],
+  },
+});
+async function redemptions(db: DbLike, promoId: string, user_id?: string) {
+  const where = used(promoId);
+  const [orders, offers] = await Promise.all([
+    db.orders.count({ where: { ...where.orders, user_id } }),
+    db.offers.count({ where: { ...where.offers, user_id } }),
+  ]);
+  return orders + offers;
+}
+
+/** Ein eingegebener Code gilt, oder die Kasse sagt, warum nicht. Zum vollen Preis kauft damit niemand aus Versehen. */
+async function promoDiscount(
+  db: DbLike,
+  code: string,
+  { creator, what, amount: full, fixed }: Purchase,
+  userId: string | undefined,
+): Promise<Discount> {
+  const promo = await db.promo_codes.findFirst({
+    where: { creator_id: creator.id, code, archived_at: null },
+  });
+  const now = new Date();
+  if (!promo || promo.starts_at > now) throw refused('unknown', 'Diesen Code gibt es nicht');
+  if (promo.ends_at && promo.ends_at <= now) throw refused('expired', 'Der Code ist abgelaufen');
+  const unfit = () => refused('not_applicable', 'Der Code gilt hier nicht');
+  const kind = what.kind === 'tier' ? 'tier' : what.line.kind;
+  const id =
+    what.kind === 'tier'
+      ? what.tierId
+      : what.line.kind === 'post'
+        ? what.line.postId
+        : what.line.kind === 'product'
+          ? what.line.productId
+          : null;
+  // Bei freier Preiswahl bestimmt schon der Fan den Betrag.
+  if (!id || !fixed || !['all', kind].includes(promo.applies_to)) throw unfit();
+  const target = promo.tier_id ?? promo.post_id ?? promo.product_id;
+  if (target && target !== id) throw unfit();
+  await requireUnused(db, promo, userId);
+  const percent = promo.percent_off / 100;
+  const amount = full - reduced(full, percent, PRICE_MIN);
+  if (what.kind === 'order') return { amount, months: null, source: { promo } };
+  // Bei Mitgliedschaften rechnet Stripe den Anteil selbst, dort lässt sich der Betrag nicht anheben.
+  if (full - discountOn(promo, full) < PRICE_MIN) throw unfit();
+  const months = what.price.billing_interval === 'month' ? promo.duration_months : null;
+  return { amount, months, source: { promo } };
+}
+
+async function requireUnused(db: DbLike, promo: promo_codes, userId: string | undefined) {
+  if (userId && (await redemptions(db, promo.id, userId)))
+    throw refused('already_used', 'Der Code ist schon eingelöst');
+  if (promo.max_redemptions !== null && (await redemptions(db, promo.id)) >= promo.max_redemptions)
+    throw refused('used_up', 'Der Code ist aufgebraucht');
+}
+
+/**
+ * Hält eine Einlösung frei, bevor der Kauf entsteht. Die Sperre auf dem Code reiht gleichzeitige Käufe auf, damit
+ * niemand die Höchstzahl überschreitet.
+ */
+export async function claimPromo(tx: DbLike, discount: Discount | null, userId: string) {
+  if (!discount || !('promo' in discount.source)) return null;
+  const { id } = discount.source.promo;
+  await tx.$queryRaw`select id from promo_codes where id = ${id}::uuid for update`;
+  const promo = await tx.promo_codes.findUniqueOrThrow({ where: { id } });
+  if (promo.archived_at) throw refused('unknown', 'Diesen Code gibt es nicht');
+  await requireUnused(tx, promo, userId);
+  return promo;
 }
 
 export const discountOn = (offer: { percent_off: number }, amount: number) =>
   Math.round((amount * offer.percent_off) / 10_000);
 
 /**
- * Reserviert den Rabatt für diese Mitgliedschaft. Ergibt false, solange ihn jemand anderes in einer offenen Zahlung
- * hat. Eingelöst ist er erst, wenn die Mitgliedschaft beginnt (`syncSubscription`).
+ * Reserviert den Rabatt für diese Mitgliedschaft; aus einem Rabattcode wird dabei ein persönlicher Rabatt. Ergibt null,
+ * solange ihn jemand anderes in einer offenen Zahlung hat. Eingelöst ist er erst, wenn die Mitgliedschaft beginnt
+ * (`syncSubscription`).
  */
-export async function reserveDiscount(tx: DbLike, { offer }: Discount, subscriptionId: string) {
+export async function reserveDiscount(
+  tx: DbLike,
+  { source, months }: Discount,
+  { id: subscriptionId, creator_id, user_id }: Pick<subscriptions, 'id' | 'creator_id' | 'user_id'>,
+): Promise<offers | null> {
+  if ('promo' in source) {
+    const { promo } = source;
+    return tx.offers.create({
+      data: {
+        creator_id,
+        user_id,
+        kind: 'promo',
+        promo_code_id: promo.id,
+        tier_id: promo.tier_id,
+        percent_off: promo.percent_off,
+        // Bei jährlicher Zahlung trifft ein Monat genau die erste Rechnung.
+        duration_months: months ?? 1,
+        redeemed_subscription_id: subscriptionId,
+      },
+    });
+  }
+  const { offer } = source;
   await tx.$queryRaw`select id from offers where id = ${offer.id}::uuid for update`;
   const now = await tx.offers.findUniqueOrThrow({
     where: { id: offer.id },
     include: { subscriptions: true },
   });
-  if (now.redeemed_at || (now.subscriptions && !now.subscriptions.ended_at)) return false;
-  await tx.offers.update({ where: { id: offer.id }, data: { redeemed_subscription_id: subscriptionId } });
-  return true;
+  if (now.redeemed_at || (now.subscriptions && !now.subscriptions.ended_at)) return null;
+  return tx.offers.update({
+    where: { id: offer.id },
+    data: { redeemed_subscription_id: subscriptionId },
+  });
 }
 
 /**
@@ -84,6 +204,22 @@ export async function runningDiscounts(db: DbLike, rows: Pick<subscriptions, 'id
       ]),
   );
 }
+
+/** Ein Rabatt gilt nicht für jährliche Zahlung, und der eines Codes für eine bestimmte Stufe nur auf dieser. */
+export const losesDiscount = async (
+  db: DbLike,
+  subscriptionId: string,
+  price: { billing_interval: string; tier_id: string | null },
+) =>
+  price.billing_interval === 'year' ||
+  (await db.offers.count({
+    where: {
+      redeemed_subscription_id: subscriptionId,
+      kind: 'promo',
+      ended_at: null,
+      AND: [{ tier_id: { not: null } }, { tier_id: { not: price.tier_id } }],
+    },
+  })) > 0;
 
 export const endDiscount = (tx: DbLike, subscriptionId: string) =>
   tx.offers.updateMany({

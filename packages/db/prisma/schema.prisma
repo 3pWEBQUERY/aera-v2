@@ -321,6 +321,7 @@ model creators {
   alert_events                                           alert_events[]
   alert_widgets                                          alert_widgets[]
   analytics_daily                                        analytics_daily[]
+  automations                                            automations[]
   broadcasts                                             broadcasts[]
   collections                                            collections[]
   conversations                                          conversations[]
@@ -361,6 +362,7 @@ model creators {
   posts                                                  posts[]
   pricing_templates                                      pricing_templates[]
   products                                               products[]
+  promo_codes                                            promo_codes[]
   reactions                                              reactions[]
   referral_conversions                                   referral_conversions?
   referral_links                                         referral_links[]
@@ -404,6 +406,7 @@ model deletion_requests {
   execute_at   DateTime  @db.Timestamptz(6)
   created_at   DateTime  @default(now()) @db.Timestamptz(6)
   completed_at DateTime? @db.Timestamptz(6)
+  by_staff     Boolean   @default(false)
   users        users     @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([execute_at], where: raw("(status = 'scheduled'::text)"))
@@ -932,6 +935,7 @@ model messages {
   reply_to_id                                                          String?               @db.Uuid
   deleted_at                                                           DateTime?             @db.Timestamptz(6)
   created_at                                                           DateTime              @default(now()) @db.Timestamptz(6)
+  automatic                                                            Boolean               @default(false)
   broadcast_id                                                         String?               @db.Uuid
   message_attachments                                                  message_attachments[]
   message_unlocks                                                      message_unlocks?
@@ -998,6 +1002,7 @@ model notification_prefs {
   kind          String
   email_enabled Boolean   @default(true)
   updated_at    DateTime  @default(now()) @db.Timestamptz(6)
+  push_enabled  Boolean   @default(true)
   creators      creators? @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   users         users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 }
@@ -1033,9 +1038,11 @@ model offers {
   redeemed_at              DateTime?               @db.Timestamptz(6)
   created_at               DateTime                @default(now()) @db.Timestamptz(6)
   ended_at                 DateTime?               @db.Timestamptz(6)
+  promo_code_id            String?                 @db.Uuid
   cancellation_feedback    cancellation_feedback[]
   import_members           import_members[]
   creators                 creators                @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  promo_codes              promo_codes?            @relation(fields: [creator_id, promo_code_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
   subscriptions            subscriptions?          @relation(fields: [creator_id, redeemed_subscription_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
   tiers                    tiers?                  @relation(fields: [creator_id, tier_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
   users                    users?                  @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -1043,6 +1050,7 @@ model offers {
   @@unique([creator_id, id])
   @@index([user_id])
   @@index([creator_id, redeemed_subscription_id])
+  @@index([promo_code_id], where: raw("(promo_code_id IS NOT NULL)"))
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -1100,8 +1108,11 @@ model orders {
   paid_at                    DateTime?       @db.Timestamptz(6)
   created_at                 DateTime        @default(now()) @db.Timestamptz(6)
   stripe_checkout_session_id String?         @unique
+  promo_code_id              String?         @db.Uuid
+  discount_minor             BigInt          @default(0)
   order_items                order_items[]
   creators                   creators        @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  promo_codes                promo_codes?    @relation(fields: [creator_id, promo_code_id], references: [creator_id, id], onDelete: SetNull, onUpdate: NoAction)
   tracking_links             tracking_links? @relation(fields: [creator_id, tracking_link_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
   users                      users           @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   paid_messages              paid_messages?
@@ -1110,6 +1121,7 @@ model orders {
   @@unique([creator_id, id])
   @@index([creator_id, created_at(sort: Desc)])
   @@index([user_id, created_at(sort: Desc)])
+  @@index([promo_code_id], where: raw("(promo_code_id IS NOT NULL)"))
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -1470,6 +1482,7 @@ model posts {
   deleted_at        DateTime?                @db.Timestamptz(6)
   created_at        DateTime                 @default(now()) @db.Timestamptz(6)
   updated_at        DateTime                 @default(now()) @db.Timestamptz(6)
+  push_sent_at      DateTime?                @db.Timestamptz(6)
   collection_posts  collection_posts[]
   comments          comments[]
   content_progress  content_progress[]
@@ -1483,6 +1496,7 @@ model posts {
   post_tags         post_tags[]
   creators          creators                 @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   prices            prices[]
+  promo_codes       promo_codes[]
   reactions         reactions[]
 
   @@unique([creator_id, id])
@@ -1491,6 +1505,7 @@ model posts {
   @@index([publish_at], where: raw("(status = 'scheduled'::text)"))
   @@index([search_vector], type: Gin)
   @@index([published_at], where: raw("((status = 'published'::text) AND send_as_email AND (email_sent_at IS NULL))"))
+  @@index([published_at], map: "posts_published_at_idx1", where: raw("((status = 'published'::text) AND (push_sent_at IS NULL))"))
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -1583,6 +1598,7 @@ model products {
   product_files  product_files[]
   media_assets   media_assets?   @relation(fields: [creator_id, cover_media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
   creators       creators        @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  promo_codes    promo_codes[]
 
   @@unique([creator_id, id])
   @@unique([creator_id, slug])
@@ -1704,17 +1720,18 @@ model sales_settings_log {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model sessions {
-  id              String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
-  user_id         String    @db.Uuid
-  token_hash      Bytes     @unique
-  mfa_verified_at DateTime? @db.Timestamptz(6)
-  ip              String?   @db.Inet
-  user_agent      String?
-  last_seen_at    DateTime  @default(now()) @db.Timestamptz(6)
-  expires_at      DateTime  @db.Timestamptz(6)
-  revoked_at      DateTime? @db.Timestamptz(6)
-  created_at      DateTime  @default(now()) @db.Timestamptz(6)
-  users           users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  id                 String               @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  user_id            String               @db.Uuid
+  token_hash         Bytes                @unique
+  mfa_verified_at    DateTime?            @db.Timestamptz(6)
+  ip                 String?              @db.Inet
+  user_agent         String?
+  last_seen_at       DateTime             @default(now()) @db.Timestamptz(6)
+  expires_at         DateTime             @db.Timestamptz(6)
+  revoked_at         DateTime?            @db.Timestamptz(6)
+  created_at         DateTime             @default(now()) @db.Timestamptz(6)
+  push_subscriptions push_subscriptions[]
+  users              users                @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([user_id])
 }
@@ -1890,6 +1907,7 @@ model tiers {
   offers                                                        offers[]
   post_access_rules                                             post_access_rules[]
   prices                                                        prices[]
+  promo_codes                                                   promo_codes[]
   subscriptions_subscriptions_creator_id_pending_tier_idTotiers subscriptions[]     @relation("subscriptions_creator_id_pending_tier_idTotiers")
   subscriptions_subscriptions_creator_id_tier_idTotiers         subscriptions[]     @relation("subscriptions_creator_id_tier_idTotiers")
   creators                                                      creators            @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -1957,6 +1975,7 @@ model users {
   created_at                                                             DateTime                  @default(now()) @db.Timestamptz(6)
   updated_at                                                             DateTime                  @default(now()) @db.Timestamptz(6)
   color_mode                                                             String                    @default("auto")
+  automation_runs                                                        automation_runs[]
   broadcasts                                                             broadcasts[]
   comments                                                               comments[]
   content_progress                                                       content_progress[]
@@ -1990,6 +2009,7 @@ model users {
   poll_votes                                                             poll_votes[]
   prices                                                                 prices[]
   privacy_consents                                                       privacy_consents[]
+  push_subscriptions                                                     push_subscriptions[]
   reactions                                                              reactions[]
   refunds                                                                refunds[]
   reports_reports_assigned_toTousers                                     reports[]                 @relation("reports_assigned_toTousers")
@@ -2080,6 +2100,94 @@ model link_bookings {
   @@index([creator_id, starts_at])
   @@index([email])
   @@index([ends_at])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model push_subscriptions {
+  id         String   @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  user_id    String   @db.Uuid
+  session_id String   @db.Uuid
+  endpoint   String   @unique
+  p256dh     String
+  auth       String
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  sessions   sessions @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users      users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([session_id])
+  @@index([user_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model promo_codes {
+  id              String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id      String    @db.Uuid
+  code            String    @db.Citext
+  percent_off     Int
+  duration_months Int       @default(1) @db.SmallInt
+  applies_to      String    @default("all")
+  tier_id         String?   @db.Uuid
+  post_id         String?   @db.Uuid
+  product_id      String?   @db.Uuid
+  starts_at       DateTime  @default(now()) @db.Timestamptz(6)
+  ends_at         DateTime? @db.Timestamptz(6)
+  max_redemptions Int?
+  archived_at     DateTime? @db.Timestamptz(6)
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+  offers          offers[]
+  orders          orders[]
+  creators        creators  @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  posts           posts?    @relation(fields: [creator_id, post_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  products        products? @relation(fields: [creator_id, product_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  tiers           tiers?    @relation(fields: [creator_id, tier_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([creator_id, code], map: "promo_codes_active", where: raw("(archived_at IS NULL)"))
+  @@unique([creator_id, id])
+  @@index([post_id], where: raw("(post_id IS NOT NULL)"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model automation_runs {
+  id            String      @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id    String      @db.Uuid
+  automation_id String      @db.Uuid
+  user_id       String      @db.Uuid
+  source_key    String
+  step          Int         @db.SmallInt
+  due_at        DateTime    @db.Timestamptz(6)
+  status        String      @default("waiting")
+  error         String?
+  created_at    DateTime    @default(now()) @db.Timestamptz(6)
+  finished_at   DateTime?   @db.Timestamptz(6)
+  automations   automations @relation(fields: [creator_id, automation_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  users         users       @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([automation_id, user_id, source_key, step])
+  @@index([due_at], where: raw("(status = 'waiting'::text)"))
+  @@index([user_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model automations {
+  id              String            @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id      String            @db.Uuid
+  kind            String
+  name            String
+  trigger         String
+  conditions      Json              @default("{}")
+  actions         Json              @default("[]")
+  enabled         Boolean           @default(false)
+  created_at      DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime          @default(now()) @db.Timestamptz(6)
+  automation_runs automation_runs[]
+  creators        creators          @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([creator_id, id])
+  @@unique([creator_id, kind], map: "automations_one_welcome", where: raw("(kind = 'welcome'::text)"))
+  @@index([creator_id, trigger], where: raw("enabled"))
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments

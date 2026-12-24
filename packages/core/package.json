@@ -10,6 +10,7 @@
     "./env": "./src/env.ts",
     "./exports": "./src/exports.ts",
     "./onboarding": "./src/onboarding.ts",
+    "./promo": "./src/promo.ts",
     "./members": "./src/members.ts",
     "./page": "./src/page.ts",
     "./link-page": "./src/link-page.ts",
@@ -31,11 +32,13 @@
     "./alerts": "./src/alerts.ts",
     "./money": "./src/money.ts",
     "./vat": "./src/vat.ts",
+    "./automations": "./src/automations.ts",
     "./inbox": "./src/inbox.ts",
     "./realtime": "./src/realtime.ts",
     "./server-report": "./src/server-report.ts",
     "./proof": "./src/proof.ts",
-    "./apple": "./src/apple.ts"
+    "./apple": "./src/apple.ts",
+    "./push": "./src/push.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",

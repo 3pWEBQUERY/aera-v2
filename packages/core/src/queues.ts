@@ -21,6 +21,8 @@ export const SCAN_QUEUE = 'scans';
 export const DOMAIN_QUEUE = 'domains';
 /** Abrechnung mit Stripe nach der Uhr. Eigene Warteschlange, damit sie das Veröffentlichen nicht aufhält. */
 export const SETTLEMENT_QUEUE = 'settlement';
+/** Mitteilungen auf Geräte (F-8). */
+export const PUSH_QUEUE = 'push';
 /** Alle Warteschlangen, in der Reihenfolge des Admin-Bereichs (A-11). Neue hier eintragen. */
 export const QUEUES = [
   EMAIL_QUEUE,
@@ -34,6 +36,7 @@ export const QUEUES = [
   CLOCK_QUEUE,
   SCAN_QUEUE,
   DOMAIN_QUEUE,
+  PUSH_QUEUE,
 ] as const;
 export type QueueName = (typeof QUEUES)[number];
 
@@ -58,12 +61,30 @@ export type RowJob = z.infer<typeof rowJob>;
 export const replyEmailJob = z.object({ id: z.uuid(), user_id: z.uuid() });
 export type ReplyEmailJob = z.infer<typeof replyEmailJob>;
 
+/**
+ * Mitteilung auf die Geräte einer Person (F-8). `id` ist die Zeile dazu: Beitrag, Kommentar oder Nachricht. Bei einer
+ * Nachricht ergibt sich die Person aus dem Gespräch.
+ */
+export const pushJob = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('new_post'), id: z.uuid(), user_id: z.uuid() }),
+  z.object({ kind: z.literal('comment_reply'), id: z.uuid(), user_id: z.uuid() }),
+  z.object({ kind: z.literal('message'), id: z.uuid() }),
+]);
+export type PushJob = z.infer<typeof pushJob>;
+
 /** Tarif eines Creators und was damit geschehen ist (S-7). */
 export const planEmailJob = z.object({
   id: z.uuid(),
   change: z.enum(['started', 'payment_failed', 'ended']),
 });
 export type PlanEmailJob = z.infer<typeof planEmailJob>;
+
+/** Was ein Admin an einem Konto geändert hat (A-12). Beim Wechsel der Adresse geht die Nachricht an die alte. */
+export const accountEmailJob = z.discriminatedUnion('change', [
+  z.object({ id: z.uuid(), change: z.enum(['created', 'role']) }),
+  z.object({ id: z.uuid(), change: z.literal('email_changed'), to: z.email() }),
+]);
+export type AccountEmailJob = z.infer<typeof accountEmailJob>;
 
 /** Neuer oder abgesagter Termin von der Link-Seite, und wer davon erfährt. Als Auftrag in EMAIL_QUEUE. */
 export const LINK_BOOKING = 'link_booking';
@@ -101,3 +122,12 @@ export const replyEmailOptions = { ...postEmailOptions, delay: 60_000 };
 export const LINK_REQUEST = 'link_request';
 /** Wer gerade mitliest, braucht keine E-Mail zur neuen Nachricht. */
 export const messageEmailOptions = { ...postEmailOptions, delay: 5 * 60_000 };
+/** Derselbe Anlass kommt je Person nur einmal in die Schlange. Danach lohnt sich eine Mitteilung bald nicht mehr. */
+export const pushOptions = (job: PushJob, delay = 0) => ({
+  ...jobOptions,
+  delay,
+  backoff: { type: 'exponential', delay: 10_000 },
+  jobId: [job.kind, job.id, ...('user_id' in job ? [job.user_id] : [])].join('-'),
+});
+/** Wer das Gespräch gerade offen hat, liest die Nachricht in dieser Zeit und braucht keine Mitteilung. */
+export const MESSAGE_PUSH_DELAY = 5000;

@@ -46,6 +46,8 @@ export async function countAudience(db: DbLike, creatorId: string, filter: Membe
 
 interface Tools {
   notify: (users: string[], conversation_id: string) => Promise<unknown>;
+  /** Mitteilung auf die Geräte. */
+  push: (messageIds: string[]) => Promise<unknown>;
   /** Reiht die Hinweise per E-Mail ein. Dieselbe Nachricht darf mehrmals kommen. */
   email: (messageIds: string[]) => Promise<unknown>;
   report: (err: unknown, id: string) => void;
@@ -72,7 +74,7 @@ export async function sendBroadcasts(db: Db, tools: Tools) {
   return due.length;
 }
 
-async function sendBroadcast(db: Db, id: string, { notify, email }: Tools) {
+async function sendBroadcast(db: Db, id: string, { notify, push, email }: Tools) {
   const broadcast = await db.broadcasts.findUniqueOrThrow({ where: { id } });
   const { creator_id } = broadcast;
   // Nach einem Abbruch geht es bei denen weiter, die noch nichts haben.
@@ -84,6 +86,7 @@ async function sendBroadcast(db: Db, id: string, { notify, email }: Tools) {
     const users = open.slice(i, i + BATCH).map((row) => row.user_id);
     const sent = await db.$transaction((tx) => deliverTo(tx, id, creator_id, users));
     await Promise.all(sent.map((row) => notify([row.user_id], row.conversation_id)));
+    await push(sent.map((row) => row.id));
   }
   if (broadcast.send_as_email) {
     const mails = await db.$queryRaw<{ id: string }[]>`

@@ -162,7 +162,7 @@ export async function fanMayAttach(db: DbLike, creator: creators, conversation_i
   if (!(await writingRules(db, creator, userId)).can_write_free) return false;
   return (
     (await db.messages.count({
-      where: { conversation_id, from_creator: true, broadcast_id: null, ...delivered },
+      where: { conversation_id, from_creator: true, automatic: false, broadcast_id: null, ...delivered },
     })) > 0
   );
 }
@@ -236,6 +236,7 @@ export async function messageViews(db: DbLike, env: Env, side: Side, rows: Messa
       id: message.id,
       conversation_id: message.conversation_id,
       from_creator: message.from_creator,
+      automatic: message.automatic,
       body: message.body,
       status:
         message.status !== 'preparing'
@@ -327,12 +328,16 @@ export function conversationRows(
         exists (select 1 from messages m where m.conversation_id = c.id and m.from_creator = ${!creator}
           and m.status = 'sent' and m.deleted_at is null
           and m.created_at > coalesce(${readAt}, '-infinity')) as unread,
-        l.id as last_message_id, coalesce(l.from_creator = ${creator}, true) as last_from_me,
+        l.id as last_message_id,
+        -- Eine automatische Nachricht beantwortet nichts.
+        coalesce((select a.from_creator = ${creator} from messages a
+          where a.conversation_id = c.id and a.status = 'sent' and a.deleted_at is null and not a.automatic
+          order by a.created_at desc, a.id desc limit 1), true) as last_from_me,
         (select min(p.reply_due_at) from paid_messages p join messages m on m.id = p.message_id
           where m.conversation_id = c.id and m.status = 'sent' and p.status = 'awaiting_reply') as next_reply_due_at
       from conversations c join users u on u.id = c.user_id
       left join lateral (
-        select m.id, m.from_creator from messages m
+        select m.id from messages m
         where m.conversation_id = c.id and m.status = 'sent' and m.deleted_at is null
           ${creator ? Prisma.sql`and m.broadcast_id is null` : Prisma.empty}
         order by m.created_at desc, m.id desc limit 1

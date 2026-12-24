@@ -1,3 +1,4 @@
+import type { DbLike } from '@aera/db';
 import { invalidField } from './problem';
 
 export const MIN_AGE = 16;
@@ -20,3 +21,9 @@ export function checkBirthDate(value: string) {
   }
   return new Date(value);
 }
+
+/** Am Geburtsdatum hängen die Regeln für Minderjährige (ON-9), darum ist es nach dem Einrichten der Seite fest. */
+export const birthDateLocked = async (db: DbLike, userId: string) =>
+  (await db.creators.count({
+    where: { owner_user_id: userId, onboarding_completed_at: { not: null } },
+  })) > 0;
