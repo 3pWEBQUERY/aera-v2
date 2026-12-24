@@ -7,6 +7,7 @@ import { confirmPath } from '@/lib/paths';
 import type { Team as TeamData, TeamMember } from '@/lib/types';
 import { useArea } from '../area/area';
 import { Menu } from '../area/menu';
+import { FormSheet } from '../area/sheet';
 import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
@@ -142,7 +143,8 @@ export function Team({ team }: { team: TeamData }) {
 function MemberDialog({ member, onClose }: { member?: TeamMember; onClose: () => void }) {
   const t = useMessages().team;
   const { say, refresh } = useArea();
-  const { run, pending, error, setError } = useAction();
+  const { run, pending, error } = useAction();
+  const [rolesMissing, setRolesMissing] = useState(false);
   const [email, setEmail] = useState('');
   const [roles, setRoles] = useState<TeamRole[]>(member?.roles ?? []);
   const [wrong, setWrong] = useState('');
@@ -154,10 +156,10 @@ function MemberDialog({ member, onClose }: { member?: TeamMember; onClose: () =>
   };
   const save = () => {
     setWrong('');
-    setError('');
+    setRolesMissing(false);
     if (!member && !(email.trim() && field.current!.checkValidity())) return failEmail(t.emailMissing);
     if (!roles.length) {
-      setError(t.rolesMissing);
+      setRolesMissing(true);
       group.current?.querySelector('input')?.focus();
       return;
     }
@@ -177,70 +179,60 @@ function MemberDialog({ member, onClose }: { member?: TeamMember; onClose: () =>
     });
   };
   return (
-    <Dialog title={member ? t.changeTitle(nameOf(member)) : t.inviteTitle} onClose={onClose}>
-      <form
-        className="stack"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          save();
-        }}
-      >
-        {!member && (
-          <div className="field">
-            <label htmlFor="team-email">{t.email}</label>
-            <input
-              ref={field}
-              id="team-email"
-              type="email"
-              autoComplete="off"
-              maxLength={254}
-              value={email}
-              onChange={({ target }) => {
-                setEmail(target.value);
-                setWrong('');
-              }}
-              aria-invalid={Boolean(wrong)}
-              aria-describedby="team-email-hint team-email-error"
-            />
-            <small id="team-email-hint">{t.emailHint}</small>
-            <p className="err" id="team-email-error" role="alert">
-              {wrong}
-            </p>
-          </div>
-        )}
-        <fieldset ref={group} className="stack" aria-describedby="team-roles-error">
-          <legend>{t.choose}</legend>
-          {TEAM_ROLES.map((role) => (
-            <label className="check boxed" key={role}>
-              <input
-                type="checkbox"
-                checked={roles.includes(role)}
-                onChange={({ target }) => {
-                  setError('');
-                  setRoles((list) => (target.checked ? [...list, role] : list.filter((r) => r !== role)));
-                }}
-              />
-              <span>
-                <strong>{t.roles[role][0]}</strong>
-                <small>{t.roles[role][1]}</small>
-              </span>
-            </label>
-          ))}
-        </fieldset>
-        <p className="err" id="team-roles-error" role="alert">
-          {error}
-        </p>
-        <div className="actions">
-          <button type="button" className="btn" onClick={onClose}>
-            {t.cancel}
-          </button>
-          <button className="btn primary" aria-disabled={pending !== null}>
-            {member ? t.save : t.send}
-          </button>
+    <FormSheet
+      title={member ? t.changeTitle(nameOf(member)) : t.inviteTitle}
+      action={member ? t.save : t.send}
+      pending={pending !== null}
+      error={error}
+      onClose={onClose}
+      onSubmit={save}
+    >
+      {!member && (
+        <div className="field">
+          <label htmlFor="team-email">{t.email}</label>
+          <input
+            ref={field}
+            id="team-email"
+            type="email"
+            autoComplete="off"
+            maxLength={254}
+            value={email}
+            onChange={({ target }) => {
+              setEmail(target.value);
+              setWrong('');
+            }}
+            aria-invalid={Boolean(wrong)}
+            aria-describedby="team-email-hint team-email-error"
+          />
+          <small id="team-email-hint">{t.emailHint}</small>
+          <p className="err" id="team-email-error" role="alert">
+            {wrong}
+          </p>
         </div>
-      </form>
-    </Dialog>
+      )}
+      <fieldset ref={group} className="stack" aria-describedby="team-roles-error">
+        <legend>{t.choose}</legend>
+        {TEAM_ROLES.map((role) => (
+          <label className="check boxed" key={role}>
+            <input
+              type="checkbox"
+              checked={roles.includes(role)}
+              onChange={({ target }) => {
+                setRolesMissing(false);
+                setRoles((list) => (target.checked ? [...list, role] : list.filter((r) => r !== role)));
+              }}
+            />
+            <span>
+              <strong>{t.roles[role][0]}</strong>
+              <small>{t.roles[role][1]}</small>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <p className="err" id="team-roles-error" role="alert">
+        {rolesMissing && t.rolesMissing}
+      </p>
+    </FormSheet>
   );
 }
 

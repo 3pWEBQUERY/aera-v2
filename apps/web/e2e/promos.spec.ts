@@ -1,4 +1,13 @@
-import { expect, expectAccessible, newEmail, openCheckout, send, shot, test } from './helpers';
+import {
+  expect,
+  expectAccessible,
+  expectFullScreen,
+  newEmail,
+  openCheckout,
+  send,
+  shot,
+  test,
+} from './helpers';
 import { openShop, visitor } from './shop';
 
 test('legt einen Rabattcode an, und ein Fan kauft damit günstiger', async ({ page }) => {
@@ -10,6 +19,7 @@ test('legt einen Rabattcode an, und ein Fan kauft damit günstiger', async ({ pa
     await page.getByRole('button', { name: 'Rabattcode anlegen' }).click({ timeout: 1000 });
     await expect(editor).toBeVisible({ timeout: 1000 });
   }).toPass();
+  await expectFullScreen(editor);
   await editor.getByRole('button', { name: 'Anlegen und Link kopieren' }).click();
   await expect(editor.getByText('Der Code braucht 3 bis 30 Zeichen')).toBeVisible();
   const code = editor.getByLabel('Code', { exact: true });
@@ -21,6 +31,9 @@ test('legt einen Rabattcode an, und ein Fan kauft damit günstiger', async ({ pa
   await expect(code).not.toHaveValue(first);
   await expectAccessible(page);
   await shot(page, '100-rabattcode-erzeugt', true);
+  // Ein erzeugter Code geht nicht ohne Rückfrage verloren.
+  await editor.getByRole('button', { name: 'Schliessen' }).click();
+  await page.getByRole('button', { name: 'Weiter bearbeiten' }).click();
   await code.fill('sommer');
   await editor.getByLabel('Rabatt in Prozent').fill('20');
   await editor.getByLabel('Höchstzahl Einlösungen').fill('1');
@@ -91,6 +104,7 @@ test('startet eine Aktion, und die Seite zeigt den Preis daneben', async ({ page
     await page.getByRole('button', { name: 'Aktion anlegen' }).click({ timeout: 1000 });
     await expect(editor).toBeVisible({ timeout: 1000 });
   }).toPass();
+  await expectFullScreen(editor);
   await editor.getByLabel('Name der Aktion').fill('Winteraktion');
   await editor.getByLabel('Rabatt in Prozent').fill('20');
   await editor.getByRole('button', { name: 'Aktion starten' }).click();

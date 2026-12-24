@@ -1,4 +1,14 @@
-import { expect, expectAccessible, mailsTo, newEmail, openCheckout, send, shot, test } from './helpers';
+import {
+  expect,
+  expectAccessible,
+  expectFullScreen,
+  mailsTo,
+  newEmail,
+  openCheckout,
+  send,
+  shot,
+  test,
+} from './helpers';
 import { openShop, visitor } from './shop';
 
 test('kündigt ein Angebot mit Countdown und Warteliste an', async ({ page }) => {
@@ -10,6 +20,7 @@ test('kündigt ein Angebot mit Countdown und Warteliste an', async ({ page }) =>
     await page.getByRole('button', { name: 'Neue Aktionsseite' }).first().click({ timeout: 1000 });
     await expect(dialog).toBeVisible({ timeout: 1000 });
   }).toPass();
+  await expectFullScreen(dialog);
   await dialog.getByRole('button', { name: 'Speichern' }).click();
   await expect(dialog.getByText('Gib der Aktion einen Titel.')).toBeVisible();
   await dialog.getByLabel('Titel').fill('Neues Album zuerst hören');

@@ -10,7 +10,7 @@ import { formatPrice } from '@/lib/money';
 import type { Conversation, Member, MemberAccess, MemberDetail, MemberNote } from '@/lib/types';
 import { Badges } from '../badges';
 import { useArea } from '../area/area';
-import { Confirm } from '../area/sheet';
+import { Confirm, FormSheet } from '../area/sheet';
 import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
@@ -296,8 +296,7 @@ function AccessDialog({ path, onClose }: { path: string; onClose: () => void }) 
     .map(([kind, items]) => [kind, items.filter((item) => item.status === 'published')] as const)
     .filter(([, items]) => items.length);
 
-  function submit(event: React.FormEvent) {
-    event.preventDefault();
+  function submit() {
     const problem = !target ? 'target' : last && last < today ? 'last' : null;
     setWrong(problem);
     if (problem) return document.getElementById(`access-${problem}`)?.focus();
@@ -310,72 +309,73 @@ function AccessDialog({ path, onClose }: { path: string; onClose: () => void }) 
       say(t.accessGiven);
     });
   }
-  return (
-    <Dialog title={t.accessGive} onClose={onClose}>
-      {offered.length ? (
-        <form className="stack" noValidate onSubmit={submit}>
-          <p>{t.accessText}</p>
-          <div className="field">
-            <label htmlFor="access-target">{t.accessTo}</label>
-            <select
-              id="access-target"
-              value={target}
-              onChange={(event) => {
-                setTarget(event.target.value);
-                setWrong(null);
-              }}
-              aria-invalid={wrong === 'target'}
-              aria-describedby="access-target-error"
-            >
-              <option value="">{t.accessChoose}</option>
-              {offered.map(([kind, items]) => (
-                <optgroup key={kind} label={t.kinds[kind]}>
-                  {items.map((item) => (
-                    <option key={item.id} value={`${kind} ${item.id}`}>
-                      {item.title || area.untitled}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-            <p className="err" id="access-target-error">
-              {wrong === 'target' && t.accessMissing}
-            </p>
-          </div>
-          <div className="field">
-            <label htmlFor="access-last">{t.accessUntil}</label>
-            <input
-              id="access-last"
-              type="date"
-              min={today}
-              value={last}
-              onChange={(event) => {
-                setLast(event.target.value);
-                setWrong(null);
-              }}
-              aria-invalid={wrong === 'last'}
-              aria-describedby="access-last-hint"
-            />
-            <p className={wrong === 'last' ? 'err' : 'sub'} id="access-last-hint">
-              {wrong === 'last' ? t.accessPast : t.accessUntilHint}
-            </p>
-          </div>
-          <p className="err" role="alert">
-            {error}
-          </p>
-          <div className="actions">
-            <button type="button" className="btn" onClick={onClose}>
-              {area.cancel}
-            </button>
-            <button className="btn primary" aria-disabled={pending !== null}>
-              {t.accessGive}
-            </button>
-          </div>
-        </form>
-      ) : (
+  if (!offered.length)
+    return (
+      <Dialog title={t.accessGive} onClose={onClose}>
         <p>{t.accessNothing}</p>
-      )}
-    </Dialog>
+        <div className="actions">
+          <button type="button" className="btn" onClick={onClose}>
+            {area.close}
+          </button>
+        </div>
+      </Dialog>
+    );
+  return (
+    <FormSheet
+      title={t.accessGive}
+      action={t.accessGive}
+      pending={pending !== null}
+      error={error}
+      onClose={onClose}
+      onSubmit={submit}
+    >
+      <p>{t.accessText}</p>
+      <div className="field">
+        <label htmlFor="access-target">{t.accessTo}</label>
+        <select
+          id="access-target"
+          value={target}
+          onChange={(event) => {
+            setTarget(event.target.value);
+            setWrong(null);
+          }}
+          aria-invalid={wrong === 'target'}
+          aria-describedby="access-target-error"
+        >
+          <option value="">{t.accessChoose}</option>
+          {offered.map(([kind, items]) => (
+            <optgroup key={kind} label={t.kinds[kind]}>
+              {items.map((item) => (
+                <option key={item.id} value={`${kind} ${item.id}`}>
+                  {item.title || area.untitled}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+        <p className="err" id="access-target-error">
+          {wrong === 'target' && t.accessMissing}
+        </p>
+      </div>
+      <div className="field">
+        <label htmlFor="access-last">{t.accessUntil}</label>
+        <input
+          id="access-last"
+          type="date"
+          min={today}
+          value={last}
+          onChange={(event) => {
+            setLast(event.target.value);
+            setWrong(null);
+          }}
+          aria-invalid={wrong === 'last'}
+          aria-describedby="access-last-hint"
+        />
+        <p className={wrong === 'last' ? 'err' : 'sub'} id="access-last-hint">
+          {wrong === 'last' ? t.accessPast : t.accessUntilHint}
+        </p>
+      </div>
+    </FormSheet>
   );
 }
 

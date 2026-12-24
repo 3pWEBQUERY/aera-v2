@@ -4,6 +4,7 @@ import {
   clickUntil,
   expect,
   expectAccessible,
+  expectFullScreen,
   linkFor,
   mailsTo,
   newEmail,
@@ -132,6 +133,7 @@ test('belohnt treue Mitglieder', async ({ page }) => {
   await clickUntil(panel.getByRole('button', { name: 'Belohnung hinzufügen' }), () =>
     expect(dialog).toBeVisible({ timeout: 2000 }),
   );
+  await expectFullScreen(dialog);
   await expect(
     dialog.getByText('Ein Mitglied ist schon so lange dabei und wird auch belohnt.'),
   ).toBeVisible();

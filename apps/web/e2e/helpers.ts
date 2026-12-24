@@ -118,6 +118,12 @@ export async function expectAccessible(page: Page) {
   expect(width).toBeLessThanOrEqual(page.viewportSize()!.width);
 }
 
+/** Editoren im Studio füllen das ganze Fenster. */
+export async function expectFullScreen(editor: Locator) {
+  const { width, height } = editor.page().viewportSize()!;
+  await expect.poll(() => editor.boundingBox()).toEqual({ x: 0, y: 0, width, height });
+}
+
 /** Bilder für die Sichtprüfung: SHOTS=ordner pnpm test:e2e */
 export async function shot(page: Page, name: string, fullPage = false) {
   const dir = process.env.SHOTS;
