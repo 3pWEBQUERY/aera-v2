@@ -255,12 +255,17 @@ export interface Price {
   amount_minor: number;
   suggested_minor?: number | null;
   billing_interval: 'once' | 'month' | 'year';
+  /** Laufende Aktion, nur auf der Seite. */
+  sale?: { name: string; amount_minor: number; ends_at: string; months: number | null };
 }
 export interface Tier {
   id: string;
   name: string;
   description: string | null;
   benefits: string[];
+  member_limit: number | null;
+  trial_days: number | null;
+  giftable: boolean;
   status: 'draft' | 'published' | 'archived';
   prices: Price[];
 }
@@ -935,10 +940,26 @@ export interface TrackingLink {
   revenue: Money[];
 }
 
-/** Rabattcode mit Ergebnis (E-10). */
+/** Verschenkte Mitgliedschaft (E-10). */
+export interface Gift {
+  code: string;
+  creator: PublicPage['creator'];
+  tier_name: string;
+  benefits: string[];
+  months: number;
+  sender_name: string | null;
+  message: string | null;
+  status: 'open' | 'redeemed' | 'unavailable';
+  mine: boolean;
+  starts_at: string | null;
+  ends_at: string | null;
+}
+
+/** Rabattcode oder Aktion ohne Code, mit Ergebnis (E-10). */
 export interface PromoCode {
   id: string;
-  code: string;
+  code: string | null;
+  name: string | null;
   percent: number;
   months: number;
   applies_to: 'all' | 'tier' | 'post' | 'product';
@@ -1244,6 +1265,7 @@ export interface Subscription {
   price: Price;
   status: 'active' | 'past_due' | 'paused' | 'canceled';
   current_period_end: string | null;
+  trial_ends_at: string | null;
   resumes_at: string | null;
   cancel_at_period_end: boolean;
   /** Vorgemerkter Wechsel zur nächsten Abbuchung. */
@@ -1276,6 +1298,8 @@ export interface Payment {
   method: 'card' | 'apple_pay' | 'google_pay' | 'twint' | 'sepa_debit';
   paid_at: string | null;
   receipt_number: string | null;
+  /** Code, falls die Zahlung ein Geschenk war. */
+  gift_code: string | null;
 }
 
 export interface Member {
@@ -1306,7 +1330,7 @@ export interface MemberAccess {
 export interface StudioPayment {
   id: string;
   paid_at: string | null;
-  kind: 'subscription' | 'post' | 'product' | 'tip' | 'paid_message' | 'message_unlock';
+  kind: 'subscription' | 'post' | 'product' | 'tip' | 'paid_message' | 'message_unlock' | 'gift';
   label: string;
   fan_name: string | null;
   currency: string;
@@ -1425,6 +1449,8 @@ export interface CheckoutQuote {
   credit: Money | null;
   credit_balance: Money | null;
   promo_code: string | null;
+  sale: { name: string; ends_at: string } | null;
+  trial: { days: number; ends_at: string; then: Money } | null;
   /** Satz der enthaltenen MWST; null ohne MWST. */
   tax_rate_bps: number | null;
   prices: Price[];
@@ -1440,8 +1466,10 @@ export interface Checkout {
 }
 export interface CheckoutStatus {
   status: 'processing' | 'paid' | 'failed' | 'expired';
-  kind: 'tier' | 'post' | 'product' | 'tip' | 'paid_message' | 'message_unlock';
+  kind: 'tier' | 'post' | 'product' | 'tip' | 'paid_message' | 'message_unlock' | 'gift';
   has_access: boolean;
+  /** Code eines gekauften Geschenks. */
+  gift_code: string | null;
   access_by_email: boolean;
 }
 

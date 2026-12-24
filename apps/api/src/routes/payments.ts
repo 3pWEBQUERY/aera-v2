@@ -10,7 +10,9 @@ import type { App } from '../plugins/validation';
 const query = pageQuery.extend({
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
-  kind: z.enum(['subscription', 'post', 'product', 'tip', 'paid_message', 'message_unlock']).optional(),
+  kind: z
+    .enum(['subscription', 'post', 'product', 'tip', 'paid_message', 'message_unlock', 'gift'])
+    .optional(),
 });
 
 /** Zahlungen an den Creator mit allen Abzügen (ST-5). Die Tage gelten in der Zeitzone des Kontos. */

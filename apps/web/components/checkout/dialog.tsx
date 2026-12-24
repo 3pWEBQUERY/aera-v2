@@ -82,6 +82,7 @@ export function CheckoutDialog({
       {step.name === 'done' && (
         <Result
           token={step.token}
+          origin={shop.origin}
           returned={returned !== null}
           onBought={setBought}
           onAgain={item ? () => setStep({ name: 'details' }) : null}

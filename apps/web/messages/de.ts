@@ -14,6 +14,7 @@ import { automationsDe } from './automations-de';
 import { keepDe } from './keep-de';
 import { inboxDe } from './inbox-de';
 import { onboardingDe } from './onboarding-de';
+import { giftsDe } from './gifts-de';
 import { searchDe } from './search-de';
 import { teamDe } from './team-de';
 import { promosDe } from './promos-de';
@@ -41,6 +42,7 @@ export const de = {
   ...teamDe,
   ...searchDe,
   ...promosDe,
+  ...giftsDe,
   ...alertsDe,
   signIn: {
     title: 'Schön, dass du da bist',
@@ -251,8 +253,12 @@ export const de = {
     already_owned: 'Das hast du schon freigeschaltet. Lade die Seite neu.',
     already_member: 'Du bist hier schon Mitglied.',
     sold_out: 'Alle Plätze sind vergeben.',
+    gift_unavailable: 'Dieses Geschenk gibt es nicht mehr.',
+    gift_redeemed: 'Dieses Geschenk ist schon eingelöst.',
+    sale_over:
+      'Die Aktion ist gerade zu Ende gegangen. Schliesse die Kasse und öffne sie nochmals, dann siehst du den aktuellen Preis.',
     promo_code_taken: 'Diesen Code gibt es schon. Wähle einen anderen oder beende den alten.',
-    too_many_promo_codes: 'Mehr als 100 Codes gehen nicht. Beende zuerst einen alten.',
+    too_many_promo_codes: 'Mehr als 100 Codes und Aktionen gehen nicht. Beende zuerst eine alte.',
     sign_in_first: 'Melde dich mit dieser E-Mail-Adresse an, um weiterzumachen.',
     payment_method_plan: 'Dein Tarif braucht sie noch. Hinterlege zuerst eine andere.',
     account_closing:

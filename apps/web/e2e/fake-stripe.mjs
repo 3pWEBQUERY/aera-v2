@@ -55,11 +55,11 @@ function pay(amount, currency, type) {
   });
   return save('pi', { object: 'payment_intent', status: 'succeeded', latest_charge: charge });
 }
-function subscribe({ price, method, meta, coupon }) {
+function subscribe({ price, method, meta, coupon, trial }) {
   const { unit_amount, currency } = find(price);
   const subscription = save('sub', {
     object: 'subscription',
-    status: 'active',
+    status: trial ? 'trialing' : 'active',
     metadata: meta,
     cancel_at_period_end: false,
     canceled_at: null,
@@ -71,7 +71,7 @@ function subscribe({ price, method, meta, coupon }) {
           id: `si_${run}_${++count}`,
           price: find(price),
           current_period_start: now(),
-          current_period_end: now() + 30 * 24 * 3600,
+          current_period_end: now() + (trial ? Number(trial) : 30) * 24 * 3600,
         },
       ],
     },
@@ -81,14 +81,17 @@ function subscribe({ price, method, meta, coupon }) {
     parent: { subscription_details: { subscription: subscription.id } },
     created: now(),
     status_transitions: { paid_at: now() },
-    amount_paid: unit_amount,
+    amount_paid: trial ? 0 : unit_amount,
     currency,
     invoice_pdf: 'https://stripe.example/rechnung.pdf',
-    intent: pay(
-      coupon ? unit_amount - Math.round((unit_amount * find(coupon).percent_off) / 100) : unit_amount,
-      currency,
-      method.type,
-    ),
+    // Eine Rechnung über null hat keine Zahlung.
+    intent: trial
+      ? null
+      : pay(
+          coupon ? unit_amount - Math.round((unit_amount * find(coupon).percent_off) / 100) : unit_amount,
+          currency,
+          method.type,
+        ),
   });
   return { subscription, invoice };
 }
@@ -162,6 +165,7 @@ const routes = [
         method: find(body.default_payment_method),
         meta: metadata(body),
         coupon: body['discounts[0][coupon]'],
+        trial: body.trial_period_days,
       });
       setTimeout(() => announce(made), 300);
       return made.subscription;
@@ -233,7 +237,9 @@ const routes = [
     /^\/v1\/invoice_payments$/,
     (body) => ({
       object: 'list',
-      data: [{ payment: { type: 'payment_intent', payment_intent: find(body.invoice).intent } }],
+      data: [find(body.invoice).intent]
+        .filter(Boolean)
+        .map((intent) => ({ payment: { type: 'payment_intent', payment_intent: intent } })),
     }),
   ],
   ['GET', /^\/v1\/charges\/(\w+)$/, (_body, id) => find(id)],
@@ -313,6 +319,7 @@ const routes = [
         method: save('pm', { object: 'payment_method', type, ...(type === 'card' && { card }) }),
         meta: metadata(body, 'subscription_data[metadata]'),
         coupon: body['discounts[0][coupon]'],
+        trial: body['subscription_data[trial_period_days]'],
       });
       session.subscription = made.subscription.id;
       await announce(made);

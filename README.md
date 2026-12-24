@@ -300,13 +300,26 @@ Unter `/studio/kanaele` verknüpft ein Creator seine Kanäle. Regeln stehen in `
 - Eine Bestellung hat genau eine Position. Trinkgeld schaltet nichts frei. Kauf und Abo machen zum Follower (`source = 'checkout'`), ohne Zustimmung zu E-Mails.
 - Gebühren kommen aus `fee_rules`, je Tarif und Erlösart. Die Einträge im Kontobuch ergeben je Zahlung null; das prüft die Datenbank.
 
-## Rabattcodes
+## Rabattcodes und Aktionen
 
 - Creator legen sie unter `/studio/rabatte` an (`promo_codes`): 5 bis 90 %, für alles mit festem Preis, eine Art oder ein einzelnes Angebot. Danach lassen sich nur noch Ende und Höchstzahl ändern. «Beenden» archiviert den Code, sein Name ist dann wieder frei.
 - `?rabatt=<Code>` an jeder Seite des Creators füllt das Feld in der Kasse aus. Ein ungültiger Code hält den Kauf an, statt still zum vollen Preis zu verkaufen.
 - Jede Person löst einen Code einmal ein. `claimPromo` (`apps/api/src/lib/discount.ts`) hält die Einlösung frei, bevor die Bestellung entsteht; gescheiterte und abgelaufene Käufe geben sie wieder frei.
 - Bei einmaligen Käufen steht der Nachlass in `orders.discount_minor`. Bei Mitgliedschaften entsteht ein persönlicher Rabatt in `offers` (`kind = 'promo'`) samt Gutschein bei Stripe, bei jährlicher Zahlung nur für die erste Rechnung.
+- Eine befristete Aktion ist ein Eintrag in `promo_codes` ohne `code`, dafür mit `name` und Ende. Sie gilt von selbst, je Person beliebig oft. Die Seite bekommt sie als `sale` am Preis (`salePrice`) und zeigt daneben den normalen.
 - Rabatte lassen sich nicht zusammenlegen, es gilt der höhere. Kein Preis fällt unter CHF 1. Trinkgeld, freie Preiswahl und Nachrichten haben keinen Rabatt.
+
+## Probezeit
+
+- `tiers.trial_days` (1 bis 14 Tage) gilt für neue Mitglieder, einmal je Person und Creator (`trialFor`). Stripe führt sie als `trial_period_days`; bezahlt wird erst danach, eine Karte ist aber von Anfang an hinterlegt.
+- Zugang gibt es ab dem ersten Tag. Als Umsatz zählt die Mitgliedschaft erst mit der ersten Zahlung (`trial_converted_at`).
+- Der Worker schickt eine E-Mail zum Beginn und eine zwei Tage vor dem Ende (`@aera/db/trials`).
+
+## Geschenk-Mitgliedschaften
+
+- Eine Stufe lässt sich für 1, 3, 6 oder 12 Monate verschenken (`tiers.giftable`), ausser sie hat begrenzte Plätze. Es ist eine einmalige Bestellung (`order_items.kind = 'gift'`) mit einer Zeile in `gifts`; die Gebühr entspricht der einer Mitgliedschaft.
+- Der Code steht in der Adresse `/geschenk/<Code>`. Wer schenkt, sieht ihn nach der Zahlung, in der E-Mail und unter «Käufe». Mit `recipient_email` schickt der Worker das Geschenk direkt.
+- `redeemGift` (`@aera/db/gifts`) macht daraus ein Zugriffsrecht mit `source_type = 'gift'` und Enddatum. Weitere Geschenke derselben Stufe schliessen daran an. Eine volle Erstattung entzieht den Zugang.
 
 ## Erstattung und Rückbuchung
 

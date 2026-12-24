@@ -1,5 +1,5 @@
 import { BENEFIT_MAX, BENEFITS_MAX } from '@aera/core/page';
-import { NAME_MAX } from '@aera/core/onboarding';
+import { NAME_MAX, TRIAL_DAYS_MAX } from '@aera/core/onboarding';
 import type { creators, DbLike } from '@aera/db';
 import { z } from 'zod';
 import { editing } from '../lib/creators';
@@ -17,6 +17,8 @@ const fields = {
   description: z.string().trim().max(500).nullable(),
   benefits: z.array(z.string().trim().min(1).max(BENEFIT_MAX)).max(BENEFITS_MAX),
   member_limit: z.number().int().min(1).max(1_000_000).nullable(),
+  trial_days: z.number().int().min(1).max(TRIAL_DAYS_MAX).nullable(),
+  giftable: z.boolean(),
   status: z.enum(['draft', 'published']),
   prices: tierPrices,
 };

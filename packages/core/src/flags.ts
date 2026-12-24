@@ -14,6 +14,7 @@ export const FEE_KINDS = [
   'tip',
   'paid_message',
   'message_unlock',
+  'gift',
 ] as const;
 /** Tarife der Creator, der kleinste zuerst (S-7). */
 export const PLANS = ['standard', 'pro', 'premium', 'business'] as const;

@@ -1,4 +1,5 @@
-import type { DbLike, Prisma } from '@aera/db';
+import type { DbLike, Prisma, promo_codes } from '@aera/db';
+import { salePrice } from './discount';
 import { currentPrices, priceView } from './prices';
 
 export const tierInclude = { prices: currentPrices } satisfies Prisma.tiersInclude;
@@ -16,8 +17,8 @@ async function seatsTaken(db: DbLike, tiers: TierRow[]) {
   return new Map(rows.map((r) => [r.tier_id, r._count]));
 }
 
-/** Schema `Tier` aus openapi.yaml. */
-export async function tierViews(db: DbLike, tiers: TierRow[]) {
+/** Schema `Tier` aus openapi.yaml. Die laufenden Aktionen braucht nur die Seite. */
+export async function tierViews(db: DbLike, tiers: TierRow[], sales: promo_codes[] = []) {
   const taken = await seatsTaken(db, tiers);
   return tiers.map((tier) => ({
     id: tier.id,
@@ -26,10 +27,14 @@ export async function tierViews(db: DbLike, tiers: TierRow[]) {
     benefits: tier.benefits,
     rank: tier.rank,
     member_limit: tier.member_limit,
+    trial_days: tier.trial_days,
+    giftable: tier.giftable,
     seats_left:
       tier.member_limit === null ? null : Math.max(0, tier.member_limit - (taken.get(tier.id) ?? 0)),
     status: tier.status,
-    prices: tier.prices.map(priceView),
+    prices: tier.prices.map((price) =>
+      priceView(price, salePrice(sales, { kind: 'tier', id: tier.id }, price)),
+    ),
   }));
 }
 

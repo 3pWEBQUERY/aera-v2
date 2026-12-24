@@ -356,6 +356,7 @@ model creators {
   fan_referral_rewards                                                 fan_referral_rewards[]
   fee_rules                                                            fee_rules[]
   follows                                                              follows[]
+  gifts                                                                gifts[]
   guardian_consents                                                    guardian_consents?
   imports                                                              imports[]
   inbox_settings                                                       inbox_settings?
@@ -1103,6 +1104,7 @@ model order_items {
   price_id          String?          @db.Uuid
   amount_minor      BigInt
   tip_message       String?
+  gifts             gifts?
   license_keys      license_keys?
   orders            orders           @relation(fields: [creator_id, order_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
   posts             posts?           @relation(fields: [creator_id, post_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
@@ -1826,6 +1828,9 @@ model subscriptions {
   updated_at                                               DateTime                @default(now()) @db.Timestamptz(6)
   stripe_checkout_session_id                               String?                 @unique
   fan_referral_link_id                                     String?                 @db.Uuid
+  trial_ends_at                                            DateTime?               @db.Timestamptz(6)
+  trial_converted_at                                       DateTime?               @db.Timestamptz(6)
+  trial_notices                                            Int                     @default(0) @db.SmallInt
   cancellation_feedback                                    cancellation_feedback[]
   dunning_cases                                            dunning_cases[]
   fan_referral_rewards                                     fan_referral_rewards[]
@@ -1846,6 +1851,7 @@ model subscriptions {
   @@unique([creator_id, user_id], map: "subscriptions_one_live", where: raw("((ended_at IS NULL) AND (status <> 'incomplete'::text))"))
   @@index([resumes_at], where: raw("(status = 'paused'::text)"))
   @@index([user_id])
+  @@index([trial_ends_at], map: "subscriptions_trial", where: raw("((trial_ends_at IS NOT NULL) AND (trial_converted_at IS NULL) AND (ended_at IS NULL))"))
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
@@ -1940,7 +1946,10 @@ model tiers {
   status                                                        String              @default("draft")
   created_at                                                    DateTime            @default(now()) @db.Timestamptz(6)
   updated_at                                                    DateTime            @default(now()) @db.Timestamptz(6)
+  trial_days                                                    Int?                @db.SmallInt
+  giftable                                                      Boolean             @default(true)
   campaign_pages                                                campaign_pages[]
+  gifts                                                         gifts[]
   import_tiers                                                  import_tiers[]
   offers                                                        offers[]
   post_access_rules                                             post_access_rules[]
@@ -2034,6 +2043,7 @@ model users {
   feature_flags                                                          feature_flags[]
   fee_rules                                                              fee_rules[]
   follows                                                                follows[]
+  gifts                                                                  gifts[]
   idempotency_keys                                                       idempotency_keys[]
   media_assets_media_assets_uploaded_byTousers                           media_assets[]            @relation("media_assets_uploaded_byTousers")
   member_notes_member_notes_author_user_idTousers                        member_notes[]            @relation("member_notes_author_user_idTousers")
@@ -2170,7 +2180,7 @@ model push_subscriptions {
 model promo_codes {
   id              String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
   creator_id      String    @db.Uuid
-  code            String    @db.Citext
+  code            String?   @db.Citext
   percent_off     Int
   duration_months Int       @default(1) @db.SmallInt
   applies_to      String    @default("all")
@@ -2182,6 +2192,7 @@ model promo_codes {
   max_redemptions Int?
   archived_at     DateTime? @db.Timestamptz(6)
   created_at      DateTime  @default(now()) @db.Timestamptz(6)
+  name            String?
   offers          offers[]
   orders          orders[]
   creators        creators  @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -2562,4 +2573,30 @@ model reading_list_items {
 
   @@id([user_id, post_id])
   @@index([post_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model gifts {
+  id              String      @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id      String      @db.Uuid
+  order_item_id   String      @unique @db.Uuid
+  tier_id         String      @db.Uuid
+  months          Int         @db.SmallInt
+  code            String      @unique
+  sender_name     String?
+  recipient_email String?     @db.Citext
+  message         String?
+  redeemed_by     String?     @db.Uuid
+  redeemed_at     DateTime?   @db.Timestamptz(6)
+  emailed_at      DateTime?   @db.Timestamptz(6)
+  created_at      DateTime    @default(now()) @db.Timestamptz(6)
+  creators        creators    @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  tiers           tiers       @relation(fields: [creator_id, tier_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  order_items     order_items @relation(fields: [order_item_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users           users?      @relation(fields: [redeemed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([created_at], where: raw("((recipient_email IS NOT NULL) AND (emailed_at IS NULL))"))
+  @@index([creator_id])
+  @@index([redeemed_by], where: raw("(redeemed_by IS NOT NULL)"))
 }

@@ -114,6 +114,7 @@ export const membersEn: typeof membersDe = {
       cancel_scheduled: 'Cancelled at the end of the period',
       cancel_reverted: 'Cancellation withdrawn',
       canceled: 'Membership ended',
+      trial_converted: 'Free trial became a paid membership',
       retention_accepted: 'Accepted an offer to stay',
     },
   },
@@ -125,6 +126,7 @@ export const membersEn: typeof membersDe = {
       tip: 'Tip',
       paid_message: 'Paid message',
       message_unlock: 'Unlocked message',
+      gift: 'Gift',
     },
     status: {
       processing: 'Processing',

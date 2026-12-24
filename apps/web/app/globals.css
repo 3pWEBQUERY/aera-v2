@@ -1418,3 +1418,21 @@ dialog .phone {
   background: var(--danger);
   color: #fff;
 }
+/* Verschenken steht unter «Mitglied werden» und tritt zurück. */
+.gift-link {
+  padding: 4px 0;
+  color: var(--secondary);
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.gift-words {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+}
+.gift-words blockquote {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
