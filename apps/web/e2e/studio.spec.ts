@@ -7,6 +7,7 @@ import {
   mailsTo,
   newEmail,
   openArea,
+  openTasks,
   openVisitor,
   PHOTO,
   publishPage,
@@ -188,9 +189,10 @@ test('zeigt nach dem Veröffentlichen echte Zahlen und offene Aufgaben', async (
   await publishPage(page);
 
   await page.goto('/studio');
-  await expect(page.getByText('Umsatz heute')).toBeVisible();
-  await expect(page.locator('.figures dd').first()).toContainText(/CHF\s0/);
+  await expect(page.locator('.metric').first()).toContainText('0');
   await expect(page.getByText('Noch nichts geplant.')).toBeVisible();
+  await expect(page.getByText(/^Noch nichts passiert/)).toBeVisible();
+  await openTasks(page);
   await expect(page.getByRole('button', { name: /Öffnen: Auszahlung einrichten/ })).toBeVisible();
   await expectAccessible(page);
   await shot(page, '56-start', true);

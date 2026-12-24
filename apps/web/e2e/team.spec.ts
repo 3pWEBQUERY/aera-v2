@@ -97,7 +97,7 @@ test('lädt ins Team ein, und jede Rolle sieht nur ihren Teil', async ({ page, b
   );
   const menu = helper.getByRole('navigation', { name: 'Studio' });
   await expect(menu.getByRole('link')).toHaveText(['Start', 'Kommentare']);
-  await expect(helper.getByText('Umsatz heute')).toBeHidden();
+  await expect(helper.getByRole('button', { name: /^Umsatz/ })).toBeHidden();
   await expect(helper.getByRole('button', { name: 'Erstellen' })).toBeHidden();
   await expectAccessible(helper);
   await shot(helper, '203-studio-moderation');
@@ -155,7 +155,7 @@ test('lädt ins Team ein, und jede Rolle sieht nur ihren Teil', async ({ page, b
   await expect(page.getByText('Rollen gespeichert.')).toBeVisible();
   await helper.goto('/studio/kommentare');
   await expect(helper).toHaveURL('/studio');
-  await expect(helper.getByText('Umsatz heute')).toBeVisible();
+  await expect(helper.getByRole('button', { name: /^Umsatz/ })).toBeVisible();
   await clickUntil(helper.getByRole('button', { name: 'Beitrag', exact: true }), () =>
     expect(box).toBeVisible({ timeout: 1000 }),
   );

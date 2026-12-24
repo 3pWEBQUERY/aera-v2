@@ -193,6 +193,7 @@ export function Shell({
   view,
   title,
   back,
+  beside,
   actions,
   children,
 }: {
@@ -201,6 +202,8 @@ export function Shell({
   title?: string;
   /** Weg von einer Unterseite zurück. */
   back?: { href: string; label: string };
+  /** Steht gleich neben der Überschrift. */
+  beside?: React.ReactNode;
   actions?: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -334,6 +337,7 @@ export function Shell({
         )}
         <div className="heading">
           <h1>{title ?? nameOf(view)}</h1>
+          {beside}
           <div className="heading-actions">
             {actions}
             <CreateMenu primary />
