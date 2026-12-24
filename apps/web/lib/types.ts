@@ -1,3 +1,5 @@
+import type { Trigger } from '@aera/core/automations';
+import type { TeamRole } from '@aera/core/team';
 import type { CampaignState, RewardKind } from '@aera/core/growth';
 import type { FEE_KINDS, Flag, MESSAGE_AUDIENCES, MESSAGE_SEVERITIES, PlanCode } from '@aera/core/flags';
 import type { MemberFilter, MemberStatus } from '@aera/core/members';
@@ -24,6 +26,10 @@ export interface User {
   color_mode: ColorMode;
   time_zone: string;
   creator_id: string | null;
+  /** Creator-Seite, für die diese Sitzung als Teammitglied handelt. */
+  team: { creator_id: string; name: string; roles: TeamRole[] } | null;
+  /** Teams samt offenen Einladungen. */
+  team_count: number;
   roles: ('moderator' | 'admin')[];
   mfa_enabled: boolean;
   mfa_verified: boolean;
@@ -294,6 +300,8 @@ export interface PlanOffer {
   priority_video: boolean;
   own_email_brand: boolean;
   link_pages: number;
+  /** Team mit Rollen (ST-9). */
+  team_roles: boolean;
 }
 export interface CreatorPlan {
   plan: PlanOffer['code'];
@@ -443,6 +451,35 @@ export interface Comment {
   reactions: ReactionCount[];
   created_at: string;
   edited: boolean;
+}
+/** Kommentar in der Übersicht des Studios. */
+export interface StudioComment {
+  comment: Comment;
+  post: { id: string; title: string; slug: string };
+}
+export interface TeamMember {
+  id: string;
+  email: string;
+  name: string | null;
+  roles: TeamRole[];
+  status: 'invited' | 'expired' | 'active';
+  invited_at: string;
+  accepted_at: string | null;
+}
+export interface Team {
+  /** Ob der Tarif Team-Rollen enthält. */
+  available: boolean;
+  limit: number;
+  items: TeamMember[];
+}
+/** Seite, in deren Team jemand ist oder eingeladen wurde. */
+export interface TeamMembership {
+  id: string;
+  creator: CreatorRef;
+  roles: TeamRole[];
+  status: 'active' | 'invited';
+  available: boolean;
+  current: boolean;
 }
 export type CommentPage = Page<Comment> & {
   viewer: { role: 'visitor' | 'fan' | 'creator'; needs_name: boolean };
@@ -955,6 +992,8 @@ export interface Message {
   id: string;
   conversation_id: string;
   from_creator: boolean;
+  /** Teammitglied, das für den Creator schrieb; nur auf dessen Seite gesetzt. */
+  sent_by: string | null;
   /** Von einer Automation verschickt (B-8). */
   automatic: boolean;
   body: string | null;
@@ -1044,6 +1083,32 @@ export interface MessageTemplate {
 export interface WelcomeFlow {
   enabled: boolean;
   messages: { delay_hours: number; text: string }[];
+}
+
+/** Schritt einer Automation (ST-8). */
+export type AutomationStep = { delay_hours: number } & (
+  | { type: 'message'; text: string }
+  | {
+      type: 'access';
+      resource_type: 'tier' | 'post' | 'product';
+      resource_id: string;
+      /** `null` gilt unbefristet. */
+      days: number | null;
+    }
+);
+export interface AutomationInput {
+  name: string;
+  trigger: Trigger;
+  tier_ids: string[];
+  item_ids: string[];
+  once: boolean;
+  enabled: boolean;
+  steps: AutomationStep[];
+}
+export interface Automation extends AutomationInput {
+  id: string;
+  runs: { done: number; waiting: number; failed: number };
+  created_at: string;
 }
 
 /** Vorlage eines Alerts je Ereignis (SW-1). */
@@ -1228,6 +1293,14 @@ export interface AnalyticsSummary {
   top_posts: NamedMoney[];
   cancellation_reasons: NamedCount[];
   series: { day: string; metric: string; value: number; currency: string | null }[];
+}
+/** Mitglieder mit demselben Eintrittsmonat (ST-7). */
+export interface Cohort {
+  month: string;
+  members: number;
+  /** Wer 1, 2, 3 … Monate nach dem Eintritt noch Mitglied war. */
+  retained: number[];
+  revenue: Money[];
 }
 export interface PostStats {
   views: number;

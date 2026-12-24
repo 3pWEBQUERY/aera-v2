@@ -54,7 +54,7 @@ const templateView = ({ id, kind, title, body, position }: message_templates) =>
 export async function inboxRoutes(app: App) {
   const { db } = app.ctx;
 
-  app.get('/inbox/settings', { config: { access: 'user' } }, (request) =>
+  app.get('/inbox/settings', { config: { access: 'user', team: ['inbox'] } }, (request) =>
     inboxSettings(db, requireCreator(request).creatorId),
   );
 
@@ -90,7 +90,7 @@ export async function inboxRoutes(app: App) {
 
   app.get(
     '/inbox/templates',
-    { config: { access: 'user' }, schema: { querystring: pageQuery } },
+    { config: { access: 'user', team: ['inbox'] }, schema: { querystring: pageQuery } },
     async (request) => {
       const { where, ...args } = pageArgs(request.query);
       const rows = await db.message_templates.findMany({
@@ -103,7 +103,7 @@ export async function inboxRoutes(app: App) {
 
   app.post(
     '/inbox/templates',
-    { config: { access: 'user' }, schema: { body: templateBody } },
+    { config: { access: 'user', team: ['inbox'] }, schema: { body: templateBody } },
     async (request, reply) => {
       const row = await editing(request, async (tx, { id: creator_id }) => {
         const all = await tx.message_templates.findMany({ where: { creator_id } });
@@ -119,7 +119,7 @@ export async function inboxRoutes(app: App) {
 
   app.put(
     '/inbox/templates/:templateId',
-    { config: { access: 'user' }, schema: { params, body: templateBody } },
+    { config: { access: 'user', team: ['inbox'] }, schema: { params, body: templateBody } },
     (request) =>
       editing(request, async (tx, { id: creator_id }) => {
         const where = { id: request.params.templateId };
@@ -132,7 +132,7 @@ export async function inboxRoutes(app: App) {
 
   app.delete(
     '/inbox/templates/:templateId',
-    { config: { access: 'user' }, schema: { params } },
+    { config: { access: 'user', team: ['inbox'] }, schema: { params } },
     async (request, reply) => {
       const { count } = await db.message_templates.deleteMany({
         where: { id: request.params.templateId, creator_id: requireCreator(request).creatorId },

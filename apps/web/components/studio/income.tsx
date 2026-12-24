@@ -49,7 +49,7 @@ export function Income({
   const [title, hint, action] = t.setUp;
   return (
     <Shell view="income" actions={<ExportLink />}>
-      {data.payout.status === 'not_started' && (
+      {data.payout.status === 'not_started' && !data.user.team && (
         <div className="blank">
           <span>
             <strong>{title}</strong>

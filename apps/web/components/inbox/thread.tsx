@@ -234,6 +234,7 @@ export function Thread({
                         )}
                       </small>
                     )}
+                    {message.sent_by && <small className="sent-by">{message.sent_by}</small>}
                     <MessageReactions
                       message={message}
                       side={side}

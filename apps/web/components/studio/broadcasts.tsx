@@ -86,7 +86,12 @@ export function Broadcasts({
     >
       <FeatureOff feature="inbox" />
       <p className="sub">{t.intro}</p>
-      {!live && <Blank text={t.unpublished} onClick={() => open({ kind: 'publish' })} />}
+      {!live &&
+        (data.user.team ? (
+          <p className="panel nothing">{t.unpublished[0]}</p>
+        ) : (
+          <Blank text={t.unpublished} onClick={() => open({ kind: 'publish' })} />
+        ))}
       {broadcasts.length > 0 ? (
         <section className="panel" aria-label={t.list}>
           <ul>

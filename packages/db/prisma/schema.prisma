@@ -162,6 +162,7 @@ model comments {
   created_at     DateTime    @default(now()) @db.Timestamptz(6)
   updated_at     DateTime    @default(now()) @db.Timestamptz(6)
   edited_at      DateTime?   @db.Timestamptz(6)
+  by_team        Boolean     @default(false)
   posts          posts       @relation(fields: [creator_id, post_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
   comments       comments?   @relation("commentsTocomments", fields: [parent_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   other_comments comments[]  @relation("commentsTocomments")
@@ -327,6 +328,7 @@ model creators {
   collections                                                          collections[]
   conversations                                                        conversations[]
   creator_features                                                     creator_features[]
+  creator_members                                                      creator_members[]
   creator_plans                                                        creator_plans?
   creator_recommendations_creator_recommendations_creator_idTocreators creator_recommendations[] @relation("creator_recommendations_creator_idTocreators")
   creator_recommendations_creator_recommendations_partner_idTocreators creator_recommendations[] @relation("creator_recommendations_partner_idTocreators")
@@ -375,6 +377,7 @@ model creators {
   referral_links                                                       referral_links[]
   reports                                                              reports[]
   sales_settings_log                                                   sales_settings_log[]
+  sessions                                                             sessions[]
   tags                                                                 tags[]
   themes                                                               themes?
   tiers                                                                tiers[]
@@ -1746,7 +1749,9 @@ model sessions {
   expires_at         DateTime             @db.Timestamptz(6)
   revoked_at         DateTime?            @db.Timestamptz(6)
   created_at         DateTime             @default(now()) @db.Timestamptz(6)
+  team_creator_id    String?              @db.Uuid
   push_subscriptions push_subscriptions[]
+  creators           creators?            @relation(fields: [team_creator_id], references: [id], onUpdate: NoAction)
   users              users                @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([user_id])
@@ -2001,6 +2006,8 @@ model users {
   content_progress                                                       content_progress[]
   content_scans                                                          content_scans[]
   conversations                                                          conversations[]
+  creator_members_creator_members_invited_byTousers                      creator_members[]         @relation("creator_members_invited_byTousers")
+  creator_members_creator_members_user_idTousers                         creator_members[]         @relation("creator_members_user_idTousers")
   creators_creators_owner_user_idTousers                                 creators?                 @relation("creators_owner_user_idTousers")
   creators_creators_reviewed_byTousers                                   creators[]                @relation("creators_reviewed_byTousers")
   credits                                                                credits[]
@@ -2403,4 +2410,26 @@ model waitlist_entries {
   @@unique([campaign_page_id, email])
   @@index([email])
   @@index([user_id], where: raw("(user_id IS NOT NULL)"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model creator_members {
+  id                                      String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id                              String    @db.Uuid
+  user_id                                 String?   @db.Uuid
+  email                                   String    @db.Citext
+  roles                                   String[]
+  invited_by                              String    @db.Uuid
+  invited_at                              DateTime  @default(now()) @db.Timestamptz(6)
+  accepted_at                             DateTime? @db.Timestamptz(6)
+  created_at                              DateTime  @default(now()) @db.Timestamptz(6)
+  creators                                creators  @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users_creator_members_invited_byTousers users     @relation("creator_members_invited_byTousers", fields: [invited_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users_creator_members_user_idTousers    users?    @relation("creator_members_user_idTousers", fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([creator_id, email])
+  @@unique([creator_id, user_id])
+  @@index([email])
+  @@index([user_id])
 }

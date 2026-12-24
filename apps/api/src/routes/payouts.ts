@@ -134,7 +134,7 @@ export async function payoutRoutes(app: App) {
     return { creator, account: creator.payout_accounts };
   }
 
-  app.get('/payout-account', { config: { access: 'user' } }, async (request) => {
+  app.get('/payout-account', { config: { access: 'user', team: ['finance'] } }, async (request) => {
     const { creator, account } = await load(requireCreator(request).creatorId);
     return payoutView(creator, account && (await refresh(account, request.log)));
   });
@@ -206,7 +206,7 @@ export async function payoutRoutes(app: App) {
     },
   );
 
-  app.get('/balance', { config: { access: 'second_factor' } }, async (request) => {
+  app.get('/balance', { config: { access: 'second_factor', team: ['finance'] } }, async (request) => {
     const { creator, account } = await load(requireCreator(request).creatorId);
     const [transfers, available] = await Promise.all([
       db.transfers.findMany({
@@ -255,7 +255,7 @@ export async function payoutRoutes(app: App) {
 
   app.get(
     '/payouts',
-    { config: { access: 'second_factor' }, schema: { querystring: pageQuery } },
+    { config: { access: 'second_factor', team: ['finance'] }, schema: { querystring: pageQuery } },
     async (request) => {
       const { creatorId: creator_id } = requireCreator(request);
       const { account } = await load(creator_id);
