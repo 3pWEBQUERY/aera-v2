@@ -1,13 +1,6 @@
-import {
-  createCipheriv,
-  createDecipheriv,
-  createPrivateKey,
-  hkdfSync,
-  randomBytes,
-  sign,
-  type KeyObject,
-} from 'node:crypto';
+import { createPrivateKey, sign, type KeyObject } from 'node:crypto';
 import { z } from 'zod';
+import { createSeal, deriveKey } from './sealing';
 
 /*
  * Zugang zur Anmeldung mit Apple. Die API meldet damit an, der Cron widerruft beim Löschen eines Kontos den Zugang.
@@ -41,9 +34,7 @@ export function createApple(env: AppleEnv, revokeUrl = `${ISSUER}/auth/revoke`) 
     return null;
   }
   // Das Token nützt nur zusammen mit dem Schlüssel von Apple. Mit ihm verschlüsselt, braucht der Cron kein weiteres Geheimnis.
-  const sealing = Buffer.from(
-    hkdfSync('sha256', key.export({ type: 'pkcs8', format: 'der' }), '', 'apple-token', 32),
-  );
+  const sealing = createSeal(deriveKey(key.export({ type: 'pkcs8', format: 'der' }), 'apple-token'));
 
   function clientSecret() {
     const iat = Math.floor(Date.now() / 1000);
@@ -55,27 +46,7 @@ export function createApple(env: AppleEnv, revokeUrl = `${ISSUER}/auth/revoke`) 
     clientId,
     clientSecret,
 
-    /** Verschlüsselt ein Token für die Datenbank. `subject` bindet es an seine Zeile. */
-    seal(subject: string, token: string) {
-      const iv = randomBytes(12);
-      const cipher = createCipheriv('aes-256-gcm', sealing, iv).setAAD(Buffer.from(subject));
-      return new Uint8Array(
-        Buffer.concat([iv, cipher.update(token, 'utf8'), cipher.final(), cipher.getAuthTag()]),
-      );
-    },
-
-    /** Ergibt null, wenn der Schlüssel bei Apple inzwischen gewechselt hat. */
-    open(subject: string, value: Uint8Array) {
-      const data = Buffer.from(value);
-      try {
-        const decipher = createDecipheriv('aes-256-gcm', sealing, data.subarray(0, 12), { authTagLength: 16 })
-          .setAAD(Buffer.from(subject))
-          .setAuthTag(data.subarray(-16));
-        return Buffer.concat([decipher.update(data.subarray(12, -16)), decipher.final()]).toString('utf8');
-      } catch {
-        return null;
-      }
-    },
+    ...sealing,
 
     /** Hebt die Verbindung bei Apple auf. Ein schon widerrufenes Token gilt auch als Erfolg. */
     async revoke(token: string) {

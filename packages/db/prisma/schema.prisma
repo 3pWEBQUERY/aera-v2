@@ -11,19 +11,23 @@ datasource db {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model alert_events {
-  id           String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
-  creator_id   String    @db.Uuid
-  event        String
-  payment_id   String?   @unique @db.Uuid
-  display_name String
-  amount_minor BigInt?
-  currency     String?
-  message      String?
-  is_test      Boolean   @default(false)
-  shown_at     DateTime? @db.Timestamptz(6)
-  created_at   DateTime  @default(now()) @db.Timestamptz(6)
-  creators     creators  @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  payments     payments? @relation(fields: [payment_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  id                   String              @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id           String              @db.Uuid
+  event                String
+  payment_id           String?             @unique @db.Uuid
+  display_name         String
+  amount_minor         BigInt?
+  currency             String?
+  message              String?
+  is_test              Boolean             @default(false)
+  shown_at             DateTime?           @db.Timestamptz(6)
+  created_at           DateTime            @default(now()) @db.Timestamptz(6)
+  platform             String?
+  quantity             Int?
+  integration_event_id String?             @unique @db.Uuid
+  creators             creators            @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  integration_events   integration_events? @relation(fields: [integration_event_id], references: [id], onUpdate: NoAction)
+  payments             payments?           @relation(fields: [payment_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([creator_id, created_at(sort: Desc)])
 }
@@ -41,6 +45,7 @@ model alert_rules {
   image_media_id                                                   String?       @db.Uuid
   duration_ms                                                      Int           @default(6000)
   min_amounts                                                      Json          @default("{}")
+  min_count                                                        Int           @default(1)
   media_assets_alert_rules_creator_id_image_media_idTomedia_assets media_assets? @relation("alert_rules_creator_id_image_media_idTomedia_assets", fields: [creator_id, image_media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
   media_assets_alert_rules_creator_id_sound_media_idTomedia_assets media_assets? @relation("alert_rules_creator_id_sound_media_idTomedia_assets", fields: [creator_id, sound_media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
   alert_widgets                                                    alert_widgets @relation(fields: [creator_id, widget_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
@@ -319,6 +324,8 @@ model creators {
   retention_percent_off                                                Int?
   retention_months                                                     Int?                      @db.SmallInt
   plan_checkout_code                                                   String?
+  podcast_enabled                                                      Boolean                   @default(false)
+  watermark_downloads                                                  Boolean                   @default(false)
   alert_events                                                         alert_events[]
   alert_widgets                                                        alert_widgets[]
   analytics_daily                                                      analytics_daily[]
@@ -340,6 +347,7 @@ model creators {
   users_creators_reviewed_byTousers                                    users?                    @relation("creators_reviewed_byTousers", fields: [reviewed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   credits                                                              credits[]
   custom_domains                                                       custom_domains?
+  download_marks                                                       download_marks[]
   email_messages                                                       email_messages[]
   entitlements                                                         entitlements[]
   export_jobs                                                          export_jobs[]
@@ -352,6 +360,7 @@ model creators {
   guardian_consents                                                    guardian_consents?
   imports                                                              imports[]
   inbox_settings                                                       inbox_settings?
+  integration_accounts                                                 integration_accounts[]
   ledger_entries                                                       ledger_entries[]
   link_bookings                                                        link_bookings[]
   link_requests                                                        link_requests[]
@@ -365,10 +374,12 @@ model creators {
   offers                                                               offers[]
   onboarding_events                                                    onboarding_events[]
   orders                                                               orders[]
+  page_translations                                                    page_translations[]
   pages                                                                pages[]
   payments                                                             payments[]
   payout_accounts                                                      payout_accounts?
   payouts                                                              payouts[]
+  podcast_feeds                                                        podcast_feeds[]
   posts                                                                posts[]
   pricing_templates                                                    pricing_templates[]
   products                                                             products[]
@@ -815,6 +826,7 @@ model media_assets {
   content_scans                                                   content_scans[]
   creators_creators_id_avatar_media_idTomedia_assets              creators?               @relation("creators_id_avatar_media_idTomedia_assets")
   creators_creators_id_cover_media_idTomedia_assets               creators?               @relation("creators_id_cover_media_idTomedia_assets")
+  download_marks                                                  download_marks[]
   imports                                                         imports[]
   creators_media_assets_creator_idTocreators                      creators?               @relation("media_assets_creator_idTocreators", fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   users_media_assets_uploaded_byTousers                           users                   @relation("media_assets_uploaded_byTousers", fields: [uploaded_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -1477,47 +1489,48 @@ model post_tags {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model posts {
-  id                String                   @id @default(dbgenerated("uuid_v7()")) @db.Uuid
-  creator_id        String                   @db.Uuid
-  type              String
-  title             String
-  slug              String
-  excerpt           String?
-  link_url          String?
-  status            String                   @default("draft")
-  publish_at        DateTime?                @db.Timestamptz(6)
-  published_at      DateTime?                @db.Timestamptz(6)
-  pinned_at         DateTime?                @db.Timestamptz(6)
-  comments_enabled  Boolean                  @default(true)
-  send_as_email     Boolean                  @default(false)
-  email_sent_at     DateTime?                @db.Timestamptz(6)
-  locked_visibility String                   @default("blurred")
-  preview_settings  Json?
-  lock_message      String?
-  seo_title         String?
-  seo_description   String?
-  search_text       String                   @default("")
-  search_vector     Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, ((COALESCE(title, ''::text) || ' '::text) || search_text))"))
-  deleted_at        DateTime?                @db.Timestamptz(6)
-  created_at        DateTime                 @default(now()) @db.Timestamptz(6)
-  updated_at        DateTime                 @default(now()) @db.Timestamptz(6)
-  push_sent_at      DateTime?                @db.Timestamptz(6)
-  campaign_pages    campaign_pages[]
-  collection_posts  collection_posts[]
-  comments          comments[]
-  content_progress  content_progress[]
-  email_messages    email_messages[]
-  order_items       order_items[]
-  polls             polls?
-  post_access_rules post_access_rules[]
-  post_blocks       post_blocks[]
-  post_media        post_media[]
-  post_stats_daily  post_stats_daily[]
-  post_tags         post_tags[]
-  creators          creators                 @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  prices            prices[]
-  promo_codes       promo_codes[]
-  reactions         reactions[]
+  id                 String                   @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id         String                   @db.Uuid
+  type               String
+  title              String
+  slug               String
+  excerpt            String?
+  link_url           String?
+  status             String                   @default("draft")
+  publish_at         DateTime?                @db.Timestamptz(6)
+  published_at       DateTime?                @db.Timestamptz(6)
+  pinned_at          DateTime?                @db.Timestamptz(6)
+  comments_enabled   Boolean                  @default(true)
+  send_as_email      Boolean                  @default(false)
+  email_sent_at      DateTime?                @db.Timestamptz(6)
+  locked_visibility  String                   @default("blurred")
+  preview_settings   Json?
+  lock_message       String?
+  seo_title          String?
+  seo_description    String?
+  search_text        String                   @default("")
+  search_vector      Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, ((COALESCE(title, ''::text) || ' '::text) || search_text))"))
+  deleted_at         DateTime?                @db.Timestamptz(6)
+  created_at         DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime                 @default(now()) @db.Timestamptz(6)
+  push_sent_at       DateTime?                @db.Timestamptz(6)
+  campaign_pages     campaign_pages[]
+  collection_posts   collection_posts[]
+  comments           comments[]
+  content_progress   content_progress[]
+  email_messages     email_messages[]
+  order_items        order_items[]
+  polls              polls?
+  post_access_rules  post_access_rules[]
+  post_blocks        post_blocks[]
+  post_media         post_media[]
+  post_stats_daily   post_stats_daily[]
+  post_tags          post_tags[]
+  creators           creators                 @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  prices             prices[]
+  promo_codes        promo_codes[]
+  reactions          reactions[]
+  reading_list_items reading_list_items[]
 
   @@unique([creator_id, id])
   @@unique([creator_id, slug])
@@ -2021,6 +2034,7 @@ model users {
   creators_creators_reviewed_byTousers                                   creators[]                @relation("creators_reviewed_byTousers")
   credits                                                                credits[]
   deletion_requests                                                      deletion_requests?
+  download_marks                                                         download_marks[]
   email_messages                                                         email_messages[]
   entitlements                                                           entitlements[]
   export_jobs                                                            export_jobs[]
@@ -2046,11 +2060,13 @@ model users {
   payments                                                               payments[]
   platform_roles_platform_roles_granted_byTousers                        platform_roles[]          @relation("platform_roles_granted_byTousers")
   platform_roles_platform_roles_user_idTousers                           platform_roles[]          @relation("platform_roles_user_idTousers")
+  podcast_feeds                                                          podcast_feeds[]
   poll_votes                                                             poll_votes[]
   prices                                                                 prices[]
   privacy_consents                                                       privacy_consents[]
   push_subscriptions                                                     push_subscriptions[]
   reactions                                                              reactions[]
+  reading_list_items                                                     reading_list_items[]
   refunds                                                                refunds[]
   reports_reports_assigned_toTousers                                     reports[]                 @relation("reports_assigned_toTousers")
   reports_reports_reporter_user_idTousers                                reports[]                 @relation("reports_reporter_user_idTousers")
@@ -2443,6 +2459,120 @@ model creator_members {
   @@unique([creator_id, user_id])
   @@index([email])
   @@index([user_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model integration_accounts {
+  id                      String               @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id              String               @db.Uuid
+  platform                String
+  external_id             String
+  login                   String
+  title                   String
+  access_token_encrypted  Bytes?
+  refresh_token_encrypted Bytes?
+  access_token_expires_at DateTime?            @db.Timestamptz(6)
+  scopes                  String[]             @default([])
+  status                  String               @default("active")
+  show_live               Boolean              @default(true)
+  notify_fans             Boolean              @default(true)
+  chat_enabled            Boolean              @default(false)
+  chat_command            String
+  chat_text               String
+  live_started_at         DateTime?            @db.Timestamptz(6)
+  live_title              String?
+  live_video_id           String?
+  live_checked_at         DateTime?            @db.Timestamptz(6)
+  notified_at             DateTime?            @db.Timestamptz(6)
+  synced_at               DateTime?            @db.Timestamptz(6)
+  created_at              DateTime             @default(now()) @db.Timestamptz(6)
+  updated_at              DateTime             @default(now()) @db.Timestamptz(6)
+  creators                creators             @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  integration_events      integration_events[]
+
+  @@unique([platform, external_id])
+  @@index([creator_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model integration_events {
+  id                   String               @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  platform             String
+  event_id             String
+  account_id           String               @db.Uuid
+  type                 String
+  payload              Json
+  processed_at         DateTime?            @db.Timestamptz(6)
+  created_at           DateTime             @default(now()) @db.Timestamptz(6)
+  alert_events         alert_events?
+  integration_accounts integration_accounts @relation(fields: [account_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([platform, event_id])
+  @@index([account_id])
+  @@index([created_at])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model download_marks {
+  id           String       @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  code         String       @unique
+  creator_id   String       @db.Uuid
+  media_id     String       @db.Uuid
+  user_id      String       @db.Uuid
+  storage_key  String?      @unique
+  prepared_at  DateTime?    @db.Timestamptz(6)
+  failed_at    DateTime?    @db.Timestamptz(6)
+  created_at   DateTime     @default(now()) @db.Timestamptz(6)
+  creators     creators     @relation(fields: [creator_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  media_assets media_assets @relation(fields: [media_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users        users        @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([media_id, user_id])
+  @@index([creator_id])
+  @@index([prepared_at], where: raw("(storage_key IS NOT NULL)"))
+  @@index([user_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model page_translations {
+  creator_id   String   @db.Uuid
+  locale       String
+  is_published Boolean  @default(false)
+  texts        Json     @default("{}")
+  updated_at   DateTime @default(now()) @db.Timestamptz(6)
+  creators     creators @relation(fields: [creator_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([creator_id, locale])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model podcast_feeds {
+  id             String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id     String    @db.Uuid
+  user_id        String    @db.Uuid
+  version        Int       @default(1)
+  last_opened_at DateTime? @db.Timestamptz(6)
+  created_at     DateTime  @default(now()) @db.Timestamptz(6)
+  creators       creators  @relation(fields: [creator_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users          users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([user_id, creator_id])
+  @@index([creator_id])
+}
+
+model reading_list_items {
+  user_id    String   @db.Uuid
+  post_id    String   @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  posts      posts    @relation(fields: [post_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users      users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([user_id, post_id])
+  @@index([post_id])
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.

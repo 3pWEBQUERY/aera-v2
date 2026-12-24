@@ -627,15 +627,15 @@ details.link-tile {
 .block-foot > :last-child {
   margin-left: auto;
 }
-:is(.block-body, .link-look, .link-pages, .qr-row) fieldset > .segments {
+:is(.block-body, .link-look, .link-pages, .qr-row, .buy-button) fieldset > .segments {
   margin-top: 8px;
 }
-:is(.block-body, .link-look, .link-pages, .qr-row) .segments {
+:is(.block-body, .link-look, .link-pages, .qr-row, .buy-button) .segments {
   width: fit-content;
   max-width: 100%;
   overflow-x: auto;
 }
-:is(.block-body, .link-look, .link-pages, .qr-row) .segments label {
+:is(.block-body, .link-look, .link-pages, .qr-row, .buy-button) .segments label {
   position: relative;
   display: grid;
   place-items: center;

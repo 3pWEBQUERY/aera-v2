@@ -1,5 +1,6 @@
 import { notifyAlert } from '@aera/core/alerts';
 import {
+  CHANNEL_QUEUE,
   CLOCK_QUEUE,
   DOMAIN_QUEUE,
   EMAIL_QUEUE,
@@ -15,6 +16,7 @@ import {
   PUSH_QUEUE,
   pushOptions,
   LONG_VIDEO_QUEUE,
+  MARK_QUEUE,
   messageEmailOptions,
   MEDIA_QUEUE,
   POST_EMAIL_QUEUE,
@@ -23,17 +25,20 @@ import {
   postEmailOptions,
   VIDEO_QUEUE,
   videoOptions,
+  rowJob,
   type PlanEmailJob,
   type PushJob,
   type RowJob,
 } from '@aera/core/queues';
 import { createDomainProbe } from '@aera/core/dns';
+import { createChannels } from '@aera/core/integrations';
 import { notifyUsers } from '@aera/core/realtime';
 import { createStorage } from '@aera/core/storage';
 import { vatFor } from '@aera/core/vat';
 import { conversionKey } from '@aera/core/video';
 import { createDb } from '@aera/db';
 import { sendBroadcasts } from '@aera/db/broadcasts';
+import { checkChannels, processNotice, queueLiveNotices, stuckNotices, syncChannel } from '@aera/db/channels';
 import { closeMemberships } from '@aera/db/deletion';
 import { releaseRewards } from '@aera/db/fan-referrals';
 import { endUnpaid, queueDunning } from '@aera/db/dunning';
@@ -62,8 +67,10 @@ import {
 import { sendGuardianEmail, sendGuardianPayoutEmail } from './guardian-email';
 import { ALARM_PAUSE_SECONDS, sendHealthAlarms } from './health-alarm';
 import { processImage } from './image';
+import { giveUpMark, markDownload } from './watermark';
 import { giveUpInvite, sendImportInvite } from './import-invite';
 import { createMailer } from './mailer';
+import { sendLiveEmail } from './live-email';
 import { sendLinkBookingEmail } from './link-booking-email';
 import { sendTeamInviteEmail } from './team-invite-email';
 import { sendLinkRequestEmail } from './link-request-email';
@@ -74,7 +81,7 @@ import { sendModerationEmail } from './moderation-email';
 import { createPayments } from './payments';
 import { endUnpaidPlans, sendPlanEmail } from './plan';
 import { exportPersonalData } from './personal-data';
-import { createPush, queuePostPushes, sendPushNotice } from './push';
+import { createPush, queueLivePushes, queuePostPushes, sendPushNotice } from './push';
 import { queuePostEmails, sendPostEmail } from './post-email';
 import { sendReplyEmail } from './reply-email';
 import { publishDuePosts } from './scheduled-posts';
@@ -107,6 +114,14 @@ const postEmails = new Queue(POST_EMAIL_QUEUE, { connection: redis });
 const pushes = new Queue<PushJob>(PUSH_QUEUE, { connection: redis });
 const push = createPush(env);
 const payments = createPayments(env);
+/** Einem Kanal gefolgt, entfolgt und wieder gefolgt: Das zählt einmal am Tag. */
+async function isNewFollow(person: string, eventId: string) {
+  const key = `channel-follow:${person}`;
+  const known = await redis.set(key, eventId, 'EX', 24 * 3600, 'NX', 'GET');
+  return known === null || known === eventId;
+}
+const addPushes = (jobs: PushJob[]) =>
+  pushes.addBulk(jobs.map((job) => ({ name: 'push', data: job, opts: pushOptions(job) })));
 const deps = {
   db,
   payments,
@@ -115,6 +130,8 @@ const deps = {
   sendPlanEmail: (job: PlanEmailJob) => emails.add('plan', job),
   notifyMessage: ({ users, conversation_id }: MessageNotice) =>
     notifyUsers(redis, users, { type: 'message', conversation_id }),
+  channels: createChannels(env),
+  isNewFollow,
   push,
   /** Hinweis auf eine Nachricht: gleich auf die Geräte, später per E-Mail, falls sie ungelesen bleibt. */
   tellMessage: async ({ id }: RowJob) => {
@@ -250,13 +267,14 @@ const workers = [
       comment_reply: (data) => sendReplyEmail(deps, data),
       [IMPORT_INVITE]: (data) => sendImportInvite(deps, data),
       message: (data) => sendMessageEmail(deps, data),
+      live: (data) => sendLiveEmail(deps, data),
       [LINK_REQUEST]: (data) => sendLinkRequestEmail(deps, data),
       waitlist_open: (data) => sendWaitlistOpenEmail(deps, data),
     },
     async (job) => {
       if (job.name === IMPORT_INVITE) return giveUpInvite(db, job.data);
       return (
-        job.name === 'new_post' &&
+        ['new_post', 'live'].includes(job.name) &&
         db.email_messages.updateMany({
           where: { id: job.data.id, status: 'queued' },
           data: { status: 'failed' },
@@ -268,6 +286,7 @@ const workers = [
   ),
   start(MEDIA_QUEUE, 2, { image: (data) => processImage(deps, data) }, giveUpMedia),
   start(FILE_QUEUE, 2, { file: (data) => processFile(deps, data) }, giveUpMedia),
+  start(MARK_QUEUE, 1, { mark: (data) => markDownload(deps, data) }, (job) => giveUpMark(db, job.data)),
   start(SCAN_QUEUE, 1, { scan_missing: () => scanMissing(deps) }),
   // Umwandeln braucht viel Rechenzeit, darum rechnet immer nur ein Video. Lange kommen in eine eigene Schlange und machen
   // Pause, solange ein kurzes läuft. Stürzt der Worker dabei ab, beginnt es von vorn.
@@ -295,6 +314,28 @@ const workers = [
   start(EVENT_QUEUE, 5, { stripe: (data) => processStripeEvent(deps, data) }),
   // Eigene Schlange: Auf fremde Nameserver zu warten, darf keinen geplanten Beitrag aufhalten.
   start(DOMAIN_QUEUE, 1, { check_domains: () => checkDueDomains(db, domains) }),
+  start(CHANNEL_QUEUE, 3, {
+    notice: (data) => processNotice(deps, rowJob.parse(data).id),
+    sync: (data) => syncChannel(db, deps.channels, rowJob.parse(data).id),
+    check_channels: async () => {
+      const report = (err: unknown, id: string) => log.error({ err, id }, 'Verknüpfter Kanal');
+      for (const { id } of await stuckNotices(db))
+        await processNotice(deps, id).catch((err) => report(err, id));
+      await checkChannels(db, deps.channels, env.WEB_ORIGIN, report);
+      await queueLiveNotices(
+        db,
+        (ids) =>
+          postEmails.addBulk(
+            ids.map((id) => ({
+              name: 'live',
+              data: { id },
+              opts: { ...postEmailOptions, jobId: `live-${id}` },
+            })),
+          ),
+        push ? (creator_id) => queueLivePushes(db, creator_id, addPushes) : undefined,
+      );
+    },
+  }),
   start(
     EXPORT_QUEUE,
     1,
@@ -351,10 +392,7 @@ const workers = [
           })),
         ),
       );
-      if (push)
-        await queuePostPushes(db, (jobs) =>
-          pushes.addBulk(jobs.map((job) => ({ name: 'push', data: job, opts: pushOptions(job) }))),
-        );
+      if (push) await queuePostPushes(db, addPushes);
     },
   }),
   start(PUSH_QUEUE, 10, { push: (data) => sendPushNotice(deps, data) }),
@@ -406,6 +444,7 @@ const clocks = Object.entries({
   settle_payments: SETTLEMENT_QUEUE,
   scan_missing: SCAN_QUEUE,
   check_domains: DOMAIN_QUEUE,
+  check_channels: CHANNEL_QUEUE,
 }).map(([name, queue]) => ({ name, queue: new Queue(queue, { connection: redis }) }));
 for (const { name, queue } of clocks) {
   await queue.upsertJobScheduler(

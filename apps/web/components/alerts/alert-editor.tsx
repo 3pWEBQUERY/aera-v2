@@ -1,14 +1,20 @@
 'use client';
 import {
+  ALERT_COUNT_MAX,
   ALERT_EVENTS,
   ALERT_NAME_MAX,
   ALERT_POSITIONS,
   ALERT_SECONDS,
   ALERT_TEXT_MAX,
   alertText,
+  CHANNEL_ALERTS,
+  countText,
+  hasAmount,
+  hasCount,
   type AlertDesign,
   type AlertEventKind,
 } from '@aera/core/alerts';
+import { PLATFORM_NAMES } from '@aera/core/channels';
 import { IMAGE_TYPES, PRICE_MAX } from '@aera/core/onboarding';
 import { AUDIO_TYPES } from '@aera/core/uploads';
 import { useRef, useState } from 'react';
@@ -25,13 +31,20 @@ import { AlertCard } from './alert-card';
 
 const COLORS = { light: '#ffffff', dark: '#14161b' };
 const BOX = '#14161b';
+const fromChannel = (event: AlertEventKind) => (CHANNEL_ALERTS as readonly string[]).includes(event);
+/** Platzhalter in der Sprache der Oberfläche. */
+const WORDS = {
+  de: { amount: 'betrag', platform: 'plattform', count: 'anzahl' },
+  en: { amount: 'amount', platform: 'platform', count: 'count' },
+};
 
-type Draft = Omit<AlertRule, 'duration_ms' | 'min_amounts'> & {
+type Draft = Omit<AlertRule, 'duration_ms' | 'min_amounts' | 'min_count'> & {
   seconds: string;
   /** Eingabe in der Währung des Creators. */
   minimum: string;
+  count: string;
 };
-type Errors = Partial<Record<'template' | 'seconds' | 'minimum', string>>;
+type Errors = Partial<Record<'template' | 'seconds' | 'minimum' | 'count', string>>;
 
 /** Schaltflächen, von denen eine gewählt ist. */
 function Segments<T extends string>({
@@ -69,12 +82,13 @@ export function AlertEditor({ widget }: { widget: AlertWidget }) {
   const [name, setName] = useState(widget.name);
   const [design, setDesign] = useState(widget.design);
   const [rules, setRules] = useState(() =>
-    widget.rules.map(({ duration_ms, min_amounts, ...rule }): Draft => {
+    widget.rules.map(({ duration_ms, min_amounts, min_count, ...rule }): Draft => {
       const least = min_amounts.find((m) => m.currency === currency);
       return {
         ...rule,
         seconds: String(duration_ms / 1000),
         minimum: least ? priceText(least.amount_minor) : '',
+        count: min_count > 1 ? String(min_count) : '',
       };
     }),
   );
@@ -93,7 +107,7 @@ export function AlertEditor({ widget }: { widget: AlertWidget }) {
     setErrors({});
   };
 
-  function check({ event, message_template, seconds, minimum }: Draft): Errors {
+  function check({ event, message_template, seconds, minimum, count }: Draft): Errors {
     const time = Number(seconds.replace(',', '.'));
     const least = parsePrice(minimum);
     const amountWrong = minimum.trim() !== '' && (!least || least > PRICE_MAX);
@@ -102,7 +116,9 @@ export function AlertEditor({ widget }: { widget: AlertWidget }) {
       ...(!(time >= ALERT_SECONDS.min && time <= ALERT_SECONDS.max) && {
         seconds: t.secondsInvalid(ALERT_SECONDS.min, ALERT_SECONDS.max),
       }),
-      ...(event !== 'new_member' && amountWrong && { minimum: t.minimumInvalid }),
+      ...(hasAmount(event) && amountWrong && { minimum: t.minimumInvalid }),
+      ...(hasCount(event) &&
+        !(/^\d*$/.test(count.trim()) && Number(count) <= ALERT_COUNT_MAX) && { count: t.countInvalid }),
     };
   }
   function submit() {
@@ -116,7 +132,7 @@ export function AlertEditor({ widget }: { widget: AlertWidget }) {
       await api('PUT', `/alert-widgets/${widget.id}`, {
         name: name.trim(),
         design,
-        rules: rules.map(({ seconds, minimum, ...rule }) => {
+        rules: rules.map(({ seconds, minimum, count, ...rule }) => {
           const old = widget.rules.find((r) => r.event === rule.event)!;
           if (!rule.enabled) return { ...old, enabled: false };
           const least = parsePrice(minimum);
@@ -127,6 +143,7 @@ export function AlertEditor({ widget }: { widget: AlertWidget }) {
               ...old.min_amounts.filter((m) => m.currency !== currency),
               ...(least ? [{ currency, amount_minor: least }] : []),
             ],
+            min_count: Number(count) || 1,
           };
         }),
       });
@@ -144,15 +161,28 @@ export function AlertEditor({ widget }: { widget: AlertWidget }) {
       onSubmit={submit}
       side={
         <>
-          <Segments
-            label={t.preview}
-            options={ALERT_EVENTS.map((event) => [event, t.events[event]])}
-            value={shown}
-            onChange={setShown}
-          />
+          <div className="field">
+            <label htmlFor="alert-shown">{t.preview}</label>
+            <select
+              id="alert-shown"
+              value={shown}
+              onChange={({ target }) => setShown(target.value as AlertEventKind)}
+            >
+              {ALERT_EVENTS.map((event) => (
+                <option key={event} value={event}>
+                  {t.events[event]}
+                </option>
+              ))}
+            </select>
+          </div>
           <div className="alert-preview">
             <AlertCard
-              text={alertText(preview.message_template, locale, 'Noa', formatPrice(500, currency))}
+              text={alertText(preview.message_template, locale, {
+                name: 'Noa',
+                amount: formatPrice(500, currency),
+                platform: PLATFORM_NAMES.twitch,
+                count: countText(shown, shown === 'channel_cheer' ? 100 : 5, 'twitch', locale),
+              })}
               message={shown === 'tip' && design.show_message ? t.exampleMessage : null}
               image={preview.image_media_id && `/v1/images/${preview.image_media_id}/display`}
               design={design}
@@ -281,7 +311,15 @@ function RuleFields({
   onChange: (change: Partial<Draft>) => void;
 }) {
   const t = useMessages().alerts;
+  const locale = useLocale();
+  const words = WORDS[locale];
   const { event } = rule;
+  const placeholders = [
+    'name',
+    ...(hasAmount(event) ? [words.amount] : []),
+    ...(fromChannel(event) ? [words.platform] : []),
+    ...(hasCount(event) ? [words.count] : []),
+  ].map((word) => `{${word}}`);
   const image = useUpload('public_image');
   const sound = useUpload('alert_sound');
   const imageInput = useRef<HTMLInputElement>(null);
@@ -307,7 +345,7 @@ function RuleFields({
       <label className="switch-row">
         <span>
           <h3>{t.events[event]}</h3>
-          <small>{t.on}</small>
+          <small>{fromChannel(event) ? t.channelHint : t.on}</small>
         </span>
         <input
           className="switch"
@@ -322,7 +360,7 @@ function RuleFields({
           {field(
             'template',
             t.template,
-            t.templateHint,
+            t.templateHint(new Intl.ListFormat(locale).format(placeholders)),
             <input
               {...shared('template')}
               maxLength={ALERT_TEXT_MAX}
@@ -331,7 +369,7 @@ function RuleFields({
             />,
           )}
           <div className="alert-pair">
-            {event !== 'new_member' &&
+            {hasAmount(event) &&
               field(
                 'minimum',
                 t.minimum,
@@ -345,6 +383,18 @@ function RuleFields({
                     onChange={({ target }) => onChange({ minimum: target.value })}
                   />
                 </span>,
+              )}
+            {hasCount(event) &&
+              field(
+                'count',
+                t.count,
+                t.minimumHint,
+                <input
+                  {...shared('count')}
+                  inputMode="numeric"
+                  value={rule.count}
+                  onChange={({ target }) => onChange({ count: target.value })}
+                />,
               )}
             {field(
               'seconds',

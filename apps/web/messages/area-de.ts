@@ -86,6 +86,10 @@ export const areaDe = {
       payoutDone: 'Bestätigt, dein Geld kommt an.',
       payoutRejected: 'Deine Seite ist noch nicht freigegeben.',
       view: 'Ansehen',
+      channel: 'Kanal verknüpfen',
+      channelText: 'Freiwillig: Bist du bei Twitch, YouTube oder Kick live, zeigt es deine Seite.',
+      channelDone: 'Deine Seite zeigt, wann du live bist.',
+      channelAction: 'Verknüpfen',
       publish: 'Seite veröffentlichen',
       publishText: 'Danach ist sie für alle sichtbar.',
       publishReady: (address: string) => `Ab dann finden Fans dich unter ${address}.`,
@@ -176,7 +180,7 @@ export const areaDe = {
       inboxOff: ['Das Postfach ist ausgeschaltet', 'Fans können dir nicht schreiben.', 'Einschalten'],
       alertsOff: [
         'Die Stream-Werkzeuge sind ausgeschaltet',
-        'Zahlungen lösen keine Alerts aus.',
+        'Zahlungen lösen keine Alerts aus, und deine Kanäle erscheinen nicht auf deiner Seite.',
         'Einschalten',
       ],
       events: [
@@ -627,6 +631,7 @@ export const areaDe = {
       exitFull: 'Vollbild beenden',
     },
     download: 'Herunterladen',
+    preparing: 'Wird vorbereitet …',
     vote: 'Abstimmen',
     voteChange: 'Stimme ändern',
     voteMissing: 'Wähle zuerst eine Antwort.',

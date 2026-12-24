@@ -2,6 +2,7 @@ import { alertsDe } from './alerts-de';
 import { adminDe } from './admin-de';
 import { areaDe } from './area-de';
 import { fanDe } from './fan-de';
+import { channelsDe } from './channels-de';
 import { checkoutDe } from './checkout-de';
 import { paymentMethodsDe } from './payment-methods-de';
 import { growthDe, growthErrorsDe } from './growth-de';
@@ -25,6 +26,7 @@ export const de = {
   ...adminDe,
   ...areaDe,
   ...fanDe,
+  ...channelsDe,
   ...checkoutDe,
   ...paymentMethodsDe,
   ...growthDe,
@@ -300,6 +302,7 @@ export const de = {
     post_not_published: 'Dieser Beitrag ist nicht mehr veröffentlicht. Lade die Seite neu.',
     already_sold: 'Diesen Beitrag hat jemand gekauft. Er lässt sich nicht löschen.',
     poll_has_votes: 'In dieser Umfrage wurde schon abgestimmt. Lade die Seite neu.',
+    reading_list_full: 'Deine Leseliste ist mit 100 Beiträgen voll. Nimm zuerst einen herunter.',
     comments_closed: 'Zu diesem Beitrag gibt es keine Kommentare mehr.',
     poll_closed: 'Diese Umfrage ist beendet.',
     segment_name_taken: 'Ein Segment mit diesem Namen gibt es schon.',
@@ -317,6 +320,7 @@ export const de = {
     identity_check_unavailable:
       'Die Ausweisprüfung ist gerade nicht möglich. Versuche es später mit demselben Link.',
     already_decided: 'Über diese Anfrage ist schon entschieden.',
+    platform_unavailable: 'Die Plattform antwortet gerade nicht. Versuche es in ein paar Minuten nochmals.',
     offline: 'Keine Verbindung. Prüfe dein Internet und versuche es nochmals.',
     proof_missing: 'Das hat zu lange gedauert. Lade die Seite neu und versuche es nochmals.',
     internal_error: 'Das hat nicht geklappt. Versuche es in ein paar Minuten nochmals.',

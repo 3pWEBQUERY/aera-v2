@@ -4,6 +4,7 @@ import type { CampaignState, RewardKind } from '@aera/core/growth';
 import type { FEE_KINDS, Flag, MESSAGE_AUDIENCES, MESSAGE_SEVERITIES, PlanCode } from '@aera/core/flags';
 import type { MemberFilter, MemberStatus } from '@aera/core/members';
 import type { AlertDesign, AlertEventKind } from '@aera/core/alerts';
+import type { Platform } from '@aera/core/channels';
 import type { WhoCanWrite } from '@aera/core/inbox';
 import type { ActionTarget, ModerationKind, ReportCategory, ReportTarget } from '@aera/core/moderation';
 import type { TextBlock } from '@aera/core/rich-text';
@@ -14,6 +15,7 @@ import type { LinkBackground, LinkBlockKind, LinkContent, LinkSettings } from '@
 import type { Messages } from '@/messages';
 import type { DomainProblem } from '@aera/core/domain';
 import type { QueueName } from '@aera/core/queues';
+import type { PageLocale } from '@aera/core/translation';
 import type { ServerReport, ServerWarning } from '@aera/core/server-report';
 
 /** Auszug aus docs/spec/openapi.yaml. */
@@ -117,6 +119,10 @@ export interface Creator {
   post_defaults: Partial<SalesSettings>;
   preview_defaults: PreviewSettings;
   /** Persönlicher Rabatt im Kündigungsablauf. */
+  /** Fans dürfen Audio aus Beiträgen in ihrer Podcast-App hören (I-9). */
+  podcast_enabled: boolean;
+  /** PDF und Bilder zum Herunterladen tragen Name und Code der Person (I-10). */
+  watermark_downloads: boolean;
   retention_discount: { percent: number; months: number } | null;
 }
 export interface SalesSettings {
@@ -134,7 +140,13 @@ export interface PreviewSettings {
   show: string[];
 }
 export type ChecklistKey =
-  'guardian_consent' | 'second_factor' | 'first_post' | 'tiers_ready' | 'payout_account' | 'publish_page';
+  | 'guardian_consent'
+  | 'second_factor'
+  | 'first_post'
+  | 'tiers_ready'
+  | 'payout_account'
+  | 'link_channel'
+  | 'publish_page';
 export interface PublishState {
   status: Creator['status'];
   can_publish: boolean;
@@ -513,12 +525,39 @@ export interface LibraryItem {
   progress_ms: number | null;
   duration_ms: number | null;
 }
+/** Beitrag auf der Leseliste (F-8). */
+export interface ReadingItem {
+  id: string;
+  title: string;
+  slug: string;
+  post_type: PostDraft['type'];
+  creator: CreatorRef;
+  cover: ApiImage | null;
+  added_at: string;
+  updated_at: string;
+}
 export interface LibraryCreator extends CreatorRef {
   online: boolean;
   following: boolean;
   email_opt_in: boolean;
   /** Name der Stufe, falls eine Mitgliedschaft läuft. */
   membership: string | null;
+}
+/** Eigener Podcast-Feed bei einem Creator (I-9). */
+/** Wer eine Datei mit einem bestimmten Code geladen hat (I-10). */
+export interface DownloadMark {
+  code: string;
+  file_name: string;
+  user_id: string;
+  display_name: string | null;
+  created_at: string;
+}
+
+export interface PodcastFeed {
+  creator: CreatorRef;
+  episodes: number;
+  url: string | null;
+  last_opened_at: string | null;
 }
 export interface DeletionState {
   /** Hat das Team sie veranlasst, lässt sie sich nicht selbst zurückziehen. */
@@ -576,6 +615,17 @@ export interface Theme {
   /** Wirkt nur im Pro-Tarif. */
   hide_platform_badge: boolean;
 }
+/** Texte der Seite mit ihrer Übersetzung (S-8). */
+export interface PageTranslation {
+  page_locale: PageLocale;
+  locale: PageLocale;
+  is_published: boolean;
+  texts: {
+    source: string;
+    group: 'profile' | 'home' | 'offers' | 'products' | 'links';
+    text: string | null;
+  }[];
+}
 export interface RecommendedCreator {
   name: string;
   handle: string;
@@ -599,9 +649,45 @@ export interface PublicPage {
   tips_enabled: boolean;
   messages_enabled: boolean;
   show_platform_badge: boolean;
+  podcast_enabled: boolean;
+  /** Sprache, in der die Texte hier stehen, und alle, in denen es die Seite gibt. */
+  locale: PageLocale;
+  locales: PageLocale[];
+  /** Verknüpfte Kanäle, die gerade senden (SA-2). */
+  live: LiveChannel[];
   /** Wer hier Freunde wirbt, bekommt etwas dafür (W-4). */
   fan_referrals_enabled: boolean;
   recommendations: (RecommendedCreator & { note: string | null })[];
+}
+export interface LiveChannel {
+  platform: Platform;
+  /** Name des Kanals. */
+  channel: string;
+  /** Titel des Streams. */
+  title: string | null;
+  url: string;
+  player_url: string;
+  started_at: string;
+}
+/** Verknüpfter Kanal im Studio (SA-1). */
+export interface Integration {
+  id: string;
+  platform: Platform;
+  title: string;
+  url: string;
+  status: 'active' | 'disconnected';
+  show_live: boolean;
+  notify_fans: boolean;
+  /** Fehlt bei YouTube, das den Chat nicht freigibt. */
+  chat: { enabled: boolean; command: string; text: string; url: string; allowed: boolean } | null;
+  live: LiveChannel | null;
+  checked_at: string | null;
+  created_at: string;
+}
+export interface Integrations {
+  /** Plattformen, bei denen sich hier ein Kanal verknüpfen lässt. */
+  platforms: Platform[];
+  items: Integration[];
 }
 export interface ModerationTarget {
   title: string;
@@ -1141,6 +1227,8 @@ export interface AlertRule {
   image_media_id: string | null;
   duration_ms: number;
   min_amounts: Money[];
+  /** Untergrenze für verschenkte Abos und für Bits und Kicks. */
+  min_count: number;
 }
 export interface AlertWidget {
   id: string;
@@ -1155,6 +1243,9 @@ export interface AlertEvent {
   event: AlertEventKind;
   display_name: string;
   amount: Money | null;
+  /** Bei Ereignissen eines verknüpften Kanals (SA-3). */
+  platform: Platform | null;
+  quantity: number | null;
   message: string | null;
   created_at: string;
 }

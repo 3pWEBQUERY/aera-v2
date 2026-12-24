@@ -3,7 +3,7 @@ export const alertsDe = {
   alerts: {
     title: 'Stream-Alerts',
     intro:
-      'Trinkgeld, neue Mitglieder und Käufe erscheinen direkt in deinem Stream. Du brauchst dafür eine Browser-Quelle in OBS oder Streamlabs.',
+      'Trinkgeld, neue Mitglieder, Käufe und Neues von deinen Kanälen erscheinen direkt in deinem Stream. Du brauchst dafür eine Browser-Quelle in OBS oder Streamlabs.',
     add: 'Quelle anlegen',
     firstName: 'Mein Stream',
     connected: 'Verbunden',
@@ -16,7 +16,16 @@ export const alertsDe = {
     options: (name: string) => `Optionen für ${name}`,
     renew: 'Neuer Link',
     remove: 'Quelle löschen',
-    events: { tip: 'Trinkgeld', new_member: 'Neues Mitglied', purchase: 'Kauf' },
+    events: {
+      tip: 'Trinkgeld',
+      new_member: 'Neues Mitglied',
+      purchase: 'Kauf',
+      channel_follow: 'Neuer Follower',
+      channel_sub: 'Abo',
+      channel_gift: 'Verschenkte Abos',
+      channel_cheer: 'Bits und Kicks',
+    },
+    channelHint: 'Von deinen verknüpften Kanälen bei Twitch und Kick.',
     tested: 'Der Testalarm läuft.',
 
     renewTitle: 'Neuen Link erstellen?',
@@ -40,7 +49,8 @@ export const alertsDe = {
     done: 'Fertig',
 
     log: 'Letzte Alerts',
-    logNone: 'Noch keine. Echte Alerts erscheinen hier, sobald jemand zahlt.',
+    logNone:
+      'Noch keine. Echte Alerts erscheinen hier, sobald jemand zahlt oder auf einem verknüpften Kanal etwas geschieht.',
     nobody: 'Jemand',
     again: 'Nochmals zeigen',
     againLabel: (name: string) => `Alert von ${name} nochmals zeigen`,
@@ -63,11 +73,13 @@ export const alertsDe = {
     showMessageHint: 'Was jemand zum Trinkgeld schreibt, erscheint ungeprüft im Stream.',
     on: 'Alert zeigen',
     template: 'Text',
-    templateHint: '{name} und {betrag} füllen wir aus.',
+    templateHint: (words: string) => `${words} füllen wir aus.`,
     templateMissing: 'Schreib einen Text.',
     minimum: 'Ab diesem Betrag',
     minimumHint: 'Leer heisst: immer.',
     minimumInvalid: 'Gib einen Betrag an, zum Beispiel 5.',
+    count: 'Ab dieser Menge',
+    countInvalid: 'Gib eine ganze Zahl an, zum Beispiel 100.',
     seconds: 'Dauer in Sekunden',
     secondsInvalid: (min: number, max: number) => `Zwischen ${min} und ${max} Sekunden.`,
     image: 'Bild',

@@ -24,6 +24,8 @@ const VISITOR = [
 ];
 const FAN = [
   '/bibliothek',
+  '/leseliste',
+  '/bibliothek/podcasts',
   '/empfehlen',
   '/kaeufe',
   '/konto/profil',
@@ -54,6 +56,8 @@ const CREATOR = [
     'empfehlungen',
     'exporte',
     'kalender',
+    'kanaele',
+    'knoepfe',
     'kommentare',
     'kurzlinks',
     'links',
@@ -64,6 +68,7 @@ const CREATOR = [
     'rabatte',
     'sammlungen',
     'stream-alerts',
+    'sprachen',
     'suche',
     'tarif',
     'team',

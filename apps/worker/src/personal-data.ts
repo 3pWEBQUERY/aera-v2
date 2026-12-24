@@ -34,6 +34,8 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
       from creator_plans p join creators c on c.id = p.creator_id where c.owner_user_id = ${user}`,
     gefolgt: Prisma.sql`select c.name as creator, c.handle, f.source, f.email_opt_in_at, f.created_at, f.unfollowed_at
       from follows f join creators c on c.id = f.creator_id where f.user_id = ${user}`,
+    verknuepfte_kanaele: Prisma.sql`select a.platform, a.title as kanal, a.login, a.status, a.created_at
+      from integration_accounts a join creators c on c.id = a.creator_id where c.owner_user_id = ${user}`,
     benachrichtigungen: Prisma.sql`select c.name as creator, n.kind, n.email_enabled, n.push_enabled, n.updated_at
       from notification_prefs n left join creators c on c.id = n.creator_id where n.user_id = ${user}`,
     mitteilungen_auf_geraeten: Prisma.sql`select split_part(p.endpoint, '/', 3) as dienst, s.user_agent, p.created_at
@@ -70,6 +72,12 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
       from poll_votes v join posts p on p.id = v.post_id join poll_options o on o.id = v.option_id where v.user_id = ${user}`,
     gehoert: Prisma.sql`select a.file_name, g.position_ms, g.completed_at, g.updated_at
       from content_progress g join media_assets a on a.id = g.media_id where g.user_id = ${user}`,
+    leseliste: Prisma.sql`select c.name as creator, p.title as post, r.created_at
+      from reading_list_items r join posts p on p.id = r.post_id join creators c on c.id = p.creator_id where r.user_id = ${user}`,
+    podcasts: Prisma.sql`select c.name as creator, f.created_at, f.last_opened_at
+      from podcast_feeds f join creators c on c.id = f.creator_id where f.user_id = ${user}`,
+    downloads_mit_wasserzeichen: Prisma.sql`select c.name as creator, a.file_name, d.code, d.created_at
+      from download_marks d join creators c on c.id = d.creator_id join media_assets a on a.id = d.media_id where d.user_id = ${user}`,
     nachrichten: Prisma.sql`select c.name as creator, m.from_creator, m.body, m.created_at,
         (select jsonb_agg(a.file_name order by t.position) from message_attachments t join media_assets a on a.id = t.media_id
           where t.message_id = m.id and a.uploaded_by = ${user}) as attachments

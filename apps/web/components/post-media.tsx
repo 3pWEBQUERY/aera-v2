@@ -32,6 +32,9 @@ export function FileDownload({ media }: { media: MediaItem }) {
           {fileSize(media.size_bytes, locale)}
         </small>
       </button>
+      <p className="sub" role="status">
+        {pending && t.preparing}
+      </p>
       <p className="err" role="alert">
         {error}
       </p>

@@ -10,7 +10,9 @@ import { hostOf } from '@/lib/images';
 import { accessOf } from '../area/sections';
 import { Icon } from '../icons';
 import { useMessages } from '../i18n';
+import { DownloadMarks } from './download-marks';
 import { Shell } from './shell';
+import { Toggle } from './toggle';
 import { VideoUsage } from './video-usage';
 
 export function Settings() {
@@ -154,6 +156,26 @@ export function Settings() {
             />
           </div>
         </section>
+        <section className="panel" aria-labelledby="settings-podcast">
+          <header>
+            <h2 id="settings-podcast">{t.podcast.title}</h2>
+            <p className="sub">{t.podcast.text}</p>
+          </header>
+          <div className="inner">
+            <Toggle
+              title={t.podcast.allow}
+              text={t.podcast.allowText}
+              checked={creator.podcast_enabled}
+              onChange={(podcast_enabled) =>
+                act(
+                  () => api('PATCH', '/creators/me', { podcast_enabled }),
+                  podcast_enabled ? t.podcast.on : t.podcast.off,
+                )
+              }
+            />
+          </div>
+        </section>
+        <DownloadMarks />
         <VideoUsage />
         <section className="panel" aria-labelledby="settings-account">
           <header>

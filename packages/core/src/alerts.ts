@@ -1,6 +1,13 @@
 /** Regeln der Stream-Alerts (SW-1), gemeinsam für API, Studio und die Quelle in OBS. */
-export const ALERT_EVENTS = ['tip', 'new_member', 'purchase'] as const;
+export const PAYMENT_ALERTS = ['tip', 'new_member', 'purchase'] as const;
+/** Ereignisse verknüpfter Kanäle bei Twitch und Kick (SA-3). */
+export const CHANNEL_ALERTS = ['channel_follow', 'channel_sub', 'channel_gift', 'channel_cheer'] as const;
+export const ALERT_EVENTS = [...PAYMENT_ALERTS, ...CHANNEL_ALERTS] as const;
 export type AlertEventKind = (typeof ALERT_EVENTS)[number];
+/** Bei diesen zählt der Betrag oder die Menge, darum gibt es eine Untergrenze. */
+export const hasAmount = (event: AlertEventKind) => event === 'tip' || event === 'purchase';
+export const hasCount = (event: AlertEventKind) => event === 'channel_gift' || event === 'channel_cheer';
+export const ALERT_COUNT_MAX = 1_000_000;
 
 export const ALERT_POSITIONS = ['top', 'middle', 'bottom'] as const;
 /** Aussehen einer Quelle. Gilt für alle Ereignisse. */
@@ -33,29 +40,67 @@ export const ALERT_REPLAY_MINUTES = 10;
 
 type Locale = 'de' | 'en';
 export const localeOf = (value: string): Locale => (value === 'en' ? 'en' : 'de');
-/** Startwerte der Texte. `{name}` und `{betrag}` (oder `{amount}`) füllt der Alert aus. */
+/** Startwerte der Texte. `{name}`, `{betrag}`, `{plattform}` und `{anzahl}` füllt der Alert aus, auch englisch geschrieben. */
 export const ALERT_TEXTS: Record<Locale, Record<AlertEventKind, string>> = {
   de: {
     tip: '{name} gibt {betrag} Trinkgeld',
     new_member: '{name} ist neu dabei',
     purchase: '{name} hat etwas gekauft',
+    channel_follow: '{name} folgt jetzt auf {plattform}',
+    channel_sub: '{name} hat auf {plattform} abonniert',
+    channel_gift: '{name} verschenkt {anzahl} auf {plattform}',
+    channel_cheer: '{name} schickt {anzahl}',
   },
   en: {
     tip: '{name} tipped {amount}',
     new_member: '{name} just joined',
     purchase: '{name} bought something',
+    channel_follow: '{name} is now following on {platform}',
+    channel_sub: '{name} subscribed on {platform}',
+    channel_gift: '{name} gifted {count} on {platform}',
+    channel_cheer: '{name} sent {count}',
   },
 };
 const NOBODY: Record<Locale, string> = { de: 'Jemand', en: 'Someone' };
 
+const UNITS: Record<Locale, { month: [string, string]; gift: [string, string] }> = {
+  de: { month: ['Monat', 'Monate'], gift: ['Abo', 'Abos'] },
+  en: { month: ['month', 'months'], gift: ['sub', 'subs'] },
+};
+/** Menge mit Einheit: «3 Monate», «5 Abos», «100 Bits» bei Twitch und «100 Kicks» bei Kick. */
+export function countText(event: string, quantity: number, platform: string, locale: Locale) {
+  const number = new Intl.NumberFormat(locale === 'de' ? 'de-CH' : 'en-GB').format(quantity);
+  const unit =
+    event === 'channel_cheer'
+      ? platform === 'kick'
+        ? 'Kicks'
+        : 'Bits'
+      : UNITS[locale][event === 'channel_gift' ? 'gift' : 'month'][quantity === 1 ? 0 : 1];
+  return `${number} ${unit}`;
+}
+
 /** Füllt die Vorlage. Ein Fan ohne Namen heisst «Jemand». */
-export const alertText = (template: string, locale: Locale, name: string, amount: string | null) =>
-  template
-    .replace(/\{(name|betrag|amount)\}/gi, (_, key: string) =>
-      key.toLowerCase() === 'name' ? name.trim() || NOBODY[locale] : (amount ?? ''),
+export function alertText(
+  template: string,
+  locale: Locale,
+  { name, amount, platform, count }: { name: string; amount?: string; platform?: string; count?: string },
+) {
+  const values: Record<string, string | undefined> = {
+    name: name.trim() || NOBODY[locale],
+    betrag: amount,
+    amount,
+    plattform: platform,
+    platform,
+    anzahl: count,
+    count,
+  };
+  return template
+    .replace(/\{(\w+)\}/g, (all, key: string) =>
+      key.toLowerCase() in values ? (values[key.toLowerCase()] ?? '') : all,
     )
     .replace(/ {2,}/g, ' ')
     .trim();
+}
 
 /** Was die Quelle für einen Alert braucht. */
 export interface AlertShow {
