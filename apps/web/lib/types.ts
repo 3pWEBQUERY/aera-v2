@@ -702,6 +702,7 @@ export interface StudioActivity {
     | 'message_unlock'
     | 'request'
     | 'booking'
+    | 'group_session'
     | 'gift'
     | 'bundle'
     | 'pass'

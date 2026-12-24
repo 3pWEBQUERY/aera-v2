@@ -29516,6 +29516,7 @@ components:
           - message_unlock
           - request
           - booking
+          - group_session
           - gift
           - bundle
           - pass
@@ -29538,7 +29539,7 @@ components:
           type:
           - string
           - 'null'
-          description: Titel des Beitrags, Name des Produkts oder der Stufe.
+          description: Titel des Beitrags oder der Gruppen-Session, Name des Produkts oder der Stufe.
         amount:
           anyOf:
           - $ref: '#/components/schemas/Money'

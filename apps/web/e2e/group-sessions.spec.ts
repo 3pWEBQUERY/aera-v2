@@ -134,6 +134,13 @@ test('Zwei Fans kaufen die letzten Plätze und treffen den Creator im Video-Raum
   await noah.getByRole('link', { name: 'Ansehen: Fragerunde für Einsteiger' }).click();
   await expect(noah.getByText('2 von 2 vergeben')).toBeVisible();
 
+  // Auf der Startseite im Studio steht, wer gebucht hat.
+  await page.goto('/studio');
+  await page
+    .getByRole('link', { name: /Lea Baum.*hat einen Platz in «Fragerunde für Einsteiger» gebucht/ })
+    .click();
+  await expect(page).toHaveURL('/studio/calls/gruppen');
+
   // Jetzt stehen Zeit und Dauer fest.
   await page.goto('/studio/calls/gruppen');
   await expect(page.getByRole('link', { name: /Fragerunde/ })).toContainText('2 von 2 vergeben');

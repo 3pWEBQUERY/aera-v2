@@ -242,6 +242,9 @@ describe('Plätze kaufen und aufgeben (D-8)', () => {
       { id: seat.id, status: 'booked', joined: false },
     ]);
     expect((await f.request('GET', `${path}/seats`)).statusCode).toBe(403);
+    expect((await c.request('GET', '/v1/studio/activity')).json().items).toMatchObject([
+      { kind: 'group_session', label: 'Schreibwerkstatt', amount: { amount_minor: 2500, currency: 'CHF' } },
+    ]);
 
     const left = await f.request('POST', `${path}/leave`);
     expect(left.json().seat).toMatchObject({ status: 'canceled', canceled_by: 'fan', can_leave: false });

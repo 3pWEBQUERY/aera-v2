@@ -3,7 +3,7 @@ import { addDays, fromLocal } from '@aera/core/time';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { today } from '../src/lib/analytics';
 import { creator, fan, type Client } from './fans';
-import { createHarness, type Harness } from './harness';
+import { createHarness, spec, type Harness } from './harness';
 
 let h: Harness;
 beforeAll(async () => {
@@ -255,4 +255,13 @@ it('reiht auf, was Fans getan haben, je Rolle und seitenweise', async () => {
     null,
     null,
   ]);
+});
+
+it('kennt jede Art von Kauf', async () => {
+  const [{ rule }] = await h.db.$queryRaw<[{ rule: string }]>`
+    select pg_get_constraintdef(oid) as rule from pg_constraint where conname = 'order_items_kind_check'`;
+  const kinds = [...rule.matchAll(/'(\w+)'::text/g)].map(([, kind]) => kind);
+  expect(kinds).toContain('post');
+  // Fehlt eine im Schema, fehlt im Web auch ihr Text, und die Übersicht stürzt ab.
+  expect(spec.components.schemas.StudioActivity.properties.kind.enum).toEqual(expect.arrayContaining(kinds));
 });
