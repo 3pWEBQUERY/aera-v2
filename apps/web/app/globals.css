@@ -1241,15 +1241,64 @@ dialog .phone {
   letter-spacing: 0;
 }
 .amounts {
-  display: flex;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
 }
-.amounts span {
-  padding: 7px 12px;
+.amounts > * {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0 4px;
   border: 1px solid var(--control);
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 550;
+  border-radius: var(--r);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.amounts > .btn:hover {
+  border-color: var(--secondary);
+}
+/* Karten derselben Reihe sind gleich hoch, die Knöpfe stehen darin unten auf einer Linie. */
+.cpage .offers > .offer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.offer-acts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  margin-top: auto;
+  padding-top: 6px;
+}
+.offer-acts > button {
+  flex: 1 1 auto;
+  min-height: 44px;
+}
+.offer > .amounts + .bbtn {
+  width: 100%;
+  min-height: 44px;
+}
+.offer-acts:empty {
+  display: none;
+}
+.tip-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.tip-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--brand);
+  color: var(--on-brand);
 }
 .search {
   position: relative;
@@ -1417,14 +1466,6 @@ dialog .phone {
 .system-messages .critical {
   background: var(--danger);
   color: #fff;
-}
-/* Verschenken steht unter «Mitglied werden» und tritt zurück. */
-.gift-link {
-  padding: 4px 0;
-  color: var(--secondary);
-  font-size: 14px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 .gift-words {
   margin: 0;

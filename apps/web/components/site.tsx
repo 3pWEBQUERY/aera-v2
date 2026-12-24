@@ -24,7 +24,8 @@ import {
   Amount,
   PriceLine,
   sectionId,
-  TipAmounts,
+  TIP_AMOUNTS,
+  TipHead,
   type SiteSection,
 } from './page-parts';
 import { SectionTabs } from './section-tabs';
@@ -356,47 +357,69 @@ export function Site({
                   <p className="ok-line">{t.trial.offer(tier.trial_days)}</p>
                 )}
                 <Benefits list={tier.benefits} />
-                {creator.membership_tier_id === tier.id ? (
-                  <span className="tag">
-                    <Icon name="ok" size={14} /> {t.checkout.yourTier}
-                  </span>
-                ) : (
-                  // Eine laufende Mitgliedschaft wechselt man im Konto, nicht mit einem zweiten Kauf.
-                  (preview || !creator.membership_tier_id) &&
-                  price && (
+                <div className="offer-acts">
+                  {creator.membership_tier_id === tier.id ? (
+                    <span className="tag">
+                      <Icon name="ok" size={14} /> {t.checkout.yourTier}
+                    </span>
+                  ) : (
+                    // Eine laufende Mitgliedschaft wechselt man im Konto, nicht mit einem zweiten Kauf.
+                    (preview || !creator.membership_tier_id) &&
+                    price && (
+                      <BuyButton
+                        preview={preview}
+                        item={{
+                          kind: 'tier',
+                          id: tier.id,
+                          price_id: price.id ?? '',
+                          currency: price.currency,
+                        }}
+                        label={`${t.page.join}: ${tier.name}`}
+                      >
+                        {t.page.join}
+                      </BuyButton>
+                    )
+                  )}
+                  {tier.giftable && tier.member_limit === null && price && (
                     <BuyButton
                       preview={preview}
-                      item={{ kind: 'tier', id: tier.id, price_id: price.id ?? '', currency: price.currency }}
-                      label={`${t.page.join}: ${tier.name}`}
+                      className="btn"
+                      item={{
+                        kind: 'gift',
+                        id: tier.id,
+                        months: 3,
+                        currency: price.currency,
+                        currencies: months.map((p) => p.currency),
+                      }}
+                      label={t.gifts.giveTier(tier.name)}
                     >
-                      {t.page.join}
+                      <Icon name="gift" size={18} />
+                      {t.gifts.give}
                     </BuyButton>
-                  )
-                )}
-                {tier.giftable && tier.member_limit === null && price && (
-                  <BuyButton
-                    preview={preview}
-                    className="gift-link"
-                    item={{
-                      kind: 'gift',
-                      id: tier.id,
-                      months: 3,
-                      currency: price.currency,
-                      currencies: months.map((p) => p.currency),
-                    }}
-                    label={t.gifts.giveTier(tier.name)}
-                  >
-                    {t.gifts.give}
-                  </BuyButton>
-                )}
+                  )}
+                </div>
               </div>
             );
           })}
           {page.tips_enabled && (
             <div className="offer">
-              <h3>{t.page.tip}</h3>
-              <p className="sub">{t.page.tipText}</p>
-              <TipAmounts currency={creator.default_currency} />
+              <TipHead t={t.page} />
+              <div className="amounts">
+                {TIP_AMOUNTS.map((amount) => {
+                  const price = formatPrice(amount, creator.default_currency);
+                  return (
+                    <BuyButton
+                      key={amount}
+                      preview={preview}
+                      className="btn"
+                      item={{ kind: 'tip', currency: creator.default_currency, amount_minor: amount }}
+                      label={t.checkout.tipAmount(price)}
+                    >
+                      {price}
+                    </BuyButton>
+                  );
+                })}
+              </div>
               <BuyButton preview={preview} item={{ kind: 'tip', currency: creator.default_currency }}>
                 {t.page.tip}
               </BuyButton>
