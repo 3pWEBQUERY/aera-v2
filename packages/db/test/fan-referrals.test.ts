@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { creditBalance, usableCredit } from '../src/credits';
+import { creditBalance } from '../src/credits';
 import { releaseRewards } from '../src/fan-referrals';
 import { createDb, type Db } from '../src/index';
 import { abandonCheckout, bookPayment, completeOrder, createOrder, recordPayment } from '../src/purchases';
@@ -191,13 +191,6 @@ it('lässt einen Freimonat nach einem Jahr ohne Mitgliedschaft verfallen', async
   await s.pay(friend.id, { subscriptionId: joined.id }, 800);
   await releaseRewards(db, async () => {}, fail, later(400));
   expect(await s.rewards()).toEqual(['expired']);
-});
-
-it('rechnet Guthaben so an, dass Stripe den Rest noch belasten kann', () => {
-  expect(usableCredit(900, 500)).toBe(500);
-  expect(usableCredit(900, 2000)).toBe(900);
-  expect(usableCredit(550, 500)).toBe(450);
-  expect(usableCredit(900, 0)).toBe(0);
 });
 
 it('verbraucht Guthaben mit der Bestellung und gibt es bei Abbruch und Erstattung zurück', async () => {

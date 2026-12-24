@@ -23,6 +23,8 @@ export const studioDe = {
     tracking: 'Kurzlinks',
     domain: 'Eigene Domain',
     referral: 'Creator einladen',
+    recommend: 'Empfehlungen',
+    campaigns: 'Aktionsseiten',
     import: 'Umzug von Patreon',
     siteGroup: 'Deine Seite',
     settings: 'Einstellungen',

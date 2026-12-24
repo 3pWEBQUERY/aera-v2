@@ -1,3 +1,5 @@
+import { PRICE_MIN } from './onboarding';
+
 /** Regeln für Empfehlungen und Aktionsseiten, die API, Worker und Web gemeinsam nutzen (W-4 bis W-6). */
 
 /** Im Browser trägt die Adresse den Link eines Fans als «?von=abc» weiter. Gespeichert wird auf dem Gerät nichts. */
@@ -9,6 +11,14 @@ export const REWARD_WAIT_DAYS = 14;
 export const REWARDS_PER_YEAR = 12;
 export const CREDIT_MIN = 100;
 export const CREDIT_MAX = 5000;
+/**
+ * Wie viel Guthaben ein Kauf verbraucht. Der Rest ist entweder null oder mindestens der kleinste Betrag, den Stripe
+ * noch belastet.
+ */
+export function usableCredit(amount: number, balance: number) {
+  const credit = Math.min(amount, balance);
+  return credit === amount ? credit : Math.max(0, Math.min(credit, amount - PRICE_MIN));
+}
 
 export const RECOMMENDATION_NOTE_MAX = 160;
 /** So viele Seiten empfiehlt ein Creator höchstens auf einmal. */

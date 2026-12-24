@@ -49,6 +49,7 @@ export const fanDe = {
     inbox: 'Postfach',
     memberships: 'Mitgliedschaften',
     purchases: 'Käufe',
+    refer: 'Empfehlen',
     manage: 'Mitgliedschaft verwalten',
     account: 'Konto',
     page: 'Deine Seite',

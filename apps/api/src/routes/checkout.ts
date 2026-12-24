@@ -1,8 +1,9 @@
 import { purchasePath } from '@aera/core/page';
+import { usableCredit } from '@aera/core/growth';
 import { hashToken } from '@aera/core/tokens';
 import { includedVat, vatFor } from '@aera/core/vat';
 import type { DbLike } from '@aera/db';
-import { creditBalance, usableCredit } from '@aera/db/credits';
+import { creditBalance } from '@aera/db/credits';
 import { referralLink } from '@aera/db/fan-referrals';
 import { abandonCheckout, completeOrder, createOrder } from '@aera/db/purchases';
 import type { FastifyRequest } from 'fastify';
@@ -49,14 +50,9 @@ export async function checkoutRoutes(app: App) {
   }
 
   /** Guthaben gilt nur für Beiträge und Produkte und nur für die angemeldete Person selbst (W-4). */
-  const creditFor = async (
-    tx: DbLike,
-    userId: string,
-    { what, creator, currency }: Purchase,
-    amount: number,
-  ) =>
+  const creditOf = async (tx: DbLike, user_id: string, { what, creator, currency }: Purchase) =>
     what.kind === 'order' && (what.line.kind === 'post' || what.line.kind === 'product')
-      ? usableCredit(amount, await creditBalance(tx, { creator_id: creator.id, user_id: userId, currency }))
+      ? creditBalance(tx, { creator_id: creator.id, user_id, currency })
       : 0;
 
   /** Eine gespeicherte Zahlungsart lässt sich nur für Mitgliedschaften verwenden. */
@@ -84,7 +80,8 @@ export async function checkoutRoutes(app: App) {
       const saved = buyer ? await savedFor(buyer.id, purchase) : [];
       const vat = vatFor(env, buyer?.country);
       const price = purchase.amount - (discount?.amount ?? 0);
-      const credit = buyer ? await creditFor(db, buyer.id, purchase, price) : 0;
+      const balance = buyer ? await creditOf(db, buyer.id, purchase) : 0;
+      const credit = usableCredit(price, balance);
       const total = price - credit;
       return {
         item_label: purchase.label,
@@ -95,6 +92,7 @@ export async function checkoutRoutes(app: App) {
         prices: prices.map(priceView),
         discount: discount && { amount_minor: discount.amount, currency },
         credit: credit ? { amount_minor: credit, currency } : null,
+        credit_balance: balance ? { amount_minor: balance, currency } : null,
         discount_months: discount && discount.offer.duration_months,
         legal_name: env.LEGAL_NAME ?? null,
         legal_address: env.LEGAL_ADDRESS ?? null,
@@ -244,7 +242,7 @@ export async function checkoutRoutes(app: App) {
         if ((await openCheckouts(tx, purchase, user.id)).length) throw inProgress();
         if (what.kind === 'order') {
           // Erst hier, denn die Sperre auf dem Konto verhindert, dass zwei Käufe dasselbe Guthaben verbrauchen.
-          const credit = here ? await creditFor(tx, user.id, purchase, amount) : 0;
+          const credit = here ? usableCredit(amount, await creditOf(tx, user.id, purchase)) : 0;
           const order = await createOrder(tx, {
             creatorId: creator.id,
             userId: user.id,

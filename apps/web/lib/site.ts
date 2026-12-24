@@ -9,6 +9,7 @@ import { OWN_DOMAIN_HEADER, webOrigin } from './config';
 import { serverApi } from './server';
 import { MEMBER_HOME, type SearchParams } from './paths';
 import type {
+  CampaignView,
   Collection,
   CommentPage,
   Page,
@@ -33,6 +34,10 @@ export const loadPosts = cache((handle: string, query: string) =>
 
 export const loadProduct = cache((handle: string, slug: string) =>
   load<ProductView>(`/creators/${encodeURIComponent(handle)}/products/${encodeURIComponent(slug)}`),
+);
+
+export const loadCampaign = cache((handle: string, slug: string) =>
+  load<CampaignView>(`/creators/${encodeURIComponent(handle)}/campaigns/${encodeURIComponent(slug)}`),
 );
 
 export const loadCollections = cache((handle: string) =>

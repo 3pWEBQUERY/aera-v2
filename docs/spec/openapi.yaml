@@ -15167,6 +15167,11 @@ components:
           anyOf:
           - $ref: '#/components/schemas/Money'
           - type: 'null'
+        credit_balance:
+          description: Ganzes Guthaben, das sich hier einlösen lässt; bei freiem Betrag rechnet die Kasse damit
+          anyOf:
+          - $ref: '#/components/schemas/Money'
+          - type: 'null'
         discount_months:
           type:
           - integer
@@ -15211,6 +15216,7 @@ components:
       - prices
       - discount
       - credit
+      - credit_balance
       - discount_months
       - legal_name
       - legal_address

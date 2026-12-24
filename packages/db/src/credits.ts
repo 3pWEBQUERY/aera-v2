@@ -1,4 +1,3 @@
-import { PRICE_MIN } from '@aera/core/onboarding';
 import type { DbLike } from './index';
 
 /*
@@ -18,15 +17,6 @@ export async function creditBalance(db: DbLike, { creator_id, user_id, currency 
     _sum: { amount_minor: true },
   });
   return Math.max(0, Number(_sum.amount_minor ?? 0));
-}
-
-/**
- * Wie viel Guthaben ein Kauf verbraucht. Der Rest ist entweder null oder mindestens der kleinste Betrag, den Stripe
- * noch belastet.
- */
-export function usableCredit(amount: number, balance: number) {
-  const credit = Math.min(amount, balance);
-  return credit === amount ? credit : Math.max(0, Math.min(credit, amount - PRICE_MIN));
 }
 
 /**
