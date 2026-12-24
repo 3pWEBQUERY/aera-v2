@@ -162,7 +162,7 @@ export function Thread({
 
   const items = [...page.items].reverse();
   const lastMine = page.items.find((m) => fromMe(m) && m.status === 'sent')?.id;
-  const answered = page.items.some((m) => m.from_creator);
+  const answered = page.items.some((m) => m.from_creator && !m.automatic);
   return (
     <>
       <header className="talk-head">
@@ -268,6 +268,7 @@ export function Thread({
                     {last && message.status === 'sent' && (
                       <small className="when">
                         <time dateTime={message.created_at}>{time}</time>
+                        {message.automatic && fromMe(message) && ` · ${t.automatic}`}
                         {message.id === lastMine &&
                           ` · ${seenAt && seenAt >= message.created_at ? t.seen : t.sent}`}
                       </small>

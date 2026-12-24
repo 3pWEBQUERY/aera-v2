@@ -123,6 +123,13 @@ Creator lesen und schreiben unter `/studio/postfach`, Fans unter `/postfach`. Da
 - Melden (A-3): Jede Seite kann Nachrichten der anderen melden. Die Moderation sieht dann nur diese Nachricht samt Anhängen und kann sie für beide sperren.
 - E-Mail an den Creator: nach fünf Minuten, falls ungelesen, und danach erst wieder, wenn er ins Postfach geschaut hat. Bezahlte Nachrichten melden sich immer, mit Betrag und Frist. Abstellen geht im Link und unter Konto, Benachrichtigungen (`creator_tasks`).
 
+## Automationen
+
+- Eine Automation (`automations`) hat einen Auslöser und Schritte mit Abstand in Stunden. `triggerAutomations` (`packages/db/src/automations.ts`) plant sie in der Transaktion des Anlasses als Zeilen in `automation_runs`, der Worker führt Fälliges jede Minute aus. Den Inhalt liest er erst dann, Änderungen gelten also auch für schon Geplantes.
+- Neue Auslöser kommen in `Trigger` und `STILL_VALID`, neue Arten von Schritten in `RUNNERS`. `conditions` kennt `tier_ids` und `once` (je Person nur beim ersten Anlass).
+- Automatische Nachrichten gehen über `sendAutomatic` und tragen `messages.automatic`. Sie zählen nicht als Antwort: Bezahlte Nachrichten bleiben offen, das Gespräch gilt weiter als unbeantwortet, und der Fan darf dadurch noch keine Dateien schicken. Nur der Creator sieht den Vermerk «Automatisch».
+- Willkommensablauf (B-8): `/studio/bindung`, bis zu fünf Nachrichten an neue Mitglieder. Er ist die Automation mit `kind = 'welcome'`, je Creator höchstens eine. Wer kündigt, bekommt nach dem Ende der Mitgliedschaft nichts mehr; wer zurückkommt, wird nicht nochmals begrüsst.
+
 ## Stream-Alerts
 
 Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs an. Die Quelle selbst ist die Seite `/stream-alerts#<Token>`: durchsichtig, ohne Anmeldung, verbunden über `/v1/alert-stream`.

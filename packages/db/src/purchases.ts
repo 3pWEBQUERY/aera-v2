@@ -1,5 +1,6 @@
 import { splitPayment } from '@aera/core/fees';
 import type { Vat } from '@aera/core/vat';
+import { triggerAutomations } from './automations';
 import { deliverPaidMessage, draftPaidMessage } from './inbox';
 import type { DbLike, orders, payments, prices, Prisma, subscriptions } from './index';
 import { planAt } from './plans';
@@ -300,6 +301,13 @@ export async function syncSubscription(tx: DbLike, subscriptionId: string, now: 
   if (events.includes('started')) {
     await follow(tx, creator_id, user_id);
     await finishInvite(tx, subscription);
+    await triggerAutomations(tx, {
+      creator_id,
+      user_id,
+      trigger: 'member_started',
+      source_key: subscription.id,
+      data: { tier_id: subscription.tier_id },
+    });
   }
   return { subscription, events };
 }

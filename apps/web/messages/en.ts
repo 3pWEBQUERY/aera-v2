@@ -8,6 +8,7 @@ import { paymentMethodsEn } from './payment-methods-en';
 import { homeEn } from './home-en';
 import { linksEn } from './links-en';
 import { membersEn } from './members-en';
+import { keepEn } from './keep-en';
 import { inboxEn } from './inbox-en';
 import { onboardingEn } from './onboarding-en';
 import { statsEn } from './stats-en';
@@ -22,6 +23,7 @@ export const en: Messages = {
   ...paymentMethodsEn,
   ...homeEn,
   ...inboxEn,
+  ...keepEn,
   ...studioEn,
   ...linksEn,
   ...membersEn,

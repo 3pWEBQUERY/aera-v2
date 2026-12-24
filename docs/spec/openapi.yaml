@@ -7116,6 +7116,67 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/retention/welcome:
+    get:
+      operationId: getWelcomeFlow
+      tags:
+      - Studio
+      summary: Automatische Nachrichten an neue Mitglieder
+      x-requirements:
+      - B-8
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WelcomeFlow'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      operationId: updateWelcomeFlow
+      tags:
+      - Studio
+      summary: Willkommensablauf ändern; gilt für alle, die danach Mitglied werden
+      x-requirements:
+      - B-8
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WelcomeFlow'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WelcomeFlow'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/inbox/settings:
     get:
       operationId: getInboxSettings
@@ -15238,6 +15299,9 @@ components:
           format: uuid
         from_creator:
           type: boolean
+        automatic:
+          type: boolean
+          description: Von einer Automation verschickt. Zählt nicht als Antwort.
         body:
           type:
           - string
@@ -15273,6 +15337,7 @@ components:
       - id
       - conversation_id
       - from_creator
+      - automatic
       - body
       - status
       - attachments
@@ -15395,6 +15460,35 @@ components:
       - title
       - body
       - position
+    WelcomeFlow:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        messages:
+          type: array
+          maxItems: 5
+          description: Aufsteigend nach Zeitpunkt. {name} steht für den Namen der Person.
+          items:
+            type: object
+            properties:
+              delay_hours:
+                type: integer
+                minimum: 0
+                maximum: 1440
+                description: Stunden nach dem Beitritt
+              text:
+                type: string
+                minLength: 1
+                maxLength: 2000
+            additionalProperties: false
+            required:
+            - delay_hours
+            - text
+      additionalProperties: false
+      required:
+      - enabled
+      - messages
     MessageTemplateInput:
       type: object
       properties:

@@ -41,6 +41,7 @@ const CREATOR = [
     'angebote',
     'auswertungen',
     'beitraege',
+    'bindung',
     'design',
     'domain',
     'einnahmen',

@@ -55,6 +55,7 @@ import { productRoutes } from './routes/products';
 import { publicPageRoutes } from './routes/public-page';
 import { importRoutes } from './routes/imports';
 import { referralRoutes } from './routes/referrals';
+import { retentionRoutes } from './routes/retention';
 import { reportRoutes } from './routes/reports';
 import { emailWebhook } from './routes/email-webhook';
 import { stripeWebhook } from './routes/stripe-webhook';
@@ -137,6 +138,7 @@ export async function buildApp(ctx: Context) {
       paymentMethodRoutes,
       purchaseRoutes,
       subscriptionRoutes,
+      retentionRoutes,
       payoutRoutes,
       memberRoutes,
       analyticsRoutes,

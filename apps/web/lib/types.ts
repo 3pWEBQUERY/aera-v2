@@ -832,6 +832,8 @@ export interface Message {
   id: string;
   conversation_id: string;
   from_creator: boolean;
+  /** Von einer Automation verschickt (B-8). */
+  automatic: boolean;
   body: string | null;
   /** `preparing` wartet auf ein Video, bei `failed` liess es sich nicht umwandeln. Beides sieht nur, wer schreibt. */
   status: 'sent' | 'preparing' | 'failed';
@@ -898,6 +900,12 @@ export interface MessageTemplate {
   title: string;
   body: string;
   position: number;
+}
+
+/** Automatische Nachrichten an neue Mitglieder (B-8). */
+export interface WelcomeFlow {
+  enabled: boolean;
+  messages: { delay_hours: number; text: string }[];
 }
 
 /** Vorlage eines Alerts je Ereignis (SW-1). */

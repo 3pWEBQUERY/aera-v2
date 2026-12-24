@@ -15,6 +15,7 @@ export const studioEn: typeof studioDe = {
     unread: 'unread messages',
     offers: 'Offers',
     people: 'Members',
+    keep: 'Keep members',
     income: 'Income',
     stats: 'Statistics',
     exports: 'Export your data',
