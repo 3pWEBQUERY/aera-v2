@@ -8,6 +8,7 @@ const openMoney = Prisma.sql`
   exists (select 1 from transfers t where t.creator_id = c.id and t.status in ('scheduled', 'awaiting_delivery', 'held'))
   or exists (select 1 from payments p where p.creator_id = c.id and p.status = 'succeeded' and p.creator_net_minor is null)
   or exists (select 1 from paid_messages m where m.creator_id = c.id and m.status = 'awaiting_reply')
+  or exists (select 1 from requests q where q.creator_id = c.id and q.status in ('open', 'accepted', 'delivering'))
   or exists (select 1 from refunds r where r.creator_id = c.id and r.status = 'pending')
   or exists (select 1 from disputes d where d.creator_id = c.id and d.status in ('needs_response', 'under_review'))`;
 
@@ -55,7 +56,8 @@ export async function pageNeededUntil(db: DbLike, userId: string) {
       (select max(s.current_period_end) from subscriptions s
         where s.creator_id = c.id and s.status in ('active', 'paused')),
       (select max(t.release_at) from transfers t where t.creator_id = c.id and t.status = 'scheduled'),
-      (select max(m.reply_due_at) from paid_messages m where m.creator_id = c.id and m.status = 'awaiting_reply')
+      (select max(m.reply_due_at) from paid_messages m where m.creator_id = c.id and m.status = 'awaiting_reply'),
+      (select max(q.due_at) from requests q where q.creator_id = c.id and q.status in ('open', 'accepted', 'delivering'))
     ) as "until"
     from creators c where c.owner_user_id = ${userId}::uuid and c.status <> 'deleted'`;
   return row?.until ?? null;
@@ -281,6 +283,8 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     data: { body: null, deleted_at: now },
   });
   await tx.broadcasts.deleteMany({ where: { created_by: userId } });
+  // Wer sein Konto löscht, wartet auf keine Lieferung mehr; Antworten und Begründung nennen oft Namen.
+  await tx.requests.updateMany({ where: { user_id }, data: { answers: [], note: null } });
   await tx.cancellation_feedback.updateMany({
     where: { subscriptions: { user_id } },
     data: { comment: null },
@@ -337,6 +341,10 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
       data: { status: 'archived' },
     });
     await tx.tiers.updateMany({ where: { creator_id: creator.id }, data: { status: 'archived' } });
+    await tx.request_types.updateMany({
+      where: { creator_id: creator.id },
+      data: { status: 'archived', description: null, fields: [] },
+    });
     await tx.page_sections.deleteMany({ where: { creator_id: creator.id } });
     await tx.page_translations.deleteMany({ where: { creator_id: creator.id } });
     await tx.podcast_feeds.deleteMany({ where: { creator_id: creator.id } });

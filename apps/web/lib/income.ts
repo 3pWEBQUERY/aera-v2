@@ -7,6 +7,7 @@ export const PAYMENT_KINDS = [
   'tip',
   'paid_message',
   'message_unlock',
+  'request',
   'gift',
 ] as const;
 export const PERIODS = ['all', 'month', 'last', 'year'] as const;
