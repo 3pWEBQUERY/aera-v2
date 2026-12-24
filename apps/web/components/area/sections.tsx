@@ -8,7 +8,7 @@ import type { Section } from '@/lib/types';
 import { Dialog } from '../dialog';
 import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
-import { Benefits, eventDate, PriceLine, TipAmounts } from '../page-parts';
+import { Benefits, eventDate, PriceLine, TipAmounts, TipHead } from '../page-parts';
 import { useAction } from '../use-action';
 import { useArea } from './area';
 import { Editable } from './editable';
@@ -175,8 +175,7 @@ export function Offers({ only }: { only?: 'tiers' | 'products' | 'tips' }) {
         ))}
         {tips && (
           <div className="offer">
-            <h3>{messages.page.tip}</h3>
-            <p className="sub">{messages.page.tipText}</p>
+            <TipHead t={messages.page} />
             <TipAmounts />
             <button
               type="button"

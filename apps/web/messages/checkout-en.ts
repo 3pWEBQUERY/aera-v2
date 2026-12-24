@@ -5,6 +5,7 @@ export const checkoutEn: typeof checkoutDe = {
     step: (n, name) => `Step ${n} of 3: ${name}`,
     steps: { details: 'Details', payment: 'Payment', done: 'Confirmation' },
     tipTitle: (name) => `Tip ${name}`,
+    tipAmount: (amount) => `${amount} tip`,
     loading: 'Loading …',
     interval: 'Billing',
     month: 'Monthly',
