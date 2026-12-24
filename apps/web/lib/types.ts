@@ -847,7 +847,22 @@ export interface Message {
   paid: { amount: Money; status: 'awaiting_reply' | 'answered' | 'refunded'; reply_due_at: string } | null;
   /** Je Person höchstens eine. */
   reactions: { emoji: string; from_creator: boolean }[];
+  /** Aus einer Rundnachricht. Das erfährt nur der Creator (D-5). */
+  broadcast: boolean;
   created_at: string;
+}
+export interface Broadcast {
+  id: string;
+  body: string | null;
+  filter: MemberFilter;
+  attachments: MediaItem[];
+  unlock_price: Money | null;
+  send_as_email: boolean;
+  status: 'scheduled' | 'sending' | 'sent' | 'failed';
+  send_at: string;
+  sent_at: string | null;
+  created_at: string;
+  stats: { recipients: number; read: number; sales: number; revenue: Money | null };
 }
 export interface Conversation {
   id: string;

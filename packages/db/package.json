@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./alerts": "./src/alerts.ts",
+    "./broadcasts": "./src/broadcasts.ts",
     "./inbox": "./src/inbox.ts",
     "./license-keys": "./src/license-keys.ts",
     "./testing": "./src/testing.ts",

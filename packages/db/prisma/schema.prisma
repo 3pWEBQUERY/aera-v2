@@ -219,6 +219,7 @@ model conversations {
   archived_at     DateTime?  @db.Timestamptz(6)
   blocked_at      DateTime?  @db.Timestamptz(6)
   created_at      DateTime   @default(now()) @db.Timestamptz(6)
+  creator_last_at DateTime?  @db.Timestamptz(6)
   creators        creators   @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   users           users      @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   messages        messages[]
@@ -227,6 +228,7 @@ model conversations {
   @@unique([creator_id, user_id])
   @@index([creator_id, last_message_at(sort: Desc)])
   @@index([user_id, last_message_at(sort: Desc)])
+  @@index([creator_id, creator_last_at(sort: Desc)])
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -319,6 +321,7 @@ model creators {
   alert_events                                           alert_events[]
   alert_widgets                                          alert_widgets[]
   analytics_daily                                        analytics_daily[]
+  broadcasts                                             broadcasts[]
   collections                                            collections[]
   conversations                                          conversations[]
   creator_features                                       creator_features[]
@@ -768,14 +771,14 @@ model login_tokens {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model media_assets {
-  id                                                              String                @id @default(dbgenerated("uuid_v7()")) @db.Uuid
-  creator_id                                                      String?               @db.Uuid
-  uploaded_by                                                     String                @db.Uuid
+  id                                                              String                  @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id                                                      String?                 @db.Uuid
+  uploaded_by                                                     String                  @db.Uuid
   kind                                                            String
   purpose                                                         String
-  status                                                          String                @default("awaiting_upload")
-  storage_key                                                     String?               @unique
-  video_provider_id                                               String?               @unique
+  status                                                          String                  @default("awaiting_upload")
+  storage_key                                                     String?                 @unique
+  video_provider_id                                               String?                 @unique
   file_name                                                       String
   mime_type                                                       String
   size_bytes                                                      BigInt
@@ -784,30 +787,31 @@ model media_assets {
   height                                                          Int?
   duration_ms                                                     BigInt?
   alt_text                                                        String?
-  chapters                                                        Json                  @default("[]")
-  preview_seconds                                                 Int?                  @db.SmallInt
-  deleted_at                                                      DateTime?             @db.Timestamptz(6)
-  created_at                                                      DateTime              @default(now()) @db.Timestamptz(6)
-  alert_rules_alert_rules_creator_id_image_media_idTomedia_assets alert_rules[]         @relation("alert_rules_creator_id_image_media_idTomedia_assets")
-  alert_rules_alert_rules_creator_id_sound_media_idTomedia_assets alert_rules[]         @relation("alert_rules_creator_id_sound_media_idTomedia_assets")
+  chapters                                                        Json                    @default("[]")
+  preview_seconds                                                 Int?                    @db.SmallInt
+  deleted_at                                                      DateTime?               @db.Timestamptz(6)
+  created_at                                                      DateTime                @default(now()) @db.Timestamptz(6)
+  alert_rules_alert_rules_creator_id_image_media_idTomedia_assets alert_rules[]           @relation("alert_rules_creator_id_image_media_idTomedia_assets")
+  alert_rules_alert_rules_creator_id_sound_media_idTomedia_assets alert_rules[]           @relation("alert_rules_creator_id_sound_media_idTomedia_assets")
+  broadcast_attachments                                           broadcast_attachments[]
   collections                                                     collections[]
   content_progress                                                content_progress[]
   content_scans                                                   content_scans[]
-  creators_creators_id_avatar_media_idTomedia_assets              creators?             @relation("creators_id_avatar_media_idTomedia_assets")
-  creators_creators_id_cover_media_idTomedia_assets               creators?             @relation("creators_id_cover_media_idTomedia_assets")
+  creators_creators_id_avatar_media_idTomedia_assets              creators?               @relation("creators_id_avatar_media_idTomedia_assets")
+  creators_creators_id_cover_media_idTomedia_assets               creators?               @relation("creators_id_cover_media_idTomedia_assets")
   imports                                                         imports[]
-  creators_media_assets_creator_idTocreators                      creators?             @relation("media_assets_creator_idTocreators", fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  users_media_assets_uploaded_byTousers                           users                 @relation("media_assets_uploaded_byTousers", fields: [uploaded_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  creators_media_assets_creator_idTocreators                      creators?               @relation("media_assets_creator_idTocreators", fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users_media_assets_uploaded_byTousers                           users                   @relation("media_assets_uploaded_byTousers", fields: [uploaded_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   media_captions                                                  media_captions[]
   media_variants                                                  media_variants[]
   message_attachments                                             message_attachments[]
   pages                                                           pages[]
-  post_media_post_media_creator_id_cover_media_idTomedia_assets   post_media[]          @relation("post_media_creator_id_cover_media_idTomedia_assets")
+  post_media_post_media_creator_id_cover_media_idTomedia_assets   post_media[]            @relation("post_media_creator_id_cover_media_idTomedia_assets")
   post_media                                                      post_media[]
   product_files                                                   product_files[]
   products                                                        products[]
   themes                                                          themes?
-  users_users_avatar_media_idTomedia_assets                       users[]               @relation("users_avatar_media_idTomedia_assets")
+  users_users_avatar_media_idTomedia_assets                       users[]                 @relation("users_avatar_media_idTomedia_assets")
 
   @@unique([creator_id, id])
   @@index([creator_id, created_at(sort: Desc)])
@@ -928,8 +932,10 @@ model messages {
   reply_to_id                                                          String?               @db.Uuid
   deleted_at                                                           DateTime?             @db.Timestamptz(6)
   created_at                                                           DateTime              @default(now()) @db.Timestamptz(6)
+  broadcast_id                                                         String?               @db.Uuid
   message_attachments                                                  message_attachments[]
   message_unlocks                                                      message_unlocks?
+  broadcasts                                                           broadcasts?           @relation(fields: [broadcast_id], references: [id], onUpdate: NoAction)
   conversations                                                        conversations         @relation(fields: [creator_id, conversation_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
   messages                                                             messages?             @relation("messagesTomessages", fields: [reply_to_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   other_messages                                                       messages[]            @relation("messagesTomessages")
@@ -939,6 +945,7 @@ model messages {
   reactions                                                            reactions[]
 
   @@unique([creator_id, id])
+  @@unique([broadcast_id, conversation_id], map: "messages_broadcast", where: raw("(broadcast_id IS NOT NULL)"))
   @@index([conversation_id, created_at])
   @@index([created_at], map: "messages_preparing", where: raw("(status = 'preparing'::text)"))
 }
@@ -1950,6 +1957,7 @@ model users {
   created_at                                                             DateTime                  @default(now()) @db.Timestamptz(6)
   updated_at                                                             DateTime                  @default(now()) @db.Timestamptz(6)
   color_mode                                                             String                    @default("auto")
+  broadcasts                                                             broadcasts[]
   comments                                                               comments[]
   content_progress                                                       content_progress[]
   content_scans                                                          content_scans[]
@@ -2072,4 +2080,41 @@ model link_bookings {
   @@index([creator_id, starts_at])
   @@index([email])
   @@index([ends_at])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model broadcast_attachments {
+  creator_id   String       @db.Uuid
+  broadcast_id String       @db.Uuid
+  media_id     String       @db.Uuid
+  position     Int
+  broadcasts   broadcasts   @relation(fields: [creator_id, broadcast_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  media_assets media_assets @relation(fields: [media_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([broadcast_id, media_id])
+  @@index([media_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model broadcasts {
+  id                    String                  @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id            String                  @db.Uuid
+  created_by            String                  @db.Uuid
+  body                  String?
+  filter                Json                    @default("{}")
+  currency              String?
+  amount_minor          BigInt?
+  send_as_email         Boolean                 @default(true)
+  status                String                  @default("scheduled")
+  send_at               DateTime                @default(now()) @db.Timestamptz(6)
+  sent_at               DateTime?               @db.Timestamptz(6)
+  created_at            DateTime                @default(now()) @db.Timestamptz(6)
+  broadcast_attachments broadcast_attachments[]
+  users                 users                   @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  creators              creators                @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  messages              messages[]
+
+  @@unique([creator_id, id])
+  @@index([send_at], map: "broadcasts_due", where: raw("(status = ANY (ARRAY['scheduled'::text, 'sending'::text]))"))
 }

@@ -16,6 +16,7 @@ import { adminServerRoutes } from './routes/admin-server';
 import { analyticsRoutes } from './routes/analytics';
 import { checkoutRoutes } from './routes/checkout';
 import { collectionRoutes } from './routes/collections';
+import { broadcastRoutes } from './routes/broadcasts';
 import { conversationRoutes } from './routes/conversations';
 import { commentRoutes } from './routes/comments';
 import { creatorRoutes } from './routes/creator';
@@ -149,6 +150,7 @@ export async function buildApp(ctx: Context) {
       publicPageRoutes,
       conversationRoutes,
       inboxRoutes,
+      broadcastRoutes,
       alertRoutes,
       reportRoutes,
       adminRoutes,

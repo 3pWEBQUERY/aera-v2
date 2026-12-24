@@ -51,6 +51,8 @@ const CREATOR = [
     'links',
     'mitglieder',
     'postfach',
+    'rundnachrichten',
+    'rundnachrichten/neu',
     'sammlungen',
     'stream-alerts',
     'suche',

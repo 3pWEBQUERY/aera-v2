@@ -51,6 +51,7 @@ export const inboxDe = {
     reactOrReport: 'Reagieren oder melden',
     reactedYou: 'dir',
     reactedBy: (names: string[]) => `von ${names.join(' und ')}`,
+    broadcast: 'Rundnachricht',
     seen: 'Gelesen',
     sent: 'Gesendet',
     dueNote: (until: string) =>
