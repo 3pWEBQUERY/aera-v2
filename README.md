@@ -137,7 +137,9 @@ Creator lesen und schreiben unter `/studio/postfach`, Fans unter `/postfach`. Da
 ## Automationen
 
 - Eine Automation (`automations`) hat einen Auslöser und Schritte mit Abstand in Stunden. `triggerAutomations` (`packages/db/src/automations.ts`) plant sie in der Transaktion des Anlasses als Zeilen in `automation_runs`, der Worker führt Fälliges jede Minute aus. Den Inhalt liest er erst dann, Änderungen gelten also auch für schon Geplantes.
-- Neue Auslöser kommen in `Trigger` und `STILL_VALID`, neue Arten von Schritten in `RUNNERS`. `conditions` kennt `tier_ids` und `once` (je Person nur beim ersten Anlass).
+- Neue Auslöser kommen in `TRIGGERS` (`packages/core/src/automations.ts`) und `STILL_VALID`, neue Arten von Schritten in `RUNNERS`. `conditions` kennt `tier_ids`, `item_ids` (Käufe) und `once` (je Person nur beim ersten Anlass).
+- Auslöser: neues Mitglied, Kündigung, Ende der Mitgliedschaft, Folgen, Kauf, Trinkgeld. Vor jedem Schritt prüft der Worker, ob der Anlass noch gilt: Wer die Kündigung zurücknimmt, nicht mehr folgt oder sein Geld zurückbekommen hat, ist ausgenommen. Löscht der Creator sein Konto, ruhen alle Automationen.
+- Eigene Automationen (ST-8): `/studio/automationen`, höchstens 20 mit je fünf Schritten (`kind = 'custom'`). Ein Schritt schickt eine Nachricht oder schenkt Zugang (`giveAccess` in `packages/db/src/access.ts`, wie von Hand unter Mitglieder). Folgen läuft über `followCreator` (`packages/db/src/follows.ts`) und zählt je Person einmal. Mit einem neuen Auslöser verfällt, was schon geplant war. Nur der Inhaber sieht und ändert Automationen.
 - Automatische Nachrichten gehen über `sendAutomatic` und tragen `messages.automatic`. Sie zählen nicht als Antwort: Bezahlte Nachrichten bleiben offen, das Gespräch gilt weiter als unbeantwortet, und der Fan darf dadurch noch keine Dateien schicken. Nur der Creator sieht den Vermerk «Automatisch».
 - Willkommensablauf (B-8): `/studio/bindung`, bis zu fünf Nachrichten an neue Mitglieder. Er ist die Automation mit `kind = 'welcome'`, je Creator höchstens eine. Wer kündigt, bekommt nach dem Ende der Mitgliedschaft nichts mehr; wer zurückkommt, wird nicht nochmals begrüsst.
 

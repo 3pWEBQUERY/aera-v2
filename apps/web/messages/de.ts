@@ -7,6 +7,7 @@ import { paymentMethodsDe } from './payment-methods-de';
 import { homeDe } from './home-de';
 import { linksDe } from './links-de';
 import { membersDe } from './members-de';
+import { automationsDe } from './automations-de';
 import { keepDe } from './keep-de';
 import { inboxDe } from './inbox-de';
 import { onboardingDe } from './onboarding-de';
@@ -30,6 +31,7 @@ export const de = {
   ...linksDe,
   ...membersDe,
   ...statsDe,
+  ...automationsDe,
   ...teamDe,
   ...searchDe,
   ...promosDe,

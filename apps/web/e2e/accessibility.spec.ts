@@ -40,6 +40,7 @@ const CREATOR = [
   '/studio',
   ...[
     'angebote',
+    'automationen',
     'auswertungen',
     'beitraege',
     'bindung',

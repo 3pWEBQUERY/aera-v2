@@ -5,8 +5,10 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./access": "./src/access.ts",
     "./alerts": "./src/alerts.ts",
     "./automations": "./src/automations.ts",
+    "./follows": "./src/follows.ts",
     "./inbox": "./src/inbox.ts",
     "./license-keys": "./src/license-keys.ts",
     "./testing": "./src/testing.ts",

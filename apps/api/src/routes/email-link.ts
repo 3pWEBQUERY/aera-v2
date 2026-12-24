@@ -1,6 +1,7 @@
 import { safeRedirectPath } from '@aera/core/redirect';
 import { hashToken } from '@aera/core/tokens';
 import type { DbLike } from '@aera/db';
+import { followCreator } from '@aera/db/follows';
 import { z } from 'zod';
 import { notFound, Problem } from '../lib/problem';
 import { requireProof } from '../lib/proof';
@@ -16,11 +17,7 @@ async function followFromLink(db: DbLike, user_id: string, creator_id: string, e
   });
   if (!open) return;
   const opt_in = email_opt_in ? { email_opt_in_at: new Date() } : {};
-  await db.follows.upsert({
-    where: { creator_id_user_id: { creator_id, user_id } },
-    create: { creator_id, user_id, ...opt_in },
-    update: { unfollowed_at: null, ...opt_in },
-  });
+  await followCreator(db, { creator_id, user_id, ...opt_in });
 }
 
 export async function emailLinkRoutes(app: App) {

@@ -1,3 +1,4 @@
+import type { Trigger } from '@aera/core/automations';
 import type { TeamRole } from '@aera/core/team';
 import type { FEE_KINDS, Flag, MESSAGE_AUDIENCES, MESSAGE_SEVERITIES, PlanCode } from '@aera/core/flags';
 import type { MemberFilter, MemberStatus } from '@aera/core/members';
@@ -991,6 +992,32 @@ export interface MessageTemplate {
 export interface WelcomeFlow {
   enabled: boolean;
   messages: { delay_hours: number; text: string }[];
+}
+
+/** Schritt einer Automation (ST-8). */
+export type AutomationStep = { delay_hours: number } & (
+  | { type: 'message'; text: string }
+  | {
+      type: 'access';
+      resource_type: 'tier' | 'post' | 'product';
+      resource_id: string;
+      /** `null` gilt unbefristet. */
+      days: number | null;
+    }
+);
+export interface AutomationInput {
+  name: string;
+  trigger: Trigger;
+  tier_ids: string[];
+  item_ids: string[];
+  once: boolean;
+  enabled: boolean;
+  steps: AutomationStep[];
+}
+export interface Automation extends AutomationInput {
+  id: string;
+  runs: { done: number; waiting: number; failed: number };
+  created_at: string;
 }
 
 /** Vorlage eines Alerts je Ereignis (SW-1). */

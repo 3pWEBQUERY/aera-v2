@@ -255,6 +255,9 @@ async function seed() {
       invited_by: c.user.id,
     },
   });
+  const automation = await db.automations.create({
+    data: { creator_id, kind: 'custom', name: SECRET, trigger: 'followed', actions: [] },
+  });
   const domain = await db.custom_domains.create({
     data: { creator_id, hostname: 'geheim.example', verification_token: SECRET },
   });
@@ -378,6 +381,7 @@ async function seed() {
     support_session_id: support.id,
     rule_id: fee.id,
     member_id: colleague.id,
+    automation_id: automation.id,
   };
   return { c, lea, ids, templates: { pricing: template.id, inbox: reply.id }, notice: notice.id };
 }
@@ -415,7 +419,18 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
     age_confirmed: true,
     withdrawal_waiver: true,
   };
+  const automation = {
+    name: 'Danke',
+    trigger: 'member_started',
+    tier_ids: [ids.tier_id],
+    item_ids: [],
+    once: true,
+    enabled: true,
+    steps: [{ type: 'access', delay_hours: 0, resource_type: 'post', resource_id: ids.post_id, days: null }],
+  };
   return {
+    createAutomation: automation,
+    updateAutomation: automation,
     sendLinkRequest: { ...guest, message: 'Hallo' },
     bookAppointment: {
       ...guest,

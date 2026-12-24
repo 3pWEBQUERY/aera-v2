@@ -22,6 +22,7 @@ export const studioDe = {
     switchTeam: 'Seite wechseln',
     teamDraft: 'Diese Seite ist noch nicht veröffentlicht.',
     keep: 'Mitglieder halten',
+    automations: 'Automationen',
     income: 'Einnahmen',
     stats: 'Auswertungen',
     exports: 'Daten exportieren',

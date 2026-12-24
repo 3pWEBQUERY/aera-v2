@@ -7402,6 +7402,157 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/automations:
+    get:
+      operationId: listAutomations
+      tags:
+      - Studio
+      summary: Eigene Automationen, die älteste zuerst
+      x-requirements:
+      - ST-8
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                - limit
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Automation'
+                  limit:
+                    type: integer
+                    description: So viele Automationen gibt es höchstens
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createAutomation
+      tags:
+      - Studio
+      summary: Automation anlegen
+      x-requirements:
+      - ST-8
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutomationInput'
+      responses:
+        '201':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Automation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/automations/{automationId}:
+    put:
+      operationId: updateAutomation
+      tags:
+      - Studio
+      summary: Automation ändern; mit einem neuen Auslöser verfällt, was schon geplant war
+      x-requirements:
+      - ST-8
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: automationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutomationInput'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Automation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteAutomation
+      tags:
+      - Studio
+      summary: Automation samt Geplantem löschen
+      x-requirements:
+      - ST-8
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: automationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erfolg
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/retention/welcome:
     get:
       operationId: getWelcomeFlow
@@ -16959,6 +17110,189 @@ components:
       - title
       - body
       - position
+    AutomationInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        trigger:
+          type: string
+          enum:
+          - member_started
+          - member_canceling
+          - member_ended
+          - followed
+          - purchased
+          - tipped
+        tier_ids:
+          type: array
+          maxItems: 100
+          description: Nur für diese Stufen. Leer heisst alle. Nur bei Mitgliedschaften.
+          items:
+            type: string
+            format: uuid
+        item_ids:
+          type: array
+          maxItems: 100
+          description: Nur beim Kauf eines dieser Beiträge oder Produkte. Leer heisst alle. Nur bei purchased.
+          items:
+            type: string
+            format: uuid
+        once:
+          type: boolean
+          description: Je Person nur beim ersten Anlass
+        enabled:
+          type: boolean
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 5
+          description: Aufsteigend nach Zeitpunkt
+          items:
+            $ref: '#/components/schemas/AutomationStep'
+      additionalProperties: false
+      required:
+      - name
+      - trigger
+      - tier_ids
+      - item_ids
+      - once
+      - enabled
+      - steps
+    Automation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        trigger:
+          type: string
+          enum:
+          - member_started
+          - member_canceling
+          - member_ended
+          - followed
+          - purchased
+          - tipped
+        tier_ids:
+          type: array
+          maxItems: 100
+          description: Nur für diese Stufen. Leer heisst alle. Nur bei Mitgliedschaften.
+          items:
+            type: string
+            format: uuid
+        item_ids:
+          type: array
+          maxItems: 100
+          description: Nur beim Kauf eines dieser Beiträge oder Produkte. Leer heisst alle. Nur bei purchased.
+          items:
+            type: string
+            format: uuid
+        once:
+          type: boolean
+          description: Je Person nur beim ersten Anlass
+        enabled:
+          type: boolean
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 5
+          description: Aufsteigend nach Zeitpunkt
+          items:
+            $ref: '#/components/schemas/AutomationStep'
+        runs:
+          type: object
+          description: Schritte, die ausgeführt, noch geplant oder gescheitert sind
+          properties:
+            done:
+              type: integer
+            waiting:
+              type: integer
+            failed:
+              type: integer
+          additionalProperties: false
+          required:
+          - done
+          - waiting
+          - failed
+        created_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - trigger
+      - tier_ids
+      - item_ids
+      - once
+      - enabled
+      - steps
+      - runs
+      - created_at
+    AutomationStep:
+      oneOf:
+      - type: object
+        description: Nachricht ins Postfach. {name} steht für den Namen der Person.
+        properties:
+          type:
+            type: string
+            enum:
+            - message
+          delay_hours:
+            type: integer
+            minimum: 0
+            maximum: 1440
+            description: Stunden nach dem Auslöser
+          text:
+            type: string
+            minLength: 1
+            maxLength: 2000
+        additionalProperties: false
+        required:
+        - type
+        - delay_hours
+        - text
+      - type: object
+        description: Zugang zu einem veröffentlichten Angebot
+        properties:
+          type:
+            type: string
+            enum:
+            - access
+          delay_hours:
+            type: integer
+            minimum: 0
+            maximum: 1440
+          resource_type:
+            type: string
+            enum:
+            - tier
+            - post
+            - product
+          resource_id:
+            type: string
+            format: uuid
+          days:
+            type:
+            - integer
+            - 'null'
+            minimum: 1
+            maximum: 366
+            description: Dauer in Tagen; null gilt unbefristet
+        additionalProperties: false
+        required:
+        - type
+        - delay_hours
+        - resource_type
+        - resource_id
+        - days
     WelcomeFlow:
       type: object
       properties:
