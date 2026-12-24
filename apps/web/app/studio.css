@@ -1,16 +1,24 @@
 /* Studio. Masse aus dem Entwurf «Studio Stufe 1». */
+.studio {
+  --side: 240px;
+  /* Was die eingeklappte Leiste frei macht, bekommt der Inhalt. */
+  --gain: calc(240px - var(--side));
+}
+.studio[data-rail] {
+  --side: 68px;
+}
 .studio > main {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 24px;
-  max-width: 1240px;
+  max-width: calc(1240px + var(--gain));
   min-height: 100dvh;
   padding: 26px var(--pad) 72px;
 }
 /* Im Studio sind alle Seiten gleich breit wie das Postfach. */
 .studio:not(.fan, .admin) > main {
-  max-width: 1480px;
+  max-width: calc(1480px + var(--gain));
 }
 .side {
   z-index: 20;
@@ -38,6 +46,39 @@
   background: var(--press);
   color: var(--text);
   font-weight: 600;
+}
+.nav-name {
+  min-width: 0;
+}
+.nav-group {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+.nav-group > .icon:last-child {
+  flex: none;
+  margin-left: auto;
+  color: var(--faint);
+  transform: rotate(-90deg);
+  transition: transform 0.15s;
+}
+.nav-group > .news + .icon:last-child {
+  margin-left: 0;
+}
+.nav-group[aria-expanded='true'] > .icon:last-child {
+  transform: none;
+}
+.nav-items:not([hidden]) {
+  display: grid;
+  gap: 2px;
+}
+.nav-item.sub {
+  padding-left: 41px;
+}
+.side-switch,
+.rail-only,
+.side-tip {
+  display: none;
 }
 .more-list {
   display: grid;
@@ -726,25 +767,37 @@ strong > .icon {
 
 @media (min-width: 1021px) {
   .studio {
-    padding-left: 240px;
+    padding-left: var(--side);
   }
   /* Die Seitenleiste steht fest am Rand und läge sonst über dem Hinweis. */
   .system-messages:has(~ .studio) {
     padding-left: 240px;
+  }
+  .system-messages:has(~ .studio[data-rail]) {
+    padding-left: 68px;
   }
   .side {
     position: fixed;
     inset: 0 auto 0 0;
     display: flex;
     flex-direction: column;
-    gap: 20px;
-    width: 240px;
-    padding: 22px 12px 14px;
+    gap: 18px;
+    width: var(--side);
+    padding: 18px 12px 14px;
     overflow-y: auto;
     border-right: 1px solid var(--line);
   }
+  .side-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
   .side .brand {
     margin-left: 8px;
+  }
+  .side-switch {
+    display: inline-grid;
+    color: var(--secondary);
   }
   .side .segments {
     gap: 0;
@@ -755,14 +808,108 @@ strong > .icon {
     font-size: 13px;
   }
   .side-nav,
-  .side-nav > div {
+  .side-nav > [role='group'] {
     display: grid;
     gap: 2px;
   }
+  /* Marke und Konto bleiben stehen, nur das Menü scrollt. Der Rand lässt Platz für den Fokusrahmen. */
+  .side-nav {
+    flex: 0 1 auto;
+    min-height: 160px;
+    margin: -4px;
+    padding: 4px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--control) transparent;
+  }
   .nav-item.sub {
-    min-height: 36px;
-    padding-left: 41px;
+    min-height: 34px;
     font-size: 14px;
+  }
+
+  /* Eingeklappt: nur Symbole, die Namen stehen daneben. */
+  [data-rail] .side-top {
+    flex-direction: column;
+    gap: 14px;
+  }
+  [data-rail] .side .brand {
+    margin-left: 0;
+  }
+  [data-rail] .side :is(.brand > span:last-child, .nav-name, .side-foot > span) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  [data-rail] .side :is(.segments, .find-open kbd) {
+    display: none;
+  }
+  [data-rail] .rail-only {
+    display: block;
+  }
+  [data-rail] .side .nav-item {
+    position: relative;
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+  }
+  [data-rail] .flyout .nav-item {
+    cursor: pointer;
+  }
+  [data-rail] .side .nav-item > .news {
+    position: absolute;
+    top: 8px;
+    right: 9px;
+    margin: 0;
+  }
+  [data-rail] .side-foot {
+    justify-content: center;
+    padding: 6px 0;
+  }
+  .flyout .menu-list {
+    --high: calc(var(--count) * 40px + 44px);
+    position: fixed;
+    top: max(8px, min(var(--top, 0px), calc(100dvh - var(--high) - 8px)));
+    right: auto;
+    left: calc(var(--side) + 6px);
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+  }
+  .flyout .menu-list > * {
+    min-height: 40px;
+    padding-block: 6px;
+  }
+  .flyout .menu-list > p {
+    min-height: 32px;
+    padding-block: 4px;
+    background: none;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--secondary);
+    cursor: default;
+  }
+  .flyout .menu-list > [aria-current] {
+    background: var(--press);
+    font-weight: 600;
+  }
+  .side-tip {
+    position: fixed;
+    left: calc(var(--side) + 6px);
+    display: block;
+    max-width: 280px;
+    padding: 6px 10px;
+    overflow: hidden;
+    border-radius: 8px;
+    background: var(--solid);
+    color: var(--on-solid);
+    font-size: 13px;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transform: translateY(-50%);
+    pointer-events: none;
   }
   .side-foot {
     display: flex;
@@ -1418,5 +1565,10 @@ dialog.find::backdrop {
     to {
       left: 70%;
     }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-group > .icon:last-child {
+    transition: none;
   }
 }

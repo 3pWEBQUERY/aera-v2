@@ -187,6 +187,7 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
                 ['Name', 'What for'],
                 ['session, csrf', 'Keeps you signed in and protects against unauthorised access'],
                 ['locale', 'Remembers your language for one year'],
+                ['sidebar', 'Remembers how you set up the sidebar for one year'],
                 ['Sign-in with Apple, Google or Discord', 'Protects the sign-in for a few minutes'],
                 ['Measurement identifier', 'Only with your consent'],
                 [

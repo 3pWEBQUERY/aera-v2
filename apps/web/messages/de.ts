@@ -28,6 +28,7 @@ import { searchDe } from './search-de';
 import { teamDe } from './team-de';
 import { promosDe } from './promos-de';
 import { statsDe } from './stats-de';
+import { sidebarDe } from './sidebar';
 import { studioDe } from './studio-de';
 
 export const de = {
@@ -60,6 +61,7 @@ export const de = {
   ...giftsDe,
   ...salesRulesDe,
   ...packsDe,
+  ...sidebarDe,
   ...alertsDe,
   ...streamDe,
   signIn: {

@@ -18,15 +18,23 @@ import {
   test,
 } from './helpers';
 
-/** Auf dem Handy liegt die Navigation unten, Einstellungen unter «Mehr». */
+/** Auf dem Handy liegt die Navigation unten, alles Weitere unter «Mehr». Viele Punkte stecken in einer Kategorie. */
 async function go(page: Page, name: string) {
   const link = page
     .getByRole('navigation', { name: 'Studio' })
     .getByRole('link', { name, exact: true })
     .filter({ visible: true });
   if (!(await link.count())) {
-    await page.getByRole('button', { name: 'Mehr' }).click();
-    await page.getByRole('dialog').getByRole('link', { name }).click();
+    const phone = page.viewportSize()!.width <= 1020;
+    if (phone) await page.getByRole('button', { name: 'Mehr' }).click();
+    const list = phone
+      ? page.getByRole('dialog')
+      : page.getByRole('navigation', { name: 'Studio' }).filter({ visible: true });
+    const target = list.getByRole('link', { name, exact: true });
+    for (const group of await list.locator('.nav-group').all())
+      if (!(await target.count()) && (await group.getAttribute('aria-expanded')) === 'false')
+        await group.click();
+    await target.click();
   } else await link.click();
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 }

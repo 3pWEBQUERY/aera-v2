@@ -83,6 +83,7 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 ## Studio
 
 - `/studio` mit Beiträgen, Kalender, Angeboten und Einstellungen. Ein Bereich steht erst in der Seitenleiste, wenn er gebaut und die Funktion eingeschaltet ist (`components/studio/shell.tsx`).
+- Die Seitenleiste (`components/sidebar.tsx`, auch im Admin-Bereich) ordnet die Bereiche in Kategorien. Ein neuer Bereich gehört in `menu()` in `shell.tsx` in eine davon. Was jemand auf- oder zuklappt, steht im Cookie `sidebar`, damit schon der Server die Leiste richtig zeichnet.
 - Geplante Beiträge veröffentlicht der Worker, er schaut jede Minute nach. Ohne laufenden Worker erscheint keiner. Datum und Uhrzeit gelten in der Zeitzone des Kontos (`packages/core/src/time.ts`).
 - Gesperrt ist, was zwischen den Paywall-Marken steht; ohne Marke der ganze Text (`lockBlocks` in `packages/core/src/page.ts`). Bilder tragen ihre Sperre selbst. Die Ansicht im Editor (`apps/web/lib/post-content.ts`) bildet nach, was `postViews` in der API nach dem Speichern liefert; Änderungen gehören an beide Stellen.
 - Formatierter Text: Der Editor ist Tiptap, gespeichert wird aber kein HTML. Jeder Baustein trägt reinen Text und daneben Auszeichnungen mit Anfang und Ende (`packages/core/src/rich-text.ts`). Seite (`components/rich-text.tsx`) und E-Mail (`emailBody` im Worker) bauen daraus ihre Ausgabe; eine neue Auszeichnung gehört an alle drei Stellen.

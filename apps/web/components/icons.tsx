@@ -243,6 +243,12 @@ const icons = {
   undo: <path d="M8 5 4 9l4 4M4.500 9H14a5.500 5.500 0 0 1 0 11h-4" />,
   redo: <path d="m16 5 4 4-4 4M19.500 9H10a5.500 5.500 0 0 0 0 11h4" />,
   up: <path d="m6 15 6-6 6 6" />,
+  sidebar: (
+    <>
+      <rect x="3" y="4.500" width="18" height="15" rx="2.500" />
+      <path d="M9 4.500v15" />
+    </>
+  ),
   down: <path d="m6 9 6 6 6-6" />,
   back: <path d="M19 12H5m6-6-6 6 6 6" />,
   close: <path d="M5.5 5.500l13 13M18.5 5.500l-13 13" />,

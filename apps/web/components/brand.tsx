@@ -8,6 +8,6 @@ export const Brand = () => (
       <i />
       <i />
     </span>
-    aera
+    <span>aera</span>
   </Link>
 );
