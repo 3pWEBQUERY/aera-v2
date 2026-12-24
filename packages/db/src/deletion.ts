@@ -266,11 +266,13 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     where: { user_id },
     data: { blocks: [], search_text: '', deleted_at: now },
   });
+  const ownComments = {
+    OR: [{ user_id, by_team: false }, ...(creator ? [{ creator_id: creator.id, by_team: true }] : [])],
+  };
+  await tx.comment_media.deleteMany({ where: { comments: ownComments } });
   // Der leere Kommentar bleibt, weil Antworten anderer auf ihn zeigen.
   await tx.comments.updateMany({
-    where: {
-      OR: [{ user_id, by_team: false }, ...(creator ? [{ creator_id: creator.id, by_team: true }] : [])],
-    },
+    where: ownComments,
     data: { body: '', deleted_at: now, pinned_at: null },
   });
   // Was das Team einer Seite geschrieben hat, gehört zu ihr: Es bleibt, wenn das Mitglied geht, und geht mit der Seite.

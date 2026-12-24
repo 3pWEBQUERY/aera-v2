@@ -157,6 +157,8 @@ export const TEMPLATES_MAX = 20;
 
 /** Reaktionen zur Auswahl (I-7), in der Reihenfolge der Anzeige. */
 export const REACTIONS = ['❤️', '👏', '🔥', '😂', '😮'] as const;
+/** Auswahl bei Kommentaren. Das erste ist «Gefällt mir» und steht immer da. */
+export const COMMENT_REACTIONS = ['❤️', '👍', '😂', '😮', '😢', '🔥', '👏', '🎉', '🙏'] as const;
 /** E-Mails und Mitteilungen, die Fans je Creator einstellen (F-6, F-8). Eine Art kommt dazu, sobald sie verschickt wird. */
 export const FAN_NOTIFICATIONS = [
   'new_post',
@@ -169,3 +171,5 @@ export const FAN_NOTIFICATIONS = [
 /** Dazu, was nur die eigene Seite betrifft: Nachrichten von Fans (D-1). */
 export const NOTIFICATIONS = [...FAN_NOTIFICATIONS, 'creator_tasks'] as const;
 export const COMMENT_MAX = 2000;
+/** Bilder und Videos an einem Kommentar. */
+export const COMMENT_MEDIA_MAX = 4;

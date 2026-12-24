@@ -14,9 +14,16 @@ import {
 } from '@aera/core/video';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { attachmentAccess, isCreatorFile, isFanUpload, requirePlayable } from '../lib/access';
+import {
+  attachmentAccess,
+  communityAccess,
+  isCreatorFile,
+  isFanUpload,
+  requirePlayable,
+} from '../lib/access';
 import { attachmentsNotAllowed, fanMayAttach, openConversation } from '../lib/inbox';
-import { communityMediaAccess, forumRights, openForum } from '../lib/forum';
+import { openPost, requireTalk } from '../lib/comments';
+import { forumRights, openForum } from '../lib/forum';
 import { personalCopy } from '../lib/downloads';
 import { mediaView, prepareUpload } from '../lib/media';
 import { requireFlag } from '../lib/platform';
@@ -38,6 +45,8 @@ const uploadBody = z.strictObject({
   purpose: z.enum(['content', 'public_image', 'product', 'message', 'alert_sound', 'community']),
   /** Forum, in dem die Datei erscheinen soll. */
   forum_id: z.uuid().optional(),
+  /** Beitrag, unter dem die Datei in einem Kommentar erscheinen soll. */
+  post_id: z.uuid().optional(),
   /** Gespräch, in das ein Fan die Datei schickt. */
   conversation_id: z.uuid().optional(),
   file_name: z.string().trim().min(1).max(200),
@@ -46,7 +55,7 @@ const uploadBody = z.strictObject({
   duration_ms: z.number().int().min(1).optional(),
   checksum_sha256: z.string().max(100).optional(),
 });
-/** Aus dem Forum laden Fans auch auf der Adresse des Creators hoch. */
+/** Aus Foren und Kommentaren laden Fans auch auf der Adresse des Creators hoch. */
 const uploads = { access: 'user', fromPages: true } as const;
 const mediaParams = z.object({ mediaId: z.uuid() });
 const captionParams = mediaParams.extend({ captionId: z.uuid() });
@@ -101,15 +110,20 @@ export async function mediaRoutes(app: App) {
     return true;
   }
 
-  /** Uploads für ein Forum gehören keinem Creator, auch wenn er selbst schreibt. */
-  async function forumUpload(
+  /** Uploads für ein Forum oder einen Kommentar gehören keinem Creator, auch wenn er selbst schreibt. */
+  async function communityUpload(
     request: FastifyRequest,
-    { forum_id, purpose, kind }: z.infer<typeof uploadBody>,
+    { forum_id, post_id, purpose, kind }: z.infer<typeof uploadBody>,
   ) {
     if (purpose !== 'community') return false;
-    if (!forum_id) throw invalidField('forum_id', 'missing', 'Es fehlt das Forum');
     if (kind !== 'image' && kind !== 'video')
-      throw invalidField('kind', 'unsupported', 'In Foren gehen Bilder und Videos');
+      throw invalidField('kind', 'unsupported', 'Hier gehen Bilder und Videos');
+    if (post_id) {
+      const { post, viewer } = await openPost(db, request, post_id);
+      await requireTalk(db, post, viewer);
+      return true;
+    }
+    if (!forum_id) throw invalidField('forum_id', 'missing', 'Es fehlt das Forum');
     const { forum, viewer } = await openForum(db, request, { id: forum_id });
     const chat = forum.kind === 'chat';
     if (chat && kind !== 'image') throw invalidField('kind', 'unsupported', 'In Kanälen gehen nur Bilder');
@@ -120,11 +134,11 @@ export async function mediaRoutes(app: App) {
 
   app.post(
     '/media',
-    { config: { access: 'user', team: ['editorial', 'inbox'] }, schema: { body: uploadBody } },
+    { config: { ...uploads, team: ['editorial', 'inbox'] }, schema: { body: uploadBody } },
     async (request, reply) => {
       await requireFlag(db, 'uploads');
       const auth = requireAuth(request);
-      const fan = (await forumUpload(request, request.body)) || (await fanUpload(auth, request.body));
+      const fan = (await communityUpload(request, request.body)) || (await fanUpload(auth, request.body));
       const creatorId = fan ? null : requireCreator(request).creatorId;
       const { kind, purpose, file_name, mime_type, size_bytes, duration_ms, checksum_sha256 } = request.body;
       const only = { public_image: 'image', product: 'file', alert_sound: 'audio' }[purpose as string];
@@ -463,7 +477,7 @@ export async function mediaRoutes(app: App) {
           media.purpose === 'message'
             ? [await attachmentAccess(db, request.auth, mediaId)]
             : media.purpose === 'community'
-              ? [await communityMediaAccess(db, request.auth, mediaId)]
+              ? [await communityAccess(db, request.auth, mediaId)]
               : await db.$queryRaw<{ readable: boolean; blur: string }[]>`
           select * from (
             select coalesce(p.preview_settings ->> 'blur', c.preview_defaults ->> 'blur', 'medium') as blur,

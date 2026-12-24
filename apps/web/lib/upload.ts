@@ -15,6 +15,8 @@ export interface UploadOptions {
   conversationId?: string;
   /** Forum, in dem die Datei erscheinen soll. */
   forumId?: string;
+  /** Beitrag, unter dem die Datei in einem Kommentar erscheinen soll. */
+  postId?: string;
   purpose: 'public_image' | 'content' | 'product' | 'message' | 'alert_sound' | 'community';
   signal?: AbortSignal;
   /** Anteil, der schon angekommen ist, von 0 bis 1. */
@@ -66,7 +68,7 @@ const CHECK_MS = 10 * 60_000;
  * sein Eintrag kommt darum schon vorher zurück.
  */
 export async function uploadMedia(file: File, options: UploadOptions): Promise<UploadedMedia> {
-  const { kind, purpose, conversationId, forumId, signal } = options;
+  const { kind, purpose, conversationId, forumId, postId, signal } = options;
   const upload = await api<{ media_id: string; upload_url: string; headers: Record<string, string> }>(
     'POST',
     '/media',
@@ -75,6 +77,7 @@ export async function uploadMedia(file: File, options: UploadOptions): Promise<U
       purpose,
       conversation_id: conversationId,
       forum_id: forumId,
+      post_id: postId,
       file_name: file.name.slice(-200) || 'bild',
       mime_type: file.type || 'application/octet-stream',
       size_bytes: file.size,

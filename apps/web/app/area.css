@@ -1634,7 +1634,10 @@ main:not(.stage) > .cpage,
     display: block;
   }
 }
-@container (max-width: 339px) {
+@container (max-width: 345px) {
+  .player-row {
+    gap: 2px;
+  }
   .player-time span {
     display: none;
   }

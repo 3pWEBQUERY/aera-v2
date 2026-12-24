@@ -71,7 +71,9 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
     zahlungen: Prisma.sql`select c.name as creator, p.status, p.method, p.currency, p.gross_minor, p.tax_minor, p.receipt_number, p.created_at, p.paid_at
       from payments p join creators c on c.id = p.creator_id where p.user_id = ${user}`,
     zahlungsarten: Prisma.sql`select type, wallet, brand, last4, exp_month, exp_year, created_at, revoked_at from payment_methods where user_id = ${user}`,
-    kommentare: Prisma.sql`select c.name as creator, p.title as post, m.body, m.created_at, m.deleted_at
+    kommentare: Prisma.sql`select c.name as creator, p.title as post, m.body,
+        (select jsonb_agg(a.file_name order by t.position) from comment_media t join media_assets a on a.id = t.media_id
+          where t.comment_id = m.id) as dateien, m.created_at, m.deleted_at
       from comments m join posts p on p.id = m.post_id join creators c on c.id = m.creator_id where m.user_id = ${user}`,
     reaktionen: Prisma.sql`select c.name as creator, r.emoji, r.post_id, r.comment_id, r.message_id, r.created_at
       from reactions r join creators c on c.id = r.creator_id where r.user_id = ${user}`,

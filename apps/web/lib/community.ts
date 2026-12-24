@@ -242,3 +242,12 @@ export function withQuery(path: string, query: Record<string, string | null | un
   const given = Object.entries(query).filter((entry): entry is [string, string] => Boolean(entry[1]));
   return given.length ? `${path}?${new URLSearchParams(given)}` : path;
 }
+
+/** Ansichten unter /studio/kommentare und wie sie in der Adresse heissen. */
+export const COMMENT_VIEWS = [
+  ['all', undefined],
+  ['open', 'unbeantwortet'],
+  ['hidden', 'verborgen'],
+  ['bans', 'gesperrt'],
+] as const;
+export type CommentsView = (typeof COMMENT_VIEWS)[number][0];

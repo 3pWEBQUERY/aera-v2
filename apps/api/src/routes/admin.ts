@@ -130,7 +130,12 @@ export async function adminRoutes(app: App) {
               },
             })
           : null,
-        target_type === 'comment' ? db.comments.findUnique({ where: { id: target_id } }) : null,
+        target_type === 'comment'
+          ? db.comments.findUnique({
+              where: { id: target_id },
+              include: { comment_media: { orderBy: { position: 'asc' }, include: { media_assets: true } } },
+            })
+          : null,
         db.reports.count({ where: { id: { not: report.id }, target_type, target_id } }),
       ]);
       const product =
@@ -205,6 +210,7 @@ export async function adminRoutes(app: App) {
           message?.message_attachments ??
           thread?.forum_thread_media ??
           answer?.forum_comment_media ??
+          comment?.comment_media ??
           []
         ).map((m) => {
           const file = m.media_assets;

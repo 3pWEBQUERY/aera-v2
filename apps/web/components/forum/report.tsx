@@ -116,11 +116,14 @@ const DAYS = [1, 7, 30, null] as const;
 export function BanDialog({
   handle,
   person,
+  text,
   onDone,
   onClose,
 }: {
   handle: string;
   person: { user_id: string; name: string };
+  /** Was es bedeutet, wo es nicht um ein Forum geht. */
+  text?: Record<'mute' | 'ban', string>;
   onDone: () => void;
   onClose: () => void;
 }) {
@@ -130,7 +133,7 @@ export function BanDialog({
   return (
     <ReasonDialog
       title={f.banTitle(person.name)}
-      text={f.banText[kind]}
+      text={(text ?? f.banText)[kind]}
       action={f.banAction[kind]}
       danger
       required

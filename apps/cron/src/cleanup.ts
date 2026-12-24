@@ -76,6 +76,7 @@ export async function cleanUpUploads(db: Db, storage: Storage, now = new Date())
       message_attachments: { none: {} },
       forum_thread_media: { none: {} },
       forum_comment_media: { none: {} },
+      comment_media: { none: {} },
       broadcast_attachments: { none: {} },
       created_at: { lt: new Date(now.getTime() - DAY) },
     },
@@ -136,6 +137,21 @@ export async function purgeForums(db: Db, now = new Date()) {
   return { forums, threads, comments };
 }
 
+/**
+ * Leert Kommentare unter Beiträgen 30 Tage nachdem sie gelöscht wurden. Die Zeile bleibt, weil Antworten auf sie zeigen;
+ * Bilder und Videos räumen cleanUpFiles und cleanUpVideos danach auf. Gemeldetes wartet auf den Entscheid.
+ */
+export async function purgeComments(db: Db, now = new Date()) {
+  const old = new Date(now.getTime() - 30 * DAY);
+  const gone = Prisma.sql`c.deleted_at < ${old} and not exists (select from reports r
+    where r.target_type = 'comment' and r.target_id = c.id and r.status in ('open', 'in_review'))`;
+  const [, count] = await db.$transaction([
+    db.$executeRaw`delete from comment_media m using comments c where c.id = m.comment_id and ${gone}`,
+    db.$executeRaw`update comments c set body = '' where c.body <> '' and ${gone}`,
+  ]);
+  return { comments: count };
+}
+
 /** Beendet abgelaufene Sperren in Communitys. Danach zählen die Stimmen dieser Personen wieder. */
 export async function endBans(db: Db, now = new Date()) {
   const rows = await db.$queryRaw<{ user_id: string }[]>`
@@ -165,6 +181,7 @@ export async function cleanUpFiles(db: Db, storage: Storage, now = new Date()) {
       message_attachments: { none: {} },
       forum_thread_media: { none: {} },
       forum_comment_media: { none: {} },
+      comment_media: { none: {} },
       // Zuerst räumt expireCopies die gezeichneten Kopien weg.
       download_marks: { none: { storage_key: { not: null } } },
       broadcast_attachments: { none: {} },
@@ -192,6 +209,7 @@ export async function cleanUpVideos(db: Db, storage: Storage, now = new Date()) 
     where a.kind = 'video' and a.storage_key is not null and a.status in ('ready', 'failed') and a.created_at < ${ago(7)}
       and not exists (select from message_attachments m where m.media_id = a.id)
       and not exists (select from forum_thread_media m where m.media_id = a.id)
+      and not exists (select from comment_media m where m.media_id = a.id)
       and not exists (select from broadcast_attachments b where b.media_id = a.id)
       and not exists (
         select from post_media m join posts p on p.id = m.post_id
