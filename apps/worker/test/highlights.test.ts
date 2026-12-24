@@ -33,6 +33,8 @@ let creator_id: string;
 let uploaded_by: string;
 let media_id: string;
 const folder = mkdtempSync(join(tmpdir(), 'aera-highlights-probe-'));
+// video.test.ts läuft gleichzeitig und prüft, dass im gemeinsamen Ordner nichts liegen bleibt.
+process.env.TMPDIR = folder;
 const { files, storage } = createMemoryStorage();
 const cuts: [string, number][] = [];
 
