@@ -31,6 +31,7 @@ import { createDb } from '@aera/db';
 import { closeMemberships } from '@aera/db/deletion';
 import { endUnpaid, queueDunning } from '@aera/db/dunning';
 import { checkDueDomains } from '@aera/db/domains';
+import { runDueAutomations } from '@aera/db/automations';
 import { deliverPrepared, preparedNotices, refundUnanswered, type MessageNotice } from '@aera/db/inbox';
 import { resumeMemberships } from '@aera/db/memberships';
 import { videoPriority } from '@aera/db/plans';
@@ -175,6 +176,13 @@ async function sendPrepared() {
     await deps.sendMessageEmail({ id });
   }
 }
+async function sendAutomations() {
+  const report = (err: unknown, run: string) => log.error({ err, run }, 'Automation gescheitert');
+  for (const notice of await runDueAutomations(db, report)) {
+    await deps.notifyMessage(notice);
+    await deps.sendMessageEmail({ id: notice.message_id });
+  }
+}
 async function reportFailedVideo(job: RowJob) {
   await emails.add('video_failed', job);
   await refreshPrepared(job);
@@ -272,6 +280,7 @@ const workers = [
       await publishDuePosts(db);
       await sendPrepared();
       await resumeMemberships(db);
+      await sendAutomations();
       await queuePostEmails(db, (ids) =>
         postEmails.addBulk(
           // Dieselbe Kennung verhindert, dass ein zweiter Anlauf eine Nachricht doppelt einreiht.

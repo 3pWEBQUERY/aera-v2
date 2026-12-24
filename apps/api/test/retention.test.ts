@@ -1,0 +1,74 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { creator, fan } from './fans';
+import { code, createHarness, type Harness } from './harness';
+
+let h: Harness;
+beforeAll(async () => {
+  h = await createHarness();
+}, 60_000);
+afterAll(() => h?.close());
+
+describe('Willkommensablauf (B-8)', () => {
+  const path = '/v1/retention/welcome';
+  it('speichert Nachrichten nach Zeitpunkt geordnet', async () => {
+    const c = await creator(h);
+    expect((await c.request('GET', path)).json()).toEqual({ enabled: false, messages: [] });
+    const saved = await c.request('PUT', path, {
+      enabled: true,
+      messages: [
+        { delay_hours: 48, text: 'Zwei' },
+        { delay_hours: 0, text: '  Eins ' },
+      ],
+    });
+    const flow = {
+      enabled: true,
+      messages: [
+        { delay_hours: 0, text: 'Eins' },
+        { delay_hours: 48, text: 'Zwei' },
+      ],
+    };
+    expect(saved.json()).toEqual(flow);
+    expect((await c.request('GET', path)).json()).toEqual(flow);
+    expect((await c.request('PUT', path, { enabled: false, messages: [] })).statusCode).toBe(200);
+    expect(await h.db.automations.count({ where: { creator_id: c.id } })).toBe(1);
+  });
+
+  it('lehnt leere und zu viele Nachrichten ab', async () => {
+    const c = await creator(h);
+    const put = async (body: object) => code(await c.request('PUT', path, body))[0];
+    const message = { delay_hours: 0, text: 'Hallo' };
+    expect(await put({ enabled: true, messages: [] })).toBe(422);
+    expect(await put({ enabled: true, messages: [{ delay_hours: 0, text: '  ' }] })).toBe(422);
+    expect(await put({ enabled: true, messages: Array(6).fill(message) })).toBe(422);
+    const visitor = await fan(h);
+    expect(code(await visitor.request('GET', path))).toEqual([403, 'creator_required']);
+  });
+});
+
+it('zählt eine automatische Nachricht nicht als Antwort', async () => {
+  const c = await creator(h);
+  const lea = await fan(h);
+  await h.db.creator_features.create({ data: { creator_id: c.id, feature: 'inbox', enabled: true } });
+  await h.db.follows.create({ data: { creator_id: c.id, user_id: lea.user.id } });
+  const talk = (await lea.request('POST', '/v1/conversations', { creator_id: c.id, body: 'Frage?' })).json();
+  await h.db.messages.create({
+    data: {
+      creator_id: c.id,
+      conversation_id: talk.id,
+      sender_user_id: c.user.id,
+      from_creator: true,
+      automatic: true,
+      body: 'Willkommen',
+    },
+  });
+  const open = async () =>
+    (await c.request('GET', '/v1/conversations?as=creator&filter=unanswered')).json().items;
+  const attach = async () => (await lea.request('GET', `/v1/creators/${c.handle}/contact`)).json().can_attach;
+  expect(await open()).toMatchObject([
+    { id: talk.id, last_message: { body: 'Willkommen', automatic: true } },
+  ]);
+  expect(await attach()).toBe(false);
+  await c.request('POST', `/v1/conversations/${talk.id}/messages`, { body: 'Antwort' });
+  expect(await open()).toEqual([]);
+  expect(await attach()).toBe(true);
+});

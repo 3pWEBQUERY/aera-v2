@@ -197,6 +197,7 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
   });
 
   await tx.follows.deleteMany({ where: { user_id } });
+  await tx.automation_runs.deleteMany({ where: { user_id } });
   await tx.content_progress.deleteMany({ where: { user_id } });
   await tx.notification_prefs.deleteMany({ where: { user_id } });
   await tx.privacy_consents.deleteMany({ where: { user_id } });
@@ -277,6 +278,7 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     await tx.imports.deleteMany({ where: { creator_id: creator.id } });
     await tx.link_requests.deleteMany({ where: { creator_id: creator.id } });
     await tx.link_bookings.deleteMany({ where: { creator_id: creator.id } });
+    await tx.automations.deleteMany({ where: { creator_id: creator.id } });
     await tx.alert_widgets.deleteMany({ where: { creator_id: creator.id } });
     await tx.guardian_consents.deleteMany({ where: { creator_id: creator.id } });
     await tx.creators.update({

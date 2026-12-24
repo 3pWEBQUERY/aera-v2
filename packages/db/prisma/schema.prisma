@@ -319,6 +319,7 @@ model creators {
   alert_events                                           alert_events[]
   alert_widgets                                          alert_widgets[]
   analytics_daily                                        analytics_daily[]
+  automations                                            automations[]
   collections                                            collections[]
   conversations                                          conversations[]
   creator_features                                       creator_features[]
@@ -930,6 +931,7 @@ model messages {
   reply_to_id                                                          String?               @db.Uuid
   deleted_at                                                           DateTime?             @db.Timestamptz(6)
   created_at                                                           DateTime              @default(now()) @db.Timestamptz(6)
+  automatic                                                            Boolean               @default(false)
   message_attachments                                                  message_attachments[]
   message_unlocks                                                      message_unlocks?
   conversations                                                        conversations         @relation(fields: [creator_id, conversation_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
@@ -1962,6 +1964,7 @@ model users {
   created_at                                                             DateTime                  @default(now()) @db.Timestamptz(6)
   updated_at                                                             DateTime                  @default(now()) @db.Timestamptz(6)
   color_mode                                                             String                    @default("auto")
+  automation_runs                                                        automation_runs[]
   comments                                                               comments[]
   content_progress                                                       content_progress[]
   content_scans                                                          content_scans[]
@@ -2113,4 +2116,47 @@ model promo_codes {
   @@unique([creator_id, code], map: "promo_codes_active", where: raw("(archived_at IS NULL)"))
   @@unique([creator_id, id])
   @@index([post_id], where: raw("(post_id IS NOT NULL)"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model automation_runs {
+  id            String      @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id    String      @db.Uuid
+  automation_id String      @db.Uuid
+  user_id       String      @db.Uuid
+  source_key    String
+  step          Int         @db.SmallInt
+  due_at        DateTime    @db.Timestamptz(6)
+  status        String      @default("waiting")
+  error         String?
+  created_at    DateTime    @default(now()) @db.Timestamptz(6)
+  finished_at   DateTime?   @db.Timestamptz(6)
+  automations   automations @relation(fields: [creator_id, automation_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  users         users       @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([automation_id, user_id, source_key, step])
+  @@index([due_at], where: raw("(status = 'waiting'::text)"))
+  @@index([user_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model automations {
+  id              String            @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id      String            @db.Uuid
+  kind            String
+  name            String
+  trigger         String
+  conditions      Json              @default("{}")
+  actions         Json              @default("[]")
+  enabled         Boolean           @default(false)
+  created_at      DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime          @default(now()) @db.Timestamptz(6)
+  automation_runs automation_runs[]
+  creators        creators          @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([creator_id, id])
+  @@unique([creator_id, kind], map: "automations_one_welcome", where: raw("(kind = 'welcome'::text)"))
+  @@index([creator_id, trigger], where: raw("enabled"))
 }
