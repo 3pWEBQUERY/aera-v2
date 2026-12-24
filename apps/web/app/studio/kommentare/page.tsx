@@ -3,8 +3,10 @@ import { AreaProvider } from '@/components/area/area';
 import { StudioComments } from '@/components/studio/comments';
 import { loadArea } from '@/lib/area';
 import type { SearchParams } from '@/lib/paths';
-import { getMessages } from '@/lib/server';
+import { COMMENT_VIEWS, type CommunityBan } from '@/lib/community';
+import { getMessages, serverApi } from '@/lib/server';
 import { loadComments } from '@/lib/studio';
+import type { Page as ApiPage } from '@/lib/types';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getMessages()).studio.comments };
@@ -13,12 +15,24 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function Page({ searchParams }: { searchParams: SearchParams }) {
   const { filter, cursor } = await searchParams;
   const data = await loadArea('/studio/kommentare');
-  const hidden = filter === 'verborgen';
+  const view = COMMENT_VIEWS.find(([, name]) => name === filter)?.[0] ?? 'all';
   const from = typeof cursor === 'string' ? cursor : undefined;
-  const { items, next_cursor } = await loadComments(hidden ? 'hidden' : 'all', from);
+  const bans =
+    view === 'bans'
+      ? await serverApi<ApiPage<CommunityBan>>(`/creators/${data.creator.handle}/moderation/bans`)
+      : null;
+  const { items, next_cursor } =
+    view === 'bans' ? { items: [], next_cursor: null } : await loadComments(view, from);
   return (
     <AreaProvider data={data}>
-      <StudioComments items={items} hidden={hidden} older={next_cursor} paged={from !== undefined} />
+      <StudioComments
+        key={view}
+        view={view}
+        items={items}
+        bans={bans}
+        older={next_cursor}
+        paged={from !== undefined}
+      />
     </AreaProvider>
   );
 }

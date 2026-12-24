@@ -988,13 +988,16 @@ export function SitePost({
             signIn={signedIn ? null : links.signIn(post.slug)}
           />
         )}
-        {comments && (
+        {/* Sind Kommentare aus, kann der Creator sie hier wieder einschalten. */}
+        {comments && (comments.enabled || comments.viewer.role === 'creator') && (
           <Comments
             postId={post.id}
+            handle={page.creator.handle}
             first={comments}
             total={post.comment_count ?? 0}
             signIn={links.signIn(post.slug)}
             report={links.report?.(`/beitrag/${post.slug}`)}
+            platform={links.platform}
           />
         )}
         <Foot page={page} t={t} links={links} path={`/beitrag/${post.slug}`} />

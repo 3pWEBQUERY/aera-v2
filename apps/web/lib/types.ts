@@ -522,9 +522,14 @@ export interface ReactionCount {
 export interface Comment {
   id: string;
   parent_id: string | null;
+  /** Wem eine Antwort innerhalb des Gesprächs gilt. */
+  reply_to: { comment_id: string; name: string } | null;
   /** `loyalty`: Abzeichen für die Treue, das jüngste zuerst. */
-  author: { name: string; avatar: ApiImage | null; is_creator: boolean; loyalty: string[] };
+  author: { user_id: string; name: string; avatar: ApiImage | null; is_creator: boolean; loyalty: string[] };
   body: string;
+  media: MediaItem[];
+  /** Ein Video wird noch umgewandelt. */
+  media_pending: boolean;
   pinned: boolean;
   hidden: boolean;
   mine: boolean;
@@ -535,7 +540,7 @@ export interface Comment {
 /** Kommentar in der Übersicht des Studios. */
 export interface StudioComment {
   comment: Comment;
-  post: { id: string; title: string; slug: string };
+  post: { id: string; title: string; slug: string; comments_enabled: boolean };
 }
 export interface TeamMember {
   id: string;
@@ -562,7 +567,14 @@ export interface TeamMembership {
   current: boolean;
 }
 export type CommentPage = Page<Comment> & {
-  viewer: { role: 'visitor' | 'fan' | 'creator'; needs_name: boolean; may_write: boolean };
+  viewer: {
+    role: 'visitor' | 'fan' | 'creator';
+    needs_name: boolean;
+    may_write: boolean;
+    ban: { kind: 'mute' | 'ban'; reason: string; ends_at: string | null } | null;
+  };
+  /** Ob unter diesem Beitrag kommentiert werden kann. */
+  enabled: boolean;
 };
 export type CreatorRef = Pick<Creator, 'id' | 'handle' | 'name' | 'avatar'>;
 export interface FeedItem {

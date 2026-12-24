@@ -38,7 +38,7 @@ export default async function Page({ params }: Props) {
   const { id, has_access, comments_enabled } = data.post;
   const user = await getUser();
   const [comments, reading] = await Promise.all([
-    has_access && comments_enabled ? loadComments(id) : null,
+    has_access && (comments_enabled || user) ? loadComments(id) : null,
     has_access && user && !user.mfa_required
       ? serverApi<{ items: ReadingItem[] }>(`/library/reading-list?post_id=${id}`)
       : null,

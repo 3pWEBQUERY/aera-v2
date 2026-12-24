@@ -157,26 +157,33 @@ model collections {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model comments {
-  id             String      @id @default(dbgenerated("uuid_v7()")) @db.Uuid
-  creator_id     String      @db.Uuid
-  post_id        String      @db.Uuid
-  user_id        String      @db.Uuid
-  parent_id      String?     @db.Uuid
-  body           String
-  pinned_at      DateTime?   @db.Timestamptz(6)
-  status         String      @default("visible")
-  deleted_at     DateTime?   @db.Timestamptz(6)
-  created_at     DateTime    @default(now()) @db.Timestamptz(6)
-  updated_at     DateTime    @default(now()) @db.Timestamptz(6)
-  edited_at      DateTime?   @db.Timestamptz(6)
-  by_team        Boolean     @default(false)
-  posts          posts       @relation(fields: [creator_id, post_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
-  comments       comments?   @relation("commentsTocomments", fields: [parent_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  other_comments comments[]  @relation("commentsTocomments")
-  users          users       @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  reactions      reactions[]
+  id                                            String          @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id                                    String          @db.Uuid
+  post_id                                       String          @db.Uuid
+  user_id                                       String          @db.Uuid
+  parent_id                                     String?         @db.Uuid
+  body                                          String
+  pinned_at                                     DateTime?       @db.Timestamptz(6)
+  status                                        String          @default("visible")
+  deleted_at                                    DateTime?       @db.Timestamptz(6)
+  created_at                                    DateTime        @default(now()) @db.Timestamptz(6)
+  updated_at                                    DateTime        @default(now()) @db.Timestamptz(6)
+  edited_at                                     DateTime?       @db.Timestamptz(6)
+  by_team                                       Boolean         @default(false)
+  reply_to_id                                   String?         @db.Uuid
+  comment_media                                 comment_media[]
+  posts                                         posts           @relation(fields: [creator_id, post_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  comments                                      comments?       @relation("commentsTocomments", fields: [parent_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  other_comments                                comments[]      @relation("commentsTocomments")
+  comments_comments_reply_to_idTocomments       comments?       @relation("comments_reply_to_idTocomments", fields: [reply_to_id], references: [id], onUpdate: NoAction)
+  other_comments_comments_reply_to_idTocomments comments[]      @relation("comments_reply_to_idTocomments")
+  users                                         users           @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reactions                                     reactions[]
 
   @@index([post_id, created_at])
+  @@index([creator_id, id], where: raw("(deleted_at IS NULL)"))
+  @@index([parent_id])
+  @@index([reply_to_id])
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -341,6 +348,7 @@ model creators {
   bundles                                                              bundles[]
   campaign_pages                                                       campaign_pages[]
   collections                                                          collections[]
+  comment_media                                                        comment_media[]
   community_bans                                                       community_bans[]
   community_log                                                        community_log[]
   community_notices                                                    community_notices[]
@@ -853,6 +861,7 @@ model media_assets {
   bundles                                                         bundles[]
   campaign_pages                                                  campaign_pages[]
   collections                                                     collections[]
+  comment_media                                                   comment_media[]
   content_progress                                                content_progress[]
   content_scans                                                   content_scans[]
   creators_creators_id_avatar_media_idTomedia_assets              creators?               @relation("creators_id_avatar_media_idTomedia_assets")
@@ -3507,4 +3516,18 @@ model passes {
 
   @@unique([creator_id, hours])
   @@unique([creator_id, id])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model comment_media {
+  creator_id   String       @db.Uuid
+  comment_id   String       @db.Uuid
+  media_id     String       @db.Uuid
+  position     Int
+  comments     comments     @relation(fields: [comment_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  creators     creators     @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  media_assets media_assets @relation(fields: [media_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([comment_id, media_id])
+  @@index([media_id])
 }

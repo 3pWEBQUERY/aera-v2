@@ -294,7 +294,9 @@ export async function communityRoutes(app: App) {
     async (request, reply) => {
       const { creator, viewer } = await moderation(request);
       const { user_id, kind, reason, days } = request.body;
-      const known = await db.forum_members.count({ where: { creator_id: creator.id, user_id } });
+      const person = { creator_id: creator.id, user_id };
+      const known =
+        (await db.forum_members.count({ where: person })) || (await db.comments.count({ where: person }));
       if (!known) throw invalidField('user_id', 'not_found', 'Diese Person gibt es hier nicht');
       if (user_id === viewer.userId) throw invalidField('user_id', 'unsupported', 'Das bist du selbst');
       await requirePower(creator, viewer.role, [user_id]);

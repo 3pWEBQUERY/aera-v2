@@ -125,7 +125,7 @@ test('lädt ins Team ein, und jede Rolle sieht nur ihren Teil', async ({ page, b
     expect(helper.getByRole('textbox', { name: 'Lea Brunner antworten' })).toBeVisible({ timeout: 1000 }),
   );
   await helper.getByRole('textbox', { name: 'Lea Brunner antworten' }).fill('Ja, am Freitag.');
-  await helper.locator('.composer').getByRole('button', { name: 'Antworten' }).click();
+  await helper.locator('.comment-form').getByRole('button', { name: 'Antworten' }).click();
   await expect(helper.getByText('Antwort gesendet.')).toBeVisible();
   await expect(helper.getByText('Ja, am Freitag.')).toBeVisible();
   await expectAccessible(helper);

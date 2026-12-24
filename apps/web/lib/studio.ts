@@ -137,7 +137,10 @@ export const loadExports = async () =>
 
 export const loadTeam = async () => (await serverApi<Team>('/team')) ?? redirect('/anmelden');
 
-export async function loadComments(filter: 'all' | 'hidden', cursor?: string): Promise<Page<StudioComment>> {
+export async function loadComments(
+  filter: 'all' | 'open' | 'hidden',
+  cursor?: string,
+): Promise<Page<StudioComment>> {
   const query = new URLSearchParams({ filter, limit: '25', ...(cursor && { cursor }) });
   return (await serverApi<Page<StudioComment>>(`/comments?${query}`)) ?? redirect('/anmelden');
 }
