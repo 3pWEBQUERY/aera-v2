@@ -747,6 +747,9 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
               },
               theme: data.theme,
               show_platform_badge: false,
+              podcast_enabled: creator.podcast_enabled,
+              locale,
+              locales: [locale],
             }}
             post={view}
             t={messages}

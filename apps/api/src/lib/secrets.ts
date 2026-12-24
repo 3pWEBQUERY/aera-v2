@@ -40,7 +40,7 @@ export const licenseHash = (env: HasSecret, productId: string, value: string) =>
   new Uint8Array(createHmac('sha256', key(env, 'license-hash')).update(`${productId}:${value}`).digest());
 
 /** Schlüssel zum Unterschreiben, je Zweck ein eigener. */
-export const secretKey = (env: HasSecret, purpose: 'playback') => key(env, purpose);
+export const secretKey = (env: HasSecret, purpose: 'playback' | 'podcast') => key(env, purpose);
 
 export const csrfToken = (env: HasSecret, sessionId: string) =>
   createHmac('sha256', key(env, 'csrf')).update(sessionId).digest('base64url');

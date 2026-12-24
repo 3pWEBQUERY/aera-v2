@@ -1,0 +1,111 @@
+/* Verknüpfte Kanäle im Studio */
+.channel {
+  padding: 16px var(--in);
+}
+.channel + .channel {
+  border-top: 1px solid var(--rule);
+}
+.channel-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.channel-head .post-info {
+  flex: 1;
+  min-width: 0;
+}
+.channel-head .post-info small {
+  white-space: normal;
+}
+.channel-lost {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+}
+.channel-switch {
+  border-top: 1px solid var(--rule);
+}
+.channel-head + .channel-switch,
+.channel-lost + .channel-switch {
+  margin-top: 12px;
+}
+.channel-switch :is(strong, small) {
+  display: block;
+}
+.channel-switch > .btn {
+  margin-bottom: 14px;
+}
+.channel-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chat-answer {
+  overflow-wrap: anywhere;
+}
+
+/* «Jetzt live» auf der Creator-Seite */
+.live-now h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.live-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #e5202e;
+}
+.live-list {
+  display: grid;
+  gap: 18px;
+}
+.live {
+  margin: 0;
+}
+.live-frame {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: var(--r-l);
+  background: #14161b;
+  color: #fff;
+}
+.live-start {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+.live-start :is(strong, small) {
+  color: inherit;
+}
+.live figcaption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+.live figcaption span {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.live figcaption a {
+  font-size: 14px;
+}
+.live-support {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+.live-support strong {
+  margin-right: auto;
+}

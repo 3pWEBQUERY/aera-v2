@@ -4,7 +4,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { expect, it } from 'vitest';
 import { createTurns } from '../src/video-turns';
 
-/** T: angehalten. */
+/** T: angehalten. Ein laufendes «sleep» wartet meist (S) und gleich nach dem Start auch auf die Platte (D). */
 const stateOf = (pid: number) => readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1]![0];
 
 it('hält das lange Video an, solange ein kurzes läuft, und gibt ihm danach seinen Anteil', async () => {
@@ -22,7 +22,7 @@ it('hält das lange Video an, solange ein kurzes läuft, und gibt ihm danach sei
   await short();
   await wait(20);
   expect(turns.paused()).toBe(false);
-  expect(stateOf(long.pid!)).toBe('S');
+  expect(stateOf(long.pid!)).not.toBe('T');
   await short();
   // 400 ms Pause, danach mindestens 200 ms für das lange.
   expect(started[1]! - started[0]!).toBeGreaterThanOrEqual(590);
@@ -36,7 +36,7 @@ it('hält das lange Video an, solange ein kurzes läuft, und gibt ihm danach sei
     expect(stateOf(next.pid!)).toBe('T');
   });
   await wait(20);
-  expect(stateOf(next.pid!)).toBe('S');
+  expect(stateOf(next.pid!)).not.toBe('T');
   for (const child of [long, next]) child.kill('SIGKILL');
 });
 

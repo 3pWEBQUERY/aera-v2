@@ -1,0 +1,68 @@
+import type { channelsDe } from './channels-de';
+
+export const channelsEn: typeof channelsDe = {
+  channels: {
+    title: 'Channels',
+    intro:
+      'Link your channels on Twitch, YouTube or Kick. When you’re live, your page shows the stream next to tips and memberships.',
+    link: (platform) => `Link ${platform}`,
+    add: 'Link a channel',
+    notReady: 'Channels can’t be linked here at the moment.',
+    youtube:
+      'On YouTube we can only see whether you’re live. New subscribers and the chat aren’t open to other apps there.',
+    linked: (name) => `“${name}” is linked.`,
+    failed: {
+      abgelaufen: 'That took too long. Try again.',
+      abgebrochen: 'You cancelled linking the channel.',
+      anbieter: 'The platform didn’t respond properly. Try again in a few minutes.',
+      rechte: 'A permission is missing. Try again and leave every box ticked.',
+      kein_kanal: 'This account has no channel. Create one first or sign in with a different account.',
+      vergeben: 'This channel is already linked to another page. Unlink it there first.',
+      zu_viele: 'You can’t link more than ten channels. Unlink one first.',
+    },
+    active: 'Linked',
+    live: 'Live',
+    disconnected: 'Disconnected',
+    disconnectedText: (platform) =>
+      `${platform} no longer lets us in. Link the channel again, your settings will stay.`,
+    checkedAt: (when) => `Last checked: ${when}`,
+    notChecked: 'Not checked yet',
+    options: (name) => `Options for ${name}`,
+    check: 'Check now',
+    isLive: 'The channel is live.',
+    notLive: 'The channel isn’t live right now.',
+    relink: 'Link again',
+    remove: 'Unlink',
+    removeTitle: (name) => `Unlink “${name}”?`,
+    removeText:
+      'We’ll delete our access to the channel. The live display, its alerts and the chat command will stop. You can link it again at any time.',
+    removed: 'Channel unlinked',
+    showLive: 'Show on my page when I’m live',
+    notify: 'Email my fans',
+    notifyHint: 'Goes to members and to followers who want emails. At most once every twelve hours.',
+    chat: 'Chat command',
+    chatOn: (command) => `Your channel answers ${command} with the link to your page.`,
+    chatOff: 'Fans type a command and your channel answers with the link to your page.',
+    chatEdit: 'Edit text',
+    chatTitle: 'Chat command',
+    command: 'Command',
+    commandHint: 'An exclamation mark and one word.',
+    commandInvalid: 'Start with an exclamation mark, for example !support.',
+    text: 'Answer',
+    textHint: 'We add the link to your page. Other links don’t work here.',
+    textMissing: 'Write an answer.',
+    textLink: 'Take out the address. We add the link to your page ourselves.',
+    preview: 'How your channel answers',
+    chatAllowTitle: (platform) => `${platform} will ask you again`,
+    chatAllowText: (platform) =>
+      `For your channel to answer in chat, we need another permission from ${platform}: to read the chat and write in it. We only look for the command and don’t store any messages.`,
+    chatAllow: (platform) => `Continue to ${platform}`,
+  },
+  liveNow: {
+    title: 'Live now',
+    play: (platform) => `Play the stream from ${platform}`,
+    note: 'Only loads when you tap',
+    open: (platform) => `Watch on ${platform}`,
+    support: 'Enjoying the stream?',
+  },
+};

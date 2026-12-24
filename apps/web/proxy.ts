@@ -1,18 +1,20 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { hostname as readHostname, domainUrl } from '@aera/core/domain';
+import { PLAYER_ORIGINS } from '@aera/core/channels';
 import { EMBED_ORIGINS } from '@aera/core/link-page';
 import {
   API_URL,
   bucketOrigin,
   creatorHost,
   linkOrigin,
+  LOCALE_HEADER,
   OWN_DOMAIN_HEADER,
   stripeKey,
   webOrigin,
 } from './lib/config';
 
 /** Was ausser Startseite und Beiträgen auf der Domain eines Creators liegt. */
-const OWN = ['/links', '/vorschaubild', '/sitemap.xml', '/robots.txt'];
+const OWN = ['/links', '/vorschaubild', '/podcastbild', '/sitemap.xml', '/robots.txt'];
 
 /** Name der Seite, wenn die Anfrage an «mira.aera.example» geht. */
 function subdomain(host: string) {
@@ -49,7 +51,7 @@ async function ownDomain(host: string): Promise<OwnDomain | null> {
  */
 function creatorPath(handle: string, pathname: string) {
   if (pathname === '/') return `/c/${handle}`;
-  const own = /^\/(aktion|beitrag|produkt|bundle|links)\//.test(pathname) || OWN.includes(pathname);
+  const own = /^\/(aktion|beitrag|produkt|bundle|links|kaufen)\//.test(pathname) || OWN.includes(pathname);
   return own ? `/c/${handle}${pathname}` : null;
 }
 
@@ -83,11 +85,12 @@ export async function proxy(request: NextRequest) {
   // Zahlungsfelder kommen in Rahmen von Stripe. Die Regel gilt überall, denn sie bleibt beim Wechsel der Seite ohne
   // Neuladen bestehen, etwa auf dem Weg ins Konto.
   const pay = Boolean(stripeKey());
-  // Player anderer Dienste gibt es nur auf Link-Seiten.
+  // Player anderer Dienste gibt es auf Link-Seiten und, wenn ein Kanal live ist, auf der Startseite eines Creators.
   const embeds = /^\/c\/[^/]+\/links(\/|$)/.test(site || pathname);
+  const live = /^\/c\/[^/]+\/?$/.test(site || pathname);
   const frames = [
     ...(pay ? ['https://js.stripe.com', 'https://*.js.stripe.com', 'https://hooks.stripe.com'] : []),
-    ...(embeds ? EMBED_ORIGINS : []),
+    ...(embeds ? EMBED_ORIGINS : live ? PLAYER_ORIGINS : []),
   ];
   const policy = [
     `default-src 'self'`,
@@ -109,10 +112,21 @@ export async function proxy(request: NextRequest) {
   headers.set('x-nonce', nonce);
   headers.delete(OWN_DOMAIN_HEADER);
   if (own) headers.set(OWN_DOMAIN_HEADER, own.primary);
+  headers.delete(LOCALE_HEADER);
+  const wanted = request.nextUrl.searchParams.get('sprache');
+  const locale = wanted === 'de' || wanted === 'en' ? wanted : null;
+  if (locale) headers.set(LOCALE_HEADER, locale);
   const response = site
     ? NextResponse.rewrite(new URL(site + search, request.url), { request: { headers } })
     : NextResponse.next({ request: { headers } });
   response.headers.set('content-security-policy', policy);
+  // Auf der Adresse des Creators bleibt die Wahl. Auf der Hauptdomain gilt weiter die Sprache des Kontos.
+  if (locale && site)
+    response.cookies.set('locale', locale, {
+      maxAge: 31_536_000,
+      sameSite: 'lax',
+      secure: webOrigin().startsWith('https:'),
+    });
   return response;
 }
 

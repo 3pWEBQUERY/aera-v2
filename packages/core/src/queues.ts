@@ -21,8 +21,12 @@ export const SCAN_QUEUE = 'scans';
 export const DOMAIN_QUEUE = 'domains';
 /** Abrechnung mit Stripe nach der Uhr. Eigene Warteschlange, damit sie das Veröffentlichen nicht aufhält. */
 export const SETTLEMENT_QUEUE = 'settlement';
+/** Kanäle bei Twitch, YouTube und Kick. Getrennt, damit eine langsame Plattform keine Zahlung aufhält. */
+export const CHANNEL_QUEUE = 'channels';
 /** Mitteilungen auf Geräte (F-8). */
 export const PUSH_QUEUE = 'push';
+/** Persönliche Kopien mit Wasserzeichen (I-10). Getrennt, denn jemand wartet darauf, und jede braucht viel Speicher. */
+export const MARK_QUEUE = 'watermarks';
 /** Alle Warteschlangen, in der Reihenfolge des Admin-Bereichs (A-11). Neue hier eintragen. */
 export const QUEUES = [
   EMAIL_QUEUE,
@@ -36,7 +40,9 @@ export const QUEUES = [
   CLOCK_QUEUE,
   SCAN_QUEUE,
   DOMAIN_QUEUE,
+  CHANNEL_QUEUE,
   PUSH_QUEUE,
+  MARK_QUEUE,
 ] as const;
 export type QueueName = (typeof QUEUES)[number];
 
@@ -62,13 +68,14 @@ export const replyEmailJob = z.object({ id: z.uuid(), user_id: z.uuid() });
 export type ReplyEmailJob = z.infer<typeof replyEmailJob>;
 
 /**
- * Mitteilung auf die Geräte einer Person (F-8). `id` ist die Zeile dazu: Beitrag, Kommentar oder Nachricht. Bei einer
- * Nachricht ergibt sich die Person aus dem Gespräch.
+ * Mitteilung auf die Geräte einer Person (F-8). `id` ist die Zeile dazu: Beitrag, Kommentar, Nachricht oder, wenn
+ * jemand live ist, der Creator. Bei einer Nachricht ergibt sich die Person aus dem Gespräch.
  */
 export const pushJob = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('new_post'), id: z.uuid(), user_id: z.uuid() }),
   z.object({ kind: z.literal('comment_reply'), id: z.uuid(), user_id: z.uuid() }),
   z.object({ kind: z.literal('message'), id: z.uuid() }),
+  z.object({ kind: z.literal('live'), id: z.uuid(), user_id: z.uuid() }),
 ]);
 export type PushJob = z.infer<typeof pushJob>;
 

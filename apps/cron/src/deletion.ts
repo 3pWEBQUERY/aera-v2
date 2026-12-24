@@ -1,6 +1,8 @@
 import type { Apple } from '@aera/core/apple';
+import type { Channels } from '@aera/core/integrations';
 import type { Storage } from '@aera/core/storage';
 import type { Db } from '@aera/db';
+import { releaseChannel } from '@aera/db/channels';
 import { accountFiles, anonymizeAccount, deletionWaits } from '@aera/db/deletion';
 
 /** So viele Dateien löscht der Bucket auf einmal. */
@@ -29,7 +31,13 @@ async function revokeApple(db: Db, apple: Apple | null, user_id: string) {
 }
 
 /** Führt fällige Löschungen aus (F-7). Bricht eine ab, holt der nächste Lauf sie nach. */
-export async function deleteAccounts(db: Db, storage: Storage, apple: Apple | null = null, now = new Date()) {
+export async function deleteAccounts(
+  db: Db,
+  storage: Storage,
+  apple: Apple | null = null,
+  channels: Channels = {},
+  now = new Date(),
+) {
   const due = await db.deletion_requests.findMany({
     where: { status: 'scheduled', execute_at: { lte: now } },
     select: { user_id: true, execute_at: true },
@@ -48,6 +56,10 @@ export async function deleteAccounts(db: Db, storage: Storage, apple: Apple | nu
       blocked++;
       continue;
     }
+    for (const account of await db.integration_accounts.findMany({
+      where: { creators: { owner_user_id: user_id } },
+    }))
+      await releaseChannel(channels, account, (err) => console.error('Kanal abmelden', err));
     const files = await accountFiles(db, user_id);
     for (let i = 0; i < files.length; i += BATCH) await storage.remove(files.slice(i, i + BATCH));
     await db.$transaction((tx) => anonymizeAccount(tx, user_id, now), { timeout: 60_000 });

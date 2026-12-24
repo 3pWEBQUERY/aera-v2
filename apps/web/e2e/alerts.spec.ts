@@ -72,7 +72,7 @@ test('zeigt den Testalarm in der Browser-Quelle', async ({ page, browser }) => {
   await dialog.getByTestId('tip-sound').setInputFiles(sound('ping.wav', 1));
   await expect(tip.getByText('Eigener Ton', { exact: true })).toBeVisible({ timeout: 30_000 });
   await dialog.getByRole('region', { name: 'Kauf' }).getByRole('switch').uncheck();
-  await dialog.getByRole('button', { name: 'Trinkgeld', exact: true }).click();
+  await dialog.getByLabel('Vorschau').selectOption('Trinkgeld');
   await expect(dialog.locator('.alert-preview')).toContainText('Merci Noa für CHF 5!');
   await expectAccessible(page);
   await shot(page, '83-gestalten');

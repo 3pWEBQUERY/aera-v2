@@ -6,7 +6,7 @@ import { cache } from 'react';
 import type { SiteLinks } from '@/components/site';
 import { headers } from 'next/headers';
 import { OWN_DOMAIN_HEADER, webOrigin } from './config';
-import { serverApi } from './server';
+import { getLocale, serverApi } from './server';
 import { MEMBER_HOME, type SearchParams } from './paths';
 import type {
   CampaignView,
@@ -23,22 +23,28 @@ import type {
 const load = async <T>(path: string) => (await serverApi<T>(path)) ?? notFound();
 
 /** Je Anfrage einmal, auch wenn Titel und Inhalt dieselbe Seite brauchen. */
-export const loadSite = cache((handle: string) =>
-  load<PublicPage>(`/creators/${encodeURIComponent(handle)}`),
+export const loadSite = cache(async (handle: string) =>
+  load<PublicPage>(`/creators/${encodeURIComponent(handle)}?locale=${await getLocale()}`),
 );
-export const loadLinkPage = cache((handle: string, slug = '') =>
-  load<PublicLinkPage>(`/creators/${encodeURIComponent(handle)}?page=links&slug=${encodeURIComponent(slug)}`),
+export const loadLinkPage = cache(async (handle: string, slug = '') =>
+  load<PublicLinkPage>(
+    `/creators/${encodeURIComponent(handle)}?page=links&slug=${encodeURIComponent(slug)}&locale=${await getLocale()}`,
+  ),
 );
 export const loadPosts = cache((handle: string, query: string) =>
   load<Page<PostView>>(`/creators/${encodeURIComponent(handle)}/posts?${query}`),
 );
 
-export const loadProduct = cache((handle: string, slug: string) =>
-  load<ProductView>(`/creators/${encodeURIComponent(handle)}/products/${encodeURIComponent(slug)}`),
+export const loadProduct = cache(async (handle: string, slug: string) =>
+  load<ProductView>(
+    `/creators/${encodeURIComponent(handle)}/products/${encodeURIComponent(slug)}?locale=${await getLocale()}`,
+  ),
 );
 
-export const loadBundle = cache((handle: string, slug: string) =>
-  load<BundleView>(`/creators/${encodeURIComponent(handle)}/bundles/${encodeURIComponent(slug)}`),
+export const loadBundle = cache(async (handle: string, slug: string) =>
+  load<BundleView>(
+    `/creators/${encodeURIComponent(handle)}/bundles/${encodeURIComponent(slug)}?locale=${await getLocale()}`,
+  ),
 );
 
 export const loadCampaign = cache((handle: string, slug: string) =>

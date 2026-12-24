@@ -65,3 +65,18 @@ export async function publicBundles(
     };
   });
 }
+
+/** Texte des Bundles und seiner Produkte in der Sprache der Besucher (S-8). */
+export const translateBundle = (
+  bundle: Awaited<ReturnType<typeof publicBundles>>[number],
+  t: <T extends string | null>(text: T) => T,
+) => ({
+  ...bundle,
+  name: t(bundle.name),
+  description: t(bundle.description),
+  products: bundle.products.map((product) => ({
+    ...product,
+    name: t(product.name),
+    description: t(product.description),
+  })),
+});

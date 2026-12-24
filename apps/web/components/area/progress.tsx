@@ -56,6 +56,8 @@ function describe({ key, done }: Item, data: AreaData, area: Messages['area']): 
             }[payout.status],
         payout.status === 'verifying' ? t.view : area.setUp,
       ];
+    case 'link_channel':
+      return [t.channel, done ? t.channelDone : t.channelText, t.channelAction];
     case 'publish_page':
       return [
         t.publish,
