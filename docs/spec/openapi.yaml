@@ -22237,6 +22237,11 @@ components:
     PostDraft:
       type: object
       properties:
+        counts:
+          description: Zahlen seit dem Erscheinen. Nur in der Liste der eigenen Beiträge; null, solange der Beitrag nie erschienen ist
+          anyOf:
+          - $ref: '#/components/schemas/PostCounts'
+          - type: 'null'
         id:
           type: string
           format: uuid
@@ -22977,6 +22982,22 @@ components:
       - name
       - access
       - prices
+    PostCounts:
+      type: object
+      properties:
+        views:
+          type: integer
+        likes:
+          description: Alle Reaktionen auf den Beitrag
+          type: integer
+        comments:
+          description: Sichtbare Kommentare samt Antworten
+          type: integer
+      additionalProperties: false
+      required:
+      - views
+      - likes
+      - comments
     PostStats:
       type: object
       properties:

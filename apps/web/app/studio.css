@@ -797,6 +797,39 @@
   background: none;
   text-align: left;
 }
+/* Aufrufe, Likes und Kommentare: Spalten, auf schmalen Bildschirmen eine Zeile mit Symbolen. */
+.counts-head {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px calc(var(--in) + 34px) 12px var(--in);
+  border-bottom: 1px solid var(--rule);
+  color: var(--secondary);
+  font-size: 14px;
+}
+.counts {
+  display: grid;
+  flex: none;
+  grid-template-columns: 88px 88px 112px;
+  text-align: right;
+}
+.post-row .counts {
+  font-variant-numeric: tabular-nums;
+}
+.counts .icon {
+  display: none;
+}
+.counts.empty {
+  color: var(--secondary);
+}
+@media (min-width: 1301px) {
+  .counts {
+    grid-template-columns: 124px 124px 140px;
+  }
+}
+/* Ohne Menü am Ende der Zeile bleiben die Zahlen trotzdem unter ihren Überschriften. */
+.counted .post-open:last-child {
+  padding-right: 42px;
+}
 .select-bar {
   position: sticky;
   z-index: 2;
@@ -1515,6 +1548,34 @@ strong > .icon {
   }
 }
 @media (max-width: 860px) {
+  .counts-head,
+  .post-row .counts.empty {
+    display: none;
+  }
+  .counted .post-open {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  /* Bündig mit dem Titel, neben dem Bild. */
+  .post-row .counts {
+    display: flex;
+    flex-basis: 100%;
+    gap: 16px;
+    padding-left: 86px;
+    color: var(--secondary);
+    font-size: 14px;
+  }
+  .post-row label .counts {
+    padding-left: 120px;
+  }
+  .counts > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .counts .icon {
+    display: block;
+  }
   .halves {
     grid-template-columns: minmax(0, 1fr);
   }

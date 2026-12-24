@@ -129,6 +129,8 @@ export const studioEn: typeof studioDe = {
       archived: 'Archived',
       blocked: 'Blocked',
     },
+    /** Spalten der Liste. */
+    columns: { post: 'Post', views: 'Views', likes: 'Likes', comments: 'Comments' },
     type: {
       text: 'Text',
       image: 'Image',
