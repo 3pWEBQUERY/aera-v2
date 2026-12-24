@@ -32,6 +32,12 @@ const texts = {
       button: 'Zu deinen Beiträgen',
       note: 'Öffne den Beitrag, entferne das Video und lade es nochmals hoch, am besten als MP4.',
     }),
+    lesson: (name: string): Text => ({
+      subject: 'Dein Video liess sich nicht umwandeln',
+      intro: ['Mit der Datei ', `«${name}»`, ' stimmt etwas nicht. Die Lektion zeigt darum kein Video.'],
+      button: 'Zum Kurs',
+      note: 'Öffne die Lektion, entferne das Video und lade es nochmals hoch, am besten als MP4.',
+    }),
     message: (name: string): Text => ({
       subject: 'Dein Video liess sich nicht umwandeln',
       intro: ['Mit der Datei ', `«${name}»`, ' stimmt etwas nicht. Deine Nachricht ging darum nicht raus.'],
@@ -81,6 +87,12 @@ const texts = {
       intro: ['Something is wrong with the file ', `“${name}”`, ', so it doesn’t appear in the post.'],
       button: 'Go to your posts',
       note: 'Open the post, remove the video and upload it again, ideally as MP4.',
+    }),
+    lesson: (name: string): Text => ({
+      subject: 'Your video couldn’t be converted',
+      intro: ['Something is wrong with the file ', `“${name}”`, ', so the lesson shows no video.'],
+      button: 'Go to the course',
+      note: 'Open the lesson, remove the video and upload it again, ideally as MP4.',
     }),
     message: (name: string): Text => ({
       subject: 'Your video couldn’t be converted',
@@ -150,6 +162,11 @@ export async function sendVideoFailedEmail(deps: EmailDeps, data: unknown) {
   if (broadcast)
     return send(deps, media.creator_id, `/studio/rundnachrichten/${broadcast.broadcast_id}`, (t) =>
       t.broadcast(media.file_name),
+    );
+  const lesson = await deps.db.lessons.findFirst({ where: { media_id: id } });
+  if (!used && lesson)
+    return send(deps, media.creator_id, `/studio/kurse/${lesson.course_id}`, (t) =>
+      t.lesson(media.file_name),
     );
   if (!used) return 'obsolete';
   return send(deps, media.creator_id, '/studio/beitraege', (t) =>

@@ -79,6 +79,7 @@ export async function videoUsage(db: DbLike, creator_id: string) {
           or exists (select from broadcast_attachments b where b.media_id = a.id)
           or exists (select from highlight_runs h where h.media_id = a.id and h.deleted_at is null)
           or exists (select from post_media m join posts p on p.id = m.post_id where m.media_id = a.id and p.deleted_at is null)
+          or exists (select from lessons l where l.media_id = a.id)
           or (a.created_at > now() - interval '1 day' and not exists (select from post_media m where m.media_id = a.id)))`,
   ]);
   const minutes = (seconds: bigint | undefined) => Math.floor(Number(seconds ?? 0) / 60);

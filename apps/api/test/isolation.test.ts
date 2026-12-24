@@ -161,6 +161,42 @@ async function seed() {
     data: { creator_id, product_id: product.id, key_encrypted: randomBytes(8), key_hash: randomBytes(32) },
   });
   const bundle = await db.bundles.create({ data: { creator_id, name: SECRET, slug: 'geheim' } });
+  const course = await db.courses.create({
+    data: {
+      creator_id,
+      name: SECRET,
+      slug: 'geheim',
+      modules: { create: { title: SECRET, position: 0 } },
+    },
+    include: { modules: true },
+  });
+  const module = course.modules[0]!;
+  const lesson = await db.lessons.create({
+    data: {
+      creator_id,
+      course_id: course.id,
+      module_id: module.id,
+      kind: 'video',
+      title: SECRET,
+      position: 0,
+      media_id: video.id,
+      blocks: [{ kind: 'paragraph', content: { text: SECRET } }],
+    },
+  });
+  await db.lesson_progress.create({
+    data: { creator_id, course_id: course.id, lesson_id: lesson.id, user_id },
+  });
+  await db.certificates.create({
+    data: {
+      creator_id,
+      course_id: course.id,
+      user_id,
+      number: SECRET,
+      holder_name: SECRET,
+      course_name: SECRET,
+      creator_name: SECRET,
+    },
+  });
   await db.passes.create({ data: { creator_id, hours: 24 } });
   const order = await db.orders.create({
     data: { creator_id, user_id, currency: 'CHF', total_minor: 500, status: 'paid', paid_at: new Date() },
@@ -346,6 +382,17 @@ async function seed() {
       },
     },
     include: { highlight_clips: true },
+  });
+  const split = await db.splits.create({
+    data: {
+      creator_id,
+      recipient_id: partner.id,
+      scope: 'post',
+      post_id: c.postId,
+      role: SECRET,
+      share_bps: 1000,
+      invited_by: c.user.id,
+    },
   });
   const goal = await db.funding_goals.create({
     data: { creator_id, title: SECRET, text: SECRET, currency: 'CHF', target_minor: 100_000 },
@@ -546,6 +593,11 @@ async function seed() {
     product_id: product.id,
     product_ids: product.id,
     bundle_id: bundle.id,
+    course_id: course.id,
+    course_ids: course.id,
+    module_id: module.id,
+    lesson_id: lesson.id,
+    lesson_ids: lesson.id,
     order_id: order.id,
     payment_id: payment.id,
     subscription_id: subscription.id,
@@ -579,6 +631,7 @@ async function seed() {
     booking_id: booking.id,
     integration_id: channel.id,
     recommendation_id: recommendation.id,
+    split_id: split.id,
     campaign_id: campaign.id,
     fan_referral_link_id: friend.id,
     session_id: session.id,
@@ -659,6 +712,11 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
     steps: [{ type: 'access', delay_hours: 0, resource_type: 'post', resource_id: ids.post_id, days: null }],
   };
   return {
+    createSplit: { to: 'neu@example.com', scope: 'post', post_id: ids.post_id, share_bps: 1000 },
+    createCourseLesson: { module_id: ids.module_id, kind: 'text', title: 'Neu' },
+    updateCourseLesson: { title: 'Neu', blocks },
+    orderCourse: { modules: [{ id: ids.module_id, lesson_ids: [ids.lesson_id] }] },
+    answerQuiz: { answers: [[0]] },
     createAutomation: automation,
     updateAutomation: automation,
     sendLinkRequest: { ...guest, message: 'Hallo' },

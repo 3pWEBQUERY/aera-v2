@@ -12,6 +12,7 @@ import { alignCredit } from './credits';
 import { planReward } from './fan-referrals';
 import { bookReferralShare } from './referrals';
 import { assignLicenseKey } from './license-keys';
+import { bundleValues, splitSale } from './splits';
 import { draftRequest, openRequest, type RequestDraft } from './requests';
 
 /*
@@ -32,8 +33,9 @@ export type Currency = 'CHF' | 'EUR' | 'USD';
 export type OrderLine = { amount: number; priceId?: string } & (
   | { kind: 'post'; postId: string; accessHours?: number }
   | { kind: 'product'; productId: string }
-  /** `productIds`: was im Moment des Kaufs im Bundle steckt. */
-  | { kind: 'bundle'; bundleId: string; productIds: string[] }
+  | { kind: 'course'; courseId: string }
+  /** `productIds` und `courseIds`: was im Moment des Kaufs im Bundle steckt. */
+  | { kind: 'bundle'; bundleId: string; productIds: string[]; courseIds: string[] }
   /** `accessHours`: Dauer des Zeitpasses. */
   | { kind: 'pass'; passId: string; accessHours: number }
   | { kind: 'tip'; message?: string }
@@ -100,6 +102,12 @@ export async function createOrder(
           message_unlock_id: line.kind === 'message_unlock' ? line.messageUnlockId : undefined,
           bundle_id: line.kind === 'bundle' ? line.bundleId : undefined,
           bundle_product_ids: line.kind === 'bundle' ? line.productIds : undefined,
+          bundle_values:
+            line.kind === 'bundle'
+              ? await bundleValues(tx, [...line.productIds, ...line.courseIds], order.currency)
+              : undefined,
+          bundle_course_ids: line.kind === 'bundle' ? line.courseIds : undefined,
+          course_id: line.kind === 'course' ? line.courseId : undefined,
           pass_id: line.kind === 'pass' ? line.passId : undefined,
           tip_message: line.kind === 'tip' ? line.message : undefined,
           gifts:
@@ -195,10 +203,17 @@ export async function completeOrder(tx: DbLike, orderId: string, paidAt: Date): 
   const products = order.order_items.flatMap((item) =>
     [...item.bundle_product_ids, ...(item.product_id ? [item.product_id] : [])].map((id) => ({ item, id })),
   );
+  const courses = order.order_items.flatMap((item) => [
+    ...item.bundle_course_ids,
+    ...(item.course_id ? [item.course_id] : []),
+  ]);
   const access: Pick<
     Prisma.entitlementsCreateManyInput,
     'resource_type' | 'resource_id' | 'starts_at' | 'ends_at'
-  >[] = products.map(({ id }) => ({ resource_type: 'product', resource_id: id }));
+  >[] = [
+    ...products.map(({ id }) => ({ resource_type: 'product', resource_id: id })),
+    ...courses.map((id) => ({ resource_type: 'course', resource_id: id })),
+  ];
   for (const item of order.order_items) {
     const resource_id = item.post_id ?? item.message_unlock_id ?? item.pass_id;
     if (!resource_id) continue;
@@ -236,6 +251,7 @@ export async function completeOrder(tx: DbLike, orderId: string, paidAt: Date): 
       await assignLicenseKey(tx, id, item.id);
   const item_ids = [
     ...products.map(({ id }) => id),
+    ...courses,
     ...order.order_items.flatMap((item) => item.post_id ?? []),
   ];
   const trigger =
@@ -461,6 +477,7 @@ async function itemName(tx: DbLike, target: { orderId: string } | { subscription
     include: {
       posts: true,
       products: true,
+      courses: true,
       bundles: true,
       passes: true,
       gifts: { include: { tiers: true, posts: true } },
@@ -473,6 +490,7 @@ async function itemName(tx: DbLike, target: { orderId: string } | { subscription
   return (
     item?.posts?.title ??
     item?.products?.name ??
+    item?.courses?.name ??
     item?.bundles?.name ??
     item?.orders.requests?.title ??
     item?.orders.bookings?.title ??
@@ -621,6 +639,7 @@ export async function bookPayment(
     platformFee,
     sourceKey: `payment/${payment.stripe_charge_id}`,
   });
+  const shares = await splitSale(tx, payment, creatorNet, `payment/${payment.stripe_charge_id}`);
   if (creatorNet > 0) {
     const first = await tx.payments.aggregate({
       where: { creator_id, paid_at: { not: null } },
@@ -635,16 +654,25 @@ export async function bookPayment(
       (kind === 'request' && !(await tx.requests.count({ where: { order_id, status: 'delivered' } }))) ||
       (kind === 'booking' && !(await tx.bookings.count({ where: { order_id, status: 'completed' } })));
     const isNew = paid_at!.getTime() - first._min.paid_at!.getTime() < NEW_CREATOR_MS;
-    await tx.transfers.create({
-      data: {
-        creator_id,
-        payment_id: paymentId,
-        kind: 'sale',
-        currency,
-        amount_minor: creatorNet,
-        status: waiting ? 'awaiting_delivery' : 'scheduled',
-        release_at: new Date(paid_at!.getTime() + (isNew ? payment.creators.transfer_delay_days * DAY : 0)),
-      },
+    const amounts = new Map<string, number>();
+    for (const { creatorId, amount } of shares)
+      amounts.set(creatorId, (amounts.get(creatorId) ?? 0) + amount);
+    const rest = creatorNet - shares.reduce((sum, { amount }) => sum + amount, 0);
+    // Das Risiko hängt an der Zahlung, darum wartet jeder Anteil so lange wie der des Verkäufers.
+    const plan = (creator_id: string, kind: 'sale' | 'split', amount_minor: number) => ({
+      creator_id,
+      payment_id: paymentId,
+      kind,
+      currency,
+      amount_minor,
+      status: waiting ? 'awaiting_delivery' : 'scheduled',
+      release_at: new Date(paid_at!.getTime() + (isNew ? payment.creators.transfer_delay_days * DAY : 0)),
+    });
+    await tx.transfers.createMany({
+      data: [
+        plan(creator_id, 'sale', rest),
+        ...[...amounts].map(([creatorId, amount]) => plan(creatorId, 'split', amount)),
+      ],
     });
   }
   return true;

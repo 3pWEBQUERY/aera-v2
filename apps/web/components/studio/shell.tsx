@@ -21,6 +21,7 @@ export type StudioView =
   | 'calendar'
   | 'collections'
   | 'highlights'
+  | 'courses'
   | 'inbox'
   | 'broadcasts'
   | 'requests'
@@ -48,6 +49,7 @@ export type StudioView =
   | 'domain'
   | 'referral'
   | 'recommend'
+  | 'collab'
   | 'campaigns'
   | 'import'
   | 'team'
@@ -65,6 +67,7 @@ const ITEMS: Record<StudioView, Item> = {
   calendar: { key: 'calendar', href: '/studio/kalender', icon: 'calendar' },
   collections: { key: 'collections', href: '/studio/sammlungen', icon: 'collections' },
   highlights: { key: 'highlights', href: '/studio/highlights', icon: 'video' },
+  courses: { key: 'courses', href: '/studio/kurse', icon: 'education' },
   inbox: { key: 'inbox', href: '/studio/postfach', icon: 'inbox' },
   broadcasts: { key: 'broadcasts', href: '/studio/rundnachrichten', icon: 'share' },
   requests: { key: 'requests', href: '/studio/anfragen', icon: 'smile' },
@@ -92,6 +95,7 @@ const ITEMS: Record<StudioView, Item> = {
   domain: { key: 'domain', href: '/studio/domain', icon: 'page' },
   referral: { key: 'referral', href: '/studio/werben', icon: 'community' },
   recommend: { key: 'recommend', href: '/studio/empfehlungen', icon: 'share' },
+  collab: { key: 'collab', href: '/studio/kooperationen', icon: 'community' },
   campaigns: { key: 'campaigns', href: '/studio/aktionsseiten', icon: 'clock' },
   import: { key: 'import', href: '/studio/umzug', icon: 'upload' },
   team: { key: 'team', href: '/studio/team', icon: 'person' },
@@ -113,12 +117,15 @@ const GROUP_ICONS: Record<GroupKey, IconName> = {
 /** Zeigt nur, was eingeschaltet ist (SN-2) und was die Rolle im Team erlaubt (ST-9). */
 function menu({ features, user }: AreaData): { group?: GroupKey; items: Item[] }[] {
   const on = (...keys: string[]) => features.some((f) => f.enabled && keys.includes(f.key));
-  const selling = on('memberships', 'shop', 'tips');
+  const selling = on('memberships', 'shop', 'tips', 'courses');
   const all: { group?: GroupKey; items: (Item | false)[] }[] = [
     { items: [ITEMS.start, on('inbox') && ITEMS.inbox] },
     {
       group: 'contents',
-      items: on('posts') ? [ITEMS.posts, ITEMS.calendar, ITEMS.collections, ITEMS.highlights] : [],
+      items: [
+        ...(on('posts') ? [ITEMS.posts, ITEMS.calendar, ITEMS.collections, ITEMS.highlights] : []),
+        on('courses') && ITEMS.courses,
+      ],
     },
     {
       group: 'community',
@@ -140,6 +147,7 @@ function menu({ features, user }: AreaData): { group?: GroupKey; items: Item[] }
         on('inbox') && ITEMS.calls,
         selling && ITEMS.promos,
         selling && ITEMS.buttons,
+        ITEMS.collab,
         ITEMS.income,
       ],
     },

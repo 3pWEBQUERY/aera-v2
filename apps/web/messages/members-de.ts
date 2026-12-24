@@ -105,7 +105,7 @@ export const membersDe = {
       manual: 'von dir gegeben',
     },
     until: (date: string) => `bis ${date}`,
-    kinds: { tier: 'Stufen', product: 'Produkte', post: 'Beiträge' },
+    kinds: { tier: 'Stufen', product: 'Produkte', course: 'Kurse', post: 'Beiträge' },
 
     payments: 'Letzte Zahlungen',
     paymentsNone: 'Noch keine Zahlungen.',
@@ -140,6 +140,7 @@ export const membersDe = {
       gift: 'Geschenk',
       bundle: 'Bundle',
       pass: 'Zeitpass',
+      course: 'Kurs',
     },
     status: {
       processing: 'In Arbeit',
@@ -216,6 +217,7 @@ export const membersDe = {
     refundFailedText: (amount: string) =>
       `Die Erstattung von ${amount} hat nicht geklappt, das Geld ging nicht an den Fan. Versuch es nochmals. Klappt es wieder nicht, melde dich beim Support.`,
     returned: 'Dein Anteil zurück',
+    shared: 'An andere weitergegeben',
     kept: 'Bleibt dir',
     refund: 'Erstatten',
     refundTitle: 'Zahlung erstatten',

@@ -23,6 +23,7 @@ export const orderInclude = {
     include: {
       posts: true,
       products: true,
+      courses: true,
       bundles: true,
       passes: true,
       gifts: { include: { tiers: true, posts: true } },
@@ -61,6 +62,7 @@ const itemLabel = (item: OrderRow['order_items'][number], locale: Locale, reques
   (item.gifts && giftLabel(locale, giftName(item.gifts), item.gifts.months)) ??
   item.posts?.title ??
   item.products?.name ??
+  item.courses?.name ??
   item.bundles?.name ??
   (item.passes && passLabel(locale, item.passes.hours)) ??
   requested ??

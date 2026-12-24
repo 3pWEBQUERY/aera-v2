@@ -8,6 +8,7 @@ import { channelsEn } from './channels-en';
 import { checkoutEn } from './checkout-en';
 import { paymentMethodsEn } from './payment-methods-en';
 import { growthEn, growthErrorsEn } from './growth-en';
+import { splitErrorsEn, splitsEn } from './splits-en';
 import { contactEn } from './contact-en';
 import { callsEn } from './calls-en';
 import { requestsEn } from './requests-en';
@@ -24,6 +25,7 @@ import { onboardingEn } from './onboarding-en';
 import { goalErrorsEn, goalsEn } from './goals-en';
 import { highlightErrorsEn, highlightsEn } from './highlights-en';
 import { giftsEn } from './gifts-en';
+import { coursesEn } from './courses-en';
 import { packsEn } from './packs-en';
 import { postDisplayEn } from './post-display-en';
 import { salesRulesEn } from './sales-rules-en';
@@ -43,6 +45,7 @@ export const en: Messages = {
   ...checkoutEn,
   ...paymentMethodsEn,
   ...growthEn,
+  ...splitsEn,
   ...homeEn,
   ...inboxEn,
   ...contactEn,
@@ -66,6 +69,7 @@ export const en: Messages = {
   ...highlightsEn,
   ...salesRulesEn,
   ...packsEn,
+  ...coursesEn,
   ...sidebarEn,
   ...alertsEn,
   ...streamEn,
@@ -262,6 +266,7 @@ export const en: Messages = {
     own_entry: 'You can’t vote on your own entries.',
     already_exists: 'This post is already in this forum.',
     ...growthErrorsEn,
+    ...splitErrorsEn,
     ...goalErrorsEn,
     ...highlightErrorsEn,
     message_sent: 'The message has already been sent.',
@@ -288,6 +293,8 @@ export const en: Messages = {
     scan_closed: 'This upload has already been decided. Reload the page.',
     feature_paused: 'This is turned off for now. Try again later.',
     not_refundable: 'This payment can no longer be refunded. Reload the page.',
+    quiz_changed: 'The quiz has changed in the meantime. Reload the page.',
+    course_incomplete: 'You get the certificate after the last lesson.',
     rates_unavailable: 'There is no current exchange rate right now. Enter the prices yourself.',
     membership_ended: 'This membership has already ended. Reload the page.',
     membership_paused: 'This membership is paused. Resume it first.',

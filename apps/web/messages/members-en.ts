@@ -105,7 +105,7 @@ export const membersEn: typeof membersDe = {
       manual: 'given by you',
     },
     until: (date) => `until ${date}`,
-    kinds: { tier: 'Tiers', product: 'Products', post: 'Posts' },
+    kinds: { tier: 'Tiers', product: 'Products', course: 'Courses', post: 'Posts' },
 
     payments: 'Recent payments',
     paymentsNone: 'No payments yet.',
@@ -140,6 +140,7 @@ export const membersEn: typeof membersDe = {
       gift: 'Gift',
       bundle: 'Bundle',
       pass: 'Pass',
+      course: 'Course',
     },
     status: {
       processing: 'Processing',
@@ -216,6 +217,7 @@ export const membersEn: typeof membersDe = {
     refundFailedText: (amount: string) =>
       `The refund of ${amount} did not go through, so the fan has not received the money. Try again. If it fails again, contact support.`,
     returned: 'Your share returned',
+    shared: 'Passed on to others',
     kept: 'Left for you',
     refund: 'Refund',
     refundTitle: 'Refund payment',

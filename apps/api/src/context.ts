@@ -9,6 +9,7 @@ import type {
   CallEmailJob,
   RequestEmailJob,
   RowJob,
+  SplitEmailJob,
   SignInEmailJob,
   VideoLimitJob,
 } from '@aera/core/queues';
@@ -68,6 +69,8 @@ export interface Context {
   sendCallEmail(job: CallEmailJob): Promise<unknown>;
   /** Einladung in ein Team; die Zeile steht in creator_members. */
   sendTeamInviteEmail(job: RowJob): Promise<unknown>;
+  /** Meldet Einladung, Antwort und Ende eines geteilten Umsatzes. */
+  sendSplitEmail(job: SplitEmailJob): Promise<unknown>;
   /** Fragt einen Creator, ob er eine gegenseitige Empfehlung möchte. */
   sendRecommendationEmail(job: RowJob): Promise<unknown>;
   /** Bittet um die Bestätigung eines Eintrags auf einer Warteliste. */

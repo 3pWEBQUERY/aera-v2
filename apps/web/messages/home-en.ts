@@ -65,7 +65,7 @@ export const homeEn = {
           text: 'Samples, presets, templates or a print as a file. Paid once, then ready to download.',
         },
       },
-      note: 'The prices are examples. You set them yourself. Courses and your own live streams follow later.',
+      note: 'The prices are examples. You set them yourself. Your own live streams follow later.',
     },
     glass: {
       title: 'Show that there',

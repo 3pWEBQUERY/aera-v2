@@ -5,6 +5,7 @@ import type { CommunityAuthor, ForumComment, ForumThreadPage } from './community
 import type {
   ApiImage,
   BundleView,
+  CourseView,
   CampaignView,
   LinkPage,
   PostView,
@@ -95,8 +96,10 @@ export function postMetadata(head: Head, post: PostView, home: string, url: stri
   };
 }
 
-/** Gilt auch für Bundles. */
-type Goods = Pick<ProductView | BundleView, 'name' | 'description' | 'cover' | 'prices' | 'sold_out'>;
+/** Gilt auch für Bundles und Kurse. Ein Kurs ist nie ausverkauft. */
+type Goods = Pick<ProductView | BundleView | CourseView, 'name' | 'description' | 'cover' | 'prices'> & {
+  sold_out?: boolean;
+};
 
 export function productMetadata(head: Head, product: Goods, home: string, url: string): Metadata {
   const { creator } = head;

@@ -7,6 +7,7 @@ import { channelsDe } from './channels-de';
 import { checkoutDe } from './checkout-de';
 import { paymentMethodsDe } from './payment-methods-de';
 import { growthDe, growthErrorsDe } from './growth-de';
+import { splitErrorsDe, splitsDe } from './splits-de';
 import { contactDe } from './contact-de';
 import { callsDe } from './calls-de';
 import { requestsDe } from './requests-de';
@@ -23,6 +24,7 @@ import { onboardingDe } from './onboarding-de';
 import { goalErrorsDe, goalsDe } from './goals-de';
 import { highlightErrorsDe, highlightsDe } from './highlights-de';
 import { giftsDe } from './gifts-de';
+import { coursesDe } from './courses-de';
 import { packsDe } from './packs-de';
 import { postDisplayDe } from './post-display-de';
 import { salesRulesDe } from './sales-rules-de';
@@ -42,6 +44,7 @@ export const de = {
   ...checkoutDe,
   ...paymentMethodsDe,
   ...growthDe,
+  ...splitsDe,
   ...homeDe,
   ...inboxDe,
   ...contactDe,
@@ -65,6 +68,7 @@ export const de = {
   ...highlightsDe,
   ...salesRulesDe,
   ...packsDe,
+  ...coursesDe,
   ...sidebarDe,
   ...alertsDe,
   ...streamDe,
@@ -266,6 +270,7 @@ export const de = {
     own_entry: 'Eigene Einträge kannst du nicht werten.',
     already_exists: 'Diesen Beitrag gibt es in diesem Forum schon.',
     ...growthErrorsDe,
+    ...splitErrorsDe,
     ...goalErrorsDe,
     ...highlightErrorsDe,
     message_sent: 'Die Nachricht ist schon gesendet.',
@@ -292,6 +297,8 @@ export const de = {
     scan_closed: 'Über diesen Upload ist schon entschieden. Lade die Seite neu.',
     feature_paused: 'Das ist vorübergehend ausgeschaltet. Versuche es später nochmals.',
     not_refundable: 'Diese Zahlung lässt sich nicht mehr erstatten. Lade die Seite neu.',
+    quiz_changed: 'Das Quiz hat sich inzwischen geändert. Lade die Seite neu.',
+    course_incomplete: 'Das Zertifikat gibt es erst nach der letzten Lektion.',
     rates_unavailable: 'Im Moment gibt es keinen aktuellen Kurs. Trag die Preise selbst ein.',
     membership_ended: 'Diese Mitgliedschaft ist schon beendet. Lade die Seite neu.',
     membership_paused: 'Diese Mitgliedschaft pausiert. Setze sie zuerst fort.',

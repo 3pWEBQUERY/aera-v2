@@ -5,8 +5,8 @@ import type { Env } from '../env';
 import { invalidField, Problem } from './problem';
 import { stableId } from './secrets';
 
-export const paymentInclude = {
-  users: { select: { display_name: true } },
+/** Was es braucht, um zu sagen, wofür eine Zahlung war. */
+export const paymentLabelInclude = {
   subscriptions: { select: { tiers_subscriptions_creator_id_tier_idTotiers: { select: { name: true } } } },
   orders: {
     select: {
@@ -15,17 +15,29 @@ export const paymentInclude = {
           kind: true,
           posts: { select: { title: true } },
           products: { select: { name: true } },
+          courses: { select: { name: true } },
           bundles: { select: { name: true } },
         },
       },
     },
   },
+} satisfies Prisma.paymentsInclude;
+
+export const paymentInclude = {
+  ...paymentLabelInclude,
+  users: { select: { display_name: true } },
   refunds: { orderBy: { created_at: 'desc' }, select: { amount_minor: true, status: true } },
   // Meist eine; nach einer gewonnenen Rückbuchung kommt eine zweite dazu, dann zählt die neuste.
   transfers: { where: { kind: 'sale' }, orderBy: { id: 'desc' }, take: 1 },
   ledger_transactions: {
-    where: { kind: { in: ['refund', 'dispute', 'dispute_won'] } },
-    select: { ledger_entries: { where: { account: 'creator_balance' }, select: { amount_minor: true } } },
+    where: { kind: { in: ['refund', 'dispute', 'dispute_won', 'split'] } },
+    select: {
+      kind: true,
+      ledger_entries: {
+        where: { account: 'creator_balance' },
+        select: { creator_id: true, amount_minor: true },
+      },
+    },
   },
 } satisfies Prisma.paymentsInclude;
 
@@ -33,22 +45,36 @@ const total = (rows: { amount_minor: bigint }[]) =>
   rows.reduce((sum, row) => sum + Number(row.amount_minor), 0);
 const amount = (value: bigint | null) => (value === null ? null : Number(value));
 
-/** Schema `StudioPayment`. Gebühren und Anteil fehlen, bis Stripe die Kosten der Zahlung nennt. */
-export function paymentView(row: Prisma.paymentsGetPayload<{ include: typeof paymentInclude }>) {
+export function paymentLabel(row: Prisma.paymentsGetPayload<{ include: typeof paymentLabelInclude }>) {
   const item = row.orders?.order_items[0];
-  const [transfer] = row.transfers;
-  const [lastRefund] = row.refunds;
   return {
-    id: row.id,
-    paid_at: row.paid_at,
     kind: item?.kind ?? 'subscription',
     label:
       row.item_name ??
       item?.posts?.title ??
       item?.products?.name ??
+      item?.courses?.name ??
       item?.bundles?.name ??
       row.subscriptions?.tiers_subscriptions_creator_id_tier_idTotiers.name ??
       '',
+  };
+}
+
+/** Schema `StudioPayment`. Gebühren und Anteil fehlen, bis Stripe die Kosten der Zahlung nennt. */
+export function paymentView(row: Prisma.paymentsGetPayload<{ include: typeof paymentInclude }>) {
+  const [transfer] = row.transfers;
+  const [lastRefund] = row.refunds;
+  const moved = (split: boolean) =>
+    total(
+      row.ledger_transactions
+        .filter((booking) => (booking.kind === 'split') === split)
+        .flatMap((booking) => booking.ledger_entries)
+        .filter((entry) => entry.creator_id === row.creator_id),
+    );
+  return {
+    id: row.id,
+    paid_at: row.paid_at,
+    ...paymentLabel(row),
     fan_name: row.users.display_name,
     currency: row.currency,
     gross_minor: Number(row.gross_minor),
@@ -61,7 +87,8 @@ export function paymentView(row: Prisma.paymentsGetPayload<{ include: typeof pay
     refund_pending_minor: total(row.refunds.filter((refund) => refund.status === 'pending')),
     // Nur die neuste zählt: Klappt ein weiterer Versuch, ist die abgelehnte erledigt.
     refund_failed_minor: lastRefund?.status === 'failed' ? Number(lastRefund.amount_minor) : 0,
-    creator_returned_minor: total(row.ledger_transactions.flatMap((booking) => booking.ledger_entries)),
+    creator_returned_minor: moved(false),
+    shared_minor: moved(true),
     status: row.status,
     transfer_status: transfer?.status ?? null,
     transfer_release_at: transfer?.status === 'scheduled' ? transfer.release_at : null,
