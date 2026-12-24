@@ -7649,6 +7649,486 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/overlay-widgets:
+    get:
+      operationId: listOverlayWidgets
+      tags:
+      - Stream-Alerts
+      summary: Overlays für letzte Unterstützer und Bestenliste
+      x-requirements:
+      - SW-2
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OverlayWidget'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createOverlayWidget
+      tags:
+      - Stream-Alerts
+      summary: Overlay anlegen
+      x-requirements:
+      - SW-2
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OverlayInput'
+      responses:
+        '201':
+          description: Angelegt
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - overlay
+                - source_url
+                properties:
+                  overlay:
+                    $ref: '#/components/schemas/OverlayWidget'
+                  source_url:
+                    type: string
+                    format: uri
+                    description: Nur jetzt zu sehen; das Token steht hinter dem Rautezeichen
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/overlay-widgets/{overlayId}:
+    put:
+      operationId: updateOverlayWidget
+      tags:
+      - Stream-Alerts
+      summary: Overlay ändern
+      x-requirements:
+      - SW-2
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: overlayId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OverlayInput'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayWidget'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteOverlayWidget
+      tags:
+      - Stream-Alerts
+      summary: Overlay löschen
+      x-requirements:
+      - SW-2
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: overlayId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/overlay-widgets/{overlayId}/rotate-token:
+    post:
+      operationId: rotateOverlayToken
+      tags:
+      - Stream-Alerts
+      summary: Neuen Link für OBS erstellen; der alte gilt nicht mehr
+      x-requirements:
+      - SW-2
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: overlayId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - overlay
+                - source_url
+                properties:
+                  overlay:
+                    $ref: '#/components/schemas/OverlayWidget'
+                  source_url:
+                    type: string
+                    format: uri
+                    description: Nur jetzt zu sehen; das Token steht hinter dem Rautezeichen
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/stream-overlay:
+    get:
+      operationId: getStreamOverlay
+      tags:
+      - Stream-Alerts
+      summary: Inhalt eines Overlays für die Browser-Quelle
+      x-requirements:
+      - SW-2
+      x-role: Browser-Quelle mit Token
+      security: []
+      parameters:
+      - name: X-Overlay-Token
+        in: header
+        required: true
+        description: Token aus dem geheimen Link
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StreamOverlay'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/stream-messages:
+    get:
+      operationId: getStreamMessages
+      tags:
+      - Stream-Alerts
+      summary: Einstellungen und wartende Nachrichten im Stream
+      x-requirements:
+      - SW-3
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StreamMessages'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/stream-messages/settings:
+    put:
+      operationId: updateStreamMessageSettings
+      tags:
+      - Stream-Alerts
+      summary: Freigabe, Vorlesen und Mindestbetrag einstellen
+      x-requirements:
+      - SW-3
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StreamMessageSettingsInput'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StreamMessages'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/stream-messages/moderator-link:
+    post:
+      operationId: createStreamModeratorLink
+      tags:
+      - Stream-Alerts
+      summary: Geheimen Link für die Moderation erstellen; ein alter gilt nicht mehr
+      x-requirements:
+      - SW-3
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - url
+                properties:
+                  url:
+                    type: string
+                    format: uri
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteStreamModeratorLink
+      tags:
+      - Stream-Alerts
+      summary: Link für die Moderation sperren
+      x-requirements:
+      - SW-3
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/stream-messages/{streamMessageId}/decision:
+    post:
+      operationId: decideStreamMessage
+      tags:
+      - Stream-Alerts
+      summary: Nachricht freigeben oder ablehnen
+      x-requirements:
+      - SW-3
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: streamMessageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StreamMessageDecision'
+      responses:
+        '204':
+          description: Entschieden. Der Alert läuft, abgelehnt ohne die Nachricht
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/stream-moderation:
+    get:
+      operationId: getStreamModeration
+      tags:
+      - Stream-Alerts
+      summary: Wartende Nachrichten für die Moderation
+      x-requirements:
+      - SW-3
+      x-role: Moderation mit Token
+      security: []
+      parameters:
+      - name: X-Moderation-Token
+        in: header
+        required: true
+        description: Token aus dem geheimen Link
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StreamModeration'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/stream-moderation/{streamMessageId}/decision:
+    post:
+      operationId: decideAsStreamModerator
+      tags:
+      - Stream-Alerts
+      summary: Als Moderation freigeben oder ablehnen
+      x-requirements:
+      - SW-3
+      x-role: Moderation mit Token
+      security: []
+      parameters:
+      - name: streamMessageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Moderation-Token
+        in: header
+        required: true
+        description: Token aus dem geheimen Link
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StreamMessageDecision'
+      responses:
+        '204':
+          description: Entschieden. Der Alert läuft, abgelehnt ohne die Nachricht
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/alert-stream:
     get:
       operationId: openAlertStream
@@ -15910,6 +16390,269 @@ components:
       - message
       - is_test
       - created_at
+    OverlayWidget:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - recent
+          - top
+          description: Letzte Unterstützer oder Bestenliste
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        item_count:
+          type: integer
+          minimum: 1
+          maximum: 10
+        period:
+          type: string
+          enum:
+          - day
+          - week
+          - month
+          - all
+          description: Zeitraum der Bestenliste, rollend 24 Stunden, 7 oder 30 Tage
+        design:
+          type: object
+          additionalProperties: false
+          required:
+          - background
+          - color
+          - show_amount
+          properties:
+            background:
+              type:
+              - string
+              - 'null'
+              pattern: ^#[0-9a-f]{6}$
+            color:
+              type: string
+              pattern: ^#[0-9a-f]{6}$
+            show_amount:
+              type: boolean
+        created_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - kind
+      - name
+      - item_count
+      - period
+      - design
+      - created_at
+    OverlayInput:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - recent
+          - top
+          description: Letzte Unterstützer oder Bestenliste
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        item_count:
+          type: integer
+          minimum: 1
+          maximum: 10
+        period:
+          type: string
+          enum:
+          - day
+          - week
+          - month
+          - all
+          description: Zeitraum der Bestenliste, rollend 24 Stunden, 7 oder 30 Tage
+        design:
+          type: object
+          additionalProperties: false
+          required:
+          - background
+          - color
+          - show_amount
+          properties:
+            background:
+              type:
+              - string
+              - 'null'
+              pattern: ^#[0-9a-f]{6}$
+            color:
+              type: string
+              pattern: ^#[0-9a-f]{6}$
+            show_amount:
+              type: boolean
+      additionalProperties: false
+      required:
+      - kind
+      - name
+    StreamOverlay:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - recent
+          - top
+          description: Letzte Unterstützer oder Bestenliste
+        period:
+          type: string
+          enum:
+          - day
+          - week
+          - month
+          - all
+          description: Zeitraum der Bestenliste, rollend 24 Stunden, 7 oder 30 Tage
+        design:
+          type: object
+          additionalProperties: false
+          required:
+          - background
+          - color
+          - show_amount
+          properties:
+            background:
+              type:
+              - string
+              - 'null'
+              pattern: ^#[0-9a-f]{6}$
+            color:
+              type: string
+              pattern: ^#[0-9a-f]{6}$
+            show_amount:
+              type: boolean
+        locale:
+          type: string
+          enum:
+          - de
+          - en
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - name
+            - amount
+            properties:
+              name:
+                type: string
+              amount:
+                anyOf:
+                - $ref: '#/components/schemas/Money'
+                - type: 'null'
+      additionalProperties: false
+      required:
+      - kind
+      - period
+      - design
+      - locale
+      - items
+    PendingStreamMessage:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+        message:
+          type: string
+        amount:
+          $ref: '#/components/schemas/Money'
+        created_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - display_name
+      - message
+      - amount
+      - created_at
+    StreamMessageSettingsInput:
+      type: object
+      properties:
+        approval:
+          type: boolean
+          description: Nachrichten erst nach Freigabe zeigen
+        read_aloud:
+          type: boolean
+        min_amounts:
+          type: array
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/Money'
+          description: Darunter erscheint der Alert ohne Nachricht
+      additionalProperties: false
+      required:
+      - approval
+      - read_aloud
+      - min_amounts
+    StreamMessages:
+      type: object
+      properties:
+        settings:
+          type: object
+          additionalProperties: false
+          required:
+          - approval
+          - read_aloud
+          - min_amounts
+          - moderator_link
+          properties:
+            approval:
+              type: boolean
+              description: Nachrichten erst nach Freigabe zeigen
+            read_aloud:
+              type: boolean
+            min_amounts:
+              type: array
+              maxItems: 3
+              items:
+                $ref: '#/components/schemas/Money'
+              description: Darunter erscheint der Alert ohne Nachricht
+            moderator_link:
+              type: boolean
+              description: Es gibt einen gültigen Link für die Moderation
+        pending:
+          type: array
+          items:
+            $ref: '#/components/schemas/PendingStreamMessage'
+      additionalProperties: false
+      required:
+      - settings
+      - pending
+    StreamModeration:
+      type: object
+      properties:
+        creator_name:
+          type: string
+        pending:
+          type: array
+          items:
+            $ref: '#/components/schemas/PendingStreamMessage'
+      additionalProperties: false
+      required:
+      - creator_name
+      - pending
+    StreamMessageDecision:
+      type: object
+      properties:
+        approve:
+          type: boolean
+      additionalProperties: false
+      required:
+      - approve
     AlertTestInput:
       type: object
       properties:

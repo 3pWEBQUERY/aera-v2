@@ -197,6 +197,12 @@ async function seed() {
   const alert = await db.alert_events.create({
     data: { creator_id, event: 'tip', payment_id: payment.id, display_name: SECRET, message: SECRET },
   });
+  const overlay = await db.overlay_widgets.create({
+    data: { creator_id, kind: 'recent', name: SECRET, token_hash: randomBytes(32) },
+  });
+  const streamMessage = await db.stream_messages.create({
+    data: { creator_id, alert_event_id: alert.id, status: 'pending', read_aloud: false },
+  });
   const imported = await db.imports.create({
     data: {
       creator_id,
@@ -335,6 +341,8 @@ async function seed() {
     message_id: message.id,
     widget_id: widget.id,
     event_id: alert.id,
+    overlay_id: overlay.id,
+    stream_message_id: streamMessage.id,
     import_id: imported.id,
     link_id: link.id,
     user_id,

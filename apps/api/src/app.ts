@@ -36,6 +36,7 @@ import { inboxRoutes } from './routes/inbox';
 import { meRoutes } from './routes/me';
 import { discoverRoutes } from './routes/discover';
 import { integrationRoutes } from './routes/integrations';
+import { streamRoutes } from './routes/stream';
 import { libraryRoutes } from './routes/library';
 import { notificationRoutes } from './routes/notifications';
 import { mediaRoutes } from './routes/media';
@@ -154,6 +155,7 @@ export async function buildApp(ctx: Context) {
       inboxRoutes,
       alertRoutes,
       integrationRoutes,
+      streamRoutes,
       reportRoutes,
       adminRoutes,
       adminCreatorRoutes,

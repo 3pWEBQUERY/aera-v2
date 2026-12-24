@@ -38,6 +38,7 @@
     "./proof": "./src/proof.ts",
     "./apple": "./src/apple.ts",
     "./channels": "./src/channels.ts",
+    "./stream": "./src/stream.ts",
     "./integrations": "./src/integrations.ts"
   },
   "scripts": {

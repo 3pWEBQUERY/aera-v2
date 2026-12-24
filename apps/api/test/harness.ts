@@ -210,6 +210,7 @@ export async function createHarness(
     sendLinkBookingEmail: async ({ id, to, event }) => jobs.push([`${event}_${to}`, id]),
     sendDeletionEmail: collect('deletion'),
     runExport: async (_name, job) => jobs.push(['export', job.id]),
+    speak: async (text, locale) => Buffer.from(`WAV ${locale} ${text}`),
     syncChannel: collect('channel_sync'),
     processNotice: collect('channel_notice'),
     processEvent: collect('event'),
