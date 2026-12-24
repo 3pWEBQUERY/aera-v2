@@ -73,7 +73,7 @@ test('Creator und Fan schreiben sich, ohne die Seite neu zu laden', async ({ pag
   await dialog.getByRole('button', { name: 'Neue Vorlage' }).click();
   await dialog.getByRole('button', { name: 'Speichern' }).click();
   await expect(dialog.getByLabel('Titel')).toBeFocused();
-  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  await dialog.getByRole('button', { name: 'Schliessen' }).click();
   await add('Vorlage', 'Willkommen', 'Schön, dass du da bist! Neues gibt es jeden Freitag.');
   await add('Schnellantwort', 'Danke', 'Danke dir!');
   await expectAccessible(page);

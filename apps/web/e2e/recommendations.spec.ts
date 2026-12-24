@@ -3,6 +3,7 @@ import { DATABASE_URL } from '../playwright.config';
 import {
   expect,
   expectAccessible,
+  expectFullScreen,
   newEmail,
   openArea,
   openCheckout,
@@ -105,12 +106,14 @@ test('zeigt zwei Creator gegenseitig auf ihren Seiten', async ({ page, browser }
     await page.getByRole('button', { name: 'Creator anfragen' }).click({ timeout: 1000 });
     await expect(dialog).toBeVisible({ timeout: 1000 });
   }).toPass();
+  await expectFullScreen(dialog);
   await dialog.getByLabel('Adresse der Seite').fill(mira);
   await dialog.getByRole('button', { name: 'Anfrage schicken' }).click();
   await expect(dialog.getByText('Das ist deine eigene Seite.')).toBeVisible();
   await dialog.getByLabel('Adresse der Seite').fill(`http://${jon}.localhost:3100`);
   await dialog.getByLabel(/Warum empfiehlst du/).fill('Macht grossartige Beats.');
   await expectAccessible(page);
+  await shot(page, '113-creator-anfragen');
   await dialog.getByRole('button', { name: 'Anfrage schicken' }).click();
   await expect(page.getByText('Wartet auf Antwort')).toBeVisible();
 

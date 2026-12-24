@@ -7,8 +7,7 @@ import { api } from '@/lib/api';
 import { postTime } from '@/lib/post-time';
 import type { Campaign, PostDraft } from '@/lib/types';
 import { useArea } from '../area/area';
-import { Confirm } from '../area/sheet';
-import { Dialog } from '../dialog';
+import { Confirm, FormSheet } from '../area/sheet';
 import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
@@ -31,7 +30,7 @@ function CampaignForm({
   onDone: (campaign: Campaign) => void;
   onClose: () => void;
 }) {
-  const { area, campaigns: t } = useMessages();
+  const t = useMessages().campaigns;
   const { user } = useArea().data;
   const zone = user.time_zone;
   const id = useId();
@@ -77,114 +76,103 @@ function CampaignForm({
     </>
   );
   return (
-    <Dialog title={campaign ? t.edit(campaign.title) : t.add} onClose={onClose}>
-      <form
-        className="stack"
-        noValidate
-        onChange={() => setWrong(null)}
-        onSubmit={(event) => {
-          event.preventDefault();
-          const form = new FormData(event.currentTarget);
-          const text = (name: string) => String(form.get(name) ?? '').trim();
-          const at = (field: string) =>
-            text(`${field}_day`) && text(`${field}_time`)
-              ? fromLocal(text(`${field}_day`), text(`${field}_time`), zone).toISOString()
-              : null;
-          const [starts_at, ends_at] = [at('start'), at('end')];
-          if (!text('title')) return fail('title', t.titleMissing);
-          if (!starts_at) return fail('start', t.startMissing);
-          if (ends_at && ends_at <= starts_at) return fail('end', t.endWrong);
-          const [kind, offerId] = text('offer').split(':');
-          void run('save', async () =>
-            onDone(
-              await api<Campaign>(
-                campaign ? 'PATCH' : 'POST',
-                campaign ? `/campaigns/${campaign.id}` : '/campaigns',
-                {
-                  title: text('title'),
-                  text: text('text'),
-                  offer: { kind, id: offerId },
-                  starts_at,
-                  ends_at,
-                  image_media_id: image?.media_id ?? null,
-                },
-              ),
+    <FormSheet
+      title={campaign ? t.edit(campaign.title) : t.add}
+      action={t.save}
+      changed={image !== (campaign?.image ?? null)}
+      onChange={() => setWrong(null)}
+      pending={pending !== null}
+      error={error}
+      onClose={onClose}
+      onSubmit={(form) => {
+        const text = (name: string) => String(form.get(name) ?? '').trim();
+        const at = (field: string) =>
+          text(`${field}_day`) && text(`${field}_time`)
+            ? fromLocal(text(`${field}_day`), text(`${field}_time`), zone).toISOString()
+            : null;
+        const [starts_at, ends_at] = [at('start'), at('end')];
+        if (!text('title')) return fail('title', t.titleMissing);
+        if (!starts_at) return fail('start', t.startMissing);
+        if (ends_at && ends_at <= starts_at) return fail('end', t.endWrong);
+        const [kind, offerId] = text('offer').split(':');
+        void run('save', async () =>
+          onDone(
+            await api<Campaign>(
+              campaign ? 'PATCH' : 'POST',
+              campaign ? `/campaigns/${campaign.id}` : '/campaigns',
+              {
+                title: text('title'),
+                text: text('text'),
+                offer: { kind, id: offerId },
+                starts_at,
+                ends_at,
+                image_media_id: image?.media_id ?? null,
+              },
             ),
-          );
-        }}
-      >
-        <div className="field">
-          <label htmlFor={`${id}-title`}>{t.title}</label>
-          <input
-            id={`${id}-title`}
-            name="title"
-            maxLength={CAMPAIGN_TITLE_MAX}
-            autoComplete="off"
-            defaultValue={campaign?.title}
-            aria-invalid={Boolean(err('title'))}
-            aria-describedby={`${id}-title-error`}
-          />
-          <p className="err" id={`${id}-title-error`}>
-            {err('title')}
-          </p>
-        </div>
-        <div className="field">
-          <label htmlFor={`${id}-text`}>{t.body}</label>
-          <textarea
-            id={`${id}-text`}
-            name="text"
-            rows={4}
-            maxLength={CAMPAIGN_TEXT_MAX}
-            defaultValue={campaign?.text}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor={`${id}-offer`}>{t.offer}</label>
-          <select
-            id={`${id}-offer`}
-            name="offer"
-            defaultValue={campaign ? `${campaign.offer.kind}:${campaign.offer.id}` : undefined}
-            aria-describedby={`${id}-offer-hint`}
-          >
-            {choices.map(({ kind, items }) => (
-              <optgroup key={kind} label={t.kinds[kind]}>
-                {items.map((item) => (
-                  <option key={item.id} value={`${kind}:${item.id}`}>
-                    {item.name}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-          <p className="sub" id={`${id}-offer-hint`}>
-            {t.offerHint}
-          </p>
-        </div>
-        {moment('start', t.start, t.startTime, start)}
-        {moment('end', t.end, t.endTime, end)}
-        <p className="sub" id={`${id}-zone`}>
-          {t.zone(zone)}
-        </p>
-        <PicturePicker
-          image={image}
-          className="share-thumb"
-          texts={t.picture}
-          testId="campaign-picture"
-          onChange={async (mediaId) => setImage(mediaId ? uploaded(mediaId) : null)}
+          ),
+        );
+      }}
+    >
+      <div className="field">
+        <label htmlFor={`${id}-title`}>{t.title}</label>
+        <input
+          id={`${id}-title`}
+          name="title"
+          maxLength={CAMPAIGN_TITLE_MAX}
+          autoComplete="off"
+          defaultValue={campaign?.title}
+          aria-invalid={Boolean(err('title'))}
+          aria-describedby={`${id}-title-error`}
         />
-        <p className="err" role="alert">
-          {error}
+        <p className="err" id={`${id}-title-error`}>
+          {err('title')}
         </p>
-        <div className="actions">
-          <button type="button" className="btn" onClick={onClose}>
-            {area.cancel}
-          </button>
-          <button className="btn primary" aria-disabled={pending !== null}>
-            {t.save}
-          </button>
-        </div>
-      </form>
-    </Dialog>
+      </div>
+      <div className="field">
+        <label htmlFor={`${id}-text`}>{t.body}</label>
+        <textarea
+          id={`${id}-text`}
+          name="text"
+          rows={4}
+          maxLength={CAMPAIGN_TEXT_MAX}
+          defaultValue={campaign?.text}
+        />
+      </div>
+      <div className="field">
+        <label htmlFor={`${id}-offer`}>{t.offer}</label>
+        <select
+          id={`${id}-offer`}
+          name="offer"
+          defaultValue={campaign ? `${campaign.offer.kind}:${campaign.offer.id}` : undefined}
+          aria-describedby={`${id}-offer-hint`}
+        >
+          {choices.map(({ kind, items }) => (
+            <optgroup key={kind} label={t.kinds[kind]}>
+              {items.map((item) => (
+                <option key={item.id} value={`${kind}:${item.id}`}>
+                  {item.name}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+        <p className="sub" id={`${id}-offer-hint`}>
+          {t.offerHint}
+        </p>
+      </div>
+      {moment('start', t.start, t.startTime, start)}
+      {moment('end', t.end, t.endTime, end)}
+      <p className="sub" id={`${id}-zone`}>
+        {t.zone(zone)}
+      </p>
+      <PicturePicker
+        image={image}
+        className="share-thumb"
+        texts={t.picture}
+        testId="campaign-picture"
+        onChange={async (mediaId) => setImage(mediaId ? uploaded(mediaId) : null)}
+      />
+    </FormSheet>
   );
 }
 

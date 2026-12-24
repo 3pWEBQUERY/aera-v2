@@ -10,19 +10,23 @@ export function Sheet({
   title,
   dirty,
   onSubmit,
+  onClose,
   side,
   footer,
   children,
 }: {
   title: string;
   dirty: boolean;
-  onSubmit: () => void;
+  onSubmit: (form: HTMLFormElement) => void;
+  /** Ohne Angabe schliesst sich der Editor, der über `open` aufging. */
+  onClose?: () => void;
   side?: React.ReactNode;
   footer: React.ReactNode;
   children: React.ReactNode;
 }) {
   const t = useMessages().area;
-  const { close } = useArea();
+  const area = useArea();
+  const close = onClose ?? area.close;
   const [asking, setAsking] = useState(false);
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
@@ -60,7 +64,7 @@ export function Sheet({
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          onSubmit();
+          onSubmit(event.currentTarget);
         }}
       >
         <header>
@@ -89,6 +93,66 @@ export function Sheet({
         </Dialog>
       )}
     </dialog>
+  );
+}
+
+/** Formular zum Anlegen oder Ändern über die ganze Fläche. Merkt sich selbst, ob etwas ausgefüllt wurde. */
+export function FormSheet({
+  title,
+  changed = false,
+  action,
+  extra,
+  pending,
+  error,
+  onChange,
+  onSubmit,
+  onClose,
+  children,
+}: {
+  title: string;
+  /** Änderungen, die kein Feld meldet, etwa ein entferntes Bild. */
+  changed?: boolean;
+  /** Text der Schaltfläche zum Sichern. */
+  action: string;
+  /** Weitere Schaltfläche links unten. */
+  extra?: React.ReactNode;
+  pending: boolean;
+  error: string;
+  /** Bei jeder Eingabe, etwa um eine Fehlermeldung wegzunehmen. */
+  onChange?: () => void;
+  onSubmit: (data: FormData) => void;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  const [touched, setTouched] = useState(false);
+  return (
+    <Sheet
+      title={title}
+      dirty={touched || changed}
+      onSubmit={(form) => onSubmit(new FormData(form))}
+      onClose={onClose}
+      footer={
+        <>
+          {extra}
+          <p className="err" role="alert">
+            {error}
+          </p>
+          <button className="btn primary" aria-disabled={pending}>
+            {action}
+          </button>
+        </>
+      }
+    >
+      <div
+        className="stack wide"
+        onChange={() => {
+          setTouched(true);
+          onChange?.();
+        }}
+      >
+        {children}
+      </div>
+    </Sheet>
   );
 }
 

@@ -16,6 +16,7 @@ import { useArea } from '../area/area';
 import { Menu } from '../area/menu';
 import { PriceField } from '../area/offer-editors';
 import { inRange } from '../area/price-range';
+import { FormSheet } from '../area/sheet';
 import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
@@ -113,7 +114,14 @@ export function Rules({ settings, onClose }: { settings: InboxSettings; onClose:
     });
   };
   return (
-    <Dialog title={t.rules} onClose={onClose}>
+    <FormSheet
+      title={t.rules}
+      action={area.save}
+      pending={pending !== null}
+      error={error}
+      onClose={onClose}
+      onSubmit={save}
+    >
       <fieldset>
         <legend className="vh">{t.rules}</legend>
         <div className="stack">
@@ -177,18 +185,7 @@ export function Rules({ settings, onClose }: { settings: InboxSettings; onClose:
           </div>
         </>
       )}
-      <p className="err" role="alert">
-        {error}
-      </p>
-      <div className="actions">
-        <button type="button" className="btn" onClick={onClose}>
-          {area.cancel}
-        </button>
-        <button type="button" className="btn primary" aria-disabled={pending !== null} onClick={save}>
-          {area.save}
-        </button>
-      </div>
-    </Dialog>
+    </FormSheet>
   );
 }
 
@@ -284,78 +281,65 @@ function TemplateForm({ template, onDone }: { template: MessageTemplate | null; 
     });
   };
   return (
-    <Dialog title={template ? t.templateEdit : t.templateAdd} onClose={onDone}>
-      <form
-        className="stack"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          save();
-        }}
-      >
-        <fieldset>
-          <legend>{t.templateKind}</legend>
-          <div className="stack">
-            {(['template', 'quick_reply'] as const).map((kind) => (
-              <label key={kind} className="check boxed">
-                <input
-                  type="radio"
-                  name="kind"
-                  checked={form.kind === kind}
-                  onChange={() => setForm({ ...form, kind })}
-                />
-                <span>
-                  <strong>{t.templateKinds[kind][0]}</strong>
-                  <small>{t.templateKinds[kind][1]}</small>
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <div className="field">
-          <label htmlFor="message-template-title">{t.templateTitle}</label>
-          <input
-            id="message-template-title"
-            maxLength={MESSAGE_TEMPLATE_TITLE_MAX}
-            autoComplete="off"
-            value={form.title}
-            onChange={({ target }) => setForm({ ...form, title: target.value })}
-            aria-invalid={missing.title}
-            aria-describedby="message-template-title-error"
-          />
-          <p className="err" id="message-template-title-error" role="alert">
-            {missing.title && t.templateTitleMissing}
-          </p>
+    <FormSheet
+      title={template ? t.templateEdit : t.templateAdd}
+      action={area.save}
+      pending={pending !== null}
+      error={error}
+      onClose={onDone}
+      onSubmit={save}
+    >
+      <fieldset>
+        <legend>{t.templateKind}</legend>
+        <div className="stack">
+          {(['template', 'quick_reply'] as const).map((kind) => (
+            <label key={kind} className="check boxed">
+              <input
+                type="radio"
+                name="kind"
+                checked={form.kind === kind}
+                onChange={() => setForm({ ...form, kind })}
+              />
+              <span>
+                <strong>{t.templateKinds[kind][0]}</strong>
+                <small>{t.templateKinds[kind][1]}</small>
+              </span>
+            </label>
+          ))}
         </div>
-        <div className="field">
-          <label htmlFor="message-template-body">{t.templateBody}</label>
-          <textarea
-            id="message-template-body"
-            className="area"
-            rows={4}
-            maxLength={MESSAGE_MAX}
-            value={form.body}
-            onChange={({ target }) => setForm({ ...form, body: target.value })}
-            aria-invalid={missing.body}
-            aria-describedby="message-template-body-error"
-          />
-          <p className="err" id="message-template-body-error" role="alert">
-            {missing.body && t.templateBodyMissing}
-          </p>
-        </div>
-        <p className="err" role="alert">
-          {error}
+      </fieldset>
+      <div className="field">
+        <label htmlFor="message-template-title">{t.templateTitle}</label>
+        <input
+          id="message-template-title"
+          maxLength={MESSAGE_TEMPLATE_TITLE_MAX}
+          autoComplete="off"
+          value={form.title}
+          onChange={({ target }) => setForm({ ...form, title: target.value })}
+          aria-invalid={missing.title}
+          aria-describedby="message-template-title-error"
+        />
+        <p className="err" id="message-template-title-error" role="alert">
+          {missing.title && t.templateTitleMissing}
         </p>
-        <div className="actions">
-          <button type="button" className="btn" onClick={onDone}>
-            {area.cancel}
-          </button>
-          <button className="btn primary" aria-disabled={pending !== null}>
-            {area.save}
-          </button>
-        </div>
-      </form>
-    </Dialog>
+      </div>
+      <div className="field">
+        <label htmlFor="message-template-body">{t.templateBody}</label>
+        <textarea
+          id="message-template-body"
+          className="area"
+          rows={4}
+          maxLength={MESSAGE_MAX}
+          value={form.body}
+          onChange={({ target }) => setForm({ ...form, body: target.value })}
+          aria-invalid={missing.body}
+          aria-describedby="message-template-body-error"
+        />
+        <p className="err" id="message-template-body-error" role="alert">
+          {missing.body && t.templateBodyMissing}
+        </p>
+      </div>
+    </FormSheet>
   );
 }
 
