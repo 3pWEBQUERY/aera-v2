@@ -11402,7 +11402,7 @@ paths:
       operationId: listOverlayWidgets
       tags:
       - Stream-Alerts
-      summary: Overlays für letzte Unterstützer und Bestenliste
+      summary: Overlays für letzte Unterstützer, Bestenliste und Finanzierungsziel
       x-requirements:
       - SW-2
       x-role: Creator (Inhaber)
@@ -13023,6 +13023,154 @@ paths:
       - session: []
       parameters:
       - name: recommendationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/funding-goals:
+    get:
+      operationId: listFundingGoals
+      tags:
+      - Angebote
+      summary: Eigene Finanzierungsziele mit Stand
+      x-requirements:
+      - E-11
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/FundingGoal'
+                additionalProperties: false
+                required:
+                - items
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createFundingGoal
+      tags:
+      - Angebote
+      summary: Finanzierungsziel starten; es läuft höchstens eines
+      x-requirements:
+      - E-11
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FundingGoalInput'
+      responses:
+        '201':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FundingGoal'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/funding-goals/{goalId}:
+    patch:
+      operationId: updateFundingGoal
+      tags:
+      - Angebote
+      summary: Finanzierungsziel ändern, beenden oder wieder öffnen
+      x-requirements:
+      - E-11
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FundingGoalUpdate'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FundingGoal'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteFundingGoal
+      tags:
+      - Angebote
+      summary: Finanzierungsziel löschen; Zahlungen bleiben
+      x-requirements:
+      - E-11
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: goalId
         in: path
         required: true
         schema:
@@ -21477,6 +21625,11 @@ components:
           - published
         tips_enabled:
           type: boolean
+        funding_goal:
+          description: Offenes Finanzierungsziel, nur auf der Startseite und sobald Fans zahlen können
+          anyOf:
+          - $ref: '#/components/schemas/PublicFundingGoal'
+          - type: 'null'
         call_offers:
           type: array
           items:
@@ -21548,6 +21701,7 @@ components:
       - url
       - status
       - tips_enabled
+      - funding_goal
       - call_offers
       - group_offers
       - request_offers
@@ -21758,6 +21912,7 @@ components:
           - message
           - alert_sound
           - community
+          - avatar
         forum_id:
           type: string
           format: uuid
@@ -22716,6 +22871,11 @@ components:
     PostDraft:
       type: object
       properties:
+        counts:
+          description: Zahlen seit dem Erscheinen. Nur in der Liste der eigenen Beiträge; null, solange der Beitrag nie erschienen ist
+          anyOf:
+          - $ref: '#/components/schemas/PostCounts'
+          - type: 'null'
         id:
           type: string
           format: uuid
@@ -23456,6 +23616,22 @@ components:
       - name
       - access
       - prices
+    PostCounts:
+      type: object
+      properties:
+        views:
+          type: integer
+        likes:
+          description: Alle Reaktionen auf den Beitrag
+          type: integer
+        comments:
+          description: Sichtbare Kommentare samt Antworten
+          type: integer
+      additionalProperties: false
+      required:
+      - views
+      - likes
+      - comments
     PostStats:
       type: object
       properties:
@@ -27412,7 +27588,8 @@ components:
           enum:
           - recent
           - top
-          description: Letzte Unterstützer oder Bestenliste
+          - goal
+          description: Letzte Unterstützer, Bestenliste oder Finanzierungsziel
         name:
           type: string
           minLength: 1
@@ -27467,7 +27644,8 @@ components:
           enum:
           - recent
           - top
-          description: Letzte Unterstützer oder Bestenliste
+          - goal
+          description: Letzte Unterstützer, Bestenliste oder Finanzierungsziel
         name:
           type: string
           minLength: 1
@@ -27514,7 +27692,8 @@ components:
           enum:
           - recent
           - top
-          description: Letzte Unterstützer oder Bestenliste
+          - goal
+          description: Letzte Unterstützer, Bestenliste oder Finanzierungsziel
         period:
           type: string
           enum:
@@ -27561,6 +27740,47 @@ components:
                 anyOf:
                 - $ref: '#/components/schemas/Money'
                 - type: 'null'
+        goal:
+          description: Nur beim Overlay für das Finanzierungsziel, solange eines offen ist
+          anyOf:
+          - type: object
+            additionalProperties: false
+            required:
+            - title
+            - percent
+            - supporters
+            - state
+            - amounts
+            properties:
+              title:
+                type: string
+              percent:
+                type: integer
+                description: Abgerundet, kann über 100 liegen
+              supporters:
+                type: integer
+              state:
+                type: string
+                enum:
+                - running
+                - ended
+              amounts:
+                anyOf:
+                - type: object
+                  additionalProperties: false
+                  required:
+                  - raised_minor
+                  - target_minor
+                  - currency
+                  properties:
+                    raised_minor:
+                      type: integer
+                    target_minor:
+                      type: integer
+                    currency:
+                      type: string
+                - type: 'null'
+          - type: 'null'
       additionalProperties: false
       required:
       - kind
@@ -27568,6 +27788,7 @@ components:
       - design
       - locale
       - items
+      - goal
     PendingStreamMessage:
       type: object
       properties:
@@ -28420,6 +28641,178 @@ components:
       - note
       - partner_note
       - created_at
+    FundingGoalInput:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 80
+        text:
+          type: string
+          maxLength: 600
+        target_minor:
+          type: integer
+          minimum: 1000
+          maximum: 99999900
+        counts:
+          type: string
+          enum:
+          - tips
+          - all
+          description: Was zum Ziel zählt, nur Trinkgeld oder jede Zahlung
+        ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      additionalProperties: false
+      required:
+      - title
+      - target_minor
+    FundingGoalUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 80
+        text:
+          type: string
+          maxLength: 600
+        target_minor:
+          type: integer
+          minimum: 1000
+          maximum: 99999900
+        counts:
+          type: string
+          enum:
+          - tips
+          - all
+          description: Was zum Ziel zählt, nur Trinkgeld oder jede Zahlung
+        ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        closed:
+          type: boolean
+          description: Beendet das Ziel oder öffnet es wieder
+      additionalProperties: false
+    PublicFundingGoal:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        text:
+          type: string
+        currency:
+          type: string
+          enum:
+          - CHF
+          - EUR
+          - USD
+        target_minor:
+          type: integer
+        raised_minor:
+          type: integer
+          description: Was Fans seit dem Start gezahlt haben, abzüglich Erstattungen, in der Währung des Ziels
+        supporters:
+          type: integer
+          description: Anzahl Personen
+        counts:
+          type: string
+          enum:
+          - tips
+          - all
+          description: Was zum Ziel zählt, nur Trinkgeld oder jede Zahlung
+        ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        state:
+          type: string
+          enum:
+          - running
+          - ended
+      additionalProperties: false
+      required:
+      - id
+      - title
+      - text
+      - currency
+      - target_minor
+      - raised_minor
+      - supporters
+      - counts
+      - ends_at
+      - state
+    FundingGoal:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        text:
+          type: string
+        currency:
+          type: string
+          enum:
+          - CHF
+          - EUR
+          - USD
+        target_minor:
+          type: integer
+        raised_minor:
+          type: integer
+          description: Was Fans seit dem Start gezahlt haben, abzüglich Erstattungen, in der Währung des Ziels
+        supporters:
+          type: integer
+          description: Anzahl Personen
+        counts:
+          type: string
+          enum:
+          - tips
+          - all
+          description: Was zum Ziel zählt, nur Trinkgeld oder jede Zahlung
+        ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        state:
+          type: string
+          enum:
+          - running
+          - ended
+        starts_at:
+          type: string
+          format: date-time
+        closed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - title
+      - text
+      - currency
+      - target_minor
+      - raised_minor
+      - supporters
+      - counts
+      - ends_at
+      - state
+      - starts_at
+      - closed_at
     CampaignInput:
       type: object
       properties:

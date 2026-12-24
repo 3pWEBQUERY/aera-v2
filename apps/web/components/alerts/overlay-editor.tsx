@@ -1,6 +1,7 @@
 'use client';
 import { ALERT_NAME_MAX } from '@aera/core/alerts';
 import { OVERLAY_ITEMS_MAX, OVERLAY_PERIODS, type OverlayPeriod } from '@aera/core/stream';
+import Link from 'next/link';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import type { OverlayWidget } from '@/lib/types';
@@ -61,6 +62,15 @@ export function OverlayEditor({ overlay }: { overlay: OverlayWidget }) {
               period={period}
               design={design}
               locale={locale}
+              goal={{
+                title: t.goalExample,
+                percent: 65,
+                supporters: 24,
+                state: 'running',
+                amounts: design.show_amount
+                  ? { raised_minor: 65_000, target_minor: 100_000, currency: data.creator.default_currency }
+                  : null,
+              }}
               items={NAMES.slice(0, item_count).map((person, index) => ({
                 name: person,
                 amount: design.show_amount
@@ -97,39 +107,45 @@ export function OverlayEditor({ overlay }: { overlay: OverlayWidget }) {
           {nameMissing && alerts.nameMissing}
         </p>
       </div>
-      <div className="alert-pair">
-        <div className="field">
-          <label htmlFor="overlay-count">{t.count}</label>
-          <select
-            id="overlay-count"
-            value={item_count}
-            onChange={({ target }) => edit({ item_count: Number(target.value) })}
-          >
-            {Array.from({ length: OVERLAY_ITEMS_MAX }, (_, index) => (
-              <option key={index}>{index + 1}</option>
-            ))}
-          </select>
-        </div>
-        {kind === 'top' && (
+      {kind === 'goal' ? (
+        <p className="sub">
+          {t.goalNote} <Link href="/studio/ziel">{t.toGoal}</Link>
+        </p>
+      ) : (
+        <div className="alert-pair">
           <div className="field">
-            <label htmlFor="overlay-period">{t.period}</label>
+            <label htmlFor="overlay-count">{t.count}</label>
             <select
-              id="overlay-period"
-              value={period}
-              onChange={({ target }) => edit({ period: target.value as OverlayPeriod })}
+              id="overlay-count"
+              value={item_count}
+              onChange={({ target }) => edit({ item_count: Number(target.value) })}
             >
-              {OVERLAY_PERIODS.map((key) => (
-                <option key={key} value={key}>
-                  {t.periods[key]}
-                </option>
+              {Array.from({ length: OVERLAY_ITEMS_MAX }, (_, index) => (
+                <option key={index}>{index + 1}</option>
               ))}
             </select>
           </div>
-        )}
-      </div>
+          {kind === 'top' && (
+            <div className="field">
+              <label htmlFor="overlay-period">{t.period}</label>
+              <select
+                id="overlay-period"
+                value={period}
+                onChange={({ target }) => edit({ period: target.value as OverlayPeriod })}
+              >
+                {OVERLAY_PERIODS.map((key) => (
+                  <option key={key} value={key}>
+                    {t.periods[key]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
+      )}
       <Toggle
         title={t.showAmount}
-        text={kind === 'top' ? t.showAmountTop : t.showAmountRecent}
+        text={{ top: t.showAmountTop, recent: t.showAmountRecent, goal: t.showAmountGoal }[kind]}
         checked={design.show_amount}
         onChange={(show_amount) => look({ show_amount })}
       />

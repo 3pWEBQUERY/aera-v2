@@ -8,6 +8,7 @@ import { createStatements } from '@aera/db/statements';
 import { z } from 'zod';
 import {
   cleanUpActivity,
+  cleanUpAvatars,
   cleanUpFiles,
   cleanUpLogins,
   cleanUpNotices,
@@ -46,6 +47,7 @@ const tasks = {
   endBans: () => endBans(db),
   expireCopies: () => expireCopies(db, storage),
   cleanUpFiles: () => cleanUpFiles(db, storage),
+  cleanUpAvatars: () => cleanUpAvatars(db, storage),
   cleanUpVideos: () => cleanUpVideos(db, storage),
   expireExports: () => expireExports(db, storage),
   createStatements: () => createStatements(db),

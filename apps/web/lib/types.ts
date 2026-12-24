@@ -1,3 +1,4 @@
+import type { GoalCounts } from '@aera/core/goals';
 import type { PassHours } from '@aera/core/passes';
 import type { PostDisplay } from '@aera/core/post-display';
 import type { LoyaltyReward } from '@aera/core/loyalty';
@@ -31,6 +32,7 @@ export interface User {
   id: string;
   email: string;
   display_name: string | null;
+  avatar: ApiImage | null;
   locale: 'de' | 'en';
   color_mode: ColorMode;
   time_zone: string;
@@ -455,6 +457,8 @@ export interface PostDraft {
     tier_id: string | null;
     available_from: string | null;
   }[];
+  /** Nur in Listen; null, solange der Beitrag nie erschienen ist. */
+  counts?: { views: number; likes: number; comments: number } | null;
 }
 export interface PostView {
   excerpt?: string | null;
@@ -728,6 +732,7 @@ export interface PublicPage {
   /** Bis dann reicht der eigene Zeitpass. */
   pass_ends_at: string | null;
   tips_enabled: boolean;
+  funding_goal: PublicGoal | null;
   request_offers: RequestOffer[];
   call_offers: CallOffer[];
   group_offers: GroupOffer[];
@@ -1143,6 +1148,24 @@ export interface Recommendation {
 }
 
 /** Aktionsseite im Studio (W-6). */
+/** Finanzierungsziel, wie Fans es sehen (E-11). */
+export interface PublicGoal {
+  id: string;
+  title: string;
+  text: string;
+  currency: string;
+  target_minor: number;
+  raised_minor: number;
+  supporters: number;
+  counts: GoalCounts;
+  ends_at: string | null;
+  state: 'running' | 'ended';
+}
+export interface Goal extends PublicGoal {
+  starts_at: string;
+  closed_at: string | null;
+}
+
 export interface Campaign {
   id: string;
   slug: string;

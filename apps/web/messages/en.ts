@@ -22,6 +22,7 @@ import { automationsEn } from './automations-en';
 import { keepEn } from './keep-en';
 import { inboxEn } from './inbox-en';
 import { onboardingEn } from './onboarding-en';
+import { goalErrorsEn, goalsEn } from './goals-en';
 import { giftsEn } from './gifts-en';
 import { packsEn } from './packs-en';
 import { postDisplayEn } from './post-display-en';
@@ -62,6 +63,7 @@ export const en: Messages = {
   ...searchEn,
   ...promosEn,
   ...giftsEn,
+  ...goalsEn,
   ...salesRulesEn,
   ...packsEn,
   ...sidebarEn,
@@ -157,6 +159,16 @@ export const en: Messages = {
     pageOpen: 'Open page',
     signOut: 'Sign out',
     name: 'Name',
+    picture: {
+      title: 'Profile picture',
+      hint: 'Shown with your comments, in forums and in chats. JPG, PNG or WebP.',
+      add: 'Upload picture',
+      change: 'Change picture',
+      remove: 'Remove',
+      uploading: 'Uploading picture …',
+      saved: 'Profile picture saved',
+      removed: 'Profile picture removed',
+    },
     nameHint: 'This is how creators and other members see you.',
     email: 'Email',
     language: 'Language',
@@ -250,6 +262,7 @@ export const en: Messages = {
     own_entry: 'You can’t vote on your own entries.',
     already_exists: 'This post is already in this forum.',
     ...growthErrorsEn,
+    ...goalErrorsEn,
     message_sent: 'The message has already been sent.',
     video_too_long: 'The video is too long. The limit is 3 minutes.',
     video_unreadable: 'This video can’t be converted. Try another version.',

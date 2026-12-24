@@ -355,6 +355,9 @@ async function seed() {
   const recommendation = await db.creator_recommendations.create({
     data: { creator_id: partner.id, partner_id: creator_id, creator_note: SECRET },
   });
+  const goal = await db.funding_goals.create({
+    data: { creator_id, title: SECRET, text: SECRET, currency: 'CHF', target_minor: 100_000 },
+  });
   const campaign = await db.campaign_pages.create({
     data: { creator_id, slug: 'geheim', title: SECRET, tier_id: tier.id, starts_at },
   });
@@ -568,6 +571,7 @@ async function seed() {
     widget_id: widget.id,
     event_id: alert.id,
     overlay_id: overlay.id,
+    goal_id: goal.id,
     stream_message_id: streamMessage.id,
     import_id: imported.id,
     link_id: link.id,

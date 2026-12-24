@@ -17,7 +17,7 @@ export interface UploadOptions {
   forumId?: string;
   /** Beitrag, unter dem die Datei in einem Kommentar erscheinen soll. */
   postId?: string;
-  purpose: 'public_image' | 'content' | 'product' | 'message' | 'alert_sound' | 'community';
+  purpose: 'public_image' | 'content' | 'product' | 'message' | 'alert_sound' | 'community' | 'avatar';
   signal?: AbortSignal;
   /** Anteil, der schon angekommen ist, von 0 bis 1. */
   onProgress?: (part: number) => void;
