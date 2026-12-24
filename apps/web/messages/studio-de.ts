@@ -11,6 +11,7 @@ export const studioDe = {
     collections: 'Sammlungen',
     inbox: 'Postfach',
     alerts: 'Stream-Alerts',
+    channels: 'Kanäle',
     unread: 'ungelesene Nachrichten',
     offers: 'Angebote',
     people: 'Mitglieder',

@@ -253,6 +253,17 @@ async function seed() {
       time_zone: 'Europe/Zurich',
     },
   });
+  const channel = await db.integration_accounts.create({
+    data: {
+      creator_id,
+      platform: 'twitch',
+      external_id: '1',
+      login: SECRET,
+      title: SECRET,
+      chat_command: '!hallo',
+      chat_text: SECRET,
+    },
+  });
   const session = await db.sessions.findFirstOrThrow({ where: { user_id: c.user.id } });
   const passkey = await db.passkeys.findFirstOrThrow({ where: { user_id: c.user.id } });
   await db.stripe_customers.create({ data: { user_id, currency: 'CHF', stripe_customer_id: 'cus_geheim' } });
@@ -335,6 +346,7 @@ async function seed() {
     block_id: block.id,
     request_id: request.id,
     booking_id: booking.id,
+    integration_id: channel.id,
     session_id: session.id,
     passkey_id: passkey.id,
     payment_method_id: method.id,
@@ -407,6 +419,7 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
       size_bytes: 10,
     },
     createReport: { target_type: 'post', target_id: ids.post_id, category: 'spam' },
+    updateIntegration: { show_live: false },
     quoteCheckout: purchase,
     createCheckout: purchase,
   };
@@ -448,6 +461,7 @@ it('trennt die Creator bei jeder Operation', async () => {
   /** Werte, die keine Kennung sind, aber gültig sein müssen. */
   const plain: Record<string, string> = {
     provider: 'google',
+    platform: 'twitch',
     step: '1',
     feature: 'posts',
     kind: 'home',

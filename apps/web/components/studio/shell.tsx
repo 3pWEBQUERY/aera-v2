@@ -18,6 +18,7 @@ export type StudioView =
   | 'collections'
   | 'inbox'
   | 'alerts'
+  | 'channels'
   | 'offers'
   | 'people'
   | 'income'
@@ -43,6 +44,7 @@ const ITEMS: Record<StudioView, Item> = {
   collections: { key: 'collections', href: '/studio/sammlungen', icon: 'collections' },
   inbox: { key: 'inbox', href: '/studio/postfach', icon: 'inbox' },
   alerts: { key: 'alerts', href: '/studio/stream-alerts', icon: 'stream_tools' },
+  channels: { key: 'channels', href: '/studio/kanaele', icon: 'film' },
   offers: { key: 'offers', href: '/studio/angebote', icon: 'shop' },
   people: { key: 'people', href: '/studio/mitglieder', icon: 'community' },
   income: { key: 'income', href: '/studio/einnahmen', icon: 'tips' },
@@ -69,7 +71,7 @@ function menu({ features }: AreaData): { group?: 'contents' | 'siteGroup'; items
     ...(on('inbox') ? [{ items: [ITEMS.inbox] }] : []),
     ...(on('memberships', 'shop', 'tips') ? [{ items: [ITEMS.offers] }] : []),
     { items: [ITEMS.people, ITEMS.income, ITEMS.stats] },
-    ...(on('stream_tools') ? [{ items: [ITEMS.alerts] }] : []),
+    ...(on('stream_tools') ? [{ items: [ITEMS.alerts, ITEMS.channels] }] : []),
     { group: 'siteGroup', items: [ITEMS.design, ITEMS.links, ITEMS.tracking, ITEMS.seo, ITEMS.domain] },
     { items: [ITEMS.import, ITEMS.referral, ITEMS.tariff, ITEMS.settings] },
   ];
@@ -115,6 +117,7 @@ export function Shell({
       'calendar',
       'collections',
       'alerts',
+      'channels',
       'design',
       'links',
       'seo',

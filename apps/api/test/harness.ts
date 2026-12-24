@@ -131,6 +131,8 @@ export async function createHarness(
     oauth?: (env: Context['env']) => Context['oauth'];
     identity?: Context['identity'];
     domains?: Context['domains'];
+    /** Nachbildung von Twitch, YouTube und Kick. */
+    channels?: Context['channels'];
     queues?: Context['queues'];
     reportFile?: string;
     billing?: Context['billing'];
@@ -183,6 +185,7 @@ export async function createHarness(
       dns: async () => 'no_record',
       certificate: async () => false,
     },
+    channels: options.channels ?? {},
     queues: options.queues ?? {
       read: async () => ({ workers: 1, queues: [], failed: [] }),
       close: async () => {},
@@ -207,6 +210,8 @@ export async function createHarness(
     sendLinkBookingEmail: async ({ id, to, event }) => jobs.push([`${event}_${to}`, id]),
     sendDeletionEmail: collect('deletion'),
     runExport: async (_name, job) => jobs.push(['export', job.id]),
+    syncChannel: collect('channel_sync'),
+    processNotice: collect('channel_notice'),
     processEvent: collect('event'),
   });
   await app.ready();

@@ -133,6 +133,19 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Texte, Bild, Ton und Mindestbetrag liest die API bei jedem Alert neu. Änderungen gelten also ohne Neuladen in OBS.
 - Ohne eigenen Ton spielt die Quelle einen kurzen Zweiklang aus dem Browser.
 
+## Kanäle bei Twitch, YouTube und Kick
+
+Unter `/studio/kanaele` verknüpft ein Creator seine Kanäle. Regeln stehen in `packages/core/src/channels.ts`, die Anbindung an die drei Plattformen in `integrations.ts`, der Abgleich in `packages/db/src/channels.ts`.
+
+- Zugangsdaten: `TWITCH_`, `YOUTUBE_` und `KICK_CLIENT_ID` samt `_CLIENT_SECRET`, gleich in API, Worker und Cron. Eine Plattform ohne beide Werte bietet das Studio nicht an. Rückkehradresse bei der Plattform: `<WEB_ORIGIN>/v1/integrations/<twitch|youtube|kick>/callback`.
+- Webhooks: `<WEB_ORIGIN>/webhooks/twitch` meldet der Worker selbst an. `<WEB_ORIGIN>/webhooks/kick` trägt man bei Kick in der App ein. Beide brauchen eine öffentliche Adresse mit HTTPS, lokal kommt also nichts an.
+- Die Tokens liegen verschlüsselt in `integration_accounts` (Schlüssel aus dem Geheimnis der jeweiligen Plattform; wechselt es, müssen Creator neu verknüpfen). Weist eine Plattform sie zurück, gilt der Kanal als getrennt, und die Einstellungen bleiben.
+- Jede Meldung steht einmal in `integration_events`. Der Worker macht daraus den Live-Status, Alerts und die Antwort im Chat. Nachrichten aus dem Chat speichern wir nicht.
+- YouTube meldet nichts von selbst. Der Worker fragt nach, mindestens alle zwei Minuten und je mehr Kanäle, desto seltener, damit das Tageskontingent von 10'000 Einheiten reicht.
+- Die E-Mail «ist live» geht zwei Minuten nach dem Beginn raus, falls der Stream noch läuft, höchstens einmal in zwölf Stunden je Creator.
+- Der Chat-Befehl nennt die Creator-Seite mit `?von=<Plattform>`. Sie zeigt dann nur den Stream dieser Plattform, weil Twitch Verweise auf Livestreams anderswo untersagt.
+- Tests bilden die Plattformen mit `createFakePlatforms` (`@aera/core/testing-channels`) nach.
+
 ## Admin-Bereich
 
 - `/admin` öffnet sich nur mit einer Rolle und zweitem Faktor. Routen legen die Rolle mit `config.role` fest: `moderator` oder `admin`; ein Admin darf alles, was die Moderation darf. Auszahlungen anhalten und das Protokoll lesen darf nur ein Admin.

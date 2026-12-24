@@ -12,6 +12,7 @@ export const studioEn: typeof studioDe = {
     collections: 'Collections',
     inbox: 'Inbox',
     alerts: 'Stream alerts',
+    channels: 'Channels',
     unread: 'unread messages',
     offers: 'Offers',
     people: 'Members',

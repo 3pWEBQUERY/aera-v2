@@ -21,6 +21,8 @@ export const SCAN_QUEUE = 'scans';
 export const DOMAIN_QUEUE = 'domains';
 /** Abrechnung mit Stripe nach der Uhr. Eigene Warteschlange, damit sie das Veröffentlichen nicht aufhält. */
 export const SETTLEMENT_QUEUE = 'settlement';
+/** Kanäle bei Twitch, YouTube und Kick. Getrennt, damit eine langsame Plattform keine Zahlung aufhält. */
+export const CHANNEL_QUEUE = 'channels';
 /** Alle Warteschlangen, in der Reihenfolge des Admin-Bereichs (A-11). Neue hier eintragen. */
 export const QUEUES = [
   EMAIL_QUEUE,
@@ -34,6 +36,7 @@ export const QUEUES = [
   CLOCK_QUEUE,
   SCAN_QUEUE,
   DOMAIN_QUEUE,
+  CHANNEL_QUEUE,
 ] as const;
 export type QueueName = (typeof QUEUES)[number];
 

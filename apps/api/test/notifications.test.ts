@@ -30,7 +30,7 @@ it('stellt E-Mails je Creator und Art ein', async () => {
   await lea.request('POST', mira.comments, { body: 'Schön' });
   expect(await prefs(lea)).toEqual({ comment_reply: true });
   await lea.request('POST', `/v1/creators/${mira.handle}/follow`, { email_opt_in: false });
-  expect(await prefs(lea)).toEqual({ new_post: false, comment_reply: true });
+  expect(await prefs(lea)).toEqual({ new_post: false, live: false, comment_reply: true });
 
   const changed = await set(lea, mira.id, 'new_post', true);
   expect(changed.statusCode).toBe(200);
@@ -43,7 +43,7 @@ it('stellt E-Mails je Creator und Art ein', async () => {
 
   await set(lea, mira.id, 'comment_reply', false);
   await set(lea, mira.id, 'comment_reply', false);
-  expect(await prefs(lea)).toEqual({ new_post: true, comment_reply: false });
+  expect(await prefs(lea)).toEqual({ new_post: true, live: true, comment_reply: false });
   expect((await set(lea, mira.id, 'offer', true)).statusCode).toBe(422);
   expect((await set(lea, randomUUID(), 'comment_reply', true)).statusCode).toBe(422);
   expect((await h.browser().request('GET', URL)).statusCode).toBe(401);
@@ -76,7 +76,7 @@ it('meldet Antworten der Person, der sie gelten, und lässt sie per Link abbeste
     },
   });
   expect((await h.browser().request('POST', '/v1/email-unsubscribe', { token })).statusCode).toBe(204);
-  expect(await prefs(lea)).toEqual({ new_post: true, comment_reply: false });
+  expect(await prefs(lea)).toEqual({ new_post: true, live: true, comment_reply: false });
 });
 
 it('meldet dem Fan Nachrichten des Creators und lässt sie per Link abbestellen', async () => {

@@ -48,6 +48,13 @@ export const env = {
   APPLE_PRIVATE_KEY: generateKeyPairSync('ec', { namedCurve: 'P-256' })
     .privateKey.export({ type: 'pkcs8', format: 'pem' })
     .toString(),
+  // Zeigt die Schaltflächen zum Verknüpfen. Die Seiten der Plattformen fängt der Test ab.
+  TWITCH_CLIENT_ID: 'aera-e2e',
+  TWITCH_CLIENT_SECRET: 'geheim',
+  YOUTUBE_CLIENT_ID: 'aera-e2e',
+  YOUTUBE_CLIENT_SECRET: 'geheim',
+  KICK_CLIENT_ID: 'aera-e2e',
+  KICK_CLIENT_SECRET: 'geheim',
   LINK_ORIGIN: `http://kurz.test:${WEB}`,
 };
 

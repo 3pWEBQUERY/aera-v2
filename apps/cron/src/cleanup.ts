@@ -27,6 +27,16 @@ export async function cleanUpRequests(db: Db, now = new Date()) {
   return { requests: requests.count, bookings: bookings.count };
 }
 
+/** Meldungen von Twitch und Kick nach 14 Tagen, die Alerts dazu nach 30 Tagen. Beide nennen Leute aus fremden Chats. */
+export async function cleanUpNotices(db: Db, now = new Date()) {
+  const ago = (days: number) => ({ lt: new Date(now.getTime() - days * DAY) });
+  const [notices, alerts] = await Promise.all([
+    db.integration_events.deleteMany({ where: { created_at: ago(14) } }),
+    db.alert_events.deleteMany({ where: { platform: { not: null }, created_at: ago(30) } }),
+  ]);
+  return { notices: notices.count, alerts: alerts.count };
+}
+
 /** Entfernt angemeldete, aber nie abgeschlossene Uploads und unlesbare Dateien nach einem Tag, je Lauf höchstens 1000. */
 export async function cleanUpUploads(db: Db, storage: Storage, now = new Date()) {
   const rows = await db.media_assets.findMany({

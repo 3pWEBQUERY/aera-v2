@@ -3,6 +3,7 @@ import { TAG_MAX } from '@aera/core/page';
 import type { creators, Prisma } from '@aera/db';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { liveViews } from '../lib/channels';
 import { collectionInclude, collectionView, searchPosts } from '../lib/collections';
 import {
   creatorImages,
@@ -167,6 +168,7 @@ export async function publicPageRoutes(app: App) {
         status: creator.status,
         tips_enabled: offers && on.has('tips'),
         messages_enabled: on.has('inbox') && (await writable()),
+        live: on.has('stream_tools') ? await liveViews(db, creator_id) : [],
         show_platform_badge: !(theme.hide_platform_badge && plan),
         system_messages: await currentMessages(db, request),
       };

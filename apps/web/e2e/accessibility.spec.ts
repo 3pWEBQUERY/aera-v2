@@ -47,6 +47,7 @@ const CREATOR = [
     'einstellungen',
     'exporte',
     'kalender',
+    'kanaele',
     'kurzlinks',
     'links',
     'mitglieder',

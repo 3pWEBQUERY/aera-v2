@@ -1,4 +1,5 @@
 import type { DomainProbe } from '@aera/core/dns';
+import type { Channels } from '@aera/core/integrations';
 import type { LinkBookingJob, ReplyEmailJob, RowJob, SignInEmailJob, VideoLimitJob } from '@aera/core/queues';
 import type { Storage } from '@aera/core/storage';
 import type { Db } from '@aera/db';
@@ -24,6 +25,8 @@ export interface Context {
   /** Fehlt, solange Stripe Connect nicht eingerichtet ist. */
   payouts: Payouts | null;
   domains: DomainProbe;
+  /** Twitch, YouTube und Kick. Ohne Zugangsdaten fehlt die Plattform. */
+  channels: Channels;
   queues: QueueReader;
   sendSignInEmail(job: SignInEmailJob): Promise<unknown>;
   sendGuardianEmail(job: RowJob): Promise<unknown>;
@@ -50,5 +53,9 @@ export interface Context {
   /** Freier Ausschnitt eines gesperrten Videos. */
   makeVideoClip(job: RowJob): Promise<unknown>;
   sendVideoLimitEmail(job: VideoLimitJob): Promise<unknown>;
+  /** Meldet einen verknüpften Kanal bei seiner Plattform an. */
+  syncChannel(job: RowJob): Promise<unknown>;
+  /** Meldung von Twitch oder Kick; die Zeile steht in integration_events. */
+  processNotice(job: RowJob): Promise<unknown>;
   processEvent(job: RowJob): Promise<unknown>;
 }
