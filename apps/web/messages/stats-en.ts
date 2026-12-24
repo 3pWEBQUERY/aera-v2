@@ -44,6 +44,16 @@ export const statsEn: typeof statsDe = {
       other: 'Something else',
     },
     source: { direct: 'Direct', qr: 'QR code', page: 'Via your page', other: 'Others' },
+    cohorts: 'How long members stay',
+    cohortsText:
+      'Each row covers everyone who became a member for the first time that month. The columns show how many of them were still members after that many months.',
+    cohortMonth: 'Joined',
+    cohortMembers: 'Members',
+    cohortRevenue: 'Revenue',
+    cohortAfter: (n) => (n === 1 ? 'after 1 month' : `after ${n} months`),
+    cohortOf: (stayed, members) => `${stayed} of ${members}`,
+    cohortsSoon:
+      'The first values appear once everyone from a month could have been a member for a full month.',
     post: 'View statistics',
     back: 'All statistics',
     preview: 'Saw only the preview',

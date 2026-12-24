@@ -47,7 +47,9 @@ export async function loadReply(db: Db, { id, user_id }: ReplyEmailJob) {
     select can_access(${user_id}::uuid, 'post', ${post.id}::uuid) as ok`;
   if (!access?.ok) return null;
   const name =
-    reply.user_id === creator.owner_user_id ? creator.name : (reply.users.display_name ?? creator.name);
+    reply.by_team || reply.user_id === creator.owner_user_id
+      ? creator.name
+      : (reply.users.display_name ?? creator.name);
   return { reply, post, creator, person, name };
 }
 

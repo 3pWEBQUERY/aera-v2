@@ -381,7 +381,7 @@ export async function postRoutes(app: App) {
   app.get(
     '/posts',
     {
-      config: { access: 'user' },
+      config: { access: 'user', team: ['editorial'] },
       schema: {
         querystring: pageQuery.extend({
           status: z.enum(['draft', 'scheduled', 'published', 'archived']).optional(),
@@ -417,62 +417,73 @@ export async function postRoutes(app: App) {
     },
   );
 
-  app.get('/posts/:postId/draft', { config: { access: 'user' }, schema: { params } }, async (request) =>
-    draftView(await findPost(db, requireCreator(request).creatorId, request.params.postId)),
+  app.get(
+    '/posts/:postId/draft',
+    { config: { access: 'user', team: ['editorial'] }, schema: { params } },
+    async (request) =>
+      draftView(await findPost(db, requireCreator(request).creatorId, request.params.postId)),
   );
 
-  app.post('/posts', { config: { access: 'user' }, schema: { body: createBody } }, async (request, reply) => {
-    const { access = [{ kind: 'public' }], ...content } = request.body;
-    requireLink(content.type, content.link_url);
-    const view = await editing(request, async (tx, creator, auth) => {
-      const { id } = await tx.posts.create({
-        // Die vorläufige Adresse ersetzt save durch eine aus dem Titel.
-        data: {
-          creator_id: creator.id,
-          type: content.type,
-          link_url: content.link_url,
-          title: '\n',
-          slug: crypto.randomUUID(),
-        },
+  app.post(
+    '/posts',
+    { config: { access: 'user', team: ['editorial'] }, schema: { body: createBody } },
+    async (request, reply) => {
+      const { access = [{ kind: 'public' }], ...content } = request.body;
+      requireLink(content.type, content.link_url);
+      const view = await editing(request, async (tx, creator, auth) => {
+        const { id } = await tx.posts.create({
+          // Die vorläufige Adresse ersetzt save durch eine aus dem Titel.
+          data: {
+            creator_id: creator.id,
+            type: content.type,
+            link_url: content.link_url,
+            title: '\n',
+            slug: crypto.randomUUID(),
+          },
+        });
+        await enableFeature(tx, creator.id, 'posts');
+        return save(tx, creator, auth, id, { ...content, access });
       });
-      await enableFeature(tx, creator.id, 'posts');
-      return save(tx, creator, auth, id, { ...content, access });
-    });
-    return reply.code(201).send(view);
-  });
+      return reply.code(201).send(view);
+    },
+  );
 
-  app.patch('/posts', { config: { access: 'user' }, schema: { body: bulkBody } }, async (request) => {
-    const { post_ids, pricing_template_id, ...own } = request.body;
-    const changes = await editing(request, async (tx, creator) => {
-      const template =
-        pricing_template_id && (await findTemplate(tx, creator.id, pricing_template_id)).settings;
-      const all = {
-        ...(template && {
-          access: template.access,
-          prices: template.prices,
-          locked_visibility: template.locked_visibility ?? undefined,
-        }),
-        ...own,
-      };
-      if (all.access) await requireTiers(tx, creator, tierIds(all.access));
-      return all;
-    });
-    // Jeder Beitrag für sich: Scheitert einer, bleibt er ganz unverändert und die übrigen gelten trotzdem.
-    const failed: { id: string; code: string }[] = [];
-    for (const id of post_ids) {
-      try {
-        await editing(request, (tx, creator, auth) => save(tx, creator, auth, id, changes));
-      } catch (err) {
-        if (!(err instanceof Problem)) throw err;
-        failed.push({ id, code: err.errors?.[0]?.code ?? err.code });
+  app.patch(
+    '/posts',
+    { config: { access: 'user', team: ['editorial'] }, schema: { body: bulkBody } },
+    async (request) => {
+      const { post_ids, pricing_template_id, ...own } = request.body;
+      const changes = await editing(request, async (tx, creator) => {
+        const template =
+          pricing_template_id && (await findTemplate(tx, creator.id, pricing_template_id)).settings;
+        const all = {
+          ...(template && {
+            access: template.access,
+            prices: template.prices,
+            locked_visibility: template.locked_visibility ?? undefined,
+          }),
+          ...own,
+        };
+        if (all.access) await requireTiers(tx, creator, tierIds(all.access));
+        return all;
+      });
+      // Jeder Beitrag für sich: Scheitert einer, bleibt er ganz unverändert und die übrigen gelten trotzdem.
+      const failed: { id: string; code: string }[] = [];
+      for (const id of post_ids) {
+        try {
+          await editing(request, (tx, creator, auth) => save(tx, creator, auth, id, changes));
+        } catch (err) {
+          if (!(err instanceof Problem)) throw err;
+          failed.push({ id, code: err.errors?.[0]?.code ?? err.code });
+        }
       }
-    }
-    return { updated: post_ids.length - failed.length, failed };
-  });
+      return { updated: post_ids.length - failed.length, failed };
+    },
+  );
 
   app.patch(
     '/posts/:postId',
-    { config: { access: 'user' }, schema: { params, body: updateBody } },
+    { config: { access: 'user', team: ['editorial'] }, schema: { params, body: updateBody } },
     (request) =>
       editing(request, (tx, creator, auth) => save(tx, creator, auth, request.params.postId, request.body)),
   );
@@ -480,7 +491,7 @@ export async function postRoutes(app: App) {
   app.post(
     '/posts/:postId/publish',
     {
-      config: { access: 'user' },
+      config: { access: 'user', team: ['editorial'] },
       schema: {
         params,
         body: z.strictObject({
@@ -570,34 +581,40 @@ export async function postRoutes(app: App) {
     },
   );
 
-  app.post('/posts/:postId/unschedule', { config: { access: 'user' }, schema: { params } }, (request) =>
-    editing(request, async (tx, creator) => {
-      const post = await findPost(tx, creator.id, request.params.postId);
-      // Der Worker kann schneller gewesen sein, darum zählt der Stand in der Datenbank.
-      const { count } = await tx.posts.updateMany({
-        where: { id: post.id, status: 'scheduled' },
-        data: { status: 'draft', publish_at: null },
-      });
-      if (!count) throw new Problem(409, 'post_not_scheduled', 'Dieser Beitrag ist nicht geplant');
-      return draftView(await findPost(tx, creator.id, post.id));
-    }),
+  app.post(
+    '/posts/:postId/unschedule',
+    { config: { access: 'user', team: ['editorial'] }, schema: { params } },
+    (request) =>
+      editing(request, async (tx, creator) => {
+        const post = await findPost(tx, creator.id, request.params.postId);
+        // Der Worker kann schneller gewesen sein, darum zählt der Stand in der Datenbank.
+        const { count } = await tx.posts.updateMany({
+          where: { id: post.id, status: 'scheduled' },
+          data: { status: 'draft', publish_at: null },
+        });
+        if (!count) throw new Problem(409, 'post_not_scheduled', 'Dieser Beitrag ist nicht geplant');
+        return draftView(await findPost(tx, creator.id, post.id));
+      }),
   );
 
-  app.post('/posts/:postId/archive', { config: { access: 'user' }, schema: { params } }, (request) =>
-    editing(request, async (tx, creator) => {
-      const post = await findPost(tx, creator.id, request.params.postId);
-      if (post.status === 'archived') return draftView(post);
-      if (post.status !== 'published') {
-        throw new Problem(409, 'post_not_published', 'Nur veröffentlichte Beiträge kommen ins Archiv');
-      }
-      await tx.posts.update({ where: { id: post.id }, data: { status: 'archived', pinned_at: null } });
-      return draftView(await findPost(tx, creator.id, post.id));
-    }),
+  app.post(
+    '/posts/:postId/archive',
+    { config: { access: 'user', team: ['editorial'] }, schema: { params } },
+    (request) =>
+      editing(request, async (tx, creator) => {
+        const post = await findPost(tx, creator.id, request.params.postId);
+        if (post.status === 'archived') return draftView(post);
+        if (post.status !== 'published') {
+          throw new Problem(409, 'post_not_published', 'Nur veröffentlichte Beiträge kommen ins Archiv');
+        }
+        await tx.posts.update({ where: { id: post.id }, data: { status: 'archived', pinned_at: null } });
+        return draftView(await findPost(tx, creator.id, post.id));
+      }),
   );
 
   app.put(
     '/posts/:postId/pin',
-    { config: { access: 'user' }, schema: { params } },
+    { config: { access: 'user', team: ['editorial'] }, schema: { params } },
     async (request, reply) => {
       await editing(request, async (tx, creator) => {
         const post = await findPost(tx, creator.id, request.params.postId);
@@ -617,7 +634,7 @@ export async function postRoutes(app: App) {
 
   app.delete(
     '/posts/:postId/pin',
-    { config: { access: 'user' }, schema: { params } },
+    { config: { access: 'user', team: ['editorial'] }, schema: { params } },
     async (request, reply) => {
       await editing(request, async (tx, creator) => {
         const post = await findPost(tx, creator.id, request.params.postId);
@@ -627,29 +644,36 @@ export async function postRoutes(app: App) {
     },
   );
 
-  app.delete('/posts/:postId', { config: { access: 'user' }, schema: { params } }, async (request, reply) => {
-    await editing(request, async (tx, creator) => {
-      const post = await findPost(tx, creator.id, request.params.postId);
-      if (await wasSold(tx, post)) {
-        throw new Problem(409, 'already_sold', 'Verkaufte Beiträge lassen sich nur archivieren');
-      }
-      await tx.posts.update({ where: { id: post.id }, data: { deleted_at: new Date(), pinned_at: null } });
-    });
-    return reply.code(204).send();
-  });
-
-  app.post('/posts/:postId/restore', { config: { access: 'user' }, schema: { params } }, (request) =>
-    editing(request, async (tx, creator) => {
-      const { count } = await tx.posts.updateMany({
-        where: {
-          id: request.params.postId,
-          creator_id: creator.id,
-          deleted_at: { gt: new Date(Date.now() - RESTORE_DAYS * DAY) },
-        },
-        data: { deleted_at: null },
+  app.delete(
+    '/posts/:postId',
+    { config: { access: 'user', team: ['editorial'] }, schema: { params } },
+    async (request, reply) => {
+      await editing(request, async (tx, creator) => {
+        const post = await findPost(tx, creator.id, request.params.postId);
+        if (await wasSold(tx, post)) {
+          throw new Problem(409, 'already_sold', 'Verkaufte Beiträge lassen sich nur archivieren');
+        }
+        await tx.posts.update({ where: { id: post.id }, data: { deleted_at: new Date(), pinned_at: null } });
       });
-      if (!count) throw notFound();
-      return draftView(await findPost(tx, creator.id, request.params.postId));
-    }),
+      return reply.code(204).send();
+    },
+  );
+
+  app.post(
+    '/posts/:postId/restore',
+    { config: { access: 'user', team: ['editorial'] }, schema: { params } },
+    (request) =>
+      editing(request, async (tx, creator) => {
+        const { count } = await tx.posts.updateMany({
+          where: {
+            id: request.params.postId,
+            creator_id: creator.id,
+            deleted_at: { gt: new Date(Date.now() - RESTORE_DAYS * DAY) },
+          },
+          data: { deleted_at: null },
+        });
+        if (!count) throw notFound();
+        return draftView(await findPost(tx, creator.id, request.params.postId));
+      }),
   );
 }

@@ -193,6 +193,13 @@ export function Settings() {
               </Link>,
             )}
             {row(
+              t.team,
+              t.teamText,
+              <Link className="btn small" href="/studio/team" aria-label={`${t.team}: ${area.overview.open}`}>
+                {area.overview.open}
+              </Link>,
+            )}
+            {row(
               t.exports,
               exports.settings,
               <Link className="btn small" href="/studio/exporte" aria-label={`${t.exports}: ${exports.open}`}>

@@ -1,6 +1,6 @@
 import { addDays } from '@aera/core/time';
 import { z } from 'zod';
-import { postStats, RANGE_DAYS_MAX, requireRange, summary, today } from '../lib/analytics';
+import { cohorts, postStats, RANGE_DAYS_MAX, requireRange, summary, today } from '../lib/analytics';
 import { notFound } from '../lib/problem';
 import { requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
@@ -15,7 +15,10 @@ export async function analyticsRoutes(app: App) {
 
   app.get(
     '/analytics',
-    { config: { access: 'user' }, schema: { querystring: z.object({ from: day, to: day }) } },
+    {
+      config: { access: 'user', team: ['finance'] },
+      schema: { querystring: z.object({ from: day, to: day }) },
+    },
     async (request) => {
       const { creatorId, userId } = requireCreator(request);
       const { from, to } = request.query;
@@ -24,10 +27,16 @@ export async function analyticsRoutes(app: App) {
     },
   );
 
+  /** Wie lange Mitglieder bleiben, nach Eintrittsmonat (ST-7). */
+  app.get('/analytics/cohorts', { config: { access: 'user', team: ['finance'] } }, async (request) => {
+    const { creatorId, userId } = requireCreator(request);
+    return { items: await cohorts(db, creatorId, await zoneOf(userId)) };
+  });
+
   app.get(
     '/posts/:postId/stats',
     {
-      config: { access: 'user' },
+      config: { access: 'user', team: ['editorial', 'finance'] },
       schema: {
         params: z.object({ postId: z.uuid() }),
         querystring: z.object({ from: day.optional(), to: day.optional() }),

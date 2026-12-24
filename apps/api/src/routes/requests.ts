@@ -5,6 +5,7 @@ import { FIELDS_MAX, REQUEST_KINDS, REQUEST_TYPES_MAX, requestField } from '@aer
 import type { DbLike } from '@aera/db';
 import { answerPaidMessages } from '@aera/db/inbox';
 import { closeRequest, finishDelivery, startDelivery } from '@aera/db/requests';
+import { creatorUsers } from '@aera/db/team';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { editing } from '../lib/creators';
@@ -20,7 +21,7 @@ import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { rateLimit } from '../lib/rate-limit';
 import { offerView, requestInclude, requestViews, typeInclude } from '../lib/requests';
-import { requireAuth, requireCreator } from '../plugins/sessions';
+import { actsFor, requireAuth, requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
 const typeParams = z.object({ requestTypeId: z.uuid() });
@@ -61,7 +62,9 @@ const changed = () => new Problem(409, 'request_closed', 'Diese Anfrage ist scho
 /** Wunsch-Anfragen (D-6): Angebote des Creators und was Fans daraus gekauft haben. Verkauft werden sie in der Kasse. */
 export async function requestRoutes(app: App) {
   const { db, env, redis, sendRequestEmail, sendMessageEmail, sendPush } = app.ctx;
+  /** Was angeboten wird, bestimmt der Inhaber. Bearbeiten darf auch das Team im Postfach (ST-9). */
   const config = { access: 'user' } as const;
+  const shared = { access: 'user' as const, team: ['inbox' as const] };
 
   const typeView = (row: Parameters<typeof offerView>[0]) => ({ ...offerView(row), status: row.status });
 
@@ -138,7 +141,7 @@ export async function requestRoutes(app: App) {
   app.get(
     '/requests',
     {
-      config,
+      config: shared,
       schema: {
         querystring: pageQuery.extend({
           as: z.enum(['fan', 'creator']).default('fan'),
@@ -171,7 +174,7 @@ export async function requestRoutes(app: App) {
     },
   );
 
-  /** Für alle ausser Fan und Creator gibt es die Anfrage nicht. */
+  /** Für alle ausser Fan, Creator und dessen Team im Postfach gibt es die Anfrage nicht. */
   async function open(request: FastifyRequest, id: string) {
     const auth = requireAuth(request);
     const row = await db.requests.findFirst({
@@ -179,9 +182,12 @@ export async function requestRoutes(app: App) {
       include: { ...requestInclude, conversations: true },
     });
     const side: Side | null =
-      row?.user_id === auth.userId ? 'fan' : row && row.creator_id === auth.creatorId ? 'creator' : null;
+      row?.user_id === auth.userId
+        ? 'fan'
+        : row && actsFor(auth, row.creator_id, ['inbox'])
+          ? 'creator'
+          : null;
     if (!row || !side) throw notFound();
-    if (side === 'creator') requireCreator(request);
     return { row, side, userId: auth.userId };
   }
   const view = async (request: FastifyRequest, id: string) => {
@@ -194,11 +200,11 @@ export async function requestRoutes(app: App) {
       request.log.error({ err, request: job.id }, 'Anfrage liess sich nicht per E-Mail melden'),
     );
 
-  app.get('/requests/:wishRequestId', { config, schema: { params } }, (request) =>
+  app.get('/requests/:wishRequestId', { config: shared, schema: { params } }, (request) =>
     view(request, request.params.wishRequestId),
   );
 
-  app.post('/requests/:wishRequestId/accept', { config, schema: { params } }, async (request) => {
+  app.post('/requests/:wishRequestId/accept', { config: shared, schema: { params } }, async (request) => {
     const { wishRequestId: id } = request.params;
     const { side } = await open(request, id);
     if (side !== 'creator') throw notFound();
@@ -219,7 +225,7 @@ export async function requestRoutes(app: App) {
   /** Absage des Creators, auch noch nach der Zusage. Der Fan bekommt alles zurück. */
   app.post(
     '/requests/:wishRequestId/decline',
-    { config, schema: { params, body: z.strictObject({ note: optionalText(500) }) } },
+    { config: shared, schema: { params, body: z.strictObject({ note: optionalText(500) }) } },
     async (request) => {
       const { wishRequestId: id } = request.params;
       const { side, userId } = await open(request, id);
@@ -246,7 +252,7 @@ export async function requestRoutes(app: App) {
   /** Lieferung als Nachricht im Gespräch. Ein Video darf dabei noch umgewandelt werden. */
   app.post(
     '/requests/:wishRequestId/deliver',
-    { config, schema: { params, body: messageContent({}) } },
+    { config: shared, schema: { params, body: messageContent({}) } },
     async (request) => {
       const { wishRequestId: id } = request.params;
       const { row, side, userId } = await open(request, id);
@@ -273,7 +279,8 @@ export async function requestRoutes(app: App) {
         }
         return added;
       });
-      await notifyUsers(redis, preparing ? [userId] : [userId, row.user_id], {
+      const staff = await creatorUsers(db, creator, 'inbox');
+      await notifyUsers(redis, preparing ? staff : [...staff, row.user_id], {
         type: 'message',
         conversation_id: conversation.id,
       });

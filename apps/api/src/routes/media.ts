@@ -13,8 +13,7 @@ import {
   type Conversion,
 } from '@aera/core/video';
 import { z } from 'zod';
-import { attachmentAccess, isFanUpload, requirePlayable } from '../lib/access';
-import { isOwner } from '../lib/creators';
+import { attachmentAccess, isCreatorFile, isFanUpload, requirePlayable } from '../lib/access';
 import { attachmentsNotAllowed, fanMayAttach, openConversation } from '../lib/inbox';
 import { mediaView, prepareUpload } from '../lib/media';
 import { requireFlag } from '../lib/platform';
@@ -22,7 +21,7 @@ import { invalidField, notFound, Problem } from '../lib/problem';
 import { ipKey, rateLimit } from '../lib/rate-limit';
 import { previewSettings } from '../lib/sales';
 import { countPlayback, playbackLink, playlist, PLAYLIST_TYPE, readToken, videoUsage } from '../lib/video';
-import { isStaff, requireAuth, requireCreator, type Auth } from '../plugins/sessions';
+import { isStaff, requireAuth, requireCreator, teamRoleRequired, type Auth } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
 const UPLOAD_SECONDS = 10 * 60;
@@ -81,9 +80,7 @@ export async function mediaRoutes(app: App) {
       where: { id, deleted_at: null },
       include: withCaptions,
     });
-    const own =
-      media && ((media.creator_id && media.creator_id === auth.creatorId) || isFanUpload(auth, media));
-    if (!own) throw notFound();
+    if (!media || !(isCreatorFile(auth, media) || isFanUpload(auth, media))) throw notFound();
     return media;
   };
 
@@ -97,63 +94,72 @@ export async function mediaRoutes(app: App) {
     return true;
   }
 
-  app.post('/media', { config: { access: 'user' }, schema: { body: uploadBody } }, async (request, reply) => {
-    await requireFlag(db, 'uploads');
-    const auth = requireAuth(request);
-    const fan = await fanUpload(auth, request.body);
-    const creatorId = fan ? null : requireCreator(request).creatorId;
-    const { kind, purpose, file_name, mime_type, size_bytes, duration_ms, checksum_sha256 } = request.body;
-    const only = { public_image: 'image', product: 'file', alert_sound: 'audio' }[purpose as string];
-    if (purpose !== 'content' && purpose !== 'message' && only !== kind)
-      throw invalidField('purpose', 'unsupported', 'Noch nicht verfügbar');
-    const problem =
-      uploadProblem(kind, { name: file_name, type: mime_type, size: size_bytes }) ??
-      (purpose === 'alert_sound' && size_bytes > ALERT_SOUND_MAX_BYTES ? 'too_large' : null) ??
-      (fan && size_bytes > FAN_FILE_MAX_BYTES ? 'too_large' : null);
-    if (problem === 'unsupported') throw invalidField('mime_type', problem, 'Diese Art von Datei geht nicht');
-    if (problem) throw invalidField('size_bytes', problem, 'Die Datei ist zu gross');
-    if (fan && kind === 'video') {
-      if ((duration_ms ?? 0) > FAN_VIDEO_MAX_MS)
-        throw new Problem(422, 'video_too_long', 'Das Video ist zu lang');
-      await rateLimit(redis, `fan-video:${auth.userId}`, 10, 3600);
-    }
-    if (kind === 'video' && creatorId) {
-      const usage = await videoUsage(db, creatorId);
-      if (usage.stored_minutes + (duration_ms ?? 1) / 60_000 > usage.storage_limit_minutes)
-        throw new Problem(403, 'plan_limit_reached', 'Der Videospeicher ist voll');
-    }
-    const expiresIn = kind === 'image' ? UPLOAD_SECONDS : LARGE_UPLOAD_SECONDS;
-    await rateLimit(redis, `upload:${auth.userId}`, 60, 3600);
+  app.post(
+    '/media',
+    { config: { access: 'user', team: ['editorial', 'inbox'] }, schema: { body: uploadBody } },
+    async (request, reply) => {
+      await requireFlag(db, 'uploads');
+      const auth = requireAuth(request);
+      const fan = await fanUpload(auth, request.body);
+      const creatorId = fan ? null : requireCreator(request).creatorId;
+      const { kind, purpose, file_name, mime_type, size_bytes, duration_ms, checksum_sha256 } = request.body;
+      const only = { public_image: 'image', product: 'file', alert_sound: 'audio' }[purpose as string];
+      if (creatorId && !isCreatorFile(auth, { creator_id: creatorId, purpose })) throw teamRoleRequired();
+      if (purpose !== 'content' && purpose !== 'message' && only !== kind)
+        throw invalidField('purpose', 'unsupported', 'Noch nicht verfügbar');
+      const problem =
+        uploadProblem(kind, { name: file_name, type: mime_type, size: size_bytes }) ??
+        (purpose === 'alert_sound' && size_bytes > ALERT_SOUND_MAX_BYTES ? 'too_large' : null) ??
+        (fan && size_bytes > FAN_FILE_MAX_BYTES ? 'too_large' : null);
+      if (problem === 'unsupported')
+        throw invalidField('mime_type', problem, 'Diese Art von Datei geht nicht');
+      if (problem) throw invalidField('size_bytes', problem, 'Die Datei ist zu gross');
+      if (fan && kind === 'video') {
+        if ((duration_ms ?? 0) > FAN_VIDEO_MAX_MS)
+          throw new Problem(422, 'video_too_long', 'Das Video ist zu lang');
+        await rateLimit(redis, `fan-video:${auth.userId}`, 10, 3600);
+      }
+      if (kind === 'video' && creatorId) {
+        const usage = await videoUsage(db, creatorId);
+        if (usage.stored_minutes + (duration_ms ?? 1) / 60_000 > usage.storage_limit_minutes)
+          throw new Problem(403, 'plan_limit_reached', 'Der Videospeicher ist voll');
+      }
+      const expiresIn = kind === 'image' ? UPLOAD_SECONDS : LARGE_UPLOAD_SECONDS;
+      await rateLimit(redis, `upload:${auth.userId}`, 60, 3600);
 
-    const storage_key = `uploads/${creatorId ?? 'fans'}/${randomUUID()}`;
-    const upload_url = await storage.uploadUrl({
-      key: storage_key,
-      type: mime_type,
-      size: size_bytes,
-      expiresIn,
-    });
-    const media = await db.media_assets.create({
-      data: {
-        creator_id: creatorId,
-        uploaded_by: auth.userId,
-        kind,
-        purpose,
-        storage_key,
-        file_name,
-        mime_type,
-        size_bytes,
-        duration_ms: kind === 'audio' || kind === 'video' ? duration_ms : undefined,
-        checksum_sha256,
-      },
-    });
-    return reply.code(201).send({
-      media_id: media.id,
-      upload_url,
-      method: 'PUT',
-      headers: { 'content-type': mime_type },
-      expires_at: new Date(Date.now() + expiresIn * 1000),
-    });
-  });
+      const storage_key = `uploads/${creatorId ?? 'fans'}/${randomUUID()}`;
+      const upload_url = await storage.uploadUrl({
+        key: storage_key,
+        type: mime_type,
+        size: size_bytes,
+        expiresIn,
+      });
+      // Was das Team hochlädt, gehört dem Inhaber: Es verschwindet mit seinem Konto, nicht mit dem des Mitglieds.
+      const owner =
+        creatorId && (await db.creators.findUniqueOrThrow({ where: { id: creatorId } })).owner_user_id;
+      const media = await db.media_assets.create({
+        data: {
+          creator_id: creatorId,
+          uploaded_by: owner ?? auth.userId,
+          kind,
+          purpose,
+          storage_key,
+          file_name,
+          mime_type,
+          size_bytes,
+          duration_ms: kind === 'audio' || kind === 'video' ? duration_ms : undefined,
+          checksum_sha256,
+        },
+      });
+      return reply.code(201).send({
+        media_id: media.id,
+        upload_url,
+        method: 'PUT',
+        headers: { 'content-type': mime_type },
+        expires_at: new Date(Date.now() + expiresIn * 1000),
+      });
+    },
+  );
 
   app.post(
     '/media/:mediaId/complete',
@@ -199,9 +205,10 @@ export async function mediaRoutes(app: App) {
 
   app.patch(
     '/media/:mediaId',
-    { config: { access: 'user' }, schema: { params: mediaParams, body: updateBody } },
+    { config: { access: 'user', team: ['editorial'] }, schema: { params: mediaParams, body: updateBody } },
     async (request) => {
-      const auth = requireCreator(request);
+      const auth = requireAuth(request);
+      requireCreator(request);
       const media = await findOwn(request.params.mediaId, auth);
       const { chapters, preview_seconds } = request.body;
       if (media.kind !== 'video' && (chapters || preview_seconds !== undefined))
@@ -222,9 +229,10 @@ export async function mediaRoutes(app: App) {
   /** Untertitel lädt der Browser wie jede Datei direkt in den Bucket. Je Sprache gilt die neuste. */
   app.post(
     '/media/:mediaId/captions',
-    { config: { access: 'user' }, schema: { params: mediaParams, body: captionBody } },
+    { config: { access: 'user', team: ['editorial'] }, schema: { params: mediaParams, body: captionBody } },
     async (request, reply) => {
-      const auth = requireCreator(request);
+      const auth = requireAuth(request);
+      requireCreator(request);
       const media = await findOwn(request.params.mediaId, auth);
       if (media.kind !== 'video')
         throw invalidField('kind', 'unsupported', 'Untertitel gibt es nur für Videos');
@@ -256,10 +264,11 @@ export async function mediaRoutes(app: App) {
 
   app.delete(
     '/media/:mediaId/captions/:captionId',
-    { config: { access: 'user' }, schema: { params: captionParams } },
+    { config: { access: 'user', team: ['editorial'] }, schema: { params: captionParams } },
     async (request, reply) => {
       const { mediaId, captionId } = request.params;
-      const media = await findOwn(mediaId, requireCreator(request));
+      requireCreator(request);
+      const media = await findOwn(mediaId, requireAuth(request));
       const caption = media.media_captions.find((c) => c.id === captionId);
       if (!caption) throw notFound();
       await db.media_captions.delete({ where: { id: captionId } });
@@ -395,8 +404,10 @@ export async function mediaRoutes(app: App) {
     },
   );
 
-  app.get('/creators/me/video-usage', { config: { access: 'user' } }, async (request) =>
-    videoUsage(db, requireCreator(request).creatorId),
+  app.get(
+    '/creators/me/video-usage',
+    { config: { access: 'user', team: ['editorial', 'inbox'] } },
+    async (request) => videoUsage(db, requireCreator(request).creatorId),
   );
 
   /**
@@ -443,7 +454,7 @@ export async function mediaRoutes(app: App) {
           order by readable desc limit 1`;
         // Die Moderation sieht gemeldete Inhalte ganz (A-3). Anhänge aus Gesprächen nur nach einer Meldung.
         const own =
-          (media.creator_id !== null && isOwner(request.auth, media.creator_id)) ||
+          isCreatorFile(request.auth, media) ||
           isFanUpload(request.auth, media) ||
           (media.purpose !== 'message' && isStaff(request.auth));
         if (!own && !(variant === 'blur' ? post : post?.readable)) throw notFound();

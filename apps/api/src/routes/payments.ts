@@ -1,5 +1,6 @@
 import { addDays, fromLocal } from '@aera/core/time';
 import { z } from 'zod';
+import { audit } from '../lib/audit';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { paymentInclude, paymentView, refundBody, refundPayment, refundView } from '../lib/payments';
 import { notFound } from '../lib/problem';
@@ -20,7 +21,7 @@ export async function paymentRoutes(app: App) {
 
   app.get(
     '/payments',
-    { config: { access: 'second_factor' }, schema: { querystring: query } },
+    { config: { access: 'second_factor', team: ['finance'] }, schema: { querystring: query } },
     async (request) => {
       const { creatorId: creator_id, userId } = requireCreator(request);
       const { from, to, kind } = request.query;
@@ -53,7 +54,7 @@ export async function paymentRoutes(app: App) {
   app.post(
     '/payments/:paymentId/refund',
     {
-      config: { access: 'second_factor' },
+      config: { access: 'second_factor', team: ['finance'] },
       schema: {
         params: z.object({ paymentId: z.uuid() }),
         headers: z.object({ 'idempotency-key': z.string().min(16).max(128) }),
@@ -65,14 +66,24 @@ export async function paymentRoutes(app: App) {
       const { paymentId } = request.params;
       const payment = await db.payments.findFirst({ where: { id: paymentId, creator_id: creatorId } });
       if (!payment) throw notFound();
-      const { refund } = await db.$transaction((tx) =>
-        refundPayment(tx, env, {
+      const { refund } = await db.$transaction(async (tx) => {
+        const result = await refundPayment(tx, env, {
           payment,
           input: request.body,
           key: request.headers['idempotency-key'],
           userId,
-        }),
-      );
+        });
+        // Bei Geld soll der Inhaber nachsehen können, wer aus dem Team es war.
+        if (result.created && request.auth?.team)
+          await audit(tx, request, {
+            action: 'team.refund',
+            actor_kind: 'creator',
+            target_type: 'payment',
+            target_id: paymentId,
+            creator_id: creatorId,
+          });
+        return result;
+      });
       return reply.code(201).send(refundView(refund, payment.currency));
     },
   );

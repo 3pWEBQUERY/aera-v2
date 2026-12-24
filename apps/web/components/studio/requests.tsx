@@ -59,11 +59,11 @@ export function Requests({
       <p className="sub">{t.intro}</p>
       {data.guardian !== 'not_required' ? (
         <p>{t.minor}</p>
-      ) : !offers && none ? (
+      ) : !offers && none && !data.user.team ? (
         <Blank text={t.noOffers} onClick={() => router.push(`${OFFERS}/neu`)} />
       ) : (
         <>
-          <Tabs here="requests" />
+          {!data.user.team && <Tabs here="requests" />}
           {none ? (
             <div className="blank">
               <span>

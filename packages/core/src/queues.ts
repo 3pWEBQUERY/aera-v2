@@ -101,6 +101,8 @@ export const requestEmailJob = z.object({
   event: z.enum(['new', 'due', 'accepted', 'declined', 'canceled', 'expired']),
 });
 export type RequestEmailJob = z.infer<typeof requestEmailJob>;
+/** Einladung in das Team eines Creators (ST-9). Als Auftrag in EMAIL_QUEUE. */
+export const TEAM_INVITE = 'team_invite';
 
 export const jobOptions = {
   attempts: 5,

@@ -51,6 +51,8 @@ export interface Context {
   sendLinkBookingEmail(job: LinkBookingJob): Promise<unknown>;
   /** Meldet Zusage, Absage oder Rückzug einer Wunsch-Anfrage. */
   sendRequestEmail(job: RequestEmailJob): Promise<unknown>;
+  /** Einladung in ein Team; die Zeile steht in creator_members. */
+  sendTeamInviteEmail(job: RowJob): Promise<unknown>;
   /** Fragt einen Creator, ob er eine gegenseitige Empfehlung möchte. */
   sendRecommendationEmail(job: RowJob): Promise<unknown>;
   /** Bittet um die Bestätigung eines Eintrags auf einer Warteliste. */

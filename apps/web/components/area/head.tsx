@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { api } from '@/lib/api';
 import { hostOf, imagePath } from '@/lib/images';
 import { MEMBER_HOME } from '@/lib/paths';
+import { may } from '@/lib/team';
 import { Brand } from '../brand';
 import { initials } from '../creator-page';
 import { useMessages } from '../i18n';
@@ -36,7 +37,19 @@ export function Views({ view }: { view: View }) {
 /** «Erstellen» in jeder Ansicht (MB-4). */
 export function CreateMenu({ primary }: { primary?: boolean }) {
   const t = useMessages().area;
-  const { open } = useArea();
+  const {
+    open,
+    data: { user },
+  } = useArea();
+  const style = primary ? 'btn primary' : 'btn';
+  // Das Team schreibt höchstens Beiträge; Angebote sind Sache des Inhabers.
+  if (user.team)
+    return may(user, 'editorial') ? (
+      <button type="button" className={style} onClick={() => open({ kind: 'post' })}>
+        <Icon name="plus" size={18} />
+        {t.createPost[0]}
+      </button>
+    ) : null;
   const option = (icon: IconName, [name, hint]: string[], onClick: () => void) => (
     <button type="button" onClick={onClick}>
       <Icon name={icon} />
@@ -48,7 +61,7 @@ export function CreateMenu({ primary }: { primary?: boolean }) {
   );
   return (
     <Menu
-      className={primary ? 'btn primary' : 'btn'}
+      className={style}
       button={
         <>
           <Icon name="plus" size={18} />
@@ -68,9 +81,10 @@ export function AccountMenu() {
   const {
     area: t,
     library: { memberArea },
+    studio: { switchTeam },
   } = useMessages();
   const { data, say, act } = useArea();
-  const { creator } = data;
+  const { creator, user } = data;
   return (
     <Menu
       className="face"
@@ -85,20 +99,23 @@ export function AccountMenu() {
         <Icon name="memberships" />
         {memberArea}
       </Link>
+      {user.team_count > 0 && (
+        <Link href="/team">
+          <Icon name="community" />
+          {switchTeam}
+        </Link>
+      )}
       {creator.status === 'published' && (
-        <>
-          <a href={creator.url}>
-            <Icon name="link" />
-            {t.openPage}
-          </a>
-          <button
-            type="button"
-            onClick={() => act(() => api('POST', '/creators/me/unpublish'), t.unpublished)}
-          >
-            <Icon name="writing" />
-            {t.unpublish}
-          </button>
-        </>
+        <a href={creator.url}>
+          <Icon name="link" />
+          {t.openPage}
+        </a>
+      )}
+      {creator.status === 'published' && !user.team && (
+        <button type="button" onClick={() => act(() => api('POST', '/creators/me/unpublish'), t.unpublished)}>
+          <Icon name="writing" />
+          {t.unpublish}
+        </button>
       )}
       <button
         type="button"

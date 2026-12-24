@@ -47,7 +47,7 @@ export default async function Page({ params, searchParams }: Props) {
   const [open, done, offers] = await Promise.all([
     loadRequests('open'),
     loadRequests('done', cursor),
-    loadRequestTypes(),
+    data.user.team ? [] : loadRequestTypes(),
   ]);
   return (
     <AreaProvider data={data}>
