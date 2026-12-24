@@ -213,6 +213,65 @@ describe('Uploads', () => {
     expect(asked).toEqual(['virus']);
   });
 
+  it('kopiert eine geprüfte Datei für einen Gast-Beitrag samt Fassungen, aber nichts Gesperrtes', async () => {
+    const source = await upload('film.mp4', { kind: 'video', status: 'ready' });
+    const from = `videos/${source.id}`;
+    const put = (key: string, body: string) => files.set(key, Buffer.from(body));
+    for (const name of ['high.mp4', 'high.m3u8', 'master.m3u8', 'captions-1.vtt'])
+      put(`${from}/${name}`, name);
+    put(`images/${source.id}/display.webp`, 'bild');
+    const parts = (id: string) => ({
+      media_variants: {
+        create: { kind: 'display', storage_key: `images/${id}/display.webp`, mime_type: 'image/webp' },
+      },
+      media_captions: {
+        create: { language: 'de', label: 'Deutsch', storage_key: `videos/${id}/captions-1.vtt` },
+      },
+    });
+    await db.media_assets.update({
+      where: { id: source.id },
+      data: { storage_key: `${from}/high.mp4`, ...parts(source.id) },
+    });
+    const copy = async () => {
+      const id = randomUUID();
+      await db.media_assets.create({
+        data: {
+          id,
+          creator_id: creatorId,
+          uploaded_by: userId,
+          kind: 'video',
+          purpose: 'content',
+          status: 'processing',
+          mime_type: 'video/mp4',
+          file_name: 'film.mp4',
+          size_bytes: 3,
+          storage_key: `videos/${id}/high.mp4`,
+          copied_from: source.id,
+          ...parts(id),
+        },
+      });
+      return id;
+    };
+    const id = await copy();
+    expect(await processFile(deps, { id })).toBe('ready');
+    expect((await read(id)).status).toBe('ready');
+    expect([...files.keys()].filter((key) => key.includes(id)).sort()).toEqual([
+      `images/${id}/display.webp`,
+      `videos/${id}/captions-1.vtt`,
+      `videos/${id}/high.m3u8`,
+      `videos/${id}/high.mp4`,
+      `videos/${id}/master.m3u8`,
+    ]);
+    expect(files.get(`videos/${id}/high.mp4`)?.toString()).toBe('high.mp4');
+    // Das Original ist schon geprüft, eine Kopie braucht keinen Virenscan.
+    expect(asked).toEqual([]);
+
+    const late = await copy();
+    await db.media_assets.update({ where: { id: source.id }, data: { status: 'blocked' } });
+    expect(await processFile(deps, { id: late })).toBe('failed');
+    expect([...files.keys()].filter((key) => key.includes(late))).toEqual([]);
+  });
+
   it('sperrt eine Datei mit Virus und sagt es dem Creator', async () => {
     virus = { result: 'flagged', labels: ['Eicar'] };
     const { id } = await upload('heft.zip', { purpose: 'product' });

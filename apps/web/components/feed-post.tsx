@@ -9,7 +9,16 @@ import { initials } from './creator-page';
 import { FeedActions, FeedText } from './feed-actions';
 import { Icon } from './icons';
 import { FileDownload, PollBox } from './post-media';
-import { behindGlass, firstImage, LockLabel, POST_ICONS, postShape, shapeOf, tileStyle } from './post-tiles';
+import {
+  behindGlass,
+  firstImage,
+  GuestName,
+  LockLabel,
+  POST_ICONS,
+  postShape,
+  shapeOf,
+  tileStyle,
+} from './post-tiles';
 import { RichText } from './rich-text';
 import { VideoPlayer } from './video-player';
 
@@ -98,6 +107,11 @@ export function FeedPost({
           <time dateTime={post.published_at} title={postTime(post.published_at, 'Europe/Zurich', locale)}>
             {timeAgo(post.published_at, 'Europe/Zurich', locale)}
           </time>
+          {post.guest && (
+            <span>
+              <GuestName guest={post.guest} t={t} />
+            </span>
+          )}
           {display.details.includes('type') && <span>{t.postDisplay.kinds[post.type]}</span>}
           {post.pinned && (
             <span>

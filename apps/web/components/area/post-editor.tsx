@@ -676,6 +676,7 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
       </nav>
       {role === null ? (
         <>
+          {post?.guest_name && <p className="sub">{messages.guests.editorHint(post.guest_name)}</p>}
           <div className="field write-title">
             <input
               id="post-title"

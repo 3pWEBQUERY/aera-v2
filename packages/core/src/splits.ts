@@ -5,6 +5,10 @@ export const SPLIT_MAX_BPS = 9000;
 /** Offene und laufende Vereinbarungen je Seite. */
 export const SPLIT_LIMIT = 100;
 export const SPLIT_ROLE_MAX = 40;
+/** Gast-Beiträge (P-4): offene Einladungen je Seite und Länge der Texte dazu. */
+export const GUEST_POST_LIMIT = 50;
+export const GUEST_TOPIC_MAX = 300;
+export const GUEST_NOTE_MAX = 1000;
 /** So lange lässt sich eine Einladung annehmen. */
 export const SPLIT_INVITE_DAYS = 30;
 
@@ -25,6 +29,8 @@ const KINDS: Record<string, SplitKind> = {
   message_unlock: 'contact',
   request: 'contact',
   booking: 'contact',
+  question: 'contact',
+  group_session: 'contact',
   tip: 'tips',
 };
 /** Zu welchen Einnahmen eine Zahlung gehört. Ein Geschenk zählt wie das, was verschenkt wird. */
@@ -76,4 +82,36 @@ export function shareOut(
     else sums.set(share.splitId, { ...share });
   }
   return [...sums.values()];
+}
+
+/** Eine Seite, die an einer Zahlung beteiligt ist, mit ihren eigenen Vereinbarungen. */
+export interface Party {
+  creatorId: string;
+  items: { value: number; rules: ShareRule[] }[];
+  pageRules: ShareRule[];
+}
+
+/**
+ * Verteilt die Zahlung für ein gemeinsames Bundle (P-2). Zuerst bekommt jeder Partner seinen Teil, dann gelten auf
+ * jedem Teil die Vereinbarungen dieser Seite, als hätte sie allein verkauft. Der Rest gehört dem Verkäufer.
+ */
+export function shareJointly(
+  net: number,
+  seller: Party,
+  partners: (Party & { bps: number })[],
+): (Omit<Share, 'splitId'> & { splitId: string | null })[] {
+  const parts = partners.map((party) => ({ party, part: Math.floor((net * party.bps) / 10_000) }));
+  const rest = net - parts.reduce((sum, { part }) => sum + part, 0);
+  return [
+    ...shareOut(rest, seller.items, seller.pageRules),
+    ...parts.flatMap(({ party, part }) => {
+      const given = shareOut(part, party.items, party.pageRules);
+      const kept = part - given.reduce((sum, { amount }) => sum + amount, 0);
+      return [
+        { splitId: null, creatorId: party.creatorId, amount: kept },
+        // Was der Partner dem Verkäufer abgibt, bleibt ohne Buchung bei diesem.
+        ...given.filter(({ creatorId }) => creatorId !== seller.creatorId),
+      ];
+    }),
+  ].filter(({ amount }) => amount > 0);
 }

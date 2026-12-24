@@ -411,6 +411,20 @@ Unter `/studio/discord` verbindet ein Creator seinen Server und ordnet jeder Stu
 - `bookPayment` bucht die Zahlung wie bisher ganz für den Creator und verschiebt die Anteile mit einer zweiten Buchung (Art `split`, `packages/db/src/splits.ts`). Jede Seite bekommt eine eigene Überweisung. Eine Erstattung oder Rückbuchung holt von allen den gleichen Teil zurück.
 - Wer einen Anteil bekommt, sieht Betrag und Inhalt, aber nie den Fan (`GET /v1/me/split-income`). In der Monatsabrechnung stehen weitergegebene und erhaltene Anteile für sich.
 
+### Gemeinsame Bundles
+
+- Ein Bundle gehört einem Creator (`bundles.creator_id`), andere steuern eigene Produkte bei und bekommen einen festen Anteil (P-2, `bundle_partners`). Eingeladen wird im Editor des Bundles, zugesagt unter `/studio/kooperationen`.
+- Die Zusage umfasst Preis, Anteil und die eigenen Produkte. Ein neuer Preis braucht von allen eine neue Zusage; bis dahin ruht das Bundle (`isAgreed` in `apps/api/src/lib/bundles.ts`). Steigt jemand aus, der schon dabei war, wird es wieder zum Entwurf (`leaveBundles`). Weil alle dem Preis zugesagt haben, gelten weder Rabattcodes noch Aktionen.
+- Es steht auf den Seiten aller, verkauft wird es nur auf jener des Besitzers. Dessen Tarif bestimmt die Gebühr. Die Bestellung hält Anteile und Inhalt fest (`order_items.bundle_shares`).
+- Zuerst bekommt jeder Partner seinen Teil, danach gelten auf jedem Teil die Vereinbarungen dieser Seite (`shareJointly`). Der Zugriff auf ein Produkt gehört der Seite, die es anbietet: Anders als bei einem reinen Anteil sieht sie darum den Käufer, und er folgt ihr. Das steht auf der Seite des Bundles.
+
+### Gast-Beiträge
+
+- Ein Creator lädt unter `/studio/kooperationen` eine andere Seite ein, einen Beitrag zu schreiben (P-4, `guest_posts`), auf Wunsch mit Thema und Anteil. Der Gast schreibt ihn wie jeden eigenen und reicht ihn ein; das ist zugleich die Zusage zum Anteil. Mit Anteil braucht er dafür ein aktives Auszahlungskonto.
+- Beim Einreichen legt die API auf der anderen Seite eine Kopie als Entwurf an (`copyPost` in `apps/api/src/lib/guest-posts.ts`). Sie gehört danach ganz jener Seite, samt eigener Dateien: Preis, Zugang, Speicher und Löschen gelten wie bei jedem anderen Beitrag. Preis, Zugang und Schlagwörter kommen nicht mit.
+- Die Dateien kopiert der Worker (`media_assets.copied_from`, `apps/worker/src/media-copy.ts`). Geprüft sind sie schon; ist das Original inzwischen gesperrt oder gelöscht, scheitert die Kopie.
+- Vor der Veröffentlichung kann die Seite den Entwurf mit einem Hinweis zurückgeben und der Gast ihn zurückziehen, danach nicht mehr. Der Name des Gasts steht beim Beitrag, solange es sein Konto gibt.
+
 ## Kurse
 
 Ein Kurs (`courses`) besteht aus Modulen und Lektionen (`modules`, `lessons`; K-1 bis K-4). Eine Lektion ist ein Video, ein Text, eine Datei oder ein Quiz, jede kann dazu einen Text haben. Regeln für API und Web stehen in `packages/core/src/courses.ts`.

@@ -36,8 +36,14 @@ export type OrderLine = { amount: number; priceId?: string } & (
   | { kind: 'post'; postId: string; accessHours?: number }
   | { kind: 'product'; productId: string }
   | { kind: 'course'; courseId: string }
-  /** `productIds` und `courseIds`: was im Moment des Kaufs im Bundle steckt. */
-  | { kind: 'bundle'; bundleId: string; productIds: string[]; courseIds: string[] }
+  /** `productIds` und `courseIds`: was im Moment des Kaufs im Bundle steckt. `partners`: Anteile bei einem gemeinsamen Bundle (P-2). */
+  | {
+      kind: 'bundle';
+      bundleId: string;
+      productIds: string[];
+      courseIds: string[];
+      partners?: Record<string, number>;
+    }
   /** `accessHours`: Dauer des Zeitpasses. */
   | { kind: 'pass'; passId: string; accessHours: number }
   | { kind: 'tip'; message?: string }
@@ -112,6 +118,7 @@ export async function createOrder(
               : undefined,
           bundle_course_ids: line.kind === 'bundle' ? line.courseIds : undefined,
           course_id: line.kind === 'course' ? line.courseId : undefined,
+          bundle_shares: line.kind === 'bundle' ? line.partners : undefined,
           pass_id: line.kind === 'pass' ? line.passId : undefined,
           tip_message: line.kind === 'tip' ? line.message : undefined,
           gifts:
@@ -215,17 +222,23 @@ export async function completeOrder(tx: DbLike, orderId: string, paidAt: Date): 
   ]);
   const access: Pick<
     Prisma.entitlementsCreateManyInput,
-    'resource_type' | 'resource_id' | 'starts_at' | 'ends_at'
-  >[] = [
-    ...products.map(({ id }) => ({ resource_type: 'product', resource_id: id })),
-    ...courses.map((id) => ({ resource_type: 'course', resource_id: id })),
-  ];
+    'resource_type' | 'resource_id' | 'starts_at' | 'ends_at' | 'creator_id'
+  >[] = courses.map((id) => ({
+    resource_type: 'course',
+    resource_id: id,
+    creator_id: order.creator_id,
+  }));
+  // In einem gemeinsamen Bundle gehört jedes Produkt der Seite, die es anbietet (P-2).
+  const sold = await tx.products.findMany({ where: { id: { in: products.map(({ id }) => id) } } });
+  for (const { id, creator_id } of sold)
+    access.push({ resource_type: 'product', resource_id: id, creator_id });
   for (const item of order.order_items) {
     const resource_id = item.post_id ?? item.message_unlock_id ?? item.pass_id;
     if (!resource_id) continue;
     // Miete und Zeitpass laufen ab der Zahlung (V-12, E-8), ein zweiter Zeitpass erst nach dem ersten.
     const starts = item.kind === 'pass' ? await passStart(tx, order, paidAt) : paidAt;
     access.push({
+      creator_id: order.creator_id,
       resource_type: item.kind,
       resource_id,
       ...(item.kind === 'pass' && { starts_at: starts }),
@@ -237,21 +250,19 @@ export async function completeOrder(tx: DbLike, orderId: string, paidAt: Date): 
       data: access.map((item) => ({
         ...item,
         user_id: order.user_id,
-        creator_id: order.creator_id,
         source_type: 'order',
         source_id: order.id,
       })),
     });
-    await follow(tx, order.creator_id, order.user_id);
+    for (const id of new Set([order.creator_id, ...access.map((item) => item.creator_id)]))
+      await follow(tx, id, order.user_id);
   }
   if (order.order_items.some((item) => item.kind === 'paid_message')) await deliverPaidMessage(tx, order.id);
   if (order.order_items.some((item) => item.kind === 'request')) await openRequest(tx, order.id, paidAt);
   if (order.order_items.some((item) => item.kind === 'booking')) await openBooking(tx, order.id, paidAt);
   if (order.order_items.some((item) => item.kind === 'group_session')) await openSeat(tx, order.id, paidAt);
   if (order.order_items.some((item) => item.kind === 'question')) await openQuestion(tx, order, paidAt);
-  const licensed = await tx.products.findMany({
-    where: { id: { in: products.map(({ id }) => id) }, kind: 'license_key' },
-  });
+  const licensed = sold.filter((product) => product.kind === 'license_key');
   // Immer in derselben Reihenfolge, damit sich zwei Käufe nicht gegenseitig sperren.
   for (const { id } of licensed.sort((a, b) => (a.id < b.id ? -1 : 1)))
     // Ist der letzte Schlüssel während der Zahlung weggegangen, wartet der Kauf auf Nachschub.
@@ -269,8 +280,16 @@ export async function completeOrder(tx: DbLike, orderId: string, paidAt: Date): 
         ? 'tipped'
         : null;
   if (trigger) {
-    const { creator_id, user_id } = order;
-    await triggerAutomations(tx, { creator_id, user_id, trigger, source_key: order.id, data: { item_ids } });
+    const { creator_id: seller, user_id } = order;
+    // Auch die Regeln der Partner gelten, denn sie haben eigene Produkte verkauft.
+    for (const creator_id of new Set([seller, ...sold.map((product) => product.creator_id)]))
+      await triggerAutomations(tx, {
+        creator_id,
+        user_id,
+        trigger,
+        source_key: order.id,
+        data: { item_ids },
+      });
   }
   return order;
 }

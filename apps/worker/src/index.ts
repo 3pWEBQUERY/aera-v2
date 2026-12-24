@@ -93,6 +93,8 @@ import { giveUpInvite, sendImportInvite } from './import-invite';
 import { createMailer } from './mailer';
 import { sendLiveEmail } from './live-email';
 import { sendLinkBookingEmail } from './link-booking-email';
+import { sendBundleEmail } from './bundle-email';
+import { sendGuestPostEmail } from './guest-post-email';
 import { sendSplitEmail } from './split-email';
 import { sendTeamInviteEmail } from './team-invite-email';
 import { sendLinkRequestEmail } from './link-request-email';
@@ -304,6 +306,8 @@ const workers = [
     [LINK_BOOKING]: (data) => sendLinkBookingEmail(deps, data),
     [TEAM_INVITE]: (data) => sendTeamInviteEmail(deps, data),
     split: (data) => sendSplitEmail(deps, data),
+    bundle: (data) => sendBundleEmail(deps, data),
+    guest_post: (data) => sendGuestPostEmail(deps, data),
     referral_reward: (data) => sendRewardEmail(deps, data),
     recommendation: (data) => sendRecommendationEmail(deps, data),
     waitlist: (data) => sendWaitlistEmail(deps, data),

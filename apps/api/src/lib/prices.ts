@@ -84,7 +84,7 @@ const summary = (p: {
 
 /**
  * Ersetzt die geltenden Preise. Ein Preis wird nie geändert: Der alte endet, ein neuer beginnt. So behalten laufende
- * Abos ihren Preis (V-7).
+ * Abos ihren Preis (V-7). Ergibt, ob sich etwas geändert hat.
  */
 export async function setPrices(
   db: DbLike,
@@ -92,7 +92,7 @@ export async function setPrices(
   auth: Auth,
   target: { type: 'tier' | 'product' | 'post' | 'course' | 'bundle' | 'pass'; id: string },
   wanted: PriceInput[],
-) {
+): Promise<boolean> {
   if (new Set(wanted.map(key)).size !== wanted.length) {
     throw invalidField('prices', 'duplicate', 'Jede Währung hat je Zeitraum einen Preis');
   }
@@ -112,7 +112,7 @@ export async function setPrices(
     suggested(a) === suggested(b);
   const ended = current.filter((c) => !wanted.some((w) => same(c, w)));
   const added = wanted.filter((w) => !current.some((c) => same(c, w)));
-  if (!ended.length && !added.length) return;
+  if (!ended.length && !added.length) return false;
   // Die Uhr der Datenbank zählt, denn sie hat auch valid_from gesetzt.
   for (const { id } of ended)
     await db.$executeRaw`update prices set valid_until = clock_timestamp() where id = ${id}::uuid`;
@@ -138,4 +138,5 @@ export async function setPrices(
       after: { prices: wanted.map(summary) },
     },
   });
+  return true;
 }

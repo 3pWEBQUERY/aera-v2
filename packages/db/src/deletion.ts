@@ -2,7 +2,7 @@ import { allVideoKeys } from '@aera/core/video';
 import { unlinkDiscord } from './discord';
 import { Prisma, type Db, type DbLike } from './index';
 import { updateMembership } from './memberships';
-import { endSplitsOfClosing } from './splits';
+import { endSplitsOfClosing, leaveBundles } from './splits';
 
 /** Offene Geldgeschäfte der eigenen Seite `c`. Erst danach darf das Konto weg, sonst fehlt der Empfänger. */
 const openMoney = Prisma.sql`
@@ -217,7 +217,21 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     },
     data: { status: 'ended', ended_at: now },
   });
+  if (creator) {
+    const mine = { OR: [{ creator_id: creator.id }, { guest_id: creator.id }] };
+    await tx.guest_posts.updateMany({
+      where: { ...mine, status: 'invited' },
+      data: { status: 'ended', ended_at: now },
+    });
+    // Eingereichtes gehört schon der anderen Seite und bleibt dort, nur ohne Namen.
+    await tx.guest_posts.updateMany({ where: mine, data: { topic: null, note: null } });
+  }
   if (email) await tx.splits.updateMany({ where: { email }, data: { email: null } });
+  if (creator)
+    await leaveBundles(
+      tx,
+      Prisma.sql`p.creator_id = ${creator.id}::uuid or p.partner_id = ${creator.id}::uuid`,
+    );
   await tx.waitlist_entries.deleteMany({ where: { user_id } });
   await tx.push_subscriptions.deleteMany({ where: { user_id } });
   await tx.sessions.deleteMany({ where: { user_id } });
