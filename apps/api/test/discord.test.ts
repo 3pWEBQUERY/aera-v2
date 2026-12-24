@@ -76,7 +76,7 @@ it('verbindet einen Server und ordnet Stufen Rollen zu', async () => {
   expect(go.origin + go.pathname).toBe('https://discord.com/oauth2/authorize');
   expect(Object.fromEntries(go.searchParams)).toMatchObject({
     client_id: 'app',
-    scope: 'bot',
+    scope: 'identify bot',
     permissions: '268435457',
     redirect_uri: `${ORIGIN}/v1/discord/callback`,
   });
@@ -131,7 +131,8 @@ it('lässt Mitglieder hinein und hält ihre Rollen nach', async () => {
   const first = await give(c.id, lea, silver);
   expect(await visit(lea, `join/${c.handle}`)).toBe('/mitgliedschaften beigetreten');
   expect(fake.state.members).toEqual({ 70001: [SILVER] });
-  expect(fake.state.revoked).toEqual(['zugang']);
+  // Einmal beim Verbinden, einmal beim Beitritt.
+  expect(fake.state.revoked).toEqual(['zugang', 'zugang']);
   expect((await lea.request('GET', '/v1/me/discord')).json()).toMatchObject({
     account: { name: 'lea' },
     items: [{ creator: { handle: c.handle }, server: 'Miras Runde', joined: true }],

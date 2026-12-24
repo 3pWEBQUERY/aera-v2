@@ -15,8 +15,7 @@ import { formatPrice } from '@/lib/money';
 import { postDate } from '@/lib/post-time';
 import type { Page, PostDraft, PromoCode } from '@/lib/types';
 import { useArea } from '../area/area';
-import { Confirm } from '../area/sheet';
-import { Dialog } from '../dialog';
+import { Confirm, FormSheet } from '../area/sheet';
 import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
@@ -43,7 +42,7 @@ function Editor({
   onDone: (promo: PromoCode) => void;
   onClose: () => void;
 }) {
-  const { area, promos: t } = useMessages();
+  const t = useMessages().promos;
   const { data } = useArea();
   const zone = data.user.time_zone;
   const id = useId();
@@ -120,142 +119,130 @@ function Editor({
   };
 
   return (
-    <Dialog title={promo ? t.change(label(promo)) : sale ? t.addSale : t.add} onClose={onClose}>
-      <form
-        className="stack"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          submit(new FormData(event.currentTarget));
-        }}
-      >
-        {!promo && (
-          <>
-            {sale ? (
-              <div className="field">
-                <label htmlFor={`${id}-name`}>{t.name}</label>
-                <input {...field('name')} maxLength={SALE_NAME_MAX} autoComplete="off" />
-                {note('name', t.nameWrong, t.nameHint)}
-              </div>
-            ) : (
-              <div className="field">
-                <label htmlFor={`${id}-code`}>{t.code}</label>
-                <div className="promo-row">
-                  <input
-                    {...field('code')}
-                    ref={codeInput}
-                    maxLength={PROMO_CODE_MAX}
-                    autoComplete="off"
-                    autoCapitalize="characters"
-                    spellCheck={false}
-                  />
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => {
-                      const code = randomPromoCode();
-                      codeInput.current!.value = code;
-                      setMade(code);
-                      if (wrong === 'code') setWrong(null);
-                    }}
-                  >
-                    {t.generate}
-                  </button>
-                </div>
-                <span className="vh" role="status">
-                  {made && t.generated(made)}
-                </span>
-                {note('code', t.codeWrong, t.codeHint)}
-              </div>
-            )}
+    <FormSheet
+      title={promo ? t.change(label(promo)) : sale ? t.addSale : t.add}
+      action={promo ? t.save : sale ? t.createSale : t.create}
+      changed={made !== ''}
+      pending={pending !== null}
+      error={error}
+      onClose={onClose}
+      onSubmit={submit}
+    >
+      {!promo && (
+        <>
+          {sale ? (
             <div className="field">
-              <label htmlFor={`${id}-percent`}>{t.percent}</label>
-              <input {...field('percent')} inputMode="numeric" autoComplete="off" />
-              {note('percent', t.percentWrong, t.percentHint)}
+              <label htmlFor={`${id}-name`}>{t.name}</label>
+              <input {...field('name')} maxLength={SALE_NAME_MAX} autoComplete="off" />
+              {note('name', t.nameWrong, t.nameHint)}
             </div>
+          ) : (
             <div className="field">
-              <label htmlFor={`${id}-target`}>{t.target}</label>
-              <select id={`${id}-target`} value={target} onChange={(event) => setTarget(event.target.value)}>
-                <option value="all">{t.all}</option>
-                {(['tier', 'post', 'product'] as const)
-                  .filter((key) => groups[key].length)
-                  .map((key) => (
-                    <option key={key} value={key}>
-                      {t.allOf[key]}
-                    </option>
-                  ))}
-                {(['tier', 'post', 'product'] as const)
-                  .filter((key) => groups[key].length)
-                  .map((key) => (
-                    <optgroup key={key} label={t.groups[key]}>
-                      {groups[key].map((entry) => (
-                        <option key={entry.id} value={`${key}/${entry.id}`}>
-                          {entry.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))}
-              </select>
-            </div>
-            {(kind === 'all' || kind === 'tier') && (
-              <div className="field">
-                <label htmlFor={`${id}-months`}>{t.months}</label>
-                <select id={`${id}-months`} name="months" aria-describedby={`${id}-months-hint`}>
-                  {MONTHS.map((n) => (
-                    <option key={n} value={n}>
-                      {t.month(n)}
-                    </option>
-                  ))}
-                </select>
-                <p className="sub" id={`${id}-months-hint`}>
-                  {t.monthsHint}
-                </p>
+              <label htmlFor={`${id}-code`}>{t.code}</label>
+              <div className="promo-row">
+                <input
+                  {...field('code')}
+                  ref={codeInput}
+                  maxLength={PROMO_CODE_MAX}
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                />
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    const code = randomPromoCode();
+                    codeInput.current!.value = code;
+                    setMade(code);
+                    if (wrong === 'code') setWrong(null);
+                  }}
+                >
+                  {t.generate}
+                </button>
               </div>
-            )}
-          </>
-        )}
-        <div className="discount-row">
-          {!promo && (
-            <div className="field">
-              <label htmlFor={`${id}-first`}>{t.first}</label>
-              <input id={`${id}-first`} name="first" type="date" min={today} />
+              <span className="vh" role="status">
+                {made && t.generated(made)}
+              </span>
+              {note('code', t.codeWrong, t.codeHint)}
             </div>
           )}
           <div className="field">
-            <label htmlFor={`${id}-last`}>{sale ? t.lastSale : t.last}</label>
-            <input
-              {...field('last')}
-              type="date"
-              min={today}
-              defaultValue={promo?.ends_at ? toLocal(lastMoment(promo.ends_at), zone).day : ''}
-            />
+            <label htmlFor={`${id}-percent`}>{t.percent}</label>
+            <input {...field('percent')} inputMode="numeric" autoComplete="off" />
+            {note('percent', t.percentWrong, t.percentHint)}
           </div>
-        </div>
-        {note('last', sale ? t.lastMissing : t.lastWrong)}
+          <div className="field">
+            <label htmlFor={`${id}-target`}>{t.target}</label>
+            <select id={`${id}-target`} value={target} onChange={(event) => setTarget(event.target.value)}>
+              <option value="all">{t.all}</option>
+              {(['tier', 'post', 'product'] as const)
+                .filter((key) => groups[key].length)
+                .map((key) => (
+                  <option key={key} value={key}>
+                    {t.allOf[key]}
+                  </option>
+                ))}
+              {(['tier', 'post', 'product'] as const)
+                .filter((key) => groups[key].length)
+                .map((key) => (
+                  <optgroup key={key} label={t.groups[key]}>
+                    {groups[key].map((entry) => (
+                      <option key={entry.id} value={`${key}/${entry.id}`}>
+                        {entry.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+            </select>
+          </div>
+          {(kind === 'all' || kind === 'tier') && (
+            <div className="field">
+              <label htmlFor={`${id}-months`}>{t.months}</label>
+              <select id={`${id}-months`} name="months" aria-describedby={`${id}-months-hint`}>
+                {MONTHS.map((n) => (
+                  <option key={n} value={n}>
+                    {t.month(n)}
+                  </option>
+                ))}
+              </select>
+              <p className="sub" id={`${id}-months-hint`}>
+                {t.monthsHint}
+              </p>
+            </div>
+          )}
+        </>
+      )}
+      <div className="discount-row">
+        {!promo && (
+          <div className="field">
+            <label htmlFor={`${id}-first`}>{t.first}</label>
+            <input id={`${id}-first`} name="first" type="date" min={today} />
+          </div>
+        )}
         <div className="field">
-          <label htmlFor={`${id}-max`}>{sale ? t.maxSale : t.max}</label>
+          <label htmlFor={`${id}-last`}>{sale ? t.lastSale : t.last}</label>
           <input
-            {...field('max')}
-            inputMode="numeric"
-            autoComplete="off"
-            defaultValue={promo?.max_redemptions ?? ''}
+            {...field('last')}
+            type="date"
+            min={today}
+            defaultValue={promo?.ends_at ? toLocal(lastMoment(promo.ends_at), zone).day : ''}
           />
-          {note('max', t.maxWrong, sale ? t.maxSaleHint : t.maxHint)}
         </div>
-        {sale && !promo && <p className="sub">{t.saleHint}</p>}
-        <p className="err" role="alert">
-          {error}
-        </p>
-        <div className="actions">
-          <button type="button" className="btn" onClick={onClose}>
-            {area.cancel}
-          </button>
-          <button className="btn primary" aria-disabled={pending !== null}>
-            {promo ? t.save : sale ? t.createSale : t.create}
-          </button>
-        </div>
-      </form>
-    </Dialog>
+      </div>
+      {note('last', sale ? t.lastMissing : t.lastWrong)}
+      <div className="field">
+        <label htmlFor={`${id}-max`}>{sale ? t.maxSale : t.max}</label>
+        <input
+          {...field('max')}
+          inputMode="numeric"
+          autoComplete="off"
+          defaultValue={promo?.max_redemptions ?? ''}
+        />
+        {note('max', t.maxWrong, sale ? t.maxSaleHint : t.maxHint)}
+      </div>
+      {sale && !promo && <p className="sub">{t.saleHint}</p>}
+    </FormSheet>
   );
 }
 

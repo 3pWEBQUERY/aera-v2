@@ -6,9 +6,8 @@ import { hostOf, imagePath } from '@/lib/images';
 import { parsePrice, priceText } from '@/lib/money';
 import type { FanReferralProgram, Recommendation } from '@/lib/types';
 import { useArea } from '../area/area';
-import { Confirm } from '../area/sheet';
+import { Confirm, FormSheet } from '../area/sheet';
 import { initials } from '../creator-page';
-import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
@@ -150,86 +149,74 @@ function NoteDialog({
     edit: [t.editNote(name), area.save],
   }[task.kind];
   return (
-    <Dialog title={title!} onClose={onClose}>
-      <form
-        className="stack"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          const form = new FormData(event.currentTarget);
-          const address = String(form.get('address') ?? '').trim();
-          const note = String(form.get('note') ?? '').trim() || null;
-          const show = (code: string) => {
-            setWrong(t.addressErrors[code] ?? t.addressErrors.not_found!);
-            document.getElementById(`${id}-address`)?.focus();
-          };
-          if (!item && !address) return show('required');
-          void run('send', async () => {
-            try {
-              onDone(
-                await (task.kind === 'ask'
-                  ? api<Recommendation>('POST', '/recommendations', { address, note })
-                  : task.kind === 'accept'
-                    ? api<Recommendation>('POST', `/recommendations/${item!.id}/accept`, { note })
-                    : api<Recommendation>('PATCH', `/recommendations/${item!.id}`, { note })),
-              );
-            } catch (err) {
-              if (!(err instanceof ApiError) || !err.fields.address) throw err;
-              show(err.fields.address);
-            }
-          });
-        }}
-      >
-        {task.kind === 'accept' && <p>{t.acceptText(name)}</p>}
-        {!item && (
-          <div className="field">
-            <label htmlFor={`${id}-address`}>{t.address}</label>
-            <input
-              id={`${id}-address`}
-              name="address"
-              maxLength={200}
-              autoCapitalize="none"
-              autoComplete="off"
-              spellCheck={false}
-              aria-invalid={Boolean(wrong)}
-              aria-describedby={`${id}-hint ${id}-error`}
-              onChange={() => setWrong('')}
-            />
-            <p className="sub" id={`${id}-hint`}>
-              {t.addressHint}
-            </p>
-            <p className="err" id={`${id}-error`}>
-              {wrong}
-            </p>
-          </div>
-        )}
+    <FormSheet
+      title={title!}
+      action={action!}
+      pending={pending !== null}
+      error={error}
+      onClose={onClose}
+      onSubmit={(form) => {
+        const address = String(form.get('address') ?? '').trim();
+        const note = String(form.get('note') ?? '').trim() || null;
+        const show = (code: string) => {
+          setWrong(t.addressErrors[code] ?? t.addressErrors.not_found!);
+          document.getElementById(`${id}-address`)?.focus();
+        };
+        if (!item && !address) return show('required');
+        void run('send', async () => {
+          try {
+            onDone(
+              await (task.kind === 'ask'
+                ? api<Recommendation>('POST', '/recommendations', { address, note })
+                : task.kind === 'accept'
+                  ? api<Recommendation>('POST', `/recommendations/${item!.id}/accept`, { note })
+                  : api<Recommendation>('PATCH', `/recommendations/${item!.id}`, { note })),
+            );
+          } catch (err) {
+            if (!(err instanceof ApiError) || !err.fields.address) throw err;
+            show(err.fields.address);
+          }
+        });
+      }}
+    >
+      {task.kind === 'accept' && <p>{t.acceptText(name)}</p>}
+      {!item && (
         <div className="field">
-          <label htmlFor={`${id}-note`}>{t.note}</label>
-          <textarea
-            id={`${id}-note`}
-            name="note"
-            rows={3}
-            maxLength={RECOMMENDATION_NOTE_MAX}
-            defaultValue={item?.note ?? ''}
-            aria-describedby={`${id}-note-hint`}
+          <label htmlFor={`${id}-address`}>{t.address}</label>
+          <input
+            id={`${id}-address`}
+            name="address"
+            maxLength={200}
+            autoCapitalize="none"
+            autoComplete="off"
+            spellCheck={false}
+            aria-invalid={Boolean(wrong)}
+            aria-describedby={`${id}-hint ${id}-error`}
+            onChange={() => setWrong('')}
           />
-          <p className="sub" id={`${id}-note-hint`}>
-            {t.noteHint}
+          <p className="sub" id={`${id}-hint`}>
+            {t.addressHint}
+          </p>
+          <p className="err" id={`${id}-error`}>
+            {wrong}
           </p>
         </div>
-        <p className="err" role="alert">
-          {error}
+      )}
+      <div className="field">
+        <label htmlFor={`${id}-note`}>{t.note}</label>
+        <textarea
+          id={`${id}-note`}
+          name="note"
+          rows={3}
+          maxLength={RECOMMENDATION_NOTE_MAX}
+          defaultValue={item?.note ?? ''}
+          aria-describedby={`${id}-note-hint`}
+        />
+        <p className="sub" id={`${id}-note-hint`}>
+          {t.noteHint}
         </p>
-        <div className="actions">
-          <button type="button" className="btn" onClick={onClose}>
-            {area.cancel}
-          </button>
-          <button className="btn primary" aria-disabled={pending !== null}>
-            {action}
-          </button>
-        </div>
-      </form>
-    </Dialog>
+      </div>
+    </FormSheet>
   );
 }
 

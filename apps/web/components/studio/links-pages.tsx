@@ -8,8 +8,7 @@ import { api, ApiError } from '@/lib/api';
 import { hostOf } from '@/lib/images';
 import type { LinkPageName } from '@/lib/types';
 import { useArea } from '../area/area';
-import { Confirm } from '../area/sheet';
-import { Dialog } from '../dialog';
+import { Confirm, FormSheet } from '../area/sheet';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
@@ -170,83 +169,72 @@ function PageForm({
     </p>
   );
   return (
-    <Dialog title={page ? t.edit(page.name) : t.add} onClose={onClose}>
-      <form
-        className="stack"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          save();
-        }}
-      >
-        <div className="field">
-          <label htmlFor={`${id}-name`}>{t.name}</label>
-          <input
-            id={`${id}-name`}
-            autoFocus
-            autoComplete="off"
-            maxLength={60}
-            placeholder={t.nameHint}
-            value={name}
-            aria-invalid={wrong?.field === 'name'}
-            aria-describedby={`${id}-name-text ${id}-name-error`}
-            onChange={({ target }) => {
-              setName(target.value);
-              setWrong(null);
-            }}
-          />
-          <p className="sub" id={`${id}-name-text`}>
-            {t.nameText}
-          </p>
-          {problem('name')}
-        </div>
-        <div className="field">
-          <label htmlFor={`${id}-slug`}>{t.slug}</label>
-          <input
-            id={`${id}-slug`}
-            autoCapitalize="none"
-            autoComplete="off"
-            spellCheck={false}
-            maxLength={40}
-            value={slug}
-            aria-invalid={wrong?.field === 'slug'}
-            aria-describedby={`${id}-slug-text ${id}-slug-error`}
-            onChange={({ target }) => {
-              setOwn(target.value.toLowerCase());
-              setWrong(null);
-            }}
-          />
-          <p className="sub" id={`${id}-slug-text`}>
-            {hostOf(address)}/{slug || '…'}
-            {page && page.slug !== slug && ` · ${t.slugChange}`}
-          </p>
-          {problem('slug')}
-        </div>
-        {!page && (
-          <Choice
-            title={t.start}
-            options={{ copy: t.copy(currentName), empty: t.empty }}
-            value={start}
-            onChange={setStart}
-          />
-        )}
-        <p className="err" role="alert">
-          {error}
+    <FormSheet
+      title={page ? t.edit(page.name) : t.add}
+      action={page ? messages.area.save : t.create}
+      extra={
+        page && (
+          <button type="button" className="btn quiet start" onClick={() => setDeleting(true)}>
+            {t.remove}
+          </button>
+        )
+      }
+      pending={pending !== null}
+      error={error}
+      onClose={onClose}
+      onSubmit={save}
+    >
+      <div className="field">
+        <label htmlFor={`${id}-name`}>{t.name}</label>
+        <input
+          id={`${id}-name`}
+          autoFocus
+          autoComplete="off"
+          maxLength={60}
+          placeholder={t.nameHint}
+          value={name}
+          aria-invalid={wrong?.field === 'name'}
+          aria-describedby={`${id}-name-text ${id}-name-error`}
+          onChange={({ target }) => {
+            setName(target.value);
+            setWrong(null);
+          }}
+        />
+        <p className="sub" id={`${id}-name-text`}>
+          {t.nameText}
         </p>
-        <div className="actions">
-          {page && (
-            <button type="button" className="btn quiet" onClick={() => setDeleting(true)}>
-              {t.remove}
-            </button>
-          )}
-          <button type="button" className="btn" onClick={onClose}>
-            {messages.area.cancel}
-          </button>
-          <button className="btn primary" aria-disabled={pending !== null}>
-            {page ? messages.area.save : t.create}
-          </button>
-        </div>
-      </form>
-    </Dialog>
+        {problem('name')}
+      </div>
+      <div className="field">
+        <label htmlFor={`${id}-slug`}>{t.slug}</label>
+        <input
+          id={`${id}-slug`}
+          autoCapitalize="none"
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={40}
+          value={slug}
+          aria-invalid={wrong?.field === 'slug'}
+          aria-describedby={`${id}-slug-text ${id}-slug-error`}
+          onChange={({ target }) => {
+            setOwn(target.value.toLowerCase());
+            setWrong(null);
+          }}
+        />
+        <p className="sub" id={`${id}-slug-text`}>
+          {hostOf(address)}/{slug || '…'}
+          {page && page.slug !== slug && ` · ${t.slugChange}`}
+        </p>
+        {problem('slug')}
+      </div>
+      {!page && (
+        <Choice
+          title={t.start}
+          options={{ copy: t.copy(currentName), empty: t.empty }}
+          value={start}
+          onChange={setStart}
+        />
+      )}
+    </FormSheet>
   );
 }

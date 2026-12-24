@@ -17,6 +17,7 @@ export function CheckoutProvider({
   creator,
   stripeKey,
   origin,
+  color,
   elsewhere,
   onBought,
   children,
@@ -25,6 +26,8 @@ export function CheckoutProvider({
   stripeKey: string | null;
   /** Hauptdomain, für Anmeldung und Nutzungsbedingungen. */
   origin: string;
+  /** Farbe der Seite, auf der die Kasse liegt. */
+  color?: string;
   /** Seite des Creators unter name.<Domain>, wenn gerade eine eigene Domain offen ist. */
   elsewhere?: string;
   /** Der Kauf ist bestätigt und die Kasse wieder zu. */
@@ -71,6 +74,7 @@ export function CheckoutProvider({
           creator={creator}
           stripeKey={stripeKey}
           origin={origin}
+          color={color}
           start={open}
           onClose={(bought) => {
             setOpen(null);

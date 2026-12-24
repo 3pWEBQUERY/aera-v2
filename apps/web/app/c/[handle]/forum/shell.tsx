@@ -37,6 +37,7 @@ export async function ForumMain({
         creator={{ id, handle, name }}
         stripeKey={stripeKey()}
         origin={webOrigin()}
+        color={page.theme.accent_color}
         elsewhere={await checkoutSite(handle)}
       >
         {children}

@@ -5,8 +5,7 @@ import { useEffect, useId, useState } from 'react';
 import { api } from '@/lib/api';
 import type { LoyaltyRule, PostDraft } from '@/lib/types';
 import { useArea } from '../area/area';
-import { Confirm } from '../area/sheet';
-import { Dialog } from '../dialog';
+import { Confirm, FormSheet } from '../area/sheet';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
@@ -51,8 +50,7 @@ function Editor({
   onDone: (rules: LoyaltyRule[]) => void;
   onClose: () => void;
 }) {
-  const { area, keep } = useMessages();
-  const t = keep.loyalty;
+  const t = useMessages().keep.loyalty;
   const { data } = useArea();
   const id = useId();
   const { run, pending, error } = useAction();
@@ -97,122 +95,109 @@ function Editor({
   };
 
   return (
-    <Dialog title={rule ? t.change(t.after(rule.months)) : t.add} onClose={onClose}>
-      <form
-        className="stack"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          submit(new FormData(event.currentTarget));
-        }}
-      >
+    <FormSheet
+      title={rule ? t.change(t.after(rule.months)) : t.add}
+      action={t.save}
+      pending={pending !== null}
+      error={error}
+      onClose={onClose}
+      onSubmit={submit}
+    >
+      <div className="field">
+        <label htmlFor={`${id}-months`}>{t.months}</label>
+        <input
+          id={`${id}-months`}
+          inputMode="numeric"
+          autoComplete="off"
+          value={months}
+          aria-invalid={wrong === 'months' || undefined}
+          aria-describedby={`${id}-months-hint`}
+          onChange={(event) => {
+            setMonths(event.target.value);
+            setWrong(null);
+          }}
+        />
+        <p className={wrong === 'months' ? 'err' : 'sub'} id={`${id}-months-hint`} aria-live="polite">
+          {wrong === 'months' ? t.monthsWrong : reach !== null && t.reach(reach)}
+        </p>
+      </div>
+      <div className="field">
+        <label htmlFor={`${id}-type`}>{t.reward}</label>
+        <select
+          id={`${id}-type`}
+          value={type}
+          onChange={(event) => setType(event.target.value as typeof type)}
+        >
+          {types.map((key) => (
+            <option key={key} value={key}>
+              {t.types[key]}
+            </option>
+          ))}
+        </select>
+      </div>
+      {type === 'badge' && (
         <div className="field">
-          <label htmlFor={`${id}-months`}>{t.months}</label>
+          <label htmlFor={`${id}-badge`}>{t.badge}</label>
           <input
-            id={`${id}-months`}
-            inputMode="numeric"
+            id={`${id}-badge`}
+            name="badge"
+            maxLength={BADGE_MAX}
             autoComplete="off"
-            value={months}
-            aria-invalid={wrong === 'months' || undefined}
-            aria-describedby={`${id}-months-hint`}
-            onChange={(event) => {
-              setMonths(event.target.value);
-              setWrong(null);
-            }}
+            defaultValue={rule?.reward.badge}
+            aria-invalid={wrong === 'badge' || undefined}
+            aria-describedby={`${id}-badge-hint`}
+            onChange={() => setWrong(null)}
           />
-          <p className={wrong === 'months' ? 'err' : 'sub'} id={`${id}-months-hint`} aria-live="polite">
-            {wrong === 'months' ? t.monthsWrong : reach !== null && t.reach(reach)}
+          <p className={wrong === 'badge' ? 'err' : 'sub'} id={`${id}-badge-hint`}>
+            {wrong === 'badge' ? t.badgeWrong : t.badgeHint}
           </p>
         </div>
-        <div className="field">
-          <label htmlFor={`${id}-type`}>{t.reward}</label>
+      )}
+      {(type === 'post' || type === 'product') && (
+        <div className="field" key={type}>
+          <label htmlFor={`${id}-target`}>{t.which[type]}</label>
           <select
-            id={`${id}-type`}
-            value={type}
-            onChange={(event) => setType(event.target.value as typeof type)}
+            id={`${id}-target`}
+            name="target"
+            defaultValue={rule?.reward[`${type}_id`]}
+            aria-describedby={`${id}-target-hint`}
           >
-            {types.map((key) => (
-              <option key={key} value={key}>
-                {t.types[key]}
+            {choices[type].map((entry) => (
+              <option key={entry.id} value={entry.id}>
+                {entry.name}
               </option>
             ))}
           </select>
-        </div>
-        {type === 'badge' && (
-          <div className="field">
-            <label htmlFor={`${id}-badge`}>{t.badge}</label>
-            <input
-              id={`${id}-badge`}
-              name="badge"
-              maxLength={BADGE_MAX}
-              autoComplete="off"
-              defaultValue={rule?.reward.badge}
-              aria-invalid={wrong === 'badge' || undefined}
-              aria-describedby={`${id}-badge-hint`}
-              onChange={() => setWrong(null)}
-            />
-            <p className={wrong === 'badge' ? 'err' : 'sub'} id={`${id}-badge-hint`}>
-              {wrong === 'badge' ? t.badgeWrong : t.badgeHint}
-            </p>
-          </div>
-        )}
-        {(type === 'post' || type === 'product') && (
-          <div className="field" key={type}>
-            <label htmlFor={`${id}-target`}>{t.which[type]}</label>
-            <select
-              id={`${id}-target`}
-              name="target"
-              defaultValue={rule?.reward[`${type}_id`]}
-              aria-describedby={`${id}-target-hint`}
-            >
-              {choices[type].map((entry) => (
-                <option key={entry.id} value={entry.id}>
-                  {entry.name}
-                </option>
-              ))}
-            </select>
-            <p className="sub" id={`${id}-target-hint`}>
-              {t.whichHint}
-            </p>
-          </div>
-        )}
-        {type === 'discount' && (
-          <>
-            <DiscountFields
-              percent={rule?.reward.percent ?? 20}
-              months={rule?.reward.months ?? 3}
-              texts={t.fields}
-            />
-            <p className="sub">{t.discountHint}</p>
-          </>
-        )}
-        <div className="field">
-          <label htmlFor={`${id}-message`}>{t.message}</label>
-          <textarea
-            id={`${id}-message`}
-            name="message"
-            rows={3}
-            maxLength={WELCOME_TEXT_MAX}
-            defaultValue={rule ? (rule.message ?? '') : inbox ? t.suggestion : ''}
-            aria-describedby={`${id}-message-hint`}
-          />
-          <p className="sub" id={`${id}-message-hint`}>
-            {inbox ? t.messageHint : t.messageOff}
+          <p className="sub" id={`${id}-target-hint`}>
+            {t.whichHint}
           </p>
         </div>
-        <p className="err" role="alert">
-          {error}
+      )}
+      {type === 'discount' && (
+        <>
+          <DiscountFields
+            percent={rule?.reward.percent ?? 20}
+            months={rule?.reward.months ?? 3}
+            texts={t.fields}
+          />
+          <p className="sub">{t.discountHint}</p>
+        </>
+      )}
+      <div className="field">
+        <label htmlFor={`${id}-message`}>{t.message}</label>
+        <textarea
+          id={`${id}-message`}
+          name="message"
+          rows={3}
+          maxLength={WELCOME_TEXT_MAX}
+          defaultValue={rule ? (rule.message ?? '') : inbox ? t.suggestion : ''}
+          aria-describedby={`${id}-message-hint`}
+        />
+        <p className="sub" id={`${id}-message-hint`}>
+          {inbox ? t.messageHint : t.messageOff}
         </p>
-        <div className="actions">
-          <button type="button" className="btn" onClick={onClose}>
-            {area.cancel}
-          </button>
-          <button className="btn primary" aria-disabled={pending !== null}>
-            {t.save}
-          </button>
-        </div>
-      </form>
-    </Dialog>
+      </div>
+    </FormSheet>
   );
 }
 

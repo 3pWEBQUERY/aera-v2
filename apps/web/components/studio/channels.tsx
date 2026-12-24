@@ -13,7 +13,7 @@ import { postTime } from '@/lib/post-time';
 import type { Integration, Integrations } from '@/lib/types';
 import { useArea } from '../area/area';
 import { Menu } from '../area/menu';
-import { Confirm } from '../area/sheet';
+import { Confirm, FormSheet } from '../area/sheet';
 import { Dialog } from '../dialog';
 import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
@@ -250,88 +250,77 @@ function ChatForm({ path, chat, onClose }: { path: string; chat: Chat; onClose: 
   const commandInput = useRef<HTMLInputElement>(null);
   const textInput = useRef<HTMLInputElement>(null);
   return (
-    <Dialog title={t.chatTitle} onClose={onClose}>
-      <form
-        className="stack"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          const found = {
-            ...(!CHAT_COMMAND.test(command.trim()) && { command: t.commandInvalid }),
-            ...(!text.trim() ? { text: t.textMissing } : hasLink(text) && { text: t.textLink }),
-          };
-          setErrors(found);
-          if (found.command) return commandInput.current?.focus();
-          if (found.text) return textInput.current?.focus();
-          void run('save', async () => {
-            await api('PATCH', path, {
-              chat: { enabled: chat.enabled, command: command.trim(), text: text.trim() },
-            });
-            onClose();
-            refresh();
-            say(messages.area.saved);
+    <FormSheet
+      title={t.chatTitle}
+      action={messages.area.save}
+      pending={pending !== null}
+      error={error}
+      onClose={onClose}
+      onSubmit={() => {
+        const found = {
+          ...(!CHAT_COMMAND.test(command.trim()) && { command: t.commandInvalid }),
+          ...(!text.trim() ? { text: t.textMissing } : hasLink(text) && { text: t.textLink }),
+        };
+        setErrors(found);
+        if (found.command) return commandInput.current?.focus();
+        if (found.text) return textInput.current?.focus();
+        void run('save', async () => {
+          await api('PATCH', path, {
+            chat: { enabled: chat.enabled, command: command.trim(), text: text.trim() },
           });
-        }}
-      >
-        <div className="field">
-          <label htmlFor="chat-command">{t.command}</label>
-          <input
-            ref={commandInput}
-            id="chat-command"
-            autoComplete="off"
-            autoCapitalize="none"
-            maxLength={25}
-            value={command}
-            onChange={({ target }) => {
-              setCommand(target.value);
-              setErrors({});
-            }}
-            aria-invalid={Boolean(errors.command)}
-            aria-describedby="chat-command-hint chat-command-error"
-          />
-          <small id="chat-command-hint">{t.commandHint}</small>
-          <p className="err" id="chat-command-error">
-            {errors.command}
-          </p>
-        </div>
-        <div className="field">
-          <label htmlFor="chat-text">{t.text}</label>
-          <input
-            ref={textInput}
-            id="chat-text"
-            autoComplete="off"
-            maxLength={CHAT_TEXT_MAX}
-            value={text}
-            onChange={({ target }) => {
-              setText(target.value);
-              setErrors({});
-            }}
-            aria-invalid={Boolean(errors.text)}
-            aria-describedby="chat-text-hint chat-text-error"
-          />
-          <small id="chat-text-hint">{t.textHint}</small>
-          <p className="err" id="chat-text-error">
-            {errors.text}
-          </p>
-        </div>
-        <div>
-          <strong>{t.preview}</strong>
-          <p className="sub chat-answer">
-            {text.trim()} {chat.url}
-          </p>
-        </div>
-        <p className="err" role="alert">
-          {error}
+          onClose();
+          refresh();
+          say(messages.area.saved);
+        });
+      }}
+    >
+      <div className="field">
+        <label htmlFor="chat-command">{t.command}</label>
+        <input
+          ref={commandInput}
+          id="chat-command"
+          autoComplete="off"
+          autoCapitalize="none"
+          maxLength={25}
+          value={command}
+          onChange={({ target }) => {
+            setCommand(target.value);
+            setErrors({});
+          }}
+          aria-invalid={Boolean(errors.command)}
+          aria-describedby="chat-command-hint chat-command-error"
+        />
+        <small id="chat-command-hint">{t.commandHint}</small>
+        <p className="err" id="chat-command-error">
+          {errors.command}
         </p>
-        <div className="actions">
-          <button type="button" className="btn" onClick={onClose}>
-            {messages.area.cancel}
-          </button>
-          <button className="btn primary" aria-disabled={pending !== null}>
-            {messages.area.save}
-          </button>
-        </div>
-      </form>
-    </Dialog>
+      </div>
+      <div className="field">
+        <label htmlFor="chat-text">{t.text}</label>
+        <input
+          ref={textInput}
+          id="chat-text"
+          autoComplete="off"
+          maxLength={CHAT_TEXT_MAX}
+          value={text}
+          onChange={({ target }) => {
+            setText(target.value);
+            setErrors({});
+          }}
+          aria-invalid={Boolean(errors.text)}
+          aria-describedby="chat-text-hint chat-text-error"
+        />
+        <small id="chat-text-hint">{t.textHint}</small>
+        <p className="err" id="chat-text-error">
+          {errors.text}
+        </p>
+      </div>
+      <div>
+        <strong>{t.preview}</strong>
+        <p className="sub chat-answer">
+          {text.trim()} {chat.url}
+        </p>
+      </div>
+    </FormSheet>
   );
 }

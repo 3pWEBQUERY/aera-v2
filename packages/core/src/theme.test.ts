@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contrast, MIN_CONTRAST, palette, textOn } from './theme';
+import { accentOn, contrast, MIN_CONTRAST, MIN_CONTRAST_SHAPE, palette, textOn } from './theme';
 
 const COLORS = Array.from({ length: 6 ** 3 }, (_, i) =>
   [i % 6, Math.floor(i / 6) % 6, Math.floor(i / 36)].map((v) => (v * 51).toString(16).padStart(2, '0')),
@@ -23,6 +23,19 @@ describe('Farben der Seite', () => {
         for (const area of [tones.canvas, tones.surface, tones.hover, tones.press])
           expect(contrast(text, area), `${text} auf ${area}`).toBeGreaterThanOrEqual(MIN_CONTRAST);
     }
+  });
+
+  it('macht aus jeder Farbe einen lesbaren Akzent für die Kasse', () => {
+    for (const color of COLORS)
+      for (const [mode, area] of [
+        ['light', '#ffffff'],
+        ['dark', '#1f2127'],
+      ] as const) {
+        const { accent, soft, text } = accentOn(color, mode);
+        expect(contrast(accent, area), `${color} ${mode}`).toBeGreaterThanOrEqual(MIN_CONTRAST_SHAPE);
+        expect(contrast(text, soft), `${color} ${mode}`).toBeGreaterThanOrEqual(MIN_CONTRAST);
+        expect(contrast(soft, area), `${color} ${mode}`).toBeGreaterThanOrEqual(1.1);
+      }
   });
 
   it('erkennt dunkle Seiten', () => {
