@@ -799,6 +799,7 @@ export interface StudioActivity {
     | 'renewed'
     | 'post'
     | 'product'
+    | 'course'
     | 'tip'
     | 'paid_message'
     | 'message_unlock'
