@@ -14,7 +14,7 @@ export const postDisplayDe = {
       list: ['Liste', 'Bild links, Text rechts.'],
       magazine: ['Magazin', 'Der oberste Beitrag gross, darunter ein Raster.'],
       gallery: ['Galerie', 'Bilder in ihrer eigenen Form, Reihe um Reihe.'],
-      feed: ['Feed', 'Ein grosser Beitrag nach dem anderen.'],
+      feed: ['Feed', 'Ein grosser Beitrag nach dem anderen, mit Knöpfen zum Reagieren und Teilen.'],
     },
     size: 'Grösse und Abstand',
     columns: 'Spalten am Computer',
@@ -75,6 +75,19 @@ export const postDisplayDe = {
     exampleText: 'Hier steht der Anfang deines Textes, damit Besucher wissen, was sie erwartet.',
     exampleTag: 'beispiel',
     failed: 'Die Vorschau lässt sich gerade nicht neu laden. Deine Einstellung ist davon nicht betroffen.',
+    /** Beitrag im Feed. */
+    feed: {
+      note: 'Name, Zeit, Textanfang und die Knöpfe für Reaktionen und Kommentare gehören im Feed immer dazu.',
+      more: 'Mehr anzeigen',
+      less: 'Weniger anzeigen',
+      like: 'Gefällt mir',
+      share: 'Beitrag teilen',
+      actions: (title: string) => `Mehr zu «${title}»`,
+      copied: 'Link kopiert',
+      notCopied: 'Der Link liess sich nicht kopieren.',
+      saved: 'Auf der Leseliste',
+      dropped: 'Nicht mehr auf der Leseliste',
+    },
     kinds: {
       text: 'Text',
       image: 'Bild',

@@ -7,7 +7,7 @@ import { Visit } from '@/components/visit';
 import type { SearchParams } from '@/lib/paths';
 import { stripeKey, webOrigin } from '@/lib/config';
 import { siteData, siteMetadata } from '@/lib/seo';
-import { getLocale, getMessages, getUser } from '@/lib/server';
+import { getLocale, getMessages, getUser, serverApi } from '@/lib/server';
 import {
   checkoutSite,
   filterQuery,
@@ -18,6 +18,7 @@ import {
   readFilter,
   siteLinks,
 } from '@/lib/site';
+import type { ReadingItem } from '@/lib/types';
 
 interface Props {
   params: Promise<{ handle: string }>;
@@ -56,6 +57,11 @@ export default async function Page({ params, searchParams }: Props) {
     ),
     getUser(),
   ]);
+  // Im Feed merkt man sich Beiträge gleich dort.
+  const reading =
+    page.theme.post_display.view === 'feed' && user && !user.mfa_required
+      ? await serverApi<{ items: ReadingItem[] }>('/library/reading-list')
+      : null;
   // Wer aus dem Chat einer Plattform kommt, sieht keinen Stream einer anderen; Twitch untersagt solche Verweise.
   const from = PLATFORMS.find((platform) => platform === search[FROM_PARAM]);
   const only = <T extends { platform: string }>(list: T[]) =>
@@ -63,6 +69,7 @@ export default async function Page({ params, searchParams }: Props) {
   const shared = {
     page: { ...page, channels: only(page.channels), live: only(page.live) },
     posts: posts.items,
+    saved: reading?.items.map(({ id }) => id),
     t,
     locale,
     signedIn: user !== null,

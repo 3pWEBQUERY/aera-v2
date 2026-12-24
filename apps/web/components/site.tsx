@@ -8,6 +8,7 @@ import type { BundleView, Collection, CommentPage, PostView, ProductView, Public
 import type { Locale, Messages } from '@/messages';
 import { BuyButton } from './checkout/context';
 import { initials } from './creator-page';
+import { FeedPost } from './feed-post';
 import { ChannelLinks, LivePlayer } from './live-now';
 import { JoinButton } from './join';
 import { behindGlass, PostCard, PostTiles } from './post-tiles';
@@ -79,6 +80,13 @@ type PageHead = Pick<
   PublicPage,
   'creator' | 'theme' | 'show_platform_badge' | 'podcast_enabled' | 'locale' | 'locales'
 >;
+/** Beiträge auf der Seite und in ihren Listen. */
+type ListShared = Shared & {
+  page: PageHead & Pick<PublicPage, 'tiers' | 'page'>;
+  posts: PostView[];
+  /** Kennungen der Beiträge, die auf der eigenen Leseliste stehen. */
+  saved?: string[];
+};
 type PostHead = PageHead & Partial<Pick<PublicPage, 'passes'>>;
 
 /** Wechsel zur anderen Sprache der Seite (S-8). Die Adresse bleibt, dazu kommt die Sprache. */
@@ -189,7 +197,8 @@ export function Follow({
   links,
   signedIn,
   preview,
-}: Omit<Shared, 'locale'> & { page: Pick<PublicPage, 'creator'> }) {
+  className = 'bbtn',
+}: Omit<Shared, 'locale'> & { page: Pick<PublicPage, 'creator'>; className?: string }) {
   if (page.creator.following) {
     return (
       <span className="tag">
@@ -198,15 +207,15 @@ export function Follow({
     );
   }
   return preview || !links.follow ? (
-    <button type="button" className="bbtn">
+    <button type="button" className={className}>
       {t.page.follow}
     </button>
   ) : signedIn ? (
-    <a className="bbtn" href={links.follow}>
+    <a className={className} href={links.follow}>
       {t.page.follow}
     </a>
   ) : (
-    <JoinButton className="bbtn" creator={page.creator} href={links.follow}>
+    <JoinButton className={className} creator={page.creator} href={links.follow}>
       {t.page.follow}
     </JoinButton>
   );
@@ -235,39 +244,64 @@ const SiteSearch = ({ t, links, value }: { t: Messages; links: SiteLinks; value?
 /** Ab so vielen Beiträgen lohnt sich eine Suche. */
 const SEARCH_FROM = 6;
 
-const PostGrid = ({
-  posts,
-  theme: { post_display: display, layout },
-  t,
-  locale,
-  links,
-}: {
-  posts: PostView[];
-  theme: PageHead['theme'];
-  t: Messages;
-  locale: Locale;
-  links: SiteLinks;
-}) => (
-  <>
-    <PostTiles display={display} layout={layout}>
-      {posts.map((post) => (
-        <PostCard
-          key={post.id}
-          post={post}
-          display={display}
-          t={t}
-          locale={locale}
-          href={links.post(post.slug)}
-        />
-      ))}
-    </PostTiles>
-    {links.older && (
-      <a className="btn small more" href={links.older}>
-        {t.site.more}
-      </a>
-    )}
-  </>
-);
+const PostGrid = ({ posts, page, saved = [], list, ...shared }: ListShared & { list?: boolean }) => {
+  const { t, locale, links, signedIn, preview } = shared;
+  const { theme, creator } = page;
+  const { post_display: display, layout } = theme;
+  // Beitreten, solange es Stufen gibt und man noch keine hat, sonst wenigstens folgen.
+  const joinable =
+    page.tiers.length > 0 &&
+    !creator.membership_tier_id &&
+    page.page.sections.some(({ kind }) => kind === 'offers');
+  const action = joinable ? (
+    <a className="pill" href={`${list ? links.home : ''}#${sectionId('offers')}`}>
+      {t.page.join}
+    </a>
+  ) : (
+    !creator.membership_tier_id && !creator.following && <Follow page={page} className="pill" {...shared} />
+  );
+  return (
+    <>
+      <PostTiles display={display} layout={layout}>
+        {posts.map((post) =>
+          display.view === 'feed' ? (
+            <FeedPost
+              key={post.id}
+              post={post}
+              by={creator}
+              display={display}
+              t={t}
+              locale={locale}
+              action={action}
+              heading={list ? 'h2' : 'h3'}
+              href={links.post(post.slug)}
+              tag={(name) => links.list({ schlagwort: name })}
+              signIn={links.signIn(post.slug)}
+              report={links.report?.(`/beitrag/${post.slug}`)}
+              signedIn={signedIn}
+              saved={saved.includes(post.id)}
+              preview={preview}
+            />
+          ) : (
+            <PostCard
+              key={post.id}
+              post={post}
+              display={display}
+              t={t}
+              locale={locale}
+              href={links.post(post.slug)}
+            />
+          ),
+        )}
+      </PostTiles>
+      {links.older && (
+        <a className="btn small more" href={links.older}>
+          {t.site.more}
+        </a>
+      )}
+    </>
+  );
+};
 
 /** Bild des Bundles, sonst das erste Bild aus seinen Produkten. */
 function BundleArt({ bundle, size = 26 }: { bundle: BundleView; size?: number }) {
@@ -327,9 +361,10 @@ const Shelf = ({
 export function Site({
   page,
   posts,
+  saved,
   collections,
   ...shared
-}: Shared & { page: PublicPage; posts: PostView[]; collections: Collection[] }) {
+}: ListShared & { page: PublicPage; collections: Collection[] }) {
   const { t, locale, links, preview } = shared;
   const { creator, tiers, products, request_offers, call_offers, bundles, passes, pass_ends_at } = page;
   const { post_display: display } = page.theme;
@@ -499,7 +534,7 @@ export function Site({
               ))}
             </nav>
           )}
-          <PostGrid posts={posts} theme={page.theme} t={t} locale={locale} links={links} />
+          <PostGrid posts={posts} page={page} saved={saved} {...shared} />
         </>
       ) : null,
     events: ({ items = [] }: { items?: unknown[] }) => {
@@ -700,16 +735,13 @@ export function SiteList({
   posts,
   filter,
   collection,
-  t,
-  locale,
-  links,
-  signedIn,
-}: Shared & {
-  page: PageHead;
-  posts: PostView[];
+  saved,
+  ...shared
+}: ListShared & {
   filter: { suche: string } | { schlagwort: string } | { sammlung: string };
   collection?: Collection;
 }) {
+  const { t, links, signedIn } = shared;
   const query = 'suche' in filter ? filter.suche : undefined;
   const { post_display: display } = page.theme;
   // Unter Treffern ist keiner wichtiger als die anderen.
@@ -728,7 +760,7 @@ export function SiteList({
         {collection?.description && <p className="cp-text">{collection.description}</p>}
         {query !== undefined && <SiteSearch t={t} links={links} value={query} />}
         {posts.length ? (
-          <PostGrid posts={posts} theme={theme} t={t} locale={locale} links={links} />
+          <PostGrid list posts={posts} page={{ ...page, theme }} saved={saved} {...shared} />
         ) : (
           <p className="cp-text">{t.site.nothing}</p>
         )}

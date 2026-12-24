@@ -20,6 +20,29 @@ export const postDate = (at: Date | string, timeZone: string, locale: Locale) =>
     timeZone,
   }).format(new Date(at));
 
+const STEPS = [
+  ['minute', 60],
+  ['hour', 24],
+  ['day', 7],
+  ['week', 5],
+] as const;
+/** «Gerade eben», «Vor 3 Tagen», «Gestern». Was älter als ein paar Wochen ist, trägt sein Datum. */
+export function timeAgo(at: Date | string, timeZone: string, locale: Locale, now = Date.now()) {
+  let past = Math.max(0, now - Date.parse(String(new Date(at)))) / 60_000;
+  if (past < 1) return { de: 'Gerade eben', en: 'Just now' }[locale];
+  for (const [unit, size] of STEPS) {
+    if (past < size) {
+      const text = new Intl.RelativeTimeFormat(TAG[locale], { numeric: 'auto' }).format(
+        -Math.floor(past),
+        unit,
+      );
+      return text[0]!.toUpperCase() + text.slice(1);
+    }
+    past /= size;
+  }
+  return postDate(at, timeZone, locale);
+}
+
 /** «Do., 24. Dez. 2026, 18:00», wo es auf den Wochentag ankommt. */
 export const meetingTime = (at: Date | string, timeZone: string, locale: Locale) =>
   new Intl.DateTimeFormat(TAG[locale], {

@@ -1,25 +1,16 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import type { Locator, Page } from '@playwright/test';
-import { expect, expectAccessible, openArea, openVisitor, publishPage, send, shot, test } from './helpers';
+import type { Locator } from '@playwright/test';
+import {
+  expect,
+  expectAccessible,
+  openArea,
+  openVisitor,
+  publishPage,
+  send,
+  shot,
+  test,
+  uploadFile,
+} from './helpers';
 
-/** Bild direkt über die API; die Oberfläche zum Hochladen prüft area.spec.ts. */
-async function upload(page: Page, file: string) {
-  const data = readFileSync(join(import.meta.dirname, '../public/beispiele', file));
-  const { media_id, upload_url, headers } = await send(page, 'POST', '/media', {
-    kind: 'image',
-    purpose: 'content',
-    file_name: file,
-    mime_type: 'image/jpeg',
-    size_bytes: data.length,
-  });
-  await page.request.put(upload_url, { headers, data });
-  await send(page, 'POST', `/media/${media_id}/complete`, {});
-  await expect
-    .poll(async () => (await (await page.request.get(`/v1/media/${media_id}`)).json()).status)
-    .toBe('ready');
-  return media_id as string;
-}
 const boxes = (tiles: Locator) =>
   tiles.evaluateAll((list) =>
     list.map((tile) => {
@@ -43,7 +34,7 @@ test('stellt ein, wie die Beiträge auf der Seite stehen', async ({ page, browse
     'yuna-park.jpg',
   ];
   for (const [i, file] of files.entries()) {
-    const media_id = await upload(page, file);
+    const media_id = await uploadFile(page, `public/beispiele/${file}`);
     const post = await send(page, 'POST', '/posts', {
       type: 'image',
       title: `Blatt ${i + 1}`,
@@ -145,7 +136,9 @@ test('stellt ein, wie die Beiträge auf der Seite stehen', async ({ page, browse
   await expect(visitor.locator('.view-list .post')).toHaveCount(5);
 
   await save(() => page.getByRole('radio', { name: 'Feed' }).check());
-  await visit('101-feed');
+  // Den Feed prüft post-feed.spec.ts.
+  await visitor.goto(`/c/${handle}`);
+  await expect(visitor.locator('.feed-item')).toHaveCount(6);
   await expect(visitor.getByRole('search')).toBeVisible();
   await save(() => page.getByRole('switch', { name: /^Suche zeigen/ }).uncheck());
   await visitor.reload();
@@ -153,7 +146,6 @@ test('stellt ein, wie die Beiträge auf der Seite stehen', async ({ page, browse
 
   // Dieselbe Anordnung beim breiten Titelbild und auf der eigenen Seite
   await send(page, 'PATCH', '/creators/me/theme', { layout: 'banner' });
-  await visit('102-feed-banner');
   await save(() => page.getByRole('radio', { name: 'Galerie' }).check());
   await visit('103-galerie-banner');
   await page.goto('/seite');
