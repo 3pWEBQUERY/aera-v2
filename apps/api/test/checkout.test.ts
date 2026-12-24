@@ -855,6 +855,7 @@ describe('Geschenk-Mitgliedschaft (E-10)', () => {
         price_id: c.monthly.id,
         currency: 'CHF',
         status: 'active',
+        stripe_subscription_id: `sub_${randomUUID()}`,
         current_period_start: new Date(),
         current_period_end: new Date(Date.now() + 30 * DAYS),
       },
