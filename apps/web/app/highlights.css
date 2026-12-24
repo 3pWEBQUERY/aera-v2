@@ -146,3 +146,89 @@
 .hl-text .refer-actions .primary {
   flex-basis: 100%;
 }
+
+/* Ohne passenden Tarif. Immer dunkel, damit die Bilder wirken. */
+.hl-teaser {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-height: clamp(480px, 62vh, 640px);
+  overflow: hidden;
+  border-radius: var(--r-l);
+  background: #0a101e;
+  color: #fff;
+  color-scheme: dark;
+}
+.hl-pitch {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  gap: 18px;
+  width: min(48%, 540px);
+  padding: 48px 0 48px clamp(28px, 4.5vw, 64px);
+}
+.hl-pitch h2 {
+  color: #fff;
+  font-size: clamp(30px, 3.4vw, 46px);
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.hl-pitch > p {
+  color: #cdd3e6;
+  font-size: 17px;
+  line-height: 1.55;
+}
+.hl-pitch > .hl-tag {
+  padding: 5px 12px;
+  border: 1px solid #ffffff2e;
+  border-radius: 99px;
+  background: #ffffff14;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+.hl-pitch ul {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.hl-pitch li {
+  display: flex;
+  gap: 10px;
+  color: #e6e9f4;
+}
+.hl-pitch li .icon {
+  flex: none;
+  margin-top: 2px;
+  color: #9db1ff;
+}
+.hl-pitch .btn {
+  background: #fff;
+  color: #0a101e;
+  min-height: 48px;
+  padding-inline: 24px;
+}
+.hl-pitch .btn.primary:hover {
+  background: #dfe4f2;
+}
+/* Links bleibt das Bild ruhig und dunkel. In einem schmaleren Fenster fallen eher die Clips am rechten Rand weg. */
+.hl-art {
+  object-fit: cover;
+  object-position: 52% 50%;
+}
+@media (max-width: 760px) {
+  .hl-teaser {
+    align-items: end;
+  }
+  .hl-teaser .hl-art {
+    height: 250px !important;
+    object-position: 100% 50%;
+    mask-image: linear-gradient(#000 55%, transparent);
+  }
+  .hl-pitch {
+    width: auto;
+    padding: 226px 24px 32px;
+  }
+}
