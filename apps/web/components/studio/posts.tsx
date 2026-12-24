@@ -8,7 +8,7 @@ import { useArea } from '../area/area';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { FeatureOff } from './feature-off';
-import { PostRow } from './post-parts';
+import { CountsHead, PostRow } from './post-parts';
 import { Shell } from './shell';
 
 const PATH = '/studio/beitraege';
@@ -33,6 +33,8 @@ export function Posts({
   const usable = posts.filter((post) => post.status !== 'blocked');
   // Filter und Seite können wechseln: Es zählt nur, was dasteht.
   const chosen = usable.filter((post) => marked?.includes(post.id));
+  // Unter «Entwürfe» und «Geplant» gibt es nichts zu zählen.
+  const counted = posts.some((post) => post.counts);
   const to = (params: { status?: PostFilter; suche?: string; cursor?: string }) => {
     const given = Object.entries(params).filter(([, value]) => value && value !== 'all') as [
       string,
@@ -76,12 +78,14 @@ export function Posts({
             </button>
           )}
         </div>
+        {counted && <CountsHead />}
         {posts.length ? (
-          <ul>
+          <ul className={counted ? 'counted' : undefined}>
             {posts.map((post) => (
               <PostRow
                 key={post.id}
                 post={post}
+                counted={counted}
                 {...(marked && {
                   selected: marked.includes(post.id),
                   onSelect: (on: boolean) =>
