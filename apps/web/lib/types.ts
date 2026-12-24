@@ -712,6 +712,7 @@ export interface StudioActivity {
   at: string;
   user_id: string;
   fan_name: string | null;
+  fan_avatar: ApiImage | null;
   label: string | null;
   amount: Money | null;
   conversation_id: string | null;

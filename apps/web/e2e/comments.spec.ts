@@ -172,4 +172,12 @@ test('führt Gespräche mit Bildern, Videos und Smileys, und der Creator verwalt
   await manage.click();
   await page.getByRole('button', { name: 'Kommentare einschalten' }).click();
   await expect(page.getByText('Wie schön, wo ist das?')).toBeVisible();
+
+  // Auch in der Aktivität steht bei Lea ihr Bild, bei Tim die Anfangsbuchstaben.
+  await page.goto('/studio/aktivitaet');
+  const face = (name: string) => page.locator('.happening', { hasText: name }).first().locator('.face');
+  await expect(face('Lea Brunner').locator('img')).toHaveJSProperty('complete', true);
+  await expect(face('Tim Meier')).toHaveText('TM');
+  await expectAccessible(page);
+  await shot(page, '211-aktivitaet-bilder');
 });

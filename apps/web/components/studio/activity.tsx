@@ -52,7 +52,7 @@ export function ActivityRows({ items }: { items: StudioActivity[] }) {
       {items.map((item) => (
         <li key={`${item.kind} ${item.id}`}>
           <Link className="happening" href={target(item)}>
-            <Face name={item.fan_name} />
+            <Face name={item.fan_name} image={item.fan_avatar} />
             <span className="happening-body">
               <span className="happening-top">
                 <strong>{item.fan_name || t.someone}</strong>
