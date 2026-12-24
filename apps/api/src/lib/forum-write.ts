@@ -2,12 +2,15 @@ import { CHAT_TEXT_MAX, FORUM_TEXT_MAX, hasLink, matchFilter, THREAD_BLOCKS_MAX 
 import { forumContent } from '@aera/core/rich-text';
 import { notifyChat, notifyUsers } from '@aera/core/realtime';
 import { Prisma, type creators, type DbLike } from '@aera/db';
+import { mentionedIn } from '@aera/db/forum';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Context } from '../context';
 import { activeBan, forumRights, moderates, plainText, type ForumRow, type ForumViewer } from './forum';
 import { invalidField, Problem } from './problem';
 import { rateLimit } from './rate-limit';
+
+export { announce, joinForum, recount } from '@aera/db/forum';
 
 const block = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('paragraph'), content: forumContent.paragraph }),
@@ -24,7 +27,7 @@ export type ForumBlocks = z.infer<typeof forumBlocks>;
 
 /** Behält nur Erwähnungen, deren Text wirklich «@Name» der genannten Person ist. */
 export async function checkMentions(db: DbLike, creator: creators, forumId: string, blocks: ForumBlocks) {
-  const named = mentioned(blocks);
+  const named = mentionedIn(blocks);
   if (!named.length) return blocks;
   const members = await db.forum_members.findMany({
     where: { forum_id: forumId, user_id: { in: named } },
@@ -41,15 +44,6 @@ export async function checkMentions(db: DbLike, creator: creators, forumId: stri
     return { ...item, content: { ...item.content, styles: kept } } as typeof item;
   });
 }
-const mentioned = (blocks: ForumBlocks) => [
-  ...new Set(
-    blocks.flatMap((item) =>
-      item.kind === 'code'
-        ? []
-        : (item.content.styles ?? []).flatMap((s) => (s.type === 'mention' ? [s.user_id] : [])),
-    ),
-  ),
-];
 
 interface Draft {
   kind: 'thread' | 'comment';
@@ -96,59 +90,6 @@ export async function judge(
   return word === 'hold' || (link && auto.links === 'held') || (!editing && approved < auto.approve_first)
     ? 'pending'
     : 'visible';
-}
-
-/** Legt die Person im Forum an und zählt, was von ihr sichtbar geworden ist. */
-export const joinForum = (
-  db: DbLike,
-  { creator_id, forum_id, user_id }: { creator_id: string; forum_id: string; user_id: string },
-  approved: boolean,
-) =>
-  db.forum_members.upsert({
-    where: { forum_id_user_id: { forum_id, user_id } },
-    create: { forum_id, user_id, creator_id, approved_count: approved ? 1 : 0 },
-    update: approved ? { approved_count: { increment: 1 } } : {},
-  });
-
-/** Zählt neu, was am Thema und am Ansehen seiner Verfasser hängt. */
-export async function recount(db: DbLike, { threadId, authors }: { threadId: string; authors: string[] }) {
-  // Kanäle zeigen weder Anzahl noch Ansehen, und dort wäre das Zählen teuer.
-  if (await db.forum_threads.count({ where: { id: threadId, type: 'chat' } })) return;
-  await db.$executeRaw`update forum_threads t set comment_count = (
-    select count(*) from forum_comments c where c.thread_id = t.id and c.status = 'visible' and c.deleted_at is null)
-    where t.id = ${threadId}::uuid`;
-  for (const author of new Set(authors))
-    await db.$executeRaw`select forum_recount_member(forum_id, ${author}::uuid) from forum_threads where id = ${threadId}::uuid`;
-}
-
-interface Written {
-  thread_id: string;
-  comment_id?: string;
-  user_id: string;
-  blocks: ForumBlocks;
-}
-
-/**
- * Mitteilungen zu einem Eintrag, der eben sichtbar wurde (FO-12): an Erwähnte, an die Person darüber und an alle, die
- * dem Thema folgen, im Kanal an alle aus derselben Unterhaltung. Jede erhält höchstens eine, und nur, wenn sie das Thema lesen darf.
- */
-export async function announce(db: DbLike, entry: Written) {
-  const { thread_id, comment_id = null, user_id: actor } = entry;
-  return db.$queryRaw<{ id: string; user_id: string }[]>`
-    insert into community_notices (creator_id, user_id, kind, actor_user_id, thread_id, comment_id)
-    select t.creator_id, x.user_id, min(x.kind), ${actor}::uuid, t.id, ${comment_id}::uuid
-    from forum_threads t, lateral (
-      select unnest(${mentioned(entry.blocks)}::uuid[]) as user_id, 'mention' as kind
-      union all select p.user_id, 'reply' from forum_comments c join forum_comments p on p.id = c.parent_id
-        where c.id = ${comment_id}::uuid and p.deleted_at is null
-      union all select f.user_id, 'reply' from forum_thread_follows f
-        where f.thread_id = t.id and f.followed_at is not null and ${comment_id}::uuid is not null
-      union all select o.user_id, 'reply' from forum_comments c join forum_comments o on o.parent_id = c.parent_id
-        where c.id = ${comment_id}::uuid and t.type = 'chat' and o.status = 'visible' and o.deleted_at is null
-    ) x join users u on u.id = x.user_id and u.status = 'active'
-    where t.id = ${thread_id}::uuid and x.user_id <> ${actor}::uuid and can_access(x.user_id, 'forum_thread', t.id)
-    group by t.creator_id, t.id, x.user_id
-    returning id, user_id`;
 }
 
 /** Zeigt neue Mitteilungen sofort an und meldet sie per E-Mail. Fällt das aus, steht der Eintrag trotzdem. */

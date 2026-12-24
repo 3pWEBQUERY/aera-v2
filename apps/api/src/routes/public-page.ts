@@ -592,6 +592,10 @@ export async function publicPageRoutes(app: App) {
         deleted_at: null,
         OR: [{ titles_public: true }, { forum_access_rules: { some: { action: 'read', kind: 'public' } } }],
       },
+      include: {
+        forum_access_rules: { where: { action: 'read', kind: 'public' } },
+        forum_wiki_pages: { select: { blocks: true, updated_at: true } },
+      },
       orderBy: { position: 'asc' },
     });
     if (!forums.length) return [];
@@ -609,6 +613,12 @@ export async function publicPageRoutes(app: App) {
     });
     return [
       ...forums.map(({ slug, updated_at }) => ({ path: `/forum/${slug}`, updated_at })),
+      // Das Wiki lesen nur jene, die das Forum lesen.
+      ...forums.flatMap(({ slug, forum_access_rules: open, forum_wiki_pages: wiki }) =>
+        open.length && wiki && (wiki.blocks as unknown[]).length
+          ? [{ path: `/forum/${slug}/wiki`, updated_at: wiki.updated_at }]
+          : [],
+      ),
       ...threads.map((row) => ({
         path: `/forum/${row.forums.slug}/${row.slug}`,
         updated_at: row.updated_at,

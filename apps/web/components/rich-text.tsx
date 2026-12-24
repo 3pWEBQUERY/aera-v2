@@ -32,8 +32,17 @@ function Line({ runs }: { runs: Run[] }) {
   });
 }
 
+export const sectionId = (index: number) => `abschnitt-${index + 1}`;
+
 /** Text eines Beitrags. Er kommt als Daten mit Auszeichnungen, nie als HTML. */
-export function RichText({ blocks }: { blocks: PostBlock[] }) {
+export function RichText({
+  blocks,
+  anchors = false,
+}: {
+  blocks: PostBlock[];
+  /** Überschriften bekommen eine Kennung, auf die ein Inhaltsverzeichnis zeigen kann. */
+  anchors?: boolean;
+}) {
   return textBlocks(blocks).map(({ kind, content }, i) => {
     if (kind === 'code')
       return (
@@ -57,7 +66,7 @@ export function RichText({ blocks }: { blocks: PostBlock[] }) {
     const Tag =
       kind === 'quote' ? 'blockquote' : kind === 'paragraph' ? 'p' : content.level === 3 ? 'h3' : 'h2';
     return (
-      <Tag key={i} className="cp-text">
+      <Tag key={i} id={anchors && kind === 'heading' ? sectionId(i) : undefined} className="cp-text">
         {lines.map((runs, k) => (
           <Fragment key={k}>
             {k > 0 && <br />}

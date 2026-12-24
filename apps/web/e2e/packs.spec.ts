@@ -137,7 +137,7 @@ test('verkauft ein Bundle gemeinsam mit einem anderen Creator', async ({ page, b
   await shot(page, '190-bundle-gemeinsam', true);
   await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
   await expect(page.locator('.toast')).toContainText('sobald alle zugesagt haben');
-  const offer = page.locator('.offer').filter({ hasText: 'Malset' });
+  const offer = page.locator('.offer-row').filter({ hasText: 'Malset' });
   await expect(offer).toHaveCount(1);
   await expect(offer).toContainText('Ruht, bis alle zugesagt haben.');
 

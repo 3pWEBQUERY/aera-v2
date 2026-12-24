@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { serverApi } from './server';
 import type {
   AnalyticsSummary,
+  ForumAnalytics,
   Balance,
   BankPayout,
   Cohort,
@@ -122,6 +123,10 @@ export async function loadPayments(query: Record<string, string | undefined>): P
   );
 }
 
+export const loadForumAnalytics = async (from: string, to: string, forumId?: string) =>
+  (await serverApi<ForumAnalytics>(
+    `/analytics/forums?${new URLSearchParams({ from, to, ...(forumId && { forum_id: forumId }) })}`,
+  )) ?? redirect('/anmelden');
 export const loadAnalytics = async (from: string, to: string) =>
   (await serverApi<AnalyticsSummary>(`/analytics?from=${from}&to=${to}`)) ?? redirect('/anmelden');
 export async function loadPostStats(id: string) {

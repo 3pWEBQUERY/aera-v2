@@ -20,6 +20,7 @@ const query = pageQuery.extend({
       'message_unlock',
       'request',
       'booking',
+      'question',
       'gift',
       'course',
       'bundle',

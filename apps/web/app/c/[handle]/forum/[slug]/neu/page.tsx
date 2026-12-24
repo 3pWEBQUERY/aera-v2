@@ -52,6 +52,11 @@ export default async function Page({ params }: Props) {
             home={links.forum!}
             needsName={viewer.needs_name}
             posts={posts.map(({ id, title }) => ({ id, title }))}
+            owner={
+              viewer.role === 'creator'
+                ? { zone: shared.zone, currency: shared.page.creator.default_currency }
+                : null
+            }
           />
         ) : (
           !viewer.ban && <ForumGate {...shared} title={t.forum.gate.thread} offer={forum.offers.thread} />

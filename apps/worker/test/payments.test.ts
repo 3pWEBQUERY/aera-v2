@@ -4,6 +4,7 @@ import { hashToken } from '@aera/core/tokens';
 import type { Vat } from '@aera/core/vat';
 import { createDb, type Db } from '@aera/db';
 import { callSlots, settleBookings, SlotTaken } from '@aera/db/bookings';
+import { answerQuestion, refundQuestions } from '@aera/db/forum';
 import { answerPaidMessages, refundUnanswered } from '@aera/db/inbox';
 import { dunningNotice, endUnpaid, queueDunning } from '@aera/db/dunning';
 import { bookPayment, createOrder, type OrderLine } from '@aera/db/purchases';
@@ -27,6 +28,7 @@ import {
 } from '../src/payments';
 import { endUnpaidPlans, sendPlanEmail } from '../src/plan';
 import { sendDunningEmail } from '../src/dunning-email';
+import { sendQuestionRefundedEmail } from '../src/question-refunded-email';
 import { sendReceiptEmail } from '../src/receipt-email';
 import { sendRequestEmail } from '../src/request-email';
 import { sendGiftEmail } from '../src/gift-email';
@@ -95,6 +97,7 @@ const payments: Payments = {
 let receipts: string[] = [];
 let notices: string[][] = [];
 let mailed: string[] = [];
+let told: string[] = [];
 let alerts: string[] = [];
 let requested: { id: string; event: string }[] = [];
 let called: CallEmailJob[] = [];
@@ -108,6 +111,7 @@ const deps = {
   sendRequestEmail: async (job: { id: string; event: string }) => requested.push(job),
   sendCallEmail: async (job: CallEmailJob) => called.push(job),
   tellMessage: async ({ id }: { id: string }) => mailed.push(id),
+  tellCommunity: async (rows: { id: string }[]) => told.push(...rows.map(({ id }) => id)),
   notifyAlert: async (_creator: string, id: string) => alerts.push(id),
   vatFor: (_country: string | null): Vat | null => null,
 };
@@ -116,6 +120,7 @@ beforeEach(() => {
   receipts = [];
   notices = [];
   mailed = [];
+  told = [];
   alerts = [];
   requested = [];
   called = [];
@@ -1540,6 +1545,145 @@ describe('Bezahlte Nachricht', () => {
     await requestRefund(db, { paymentId, reason: 'requested' });
     await sendRefunds(db, payments, fail);
     expect((await m.read()).status).toBe('refunded');
+  });
+});
+
+describe('Bezahlte Frage einer Fragerunde', () => {
+  const fail = (err: unknown) => {
+    throw err;
+  };
+  const blocks = [{ kind: 'paragraph', content: { text: 'Womit schneidest du?' } }];
+  /** Laufende Fragerunde mit einer bestellten Frage. */
+  async function paidQuestion({ held = false } = {}) {
+    const s = await shop();
+    const fan = await s.user({ email_verified_at: new Date() });
+    const creator_id = s.creator.id;
+    const forum = await db.forums.create({ data: { creator_id, name: 'Allgemein', slug: 'allgemein' } });
+    const ends_at = new Date(Date.now() + DAY);
+    const thread = await db.forum_threads.create({
+      data: {
+        creator_id,
+        forum_id: forum.id,
+        user_id: s.creator.owner_user_id,
+        type: 'questions',
+        title: 'Fragt mich alles',
+        slug: 'fragt-mich-alles',
+        forum_question_rounds: { create: { starts_at: new Date(), ends_at } },
+      },
+    });
+    const o = await order(s, fan.id, { kind: 'question', amount: 1000, threadId: thread.id, blocks, held });
+    const read = () => db.forum_paid_questions.findUniqueOrThrow({ where: { order_id: o.id } });
+    const transfer = () => db.transfers.findFirstOrThrow({ where: { payments: { order_id: o.id } } });
+    const comment = async () =>
+      db.forum_comments.findUniqueOrThrow({ where: { id: (await read()).comment_id! } });
+    const answer = () =>
+      db.$transaction(async (tx) => {
+        const question = await comment();
+        const id = randomUUID();
+        await tx.forum_comments.create({
+          data: {
+            id,
+            creator_id,
+            forum_id: forum.id,
+            thread_id: thread.id,
+            user_id: s.creator.owner_user_id,
+            parent_id: question.id,
+            path: [question.id, id],
+            blocks,
+          },
+        });
+        await answerQuestion(tx, question.id, id);
+      });
+    const expire = () =>
+      db.forum_paid_questions.update({
+        where: { order_id: o.id },
+        data: { answer_due_at: new Date(Date.now() - 1000) },
+      });
+    const mail = async () => {
+      const sent: Mail[] = [];
+      const email = {
+        db,
+        webOrigin: 'https://aera.example',
+        sendMail: async (m: Mail) => (sent.push(m), randomUUID()),
+      };
+      expect(await sendQuestionRefundedEmail(email, { id: o.id })).toBe('sent');
+      return sent[0]!;
+    };
+    return { ...o, s, fan, thread, ends_at, read, transfer, comment, answer, expire, mail };
+  }
+
+  it('erscheint einmal nach der Zahlung, die Überweisung folgt mit der Antwort', async () => {
+    const q = await paidQuestion();
+    expect(await db.forum_comments.count({ where: { thread_id: q.thread.id } })).toBe(0);
+    await event('checkout.session.completed', q.session);
+    await event('checkout.session.completed', q.session);
+    expect(await db.forum_comments.count({ where: { thread_id: q.thread.id } })).toBe(1);
+    expect(await q.comment()).toMatchObject({ blocks, user_id: q.fan.id, status: 'visible' });
+    expect(await q.read()).toMatchObject({ status: 'open', blocks: [] });
+    expect((await q.read()).answer_due_at!.getTime()).toBe(q.ends_at.getTime() + 3 * DAY);
+    const notice = await db.community_notices.findFirstOrThrow({ where: { thread_id: q.thread.id } });
+    expect(notice).toMatchObject({ kind: 'question', user_id: q.s.creator.owner_user_id });
+    expect(told).toEqual([notice.id]);
+    await sendTransfers(db, payments, fail);
+    expect(stripe.transfers).toHaveLength(0);
+
+    await q.answer();
+    expect((await q.read()).status).toBe('answered');
+    expect((await q.transfer()).status).toBe('scheduled');
+    await q.expire();
+    expect(await refundQuestions(db, fail)).toEqual([]);
+  });
+
+  it('gibt das Geld auch frei, wenn die Antwort vor der Abrechnung kommt', async () => {
+    const q = await paidQuestion();
+    q.state.charge = { ...q.state.charge!, costs: null };
+    await event('checkout.session.completed', q.session);
+    await q.answer();
+    const { id } = await db.payments.findFirstOrThrow({ where: { order_id: q.id } });
+    await db.$transaction((tx) => bookPayment(tx, id, charge().costs!));
+    expect((await q.transfer()).status).toBe('scheduled');
+  });
+
+  it('erstattet ohne Antwort genau einmal und schreibt dem Fan', async () => {
+    const q = await paidQuestion();
+    await q.expire();
+    expect(await refundQuestions(db, fail)).toEqual([]);
+    await event('checkout.session.completed', q.session);
+    await q.expire();
+    expect(await refundQuestions(db, fail)).toEqual([q.id]);
+    expect(await refundQuestions(db, fail)).toEqual([]);
+    await sendRefunds(db, payments, fail);
+    expect((await q.transfer()).status).toBe('canceled');
+    expect(await db.refunds.findMany({ where: { payments: { order_id: q.id } } })).toMatchObject([
+      { amount_minor: 1000n, reason: 'question_unanswered', status: 'succeeded', initiated_by: null },
+    ]);
+    const mail = await q.mail();
+    expect(mail).toMatchObject({
+      to: q.fan.email,
+      subject: 'Mira Vale hat deine Frage nicht rechtzeitig beantwortet',
+    });
+    expect(mail.text).toMatch(/CHF.10\.00/);
+  });
+
+  it('erstattet, wenn das Thema zwischen Bestellung und Zahlung verschwindet', async () => {
+    const q = await paidQuestion();
+    await db.forum_threads.delete({ where: { id: q.thread.id } });
+    await event('checkout.session.completed', q.session);
+    expect(await q.read()).toMatchObject({ status: 'open', comment_id: null });
+    expect(told).toEqual([]);
+    expect(await refundQuestions(db, fail)).toEqual([q.id]);
+    expect((await q.mail()).subject).toBe('Deine Frage an Mira Vale gibt es nicht mehr');
+  });
+
+  it('wartet auf die Freigabe und verlangt nach einer Erstattung keine Antwort mehr', async () => {
+    const q = await paidQuestion({ held: true });
+    await event('checkout.session.completed', q.session);
+    expect((await q.comment()).status).toBe('pending');
+    expect(told).toEqual([]);
+    const { id: paymentId } = await db.payments.findFirstOrThrow({ where: { order_id: q.id } });
+    await requestRefund(db, { paymentId, reason: 'requested' });
+    await sendRefunds(db, payments, fail);
+    expect((await q.read()).status).toBe('refunded');
   });
 });
 

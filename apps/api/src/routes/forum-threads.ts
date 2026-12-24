@@ -9,6 +9,7 @@ import {
   TREE_DEPTH_MAX,
 } from '@aera/core/forum';
 import { toSlug } from '@aera/core/page';
+import { answerQuestion } from '@aera/db/forum';
 import { POLL_OPTION_MAX, POLL_OPTIONS_MAX } from '@aera/core/uploads';
 import { Prisma, type DbLike } from '@aera/db';
 import type { FastifyRequest } from 'fastify';
@@ -51,10 +52,12 @@ import {
   requireUploads,
   vote,
 } from '../lib/forum-write';
+import { requirePaidContact } from '../lib/inbox';
 import { pageQuery } from '../lib/pagination';
 import { requireFlag } from '../lib/platform';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { rateLimit } from '../lib/rate-limit';
+import { requireOpenRound, requireUnsold, roundBody, roundTimes } from '../lib/rounds';
 import { newCode } from '../lib/short-code';
 import { requestLocale } from '../lib/users';
 import { requireAuth } from '../plugins/sessions';
@@ -101,6 +104,7 @@ const threadBody = z.discriminatedUnion('type', [
     }),
   }),
   z.strictObject({ ...base, type: z.literal('post'), post_id: z.uuid() }),
+  z.strictObject({ ...base, type: z.literal('questions'), round: roundBody }),
 ]);
 
 /** Wert der Reihenfolge und ID der letzten Zeile. */
@@ -335,6 +339,12 @@ export async function forumThreadRoutes(app: App) {
       if (body.type === 'post') await requirePost(viewer, forum, body.post_id);
       if (body.type === 'poll' && body.poll.closes_at && new Date(body.poll.closes_at) <= new Date())
         throw invalidField('poll.closes_at', 'in_past', 'Das Ende liegt in der Vergangenheit');
+      if (body.type === 'questions') {
+        if (viewer.role !== 'creator')
+          throw new Problem(403, 'forbidden', 'Eine Fragerunde eröffnet nur der Creator');
+        if (body.round.prices.length) await requirePaidContact(db, creator);
+      }
+      const round = body.type === 'questions' ? { ...body.round, ...roundTimes(body.round) } : null;
       const link_url = body.type === 'link' ? body.link_url : null;
       const options = body.type === 'poll' ? body.poll.options : [];
       const blocks = await checkMentions(db, creator, forum.id, body.blocks);
@@ -366,6 +376,15 @@ export async function forumThreadRoutes(app: App) {
               poll_multiple: body.poll.multiple_choice,
               poll_closes_at: body.poll.closes_at,
               forum_poll_options: { create: options.map((label, position) => ({ label, position })) },
+            }),
+            ...(round && {
+              forum_question_rounds: {
+                create: {
+                  starts_at: round.starts_at,
+                  ends_at: round.ends_at,
+                  forum_question_prices: { create: round.prices },
+                },
+              },
             }),
           },
         });
@@ -555,6 +574,7 @@ export async function forumThreadRoutes(app: App) {
       const { thread, viewer } = await openThread(request, request.params.threadId);
       if (thread.user_id !== viewer.userId)
         throw new Problem(403, 'forbidden', 'Nur eigene Themen lassen sich löschen');
+      await requireUnsold(db, { thread_id: thread.id });
       await db.$transaction(async (tx) => {
         await tx.forum_threads.update({
           where: { id: thread.id },
@@ -627,6 +647,9 @@ export async function forumThreadRoutes(app: App) {
   // ───────────────────────────── Antworten ─────────────────────────────
 
   const COMMENT_ORDER = { best: Prisma.sql`best desc, id`, new: Prisma.sql`id desc`, old: Prisma.sql`id` };
+  /** Bezahlte Fragen stehen immer vor den anderen (FO-18). «best» liegt unter 2, darum bleibt es darunter gültig. */
+  const PAID_FIRST = Prisma.sql`case when exists (select 1 from forum_paid_questions q
+    where q.comment_id = c.id and q.status in ('open', 'answered')) then 2 else 0 end`;
 
   /**
    * Antworten als flache Liste: jede Antwort der obersten Ebene, gefolgt von ihrem Ast bis zu einer festen Tiefe
@@ -641,12 +664,13 @@ export async function forumThreadRoutes(app: App) {
           limit: z.coerce.number().int().min(1).max(50).default(20),
           sort: z.enum(COMMENT_SORTS).default('best'),
           parent_id: z.uuid().optional(),
+          questions: z.enum(['open', 'answered']).optional(),
         }),
       },
     },
     async (request) => {
       const { thread, creator, viewer } = await openThread(request, request.params.threadId);
-      const { sort, parent_id = null, limit } = request.query;
+      const { sort, parent_id = null, questions, limit } = request.query;
       const after = readCursor(request.query.cursor);
       const parent = parent_id
         ? await db.forum_comments.findFirst({ where: { id: parent_id, thread_id: thread.id } })
@@ -658,19 +682,27 @@ export async function forumThreadRoutes(app: App) {
           or c.status in ('pending', 'removed') and (${moderates(viewer)} or c.user_id = ${viewer.userId}::uuid))
         or exists (select 1 from forum_comments d where d.path @> array[c.id] and d.id <> c.id
           and d.status = 'visible' and d.deleted_at is null))`;
-      const key = { best: 'c.best', new: '0', old: '0' }[sort];
-      const beyond =
-        after &&
-        (sort === 'best'
-          ? Prisma.sql`and (c.best < ${after.value}::float8 or c.best = ${after.value}::float8 and c.id > ${after.id}::uuid)`
-          : sort === 'new'
-            ? Prisma.sql`and c.id < ${after.id}::uuid`
-            : Prisma.sql`and c.id > ${after.id}::uuid`);
+      const asks = thread.type === 'questions' && !parent;
+      const value = Prisma.sql`(${sort === 'best' ? Prisma.sql`c.best` : Prisma.sql`0`}
+        + ${asks ? PAID_FIRST : Prisma.sql`0`})::float8`;
+      const newest = sort === 'new';
+      const beyond = after
+        ? Prisma.sql`and (${value} < ${after.value}::float8 or ${value} = ${after.value}::float8
+            and c.id ${Prisma.raw(newest ? '<' : '>')} ${after.id}::uuid)`
+        : Prisma.empty;
+      const answered = Prisma.sql`exists (select 1 from forum_comments a where a.parent_id = c.id
+        and a.user_id = ${creator.owner_user_id}::uuid and a.status = 'visible' and a.deleted_at is null)`;
+      const only =
+        asks && questions
+          ? questions === 'answered'
+            ? Prisma.sql`and ${answered}`
+            : Prisma.sql`and c.status = 'visible' and c.deleted_at is null and not ${answered}`
+          : Prisma.empty;
       const roots = await db.$queryRaw<Keyed[]>`
-        select c.id, ${Prisma.raw(key)}::float8 as value from forum_comments c
+        select c.id, ${value} as value from forum_comments c
         where c.thread_id = ${thread.id}::uuid and c.parent_id is not distinct from ${parent_id}::uuid and ${shown}
-          ${beyond ?? Prisma.empty}
-        order by ${COMMENT_ORDER[sort]} limit ${limit + 1}`;
+          ${beyond} ${only}
+        order by value desc, c.id ${Prisma.raw(newest ? 'desc' : 'asc')} limit ${limit + 1}`;
       const top = roots.slice(0, limit).map((row) => row.id);
       const below = await db.$queryRaw<{ id: string; parent_id: string; rank: number }[]>`
         select * from (
@@ -737,6 +769,11 @@ export async function forumThreadRoutes(app: App) {
         if (!parent || !seesComment(viewer, parent) || parent.status !== 'visible')
           throw invalidField('parent_id', 'not_found', 'Diese Antwort gibt es nicht mehr');
       }
+      if (thread.type === 'questions' && !parent) {
+        if (viewer.role === 'creator')
+          throw new Problem(409, 'answer_below', 'Antworten gehören unter eine Frage');
+        await requireOpenRound(db, thread);
+      }
       const blocks = await checkMentions(db, creator, forum.id, request.body.blocks);
       const status = await judge(db, forum, viewer, { kind: 'comment', blocks });
       await requireName(db, viewer, author_name);
@@ -766,6 +803,8 @@ export async function forumThreadRoutes(app: App) {
           status === 'visible',
         );
         await recount(tx, { threadId: thread.id, authors: [] });
+        if (thread.type === 'questions' && viewer.role === 'creator' && parent && !parent.parent_id)
+          await answerQuestion(tx, parent.id, id);
         const entry = { thread_id: thread.id, comment_id: id, user_id: userId, blocks };
         return { row, notices: status === 'visible' ? await announce(tx, entry) : [] };
       });
@@ -827,6 +866,7 @@ export async function forumThreadRoutes(app: App) {
       const { comment, thread, forum, viewer } = await openComment(request, request.params.commentId);
       if (comment.user_id !== viewer.userId)
         throw new Problem(403, 'forbidden', 'Nur eigene Antworten lassen sich löschen');
+      await requireUnsold(db, { answer_comment_id: comment.id });
       await db.$transaction(async (tx) => {
         await tx.forum_comments.update({ where: { id: comment.id }, data: { deleted_at: new Date() } });
         await tx.forum_threads.updateMany({

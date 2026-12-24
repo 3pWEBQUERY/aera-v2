@@ -16,6 +16,8 @@ export interface ForumShared {
   signedIn: boolean;
   t: Messages;
   locale: Locale;
+  /** Zeitzone für Termine. Ohne Konto gilt die der Plattform. */
+  zone: string;
 }
 
 /** Rahmen jeder Seite im Forum: Kopf mit dem Weg zurück, der Weg durch die Foren und der Fuss. */
@@ -28,7 +30,7 @@ export function ForumFrame({
   trail,
   wide = false,
   children,
-}: Omit<ForumShared, 'locale'> & {
+}: Omit<ForumShared, 'locale' | 'zone'> & {
   /** Adresse dieser Seite ab der Startseite des Creators. */
   path: string;
   trail?: { label: string; href: string }[];
@@ -56,7 +58,8 @@ export function ForumFrame({
   );
 }
 
-const stamp = (at: string, locale: Locale) => postTime(at, 'Europe/Zurich', locale);
+export const ZONE = 'Europe/Zurich';
+const stamp = (at: string, locale: Locale) => postTime(at, ZONE, locale);
 export const Time = ({ at, locale }: { at: string; locale: Locale }) => (
   <time dateTime={at}>{stamp(at, locale)}</time>
 );
@@ -124,6 +127,7 @@ export const TYPE_ICONS: Record<(typeof THREAD_TYPES)[number], IconName> = {
   link: 'link',
   poll: 'poll',
   post: 'posts',
+  questions: 'help',
 };
 
 /** Hinweise zum Zustand eines Themas. */
@@ -138,13 +142,19 @@ export function Marks({ thread, t }: { thread: ForumThread; t: Messages }) {
         </span>
       )}
       {thread.announcement && <span className="tag">{f.announcement}</span>}
+      {thread.round && (
+        <span className={thread.round.state === 'open' ? 'fmark good' : 'fmark'}>
+          <Icon name="clock" size={14} />
+          {f.types.questions}: {f.round.state[thread.round.state]}
+        </span>
+      )}
       {thread.answered && (
         <span className="fmark good">
           <Icon name="ok" size={14} />
           {f.answered}
         </span>
       )}
-      {thread.closed && (
+      {thread.closed && !thread.round && (
         <span className="fmark">
           <Icon name="lock" size={14} />
           {f.closed}

@@ -74,18 +74,22 @@ export async function chatMessageViews(
     rows.map((row) => ({ ...row, reply_count: under(row.id)?._count ?? 0 })),
     viewer,
   );
-  return views.map(({ score: _score, vote: _vote, depth: _depth, thread_id: _thread, ...view }, i) => {
-    const seen = seesComment(viewer, rows[i]!);
-    return {
-      ...view,
-      forum_id: rows[i]!.forum_id,
-      last_reply_at: under(view.id)?._max.created_at ?? null,
-      media: seen ? media.filter((m) => m.comment_id === view.id).map((m) => mediaView(m.media_assets)) : [],
-      reactions: seen
-        ? reactions
-            .filter((r) => r.comment_id === view.id)
-            .map(({ emoji, count, mine }) => ({ emoji, count, mine }))
-        : [],
-    };
-  });
+  return views.map(
+    ({ question: _question, score: _score, vote: _vote, depth: _depth, thread_id: _thread, ...view }, i) => {
+      const seen = seesComment(viewer, rows[i]!);
+      return {
+        ...view,
+        forum_id: rows[i]!.forum_id,
+        last_reply_at: under(view.id)?._max.created_at ?? null,
+        media: seen
+          ? media.filter((m) => m.comment_id === view.id).map((m) => mediaView(m.media_assets))
+          : [],
+        reactions: seen
+          ? reactions
+              .filter((r) => r.comment_id === view.id)
+              .map(({ emoji, count, mine }) => ({ emoji, count, mine }))
+          : [],
+      };
+    },
+  );
 }

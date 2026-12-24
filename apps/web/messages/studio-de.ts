@@ -104,6 +104,7 @@ export const studioDe = {
         message_unlock: () => 'hat eine Nachricht freigeschaltet',
         request: () => 'hat dir eine Wunsch-Anfrage geschickt',
         booking: () => 'hat einen Video-Call gebucht',
+        question: () => 'hat eine bezahlte Frage gestellt',
         gift: () => 'hat ein Geschenk gekauft',
         purchase: (name: string) => (name ? `hat «${name}» gekauft` : 'hat etwas gekauft'),
         message: () => 'hat dir geschrieben',
