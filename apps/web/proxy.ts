@@ -49,7 +49,7 @@ async function ownDomain(host: string): Promise<OwnDomain | null> {
  */
 function creatorPath(handle: string, pathname: string) {
   if (pathname === '/') return `/c/${handle}`;
-  const own = /^\/(beitrag|produkt|links|forum)\//.test(pathname) || OWN.includes(pathname);
+  const own = /^\/(aktion|beitrag|produkt|links|forum)\//.test(pathname) || OWN.includes(pathname);
   return own ? `/c/${handle}${pathname}` : null;
 }
 
@@ -97,6 +97,8 @@ export async function proxy(request: NextRequest) {
     `media-src 'self' blob: ${bucketOrigin()}`,
     `connect-src 'self' ${bucketOrigin()}${pay ? ' https://api.stripe.com' : ''}`,
     ...(frames.length ? [`frame-src ${frames.join(' ')}`] : []),
+    // Ohne eigene Angabe gälte script-src, und das lässt mit strict-dynamic keinen Service Worker zu.
+    `worker-src 'self' blob:`,
     `object-src 'none'`,
     `base-uri 'self'`,
     `form-action 'self'`,

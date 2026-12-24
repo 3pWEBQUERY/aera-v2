@@ -11,6 +11,7 @@ import {
   cleanUpUploads,
   cleanUpVideos,
   endBans,
+  cleanUpWaitlists,
   expireExports,
   purgeForums,
   purgePosts,
@@ -211,6 +212,32 @@ it('löscht Anfragen aus Kontaktformularen nach einem Jahr', async () => {
   }
   expect(await cleanUpRequests(db)).toEqual({ requests: 1, bookings: 1 });
   expect(await db.link_requests.findMany({ select: { name: true } })).toEqual([{ name: 'neu' }]);
+});
+
+it('leert Wartelisten nach dem Start und ohne Bestätigung', async () => {
+  const ago = (days: number) => new Date(Date.now() - days * 24 * 3600 * 1000);
+  const owner = await db.users.create({ data: { email: 'aktion@example.com' } });
+  const { id: creator_id } = await db.creators.create({
+    data: { owner_user_id: owner.id, handle: 'aktion', name: 'Aktion' },
+  });
+  const tier = await db.tiers.create({ data: { creator_id, name: 'Backstage', rank: 1 } });
+  const page = (slug: string, days: number) =>
+    db.campaign_pages.create({
+      data: { creator_id, slug, title: slug, tier_id: tier.id, starts_at: ago(days) },
+    });
+  const [soon, old] = [await page('bald', -5), await page('alt', 91)];
+  const entry = (email: string, data: object) =>
+    db.waitlist_entries.create({
+      data: { creator_id, campaign_page_id: soon.id, email: `${email}@example.com`, ...data },
+    });
+  await entry('wartet', { confirmed_at: ago(40), created_at: ago(40) });
+  await entry('frisch', { created_at: ago(6) });
+  await entry('gemeldet', { confirmed_at: ago(40), notified_at: ago(8) });
+  await entry('unbestaetigt', { created_at: ago(8) });
+  await entry('vergessen', { confirmed_at: ago(95), campaign_page_id: old.id });
+  expect(await cleanUpWaitlists(db)).toEqual({ waitlist: 3 });
+  const left = await db.waitlist_entries.findMany({ select: { email: true }, orderBy: { email: 'asc' } });
+  expect(left.map((row) => row.email)).toEqual(['frisch@example.com', 'wartet@example.com']);
 });
 
 it('entfernt gelöschte Beiträge nach 30 Tagen samt ihren Dateien', async () => {

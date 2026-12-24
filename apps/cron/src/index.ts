@@ -8,6 +8,7 @@ import {
   cleanUpFiles,
   cleanUpLogins,
   cleanUpRequests,
+  cleanUpWaitlists,
   cleanUpUploads,
   cleanUpVideos,
   endBans,
@@ -24,6 +25,7 @@ const storage = createStorage(env);
 const tasks = {
   cleanUpLogins: () => cleanUpLogins(db),
   cleanUpRequests: () => cleanUpRequests(db),
+  cleanUpWaitlists: () => cleanUpWaitlists(db),
   cleanUpUploads: () => cleanUpUploads(db, storage),
   purgePosts: () => purgePosts(db),
   purgeForums: () => purgeForums(db),

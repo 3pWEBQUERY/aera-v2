@@ -12,12 +12,16 @@ import {
   LINK_REQUEST,
   jobOptions,
   MEDIA_QUEUE,
+  MESSAGE_PUSH_DELAY,
   POST_EMAIL_QUEUE,
   postEmailOptions,
+  PUSH_QUEUE,
+  pushOptions,
   messageEmailOptions,
   replyEmailOptions,
   VIDEO_QUEUE,
   videoOptions,
+  type PushJob,
   type ReplyEmailJob,
   type AccountEmailJob,
   type RowJob,
@@ -46,6 +50,7 @@ const emails = new Queue<SignInEmailJob | RowJob | VideoLimitJob | AccountEmailJ
   queueOptions,
 );
 const postEmails = new Queue<ReplyEmailJob | RowJob>(POST_EMAIL_QUEUE, queueOptions);
+const pushes = new Queue<PushJob>(PUSH_QUEUE, { connection: redis });
 const media = new Queue<RowJob>(MEDIA_QUEUE, queueOptions);
 const files = new Queue<RowJob>(FILE_QUEUE, queueOptions);
 const videos = new Queue<RowJob>(VIDEO_QUEUE, { connection: redis, defaultJobOptions: videoOptions });
@@ -77,9 +82,19 @@ const app = await buildApp({
   sendCommunityEmail: (job) =>
     postEmails.add(COMMUNITY_NOTICE, job, { ...replyEmailOptions, jobId: `community-${job.id}` }),
   fetchLinkPreview: (job) => media.add(LINK_PREVIEW, job, linkPreviewOptions),
+  // Eine Antwort lässt sich in der ersten Minute noch zurücknehmen, wie bei der E-Mail dazu.
+  sendPush: async (job) =>
+    env.VAPID_PRIVATE_KEY &&
+    pushes.add(
+      'push',
+      job,
+      pushOptions(job, job.kind === 'message' ? MESSAGE_PUSH_DELAY : replyEmailOptions.delay),
+    ),
   sendLinkRequestEmail: (job) =>
     postEmails.add(LINK_REQUEST, job, { ...postEmailOptions, jobId: `anfrage-${job.id}` }),
   sendLinkBookingEmail: (job) => emails.add(LINK_BOOKING, job),
+  sendRecommendationEmail: (job) => emails.add('recommendation', job, { jobId: `empfehlung-${job.id}` }),
+  sendWaitlistEmail: (job) => emails.add('waitlist', job),
   sendDeletionEmail: (job) => emails.add('account_deletion', job),
   sendAccountEmail: (job) => emails.add('account', job),
   runExport: (name, job) => exportJobs.add(name, job, { jobId: job.id }),
@@ -97,7 +112,9 @@ redis.on('error', (err) => app.log.error({ err }, 'Redis ist nicht erreichbar'))
 
 app.addHook('onClose', async () => {
   await Promise.all(
-    [emails, postEmails, media, files, videos, events, exportJobs, queues].map((queue) => queue.close()),
+    [emails, postEmails, pushes, media, files, videos, events, exportJobs, queues].map((queue) =>
+      queue.close(),
+    ),
   );
   await db.$disconnect();
   redis.disconnect();

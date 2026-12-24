@@ -1,0 +1,257 @@
+import { vapidPublicKey } from '@aera/core/push';
+import { pushJob, type PushJob } from '@aera/core/queues';
+import { textLines, type TextBlock } from '@aera/core/rich-text';
+import { Prisma, type Db } from '@aera/db';
+import { sendNotification, WebPushError } from 'web-push';
+import { loadCommunityNotice } from './community-email';
+import { loadReply } from './reply-email';
+import { money } from './receipt-email';
+
+export interface PushTarget {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}
+export interface PushText {
+  title: string;
+  body: string;
+  /** Pfad auf der Hauptdomain. Seiten der Creator stehen dort unter /c/<name>, damit die Web-App offen bleibt. */
+  path: string;
+  /** Eine neue Mitteilung mit demselben Wert ersetzt die bisherige. */
+  tag: string;
+}
+/** `gone`: Das Gerät nimmt nichts mehr an, etwa weil jemand die Erlaubnis entzogen hat. */
+export type SendPush = (target: PushTarget, text: PushText) => Promise<'sent' | 'gone'>;
+
+/** So lange versucht der Dienst des Browsers, ein ausgeschaltetes Gerät zu erreichen. */
+const TTL_SECONDS = 24 * 3600;
+const BODY_MAX = 200;
+
+export function createPush(env: { VAPID_PRIVATE_KEY?: string; WEB_ORIGIN: string }): SendPush | null {
+  const { VAPID_PRIVATE_KEY: privateKey, WEB_ORIGIN } = env;
+  if (!privateKey) return null;
+  const vapidDetails = {
+    // Der Dienst will wissen, an wen er sich wenden kann. Lokal gibt es keine Adresse mit https.
+    subject: WEB_ORIGIN.startsWith('https:') ? WEB_ORIGIN : 'mailto:lokal@example.com',
+    publicKey: vapidPublicKey(privateKey),
+    privateKey,
+  };
+  return async ({ endpoint, p256dh, auth }, text) => {
+    try {
+      await sendNotification({ endpoint, keys: { p256dh, auth } }, JSON.stringify(text), {
+        vapidDetails,
+        TTL: TTL_SECONDS,
+        timeout: 10_000,
+      });
+      return 'sent';
+    } catch (err) {
+      if (err instanceof WebPushError && [404, 410].includes(err.statusCode)) return 'gone';
+      // Der ursprüngliche Fehler nennt die Adresse des Geräts, und die gehört nicht ins Log.
+      // eslint-disable-next-line preserve-caught-error
+      throw new Error(
+        `Push-Dienst ${new URL(endpoint).hostname}: ${err instanceof WebPushError ? err.statusCode : 'keine Antwort'}`,
+      );
+    }
+  };
+}
+
+const shorten = (text: string) => {
+  const line = text.replaceAll(/\s+/g, ' ').trim();
+  return line.length > BODY_MAX ? `${line.slice(0, BODY_MAX - 1).trimEnd()}…` : line;
+};
+/** Verdecktes bleibt auch auf dem Sperrbildschirm verdeckt. */
+const plainText = (blocks: TextBlock[]) =>
+  blocks
+    .flatMap(({ content }) => textLines(content))
+    .map((line) => line.map((run) => (run.spoiler ? '…' : run.text)).join(''))
+    .join(' ');
+const localeOf = (user: { locale: string }) => (user.locale === 'en' ? 'en' : 'de');
+
+const texts = {
+  de: {
+    reply: (name: string) => `${name} hat dir geantwortet`,
+    attachment: 'Anhang',
+    paid: (amount: string) => `Bezahlte Nachricht, ${amount}`,
+  },
+  en: {
+    reply: (name: string) => `${name} replied to you`,
+    attachment: 'Attachment',
+    paid: (amount: string) => `Paid message, ${amount}`,
+  },
+};
+
+interface Notice extends PushText {
+  user_id: string;
+  creator_id: string;
+  /** Art in `notification_prefs`. */
+  pref: string;
+}
+
+/** Text und Ziel je Art. Ergibt null, wenn sich der Anlass inzwischen erledigt hat. */
+const notices: {
+  [K in PushJob['kind']]: (db: Db, job: Extract<PushJob, { kind: K }>) => Promise<Notice | null>;
+} = {
+  async new_post(db, { id, user_id }) {
+    const post = await db.posts.findFirst({
+      where: { id, status: 'published', deleted_at: null, creators: { status: 'published' } },
+      include: { creators: true },
+    });
+    const [access] = await db.$queryRaw<{ ok: boolean }[]>`
+      select can_access(${user_id}::uuid, 'post', ${id}::uuid) and exists (
+        select 1 from follows f join posts p on p.creator_id = f.creator_id
+        where p.id = ${id}::uuid and f.user_id = ${user_id}::uuid and f.unfollowed_at is null) as ok`;
+    if (!post || !access?.ok) return null;
+    return {
+      user_id,
+      creator_id: post.creator_id,
+      pref: 'new_post',
+      title: post.creators.name,
+      body: post.title,
+      path: `/c/${post.creators.handle}/beitrag/${post.slug}`,
+      tag: `post-${id}`,
+    };
+  },
+
+  async comment_reply(db, job) {
+    const found = await loadReply(db, job);
+    if (!found) return null;
+    const { reply, post, creator, person, name } = found;
+    return {
+      user_id: person.id,
+      creator_id: creator.id,
+      pref: 'comment_reply',
+      title: texts[localeOf(person)].reply(name),
+      body: reply.body,
+      path: `/c/${creator.handle}/beitrag/${post.slug}#kommentare`,
+      tag: `kommentar-${reply.id}`,
+    };
+  },
+
+  async community(db, { id }) {
+    const found = await loadCommunityNotice(db, id);
+    if (!found) return null;
+    const { creator, person, thread, blocks, text, path } = found;
+    return {
+      user_id: person.id,
+      creator_id: creator.id,
+      pref: 'community',
+      title: text.subject,
+      body: plainText(blocks) || thread.title,
+      path: `/c/${creator.handle}${path}`,
+      tag: `thema-${thread.id}`,
+    };
+  },
+
+  async message(db, { id }) {
+    const message = await db.messages.findFirst({
+      where: {
+        id,
+        status: 'sent',
+        deleted_at: null,
+        conversations: { blocked_at: null, creators: { status: 'published' } },
+      },
+      include: {
+        conversations: {
+          include: { creators: { include: { users_creators_owner_user_idTousers: true } }, users: true },
+        },
+        paid_messages_paid_messages_creator_id_message_idTomessages: { include: { orders: true } },
+      },
+    });
+    if (!message) return null;
+    const { creators: creator, users: fan, id: talk, user_read_at, creator_read_at } = message.conversations;
+    const { from_creator } = message;
+    const read = from_creator ? user_read_at : creator_read_at;
+    if (read && read >= message.created_at) return null;
+    const paid = message.paid_messages_paid_messages_creator_id_message_idTomessages;
+    if (paid && paid.status !== 'awaiting_reply') return null;
+    const person = from_creator ? fan : creator.users_creators_owner_user_idTousers;
+    const t = texts[localeOf(person)];
+    const text = message.body || t.attachment;
+    return {
+      user_id: person.id,
+      creator_id: creator.id,
+      pref: from_creator ? 'message' : 'creator_tasks',
+      title: from_creator ? creator.name : (fan.display_name ?? 'Fan'),
+      body: paid ? `${t.paid(money(paid.orders.total_minor, paid.orders.currency))}: ${text}` : text,
+      path: `${from_creator ? '/postfach' : '/studio/postfach'}/${talk}`,
+      tag: `gespraech-${talk}`,
+    };
+  },
+};
+
+/** Ob jemand diese Art auf dem Gerät will. Die Einstellung für den Creator geht der Vorgabe für alle vor. */
+const wanted = (user: Prisma.Sql, creator: Prisma.Sql, kind: string) => Prisma.sql`
+  coalesce((
+    select n.push_enabled from notification_prefs n
+    where n.user_id = ${user} and n.kind = ${kind} and (n.creator_id = ${creator} or n.creator_id is null)
+    order by n.creator_id nulls last limit 1
+  ), true)`;
+/** Geräte einer Person, solange sie dort angemeldet ist. */
+const devices = (user: Prisma.Sql) => Prisma.sql`
+  from push_subscriptions s
+  join sessions x on x.id = s.session_id and x.revoked_at is null and x.expires_at > now()
+  join users u on u.id = s.user_id and u.status = 'active'
+  where s.user_id = ${user}`;
+
+/**
+ * Schickt eine Mitteilung an alle Geräte der Person. Scheitert eines, versucht es die Warteschlange für alle nochmals;
+ * auf den übrigen ersetzt `tag` dann die Mitteilung, statt eine zweite zu zeigen.
+ */
+export async function sendPushNotice({ db, push }: { db: Db; push: SendPush | null }, data: unknown) {
+  if (!push) return 'off';
+  const job = pushJob.parse(data);
+  const notice = await (notices[job.kind] as (db: Db, job: PushJob) => Promise<Notice | null>)(db, job);
+  if (!notice) return 'obsolete';
+  const { user_id, creator_id, pref, title, body, path, tag } = notice;
+  const user = Prisma.sql`${user_id}::uuid`;
+  const targets = await db.$queryRaw<(PushTarget & { id: string })[]>`
+    select s.id, s.endpoint, s.p256dh, s.auth ${devices(user)}
+      and ${wanted(user, Prisma.sql`${creator_id}::uuid`, pref)}`;
+  if (!targets.length) return 'obsolete';
+  const results = await Promise.allSettled(
+    targets.map((target) => push(target, { title, body: shorten(body), path, tag })),
+  );
+  const gone = targets.filter((_, i) => {
+    const result = results[i]!;
+    return result.status === 'fulfilled' && result.value === 'gone';
+  });
+  if (gone.length)
+    await db.push_subscriptions.deleteMany({ where: { id: { in: gone.map((target) => target.id) } } });
+  const failed = results.find((result) => result.status === 'rejected');
+  if (failed) throw failed.reason;
+  return 'sent';
+}
+
+/** So viele Aufträge gehen auf einmal in die Warteschlange. */
+const BATCH = 500;
+
+/**
+ * Meldet erschienene Beiträge allen, die dem Creator folgen, den Beitrag lesen dürfen und ein Gerät dafür haben. Was
+ * älter als ein Tag ist, etwa nach einem Ausfall, meldet niemand mehr.
+ */
+export async function queuePostPushes(db: Db, add: (jobs: PushJob[]) => Promise<unknown>) {
+  const posts = await db.posts.findMany({
+    where: {
+      status: 'published',
+      push_sent_at: null,
+      deleted_at: null,
+      published_at: { gt: new Date(Date.now() - 24 * 3600_000), lte: new Date() },
+      creators: { status: 'published' },
+    },
+    select: { id: true, creator_id: true },
+    orderBy: { published_at: 'asc' },
+  });
+  for (const { id, creator_id } of posts) {
+    const creator = Prisma.sql`${creator_id}::uuid`;
+    const people = await db.$queryRaw<{ user_id: string }[]>`
+      select f.user_id from follows f join creators c on c.id = f.creator_id
+      where f.creator_id = ${creator} and f.unfollowed_at is null and f.user_id <> c.owner_user_id
+        and exists (select 1 ${devices(Prisma.sql`f.user_id`)})
+        and ${wanted(Prisma.sql`f.user_id`, creator, 'new_post')}
+        and can_access(f.user_id, 'post', ${id}::uuid)`;
+    for (let i = 0; i < people.length; i += BATCH)
+      await add(people.slice(i, i + BATCH).map(({ user_id }) => ({ kind: 'new_post', id, user_id })));
+    await db.posts.update({ where: { id }, data: { push_sent_at: new Date() } });
+  }
+  return posts.length;
+}

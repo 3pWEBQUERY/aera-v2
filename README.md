@@ -76,7 +76,7 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - `/seite` ist die Arbeitsfläche: Texte, Bilder und Abschnitte ändert der Creator direkt auf der Seite, jede Eingabe wird gesichert. `/seite/ansicht` zeigt die Seite als Besucher, Follower oder Mitglied.
 - Was vor dem Veröffentlichen fehlt, entscheidet allein die API (`apps/api/src/lib/publish.ts`): Zustimmung unter 18, zweiter Faktor, erster Beitrag, fertige Stufen. Die Auszahlung ist nicht Pflicht; bis sie bestätigt ist, bleiben bezahlte Angebote verborgen.
 - Öffentliche Seiten liegen unter `name.<Domain>` und brauchen dafür einen DNS-Eintrag und ein Zertifikat für `*.<Domain>`. `proxy.ts` leitet sie auf `/c/name`. Läuft Aera unter einer blossen IP-Adresse, gilt `/c/name` direkt. Damit Fans auch auf diesen Seiten angemeldet sind, muss `COOKIE_DOMAIN` gesetzt sein (`.<Domain>`).
-- Auszahlungskonten legt die API bei Stripe Connect an (Accounts v2). Ereignisziel: `<API>/webhooks/stripe/accounts` mit `v2.core.account[requirements].updated` und `v2.core.account[configuration.recipient].capability_status_updated`. Ohne Stripe-Schlüssel meldet die Seite, dass die Einrichtung gerade nicht möglich ist.
+- Auszahlungskonten legt die API bei Stripe Connect an (Accounts v2). Ereignisziel: `<API>/webhooks/stripe/accounts` mit `v2.core.account[requirements].updated` und `v2.core.account[configuration.recipient].capability_status_updated`, eingestellt auf Ereignisse des eigenen Kontos («Your account», `@self`), nicht der verbundenen. Fehlt eine Meldung, fragt `GET /v1/payout-account` den Stand selbst ab: bei offenen Angaben höchstens alle 20 Sekunden, sonst stündlich. Als offen zählt nur, was Stripe jetzt braucht (`openRequirements`), nicht `eventually_due`. Ohne Stripe-Schlüssel meldet die Seite, dass die Einrichtung gerade nicht möglich ist.
 - Unter 18 lautet das Auszahlungskonto auf die gesetzliche Vertretung (`payout_accounts.holder = guardian`). Voraussetzung ist ihre erteilte Einwilligung. Den Weg zu Stripe bekommt sie per E-Mail auf `/einwilligung/auszahlung`; der Link gilt, bis die Auszahlung bestätigt ist, höchstens 14 Tage. Ab 18 kann der Creator ein eigenes Konto anlegen. Es ersetzt das bisherige sofort, bezahlte Angebote ruhen bis zur Bestätigung.
 
 ## Studio
@@ -120,8 +120,16 @@ Creator lesen und schreiben unter `/studio/postfach`, Fans unter `/postfach`. Da
 - Rechts vom Gespräch sieht der Creator Angaben zum Fan und seine Regeln, auf schmalen Bildschirmen hinter der Schaltfläche mit dem «i». Die E-Mail-Adresse steht dort unter denselben Bedingungen wie bei den Mitgliedern.
 - Anhänge: höchstens zehn je Nachricht (Bild, Video, Audio, Datei; `media_assets.purpose = 'message'`). Fans dürfen sie schicken, sobald der Creator im Gespräch geantwortet hat, bis 50 MB je Datei und 3 Minuten je Video; ihre Uploads liegen unter `uploads/fans/` und gehören keinem Creator. Nur der Creator kann einen Preis verlangen. Eine Nachricht mit Video wartet (`messages.status = 'preparing'`), bis es umgewandelt ist; danach stellt der Worker sie von selbst zu (`deliverPrepared`). Bis dahin sieht sie nur, wer sie schreibt, und kann sie verwerfen. Läuft währenddessen eine bezahlte Frist ab, gilt die Antwort trotzdem. Videos des Creators zählen zu seinen Grenzen, jene von Fans zu keiner. Mit einem Preis (`message_unlocks`) sind alle Anhänge der Nachricht gesperrt: Der Fan sieht nur ihre Art und bei Bildern eine unkenntliche Fassung, nie den Dateinamen. Den Zugang entscheidet auch hier `can_access`. Einen Preis gibt es erst mit eingerichteter Auszahlung und ab 18.
 - Eine Nachricht hat höchstens 2000 Zeichen, je Creator gibt es höchstens 50 Vorlagen.
+- Rundnachrichten (D-5, `/studio/rundnachrichten`, `packages/db/src/broadcasts.ts`): Empfänger sind alle Follower, laufenden Mitglieder und Käufer, eingegrenzt mit derselben Auswahl wie bei den Segmenten (Stufe, Dauer, Stand, Kaufverhalten). Der Worker prüft jede Minute, was fällig ist, wartet auf Videos und legt jeder Person eine eigene Nachricht ins Gespräch (`messages.broadcast_id`). Bricht er ab, macht er beim nächsten Lauf bei den übrigen weiter. Scheitern kann der Versand an einer defekten Datei oder einer Seite, die nicht mehr online ist; dann lässt er sich wiederholen. Im Postfach des Creators rückt eine Rundnachricht kein Gespräch nach oben (`conversations.creator_last_at`), und der Fan erfährt nicht, dass andere sie auch haben. Sie gibt keine bezahlte Nachricht frei. Mitteilungen auf die Geräte bekommen alle, die sie eingeschaltet haben. E-Mails gehen nur an laufende Mitglieder und an Follower, die E-Mails zugestimmt haben. Höchstens fünf in 24 Stunden.
 - Melden (A-3): Jede Seite kann Nachrichten der anderen melden. Die Moderation sieht dann nur diese Nachricht samt Anhängen und kann sie für beide sperren.
 - E-Mail an den Creator: nach fünf Minuten, falls ungelesen, und danach erst wieder, wenn er ins Postfach geschaut hat. Bezahlte Nachrichten melden sich immer, mit Betrag und Frist. Abstellen geht im Link und unter Konto, Benachrichtigungen (`creator_tasks`).
+
+## Automationen
+
+- Eine Automation (`automations`) hat einen Auslöser und Schritte mit Abstand in Stunden. `triggerAutomations` (`packages/db/src/automations.ts`) plant sie in der Transaktion des Anlasses als Zeilen in `automation_runs`, der Worker führt Fälliges jede Minute aus. Den Inhalt liest er erst dann, Änderungen gelten also auch für schon Geplantes.
+- Neue Auslöser kommen in `Trigger` und `STILL_VALID`, neue Arten von Schritten in `RUNNERS`. `conditions` kennt `tier_ids` und `once` (je Person nur beim ersten Anlass).
+- Automatische Nachrichten gehen über `sendAutomatic` und tragen `messages.automatic`. Sie zählen nicht als Antwort: Bezahlte Nachrichten bleiben offen, das Gespräch gilt weiter als unbeantwortet, und der Fan darf dadurch noch keine Dateien schicken. Nur der Creator sieht den Vermerk «Automatisch».
+- Willkommensablauf (B-8): `/studio/bindung`, bis zu fünf Nachrichten an neue Mitglieder. Er ist die Automation mit `kind = 'welcome'`, je Creator höchstens eine. Wer kündigt, bekommt nach dem Ende der Mitgliedschaft nichts mehr; wer zurückkommt, wird nicht nochmals begrüsst.
 
 ## Stream-Alerts
 
@@ -132,6 +140,15 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Die Quelle bestätigt jeden gezeigten Alert. Nach einem Abbruch holt sie Unbestätigte der letzten zehn Minuten nach.
 - Texte, Bild, Ton und Mindestbetrag liest die API bei jedem Alert neu. Änderungen gelten also ohne Neuladen in OBS.
 - Ohne eigenen Ton spielt die Quelle einen kurzen Zweiklang aus dem Browser.
+
+## Web-App und Mitteilungen
+
+- Die Plattform lässt sich als Web-App installieren (`app/app.webmanifest`, `public/sw.js`), die Seite eines einzelnen Creators nicht. In der installierten App leitet `components/web-app.tsx` Klicks auf `name.<Domain>` nach `/c/name` um. Sonst öffnete das Gerät dafür ein zweites Fenster, auf dem iPhone ohne Anmeldung.
+- Der Service Worker läuft nur für Angemeldete. Ohne Verbindung zeigt er `/offline`. Diese Seite kommt ohne Skripte und Dateien aus.
+- Mitteilungen (Web Push) brauchen `VAPID_PRIVATE_KEY` in API und Worker. Den öffentlichen Schlüssel leitet `@aera/core/push` daraus ab. Auf iPhone und iPad gibt es sie erst in der installierten App.
+- Ein Gerät hängt an seiner Sitzung (`push_subscriptions.session_id`): Wer sich dort abmeldet, bekommt nichts mehr. Nach der nächsten Anmeldung desselben Kontos meldet sich das Gerät selbst wieder an.
+- Verschickt wird über die Warteschlange `push` (`apps/worker/src/push.ts`). Eine neue Art braucht einen Eintrag in `pushJob` (`@aera/core/queues`), in `notices` und, wenn sie einstellbar sein soll, in `NOTIFICATIONS` (`@aera/core/page`). Der Worker prüft beim Versand nochmals, ob der Anlass noch gilt.
+- Der Worker ruft die Adresse auf, die das Gerät nennt. Darum lässt `isPushEndpoint` nur die Dienste der Browser zu.
 
 ## Admin-Bereich
 
@@ -198,6 +215,18 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Der Anteil steht im Kontobuch (`ledger_entries`, Konto `referral_share`). `bookReferralShare` läuft mit jeder Buchung einer Zahlung, Erstattung oder Rückbuchung in derselben Transaktion.
 - Der Worker überweist ihn am Monatsanfang (`planReferralShares` in `apps/worker/src/settlement.ts`), je Creator und Währung einmal und nur an geprüfte Creator mit aktiver Auszahlung; sonst sammelt er sich an. Erstattungen kürzen die nächste Überweisung. Diese Überweisungen hängen an keiner Zahlung und brauchen verfügbares Guthaben auf dem Stripe-Konto der Plattform; fehlt es, versucht der Worker es stündlich wieder. Automatische Auszahlungen der Plattform dürfen das Konto darum nicht leeren.
 
+## Empfehlungen
+
+- Fans werben Fans (W-4): Der Creator schaltet das Programm unter `/studio/empfehlungen` ein und wählt Freimonat oder Guthaben (`fan_referral_programs`). Follower finden ihren Link unter `/empfehlen`. `/e/<code>` leitet auf die Seite weiter, der Code reist als `?von=` mit und geht erst mit dem Kauf an die API (`referralCode` in `apps/web/lib/visit.ts`).
+- Die erste Zahlung einer geworbenen Person merkt eine Belohnung vor (`planReward`), im selben Schritt wie die Zahlung. Der Worker gibt sie nach 14 Tagen frei (`releaseRewards`), sofern nichts erstattet ist. Ein Freimonat verschiebt bei Stripe die nächste Abbuchung und wartet bis zu einem Jahr auf eine laufende Mitgliedschaft. Die Grenzen stehen in `packages/core/src/growth.ts`.
+- Guthaben (`credits`) ist ein Journal je Fan, Creator und Währung. Es gilt nur für Beiträge und Produkte und lässt sich nicht auszahlen. Die Kasse zieht es zuletzt ab, also nach einem Rabattcode; `orders.total_minor` ist der Rest, `credit_minor` der eingelöste Teil. Deckt es alles, schliesst die API die Bestellung ohne Stripe ab. `alignCredit` gibt es bei Abbruch und voller Erstattung zurück.
+- Creator empfehlen sich gegenseitig (W-5, `creator_recommendations`): Eine Seite fragt an, die andere sagt zu. Erst dann stehen beide auf der Seite des anderen. Wer ablehnt, wird von derselben Seite nicht nochmals gefragt. Geld fliesst keines.
+
+## Aktionsseiten
+
+- `/aktion/<slug>` (W-6, `campaign_pages`) kündigt eine Stufe, ein Produkt oder einen Beitrag an. Vor dem Start nennt die API das Angebot nicht. Die Seite selbst verkauft nichts zu früh oder zu spät: Zu kaufen ist, was veröffentlicht ist, und das steuert der Creator beim Angebot.
+- Auf die Warteliste kommen Angemeldete mit einem Klick, alle anderen nach der Bestätigung unter `/warteliste`. Zum Start schickt der Worker genau eine E-Mail, aber erst, wenn das Angebot zu kaufen ist (`queueWaitlists`). Der Cron löscht die Adressen eine Woche danach (`cleanUpWaitlists`).
+
 ## Fans
 
 - Jedes Konto ist zuerst ein Mitgliedskonto und landet nach dem Anmelden unter `/uebersicht` (F-10); eine eigene Seite kommt freiwillig über `/start` dazu. Dort stehen die neuen Beiträge aller Creator, denen man folgt oder bei denen man Mitglied ist (`GET /v1/feed`), auch gesperrte, aber nur mit dem, was auf der Seite des Creators ebenfalls zu sehen ist.
@@ -218,7 +247,7 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Ein Thema mit Verkaufseinstellungen gehört zu einem gewöhnlichen Beitrag (`forum_threads.post_id`). Zugriff, Preis und Kauf kommen von dort.
 - Automatische Regeln (`packages/core/src/forum.ts`): Freigabe für Neue, Mindestalter des Kontos, Mindestansehen, Links, Pause zwischen Einträgen, Wortfilter. Was sie zurückhalten, wartet unter `/forum/moderation`.
 - Moderatoren gelten für alle Foren eines Creators. Stummgeschaltete lesen weiter, dürfen aber weder schreiben noch abstimmen; Gesperrte sehen nur noch Öffentliches. Entfernen verlangt einen Grund, jeder Schritt steht im Verlauf. Rechtswidriges meldet man zusätzlich der Plattform wie bei Beiträgen.
-- Mitteilungen zu Antworten und Erwähnungen stehen unter `/mitteilungen`. Zu einem Thema geht eine E-Mail, danach erst wieder eine, wenn die Person es geöffnet hat.
+- Mitteilungen zu Antworten und Erwähnungen stehen unter `/mitteilungen`. Zu einem Thema geht eine E-Mail und eine Mitteilung auf die Geräte, danach erst wieder eine, wenn die Person es geöffnet hat.
 - Der Worker liest für Themen mit Link nur Titel und Beschreibung der fremden Seite, nie über private Adressen. Der Cron löscht Entferntes nach 30 Tagen endgültig.
 - Hochgeladen wird auch von Creator-Adressen aus. Die Freigabe dafür setzt `setup:bucket` vor dem Start der API.
 

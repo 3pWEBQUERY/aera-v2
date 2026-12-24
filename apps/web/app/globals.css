@@ -970,6 +970,16 @@ input[type='checkbox'] {
   padding: 11px 0;
   cursor: pointer;
 }
+.switch-row.still {
+  cursor: default;
+}
+.switch-row:has(:disabled) {
+  cursor: default;
+}
+.switch:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 .switch-row + .switch-row {
   border-top: 1px solid var(--rule);
 }

@@ -2,6 +2,7 @@ import { creatorUrl } from '@aera/core/page';
 import { rowJob } from '@aera/core/queues';
 import { textBlocks } from '@aera/core/rich-text';
 import { createToken, hashToken } from '@aera/core/tokens';
+import type { Db } from '@aera/db';
 import { deliver, isSuppressed, renderEmail, wantsEmail, type EmailDeps, type EmailText } from './email';
 import { emailBody, unsubscribeHeaders } from './post-email';
 
@@ -64,12 +65,10 @@ const LEAVE = { de: 'E-Mails aus dem Forum abbestellen', en: 'Turn off forum ema
 const REASON = { de: 'Begründung', en: 'Reason' };
 
 /**
- * Meldet eine Mitteilung aus einem Forum per E-Mail (FO-12, FO-14). Was inzwischen gelesen, gelöscht oder abbestellt
- * ist, geht nicht mehr hinaus. Von mehreren Antworten im selben Thema meldet nur die erste, bis jemand es öffnet.
+ * Lädt eine Mitteilung aus einem Forum samt Wortlaut. Ergibt null, was inzwischen gelesen oder gelöscht ist. Von
+ * mehreren Antworten im selben Thema zählt nur die erste, bis jemand es öffnet.
  */
-export async function sendCommunityEmail(deps: EmailDeps, data: unknown) {
-  const { id } = rowJob.parse(data);
-  const { db, webOrigin } = deps;
+export async function loadCommunityNotice(db: Db, id: string) {
   const notice = await db.community_notices.findFirst({
     where: { id, read_at: null, creators: { status: 'published' } },
     include: {
@@ -81,27 +80,23 @@ export async function sendCommunityEmail(deps: EmailDeps, data: unknown) {
     },
   });
   const thread = notice?.forum_threads;
-  if (!thread) return 'obsolete';
-  const { creators: creator, users_community_notices_user_idTousers: person, user_id } = notice;
+  if (!thread) return null;
+  const { creators: creator, users_community_notices_user_idTousers: person, user_id, comment_id } = notice;
   const kind = notice.kind as Kind;
   const entry = notice.forum_comments ?? thread;
   const expected = kind === 'removed' ? 'removed' : 'visible';
-  if (person.status !== 'active' || !person.email || entry.deleted_at || entry.status !== expected)
-    return 'obsolete';
-  const [[access], wanted, suppressed, earlier] = await Promise.all([
+  if (person.status !== 'active' || entry.deleted_at || entry.status !== expected) return null;
+  const [[access], earlier] = await Promise.all([
     db.$queryRaw<{ ok: boolean }[]>`
       select can_access(${user_id}::uuid, 'forum_thread', ${thread.id}::uuid) as ok`,
-    wantsEmail(db, { user_id, creator_id: creator.id, kind: 'community' }),
-    isSuppressed(db, person.email),
     kind === 'reply'
       ? db.community_notices.count({
           where: { user_id, thread_id: thread.id, kind, read_at: null, id: { lt: id } },
         })
       : 0,
   ]);
-  if (!access?.ok || !wanted || suppressed || earlier) return 'obsolete';
+  if (!access?.ok || earlier) return null;
 
-  const token = createToken();
   const locale = person.locale === 'en' ? 'en' : 'de';
   const actor = notice.users_community_notices_actor_user_idTousers;
   const name =
@@ -115,19 +110,44 @@ export async function sendCommunityEmail(deps: EmailDeps, data: unknown) {
           },
         ]
       : textBlocks(entry.blocks as { kind: string; content: unknown }[]);
-  const url = new URL(`${creatorUrl(webOrigin, creator.handle)}/forum/${thread.forums.slug}/${thread.slug}`);
-  if (notice.comment_id) url.searchParams.set('ast', notice.comment_id);
+  return {
+    creator,
+    person,
+    thread,
+    locale,
+    blocks,
+    text: texts[locale][kind](name, thread.title),
+    path: `/forum/${thread.forums.slug}/${thread.slug}${comment_id ? `?ast=${comment_id}` : ''}`,
+  } as const;
+}
+
+/** Meldet eine Mitteilung aus einem Forum per E-Mail (FO-12, FO-14), sofern sie niemand abbestellt hat. */
+export async function sendCommunityEmail(deps: EmailDeps, data: unknown) {
+  const { id } = rowJob.parse(data);
+  const { db, webOrigin } = deps;
+  const found = await loadCommunityNotice(db, id);
+  const to = found?.person.email;
+  if (!to) return 'obsolete';
+  const { creator, person, locale, blocks, text, path } = found;
+  const user_id = person.id;
+  const [wanted, suppressed] = await Promise.all([
+    wantsEmail(db, { user_id, creator_id: creator.id, kind: 'community' }),
+    isSuppressed(db, to),
+  ]);
+  if (!wanted || suppressed) return 'obsolete';
+
+  const token = createToken();
   await deliver(
     deps,
     {
-      to: person.email,
+      to,
       from_name: `${creator.name} (aera)`,
       headers: unsubscribeHeaders(webOrigin, token),
       ...renderEmail(
         locale,
-        url.href,
+        creatorUrl(webOrigin, creator.handle) + path,
         {
-          ...texts[locale][kind](name, thread.title),
+          ...text,
           ...(blocks.length && { body: emailBody(blocks) }),
           leave: { label: LEAVE[locale], url: `${webOrigin}/abmelden#${token}` },
         },

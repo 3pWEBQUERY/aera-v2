@@ -148,7 +148,7 @@ export async function announce(db: DbLike, entry: Written) {
 
 /** Zeigt neue Mitteilungen sofort an und meldet sie per E-Mail. Fällt das aus, steht der Eintrag trotzdem. */
 export async function deliverNotices(
-  { redis, sendCommunityEmail }: Pick<Context, 'redis' | 'sendCommunityEmail'>,
+  { redis, sendCommunityEmail, sendPush }: Pick<Context, 'redis' | 'sendCommunityEmail' | 'sendPush'>,
   request: FastifyRequest,
   notices: { id: string; user_id: string }[],
 ) {
@@ -159,7 +159,8 @@ export async function deliverNotices(
       notices.map((n) => n.user_id),
       { type: 'community' },
     );
-    for (const { id } of notices) await sendCommunityEmail({ id });
+    for (const { id } of notices)
+      await Promise.all([sendCommunityEmail({ id }), sendPush({ kind: 'community', id })]);
   } catch (err) {
     request.log.error({ err }, 'Mitteilungen aus der Community liessen sich nicht melden');
   }

@@ -193,6 +193,9 @@ async function seed() {
       body: SECRET,
     },
   });
+  const broadcast = await db.broadcasts.create({
+    data: { creator_id, created_by: c.user.id, body: SECRET, send_at: new Date(Date.now() + 86_400_000) },
+  });
   const reply = await db.message_templates.create({ data: { creator_id, title: SECRET, body: SECRET } });
   const widget = await db.alert_widgets.create({
     data: { creator_id, name: SECRET, token_hash: randomBytes(32) },
@@ -245,6 +248,23 @@ async function seed() {
     data: { creator_id, form_title: SECRET, name: SECRET, email: 'geheim@example.com', message: SECRET },
   });
   const starts_at = new Date(Date.now() + 86_400_000);
+  const partner = await creator(h);
+  const recommendation = await db.creator_recommendations.create({
+    data: { creator_id: partner.id, partner_id: creator_id, creator_note: SECRET },
+  });
+  const campaign = await db.campaign_pages.create({
+    data: { creator_id, slug: 'geheim', title: SECRET, tier_id: tier.id, starts_at },
+  });
+  await db.waitlist_entries.create({
+    data: { creator_id, campaign_page_id: campaign.id, email: 'geheim@example.com' },
+  });
+  await db.fan_referral_programs.create({
+    data: { creator_id, reward_kind: 'credit', credit_minor: 500, currency: 'CHF' },
+  });
+  const friend = await db.fan_referral_links.create({ data: { creator_id, user_id, code: 'geheim3' } });
+  await db.credits.create({
+    data: { creator_id, user_id, currency: 'CHF', amount_minor: 500, reason: 'referral' },
+  });
   const booking = await db.link_bookings.create({
     data: {
       creator_id,
@@ -376,6 +396,7 @@ async function seed() {
     entitlement_id: entitlement.id,
     conversation_id: talk.id,
     message_id: message.id,
+    broadcast_id: broadcast.id,
     widget_id: widget.id,
     event_id: alert.id,
     import_id: imported.id,
@@ -390,6 +411,9 @@ async function seed() {
     block_id: block.id,
     request_id: request.id,
     booking_id: booking.id,
+    recommendation_id: recommendation.id,
+    campaign_id: campaign.id,
+    fan_referral_link_id: friend.id,
     session_id: session.id,
     passkey_id: passkey.id,
     payment_method_id: method.id,
@@ -458,12 +482,17 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
     addCaption: { language: 'de', label: 'Deutsch', size_bytes: 10 },
     createPost: { type: 'text', title: 'Neu', access },
     updatePost: { title: 'Neu', access },
+    updateNotificationPrefs: {
+      prefs: [{ creator_id: ids.creator_id, kind: 'new_post', push_enabled: false }],
+    },
     bulkUpdatePosts: { post_ids: [ids.post_id], access: [{ kind: 'public' }] },
     createPromoCode: { code: 'NEU', percent: 10, applies_to: 'tier', tier_id: ids.tier_id },
     createPricingTemplate: template,
     updatePricingTemplate: template,
     updateMyCreator: { post_defaults: { access } },
     sendMessage: { body: 'Hallo' },
+    createBroadcast: { body: 'Hallo', filter },
+    updateBroadcast: { body: 'Hallo', filter },
     createSegment: { name: 'Auswahl', filter },
     updateSegment: { name: 'Auswahl', filter },
     createImport: { source: 'patreon_csv', file_media_id: ids.file_media_id },
@@ -484,6 +513,12 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
     vote: { thread_id: ids.thread_id, value: 1 },
     reportToCommunity: { thread_id: ids.thread_id },
     decideCommunityEntries: { action: 'approve', thread_ids: [ids.thread_id] },
+    createCampaign: {
+      title: 'Neu',
+      offer: { kind: 'tier', id: ids.tier_id },
+      starts_at: new Date(Date.now() + 86_400_000).toISOString(),
+    },
+    updateCampaign: { offer: { kind: 'tier', id: ids.tier_id } },
     createReport: { target_type: 'post', target_id: ids.post_id, category: 'spam' },
     quoteCheckout: purchase,
     createCheckout: purchase,
@@ -542,6 +577,7 @@ it('trennt die Creator bei jeder Operation', async () => {
     token: 'x'.repeat(43),
     code: 'geheim2',
     key: 'signups',
+    action: 'confirm',
   };
   const snake = (name: string) => name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
   const leaks: string[] = [];
