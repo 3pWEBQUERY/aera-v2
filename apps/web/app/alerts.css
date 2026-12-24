@@ -109,6 +109,65 @@ html.see-through .system-messages {
   --u: 1cqw;
 }
 
+/* Overlays: Die Quelle ist schmal, darum richtet sich alles nach ihrer Breite. */
+.overlay-source {
+  --u: 1vw;
+  position: fixed;
+  inset: 0;
+}
+.overlay-card {
+  padding: calc(var(--u) * 4) calc(var(--u) * 5);
+  border-radius: calc(var(--u) * 3);
+  font-size: calc(var(--u) * 5);
+  line-height: 1.3;
+}
+.overlay-card.bare {
+  text-shadow:
+    0 0 calc(var(--u) * 0.6) #000,
+    0 calc(var(--u) * 0.3) calc(var(--u) * 1.6) #000c;
+}
+.overlay-card.bare[style*='rgb(20, 22, 27)'] {
+  text-shadow:
+    0 0 calc(var(--u) * 0.6) #fff,
+    0 0 calc(var(--u) * 2) #fffc;
+}
+.overlay-card strong {
+  display: block;
+  font-size: calc(var(--u) * 5.6);
+  font-weight: 650;
+}
+.overlay-card :is(ol, ul, p) {
+  margin: calc(var(--u) * 2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.overlay-card li {
+  display: flex;
+  gap: calc(var(--u) * 2.5);
+  padding: calc(var(--u) * 0.9) 0;
+}
+.overlay-card .overlay-rank {
+  min-width: 1.3em;
+  font-weight: 650;
+}
+.overlay-card .overlay-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.overlay-card :is(.overlay-rank, .overlay-sum) {
+  font-variant-numeric: tabular-nums;
+}
+.overlay-preview {
+  aspect-ratio: auto;
+  padding: 20px;
+}
+.overlay-preview .overlay-card {
+  --u: 0.9cqw;
+}
+
 /* Studio */
 .alert-row {
   flex-wrap: wrap;
@@ -150,4 +209,51 @@ input[type='range']#alert-volume {
   border: 0;
   background: none;
   accent-color: var(--accent);
+}
+
+/* Nachrichten im Stream */
+.stream-panel {
+  overflow: visible;
+}
+.stream-panel > .err {
+  padding: 12px var(--in) 0;
+}
+.stream-empty {
+  padding: 18px var(--in);
+  border-bottom: 1px solid var(--rule);
+  color: var(--secondary);
+}
+.stream-empty:last-child {
+  border-bottom: 0;
+}
+.stream-panel > ul + .inner {
+  border-top: 1px solid var(--rule);
+}
+.stream-panel .between :is(strong, small) {
+  display: block;
+}
+.stream-message {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.stream-minimum {
+  display: flex;
+  gap: 8px;
+  max-width: 320px;
+}
+.stream-minimum .affix {
+  flex: 1;
+  min-width: 0;
+}
+.moderation {
+  display: grid;
+  gap: 24px;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+.moderation > main {
+  display: grid;
+  gap: 16px;
 }

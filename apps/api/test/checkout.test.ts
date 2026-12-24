@@ -869,7 +869,7 @@ describe('Geschenk-Mitgliedschaft (E-10)', () => {
       sender_name: 'Lea',
       message: 'Viel Freude!',
       months: 3,
-      tier_name: 'Backstage',
+      name: 'Backstage',
       ends_at: null,
     });
     const tom = await h.signIn(newEmail());

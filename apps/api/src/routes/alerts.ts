@@ -26,6 +26,7 @@ import { PLATFORM_NAMES, type Platform } from '@aera/core/channels';
 import { formatPrice } from '@aera/core/money';
 import { PRICE_MAX } from '@aera/core/onboarding';
 import { createToken, hashToken } from '@aera/core/tokens';
+import { speakable } from '@aera/core/stream';
 import type { alert_events, DbLike, Prisma } from '@aera/db';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -286,7 +287,8 @@ export async function alertRoutes(app: App) {
     async (request) => {
       const { where, ...args } = pageArgs(request.query);
       const rows = await db.alert_events.findMany({
-        where: { ...where, creator_id: requireCreator(request).creatorId },
+        // Was auf eine Freigabe wartet, steht noch nicht hier (SW-3).
+        where: { ...where, creator_id: requireCreator(request).creatorId, released_at: { not: null } },
         ...args,
       });
       return page(rows, request.query.limit, (row) => ({
@@ -312,7 +314,10 @@ export async function alertRoutes(app: App) {
     async (request, reply) => {
       const { userId, creatorId } = requireCreator(request);
       const id = request.params.eventId;
-      if (!(await db.alert_events.count({ where: { id, creator_id: creatorId } }))) throw notFound();
+      if (
+        !(await db.alert_events.count({ where: { id, creator_id: creatorId, released_at: { not: null } } }))
+      )
+        throw notFound();
       await rateLimit(redis, `alert:${userId}`, 60, 600);
       if (!(await send(creatorId, { type: 'event', event_id: id, repeat: true }))) throw offline();
       return reply.code(202).send();
@@ -329,7 +334,7 @@ export async function alertRoutes(app: App) {
   type Alert = Pick<
     alert_events,
     'id' | 'event' | 'display_name' | 'amount_minor' | 'currency' | 'message' | 'platform' | 'quantity'
-  >;
+  > & { stream_messages?: { read_aloud: boolean } | null };
 
   /** Was die Quelle zeigen soll. `force` zeigt den Alert auch, wenn die Regel ihn sonst auslässt. */
   async function show(widgetId: string, event: Alert, force: boolean): Promise<AlertShow | null> {
@@ -350,6 +355,9 @@ export async function alertRoutes(app: App) {
         : undefined;
     const locale = localeOf(widget.creators.locale);
     const { platform, quantity } = event;
+    const message = design.show_message ? event.message : null;
+    // Stumme Quellen lesen auch nicht vor.
+    const spoken = message && design.volume && event.stream_messages?.read_aloud ? speakable(message) : '';
     return {
       id: event.id,
       again: force,
@@ -361,7 +369,7 @@ export async function alertRoutes(app: App) {
           count: countText(event.event, quantity ?? 1, platform, locale),
         }),
       }),
-      message: design.show_message ? event.message : null,
+      message,
       image_url: image?.url ?? null,
       sound_url: sound?.storage_key
         ? await storage.downloadUrl({
@@ -372,6 +380,13 @@ export async function alertRoutes(app: App) {
         : null,
       duration_ms: rule.duration_ms,
       design,
+      speech: spoken
+        ? {
+            text: spoken,
+            locale,
+            audio: (await app.ctx.speak(spoken, locale))?.toString('base64') ?? null,
+          }
+        : null,
     };
   }
   const EXAMPLE_COUNT: Partial<Record<AlertEventKind, number>> = { channel_gift: 5, channel_cheer: 100 };
@@ -446,9 +461,15 @@ export async function alertRoutes(app: App) {
         if (signal.type === 'revoked') return socket.close(ALERT_REVOKED);
         queue(async () => {
           if (signal.type === 'test') {
-            return push(example(signal.event, creator.locale, creator.default_currency), true);
+            const settings = await db.stream_message_settings.findUnique({ where: { creator_id } });
+            const stream_messages = signal.event === 'tip' ? settings : null;
+            const test = example(signal.event, creator.locale, creator.default_currency);
+            return push({ ...test, stream_messages }, true);
           }
-          const event = await db.alert_events.findFirst({ where: { id: signal.event_id, creator_id } });
+          const event = await db.alert_events.findFirst({
+            where: { id: signal.event_id, creator_id, released_at: { not: null } },
+            include: { stream_messages: true },
+          });
           if (event) await push(event, signal.repeat);
         });
       });
@@ -457,9 +478,10 @@ export async function alertRoutes(app: App) {
           where: {
             creator_id,
             shown_at: null,
-            created_at: { gt: new Date(Date.now() - ALERT_REPLAY_MINUTES * 60_000) },
+            released_at: { gt: new Date(Date.now() - ALERT_REPLAY_MINUTES * 60_000) },
           },
-          orderBy: { id: 'desc' },
+          include: { stream_messages: true },
+          orderBy: { released_at: 'desc' },
           take: REPLAY_MAX,
         });
         for (const event of missed.reverse()) await push(event);

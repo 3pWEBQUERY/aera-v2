@@ -114,6 +114,8 @@ export interface AlertShow {
   sound_url: string | null;
   duration_ms: number;
   design: AlertDesign;
+  /** Vorlesen der Nachricht (SW-3). Ohne `audio` (WAV, Base64) spricht der Browser den Text selbst. */
+  speech: { text: string; locale: Locale; audio: string | null } | null;
 }
 
 /** Unterprotokoll des WebSockets. Die Quelle nennt daneben ihr Token, die API antwortet nur mit diesem Namen. */

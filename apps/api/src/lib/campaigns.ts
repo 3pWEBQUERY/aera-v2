@@ -1,8 +1,11 @@
 import { campaignState } from '@aera/core/growth';
-import type { DbLike, Prisma } from '@aera/db';
+import type { Locale } from '@aera/core/queues';
+import { offerState, rulesOf } from '@aera/core/sales-rules';
+import type { creators, DbLike, Prisma } from '@aera/db';
 import { campaignOffer } from '@aera/db/campaigns';
 import type { Env } from '../env';
-import { runningSales, salePrice } from './discount';
+import { postPrice, runningSales, salePrice } from './discount';
+import { memberTiers, soldFor } from './post-rules';
 import { imageView } from './images';
 import { currentPrices, priceView } from './prices';
 
@@ -45,7 +48,13 @@ export async function campaignViews(db: DbLike, env: Env, rows: CampaignRow[]) {
  * Schema `CampaignView`: was alle sehen. Der Name des Angebots kommt erst dazu, wenn es zu kaufen ist; vorher könnte er
  * einen Entwurf verraten.
  */
-export async function publicCampaign(db: DbLike, env: Env, row: CampaignRow, userId: string | null) {
+export async function publicCampaign(
+  db: DbLike,
+  env: Env,
+  creator: creators,
+  row: CampaignRow,
+  { userId, locale }: { userId: string | null; locale: Locale },
+) {
   const [offer, entry] = await Promise.all([
     campaignOffer(db, row),
     userId
@@ -55,14 +64,20 @@ export async function publicCampaign(db: DbLike, env: Env, row: CampaignRow, use
       : null,
   ]);
   const view = shared(env, row);
-  const open = view.state === 'live' && offer.for_sale;
+  const post = offer.kind === 'post' ? await db.posts.findUniqueOrThrow({ where: { id: offer.id } }) : null;
+  const sold = post ? ((await soldFor(db, [post])).get(post.id) ?? 0) : 0;
+  const open =
+    view.state === 'live' && offer.for_sale && (!post || offerState(rulesOf(post), sold) === 'open');
   const prices = open
     ? await db.prices.findMany({
         ...currentPrices,
         where: { ...currentPrices.where, [`${offer.kind}_id`]: offer.id },
       })
     : [];
-  const sales = open ? await runningSales(db, row.creator_id) : [];
+  const sales = open ? await runningSales(db, creator.id) : [];
+  const mine = post ? await memberTiers(db, creator.id, userId) : [];
+  const saleOf = (price: (typeof prices)[number]) =>
+    post ? postPrice(creator, post, price, { sales, sold, mine, locale }) : salePrice(sales, offer, price);
   return {
     ...view,
     offer: open
@@ -71,7 +86,7 @@ export async function publicCampaign(db: DbLike, env: Env, row: CampaignRow, use
           id: offer.id,
           name: offer.name,
           path: offer.slug && `/${offer.kind === 'post' ? 'beitrag' : 'produkt'}/${offer.slug}`,
-          prices: prices.map((price) => priceView(price, salePrice(sales, offer, price))),
+          prices: prices.map((price) => priceView(price, saleOf(price))),
         }
       : null,
     on_waitlist: Boolean(entry),
