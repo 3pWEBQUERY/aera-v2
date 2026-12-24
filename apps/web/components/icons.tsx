@@ -252,6 +252,7 @@ const icons = {
   ),
   down: <path d="m6 9 6 6 6-6" />,
   back: <path d="M19 12H5m6-6-6 6 6 6" />,
+  forth: <path d="M5 12h14m-6-6 6 6-6 6" />,
   close: <path d="M5.5 5.500l13 13M18.5 5.500l-13 13" />,
   trash: <path d="M4 6.500h16M9.5 6V4h5v2M6.5 6.5 7.5 20h9l1-13.500M10 10.500v6m4-6v6" />,
   edit: <path d="M4 20l1-4.500L16.5 4a2 2 0 0 1 2.800 0l.7.7a2 2 0 0 1 0 2.800L8.5 19z" />,

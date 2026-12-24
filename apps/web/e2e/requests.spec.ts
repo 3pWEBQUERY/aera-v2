@@ -7,6 +7,7 @@ import {
   openArea,
   openCheckout,
   openFan,
+  openTasks,
   publishPage,
   send,
   setUpPayouts,
@@ -95,6 +96,7 @@ test('Ein Fan bestellt ein persönliches Video, der Creator sagt zu und liefert'
 
   // Der Creator sagt zu und liefert.
   await page.goto('/studio');
+  await openTasks(page);
   await page.getByRole('link', { name: /Eine Wunsch-Anfrage erledigen/ }).click();
   await expect(page).toHaveURL('/studio/anfragen');
   const row = page.getByRole('link', { name: /Feedback zu deiner Arbeit/ });
