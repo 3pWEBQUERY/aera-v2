@@ -5152,6 +5152,163 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/promo-codes:
+    get:
+      operationId: listPromoCodes
+      tags:
+      - Angebote
+      summary: Rabattcodes mit Einlösungen und Umsatz
+      x-requirements:
+      - E-10
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                - next_cursor
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PromoCode'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createPromoCode
+      tags:
+      - Angebote
+      summary: Rabattcode anlegen
+      x-requirements:
+      - E-10
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PromoCodeInput'
+      responses:
+        '201':
+          description: Angelegt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromoCode'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/promo-codes/{promoCodeId}:
+    patch:
+      operationId: updatePromoCode
+      tags:
+      - Angebote
+      summary: Ende und Höchstzahl eines Rabattcodes ändern
+      x-requirements:
+      - E-10
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: promoCodeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PromoCodeUpdate'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromoCode'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: archivePromoCode
+      tags:
+      - Angebote
+      summary: Rabattcode beenden; eingelöste Rabatte laufen weiter
+      x-requirements:
+      - E-10
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: promoCodeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/tiers:
     get:
       operationId: listTiers
@@ -13665,6 +13822,161 @@ components:
         send_as_email:
           type: boolean
       additionalProperties: false
+    PromoCode:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        percent:
+          type: integer
+        months:
+          type: integer
+          description: So viele Monate gilt der Rabatt bei monatlicher Zahlung. Bei jährlicher gilt er für das erste Jahr.
+        applies_to:
+          type: string
+          enum:
+          - all
+          - tier
+          - post
+          - product
+        tier_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        post_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        product_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        target_label:
+          type:
+          - string
+          - 'null'
+          description: Name des einen Angebots, für das der Code gilt; null, wenn er für alle seiner Art gilt.
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        max_redemptions:
+          type:
+          - integer
+          - 'null'
+        status:
+          type: string
+          enum:
+          - scheduled
+          - active
+          - ended
+          - used_up
+        redemptions:
+          type: integer
+        revenue:
+          type: array
+          items:
+            $ref: '#/components/schemas/Money'
+        url:
+          type: string
+          format: uri
+          description: Seite des Creators mit dem Code; die Kasse füllt ihn dort aus.
+      additionalProperties: false
+      required:
+      - id
+      - code
+      - percent
+      - months
+      - applies_to
+      - tier_id
+      - post_id
+      - product_id
+      - target_label
+      - starts_at
+      - ends_at
+      - max_redemptions
+      - status
+      - redemptions
+      - revenue
+      - url
+      description: Rabattcode, je Person einmal einlösbar.
+    PromoCodeInput:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 60
+        percent:
+          type: integer
+          minimum: 5
+          maximum: 90
+        months:
+          type: integer
+          minimum: 1
+          maximum: 12
+        applies_to:
+          type: string
+          enum:
+          - all
+          - tier
+          - post
+          - product
+        tier_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        post_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        product_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        max_redemptions:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+      additionalProperties: false
+      required:
+      - code
+      - percent
+    PromoCodeUpdate:
+      type: object
+      properties:
+        ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        max_redemptions:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+      additionalProperties: false
     PricingTemplate:
       type: object
       properties:
@@ -14390,6 +14702,9 @@ components:
           format: uuid
         invite_token:
           type: string
+        promo_code:
+          type: string
+          description: Rabattcode. Gilt er nicht, antwortet die Kasse mit 422 und dem Grund (unknown, expired, used_up, already_used, not_applicable). Zusammen mit einer Einladung zählt der höhere Rabatt.
         tracking_code:
           type: string
         utm:
@@ -14439,7 +14754,12 @@ components:
           type:
           - integer
           - 'null'
-          description: So viele Monate gilt der Rabatt.
+          description: So viele Monate gilt der Rabatt. Null bei einmaligen Käufen und bei jährlicher Zahlung, dort gilt er für das erste Jahr.
+        promo_code:
+          type:
+          - string
+          - 'null'
+          description: Der Rabattcode, der hier gilt.
         legal_name:
           type:
           - string
@@ -14479,6 +14799,7 @@ components:
       - prices
       - discount
       - discount_months
+      - promo_code
       - legal_name
       - legal_address
       - buyer

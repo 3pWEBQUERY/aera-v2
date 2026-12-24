@@ -769,6 +769,23 @@ export interface TrackingLink {
   revenue: Money[];
 }
 
+/** Rabattcode mit Ergebnis (E-10). */
+export interface PromoCode {
+  id: string;
+  code: string;
+  percent: number;
+  months: number;
+  applies_to: 'all' | 'tier' | 'post' | 'product';
+  target_label: string | null;
+  starts_at: string;
+  ends_at: string | null;
+  max_redemptions: number | null;
+  status: 'scheduled' | 'active' | 'ended' | 'used_up';
+  redemptions: number;
+  revenue: Money[];
+  url: string;
+}
+
 /** Eigene Domain (S-2). */
 export interface Domain {
   id: string;
@@ -1111,6 +1128,7 @@ export interface CheckoutQuote {
   total: Money;
   discount: Money | null;
   discount_months: number | null;
+  promo_code: string | null;
   /** Satz der enthaltenen MWST; null ohne MWST. */
   tax_rate_bps: number | null;
   prices: Price[];

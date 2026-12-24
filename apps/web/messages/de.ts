@@ -9,6 +9,7 @@ import { linksDe } from './links-de';
 import { membersDe } from './members-de';
 import { inboxDe } from './inbox-de';
 import { onboardingDe } from './onboarding-de';
+import { promosDe } from './promos-de';
 import { statsDe } from './stats-de';
 import { studioDe } from './studio-de';
 
@@ -25,6 +26,7 @@ export const de = {
   ...linksDe,
   ...membersDe,
   ...statsDe,
+  ...promosDe,
   ...alertsDe,
   signIn: {
     title: 'Schön, dass du da bist',
@@ -231,6 +233,8 @@ export const de = {
     already_owned: 'Das hast du schon freigeschaltet. Lade die Seite neu.',
     already_member: 'Du bist hier schon Mitglied.',
     sold_out: 'Alle Plätze sind vergeben.',
+    promo_code_taken: 'Diesen Code gibt es schon. Wähle einen anderen oder beende den alten.',
+    too_many_promo_codes: 'Mehr als 100 Codes gehen nicht. Beende zuerst einen alten.',
     sign_in_first: 'Melde dich mit dieser E-Mail-Adresse an, um weiterzumachen.',
     payment_method_plan: 'Dein Tarif braucht sie noch. Hinterlege zuerst eine andere.',
     account_closing:

@@ -19,6 +19,7 @@ export type StudioView =
   | 'inbox'
   | 'alerts'
   | 'offers'
+  | 'promos'
   | 'people'
   | 'income'
   | 'stats'
@@ -44,6 +45,7 @@ const ITEMS: Record<StudioView, Item> = {
   inbox: { key: 'inbox', href: '/studio/postfach', icon: 'inbox' },
   alerts: { key: 'alerts', href: '/studio/stream-alerts', icon: 'stream_tools' },
   offers: { key: 'offers', href: '/studio/angebote', icon: 'shop' },
+  promos: { key: 'promos', href: '/studio/rabatte', icon: 'percent' },
   people: { key: 'people', href: '/studio/mitglieder', icon: 'community' },
   income: { key: 'income', href: '/studio/einnahmen', icon: 'tips' },
   stats: { key: 'stats', href: '/studio/auswertungen', icon: 'poll' },
@@ -67,7 +69,7 @@ function menu({ features }: AreaData): { group?: 'contents' | 'siteGroup'; items
       ? [{ group: 'contents' as const, items: [ITEMS.posts, ITEMS.calendar, ITEMS.collections] }]
       : []),
     ...(on('inbox') ? [{ items: [ITEMS.inbox] }] : []),
-    ...(on('memberships', 'shop', 'tips') ? [{ items: [ITEMS.offers] }] : []),
+    ...(on('memberships', 'shop', 'tips') ? [{ items: [ITEMS.offers, ITEMS.promos] }] : []),
     { items: [ITEMS.people, ITEMS.income, ITEMS.stats] },
     ...(on('stream_tools') ? [{ items: [ITEMS.alerts] }] : []),
     { group: 'siteGroup', items: [ITEMS.design, ITEMS.links, ITEMS.tracking, ITEMS.seo, ITEMS.domain] },
@@ -96,6 +98,7 @@ export function Shell({
 }) {
   const {
     studio: t,
+    promos,
     library: { memberArea },
   } = useMessages();
   const { data } = useArea();
@@ -106,7 +109,8 @@ export function Shell({
     data.unread,
     data.features.some((f) => f.key === 'inbox' && f.enabled),
   );
-  const nameOf = (key: StudioView) => (key === 'tariff' ? t.tariff.title : t[key]);
+  const nameOf = (key: StudioView) =>
+    key === 'tariff' ? t.tariff.title : key === 'promos' ? promos.title : t[key];
   const groups = menu(data);
   const every = groups.flatMap((g) => g.items);
   /** Selten gebraucht, darum auf dem Handy immer unter «Mehr». */
@@ -115,6 +119,7 @@ export function Shell({
       'calendar',
       'collections',
       'alerts',
+      'promos',
       'design',
       'links',
       'seo',
