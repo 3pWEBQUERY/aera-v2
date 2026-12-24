@@ -1,4 +1,5 @@
 'use client';
+import type { MemberFilter } from '@aera/core/members';
 import Link from 'next/link';
 import { formatPrice } from '@/lib/money';
 import { postDate } from '@/lib/post-time';
@@ -107,5 +108,78 @@ export function PaymentRow({ payment, onOpen }: { payment: StudioPayment; onOpen
         {body}
       </button>
     </li>
+  );
+}
+
+const MONTHS = [3, 6, 12, 24];
+
+/** Auswahl nach Stufe, Dauer und Kaufverhalten (ST-4, D-5). */
+export function FilterPicks({
+  filter,
+  pick,
+}: {
+  filter: MemberFilter;
+  pick: (change: MemberFilter) => void;
+}) {
+  const t = useMessages().members;
+  const { data } = useArea();
+  // Der eigene Wert bleibt wählbar, auch wenn er nur aus der Adresse kommt.
+  const months = [...new Set([...MONTHS, ...(filter.min_months ? [filter.min_months] : [])])];
+  return (
+    <>
+      <select
+        aria-label={t.tier}
+        value={filter.tier_id ?? ''}
+        onChange={({ target }) => pick({ tier_id: target.value || undefined })}
+      >
+        <option value="">{t.allTiers}</option>
+        {data.tiers.map((tier) => (
+          <option key={tier.id} value={tier.id}>
+            {tier.name}
+          </option>
+        ))}
+      </select>
+      <select
+        aria-label={t.months}
+        value={filter.min_months ?? ''}
+        onChange={({ target }) => pick({ min_months: Number(target.value) || undefined })}
+      >
+        <option value="">{t.anyMonths}</option>
+        {months
+          .sort((a, b) => a - b)
+          .map((n) => (
+            <option key={n} value={n}>
+              {t.fromMonth(n)}
+            </option>
+          ))}
+      </select>
+      <select
+        aria-label={t.activity}
+        value={filter.at_risk ? 'fading' : ''}
+        onChange={({ target }) => pick({ at_risk: target.value ? true : undefined })}
+      >
+        <option value="">{t.anyActivity}</option>
+        <option value="fading">{t.fading}</option>
+      </select>
+      <select
+        aria-label={t.purchase}
+        value={filter.product_id ?? filter.purchase ?? ''}
+        onChange={({ target: { value } }) => {
+          const purchase = value === 'any' || value === 'none' ? value : undefined;
+          pick({ purchase, product_id: purchase ? undefined : value || undefined });
+        }}
+      >
+        <option value="">{t.anyPurchase}</option>
+        <option value="any">{t.purchased.any}</option>
+        <option value="none">{t.purchased.none}</option>
+        {data.products
+          .filter((product) => product.status !== 'draft' || product.id === filter.product_id)
+          .map((product) => (
+            <option key={product.id} value={product.id}>
+              {t.boughtProduct(product.name)}
+            </option>
+          ))}
+      </select>
+    </>
   );
 }

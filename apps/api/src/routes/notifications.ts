@@ -1,4 +1,5 @@
 import { FAN_NOTIFICATIONS, NOTIFICATIONS } from '@aera/core/page';
+import { isPushEndpoint, vapidPublicKey } from '@aera/core/push';
 import { z } from 'zod';
 import { imageView } from '../lib/images';
 import { libraryCreators } from '../lib/library';
@@ -11,10 +12,19 @@ const pref = z.strictObject({
   creator_id: z.uuid(),
   kind: z.enum(NOTIFICATIONS),
   email_enabled: z.boolean(),
+  push_enabled: z.boolean(),
 });
+const change = pref
+  .partial({ email_enabled: true, push_enabled: true })
+  .refine((p) => p.email_enabled !== undefined || p.push_enabled !== undefined, 'ändert nichts');
+const key = (bytes: number) =>
+  z
+    .string()
+    .max(200)
+    .refine((v) => Buffer.from(v, 'base64url').length === bytes, 'hat die falsche Länge');
 
 /**
- * E-Mails je Creator und Art (F-6). Neue Beiträge hängen an der Zustimmung beim Folgen (`follows.email_opt_in_at`),
+ * E-Mails und Mitteilungen auf dem Gerät je Creator und Art (F-6, F-8). E-Mails zu neuen Beiträge hängen an der Zustimmung beim Folgen (`follows.email_opt_in_at`),
  * alles andere steht in `notification_prefs` und gilt, bis es jemand abbestellt.
  */
 export async function notificationRoutes(app: App) {
@@ -50,6 +60,7 @@ export async function notificationRoutes(app: App) {
       }),
     ]);
     return {
+      push_key: env.VAPID_PRIVATE_KEY ? vapidPublicKey(env.VAPID_PRIVATE_KEY) : null,
       creators: creators.map((c) => ({
         id: c.id,
         handle: c.handle,
@@ -59,19 +70,20 @@ export async function notificationRoutes(app: App) {
       prefs: creators.flatMap((c) =>
         (c.owner_user_id === userId ? (['creator_tasks'] as const) : FAN_NOTIFICATIONS).flatMap(
           (kind): z.infer<typeof pref>[] => {
-            const follow = c.follows[0];
-            if (kind === 'new_post')
-              return follow
-                ? [{ creator_id: c.id, kind, email_enabled: follow.email_opt_in_at !== null }]
-                : [];
-            // Vor dem ersten Gespräch gibt es dazu nichts einzustellen.
-            if (kind === 'message' && !c.conversations.length) return [];
-            // Angebote bekommt, wer Mitglied ist oder war.
-            if (kind === 'offer' && !memberships.some((m) => m.creator_id === c.id)) return [];
             const row =
               saved.find((p) => p.kind === kind && p.creator_id === c.id) ??
               saved.find((p) => p.kind === kind && p.creator_id === null);
-            return [{ creator_id: c.id, kind, email_enabled: row?.email_enabled ?? true }];
+            const push_enabled = row?.push_enabled ?? true;
+            const follow = c.follows[0];
+            if (kind === 'new_post')
+              return follow
+                ? [{ creator_id: c.id, kind, email_enabled: follow.email_opt_in_at !== null, push_enabled }]
+                : [];
+            // Ein Gespräch beginnt immer der Fan. Vorher gibt es dazu nichts einzustellen.
+            if (kind === 'message' && !c.conversations.length) return [];
+            // Angebote bekommt, wer Mitglied ist oder war.
+            if (kind === 'offer' && !memberships.some((m) => m.creator_id === c.id)) return [];
+            return [{ creator_id: c.id, kind, email_enabled: row?.email_enabled ?? true, push_enabled }];
           },
         ),
       ),
@@ -87,7 +99,7 @@ export async function notificationRoutes(app: App) {
     '/me/notification-prefs',
     {
       config: { access: 'user' },
-      schema: { body: z.strictObject({ prefs: z.array(pref).min(1).max(200) }) },
+      schema: { body: z.strictObject({ prefs: z.array(change).min(1).max(200) }) },
     },
     async (request) => {
       const { userId } = requireAuth(request);
@@ -98,8 +110,8 @@ export async function notificationRoutes(app: App) {
           throw invalidField(`prefs.${i}.creator_id`, 'not_found', 'Dazu gibt es keine Benachrichtigungen');
       });
       await db.$transaction(async (tx) => {
-        for (const { creator_id, kind, email_enabled } of prefs) {
-          if (kind === 'new_post') {
+        for (const { creator_id, kind, email_enabled, push_enabled } of prefs) {
+          if (kind === 'new_post' && email_enabled !== undefined) {
             // Wer schon zugestimmt hat, behält den Zeitpunkt der Zustimmung.
             await tx.follows.updateMany({
               where: {
@@ -110,12 +122,42 @@ export async function notificationRoutes(app: App) {
               },
               data: { email_opt_in_at: email_enabled ? new Date() : null },
             });
-          } else {
-            await setNotification(tx, { user_id: userId, creator_id, kind, email_enabled });
           }
+          const rest = kind === 'new_post' ? { push_enabled } : { email_enabled, push_enabled };
+          if (Object.values(rest).some((value) => value !== undefined))
+            await setNotification(tx, { user_id: userId, creator_id, kind, ...rest });
         }
       });
       return load(userId);
     },
   );
+
+  /** Schaltet Mitteilungen auf diesem Gerät ein. Sie gelten, bis die Sitzung endet. */
+  app.put(
+    '/me/push-subscription',
+    {
+      config: { access: 'user' },
+      schema: {
+        body: z.strictObject({
+          endpoint: z.string().refine(isPushEndpoint, 'gehört zu keinem bekannten Dienst'),
+          p256dh: key(65),
+          auth: key(16),
+        }),
+      },
+    },
+    async (request, reply) => {
+      const { userId: user_id, sessionId: session_id } = requireAuth(request);
+      const { endpoint, ...keys } = request.body;
+      const data = { user_id, session_id, ...keys };
+      await db.$transaction([
+        db.push_subscriptions.deleteMany({ where: { session_id, endpoint: { not: endpoint } } }),
+        db.push_subscriptions.upsert({ where: { endpoint }, create: { endpoint, ...data }, update: data }),
+      ]);
+      return reply.code(204).send();
+    },
+  );
+  app.delete('/me/push-subscription', { config: { access: 'user' } }, async (request, reply) => {
+    await db.push_subscriptions.deleteMany({ where: { session_id: requireAuth(request).sessionId } });
+    return reply.code(204).send();
+  });
 }

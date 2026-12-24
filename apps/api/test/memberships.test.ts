@@ -122,6 +122,7 @@ describe('Ansicht', () => {
       creator_id: m.creator_id,
       kind: 'offer',
       email_enabled: true,
+      push_enabled: true,
     });
     await pay();
     expect(await offer()).toEqual({

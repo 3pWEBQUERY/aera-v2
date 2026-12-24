@@ -79,6 +79,8 @@ export interface Payments {
   refund(input: { refundId: string; charge: string; amount: number }): Promise<RefundState>;
   readRefund(id: string): Promise<RefundState>;
   dispute(id: string): Promise<DisputeState & { charge: string | null }>;
+  /** Verschiebt die nächste Abbuchung, ohne etwas zu verrechnen. */
+  moveRenewal(id: string, to: Date): Promise<void>;
   /** Beendet eine Mitgliedschaft sofort. */
   endMembership(id: string): Promise<void>;
   /** Kündigt auf das Ende der bezahlten Zeit. */
@@ -314,6 +316,10 @@ export function createPayments(env: {
         ),
         evidenceDueAt: due ? date(due) : null,
       };
+    },
+    async moveRenewal(id, to) {
+      const trial_end = Math.floor(to.getTime() / 1000);
+      await stripe.subscriptions.update(id, { trial_end, proration_behavior: 'none' });
     },
     async endMembership(id) {
       const subscription = await stripe.subscriptions.retrieve(id);

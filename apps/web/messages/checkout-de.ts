@@ -35,6 +35,9 @@ export const checkoutDe = {
         ? `Rabatt: ${amount} im ersten Monat`
         : `Rabatt: ${amount} im Monat, ${months} Monate lang`,
     after: (price: string) => `Danach ${price} im Monat.`,
+    credit: (amount: string) => `Dein Guthaben: ${amount} abgezogen`,
+    covered: 'Dein Guthaben deckt den ganzen Betrag. Du bezahlst nichts.',
+    redeem: 'Mit Guthaben freischalten',
     total: 'Total',
     vat: (rate: string, amount: string) => `Darin enthalten: ${amount} MWST (${rate}).`,
     per: { month: 'im Monat', year: 'im Jahr' },

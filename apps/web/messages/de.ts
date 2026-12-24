@@ -4,12 +4,17 @@ import { areaDe } from './area-de';
 import { fanDe } from './fan-de';
 import { checkoutDe } from './checkout-de';
 import { paymentMethodsDe } from './payment-methods-de';
+import { growthDe, growthErrorsDe } from './growth-de';
+import { contactDe } from './contact-de';
 import { homeDe } from './home-de';
 import { linksDe } from './links-de';
 import { membersDe } from './members-de';
+import { automationsDe } from './automations-de';
 import { keepDe } from './keep-de';
 import { inboxDe } from './inbox-de';
 import { onboardingDe } from './onboarding-de';
+import { searchDe } from './search-de';
+import { teamDe } from './team-de';
 import { promosDe } from './promos-de';
 import { statsDe } from './stats-de';
 import { studioDe } from './studio-de';
@@ -21,13 +26,18 @@ export const de = {
   ...fanDe,
   ...checkoutDe,
   ...paymentMethodsDe,
+  ...growthDe,
   ...homeDe,
   ...inboxDe,
+  ...contactDe,
   ...keepDe,
   ...studioDe,
   ...linksDe,
   ...membersDe,
   ...statsDe,
+  ...automationsDe,
+  ...teamDe,
+  ...searchDe,
   ...promosDe,
   ...alertsDe,
   signIn: {
@@ -205,6 +215,7 @@ export const de = {
   },
   systemMessages: 'Hinweise von aera',
   errors: {
+    ...growthErrorsDe,
     message_sent: 'Die Nachricht ist schon gesendet.',
     video_too_long: 'Das Video ist zu lang. Erlaubt sind 3 Minuten.',
     video_unreadable: 'Dieses Video lässt sich nicht umwandeln. Nimm eine andere Fassung.',
@@ -215,6 +226,9 @@ export const de = {
     import_too_large: 'Die Datei ist grösser als 10 MB.',
     import_not_mapped: 'Speichere zuerst die Zuordnung der Stufen.',
     page_not_published: 'Veröffentliche zuerst deine Seite.',
+    payout_missing: 'Richte zuerst die Auszahlung ein.',
+    broadcast_sent: 'Diese Rundnachricht ist schon unterwegs. Lade die Seite neu.',
+    broadcast_limit: 'Mehr als fünf Rundnachrichten in 24 Stunden gehen nicht. Plane sie für später.',
     payouts_missing: 'Richte zuerst die Auszahlung ein.',
     tier_not_published: 'Eine zugeordnete Stufe ist noch ein Entwurf. Veröffentliche sie zuerst.',
     scan_closed: 'Über diesen Upload ist schon entschieden. Lade die Seite neu.',
@@ -316,6 +330,11 @@ export const de = {
     link_invalid: 'Er ist abgelaufen oder wurde schon benutzt. Fordere einfach einen neuen an.',
     account_unavailable: 'Dieses Konto ist gesperrt oder gelöscht.',
     code_invalid: 'Der Code stimmt nicht. Warte auf den nächsten und versuche es nochmals.',
+    team_role_required: 'Deine Rolle im Team erlaubt das nicht.',
+    workspace_changed: 'Du arbeitest inzwischen für eine andere Seite. Lade dieses Fenster neu.',
+    team_unavailable: 'Der Tarif dieser Seite enthält kein Team mehr.',
+    plan_required: 'Dafür braucht es mindestens den Pro-Tarif.',
+    already_joined: 'Diese Person gehört schon dazu.',
     invalid_input: 'Prüfe deine Eingabe.',
     mfa_required: 'Melde dich mit deinem zweiten Faktor neu an, um das zu tun.',
     mfa_setup_expired: 'Die Einrichtung ist abgelaufen. Beginne nochmals von vorn.',

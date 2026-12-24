@@ -104,6 +104,7 @@ export async function supportRoutes(app: App) {
         userView(db, {
           userId: user_id,
           creatorId: creator?.id ?? null,
+          team: null,
           roles: user.platform_roles_platform_roles_user_idTousers.map((row) => row.role),
           isGuest: user.is_guest,
           hasTotp: user.mfa_factors.length > 0,

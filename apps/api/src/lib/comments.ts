@@ -72,7 +72,7 @@ export async function commentViews(
   rows: CommentRow[],
   { userId }: CommentViewer,
 ) {
-  const byCreator = (row: CommentRow) => row.user_id === creator.owner_user_id;
+  const byCreator = (row: CommentRow) => row.by_team || row.user_id === creator.owner_user_id;
   const [reactions, images] = await Promise.all([
     reactionCounts(
       db,
@@ -87,7 +87,8 @@ export async function commentViews(
     post_id: row.post_id,
     parent_id: row.parent_id,
     author: {
-      user_id: row.user_id,
+      // Wer im Team geschrieben hat, erfährt draussen niemand.
+      user_id: row.by_team ? creator.owner_user_id : row.user_id,
       name: byCreator(row) ? creator.name : (row.users.display_name ?? ''),
       avatar: byCreator(row) ? (images?.avatar ?? null) : null,
       is_creator: byCreator(row),

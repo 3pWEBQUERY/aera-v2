@@ -6,6 +6,8 @@ const NAMES = {
   tier_id: 'stufe',
   min_months: 'monate',
   at_risk: 'sinkt',
+  purchase: 'kauf',
+  product_id: 'produkt',
   query: 'suche',
 } as const;
 const KEYS = Object.keys(NAMES) as (keyof typeof NAMES)[];

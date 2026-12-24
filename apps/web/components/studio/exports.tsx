@@ -11,14 +11,18 @@ import { useDay } from './member-parts';
 import { Shell } from './shell';
 
 const ORDER: CreatorExport[] = ['creator_full', 'content', 'members', 'revenue', 'accounting'];
+/** Einem Teammitglied stehen nur die Zahlen zu, nicht die Daten der Seite (ST-9). */
+const TEAM_ORDER: CreatorExport[] = ['revenue', 'accounting'];
 const isOpen = (job?: Export) => job?.status === 'queued' || job?.status === 'running';
 
 /** Daten als Datei mitnehmen (ST-5, ST-6). Von jeder Art zählt der neuste Export. */
 export function Exports({ exports }: { exports: Export[] }) {
   const { exports: t, studio } = useMessages();
-  const { refresh } = useArea();
+  const { refresh, data } = useArea();
+  const { team } = data.user;
+  const order = team ? TEAM_ORDER : ORDER;
   const latest = (kind: string) => exports.find((job) => job.kind === kind);
-  const waiting = ORDER.some((kind) => isOpen(latest(kind)));
+  const waiting = order.some((kind) => isOpen(latest(kind)));
   useEffect(() => {
     if (!waiting) return;
     const timer = setInterval(refresh, 3000);
@@ -28,12 +32,16 @@ export function Exports({ exports }: { exports: Export[] }) {
     <Shell
       view="settings"
       title={studio.exports}
-      back={{ href: '/studio/einstellungen', label: studio.settings }}
+      back={
+        team
+          ? { href: '/studio/einnahmen', label: studio.income }
+          : { href: '/studio/einstellungen', label: studio.settings }
+      }
     >
       <p className="sub">{t.intro}</p>
       <section className="panel" aria-label={t.list}>
         <ul className="rows inner-rows">
-          {ORDER.map((kind) => (
+          {order.map((kind) => (
             <Row key={kind} kind={kind} job={latest(kind)} />
           ))}
         </ul>

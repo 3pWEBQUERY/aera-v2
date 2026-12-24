@@ -13,6 +13,8 @@ info:
 
     - Creator-Routen arbeiten immer mit dem Creator des angemeldeten Kontos. Fremde Datensätze ergeben 404, nicht 403.
 
+    - `x-team-roles` nennt die Rollen, mit denen auch ein Teammitglied die Route für diese Seite nutzt (ST-9). Ohne Angabe ist sie dem Inhaber vorbehalten. Der Kopf `X-Workspace` nennt die Seite, von der das Fenster ausgeht; handelt die Sitzung inzwischen für eine andere, folgt 409 `workspace_changed`.
+
     - Ob jemand einen Inhalt sieht, entscheidet überall dieselbe Prüfung (`can_access` im Schema).
 
     - `x-requirements` nennt die Anforderungen aus dem PRD, `x-role` die nötige Rolle, `x-second-factor` verlangt eine Sitzung mit zweitem Faktor.
@@ -959,6 +961,7 @@ paths:
       summary: Benachrichtigungen je Creator und Art
       x-requirements:
       - F-6
+      - F-8
       x-role: Angemeldet
       security:
       - session: []
@@ -1010,6 +1013,60 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/me/push-subscription:
+    put:
+      operationId: enablePush
+      tags:
+      - Konto
+      summary: Mitteilungen auf diesem Gerät einschalten
+      description: 'Gilt für die laufende Sitzung. Wer sich abmeldet, bekommt auf dem Gerät keine Mitteilungen mehr.'
+      x-requirements:
+      - F-8
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushSubscription'
+      responses:
+        '204':
+          description: Erfolg ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: disablePush
+      tags:
+      - Konto
+      summary: Mitteilungen auf diesem Gerät ausschalten
+      x-requirements:
+      - F-8
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erfolg ohne Inhalt
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/email-unsubscribe:
@@ -1558,6 +1615,11 @@ paths:
       - V-6
       - M-7
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
+      - moderation
+      - inbox
+      - finance
       security:
       - session: []
       responses:
@@ -1626,6 +1688,11 @@ paths:
       - MB-8
       - ON-10
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
+      - moderation
+      - inbox
+      - finance
       security:
       - session: []
       responses:
@@ -1715,6 +1782,11 @@ paths:
       - SN-3
       - ON-4
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
+      - moderation
+      - inbox
+      - finance
       security:
       - session: []
       parameters:
@@ -2654,6 +2726,11 @@ paths:
       x-requirements:
       - S-4
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
+      - moderation
+      - inbox
+      - finance
       security:
       - session: []
       responses:
@@ -3364,6 +3441,9 @@ paths:
       - ON-5
       - A-2
       x-role: Angemeldet
+      x-team-roles:
+      - editorial
+      - inbox
       security:
       - session: []
       parameters:
@@ -3406,6 +3486,9 @@ paths:
       - A-2
       - M-3
       x-role: Angemeldet
+      x-team-roles:
+      - editorial
+      - inbox
       security:
       - session: []
       parameters:
@@ -3445,6 +3528,9 @@ paths:
       - I-1
       - I-6
       x-role: Angemeldet
+      x-team-roles:
+      - editorial
+      - inbox
       security:
       - session: []
       parameters:
@@ -3480,6 +3566,8 @@ paths:
       - I-6
       - M-4
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
       security:
       - session: []
       parameters:
@@ -3526,6 +3614,8 @@ paths:
       x-requirements:
       - I-6
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
       security:
       - session: []
       parameters:
@@ -3614,6 +3704,8 @@ paths:
       x-requirements:
       - I-6
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
       security:
       - session: []
       parameters:
@@ -3655,6 +3747,9 @@ paths:
       - ON-5
       - S-4
       x-role: Alle
+      x-team-roles:
+      - editorial
+      - inbox
       security:
       - {}
       - session: []
@@ -3820,6 +3915,9 @@ paths:
       - E-6
       - D-3
       x-role: Alle
+      x-team-roles:
+      - editorial
+      - inbox
       security:
       - {}
       - session: []
@@ -3858,6 +3956,8 @@ paths:
       - I-4
       - I-5
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
       security:
       - session: []
       parameters:
@@ -3949,6 +4049,8 @@ paths:
       - E-3
       - E-4
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
       security:
       - session: []
       parameters:
@@ -3986,6 +4088,8 @@ paths:
       x-requirements:
       - V-6
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
       security:
       - session: []
       parameters:
@@ -4025,6 +4129,8 @@ paths:
       - I-1
       - V-1
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
       security:
       - session: []
       parameters:
@@ -4070,6 +4176,8 @@ paths:
       - M-8
       - M-9
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
       security:
       - session: []
       parameters:
@@ -4115,6 +4223,8 @@ paths:
       x-requirements:
       - I-4
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
       security:
       - session: []
       parameters:
@@ -4149,6 +4259,8 @@ paths:
       x-requirements:
       - I-4
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
       security:
       - session: []
       parameters:
@@ -4189,6 +4301,8 @@ paths:
       - I-8
       - MB-5
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
       security:
       - session: []
       parameters:
@@ -4235,6 +4349,8 @@ paths:
       x-requirements:
       - I-4
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
       security:
       - session: []
       parameters:
@@ -4273,6 +4389,8 @@ paths:
       x-requirements:
       - V-7
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
       security:
       - session: []
       parameters:
@@ -4311,6 +4429,8 @@ paths:
       x-requirements:
       - I-7
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
       security:
       - session: []
       parameters:
@@ -4344,6 +4464,8 @@ paths:
       x-requirements:
       - I-7
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
       security:
       - session: []
       parameters:
@@ -4378,6 +4500,9 @@ paths:
       x-requirements:
       - V-8
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
+      - finance
       security:
       - session: []
       parameters:
@@ -4473,6 +4598,8 @@ paths:
       x-requirements:
       - I-7
       x-role: Alle
+      x-team-roles:
+      - moderation
       security:
       - {}
       - session: []
@@ -4521,6 +4648,8 @@ paths:
       x-requirements:
       - I-7
       x-role: Angemeldet
+      x-team-roles:
+      - moderation
       security:
       - session: []
       parameters:
@@ -4567,6 +4696,8 @@ paths:
       x-requirements:
       - I-7
       x-role: Angemeldet
+      x-team-roles:
+      - moderation
       security:
       - session: []
       parameters:
@@ -4612,6 +4743,8 @@ paths:
       x-requirements:
       - I-7
       x-role: Angemeldet
+      x-team-roles:
+      - moderation
       security:
       - session: []
       parameters:
@@ -4646,6 +4779,8 @@ paths:
       x-requirements:
       - I-7
       x-role: Angemeldet
+      x-team-roles:
+      - moderation
       security:
       - session: []
       parameters:
@@ -4687,6 +4822,8 @@ paths:
       x-requirements:
       - I-7
       x-role: Angemeldet
+      x-team-roles:
+      - moderation
       security:
       - session: []
       parameters:
@@ -4726,6 +4863,8 @@ paths:
       x-requirements:
       - I-7
       x-role: Angemeldet
+      x-team-roles:
+      - moderation
       security:
       - session: []
       parameters:
@@ -4767,6 +4906,8 @@ paths:
       x-requirements:
       - I-7
       x-role: Angemeldet
+      x-team-roles:
+      - moderation
       security:
       - session: []
       parameters:
@@ -4806,6 +4947,8 @@ paths:
       x-requirements:
       - I-5
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
       security:
       - session: []
       parameters:
@@ -4846,6 +4989,8 @@ paths:
       x-requirements:
       - I-5
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
       security:
       - session: []
       parameters:
@@ -4884,6 +5029,8 @@ paths:
       x-requirements:
       - I-5
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
       security:
       - session: []
       parameters:
@@ -4929,6 +5076,8 @@ paths:
       x-requirements:
       - I-5
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
       security:
       - session: []
       parameters:
@@ -4963,6 +5112,8 @@ paths:
       x-requirements:
       - I-5
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
       security:
       - session: []
       parameters:
@@ -5004,6 +5155,8 @@ paths:
       x-requirements:
       - V-6
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
       security:
       - session: []
       parameters:
@@ -5044,6 +5197,8 @@ paths:
       x-requirements:
       - V-6
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
       security:
       - session: []
       parameters:
@@ -5082,6 +5237,8 @@ paths:
       x-requirements:
       - V-6
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
       security:
       - session: []
       parameters:
@@ -5127,6 +5284,8 @@ paths:
       x-requirements:
       - V-6
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
       security:
       - session: []
       parameters:
@@ -5318,6 +5477,11 @@ paths:
       x-requirements:
       - E-1
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
+      - moderation
+      - inbox
+      - finance
       security:
       - session: []
       parameters:
@@ -6826,6 +6990,8 @@ paths:
       - D-1
       - D-4
       x-role: Angemeldet
+      x-team-roles:
+      - inbox
       security:
       - session: []
       parameters:
@@ -6923,6 +7089,8 @@ paths:
       x-requirements:
       - D-1
       x-role: Angemeldet
+      x-team-roles:
+      - inbox
       security:
       - session: []
       parameters:
@@ -6959,6 +7127,8 @@ paths:
       - D-1
       - D-3
       x-role: Angemeldet
+      x-team-roles:
+      - inbox
       security:
       - session: []
       parameters:
@@ -7010,6 +7180,8 @@ paths:
       - D-3
       - D-4
       x-role: Angemeldet
+      x-team-roles:
+      - inbox
       security:
       - session: []
       parameters:
@@ -7056,6 +7228,8 @@ paths:
       x-requirements:
       - D-1
       x-role: Angemeldet
+      x-team-roles:
+      - inbox
       security:
       - session: []
       parameters:
@@ -7098,6 +7272,8 @@ paths:
       x-requirements:
       - D-1
       x-role: Angemeldet
+      x-team-roles:
+      - inbox
       security:
       - session: []
       parameters:
@@ -7146,6 +7322,8 @@ paths:
       x-requirements:
       - D-1
       x-role: Creator
+      x-team-roles:
+      - inbox
       security:
       - session: []
       parameters:
@@ -7181,6 +7359,8 @@ paths:
       x-requirements:
       - D-4
       x-role: Angemeldet
+      x-team-roles:
+      - inbox
       security:
       - session: []
       parameters:
@@ -7215,6 +7395,8 @@ paths:
       x-requirements:
       - D-1
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - inbox
       security:
       - session: []
       parameters:
@@ -7248,6 +7430,8 @@ paths:
       x-requirements:
       - D-1
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - inbox
       security:
       - session: []
       parameters:
@@ -7569,6 +7753,157 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/automations:
+    get:
+      operationId: listAutomations
+      tags:
+      - Studio
+      summary: Eigene Automationen, die älteste zuerst
+      x-requirements:
+      - ST-8
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                - limit
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Automation'
+                  limit:
+                    type: integer
+                    description: So viele Automationen gibt es höchstens
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createAutomation
+      tags:
+      - Studio
+      summary: Automation anlegen
+      x-requirements:
+      - ST-8
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutomationInput'
+      responses:
+        '201':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Automation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/automations/{automationId}:
+    put:
+      operationId: updateAutomation
+      tags:
+      - Studio
+      summary: Automation ändern; mit einem neuen Auslöser verfällt, was schon geplant war
+      x-requirements:
+      - ST-8
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: automationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutomationInput'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Automation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteAutomation
+      tags:
+      - Studio
+      summary: Automation samt Geplantem löschen
+      x-requirements:
+      - ST-8
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: automationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erfolg
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/retention/welcome:
     get:
       operationId: getWelcomeFlow
@@ -7640,6 +7975,8 @@ paths:
       - D-1
       - D-2
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - inbox
       security:
       - session: []
       responses:
@@ -7702,6 +8039,8 @@ paths:
       x-requirements:
       - D-4
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - inbox
       security:
       - session: []
       parameters:
@@ -7742,6 +8081,8 @@ paths:
       x-requirements:
       - D-4
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - inbox
       security:
       - session: []
       parameters:
@@ -7780,6 +8121,8 @@ paths:
       x-requirements:
       - D-4
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - inbox
       security:
       - session: []
       parameters:
@@ -7825,10 +8168,287 @@ paths:
       x-requirements:
       - D-4
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - inbox
       security:
       - session: []
       parameters:
       - name: templateId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/broadcasts:
+    get:
+      operationId: listBroadcasts
+      tags:
+      - Postfach
+      summary: Eigene Rundnachrichten, die neusten zuerst
+      x-requirements:
+      - D-5
+      x-role: Creator (Inhaber)
+      x-team-roles:
+      - inbox
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                - next_cursor
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Broadcast'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createBroadcast
+      tags:
+      - Postfach
+      summary: Rundnachricht verschicken oder planen; der Worker stellt sie zu
+      x-requirements:
+      - D-5
+      x-role: Creator (Inhaber)
+      x-team-roles:
+      - inbox
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BroadcastInput'
+      responses:
+        '201':
+          description: Angelegt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Broadcast'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/broadcasts/audience:
+    get:
+      operationId: countBroadcastAudience
+      tags:
+      - Postfach
+      summary: Wie viele Personen eine Auswahl erreicht
+      x-requirements:
+      - D-5
+      x-role: Creator (Inhaber)
+      x-team-roles:
+      - inbox
+      security:
+      - session: []
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: tier_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: min_months
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: purchase
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - any
+          - none
+      - name: product_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: query
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - count
+                - email_count
+                properties:
+                  count:
+                    type: integer
+                  email_count:
+                    type: integer
+                    description: Wer davon den Hinweis per E-Mail erhalten kann
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/broadcasts/{broadcastId}:
+    get:
+      operationId: getBroadcast
+      tags:
+      - Postfach
+      summary: Einzelne Rundnachricht
+      x-requirements:
+      - D-5
+      x-role: Creator (Inhaber)
+      x-team-roles:
+      - inbox
+      security:
+      - session: []
+      parameters:
+      - name: broadcastId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Broadcast'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      operationId: updateBroadcast
+      tags:
+      - Postfach
+      summary: Rundnachricht ändern oder nach einem Fehler nochmals verschicken, solange sie nicht unterwegs ist
+      x-requirements:
+      - D-5
+      x-role: Creator (Inhaber)
+      x-team-roles:
+      - inbox
+      security:
+      - session: []
+      parameters:
+      - name: broadcastId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BroadcastInput'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Broadcast'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteBroadcast
+      tags:
+      - Postfach
+      summary: Rundnachricht löschen, solange sie nicht unterwegs ist
+      x-requirements:
+      - D-5
+      x-role: Creator (Inhaber)
+      x-team-roles:
+      - inbox
+      security:
+      - session: []
+      parameters:
+      - name: broadcastId
         in: path
         required: true
         schema:
@@ -8482,6 +9102,720 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /e/{code}:
+    get:
+      operationId: followFanLink
+      tags:
+      - Wachstum
+      summary: Link eines Fans auflösen und zur Seite des Creators weiterleiten
+      x-requirements:
+      - W-4
+      x-role: Alle
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '302':
+          description: Weiterleitung
+          headers:
+            Location:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/fan-referral-program:
+    get:
+      operationId: getFanReferralProgram
+      tags:
+      - Wachstum
+      summary: Eigenes Programm für Fan-Empfehlungen
+      x-requirements:
+      - W-4
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FanReferralProgram'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      operationId: updateFanReferralProgram
+      tags:
+      - Wachstum
+      summary: Festlegen, was Fans für eine Empfehlung erhalten
+      x-requirements:
+      - W-4
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enabled:
+                  type: boolean
+                reward_kind:
+                  type: string
+                  enum:
+                  - free_month
+                  - credit
+                credit_minor:
+                  type:
+                  - integer
+                  - 'null'
+                  minimum: 100
+                  maximum: 5000
+                  description: Guthaben je Empfehlung in der eigenen Währung; Pflicht bei credit
+              additionalProperties: false
+              required:
+              - enabled
+              - reward_kind
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FanReferralProgram'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/me/fan-referrals:
+    get:
+      operationId: listFanReferrals
+      tags:
+      - Wachstum
+      summary: Eigene Links zum Weiterempfehlen, Belohnungen und Guthaben je Creator
+      x-requirements:
+      - W-4
+      x-role: Fan
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/FanReferral'
+                additionalProperties: false
+                required:
+                - items
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/recommendations:
+    get:
+      operationId: listRecommendations
+      tags:
+      - Wachstum
+      summary: Laufende und angefragte gegenseitige Empfehlungen
+      x-requirements:
+      - W-5
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Recommendation'
+                additionalProperties: false
+                required:
+                - items
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: requestRecommendation
+      tags:
+      - Wachstum
+      summary: Einer anderen Seite eine gegenseitige Empfehlung vorschlagen
+      x-requirements:
+      - W-5
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                address:
+                  type: string
+                  description: Name oder Adresse der anderen Seite
+                note:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 160
+              additionalProperties: false
+              required:
+              - address
+      responses:
+        '201':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recommendation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/recommendations/{recommendationId}/accept:
+    post:
+      operationId: acceptRecommendation
+      tags:
+      - Wachstum
+      summary: Anfrage annehmen; beide Seiten zeigen einander danach
+      x-requirements:
+      - W-5
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: recommendationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 160
+              additionalProperties: false
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recommendation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/recommendations/{recommendationId}:
+    patch:
+      operationId: updateRecommendation
+      tags:
+      - Wachstum
+      summary: Eigenen Satz zur Empfehlung ändern
+      x-requirements:
+      - W-5
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: recommendationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 160
+              additionalProperties: false
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recommendation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: endRecommendation
+      tags:
+      - Wachstum
+      summary: Anfrage zurückziehen oder ablehnen, laufende Empfehlung auf beiden Seiten beenden
+      x-requirements:
+      - W-5
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: recommendationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/campaigns:
+    get:
+      operationId: listCampaigns
+      tags:
+      - Wachstum
+      summary: Eigene Aktionsseiten
+      x-requirements:
+      - W-6
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Campaign'
+                additionalProperties: false
+                required:
+                - items
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createCampaign
+      tags:
+      - Wachstum
+      summary: Aktionsseite als Entwurf anlegen
+      x-requirements:
+      - W-6
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CampaignInput'
+      responses:
+        '201':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Campaign'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/campaigns/{campaignId}:
+    patch:
+      operationId: updateCampaign
+      tags:
+      - Wachstum
+      summary: Aktionsseite ändern, veröffentlichen oder zurückziehen
+      x-requirements:
+      - W-6
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: campaignId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CampaignUpdate'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Campaign'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteCampaign
+      tags:
+      - Wachstum
+      summary: Aktionsseite samt Warteliste löschen
+      x-requirements:
+      - W-6
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: campaignId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/{handle}/campaigns/{slug}:
+    get:
+      operationId: getPublicCampaign
+      tags:
+      - Wachstum
+      summary: Aktionsseite, wie alle sie sehen
+      x-requirements:
+      - W-6
+      x-role: Alle
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: handle
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignView'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/{handle}/campaigns/{slug}/waitlist:
+    post:
+      operationId: joinWaitlist
+      tags:
+      - Wachstum
+      summary: Auf die Warteliste; ohne Anmeldung mit Bestätigung per E-Mail
+      x-requirements:
+      - W-6
+      x-role: Alle
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: handle
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      - $ref: '#/components/parameters/Proof'
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+              additionalProperties: false
+      responses:
+        '202':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum:
+                    - joined
+                    - confirm
+                additionalProperties: false
+                required:
+                - status
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: leaveWaitlist
+      tags:
+      - Wachstum
+      summary: Eigenen Eintrag auf der Warteliste löschen
+      x-requirements:
+      - W-6
+      x-role: Fan
+      security:
+      - session: []
+      parameters:
+      - name: handle
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/waitlist/{action}:
+    post:
+      operationId: answerWaitlistEmail
+      tags:
+      - Wachstum
+      summary: 'Link aus der E-Mail: Eintrag bestätigen (confirm) oder löschen (leave)'
+      x-requirements:
+      - W-6
+      x-role: Alle
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: action
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - confirm
+          - leave
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token:
+                  type: string
+              additionalProperties: false
+              required:
+              - token
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  title:
+                    type: string
+                  slug:
+                    type: string
+                  starts_at:
+                    type: string
+                    format: date-time
+                  handle:
+                    type: string
+                  creator_name:
+                    type: string
+                additionalProperties: false
+                required:
+                - title
+                - slug
+                - starts_at
+                - handle
+                - creator_name
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/tracking-links:
     get:
       operationId: listTrackingLinks
@@ -8661,6 +9995,406 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/team:
+    get:
+      operationId: getTeam
+      tags:
+      - Studio
+      summary: Eigenes Team samt offenen Einladungen
+      x-requirements:
+      - ST-9
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Team'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/team/members:
+    post:
+      operationId: inviteTeamMember
+      tags:
+      - Studio
+      summary: Jemanden per E-Mail ins Team einladen; braucht einen Tarif mit Team-Rollen
+      x-requirements:
+      - ST-9
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      x-second-factor: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeamInvite'
+      responses:
+        '201':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamMember'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/team/members/{memberId}:
+    patch:
+      operationId: updateTeamMember
+      tags:
+      - Studio
+      summary: Rollen ändern; gilt sofort
+      x-requirements:
+      - ST-9
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: memberId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      x-second-factor: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeamRoles'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamMember'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: removeTeamMember
+      tags:
+      - Studio
+      summary: Aus dem Team entfernen oder Einladung zurückziehen; gilt sofort
+      x-requirements:
+      - ST-9
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: memberId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      x-second-factor: true
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/team/members/{memberId}/invite:
+    post:
+      operationId: resendTeamInvite
+      tags:
+      - Studio
+      summary: Einladung nochmals senden und verlängern
+      x-requirements:
+      - ST-9
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: memberId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      x-second-factor: true
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamMember'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/me/teams:
+    get:
+      operationId: listMyTeams
+      tags:
+      - Konto
+      summary: Seiten, in deren Team diese Person ist oder eingeladen wurde
+      x-requirements:
+      - ST-9
+      x-role: Angemeldet
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TeamMembership'
+                additionalProperties: false
+                required:
+                - items
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/me/teams/{memberId}/accept:
+    post:
+      operationId: acceptTeamInvite
+      tags:
+      - Konto
+      summary: Einladung annehmen; nur mit der eingeladenen, bestätigten Adresse
+      x-requirements:
+      - ST-9
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - name: memberId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/me/teams/{memberId}:
+    delete:
+      operationId: leaveTeam
+      tags:
+      - Konto
+      summary: Team verlassen oder Einladung ablehnen
+      x-requirements:
+      - ST-9
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - name: memberId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/me/workspace:
+    put:
+      operationId: switchWorkspace
+      tags:
+      - Konto
+      summary: Seite wechseln, für die diese Sitzung handelt
+      description: Eine fremde Seite verlangt den zweiten Faktor. Alle Creator-Routen mit x-team-roles arbeiten danach mit dieser Seite, alle anderen ergeben 403 team_role_required.
+      x-requirements:
+      - ST-9
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                creator_id:
+                  type:
+                  - string
+                  - 'null'
+                  format: uuid
+                  description: null für die eigene Seite.
+              additionalProperties: false
+              required:
+              - creator_id
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/comments:
+    get:
+      operationId: listAllComments
+      tags:
+      - Beiträge
+      summary: Kommentare zu allen eigenen Beiträgen, der neuste zuerst
+      x-requirements:
+      - ST-9
+      x-role: Creator
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - name: filter
+        in: query
+        schema:
+          type: string
+          enum:
+          - all
+          - hidden
+          default: all
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/StudioComment'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                additionalProperties: false
+                required:
+                - items
+                - next_cursor
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/studio/home:
     get:
       operationId: getStudioHome
@@ -8671,6 +10405,11 @@ paths:
       - ST-2
       - MB-9
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
+      - moderation
+      - inbox
+      - finance
       security:
       - session: []
       responses:
@@ -8698,6 +10437,8 @@ paths:
       - B-1
       - B-2
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - finance
       security:
       - session: []
       parameters:
@@ -8728,6 +10469,41 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/analytics/cohorts:
+    get:
+      operationId: listCohorts
+      tags:
+      - Studio
+      summary: Wie lange Mitglieder bleiben, nach dem Monat ihres ersten Eintritts
+      description: Die letzten 13 Eintrittsmonate, der neuste zuerst. Monate ohne neue Mitglieder fehlen.
+      x-requirements:
+      - ST-7
+      x-role: Creator (Inhaber)
+      x-team-roles:
+      - finance
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Cohort'
+                additionalProperties: false
+                required:
+                - items
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/members:
@@ -8773,6 +10549,20 @@ paths:
           type: boolean
           enum:
           - true
+      - name: purchase
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - any
+          - none
+      - name: product_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
       - name: query
         in: query
         required: false
@@ -9124,6 +10914,8 @@ paths:
       x-requirements:
       - ST-4
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - inbox
       security:
       - session: []
       parameters:
@@ -9281,6 +11073,8 @@ paths:
       x-requirements:
       - ST-5
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - finance
       security:
       - session: []
       x-second-factor: true
@@ -9306,6 +11100,8 @@ paths:
       x-requirements:
       - ST-5
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - finance
       security:
       - session: []
       parameters:
@@ -9366,6 +11162,8 @@ paths:
       - A-6
       - ST-5
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - finance
       security:
       - session: []
       parameters:
@@ -9416,6 +11214,8 @@ paths:
       - ST-5
       - MB-5
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - finance
       security:
       - session: []
       responses:
@@ -9550,6 +11350,8 @@ paths:
       x-requirements:
       - ST-5
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - finance
       security:
       - session: []
       parameters:
@@ -9592,6 +11394,8 @@ paths:
       x-requirements:
       - ST-5
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - finance
       security:
       - session: []
       parameters:
@@ -9634,6 +11438,8 @@ paths:
       x-requirements:
       - ST-5
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - finance
       security:
       - session: []
       parameters:
@@ -9710,6 +11516,9 @@ paths:
       - S-7
       - I-6
       x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
+      - inbox
       security:
       - session: []
       responses:
@@ -9887,6 +11696,8 @@ paths:
       - F-7
       - ST-5
       x-role: Angemeldet
+      x-team-roles:
+      - finance
       security:
       - session: []
       parameters:
@@ -9941,6 +11752,8 @@ paths:
       - F-7
       - ST-5
       x-role: Angemeldet
+      x-team-roles:
+      - finance
       security:
       - session: []
       parameters:
@@ -9982,6 +11795,8 @@ paths:
       - ST-6
       - F-7
       x-role: Angemeldet
+      x-team-roles:
+      - finance
       security:
       - session: []
       parameters:
@@ -12209,6 +14024,30 @@ components:
           - string
           - 'null'
           format: uuid
+          description: Die eigene Seite, auch während die Sitzung für ein Team handelt.
+        team:
+          anyOf:
+          - type: object
+            description: Fremde Seite, für die diese Sitzung gerade handelt. Ohne Rollen ist der Zugang erloschen.
+            properties:
+              creator_id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              roles:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TeamRole'
+            additionalProperties: false
+            required:
+            - creator_id
+            - name
+            - roles
+          - type: 'null'
+        team_count:
+          type: integer
+          description: Teams, in denen die Person ist oder in die sie eingeladen wurde.
         roles:
           type: array
           items:
@@ -12244,6 +14083,8 @@ components:
       - time_zone
       - country
       - creator_id
+      - team
+      - team_count
       - roles
       - mfa_enabled
       - mfa_verified
@@ -13489,6 +15330,14 @@ components:
         messages_enabled:
           type: boolean
           description: Ob Fans hier überhaupt schreiben können. Wer genau, sagt getContactOptions.
+        fan_referrals_enabled:
+          type: boolean
+          description: Ob der Creator Fans für Empfehlungen belohnt
+        recommendations:
+          type: array
+          description: Seiten, die der Creator empfiehlt und die ihn empfehlen; nur auf der Startseite
+          items:
+            $ref: '#/components/schemas/PublicRecommendation'
         show_platform_badge:
           type: boolean
         system_messages:
@@ -13506,6 +15355,8 @@ components:
       - status
       - tips_enabled
       - messages_enabled
+      - fan_referrals_enabled
+      - recommendations
       - show_platform_badge
       - system_messages
     PublicCreator:
@@ -15661,6 +17512,9 @@ components:
           description: Rabattcode. Gilt er nicht, antwortet die Kasse mit 422 und dem Grund (unknown, expired, used_up, already_used, not_applicable). Zusammen mit einer Einladung zählt der höhere Rabatt.
         tracking_code:
           type: string
+        referral_code:
+          type: string
+          description: Link eines Fans, der den Creator empfohlen hat
         utm:
           type: object
           additionalProperties: true
@@ -15701,6 +17555,16 @@ components:
           items:
             $ref: '#/components/schemas/Price'
         discount:
+          anyOf:
+          - $ref: '#/components/schemas/Money'
+          - type: 'null'
+        credit:
+          description: Guthaben, das dieser Kauf verbraucht; in total schon abgezogen
+          anyOf:
+          - $ref: '#/components/schemas/Money'
+          - type: 'null'
+        credit_balance:
+          description: Ganzes Guthaben, das sich hier einlösen lässt; bei freiem Betrag rechnet die Kasse damit
           anyOf:
           - $ref: '#/components/schemas/Money'
           - type: 'null'
@@ -15752,6 +17616,8 @@ components:
       - payment_methods
       - prices
       - discount
+      - credit
+      - credit_balance
       - discount_months
       - promo_code
       - legal_name
@@ -16535,6 +18401,11 @@ components:
           format: uuid
         from_creator:
           type: boolean
+        sent_by:
+          type:
+          - string
+          - 'null'
+          description: Name des Teammitglieds, das für den Creator geschrieben hat. Nur auf dessen Seite gesetzt.
         automatic:
           type: boolean
           description: Von einer Automation verschickt. Zählt nicht als Antwort.
@@ -16565,13 +18436,18 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/MessageReaction'
+        broadcast:
+          type: boolean
+          description: Kam aus einer Rundnachricht. Das erfährt nur der Creator, für den Fan steht immer false.
         created_at:
           type: string
           format: date-time
       additionalProperties: false
       required:
+      - broadcast
       - id
       - conversation_id
+      - sent_by
       - from_creator
       - automatic
       - body
@@ -16672,6 +18548,105 @@ components:
       required:
       - creator_id
       - body
+    Broadcast:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        body:
+          type:
+          - string
+          - 'null'
+        filter:
+          type: object
+          additionalProperties: true
+          description: Dieselbe Auswahl wie bei einem Segment. Leer sind es alle Follower und Mitglieder.
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Media'
+        unlock_price:
+          anyOf:
+          - $ref: '#/components/schemas/Money'
+          - type: 'null'
+        send_as_email:
+          type: boolean
+        status:
+          type: string
+          enum:
+          - scheduled
+          - sending
+          - sent
+          - failed
+        send_at:
+          type: string
+          format: date-time
+        sent_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        stats:
+          type: object
+          properties:
+            recipients:
+              type: integer
+            read:
+              type: integer
+            sales:
+              type: integer
+            revenue:
+              anyOf:
+              - $ref: '#/components/schemas/Money'
+              - type: 'null'
+          additionalProperties: false
+          required:
+          - recipients
+          - read
+          - sales
+          - revenue
+      additionalProperties: false
+      required:
+      - id
+      - body
+      - filter
+      - attachments
+      - unlock_price
+      - send_as_email
+      - status
+      - send_at
+      - sent_at
+      - created_at
+      - stats
+    BroadcastInput:
+      type: object
+      properties:
+        body:
+          type: string
+          maxLength: 2000
+        media_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        unlock_price:
+          $ref: '#/components/schemas/Money'
+        filter:
+          type: object
+          additionalProperties: true
+        send_as_email:
+          type: boolean
+        send_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Ohne Zeitpunkt geht sie gleich raus.
+      additionalProperties: false
     MessageTemplate:
       type: object
       properties:
@@ -16868,6 +18843,189 @@ components:
       additionalProperties: false
       required:
       - steps
+    AutomationInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        trigger:
+          type: string
+          enum:
+          - member_started
+          - member_canceling
+          - member_ended
+          - followed
+          - purchased
+          - tipped
+        tier_ids:
+          type: array
+          maxItems: 100
+          description: Nur für diese Stufen. Leer heisst alle. Nur bei Mitgliedschaften.
+          items:
+            type: string
+            format: uuid
+        item_ids:
+          type: array
+          maxItems: 100
+          description: Nur beim Kauf eines dieser Beiträge oder Produkte. Leer heisst alle. Nur bei purchased.
+          items:
+            type: string
+            format: uuid
+        once:
+          type: boolean
+          description: Je Person nur beim ersten Anlass
+        enabled:
+          type: boolean
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 5
+          description: Aufsteigend nach Zeitpunkt
+          items:
+            $ref: '#/components/schemas/AutomationStep'
+      additionalProperties: false
+      required:
+      - name
+      - trigger
+      - tier_ids
+      - item_ids
+      - once
+      - enabled
+      - steps
+    Automation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        trigger:
+          type: string
+          enum:
+          - member_started
+          - member_canceling
+          - member_ended
+          - followed
+          - purchased
+          - tipped
+        tier_ids:
+          type: array
+          maxItems: 100
+          description: Nur für diese Stufen. Leer heisst alle. Nur bei Mitgliedschaften.
+          items:
+            type: string
+            format: uuid
+        item_ids:
+          type: array
+          maxItems: 100
+          description: Nur beim Kauf eines dieser Beiträge oder Produkte. Leer heisst alle. Nur bei purchased.
+          items:
+            type: string
+            format: uuid
+        once:
+          type: boolean
+          description: Je Person nur beim ersten Anlass
+        enabled:
+          type: boolean
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 5
+          description: Aufsteigend nach Zeitpunkt
+          items:
+            $ref: '#/components/schemas/AutomationStep'
+        runs:
+          type: object
+          description: Schritte, die ausgeführt, noch geplant oder gescheitert sind
+          properties:
+            done:
+              type: integer
+            waiting:
+              type: integer
+            failed:
+              type: integer
+          additionalProperties: false
+          required:
+          - done
+          - waiting
+          - failed
+        created_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - trigger
+      - tier_ids
+      - item_ids
+      - once
+      - enabled
+      - steps
+      - runs
+      - created_at
+    AutomationStep:
+      oneOf:
+      - type: object
+        description: Nachricht ins Postfach. {name} steht für den Namen der Person.
+        properties:
+          type:
+            type: string
+            enum:
+            - message
+          delay_hours:
+            type: integer
+            minimum: 0
+            maximum: 1440
+            description: Stunden nach dem Auslöser
+          text:
+            type: string
+            minLength: 1
+            maxLength: 2000
+        additionalProperties: false
+        required:
+        - type
+        - delay_hours
+        - text
+      - type: object
+        description: Zugang zu einem veröffentlichten Angebot
+        properties:
+          type:
+            type: string
+            enum:
+            - access
+          delay_hours:
+            type: integer
+            minimum: 0
+            maximum: 1440
+          resource_type:
+            type: string
+            enum:
+            - tier
+            - post
+            - product
+          resource_id:
+            type: string
+            format: uuid
+          days:
+            type:
+            - integer
+            - 'null'
+            minimum: 1
+            maximum: 366
+            description: Dauer in Tagen; null gilt unbefristet
+        additionalProperties: false
+        required:
+        - type
+        - delay_hours
+        - resource_type
+        - resource_id
+        - days
     WelcomeFlow:
       type: object
       properties:
@@ -17350,6 +19508,434 @@ components:
       - referred_count
       - earned
       - conversions
+    FanReferralProgram:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        reward_kind:
+          type: string
+          enum:
+          - free_month
+          - credit
+        credit:
+          anyOf:
+          - $ref: '#/components/schemas/Money'
+          - type: 'null'
+        currency:
+          type: string
+          enum:
+          - CHF
+          - EUR
+          - USD
+          description: Währung, in der ein neues Guthaben gilt
+        waiting_count:
+          type: integer
+          description: Belohnungen in der Wartezeit
+        rewarded_count:
+          type: integer
+      additionalProperties: false
+      required:
+      - enabled
+      - reward_kind
+      - credit
+      - currency
+      - waiting_count
+      - rewarded_count
+    FanReferral:
+      type: object
+      properties:
+        creator:
+          type: object
+          properties:
+            name:
+              type: string
+            handle:
+              type: string
+            avatar:
+              anyOf:
+              - $ref: '#/components/schemas/Image'
+              - type: 'null'
+          additionalProperties: false
+          required:
+          - name
+          - handle
+          - avatar
+        url:
+          type:
+          - string
+          - 'null'
+          description: Persönlicher Link; null, wenn das Programm aus ist oder die Person nicht mehr folgt
+        reward_kind:
+          anyOf:
+          - type: string
+            enum:
+            - free_month
+            - credit
+          - type: 'null'
+        credit:
+          anyOf:
+          - $ref: '#/components/schemas/Money'
+          - type: 'null'
+        waiting_count:
+          type: integer
+        rewarded_count:
+          type: integer
+        held_months:
+          type: integer
+          description: Fällige Freimonate, die auf eine laufende Mitgliedschaft warten
+        balance:
+          type: array
+          items:
+            $ref: '#/components/schemas/Money'
+      additionalProperties: false
+      required:
+      - creator
+      - url
+      - reward_kind
+      - credit
+      - waiting_count
+      - rewarded_count
+      - held_months
+      - balance
+    RecommendedCreator:
+      type: object
+      properties:
+        name:
+          type: string
+        handle:
+          type: string
+        bio:
+          type:
+          - string
+          - 'null'
+        avatar:
+          anyOf:
+          - $ref: '#/components/schemas/Image'
+          - type: 'null'
+        url:
+          type: string
+          format: uri
+      additionalProperties: false
+      required:
+      - name
+      - handle
+      - bio
+      - avatar
+      - url
+    PublicRecommendation:
+      type: object
+      properties:
+        name:
+          type: string
+        handle:
+          type: string
+        bio:
+          type:
+          - string
+          - 'null'
+        avatar:
+          anyOf:
+          - $ref: '#/components/schemas/Image'
+          - type: 'null'
+        url:
+          type: string
+          format: uri
+        note:
+          type:
+          - string
+          - 'null'
+      additionalProperties: false
+      required:
+      - name
+      - handle
+      - bio
+      - avatar
+      - url
+      - note
+    Recommendation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - pending
+          - active
+        direction:
+          type: string
+          enum:
+          - sent
+          - received
+        partner:
+          $ref: '#/components/schemas/RecommendedCreator'
+        note:
+          type:
+          - string
+          - 'null'
+          description: Eigener Satz über die andere Seite
+        partner_note:
+          type:
+          - string
+          - 'null'
+        created_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - status
+      - direction
+      - partner
+      - note
+      - partner_note
+      - created_at
+    CampaignInput:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 80
+        text:
+          type: string
+          maxLength: 2000
+        image_media_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        offer:
+          type: object
+          properties:
+            kind:
+              type: string
+              enum:
+              - tier
+              - product
+              - post
+            id:
+              type: string
+              format: uuid
+          additionalProperties: false
+          required:
+          - kind
+          - id
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      additionalProperties: false
+      required:
+      - title
+      - offer
+      - starts_at
+    CampaignUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 80
+        text:
+          type: string
+          maxLength: 2000
+        image_media_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        offer:
+          type: object
+          properties:
+            kind:
+              type: string
+              enum:
+              - tier
+              - product
+              - post
+            id:
+              type: string
+              format: uuid
+          additionalProperties: false
+          required:
+          - kind
+          - id
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        status:
+          type: string
+          enum:
+          - draft
+          - published
+      additionalProperties: false
+    Campaign:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        text:
+          type: string
+        image:
+          anyOf:
+          - $ref: '#/components/schemas/Image'
+          - type: 'null'
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        state:
+          type: string
+          enum:
+          - upcoming
+          - live
+          - ended
+        status:
+          type: string
+          enum:
+          - draft
+          - published
+        offer:
+          type: object
+          properties:
+            kind:
+              type: string
+              enum:
+              - tier
+              - product
+              - post
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            for_sale:
+              type: boolean
+              description: Ob es gerade zu kaufen ist; die Warteliste erfährt vom Start erst dann
+          additionalProperties: false
+          required:
+          - kind
+          - id
+          - name
+          - for_sale
+        waitlist_count:
+          type: integer
+        notified_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - slug
+      - title
+      - text
+      - image
+      - starts_at
+      - ends_at
+      - state
+      - status
+      - offer
+      - waitlist_count
+      - notified_at
+    CampaignView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        text:
+          type: string
+        image:
+          anyOf:
+          - $ref: '#/components/schemas/Image'
+          - type: 'null'
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        state:
+          type: string
+          enum:
+          - upcoming
+          - live
+          - ended
+        offer:
+          description: Erst nach dem Start und nur, wenn das Angebot zu kaufen ist
+          anyOf:
+          - type: object
+            properties:
+              kind:
+                type: string
+                enum:
+                - tier
+                - product
+                - post
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              path:
+                type:
+                - string
+                - 'null'
+              prices:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Price'
+            additionalProperties: false
+            required:
+            - kind
+            - id
+            - name
+            - path
+            - prices
+          - type: 'null'
+        on_waitlist:
+          type: boolean
+      additionalProperties: false
+      required:
+      - id
+      - slug
+      - title
+      - text
+      - image
+      - starts_at
+      - ends_at
+      - state
+      - offer
+      - on_waitlist
     ReferralConversion:
       type: object
       properties:
@@ -17463,6 +20049,170 @@ components:
       additionalProperties: false
       required:
       - handle
+    TeamRole:
+      type: string
+      description: editorial schreibt Beiträge, moderation kümmert sich um Kommentare, inbox um das Postfach, finance um Einnahmen und Auswertungen.
+      enum:
+      - editorial
+      - moderation
+      - inbox
+      - finance
+    TeamRoles:
+      type: object
+      properties:
+        roles:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/TeamRole'
+      additionalProperties: false
+      required:
+      - roles
+    TeamInvite:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        roles:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/TeamRole'
+      additionalProperties: false
+      required:
+      - email
+      - roles
+    TeamMember:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        name:
+          type:
+          - string
+          - 'null'
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamRole'
+        status:
+          type: string
+          description: Eine Einladung gilt 14 Tage.
+          enum:
+          - active
+          - invited
+          - expired
+        invited_at:
+          type: string
+          format: date-time
+        accepted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - email
+      - name
+      - roles
+      - status
+      - invited_at
+      - accepted_at
+    Team:
+      type: object
+      properties:
+        available:
+          type: boolean
+          description: Ob der Tarif Team-Rollen enthält. Sonst hat das Team keinen Zugang.
+        limit:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamMember'
+      additionalProperties: false
+      required:
+      - available
+      - limit
+      - items
+    TeamMembership:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        creator:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            handle:
+              type: string
+            avatar:
+              anyOf:
+              - $ref: '#/components/schemas/Image'
+              - type: 'null'
+          additionalProperties: false
+          required:
+          - id
+          - name
+          - handle
+          - avatar
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamRole'
+        status:
+          type: string
+          enum:
+          - active
+          - invited
+        available:
+          type: boolean
+          description: Ob der Tarif der Seite Team-Rollen enthält.
+        current:
+          type: boolean
+          description: Ob diese Sitzung gerade für die Seite handelt.
+      additionalProperties: false
+      required:
+      - id
+      - creator
+      - roles
+      - status
+      - available
+      - current
+    StudioComment:
+      type: object
+      properties:
+        comment:
+          $ref: '#/components/schemas/Comment'
+        post:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            title:
+              type: string
+            slug:
+              type: string
+          additionalProperties: false
+          required:
+          - id
+          - title
+          - slug
+      additionalProperties: false
+      required:
+      - comment
+      - post
     StudioHome:
       type: object
       properties:
@@ -17521,6 +20271,34 @@ components:
       - title
       - due_at
       - target_path
+    Cohort:
+      type: object
+      properties:
+        month:
+          type: string
+          pattern: ^\d{4}-\d{2}$
+          description: Monat des ersten Eintritts in der Zeitzone des Kontos.
+        members:
+          type: integer
+          description: Personen, die in diesem Monat zum ersten Mal Mitglied wurden.
+        retained:
+          type: array
+          items:
+            type: integer
+          description: >-
+            Personen, die 1, 2, 3 … Monate nach ihrem Eintritt Mitglied waren. Endet dort, wo noch nicht alle so
+            weit sind; höchstens 12 Werte.
+        revenue:
+          type: array
+          items:
+            $ref: '#/components/schemas/Money'
+          description: Zahlungen dieser Personen für Mitgliedschaften, vor Gebühren und nach Rückerstattungen.
+      additionalProperties: false
+      required:
+      - month
+      - members
+      - retained
+      - revenue
     AnalyticsSummary:
       type: object
       properties:
@@ -18494,14 +21272,41 @@ components:
           - link_booking
         email_enabled:
           type: boolean
+        push_enabled:
+          type: boolean
       additionalProperties: false
       required:
       - creator_id
       - kind
       - email_enabled
+      - push_enabled
+    PushSubscription:
+      type: object
+      description: Angaben aus PushSubscription.toJSON() des Browsers
+      properties:
+        endpoint:
+          type: string
+          format: uri
+          maxLength: 2000
+        p256dh:
+          type: string
+          maxLength: 200
+        auth:
+          type: string
+          maxLength: 200
+      additionalProperties: false
+      required:
+      - endpoint
+      - p256dh
+      - auth
     NotificationSettings:
       type: object
       properties:
+        push_key:
+          type:
+          - string
+          - 'null'
+          description: Öffentlicher Schlüssel zum Einschalten von Mitteilungen; null, solange es keine gibt
         creators:
           type: array
           items:
@@ -18512,6 +21317,7 @@ components:
             $ref: '#/components/schemas/NotificationPref'
       additionalProperties: false
       required:
+      - push_key
       - creators
       - prefs
       description: 'Creator, von denen E-Mails kommen können, und der geltende Stand je Art.'
@@ -18521,7 +21327,27 @@ components:
         prefs:
           type: array
           items:
-            $ref: '#/components/schemas/NotificationPref'
+            type: object
+            description: Ändert nur, was mitkommt; mindestens eines von beiden.
+            properties:
+              creator_id:
+                type: string
+                format: uuid
+              kind:
+                type: string
+                enum:
+                - new_post
+                - message
+                - comment_reply
+                - creator_tasks
+              email_enabled:
+                type: boolean
+              push_enabled:
+                type: boolean
+            additionalProperties: false
+            required:
+            - creator_id
+            - kind
       additionalProperties: false
       required:
       - prefs

@@ -1,4 +1,5 @@
 import type { DbLike, refunds } from './index';
+import { alignCredit } from './credits';
 import { bookReferralShare } from './referrals';
 
 /*
@@ -176,6 +177,7 @@ async function settle(tx: DbLike, paymentId: string) {
       where: { id: payment.order_id },
       data: { status: status === 'succeeded' ? 'paid' : status },
     });
+    await alignCredit(tx, payment.order_id);
     const access = { source_type: 'order', source_id: payment.order_id };
     if (full) {
       await tx.entitlements.updateMany({

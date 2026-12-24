@@ -2,6 +2,7 @@ import type { DomainProbe } from '@aera/core/dns';
 import type {
   AccountEmailJob,
   LinkBookingJob,
+  PushJob,
   ReplyEmailJob,
   RowJob,
   SignInEmailJob,
@@ -41,10 +42,18 @@ export interface Context {
   /** Hinweis an den Fan auf eine Nachricht des Creators. */
   sendMessageEmail(job: RowJob): Promise<unknown>;
   sendReplyEmail(job: ReplyEmailJob): Promise<unknown>;
+  /** Mitteilung auf die Geräte der Person. */
+  sendPush(job: PushJob): Promise<unknown>;
   /** Meldet dem Creator eine Anfrage aus dem Kontaktformular. */
   sendLinkRequestEmail(job: RowJob): Promise<unknown>;
   /** Meldet einen gebuchten oder abgesagten Termin. */
   sendLinkBookingEmail(job: LinkBookingJob): Promise<unknown>;
+  /** Einladung in ein Team; die Zeile steht in creator_members. */
+  sendTeamInviteEmail(job: RowJob): Promise<unknown>;
+  /** Fragt einen Creator, ob er eine gegenseitige Empfehlung möchte. */
+  sendRecommendationEmail(job: RowJob): Promise<unknown>;
+  /** Bittet um die Bestätigung eines Eintrags auf einer Warteliste. */
+  sendWaitlistEmail(job: RowJob): Promise<unknown>;
   sendDeletionEmail(job: RowJob): Promise<unknown>;
   /** Sagt einer Person, was ein Admin an ihrem Konto geändert hat. */
   sendAccountEmail(job: AccountEmailJob): Promise<unknown>;

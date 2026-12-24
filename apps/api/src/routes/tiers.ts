@@ -41,16 +41,20 @@ async function checked(db: DbLike, creator: creators, id: string) {
 export async function tierRoutes(app: App) {
   const { db } = app.ctx;
 
-  app.get('/tiers', { config: { access: 'user' }, schema: { querystring: pageQuery } }, async (request) => {
-    const { where, ...args } = pageArgs(request.query);
-    const rows = await db.tiers.findMany({
-      where: { ...where, creator_id: requireCreator(request).creatorId, status: { not: 'archived' } },
-      include: tierInclude,
-      ...args,
-    });
-    const views = new Map((await tierViews(db, rows)).map((v) => [v.id, v]));
-    return page(rows, request.query.limit, (row) => views.get(row.id));
-  });
+  app.get(
+    '/tiers',
+    { config: { access: 'user', team: 'any' }, schema: { querystring: pageQuery } },
+    async (request) => {
+      const { where, ...args } = pageArgs(request.query);
+      const rows = await db.tiers.findMany({
+        where: { ...where, creator_id: requireCreator(request).creatorId, status: { not: 'archived' } },
+        include: tierInclude,
+        ...args,
+      });
+      const views = new Map((await tierViews(db, rows)).map((v) => [v.id, v]));
+      return page(rows, request.query.limit, (row) => views.get(row.id));
+    },
+  );
 
   app.post('/tiers', { config: { access: 'user' }, schema: { body: createBody } }, async (request, reply) => {
     const { prices = [], ...data } = request.body;

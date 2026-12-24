@@ -1,6 +1,6 @@
 import type { MemberFilter, MemberStatus } from '@aera/core/members';
 import { Prisma, type DbLike } from '@aera/db';
-import { people } from '@aera/db/members';
+import { matching, people } from '@aera/db/members';
 import { Problem } from './problem';
 
 interface MemberRow {
@@ -16,24 +16,9 @@ interface MemberRow {
   at_risk: boolean;
 }
 
-const matching = ({ status, tier_id, min_months, at_risk, query }: MemberFilter) => {
-  const text = `%${query?.replace(/[\\%_]/g, '\\$&')}%`;
-  return Prisma.join(
-    [
-      Prisma.sql`true`,
-      ...(status ? [Prisma.sql`status = ${status}`] : []),
-      ...(tier_id ? [Prisma.sql`tier_id = ${tier_id}::uuid`] : []),
-      ...(min_months ? [Prisma.sql`months >= ${min_months}`] : []),
-      ...(at_risk ? [Prisma.sql`at_risk`] : []),
-      ...(query ? [Prisma.sql`(name ilike ${text} or email ilike ${text})`] : []),
-    ],
-    ' and ',
-  );
-};
-
 export async function countMembers(db: DbLike, creatorId: string, filter: MemberFilter) {
   const [row] = await db.$queryRaw<{ count: number }[]>`
-    select count(*)::int as count from (${people(creatorId)}) people where ${matching(filter)}`;
+    select count(*)::int as count from (${people(creatorId)}) people where ${matching(creatorId, filter)}`;
   return row!.count;
 }
 
@@ -64,7 +49,7 @@ export async function listMembers(
 ) {
   const rows = await db.$queryRaw<MemberRow[]>`
     select *, extract(epoch from member_since)::text as since from (${people(creatorId)}) people
-    where ${matching(filter)} and ${cursor === undefined ? Prisma.sql`true` : readCursor(cursor)}
+    where ${matching(creatorId, filter)} and ${cursor === undefined ? Prisma.sql`true` : readCursor(cursor)}
     order by member_since desc, user_id desc limit ${limit + 1}`;
   const last = rows.length > limit ? rows[limit - 1] : undefined;
   return {

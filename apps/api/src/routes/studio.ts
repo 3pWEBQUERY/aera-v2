@@ -1,4 +1,5 @@
 import { missingDetails } from '@aera/core/payout-requirements';
+import type { TeamRole } from '@aera/core/team';
 import { paidOffersVisible } from '../lib/creators';
 import { publishState } from '../lib/publish';
 import { requestLocale } from '../lib/users';
@@ -33,8 +34,9 @@ const TASKS = {
 export async function studioRoutes(app: App) {
   const { db } = app.ctx;
 
-  app.get('/studio/home', { config: { access: 'user' } }, async (request) => {
-    const { creatorId, userId } = requireCreator(request);
+  app.get('/studio/home', { config: { access: 'user', team: 'any' } }, async (request) => {
+    const { creatorId, userId, team } = requireCreator(request);
+    const may = (role: TeamRole) => !team || team.roles.includes(role);
     const [creator, user] = await Promise.all([
       db.creators.findUniqueOrThrow({ where: { id: creatorId } }),
       db.users.findUniqueOrThrow({ where: { id: userId }, select: { time_zone: true } }),
@@ -81,10 +83,11 @@ export async function studioRoutes(app: App) {
       target_path,
     });
     const tasks = [];
-    if (creator.review_status === 'rejected') {
+    // Einrichten kann die Seite nur der Inhaber.
+    if (!team && creator.review_status === 'rejected') {
       tasks.push(task('review', texts.rejected, '/seite?aufgabe=payout_account'));
     }
-    if (unanswered._count) {
+    if (unanswered._count && may('inbox')) {
       tasks.push(
         task(
           'paid_message_due',
@@ -95,19 +98,19 @@ export async function studioRoutes(app: App) {
       );
     }
     const missing = (account?.requirements_due ?? []) as string[];
-    if (missing.length) {
+    if (!team && missing.length) {
       const list = missingDetails(missing, requestLocale(request)).join(', ');
       tasks.push(task('payout_requirements', texts.requirements(list), '/seite?aufgabe=payout_account'));
-    } else if (!account && !paid && offers) {
+    } else if (!team && !account && !paid && offers) {
       tasks.push(task('payout_requirements', texts.payout, '/seite?aufgabe=payout_account'));
     }
-    if (view.checklist.some((i) => i.key === 'tiers_ready' && i.required && !i.done)) {
+    if (!team && view.checklist.some((i) => i.key === 'tiers_ready' && i.required && !i.done)) {
       tasks.push(task('checklist', texts.tiers, '/seite?aufgabe=tiers_ready'));
     }
     if (fading) tasks.push(task('members_fading', texts.fading(fading), '/studio/mitglieder?sinkt=true'));
     return {
-      revenue_today: amounts('today'),
-      revenue_month: amounts('month'),
+      revenue_today: may('finance') ? amounts('today') : [],
+      revenue_month: may('finance') ? amounts('month') : [],
       new_members_month: counts!.members,
       new_followers_month: counts!.followers,
       tasks,

@@ -1,3 +1,4 @@
+import type { MemberFilter } from '@aera/core/members';
 import { Prisma } from '../generated/client';
 import type { DbLike } from './index';
 
@@ -71,3 +72,29 @@ export const people = (creatorId: string) => Prisma.sql`
       where creator_id = ${creatorId}::uuid and user_id = u.id and status <> 'incomplete'
     ) spans
   ) n on true`;
+
+/** Einzelkäufe dieses Fans, die nicht ganz erstattet sind. */
+const bought = (creatorId: string, only: Prisma.Sql) => Prisma.sql`exists (
+  select from orders o join order_items i on i.order_id = o.id
+  where o.creator_id = ${creatorId}::uuid and o.user_id = people.user_id
+    and o.status in ('paid', 'partially_refunded') and ${only})`;
+
+/** Bedingung zur Auswahl über `people`. */
+export const matching = (creatorId: string, filter: MemberFilter) => {
+  const { status, tier_id, min_months, at_risk, purchase, product_id, query } = filter;
+  const text = `%${query?.replace(/[\\%_]/g, '\\$&')}%`;
+  const single = bought(creatorId, Prisma.sql`i.kind <> 'tip'`);
+  return Prisma.join(
+    [
+      Prisma.sql`true`,
+      ...(status ? [Prisma.sql`people.status = ${status}`] : []),
+      ...(tier_id ? [Prisma.sql`people.tier_id = ${tier_id}::uuid`] : []),
+      ...(min_months ? [Prisma.sql`people.months >= ${min_months}`] : []),
+      ...(at_risk ? [Prisma.sql`people.at_risk`] : []),
+      ...(purchase ? [purchase === 'any' ? single : Prisma.sql`not ${single}`] : []),
+      ...(product_id ? [bought(creatorId, Prisma.sql`i.product_id = ${product_id}::uuid`)] : []),
+      ...(query ? [Prisma.sql`(people.name ilike ${text} or people.email ilike ${text})`] : []),
+    ],
+    ' and ',
+  );
+};

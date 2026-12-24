@@ -5,12 +5,17 @@ import { areaEn } from './area-en';
 import { fanEn } from './fan-en';
 import { checkoutEn } from './checkout-en';
 import { paymentMethodsEn } from './payment-methods-en';
+import { growthEn, growthErrorsEn } from './growth-en';
+import { contactEn } from './contact-en';
 import { homeEn } from './home-en';
 import { linksEn } from './links-en';
 import { membersEn } from './members-en';
+import { automationsEn } from './automations-en';
 import { keepEn } from './keep-en';
 import { inboxEn } from './inbox-en';
 import { onboardingEn } from './onboarding-en';
+import { searchEn } from './search-en';
+import { teamEn } from './team-en';
 import { promosEn } from './promos-en';
 import { statsEn } from './stats-en';
 import { studioEn } from './studio-en';
@@ -22,13 +27,18 @@ export const en: Messages = {
   ...fanEn,
   ...checkoutEn,
   ...paymentMethodsEn,
+  ...growthEn,
   ...homeEn,
   ...inboxEn,
+  ...contactEn,
   ...keepEn,
   ...studioEn,
   ...linksEn,
   ...membersEn,
   ...statsEn,
+  ...automationsEn,
+  ...teamEn,
+  ...searchEn,
   ...promosEn,
   ...alertsEn,
   signIn: {
@@ -201,6 +211,7 @@ export const en: Messages = {
   },
   systemMessages: 'Notices from aera',
   errors: {
+    ...growthErrorsEn,
     message_sent: 'The message has already been sent.',
     video_too_long: 'The video is too long. The limit is 3 minutes.',
     video_unreadable: 'This video can’t be converted. Try another version.',
@@ -211,6 +222,9 @@ export const en: Messages = {
     import_too_large: 'The file is larger than 10 MB.',
     import_not_mapped: 'Save the tier matching first.',
     page_not_published: 'Publish your page first.',
+    payout_missing: 'Set up payouts first.',
+    broadcast_sent: 'This broadcast is already on its way. Reload the page.',
+    broadcast_limit: 'You can send up to five broadcasts in 24 hours. Schedule it for later.',
     payouts_missing: 'Set up payouts first.',
     tier_not_published: 'A matched tier is still a draft. Publish it first.',
     scan_closed: 'This upload has already been decided. Reload the page.',
@@ -309,6 +323,11 @@ export const en: Messages = {
     link_invalid: 'It has expired or was already used. Just request a new one.',
     account_unavailable: 'This account is suspended or deleted.',
     code_invalid: 'That code isn’t right. Wait for the next one and try again.',
+    team_role_required: 'Your role on this team doesn’t allow that.',
+    workspace_changed: 'You’re now working on another page. Reload this window.',
+    team_unavailable: 'This page’s plan no longer includes a team.',
+    plan_required: 'This needs at least the Pro plan.',
+    already_joined: 'This person is already on the team.',
     invalid_input: 'Check your input.',
     mfa_required: 'Sign in again with your second factor to do this.',
     mfa_setup_expired: 'The setup has expired. Start again.',

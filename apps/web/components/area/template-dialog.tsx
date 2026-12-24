@@ -12,7 +12,7 @@ import { useArea } from './area';
 export function TemplateDialog({ sales, onClose }: { sales: SalesSettings; onClose: () => void }) {
   const { area } = useMessages();
   const t = area.template;
-  const { say, refresh } = useArea();
+  const { data, say, refresh } = useArea();
   const [name, setName] = useState('');
   const [start, setStart] = useState(false);
   const { run, pending, error, setError } = useAction();
@@ -58,10 +58,13 @@ export function TemplateDialog({ sales, onClose }: { sales: SalesSettings; onClo
           {error}
         </p>
       </div>
-      <label className="check">
-        <input type="checkbox" checked={start} onChange={({ target }) => setStart(target.checked)} />
-        <span>{t.start}</span>
-      </label>
+      {/* Womit neue Beiträge beginnen, legt der Inhaber fest. */}
+      {!data.user.team && (
+        <label className="check">
+          <input type="checkbox" checked={start} onChange={({ target }) => setStart(target.checked)} />
+          <span>{t.start}</span>
+        </label>
+      )}
       <div className="actions">
         <button type="button" className="btn" onClick={onClose}>
           {area.cancel}

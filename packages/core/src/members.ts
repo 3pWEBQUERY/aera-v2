@@ -20,6 +20,10 @@ export const memberFilter = z.object({
     .union([z.literal(true), z.literal('true')])
     .transform(() => true as const)
     .optional(),
+  /** Hat schon einmal etwas einzeln gekauft oder noch nie. Mitgliedschaften und Trinkgeld zählen nicht. */
+  purchase: z.enum(['any', 'none']).optional(),
+  /** Hat dieses Produkt gekauft. */
+  product_id: z.uuid().optional(),
   query: z.string().trim().max(MEMBER_QUERY_MAX).optional(),
 });
 export type MemberFilter = z.infer<typeof memberFilter>;

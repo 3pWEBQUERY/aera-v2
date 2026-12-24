@@ -324,3 +324,56 @@ it('widerruft den Zugang bei Apple und wartet höchstens drei Tage darauf', asyn
     server.close();
   }
 });
+
+it('lässt stehen, was ein Teammitglied für die Seite schrieb, bis die Seite selbst geht', async () => {
+  const { owner, creator, post } = await page('team');
+  const [helper, fan] = await Promise.all(
+    ['hilfe@example.com', 'teamfan@example.com'].map((email) => db.users.create({ data: { email } })),
+  );
+  await db.creator_members.create({
+    data: {
+      creator_id: creator.id,
+      email: 'hilfe@example.com',
+      user_id: helper!.id,
+      accepted_at: new Date(),
+      roles: ['moderation', 'inbox'],
+      invited_by: owner.id,
+    },
+  });
+  const comment = await db.comments.create({
+    data: {
+      creator_id: creator.id,
+      post_id: post.id,
+      user_id: helper!.id,
+      body: 'Danke für deine Frage',
+      by_team: true,
+    },
+  });
+  const talk = await db.conversations.create({ data: { creator_id: creator.id, user_id: fan!.id } });
+  const message = await db.messages.create({
+    data: {
+      creator_id: creator.id,
+      conversation_id: talk.id,
+      sender_user_id: helper!.id,
+      from_creator: true,
+      body: 'Gern geschehen',
+    },
+  });
+  const bodies = async () => [
+    (await db.comments.findUniqueOrThrow({ where: { id: comment.id } })).body,
+    (await db.messages.findUniqueOrThrow({ where: { id: message.id } })).body,
+  ];
+
+  await request(helper!.id, -1);
+  expect(await deleteAccounts(db, storage)).toMatchObject({ deleted: 1 });
+  expect(await db.creator_members.count({ where: { creator_id: creator.id } })).toBe(0);
+  expect(await bodies()).toEqual(['Danke für deine Frage', 'Gern geschehen']);
+
+  await db.creator_members.create({
+    data: { creator_id: creator.id, email: 'neu@example.com', roles: ['inbox'], invited_by: owner.id },
+  });
+  await request(owner.id, -1);
+  expect(await deleteAccounts(db, storage)).toMatchObject({ deleted: 1 });
+  expect(await db.creator_members.count({ where: { creator_id: creator.id } })).toBe(0);
+  expect(await bodies()).toEqual(['', null]);
+});

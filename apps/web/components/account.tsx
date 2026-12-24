@@ -114,7 +114,7 @@ export function Account({
   const content: Record<AccountSection, ReactNode> = {
     profil: <Profile user={user} onDone={setToast} />,
     darstellung: <Appearance mode={user.color_mode} layout={theme?.layout ?? null} onDone={setToast} />,
-    benachrichtigungen: <Notifications initial={notifications} onDone={setToast} />,
+    benachrichtigungen: <Notifications userId={user.id} initial={notifications} onDone={setToast} />,
     sicherheit: <Security user={user} passkeys={passkeys} now={now} onDone={setToast} />,
     geraete: <Sessions first={sessions} user={user} now={now} onDone={setToast} />,
     zahlungsarten: (
@@ -147,14 +147,14 @@ export function Account({
             </Link>
           )}
           {/* Eine angefangene Seite führt von dort weiter ins Onboarding. */}
-          {user.creator_id && (
+          {(user.creator_id || user.team) && (
             <Link className="icon-btn" href={MEMBER_HOME} aria-label={t.toMembers} title={t.toMembers}>
               <Icon name="home" />
             </Link>
           )}
-          <Link className="btn" href={user.creator_id ? '/seite' : MEMBER_HOME}>
+          <Link className="btn" href={user.team ? '/studio' : user.creator_id ? '/seite' : MEMBER_HOME}>
             <Icon name="back" size={18} />
-            {user.creator_id ? t.toPage : t.toMembers}
+            {user.team ? user.team.name : user.creator_id ? t.toPage : t.toMembers}
           </Link>
           <button
             type="button"

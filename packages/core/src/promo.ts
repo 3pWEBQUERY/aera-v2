@@ -5,7 +5,7 @@ import { z } from 'zod';
 export const PROMO_CODE_MIN = 3;
 export const PROMO_CODE_MAX = 30;
 export const PROMO_PERCENT_MIN = 5;
-/** Ganz geschenkt gibt es mit einem Code nichts, denn eine Zahlung über null kennt die Kasse nicht. */
+/** Ganz geschenkt gibt es mit einem Code nichts; ohne Zahlung kauft nur, wer genug Guthaben hat (W-4). */
 export const PROMO_PERCENT_MAX = 90;
 /** So viele Codes kann eine Seite gleichzeitig führen. */
 export const PROMO_CODES_MAX = 100;

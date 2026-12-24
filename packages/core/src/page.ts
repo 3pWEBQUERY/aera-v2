@@ -126,6 +126,20 @@ export function handleOf(origin: string, address: string) {
   return (host === suffix.slice(1) && pathname.match(/^\/c\/([a-z0-9-]+)/)?.[1]) || null;
 }
 
+/**
+ * Weg zu einer Creator-Seite, ohne die Hauptdomain zu verlassen: «mira.aera.example/beitrag/x» wird zu
+ * «/c/mira/beitrag/x». Null für alles, was keine Creator-Seite ist.
+ */
+export function appPath(origin: string, address: string) {
+  const suffix = `.${new URL(origin).host}`;
+  if (!URL.canParse(address)) return null;
+  const { host, pathname, search, hash } = new URL(address);
+  const handle = host.endsWith(suffix) ? host.slice(0, -suffix.length) : '';
+  if (!/^[a-z0-9-]+$/.test(handle)) return null;
+  const own = pathname === '/' || /^\/(beitrag|produkt|links)(\/|$)/.test(pathname);
+  return `${own ? `/c/${handle}` : ''}${own && pathname === '/' ? '' : pathname}${search}${hash}`;
+}
+
 export const TAG_MAX = 40;
 export const TAGS_MAX = 10;
 export const COLLECTION_TITLE_MAX = 80;
@@ -136,7 +150,7 @@ export const TEMPLATES_MAX = 20;
 
 /** Reaktionen zur Auswahl (I-7), in der Reihenfolge der Anzeige. */
 export const REACTIONS = ['❤️', '👏', '🔥', '😂', '😮'] as const;
-/** E-Mails, die Fans je Creator einstellen (F-6). Eine Art kommt dazu, sobald sie verschickt wird. */
+/** E-Mails und Mitteilungen, die Fans je Creator einstellen (F-6, F-8). Eine Art kommt dazu, sobald sie verschickt wird. */
 export const FAN_NOTIFICATIONS = ['new_post', 'message', 'comment_reply', 'offer'] as const;
 /** Dazu, was nur die eigene Seite betrifft: Nachrichten von Fans (D-1). */
 export const NOTIFICATIONS = [...FAN_NOTIFICATIONS, 'creator_tasks'] as const;

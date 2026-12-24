@@ -53,6 +53,7 @@ const due = (only: Prisma.Sql) => Prisma.sql`
   join subscriptions s on s.creator_id = r.creator_id and ${longEnough(Prisma.sql`r.months::int`)}
   join users u on u.id = s.user_id and u.status = 'active'
   where r.archived_at is null and ${only}
+    and not exists (select from deletion_requests d where d.user_id = c.owner_user_id and d.status = 'scheduled')
     and not exists (select from loyalty_grants g where g.rule_id = r.id and g.user_id = s.user_id)
     and case r.reward
       when 'post' then exists (select from posts p where p.id = r.post_id and p.status = 'published' and p.deleted_at is null)
