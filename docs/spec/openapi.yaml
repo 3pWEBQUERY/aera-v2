@@ -26491,6 +26491,7 @@ components:
       - is_guest
       - email_verified
       - role
+      - avatar
       - creator
       - deletion
       - last_seen_at
@@ -26524,6 +26525,11 @@ components:
           - admin
           - moderator
           - null
+        avatar:
+          description: Das Bild der Seite. Nur Creator haben eines.
+          oneOf:
+          - $ref: '#/components/schemas/Image'
+          - type: 'null'
         creator:
           oneOf:
           - type: object
