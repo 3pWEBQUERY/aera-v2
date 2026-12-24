@@ -14698,6 +14698,156 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/me/avatar-packs:
+    get:
+      operationId: listAvatarPacks
+      tags:
+      - Medien
+      summary: Eigene Pakete mit Profilbildern für Mitglieder
+      x-requirements:
+      - I-7
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AvatarPack'
+                additionalProperties: false
+                required:
+                - items
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createAvatarPack
+      tags:
+      - Medien
+      summary: Eigenes Paket aus hochgeladenen Bildern anlegen
+      x-requirements:
+      - I-7
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AvatarPackInput'
+      responses:
+        '201':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvatarPack'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/me/avatar-packs/{avatarPackId}:
+    put:
+      operationId: replaceAvatarPack
+      tags:
+      - Medien
+      summary: Name und Bilder eines eigenen Pakets ersetzen
+      x-requirements:
+      - I-7
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: avatarPackId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AvatarPackInput'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvatarPack'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteAvatarPack
+      tags:
+      - Medien
+      summary: Eigenes Paket löschen; war es gewählt, gilt danach keines
+      x-requirements:
+      - I-7
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: avatarPackId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/creators/me/highlights:
     get:
       operationId: listHighlightRuns
@@ -22353,6 +22503,44 @@ components:
       - width
       - height
       - alt
+    AvatarPack:
+      type: object
+      description: Eigenes Paket mit Profilbildern für Mitglieder ohne eigenes Bild.
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/Image'
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - images
+    AvatarPackInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+        media_ids:
+          type: array
+          description: Bilder mit purpose avatar_pack, je mindestens 256 Pixel auf der kürzeren Seite
+          minItems: 1
+          maxItems: 64
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+      additionalProperties: false
+      required:
+      - name
+      - media_ids
     MemberImage:
       type: object
       description: Eigenes Bild eines Mitglieds oder eines aus dem Paket, das der Creator gewählt hat.
@@ -22756,6 +22944,12 @@ components:
           - monsters
           - null
           description: 'Bilder für Mitglieder ohne eigenes Profilbild. Leer: Es bleiben die Anfangsbuchstaben.'
+        own_avatar_pack_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Selbst hochgeladenes Paket. Es gilt anstelle von avatar_pack.
         retention_discount:
           anyOf:
           - $ref: '#/components/schemas/RetentionDiscount'
@@ -22785,6 +22979,7 @@ components:
       - podcast_enabled
       - watermark_downloads
       - avatar_pack
+      - own_avatar_pack_id
       - retention_discount
       - published_at
     RetentionDiscount:
@@ -22855,6 +23050,12 @@ components:
           - monsters
           - null
           description: 'Bilder für Mitglieder ohne eigenes Profilbild. Leer: Es bleiben die Anfangsbuchstaben.'
+        own_avatar_pack_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Selbst hochgeladenes Paket. Es gilt anstelle von avatar_pack.
         retention_discount:
           anyOf:
           - $ref: '#/components/schemas/RetentionDiscount'
@@ -24266,6 +24467,7 @@ components:
           - alert_sound
           - community
           - avatar
+          - avatar_pack
         forum_id:
           type: string
           format: uuid

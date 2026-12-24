@@ -339,10 +339,12 @@ model creators {
   watermark_downloads                                                  Boolean                   @default(false)
   annual_offer                                                         Boolean                   @default(true)
   avatar_pack                                                          String?
+  own_avatar_pack_id                                                   String?                   @db.Uuid
   alert_events                                                         alert_events[]
   alert_widgets                                                        alert_widgets[]
   analytics_daily                                                      analytics_daily[]
   automations                                                          automations[]
+  avatar_packs_avatar_packs_creator_idTocreators                       avatar_packs[]            @relation("avatar_packs_creator_idTocreators")
   booking_settings                                                     booking_settings?
   booking_types                                                        booking_types[]
   bookings                                                             bookings[]
@@ -366,6 +368,7 @@ model creators {
   creator_statements                                                   creator_statements[]
   media_assets_creators_id_avatar_media_idTomedia_assets               media_assets?             @relation("creators_id_avatar_media_idTomedia_assets", fields: [id, avatar_media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
   media_assets_creators_id_cover_media_idTomedia_assets                media_assets?             @relation("creators_id_cover_media_idTomedia_assets", fields: [id, cover_media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  avatar_packs_creators_own_avatar_pack_idToavatar_packs               avatar_packs?             @relation("creators_own_avatar_pack_idToavatar_packs", fields: [own_avatar_pack_id], references: [id], onUpdate: NoAction)
   users_creators_owner_user_idTousers                                  users                     @relation("creators_owner_user_idTousers", fields: [owner_user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   plans                                                                plans?                    @relation(fields: [plan_checkout_code], references: [code], onDelete: NoAction, onUpdate: NoAction)
   users_creators_reviewed_byTousers                                    users?                    @relation("creators_reviewed_byTousers", fields: [reviewed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -453,6 +456,7 @@ model creators {
   @@unique([id, avatar_media_id], map: "creators_id_avatar_media_id_idx")
   @@unique([id, cover_media_id], map: "creators_id_cover_media_id_idx")
   @@index([review_status], where: raw("(review_status = 'pending'::text)"))
+  @@index([own_avatar_pack_id], where: raw("(own_avatar_pack_id IS NOT NULL)"))
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -873,6 +877,7 @@ model media_assets {
   copied_from                                                     String?                 @db.Uuid
   alert_rules_alert_rules_creator_id_image_media_idTomedia_assets alert_rules[]           @relation("alert_rules_creator_id_image_media_idTomedia_assets")
   alert_rules_alert_rules_creator_id_sound_media_idTomedia_assets alert_rules[]           @relation("alert_rules_creator_id_sound_media_idTomedia_assets")
+  avatar_pack_images                                              avatar_pack_images[]
   broadcast_attachments                                           broadcast_attachments[]
   bundles                                                         bundles[]
   campaign_pages                                                  campaign_pages[]
@@ -4052,4 +4057,28 @@ model highlight_runs {
 
   @@index([creator_id, id(sort: Desc)])
   @@index([media_id])
+}
+
+model avatar_pack_images {
+  pack_id      String       @db.Uuid
+  media_id     String       @db.Uuid
+  position     Int
+  media_assets media_assets @relation(fields: [media_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  avatar_packs avatar_packs @relation(fields: [pack_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([pack_id, media_id])
+  @@index([media_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model avatar_packs {
+  id                                                 String               @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id                                         String               @db.Uuid
+  name                                               String
+  created_at                                         DateTime             @default(now()) @db.Timestamptz(6)
+  avatar_pack_images                                 avatar_pack_images[]
+  creators_avatar_packs_creator_idTocreators         creators             @relation("avatar_packs_creator_idTocreators", fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  creators_creators_own_avatar_pack_idToavatar_packs creators[]           @relation("creators_own_avatar_pack_idToavatar_packs")
+
+  @@index([creator_id, id])
 }

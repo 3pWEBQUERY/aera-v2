@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { PACK_IMAGE_MAX_BYTES } from '@aera/core/avatar-packs';
 import { ALERT_SOUND_MAX_BYTES } from '@aera/core/alerts';
 import { FAN_FILE_MAX_BYTES, FAN_VIDEO_MAX_MS } from '@aera/core/inbox';
 import { downloadName, uploadProblem } from '@aera/core/uploads';
@@ -42,7 +43,16 @@ const LINK_SECONDS = 5 * 60;
 
 const uploadBody = z.strictObject({
   kind: z.enum(['image', 'video', 'audio', 'file']),
-  purpose: z.enum(['content', 'public_image', 'product', 'message', 'alert_sound', 'community', 'avatar']),
+  purpose: z.enum([
+    'content',
+    'public_image',
+    'product',
+    'message',
+    'alert_sound',
+    'community',
+    'avatar',
+    'avatar_pack',
+  ]),
   /** Forum, in dem die Datei erscheinen soll. */
   forum_id: z.uuid().optional(),
   /** Beitrag, unter dem die Datei in einem Kommentar erscheinen soll. */
@@ -145,15 +155,20 @@ export async function mediaRoutes(app: App) {
         (await fanUpload(auth, request.body));
       const creatorId = fan ? null : requireCreator(request).creatorId;
       const { kind, purpose, file_name, mime_type, size_bytes, duration_ms, checksum_sha256 } = request.body;
-      const only = { public_image: 'image', product: 'file', alert_sound: 'audio', avatar: 'image' }[
-        purpose as string
-      ];
+      const only = {
+        public_image: 'image',
+        product: 'file',
+        alert_sound: 'audio',
+        avatar: 'image',
+        avatar_pack: 'image',
+      }[purpose as string];
       if (creatorId && !isCreatorFile(auth, { creator_id: creatorId, purpose })) throw teamRoleRequired();
       if (!['content', 'message', 'community'].includes(purpose) && only !== kind)
         throw invalidField('purpose', 'unsupported', 'Noch nicht verfügbar');
       const problem =
         uploadProblem(kind, { name: file_name, type: mime_type, size: size_bytes }) ??
         (purpose === 'alert_sound' && size_bytes > ALERT_SOUND_MAX_BYTES ? 'too_large' : null) ??
+        (purpose === 'avatar_pack' && size_bytes > PACK_IMAGE_MAX_BYTES ? 'too_large' : null) ??
         (fan && size_bytes > FAN_FILE_MAX_BYTES ? 'too_large' : null);
       if (problem === 'unsupported')
         throw invalidField('mime_type', problem, 'Diese Art von Datei geht nicht');
@@ -169,7 +184,9 @@ export async function mediaRoutes(app: App) {
           throw new Problem(403, 'plan_limit_reached', 'Der Videospeicher ist voll');
       }
       const expiresIn = kind === 'image' ? UPLOAD_SECONDS : LARGE_UPLOAD_SECONDS;
-      await rateLimit(redis, `upload:${auth.userId}`, 60, 3600);
+      // Ein Paket besteht aus vielen kleinen Bildern.
+      if (purpose === 'avatar_pack') await rateLimit(redis, `avatar-pack:${auth.userId}`, 400, 3600);
+      else await rateLimit(redis, `upload:${auth.userId}`, 60, 3600);
 
       const storage_key = `uploads/${creatorId ?? 'fans'}/${randomUUID()}`;
       const upload_url = await storage.uploadUrl({
@@ -471,20 +488,21 @@ export async function mediaRoutes(app: App) {
       const media = await db.media_assets.findFirst({
         where: {
           id: mediaId,
-          purpose: { in: ['public_image', 'content', 'message', 'community', 'avatar'] },
+          purpose: { in: ['public_image', 'content', 'message', 'community', 'avatar', 'avatar_pack'] },
           status: 'ready',
           deleted_at: null,
         },
         include: {
           media_variants: true,
-          _count: { select: { users_users_avatar_media_idTomedia_assets: true } },
+          _count: { select: { users_users_avatar_media_idTomedia_assets: true, avatar_pack_images: true } },
         },
       });
       if (!media) throw notFound();
       // Ein Profilbild sehen alle, solange es jemand trägt. Danach sieht es nur noch, wer es hochgeladen hat.
       const open =
         media.purpose === 'public_image' ||
-        (media.purpose === 'avatar' && media._count.users_users_avatar_media_idTomedia_assets > 0);
+        (media.purpose === 'avatar' && media._count.users_users_avatar_media_idTomedia_assets > 0) ||
+        (media.purpose === 'avatar_pack' && media._count.avatar_pack_images > 0);
       let kind: string = variant;
       if (!open) {
         const [post] =
@@ -492,7 +510,7 @@ export async function mediaRoutes(app: App) {
             ? [await attachmentAccess(db, request.auth, mediaId)]
             : media.purpose === 'community'
               ? [await communityAccess(db, request.auth, mediaId)]
-              : media.purpose === 'avatar'
+              : ['avatar', 'avatar_pack'].includes(media.purpose)
                 ? []
                 : await db.$queryRaw<{ readable: boolean; blur: string }[]>`
           select * from (

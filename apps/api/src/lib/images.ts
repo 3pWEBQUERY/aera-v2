@@ -1,4 +1,10 @@
-import { isAvatarPack, PACK_AVATAR_SIZE, packAvatarIndex, packAvatarPath } from '@aera/core/avatar-packs';
+import {
+  isAvatarPack,
+  PACK_AVATAR_SIZE,
+  packAvatarIndex,
+  packAvatarPath,
+  pickAvatar,
+} from '@aera/core/avatar-packs';
 import type { creators, DbLike, media_assets, Prisma } from '@aera/db';
 import type { Env } from '../env';
 
@@ -20,28 +26,64 @@ export const userImage = {
 } satisfies Prisma.usersInclude;
 type WithImage = Prisma.usersGetPayload<{ select: { id: true } & typeof userImage }>;
 
+type PackChoice = Pick<creators, 'avatar_pack' | 'own_avatar_pack_id'>;
+
+/** Bilder eines eigenen Pakets, ohne gesperrte. */
+export const packImages = {
+  avatar_pack_images: {
+    where: { media_assets: { status: 'ready', deleted_at: null } },
+    orderBy: { position: 'asc' },
+    include: { media_assets: true },
+  },
+} satisfies Prisma.avatar_packsInclude;
+
+/** Lädt das Paket, das der Creator gewählt hat, und ergibt daraus das Bild für eine Person. Ohne Paket gibt es keines. */
+export async function packAvatars(
+  db: DbLike,
+  env: Env,
+  { avatar_pack: pack, own_avatar_pack_id: ownId }: PackChoice,
+) {
+  if (ownId) {
+    const own = await db.avatar_packs.findUnique({ where: { id: ownId }, include: packImages });
+    const images = own?.avatar_pack_images.map((row) => row.media_assets) ?? [];
+    return (userId: string) => {
+      const view = imageView(env, pickAvatar(userId, images));
+      return view && { ...view, media_id: null };
+    };
+  }
+  return (userId: string) =>
+    isAvatarPack(pack)
+      ? {
+          media_id: null,
+          url: env.WEB_ORIGIN + packAvatarPath(pack, packAvatarIndex(userId)),
+          width: PACK_AVATAR_SIZE,
+          height: PACK_AVATAR_SIZE,
+          alt: null,
+        }
+      : null;
+}
+
 /**
  * Schema `MemberImage`: das Bild eines Mitglieds, wie es auf der Seite dieses Creators erscheint. Ein eigenes Bild geht
- * vor, sonst kommt eines aus dem Paket, das der Creator gewählt hat. Ohne Paket bleibt es leer.
+ * vor, sonst kommt eines aus dem Paket (`packAvatars`).
  */
-export function memberImage(env: Env, { avatar_pack: pack }: Pick<creators, 'avatar_pack'>, user: WithImage) {
-  const own = imageView(env, user.media_assets_users_avatar_media_idTomedia_assets);
-  if (own || !isAvatarPack(pack)) return own;
-  const url = env.WEB_ORIGIN + packAvatarPath(pack, packAvatarIndex(user.id));
-  return { media_id: null, url, width: PACK_AVATAR_SIZE, height: PACK_AVATAR_SIZE, alt: null };
-}
+export const memberImage = (env: Env, avatarOf: Awaited<ReturnType<typeof packAvatars>>, user: WithImage) =>
+  imageView(env, user.media_assets_users_avatar_media_idTomedia_assets) ?? avatarOf(user.id);
 
 /** Dasselbe für viele Mitglieder eines Creators auf einmal. */
 export async function memberImages(db: DbLike, env: Env, creatorId: string, userIds: string[]) {
-  const [creator, users] = userIds.length
-    ? await Promise.all([
-        db.creators.findUniqueOrThrow({ where: { id: creatorId }, select: { avatar_pack: true } }),
-        db.users.findMany({
-          where: { id: { in: [...new Set(userIds)] } },
-          select: { id: true, ...userImage },
-        }),
-      ])
-    : [null, []];
-  const images = new Map(users.map((user) => [user.id, memberImage(env, creator!, user)]));
+  if (!userIds.length) return () => null;
+  const [creator, users] = await Promise.all([
+    db.creators.findUniqueOrThrow({
+      where: { id: creatorId },
+      select: { avatar_pack: true, own_avatar_pack_id: true },
+    }),
+    db.users.findMany({
+      where: { id: { in: [...new Set(userIds)] } },
+      select: { id: true, ...userImage },
+    }),
+  ]);
+  const avatarOf = await packAvatars(db, env, creator);
+  const images = new Map(users.map((user) => [user.id, memberImage(env, avatarOf, user)]));
   return (userId: string) => images.get(userId) ?? null;
 }

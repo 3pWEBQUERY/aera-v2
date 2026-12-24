@@ -203,14 +203,15 @@ export async function cleanUpFiles(db: Db, storage: Storage, now = new Date()) {
   return { files: rows.length };
 }
 
-/** Löscht Profilbilder einen Tag nach dem Hochladen, wenn sie niemand mehr trägt. Gesperrte bleiben als Beleg. */
+/** Löscht Profilbilder einen Tag nach dem Hochladen, wenn sie niemand mehr trägt und sie in keinem Paket stecken. Gesperrte bleiben als Beleg. */
 export async function cleanUpAvatars(db: Db, storage: Storage, now = new Date()) {
   const rows = await db.media_assets.findMany({
     where: {
-      purpose: 'avatar',
+      purpose: { in: ['avatar', 'avatar_pack'] },
       status: 'ready',
       created_at: { lt: new Date(now.getTime() - DAY) },
       users_users_avatar_media_idTomedia_assets: { none: {} },
+      avatar_pack_images: { none: {} },
     },
     include: { media_variants: true },
     take: 300,

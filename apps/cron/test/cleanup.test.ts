@@ -333,13 +333,13 @@ it('entfernt gelöschte Beiträge nach 30 Tagen samt ihren Dateien', async () =>
 it('löscht Profilbilder, die niemand mehr trägt', async () => {
   const { files, storage } = createMemoryStorage();
   const user = await db.users.create({ data: { email: `${randomUUID()}@example.com` } });
-  const picture = async (name: string, days: number, status = 'ready') => {
+  const picture = async (name: string, days: number, status = 'ready', purpose = 'avatar') => {
     files.set(name, Buffer.from(name));
     return db.media_assets.create({
       data: {
         uploaded_by: user.id,
         kind: 'image',
-        purpose: 'avatar',
+        purpose,
         status,
         file_name: name,
         mime_type: 'image/webp',
@@ -354,8 +354,21 @@ it('löscht Profilbilder, die niemand mehr trägt', async () => {
   await picture('eben', 0);
   await picture('gesperrt', 5, 'blocked');
   await db.users.update({ where: { id: user.id }, data: { avatar_media_id: worn.id } });
-  expect(await cleanUpAvatars(db, storage)).toEqual({ avatars: 1 });
-  expect([...files.keys()].sort()).toEqual(['eben', 'gesperrt', 'getragen']);
+  // Bilder eigener Pakete bleiben, solange sie in einem stecken.
+  const creator = await db.creators.create({
+    data: { owner_user_id: user.id, handle: `paket-${randomUUID().slice(0, 8)}`, name: 'Mira' },
+  });
+  const inPack = await picture('im-paket', 5, 'ready', 'avatar_pack');
+  await picture('ohne-paket', 5, 'ready', 'avatar_pack');
+  await db.avatar_packs.create({
+    data: {
+      creator_id: creator.id,
+      name: 'Füchse',
+      avatar_pack_images: { create: { media_id: inPack.id, position: 0 } },
+    },
+  });
+  expect(await cleanUpAvatars(db, storage)).toEqual({ avatars: 2 });
+  expect([...files.keys()].sort()).toEqual(['eben', 'gesperrt', 'getragen', 'im-paket']);
 });
 
 it('vergisst nach 90 Tagen, wann ein Mitglied da war', async () => {

@@ -36,6 +36,7 @@ import { linkBookingRoutes } from './routes/link-bookings';
 import { linkPagesRoutes } from './routes/link-pages';
 import { linkRequestRoutes } from './routes/link-requests';
 import { linkPageRoutes } from './routes/links';
+import { avatarPackRoutes } from './routes/avatar-packs';
 import { goalRoutes } from './routes/goals';
 import { highlightRoutes } from './routes/highlights';
 import { growthRoutes, shortLinkRoutes } from './routes/growth';
@@ -208,6 +209,7 @@ export async function buildApp(ctx: Context) {
       splitRoutes,
       campaignRoutes,
       goalRoutes,
+      avatarPackRoutes,
       highlightRoutes,
       importRoutes,
       publicPageRoutes,

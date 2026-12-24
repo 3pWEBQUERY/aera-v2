@@ -445,6 +445,7 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     await tx.member_activity.deleteMany({ where: { creator_id: creator.id } });
     await tx.alert_widgets.deleteMany({ where: { creator_id: creator.id } });
     await tx.highlight_runs.deleteMany({ where: { creator_id: creator.id } });
+    await tx.avatar_packs.deleteMany({ where: { creator_id: creator.id } });
     await tx.funding_goals.deleteMany({ where: { creator_id: creator.id } });
     await tx.overlay_widgets.deleteMany({ where: { creator_id: creator.id } });
     await tx.stream_message_settings.deleteMany({ where: { creator_id: creator.id } });

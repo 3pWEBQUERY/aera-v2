@@ -1,3 +1,4 @@
+import { PACK_IMAGE_SIZE } from '@aera/core/avatar-packs';
 import { rowJob } from '@aera/core/queues';
 import sharp from 'sharp';
 import { scanMedia, type ScanDeps } from './scan';
@@ -13,7 +14,7 @@ const BLURRED = [
   { kind: 'blur_strong', size: 8 },
 ] as const;
 /** Ein Profilbild steht überall klein. */
-const AVATAR_SIZE = 512;
+const AVATAR_SIZE = PACK_IMAGE_SIZE;
 const MAX_PIXELS = 60_000_000;
 const FORMATS = ['jpeg', 'png', 'webp'];
 
@@ -24,10 +25,14 @@ export async function imageFiles(id: string, original: Buffer, purpose: string) 
   if (!FORMATS.includes(format)) throw new Error(`Format ${format} ist nicht erlaubt`);
   const files = [];
   for (const { kind, size: full } of VARIANTS) {
-    const size = purpose === 'avatar' ? Math.min(full, AVATAR_SIZE) : full;
+    const size = ['avatar', 'avatar_pack'].includes(purpose) ? Math.min(full, AVATAR_SIZE) : full;
     const { data: body, info } = await sharp(original, { limitInputPixels: MAX_PIXELS })
       .rotate()
-      .resize(size, size, { fit: 'inside', withoutEnlargement: true })
+      // Avatare stehen im Kreis: Von einem länglichen Bild bleibt die Mitte.
+      .resize(size, size, {
+        fit: purpose === 'avatar_pack' ? 'cover' : 'inside',
+        withoutEnlargement: true,
+      })
       .webp({ quality: 82 })
       .toBuffer({ resolveWithObject: true });
     files.push({

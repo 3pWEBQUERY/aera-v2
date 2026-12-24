@@ -6,7 +6,7 @@ import type { FastifyRequest } from 'fastify';
 import type { Env } from '../env';
 import { actsFor, isStaff, type Auth } from '../plugins/sessions';
 import { creatorImages } from './creators';
-import { memberImage, userImage } from './images';
+import { memberImage, packAvatars, userImage } from './images';
 import { mediaView } from './media';
 import { activeBan } from './forum';
 import { hasPaid } from './post-rules';
@@ -148,7 +148,7 @@ export async function commentViews(
 ) {
   const byCreator = (row: { by_team: boolean; user_id: string }) =>
     row.by_team || row.user_id === creator.owner_user_id;
-  const [reactions, badges, images] = await Promise.all([
+  const [reactions, badges, images, avatarOf] = await Promise.all([
     reactionCounts(
       db,
       'comment_id',
@@ -157,6 +157,7 @@ export async function commentViews(
     ),
     loyaltyBadges(db, [creator.id], [...new Set(rows.map((r) => r.user_id))]),
     rows.some(byCreator) ? creatorImages(db, env, creator) : null,
+    packAvatars(db, env, creator),
   ]);
   /** Nennt, wem eine Antwort innerhalb des Gesprächs gilt, solange die andere noch zu sehen ist. */
   const replyTo = ({ comments_comments_reply_to_idTocomments: target }: CommentRow) =>
@@ -172,7 +173,7 @@ export async function commentViews(
       // Wer im Team geschrieben hat, erfährt draussen niemand.
       user_id: row.by_team ? creator.owner_user_id : row.user_id,
       name: byCreator(row) ? creator.name : (row.users.display_name ?? ''),
-      avatar: byCreator(row) ? (images?.avatar ?? null) : memberImage(env, creator, row.users),
+      avatar: byCreator(row) ? (images?.avatar ?? null) : memberImage(env, avatarOf, row.users),
       is_creator: byCreator(row),
       loyalty: byCreator(row) ? [] : badges(creator.id, row.user_id),
     },

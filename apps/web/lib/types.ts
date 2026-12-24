@@ -89,6 +89,12 @@ export interface ApiImage {
 }
 /** Bild eines Mitglieds. Aus einem Paket des Creators hat es keine `media_id`. */
 export type MemberImage = Omit<ApiImage, 'media_id'> & { media_id: string | null };
+/** Eigenes Paket mit Profilbildern für Mitglieder. */
+export interface AvatarPackView {
+  id: string;
+  name: string;
+  images: ApiImage[];
+}
 export interface Offer {
   kind: 'tier' | 'tips' | 'skip';
   tier_name?: string;
@@ -142,6 +148,8 @@ export interface Creator {
   watermark_downloads: boolean;
   /** Bilder für Mitglieder ohne eigenes Profilbild. */
   avatar_pack: AvatarPack | null;
+  /** Eigenes Paket. Es gilt anstelle von `avatar_pack`. */
+  own_avatar_pack_id: string | null;
   retention_discount: { percent: number; months: number } | null;
 }
 export interface SalesSettings {
