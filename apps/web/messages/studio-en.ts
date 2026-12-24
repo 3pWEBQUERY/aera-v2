@@ -531,7 +531,7 @@ export const studioEn: typeof studioDe = {
       names: PLAN_NAMES,
       current: 'Your plan',
       active: 'Active',
-      popular: 'Popular',
+      recommended: 'Recommended',
       here: 'Your current plan',
       for: {
         standard: 'To get started, with no fixed costs',

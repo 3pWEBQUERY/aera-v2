@@ -38,7 +38,7 @@ test('wechselt zu Pro, blendet den Hinweis aus und kündigt', async ({ page, bro
   await expect(
     page.getByText(/lohnt sich Pro ab etwa CHF.1.300 und Business ab etwa CHF.5.500 Umsatz/),
   ).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Pro', exact: true }).getByText('Beliebt')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Pro', exact: true }).getByText('Empfohlen')).toBeVisible();
   await expectAccessible(page);
   await shot(page, '120-tarif', true);
 
