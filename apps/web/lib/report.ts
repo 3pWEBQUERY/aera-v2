@@ -2,7 +2,7 @@ import 'server-only';
 import { hostname } from '@aera/core/domain';
 import type { ReportTarget } from '@aera/core/moderation';
 import { creatorHost, webOrigin } from './config';
-import { loadThread } from './forum';
+import { loadChats, loadThread } from './forum';
 import { inboxPath } from './inbox';
 import { getUser, serverApi } from './server';
 import { loadPosts, loadProduct, loadSite } from './site';
@@ -20,7 +20,7 @@ export interface Reported {
 
 /**
  * Zerlegt «mira.aera.example/beitrag/hallo», «mira.example/beitrag/hallo» (eigene Domain) oder
- * «aera.example/c/mira/beitrag/hallo». Die Link-Seite und ein Forum als Ganzes zählen als Seite.
+ * «aera.example/c/mira/beitrag/hallo». Die Link-Seite, ein Forum und ein Kanal als Ganzes zählen als Seite.
  */
 async function parseAddress(address: string) {
   const text = /^https?:\/\//i.test(address) ? address : `https://${address}`;
@@ -38,17 +38,17 @@ async function parseAddress(address: string) {
   }
   const [, handle, kind, slug, thread] =
     path.match(
-      /^\/c\/([a-z0-9-]+)(?:\/(?:links|forum)|\/(beitrag|produkt|bundle|forum)\/([^/]+)(?:\/([^/]+))?)?\/?$/i,
+      /^\/c\/([a-z0-9-]+)(?:\/(?:links|forum|chat)|\/(beitrag|produkt|bundle|forum|chat)\/([^/]+)(?:\/([^/]+))?)?\/?$/i,
     ) ?? [];
   if (!handle || (thread && kind !== 'forum')) return null;
   const name = (part?: string) => part && decodeURIComponent(part);
-  // Ein Link auf eine Antwort im Forum nennt sie in der Adresse.
+  // Ein Link auf eine Antwort im Forum oder auf eine Nachricht im Kanal nennt sie in der Adresse.
   return {
     handle,
     kind,
     slug: name(slug),
     thread: name(thread),
-    branch: searchParams.get('ast') ?? undefined,
+    branch: searchParams.get('ast') ?? searchParams.get('nachricht') ?? undefined,
   };
 }
 
@@ -81,8 +81,14 @@ export async function findReported(address: string, comment?: string): Promise<R
         ? { type: 'forum_comment', id: answer, title: found.title, url }
         : { type: 'forum_thread', id: found.id, title: found.title, url };
     }
+    if (kind === 'chat' && slug && (comment ?? branch)) {
+      const chat = (await loadChats(handle)).items.find((item) => item.slug === slug);
+      if (!chat) return null;
+      const url = `${home}/chat/${slug}`;
+      return { type: 'forum_comment', id: (comment ?? branch)!, title: chat.name, url };
+    }
     // Ein Bundle besteht aus Produkten; gemeldet wird die Seite.
-    if (!slug || kind === 'forum' || kind === 'bundle') {
+    if (!slug || kind === 'forum' || kind === 'chat' || kind === 'bundle') {
       return { type: 'creator', id: site.creator.id, title: site.creator.name, url: home };
     }
     if (kind === 'produkt') {

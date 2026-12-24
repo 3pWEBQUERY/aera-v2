@@ -110,8 +110,11 @@ export async function mediaRoutes(app: App) {
     if (!forum_id) throw invalidField('forum_id', 'missing', 'Es fehlt das Forum');
     if (kind !== 'image' && kind !== 'video')
       throw invalidField('kind', 'unsupported', 'In Foren gehen Bilder und Videos');
-    const { viewer } = await openForum(db, request, { id: forum_id });
-    if (!(await forumRights(db, viewer, [forum_id])).get(forum_id)?.thread) throw notFound();
+    const { forum, viewer } = await openForum(db, request, { id: forum_id });
+    const chat = forum.kind === 'chat';
+    if (chat && kind !== 'image') throw invalidField('kind', 'unsupported', 'In Kanälen gehen nur Bilder');
+    const rights = (await forumRights(db, viewer, [forum_id])).get(forum_id);
+    if (!rights?.[chat ? 'comment' : 'thread']) throw notFound();
     return true;
   }
 

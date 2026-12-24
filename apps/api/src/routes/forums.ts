@@ -1,9 +1,11 @@
 import {
+  CHAT_DEFAULTS,
   FLAIR_MAX,
   FLAIRS_MAX,
   FORUM_ACTIONS,
   FORUM_DEFAULTS,
   FORUM_DESCRIPTION_MAX,
+  FORUM_KINDS,
   FORUM_NAME_MAX,
   FORUM_RULES_MAX,
   FORUMS_MAX,
@@ -82,8 +84,10 @@ const fields = {
     )
     .max(FLAIRS_MAX * 2),
 };
-const createBody = z.strictObject(fields).partial().required({ name: true });
 const updateBody = z.strictObject(fields).partial();
+const kind = z.enum(FORUM_KINDS).default('forum');
+const createBody = z.strictObject({ ...updateBody.shape, name: fields.name, kind });
+const kindQuery = z.object({ kind });
 const params = z.object({ forumId: z.uuid() });
 
 /** Foren einer Creator-Seite: Einstellungen für den Creator und die Übersicht für Besucher (FO-1, FO-2, FO-7, FO-10). */
@@ -103,6 +107,9 @@ export async function forumRoutes(app: App) {
       where: { id: forum_id },
       data: { ...data, ...(cover_media_id !== undefined && { cover_media_id }), updated_at: new Date() },
     });
+    // Meldungen und E-Mails nennen den Titel des verborgenen Themas.
+    if (data.name)
+      await tx.forum_threads.updateMany({ where: { forum_id, type: 'chat' }, data: { title: data.name } });
     if (access) {
       await requireTiers(
         tx,
@@ -133,25 +140,31 @@ export async function forumRoutes(app: App) {
     }
   }
 
-  app.get('/forums', { config: { access: 'user', team: ['moderation'] } }, async (request) => {
-    const rows = await db.forums.findMany({
-      where: { creator_id: requireCreator(request).creatorId, deleted_at: null },
-      include: forumInclude,
-      orderBy: [{ position: 'asc' }, { id: 'asc' }],
-    });
-    return { items: rows.map((row) => forumSettings(env, row)) };
-  });
+  app.get(
+    '/forums',
+    { config: { access: 'user', team: ['moderation'] }, schema: { querystring: kindQuery } },
+    async (request) => {
+      const { kind } = request.query;
+      const rows = await db.forums.findMany({
+        where: { creator_id: requireCreator(request).creatorId, kind, deleted_at: null },
+        include: forumInclude,
+        orderBy: [{ position: 'asc' }, { id: 'asc' }],
+      });
+      return { items: rows.map((row) => forumSettings(env, row)) };
+    },
+  );
 
   app.post(
     '/forums',
     { config: { access: 'user' }, schema: { body: createBody } },
     async (request, reply) => {
       const view = await editing(request, async (tx, { id: creator_id }) => {
-        const { name, access, ...rest } = request.body;
-        const position = await tx.forums.count({ where: { creator_id, deleted_at: null } });
+        const { name, access, kind, ...rest } = request.body;
+        const defaults = kind === 'chat' ? CHAT_DEFAULTS : FORUM_DEFAULTS;
+        const position = await tx.forums.count({ where: { creator_id, kind, deleted_at: null } });
         if (position >= FORUMS_MAX) throw new Problem(409, 'limit_reached', 'Mehr Foren gehen nicht');
         // Unter /forum/moderation liegt die Moderation.
-        const base = toSlug(name) || 'forum';
+        const base = toSlug(name) || kind;
         const slug = await uniqueSlug(base === 'moderation' ? 'forum-moderation' : base, (startsWith) =>
           tx.forums.findMany({
             where: { creator_id, slug: { startsWith }, deleted_at: null },
@@ -159,9 +172,20 @@ export async function forumRoutes(app: App) {
           }),
         );
         const { id } = await tx.forums.create({
-          data: { creator_id, name, slug, position, forum_auto_rules: { create: FORUM_DEFAULTS.auto } },
+          data: { creator_id, kind, name, slug, position, forum_auto_rules: { create: defaults.auto } },
         });
-        await save(tx, creator_id, id, { ...rest, access: access ?? [...FORUM_DEFAULTS.access] });
+        if (kind === 'chat')
+          await tx.forum_threads.create({
+            data: {
+              creator_id,
+              forum_id: id,
+              user_id: requireAuth(request).userId,
+              type: 'chat',
+              title: name,
+              slug: 'chat',
+            },
+          });
+        await save(tx, creator_id, id, { ...rest, access: access ?? [...defaults.access] });
         if (!position) await enableFeature(tx, creator_id, 'forum');
         return read(tx, id);
       });
@@ -178,8 +202,9 @@ export async function forumRoutes(app: App) {
     async (request, reply) => {
       await editing(request, async (tx, { id: creator_id }) => {
         const { forum_ids: ids } = request.body;
+        const first = await tx.forums.findFirst({ where: { id: ids[0], creator_id } });
         const own = await tx.forums.findMany({
-          where: { creator_id, deleted_at: null },
+          where: { creator_id, kind: first?.kind ?? 'forum', deleted_at: null },
           select: { id: true },
         });
         if (own.length !== ids.length || own.some(({ id }) => !ids.includes(id)))
@@ -222,7 +247,7 @@ export async function forumRoutes(app: App) {
   /** Übersicht für Besucher. Gesperrte Foren stehen mit dem Weg dorthin da. */
   app.get(
     '/creators/:handle/forums',
-    { schema: { params: z.object({ handle: z.string().max(60) }) } },
+    { schema: { params: z.object({ handle: z.string().max(60) }), querystring: kindQuery } },
     async (request) => {
       const creator = await findPublicCreator(db, request.params.handle);
       const owner = isOwner(request.auth, creator.id);
@@ -231,7 +256,7 @@ export async function forumRoutes(app: App) {
       const open = owner || (await forumsOpen(db, creator));
       const rows = open
         ? await db.forums.findMany({
-            where: { creator_id: creator.id, deleted_at: null },
+            where: { creator_id: creator.id, kind: request.query.kind, deleted_at: null },
             include: forumInclude,
             orderBy: [{ position: 'asc' }, { id: 'asc' }],
           })

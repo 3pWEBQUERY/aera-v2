@@ -383,6 +383,41 @@ async function seed() {
       },
     },
   });
+  const room = await db.forums.create({
+    data: {
+      creator_id,
+      kind: 'chat',
+      name: 'Runde',
+      slug: 'geheim-chat',
+      titles_public: false,
+      forum_auto_rules: { create: {} },
+      forum_access_rules: {
+        create: ['read', 'comment'].map((action) => ({ action, kind: 'tier', tier_id: tier.id })),
+      },
+    },
+  });
+  const roomLog = await db.forum_threads.create({
+    data: {
+      creator_id,
+      forum_id: room.id,
+      user_id: c.user.id,
+      type: 'chat',
+      title: 'Runde',
+      slug: 'chat',
+    },
+  });
+  const chatId = randomUUID();
+  await db.forum_comments.create({
+    data: {
+      id: chatId,
+      path: [chatId],
+      creator_id,
+      forum_id: room.id,
+      thread_id: roomLog.id,
+      user_id,
+      blocks: [{ kind: 'paragraph', content: { text: SECRET } }],
+    },
+  });
   const flair = await db.forum_flairs.create({
     data: { creator_id, forum_id: forum.id, kind: 'member', label: 'Profi', color: '#112233' },
   });
@@ -486,7 +521,15 @@ async function seed() {
     member_id: colleague.id,
     automation_id: automation.id,
   };
-  return { c, lea, ids, templates: { pricing: template.id, inbox: reply.id }, notice: notice.id, answerId };
+  return {
+    c,
+    lea,
+    ids,
+    templates: { pricing: template.id, inbox: reply.id },
+    notice: notice.id,
+    answerId,
+    chat: [room.id, chatId],
+  };
 }
 
 /** Jede Zeile, die Mira oder ihrem Mitglied gehört, je Tabelle als Prüfsumme. */
@@ -574,6 +617,7 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
     },
     createForum: forum,
     updateForum: forum,
+    createChatMessage: { blocks },
     createForumThread: { type: 'text', title: 'Neu' },
     updateForumThread: { title: 'Neu', blocks, answer_comment_id: ids.answer_comment_id },
     createForumComment: { blocks, parent_id: ids.parent_id },
@@ -657,10 +701,15 @@ async function attack(
     const known: Record<string, unknown> = {
       ...mira.ids,
       template_id: path.includes('inbox') ? mira.templates.inbox : mira.templates.pricing,
-      ...(/threads|forum|community/.test(path) && {
+      ...(/threads|forum|community|chats/.test(path) && {
         comment_id: mira.answerId,
         parent_id: mira.answerId,
         answer_comment_id: mira.answerId,
+      }),
+      ...(path.includes('/chats/') && {
+        forum_id: mira.chat[0],
+        message_id: mira.chat[1],
+        parent_id: mira.chat[1],
       }),
       ...(path.includes('system-messages') && { message_id: mira.notice }),
     };

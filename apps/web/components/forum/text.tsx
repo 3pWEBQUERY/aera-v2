@@ -49,6 +49,8 @@ export function ForumText({
   invalid = false,
   describedBy,
   autoFocus = false,
+  tools = true,
+  onEnter,
   onChange,
 }: {
   id: string;
@@ -59,6 +61,10 @@ export function ForumText({
   invalid?: boolean;
   describedBy: string;
   autoFocus?: boolean;
+  /** Zeigt die Schaltflächen zum Formatieren. */
+  tools?: boolean;
+  /** Am Computer schickt die Eingabetaste ab. Mit der Umschalttaste gibt es eine neue Zeile. */
+  onEnter?: () => void;
   onChange: (value: TextBlock[]) => void;
 }) {
   const t = useMessages().forum;
@@ -116,7 +122,15 @@ export function ForumText({
     setPeople([]);
   }
   function onKey(event: KeyboardEvent) {
-    if (!people.length) return false;
+    if (!people.length) {
+      if (!onEnter || event.key !== 'Enter' || event.shiftKey || event.isComposing) return false;
+      // In Listen und Code macht sie weiter eine neue Zeile, auf dem Handy immer.
+      if (editor?.isActive('codeBlock') || editor?.isActive('listItem')) return false;
+      if (!matchMedia('(hover: hover)').matches) return false;
+      event.preventDefault();
+      onEnter();
+      return true;
+    }
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
     if (step) setChosen((at) => (at + step + people.length) % people.length);
     else if (event.key === 'Enter' || event.key === 'Tab') mention(people[chosen]!);
@@ -145,25 +159,27 @@ export function ForumText({
   const chain = () => editor!.chain().focus();
   return (
     <div className="forum-text">
-      <TextTools editor={editor}>
-        {tool(
-          'code',
-          t.editor.code,
-          () =>
-            editor!.state.selection.empty && !on?.code
-              ? chain().toggleCodeBlock().run()
-              : chain().toggleCode().run(),
-          Boolean(on?.code || on?.block),
-        )}
-        {tool('eye', t.editor.spoiler, () => chain().toggleMark('spoiler').run(), on?.spoiler ?? false)}
-        {tool('at', t.editor.mention, () => {
-          const { $from } = editor!.state.selection;
-          const spaced = $from.parentOffset === 0 || /\s$/.test($from.nodeBefore?.text ?? '');
-          chain()
-            .insertContent(spaced ? '@' : ' @')
-            .run();
-        })}
-      </TextTools>
+      {tools && (
+        <TextTools editor={editor}>
+          {tool(
+            'code',
+            t.editor.code,
+            () =>
+              editor!.state.selection.empty && !on?.code
+                ? chain().toggleCodeBlock().run()
+                : chain().toggleCode().run(),
+            Boolean(on?.code || on?.block),
+          )}
+          {tool('eye', t.editor.spoiler, () => chain().toggleMark('spoiler').run(), on?.spoiler ?? false)}
+          {tool('at', t.editor.mention, () => {
+            const { $from } = editor!.state.selection;
+            const spaced = $from.parentOffset === 0 || /\s$/.test($from.nodeBefore?.text ?? '');
+            chain()
+              .insertContent(spaced ? '@' : ' @')
+              .run();
+          })}
+        </TextTools>
+      )}
       <TextEditor
         id={id}
         label={label}

@@ -47,6 +47,32 @@ export const FORUM_DEFAULTS = {
   auto: { approve_first: 0, min_account_days: 0, min_reputation: 0, links: 'held', seconds_between: 10 },
 } as const;
 
+export const FORUM_KINDS = ['forum', 'chat'] as const;
+export type ForumKind = (typeof FORUM_KINDS)[number];
+/** Startwerte eines neuen Kanals: Follower lesen und schreiben, ohne Bremse. */
+export const CHAT_DEFAULTS = {
+  access: [
+    { action: 'read', kind: 'follower', tier_id: null },
+    { action: 'thread', kind: 'follower', tier_id: null },
+    { action: 'comment', kind: 'follower', tier_id: null },
+  ],
+  auto: { ...FORUM_DEFAULTS.auto, seconds_between: 0 },
+} as const;
+export const CHAT_TEXT_MAX = 4000;
+export const CHAT_IMAGES_MAX = 4;
+/** Reaktionen im Kanal; von jeder höchstens eine je Person. */
+export const CHAT_REACTIONS = ['👍', '❤️', '😂', '🎉', '😮', '😢', '🔥', '👏', '🙏', '👀'] as const;
+
+/** Pfad eines Eintrags auf der Seite des Creators. */
+export function entryPath(
+  thread: { slug: string; forums: { slug: string; kind: string } },
+  commentId?: string | null,
+) {
+  const { slug, kind } = thread.forums;
+  if (kind === 'chat') return `/chat/${slug}${commentId ? `?nachricht=${commentId}` : ''}`;
+  return `/forum/${slug}/${thread.slug}${commentId ? `?ast=${commentId}` : ''}`;
+}
+
 const LINK = /\bhttps?:\/\/|\bwww\.[a-z0-9-]+\.[a-z]/i;
 
 /** Ob in einem Eintrag ein Link steckt, ob als Auszeichnung oder ausgeschrieben. */

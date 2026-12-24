@@ -13,6 +13,8 @@ let socket: WebSocket | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let retry = FIRST_RETRY;
 let lost = false;
+/** Seite des Creators, deren Kanäle die Verbindung mithört. */
+let place: string | undefined;
 
 /** Meldet etwas an die anderen Teile derselben Seite. */
 export const announce = (event: LiveEvent) => listeners.forEach((listener) => listener(event));
@@ -20,7 +22,9 @@ export const announce = (event: LiveEvent) => listeners.forEach((listener) => li
 function connect() {
   clearTimeout(timer);
   if (socket) return;
-  const current = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/v1/realtime`);
+  const current = new WebSocket(
+    `${location.origin.replace(/^http/, 'ws')}/v1/realtime${place ? `?creator=${encodeURIComponent(place)}` : ''}`,
+  );
   socket = current;
   current.onopen = () => {
     retry = FIRST_RETRY;
@@ -45,8 +49,14 @@ const onVisible = () => {
   announce({ type: 'resume' });
 };
 
-/** Hört auf Meldungen des Servers. Alle Teile einer Seite teilen sich eine Verbindung. */
-export function useRealtime(listener: Listener, active = true) {
+/** Steht die Verbindung? Sonst muss die Seite selbst nachfragen. */
+export const isLive = () => socket?.readyState === WebSocket.OPEN;
+
+/**
+ * Hört auf Meldungen des Servers. Alle Teile einer Seite teilen sich eine Verbindung. Mit `creator` kommen auch die
+ * Nachrichten aus dessen Kanälen.
+ */
+export function useRealtime(listener: Listener, active = true, creator?: string) {
   const latest = useRef(listener);
   useEffect(() => {
     latest.current = listener;
@@ -56,6 +66,7 @@ export function useRealtime(listener: Listener, active = true) {
     const relay: Listener = (event) => latest.current(event);
     if (!listeners.size) document.addEventListener('visibilitychange', onVisible);
     listeners.add(relay);
+    if (creator) place = creator;
     connect();
     return () => {
       listeners.delete(relay);
@@ -67,5 +78,5 @@ export function useRealtime(listener: Listener, active = true) {
       lost = false;
       old?.close();
     };
-  }, [active]);
+  }, [active, creator]);
 }

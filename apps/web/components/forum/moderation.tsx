@@ -24,14 +24,14 @@ export function Queue({
   first,
   status,
   handle,
-  forum,
+  home,
   self,
 }: {
   first: Page<QueueItem>;
   status: 'pending' | 'reported' | 'removed';
   handle: string;
-  /** Adresse der Foren. */
-  forum: string;
+  /** Adresse der Seite des Creators. */
+  home: string;
   self: string | null;
 }) {
   const t = useMessages();
@@ -109,7 +109,6 @@ export function Queue({
       <ul className="queue">
         {items.map((item) => {
           const name = item.author.name || t.comments.unnamed;
-          const path = `${forum}/${item.forum.slug}/${item.thread.slug}`;
           return (
             <li key={item.id}>
               <input
@@ -126,12 +125,13 @@ export function Queue({
                   <Time at={item.created_at} locale={locale} />
                 </p>
                 <p>
-                  <a href={withQuery(path, { ast: item.type === 'comment' ? item.id : null })}>
+                  <a href={home + item.path}>
                     {item.type === 'thread' ? item.thread.title : m.answerIn(item.thread.title)}
                   </a>{' '}
                   <span className="sub">{item.forum.name}</span>
                 </p>
                 {item.excerpt && <p className="cp-text">{item.excerpt}</p>}
+                {item.images > 0 && <p className="sub">{m.images(item.images)}</p>}
                 {item.status_reason && (
                   <p className="sub">
                     {f.reason}: {item.status_reason}
