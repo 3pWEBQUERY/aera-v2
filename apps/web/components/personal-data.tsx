@@ -102,9 +102,11 @@ export function PersonalData({
           </h3>
           <p className="sub">
             {request
-              ? user.creator_id
-                ? t.scheduledPage
-                : t.scheduledText
+              ? request.by_staff
+                ? t.scheduledByStaff
+                : user.creator_id
+                  ? t.scheduledPage
+                  : t.scheduledText
               : deletion.blocked_by
                 ? t.blocked[deletion.blocked_by]
                 : t.removeText}
@@ -113,7 +115,7 @@ export function PersonalData({
         <p className="err" role="alert">
           {!asking && error}
         </p>
-        {request ? (
+        {request?.by_staff ? null : request ? (
           <div>
             <button
               type="button"

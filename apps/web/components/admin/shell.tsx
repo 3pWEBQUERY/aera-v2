@@ -10,9 +10,10 @@ import { Icon, type IconName } from '../icons';
 const ITEMS = [
   { key: 'reports', href: '/admin/meldungen', icon: 'inbox' },
   { key: 'creators', href: '/admin/creator', icon: 'community' },
+  { key: 'accounts', href: '/admin/konten', icon: 'person', admin: true },
   { key: 'uploads', href: '/admin/uploads', icon: 'eye' },
   { key: 'actions', href: '/admin/massnahmen', icon: 'lock' },
-  { key: 'support', href: '/admin/support', icon: 'person', admin: true },
+  { key: 'support', href: '/admin/support', icon: 'help', admin: true },
   { key: 'payments', href: '/admin/zahlungen', icon: 'tips', admin: true },
   { key: 'metrics', href: '/admin/kennzahlen', icon: 'poll', admin: true },
   { key: 'platform', href: '/admin/plattform', icon: 'settings', admin: true },
@@ -28,11 +29,14 @@ export function AdminShell({
   user,
   view,
   title,
+  action,
   children,
 }: {
   user: User;
   view: AdminView;
   title?: string;
+  /** Steht neben der Überschrift. */
+  action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const t = useMessages().admin;
@@ -65,6 +69,7 @@ export function AdminShell({
       <main id="inhalt">
         <div className="heading">
           <h1>{title ?? t[view]}</h1>
+          {action}
         </div>
         {children}
       </main>
