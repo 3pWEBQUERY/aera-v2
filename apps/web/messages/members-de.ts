@@ -121,6 +121,7 @@ export const membersDe = {
       tip: 'Trinkgeld',
       paid_message: 'Bezahlte Nachricht',
       message_unlock: 'Freigeschaltete Nachricht',
+      gift: 'Geschenk',
     },
     status: {
       processing: 'In Arbeit',

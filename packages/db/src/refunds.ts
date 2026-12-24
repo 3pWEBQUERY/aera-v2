@@ -176,7 +176,14 @@ async function settle(tx: DbLike, paymentId: string) {
       where: { id: payment.order_id },
       data: { status: status === 'succeeded' ? 'paid' : status },
     });
-    const access = { source_type: 'order', source_id: payment.order_id };
+    // Ein verschenkter Zugang gehört der beschenkten Person und endet trotzdem mit der Zahlung.
+    const gifts = await tx.gifts.findMany({ where: { order_items: { order_id: payment.order_id } } });
+    const access = {
+      OR: [
+        { source_type: 'order', source_id: payment.order_id },
+        { source_type: 'gift', source_id: { in: gifts.map((gift) => gift.id) } },
+      ],
+    };
     if (full) {
       await tx.entitlements.updateMany({
         where: { ...access, revoked_at: null },

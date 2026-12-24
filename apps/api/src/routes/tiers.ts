@@ -18,6 +18,7 @@ const fields = {
   benefits: z.array(z.string().trim().min(1).max(BENEFIT_MAX)).max(BENEFITS_MAX),
   member_limit: z.number().int().min(1).max(1_000_000).nullable(),
   trial_days: z.number().int().min(1).max(TRIAL_DAYS_MAX).nullable(),
+  giftable: z.boolean(),
   status: z.enum(['draft', 'published']),
   prices: tierPrices,
 };

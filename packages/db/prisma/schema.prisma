@@ -335,6 +335,7 @@ model creators {
   export_jobs                                            export_jobs[]
   fee_rules                                              fee_rules[]
   follows                                                follows[]
+  gifts                                                  gifts[]
   guardian_consents                                      guardian_consents?
   imports                                                imports[]
   inbox_settings                                         inbox_settings?
@@ -1069,6 +1070,7 @@ model order_items {
   price_id          String?          @db.Uuid
   amount_minor      BigInt
   tip_message       String?
+  gifts             gifts?
   license_keys      license_keys?
   orders            orders           @relation(fields: [creator_id, order_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
   posts             posts?           @relation(fields: [creator_id, post_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
@@ -1895,6 +1897,8 @@ model tiers {
   created_at                                                    DateTime            @default(now()) @db.Timestamptz(6)
   updated_at                                                    DateTime            @default(now()) @db.Timestamptz(6)
   trial_days                                                    Int?                @db.SmallInt
+  giftable                                                      Boolean             @default(true)
+  gifts                                                         gifts[]
   import_tiers                                                  import_tiers[]
   offers                                                        offers[]
   post_access_rules                                             post_access_rules[]
@@ -1980,6 +1984,7 @@ model users {
   feature_flags                                                          feature_flags[]
   fee_rules                                                              fee_rules[]
   follows                                                                follows[]
+  gifts                                                                  gifts[]
   idempotency_keys                                                       idempotency_keys[]
   media_assets_media_assets_uploaded_byTousers                           media_assets[]            @relation("media_assets_uploaded_byTousers")
   member_notes_member_notes_author_user_idTousers                        member_notes[]            @relation("member_notes_author_user_idTousers")
@@ -2119,4 +2124,30 @@ model promo_codes {
   @@unique([creator_id, code], map: "promo_codes_active", where: raw("(archived_at IS NULL)"))
   @@unique([creator_id, id])
   @@index([post_id], where: raw("(post_id IS NOT NULL)"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model gifts {
+  id              String      @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id      String      @db.Uuid
+  order_item_id   String      @unique @db.Uuid
+  tier_id         String      @db.Uuid
+  months          Int         @db.SmallInt
+  code            String      @unique
+  sender_name     String?
+  recipient_email String?     @db.Citext
+  message         String?
+  redeemed_by     String?     @db.Uuid
+  redeemed_at     DateTime?   @db.Timestamptz(6)
+  emailed_at      DateTime?   @db.Timestamptz(6)
+  created_at      DateTime    @default(now()) @db.Timestamptz(6)
+  creators        creators    @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  tiers           tiers       @relation(fields: [creator_id, tier_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  order_items     order_items @relation(fields: [order_item_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users           users?      @relation(fields: [redeemed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([created_at], where: raw("((recipient_email IS NOT NULL) AND (emailed_at IS NULL))"))
+  @@index([creator_id])
+  @@index([redeemed_by], where: raw("(redeemed_by IS NOT NULL)"))
 }

@@ -9,6 +9,7 @@ import { linksDe } from './links-de';
 import { membersDe } from './members-de';
 import { inboxDe } from './inbox-de';
 import { onboardingDe } from './onboarding-de';
+import { giftsDe } from './gifts-de';
 import { promosDe } from './promos-de';
 import { statsDe } from './stats-de';
 import { studioDe } from './studio-de';
@@ -27,6 +28,7 @@ export const de = {
   ...membersDe,
   ...statsDe,
   ...promosDe,
+  ...giftsDe,
   ...alertsDe,
   signIn: {
     title: 'Schön, dass du da bist',
@@ -233,6 +235,8 @@ export const de = {
     already_owned: 'Das hast du schon freigeschaltet. Lade die Seite neu.',
     already_member: 'Du bist hier schon Mitglied.',
     sold_out: 'Alle Plätze sind vergeben.',
+    gift_unavailable: 'Dieses Geschenk gibt es nicht mehr.',
+    gift_redeemed: 'Dieses Geschenk ist schon eingelöst.',
     sale_over:
       'Die Aktion ist gerade zu Ende gegangen. Schliesse die Kasse und öffne sie nochmals, dann siehst du den aktuellen Preis.',
     promo_code_taken: 'Diesen Code gibt es schon. Wähle einen anderen oder beende den alten.',

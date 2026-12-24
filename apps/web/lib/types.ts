@@ -244,7 +244,9 @@ export interface Tier {
   name: string;
   description: string | null;
   benefits: string[];
+  member_limit: number | null;
   trial_days: number | null;
+  giftable: boolean;
   status: 'draft' | 'published' | 'archived';
   prices: Price[];
 }
@@ -802,6 +804,21 @@ export interface TrackingLink {
   revenue: Money[];
 }
 
+/** Verschenkte Mitgliedschaft (E-10). */
+export interface Gift {
+  code: string;
+  creator: PublicPage['creator'];
+  tier_name: string;
+  benefits: string[];
+  months: number;
+  sender_name: string | null;
+  message: string | null;
+  status: 'open' | 'redeemed' | 'unavailable';
+  mine: boolean;
+  starts_at: string | null;
+  ends_at: string | null;
+}
+
 /** Rabattcode oder Aktion ohne Code, mit Ergebnis (E-10). */
 export interface PromoCode {
   id: string;
@@ -1026,6 +1043,8 @@ export interface Payment {
   method: 'card' | 'apple_pay' | 'google_pay' | 'twint' | 'sepa_debit';
   paid_at: string | null;
   receipt_number: string | null;
+  /** Code, falls die Zahlung ein Geschenk war. */
+  gift_code: string | null;
 }
 
 export interface Member {
@@ -1056,7 +1075,7 @@ export interface MemberAccess {
 export interface StudioPayment {
   id: string;
   paid_at: string | null;
-  kind: 'subscription' | 'post' | 'product' | 'tip' | 'paid_message' | 'message_unlock';
+  kind: 'subscription' | 'post' | 'product' | 'tip' | 'paid_message' | 'message_unlock' | 'gift';
   label: string;
   fan_name: string | null;
   currency: string;
@@ -1181,8 +1200,10 @@ export interface Checkout {
 }
 export interface CheckoutStatus {
   status: 'processing' | 'paid' | 'failed' | 'expired';
-  kind: 'tier' | 'post' | 'product' | 'tip' | 'paid_message' | 'message_unlock';
+  kind: 'tier' | 'post' | 'product' | 'tip' | 'paid_message' | 'message_unlock' | 'gift';
   has_access: boolean;
+  /** Code eines gekauften Geschenks. */
+  gift_code: string | null;
   access_by_email: boolean;
 }
 

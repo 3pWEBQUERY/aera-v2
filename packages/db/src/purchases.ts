@@ -1,5 +1,7 @@
 import { splitPayment } from '@aera/core/fees';
+import { giftLabel } from '@aera/core/gifts';
 import type { Vat } from '@aera/core/vat';
+import { giftCode } from './gifts';
 import { deliverPaidMessage, draftPaidMessage } from './inbox';
 import type { DbLike, orders, payments, prices, Prisma, subscriptions } from './index';
 import { planAt } from './plans';
@@ -26,6 +28,14 @@ export type OrderLine = { amount: number; priceId?: string } & (
   | { kind: 'tip'; message?: string }
   | { kind: 'paid_message'; text: string; replyDays: number }
   | { kind: 'message_unlock'; messageUnlockId: string }
+  | {
+      kind: 'gift';
+      tierId: string;
+      months: number;
+      senderName?: string;
+      recipientEmail?: string;
+      message?: string;
+    }
 );
 
 export async function createOrder(
@@ -66,6 +76,20 @@ export async function createOrder(
           product_id: line.kind === 'product' ? line.productId : undefined,
           message_unlock_id: line.kind === 'message_unlock' ? line.messageUnlockId : undefined,
           tip_message: line.kind === 'tip' ? line.message : undefined,
+          gifts:
+            line.kind === 'gift'
+              ? {
+                  create: {
+                    creator_id,
+                    tier_id: line.tierId,
+                    months: line.months,
+                    code: giftCode(),
+                    sender_name: line.senderName,
+                    recipient_email: line.recipientEmail,
+                    message: line.message,
+                  },
+                }
+              : undefined,
         },
       },
     },
@@ -343,8 +367,17 @@ async function itemName(tx: DbLike, target: { orderId: string } | { subscription
   }
   const item = await tx.order_items.findFirst({
     where: { order_id: target.orderId },
-    include: { posts: true, products: true },
+    include: {
+      posts: true,
+      products: true,
+      gifts: { include: { tiers: true } },
+      orders: { include: { users: true } },
+    },
   });
+  if (item?.gifts) {
+    const locale = item.orders.users.locale === 'en' ? 'en' : 'de';
+    return giftLabel(locale, item.gifts.tiers.name, item.gifts.months);
+  }
   return item?.posts?.title ?? item?.products?.name ?? null;
 }
 

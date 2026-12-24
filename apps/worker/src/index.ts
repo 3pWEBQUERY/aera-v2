@@ -34,6 +34,7 @@ import { checkDueDomains } from '@aera/db/domains';
 import { deliverPrepared, preparedNotices, refundUnanswered, type MessageNotice } from '@aera/db/inbox';
 import { resumeMemberships } from '@aera/db/memberships';
 import { videoPriority } from '@aera/db/plans';
+import { queueGifts } from '@aera/db/gifts';
 import { queueTrials } from '@aera/db/trials';
 import { Queue, Worker, type Job, type RateLimiterOptions } from 'bullmq';
 import { Redis } from 'ioredis';
@@ -61,6 +62,7 @@ import { queuePostEmails, sendPostEmail } from './post-email';
 import { sendReplyEmail } from './reply-email';
 import { publishDuePosts } from './scheduled-posts';
 import { sendReceiptEmail } from './receipt-email';
+import { sendGiftEmail } from './gift-email';
 import { sendTrialEmail } from './trial-email';
 import { processFile, scanMissing } from './scan';
 import { sendScanAlarm } from './scan-alarm';
@@ -196,6 +198,7 @@ const workers = [
     receipt: (data) => sendReceiptEmail(deps, data),
     payment_failed: (data) => sendDunningEmail(deps, data),
     trial: (data) => sendTrialEmail(deps, data),
+    gift: (data) => sendGiftEmail(deps, data),
     video_limit: (data) => sendVideoLimitEmail(deps, data),
     video_failed: (data) => sendVideoFailedEmail(deps, data),
     message_refunded: (data) => sendMessageRefundedEmail(deps, data),
@@ -296,6 +299,9 @@ const workers = [
       await queueTrials(db, (job) =>
         emails.add('trial', job, { jobId: `trial-${job.id}-${job.notice}` }),
       ).catch((err) => report('trial')(err, 'queue'));
+      await queueGifts(db, (job) => emails.add('gift', job, { jobId: `gift-${job.id}` })).catch((err) =>
+        report('gift')(err, 'queue'),
+      );
       await endUnpaid(db, payments.endMembership, report('dunning'));
       await closeMemberships(db, payments, report('closing'));
       await bookOpenPayments(db, payments, report('booking'));

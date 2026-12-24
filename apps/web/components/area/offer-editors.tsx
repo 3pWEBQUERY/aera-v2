@@ -139,6 +139,7 @@ export function TierEditor({ id }: { id?: string }) {
   const [wrong, setWrong] = useState<string[]>([]);
   const [benefits, setBenefits] = useState(tier?.benefits.length ? tier.benefits : ['']);
   const [trial, setTrial] = useState(tier?.trial_days ?? 0);
+  const [giftable, setGiftable] = useState(tier?.giftable ?? true);
   const [dirty, setDirty] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [asking, setAsking] = useState(false);
@@ -174,6 +175,7 @@ export function TierEditor({ id }: { id?: string }) {
         name: name.trim(),
         benefits: list,
         trial_days: trial || null,
+        giftable,
         status: finish ? 'published' : 'draft',
         prices: [
           ...yearly.map(priceInput),
@@ -309,6 +311,18 @@ export function TierEditor({ id }: { id?: string }) {
           {messages.trial.hint}
         </p>
       </div>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={giftable}
+          aria-describedby="offer-gift-hint"
+          onChange={({ target }) => change(setGiftable)(target.checked)}
+        />
+        <span>
+          {messages.gifts.allow}
+          <small id="offer-gift-hint">{messages.gifts.allowHint}</small>
+        </span>
+      </label>
       {asking && tier && (
         <Confirm
           title={e.deleteTierTitle(tier.name)}

@@ -28,6 +28,7 @@ export async function tierViews(db: DbLike, tiers: TierRow[], sales: promo_codes
     rank: tier.rank,
     member_limit: tier.member_limit,
     trial_days: tier.trial_days,
+    giftable: tier.giftable,
     seats_left:
       tier.member_limit === null ? null : Math.max(0, tier.member_limit - (taken.get(tier.id) ?? 0)),
     status: tier.status,

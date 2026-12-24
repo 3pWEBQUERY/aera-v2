@@ -233,6 +233,12 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Zugang gibt es ab dem ersten Tag. Als Umsatz zählt die Mitgliedschaft erst mit der ersten Zahlung (`trial_converted_at`).
 - Der Worker schickt eine E-Mail zum Beginn und eine zwei Tage vor dem Ende (`@aera/db/trials`).
 
+## Geschenk-Mitgliedschaften
+
+- Eine Stufe lässt sich für 1, 3, 6 oder 12 Monate verschenken (`tiers.giftable`), ausser sie hat begrenzte Plätze. Es ist eine einmalige Bestellung (`order_items.kind = 'gift'`) mit einer Zeile in `gifts`; die Gebühr entspricht der einer Mitgliedschaft.
+- Der Code steht in der Adresse `/geschenk/<Code>`. Wer schenkt, sieht ihn nach der Zahlung, in der E-Mail und unter «Käufe». Mit `recipient_email` schickt der Worker das Geschenk direkt.
+- `redeemGift` (`@aera/db/gifts`) macht daraus ein Zugriffsrecht mit `source_type = 'gift'` und Enddatum. Weitere Geschenke derselben Stufe schliessen daran an. Eine volle Erstattung entzieht den Zugang.
+
 ## Erstattung und Rückbuchung
 
 - `requestRefund` aus `@aera/db/refunds` merkt eine Erstattung in der laufenden Transaktion vor. Der Worker löst sie innert einer Minute bei Stripe aus. Das gilt auch für automatische Erstattungen, etwa bei unbeantworteten Nachrichten.

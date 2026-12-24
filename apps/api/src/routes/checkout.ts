@@ -64,7 +64,7 @@ export async function checkoutRoutes(app: App) {
       const promo = discount && 'promo' in discount.source ? discount.source.promo : null;
       const { kind } = request.body.item;
       const prices =
-        'id' in request.body.item && kind !== 'message_unlock'
+        'id' in request.body.item && kind !== 'message_unlock' && kind !== 'gift'
           ? await db.prices.findMany({
               ...currentPrices,
               where: { ...currentPrices.where, [`${kind}_id`]: request.body.item.id },
@@ -130,7 +130,10 @@ export async function checkoutRoutes(app: App) {
   const byToken = async (hash: Uint8Array<ArrayBuffer>) => {
     const where = { checkout_token_hash: hash };
     const [order, subscription] = await Promise.all([
-      db.orders.findUnique({ where, include: { order_items: { include: { posts: true, products: true } } } }),
+      db.orders.findUnique({
+        where,
+        include: { order_items: { include: { posts: true, products: true, gifts: true } } },
+      }),
       db.subscriptions.findUnique({
         where,
         include: { prices_subscriptions_creator_id_price_idToprices: true, offers: true },
@@ -198,8 +201,9 @@ export async function checkoutRoutes(app: App) {
       const discount = await findDiscount(db, input, purchase, undefined);
       const amount = purchase.amount - (discount?.amount ?? 0);
       const offered = await trialFor(db, purchase, undefined);
-      const tip = what.kind === 'order' && what.line.kind === 'tip';
-      if (!tip && !input.withdrawal_waiver) {
+      // Ein Geschenk beginnt erst mit dem Einlösen, bis dahin bleibt das Widerrufsrecht.
+      const later = what.kind === 'order' && ['tip', 'gift'].includes(what.line.kind);
+      if (!later && !input.withdrawal_waiver) {
         throw invalidField('withdrawal_waiver', 'required', 'Die Zustimmung zum sofortigen Beginn fehlt');
       }
       const { user, here, created } = await findBuyer(request, input);
@@ -376,6 +380,7 @@ export async function checkoutRoutes(app: App) {
         target_path: ['paid_message', 'message_unlock'].includes(order?.order_items[0]?.kind ?? '')
           ? `/nachricht/${creator.handle}`
           : `/c/${creator.handle}${purchasePath(order?.order_items[0])}`,
+        gift_code: paid && mine ? (order?.order_items[0]?.gifts?.code ?? null) : null,
         failure_code: canceled ? 'canceled' : null,
       };
     },

@@ -188,6 +188,7 @@ describe('Gastkauf', () => {
       has_access: true,
       access_by_email: false,
       target_path: `/c/${c.handle}/beitrag/kulissen`,
+      gift_code: null,
       failure_code: null,
     });
     const view = await fan.request('GET', `/v1/creators/${c.handle}/posts?slug=kulissen`);
@@ -750,6 +751,126 @@ describe('Befristete Aktion (E-10)', () => {
       promo_code: null,
       sale: { name: 'Winteraktion' },
     });
+  });
+});
+
+describe('Geschenk-Mitgliedschaft (E-10)', () => {
+  const gift = (c: Creator, more: object = {}, rest: object = {}) =>
+    ({
+      ...base(c),
+      withdrawal_waiver: false,
+      item: { kind: 'gift', id: c.tier.id, months: 3, ...more },
+      ...rest,
+    }) as unknown as ReturnType<typeof unlock>;
+  /** Bezahltes Geschenk mit seinem Code. */
+  async function bought(c: Creator, more: object = {}) {
+    const giver = h.browser();
+    const made = (await buy(giver, gift(c, more, { email: newEmail() }))).json();
+    await h.db.$transaction((tx) => completeOrder(tx, made.order_id, new Date()));
+    const { gift_code } = await status(giver, made.checkout_token);
+    return { giver, made, code: gift_code as string };
+  }
+  const redeem = (client: Client, giftCode: string) => client.request('POST', `/v1/gifts/${giftCode}/redeem`);
+  const DAYS = 24 * 3600_000;
+
+  it('kostet Monate mal Preis, für ein Jahr höchstens das Jahresabo', async () => {
+    const c = await creator();
+    const total = async (months: number) =>
+      (await h.browser().request('POST', '/v1/checkout/quote', gift(c, { months }))).json();
+    expect(await total(3)).toMatchObject({
+      total: { amount_minor: 2400 },
+      item_label: 'Geschenk: Backstage, 3 Monate',
+    });
+    expect((await total(12)).total.amount_minor).toBe(9600);
+    await h.db.prices.create({
+      data: {
+        creator_id: c.id,
+        tier_id: c.tier.id,
+        currency: 'CHF',
+        billing_interval: 'year',
+        amount_minor: 8000,
+      },
+    });
+    expect((await total(12)).total.amount_minor).toBe(8000);
+    // Rabatte gelten für die eigene Mitgliedschaft.
+    await h.db.promo_codes.create({ data: { creator_id: c.id, code: 'HALB', percent_off: 5000 } });
+    const refused = await h
+      .browser()
+      .request('POST', '/v1/checkout/quote', gift(c, {}, { promo_code: 'HALB' }));
+    expect(refused.json().errors[0].code).toBe('not_applicable');
+  });
+
+  it('gibt der beschenkten Person Zugang bis zu einem festen Tag, einmal', async () => {
+    const c = await creator();
+    const { made, giver, code: giftCode } = await bought(c, { sender_name: 'Lea', message: 'Viel Freude!' });
+    expect(giftCode).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+    // Wer schenkt, bekommt selbst keinen Zugang.
+    expect(await h.db.entitlements.count({ where: { creator_id: c.id } })).toBe(0);
+    const seen = await h.browser().request('GET', `/v1/gifts/${giftCode.toLowerCase()}`);
+    expect(seen.json()).toMatchObject({
+      status: 'open',
+      sender_name: 'Lea',
+      message: 'Viel Freude!',
+      months: 3,
+      tier_name: 'Backstage',
+      ends_at: null,
+    });
+    const tom = await h.signIn(newEmail());
+    const got = (await redeem(tom, giftCode)).json();
+    expect(got).toMatchObject({ status: 'redeemed', mine: true });
+    const length = (Date.parse(got.ends_at) - Date.parse(got.starts_at)) / DAYS;
+    expect(length).toBeGreaterThan(88);
+    expect(length).toBeLessThan(93);
+    // Nochmals drücken ändert nichts, und für alle anderen ist es weg.
+    expect((await redeem(tom, giftCode)).json().ends_at).toBe(got.ends_at);
+    expect(code(await redeem(giver, giftCode))).toEqual([409, 'gift_redeemed']);
+    const elsewhere = await h.browser().request('GET', `/v1/gifts/${giftCode}`);
+    expect(elsewhere.json()).toMatchObject({ status: 'redeemed', mine: false, ends_at: null });
+
+    const second = await bought(c, { months: 1 });
+    expect((await redeem(tom, second.code)).json().starts_at).toBe(got.ends_at);
+    const payments = await giver.request('GET', '/v1/me/payments');
+    expect(payments.statusCode).toBe(200);
+    expect(made.total.amount_minor).toBe(2400);
+  });
+
+  it('löst nur Bezahltes ein, nicht auf der eigenen Seite und nicht neben derselben Stufe', async () => {
+    const c = await creator();
+    const open = (await buy(h.browser(), gift(c, {}, { email: newEmail() }))).json();
+    const waiting = await h.db.gifts.findFirstOrThrow({
+      where: { order_items: { order_id: open.order_id } },
+    });
+    const tom = await h.signIn(newEmail());
+    expect((await tom.request('GET', `/v1/gifts/${waiting.code}`)).statusCode).toBe(404);
+    expect(code(await redeem(tom, waiting.code))).toEqual([409, 'gift_unavailable']);
+
+    const { code: giftCode } = await bought(c);
+    expect((await redeem(h.browser(), giftCode)).statusCode).toBe(401);
+    expect(code(await redeem(await h.signIn(c.owner.email!), giftCode))).toEqual([409, 'own_page']);
+    await h.db.subscriptions.create({
+      data: {
+        creator_id: c.id,
+        user_id: tom.user.id,
+        tier_id: c.tier.id,
+        price_id: c.monthly.id,
+        currency: 'CHF',
+        status: 'active',
+        current_period_start: new Date(),
+        current_period_end: new Date(Date.now() + 30 * DAYS),
+      },
+    });
+    expect(code(await redeem(tom, giftCode))).toEqual([409, 'already_member']);
+  });
+
+  it('gibt es nicht mit begrenzten Plätzen oder wenn der Creator es nicht will', async () => {
+    const limited = await creator({ limit: 5 });
+    expect(code(await buy(h.browser(), gift(limited, {}, { email: newEmail() })))).toEqual([
+      409,
+      'not_for_sale',
+    ]);
+    const c = await creator();
+    await h.db.tiers.update({ where: { id: c.tier.id }, data: { giftable: false } });
+    expect(code(await buy(h.browser(), gift(c, {}, { email: newEmail() })))).toEqual([409, 'not_for_sale']);
   });
 });
 

@@ -6,6 +6,7 @@ import { createDb, type Db } from '@aera/db';
 import { answerPaidMessages, refundUnanswered } from '@aera/db/inbox';
 import { dunningNotice, endUnpaid, queueDunning } from '@aera/db/dunning';
 import { bookPayment, createOrder, type OrderLine } from '@aera/db/purchases';
+import { queueGifts, redeemGift } from '@aera/db/gifts';
 import { requestRefund } from '@aera/db/refunds';
 import { queueTrials } from '@aera/db/trials';
 import { planAt, videoPriority } from '@aera/db/plans';
@@ -24,6 +25,7 @@ import {
 import { endUnpaidPlans, sendPlanEmail } from '../src/plan';
 import { sendDunningEmail } from '../src/dunning-email';
 import { sendReceiptEmail } from '../src/receipt-email';
+import { sendGiftEmail } from '../src/gift-email';
 import { sendTrialEmail } from '../src/trial-email';
 import {
   bookOpenPayments,
@@ -1199,6 +1201,66 @@ describe('Bezahlter Anhang', () => {
     await sendReceiptEmail(email, { id: receipts[0] });
     expect(sent[0]!.subject).toBe('Freigeschaltet: Anhang von Mira Vale');
     expect(sent[0]!.text).toContain(encodeURIComponent(`/nachricht/${s.creator.handle}`));
+  });
+});
+
+describe('Geschenk-Mitgliedschaft (E-10)', () => {
+  it('schickt den Link, kündigt das Geschenk einmal an und endet mit einer Erstattung', async () => {
+    const s = await shop();
+    const lea = await s.user({ email_verified_at: new Date() });
+    const tom = await s.user();
+    const o = await order(s, lea.id, {
+      kind: 'gift',
+      tierId: s.tier.id,
+      months: 3,
+      amount: 3000,
+      senderName: 'Lea <3',
+      recipientEmail: tom.email!,
+      message: 'Viel Freude!',
+    });
+    const queued: string[] = [];
+    const queue = () => queueGifts(db, async ({ id }) => queued.push(id));
+    await queue();
+    expect(queued).toEqual([]);
+    await event('checkout.session.completed', o.session);
+    await queue();
+    await queue();
+    expect(queued).toHaveLength(1);
+
+    const sent: Mail[] = [];
+    const email = {
+      db,
+      webOrigin: 'https://aera.example',
+      sendMail: async (m: Mail) => `gift_${sent.push(m)}`,
+    };
+    const gift = await db.gifts.findUniqueOrThrow({ where: { id: queued[0] } });
+    const link = `https://aera.example/geschenk/${gift.code}`;
+    expect(await sendReceiptEmail(email, { id: receipts[0] })).toBe('sent');
+    expect(sent[0]).toMatchObject({ to: lea.email, subject: 'Dein Geschenk ist bereit' });
+    expect(sent[0]!.text).toContain('Geschenk: Backstage, 3 Monate');
+    expect(sent[0]!.text).toContain(link);
+    expect(await sendGiftEmail(email, { id: gift.id })).toBe('sent');
+    expect(sent[1]).toMatchObject({
+      to: tom.email,
+      subject: 'Lea <3 schenkt dir eine Mitgliedschaft',
+    });
+    expect(sent[1]!.text).toContain('«Viel Freude!»');
+    expect(sent[1]!.text).toContain(link);
+    expect(sent[1]!.html).not.toContain('<3');
+
+    await db.$transaction((tx) => redeemGift(tx, gift.id, tom.id));
+    const live = { user_id: tom.id, resource_id: s.tier.id, revoked_at: null };
+    expect(await db.entitlements.count({ where: live })).toBe(1);
+    expect(await sendGiftEmail(email, { id: gift.id })).toBe('obsolete');
+
+    // Die Gebühr ist dieselbe wie bei einer Mitgliedschaft.
+    const payment = await db.payments.findFirstOrThrow({ where: { user_id: lea.id } });
+    expect(payment).toMatchObject({ platform_fee_bps: 500, item_name: 'Geschenk: Backstage, 3 Monate' });
+    await requestRefund(db, { paymentId: payment.id, reason: 'requested' });
+    await sendRefunds(db, payments, (err) => {
+      throw err;
+    });
+    expect(await db.entitlements.count({ where: live })).toBe(0);
   });
 });
 

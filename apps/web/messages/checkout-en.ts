@@ -61,6 +61,7 @@ export const checkoutEn: typeof checkoutDe = {
       tip: 'Thank you!',
       paid_message: 'Message sent',
       message_unlock: 'Unlocked',
+      gift: 'Your gift is ready',
     },
     doneText: {
       post: 'This post now belongs to your account.',
@@ -69,6 +70,7 @@ export const checkoutEn: typeof checkoutDe = {
       tip: 'Your tip has arrived.',
       paid_message: 'You’ll find the reply in your inbox.',
       message_unlock: 'The attachment is now open in your conversation.',
+      gift: 'Whoever opens the link can redeem it. You’ll also find it under “Purchases”.',
     },
     mailed: 'Your confirmation is on its way by email.',
     byEmail: 'There’s already an account for this email address. We’ve emailed you the way to your purchase.',

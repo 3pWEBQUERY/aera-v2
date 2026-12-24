@@ -345,6 +345,22 @@ export function Site({
                     </BuyButton>
                   )
                 )}
+                {tier.giftable && tier.member_limit === null && price && (
+                  <BuyButton
+                    preview={preview}
+                    className="gift-link"
+                    item={{
+                      kind: 'gift',
+                      id: tier.id,
+                      months: 3,
+                      currency: price.currency,
+                      currencies: months.map((p) => p.currency),
+                    }}
+                    label={t.gifts.giveTier(tier.name)}
+                  >
+                    {t.gifts.give}
+                  </BuyButton>
+                )}
               </div>
             );
           })}

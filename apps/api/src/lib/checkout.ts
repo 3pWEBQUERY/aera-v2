@@ -1,3 +1,4 @@
+import { GIFT_MESSAGE_MAX, GIFT_MONTHS, GIFT_NAME_MAX, giftAmount, giftLabel } from '@aera/core/gifts';
 import { PRICE_MAX, PRICE_MIN } from '@aera/core/onboarding';
 import { creatorUrl, purchasePath } from '@aera/core/page';
 import { promoCode } from '@aera/core/promo';
@@ -12,6 +13,7 @@ import { findConversation, messageText, paidMessageOffer } from './inbox';
 import { invalidField, notFound, Problem } from './problem';
 
 const amount = z.number().int().positive();
+const emailInput = z.string().trim().toLowerCase().max(254).pipe(z.email());
 const item = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('tier'), id: z.uuid(), price_id: z.uuid() }),
   z.strictObject({ kind: z.literal('post'), id: z.uuid(), amount_minor: amount.optional() }),
@@ -23,6 +25,14 @@ const item = z.discriminatedUnion('kind', [
   }),
   z.strictObject({ kind: z.literal('paid_message'), message: messageText }),
   z.strictObject({ kind: z.literal('message_unlock'), id: z.uuid() }),
+  z.strictObject({
+    kind: z.literal('gift'),
+    id: z.uuid(),
+    months: z.literal(GIFT_MONTHS),
+    sender_name: z.string().trim().max(GIFT_NAME_MAX).optional(),
+    recipient_email: emailInput.optional(),
+    message: z.string().trim().max(GIFT_MESSAGE_MAX).optional(),
+  }),
 ]);
 
 /** Schema `CheckoutInput`. Rabatte beim Kündigen kommen mit ihrem eigenen Teil. */
@@ -30,7 +40,7 @@ export const checkoutInput = z.strictObject({
   creator_id: z.uuid(),
   item,
   currency: z.enum(['CHF', 'EUR', 'USD']),
-  email: z.string().trim().toLowerCase().max(254).pipe(z.email()).optional(),
+  email: emailInput.optional(),
   age_confirmed: z.boolean(),
   withdrawal_waiver: z.boolean(),
   payment_method_id: z.uuid().optional(),
@@ -151,6 +161,29 @@ export async function findPurchase(
       amount: Number(lock.amount_minor),
     } as const;
     return result(label, line.amount, { kind: 'order', line }, `/nachricht/${creator.handle}`, true);
+  }
+  if (item.kind === 'gift') {
+    const tier = await db.tiers.findFirst({
+      where: { id: item.id, creator_id, status: 'published', giftable: true, member_limit: null },
+    });
+    const prices = await db.prices.findMany({ where: { ...current, tier_id: item.id } });
+    const per = (interval: string) => {
+      const price = prices.find((p) => p.billing_interval === interval);
+      return price ? Number(price.amount_minor) : null;
+    };
+    const monthly = per('month');
+    if (!on.has('memberships') || !tier || !monthly) throw notForSale();
+    const { months, sender_name, recipient_email, message } = item;
+    const line = {
+      kind: 'gift',
+      tierId: tier.id,
+      months,
+      amount: giftAmount(monthly, per('year'), months),
+      senderName: sender_name || undefined,
+      recipientEmail: recipient_email,
+      message: message || undefined,
+    } as const;
+    return result(giftLabel(locale, tier.name, months), line.amount, { kind: 'order', line });
   }
   if (item.kind === 'tier') {
     const tier = await db.tiers.findFirst({ where: { id: item.id, creator_id, status: 'published' } });

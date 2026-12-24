@@ -31,7 +31,7 @@ export const people = (creatorId: string) => Prisma.sql`
   ) s on true
   left join lateral (
     select resource_id as tier_id from entitlements
-    where creator_id = ${creatorId}::uuid and user_id = u.id and resource_type = 'tier' and source_type = 'manual'
+    where creator_id = ${creatorId}::uuid and user_id = u.id and resource_type = 'tier' and source_type in ('manual', 'gift')
       and revoked_at is null and (ends_at is null or ends_at > now())
     order by created_at desc limit 1
   ) m on true

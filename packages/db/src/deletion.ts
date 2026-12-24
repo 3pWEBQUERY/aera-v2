@@ -225,6 +225,13 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     where: { orders: { user_id }, tip_message: { not: null } },
     data: { tip_message: null },
   });
+  // Ein offenes Geschenk lässt sich weiter einlösen, nur steht nicht mehr da, von wem es kam.
+  await tx.gifts.updateMany({
+    where: { order_items: { orders: { user_id } } },
+    data: { sender_name: null, message: null, recipient_email: null },
+  });
+  if (email)
+    await tx.gifts.updateMany({ where: { recipient_email: email }, data: { recipient_email: null } });
   // Einblendungen im Stream nennen den Fan und seine Nachricht.
   await tx.alert_events.updateMany({
     where: { payments: { user_id } },
