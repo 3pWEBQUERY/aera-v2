@@ -106,8 +106,30 @@ export const fanDe = {
     other: 'Andere Möglichkeiten zum Anmelden',
     close: 'Schliessen',
   },
+  webApp: {
+    description: 'Beiträge, Nachrichten und Käufe bei allen deinen Creatorn',
+    push: 'Mitteilungen auf diesem Gerät',
+    pushState: {
+      on: 'Neue Beiträge und Nachrichten erscheinen auch, wenn aera geschlossen ist.',
+      off: 'Erfahre sofort von neuen Beiträgen und Nachrichten, auch wenn aera geschlossen ist.',
+      denied: 'Dein Browser blockiert sie. Erlaube Mitteilungen für aera in seinen Einstellungen.',
+      install: 'Auf iPhone und iPad geht das erst, wenn du aera installierst und dann von dort öffnest.',
+      unsupported: 'Dieser Browser kann keine Mitteilungen anzeigen.',
+    },
+    install: 'aera als App',
+    installText: 'Mit eigenem Symbol und ohne Leisten des Browsers.',
+    installNow: 'Installieren',
+    installApple: 'Tippe im Browser auf «Teilen» und dann auf «Zum Home-Bildschirm».',
+    offline: 'Keine Verbindung',
+    offlineText: 'Diese Seite braucht Internet. Prüfe deine Verbindung und versuche es noch einmal.',
+    retry: 'Noch einmal versuchen',
+  },
   notifications: {
     hint: 'Wähle je Creator, was per E-Mail kommt. Jede Änderung gilt sofort.',
+    hintBoth:
+      'Wähle je Creator, was per E-Mail und als Mitteilung auf deine Geräte kommt. Jede Änderung gilt sofort.',
+    email: 'E-Mail',
+    push: 'Mitteilung',
     always: 'Anmelde-Links und Belege kommen immer.',
     kinds: {
       new_post: 'Neue Beiträge',

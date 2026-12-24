@@ -1,5 +1,6 @@
 import { appleEnv } from '@aera/core/apple';
 import { isSecureOrigin, loadEnv, nodeEnv, stripeEnv, vatEnv, webOrigin } from '@aera/core/env';
+import { pushEnv } from '@aera/core/push';
 import { bucketEnv } from '@aera/core/storage';
 import { z } from 'zod';
 
@@ -28,6 +29,7 @@ const schema = z
     ...bucketEnv,
     ...stripeEnv,
     ...vatEnv,
+    ...pushEnv,
     STRIPE_WEBHOOK_SECRET: z.string().optional(),
     RESEND_WEBHOOK_SECRET: z.string().startsWith('whsec_').optional(),
     /** Eigener Endpunkt für Meldungen zu Auszahlungskonten; ohne ihn bleibt die Auszahlung ausgeschaltet. */

@@ -38,7 +38,8 @@
     "./realtime": "./src/realtime.ts",
     "./server-report": "./src/server-report.ts",
     "./proof": "./src/proof.ts",
-    "./apple": "./src/apple.ts"
+    "./apple": "./src/apple.ts",
+    "./push": "./src/push.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",

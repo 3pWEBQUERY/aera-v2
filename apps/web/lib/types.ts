@@ -485,8 +485,10 @@ export interface DeletionState {
 }
 export type FanNotification = (typeof NOTIFICATIONS)[number];
 export interface NotificationSettings {
+  /** Null, solange es keine Mitteilungen gibt. */
+  push_key: string | null;
   creators: CreatorRef[];
-  prefs: { creator_id: string; kind: FanNotification; email_enabled: boolean }[];
+  prefs: { creator_id: string; kind: FanNotification; email_enabled: boolean; push_enabled: boolean }[];
 }
 export interface Collection {
   id: string;

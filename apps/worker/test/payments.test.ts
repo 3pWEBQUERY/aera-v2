@@ -91,7 +91,7 @@ const deps = {
   sendReceipt: async ({ id }: { id: string }) => receipts.push(id),
   sendPlanEmail: async (job: PlanEmailJob) => planMails.push(job),
   notifyMessage: async ({ users }: { users: string[] }) => notices.push(users),
-  sendMessageEmail: async ({ id }: { id: string }) => mailed.push(id),
+  tellMessage: async ({ id }: { id: string }) => mailed.push(id),
   notifyAlert: async (_creator: string, id: string) => alerts.push(id),
   vatFor: (_country: string | null): Vat | null => null,
 };
