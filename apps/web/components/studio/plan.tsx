@@ -16,6 +16,8 @@ import { Shell } from './shell';
 
 const EVERY_MS = 1000;
 const GIVE_UP_MS = 60_000;
+/** Trägt «Beliebt», entschieden von der Plattform. */
+const POPULAR: PlanOffer['code'] = 'pro';
 
 const change = (plan: PlanOffer['code']) =>
   api<{ client_secret: string | null }>(
@@ -127,17 +129,20 @@ export function Plan({
       refresh();
     });
 
-  const lines = (offer: PlanOffer) => [
-    t.fee(String(feeOf(offer) / 100)),
-    t.tip(String(feeOf(offer, 'tip') / 100)),
+  const freeTips = offers.every((offer) => !feeOf(offer, 'tip'));
+  /** Zahlen, die jeder Tarif anders festlegt. */
+  const amounts = (offer: PlanOffer) => [
+    ...(freeTips ? [] : [t.tip(String(feeOf(offer, 'tip') / 100))]),
     t.storage(offer.video_storage_minutes / 60),
     t.free(offer.free_video_minutes_per_month),
     t.linkPages(offer.link_pages),
-    ...(offer.team_roles ? [t.team] : []),
-    offer.can_hide_badge ? t.badge : t.badgeShown,
     ...(offer.highlight_minutes_per_month
       ? [t.highlights(String(offer.highlight_minutes_per_month / 60))]
       : []),
+  ];
+  const extras = (offer: PlanOffer) => [
+    offer.can_hide_badge ? t.badge : t.badgeShown,
+    ...(offer.team_roles ? [t.team] : []),
     ...(offer.priority_video ? [t.priority] : []),
     ...(offer.own_email_brand ? [t.ownEmail] : []),
   ];
@@ -148,7 +153,7 @@ export function Plan({
       return (
         <button
           type="button"
-          className="btn primary"
+          className={offer.code === POPULAR ? 'btn primary' : 'btn'}
           aria-disabled={pending !== null || waiting}
           onClick={() => !waiting && start(offer)}
         >
@@ -166,28 +171,29 @@ export function Plan({
         </button>
       );
     }
-    return (
-      <>
-        {(plan.cancel_at_period_end || plan.pending_plan) && (
-          <button type="button" className="btn primary" aria-disabled={pending !== null} onClick={keep}>
-            {t.keep(name)}
-          </button>
-        )}
-        {!plan.cancel_at_period_end && (
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              setError('');
-              setAsking(true);
-            }}
-          >
-            {t.cancel(name)}
-          </button>
-        )}
-      </>
-    );
+    return null;
   };
+  const manage = (
+    <>
+      {(plan.cancel_at_period_end || plan.pending_plan) && (
+        <button type="button" className="btn primary" aria-disabled={pending !== null} onClick={keep}>
+          {t.keep(name)}
+        </button>
+      )}
+      {!plan.cancel_at_period_end && (
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            setError('');
+            setAsking(true);
+          }}
+        >
+          {t.cancel(name)}
+        </button>
+      )}
+    </>
+  );
   const worth = worthFrom(offers);
 
   return (
@@ -207,35 +213,91 @@ export function Plan({
         <p className="err" role="alert">
           {!asking && error}
         </p>
-        {waiting && <p role="status">{t.waiting}</p>}
-        <div className="offers">
-          {offers.map((offer) => {
+        {waiting && (
+          <p role="status" className="plan-waiting">
+            {t.waiting}
+          </p>
+        )}
+        {running && (
+          <section className="panel plan-own" aria-labelledby="plan-own">
+            <header>
+              <div>
+                <h2 id="plan-own">{t.current}</h2>
+                <p className="price-line">
+                  {name}{' '}
+                  <small>
+                    {formatPrice(own.monthly_price.amount_minor, own.monthly_price.currency)} {t.month}
+                  </small>
+                </p>
+              </div>
+              {!plan.payment_failed && <ActiveTag>{t.active}</ActiveTag>}
+            </header>
+            <dl className="plan-facts">
+              <div>
+                <dt>{plan.cancel_at_period_end ? t.ends(name) : t.renews}</dt>
+                <dd>{plan.payment_failed ? t.open : until}</dd>
+              </div>
+              {plan.payment_method && (
+                <div>
+                  <dt>{t.method}</dt>
+                  <dd>
+                    {methodName(plan.payment_method)}{' '}
+                    <Link href="/konto/zahlungsarten" aria-label={t.methodChangeLabel}>
+                      {t.methodChange}
+                    </Link>
+                  </dd>
+                </div>
+              )}
+            </dl>
+            <div className="plan-buttons">{manage}</div>
+          </section>
+        )}
+        <div className="plans">
+          {offers.map((offer, i) => {
             const current = offer.code === plan.plan;
+            const popular = offer.code === POPULAR;
             const { amount_minor, currency } = offer.monthly_price;
+            const below = offers[i - 1];
+            const known = below ? extras(below) : [];
+            const added = extras(offer).filter((line) => !known.includes(line));
+            const planned = offer.code === plan.pending_plan && !plan.cancel_at_period_end && until;
             return (
-              <section className="offer" key={offer.code} aria-labelledby={`plan-${offer.code}`}>
-                <h2 id={`plan-${offer.code}`}>
-                  {t.names[offer.code]} {current && <span className="tag">{t.current}</span>}
-                  {offer.code === plan.pending_plan && !plan.cancel_at_period_end && until && (
-                    <span className="tag">{t.from(until)}</span>
-                  )}
-                </h2>
+              <section
+                className={['plan-card', popular && 'popular', current && 'current']
+                  .filter(Boolean)
+                  .join(' ')}
+                key={offer.code}
+                aria-labelledby={`plan-${offer.code}`}
+              >
+                <div className="plan-name">
+                  <h2 id={`plan-${offer.code}`}>{t.names[offer.code]}</h2>
+                  {current && <ActiveTag>{t.active}</ActiveTag>}
+                  {planned && <span className="tag">{t.from(planned)}</span>}
+                  {popular && <span className="tag plan-popular">{t.popular}</span>}
+                </div>
+                <p className="plan-for">{t.for[offer.code]}</p>
                 <p className="price-line">
                   {formatPrice(amount_minor, currency)} <small>{t.month}</small>
                 </p>
-                <ul className="plan-lines">
-                  {lines(offer).map((line) => (
-                    <li key={line}>
+                <p className="plan-fee">{t.fee(String(feeOf(offer) / 100))}</p>
+                <div className="plan-buttons">
+                  {current ? (
+                    <p className="plan-here">
                       <Icon name="ok" size={16} />
-                      {line}
-                    </li>
-                  ))}
-                </ul>
-                <div className="plan-buttons">{buttons(offer)}</div>
+                      {t.here}
+                    </p>
+                  ) : (
+                    buttons(offer)
+                  )}
+                </div>
+                <Lines items={below ? amounts(offer) : [...amounts(offer), ...added]} />
+                {below && <p className="plan-all">{t.allFrom(t.names[below.code], added.length > 0)}</p>}
+                {below && added.length > 0 && <Lines items={added} />}
               </section>
             );
           })}
         </div>
+        {freeTips && <p className="sub">{t.freeTips}</p>}
         {worth.length > 0 && (
           <p className="sub">
             {t.worth(
@@ -255,32 +317,6 @@ export function Plan({
           </div>
         )}
         {!running && secured && !stripeKey && <p className="note">{t.unavailable}</p>}
-        {running && (
-          <section className="panel" aria-labelledby="plan-billing">
-            <header>
-              <h2 id="plan-billing">{t.billing}</h2>
-            </header>
-            <ul className="rows inner-rows">
-              <li>
-                <div>
-                  <strong>{plan.cancel_at_period_end ? t.ends(name) : t.renews}</strong>
-                  <small>{plan.payment_failed ? t.open : until}</small>
-                </div>
-              </li>
-              {plan.payment_method && (
-                <li className="between">
-                  <div>
-                    <strong>{t.method}</strong>
-                    <small>{methodName(plan.payment_method)}</small>
-                  </div>
-                  <Link className="btn small" href="/konto/zahlungsarten">
-                    {t.methodChange}
-                  </Link>
-                </li>
-              )}
-            </ul>
-          </section>
-        )}
         {secured && <Invoices key={plan.plan} />}
       </div>
       {paying && (
@@ -331,6 +367,24 @@ export function Plan({
     </Shell>
   );
 }
+
+const ActiveTag = ({ children }: { children: string }) => (
+  <span className="tag plan-active">
+    <Icon name="ok" size={14} />
+    {children}
+  </span>
+);
+
+const Lines = ({ items }: { items: string[] }) => (
+  <ul className="plan-lines">
+    {items.map((line) => (
+      <li key={line}>
+        <Icon name="ok" size={16} />
+        {line}
+      </li>
+    ))}
+  </ul>
+);
 
 /** Wechsel zwischen zwei bezahlten Tarifen. Was er kostet, steht vor der Bestätigung da. */
 function Switch({
