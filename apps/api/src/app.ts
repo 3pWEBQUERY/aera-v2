@@ -37,6 +37,7 @@ import { linkPagesRoutes } from './routes/link-pages';
 import { linkRequestRoutes } from './routes/link-requests';
 import { linkPageRoutes } from './routes/links';
 import { goalRoutes } from './routes/goals';
+import { highlightRoutes } from './routes/highlights';
 import { growthRoutes, shortLinkRoutes } from './routes/growth';
 import { fanLinkRoutes, fanReferralRoutes } from './routes/fan-referrals';
 import { exportRoutes } from './routes/exports';
@@ -207,6 +208,7 @@ export async function buildApp(ctx: Context) {
       splitRoutes,
       campaignRoutes,
       goalRoutes,
+      highlightRoutes,
       importRoutes,
       publicPageRoutes,
       conversationRoutes,

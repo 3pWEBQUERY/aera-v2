@@ -108,6 +108,7 @@ export const legalDe = ({ name, address, email, site }: Operator): LegalTexts =>
                 'Stripe für Zahlungen, Auszahlungen, den Schutz vor Betrug und die Prüfung der Identität von Creatorn ([Datenschutz bei Stripe](https://stripe.com/privacy)).',
                 'Resend für den Versand unserer E-Mails ([Datenschutz bei Resend](https://resend.com/legal/privacy-policy)).',
                 'Google, Apple, Mozilla oder Microsoft, wenn du Mitteilungen einschaltest. Der Anbieter deines Browsers stellt sie zu. Den Inhalt verschlüsseln wir so, dass ihn nur dein Gerät lesen kann.',
+                'OpenAI, wenn du als Creator in einem Video nach Highlights suchst. Den Ton wandeln wir auf unserem eigenen Server in Text um. Nur dieser Text geht an die KI von OpenAI, die daraus Stellen vorschlägt, ohne Bild, Ton und deinen Namen. OpenAI bewahrt ihn in der Regel höchstens 30 Tage auf und trainiert damit keine Modelle ([Umgang mit Daten bei OpenAI](https://developers.openai.com/api/docs/guides/your-data)).',
                 'Der Anbieter unseres Servers. Dort liegen Datenbank, Dateien und Sicherungen.',
                 'Apple oder Google, wenn du dich damit anmeldest. Was dabei geschieht, steht im nächsten Abschnitt.',
                 'Fremde Player: Enthält eine Link-Seite ein Video oder Musik von YouTube, Vimeo, Spotify, Apple, SoundCloud, TikTok oder Twitch, oder zeigt eine Creator-Seite einen Livestream von Twitch, YouTube oder Kick, erhält dieser Anbieter deine IP-Adresse und kann eigene Cookies setzen. Geladen wird der Player erst, wenn du ihn antippst.',
@@ -115,7 +116,7 @@ export const legalDe = ({ name, address, email, site }: Operator): LegalTexts =>
               ],
             },
             'Wir verkaufen keine Daten und zeigen keine Werbung.',
-            'Stripe, Resend, Apple, Google und die Anbieter fremder Player bearbeiten Daten auch in den USA. Die Übermittlung stützt sich auf anerkannte Garantien wie das Data Privacy Framework oder Standardvertragsklauseln.',
+            'Stripe, Resend, OpenAI, Apple, Google und die Anbieter fremder Player bearbeiten Daten auch in den USA. Die Übermittlung stützt sich auf anerkannte Garantien wie das Data Privacy Framework oder Standardvertragsklauseln.',
           ],
         },
         {

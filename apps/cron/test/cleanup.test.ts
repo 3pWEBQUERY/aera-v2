@@ -166,12 +166,23 @@ it('gibt den Platz von Videos frei, die niemand mehr zeigt', async () => {
   await add('entfernt', 8);
   await add('in-nachricht', 90, undefined, true);
   await add('eben-geladen', 1);
+  await add('mit-highlights', 90);
+  await add('ohne-highlights', 90);
+  for (const [file_name, deleted_at] of [
+    ['mit-highlights', null],
+    ['ohne-highlights', day(1)],
+  ] as const) {
+    const media = await db.media_assets.findFirstOrThrow({ where: { file_name } });
+    await db.highlight_runs.create({
+      data: { creator_id: creator.id, media_id: media.id, source_ms: 60_000, deleted_at },
+    });
+  }
   await add('sichtbar', 90, { deleted_at: null });
   await add('im-papierkorb', 90, { deleted_at: day(5) });
   await add('endgueltig-weg', 90, { deleted_at: day(40) });
-  expect(await cleanUpVideos(db, storage)).toEqual({ videos: 2 });
+  expect(await cleanUpVideos(db, storage)).toEqual({ videos: 3 });
   expect(new Set([...files.values()].map(String))).toEqual(
-    new Set(['in-nachricht', 'eben-geladen', 'sichtbar', 'im-papierkorb']),
+    new Set(['in-nachricht', 'mit-highlights', 'eben-geladen', 'sichtbar', 'im-papierkorb']),
   );
   expect(await cleanUpVideos(db, storage)).toEqual({ videos: 0 });
 

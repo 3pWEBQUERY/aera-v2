@@ -205,6 +205,8 @@ export async function createHarness(
     sendImportInvites: async (ids) => ids.forEach((id) => jobs.push(['invite', id])),
     processVideo: collect('video'),
     makeVideoClip: collect('clip'),
+    findHighlights: collect('highlights'),
+    cutClip: async ({ id }, revision) => jobs.push([`cut_${revision}`, id]),
     sendVideoLimitEmail: async ({ id, percent }) => jobs.push([`limit_${percent}`, id]),
     sendMessageEmail: collect('message'),
     sendCommunityEmail: collect('community'),

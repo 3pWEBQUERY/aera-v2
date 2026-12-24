@@ -391,6 +391,20 @@ async function seed() {
   const recommendation = await db.creator_recommendations.create({
     data: { creator_id: partner.id, partner_id: creator_id, creator_note: SECRET },
   });
+  const highlights = await db.highlight_runs.create({
+    data: {
+      ...{ creator_id, media_id: video.id, source_ms: 90_000, status: 'ready' },
+      words: [{ from: 0, to: 400, text: SECRET }],
+      highlight_clips: {
+        create: {
+          ...{ creator_id, position: 1, title: SECRET, reason: SECRET, post_text: SECRET },
+          ...{ starts_at_ms: 0, ends_at_ms: 20_000, status: 'ready', storage_key: `${SECRET}.mp4` },
+          words: [{ from: 0, to: 400, text: SECRET }],
+        },
+      },
+    },
+    include: { highlight_clips: true },
+  });
   const split = await db.splits.create({
     data: {
       creator_id,
@@ -644,6 +658,8 @@ async function seed() {
     event_id: alert.id,
     overlay_id: overlay.id,
     goal_id: goal.id,
+    highlight_run_id: highlights.id,
+    highlight_clip_id: highlights.highlight_clips[0]!.id,
     stream_message_id: streamMessage.id,
     import_id: imported.id,
     link_id: link.id,

@@ -1,0 +1,264 @@
+import { createReadStream, createWriteStream } from 'node:fs';
+import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pipeline } from 'node:stream/promises';
+import {
+  CLIP_HEIGHT,
+  CLIP_WIDTH,
+  clipKey,
+  wordsBetween,
+  wordsSchema,
+  type Framing,
+} from '@aera/core/highlights';
+import { localeSchema, rowJob, type RowJob } from '@aera/core/queues';
+import { videoKeys } from '@aera/core/video';
+import { siteUrl } from '@aera/db/domains';
+import { clipOverlay, copyFonts } from './captions';
+import type { Choose } from './highlight-choice';
+import type { Transcribe } from './speech';
+import { even, follow, inspect, run, Unusable, type VideoTools } from './video';
+import { SAMPLE_RATE } from './windows';
+
+export interface HighlightTools extends VideoTools {
+  webOrigin: string;
+  /** Fehlen, solange der Server nicht dafür eingerichtet ist. */
+  transcribe?: Transcribe;
+  choose?: Choose;
+  cutClip: (job: RowJob, revision: number) => Promise<unknown>;
+}
+
+/** Mit weniger Wörtern gibt es nichts auszuwählen, etwa bei reiner Musik. */
+const WORDS_MIN = 20;
+
+const inFolder = async <T>(task: (folder: string) => Promise<T>) => {
+  const folder = await mkdtemp(join(tmpdir(), 'aera-highlights-'));
+  try {
+    return await task(folder);
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+};
+
+/** Sucht in einem Video die besten Stellen: Ton holen, Text erkennen, Stellen wählen, Clips in Auftrag geben. */
+export async function findHighlights(tools: HighlightTools, data: unknown) {
+  const { db } = tools;
+  const { id } = rowJob.parse(data);
+  const row = await db.highlight_runs.findUnique({
+    where: { id },
+    include: { creators: true, users: true, highlight_clips: true, media_assets: true },
+  });
+  if (!row || row.deleted_at || row.status === 'failed') return 'obsolete';
+  const order = (clips: { id: string; revision: number }[]) =>
+    Promise.all(clips.map((clip) => tools.cutClip({ id: clip.id }, clip.revision)));
+  // Nach einem Absturz kurz vor dem Ende: Die Clips stehen schon da, nur die Aufträge fehlen.
+  if (row.status === 'ready') {
+    await order(row.highlight_clips.filter((clip) => clip.status === 'queued'));
+    return 'ready';
+  }
+  const open = { id, deleted_at: null };
+  const fail = async (error: string) => {
+    await db.highlight_runs.updateMany({
+      where: open,
+      data: { status: 'failed', error, finished_at: new Date() },
+    });
+    return error;
+  };
+
+  // Die Dauer aus dem Browser galt nur, bis das Video umgewandelt war. Wer dort eine kürzere angab, umginge die Grenze.
+  const { status, duration_ms } = row.media_assets;
+  if (status !== 'ready' || !duration_ms) return fail('interrupted');
+  if (Number(duration_ms) > Number(row.source_ms) * 1.05 + 5000) return fail('interrupted');
+  const { transcribe, choose } = tools;
+  if (!transcribe || !choose) throw new Error('Highlights sind auf diesem Server nicht eingerichtet');
+
+  let words = row.words === null ? null : wordsSchema.parse(row.words);
+  if (!words) {
+    await db.highlight_runs.updateMany({ where: open, data: { status: 'transcribing' } });
+    words = await listen(tools, id, row.media_id, Number(row.source_ms), transcribe);
+    // Gespeichert, damit ein neuer Versuch bei der Auswahl beginnt.
+    await db.highlight_runs.updateMany({ where: open, data: { words } });
+  }
+  if (words.length < WORDS_MIN) return fail('no_speech');
+
+  await db.highlight_runs.updateMany({ where: open, data: { status: 'choosing' } });
+  const locale = localeSchema.catch('de').parse(row.users?.locale ?? row.creators.locale);
+  const passages = await choose(words, Number(row.source_ms), locale);
+  if (!passages.length) return fail('no_highlights');
+  const clips = await db.$transaction(async (tx) => {
+    const { count } = await tx.highlight_runs.updateMany({
+      where: open,
+      data: { status: 'ready', finished_at: new Date() },
+    });
+    if (!count) return [];
+    return tx.highlight_clips.createManyAndReturn({
+      data: passages.map((passage, i) => ({
+        ...passage,
+        run_id: id,
+        creator_id: row.creator_id,
+        position: i + 1,
+        words: wordsBetween(words, passage.starts_at_ms, passage.ends_at_ms),
+      })),
+    });
+  });
+  await order(clips);
+  return clips.length ? 'ready' : 'obsolete';
+}
+
+/** Holt den Ton eines Videos und lässt ihn erkennen. Ohne Tonspur ist die Liste leer. */
+async function listen(
+  tools: HighlightTools,
+  id: string,
+  mediaId: string,
+  durationMs: number,
+  transcribe: Transcribe,
+) {
+  const { storage, signal } = tools;
+  const keys = videoKeys(mediaId);
+  return inFolder(async (folder) => {
+    const source = join(folder, 'video.mp4');
+    const sound = join(folder, 'ton.pcm');
+    // Beide Fassungen haben denselben Ton; die kleine ist schneller geholt.
+    const key = (await storage.size(keys.file('low'))) === null ? keys.file('high') : keys.file('low');
+    await pipeline(await storage.getStream(key), createWriteStream(source), { signal });
+    if (!(await inspect(source, tools)).hasAudio) return [];
+    const format = ['-ar', String(SAMPLE_RATE), '-ac', '1', '-f', 's16le', sound];
+    await run('ffmpeg', ['-nostdin', '-v', 'error', '-i', source, '-vn', ...format], tools);
+    await rm(source);
+    const follower = follow(id, durationMs, tools);
+    return transcribe(sound, tools, follower.reach).finally(follower.stop);
+  });
+}
+
+/** Bild im Hochformat: gefüllt und an den Seiten beschnitten, oder ganz vor einem unscharfen Hintergrund. */
+export function framingFilter(width: number, height: number, framing: Framing, focus: number) {
+  const size = `${CLIP_WIDTH}:${CLIP_HEIGHT}`;
+  const target = CLIP_WIDTH / CLIP_HEIGHT;
+  const wide = width / height > target;
+  const cropped = wide ? { w: even(height * target), h: height } : { w: width, h: even(width / target) };
+  const x = Math.round(((width - cropped.w) * focus) / 100);
+  const y = Math.round((height - cropped.h) / 2);
+  const fill = `crop=${cropped.w}:${cropped.h}:${x}:${y}`;
+  if (framing === 'fill') return `${fill},scale=${size}:flags=bicubic,setsar=1`;
+  // Der Hintergrund entsteht klein: unscharf ist er ohnehin, und so kostet er kaum Zeit.
+  return [
+    `split[hinten][vorn]`,
+    `[hinten]${fill},scale=180:320,gblur=sigma=8,eq=brightness=-0.12,scale=${size}[grund]`,
+    `[vorn]scale=${size}:force_original_aspect_ratio=decrease:force_divisible_by=2[bild]`,
+    `[grund][bild]overlay=(W-w)/2:(H-h)/2,setsar=1`,
+  ].join(';');
+}
+
+/** Teile der Datei, die ein Ausschnitt braucht: der Kopf und die Abschnitte, in denen er liegt. */
+export function neededParts(playlist: string, startMs: number, endMs: number) {
+  const [, headBytes, headStart] = /#EXT-X-MAP:.*BYTERANGE="(\d+)@(\d+)"/.exec(playlist) ?? [];
+  if (!headBytes) throw new Error('Wiedergabeliste ohne Kopf');
+  let time = 0;
+  let from: number | null = null;
+  let offsetMs = 0;
+  let to = 0;
+  for (const [, length, bytes, start] of playlist.matchAll(
+    /#EXTINF:([\d.]+),\n#EXT-X-BYTERANGE:(\d+)@(\d+)/g,
+  )) {
+    const until = time + Number(length) * 1000;
+    if (until > startMs && time < endMs) {
+      if (from === null) {
+        from = Number(start);
+        offsetMs = time;
+      }
+      to = Number(start) + Number(bytes);
+    }
+    time = until;
+  }
+  if (from === null) throw new Unusable('Ausschnitt liegt hinter dem Ende');
+  return { head: [Number(headStart), Number(headStart) + Number(headBytes)] as const, from, to, offsetMs };
+}
+
+/** Schneidet einen Clip und brennt Untertitel und Adresse ein. */
+export async function cutClip(tools: HighlightTools, data: unknown) {
+  const { db, storage, threads, signal, webOrigin } = tools;
+  const { id } = rowJob.parse(data);
+  const clip = await db.highlight_clips.findUnique({
+    where: { id },
+    include: { creators: true, highlight_runs: { include: { media_assets: true } } },
+  });
+  if (clip?.status !== 'queued') return 'obsolete';
+  const { revision, starts_at_ms: start, ends_at_ms: end } = clip;
+  const media = clip.highlight_runs.media_assets;
+  const current = { id, revision };
+  const length = end - start;
+  try {
+    return await inFolder(async (folder) => {
+      const source = join(folder, 'teil.mp4');
+      const overlay = join(folder, 'text.ass');
+      const result = join(folder, 'clip.mp4');
+      if (media.status !== 'ready' || !media.storage_key) throw new Unusable('Das Video ist weg');
+      const keys = videoKeys(media.id);
+      const parts = neededParts(String(await storage.get(keys.playlist('high'))), start, end);
+      for (const [flags, [from, to]] of [
+        ['w', parts.head],
+        ['a', [parts.from, parts.to]],
+      ] as const)
+        await pipeline(
+          await storage.getStream(keys.file('high'), to, from),
+          createWriteStream(source, { flags }),
+          { signal },
+        );
+      const { width, height, hasAudio } = await inspect(source, tools);
+      const link = clip.show_link ? new URL(await siteUrl(db, webOrigin, clip.creators)).host : null;
+      const words = clip.show_captions ? wordsSchema.parse(clip.words) : [];
+      await copyFonts(folder);
+      await writeFile(overlay, clipOverlay({ words, start, length, link }));
+      const seconds = (ms: number) => (ms / 1000).toFixed(3);
+      const n = String(threads);
+      const filter = `[0:v:0]${framingFilter(width, height, clip.framing as Framing, clip.focus)},ass=${overlay}:fontsdir=${folder},format=yuv420p[v]`;
+      await run(
+        'ffmpeg',
+        [
+          ...['-nostdin', '-v', 'error', '-y', '-threads', n],
+          ...['-ss', seconds(start - parts.offsetMs), '-i', source, '-t', seconds(length)],
+          ...['-filter_complex_threads', n, '-filter_complex', filter, '-map', '[v]'],
+          ...(hasAudio ? ['-map', '0:a:0', '-c:a', 'aac', '-b:a', '160k'] : []),
+          ...['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-maxrate', '8M', '-bufsize', '16M'],
+          ...['-fpsmax', '30', '-threads', n, '-map_metadata', '-1', '-movflags', '+faststart', result],
+        ],
+        tools,
+      );
+      const storage_key = clipKey(id, revision);
+      const { size } = await stat(result);
+      await storage.putStream(storage_key, createReadStream(result), 'video/mp4');
+      const { count } = await db.highlight_clips.updateMany({
+        where: current,
+        data: { status: 'ready', storage_key, size_bytes: size },
+      });
+      // Inzwischen gelöscht oder wieder geändert: Für die neue Fassung gibt es einen eigenen Auftrag.
+      const old = count ? clip.storage_key : storage_key;
+      if (old && (count === 0 || old !== storage_key)) await storage.remove([old]);
+      return count ? 'ready' : 'obsolete';
+    });
+  } catch (err) {
+    if (!(err instanceof Unusable)) throw err;
+    await db.highlight_clips.updateMany({ where: current, data: { status: 'failed' } });
+    return 'failed';
+  }
+}
+
+/** Alle Versuche sind gescheitert. Die Suche zählt dann nicht zum Verbrauch, und der Creator kann neu beginnen. */
+export const giveUpHighlights = ({ db }: Pick<HighlightTools, 'db'>, { id }: RowJob) =>
+  db.highlight_runs.updateMany({
+    where: { id, status: { notIn: ['ready', 'failed'] } },
+    data: { status: 'failed', error: 'interrupted', finished_at: new Date() },
+  });
+export const giveUpClip = ({ db }: Pick<HighlightTools, 'db'>, { id }: RowJob) =>
+  db.highlight_clips.updateMany({ where: { id, status: 'queued' }, data: { status: 'failed' } });
+
+/** Ein Video ist umgewandelt oder daran gescheitert: Suchen, die darauf gewartet haben, beginnen oder enden damit. */
+export async function releaseHighlights(
+  { db }: Pick<HighlightTools, 'db'>,
+  { id: media_id }: RowJob,
+  ready: boolean,
+  start: (job: RowJob) => Promise<unknown>,
+) {
+  const runs = await db.highlight_runs.findMany({ where: { media_id, status: 'queued', deleted_at: null } });
+  for (const { id } of runs) await (ready ? start({ id }) : giveUpHighlights({ db }, { id }));
+}

@@ -166,6 +166,8 @@ export async function accountFiles(db: DbLike, userId: string) {
     where m.uploaded_by = ${userId}::uuid and m.id not in (${kept})
     union select e.storage_key from export_jobs e
     where e.requested_by = ${userId}::uuid and e.storage_key is not null
+    union select h.storage_key from highlight_clips h join creators c on c.id = h.creator_id
+    where c.owner_user_id = ${userId}::uuid and h.storage_key is not null
     union select d.storage_key from download_marks d join media_assets m on m.id = d.media_id
     where d.storage_key is not null
       and (d.user_id = ${userId}::uuid or m.uploaded_by = ${userId}::uuid and m.id not in (${kept}))`;
@@ -442,6 +444,7 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     await tx.win_back_steps.deleteMany({ where: { creator_id: creator.id } });
     await tx.member_activity.deleteMany({ where: { creator_id: creator.id } });
     await tx.alert_widgets.deleteMany({ where: { creator_id: creator.id } });
+    await tx.highlight_runs.deleteMany({ where: { creator_id: creator.id } });
     await tx.funding_goals.deleteMany({ where: { creator_id: creator.id } });
     await tx.overlay_widgets.deleteMany({ where: { creator_id: creator.id } });
     await tx.stream_message_settings.deleteMany({ where: { creator_id: creator.id } });

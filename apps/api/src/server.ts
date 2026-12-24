@@ -25,6 +25,9 @@ import {
   replyEmailOptions,
   TEAM_INVITE,
   VIDEO_QUEUE,
+  cutOptions,
+  highlightOptions,
+  LONG_VIDEO_QUEUE,
   videoOptions,
   type PushJob,
   type ReplyEmailJob,
@@ -61,6 +64,7 @@ const media = new Queue<RowJob>(MEDIA_QUEUE, queueOptions);
 const files = new Queue<RowJob>(FILE_QUEUE, queueOptions);
 const marks = new Queue<RowJob>(MARK_QUEUE, queueOptions);
 const videos = new Queue<RowJob>(VIDEO_QUEUE, { connection: redis, defaultJobOptions: videoOptions });
+const longVideos = new Queue<RowJob>(LONG_VIDEO_QUEUE, { connection: redis });
 const exportJobs = new Queue<RowJob>(EXPORT_QUEUE, queueOptions);
 const events = new Queue<RowJob>(EVENT_QUEUE, queueOptions);
 const channelJobs = new Queue<RowJob>(CHANNEL_QUEUE, queueOptions);
@@ -121,6 +125,8 @@ const app = await buildApp({
   sendImportInvites: (ids) =>
     postEmails.addBulk(ids.map((id) => ({ name: IMPORT_INVITE, data: { id }, opts: postEmailOptions }))),
   makeVideoClip: (job) => videos.add('clip', job),
+  findHighlights: ({ id }) => longVideos.add('highlights', { id }, highlightOptions(id)),
+  cutClip: ({ id }, revision) => videos.add('cut', { id }, cutOptions(id, revision)),
   sendVideoLimitEmail: (job) => emails.add('video_limit', job),
   processVideo: async (job) =>
     videos.add('convert', job, { jobId: job.id, priority: await videoPriority(db, job.id) }),
@@ -133,9 +139,20 @@ redis.on('error', (err) => app.log.error({ err }, 'Redis ist nicht erreichbar'))
 
 app.addHook('onClose', async () => {
   await Promise.all(
-    [emails, postEmails, pushes, media, files, marks, videos, events, channelJobs, exportJobs, queues].map(
-      (queue) => queue.close(),
-    ),
+    [
+      emails,
+      postEmails,
+      pushes,
+      media,
+      files,
+      marks,
+      videos,
+      longVideos,
+      events,
+      channelJobs,
+      exportJobs,
+      queues,
+    ].map((queue) => queue.close()),
   );
   await db.$disconnect();
   redis.disconnect();

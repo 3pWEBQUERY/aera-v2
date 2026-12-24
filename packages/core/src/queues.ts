@@ -175,6 +175,14 @@ export const jobOptions = {
 export const IMPORT_INVITE = 'import_invite';
 /** Jedes Ausrollen bricht ein laufendes Video ab, und es beginnt von vorn. */
 export const videoOptions = { ...jobOptions, attempts: 10 };
+/** Suche nach Highlights in LONG_VIDEO_QUEUE. Videos, die noch niemand abspielen kann, kommen vorher dran. */
+export const highlightOptions = (id: string) => ({ ...videoOptions, jobId: `highlights-${id}`, priority: 3 });
+/** Clip schneiden, in VIDEO_QUEUE. Jede Fassung ist ein eigener Auftrag. */
+export const cutOptions = (id: string, revision: number) => ({
+  ...videoOptions,
+  jobId: `clip-${id}-${revision}`,
+  priority: 3,
+});
 /** Grenze des kostenlosen Abspielens: zu welchem Creator und wie viel davon aufgebraucht ist. */
 export const videoLimitJob = z.object({ id: z.uuid(), percent: z.union([z.literal(80), z.literal(100)]) });
 export type VideoLimitJob = z.infer<typeof videoLimitJob>;

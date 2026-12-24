@@ -79,6 +79,7 @@ export async function cleanUpUploads(db: Db, storage: Storage, now = new Date())
       forum_comment_media: { none: {} },
       comment_media: { none: {} },
       broadcast_attachments: { none: {} },
+      highlight_runs: { none: {} },
       created_at: { lt: new Date(now.getTime() - DAY) },
     },
     select: { id: true, storage_key: true },
@@ -233,6 +234,7 @@ export async function cleanUpVideos(db: Db, storage: Storage, now = new Date()) 
       and not exists (select from forum_thread_media m where m.media_id = a.id)
       and not exists (select from comment_media m where m.media_id = a.id)
       and not exists (select from broadcast_attachments b where b.media_id = a.id)
+      and not exists (select from highlight_runs h where h.media_id = a.id and h.deleted_at is null)
       and not exists (
         select from post_media m join posts p on p.id = m.post_id
         where m.media_id = a.id and (p.deleted_at is null or p.deleted_at > ${ago(31)}))

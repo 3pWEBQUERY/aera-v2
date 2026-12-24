@@ -539,6 +539,7 @@ export const studioEn: typeof studioDe = {
       badge: '“Made with aera” can be hidden',
       badgeShown: 'Shows “Made with aera”',
       priority: 'Priority video conversion',
+      highlights: (n: string) => `Highlights: short clips from ${n} hours of video a month`,
       ownEmail: 'Post emails in your name, without aera',
       linkPages: (n: number) => `Up to ${n} additional link pages`,
       team: 'Team with roles',

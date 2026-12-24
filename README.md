@@ -441,6 +441,15 @@ Ein Kurs (`courses`) besteht aus Modulen und Lektionen (`modules`, `lessons`; K-
 - Der Stand ist nirgends gespeichert. `goalProgress` (`packages/db/src/goals.ts`) zählt die Zahlungen seit dem Start, vor Gebühren und ohne Erstattetes: nur Trinkgeld oder alles, je nach `counts`. Fremde Währungen zählen zum Kurs am Tag der Zahlung.
 - Nach dem letzten Tag bleibt das Ziel mit seinem Stand stehen, bis der Creator es beendet oder ein neues startet. Das Geld gehört ihm in jedem Fall, auch wenn das Ziel nicht erreicht wird.
 
+## Highlights
+
+- Unter `/studio/highlights` macht ein Creator aus einem langen Video kurze Clips im Hochformat, mit Untertiteln und der Adresse seiner Seite, für TikTok, Reels und Shorts (HL-1, nicht in der PRD). Er wählt aus, ändert und lädt herunter. Selbst veröffentlicht aera nichts.
+- Eine Suche (`highlight_runs`) läuft im Worker in drei Schritten: Ton in Text (`transcribe.ts`), Stellen aussuchen (`highlight-choice.ts`), schneiden (`cutClip` in `highlights.ts`). Sie teilt sich die Warteschlange mit den langen Videos und hält an, solange ein kurzes umgewandelt wird. Jede Änderung an einem Clip erhöht `revision` und schneidet ihn neu.
+- Die Spracherkennung läuft auf dem eigenen Server: Parakeet TDT 0.6b v3 mit `sherpa-onnx`, 25 Sprachen Europas, in einem eigenen Prozess mit rund 1.5 GB Speicher. Nur der Text geht an OpenAI (`gpt-6.2-sol`), ohne Bild, Ton und Namen und mit `store: false`.
+- Der Worker braucht `SPEECH_MODEL_DIR` und `OPENAI_API_KEY`. Fehlt eines, zeigt das Studio, dass Highlights noch eingerichtet werden; das meldet er der API über `highlights:bereit` in Redis. Einrichtung: `deploy/vps/README.md`.
+- Wie viele Minuten Video im Monat drin sind, steht in `plans.highlight_minutes_per_month`: Pro 300, Premium 900, Business 1800. Gescheiterte Suchen zählen nicht.
+- Für die Browser-Tests gibt es Nachbildungen von beidem (`fake-openai.mjs`, `fake-speech.mjs`).
+
 ## Erstattung und Rückbuchung
 
 - `requestRefund` aus `@aera/db/refunds` merkt eine Erstattung in der laufenden Transaktion vor. Der Worker löst sie innert einer Minute bei Stripe aus. Das gilt auch für automatische Erstattungen, etwa bei unbeantworteten Nachrichten.

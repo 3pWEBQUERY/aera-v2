@@ -108,6 +108,7 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
                 'Stripe for payments, payouts, fraud protection and verifying the identity of creators ([Stripe’s privacy policy](https://stripe.com/privacy)).',
                 'Resend for sending our emails ([Resend’s privacy policy](https://resend.com/legal/privacy-policy)).',
                 'Google, Apple, Mozilla or Microsoft, if you turn on notifications. The company behind your browser delivers them. We encrypt the content so that only your device can read it.',
+                'OpenAI, if you as a creator search a video for highlights. We turn the sound into text on our own server. Only this text goes to OpenAI’s AI, which suggests moments, without picture, sound or your name. OpenAI usually keeps it for no more than 30 days and doesn’t train models with it ([how OpenAI handles data](https://developers.openai.com/api/docs/guides/your-data)).',
                 'The provider of our server. The database, files and backups are stored there.',
                 'Apple or Google, if you sign in with them. The next section explains what happens then.',
                 'Third-party players: if a link page contains video or music from YouTube, Vimeo, Spotify, Apple, SoundCloud, TikTok or Twitch, or a creator’s page shows a live stream from Twitch, YouTube or Kick, that provider receives your IP address and may set its own cookies. The player only loads when you tap it.',
@@ -115,7 +116,7 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
               ],
             },
             'We don’t sell data and we don’t show ads.',
-            'Stripe, Resend, Apple, Google and the providers of third-party players also process data in the USA. The transfer relies on recognised safeguards such as the Data Privacy Framework or standard contractual clauses.',
+            'Stripe, Resend, OpenAI, Apple, Google and the providers of third-party players also process data in the USA. The transfer relies on recognised safeguards such as the Data Privacy Framework or standard contractual clauses.',
           ],
         },
         {

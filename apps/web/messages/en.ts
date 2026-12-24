@@ -25,6 +25,7 @@ import { keepEn } from './keep-en';
 import { inboxEn } from './inbox-en';
 import { onboardingEn } from './onboarding-en';
 import { goalErrorsEn, goalsEn } from './goals-en';
+import { highlightErrorsEn, highlightsEn } from './highlights-en';
 import { giftsEn } from './gifts-en';
 import { coursesEn } from './courses-en';
 import { packsEn } from './packs-en';
@@ -69,6 +70,7 @@ export const en: Messages = {
   ...promosEn,
   ...giftsEn,
   ...goalsEn,
+  ...highlightsEn,
   ...salesRulesEn,
   ...packsEn,
   ...coursesEn,
@@ -276,6 +278,7 @@ export const en: Messages = {
     ...splitErrorsEn,
     ...guestErrorsEn,
     ...goalErrorsEn,
+    ...highlightErrorsEn,
     message_sent: 'The message has already been sent.',
     video_too_long: 'The video is too long. The limit is 3 minutes.',
     video_unreadable: 'This video can’t be converted. Try another version.',
