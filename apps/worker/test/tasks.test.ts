@@ -158,6 +158,22 @@ describe('Bilder', () => {
     ]);
   });
 
+  it('schneidet Bilder eigener Avatar-Pakete quadratisch zu', async () => {
+    const size = async (width: number, height: number) => {
+      const photo = await sharp({ create: { width, height, channels: 3, background: '#3057ee' } })
+        .png()
+        .toBuffer();
+      const { id } = await upload(photo, 'avatar_pack');
+      expect(await processImage({ db, storage, ...quiet }, { id })).toBe('ready');
+      const row = await read(id);
+      return [row.width!, row.height!];
+    };
+    expect(await size(1600, 900)).toEqual([512, 512]);
+    expect(await size(300, 300)).toEqual([300, 300]);
+    // Zu kleine Bilder vergrössert der Worker nicht, die API lehnt sie dann ab.
+    expect(Math.min(...(await size(1000, 200)))).toBe(200);
+  });
+
   it('lehnt Dateien ab, die nur vorgeben, ein Bild zu sein', async () => {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>';
     for (const body of ['<html></html>', svg]) {

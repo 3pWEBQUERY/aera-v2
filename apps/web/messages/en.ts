@@ -29,7 +29,7 @@ import { highlightErrorsEn, highlightsEn } from './highlights-en';
 import { giftsEn } from './gifts-en';
 import { coursesEn } from './courses-en';
 import { packsEn } from './packs-en';
-import { avatarsEn } from './avatars-en';
+import { avatarErrorsEn, avatarsEn } from './avatars-en';
 import { postDisplayEn } from './post-display-en';
 import { salesRulesEn } from './sales-rules-en';
 import { searchEn } from './search-en';
@@ -280,6 +280,7 @@ export const en: Messages = {
     ...splitErrorsEn,
     ...guestErrorsEn,
     ...goalErrorsEn,
+    ...avatarErrorsEn,
     ...highlightErrorsEn,
     message_sent: 'The message has already been sent.',
     video_too_long: 'The video is too long. The limit is 3 minutes.',

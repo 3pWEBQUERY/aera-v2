@@ -8,7 +8,7 @@ import type { FastifyRequest } from 'fastify';
 import type { Env } from '../env';
 import { isStaff, needsSecondFactor } from '../plugins/sessions';
 import { creatorImages, isOwner } from './creators';
-import { imageView, memberImage, userImage } from './images';
+import { imageView, memberImage, packAvatars, userImage } from './images';
 import { mediaView } from './media';
 import { postInclude, postViews } from './posts';
 import { priceView } from './prices';
@@ -261,7 +261,7 @@ const months = (since: Date) => {
 export async function authorViews(db: DbLike, env: Env, creator: creators, entries: Entry[]) {
   const ids = [...new Set(entries.map((e) => e.user_id))];
   const forumIds = [...new Set(entries.map((e) => e.forum_id))];
-  const [users, moderators, members, tiers, badges, images] = await Promise.all([
+  const [users, moderators, members, tiers, badges, images, avatarOf] = await Promise.all([
     db.users.findMany({
       where: { id: { in: ids } },
       select: { id: true, display_name: true, status: true, ...userImage },
@@ -283,6 +283,7 @@ export async function authorViews(db: DbLike, env: Env, creator: creators, entri
       order by e.user_id, t.rank desc`,
     loyaltyBadges(db, [creator.id], ids),
     ids.includes(creator.owner_user_id) ? creatorImages(db, env, creator) : null,
+    packAvatars(db, env, creator),
   ]);
   return ({ forum_id, user_id }: Entry) => {
     const byCreator = user_id === creator.owner_user_id;
@@ -293,7 +294,7 @@ export async function authorViews(db: DbLike, env: Env, creator: creators, entri
     return {
       user_id,
       name: byCreator ? creator.name : (user?.display_name ?? ''),
-      avatar: byCreator ? (images?.avatar ?? null) : user ? memberImage(env, creator, user) : null,
+      avatar: byCreator ? (images?.avatar ?? null) : user ? memberImage(env, avatarOf, user) : null,
       role: byCreator ? 'creator' : moderators.includes(user_id) ? 'moderator' : 'member',
       flair: flair ? { id: flair.id, label: flair.label, color: flair.color } : null,
       reputation: member?.reputation ?? 0,

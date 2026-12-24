@@ -28,7 +28,7 @@ import { highlightErrorsDe, highlightsDe } from './highlights-de';
 import { giftsDe } from './gifts-de';
 import { coursesDe } from './courses-de';
 import { packsDe } from './packs-de';
-import { avatarsDe } from './avatars-de';
+import { avatarErrorsDe, avatarsDe } from './avatars-de';
 import { postDisplayDe } from './post-display-de';
 import { salesRulesDe } from './sales-rules-de';
 import { searchDe } from './search-de';
@@ -284,6 +284,7 @@ export const de = {
     ...splitErrorsDe,
     ...guestErrorsDe,
     ...goalErrorsDe,
+    ...avatarErrorsDe,
     ...highlightErrorsDe,
     message_sent: 'Die Nachricht ist schon gesendet.',
     video_too_long: 'Das Video ist zu lang. Erlaubt sind 3 Minuten.',

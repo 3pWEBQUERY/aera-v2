@@ -9,8 +9,22 @@
   gap: 14px;
 }
 .pack {
-  padding: 16px 16px 18px;
+  align-content: stretch;
+  padding: 0;
   background: var(--surface);
+  cursor: default;
+}
+.pack > label {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 16px 16px 18px;
+  cursor: pointer;
+}
+.pack > .btn {
+  align-self: end;
+  justify-self: start;
+  margin: 0 16px 16px 43px;
 }
 .pack-faces {
   display: grid;
@@ -20,6 +34,7 @@
 .pack-faces img {
   width: 100%;
   aspect-ratio: 1;
+  object-fit: cover;
   border-radius: 50%;
   background: var(--press);
 }
@@ -49,4 +64,138 @@
 }
 .pack-preview li > :last-child > * {
   display: block;
+}
+.pack-own header {
+  gap: 12px 24px;
+}
+.pack-guide {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  gap: 20px 32px;
+  align-items: start;
+}
+.pack-own .pack-guide {
+  padding: 18px 20px 22px;
+}
+.pack-guide figure {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+.pack-guide svg {
+  width: 120px;
+  fill: none;
+  stroke: var(--faint);
+  stroke-width: 1.5;
+}
+.pack-guide rect {
+  fill: var(--press);
+  stroke-dasharray: 5 4;
+}
+.pack-guide circle {
+  fill: var(--surface);
+}
+.pack-guide .head {
+  fill: var(--faint);
+  stroke: none;
+}
+.pack-guide figcaption {
+  font-size: 13.5px;
+  color: var(--secondary);
+}
+.pack-guide dl {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+.pack-guide dl > div {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 16px;
+}
+.pack-guide dt {
+  font-weight: 550;
+}
+.pack-guide dd {
+  margin: 0;
+  color: var(--secondary);
+}
+.pack-drop {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 26px 20px;
+  border: 1.5px dashed var(--control);
+  border-radius: 14px;
+  background: none;
+  color: var(--secondary);
+  cursor: pointer;
+}
+.pack-drop strong {
+  font-weight: 550;
+  color: var(--text);
+}
+.pack-drop:hover,
+.pack-drop.over {
+  background: var(--hover);
+}
+.pack-problems {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+  list-style: none;
+}
+.pack-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pack-tiles li {
+  position: relative;
+  aspect-ratio: 1;
+}
+.pack-tiles :is(img, .waiting) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  background: var(--press);
+}
+.pack-tiles .waiting {
+  animation: pack-wait 1.2s ease-in-out infinite alternate;
+}
+.pack-tiles .icon-btn {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 28px;
+  height: 28px;
+  background: #0f1115d9;
+  color: #fff;
+}
+@keyframes pack-wait {
+  to {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pack-tiles .waiting {
+    animation: none;
+  }
+}
+@media (max-width: 560px) {
+  .pack-guide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pack-guide dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
 }

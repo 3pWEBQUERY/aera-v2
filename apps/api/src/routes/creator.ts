@@ -41,6 +41,7 @@ const profileBody = z
     podcast_enabled: z.boolean(),
     watermark_downloads: z.boolean(),
     avatar_pack: z.enum(AVATAR_PACKS).nullable(),
+    own_avatar_pack_id: z.uuid().nullable(),
     retention_discount: z
       .strictObject({ percent: z.number().int().min(1).max(50), months: z.number().int().min(1).max(12) })
       .nullable(),
@@ -120,6 +121,7 @@ export async function creatorView(app: App, db: DbLike, creator: creators) {
     podcast_enabled: creator.podcast_enabled,
     watermark_downloads: creator.watermark_downloads,
     avatar_pack: creator.avatar_pack,
+    own_avatar_pack_id: creator.own_avatar_pack_id,
     published_at: creator.published_at,
   };
 }
@@ -155,8 +157,15 @@ export async function creatorRoutes(app: App) {
       }
       const rules = body.post_defaults?.access;
       if (rules) await requireTiers(tx, { id }, tierIds(rules));
+      const { avatar_pack: pack, own_avatar_pack_id: ownPack } = body;
+      if (pack && ownPack) throw invalidField('own_avatar_pack_id', 'conflict', 'Es gilt nur ein Paket');
+      if (ownPack && !(await tx.avatar_packs.count({ where: { id: ownPack, creator_id: id } })))
+        throw invalidField('own_avatar_pack_id', 'not_found', 'Dieses Paket gibt es nicht');
       const data = {
         ...body,
+        // Es gilt immer nur ein Paket: Das neue löst das andere ab.
+        ...(pack && { own_avatar_pack_id: null }),
+        ...(ownPack && { avatar_pack: null }),
         ...(discount !== undefined && {
           retention_percent_off: discount && discount.percent * 100,
           retention_months: discount && discount.months,

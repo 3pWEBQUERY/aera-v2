@@ -436,6 +436,10 @@ async function seed() {
     },
     include: { bundle_partners: true },
   });
+  const face = await file('image', 'avatar_pack');
+  const pack = await db.avatar_packs.create({
+    data: { creator_id, name: SECRET, avatar_pack_images: { create: { media_id: face.id, position: 0 } } },
+  });
   const goal = await db.funding_goals.create({
     data: { creator_id, title: SECRET, text: SECRET, currency: 'CHF', target_minor: 100_000 },
   });
@@ -658,6 +662,8 @@ async function seed() {
     event_id: alert.id,
     overlay_id: overlay.id,
     goal_id: goal.id,
+    avatar_pack_id: pack.id,
+    own_avatar_pack_id: pack.id,
     highlight_run_id: highlights.id,
     highlight_clip_id: highlights.highlight_clips[0]!.id,
     stream_message_id: streamMessage.id,

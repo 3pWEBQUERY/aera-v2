@@ -467,7 +467,7 @@ async function zip(source: Source, key: string) {
       where: {
         creator_id: creator.id,
         id: { notIn: [...used] },
-        purpose: { in: ['content', 'public_image', 'product'] },
+        purpose: { in: ['content', 'public_image', 'product', 'avatar_pack'] },
       },
       ...withFile,
       orderBy: { id: 'asc' },

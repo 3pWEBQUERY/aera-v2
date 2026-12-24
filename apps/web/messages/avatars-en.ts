@@ -1,4 +1,4 @@
-import type { avatarsDe } from './avatars-de';
+import type { avatarErrorsDe, avatarsDe } from './avatars-de';
 
 export const avatarsEn: typeof avatarsDe = {
   avatars: {
@@ -23,5 +23,50 @@ export const avatarsEn: typeof avatarsDe = {
       ['Mira K.', 'First time here, and I’m staying.'],
       ['Tim Vogt', 'When is the next part coming?'],
     ],
+    own: {
+      title: 'Upload your own pack',
+      text: 'Use your own pictures, for example your mascot in different colors.',
+      full: (max: number) => `You already have ${max} packs of your own. Delete one to upload another.`,
+      add: 'Your own pack',
+      yours: 'Your own pack.',
+      edit: (name: string) => `Edit ${name}`,
+      editShort: 'Edit',
+      name: 'Pack name',
+      nameExample: 'e.g. My foxes',
+      nameMissing: 'Give the pack a name.',
+      images: 'Pictures',
+      choose: 'Choose pictures',
+      drop: 'or drag them here, several at once if you like',
+      imagesMissing: 'Upload at least one picture.',
+      count: (n: number, max: number) => `${n} of up to ${max}`,
+      loading: (done: number, all: number) => `${done} of ${all} uploaded …`,
+      imageNumber: (n: number) => `Design ${n}`,
+      removeImage: (n: number) => `Remove design ${n}`,
+      keep: 'When you add pictures, only a few members change faces. When you remove one, only those who had it get a new one.',
+      tooSmall: (min: number) => `The picture is too small. It needs at least ${min} × ${min} pixels.`,
+      tooLarge: (mb: number) => `The picture is too large. The limit is ${mb} MB.`,
+      tooMany: (max: number) => `A pack holds up to ${max} pictures. The rest were left out.`,
+      save: 'Save pack',
+      created: 'Pack saved. Select it so your members get it.',
+      saved: 'Pack saved.',
+      remove: 'Delete pack',
+      removeTitle: (name: string) => `Delete ${name}?`,
+      removeText: 'The pack and its pictures will be gone.',
+      removeActive:
+        'This pack is active. Members without a profile picture will show their initials again until you choose another.',
+      removed: 'Pack deleted.',
+      guideTitle: 'What the pictures need',
+      circle: 'Only the circle is visible. Leave some room at the edge.',
+      guide: (size: number, min: number, mb: number, good: number, max: number) => [
+        ['Shape', 'Square. For wide or tall pictures, only the middle stays.'],
+        ['Size', `Ideally ${size} × ${size} pixels, at least ${min} × ${min}. We scale larger ones down.`],
+        ['Format', `JPG, PNG or WebP, up to ${mb} MB each. Animations don’t work.`],
+        ['Number', `1 to ${max} pictures. From about ${good}, your members rarely look alike.`],
+        ['Design', 'Simple and bold, because avatars are small. Only use pictures you have the rights to.'],
+      ],
+    },
   },
+};
+export const avatarErrorsEn: typeof avatarErrorsDe = {
+  too_many_avatar_packs: 'You can’t have more packs of your own. Delete one first.',
 };
