@@ -181,6 +181,7 @@ Unter `/studio/kanaele` verknüpft ein Creator seine Kanäle. Regeln stehen in `
 - Die Tokens liegen verschlüsselt in `integration_accounts` (Schlüssel aus dem Geheimnis der jeweiligen Plattform; wechselt es, müssen Creator neu verknüpfen). Weist eine Plattform sie zurück, gilt der Kanal als getrennt, und die Einstellungen bleiben.
 - Jede Meldung steht einmal in `integration_events`. Der Worker macht daraus den Live-Status, Alerts und die Antwort im Chat. Nachrichten aus dem Chat speichern wir nicht.
 - YouTube meldet nichts von selbst. Der Worker fragt nach, mindestens alle zwei Minuten und je mehr Kanäle, desto seltener, damit das Tageskontingent von 10'000 Einheiten reicht.
+- Verknüpfte Kanäle stehen als Link unter dem Namen auf der Creator-Seite (`channels` der öffentlichen Seite), auch ohne laufenden Stream und wenn die Plattform uns nicht mehr zulässt. `live` nennt nur, was gerade läuft. Für beides gilt der Schalter `show_live`.
 - Die E-Mail «ist live» geht zwei Minuten nach dem Beginn raus, falls der Stream noch läuft, höchstens einmal in zwölf Stunden je Creator.
 - Der Chat-Befehl nennt die Creator-Seite mit `?von=<Plattform>`. Sie zeigt dann nur den Stream dieser Plattform, weil Twitch Verweise auf Livestreams anderswo untersagt.
 - Tests bilden die Plattformen mit `createFakePlatforms` (`@aera/core/testing-channels`) nach.

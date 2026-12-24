@@ -1,6 +1,17 @@
 import { channelUrl, playerUrl, type Platform } from '@aera/core/channels';
 import type { DbLike, integration_accounts } from '@aera/db';
-import { liveChannels } from '@aera/db/channels';
+import { liveChannels, shownChannels } from '@aera/db/channels';
+
+/** Schema `PublicChannel`: ein verknüpfter Kanal als Link, auch wenn gerade nichts läuft. */
+export const channelViews = async (db: DbLike, creatorId: string) =>
+  (await shownChannels(db, creatorId)).map((account) => {
+    const platform = account.platform as Platform;
+    return {
+      platform,
+      channel: account.title,
+      url: channelUrl(platform, account.login, account.external_id),
+    };
+  });
 
 /** Schema `LiveChannel`: was gerade läuft, mit dem Player der Plattform (SA-2). */
 export const liveView = (account: integration_accounts) => {
