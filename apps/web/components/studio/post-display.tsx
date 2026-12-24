@@ -13,6 +13,7 @@ import {
   POST_VIEWS,
   POSTS_PER_PAGE,
   titlePlace,
+  type PostDetail,
   type PostDisplay,
 } from '@aera/core/post-display';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -22,6 +23,7 @@ import type { Page, PostView } from '@/lib/types';
 import type { Messages } from '@/messages';
 import { useArea } from '../area/area';
 import { useLocale, useMessages } from '../i18n';
+import { FeedPost } from '../feed-post';
 import { Icon } from '../icons';
 import { Looks } from '../looks';
 import { sectionId } from '../page-parts';
@@ -50,6 +52,7 @@ export function PostDisplaySettings() {
   const change = (part: Partial<PostDisplay>) => save({ ...display, ...part });
   const fits = (option: keyof PostDisplay) => POST_OPTIONS[display.view].includes(option);
   const place = titlePlace(display);
+  const feed = display.view === 'feed';
   const titles = display.view === 'gallery' ? POST_TITLES.filter((value) => value !== 'below') : POST_TITLES;
 
   if (!data.features.some((f) => f.key === 'posts' && f.enabled))
@@ -150,12 +153,13 @@ export function PostDisplaySettings() {
           <section className="panel" aria-labelledby={`${id}-details`}>
             <header>
               <h2 id={`${id}-details`}>{t.details}</h2>
+              {feed && <p className="sub">{t.feed.note}</p>}
               {place !== 'below' && (
                 <p className="sub">{place === 'hidden' ? t.detailsHidden : t.excerptOver}</p>
               )}
             </header>
             <div className="inner">
-              {POST_DETAILS.map((detail) => (
+              {POST_DETAILS.filter((detail) => !feed || !FEED_ALWAYS.includes(detail)).map((detail) => (
                 <Toggle
                   key={detail}
                   title={t.detailNames[detail][0]!}
@@ -229,6 +233,9 @@ export function PostDisplaySettings() {
   );
 }
 
+/** Steht im Feed immer dabei. */
+const FEED_ALWAYS: PostDetail[] = ['excerpt', 'date', 'reactions', 'comments'];
+
 function Choice<T extends string | number | null>({
   title,
   hint,
@@ -279,12 +286,11 @@ const example = (index: number, t: Messages['postDisplay']): PostView => ({
   type: EXAMPLES[index]!.type,
   title: t.exampleTitles[index]!,
   slug: '',
-  excerpt: t.exampleText,
-  published_at: new Date(Date.UTC(2026, 11, 20 - 3 * index, 12)).toISOString(),
+  published_at: new Date(Date.now() - (1 + 3 * index) * 86_400_000).toISOString(),
   pinned: false,
   has_access: true,
   tags: [t.exampleTag],
-  blocks: [],
+  blocks: [{ kind: 'paragraph', content: { text: t.exampleText } }],
   media: [],
   link_url: null,
   poll: null,
@@ -346,6 +352,19 @@ function PostPreview({ display }: { display: PostDisplay }) {
 
   const examples = posts ? Math.max(0, PREVIEW_MIN - posts.length) : 0;
   const look = pageLook(theme);
+  const Post = display.view === 'feed' ? FeedPost : PostCard;
+  const joinable =
+    data.state.paid_offers_visible &&
+    data.tiers.some(({ status }) => status === 'published') &&
+    data.page.sections.some(({ kind }) => kind === 'offers');
+  const shared = {
+    display,
+    t: messages,
+    locale,
+    by: creator,
+    action: <span className="pill">{messages.page[joinable ? 'join' : 'follow']}</span>,
+    preview: true,
+  };
   const id = useId();
   return (
     <section className="design-view" aria-labelledby={id}>
@@ -371,16 +390,14 @@ function PostPreview({ display }: { display: PostDisplay }) {
               {posts && (
                 <PostTiles display={display} layout={theme.layout}>
                   {posts.map((post) => (
-                    <PostCard key={post.id} post={post} display={display} t={messages} locale={locale} />
+                    <Post key={post.id} post={post} {...shared} />
                   ))}
                   {EXAMPLES.slice(0, examples).map(({ file, width, height }, i) => (
-                    <PostCard
+                    <Post
                       key={file}
                       post={example(i, t)}
                       picture={{ src: `/beispiele/${file}.jpg`, width, height }}
-                      display={display}
-                      t={messages}
-                      locale={locale}
+                      {...shared}
                     />
                   ))}
                 </PostTiles>

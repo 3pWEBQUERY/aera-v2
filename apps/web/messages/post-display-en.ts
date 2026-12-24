@@ -76,6 +76,18 @@ export const postDisplayEn: typeof postDisplayDe = {
     exampleText: 'This is where your text begins, so visitors know what to expect.',
     exampleTag: 'example',
     failed: 'The preview can’t be reloaded right now. Your setting is not affected.',
+    feed: {
+      note: 'Name, time, opening text and the buttons for reactions and comments are always part of the feed.',
+      more: 'Show more',
+      less: 'Show less',
+      like: 'Like',
+      share: 'Share post',
+      actions: (title: string) => `More for “${title}”`,
+      copied: 'Link copied',
+      notCopied: 'The link could not be copied.',
+      saved: 'On your reading list',
+      dropped: 'No longer on your reading list',
+    },
     kinds: {
       text: 'Text',
       image: 'Picture',

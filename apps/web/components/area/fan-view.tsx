@@ -58,7 +58,8 @@ export function FanView({
         id="inhalt"
         className={phone ? 'stage narrow' : 'stage'}
         onClick={(event) => {
-          if ((event.target as Element).closest('.bbtn')) say(t.fan.inert);
+          if ((event.target as Element).closest('.bbtn, button.pill:not([aria-expanded]), .menu-list button'))
+            say(t.fan.inert);
         }}
       >
         {children}
