@@ -25,7 +25,9 @@ import type {
   PostStats,
   Segment,
   Statement,
+  StudioActivity,
   StudioComment,
+  StudioOverview,
   StudioPayment,
   Team,
 } from './types';
@@ -64,6 +66,13 @@ export const loadDays = async (days: string[], zone: string) =>
       to: fromLocal(addDays(days.at(-1)!, 1), '00:00', zone).toISOString(),
     })
   ).sort((a, b) => timeOf(a).localeCompare(timeOf(b)));
+
+export const loadOverview = async (days: number) =>
+  (await serverApi<StudioOverview>(`/studio/overview?days=${days}`)) ?? redirect('/anmelden');
+export const loadActivity = async (limit: number, cursor?: string) =>
+  (await serverApi<Page<StudioActivity>>(
+    `/studio/activity?${new URLSearchParams({ limit: String(limit), ...(cursor && { cursor }) })}`,
+  )) ?? redirect('/anmelden');
 
 export async function loadMembers(filter: MemberFilter, cursor?: string): Promise<Page<Member>> {
   const given = Object.entries({ ...filter, cursor }).flatMap(([key, value]) =>

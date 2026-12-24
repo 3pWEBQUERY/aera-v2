@@ -28,7 +28,7 @@ export const bounds = ({ from, to, zone }: Range) => ({
 });
 
 /** Bezahltes nach Rückerstattungen und vor Gebühren, mit Art und Herkunft des Kaufs. */
-const revenue = (range: Range) => {
+export const revenue = (range: Range) => {
   const { start, end } = bounds(range);
   return Prisma.sql`
     select p.currency::text as currency, (p.paid_at at time zone ${range.zone})::date::text as day,
