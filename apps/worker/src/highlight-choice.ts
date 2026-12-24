@@ -1,5 +1,3 @@
-import Anthropic from '@anthropic-ai/sdk';
-import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import {
   CLIP_MAX_MS,
   CLIP_MIN_MS,
@@ -9,9 +7,11 @@ import {
   type Word,
 } from '@aera/core/highlights';
 import type { Locale } from '@aera/core/queues';
+import OpenAI from 'openai';
+import { zodTextFormat } from 'openai/helpers/zod';
 import { z } from 'zod';
 
-const MODEL = 'claude-opus-5-6';
+const MODEL = 'gpt-6.2-sol';
 const SENTENCE_PAUSE_MS = 1000;
 const SENTENCE_MAX_MS = 15_000;
 /** Etwas Luft um die Wörter, damit der Schnitt nicht abgehackt klingt. */
@@ -130,25 +130,30 @@ export const transcript = (list: Sentence[]) =>
 /** Findet die besten Stellen in einem Text. */
 export type Choose = (words: Word[], durationMs: number, locale: Locale) => Promise<Passage[]>;
 
-/** Auswahl mit Claude. An Anthropic geht nur der gesprochene Text, weder Bild noch Ton noch Name. */
+/** Auswahl mit OpenAI. Dorthin geht nur der gesprochene Text, weder Bild noch Ton noch Name. */
 export function createChoose(options: { apiKey: string; baseURL?: string }): Choose {
-  const client = new Anthropic({ ...options, timeout: 9 * 60_000 });
+  const client = new OpenAI({ ...options, timeout: 9 * 60_000 });
   return async (words, durationMs, locale) => {
     const list = sentences(words);
-    const reply = await client.beta.messages.parse({
+    const reply = await client.responses.parse({
       model: MODEL,
-      max_tokens: 16_000,
-      // Lehnt das Modell eine Anfrage ab, beantwortet sie ein anderes von Anthropic.
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      system: task(clipCount(durationMs), locale),
-      messages: [{ role: 'user', content: `<transkript>\n${transcript(list)}\n</transkript>` }],
-      output_config: { effort: 'medium', format: zodOutputFormat(answer) },
+      max_output_tokens: 16_000,
+      // Sonst bewahrt OpenAI Text und Antwort zum späteren Abrufen auf.
+      store: false,
+      instructions: task(clipCount(durationMs), locale),
+      input: `<transkript>\n${transcript(list)}\n</transkript>`,
+      reasoning: { effort: 'medium' },
+      text: { format: zodTextFormat(answer, 'clips') },
     });
-    // Auch das zweite Modell will diesen Text nicht bearbeiten. Ein neuer Versuch ändert daran nichts.
-    if (reply.stop_reason === 'refusal') return [];
-    if (reply.stop_reason !== 'end_turn' || !reply.parsed_output)
-      throw new Error(`Keine brauchbare Antwort von Claude: ${reply.stop_reason}`);
-    return toPassages(reply.parsed_output, list, durationMs);
+    // Das Modell will diesen Text nicht bearbeiten. Ein neuer Versuch ändert daran nichts.
+    const refused = reply.output.some(
+      (item) => item.type === 'message' && item.content.some((part) => part.type === 'refusal'),
+    );
+    if (refused || reply.incomplete_details?.reason === 'content_filter') return [];
+    if (reply.status !== 'completed' || !reply.output_parsed)
+      throw new Error(
+        `Keine brauchbare Antwort von OpenAI: ${reply.incomplete_details?.reason ?? reply.status}`,
+      );
+    return toPassages(reply.output_parsed, list, durationMs);
   };
 }

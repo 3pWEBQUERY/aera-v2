@@ -250,12 +250,12 @@ const convertVideo = async (tools: ConvertTools, data: unknown) => {
 };
 /** Clips in dieselbe Schlange wie kurze Videos, aber nach ihnen: Sie sind schnell geschnitten, und jemand wartet darauf. */
 const shortVideos = new Queue<RowJob>(VIDEO_QUEUE, { connection: redis, defaultJobOptions: videoOptions });
-const { SPEECH_MODEL_DIR: model, ANTHROPIC_API_KEY: apiKey } = env;
+const { SPEECH_MODEL_DIR: model, OPENAI_API_KEY: apiKey } = env;
 const highlightTools: HighlightTools = {
   ...videoTools,
   webOrigin: env.WEB_ORIGIN,
   transcribe: model ? createTranscribe(model, env.SPEECH_PROGRAM) : undefined,
-  choose: apiKey ? createChoose({ apiKey, baseURL: env.ANTHROPIC_BASE_URL }) : undefined,
+  choose: apiKey ? createChoose({ apiKey, baseURL: env.OPENAI_BASE_URL }) : undefined,
   cutClip: ({ id }, revision) => shortVideos.add('cut', { id }, cutOptions(id, revision)),
 };
 const giveUpVideo = async (job: Job) => {

@@ -88,6 +88,6 @@ Der Worker schreibt bei langen Videos mit, was gesprochen wird, und braucht daf�
 
 2. Den Ordner nur lesbar in den Container des Workers einh채ngen, etwa `/opt/aera/sprachmodell:/sprachmodell:ro`, und dort `SPEECH_MODEL_DIR=/sprachmodell` setzen.
 3. Speichergrenze des Workers auf 3.5 GB anheben: Das Modell braucht rund 1.5 GB, daneben kann ein kurzes Video umgewandelt werden.
-4. Schl체ssel von Anthropic als `ANTHROPIC_API_KEY` nur beim Worker eintragen, in einer Datei, die nur root lesen darf (`/etc/aera/anthropic.env`, Rechte 600). Danach den Worker neu starten.
+4. Schl체ssel von OpenAI als `OPENAI_API_KEY` nur beim Worker eintragen, in einer Datei, die nur root lesen darf (`/etc/aera/openai.env`, Rechte 600). Danach den Worker neu starten.
 
 Gemessen am 24.12.2026 mit 3 Kernen: rund 7 bis 8 Minuten f체r eine Stunde Ton. Fehlt Modell oder Schl체ssel, l채uft alles andere weiter, und das Studio zeigt, dass Highlights noch eingerichtet werden.

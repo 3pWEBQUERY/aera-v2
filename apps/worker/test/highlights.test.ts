@@ -297,7 +297,7 @@ it('teilt den Ton in Pausen und setzt Silben zusammen', () => {
   ]);
 });
 
-it('macht aus der Antwort von Claude brauchbare Stellen', () => {
+it('macht aus der Antwort von OpenAI brauchbare Stellen', () => {
   const list = sentences(spoken);
   expect(list).toHaveLength(14);
   expect(transcript(list).split('\n')[13]).toMatch(/^14 \[1:05\] w130 /);
@@ -322,19 +322,24 @@ it('macht aus der Antwort von Claude brauchbare Stellen', () => {
   });
 });
 
-it('fragt Claude nur mit dem Text und verwirft eine Ablehnung', async () => {
-  const asked: { system: string; messages: { content: string }[]; model: string }[] = [];
-  let reason = 'end_turn';
+it('fragt OpenAI nur mit dem Text und verwirft eine Ablehnung', async () => {
+  const asked: { input: string; model: string; store: boolean }[] = [];
+  let reason: string | null = null;
   const server = createServer(async (request, response) => {
     let body = '';
     for await (const part of request) body += part;
     asked.push(JSON.parse(body));
     const clips = [{ first: 2, last: 4, title: 'Mut', reason: 'Klar', post_text: 'Text #mut' }];
+    const part =
+      reason === 'refusal'
+        ? { type: 'refusal', refusal: 'Nein' }
+        : { type: 'output_text', text: JSON.stringify({ clips }), annotations: [] };
     response.setHeader('content-type', 'application/json').end(
       JSON.stringify({
-        ...{ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-6', stop_reason: reason },
-        content: reason === 'refusal' ? [] : [{ type: 'text', text: JSON.stringify({ clips }) }],
-        usage: { input_tokens: 1, output_tokens: 1 },
+        ...{ id: 'resp_1', object: 'response', model: 'gpt-6.2-sol' },
+        status: reason && reason !== 'refusal' ? 'incomplete' : 'completed',
+        incomplete_details: reason && reason !== 'refusal' ? { reason } : null,
+        output: [{ id: 'msg_1', type: 'message', role: 'assistant', status: 'completed', content: [part] }],
       }),
     );
   }).listen(0);
@@ -343,13 +348,15 @@ it('fragt Claude nur mit dem Text und verwirft eine Ablehnung', async () => {
   expect(await choose(spoken, 75_000, 'de')).toEqual([
     { title: 'Mut', reason: 'Klar', post_text: 'Text #mut', starts_at_ms: 4850, ends_at_ms: 20_250 },
   ]);
-  expect(asked[0]!.model).toBe('claude-opus-5-6');
-  expect(asked[0]!.messages[0]!.content).toContain('2 [0:05] w10 w11');
+  expect(asked[0]).toMatchObject({ model: 'gpt-6.2-sol', store: false });
+  expect(asked[0]!.input).toContain('2 [0:05] w10 w11');
   expect(JSON.stringify(asked[0])).not.toMatch(/mira|clip@example/i);
   reason = 'refusal';
   expect(await choose(spoken, 75_000, 'en')).toEqual([]);
-  reason = 'max_tokens';
-  await expect(choose(spoken, 75_000, 'en')).rejects.toThrow('max_tokens');
+  reason = 'content_filter';
+  expect(await choose(spoken, 75_000, 'en')).toEqual([]);
+  reason = 'max_output_tokens';
+  await expect(choose(spoken, 75_000, 'en')).rejects.toThrow('max_output_tokens');
   server.close();
 });
 
