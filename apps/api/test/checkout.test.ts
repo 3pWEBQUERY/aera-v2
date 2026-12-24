@@ -489,6 +489,56 @@ describe('Wechselrabatt (W-1)', () => {
   });
 });
 
+describe('Probezeit (E-10)', () => {
+  const trial = async () => {
+    const c = await creator();
+    await h.db.tiers.update({ where: { id: c.tier.id }, data: { trial_days: 7 } });
+    return c;
+  };
+  const quote = async (client: Client, body: object) =>
+    (await client.request('POST', '/v1/checkout/quote', body)).json();
+
+  it('kostet am Anfang nichts und nennt den Betrag danach', async () => {
+    const c = await trial();
+    const fan = h.browser();
+    expect(await quote(fan, join(c))).toMatchObject({
+      total: { amount_minor: 0 },
+      trial: { days: 7, then: { amount_minor: 800, currency: 'CHF' } },
+    });
+    const body = join(c, { email: newEmail() });
+    const key = randomUUID();
+    const made = (await buy(fan, body, key)).json();
+    expect(made).toMatchObject({ total: { amount_minor: 0 }, requires_payment: true });
+    expect((await buy(fan, body, key)).json()).toEqual(made);
+    const row = await h.db.subscriptions.findUniqueOrThrow({ where: { id: made.subscription_id } });
+    expect(stripe.checkouts.get(row.stripe_checkout_session_id!)).toMatchObject({ trialDays: 7 });
+  });
+
+  it('gilt je Person einmal', async () => {
+    const c = await trial();
+    const email = newEmail();
+    const fan = await h.signIn(email);
+    const user = await h.db.users.findUniqueOrThrow({ where: { email } });
+    await h.db.subscriptions.create({
+      data: {
+        creator_id: c.id,
+        user_id: user.id,
+        tier_id: c.tier.id,
+        price_id: c.monthly.id,
+        currency: 'CHF',
+        status: 'canceled',
+        current_period_start: new Date(Date.now() - 1000),
+        current_period_end: new Date(),
+        ended_at: new Date(),
+      },
+    });
+    expect(await quote(fan, join(c))).toMatchObject({ total: { amount_minor: 800 }, trial: null });
+    expect((await buy(fan, join(c))).json().total.amount_minor).toBe(800);
+    // Ohne Anmeldung zeigte die Kasse eine Probezeit, die es für dieses Konto nicht mehr gibt.
+    expect(code(await buy(h.browser(), join(c, { email })))).toEqual([409, 'sign_in_first']);
+  });
+});
+
 describe('Rabattcode (E-10)', () => {
   const promo = (c: Creator, more: object = {}) =>
     h.db.promo_codes.create({ data: { creator_id: c.id, code: 'SOMMER', percent_off: 2000, ...more } });

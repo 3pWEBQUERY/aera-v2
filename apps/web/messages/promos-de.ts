@@ -1,4 +1,4 @@
-/** Rabattcodes (E-10) im Studio und in der Kasse. */
+/** Rabattcodes und Probezeit (E-10) im Studio, auf der Seite und in der Kasse. */
 export const promosDe = {
   promos: {
     title: 'Rabatte',
@@ -65,5 +65,21 @@ export const promosDe = {
       not_applicable: 'Dieser Code gilt nicht für dieses Angebot.',
       invalid: 'Prüfe die Schreibweise des Codes.',
     },
+  },
+  trial: {
+    field: 'Probezeit',
+    hint: 'Neue Mitglieder zahlen erst danach. Jede Person kann einmal testen, und zwei Tage vor der ersten Abbuchung erinnern wir sie.',
+    none: 'Keine',
+    days: (n: number) => (n === 1 ? '1 Tag' : `${n} Tage`),
+    offer: (n: number) => `Neu hier? ${n === 1 ? 'Ein Tag' : `${n} Tage`} kostenlos`,
+    today: 'Heute',
+    then: {
+      month: (day: string, price: string) =>
+        `Kostenlos bis ${day}, danach ${price} im Monat. Kündigst du vorher, zahlst du nichts.`,
+      year: (day: string, price: string) =>
+        `Kostenlos bis ${day}, danach ${price} im Jahr. Kündigst du vorher, zahlst du nichts.`,
+    },
+    start: 'Kostenlos starten',
+    running: (day: string) => `Kostenlos bis ${day}, dann folgt die erste Abbuchung`,
   },
 };

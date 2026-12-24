@@ -17,6 +17,7 @@
     "./purchases": "./src/purchases.ts",
     "./memberships": "./src/memberships.ts",
     "./statements": "./src/statements.ts",
+    "./trials": "./src/trials.ts",
     "./refunds": "./src/refunds.ts",
     "./deletion": "./src/deletion.ts"
   },

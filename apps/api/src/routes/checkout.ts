@@ -14,6 +14,7 @@ import {
   requireSeat,
   returnUrl,
   stripePrice,
+  trialFor,
   type CheckoutInput,
   type Purchase,
 } from '../lib/checkout';
@@ -29,6 +30,7 @@ import { requireFlag } from '../lib/platform';
 import { needsSecondFactor, startSession } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
+const DAY = 24 * 3600_000;
 const inProgress = () => new Problem(409, 'checkout_in_progress', 'Für diesen Kauf läuft schon eine Zahlung');
 
 export async function checkoutRoutes(app: App) {
@@ -69,7 +71,9 @@ export async function checkoutRoutes(app: App) {
           : [];
       const saved = buyer ? await savedFor(buyer.id, purchase) : [];
       const vat = vatFor(env, buyer?.country);
-      const total = purchase.amount - (discount?.amount ?? 0);
+      const charge = purchase.amount - (discount?.amount ?? 0);
+      const trialDays = await trialFor(db, purchase, buyer?.id);
+      const total = trialDays ? 0 : charge;
       return {
         item_label: purchase.label,
         total: { amount_minor: total, currency },
@@ -79,6 +83,11 @@ export async function checkoutRoutes(app: App) {
         prices: prices.map(priceView),
         discount: discount && { amount_minor: discount.amount, currency },
         discount_months: discount && discount.months,
+        trial: trialDays && {
+          days: trialDays,
+          ends_at: new Date(Date.now() + trialDays * DAY),
+          then: { amount_minor: charge, currency },
+        },
         promo_code: discount && 'promo' in discount.source ? discount.source.promo.code : null,
         legal_name: env.LEGAL_NAME ?? null,
         legal_address: env.LEGAL_ADDRESS ?? null,
@@ -173,7 +182,10 @@ export async function checkoutRoutes(app: App) {
         const [offer] = subscription?.offers ?? [];
         return answer(
           { kind: order ? 'order' : 'tier', id: known.id },
-          { amount_minor: full - (offer ? discountOn(offer, full) : 0), currency: known.currency },
+          {
+            amount_minor: subscription?.trial_ends_at ? 0 : full - (offer ? discountOn(offer, full) : 0),
+            currency: known.currency,
+          },
           secret,
         );
       }
@@ -183,6 +195,7 @@ export async function checkoutRoutes(app: App) {
       const { what, creator, currency } = purchase;
       const discount = await findDiscount(db, input, purchase, undefined);
       const amount = purchase.amount - (discount?.amount ?? 0);
+      const offered = await trialFor(db, purchase, undefined);
       const tip = what.kind === 'order' && what.line.kind === 'tip';
       if (!tip && !input.withdrawal_waiver) {
         throw invalidField('withdrawal_waiver', 'required', 'Die Zustimmung zum sofortigen Beginn fehlt');
@@ -198,6 +211,9 @@ export async function checkoutRoutes(app: App) {
         }
       };
       await discreet(requireNew(db, purchase, user.id));
+      const trialDays = offered && (await trialFor(db, purchase, user.id));
+      // Die Kasse zeigte eine Probezeit, und dieses Konto hatte schon eine Mitgliedschaft.
+      if (offered && !trialDays && !here) throw new Problem(409, 'sign_in_first', 'Bitte zuerst anmelden');
       const method =
         input.payment_method_id && here
           ? (await savedFor(user.id, purchase)).find((m) => m.id === input.payment_method_id)
@@ -247,6 +263,7 @@ export async function checkoutRoutes(app: App) {
             status: 'incomplete',
             checkout_token_hash: hash,
             payment_method_id: method?.id,
+            trial_ends_at: trialDays ? new Date(Date.now() + trialDays * DAY) : null,
             tracking_link_id: link?.id,
             utm: input.utm,
           },
@@ -269,6 +286,7 @@ export async function checkoutRoutes(app: App) {
             stripePrice: price!,
             paymentMethod: method.stripe_payment_method_id,
             coupon,
+            trialDays: trialDays ?? undefined,
           });
           await db.subscriptions.update({ where: { id: row.id }, data: { stripe_subscription_id: id } });
         } else {
@@ -287,6 +305,7 @@ export async function checkoutRoutes(app: App) {
                   reference: { subscription_id: row.id },
                   stripePrice: price,
                   coupon,
+                  trialDays: trialDays ?? undefined,
                 }
               : {
                   ...base,
@@ -309,7 +328,11 @@ export async function checkoutRoutes(app: App) {
         throw err;
       }
       if (created) await startSession(request, reply, user.id, { secondFactor: false });
-      return answer({ kind: what.kind, id: row.id }, { amount_minor: amount, currency }, secret);
+      return answer(
+        { kind: what.kind, id: row.id },
+        { amount_minor: trialDays ? 0 : amount, currency },
+        secret,
+      );
     },
   );
 

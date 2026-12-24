@@ -14865,6 +14865,13 @@ components:
           type:
           - integer
           - 'null'
+        trial_days:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 14
+          description: Probezeit für alle, die auf dieser Seite noch nie Mitglied waren, in Tagen. Null ohne Probezeit (E-10).
         seats_left:
           type:
           - integer
@@ -14887,6 +14894,7 @@ components:
       - benefits
       - rank
       - member_limit
+      - trial_days
       - seats_left
       - status
       - prices
@@ -14909,6 +14917,13 @@ components:
           type:
           - integer
           - 'null'
+        trial_days:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 14
+          description: Probezeit für alle, die auf dieser Seite noch nie Mitglied waren, in Tagen. Null ohne Probezeit (E-10).
         status:
           type: string
           enum:
@@ -15302,6 +15317,24 @@ components:
           - string
           - 'null'
           description: Der Rabattcode, der hier gilt.
+        trial:
+          anyOf:
+          - type: object
+            properties:
+              days:
+                type: integer
+              ends_at:
+                type: string
+                format: date-time
+              then:
+                $ref: '#/components/schemas/Money'
+            additionalProperties: false
+            required:
+            - days
+            - ends_at
+            - then
+          - type: 'null'
+          description: Probezeit. Bis zu ihrem Ende kostet die Mitgliedschaft nichts, danach den Betrag in `then`.
         legal_name:
           type:
           - string
@@ -15342,6 +15375,7 @@ components:
       - discount
       - discount_months
       - promo_code
+      - trial
       - legal_name
       - legal_address
       - buyer
@@ -15505,6 +15539,12 @@ components:
           - string
           - 'null'
           format: date-time
+        trial_ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Ende der Probezeit; bis dahin ist nichts bezahlt.
         resumes_at:
           type:
           - string
@@ -15559,6 +15599,7 @@ components:
       - price
       - status
       - current_period_end
+      - trial_ends_at
       - resumes_at
       - cancel_at_period_end
       - pending_tier_id
@@ -19588,6 +19629,13 @@ components:
           type:
           - integer
           - 'null'
+        trial_days:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 14
+          description: Probezeit für alle, die auf dieser Seite noch nie Mitglied waren, in Tagen. Null ohne Probezeit (E-10).
         status:
           type: string
           enum:

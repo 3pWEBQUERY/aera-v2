@@ -16,6 +16,7 @@ import { inRange } from './price-range';
 import { Confirm, Sheet } from './sheet';
 
 type Errors = { name?: string; price?: string; benefits?: string };
+const TRIALS = [3, 7, 14];
 const FIELDS = { name: 'offer-name', price: 'offer-price', benefits: 'benefit-0' };
 
 /** Zeigt die Fehler und stellt den Fokus auf das erste betroffene Feld. */
@@ -137,6 +138,7 @@ export function TierEditor({ id }: { id?: string }) {
   );
   const [wrong, setWrong] = useState<string[]>([]);
   const [benefits, setBenefits] = useState(tier?.benefits.length ? tier.benefits : ['']);
+  const [trial, setTrial] = useState(tier?.trial_days ?? 0);
   const [dirty, setDirty] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [asking, setAsking] = useState(false);
@@ -171,6 +173,7 @@ export function TierEditor({ id }: { id?: string }) {
       const body = {
         name: name.trim(),
         benefits: list,
+        trial_days: trial || null,
         status: finish ? 'published' : 'draft',
         prices: [
           ...yearly.map(priceInput),
@@ -285,6 +288,27 @@ export function TierEditor({ id }: { id?: string }) {
           </button>
         )}
       </fieldset>
+      <div className="field">
+        <label htmlFor="offer-trial">{messages.trial.field}</label>
+        <select
+          id="offer-trial"
+          value={trial}
+          aria-describedby="offer-trial-hint"
+          onChange={({ target }) => change(setTrial)(Number(target.value))}
+        >
+          <option value={0}>{messages.trial.none}</option>
+          {[...new Set([...TRIALS, ...(trial ? [trial] : [])])]
+            .sort((a, b) => a - b)
+            .map((days) => (
+              <option key={days} value={days}>
+                {messages.trial.days(days)}
+              </option>
+            ))}
+        </select>
+        <p className="sub" id="offer-trial-hint">
+          {messages.trial.hint}
+        </p>
+      </div>
       {asking && tier && (
         <Confirm
           title={e.deleteTierTitle(tier.name)}

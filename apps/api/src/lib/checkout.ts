@@ -60,7 +60,10 @@ export interface Purchase {
   /** Seite, zu der es nach der Zahlung geht; Pfad auf der Seite des Creators oder beim Postfach auf der Hauptdomain. */
   path: string;
   onMainDomain: boolean;
-  what: { kind: 'order'; line: OrderLine } | { kind: 'tier'; tierId: string; price: prices };
+  what:
+    | { kind: 'order'; line: OrderLine }
+    /** `trialDays`: So lange zahlen neue Mitglieder nichts. */
+    | { kind: 'tier'; tierId: string; price: prices; trialDays: number | null };
 }
 
 const notForSale = () => new Problem(409, 'not_for_sale', 'Dieses Angebot gibt es gerade nicht zu kaufen');
@@ -157,6 +160,7 @@ export async function findPurchase(
       kind: 'tier',
       tierId: tier.id,
       price,
+      trialDays: tier.trial_days,
     });
   }
   if (item.kind === 'post') {
@@ -192,6 +196,17 @@ export async function findPurchase(
   const line = { kind: 'product', productId: product.id, amount: total, priceId: price.id } as const;
   const path = purchasePath({ posts: null, products: product });
   return { ...result(product.name, total, { kind: 'order', line }, path), fixed: price.model === 'fixed' };
+}
+
+/** Tage der Probezeit für diese Person. Je Seite gibt es sie einmal, für alle, die dort noch nie Mitglied waren. */
+export async function trialFor(db: DbLike, { creator, what }: Purchase, user_id: string | undefined) {
+  if (what.kind !== 'tier' || !what.trialDays) return null;
+  const before =
+    user_id &&
+    (await db.subscriptions.count({
+      where: { creator_id: creator.id, user_id, current_period_start: { not: null } },
+    }));
+  return before ? null : what.trialDays;
 }
 
 const resourceOf = (line: OrderLine) =>

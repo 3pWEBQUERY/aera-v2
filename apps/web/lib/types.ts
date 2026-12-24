@@ -242,6 +242,7 @@ export interface Tier {
   name: string;
   description: string | null;
   benefits: string[];
+  trial_days: number | null;
   status: 'draft' | 'published' | 'archived';
   prices: Price[];
 }
@@ -989,6 +990,7 @@ export interface Subscription {
   price: Price;
   status: 'active' | 'past_due' | 'paused' | 'canceled';
   current_period_end: string | null;
+  trial_ends_at: string | null;
   resumes_at: string | null;
   cancel_at_period_end: boolean;
   /** Vorgemerkter Wechsel zur nächsten Abbuchung. */
@@ -1159,6 +1161,7 @@ export interface CheckoutQuote {
   discount: Money | null;
   discount_months: number | null;
   promo_code: string | null;
+  trial: { days: number; ends_at: string; then: Money } | null;
   /** Satz der enthaltenen MWST; null ohne MWST. */
   tax_rate_bps: number | null;
   prices: Price[];

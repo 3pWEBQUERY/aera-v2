@@ -325,6 +325,9 @@ export function Site({
                     {formatPrice(price.amount_minor, price.currency)} <small>{t.page.month}</small>
                   </p>
                 )}
+                {tier.trial_days && !creator.membership_tier_id && (
+                  <p className="ok-line">{t.trial.offer(tier.trial_days)}</p>
+                )}
                 <Benefits list={tier.benefits} />
                 {creator.membership_tier_id === tier.id ? (
                   <span className="tag">

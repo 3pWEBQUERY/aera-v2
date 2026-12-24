@@ -150,10 +150,16 @@ export interface SubscriptionState {
   endedAt: Date | null;
   /** Unser Preis, auf dem Stripe die nächste Rechnung stellt. */
   priceId?: string | null;
+  /** Bis zum Ende der Zeit kostet sie nichts: in der Probezeit, nach einer Pause oder einem Wechsel auf später. */
+  trialing?: boolean;
 }
 
 const monthly = (price: { amount_minor: bigint; billing_interval: string }) =>
   Math.round(Number(price.amount_minor) / (price.billing_interval === 'year' ? 12 : 1));
+
+/** Eine Probezeit zählt erst zum wiederkehrenden Umsatz, wenn sie in eine bezahlte Mitgliedschaft übergeht (E-10). */
+export const inTrial = (row: Pick<subscriptions, 'trial_ends_at' | 'trial_converted_at'>) =>
+  row.trial_ends_at !== null && row.trial_converted_at === null;
 
 /** Was sich zwischen zwei Ständen ereignet hat (Tabelle `subscription_events`). */
 function changes(before: subscriptions, now: SubscriptionState): string[] {
@@ -164,8 +170,15 @@ function changes(before: subscriptions, now: SubscriptionState): string[] {
   if (from === 'incomplete' || !before.current_period_start) return ['started'];
   const events: string[] = [];
   if (now.status === 'past_due' && from === 'active') events.push('payment_failed');
+  const converted = inTrial(before) && now.status === 'active' && !now.trialing;
+  if (converted) events.push('trial_converted');
   if (now.status === 'active' && from === 'past_due') events.push('payment_recovered');
-  else if (now.status === 'active' && before.current_period_end && now.periodEnd > before.current_period_end)
+  else if (
+    !converted &&
+    now.status === 'active' &&
+    before.current_period_end &&
+    now.periodEnd > before.current_period_end
+  )
     events.push('renewed');
   if (now.cancelAtPeriodEnd !== before.cancel_at_period_end)
     events.push(now.cancelAtPeriodEnd ? 'cancel_scheduled' : 'cancel_reverted');
@@ -196,7 +209,7 @@ export async function applyPrice(tx: DbLike, subscriptionId: string, priceId: st
       creator_id: row.creator_id,
       subscription_id: row.id,
       type: changeType(from, to),
-      mrr_delta_minor: monthly(to) - monthly(from),
+      mrr_delta_minor: inTrial(row) ? 0 : monthly(to) - monthly(from),
     },
   });
 }
@@ -268,6 +281,8 @@ export async function syncSubscription(tx: DbLike, subscriptionId: string, now: 
   if (price) await applyPrice(tx, subscriptionId, price);
   // Von einer Pause weiss Stripe nichts; dort ist nur die nächste Abbuchung verschoben.
   const paused = before.status === 'paused' && now.status !== 'canceled';
+  const begins = events.includes('started') && now.trialing;
+  const trial = begins || inTrial(before);
   const subscription = await tx.subscriptions.update({
     where: { id: subscriptionId },
     data: {
@@ -278,6 +293,8 @@ export async function syncSubscription(tx: DbLike, subscriptionId: string, now: 
       cancel_at_period_end: now.cancelAtPeriodEnd,
       canceled_at: now.canceledAt,
       ended_at: now.endedAt,
+      ...(trial && now.trialing && { trial_ends_at: now.periodEnd }),
+      ...(events.includes('trial_converted') && { trial_converted_at: new Date() }),
     },
     include: { prices_subscriptions_creator_id_price_idToprices: true },
   });
@@ -289,7 +306,12 @@ export async function syncSubscription(tx: DbLike, subscriptionId: string, now: 
         creator_id,
         subscription_id: subscription.id,
         type,
-        mrr_delta_minor: type === 'started' ? value : type === 'canceled' ? -value : 0,
+        mrr_delta_minor:
+          type === 'trial_converted' || (type === 'started' && !trial)
+            ? value
+            : type === 'canceled' && !trial
+              ? -value
+              : 0,
       })),
     });
   }

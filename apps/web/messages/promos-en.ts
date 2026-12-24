@@ -66,4 +66,20 @@ export const promosEn: typeof promosDe = {
       invalid: 'Check the spelling of the code.',
     },
   },
+  trial: {
+    field: 'Free trial',
+    hint: 'New members pay only after it ends. Each person can try once, and we remind them two days before the first payment.',
+    none: 'None',
+    days: (n) => (n === 1 ? '1 day' : `${n} days`),
+    offer: (n) => `New here? ${n === 1 ? 'One day' : `${n} days`} free`,
+    today: 'Today',
+    then: {
+      month: (day, price) =>
+        `Free until ${day}, then ${price} per month. Cancel before then and you pay nothing.`,
+      year: (day, price) =>
+        `Free until ${day}, then ${price} per year. Cancel before then and you pay nothing.`,
+    },
+    start: 'Start for free',
+    running: (day) => `Free until ${day}, then your first payment`,
+  },
 };

@@ -7,6 +7,7 @@ import { answerPaidMessages, refundUnanswered } from '@aera/db/inbox';
 import { dunningNotice, endUnpaid, queueDunning } from '@aera/db/dunning';
 import { bookPayment, createOrder, type OrderLine } from '@aera/db/purchases';
 import { requestRefund } from '@aera/db/refunds';
+import { queueTrials } from '@aera/db/trials';
 import { planAt, videoPriority } from '@aera/db/plans';
 import { createTestDatabase } from '@aera/db/testing';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -23,6 +24,7 @@ import {
 import { endUnpaidPlans, sendPlanEmail } from '../src/plan';
 import { sendDunningEmail } from '../src/dunning-email';
 import { sendReceiptEmail } from '../src/receipt-email';
+import { sendTrialEmail } from '../src/trial-email';
 import {
   bookOpenPayments,
   planReferralShares,
@@ -233,6 +235,7 @@ async function membership(s: Shop, userId: string, method: SavedMethod | null = 
   const state = {
     stripeId,
     status: 'active' as MembershipState['state']['status'],
+    trialing: false,
     periodStart: new Date(),
     periodEnd: new Date(Date.now() + 30 * DAY),
     cancelAtPeriodEnd: false,
@@ -426,6 +429,62 @@ describe('Mitgliedschaft', () => {
     expect(receipts).toHaveLength(2);
     const [access] = await db.entitlements.findMany({ where: { user_id: fan.id, resource_type: 'tier' } });
     expect(access!.ends_at!.getTime()).toBe(m.state.periodEnd.getTime() + 7 * DAY);
+  });
+
+  it('zählt eine Probezeit erst nach ihrem Ende zum Umsatz und schreibt vor der ersten Abbuchung', async () => {
+    const s = await shop();
+    const fan = await s.user();
+    const m = await membership(s, fan.id);
+    Object.assign(m.state, { trialing: true, periodEnd: new Date(Date.now() + 7 * DAY) });
+    stripe.invoices.set(m.invoice, invoiceOf(m.stripeId, null));
+    await event('customer.subscription.created', m.stripeId);
+    await event('invoice.paid', m.invoice);
+    expect((await m.read()).trial_ends_at).toEqual(m.state.periodEnd);
+    expect(await db.entitlements.count({ where: { user_id: fan.id, resource_type: 'tier' } })).toBe(1);
+
+    const queued = async (days: number) => {
+      const jobs: number[] = [];
+      await queueTrials(
+        db,
+        async (job) => (job.id === m.id ? jobs.push(job.notice) : 0),
+        new Date(Date.now() + days * DAY),
+      );
+      return jobs;
+    };
+    expect(await queued(0)).toEqual([1]);
+    expect(await queued(4)).toEqual([]);
+    expect(await queued(5.5)).toEqual([2]);
+    expect(await queued(6)).toEqual([]);
+    const mails: Mail[] = [];
+    const mail = {
+      db,
+      webOrigin: 'https://aera.test',
+      sendMail: async (letter: Mail) => `trial_${mails.push(letter)}`,
+    };
+    expect(await sendTrialEmail(mail, { id: m.id, notice: 1 })).toBe('sent');
+    expect(await sendTrialEmail(mail, { id: m.id, notice: 2 })).toBe('sent');
+    expect(mails.map((letter) => letter.subject)).toEqual([
+      expect.stringMatching(/^Willkommen bei/),
+      expect.stringMatching(/^Deine Probezeit bei .* endet am/),
+    ]);
+    expect(mails[0]!.text).toContain('Kündigst du vorher, zahlst du nichts.');
+
+    Object.assign(m.state, {
+      trialing: false,
+      periodStart: m.state.periodEnd,
+      periodEnd: new Date(m.state.periodEnd.getTime() + 30 * DAY),
+    });
+    await event('customer.subscription.updated', m.stripeId);
+    const events = await db.subscription_events.findMany({
+      where: { subscription_id: m.id },
+      orderBy: { id: 'asc' },
+    });
+    const value = Number(s.price.amount_minor);
+    expect(events.map((e) => [e.type, Number(e.mrr_delta_minor)])).toEqual([
+      ['started', 0],
+      ['trial_converted', value],
+    ]);
+    expect(await sendTrialEmail(mail, { id: m.id, notice: 2 })).toBe('obsolete');
   });
 
   it('beendet den Zugang mit der Mitgliedschaft', async () => {

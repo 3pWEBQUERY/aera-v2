@@ -8,7 +8,7 @@ import { pagePath } from '@/lib/paths';
 import type { Checkout, CheckoutQuote } from '@/lib/types';
 import { inviteToken, promoFromAddress, purchaseSource } from '@/lib/visit';
 import { errorText } from '@/messages';
-import { useMessages } from '../i18n';
+import { useLocale, useMessages } from '../i18n';
 import { useMethodName } from './method-name';
 import { useAction } from '../use-action';
 import type { BuyItem } from './context';
@@ -35,6 +35,7 @@ export function Details({
   const messages = useMessages();
   const methodName = useMethodName();
   const t = messages.checkout;
+  const locale = useLocale();
   const id = useId();
   const [item, setItem] = useState(initial);
   const [quote, setQuote] = useState<(CheckoutQuote & { for: BuyItem }) | null>(null);
@@ -134,6 +135,7 @@ export function Details({
   );
   const interval =
     price?.billing_interval === 'year' ? 'year' : price?.billing_interval === 'month' ? 'month' : null;
+  const { trial } = quote;
   const free = tip || price?.model === 'pay_what_you_want';
   const total = free ? parsePrice(amount) : quote.total.amount_minor;
   const currencies = tip
@@ -356,13 +358,24 @@ export function Details({
         </p>
       )}
       <div className="sum">
-        <span>{t.total}</span>
+        <span>{trial ? messages.trial.today : t.total}</span>
         <strong>
           {total === null ? '' : formatPrice(total, currency)}
-          {interval && <small> {t.per[interval]}</small>}
+          {interval && !trial && <small> {t.per[interval]}</small>}
         </strong>
       </div>
-      {total !== null && quote.tax_rate_bps && (
+      {trial && interval && (
+        <p className="ok-line">
+          {messages.trial.then[interval](
+            new Intl.DateTimeFormat(locale === 'de' ? 'de-CH' : 'en-GB', {
+              day: 'numeric',
+              month: 'long',
+            }).format(new Date(trial.ends_at)),
+            formatPrice(trial.then.amount_minor, currency),
+          )}
+        </p>
+      )}
+      {total !== null && total > 0 && quote.tax_rate_bps && (
         <p className="sub fine">
           {t.vat(
             vatPercent(quote.tax_rate_bps),
@@ -399,7 +412,11 @@ export function Details({
           </a>
         )}
         <button className="btn primary" aria-disabled={pending !== null}>
-          {method && total !== null ? t.pay(formatPrice(total, currency)) : t.toPayment}
+          {method && trial
+            ? messages.trial.start
+            : method && total !== null
+              ? t.pay(formatPrice(total, currency))
+              : t.toPayment}
         </button>
       </div>
     </form>

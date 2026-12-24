@@ -72,6 +72,10 @@ export const accountEmailJob = z.discriminatedUnion('change', [
 ]);
 export type AccountEmailJob = z.infer<typeof accountEmailJob>;
 
+/** Mitgliedschaft in der Probezeit: 1 zum Beginn, 2 vor der ersten Abbuchung (E-10). */
+export const trialEmailJob = z.object({ id: z.uuid(), notice: z.union([z.literal(1), z.literal(2)]) });
+export type TrialEmailJob = z.infer<typeof trialEmailJob>;
+
 /** Neuer oder abgesagter Termin von der Link-Seite, und wer davon erfährt. Als Auftrag in EMAIL_QUEUE. */
 export const LINK_BOOKING = 'link_booking';
 export const linkBookingJob = z.object({
