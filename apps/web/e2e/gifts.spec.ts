@@ -15,6 +15,22 @@ test('verschenkt eine Mitgliedschaft, und jemand anderes löst sie ein', async (
   );
   expect(gift!.x + gift!.width).toBeLessThan(join!.x);
   expect(gift!.y).toBe(join!.y);
+  // Weil der Text fehlt, nennt ein Tooltip den Zweck: mit der Maus und mit der Tastatur, Escape schliesst ihn.
+  const button = giver.page.getByRole('button', { name: /verschenken$/ });
+  const tooltip = giver.page.locator('.tooltip');
+  await expect(async () => {
+    await giver.page.mouse.move(0, 0);
+    await button.hover();
+    await expect(tooltip).toHaveText('Backstage verschenken', { timeout: 500 });
+  }).toPass();
+  await expectAccessible(giver.page);
+  await shot(giver.page, '105-geschenk-tooltip');
+  await giver.page.mouse.move(0, 0);
+  await expect(tooltip).toHaveCount(0);
+  await button.focus();
+  await expect(tooltip).toBeVisible();
+  await giver.page.keyboard.press('Escape');
+  await expect(tooltip).toHaveCount(0);
   const dialog = await openCheckout(giver.page, /verschenken$/);
   await expect(dialog.getByText('CHF 24', { exact: true })).toBeVisible();
   await dialog.getByLabel('Dauer').selectOption('1');
