@@ -18,7 +18,8 @@ import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { RichText } from '../rich-text';
 import { useAction } from '../use-action';
-import { Author, Time } from './parts';
+import { Time } from './parts';
+import { MemberName } from './member';
 import { FlairDialog, hasMemberFlairs } from './flair';
 import { BanDialog, ReasonDialog, ReportEntry } from './report';
 import { useSaid } from './said';
@@ -275,7 +276,7 @@ export function ForumComments({
         <article className={classes.filter(Boolean).join(' ')} aria-label={author ? f.by(name) : undefined}>
           <header>
             {author ? (
-              <Author author={author} t={t} />
+              <MemberName author={author} handle={handle} signedIn={viewer.user_id !== null} />
             ) : (
               <span className="sub">{f.gone[comment.status]}</span>
             )}

@@ -671,6 +671,7 @@ export interface PublicPage {
   tips_enabled: boolean;
   messages_enabled: boolean;
   forum_enabled: boolean;
+  chat_enabled: boolean;
   show_platform_badge: boolean;
   podcast_enabled: boolean;
   /** Sprache, in der die Texte hier stehen, und alle, in denen es die Seite gibt. */

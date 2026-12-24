@@ -395,14 +395,41 @@ it('leert Foren 30 Tage nach dem Löschen und beendet Sperren', async () => {
       due_at: new Date(),
     },
   });
+  // Bilder aus dem Chat gehen mit ihrer Nachricht, die übrigen bleiben.
+  const picture = async (name: string, comment_id: string) => {
+    const file = await db.media_assets.create({
+      data: {
+        uploaded_by: user.id,
+        kind: 'image',
+        purpose: 'community',
+        status: 'ready',
+        storage_key: `forum/${name}`,
+        file_name: name,
+        mime_type: 'image/png',
+        size_bytes: 1,
+        created_at: day(90),
+      },
+    });
+    files.set(`forum/${name}`, Buffer.from(name));
+    await db.forum_comment_media.create({
+      data: { creator_id, comment_id, media_id: file.id, position: 0 },
+    });
+  };
+  await picture('chat-bleibt', (await answer(kept.id)).id);
   const parent = await answer(kept.id, day(31));
+  await picture('chat-weg', parent.id);
   await answer(kept.id, null, parent.id);
   await answer(kept.id, day(31));
   await db.forums.create({ data: { creator_id, name: 'Alt', slug: 'alt', deleted_at: day(31) } });
 
   expect(await purgeForums(db)).toEqual({ forums: 1, threads: 1, comments: 1 });
   await cleanUpFiles(db, storage);
-  expect([...files.keys()].sort()).toEqual(['forum/eben', 'forum/gemeldet', 'forum/sichtbar']);
+  expect([...files.keys()].sort()).toEqual([
+    'forum/chat-bleibt',
+    'forum/eben',
+    'forum/gemeldet',
+    'forum/sichtbar',
+  ]);
   expect(await db.forum_comments.findUnique({ where: { id: parent.id } })).toMatchObject({
     blocks: [],
     search_text: '',

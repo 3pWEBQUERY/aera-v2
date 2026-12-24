@@ -69,6 +69,14 @@ afterAll(async () => {
   await database?.drop();
 });
 
+it('führt aus einem Kanal zur Nachricht im Chat', async () => {
+  await db.forums.update({ where: { id: forum_id }, data: { kind: 'chat' } });
+  const { id } = await answer();
+  expect(await send(await notice('reply', id))).toBe('sent');
+  expect(sent[0]!.text).toContain(`https://mira.aera.example/chat/kueche?nachricht=${id}`);
+  await db.forums.update({ where: { id: forum_id }, data: { kind: 'forum' } });
+});
+
 it('meldet eine Antwort mit Link, ohne Verdecktes zu verraten', async () => {
   const { id } = await answer();
   expect(await send(await notice('reply', id))).toBe('sent');

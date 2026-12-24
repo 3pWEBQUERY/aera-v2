@@ -9,6 +9,7 @@ import { paymentMethodsEn } from './payment-methods-en';
 import { growthEn, growthErrorsEn } from './growth-en';
 import { contactEn } from './contact-en';
 import { homeEn } from './home-en';
+import { chatEn } from './chat-en';
 import { forumEn } from './forum-en';
 import { linksEn } from './links-en';
 import { membersEn } from './members-en';
@@ -39,6 +40,7 @@ export const en: Messages = {
   ...keepEn,
   ...studioEn,
   ...forumEn,
+  ...chatEn,
   ...linksEn,
   ...membersEn,
   ...statsEn,
@@ -220,6 +222,7 @@ export const en: Messages = {
   systemMessages: 'Notices from aera',
   errors: {
     forum_locked: 'You don’t have access to this forum.',
+    too_long: 'The text is too long. Shorten it or send it in several parts.',
     muted: 'You are muted here and can’t write.',
     banned: 'You are banned here and can’t write.',
     account_too_new: 'Your account is too new to write here. Try again in a few days.',

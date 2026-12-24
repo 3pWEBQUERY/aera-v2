@@ -25,16 +25,19 @@ export function ForumFrame({
   t,
   path,
   trail,
+  wide = false,
   children,
 }: Omit<ForumShared, 'locale'> & {
   /** Adresse dieser Seite ab der Startseite des Creators. */
   path: string;
   trail?: { label: string; href: string }[];
+  /** Mehr Platz, für den Chat. */
+  wide?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <div {...pageLook(page.theme)}>
-      <div className="article forum">
+      <div className={wide ? 'article forum wide' : 'article forum'}>
         <Back page={page} t={t} links={links} signedIn={signedIn} path={path} />
         {trail && (
           <nav className="crumbs" aria-label={t.forum.trail}>
@@ -66,7 +69,18 @@ export const Flair = ({ flair }: { flair: Pick<ForumFlair, 'label' | 'color'> })
 );
 
 /** Name mit Rolle, Stufe und Dauer der Mitgliedschaft (FO-9, C-4). */
-export function Author({ author, t, small }: { author: CommunityAuthor; t: Messages; small?: boolean }) {
+export function Author({
+  author,
+  t,
+  small,
+  onOpen,
+}: {
+  author: CommunityAuthor;
+  t: Messages;
+  small?: boolean;
+  /** Öffnet das Profil. Fehlt es, ist der Name nur Text. */
+  onOpen?: () => void;
+}) {
   const f = t.forum;
   const name = author.name || t.comments.unnamed;
   return (
@@ -76,7 +90,13 @@ export function Author({ author, t, small }: { author: CommunityAuthor; t: Messa
           {author.avatar ? <img src={imagePath(author.avatar)} alt="" /> : initials(name)}
         </span>
       )}
-      <strong>{name}</strong>
+      {onOpen ? (
+        <button type="button" className="author-name" aria-label={f.profile.open(name)} onClick={onOpen}>
+          {name}
+        </button>
+      ) : (
+        <strong>{name}</strong>
+      )}
       {author.role !== 'member' && <span className="tag">{f.roles[author.role]}</span>}
       {author.badge && (
         <span className="fbadge" title={f.memberSince(author.badge.months)}>
