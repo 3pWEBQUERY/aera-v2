@@ -2,8 +2,8 @@ import { z } from 'zod';
 
 /** Regeln für «Mein Bereich», die API und Web gemeinsam nutzen. */
 
-/** Abschnitte der Startseite. Kurse folgen in Stufe 3, die Link-Seite (S-5) hat eigene Bausteine: link-page.ts. */
-export const HOME_SECTIONS = ['header', 'about', 'offers', 'posts', 'events', 'faq'] as const;
+/** Abschnitte der Startseite. Die Link-Seite (S-5) hat eigene Bausteine: link-page.ts. */
+export const HOME_SECTIONS = ['header', 'about', 'offers', 'courses', 'posts', 'events', 'faq'] as const;
 export type SectionKind = (typeof HOME_SECTIONS)[number];
 
 /** Ansichten der Creator-Seite: Bild neben dem Inhalt, oder breites Titelbild mit Reitern darunter. */
@@ -39,6 +39,7 @@ export const sectionContent = {
   header: z.strictObject({}),
   about: z.strictObject({ title, text: z.string().trim().max(ABOUT_MAX).default('') }),
   offers: z.strictObject({ title }),
+  courses: z.strictObject({ title }),
   posts: z.strictObject({ title }),
   events: z.strictObject({ title, items: z.array(event).max(EVENTS_MAX).default([]) }),
   faq: z.strictObject({ title, items: z.array(question).max(FAQ_MAX).default([]) }),
@@ -81,14 +82,16 @@ export function placeholderLines(counts: number[]) {
 }
 type Named = { slug: string } | null;
 /** Adresse des Gekauften auf der Seite des Creators; leer bei Trinkgeld, Mitgliedschaft und Zeitpass. */
-export const purchasePath = (item?: { posts?: Named; products?: Named; bundles?: Named }) =>
+export const purchasePath = (item?: { posts?: Named; products?: Named; courses?: Named; bundles?: Named }) =>
   item?.posts
     ? `/beitrag/${item.posts.slug}`
     : item?.products
       ? `/produkt/${item.products.slug}`
-      : item?.bundles
-        ? `/bundle/${item.bundles.slug}`
-        : '';
+      : item?.courses
+        ? `/kurs/${item.courses.slug}`
+        : item?.bundles
+          ? `/bundle/${item.bundles.slug}`
+          : '';
 /** Eine Zugangsregel mit einem Datum in der Zukunft öffnet noch nichts (I-4). */
 export const opensLater = (rule: { available_from?: Date | string | null }) =>
   Boolean(rule.available_from && new Date(rule.available_from) > new Date());
@@ -143,7 +146,7 @@ export function appPath(origin: string, address: string) {
   const { host, pathname, search, hash } = new URL(address);
   const handle = host.endsWith(suffix) ? host.slice(0, -suffix.length) : '';
   if (!/^[a-z0-9-]+$/.test(handle)) return null;
-  const own = pathname === '/' || /^\/(beitrag|produkt|links)(\/|$)/.test(pathname);
+  const own = pathname === '/' || /^\/(beitrag|produkt|bundle|kurs|links)(\/|$)/.test(pathname);
   return `${own ? `/c/${handle}` : ''}${own && pathname === '/' ? '' : pathname}${search}${hash}`;
 }
 

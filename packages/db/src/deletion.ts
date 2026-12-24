@@ -130,17 +130,19 @@ const keptItems = (userId: string) => Prisma.sql`
   select distinct e.resource_type as type, e.resource_id as id from entitlements e
   join creators c on c.id = e.creator_id
   join users u on u.id = e.user_id
-  where c.owner_user_id = ${userId}::uuid and e.resource_type in ('post', 'product', 'message_unlock')
+  where c.owner_user_id = ${userId}::uuid and e.resource_type in ('post', 'product', 'course', 'message_unlock')
     and e.revoked_at is null and (e.ends_at is null or e.ends_at > now())
     and u.id <> c.owner_user_id and u.status <> 'deleted'`;
 
-/** Dateien dieser Beiträge, Produkte und Nachrichten. */
+/** Dateien dieser Beiträge, Produkte, Kurse und Nachrichten. */
 const keptMedia = (userId: string) => Prisma.sql`
   with kept as (${keptItems(userId)}), used as (
     select unnest(array[m.media_id, m.cover_media_id]) as id from post_media m
       join kept on kept.type = 'post' and kept.id = m.post_id
     union select f.media_id from product_files f join kept on kept.type = 'product' and kept.id = f.product_id
     union select p.cover_media_id from products p join kept on kept.type = 'product' and kept.id = p.id
+    union select l.media_id from lessons l join kept on kept.type = 'course' and kept.id = l.course_id
+    union select k.cover_media_id from courses k join kept on kept.type = 'course' and kept.id = k.id
     union select a.media_id from message_attachments a join message_unlocks u on u.message_id = a.message_id
       join kept on kept.type = 'message_unlock' and kept.id = u.id)
   select id from used where id is not null`;
@@ -219,6 +221,8 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
   await tx.loyalty_grants.deleteMany({ where: { user_id } });
   await tx.offers.updateMany({ where: { user_id, redeemed_at: null }, data: { token_hash: null } });
   await tx.content_progress.deleteMany({ where: { user_id } });
+  await tx.lesson_progress.deleteMany({ where: { user_id } });
+  await tx.certificates.deleteMany({ where: { user_id } });
   await tx.reading_list_items.deleteMany({ where: { user_id } });
   await tx.podcast_feeds.deleteMany({ where: { user_id } });
   await tx.download_marks.deleteMany({ where: { user_id } });
@@ -345,6 +349,13 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
       where: { id: { in: keptIds('product') }, status: 'published' },
       data: { status: 'archived' },
     });
+    const courses = keptIds('course');
+    await tx.modules.deleteMany({ where: { creator_id: creator.id, course_id: { notIn: courses } } });
+    await tx.courses.updateMany({
+      where: { creator_id: creator.id, id: { notIn: courses } },
+      data: { name: '', description: null, status: 'archived' },
+    });
+    await tx.courses.updateMany({ where: { id: { in: courses } }, data: { status: 'archived' } });
     await tx.bundles.updateMany({
       where: { creator_id: creator.id },
       data: { name: '', description: null, status: 'archived' },

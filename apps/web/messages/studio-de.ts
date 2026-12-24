@@ -18,6 +18,7 @@ export const studioDe = {
     posts: 'Beiträge',
     calendar: 'Kalender',
     collections: 'Sammlungen',
+    courses: 'Kurse',
     comments: 'Kommentare',
     inbox: 'Postfach',
     broadcasts: 'Rundnachrichten',
@@ -397,6 +398,7 @@ export const studioDe = {
         home: 'Seite',
         offers: 'Mitgliedschaft',
         products: 'Produkte',
+        courses: 'Kurse',
         links: 'Link-Seite',
       },
       changed:

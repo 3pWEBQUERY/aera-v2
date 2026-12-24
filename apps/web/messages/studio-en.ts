@@ -19,6 +19,7 @@ export const studioEn: typeof studioDe = {
     posts: 'Posts',
     calendar: 'Calendar',
     collections: 'Collections',
+    courses: 'Courses',
     comments: 'Comments',
     inbox: 'Inbox',
     broadcasts: 'Broadcasts',
@@ -398,6 +399,7 @@ export const studioEn: typeof studioDe = {
         home: 'Page',
         offers: 'Membership',
         products: 'Products',
+        courses: 'Courses',
         links: 'Link page',
       },
       changed:

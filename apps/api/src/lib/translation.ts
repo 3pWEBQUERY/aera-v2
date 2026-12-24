@@ -2,13 +2,13 @@ import { mapTexts, otherLocale, type PageLocale } from '@aera/core/translation';
 import type { creators, DbLike } from '@aera/db';
 
 type Texts = Record<string, string>;
-export const TEXT_GROUPS = ['profile', 'home', 'offers', 'products', 'links'] as const;
+export const TEXT_GROUPS = ['profile', 'home', 'offers', 'products', 'courses', 'links'] as const;
 type Group = (typeof TEXT_GROUPS)[number];
 
 /** Jeder Text, den Besucher auf den Seiten eines Creators lesen, einmal und in der Reihenfolge der Seite. */
 export async function pageTexts(db: DbLike, creator: creators) {
   const creator_id = creator.id;
-  const [pages, tiers, products, bundles] = await Promise.all([
+  const [pages, tiers, products, courses, bundles] = await Promise.all([
     db.pages.findMany({
       where: { creator_id },
       include: { page_sections: { where: { is_visible: true }, orderBy: { position: 'asc' } } },
@@ -17,6 +17,16 @@ export async function pageTexts(db: DbLike, creator: creators) {
     db.tiers.findMany({ where: { creator_id, status: { not: 'archived' } }, orderBy: { rank: 'asc' } }),
     db.products.findMany({
       where: { creator_id, status: 'published', deleted_at: null },
+      orderBy: { id: 'desc' },
+    }),
+    db.courses.findMany({
+      where: { creator_id, status: 'published' },
+      include: {
+        modules: {
+          orderBy: { position: 'asc' },
+          include: { lessons: { orderBy: { position: 'asc' }, select: { title: true } } },
+        },
+      },
       orderBy: { id: 'desc' },
     }),
     db.bundles.findMany({ where: { creator_id, status: 'published' }, orderBy: { id: 'desc' } }),
@@ -38,6 +48,12 @@ export async function pageTexts(db: DbLike, creator: creators) {
   }
   for (const tier of tiers) add('offers', tier.name, tier.description, ...tier.benefits);
   for (const product of [...products, ...bundles]) add('products', product.name, product.description);
+  for (const course of courses) {
+    add('courses', course.name, course.description);
+    // Titel stehen im Aufbau auf der Seite des Kurses. Die Lektionen selbst bleiben in einer Sprache.
+    for (const { title, lessons } of course.modules)
+      if (lessons.length) add('courses', title, ...lessons.map((lesson) => lesson.title));
+  }
   return [...found]
     .map(([source, group]) => ({ source, group }))
     .sort((a, b) => TEXT_GROUPS.indexOf(a.group) - TEXT_GROUPS.indexOf(b.group));

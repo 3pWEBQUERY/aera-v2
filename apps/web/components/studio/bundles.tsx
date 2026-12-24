@@ -6,13 +6,14 @@ import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { PriceLine } from '../page-parts';
 
-/** Bundles des Creators. Anlegen lässt sich eines, sobald es genug Produkte gibt (E-9). */
+/** Bundles des Creators. Anlegen lässt sich eines, sobald es genug dafür gibt (E-9). */
 export function Bundles() {
   const messages = useMessages();
   const locale = useLocale();
   const t = messages.packs;
   const { data, open } = useArea();
-  const enough = data.products.filter((product) => product.status === 'published').length >= BUNDLE_MIN;
+  const enough =
+    [...data.products, ...data.courses].filter((item) => item.status === 'published').length >= BUNDLE_MIN;
   return (
     <section className="group" aria-labelledby="bundles">
       <div className="between">
@@ -38,7 +39,7 @@ export function Bundles() {
                 t={messages}
                 locale={locale}
               />
-              <p className="sub">{t.count(bundle.product_ids.length)}</p>
+              <p className="sub">{t.count(bundle.product_ids.length, bundle.course_ids.length)}</p>
               {bundle.status === 'published' && !bundle.complete && <p className="todo">{t.incomplete}</p>}
               <button
                 type="button"

@@ -129,6 +129,7 @@ export const areaDe = {
       header: 'Kopf',
       about: 'Über mich',
       offers: 'Angebote',
+      courses: 'Kurse',
       posts: 'Beiträge',
       events: 'Termine',
       faq: 'Fragen und Antworten',
@@ -137,6 +138,7 @@ export const areaDe = {
       header: '',
       about: 'Wer du bist und was Fans bekommen',
       offers: 'Stufen, Produkte und Trinkgeld',
+      courses: 'Deine veröffentlichten Kurse',
       posts: 'Deine neusten Beiträge',
       events: 'Auftritte, Streams oder Treffen',
       faq: 'Antworten, die du sonst oft gibst',
@@ -179,6 +181,7 @@ export const areaDe = {
       ],
       inboxOff: ['Das Postfach ist ausgeschaltet', 'Fans können dir nicht schreiben.', 'Einschalten'],
       forumOff: ['Das Forum ist ausgeschaltet', 'Auf deiner Seite ist es nicht zu sehen.', 'Einschalten'],
+      coursesOff: ['Kurse sind ausgeschaltet', 'Auf deiner Seite sind sie nicht zu sehen.', 'Einschalten'],
       alertsOff: [
         'Die Stream-Werkzeuge sind ausgeschaltet',
         'Zahlungen lösen keine Alerts aus, und deine Kanäle erscheinen nicht auf deiner Seite.',

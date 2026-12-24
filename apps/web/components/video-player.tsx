@@ -23,10 +23,12 @@ export function VideoPlayer({
   media,
   artist,
   remember = false,
+  onEnded,
 }: {
   media: MediaItem;
   artist: string;
   remember?: boolean;
+  onEnded?: () => void;
 }) {
   const p = useMessages().site.player;
   const title = media.title ?? titleFrom(media.file_name);
@@ -174,6 +176,10 @@ export function VideoPlayer({
           onPause={(event) => {
             report();
             handlers.onPause(event);
+          }}
+          onEnded={() => {
+            handlers.onEnded();
+            onEnded?.();
           }}
           onClick={({ nativeEvent }) => {
             // Beim Tippen erscheint zuerst die Steuerung, mit der Maus ist sie schon da.

@@ -135,7 +135,7 @@ export async function memberAccess(db: DbLike, creator_id: string, user_id: stri
     where: {
       creator_id,
       user_id,
-      resource_type: { in: ['tier', 'post', 'product', 'pass'] },
+      resource_type: { in: ['tier', 'post', 'product', 'course', 'pass'] },
       revoked_at: null,
       OR: [{ ends_at: null }, { ends_at: { gt: new Date() } }],
     },
@@ -144,16 +144,18 @@ export async function memberAccess(db: DbLike, creator_id: string, user_id: stri
   const find = (type: string) => ({
     where: { id: { in: rows.filter((r) => r.resource_type === type).map((r) => r.resource_id) } },
   });
-  const [tiers, posts, products, passes] = await Promise.all([
+  const [tiers, posts, products, courses, passes] = await Promise.all([
     db.tiers.findMany({ ...find('tier'), select: { id: true, name: true } }),
     db.posts.findMany({ ...find('post'), select: { id: true, title: true } }),
     db.products.findMany({ ...find('product'), select: { id: true, name: true } }),
+    db.courses.findMany({ ...find('course'), select: { id: true, name: true } }),
     db.passes.findMany(find('pass')),
   ]);
   const titles = new Map([
     ...tiers.map((t) => [t.id, t.name] as const),
     ...posts.map((p) => [p.id, p.title] as const),
     ...products.map((p) => [p.id, p.name] as const),
+    ...courses.map((c) => [c.id, c.name] as const),
     ...passes.map((p) => [p.id, passLabel(locale, p.hours)] as const),
   ]);
   return rows.map((row) => ({ ...entitlementView(row), title: titles.get(row.resource_id) ?? '' }));

@@ -25,11 +25,12 @@ export const pageView = (env: Env, page: Prisma.pagesGetPayload<{ include: typeo
   updated_at: page.updated_at,
 });
 
-const SECTION: Record<string, 'posts' | 'offers'> = {
+const SECTION: Record<string, 'posts' | 'offers' | 'courses'> = {
   posts: 'posts',
   memberships: 'offers',
   shop: 'offers',
   tips: 'offers',
+  courses: 'courses',
 };
 
 /** Schaltet einen Bereich ein. Fehlt sein Abschnitt auf der Seite, kommt er unten dazu. */
