@@ -249,7 +249,14 @@ const routes = [
         ...account,
         configuration: { recipient: { capabilities: { stripe_balance: { stripe_transfers: { status } } } } },
         requirements: {
-          entries: complete ? [] : [{ awaiting_action_from: 'user', description: 'Bankkonto' }],
+          entries: [
+            // Bleibt auch nach der Freigabe stehen, weil Stripe es erst ab einem höheren Umsatz braucht.
+            {
+              awaiting_action_from: 'user',
+              description: 'identity.individual.documents.primary_verification',
+              minimum_deadline: { status: complete ? 'eventually_due' : 'past_due' },
+            },
+          ],
         },
       };
     },
