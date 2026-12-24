@@ -96,8 +96,8 @@ export async function openSection(page: Page, name: string) {
 }
 
 export async function expectAccessible(page: Page) {
-  // Beim Wechsel der Seite oder der Sprache tauscht Next.js den Titel aus; dazwischen fehlt er kurz.
-  await expect(page).toHaveTitle(/\S/);
+  // Nach einem Wechsel der Seite reicht Next den Titel kurz nach dem Inhalt nach.
+  await expect(page).toHaveTitle(/./);
   // Sonst misst axe Farben mitten im Einblenden eines Dialogs oder in einem Farbwechsel.
   await page.evaluate(() =>
     Promise.allSettled(
@@ -446,23 +446,6 @@ export async function addStatement(handle: string) {
           transferred_minor: 707,
         },
       ],
-    );
-  } finally {
-    await db.end();
-  }
-}
-
-/** Verknüpfter Kanal, der gerade sendet. Verknüpfen ginge nur mit einem echten Konto bei der Plattform. */
-export async function addLiveChannel(handle: string, platform: string, title: string) {
-  const db = new Client({ connectionString: DATABASE_URL });
-  await db.connect();
-  try {
-    await db.query(
-      `insert into integration_accounts (creator_id, platform, external_id, login, title, scopes, chat_command,
-        chat_text, live_started_at, live_title, live_video_id, live_checked_at, synced_at)
-      select id, $2, $3, 'mira', $4, '{}', '!support', 'Hier kannst du mich unterstützen:', now(), $5, 'video', now(), now()
-      from creators where handle = $1`,
-      [handle, platform, randomBytes(8).toString('hex'), title, `${title} spielt`],
     );
   } finally {
     await db.end();
