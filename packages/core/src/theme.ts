@@ -78,3 +78,26 @@ export function palette(background: string, text: string) {
     control: mix(text, background, 0.26),
   };
 }
+
+/** Flächen der Dialoge, hell und dunkel: --raised in apps/web/app/globals.css. */
+const RAISED = { light: '#ffffff', dark: '#1f2127' };
+/** Verlangt WCAG AA für Zeichen und Rahmen, etwa ein angekreuztes Kästchen. */
+export const MIN_CONTRAST_SHAPE = 3;
+
+/** Farbe des Creators als Akzent auf der Fläche eines Dialogs. Reicht der Kontrast nicht, rückt sie zur Schrift hin. */
+export function accentOn(color: string, mode: keyof typeof RAISED) {
+  const area = RAISED[mode];
+  const text = textOn(area);
+  const soft = mix(color, area, mode === 'light' ? 0.12 : 0.26);
+  const shade = (on: string, least: number) => {
+    for (let part = 0; part < 1; part += 0.04) {
+      const tone = mix(text, color, part);
+      if (contrast(tone, on) >= least) return tone;
+    }
+    return text;
+  };
+  const accent = shade(area, MIN_CONTRAST_SHAPE);
+  // Fast weisse und fast schwarze Farben gäben eine Fläche, die man nicht sieht.
+  const seen = contrast(soft, area) >= 1.1 ? soft : mix(accent, area, 0.16);
+  return { accent, soft: seen, text: shade(seen, MIN_CONTRAST) };
+}

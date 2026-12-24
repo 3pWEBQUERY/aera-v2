@@ -53,6 +53,7 @@ export default async function Page({ params }: Props) {
         creator={{ id: data.page.creator.id, handle: data.page.creator.handle, name: data.page.creator.name }}
         stripeKey={stripeKey()}
         origin={webOrigin()}
+        color={data.page.theme.accent_color}
         elsewhere={await checkoutSite(data.page.creator.handle)}
       >
         <SitePost

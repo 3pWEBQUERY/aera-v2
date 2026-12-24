@@ -5,10 +5,12 @@ import { useEffect, useId, useRef } from 'react';
 export function Dialog({
   title,
   onClose,
+  style,
   children,
 }: {
   title: string;
   onClose: () => void;
+  style?: React.CSSProperties;
   children: React.ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -21,6 +23,7 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
+      style={style}
       aria-labelledby={id}
       onCancel={(event) => {
         event.preventDefault();

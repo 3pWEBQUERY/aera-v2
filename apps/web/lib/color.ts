@@ -1,9 +1,19 @@
-import { palette, textOn } from '@aera/core/theme';
+import { accentOn, palette, textOn } from '@aera/core/theme';
 import type { Theme } from './types';
 
 /** CSS-Werte zur Farbe des Creators. */
 export const brandColors = (color: string) =>
   ({ '--brand': color, '--on-brand': textOn(color) }) as React.CSSProperties;
+
+/** Die Kasse liegt über der Seite, ausserhalb ihrer Farben. So trägt sie statt des Blaus von aera die des Creators. */
+export function accentColors(color: string) {
+  const [light, dark] = [accentOn(color, 'light'), accentOn(color, 'dark')];
+  return {
+    '--accent': `light-dark(${light.accent}, ${dark.accent})`,
+    '--accent-soft': `light-dark(${light.soft}, ${dark.soft})`,
+    '--accent-text': `light-dark(${light.text}, ${dark.text})`,
+  } as React.CSSProperties;
+}
 
 /** Klassen und CSS-Werte einer Creator-Seite: Ansicht, Schrift, hell oder dunkel und Farben (S-4). */
 export function pageLook(theme: Theme): { className: string; style: React.CSSProperties } {

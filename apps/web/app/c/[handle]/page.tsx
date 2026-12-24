@@ -76,6 +76,7 @@ export default async function Page({ params, searchParams }: Props) {
         creator={{ id: page.creator.id, handle: page.creator.handle, name: page.creator.name }}
         stripeKey={stripeKey()}
         origin={webOrigin()}
+        color={page.theme.accent_color}
         elsewhere={await checkoutSite(handle)}
       >
         {filter ? (
