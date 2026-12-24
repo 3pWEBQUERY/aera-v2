@@ -204,6 +204,8 @@ test('legt einen Kurs mit Modulen, Video und Quiz an und verkauft ihn', async ({
     /\/bibliothek\/kurs\/[\da-f-]{36}$/,
   );
 
+  await page.goto('/studio');
+  await expect(page.getByText('hat «Songwriting» gekauft')).toBeVisible();
   await page.goto('/studio/einnahmen');
   await expect(page.getByText('Songwriting').first()).toBeVisible();
   expect(problems).toEqual([]);

@@ -23,7 +23,7 @@ async function pay(
   user_id: string,
   gross_minor: number,
   days: number,
-  item: { kind: string; post_id?: string } | { subscription_id: string },
+  item: { kind: string; post_id?: string; course_id?: string } | { subscription_id: string },
   currency: 'CHF' | 'EUR' = 'CHF',
 ) {
   const order =
@@ -188,6 +188,10 @@ it('reiht auf, was Fans getan haben, je Rolle und seitenweise', async () => {
   await pay(c, lea.user.id, 1200, 7, { subscription_id });
   await pay(c, lea.user.id, 1200, 6, { subscription_id });
   await pay(c, noah.user.id, 500, 5, { kind: 'post', post_id: c.postId });
+  const course = await h.db.courses.create({
+    data: { creator_id: c.id, name: 'Songwriting', slug: 'songwriting' },
+  });
+  await pay(c, noah.user.id, 4900, 3, { kind: 'course', course_id: course.id });
   const comment = { creator_id: c.id, post_id: c.postId, body: 'Schön' };
   await h.db.comments.createMany({
     data: [
@@ -214,6 +218,7 @@ it('reiht auf, was Fans getan haben, je Rolle und seitenweise', async () => {
   expect(all.next_cursor).toBeNull();
   expect(all.items).toMatchObject([
     { kind: 'message', fan_name: 'Noah', needs_reply: true, conversation_id, amount: null },
+    { kind: 'course', label: 'Songwriting', amount: { amount_minor: 4900, currency: 'CHF' } },
     { kind: 'comment', fan_name: 'Noah', label: 'Hallo' },
     { kind: 'post', label: 'Hallo', amount: { amount_minor: 500, currency: 'CHF' } },
     { kind: 'renewed', fan_name: 'Lea', label: 'Atelier' },
@@ -241,7 +246,7 @@ it('reiht auf, was Fans getan haben, je Rolle und seitenweise', async () => {
   expect(await kinds('editorial')).toEqual([]);
   expect(await kinds('moderation')).toEqual(['comment']);
   expect(await kinds('inbox')).toEqual(['message']);
-  expect(await kinds('finance')).toEqual(['post', 'renewed', 'joined']);
+  expect(await kinds('finance')).toEqual(['course', 'post', 'renewed', 'joined']);
 
   // Ohne zweiten Faktor bleibt verborgen, wer bezahlt hat oder folgt.
   await h.db.passkeys.deleteMany({ where: { user_id: c.user.id } });

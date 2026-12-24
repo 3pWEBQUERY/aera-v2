@@ -95,6 +95,7 @@ export const studioEn: typeof studioDe = {
         renewed: (name: string) => (name ? `renewed “${name}”` : 'renewed their membership'),
         post: (name: string) => (name ? `bought “${name}”` : 'bought a post'),
         product: (name: string) => (name ? `bought “${name}”` : 'bought a product'),
+        course: (name: string) => (name ? `bought “${name}”` : 'bought a course'),
         bundle: (name: string) => (name ? `bought “${name}”` : 'bought a bundle'),
         pass: () => 'bought a time pass',
         tip: () => 'sent you a tip',
