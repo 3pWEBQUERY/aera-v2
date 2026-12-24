@@ -1,3 +1,4 @@
+import { cleanPromoCode, PROMO_PARAM } from '@aera/core/promo';
 import { LINK_PARAM, UTM_KEYS, type Utm } from '@aera/core/source';
 
 /** Persönliche Einladung aus dem Patreon-Import (W-1). */
@@ -7,8 +8,12 @@ export function inviteToken(search = location.search): { invite_token?: string }
   return token ? { invite_token: token.slice(0, 200) } : {};
 }
 
+/** Rabattcode aus der Adresse (E-10). */
+export const promoFromAddress = (search = location.search) =>
+  cleanPromoCode(new URLSearchParams(search).get(PROMO_PARAM) ?? '').slice(0, 60);
+
 /** Angaben zur Herkunft, wie sie in der Adresse stehen. Auf dem Gerät wird dafür nichts gespeichert (AN-15). */
-const KEYS = [LINK_PARAM, ...UTM_KEYS, INVITE_PARAM];
+const KEYS = [LINK_PARAM, ...UTM_KEYS, INVITE_PARAM, PROMO_PARAM];
 
 /** Herkunft für Bestellung und Abo: Kurzlink und UTM-Angaben (W-3). */
 export function purchaseSource(search = location.search): { tracking_code?: string; utm?: Utm } {
