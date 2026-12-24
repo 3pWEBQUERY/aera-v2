@@ -20,7 +20,7 @@ import { readable } from '../lib/posts';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { rateLimit, ipKey } from '../lib/rate-limit';
 import { newCode } from '../lib/short-code';
-import { siteUrl } from '@aera/db/domains';
+import { siteUrl } from '../lib/site-url';
 import { requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 

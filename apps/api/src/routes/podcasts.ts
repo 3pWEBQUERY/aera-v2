@@ -11,7 +11,7 @@ import { libraryCreators } from '../lib/library';
 import { feedIdOf, feedToken, isFeedToken } from '../lib/podcasts';
 import { notFound } from '../lib/problem';
 import { ipKey, rateLimit } from '../lib/rate-limit';
-import { siteUrl } from '@aera/db/domains';
+import { siteUrl } from '../lib/site-url';
 import { requireAuth } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 

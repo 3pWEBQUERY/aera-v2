@@ -5,7 +5,7 @@ import { creatorImages, editing } from '../lib/creators';
 import { invalidField, notFound } from '../lib/problem';
 import { ipKey, rateLimit } from '../lib/rate-limit';
 import { newCode } from '../lib/short-code';
-import { siteUrl } from '@aera/db/domains';
+import { siteUrl } from '../lib/site-url';
 import { requireAuth, requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
