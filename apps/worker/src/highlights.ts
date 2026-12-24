@@ -14,22 +14,35 @@ import {
 import { localeSchema, rowJob, type RowJob } from '@aera/core/queues';
 import { videoKeys } from '@aera/core/video';
 import { siteUrl } from '@aera/db/domains';
+import { z } from 'zod';
 import { clipOverlay, copyFonts } from './captions';
 import type { Choose } from './highlight-choice';
 import type { Transcribe } from './speech';
 import { even, follow, inspect, run, Unusable, type VideoTools } from './video';
 import { SAMPLE_RATE } from './windows';
 
+/** Text bis zu einer Stelle im Video. */
+export const heardSchema = z.object({ done_ms: z.number(), words: wordsSchema });
+type Heard = z.infer<typeof heardSchema>;
+
 export interface HighlightTools extends VideoTools {
   webOrigin: string;
   /** Fehlen, solange der Server nicht dafür eingerichtet ist. */
   transcribe?: Transcribe;
   choose?: Choose;
+  /** Merkt sich, was schon erkannt ist: Nach einem Neustart geht es dort weiter statt von vorn. */
+  heard: {
+    load: (id: string) => Promise<Heard | null>;
+    save: (id: string, heard: Heard) => Promise<unknown>;
+    clear: (id: string) => Promise<unknown>;
+  };
   cutClip: (job: RowJob, revision: number) => Promise<unknown>;
 }
 
 /** Mit weniger Wörtern gibt es nichts auszuwählen, etwa bei reiner Musik. */
 const WORDS_MIN = 20;
+/** So oft wird festgehalten, was schon erkannt ist. */
+const SAVE_MS = 20_000;
 
 const inFolder = async <T>(task: (folder: string) => Promise<T>) => {
   const folder = await mkdtemp(join(tmpdir(), 'aera-highlights-'));
@@ -48,7 +61,10 @@ export async function findHighlights(tools: HighlightTools, data: unknown) {
     where: { id },
     include: { creators: true, users: true, highlight_clips: true, media_assets: true },
   });
-  if (!row || row.deleted_at || row.status === 'failed') return 'obsolete';
+  if (!row || row.deleted_at || row.status === 'failed') {
+    await tools.heard.clear(id);
+    return 'obsolete';
+  }
   const order = (clips: { id: string; revision: number }[]) =>
     Promise.all(clips.map((clip) => tools.cutClip({ id: clip.id }, clip.revision)));
   // Nach einem Absturz kurz vor dem Ende: Die Clips stehen schon da, nur die Aufträge fehlen.
@@ -78,12 +94,13 @@ export async function findHighlights(tools: HighlightTools, data: unknown) {
     words = await listen(tools, id, row.media_id, Number(row.source_ms), transcribe);
     // Gespeichert, damit ein neuer Versuch bei der Auswahl beginnt.
     await db.highlight_runs.updateMany({ where: open, data: { words } });
+    await tools.heard.clear(id);
   }
   if (words.length < WORDS_MIN) return fail('no_speech');
 
   await db.highlight_runs.updateMany({ where: open, data: { status: 'choosing' } });
   const locale = localeSchema.catch('de').parse(row.users?.locale ?? row.creators.locale);
-  const passages = await choose(words, Number(row.source_ms), locale);
+  const passages = await choose(words, Number(row.source_ms), locale, tools.signal);
   if (!passages.length) return fail('no_highlights');
   const clips = await db.$transaction(async (tx) => {
     const { count } = await tx.highlight_runs.updateMany({
@@ -113,8 +130,10 @@ async function listen(
   durationMs: number,
   transcribe: Transcribe,
 ) {
-  const { storage, signal } = tools;
+  const { storage, signal, heard } = tools;
   const keys = videoKeys(mediaId);
+  let known = (await heard.load(id)) ?? { done_ms: 0, words: [] };
+  const from = known.done_ms;
   return inFolder(async (folder) => {
     const source = join(folder, 'video.mp4');
     const sound = join(folder, 'ton.pcm');
@@ -123,10 +142,32 @@ async function listen(
     await pipeline(await storage.getStream(key), createWriteStream(source), { signal });
     if (!(await inspect(source, tools)).hasAudio) return [];
     const format = ['-ar', String(SAMPLE_RATE), '-ac', '1', '-f', 's16le', sound];
-    await run('ffmpeg', ['-nostdin', '-v', 'error', '-i', source, '-vn', ...format], tools);
+    await run(
+      'ffmpeg',
+      ['-nostdin', '-v', 'error', '-ss', String(from / 1000), '-i', source, '-vn', ...format],
+      tools,
+    );
     await rm(source);
-    const follower = follow(id, durationMs, tools);
-    return transcribe(sound, tools, follower.reach).finally(follower.stop);
+    const follower = follow(id, durationMs, tools, from);
+    // Ein Fehler hier darf die Erkennung nicht aufhalten.
+    const save = () => heard.save(id, known).catch(() => {});
+    let saved = Date.now();
+    try {
+      await transcribe(sound, tools, (done, more) => {
+        const later = more.map((word) => ({ ...word, from: word.from + from, to: word.to + from }));
+        known = { done_ms: from + done, words: [...known.words, ...later] };
+        follower.reach(known.done_ms);
+        if (Date.now() - saved < SAVE_MS) return;
+        saved = Date.now();
+        void save();
+      });
+      return known.words;
+    } catch (err) {
+      await save();
+      throw err;
+    } finally {
+      follower.stop();
+    }
   });
 }
 

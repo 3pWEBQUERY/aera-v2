@@ -9,6 +9,7 @@ import { createMemoryStorage } from '@aera/core/testing';
 import { videoKeys, type Conversion } from '@aera/core/video';
 import { createDb, type Db } from '@aera/db';
 import { createTestDatabase } from '@aera/db/testing';
+import { DelayedError } from 'bullmq';
 import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { clipOverlay } from '../src/captions';
@@ -31,6 +32,7 @@ import {
   type HighlightTools,
 } from '../src/highlights';
 import { createTranscribe } from '../src/speech';
+import { unlessStopped } from '../src/unless-stopped';
 import { processVideo } from '../src/video';
 import { quietCut, SAMPLE_RATE, toWords, WINDOW } from '../src/windows';
 
@@ -86,11 +88,15 @@ const passage: Passage = {
   ...{ title: 'Der beste Moment', reason: 'Überrascht', post_text: 'Schau rein. #film' },
   ...{ starts_at_ms: 20_000, ends_at_ms: 28_000 },
 };
+const heard = new Map<string, { done_ms: number; words: Word[] }>();
+const soundMs = (sound: string) => statSync(sound).size / 2 / 16;
 const tools = (more: Partial<HighlightTools> = {}): HighlightTools => ({
   ...{ db, storage, threads: 2, webOrigin: 'https://aera.example' },
-  transcribe: async (sound, _tools, onProgress) => {
-    onProgress(statSync(sound).size / 2 / 16);
-    return spoken;
+  transcribe: async (sound, _tools, onPart) => onPart(soundMs(sound), spoken),
+  heard: {
+    load: async (id) => heard.get(id) ?? null,
+    save: async (id, now) => heard.set(id, now),
+    clear: async (id) => heard.delete(id),
   },
   choose: async () => [passage],
   cutClip: async ({ id }, revision) => cuts.push([id, revision]),
@@ -232,9 +238,12 @@ it('verwirft, was inzwischen geändert oder gelöscht ist', async () => {
 
 it('nennt den Grund, wenn es nichts zu schneiden gibt', async () => {
   const quiet = await startRun();
-  expect(await findHighlights(tools({ transcribe: async () => spoken.slice(0, 5) }), quiet)).toBe(
-    'no_speech',
-  );
+  expect(
+    await findHighlights(
+      tools({ transcribe: async (_s, _t, onPart) => onPart(1, spoken.slice(0, 5)) }),
+      quiet,
+    ),
+  ).toBe('no_speech');
   const dull = await startRun();
   expect(await findHighlights(tools({ choose: async () => [] }), dull)).toBe('no_highlights');
   expect(await run(dull.id)).toMatchObject({ status: 'failed', error: 'no_highlights' });
@@ -255,6 +264,52 @@ it('erkennt den Text nur einmal, auch wenn die Auswahl zuerst scheitert', async 
   const [clip] = (await run(id)).highlight_clips;
   await giveUpClip({ db }, clip!);
   expect((await run(id)).highlight_clips[0]!.status).toBe('failed');
+});
+
+it('setzt nach einem Neustart fort, wo die Spracherkennung war', async () => {
+  const { id } = await startRun();
+  const middle = 30_000;
+  const early = spoken.filter((word) => word.to <= middle);
+  const stop = new Error('beendet');
+  await expect(
+    findHighlights(
+      tools({
+        transcribe: async (_sound, _tools, onPart) => {
+          onPart(middle, early);
+          throw stop;
+        },
+      }),
+      { id },
+    ),
+  ).rejects.toBe(stop);
+  expect(heard.get(id)).toEqual({ done_ms: middle, words: early });
+
+  let rest = 0;
+  const late = spoken
+    .slice(early.length)
+    .map((word) => ({ ...word, from: word.from - middle, to: word.to - middle }));
+  const transcribe: HighlightTools['transcribe'] = async (sound, _tools, onPart) =>
+    onPart((rest = soundMs(sound)), late);
+  expect(await findHighlights(tools({ transcribe }), { id })).toBe('ready');
+  expect(rest).toBeGreaterThan(44_000);
+  expect(rest).toBeLessThan(46_000);
+  expect((await run(id)).words).toEqual(spoken);
+  expect(heard.has(id)).toBe(false);
+});
+
+it('legt einen Auftrag beim Beenden zurück, ohne einen Versuch zu verbrauchen', async () => {
+  const moved: (string | undefined)[] = [];
+  const job = { moveToDelayed: async (_at: number, token?: string) => void moved.push(token) };
+  const fail = async () => {
+    throw new Error('kaputt');
+  };
+  const running = new AbortController();
+  await expect(unlessStopped(job, 't', running.signal, fail)).rejects.toThrow('kaputt');
+  expect(moved).toEqual([]);
+  running.abort();
+  await expect(unlessStopped(job, 't', running.signal, fail)).rejects.toBeInstanceOf(DelayedError);
+  expect(moved).toEqual(['t']);
+  expect(await unlessStopped(job, 't', running.signal, async () => 'fertig')).toBe('fertig');
 });
 
 it('wartet auf das Umwandeln und glaubt der Dauer aus dem Browser nicht', async () => {
@@ -281,10 +336,14 @@ it('startet die Spracherkennung als eigenes Programm', async () => {
      console.log(JSON.stringify({ done_ms: 900, words: [{ from: 500, to: 900, text: sound + threads }] }));
      if (model === 'kaputt') process.exit(3);`,
   );
-  const done: number[] = [];
-  const words = await createTranscribe('modell', program)('ton', { threads: 3 }, (ms) => done.push(ms));
-  expect(words.map((word) => word.text)).toEqual(['modell', 'ton3']);
-  expect(done).toEqual([500, 900]);
+  const parts: [number, string][] = [];
+  await createTranscribe('modell', program)('ton', { threads: 3 }, (ms, [word]) =>
+    parts.push([ms, word!.text]),
+  );
+  expect(parts).toEqual([
+    [500, 'modell'],
+    [900, 'ton3'],
+  ]);
   await expect(createTranscribe('kaputt', program)('ton', { threads: 1 }, () => {})).rejects.toThrow();
 });
 

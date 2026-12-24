@@ -9,7 +9,7 @@ import { imagePath } from '@/lib/images';
 import { postDate } from '@/lib/post-time';
 import { mayOpen } from '@/lib/team';
 import type { HighlightOverview, HighlightRun, HighlightSource } from '@/lib/types';
-import { uploadMedia } from '@/lib/upload';
+import { holdPage, patiently, uploadMedia } from '@/lib/upload';
 import { useArea } from '../area/area';
 import { Converting } from '../area/post-extras';
 import { Confirm, FormSheet } from '../area/sheet';
@@ -129,33 +129,35 @@ export function Highlights({
   useEffect(() => () => upload.current?.abort(), []);
 
   const start = async (media_id: string) => {
-    await api('POST', '/creators/me/highlights', { media_id });
+    await patiently(() => api('POST', '/creators/me/highlights', { media_id }));
     setPicking(false);
     say(t.started);
     refresh();
   };
   const send = (chosen: File) =>
-    run('upload', async () => {
-      const control = new AbortController();
-      upload.current = control;
-      setPart(0);
-      try {
-        const media = await uploadMedia(chosen, {
-          kind: 'video',
-          purpose: 'content',
-          signal: control.signal,
-          onProgress: setPart,
-        });
-        // Manche Formate kennt der Browser nicht. Die Dauer steht dann erst nach dem Umwandeln fest.
-        if (media.duration_ms === null) return say(t.later);
-        if (media.duration_ms < HIGHLIGHT_SOURCE_MIN_MS) throw new ApiError(422, 'video_too_short');
-        await start(media.id);
-      } catch (err) {
-        if (!control.signal.aborted) throw err;
-      } finally {
-        setPart(null);
-      }
-    });
+    run('upload', () =>
+      holdPage(async () => {
+        const control = new AbortController();
+        upload.current = control;
+        setPart(0);
+        try {
+          const media = await uploadMedia(chosen, {
+            kind: 'video',
+            purpose: 'content',
+            signal: control.signal,
+            onProgress: setPart,
+          });
+          // Manche Formate kennt der Browser nicht. Die Dauer steht dann erst nach dem Umwandeln fest.
+          if (media.duration_ms === null) return say(t.later);
+          if (media.duration_ms < HIGHLIGHT_SOURCE_MIN_MS) throw new ApiError(422, 'video_too_short');
+          await start(media.id);
+        } catch (err) {
+          if (!control.signal.aborted) throw err;
+        } finally {
+          setPart(null);
+        }
+      }),
+    );
 
   const add = !available ? (
     <p>{t.unavailable}</p>

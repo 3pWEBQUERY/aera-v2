@@ -19,6 +19,8 @@ export function createMemoryStorage() {
     putStream: async (key, body) => void files.set(key, await buffer(body)),
     put: async (key, body) => void files.set(key, body),
     remove: async (keys) => keys.forEach((key) => files.delete(key)),
+    removeFolder: async (prefix) =>
+      [...files.keys()].forEach((key) => key.startsWith(prefix) && files.delete(key)),
     setUp: async () => {},
   };
   return { files, storage };

@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { ApiError, setWorkspace } from '@/lib/api';
 import type { AreaData } from '@/lib/area';
 import type { AlertWidget, AutomationInput, OverlayWidget, PostDraft } from '@/lib/types';
+import { refreshWhenFree } from '@/lib/upload';
 import { errorText } from '@/messages';
 import { AlertEditor } from '../alerts/alert-editor';
 import { OverlayEditor } from '../alerts/overlay-editor';
@@ -91,7 +92,7 @@ export function AreaProvider({
   const close = useCallback(() => setTask(null), []);
   const area = useMemo(() => {
     const say = (text: string, undo?: () => void) => setToast({ text, undo });
-    const refresh = () => router.refresh();
+    const refresh = () => refreshWhenFree(router.refresh);
     const act: Area['act'] = async (change, done, undo) => {
       try {
         await change();
