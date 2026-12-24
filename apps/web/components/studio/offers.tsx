@@ -71,7 +71,9 @@ export function Offers() {
   ].filter((group) => group !== false);
   return (
     <Shell view="offers">
-      {!groups.length && <Blank text={t.offersOff} onClick={() => open({ kind: 'features' })} />}
+      {!groups.length && !on('courses') && (
+        <Blank text={t.offersOff} onClick={() => open({ kind: 'features' })} />
+      )}
       {groups.map(({ key, title, add, kind }) => (
         <section key={key} className="group" aria-labelledby={`offers-${key}`}>
           <div className="between">
@@ -87,7 +89,9 @@ export function Offers() {
           {key === 'tiers' && data.tiers.length > 0 && <RetentionDiscount />}
         </section>
       ))}
-      {on('shop') && data.products.length > 0 && <Bundles />}
+      {((on('shop') && data.products.length > 0) || (on('courses') && data.courses.length > 0)) && (
+        <Bundles />
+      )}
       {on('posts') && <Passes />}
     </Shell>
   );

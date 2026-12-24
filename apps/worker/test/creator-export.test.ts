@@ -284,6 +284,34 @@ it('packt Beiträge mit ihren Dateien und alle Tabellen in ein Archiv', async ()
     },
   });
   await add('Weg', 'weg', { deleted_at: new Date() });
+  const course = await db.courses.create({
+    data: { creator_id: creatorId, name: 'Klavier', slug: 'klavier' },
+  });
+  const module = await db.modules.create({
+    data: { creator_id: creatorId, course_id: course.id, title: 'Anfang', position: 0 },
+  });
+  await db.lessons.create({
+    data: {
+      creator_id: creatorId,
+      course_id: course.id,
+      module_id: module.id,
+      position: 0,
+      kind: 'quiz',
+      title: 'Kurz geprüft',
+      quiz: {
+        pass_percent: 70,
+        questions: [
+          {
+            question: 'Wie viele Tasten?',
+            answers: [
+              { text: '88', correct: true },
+              { text: '99', correct: false },
+            ],
+          },
+        ],
+      },
+    },
+  });
 
   const all = await unzip((await run('creator_full')).file);
   expect(Object.keys(all).sort()).toEqual([
@@ -292,6 +320,8 @@ it('packt Beiträge mit ihren Dateien und alle Tabellen in ein Archiv', async ()
     'beitraege/2026-06-01-erster/02-Foto.webp',
     'beitraege/2026-06-01-erster/beitrag.html',
     'buchhaltung.csv',
+    'kurse.csv',
+    'kurse/klavier/01-01-Kurz geprüft/lektion.html',
     'mitglieder.csv',
     'notizen.csv',
     'produkte.csv',
@@ -304,9 +334,12 @@ it('packt Beiträge mit ihren Dateien und alle Tabellen in ein Archiv', async ()
   expect(page).toContain('href="02-Foto.webp"');
   expect(all['notizen.csv']!.toString()).toContain('"Mag ""Rosen"";\nund Tee"');
 
+  expect(all['kurse.csv']!.toString()).toContain('Klavier');
+  expect(all['kurse/klavier/01-01-Kurz geprüft/lektion.html']!.toString()).toContain('88 (richtig)');
+
   const content = await unzip((await run('content')).file);
   expect(Object.keys(content)).not.toContain('mitglieder.csv');
-  expect(Object.keys(content)).toHaveLength(6);
+  expect(Object.keys(content)).toHaveLength(8);
 });
 
 it('meldet eine fehlende Datei als Fehler, statt hängen zu bleiben', async () => {

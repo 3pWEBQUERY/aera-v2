@@ -13,7 +13,7 @@ const priceInput = (interval: z.ZodType<'once' | 'month' | 'year'>) =>
     billing_interval: interval,
   });
 const amount = z.number().int().min(PRICE_MIN).max(PRICE_MAX);
-/** Beiträge und Produkte gibt es auch zur freien Preiswahl; dann ist der Betrag der Mindestpreis (V-2, E-4). */
+/** Beiträge, Produkte und Kurse gibt es auch zur freien Preiswahl; dann ist der Betrag der Mindestpreis (V-2, E-4). */
 export const oncePrices = z
   .array(
     z.discriminatedUnion('model', [
@@ -90,7 +90,7 @@ export async function setPrices(
   db: DbLike,
   creator: creators,
   auth: Auth,
-  target: { type: 'tier' | 'product' | 'post' | 'bundle' | 'pass'; id: string },
+  target: { type: 'tier' | 'product' | 'post' | 'course' | 'bundle' | 'pass'; id: string },
   wanted: PriceInput[],
 ) {
   if (new Set(wanted.map(key)).size !== wanted.length) {
@@ -100,6 +100,7 @@ export async function setPrices(
     tier: { tier_id: target.id },
     product: { product_id: target.id },
     post: { post_id: target.id },
+    course: { course_id: target.id },
     bundle: { bundle_id: target.id },
     pass: { pass_id: target.id },
   }[target.type];

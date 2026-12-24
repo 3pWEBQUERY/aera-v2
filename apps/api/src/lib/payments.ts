@@ -15,6 +15,7 @@ export const paymentInclude = {
           kind: true,
           posts: { select: { title: true } },
           products: { select: { name: true } },
+          courses: { select: { name: true } },
           bundles: { select: { name: true } },
         },
       },
@@ -46,6 +47,7 @@ export function paymentView(row: Prisma.paymentsGetPayload<{ include: typeof pay
       row.item_name ??
       item?.posts?.title ??
       item?.products?.name ??
+      item?.courses?.name ??
       item?.bundles?.name ??
       row.subscriptions?.tiers_subscriptions_creator_id_tier_idTotiers.name ??
       '',

@@ -71,6 +71,7 @@ export async function cleanUpUploads(db: Db, storage: Storage, now = new Date())
     where: {
       status: { in: ['awaiting_upload', 'failed'] },
       storage_key: { not: null },
+      lessons: { none: {} },
       // Ein gescheitertes Video kann schon in einem Entwurf oder einer wartenden Nachricht stehen.
       post_media: { none: {} },
       message_attachments: { none: {} },
@@ -178,6 +179,7 @@ export async function cleanUpFiles(db: Db, storage: Storage, now = new Date()) {
       collections: { none: {} },
       products: { none: {} },
       product_files: { none: {} },
+      lessons: { none: {} },
       message_attachments: { none: {} },
       forum_thread_media: { none: {} },
       forum_comment_media: { none: {} },
@@ -225,6 +227,7 @@ export async function cleanUpVideos(db: Db, storage: Storage, now = new Date()) 
     select a.id, a.storage_key from media_assets a
     where a.kind = 'video' and a.storage_key is not null and a.status in ('ready', 'failed') and a.created_at < ${ago(7)}
       and not exists (select from message_attachments m where m.media_id = a.id)
+      and not exists (select from lessons l where l.media_id = a.id)
       and not exists (select from forum_thread_media m where m.media_id = a.id)
       and not exists (select from comment_media m where m.media_id = a.id)
       and not exists (select from broadcast_attachments b where b.media_id = a.id)

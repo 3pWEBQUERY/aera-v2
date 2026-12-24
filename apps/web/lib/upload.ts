@@ -57,7 +57,12 @@ function durationOf(file: File, kind: 'audio' | 'video') {
     setTimeout(resolve, 5000);
     element.preload = 'metadata';
     element.src = url;
-  }).finally(() => URL.revokeObjectURL(url));
+  }).finally(() => {
+    // Erst die Quelle lösen: Sonst lädt der Browser weiter und findet die Datei nicht mehr.
+    element.removeAttribute('src');
+    element.load();
+    URL.revokeObjectURL(url);
+  });
 }
 
 /** Grosse Dateien auf Viren zu prüfen, dauert. */

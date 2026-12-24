@@ -277,6 +277,7 @@ const SECTION_ICONS = {
   header: 'art',
   about: 'person',
   offers: 'memberships',
+  courses: 'education',
   posts: 'posts',
   events: 'calendar',
   faq: 'community',

@@ -11,15 +11,19 @@ const LEFT = 56;
 export const pdfMoney = (currency: string) => (minor: number) =>
   `${currency} ${new Intl.NumberFormat('de-CH', { minimumFractionDigits: 2 }).format(minor / 100)}`;
 
-/** Eine Seite A4 mit Zeilen: Text links, Wert rechts. `finish` ergibt die Datei. */
-export function createSheet({ lang, title, author }: { lang: string; title: string; author: string }) {
-  const pdf = new PDFDocument({ size: 'A4', margin: LEFT, lang, info: { Title: title, Author: author } });
-  const chunks: Buffer[] = [];
-  const done = new Promise<Buffer>((resolve, reject) => {
+/** Die fertige Datei, sobald `end` aufgerufen ist. */
+export const collect = (pdf: InstanceType<typeof PDFDocument>) =>
+  new Promise<Buffer>((resolve, reject) => {
+    const chunks: Buffer[] = [];
     pdf.on('data', (chunk: Buffer) => chunks.push(chunk));
     pdf.on('end', () => resolve(Buffer.concat(chunks)));
     pdf.on('error', reject);
   });
+
+/** Eine Seite A4 mit Zeilen: Text links, Wert rechts. `finish` ergibt die Datei. */
+export function createSheet({ lang, title, author }: { lang: string; title: string; author: string }) {
+  const pdf = new PDFDocument({ size: 'A4', margin: LEFT, lang, info: { Title: title, Author: author } });
+  const done = collect(pdf);
   const width = pdf.page.width - 2 * LEFT;
   return {
     pdf,
