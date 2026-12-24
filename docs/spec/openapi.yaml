@@ -18913,7 +18913,7 @@ paths:
       operationId: listCommunityNotices
       tags:
       - Community
-      summary: Mitteilungen zu Antworten, Erwähnungen und Entscheiden der Moderation
+      summary: 'Mitteilungen zu Antworten, Erwähnungen, Entscheiden der Moderation und Kommentaren zu eigenen Beiträgen'
       x-requirements:
       - FO-12
       - FO-14
@@ -18961,7 +18961,7 @@ paths:
       operationId: readCommunityNotices
       tags:
       - Community
-      summary: 'Als gelesen markieren: alle oder die eines Themas'
+      summary: 'Als gelesen markieren: alle, die eines Themas oder die zu Kommentaren'
       x-requirements:
       - FO-12
       x-role: Angemeldet
@@ -18979,6 +18979,13 @@ paths:
                 thread_id:
                   type: string
                   format: uuid
+                post_id:
+                  type: string
+                  format: uuid
+                kind:
+                  type: string
+                  enum:
+                  - post_comment
               additionalProperties: false
       responses:
         '204':
@@ -29139,13 +29146,16 @@ components:
           - offer
           - creator_sales
           - creator_tasks
+          - post_comment
           - live
           - link_request
           - link_booking
         email_enabled:
           type: boolean
+          description: Bei post_comment immer false, dazu gibt es keine E-Mails.
         push_enabled:
           type: boolean
+          description: Mitteilungen auf den Geräten, bei post_comment auch an der Glocke
       additionalProperties: false
       required:
       - creator_id
@@ -29212,6 +29222,7 @@ components:
                 - message
                 - comment_reply
                 - creator_tasks
+                - post_comment
               email_enabled:
                 type: boolean
               push_enabled:
@@ -32595,6 +32606,7 @@ components:
           - mention
           - approved
           - removed
+          - post_comment
         creator:
           type: object
           properties:
@@ -32615,7 +32627,25 @@ components:
           - string
           - 'null'
         thread:
-          type: object
+          type:
+          - object
+          - 'null'
+          description: Thema im Forum; null bei post_comment
+          properties:
+            id:
+              type: string
+              format: uuid
+            title:
+              type: string
+          additionalProperties: false
+          required:
+          - id
+          - title
+        post:
+          type:
+          - object
+          - 'null'
+          description: Beitrag bei post_comment, sonst null
           properties:
             id:
               type: string
@@ -32647,6 +32677,7 @@ components:
       - creator
       - actor
       - thread
+      - post
       - path
       - excerpt
       - reason

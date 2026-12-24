@@ -80,6 +80,8 @@ export const pushJob = z.discriminatedUnion('kind', [
   /** Ein Video-Call beginnt bald (D-7). */
   z.object({ kind: z.literal('call'), id: z.uuid(), user_id: z.uuid() }),
   z.object({ kind: z.literal('community'), id: z.uuid() }),
+  /** Kommentar zu einem Beitrag, für den Creator; `id` ist die Mitteilung dazu. */
+  z.object({ kind: z.literal('post_comment'), id: z.uuid() }),
   z.object({ kind: z.literal('live'), id: z.uuid(), user_id: z.uuid() }),
 ]);
 export type PushJob = z.infer<typeof pushJob>;

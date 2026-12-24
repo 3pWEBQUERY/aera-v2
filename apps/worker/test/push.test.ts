@@ -276,3 +276,33 @@ it('meldet einen Stream einmal, ohne E-Mail-Zustimmung, und schweigt danach', as
   await db.integration_accounts.update({ where: { id }, data: { live_started_at: null } });
   expect(await send(jobs[0]!)).toBe('obsolete');
 });
+
+it('meldet dem Creator den ersten ungesehenen Kommentar zu einem Beitrag', async () => {
+  const { endpoint } = await device(mira);
+  const { id: post_id, slug } = await post();
+  const comment = async (body: string) => {
+    const { id } = await db.comments.create({ data: { creator_id, post_id, user_id: lea, body } });
+    return db.community_notices.create({
+      data: { creator_id, user_id: mira, kind: 'post_comment', actor_user_id: lea, post_comment_id: id },
+    });
+  };
+  const first = await comment('Wo ist das?');
+  const second = await comment('Und wann?');
+  const job = ({ id }: { id: string }) => ({ kind: 'post_comment' as const, id });
+  expect(await send(job(first))).toBe('sent');
+  expect(await send(job(second))).toBe('obsolete');
+  expect(sent).toEqual([
+    [
+      endpoint,
+      {
+        title: 'Lea hat «Nachtfahrt» kommentiert',
+        body: 'Wo ist das?',
+        path: `/c/mira/beitrag/${slug}#kommentare`,
+        tag: `kommentare-${post_id}`,
+      },
+    ],
+  ]);
+  await db.community_notices.update({ where: { id: first.id }, data: { read_at: new Date() } });
+  await turnOff(mira, 'post_comment');
+  expect(await send(job(second))).toBe('obsolete');
+});

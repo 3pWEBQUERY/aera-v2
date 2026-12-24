@@ -1,13 +1,24 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import type { NoticePage } from '@/lib/community';
-import { useRealtime } from '@/lib/realtime';
+import { announce, useRealtime } from '@/lib/realtime';
 import { useMessages } from './i18n';
 import { Icon } from './icons';
 
-/** Glocke mit den Mitteilungen aus den Foren, laufend nachgeführt (FO-12). */
+/** Zählt an der Glocke nicht mehr, was gerade vor einem steht. */
+export function SeenComments({ postId }: { postId?: string }) {
+  useEffect(() => {
+    api('POST', '/community-notices/read', { kind: 'post_comment', post_id: postId }).then(
+      () => announce({ type: 'resume' }),
+      () => {},
+    );
+  }, [postId]);
+  return null;
+}
+
+/** Glocke mit den Mitteilungen aus Foren und Beiträgen, laufend nachgeführt (FO-12). */
 export function NoticeBell({ initial, here }: { initial: number; here: boolean }) {
   const t = useMessages().forum.notices;
   const [unread, setUnread] = useState(initial);

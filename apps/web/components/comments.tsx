@@ -14,6 +14,7 @@ import { initials } from './creator-page';
 import { Dialog } from './dialog';
 import { BanDialog } from './forum/report';
 import { useLocale, useMessages } from './i18n';
+import { SeenComments } from './fan-notices';
 import { Icon } from './icons';
 import { EmojiPicker } from './inbox/emoji';
 import { useAction } from './use-action';
@@ -708,6 +709,7 @@ export function Comments({
 
   return (
     <section className="comments" aria-labelledby="kommentare">
+      {creator && <SeenComments postId={postId} />}
       <header>
         <h2 id="kommentare" ref={heading} tabIndex={-1}>
           {t.title(enabled ? count : 0)}

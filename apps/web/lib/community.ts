@@ -206,10 +206,12 @@ export interface CommunityLogEntry {
 }
 export interface CommunityNotice {
   id: string;
-  kind: 'reply' | 'mention' | 'approved' | 'removed';
+  kind: 'reply' | 'mention' | 'approved' | 'removed' | 'post_comment';
   creator: { id: string; name: string; handle: string };
   actor: string | null;
-  thread: { id: string; title: string };
+  /** Thema im Forum oder, bei `post_comment`, der Beitrag. Das andere ist null. */
+  thread: { id: string; title: string } | null;
+  post: { id: string; title: string } | null;
   /** Pfad auf der Seite des Creators. */
   path: string;
   excerpt: string;

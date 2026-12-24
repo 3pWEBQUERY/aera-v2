@@ -73,6 +73,9 @@ const localeOf = (user: { locale: string }) => (user.locale === 'en' ? 'en' : 'd
 const texts = {
   de: {
     reply: (name: string) => `${name} hat dir geantwortet`,
+    comment: (name: string, title: string) =>
+      title ? `${name} hat «${title}» kommentiert` : `${name} hat deinen Beitrag kommentiert`,
+    someone: 'Jemand',
     live: (name: string) => `${name} ist jetzt live`,
     attachment: 'Anhang',
     paid: (amount: string) => `Bezahlte Nachricht, ${amount}`,
@@ -80,6 +83,9 @@ const texts = {
   },
   en: {
     reply: (name: string) => `${name} replied to you`,
+    comment: (name: string, title: string) =>
+      title ? `${name} commented on “${title}”` : `${name} commented on your post`,
+    someone: 'Someone',
     live: (name: string) => `${name} is live now`,
     attachment: 'Attachment',
     paid: (amount: string) => `Paid message, ${amount}`,
@@ -146,6 +152,49 @@ const notices: {
       body: plainText(blocks) || thread.title,
       path: `/c/${creator.handle}${path}`,
       tag: `thema-${thread.id}`,
+    };
+  },
+
+  /** Für den Creator. Von mehreren Kommentaren zum selben Beitrag meldet sich nur der erste, bis er sie gesehen hat. */
+  async post_comment(db, { id }) {
+    const notice = await db.community_notices.findFirst({
+      where: {
+        id,
+        read_at: null,
+        creators: { status: { not: 'deleted' } },
+        comments: { deleted_at: null, status: { not: 'blocked' }, posts: { deleted_at: null } },
+      },
+      include: {
+        creators: true,
+        users_community_notices_user_idTousers: true,
+        users_community_notices_actor_user_idTousers: true,
+        comments: { include: { posts: true } },
+      },
+    });
+    const comment = notice?.comments;
+    if (!comment) return null;
+    const { creators: creator, users_community_notices_user_idTousers: person, user_id } = notice;
+    const { posts: post } = comment;
+    const earlier = await db.community_notices.count({
+      where: {
+        user_id,
+        kind: 'post_comment',
+        read_at: null,
+        id: { lt: id },
+        comments: { post_id: post.id, deleted_at: null },
+      },
+    });
+    if (earlier) return null;
+    const t = texts[localeOf(person)];
+    const name = notice.users_community_notices_actor_user_idTousers?.display_name ?? t.someone;
+    return {
+      user_id,
+      creator_id: creator.id,
+      pref: 'post_comment',
+      title: t.comment(name, post.title),
+      body: comment.body || t.attachment,
+      path: `/c/${creator.handle}/beitrag/${post.slug}#kommentare`,
+      tag: `kommentare-${post.id}`,
     };
   },
 

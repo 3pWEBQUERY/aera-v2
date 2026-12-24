@@ -89,7 +89,9 @@ export async function viewerView(db: DbLike, creator: creators, viewer: ForumVie
     userId && role !== 'creator' ? db.users.findUnique({ where: { id: userId } }) : null,
     activeBan(db, creator.id, userId),
     userId
-      ? db.community_notices.count({ where: { user_id: userId, creator_id: creator.id, read_at: null } })
+      ? db.community_notices.count({
+          where: { user_id: userId, creator_id: creator.id, thread_id: { not: null }, read_at: null },
+        })
       : 0,
   ]);
   return {

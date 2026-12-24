@@ -252,7 +252,7 @@ export const forumDe = {
     },
     notices: {
       title: 'Mitteilungen',
-      none: 'Hier erscheint, wenn dir jemand in einem Forum antwortet oder dich erwähnt.',
+      none: 'Hier erscheint, wenn dir jemand in einem Forum antwortet, dich erwähnt oder deine Beiträge kommentiert.',
       unread: (n: number) => (n === 1 ? '1 neue Mitteilung' : `${n} neue Mitteilungen`),
       fresh: 'Neu',
       readAll: 'Alle als gelesen markieren',
@@ -261,6 +261,8 @@ export const forumDe = {
         mention: (name: string, title: string) => `${name} hat dich in «${title}» erwähnt`,
         approved: (_: string, title: string) => `Dein Eintrag in «${title}» ist freigegeben`,
         removed: (_: string, title: string) => `Dein Eintrag in «${title}» wurde entfernt`,
+        post_comment: (name: string, title: string) =>
+          title ? `${name} hat «${title}» kommentiert` : `${name} hat deinen Beitrag kommentiert`,
       },
     },
   },

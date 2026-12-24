@@ -84,11 +84,14 @@ export function Notifications({
                   const pref = prefs.find((p) => p.creator_id === creator.id && p.kind === kind);
                   if (!pref) return null;
                   const name = t.kinds[kind];
+                  // Zu Kommentaren gibt es keine E-Mail. Der Schalter gilt auch für die Glocke, darum steht er immer da.
+                  if (kind === 'post_comment' && !push)
+                    return <Fragment key={kind}>{box(pref, 'push_enabled', name)}</Fragment>;
                   if (!push) return <Fragment key={kind}>{box(pref, 'email_enabled', name)}</Fragment>;
                   return (
                     <div className="notify-kind" key={kind}>
                       <span>{name}</span>
-                      {box(pref, 'email_enabled', t.email, `${name}: ${t.email}`)}
+                      {kind !== 'post_comment' && box(pref, 'email_enabled', t.email, `${name}: ${t.email}`)}
                       {/* Angebote kommen nur per E-Mail. */}
                       {kind !== 'offer' && box(pref, 'push_enabled', t.push, `${name}: ${t.push}`)}
                     </div>

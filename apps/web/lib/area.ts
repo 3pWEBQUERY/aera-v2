@@ -1,5 +1,6 @@
 import 'server-only';
 import { redirect } from 'next/navigation';
+import type { NoticePage } from './community';
 import { unreadPath } from './inbox';
 import { requireUser, serverApi } from './server';
 import { may, mayOpen } from './team';
@@ -46,6 +47,8 @@ export interface AreaData {
   payout: PayoutAccount;
   /** Im Postfach liegt etwas Ungelesenes. */
   unread: boolean;
+  /** Neue Mitteilungen an der Glocke. Ein Teammitglied hat hier keine, es sind die der Person. */
+  notices: number;
   /** Nur bei veröffentlichter Seite. */
   home: StudioHome | null;
 }
@@ -90,6 +93,7 @@ export async function loadArea(path: string): Promise<AreaData> {
     tags,
     home,
     unread,
+    notices,
   ] = await Promise.all([
     load<Creator>('/creators/me'),
     load<Theme>('/creators/me/theme'),
@@ -106,6 +110,7 @@ export async function loadArea(path: string): Promise<AreaData> {
     load<Page<{ name: string }>>('/tags?limit=100'),
     load<StudioHome>('/studio/home'),
     load<Page<Conversation>>(unreadPath('creator')),
+    load<NoticePage>('/community-notices?limit=1'),
   ]);
   return {
     user,
@@ -125,6 +130,7 @@ export async function loadArea(path: string): Promise<AreaData> {
     tags: tags.items.map((tag) => tag.name),
     payout,
     unread: unread.items.length > 0,
+    notices: notices.unread,
     home: creator.status === 'published' ? home : null,
   };
 }
@@ -178,6 +184,7 @@ async function loadTeamArea(user: User, path: string): Promise<AreaData> {
       review_reason: null,
     },
     unread: unread.items.length > 0,
+    notices: 0,
     home: creator.status === 'published' ? home : null,
   };
 }

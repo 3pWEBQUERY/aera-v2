@@ -227,6 +227,7 @@ export const fanDe = {
       offer: 'Angebote',
       community: 'Antworten und Erwähnungen im Forum',
       creator_tasks: 'Nachrichten von Fans',
+      post_comment: 'Kommentare zu deinen Beiträgen',
     },
     empty: 'Sobald du jemandem folgst, stellst du hier ein, welche E-Mails du bekommst.',
   },

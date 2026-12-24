@@ -243,7 +243,7 @@ export const forumEn: typeof forumDe = {
     },
     notices: {
       title: 'Notifications',
-      none: 'You’ll see here when someone replies to you or mentions you in a forum.',
+      none: 'You’ll see here when someone replies to you in a forum, mentions you or comments on your posts.',
       unread: (n) => (n === 1 ? '1 new notification' : `${n} new notifications`),
       fresh: 'New',
       readAll: 'Mark all as read',
@@ -252,6 +252,8 @@ export const forumEn: typeof forumDe = {
         mention: (name, title) => `${name} mentioned you in “${title}”`,
         approved: (_, title) => `Your entry in “${title}” was approved`,
         removed: (_, title) => `Your entry in “${title}” was removed`,
+        post_comment: (name, title) =>
+          title ? `${name} commented on “${title}”` : `${name} commented on your post`,
       },
     },
   },

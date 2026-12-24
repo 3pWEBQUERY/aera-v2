@@ -9,6 +9,7 @@ import { Menu } from '../area/menu';
 import { CommentMedia, Composer, Reactions, RemoveComment } from '../comments';
 import { Bans } from '../forum/moderation';
 import { BanDialog } from '../forum/report';
+import { SeenComments } from '../fan-notices';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { Face, useDay } from './member-parts';
@@ -40,6 +41,7 @@ export function StudioComments({
   const { creator } = useArea().data;
   return (
     <Shell view="comments">
+      {(view === 'all' || view === 'open') && !paged && <SeenComments />}
       <nav className="segments self-start" aria-label={t.filter}>
         {COMMENT_VIEWS.map(([key]) => (
           <Link key={key} href={pathOf(key)} aria-current={view === key ? 'page' : undefined}>

@@ -67,7 +67,9 @@ it('meldet Antworten der Person, der sie gelten, und lässt sie per Link abbeste
   const more = await write(tom, 'Super', answer);
   expect(replies()).toEqual([answer, more]);
   expect(h.replies.map((job) => job.user_id)).toEqual([lea.user.id, mira.user.id]);
-  expect(h.pushes.splice(0)).toEqual(h.replies.map((job) => ({ kind: 'comment_reply', ...job })));
+  expect(h.pushes.splice(0).filter((job) => job.kind === 'comment_reply')).toEqual(
+    h.replies.map((job) => ({ kind: 'comment_reply', ...job })),
+  );
 
   await lea.request('POST', `/v1/creators/${mira.handle}/follow`, { email_opt_in: true });
   const token = randomUUID();
@@ -102,9 +104,9 @@ it('meldet dem Fan Nachrichten des Creators und lässt sie per Link abbestellen'
   expect(h.pushes).toEqual(
     [talk.json().last_message, answer.json(), thanks.json()].map(({ id }) => ({ kind: 'message', id })),
   );
-  expect(await prefs(mira)).toEqual({ creator_tasks: true });
+  expect(await prefs(mira)).toEqual({ creator_tasks: true, post_comment: false });
   expect((await set(mira, mira.id, 'creator_tasks', false)).statusCode).toBe(200);
-  expect(await prefs(mira)).toEqual({ creator_tasks: false });
+  expect(await prefs(mira)).toEqual({ creator_tasks: false, post_comment: false });
   expect((await set(lea, mira.id, 'creator_tasks', false)).statusCode).toBe(422);
   expect(await prefs(lea)).toEqual({ message: true, comment_reply: true });
 
@@ -162,4 +164,49 @@ it('merkt sich je Sitzung ein Gerät und gibt es beim Wechsel des Kontos weiter'
   expect((await h.browser().request('PUT', PUSH, { endpoint, ...keys })).statusCode).toBe(401);
   expect((await tom.request('DELETE', PUSH)).statusCode).toBe(204);
   expect(await owners()).toEqual([]);
+});
+
+it('meldet dem Creator neue Kommentare an der Glocke, ohne E-Mail und abschaltbar', async () => {
+  const mira = await creator(h);
+  const [lea, tom] = [await fan(h, 'Lea'), await fan(h, 'Tom')];
+  h.pushes.length = 0;
+  const write = async (who: Client, body: string, parent_id?: string) =>
+    (await who.request('POST', mira.comments, { body, parent_id })).json().id as string;
+  const notices = async (who: Client) => (await who.request('GET', '/v1/community-notices')).json();
+
+  const first = await write(lea, 'Wo ist das?');
+  const own = await write(mira, 'Am See', first);
+  // Antwortet jemand dem Creator, kommt aufs Gerät nur die Antwort.
+  await write(tom, 'Schön', own);
+  const list = await notices(mira);
+  expect(list.unread).toBe(2);
+  expect(list.items).toMatchObject([
+    { kind: 'post_comment', actor: 'Tom', excerpt: 'Schön', read: false, thread: null },
+    { kind: 'post_comment', actor: 'Lea', excerpt: 'Wo ist das?', read: false },
+  ]);
+  expect(list.items[0].path).toMatch(/^\/beitrag\/.+#kommentare$/);
+  expect(h.pushes.map((job) => job.kind)).toEqual(['post_comment', 'comment_reply', 'comment_reply']);
+  expect((await notices(lea)).items).toEqual([]);
+
+  // Wer den Beitrag öffnet, hat sie gesehen. Gelöschtes verschwindet.
+  const { post } = list.items[0];
+  await tom.request('POST', '/v1/community-notices/read', { post_id: post.id });
+  expect((await notices(mira)).unread).toBe(2);
+  await mira.request('POST', '/v1/community-notices/read', { kind: 'post_comment', post_id: post.id });
+  expect((await notices(mira)).unread).toBe(0);
+  await lea.request('DELETE', `/v1/comments/${first}`);
+  expect((await notices(mira)).items).toHaveLength(1);
+
+  const pref = { creator_id: mira.id, kind: 'post_comment' };
+  expect((await mira.request('PUT', URL, { prefs: [{ ...pref, email_enabled: true }] })).statusCode).toBe(
+    422,
+  );
+  expect((await lea.request('PUT', URL, { prefs: [{ ...pref, push_enabled: false }] })).statusCode).toBe(422);
+  expect((await mira.request('PUT', URL, { prefs: [{ ...pref, push_enabled: false }] })).statusCode).toBe(
+    200,
+  );
+  h.pushes.length = 0;
+  await write(lea, 'Noch einer');
+  expect((await notices(mira)).unread).toBe(0);
+  expect(h.pushes).toEqual([]);
 });
