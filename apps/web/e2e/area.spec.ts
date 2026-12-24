@@ -164,7 +164,8 @@ test('führt vom Entwurf bis zur öffentlichen Seite', async ({ page, browser })
   await expect(fan).toHaveTitle('Mira Vale Live');
   await expect(fan.getByText('Ich singe.')).toBeVisible();
   await expect(fan.getByText('Beiträge und Angebote')).toHaveCount(0);
-  await expectRound(fan, 1);
+  // Im Kopf der Seite und auf den Karten der beiden Beiträge.
+  await expectRound(fan, 3);
   await expectAccessible(fan);
   await shot(fan, '39-oeffentlich', true);
   await fan.getByRole('link', { name: 'Willkommen' }).click();

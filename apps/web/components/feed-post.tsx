@@ -1,6 +1,6 @@
-import { textBlocks, textLines } from '@aera/core/rich-text';
 import type { PostDisplay } from '@aera/core/post-display';
 import { glassPath, imagePath, mediaPath } from '@/lib/images';
+import { plainText } from '@/lib/post-facts';
 import { postTime, timeAgo } from '@/lib/post-time';
 import type { ApiImage, PostView } from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
@@ -21,17 +21,6 @@ import {
 } from './post-tiles';
 import { RichText } from './rich-text';
 import { VideoPlayer } from './video-player';
-
-/** Text ohne Auszeichnungen, Zeile um Zeile. Verdecktes bleibt weg, bis jemand den ganzen Text öffnet. */
-const plainText = (blocks: PostView['blocks']) =>
-  textBlocks(blocks)
-    .flatMap(({ kind, content }) =>
-      kind === 'code'
-        ? content.text
-        : textLines(content).map((runs) => runs.map((run) => (run.spoiler ? '…' : run.text)).join('')),
-    )
-    .filter((line) => line.trim())
-    .join('\n');
 
 /** Kopf eines Beitrags im Feed: wer, wann und was. */
 export const FeedHead = ({

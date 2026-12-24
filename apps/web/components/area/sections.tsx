@@ -1,10 +1,12 @@
 'use client';
+import { titlePlace, type PostDetail, type PostDisplay } from '@aera/core/post-display';
 import { ABOUT_MAX, EVENTS_MAX, FAQ_MAX, opensLater, type PageEvent, type Question } from '@aera/core/page';
 import Link from 'next/link';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { imagePath, mediaPath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
+import { postFact } from '@/lib/post-facts';
 import { timeAgo } from '@/lib/post-time';
 import type { Section } from '@/lib/types';
 import { Dialog } from '../dialog';
@@ -16,7 +18,7 @@ import { useAction } from '../use-action';
 import { useArea } from './area';
 import { Editable } from './editable';
 import { byPrice, monthlyPrice } from './offers';
-import { firstImage, POST_ICONS, PostTiles, shapeOf, TileBody, tileStyle } from '../post-tiles';
+import { firstImage, opening, PostTiles, shapeOf, TileBody, TileText, tileStyle } from '../post-tiles';
 
 interface Props {
   section: Section;
@@ -232,14 +234,14 @@ function Posts() {
   }
   if (!data.posts.length) return <Blank text={t.empty.posts} onClick={() => open({ kind: 'post' })} />;
   // Wie auf der öffentlichen Seite, nur bleibt der Titel hier immer lesbar.
-  const { post_display: display, layout } = data.theme;
+  const { post_display: display } = data.theme;
   const feed = display.view === 'feed';
+  const shown: PostDisplay = { ...display, title: display.title === 'hidden' ? 'over' : display.title };
+  const below = titlePlace(shown) === 'below';
+  const shows = (detail: PostDetail) => display.details.includes(detail);
   return (
     <>
-      <PostTiles
-        display={{ ...display, title: display.title === 'hidden' ? 'over' : display.title }}
-        layout={layout}
-      >
+      <PostTiles display={shown}>
         {data.posts.map((post) => {
           const media = post.media.map((m) => ({ ...m.media, cover_media_id: m.cover_media_id }));
           const image = firstImage(media);
@@ -260,16 +262,37 @@ function Posts() {
                   </FeedHead>
                 </span>
               )}
-              <TileBody image={image && mediaPath(image)} icon={POST_ICONS[post.type]}>
-                <strong>{post.title || t.untitled}</strong>
-                <small>
-                  {draft && <span className="tag warn">{t.isDraft}</span>}
-                  {post.status === 'scheduled' && (
-                    <span className="tag plan">{messages.studio.tag.scheduled}</span>
-                  )}{' '}
-                  {t.studioView.access[access]}
-                  {!draft && access === 'tier' && !data.state.paid_offers_visible && ` · ${t.waitsForPayout}`}
-                </small>
+              <TileBody
+                image={image && mediaPath(image)}
+                type={post.type}
+                kind={shows('type') ? messages.postDisplay.kinds[post.type] : undefined}
+                fact={postFact({ ...post, media }, messages, locale)}
+              >
+                <TileText
+                  by={shows('author') && !feed ? data.creator : undefined}
+                  at={shows('date') && !feed ? post.published_at : null}
+                  pinned={post.pinned}
+                  title={post.title || t.untitled}
+                  text={shows('excerpt') && below ? opening(post) : null}
+                  tags={shows('tags') && below ? post.tags : []}
+                  reactions={shows('reactions') ? post.counts?.likes : 0}
+                  comments={shows('comments') ? post.counts?.comments : 0}
+                  end={
+                    <span className="post-state">
+                      {draft && <span className="tag warn">{t.isDraft}</span>}
+                      {post.status === 'scheduled' && (
+                        <span className="tag plan">{messages.studio.tag.scheduled}</span>
+                      )}{' '}
+                      {t.studioView.access[access]}
+                      {!draft &&
+                        access === 'tier' &&
+                        !data.state.paid_offers_visible &&
+                        ` · ${t.waitsForPayout}`}
+                    </span>
+                  }
+                  t={messages}
+                  locale={locale}
+                />
               </TileBody>
             </button>
           );

@@ -22,6 +22,9 @@
     --gap: 26px 20px;
   }
 }
+.posts-box .frame-card {
+  --gap: 16px;
+}
 .posts-box .space-tight {
   gap: 4px;
 }
@@ -68,69 +71,251 @@
 .posts-box .shaped .post .art {
   aspect-ratio: var(--shape, var(--own));
 }
+.posts-box .cp-posts:not(.view-feed) .post .art {
+  container: art / inline-size;
+}
+/* Kacheln einer Reihe sind gleich hoch, die Zahlen stehen immer ganz unten. */
 .post-text {
-  display: grid;
-  gap: 4px;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  container: tile / inline-size;
   min-width: 0;
 }
+.posts-box .cp-posts:not(.title-over, .view-list, .view-feed) .post {
+  grid-template-rows: auto 1fr;
+  align-content: stretch;
+  gap: 0;
+}
 .posts-box .cp-posts .post > .post-text {
-  padding-inline: 0;
+  padding: 12px 0 0;
 }
 .posts-box .cp-posts.frame-card .post {
   overflow: hidden;
   border: 1px solid var(--line);
   background: var(--surface);
+  box-shadow: var(--shadow-s);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+@media (hover: hover) {
+  .posts-box .cp-posts.frame-card .post:hover {
+    border-color: light-dark(#c9cdd6, #4a4f5b);
+    box-shadow: 0 8px 24px light-dark(#10131a14, #0006);
+  }
 }
 .posts-box .frame-card .post .art {
   border-radius: 0;
 }
 .posts-box .cp-posts.frame-card .post > .post-text {
-  padding: 0 14px 14px;
+  padding: 14px 16px 13px;
+}
+/* Wer und wann */
+.post-by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 7px;
+  color: var(--secondary);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.post-by .face {
+  width: 24px;
+  height: 24px;
+  color: var(--text);
+  font-size: 10px;
+}
+.post-by b {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.post-by > :is(b, time, span) + :is(time, span:not(.face))::before {
+  margin-right: 7px;
+  content: '·';
+}
+.posts-box .cp-posts .post-text strong {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+.post-text strong .icon {
+  margin-right: 3px;
+  vertical-align: -2px;
 }
 .post-excerpt {
   display: -webkit-box;
   overflow: hidden;
   color: var(--body);
   font-size: 15px;
-  line-height: 1.45;
+  line-height: 1.5;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
 }
-.post-meta {
+.post-note {
   display: flex;
-  flex-wrap: wrap;
-  gap: 2px 12px;
+  gap: 6px;
+  color: var(--secondary);
+  font-size: 13px;
+  line-height: 1.4;
 }
-.post-meta > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+.post-note .icon {
+  flex: none;
+  margin-top: 1px;
 }
 .post-tags {
-  overflow-wrap: anywhere;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
 }
+.post-tags > span {
+  max-width: 100%;
+  padding: 2px 9px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--press);
+  color: var(--body);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Zahlen links, rechts wohin der Klick führt */
+.post-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin-top: auto;
+  color: var(--secondary);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+.frame-card:not(.title-over) .post-foot {
+  padding-top: 11px;
+  border-top: 1px solid var(--line);
+}
+.post-foot > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.post-foot > .post-go {
+  margin-left: auto;
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.post-foot > .post-state {
+  flex-wrap: wrap;
+}
+.post-go .icon {
+  transition: translate 0.15s;
+}
+@media (hover: hover) {
+  .post:hover .post-go .icon {
+    translate: 3px;
+  }
+}
+/* In schmalen Kacheln bleibt, was man auf einen Blick braucht. */
+@container tile (max-width: 230px) {
+  .post-by b,
+  .post-by .face + b + time::before,
+  .post-text > :is(.post-excerpt, .post-tags, .post-note),
+  .post-foot > .post-go,
+  .post-foot:not(:has(> span:not(.post-go))) {
+    display: none;
+  }
+  .posts-box .cp-posts .post-text strong {
+    font-size: 15px;
+  }
+}
+
+/* Auf dem Bild: Art und Umfang in der Ecke, in der Mitte Schloss oder Wiedergabe */
 .art .kind {
   position: absolute;
-  top: 8px;
-  right: 8px;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 20px);
+  min-height: 26px;
+  padding: 0 9px;
   border-radius: 7px;
   background: #0f1115d9;
   color: #fff;
+  font-size: 12.5px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.art .fact {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.art .medal {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 1px solid #ffffff40;
+  border-radius: 50%;
+  background: #0f111594;
+  color: #fff;
+  backdrop-filter: blur(6px);
+}
+.posts-box .art:not(:has(img)) {
+  background: linear-gradient(135deg, var(--accent-soft), var(--press));
+}
+.art:not(:has(img)) .medal {
+  border-color: transparent;
+  background: var(--surface);
+  color: var(--accent-text);
+}
+.posts-box .cp-posts:not(.title-over) .post .lock > .icon {
+  display: none;
+}
+@container art (max-width: 300px) {
+  .art .kind {
+    top: 8px;
+    right: 8px;
+  }
+  .art .kind-name {
+    display: none;
+  }
+  .art .medal {
+    width: 42px;
+    height: 42px;
+  }
+}
+
+/* Hier haben Schloss und Beschriftung nicht beide Platz. */
+@container art (max-width: 220px) {
+  .art .medal:has(+ .lock) {
+    display: none;
+  }
+  .posts-box .cp-posts:not(.title-over) .post .lock > .icon {
+    display: block;
+  }
+  .art:not(:has(img)):has(.kind) .medal {
+    translate: 0 12px;
+  }
 }
 
 /* Titel auf dem Bild */
 .posts-box .cp-posts.title-over .post > .post-text {
   position: absolute;
   inset: auto 0 0;
-  gap: 2px;
+  gap: 5px;
   max-height: 100%;
-  padding: 34px 12px 11px;
+  padding: 40px 14px 13px;
   overflow: hidden;
   border-radius: 0 0 var(--corner) var(--corner);
   background: linear-gradient(#0f111500, #0f1115b8 34px, #0f1115e6);
@@ -146,15 +331,38 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
-.posts-box .title-over .post small {
+.posts-box .title-over .post :is(.post-by, .post-by b, .post-foot) {
   color: #fff;
+}
+/* In der Mitte stünde das Zeichen hinter dem Titel; das Schloss trägt hier die Beschriftung. */
+.posts-box .title-over .art .medal {
+  display: none;
+}
+/* Ohne Bild ein dunkler Grund, sonst bricht der Verlauf unter dem Titel hart ab. */
+.posts-box .title-over .art:not(:has(img)) {
+  background: linear-gradient(135deg, #3a4566, #171a23);
+}
+@container tile (max-width: 130px) {
+  .posts-box .title-over .post-by .face {
+    display: none;
+  }
 }
 .posts-box .title-over .post .lock {
   top: 8px;
   bottom: auto;
 }
-.posts-box .title-over .post .lock:has(+ .kind) {
-  max-width: calc(100% - 52px);
+@container art (max-width: 300px) {
+  .posts-box .title-over .lock + .kind > span {
+    display: none;
+  }
+  .posts-box .title-over .post .lock:has(+ .kind) {
+    max-width: calc(100% - 54px);
+  }
+}
+@container art (min-width: 301px) {
+  .posts-box .title-over .post .lock:has(+ .kind) {
+    max-width: 50%;
+  }
 }
 
 /* Liste */
@@ -162,26 +370,39 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .posts-box .view-list .post {
-  grid-template-columns: minmax(104px, 34%) minmax(0, 1fr);
-  gap: 14px;
-  align-items: center;
+  grid-template-columns: minmax(112px, 36%) minmax(0, 1fr);
+  gap: 0;
 }
-.posts-box .cp-posts.view-list .post > .post-text {
-  padding-block: 4px;
+/* Neben dem Text füllt das Bild die ganze Höhe. Seine Form ist hier nur die kleinste,
+   darum trägt sie ein leeres Feld: am Bild selbst würde sie es mit der Höhe auch verbreitern. */
+.posts-box .cp-posts.view-list .post .art {
+  align-self: stretch;
+  aspect-ratio: auto;
 }
-.posts-box .cp-posts.view-list.frame-card .post > .post-text {
-  padding: 12px 14px 12px 0;
+.posts-box .cp-posts.view-list .art::before {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  content: '';
 }
-.posts-box .view-list .post strong {
-  margin-top: 0;
+.posts-box .cp-posts.view-list.shaped .art::before {
+  aspect-ratio: var(--shape, var(--own));
+}
+.posts-box .art > .medal,
+.posts-box .art::before {
+  grid-area: 1 / 1;
+}
+.posts-box .cp-posts.view-list.frame-none .post > .post-text {
+  padding: 2px 0 2px 16px;
 }
 @container posts (min-width: 460px) {
   .posts-box .view-list .post {
-    grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
-    gap: 20px;
+    grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
   }
-  .posts-box .view-list .post strong {
-    font-size: 18px;
+  .posts-box .cp-posts.view-list.frame-card .post > .post-text {
+    padding: 18px 20px 16px;
+  }
+  .posts-box .cp-posts.view-list .post-text strong {
+    font-size: 19px;
   }
 }
 
@@ -192,10 +413,44 @@
 .posts-box .cp-posts.view-magazine .post:first-child .art {
   aspect-ratio: 16 / 9;
 }
-.posts-box .view-magazine .post:first-child strong {
-  font-size: clamp(20px, 4.4cqi, 30px);
+.posts-box .cp-posts.view-magazine .post:first-child strong {
+  font-size: 21px;
   line-height: 1.2;
   letter-spacing: -0.015em;
+}
+@container posts (min-width: 460px) {
+  .posts-box .cp-posts.view-magazine .post:first-child strong {
+    font-size: 28px;
+  }
+  .posts-box .view-magazine:not(.title-over) .post:first-child > .post-text {
+    gap: 11px;
+  }
+  .posts-box .view-magazine.frame-card:not(.title-over) .post:first-child > .post-text {
+    padding: 20px 22px 17px;
+  }
+}
+/* Mit genug Platz steht sein Text neben dem Bild, statt darunter weit aus dem Blick zu rutschen. */
+@container posts (min-width: 820px) {
+  .posts-box .cp-posts.view-magazine.title-below .post:first-child {
+    grid-template-rows: auto;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  }
+  .posts-box .cp-posts.view-magazine.title-below .post:first-child .art {
+    align-self: stretch;
+    aspect-ratio: auto;
+  }
+  .posts-box .view-magazine.title-below .post:first-child .art::before {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    content: '';
+  }
+  .posts-box .view-magazine.title-below .post:first-child .post-excerpt {
+    font-size: 16px;
+    -webkit-line-clamp: 6;
+  }
+  .posts-box .cp-posts.view-magazine.frame-none.title-below .post:first-child > .post-text {
+    padding: 4px 0 4px 24px;
+  }
 }
 
 /* Galerie: jede Reihe ist gleich hoch, jedes Bild behält seine Form */
@@ -466,7 +721,7 @@
 .posts-box .view-feed.frame-card .feed-head {
   padding: 14px 14px 0;
 }
-.posts-box .view-feed .post strong {
+.posts-box .cp-posts.view-feed .post strong {
   font-size: 21px;
   line-height: 1.25;
 }

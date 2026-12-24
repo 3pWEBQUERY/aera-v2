@@ -1,16 +1,18 @@
 import { titlePlace, type PostDetail, type PostDisplay } from '@aera/core/post-display';
-import { glassPath, mediaPath } from '@/lib/images';
+import { glassPath, imagePath, mediaPath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
-import { postDate } from '@/lib/post-time';
-import type { PostDraft, PostView, Theme } from '@/lib/types';
+import { plainText, postFact } from '@/lib/post-facts';
+import { postDate, postTime, timeAgo } from '@/lib/post-time';
+import type { ApiImage, PostDraft, PostView } from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
+import { initials } from './creator-page';
 import { Icon, type IconName } from './icons';
 
 /** Bild einer Kachel, solange der Beitrag kein eigenes hat. */
 export const POST_ICONS: Record<PostDraft['type'], IconName> = {
   text: 'writing',
   image: 'art',
-  video: 'video',
+  video: 'film',
   audio: 'music',
   file: 'file',
   poll: 'poll',
@@ -28,11 +30,7 @@ export const behindGlass = ({ locked }: PostView) =>
 
 /** Anfang des Textes: die Kurzfassung, sonst die ersten lesbaren Absätze. */
 export const opening = ({ excerpt, blocks }: Pick<PostView, 'excerpt' | 'blocks'>) =>
-  excerpt ??
-  blocks
-    .flatMap(({ content }) => ('text' in content && typeof content.text === 'string' ? content.text : []))
-    .join(' ')
-    .slice(0, 400);
+  excerpt || plainText(blocks).replaceAll('\n', ' ').slice(0, 400);
 
 const LANDSCAPE = 4 / 3;
 /** Breite durch Höhe. Sehr schmale und sehr breite Bilder werden beschnitten, damit keine Reihe aus der Form fällt. */
@@ -47,20 +45,10 @@ export const postShape = (post: PostView) => {
 const RATIOS = { landscape: '4 / 3', wide: '16 / 9', square: '1', portrait: '4 / 5' };
 
 /** Rahmen um die Kacheln: Anordnung, Form und Abstände, wie sie der Creator eingestellt hat (post-views.css). */
-export function PostTiles({
-  display,
-  layout,
-  children,
-}: {
-  display: PostDisplay;
-  layout: Theme['layout'];
-  children: React.ReactNode;
-}) {
+export function PostTiles({ display, children }: { display: PostDisplay; children: React.ReactNode }) {
   const { view, columns, phone_columns: phone, corners, spacing } = display;
-  // Ohne eigene Wahl gilt, was zur Ansicht der Seite passt.
-  // Im Feed trennt eine feine Linie die Beiträge.
-  const frame =
-    display.frame === 'auto' ? (layout === 'banner' && view !== 'feed' ? 'card' : 'none') : display.frame;
+  // Ohne eigene Wahl sind es Karten. Im Feed trennt eine feine Linie die Beiträge.
+  const frame = display.frame === 'auto' ? (view === 'feed' ? 'none' : 'card') : display.frame;
   const ratio = display.ratio === 'auto' && view === 'feed' ? 'original' : display.ratio;
   const classes = [
     'cp-posts',
@@ -91,41 +79,151 @@ export function PostTiles({
 /** Inhalt einer Kachel. Den Rahmen, also Link oder Schaltfläche, gibt die Seite vor. */
 export function TileBody({
   image,
-  icon,
+  type,
   glass,
   lock,
-  badge,
+  kind,
+  fact,
   hideText,
   children,
 }: {
   image?: string;
-  icon: IconName;
+  type: PostDraft['type'];
   glass?: boolean;
   lock?: React.ReactNode;
-  /** Art des Beitrags in der Ecke, sofern gewählt. */
-  badge?: string;
+  /** Name der Art in der Ecke, sofern gewählt. */
+  kind?: string;
+  /** Dauer, Zahl der Bilder und Ähnliches, neben der Art. */
+  fact?: string;
   /** Der Titel bleibt für Screenreader. */
   hideText?: boolean;
   children: React.ReactNode;
 }) {
+  const plays = type === 'video' || type === 'audio';
+  // «4 Bilder» sagt die Art schon selbst.
+  const speaks = Boolean(fact) && type === 'image';
   return (
     <>
       <span className={glass ? 'art glass' : 'art'}>
-        {image ? <img src={image} alt="" loading="lazy" /> : <Icon name={icon} size={26} />}
+        {image && <img src={image} alt="" loading="lazy" />}
+        {(!image || lock || plays) && (
+          <span className="medal" aria-hidden="true">
+            <Icon name={lock ? 'lock' : plays ? 'play' : POST_ICONS[type]} size={22} />
+          </span>
+        )}
         {lock && (
           <span className="lock">
             <Icon name="lock" size={14} />
             {lock}
           </span>
         )}
-        {badge && image && (
+        {kind && (
           <span className="kind">
-            <Icon name={icon} size={16} />
-            <span className="vh">{badge}</span>
+            <Icon name={POST_ICONS[type]} size={15} />
+            <span className={speaks ? 'vh' : fact ? 'kind-name' : undefined}>{kind}</span>
+            {fact && <span className="fact">{fact}</span>}
           </span>
         )}
       </span>
       <span className={hideText ? 'vh' : 'post-text'}>{children}</span>
+    </>
+  );
+}
+
+/** Text einer Kachel: wer und wann, Titel, Anfang, Schlagworte und darunter die Zahlen. Was fehlt, steht nicht da. */
+export function TileText({
+  by,
+  at,
+  extra,
+  pinned,
+  title,
+  text,
+  note,
+  tags = [],
+  reactions = 0,
+  comments = 0,
+  end,
+  t,
+  locale,
+}: {
+  by?: { name: string; avatar: ApiImage | null };
+  at?: string | null;
+  /** Weitere Angabe neben der Zeit, zum Beispiel der Gast. */
+  extra?: React.ReactNode;
+  pinned?: boolean;
+  title: string;
+  text?: string | null;
+  note?: string | null;
+  tags?: string[];
+  reactions?: number;
+  comments?: number | null;
+  /** Rechts unten: was der Klick bringt. */
+  end?: React.ReactNode;
+  t: Messages;
+  locale: Locale;
+}) {
+  return (
+    <>
+      {(by || at || extra) && (
+        <span className="post-by">
+          {by && (
+            <>
+              <span className="face" aria-hidden="true">
+                {by.avatar ? <img src={imagePath(by.avatar)} alt="" /> : initials(by.name)}
+              </span>
+              <b>{by.name}</b>
+            </>
+          )}
+          {at && (
+            <time dateTime={at} title={postTime(at, 'Europe/Zurich', locale)}>
+              {timeAgo(at, 'Europe/Zurich', locale)}
+            </time>
+          )}
+          {extra && <span>{extra}</span>}
+        </span>
+      )}
+      <strong>
+        {pinned && (
+          <>
+            <Icon name="pin" size={15} />
+            <span className="vh">{t.studio.pinned}: </span>
+          </>
+        )}
+        {title}
+      </strong>
+      {text && <span className="post-excerpt">{text}</span>}
+      {note && (
+        <span className="post-note">
+          <Icon name="clock" size={15} />
+          {note}
+        </span>
+      )}
+      {tags.length > 0 && (
+        <span className="post-tags">
+          {tags.map((tag) => (
+            <span key={tag}>#{tag}</span>
+          ))}
+        </span>
+      )}
+      {(reactions > 0 || Boolean(comments) || end) && (
+        <span className="post-foot">
+          {reactions > 0 && (
+            <span>
+              <Icon name="heart" size={16} />
+              {reactions}
+              <span className="vh"> {t.comments.reactions}</span>
+            </span>
+          )}
+          {Boolean(comments) && (
+            <span>
+              <Icon name="comment" size={16} />
+              <span aria-hidden="true">{comments}</span>
+              <span className="vh">{t.comments.title(comments!)}</span>
+            </span>
+          )}
+          {end}
+        </span>
+      )}
     </>
   );
 }
@@ -154,6 +252,7 @@ export const tileStyle = (shape: number) => ({ '--own': shape.toFixed(3) }) as R
 
 export function PostCard({
   post,
+  by,
   display,
   t,
   locale,
@@ -161,69 +260,72 @@ export function PostCard({
   picture,
 }: {
   post: PostView;
+  by: { name: string; avatar: ApiImage | null };
   display: PostDisplay;
   t: Messages;
   locale: Locale;
   href?: string;
-  /** Festes Bild für die Beispiele der Vorschau. */
-  picture?: { src: string; width: number; height: number };
+  /** Festes Bild für die Beispiele der Vorschau, samt Dauer oder Grösse. */
+  picture?: { src: string; width: number; height: number; fact?: string };
 }) {
   const own = firstImage(post.media);
   const blurred = behindGlass(post);
   const shows = (detail: PostDetail) => display.details.includes(detail);
-  const text = shows('excerpt') && titlePlace(display) === 'below' && opening(post);
-  const reactions = post.reactions.reduce((sum, { count }) => sum + count, 0);
-  const meta = [
-    // Die ganze Kachel ist schon ein Link, darum hier nur der Name.
-    post.guest && (
-      <span key="guest">
-        {t.guests.by} {post.guest.name}
-      </span>
-    ),
-    shows('date') && (
-      <time key="date" dateTime={post.published_at}>
-        {postDate(post.published_at, 'Europe/Zurich', locale)}
-      </time>
-    ),
-    shows('reactions') && reactions > 0 && (
-      <span key="reactions">
-        <Icon name="memberships" size={14} />
-        {reactions}
-        <span className="vh"> {t.comments.reactions}</span>
-      </span>
-    ),
-    shows('comments') && Boolean(post.comment_count) && (
-      <span key="comments">
-        <Icon name="chat" size={14} />
-        <span aria-hidden="true">{post.comment_count}</span>
-        <span className="vh">{t.comments.title(post.comment_count!)}</span>
-      </span>
-    ),
-  ].filter(Boolean);
+  const below = titlePlace(display) === 'below';
+  const { locked } = post;
+  const offer = locked?.cheapest_offer?.kind;
+  const { go } = t.postDisplay;
+  const ended = Boolean(post.poll?.closes_at && Date.parse(post.poll.closes_at) < Date.now());
   return (
     <a className="post" href={href} style={tileStyle(picture ? shapeOf(picture) : postShape(post))}>
       <TileBody
         image={picture?.src ?? (own ? mediaPath(own) : blurred && glassPath(blurred))}
-        icon={POST_ICONS[post.type]}
+        type={post.type}
         glass={!post.has_access}
-        badge={shows('type') ? t.postDisplay.kinds[post.type] : undefined}
+        kind={shows('type') ? t.postDisplay.kinds[post.type] : undefined}
+        fact={picture?.fact ?? postFact(post, t, locale)}
         hideText={titlePlace(display) === 'hidden'}
         lock={!post.has_access && <LockLabel post={post} price={shows('price')} t={t} />}
       >
-        <strong>
-          {post.pinned && (
-            <>
-              <Icon name="pin" size={15} />
-              <span className="vh">{t.studio.pinned}: </span>
-            </>
-          )}
-          {post.title}
-        </strong>
-        {text && <span className="post-excerpt">{text}</span>}
-        {meta.length > 0 && <small className="post-meta">{meta}</small>}
-        {shows('tags') && post.tags.length > 0 && (
-          <small className="post-tags">{post.tags.map((tag) => `#${tag}`).join(' ')}</small>
-        )}
+        <TileText
+          by={shows('author') ? by : undefined}
+          at={shows('date') ? post.published_at : null}
+          // Die ganze Kachel ist schon ein Link, darum hier nur der Name.
+          extra={post.guest && `${t.guests.by} ${post.guest.name}`}
+          pinned={post.pinned}
+          title={post.title}
+          text={shows('excerpt') && below ? opening(post) || locked?.message : null}
+          note={
+            below && locked?.opens
+              ? t.site.opens[locked.opens.kind](
+                  postDate(locked.opens.at, 'Europe/Zurich', locale),
+                  locked.opens.tier_name,
+                )
+              : null
+          }
+          tags={shows('tags') && below ? post.tags : []}
+          reactions={shows('reactions') ? post.reactions.reduce((sum, { count }) => sum + count, 0) : 0}
+          comments={shows('comments') ? post.comment_count : 0}
+          end={
+            below && (
+              // Der Titel nennt das Ziel schon, das hier ist nur der sichtbare Hinweis darauf.
+              <span className="post-go" aria-hidden="true">
+                {post.has_access
+                  ? ended
+                    ? go.image
+                    : go[post.type]
+                  : offer === 'follow'
+                    ? go.follow
+                    : offer === 'purchase'
+                      ? t.site.unlock
+                      : t.page.join}
+                <Icon name="right" size={14} />
+              </span>
+            )
+          }
+          t={t}
+          locale={locale}
+        />
       </TileBody>
     </a>
   );
