@@ -96,6 +96,34 @@ it('anonymisiert fällige Konten und lässt Bestellungen stehen', async () => {
   await db.export_jobs.create({
     data: { requested_by: user_id, kind: 'personal_data', status: 'ready', storage_key: 'exports/lea.json' },
   });
+  const forum = await db.forums.create({
+    data: { creator_id: creator.id, name: 'Küche', slug: 'kueche' },
+  });
+  const inForum = { creator_id: creator.id, forum_id: forum.id };
+  const link = { type: 'link', title: 'Geheim', slug: 'geheim', link_url: 'https://geheim.example' };
+  const mine = await db.forum_threads.create({ data: { ...inForum, ...link, user_id } });
+  const other = await db.forum_threads.create({
+    data: { ...inForum, user_id: later.id, type: 'text', title: 'Bleibt', slug: 'bleibt' },
+  });
+  const blocks = [{ kind: 'paragraph', content: { text: 'Geheim' } }];
+  const comment_id = randomUUID();
+  const answer = await db.forum_comments.create({
+    data: {
+      ...inForum,
+      id: comment_id,
+      path: [comment_id],
+      thread_id: other.id,
+      user_id,
+      blocks,
+      search_text: 'Geheim',
+    },
+  });
+  await db.forum_members.create({ data: { ...inForum, user_id } });
+  await db.forum_votes.create({
+    data: { creator_id: creator.id, user_id, thread_id: other.id, value: 1 },
+  });
+  await db.$executeRaw`select forum_recount_votes(${user_id}::uuid)`;
+  expect(await db.forum_threads.findUnique({ where: { id: other.id } })).toMatchObject({ ups: 1 });
   await request(user_id, -1);
   await request(later.id, 24);
 
@@ -108,6 +136,21 @@ it('anonymisiert fällige Konten und lässt Bestellungen stehen', async () => {
     status: 'deleted',
   });
   expect(await db.comments.findUnique({ where: { id: comment } })).toMatchObject({ body: '' });
+  expect(await db.forum_threads.findUnique({ where: { id: mine.id } })).toMatchObject({
+    title: '',
+    link_url: null,
+    deleted_at: expect.any(Date),
+  });
+  expect(await db.forum_comments.findUnique({ where: { id: answer.id } })).toMatchObject({
+    blocks: [],
+    search_text: '',
+  });
+  expect(await db.forum_threads.findUnique({ where: { id: other.id } })).toMatchObject({
+    title: 'Bleibt',
+    ups: 0,
+  });
+  expect(await db.forum_votes.count({ where: { user_id } })).toBe(0);
+  expect(await db.forum_members.count({ where: { user_id } })).toBe(0);
   expect(await db.follows.count({ where: { user_id } })).toBe(0);
   expect(await db.reactions.count({ where: { user_id } })).toBe(0);
   expect(await db.email_messages.count({ where: { user_id } })).toBe(0);

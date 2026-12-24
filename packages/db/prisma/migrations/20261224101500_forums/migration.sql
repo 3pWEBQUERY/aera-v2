@@ -300,19 +300,31 @@ create table community_log (
 create index on community_log (creator_id, id desc);
 comment on table community_log is 'Was die Moderation der Community entschieden hat. [C-3, FO-14]';
 
--- Uploads für Foren und Kanäle, Benachrichtigung und Meldeweg.
-alter table media_assets drop constraint media_assets_purpose_check;
-alter table media_assets add constraint media_assets_purpose_check
-  check (purpose in ('content', 'public_image', 'product', 'message', 'alert_sound', 'export', 'community'));
-alter table notification_prefs drop constraint notification_prefs_kind_check;
-alter table notification_prefs add constraint notification_prefs_kind_check
-  check (kind in ('new_post', 'message', 'comment_reply', 'community', 'offer', 'creator_sales', 'creator_tasks'));
-alter table reports drop constraint reports_target_type_check;
-alter table reports add constraint reports_target_type_check
-  check (target_type in ('creator', 'post', 'comment', 'message', 'product', 'media', 'forum_thread', 'forum_comment'));
-alter table moderation_actions drop constraint moderation_actions_target_type_check;
-alter table moderation_actions add constraint moderation_actions_target_type_check
-  check (target_type in ('creator', 'user', 'post', 'comment', 'message', 'product', 'media', 'forum_thread', 'forum_comment'));
+-- Uploads für Foren und Kanäle, Benachrichtigung, E-Mail und Meldeweg. Die neuen Werte kommen zu den bestehenden dazu,
+-- damit Werte anderer Migrationen bleiben.
+do $do$
+declare
+  change record;
+begin
+  for change in
+    select v.name, v.added, c.conrelid::regclass as target, pg_get_constraintdef(c.oid) as known
+    from (values
+      ('media_assets_purpose_check', array['community']),
+      ('notification_prefs_kind_check', array['community']),
+      ('email_messages_kind_check', array['community']),
+      ('reports_target_type_check', array['forum_thread', 'forum_comment']),
+      ('moderation_actions_target_type_check', array['forum_thread', 'forum_comment'])
+    ) as v (name, added) join pg_constraint c on c.conname = v.name
+  loop
+    if position('ARRAY[' in change.known) = 0 then
+      raise exception '% sieht anders aus als erwartet', change.name;
+    end if;
+    execute format('alter table %s drop constraint %I', change.target, change.name);
+    execute format('alter table %s add constraint %I %s', change.target, change.name, replace(change.known, 'ARRAY[',
+      'ARRAY[' || (select string_agg(quote_literal(value) || '::text, ', '') from unnest(change.added) as value)));
+  end loop;
+end
+$do$;
 
 -- ───────────────────────────── Zugriff ─────────────────────────────
 

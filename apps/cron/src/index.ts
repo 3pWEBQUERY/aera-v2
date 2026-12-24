@@ -10,7 +10,9 @@ import {
   cleanUpRequests,
   cleanUpUploads,
   cleanUpVideos,
+  endBans,
   expireExports,
+  purgeForums,
   purgePosts,
 } from './cleanup';
 import { deleteAccounts } from './deletion';
@@ -24,6 +26,8 @@ const tasks = {
   cleanUpRequests: () => cleanUpRequests(db),
   cleanUpUploads: () => cleanUpUploads(db, storage),
   purgePosts: () => purgePosts(db),
+  purgeForums: () => purgeForums(db),
+  endBans: () => endBans(db),
   cleanUpFiles: () => cleanUpFiles(db, storage),
   cleanUpVideos: () => cleanUpVideos(db, storage),
   expireExports: () => expireExports(db, storage),

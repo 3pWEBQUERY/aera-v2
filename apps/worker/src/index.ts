@@ -8,6 +8,8 @@ import {
   FILE_QUEUE,
   IMPORT_INVITE,
   LINK_BOOKING,
+  COMMUNITY_NOTICE,
+  LINK_PREVIEW,
   LINK_REQUEST,
   jobOptions,
   LONG_VIDEO_QUEUE,
@@ -56,6 +58,8 @@ import { createPayments } from './payments';
 import { endUnpaidPlans, sendPlanEmail } from './plan';
 import { exportPersonalData } from './personal-data';
 import { queuePostEmails, sendPostEmail } from './post-email';
+import { sendCommunityEmail } from './community-email';
+import { fetchLinkPreview, loadPage } from './link-preview';
 import { sendReplyEmail } from './reply-email';
 import { publishDuePosts } from './scheduled-posts';
 import { sendReceiptEmail } from './receipt-email';
@@ -205,6 +209,7 @@ const workers = [
     {
       new_post: (data) => sendPostEmail(deps, data),
       comment_reply: (data) => sendReplyEmail(deps, data),
+      [COMMUNITY_NOTICE]: (data) => sendCommunityEmail(deps, data),
       [IMPORT_INVITE]: (data) => sendImportInvite(deps, data),
       message: (data) => sendMessageEmail(deps, data),
       [LINK_REQUEST]: (data) => sendLinkRequestEmail(deps, data),
@@ -222,7 +227,15 @@ const workers = [
     // Resend nimmt je Konto zehn Anfragen pro Sekunde an. Die Hälfte bleibt für Anmeldungen frei.
     { limiter: { max: 5, duration: 1000 } },
   ),
-  start(MEDIA_QUEUE, 2, { image: (data) => processImage(deps, data) }, giveUpMedia),
+  start(
+    MEDIA_QUEUE,
+    2,
+    {
+      image: (data) => processImage(deps, data),
+      [LINK_PREVIEW]: (data) => fetchLinkPreview({ db, load: loadPage }, data),
+    },
+    async (job) => job.name === 'image' && giveUpMedia(job),
+  ),
   start(FILE_QUEUE, 2, { file: (data) => processFile(deps, data) }, giveUpMedia),
   start(SCAN_QUEUE, 1, { scan_missing: () => scanMissing(deps) }),
   // Umwandeln braucht viel Rechenzeit, darum rechnet immer nur ein Video. Lange kommen in eine eigene Schlange und machen

@@ -21,17 +21,18 @@ export async function notificationRoutes(app: App) {
   const { db, env } = app.ctx;
 
   /**
-   * Creator, von denen etwas kommen kann: die eigene Seite, die der Bibliothek und alle, denen man geschrieben oder bei denen man
-   * kommentiert hat.
+   * Creator, von denen etwas kommen kann: die eigene Seite, die der Bibliothek und alle, denen man geschrieben oder bei
+   * denen man kommentiert oder im Forum mitgemacht hat.
    */
   async function load(userId: string) {
-    const [creators, saved] = await Promise.all([
+    const [creators, saved, forums] = await Promise.all([
       db.$queryRaw<{ id: string }[]>`
         select c.id from creators c where c.status <> 'deleted' and (c.owner_user_id = ${userId}::uuid or c.id in (${libraryCreators(userId)})
           or exists (select 1 from comments m
             where m.creator_id = c.id and m.user_id = ${userId}::uuid and m.deleted_at is null)
           or exists (select 1 from conversations t
-            where t.creator_id = c.id and t.user_id = ${userId}::uuid and t.last_message_at is not null))`.then(
+            where t.creator_id = c.id and t.user_id = ${userId}::uuid and t.last_message_at is not null)
+          or exists (select 1 from forum_members f where f.creator_id = c.id and f.user_id = ${userId}::uuid))`.then(
         (rows) =>
           db.creators.findMany({
             where: { id: { in: rows.map((r) => r.id) } },
@@ -44,7 +45,9 @@ export async function notificationRoutes(app: App) {
           }),
       ),
       db.notification_prefs.findMany({ where: { user_id: userId } }),
+      db.forum_members.findMany({ where: { user_id: userId }, distinct: ['creator_id'] }),
     ]);
+    const inForum = new Set(forums.map((row) => row.creator_id));
     return {
       creators: creators.map((c) => ({
         id: c.id,
@@ -53,7 +56,7 @@ export async function notificationRoutes(app: App) {
         avatar: imageView(env, c.media_assets_creators_id_avatar_media_idTomedia_assets),
       })),
       prefs: creators.flatMap((c) =>
-        (c.owner_user_id === userId ? (['creator_tasks'] as const) : FAN_NOTIFICATIONS).flatMap(
+        (c.owner_user_id === userId ? (['creator_tasks', 'community'] as const) : FAN_NOTIFICATIONS).flatMap(
           (kind): z.infer<typeof pref>[] => {
             const follow = c.follows[0];
             if (kind === 'new_post')
@@ -62,6 +65,7 @@ export async function notificationRoutes(app: App) {
                 : [];
             // Ein Gespräch beginnt immer der Fan. Vorher gibt es dazu nichts einzustellen.
             if (kind === 'message' && !c.conversations.length) return [];
+            if (kind === 'community' && !inForum.has(c.id)) return [];
             const row =
               saved.find((p) => p.kind === kind && p.creator_id === c.id) ??
               saved.find((p) => p.kind === kind && p.creator_id === null);
