@@ -214,14 +214,29 @@ it('reiht auf, was Fans getan haben, je Rolle und seitenweise', async () => {
     })),
   });
 
+  // Nur Lea hat im Konto ein Profilbild gewählt.
+  const { id: media_id } = await h.db.media_assets.create({
+    data: {
+      uploaded_by: lea.user.id,
+      kind: 'image',
+      purpose: 'avatar',
+      status: 'ready',
+      storage_key: randomUUID(),
+      file_name: 'lea.png',
+      mime_type: 'image/png',
+      size_bytes: 10,
+    },
+  });
+  await h.db.users.update({ where: { id: lea.user.id }, data: { avatar_media_id: media_id } });
+
   const all = await get(c, '/activity');
   expect(all.next_cursor).toBeNull();
   expect(all.items).toMatchObject([
-    { kind: 'message', fan_name: 'Noah', needs_reply: true, conversation_id, amount: null },
+    { kind: 'message', fan_name: 'Noah', fan_avatar: null, needs_reply: true, conversation_id, amount: null },
     { kind: 'course', label: 'Songwriting', amount: { amount_minor: 4900, currency: 'CHF' } },
     { kind: 'comment', fan_name: 'Noah', label: 'Hallo' },
     { kind: 'post', label: 'Hallo', amount: { amount_minor: 500, currency: 'CHF' } },
-    { kind: 'renewed', fan_name: 'Lea', label: 'Atelier' },
+    { kind: 'renewed', fan_name: 'Lea', fan_avatar: { media_id }, label: 'Atelier' },
     { kind: 'joined', fan_name: 'Lea', label: 'Atelier', user_id: lea.user.id },
     { kind: 'follow', fan_name: 'Noah' },
   ]);
@@ -261,6 +276,7 @@ it('reiht auf, was Fans getan haben, je Rolle und seitenweise', async () => {
     null,
     null,
   ]);
+  expect(hidden.items.every((item: { fan_avatar: unknown }) => item.fan_avatar === null)).toBe(true);
 });
 
 it('kennt jede Art von Kauf', async () => {
