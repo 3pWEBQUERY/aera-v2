@@ -224,18 +224,21 @@ export async function pace({ redis }: Pick<Context, 'redis'>, forum: ForumRow, v
     await rateLimit(redis, `forum-pace:${forum.id}:${viewer.userId}`, 1, seconds, 'too_fast');
 }
 
-/** Eigene Uploads, die noch nirgends stehen. Ein Video darf noch in Arbeit sein. */
-export async function requireUploads(db: DbLike, uploaded_by: string, ids: string[], kind: string) {
+/** Eigene Uploads dieser Arten, die noch nirgends stehen. Ein Video darf noch in Arbeit sein. */
+export async function requireUploads(db: DbLike, uploaded_by: string, ids: string[], ...kinds: string[]) {
   const found = await db.media_assets.count({
     where: {
       id: { in: ids },
       uploaded_by,
-      kind,
       purpose: 'community',
       deleted_at: null,
-      status: { in: kind === 'video' ? ['ready', 'processing'] : ['ready'] },
+      OR: kinds.map((kind) => ({
+        kind,
+        status: { in: kind === 'video' ? ['ready', 'processing'] : ['ready'] },
+      })),
       forum_thread_media: { none: {} },
       forum_comment_media: { none: {} },
+      comment_media: { none: {} },
     },
   });
   if (found !== ids.length) throw invalidField('media_ids', 'not_found', 'Diese Datei gibt es nicht');

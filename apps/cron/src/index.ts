@@ -18,6 +18,7 @@ import {
   endBans,
   expireCopies,
   expireExports,
+  purgeComments,
   purgeForums,
   purgePosts,
 } from './cleanup';
@@ -41,6 +42,7 @@ const tasks = {
   cleanUpUploads: () => cleanUpUploads(db, storage),
   purgePosts: () => purgePosts(db),
   purgeForums: () => purgeForums(db),
+  purgeComments: () => purgeComments(db),
   endBans: () => endBans(db),
   expireCopies: () => expireCopies(db, storage),
   cleanUpFiles: () => cleanUpFiles(db, storage),

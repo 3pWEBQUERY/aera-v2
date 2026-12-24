@@ -1,6 +1,7 @@
 import type { TeamRole } from '@aera/core/team';
 import type { DbLike } from '@aera/db';
 import { actsFor, isStaff, needsSecondFactor, type Auth } from '../plugins/sessions';
+import { commentMediaAccess } from './comments';
 import { communityMediaAccess } from './forum';
 import { notFound } from './problem';
 
@@ -43,6 +44,11 @@ export async function attachmentAccess(db: DbLike, auth: Auth | null, mediaId: s
   return row;
 }
 
+/** Bild oder Video aus einem Forum, einem Kanal oder einem Kommentar unter einem Beitrag. */
+export const communityAccess = async (db: DbLike, auth: Auth | null, mediaId: string) =>
+  (await communityMediaAccess(db, auth, mediaId)) ??
+  ((await commentMediaAccess(db, auth, mediaId)) ? { readable: true, blur: 'medium' } : undefined);
+
 /** Audio, Video oder Datei aus einem Beitrag, Produkt oder Gespräch, falls die Person sie öffnen darf. Sonst gibt es sie für sie nicht. */
 export async function requirePlayable(db: DbLike, auth: Auth | null, mediaId: string, kinds: string[]) {
   const media = await db.media_assets.findFirst({
@@ -64,7 +70,7 @@ export async function requirePlayable(db: DbLike, auth: Auth | null, mediaId: st
     return media;
   }
   if (media.purpose === 'community') {
-    if (!(await communityMediaAccess(db, auth, mediaId))?.readable) throw notFound();
+    if (!(await communityAccess(db, auth, mediaId))?.readable) throw notFound();
     return media;
   }
   // Die Moderation öffnet gemeldete Dateien ganz (A-3).

@@ -33,7 +33,7 @@ describe('Kommentare', () => {
     const visitor = h.browser();
     const list = await read(visitor, c.comments);
     expect(bodies(list)).toEqual(['Zweiter', 'Erster', 'Danke', 'Gern']);
-    expect(list.viewer).toEqual({ role: 'visitor', needs_name: false, may_write: true });
+    expect(list.viewer).toEqual({ role: 'visitor', needs_name: false, may_write: true, ban: null });
     expect(list.items[0]).toMatchObject({ mine: false, author: { name: 'Lea', is_creator: false } });
     expect((await shown(visitor, c)).comment_count).toBe(4);
 
@@ -53,7 +53,7 @@ describe('Kommentare', () => {
     expect((await h.browser().request('POST', c.comments, { body: 'Hallo' })).statusCode).toBe(401);
     expect((await lea.request('POST', c.comments, { body: 'Hallo' })).statusCode).toBe(404);
     await lea.request('POST', `/v1/creators/${c.handle}/follow`, { email_opt_in: false });
-    expect((await read(lea, c.comments)).viewer).toEqual({ role: 'fan', needs_name: true, may_write: true });
+    expect((await read(lea, c.comments)).viewer).toMatchObject({ needs_name: true, may_write: true });
     const unnamed = await lea.request('POST', c.comments, { body: 'Hallo' });
     expect(unnamed.json().errors).toMatchObject([{ field: 'author_name', code: 'missing' }]);
     expect((await lea.request('POST', c.comments, { body: '  ' })).statusCode).toBe(422);
@@ -72,10 +72,9 @@ describe('Kommentare', () => {
     const comment = await write(lea, c.comments, 'Tippfeler');
     await write(tim, c.comments, 'Antwort', comment.id);
     const url = `/v1/comments/${comment.id}`;
-    for (const other of [tim, c]) {
+    for (const other of [tim, c])
       expect((await other.request('PATCH', url, { body: 'Fremd' })).statusCode).toBe(403);
-      expect((await other.request('DELETE', url)).statusCode).toBe(403);
-    }
+    expect((await tim.request('DELETE', url)).statusCode).toBe(403);
     expect((await lea.request('PATCH', url, { pinned: true })).statusCode).toBe(403);
     const fixed = await lea.request('PATCH', url, { body: 'Tippfehler' });
     expect(fixed.json()).toMatchObject({ body: 'Tippfehler', edited: true });
@@ -138,6 +137,149 @@ describe('Kommentare', () => {
   });
 });
 
+describe('Gespräche und Medien', () => {
+  /** Datei, die der Worker schon geprüft hat. */
+  async function upload(who: Client, post_id: string, kind = 'image', status = 'ready') {
+    const made = await who.request('POST', '/v1/media', {
+      kind,
+      purpose: 'community',
+      post_id,
+      file_name: 'datei',
+      mime_type: kind === 'image' ? 'image/png' : 'video/mp4',
+      size_bytes: 100,
+      ...(kind === 'video' && { duration_ms: 4000 }),
+    });
+    if (made.statusCode !== 201) return made.statusCode;
+    const { media_id } = made.json();
+    await h.db.media_assets.update({ where: { id: media_id }, data: { status } });
+    if (kind === 'image')
+      await h.db.media_variants.create({
+        data: { media_id, kind: 'display', storage_key: `x/${media_id}`, mime_type: 'image/webp' },
+      });
+    h.files.set(`x/${media_id}`, Buffer.from('bild'));
+    return media_id as string;
+  }
+
+  it('nennt in einer Antwort auf eine Antwort, wem sie gilt', async () => {
+    const c = await creator();
+    const [lea, tim] = [await fan(), await fan('Tim')];
+    const first = await write(lea, c.comments, 'Wo war das?');
+    const reply = await write(tim, c.comments, 'In Bern', first.id);
+    expect(reply.reply_to).toBeNull();
+    const again = await write(lea, c.comments, 'Danke', reply.id);
+    expect(again).toMatchObject({ parent_id: first.id, reply_to: { comment_id: reply.id, name: 'Tim' } });
+    // Verschwindet die Antwort, bleibt auch ihr Name nicht stehen.
+    await tim.request('DELETE', `/v1/comments/${reply.id}`);
+    expect((await read(lea, `/v1/comments/${again.id}`)).reply_to).toBeNull();
+  });
+
+  it('zeigt Bilder und Videos nur, wer den Kommentar sieht', async () => {
+    const c = await creator('follower');
+    const [lea, tim] = [await fan(), await fan('Tim')];
+    expect(await upload(tim, c.postId)).toBe(404);
+    await lea.request('POST', `/v1/creators/${c.handle}/follow`, { email_opt_in: false });
+    const image = (await upload(lea, c.postId)) as string;
+    const video = (await upload(lea, c.postId, 'video', 'processing')) as string;
+    expect(await upload(lea, c.postId, 'audio')).toBe(422);
+    expect(code(await lea.request('POST', c.comments, { body: '' }))[0]).toBe(422);
+    const foreign = await c.request('POST', c.comments, { body: 'Meins', media_ids: [image] });
+    expect(foreign.statusCode).toBe(422);
+    const made = await lea.request('POST', c.comments, { body: '', media_ids: [image, video] });
+    expect(made.statusCode).toBe(201);
+    expect(made.json()).toMatchObject({ body: '', media: [{ id: image }], media_pending: true });
+    // Dieselbe Datei steht nur an einem Kommentar.
+    expect((await lea.request('POST', c.comments, { body: 'Hm', media_ids: [image] })).statusCode).toBe(422);
+    const url = `/v1/comments/${made.json().id}`;
+    await h.db.media_assets.update({ where: { id: video }, data: { status: 'ready' } });
+    expect((await read(lea, url)).media).toHaveLength(2);
+
+    const picture = async (who: Pick<Client, 'request'>) =>
+      (await who.request('GET', `/v1/images/${image}/display`)).statusCode;
+    const play = async (who: Pick<Client, 'request'>) =>
+      (await who.request('POST', `/v1/media/${video}/link`)).statusCode;
+    for (const who of [lea, c]) expect([await picture(who), await play(who)]).toEqual([200, 200]);
+    for (const who of [tim, h.browser()]) expect([await picture(who), await play(who)]).toEqual([404, 404]);
+    await tim.request('POST', `/v1/creators/${c.handle}/follow`, { email_opt_in: false });
+    expect(await picture(tim)).toBe(200);
+    await c.request('PATCH', url, { hidden: true });
+    expect([await picture(tim), await picture(c), await picture(lea)]).toEqual([404, 200, 200]);
+    // Neben einem Bild darf der Text wegfallen, sonst nicht.
+    expect((await lea.request('PATCH', url, { body: '' })).statusCode).toBe(200);
+    const plain = await write(lea, c.comments, 'Nur Text');
+    expect((await lea.request('PATCH', `/v1/comments/${plain.id}`, { body: '' })).statusCode).toBe(422);
+    await lea.request('DELETE', url);
+    expect(await picture(c)).toBe(404);
+  });
+});
+
+describe('Verwaltung durch den Creator', () => {
+  it('löscht fremde Kommentare und schaltet das Kommentieren aus', async () => {
+    const c = await creator();
+    const lea = await fan();
+    const comment = await write(lea, c.comments, 'Werbung');
+    expect((await c.request('DELETE', `/v1/comments/${comment.id}`)).statusCode).toBe(204);
+    await write(lea, c.comments, 'Schön');
+    expect((await lea.request('PATCH', c.comments, { enabled: false })).statusCode).toBe(403);
+    expect((await c.request('PATCH', c.comments, { enabled: false })).statusCode).toBe(204);
+    expect(await read(lea, c.comments)).toMatchObject({ enabled: false, items: [] });
+    await c.request('PATCH', c.comments, { enabled: true });
+    expect(bodies(await read(lea, c.comments))).toEqual(['Schön']);
+  });
+
+  it('listet, was noch keine Antwort der Seite hat', async () => {
+    const c = await creator();
+    const lea = await fan();
+    const one = await write(lea, c.comments, 'Frage');
+    await write(lea, c.comments, 'Noch eine');
+    await write(c, c.comments, 'Von mir');
+    await write(c, c.comments, 'Antwort', one.id);
+    const { items } = await read(c, '/v1/comments?filter=open');
+    expect(items).toMatchObject([{ comment: { body: 'Noch eine' }, post: { comments_enabled: true } }]);
+  });
+
+  it('sperrt Personen, die nur unter Beiträgen geschrieben haben', async () => {
+    const c = await creator();
+    const [lea, tim] = [await fan(), await fan('Tim')];
+    const comment = await write(lea, c.comments, 'Frech');
+    const ban = (user_id: string) =>
+      c.request('POST', `/v1/creators/${c.handle}/moderation/bans`, {
+        user_id,
+        kind: 'mute',
+        reason: 'Ton',
+        days: 7,
+      });
+    expect((await ban(tim.user.id)).statusCode).toBe(422);
+    expect((await ban(lea.user.id)).statusCode).toBe(204);
+    expect(code(await lea.request('POST', c.comments, { body: 'Nochmals' }))).toEqual([403, 'muted']);
+    const edit = await lea.request('PATCH', `/v1/comments/${comment.id}`, { body: 'Anders' });
+    expect(edit.statusCode).toBe(403);
+    const like = await lea.request('PUT', `/v1/posts/${c.postId}/reaction`, { emoji: '❤️' });
+    expect(like.statusCode).toBe(403);
+    expect(await read(lea, c.comments)).toMatchObject({
+      items: [{ body: 'Frech' }],
+      viewer: { may_write: false, ban: { kind: 'mute', reason: 'Ton' } },
+    });
+  });
+
+  it('hält Wörter aus dem Wortfilter zurück', async () => {
+    const c = await creator();
+    const lea = await fan();
+    await h.db.word_filters.createMany({
+      data: [
+        { creator_id: c.id, word: 'mist', action: 'hold' },
+        { creator_id: c.id, word: 'idiot', action: 'block' },
+      ],
+    });
+    expect((await lea.request('POST', c.comments, { body: 'Du Idiot' })).statusCode).toBe(422);
+    expect((await write(lea, c.comments, 'So ein Mist')).hidden).toBe(true);
+    const fine = await write(lea, c.comments, 'Gut');
+    const edited = await lea.request('PATCH', `/v1/comments/${fine.id}`, { body: 'Doch Mist' });
+    expect(edited.json().hidden).toBe(true);
+    expect((await read(h.browser(), c.comments)).items).toEqual([]);
+    expect((await write(c, c.comments, 'Mist aber auch')).hidden).toBe(false);
+  });
+});
+
 describe('Reaktionen', () => {
   it('zählt jede Person einmal und lässt sie zurücknehmen', async () => {
     const c = await creator();
@@ -158,7 +300,11 @@ describe('Reaktionen', () => {
 
     const comment = await write(tim, c.comments, 'Schön');
     await lea.request('PUT', `/v1/comments/${comment.id}/reaction`, { emoji: '❤️' });
-    expect((await read(lea, c.comments)).items[0].reactions).toEqual([{ emoji: '❤️', count: 1, mine: true }]);
+    await tim.request('PUT', `/v1/comments/${comment.id}/reaction`, { emoji: '🎉' });
+    expect((await read(lea, c.comments)).items[0].reactions).toEqual([
+      { emoji: '❤️', count: 1, mine: true },
+      { emoji: '🎉', count: 1, mine: false },
+    ]);
   });
 
   it('verlangt Zugang zum Beitrag', async () => {

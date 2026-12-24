@@ -1,21 +1,31 @@
-import { COMMENT_MAX, REACTIONS } from '@aera/core/page';
-import { rulesOf } from '@aera/core/sales-rules';
-import type { creators, posts } from '@aera/db';
+import { matchFilter } from '@aera/core/forum';
+import { COMMENT_MAX, COMMENT_MEDIA_MAX, COMMENT_REACTIONS, REACTIONS } from '@aera/core/page';
+import type { creators } from '@aera/db';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { commentInclude, commentViews, visibleComments, type CommentViewer } from '../lib/comments';
+import {
+  commentInclude,
+  commentViews,
+  mayTalk,
+  openPost,
+  requireNoBan,
+  requireTalk,
+  visibleComments,
+  type CommentViewer,
+} from '../lib/comments';
+import { activeBan } from '../lib/forum';
+import { requireUploads } from '../lib/forum-write';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { invalidField, notFound, Problem } from '../lib/problem';
-import { hasPaid } from '../lib/post-rules';
 import { rateLimit } from '../lib/rate-limit';
 import { requireFlag } from '../lib/platform';
-import { actsFor, requireAuth, requireCreator } from '../plugins/sessions';
+import { requireAuth, requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
 const postParams = z.object({ postId: z.uuid() });
 const commentParams = z.object({ commentId: z.uuid() });
-const text = z.string().trim().min(1).max(COMMENT_MAX);
-const emoji = z.enum(REACTIONS);
+/** Leer nur neben einem Bild oder Video. */
+const text = z.string().trim().max(COMMENT_MAX);
 /** Schreiben geht auch von der Adresse des Creators aus. */
 const write = { access: 'user', fromPages: true } as const;
 
@@ -23,43 +33,26 @@ const write = { access: 'user', fromPages: true } as const;
 export async function commentRoutes(app: App) {
   const { db, redis, env, sendReplyEmail, sendPush } = app.ctx;
 
-  async function openPost(request: FastifyRequest, id: string) {
-    const userId = request.auth?.userId ?? null;
-    const [access] = await db.$queryRaw<{ ok: boolean }[]>`
-      select can_access(${userId}::uuid, 'post', ${id}::uuid) as ok`;
-    const post = await db.posts.findFirst({ where: { id, deleted_at: null }, include: { creators: true } });
-    if (!post) throw notFound();
-    const moderator = actsFor(request.auth, post.creator_id, ['moderation']);
-    // Wer im Team moderiert, braucht keinen eigenen Zugang. Entwürfe bleiben ihm verborgen.
-    if (!access?.ok && !(moderator && ['published', 'archived'].includes(post.status))) throw notFound();
-    // Gäste lesen mit, zum Mitreden braucht es ein Konto mit bestätigter E-Mail.
-    const viewer = {
-      userId: request.auth?.isGuest ? null : userId,
-      moderator,
-    };
-    return { post, creator: post.creators, viewer };
-  }
-  const requireComments = (post: posts) => {
-    if (!post.comments_enabled)
-      throw new Problem(409, 'comments_closed', 'Zu diesem Beitrag gibt es keine Kommentare');
-  };
-
-  /** Auf Wunsch des Creators schreiben nur, die den Beitrag bezahlt haben (V-14). Mitlesen dürfen alle. */
-  const mayTalk = async (post: posts, { userId, moderator }: CommentViewer) =>
-    moderator || !rulesOf(post).comments_buyers_only || hasPaid(db, post.id, userId);
-
   /** Kommentar samt Beitrag. Eine Antwort gibt es nur, solange auch der Kommentar darüber zu sehen ist. */
   async function openComment(request: FastifyRequest) {
     const { commentId } = request.params as z.infer<typeof commentParams>;
     const known = await db.comments.findUnique({ where: { id: commentId }, select: { post_id: true } });
     if (!known) throw notFound();
-    const open = await openPost(request, known.post_id);
+    const open = await openPost(db, request, known.post_id);
     const visible = visibleComments(open.viewer);
     const comment = await db.comments.findFirst({
       where: { id: commentId, ...visible, AND: { OR: [{ parent_id: null }, { comments: visible }] } },
     });
     if (!comment) throw notFound();
     return { ...open, comment };
+  }
+
+  /** Wortfilter der Seite (FO-14). Ergibt den Stand, mit dem der Text erscheint; Gesperrtes kommt gar nicht hinein. */
+  async function judge(creator_id: string, body: string, { moderator }: CommentViewer) {
+    if (moderator || !body) return 'visible';
+    const hit = matchFilter(body, await db.word_filters.findMany({ where: { creator_id } }));
+    if (hit === 'block') throw invalidField('body', 'word_blocked', 'Der Text enthält ein gesperrtes Wort');
+    return hit === 'hold' ? 'hidden' : 'visible';
   }
 
   async function view(id: string, creator: creators, viewer: CommentViewer) {
@@ -72,17 +65,22 @@ export async function commentRoutes(app: App) {
     '/posts/:postId/comments',
     { schema: { params: postParams, querystring: pageQuery } },
     async (request) => {
-      const { post, creator, viewer } = await openPost(request, request.params.postId);
-      const user =
+      const { post, creator, viewer } = await openPost(db, request, request.params.postId);
+      const [user, ban, allowed] = await Promise.all([
         viewer.userId && !viewer.moderator
-          ? await db.users.findUnique({ where: { id: viewer.userId }, select: { display_name: true } })
-          : null;
+          ? db.users.findUnique({ where: { id: viewer.userId }, select: { display_name: true } })
+          : null,
+        viewer.moderator ? null : activeBan(db, creator.id, viewer.userId),
+        mayTalk(db, post, viewer),
+      ]);
       const extra = {
         viewer: {
           role: viewer.moderator ? 'creator' : viewer.userId ? 'fan' : 'visitor',
           needs_name: user !== null && user.display_name === null,
-          may_write: await mayTalk(post, viewer),
+          may_write: allowed && !ban,
+          ban: ban && { kind: ban.kind, reason: ban.reason, ends_at: ban.ends_at },
         },
+        enabled: post.comments_enabled,
       };
       if (!post.comments_enabled) return { items: [], next_cursor: null, ...extra };
       const { cursor, limit } = request.query;
@@ -118,33 +116,66 @@ export async function commentRoutes(app: App) {
     },
   );
 
+  /** Schaltet das Kommentieren unter einem Beitrag aus oder ein. Was schon dasteht, ist danach wieder da. */
+  app.patch(
+    '/posts/:postId/comments',
+    { config: write, schema: { params: postParams, body: z.strictObject({ enabled: z.boolean() }) } },
+    async (request, reply) => {
+      const { post, viewer } = await openPost(db, request, request.params.postId);
+      if (!viewer.moderator) throw new Problem(403, 'forbidden', 'Das kann nur der Creator');
+      await db.posts.update({
+        where: { id: post.id },
+        data: { comments_enabled: request.body.enabled },
+      });
+      return reply.code(204).send();
+    },
+  );
+
+  /** Ein einzelner Kommentar, etwa um zu sehen, ob sein Video bereit ist. */
+  app.get('/comments/:commentId', { schema: { params: commentParams } }, async (request) => {
+    const { comment, post, creator, viewer } = await openComment(request);
+    if (!post.comments_enabled && !viewer.moderator) throw notFound();
+    return view(comment.id, creator, viewer);
+  });
+
   /** Alle Kommentare der eigenen Beiträge für die Moderation im Studio (ST-9), der neuste zuerst. */
   app.get(
     '/comments',
     {
       config: { access: 'user', team: ['moderation'] },
-      schema: { querystring: pageQuery.extend({ filter: z.enum(['all', 'hidden']).default('all') }) },
+      schema: { querystring: pageQuery.extend({ filter: z.enum(['all', 'open', 'hidden']).default('all') }) },
     },
     async (request) => {
       const { creatorId, userId } = requireCreator(request);
       const viewer = { userId, moderator: true };
       const { where, ...args } = pageArgs(request.query);
       const visible = visibleComments(viewer);
-      const [creator, rows] = await Promise.all([
-        db.creators.findUniqueOrThrow({ where: { id: creatorId } }),
-        db.comments.findMany({
-          where: {
-            ...where,
-            ...visible,
-            creator_id: creatorId,
-            ...(request.query.filter === 'hidden' && { status: 'hidden' }),
-            posts: { deleted_at: null, status: { in: ['published', 'archived'] } },
-            AND: { OR: [{ parent_id: null }, { comments: visible }] },
-          },
-          include: { ...commentInclude, posts: { select: { id: true, title: true, slug: true } } },
-          ...args,
-        }),
-      ]);
+      const { filter } = request.query;
+      const creator = await db.creators.findUniqueOrThrow({ where: { id: creatorId } });
+      const byPage = { OR: [{ by_team: true }, { user_id: creator.owner_user_id }] };
+      /** Neue Kommentare, zu denen die Seite noch nichts gesagt hat. */
+      const open = {
+        parent_id: null,
+        status: 'visible',
+        NOT: byPage,
+        other_comments: { none: { ...byPage, status: 'visible', deleted_at: null } },
+      };
+      const rows = await db.comments.findMany({
+        where: {
+          ...where,
+          ...visible,
+          creator_id: creatorId,
+          ...(filter === 'hidden' && { status: 'hidden' }),
+          ...(filter === 'open' && open),
+          posts: { deleted_at: null, status: { in: ['published', 'archived'] } },
+          AND: { OR: [{ parent_id: null }, { comments: visible }] },
+        },
+        include: {
+          ...commentInclude,
+          posts: { select: { id: true, title: true, slug: true, comments_enabled: true } },
+        },
+        ...args,
+      });
       const list = page(rows, request.query.limit, (row) => row);
       const views = await commentViews(db, env, creator, list.items, viewer);
       return {
@@ -160,23 +191,34 @@ export async function commentRoutes(app: App) {
       config: write,
       schema: {
         params: postParams,
-        body: z.strictObject({
-          body: text,
-          parent_id: z.uuid().optional(),
-          author_name: z.string().trim().min(1).max(80).optional(),
-        }),
+        body: z
+          .strictObject({
+            body: text,
+            parent_id: z.uuid().optional(),
+            media_ids: z.array(z.uuid()).max(COMMENT_MEDIA_MAX).default([]),
+            author_name: z.string().trim().min(1).max(80).optional(),
+          })
+          .refine(({ body, media_ids }) => body || media_ids.length, {
+            message: 'Es fehlt ein Text oder ein Bild',
+            path: ['body'],
+          })
+          .refine(({ media_ids }) => new Set(media_ids).size === media_ids.length, {
+            message: 'Jede Datei nur einmal',
+            path: ['media_ids'],
+          }),
       },
     },
     async (request, reply) => {
       await requireFlag(db, 'comments');
       const { userId } = requireAuth(request);
-      const { body, parent_id, author_name } = request.body;
-      const { post, creator, viewer } = await openPost(request, request.params.postId);
-      requireComments(post);
-      if (!(await mayTalk(post, viewer)))
-        throw new Problem(403, 'comments_buyers_only', 'Hier reden nur Käufer mit');
+      const { body, parent_id, media_ids, author_name } = request.body;
+      const { post, creator, viewer } = await openPost(db, request, request.params.postId);
+      await requireTalk(db, post, viewer);
       await rateLimit(redis, `comment:${userId}`, 10, 60);
+      if (media_ids.length) await requireUploads(db, userId, media_ids, 'image', 'video');
+      const status = await judge(creator.id, body, viewer);
       let parent: string | null = null;
+      let reply_to_id: string | null = null;
       let notify: string | null = null;
       if (parent_id) {
         const visible = visibleComments(viewer);
@@ -189,8 +231,9 @@ export async function commentRoutes(app: App) {
           },
         });
         if (!target) throw invalidField('parent_id', 'not_found', 'Diesen Kommentar gibt es nicht mehr');
-        // Es gibt nur eine Ebene: Wer auf eine Antwort antwortet, antwortet im selben Gespräch.
+        // Es gibt nur eine Ebene: Wer auf eine Antwort antwortet, antwortet im selben Gespräch, und dabei steht, wem.
         parent = target.parent_id ?? target.id;
+        if (target.parent_id) reply_to_id = target.id;
         const byPage = target.by_team || target.user_id === creator.owner_user_id;
         // Was das Team geschrieben hat, gehört zur Seite. Antwortet sie sich selbst, braucht es keine E-Mail.
         const writer = byPage ? creator.owner_user_id : target.user_id;
@@ -206,15 +249,35 @@ export async function commentRoutes(app: App) {
         const named = await db.users.count({ where: { id: userId, display_name: { not: null } } });
         if (!named) throw invalidField('author_name', 'missing', 'Zum Kommentieren braucht es einen Namen');
       }
-      const { id } = await db.comments.create({
-        data: {
-          creator_id: creator.id,
-          post_id: post.id,
-          user_id: userId,
-          parent_id: parent,
-          body,
-          by_team: viewer.moderator && creator.owner_user_id !== userId,
-        },
+      const by_team = viewer.moderator && creator.owner_user_id !== userId;
+      const id = await db.$transaction(async (tx) => {
+        const row = await tx.comments.create({
+          data: {
+            creator_id: creator.id,
+            post_id: post.id,
+            user_id: userId,
+            parent_id: parent,
+            reply_to_id,
+            body,
+            status,
+            by_team,
+          },
+        });
+        await tx.comment_media.createMany({
+          data: media_ids.map((media_id, position) => ({
+            creator_id: creator.id,
+            comment_id: row.id,
+            media_id,
+            position,
+          })),
+        });
+        // Was das Team im Namen der Seite zeigt, bleibt, auch wenn das Mitglied sein Konto löscht.
+        if (by_team)
+          await tx.media_assets.updateMany({
+            where: { id: { in: media_ids } },
+            data: { uploaded_by: creator.owner_user_id },
+          });
+        return row.id;
       });
       if (notify) {
         // Der Kommentar steht. Fällt die Warteschlange aus, fehlt nur der Hinweis dazu.
@@ -244,8 +307,14 @@ export async function commentRoutes(app: App) {
       const { comment, post, creator, viewer } = await openComment(request);
       const { body, pinned, hidden } = request.body;
       const now = new Date();
-      if (body !== undefined && comment.user_id !== viewer.userId)
-        throw new Problem(403, 'forbidden', 'Nur eigene Kommentare lassen sich ändern');
+      if (body !== undefined) {
+        if (comment.user_id !== viewer.userId)
+          throw new Problem(403, 'forbidden', 'Nur eigene Kommentare lassen sich ändern');
+        await requireNoBan(db, creator.id, viewer);
+        if (!body && !(await db.comment_media.count({ where: { comment_id: comment.id } })))
+          throw invalidField('body', 'missing', 'Es fehlt ein Text');
+      }
+      const held = body !== undefined && (await judge(creator.id, body, viewer)) === 'hidden';
       if ((pinned !== undefined || hidden !== undefined) && !viewer.moderator)
         throw new Problem(403, 'forbidden', 'Das kann nur der Creator');
       if (pinned && (comment.parent_id || (hidden ?? comment.status === 'hidden')))
@@ -263,7 +332,8 @@ export async function commentRoutes(app: App) {
             ...(body !== undefined && body !== comment.body && { body, edited_at: now }),
             ...(pinned !== undefined && { pinned_at: pinned ? now : null }),
             ...(hidden !== undefined && { status: hidden ? 'hidden' : 'visible' }),
-            ...(hidden && { pinned_at: null }),
+            ...(held && { status: 'hidden' }),
+            ...((hidden || held) && { pinned_at: null }),
           },
         });
       });
@@ -271,13 +341,13 @@ export async function commentRoutes(app: App) {
     },
   );
 
-  /** Der Creator verbirgt fremde Kommentare; löschen kann sie nur, wer sie geschrieben hat. */
+  /** Löschen kann, wer es geschrieben hat, und der Creator jeden Kommentar unter seinen Beiträgen. */
   app.delete(
     '/comments/:commentId',
     { config: write, schema: { params: commentParams } },
     async (request, reply) => {
       const { comment, viewer } = await openComment(request);
-      if (comment.user_id !== viewer.userId)
+      if (comment.user_id !== viewer.userId && !viewer.moderator)
         throw new Problem(403, 'forbidden', 'Nur eigene Kommentare lassen sich löschen');
       await db.comments.update({
         where: { id: comment.id },
@@ -290,22 +360,28 @@ export async function commentRoutes(app: App) {
   for (const target of ['post_id', 'comment_id'] as const) {
     const url = target === 'post_id' ? '/posts/:postId/reaction' : '/comments/:commentId/reaction';
     const params = target === 'post_id' ? postParams : commentParams;
+    const emoji = z.enum(target === 'post_id' ? REACTIONS : COMMENT_REACTIONS);
     /** Eigene Reaktion und der Beitrag, zu dem sie gehört. */
     const open = async (request: FastifyRequest) => {
       const user_id = requireAuth(request).userId;
       if (target === 'comment_id') {
-        const { comment } = await openComment(request);
-        return { user_id, creator_id: comment.creator_id, comment_id: comment.id };
+        const { comment, viewer } = await openComment(request);
+        return { viewer, data: { user_id, creator_id: comment.creator_id, comment_id: comment.id } };
       }
-      const { post } = await openPost(request, (request.params as z.infer<typeof postParams>).postId);
-      return { user_id, creator_id: post.creator_id, post_id: post.id };
+      const { postId } = request.params as z.infer<typeof postParams>;
+      const { post, viewer } = await openPost(db, request, postId);
+      return { viewer, data: { user_id, creator_id: post.creator_id, post_id: post.id } };
     };
     app.put(
       url,
       { config: write, schema: { params, body: z.strictObject({ emoji }) } },
       async (request, reply) => {
-        const data = { ...(await open(request)), emoji: request.body.emoji };
-        await db.reactions.createMany({ data, skipDuplicates: true });
+        const { data, viewer } = await open(request);
+        await requireNoBan(db, data.creator_id, viewer);
+        await db.reactions.createMany({
+          data: { ...data, emoji: request.body.emoji },
+          skipDuplicates: true,
+        });
         return reply.code(204).send();
       },
     );
@@ -313,7 +389,8 @@ export async function commentRoutes(app: App) {
       url,
       { config: write, schema: { params, querystring: z.object({ emoji }) } },
       async (request, reply) => {
-        await db.reactions.deleteMany({ where: { ...(await open(request)), emoji: request.query.emoji } });
+        const { data } = await open(request);
+        await db.reactions.deleteMany({ where: { ...data, emoji: request.query.emoji } });
         return reply.code(204).send();
       },
     );

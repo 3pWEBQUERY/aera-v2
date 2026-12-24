@@ -88,6 +88,7 @@ test('lässt Fans reagieren, kommentieren und antworten', async ({ page, browser
   await expect(fan.getByText('bearbeitet')).toBeVisible();
   await fan.getByRole('button', { name: 'Mehr zum Kommentar von Lea Brunner' }).first().click();
   await fan.getByRole('button', { name: 'Löschen' }).click();
+  await fan.getByRole('dialog').getByRole('button', { name: 'Löschen' }).click();
   await expect(fan.getByText('Der Schluss gefällt mir.')).toBeHidden();
   await expect(fan.getByRole('heading', { name: 'Kommentare', exact: true })).toBeFocused();
 

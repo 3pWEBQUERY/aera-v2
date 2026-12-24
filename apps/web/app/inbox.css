@@ -490,7 +490,7 @@
   inset: auto auto calc(100% + 12px) 0;
   padding: 0;
 }
-.composer-row .menu-list > .emojis {
+:is(.composer-row, .comment-row) .menu-list > .emojis {
   display: grid;
   gap: 10px;
   width: min(324px, calc(100vw - 80px));

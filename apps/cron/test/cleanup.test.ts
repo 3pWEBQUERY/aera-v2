@@ -15,6 +15,7 @@ import {
   cleanUpWaitlists,
   expireCopies,
   expireExports,
+  purgeComments,
   purgeForums,
   purgePosts,
 } from '../src/cleanup';
@@ -482,4 +483,62 @@ it('löscht Kopien mit Wasserzeichen nach einem Tag, aber nicht den Code', async
   expect(await expireCopies(db, storage)).toEqual({ copies: 1 });
   expect([...files.keys()]).toEqual(['copies/BBBBBBBB']);
   expect(await db.download_marks.count({ where: { creator_id: creator.id } })).toBe(2);
+});
+
+it('leert gelöschte Kommentare nach 30 Tagen samt Bild und Video', async () => {
+  const { files, storage } = createMemoryStorage();
+  const user = await db.users.create({ data: { email: 'kommentar@example.com' } });
+  const { id: creator_id } = await db.creators.create({
+    data: { owner_user_id: user.id, handle: 'kommentare', name: 'Mira' },
+  });
+  const post = await db.posts.create({ data: { creator_id, type: 'text', title: 'Hallo', slug: 'hallo' } });
+  const day = (days: number) => new Date(Date.now() - days * 86_400_000);
+  const comment = async (name: string, kind: string, deleted_at: Date | null) => {
+    const row = await db.comments.create({
+      data: { creator_id, post_id: post.id, user_id: user.id, body: name, deleted_at },
+    });
+    const file = await db.media_assets.create({
+      data: {
+        uploaded_by: user.id,
+        kind,
+        purpose: 'community',
+        status: 'ready',
+        storage_key: `kommentar/${name}`,
+        file_name: name,
+        mime_type: 'image/png',
+        size_bytes: 1,
+        created_at: day(90),
+      },
+    });
+    files.set(`kommentar/${name}`, Buffer.from(name));
+    await db.comment_media.create({
+      data: { creator_id, comment_id: row.id, media_id: file.id, position: 0 },
+    });
+    return row;
+  };
+  await comment('steht', 'image', null);
+  await comment('film', 'video', null);
+  await comment('eben', 'image', day(29));
+  const gone = await comment('weg', 'image', day(31));
+  await comment('film-weg', 'video', day(31));
+  const reported = await comment('gemeldet', 'image', day(31));
+  await db.reports.create({
+    data: {
+      target_type: 'comment',
+      target_id: reported.id,
+      category: 'spam',
+      reporter_email: 'x@example.com',
+      due_at: new Date(),
+    },
+  });
+  expect(await purgeComments(db)).toEqual({ comments: 2 });
+  await cleanUpFiles(db, storage);
+  await cleanUpVideos(db, storage);
+  expect([...files.keys()].filter((key) => key.startsWith('kommentar/')).sort()).toEqual([
+    'kommentar/eben',
+    'kommentar/film',
+    'kommentar/gemeldet',
+    'kommentar/steht',
+  ]);
+  expect(await db.comments.findUnique({ where: { id: gone.id } })).toMatchObject({ body: '' });
 });

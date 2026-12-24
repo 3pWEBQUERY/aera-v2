@@ -4752,6 +4752,7 @@ paths:
                 - items
                 - next_cursor
                 - viewer
+                - enabled
                 properties:
                   items:
                     type: array
@@ -4763,6 +4764,9 @@ paths:
                     - 'null'
                   viewer:
                     $ref: '#/components/schemas/CommentViewer'
+                  enabled:
+                    type: boolean
+                    description: Ob unter diesem Beitrag kommentiert werden kann
         '400':
           $ref: '#/components/responses/BadRequest'
         '404':
@@ -4816,7 +4820,89 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+    patch:
+      operationId: switchComments
+      tags:
+      - Beiträge
+      summary: Kommentare unter einem Beitrag aus- oder einschalten
+      x-requirements:
+      - I-7
+      x-role: Creator
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enabled:
+                  type: boolean
+              additionalProperties: false
+              required:
+              - enabled
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/comments/{commentId}:
+    get:
+      operationId: getComment
+      tags:
+      - Beiträge
+      summary: Ein Kommentar; nur mit Zugriff auf den Beitrag
+      x-requirements:
+      - I-7
+      x-role: Alle
+      x-team-roles:
+      - moderation
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: commentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
     patch:
       operationId: updateComment
       tags:
@@ -4868,7 +4954,7 @@ paths:
       operationId: deleteComment
       tags:
       - Beiträge
-      summary: Kommentar löschen
+      summary: Kommentar löschen; der Creator jeden unter seinen Beiträgen
       x-requirements:
       - I-7
       x-role: Angemeldet
@@ -5009,7 +5095,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ReactionInput'
+              $ref: '#/components/schemas/CommentReactionInput'
       responses:
         '204':
           description: Erledigt, ohne Inhalt
@@ -13307,7 +13393,9 @@ paths:
           type: string
           enum:
           - all
+          - open
           - hidden
+          description: open sind Kommentare, zu denen die Seite noch nichts geantwortet hat
           default: all
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
@@ -21110,6 +21198,10 @@ components:
           type: string
           format: uuid
           description: Forum, in dem die Datei erscheinen soll. Nur mit purpose community.
+        post_id:
+          type: string
+          format: uuid
+          description: Beitrag, unter dem die Datei in einem Kommentar erscheinen soll. Nur mit purpose community.
         conversation_id:
           type: string
           format: uuid
@@ -22933,10 +23025,33 @@ components:
           - string
           - 'null'
           format: uuid
+        reply_to:
+          description: Wem eine Antwort innerhalb des Gesprächs gilt. Fehlt, wenn sie dem Kommentar darüber gilt.
+          anyOf:
+          - type: object
+            properties:
+              comment_id:
+                type: string
+                format: uuid
+              name:
+                type: string
+            additionalProperties: false
+            required:
+            - comment_id
+            - name
+          - type: 'null'
         author:
           $ref: '#/components/schemas/CommentAuthor'
         body:
           type: string
+        media:
+          type: array
+          description: Bilder und Videos
+          items:
+            $ref: '#/components/schemas/Media'
+        media_pending:
+          type: boolean
+          description: Ein Video wird noch umgewandelt
         pinned:
           type: boolean
         hidden:
@@ -22958,8 +23073,11 @@ components:
       - id
       - post_id
       - parent_id
+      - reply_to
       - author
       - body
+      - media
+      - media_pending
       - pinned
       - hidden
       - mine
@@ -23006,21 +23124,53 @@ components:
           description: Vor dem ersten Kommentar fehlt noch ein Anzeigename
         may_write:
           type: boolean
-          description: Bei manchen Beiträgen reden nur Käufer mit.
+          description: Bei manchen Beiträgen reden nur Käufer mit. Gesperrte und Stummgeschaltete lesen nur.
+        ban:
+          description: Einschränkung, die für diese Person auf der Seite gilt
+          anyOf:
+          - type: object
+            properties:
+              kind:
+                type: string
+                enum:
+                - mute
+                - ban
+              reason:
+                type: string
+              ends_at:
+                type:
+                - string
+                - 'null'
+                format: date-time
+            additionalProperties: false
+            required:
+            - kind
+            - reason
+            - ends_at
+          - type: 'null'
       additionalProperties: false
       required:
       - role
       - needs_name
       - may_write
+      - ban
     CommentInput:
       type: object
       properties:
         body:
           type: string
           maxLength: 2000
+          description: Darf neben einem Bild oder Video leer sein
         parent_id:
           type: string
           format: uuid
+        media_ids:
+          type: array
+          maxItems: 4
+          items:
+            type: string
+            format: uuid
+          description: Eigene Uploads mit purpose community
         author_name:
           type: string
           maxLength: 80
@@ -23052,6 +23202,24 @@ components:
       - emoji
       - count
       - mine
+    CommentReactionInput:
+      type: object
+      properties:
+        emoji:
+          type: string
+          enum:
+          - ❤️
+          - 👍
+          - 😂
+          - 😮
+          - 😢
+          - 🔥
+          - 👏
+          - 🎉
+          - 🙏
+      additionalProperties: false
+      required:
+      - emoji
     ReactionInput:
       type: object
       properties:
@@ -27897,11 +28065,14 @@ components:
               type: string
             slug:
               type: string
+            comments_enabled:
+              type: boolean
           additionalProperties: false
           required:
           - id
           - title
           - slug
+          - comments_enabled
       additionalProperties: false
       required:
       - comment
