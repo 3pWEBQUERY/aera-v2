@@ -665,9 +665,6 @@
 }
 
 /* Rundnachrichten */
-.broadcast-form {
-  max-width: 760px;
-}
 .broadcast-files {
   display: grid;
   justify-items: start;

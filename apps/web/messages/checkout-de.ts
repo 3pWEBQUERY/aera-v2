@@ -4,6 +4,7 @@ export const checkoutDe = {
     step: (n: number, name: string) => `Schritt ${n} von 3: ${name}`,
     steps: { details: 'Angaben', payment: 'Zahlung', done: 'Bestätigung' },
     tipTitle: (name: string) => `Trinkgeld für ${name}`,
+    tipAmount: (amount: string) => `${amount} Trinkgeld`,
     loading: 'Wird geladen …',
     interval: 'Zahlweise',
     month: 'Monatlich',

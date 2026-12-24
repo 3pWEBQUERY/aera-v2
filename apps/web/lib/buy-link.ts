@@ -6,7 +6,7 @@ export type BuyItem =
   | { kind: 'post' | 'product' | 'message_unlock'; id: string; currency: string }
   /** Ohne Monate ist es ein Beitrag, sonst eine Stufe. */
   | { kind: 'gift'; id: string; months?: GiftMonths; currency: string; currencies: string[] }
-  | { kind: 'tip'; currency: string }
+  | { kind: 'tip'; currency: string; amount_minor?: number }
   | { kind: 'paid_message'; message: string; days: number; currency: string; currencies: string[] }
   | {
       kind: 'request';
@@ -21,7 +21,7 @@ export type BuyItem =
 export const BUY_PARAM = 'kaufen';
 const ID = '[0-9a-f-]{36}';
 const BUY = new RegExp(
-  `^(?:(tip)|(gift)[.](${ID})(?:[.](1|3|6|12))?|(tier)[.](${ID})[.](${ID})|(post|product)[.](${ID}))[.](CHF|EUR|USD)$`,
+  `^(?:(tip)(?:[.](\\d{3,6}))?|(gift)[.](${ID})(?:[.](1|3|6|12))?|(tier)[.](${ID})[.](${ID})|(post|product)[.](${ID}))[.](CHF|EUR|USD)$`,
 );
 export const writeItem = (item: BuyItem) =>
   [
@@ -29,13 +29,15 @@ export const writeItem = (item: BuyItem) =>
     'id' in item && item.id,
     'price_id' in item && item.price_id,
     'months' in item && item.months,
+    'amount_minor' in item && item.amount_minor,
     item.currency,
   ]
     .filter(Boolean)
     .join('.');
 export function readItem(text: string): BuyItem | null {
-  const [, tip, gift, giftId, months, tier, tierId, price_id, kind, id, currency = ''] = BUY.exec(text) ?? [];
-  if (tip) return { kind: 'tip', currency };
+  const [, tip, amount, gift, giftId, months, tier, tierId, price_id, kind, id, currency = ''] =
+    BUY.exec(text) ?? [];
+  if (tip) return { kind: 'tip', currency, ...(amount && { amount_minor: Number(amount) }) };
   if (gift)
     return {
       kind: 'gift',

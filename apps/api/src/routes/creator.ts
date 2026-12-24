@@ -8,6 +8,7 @@ import {
   SEO_TEXT_MAX,
   SEO_TITLE_MAX,
 } from '@aera/core/page';
+import { postDisplay } from '@aera/core/post-display';
 import { contrast, MIN_CONTRAST, PAGE_FONTS, PAGE_MODES } from '@aera/core/theme';
 import type { creators, DbLike, Prisma } from '@aera/db';
 import { z } from 'zod';
@@ -56,6 +57,7 @@ const themeBody = z
     logo_media_id: z.uuid().nullable(),
     mode: z.enum(PAGE_MODES),
     layout: z.enum(PAGE_LAYOUTS),
+    post_display: postDisplay,
     hide_platform_badge: z.boolean(),
   })
   .partial();

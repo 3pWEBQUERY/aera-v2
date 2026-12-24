@@ -431,9 +431,6 @@
 }
 
 /* Studio und Mitteilungen */
-.forum-form {
-  max-width: 760px;
-}
 .forum-form .number {
   max-width: 140px;
 }

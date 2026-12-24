@@ -100,7 +100,7 @@ export function Details({
     let current = true;
     api<CheckoutQuote>('POST', '/checkout/quote', {
       ...body,
-      item: { ...body.item, ...(tip && { amount_minor: TIPS[1] }) },
+      item: { ...body.item, ...(item.kind === 'tip' && { amount_minor: item.amount_minor ?? TIPS[1] }) },
       age_confirmed: false,
       withdrawal_waiver: false,
       ...inviteToken(),
