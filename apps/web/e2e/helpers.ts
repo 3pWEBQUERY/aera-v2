@@ -410,9 +410,11 @@ export async function payingFan(
       await db.query(
         `with paid as (
           insert into payments (creator_id, user_id, subscription_id, status, method, currency, gross_minor,
-            processing_fee_minor, platform_fee_bps, platform_fee_minor, creator_net_minor, paid_at)
+            processing_fee_minor, platform_fee_bps, platform_fee_minor, creator_net_minor, paid_at,
+            stripe_charge_id)
           select s.creator_id, s.user_id, s.id, 'succeeded', 'card', 'CHF', p.amount_minor,
-            53, 500, 40, p.amount_minor - 93, s.created_at + make_interval(months => $2)
+            53, 500, 40, p.amount_minor - 93, s.created_at + make_interval(months => $2),
+            'ch_' || gen_random_uuid()
           from subscriptions s join prices p on p.id = s.price_id where s.id = $1 returning *)
         insert into transfers (creator_id, payment_id, kind, currency, amount_minor, status, release_at)
         select creator_id, id, 'sale', currency, creator_net_minor,

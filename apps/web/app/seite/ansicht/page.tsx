@@ -6,7 +6,7 @@ import { Site, SiteBundle, SiteList, SitePost, SiteProduct, type SiteLinks } fro
 import { loadArea } from '@/lib/area';
 import type { SearchParams } from '@/lib/paths';
 import { getLocale, getMessages, serverApi } from '@/lib/server';
-import { filterQuery, readFilter } from '@/lib/site';
+import { filterQuery, postOrder, readFilter } from '@/lib/site';
 import type { BundleView, Collection, Page as ApiPage, PostView, ProductView, PublicPage } from '@/lib/types';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -32,7 +32,11 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   const filter = new URLSearchParams(
     typeof beitrag === 'string'
       ? { slug: beitrag }
-      : { ...selection, ...(typeof cursor === 'string' && { cursor }) },
+      : {
+          ...postOrder(data.theme.post_display, chosen),
+          ...selection,
+          ...(typeof cursor === 'string' && { cursor }),
+        },
   );
   const [t, locale, page, posts, product, bundle] = await Promise.all([
     getMessages(),

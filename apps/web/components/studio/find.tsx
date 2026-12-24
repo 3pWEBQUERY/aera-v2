@@ -36,6 +36,7 @@ const SETTINGS: Record<keyof Messages['find']['settings'], string> = {
   profile: '/seite',
   visibility: '/studio/einstellungen',
   look: '/studio/design',
+  postDisplay: '/studio/beitragsansicht',
   badge: '/studio/design',
   features: '/studio/einstellungen#settings-features',
   defaults: '/studio/einstellungen#settings-posts',

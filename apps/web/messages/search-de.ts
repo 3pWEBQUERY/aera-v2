@@ -27,6 +27,10 @@ export const searchDe = {
       profile: ['Name, Profilbild und Titelbild', 'avatar foto cover beschreibung bio'],
       visibility: ['Seite veröffentlichen', 'sichtbarkeit öffentlich entwurf online offline zurücknehmen'],
       look: ['Farben und Schrift', 'design aussehen akzentfarbe hintergrund logo dunkel hell'],
+      postDisplay: [
+        'Ansicht der Beiträge',
+        'raster liste galerie magazin feed spalten kacheln anordnung layout reihenfolge',
+      ],
       badge: ['Hinweis «Erstellt mit aera»', 'badge logo branding ausblenden'],
       features: ['Funktionen ein- und ausschalten', 'mitgliedschaften shop trinkgeld postfach beiträge'],
       defaults: ['Vorgaben für neue Beiträge', 'zugang preis vorlage milchglas vorschau anriss'],

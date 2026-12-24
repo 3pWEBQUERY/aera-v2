@@ -22,7 +22,7 @@ export function Looks<T extends string>({
       <p className="sub" id={`${id}-hint`}>
         {hint}
       </p>
-      <div className={options.length === 3 ? 'looks three' : 'looks'}>
+      <div className={`looks ${{ 3: 'three', 5: 'five' }[options.length] ?? ''}`}>
         {options.map(([key, name, text]) => (
           <label className="look" key={key}>
             <span className={`mini mini-${key}`} aria-hidden="true">

@@ -14,6 +14,7 @@ import {
   loadCollections,
   loadPosts,
   loadSite,
+  postOrder,
   readFilter,
   siteLinks,
 } from '@/lib/site';
@@ -41,13 +42,17 @@ export default async function Page({ params, searchParams }: Props) {
   const { items: collections } = await loadCollections(handle);
   const { query, collection } = filterQuery(filter, collections);
   const { cursor } = search;
-  const [t, locale, page, posts, user] = await Promise.all([
+  const page = await loadSite(handle);
+  const [t, locale, posts, user] = await Promise.all([
     getMessages(),
     getLocale(),
-    loadSite(handle),
     loadPosts(
       handle,
-      new URLSearchParams({ ...query, ...(typeof cursor === 'string' && { cursor }) }).toString(),
+      new URLSearchParams({
+        ...postOrder(page.theme.post_display, filter),
+        ...query,
+        ...(typeof cursor === 'string' && { cursor }),
+      }).toString(),
     ),
     getUser(),
   ]);

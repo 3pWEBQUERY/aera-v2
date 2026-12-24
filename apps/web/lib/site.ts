@@ -1,6 +1,7 @@
 import 'server-only';
 import { domainUrl } from '@aera/core/domain';
 import { creatorUrl, TAG_MAX } from '@aera/core/page';
+import type { PostDisplay } from '@aera/core/post-display';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import type { SiteLinks } from '@/components/site';
@@ -69,6 +70,12 @@ export function readFilter(params: Awaited<SearchParams>): SiteFilter {
   if (text('sammlung')) return { sammlung: text('sammlung') };
   return null;
 }
+
+/** Reihenfolge und Anzahl, wie sie der Creator eingestellt hat. Treffer einer Suche stehen immer von neu nach alt. */
+export const postOrder = ({ sort, per_page }: PostDisplay, filter: SiteFilter) => ({
+  sort: filter && 'suche' in filter ? 'newest' : sort,
+  limit: String(per_page),
+});
 
 /** Abfrage an die API, dazu die Sammlung, falls eine gewählt ist. */
 export function filterQuery(

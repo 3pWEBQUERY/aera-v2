@@ -16,6 +16,7 @@
     "./sales-rules": "./src/sales-rules.ts",
     "./members": "./src/members.ts",
     "./page": "./src/page.ts",
+    "./post-display": "./src/post-display.ts",
     "./link-page": "./src/link-page.ts",
     "./booking": "./src/booking.ts",
     "./forum": "./src/forum.ts",

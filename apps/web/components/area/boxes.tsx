@@ -1,8 +1,8 @@
 'use client';
 import { PAYOUT_COUNTRIES, type PayoutCountry } from '@aera/core/page';
 import { missingDetails } from '@aera/core/payout-requirements';
-import { useState } from 'react';
-import { api } from '@/lib/api';
+import { useRef, useState } from 'react';
+import { api, ApiError } from '@/lib/api';
 import type { FeatureState } from '@/lib/types';
 import { ColorPicker } from '../color-picker';
 import { Dialog } from '../dialog';
@@ -12,6 +12,7 @@ import { GuardianForm } from '../onboarding/guardian-form';
 import { useAction } from '../use-action';
 import { taskOf, useArea } from './area';
 import { hostOf } from '@/lib/images';
+import { errorText } from '@/messages';
 
 export function PublishBox() {
   const t = useMessages().area;
@@ -297,10 +298,30 @@ export function ColorBox() {
 
 /** Schalter der Bereiche. Sie wirken sofort. */
 export function FeatureSwitches() {
-  const t = useMessages().onboarding;
+  const messages = useMessages();
+  const t = messages.onboarding;
   const { data, refresh } = useArea();
-  const { run, error } = useAction();
+  const [error, setError] = useState('');
   const [changed, setChanged] = useState<Partial<Record<FeatureState['key'], boolean>>>({});
+  const saving = useRef(new Set<FeatureState['key']>());
+  /** Jeder Schalter speichert für sich, damit zwei schnell nacheinander beide gelten. */
+  async function change(key: FeatureState['key'], on: boolean) {
+    if (saving.current.has(key)) return;
+    saving.current.add(key);
+    setError('');
+    setChanged((old) => ({ ...old, [key]: on }));
+    try {
+      // Wer die Seite gleich verlässt, verliert die Änderung nicht.
+      await api('PATCH', `/creators/me/features/${key}`, { enabled: on }, undefined, true);
+      refresh();
+    } catch (err) {
+      if (!(err instanceof ApiError)) console.error(err);
+      setChanged((old) => ({ ...old, [key]: !on }));
+      setError(errorText(messages, err instanceof ApiError ? err.code : 'internal_error'));
+    } finally {
+      saving.current.delete(key);
+    }
+  }
   return (
     <div>
       {data.features
@@ -317,19 +338,7 @@ export function FeatureSwitches() {
               type="checkbox"
               role="switch"
               checked={changed[key] ?? enabled}
-              onChange={({ target }) => {
-                const on = target.checked;
-                void run(key, async () => {
-                  setChanged((old) => ({ ...old, [key]: on }));
-                  try {
-                    await api('PATCH', `/creators/me/features/${key}`, { enabled: on });
-                    refresh();
-                  } catch (err) {
-                    setChanged((old) => ({ ...old, [key]: !on }));
-                    throw err;
-                  }
-                });
-              }}
+              onChange={({ target }) => void change(key, target.checked)}
             />
           </label>
         ))}

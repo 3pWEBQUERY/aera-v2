@@ -150,7 +150,20 @@ test('führt durch Beiträge, Zeitplan, Kalender und Einstellungen', async ({ pa
   await expectAccessible(page);
   await shot(page, '55-einstellungen', true);
   const posts = page.getByRole('switch', { name: /Beiträge/ });
-  await posts.click();
+  const tips = page.getByRole('switch', { name: /Trinkgeld/ });
+  const tipsBefore = await tips.isChecked();
+  // Auf dem Handy steht der Kalender nie in der Leiste. Darum auf das Speichern warten, nicht nur auf das Menü.
+  const saved = ['posts', 'tips'].map((key) =>
+    page.waitForResponse((r) => r.url().endsWith(`/creators/me/features/${key}`) && r.ok()),
+  );
+  // Zwei schnell nacheinander: Beide gelten, auch wenn der erste noch speichert.
+  await page.evaluate(
+    (switches) => switches.forEach((s) => (s as HTMLElement).click()),
+    [await posts.elementHandle(), await tips.elementHandle()],
+  );
+  await Promise.all(saved);
+  await expect(posts).not.toBeChecked();
+  await expect(tips).toBeChecked({ checked: !tipsBefore });
   const menu = page.getByRole('navigation', { name: 'Studio' }).filter({ visible: true });
   await expect(menu.getByRole('link', { name: 'Kalender' })).toHaveCount(0);
   await page.goto('/studio/beitraege');
