@@ -4,7 +4,7 @@ import { openShop, visitor } from './shop';
 test('bringt den Beitrag eines Gasts auf die Seite, mit Rückgabe und Namen', async ({ page, browser }) => {
   test.setTimeout(150_000);
   const mira = await openShop(page);
-  const other = await openFan(browser, page, '10.9.0.8');
+  const other = await openFan(browser, page, '10.9.0.9');
   const jon = await openShop(other);
   await send(other, 'PATCH', '/creators/me', { name: 'Jon Gast' });
   await send(other, 'POST', '/posts', {
