@@ -743,10 +743,14 @@
   right: 6px;
   top: 6px;
 }
+/* Nur das Symbol, ohne Fläche. Auf einem Bild ist es weiss und hebt sich mit dem Schatten von hellen Stellen ab. */
 .gallery .menu > .icon-btn {
-  background: var(--raised);
+  background: none;
   color: var(--text);
-  box-shadow: var(--shadow-s);
+}
+.gallery li:has(.post img) .menu > .icon-btn {
+  color: #fff;
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000a) drop-shadow(0 1px 3px #0009);
 }
 .nothing {
   display: grid;

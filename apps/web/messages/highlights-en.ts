@@ -19,7 +19,17 @@ export const highlightsEn: typeof highlightsDe = {
     stop: 'Cancel',
     later: 'Your video is being converted. After that you’ll find it under “Choose a video”.',
     time: 'One hour of video takes about a quarter of an hour. Someone has to speak in the video.',
-    notInPlan: 'Highlights are included from the Pro plan.',
+    teaser: {
+      tag: 'From the Pro plan',
+      title: 'Up to ten clips from one long video',
+      text: 'Highlights finds the strongest moments and cuts them vertically, ready for TikTok, Reels and Shorts.',
+      points: [
+        'Subtitles that light up with every spoken word',
+        'The address of your page in every clip',
+        'Change title, text and framing yourself',
+      ],
+      askOwner: 'Only the owner of this page can change the plan.',
+    },
     toPlans: 'See plans',
     unavailable: 'Highlights are coming soon. We’re setting them up.',
     runs: 'Your videos',
