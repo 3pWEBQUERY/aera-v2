@@ -23,18 +23,31 @@ test('verbindet einen Server bei Discord und gibt Mitgliedern ihre Rolle', async
   await page.getByRole('link', { name: 'Abbrechen' }).click();
   await expect(page.getByText('Du hast das Verbinden abgebrochen.')).toBeVisible();
   await page.getByRole('link', { name: 'Server verbinden' }).click();
+  // Wer wählt, bevor React gestartet ist, darf seine Wahl nicht verlieren. Darum warten die Skripte hier darauf.
+  let start = () => {};
+  const started = new Promise<void>((resolve) => (start = resolve));
+  const isScript = /\.js(\?|$)/;
+  await page.route(isScript, async (route) => {
+    await started;
+    await route.fallback();
+  });
   await page.getByRole('link', { name: 'Autorisieren' }).click();
   await expect(page.getByText('Dein Server ist verbunden.')).toBeVisible();
   await expect(page.getByText('Miras Runde')).toBeVisible();
-
   const role = page.getByLabel('Backstage');
   await expect(role.getByRole('option', { name: 'Moderation (steht über unserem Bot)' })).toBeDisabled();
-  // Vor dem Start von React ginge die Wahl verloren, und der Klick kann hängen bleiben.
+  await role.selectOption('Gold');
+  start();
+  // Das Menü geht erst auf, wenn React läuft.
+  const menu = page.getByRole('button', { name: 'Optionen für Miras Runde' });
   await expect(async () => {
-    await role.selectOption('Gold');
-    await page.getByRole('button', { name: 'Speichern' }).click({ timeout: 2000 });
-    await expect(page.getByText('Gespeichert')).toBeVisible({ timeout: 2000 });
+    await menu.click();
+    await expect(page.getByRole('button', { name: 'Trennen' })).toBeVisible({ timeout: 500 });
   }).toPass();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByText('Gespeichert')).toBeVisible();
+  await page.unroute(isScript);
   await expectAccessible(page);
   await shot(page, 'discord-rollen', true);
 

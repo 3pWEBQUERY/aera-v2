@@ -166,9 +166,15 @@ function Roles({ server: { roles, mappings } }: { server: Server }) {
           className="stack discord-roles"
           onSubmit={(event) => {
             event.preventDefault();
+            // Wer wählt, bevor React gestartet ist, sieht seine Wahl, doch der Zustand kennt sie nicht.
+            const fields = event.currentTarget.elements;
+            const picked = Object.fromEntries(
+              tiers.map(({ id }) => [id, (fields.namedItem(`role-${id}`) as HTMLSelectElement).value]),
+            );
+            setChosen(picked);
             void run('save', async () => {
               await api('PUT', '/discord/roles', {
-                items: tiers.flatMap(({ id }) => (chosen[id] ? [{ tier_id: id, role_id: chosen[id] }] : [])),
+                items: tiers.flatMap(({ id }) => (picked[id] ? [{ tier_id: id, role_id: picked[id] }] : [])),
               });
               refresh();
               say(messages.area.saved);
