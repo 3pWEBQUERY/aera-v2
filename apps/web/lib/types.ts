@@ -560,6 +560,8 @@ export interface PostDraft {
   id: string;
   type: 'text' | 'image' | 'video' | 'audio' | 'file' | 'poll' | 'link';
   title: string;
+  /** Name des Gasts, der den Beitrag geschrieben hat (P-4). */
+  guest_name: string | null;
   slug: string;
   status: 'draft' | 'scheduled' | 'published' | 'archived' | 'blocked';
   publish_at: string | null;
@@ -598,6 +600,8 @@ export interface PostView {
   type: PostDraft['type'];
   title: string;
   slug: string;
+  /** Seite des Gasts, der den Beitrag geschrieben hat (P-4). Fehlt in der Ansicht des Editors. */
+  guest?: CollabPartner | null;
   published_at: string;
   pinned: boolean;
   has_access: boolean;
@@ -1339,6 +1343,20 @@ export interface MySplits {
   has_page: boolean;
   payout_ready: boolean;
   items: Split[];
+}
+/** Einladung zu einem Gast-Beitrag und was daraus wurde (P-4). */
+export interface GuestPost {
+  id: string;
+  /** `removed`: Die andere Seite hat den Beitrag gelöscht. */
+  status: 'invited' | 'submitted' | 'published' | 'removed' | 'declined' | 'ended';
+  share_bps: number;
+  topic: string | null;
+  note: string | null;
+  partner: CollabPartner;
+  /** Für den Gast sein eigener Beitrag, sonst die Kopie auf der Seite. */
+  post: { id: string; title: string; url: string | null } | null;
+  invited_at: string;
+  submitted_at: string | null;
 }
 /** Erhaltener Anteil an einer Zahlung. */
 export interface SplitShare extends Pick<StudioPayment, 'id' | 'paid_at' | 'kind' | 'label' | 'currency'> {

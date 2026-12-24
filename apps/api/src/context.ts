@@ -10,6 +10,7 @@ import type {
   RequestEmailJob,
   RowJob,
   BundleEmailJob,
+  GuestPostEmailJob,
   SplitEmailJob,
   SignInEmailJob,
   VideoLimitJob,
@@ -73,6 +74,7 @@ export interface Context {
   /** Meldet Einladung, Antwort und Ende eines geteilten Umsatzes. */
   sendSplitEmail(job: SplitEmailJob): Promise<unknown>;
   sendBundleEmail(job: BundleEmailJob): Promise<unknown>;
+  sendGuestPostEmail(job: GuestPostEmailJob): Promise<unknown>;
   /** Fragt einen Creator, ob er eine gegenseitige Empfehlung möchte. */
   sendRecommendationEmail(job: RowJob): Promise<unknown>;
   /** Bittet um die Bestätigung eines Eintrags auf einer Warteliste. */

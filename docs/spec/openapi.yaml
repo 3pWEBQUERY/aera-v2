@@ -5917,6 +5917,154 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/guest-posts:
+    get:
+      operationId: listGuestPosts
+      tags:
+      - Inhalte
+      summary: Gast-Beiträge auf der eigenen Seite, von der Einladung bis zum Erscheinen
+      x-requirements:
+      - P-4
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/GuestPost'
+                additionalProperties: false
+                required:
+                - items
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: inviteGuestPost
+      tags:
+      - Inhalte
+      summary: Seite zu einem Gast-Beitrag einladen
+      x-requirements:
+      - P-4
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      x-second-factor: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuestPostInput'
+      responses:
+        '201':
+          description: Angelegt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestPost'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/guest-posts/{guestPostId}:
+    delete:
+      operationId: cancelGuestPost
+      tags:
+      - Inhalte
+      summary: Einladung zurückziehen, solange nichts eingereicht ist
+      x-requirements:
+      - P-4
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: guestPostId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/guest-posts/{guestPostId}/return:
+    post:
+      operationId: returnGuestPost
+      tags:
+      - Inhalte
+      summary: Eingereichten Beitrag mit einem Hinweis zurückgeben; der Entwurf verschwindet
+      x-requirements:
+      - P-4
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: guestPostId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuestPostReturn'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestPost'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/bundles:
     get:
       operationId: listBundles
@@ -13379,6 +13527,119 @@ paths:
       responses:
         '204':
           description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/me/guest-posts:
+    get:
+      operationId: listMyGuestPosts
+      tags:
+      - Konto
+      summary: Gast-Beiträge für andere Seiten
+      x-requirements:
+      - P-4
+      x-role: Angemeldet
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/GuestPost'
+                additionalProperties: false
+                required:
+                - items
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/me/guest-posts/{guestPostId}:
+    delete:
+      operationId: leaveGuestPost
+      tags:
+      - Konto
+      summary: Einladung ablehnen oder Beitrag zurückziehen, solange er nicht erschienen ist
+      x-requirements:
+      - P-4
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - name: guestPostId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/me/guest-posts/{guestPostId}/submit:
+    post:
+      operationId: submitGuestPost
+      tags:
+      - Konto
+      summary: Eigenen Beitrag einreichen; er wird als Entwurf auf die andere Seite kopiert, und der Anteil gilt
+      x-requirements:
+      - P-4
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - name: guestPostId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      x-second-factor: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuestPostSubmit'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestPost'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -23803,6 +24064,11 @@ components:
           type: string
         title:
           type: string
+        guest_name:
+          description: Name des Gasts, der den Beitrag geschrieben hat
+          type:
+          - string
+          - 'null'
         slug:
           type: string
         excerpt:
@@ -23896,6 +24162,7 @@ components:
           format: date-time
       additionalProperties: false
       required:
+      - guest_name
       - id
       - type
       - title
@@ -24069,6 +24336,11 @@ components:
           type: string
         title:
           type: string
+        guest:
+          description: Seite des Gasts, der den Beitrag geschrieben hat
+          anyOf:
+          - $ref: '#/components/schemas/CollabPartner'
+          - type: 'null'
         slug:
           type: string
         excerpt:
@@ -24139,6 +24411,7 @@ components:
           type: boolean
       additionalProperties: false
       required:
+      - guest
       - id
       - creator_id
       - type
@@ -25132,6 +25405,122 @@ components:
       - handle
       - avatar
       - url
+    GuestPostInput:
+      type: object
+      properties:
+        to:
+          type: string
+          minLength: 1
+          maxLength: 254
+          description: Adresse der Seite des Gasts
+        share_bps:
+          description: Anteil am Einzelverkauf dieses Beitrags in Basispunkten; 0 ohne Anteil
+          anyOf:
+          - type: integer
+            const: 0
+          - type: integer
+            minimum: 100
+            maximum: 9000
+        topic:
+          type:
+          - string
+          - 'null'
+          maxLength: 300
+      additionalProperties: false
+      required:
+      - to
+      - share_bps
+    GuestPostReturn:
+      type: object
+      properties:
+        note:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: Was noch fehlt
+      additionalProperties: false
+      required:
+      - note
+    GuestPostSubmit:
+      type: object
+      properties:
+        post_id:
+          type: string
+          format: uuid
+          description: Eigener Beitrag des Gasts
+      additionalProperties: false
+      required:
+      - post_id
+    GuestPost:
+      type: object
+      description: Einladung zu einem Gast-Beitrag und was daraus wurde
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          description: removed heisst, dass die andere Seite den Beitrag gelöscht hat
+          enum:
+          - invited
+          - submitted
+          - published
+          - removed
+          - declined
+          - ended
+        share_bps:
+          type: integer
+        topic:
+          type:
+          - string
+          - 'null'
+        note:
+          description: Hinweis, wenn der Beitrag zurückkam
+          type:
+          - string
+          - 'null'
+        partner:
+          $ref: '#/components/schemas/CollabPartner'
+        post:
+          anyOf:
+          - type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+                description: Für den Gast sein eigener Beitrag, sonst die Kopie auf der Seite
+              title:
+                type: string
+              url:
+                type:
+                - string
+                - 'null'
+                description: Nur solange er zu sehen ist
+            additionalProperties: false
+            required:
+            - id
+            - title
+            - url
+          - type: 'null'
+        invited_at:
+          type: string
+          format: date-time
+        submitted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - status
+      - share_bps
+      - topic
+      - note
+      - partner
+      - post
+      - invited_at
+      - submitted_at
     BundlePartnerInput:
       type: object
       properties:

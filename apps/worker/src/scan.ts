@@ -3,6 +3,7 @@ import type { Storage } from '@aera/core/storage';
 import { Prisma, type Db, type media_assets } from '@aera/db';
 import { Readable } from 'node:stream';
 import sharp from 'sharp';
+import { copyMedia } from './media-copy';
 import { ScannerUnavailable, type Finding, type Scanners } from './scanners';
 
 export interface ScanDeps {
@@ -140,6 +141,7 @@ export async function scanMedia(deps: ScanDeps, media: media_assets, key: string
 export async function processFile(deps: ScanDeps, data: unknown) {
   const { id } = rowJob.parse(data);
   const media = await deps.db.media_assets.findUnique({ where: { id } });
+  if (media?.status === 'processing' && media.copied_from) return copyMedia(deps, media);
   if (media?.status !== 'processing' || !media.storage_key) return 'obsolete';
   if ((await scanMedia(deps, media, media.storage_key)) === 'blocked') return 'blocked';
   const { count } = await deps.db.media_assets.updateMany({

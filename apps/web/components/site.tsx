@@ -21,7 +21,7 @@ import { SiteGoal } from './goal';
 import { FeedPost } from './feed-post';
 import { ChannelLinks, LivePlayer } from './live-now';
 import { JoinButton } from './join';
-import { behindGlass, PostCard, PostTiles } from './post-tiles';
+import { behindGlass, GuestName, PostCard, PostTiles } from './post-tiles';
 import { SavePost } from './reading-list';
 import { RichText } from './rich-text';
 import { Icon, LESSON_ICONS } from './icons';
@@ -952,6 +952,12 @@ export function SitePost({
         <h1>{post.title}</h1>
         <p className="sub">
           <time dateTime={post.published_at}>{eventDate(post.published_at, locale)}</time>
+          {post.guest && (
+            <>
+              {' · '}
+              <GuestName guest={post.guest} t={t} />
+            </>
+          )}
         </p>
         {collections
           .filter((item) => item.post_ids.includes(post.id))

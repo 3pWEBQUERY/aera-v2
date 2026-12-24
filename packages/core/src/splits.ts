@@ -5,6 +5,10 @@ export const SPLIT_MAX_BPS = 9000;
 /** Offene und laufende Vereinbarungen je Seite. */
 export const SPLIT_LIMIT = 100;
 export const SPLIT_ROLE_MAX = 40;
+/** Gast-Beiträge (P-4): offene Einladungen je Seite und Länge der Texte dazu. */
+export const GUEST_POST_LIMIT = 50;
+export const GUEST_TOPIC_MAX = 300;
+export const GUEST_NOTE_MAX = 1000;
 /** So lange lässt sich eine Einladung annehmen. */
 export const SPLIT_INVITE_DAYS = 30;
 

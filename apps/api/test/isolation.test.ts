@@ -380,6 +380,16 @@ async function seed() {
       invited_by: c.user.id,
     },
   });
+  const guestPost = await db.guest_posts.create({
+    data: {
+      creator_id,
+      guest_id: partner.id,
+      share_bps: 1000,
+      topic: SECRET,
+      note: SECRET,
+      invited_by: c.user.id,
+    },
+  });
   // Mira ist selbst Partnerin, damit auch die Seite geschützt ist, die mitmacht.
   const joint = await db.bundles.create({
     data: {
@@ -626,6 +636,7 @@ async function seed() {
     integration_id: channel.id,
     recommendation_id: recommendation.id,
     split_id: split.id,
+    guest_post_id: guestPost.id,
     bundle_partner_id: joint.bundle_partners[0]!.id,
     campaign_id: campaign.id,
     fan_referral_link_id: friend.id,
@@ -708,6 +719,7 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
   };
   return {
     createSplit: { to: 'neu@example.com', scope: 'post', post_id: ids.post_id, share_bps: 1000 },
+    inviteGuestPost: { to: 'seite1', share_bps: 1000 },
     inviteBundlePartner: { to: 'seite1', share_bps: 1000 },
     acceptBundleOffer: { product_ids: [ids.product_id], invited_at: new Date().toISOString() },
     createCourseLesson: { module_id: ids.module_id, kind: 'text', title: 'Neu' },

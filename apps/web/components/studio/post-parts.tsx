@@ -153,7 +153,7 @@ export function PostRow({
   selected?: boolean;
   onSelect?: (selected: boolean) => void;
 }) {
-  const { area, studio: t } = useMessages();
+  const { area, guests, studio: t } = useMessages();
   const { open } = useArea();
   const time = usePostTime()(post);
   const body = (
@@ -172,6 +172,7 @@ export function PostRow({
         <small>
           {t.type[post.type]} · {area.studioView.access[accessOf(post)]}
           {time && ` · ${time}`}
+          {post.guest_name && ` · ${guests.by} ${post.guest_name}`}
         </small>
       </span>
       <PostTag status={post.status} />

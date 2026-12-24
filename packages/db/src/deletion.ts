@@ -212,6 +212,15 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     },
     data: { status: 'ended', ended_at: now },
   });
+  if (creator) {
+    const mine = { OR: [{ creator_id: creator.id }, { guest_id: creator.id }] };
+    await tx.guest_posts.updateMany({
+      where: { ...mine, status: 'invited' },
+      data: { status: 'ended', ended_at: now },
+    });
+    // Eingereichtes gehört schon der anderen Seite und bleibt dort, nur ohne Namen.
+    await tx.guest_posts.updateMany({ where: mine, data: { topic: null, note: null } });
+  }
   if (email) await tx.splits.updateMany({ where: { email }, data: { email: null } });
   if (creator)
     await leaveBundles(

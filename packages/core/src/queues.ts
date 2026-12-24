@@ -131,6 +131,12 @@ export const bundleEmailJob = z.object({
   event: z.enum(['invited', 'changed', 'accepted', 'declined', 'ended_by_creator', 'ended_by_partner']),
 });
 export type BundleEmailJob = z.infer<typeof bundleEmailJob>;
+/** Was mit einem Gast-Beitrag geschehen ist (P-4). Nach `invited` und `returned` schreibt es dem Gast, sonst der Seite, die einlädt. */
+export const guestPostEmailJob = z.object({
+  id: z.uuid(),
+  event: z.enum(['invited', 'submitted', 'returned', 'declined', 'withdrawn']),
+});
+export type GuestPostEmailJob = z.infer<typeof guestPostEmailJob>;
 /** Einladung in das Team eines Creators (ST-9). Als Auftrag in EMAIL_QUEUE. */
 export const TEAM_INVITE = 'team_invite';
 

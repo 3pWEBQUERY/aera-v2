@@ -108,6 +108,7 @@ const app = await buildApp({
   sendTeamInviteEmail: (job) => emails.add(TEAM_INVITE, job),
   sendSplitEmail: (job) => emails.add('split', job, { jobId: `anteil-${job.id}-${job.event}` }),
   sendBundleEmail: (job) => emails.add('bundle', job),
+  sendGuestPostEmail: (job) => emails.add('guest_post', job),
   sendRecommendationEmail: (job) => emails.add('recommendation', job, { jobId: `empfehlung-${job.id}` }),
   sendWaitlistEmail: (job) => emails.add('waitlist', job),
   sendDeletionEmail: (job) => emails.add('account_deletion', job),

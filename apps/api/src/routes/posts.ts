@@ -21,6 +21,7 @@ import { editing, requireOwnContent } from '../lib/creators';
 import { enableFeature } from '../lib/page';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { draftView, isClosed, pollView, postInclude, wasSold, type PostRow } from '../lib/posts';
+import { isPublic, requireComplete, textOf, type AccessRule } from '../lib/post-content';
 import { alignRelease, checkedRules, isRelease } from '../lib/post-rules';
 import { setPrices } from '../lib/prices';
 import { invalidField, notFound, Problem } from '../lib/problem';
@@ -42,8 +43,6 @@ const RESTORE_DAYS = 30;
 const DAY = 24 * 3600 * 1000;
 /** So weit im Voraus lässt sich ein Beitrag planen. */
 const PLAN_DAYS = 366;
-
-const textOf = (block: { content: unknown }) => (block.content as { text?: string }).text ?? '';
 
 /**
  * Beiträge für alle, Follower, Stufen oder einzeln zu kaufen.
@@ -151,13 +150,6 @@ async function findPost(db: DbLike, creator_id: string, id: string): Promise<Pos
   return post;
 }
 
-interface Rule {
-  kind: string;
-  tier_id?: string | null;
-  available_from?: Date | string | null;
-}
-const isPublic = (access: Rule[]) => access.some((rule) => rule.kind === 'public' && !opensLater(rule));
-
 async function setAccess(db: DbLike, creator: creators, auth: Auth, post: PostRow, access: PostAccess) {
   // «Alle» schliesst jede engere Regel ein.
   const rules = isPublic(access)
@@ -168,7 +160,7 @@ async function setAccess(db: DbLike, creator: creators, auth: Auth, post: PostRo
         // Ein Datum in der Vergangenheit sagt nichts mehr.
         available_from: opensLater(rule) ? new Date(rule.available_from!) : null,
       }));
-  const text = (list: Rule[]) =>
+  const text = (list: AccessRule[]) =>
     [
       ...new Set(
         list.map((r) => {
@@ -376,33 +368,6 @@ function requireEmailChoice(post: PostRow, wish: boolean | undefined) {
 /** Das verlangt schon die Datenbank, auch von einem Entwurf. */
 function requireLink(type: string, url: string | null | undefined) {
   if (type === 'link' && !url) throw invalidField('link_url', 'missing', 'Die Adresse des Links fehlt');
-}
-
-function requireComplete(post: PostRow) {
-  if (!post.title) throw invalidField('title', 'missing', 'Ein Beitrag braucht einen Titel');
-  const has = (kind: string) => post.post_media.some((m) => m.media_assets.kind === kind);
-  if (['image', 'video', 'audio', 'file'].includes(post.type) && !has(post.type)) {
-    throw invalidField('media', 'missing', 'Zu diesem Beitrag gehört eine Datei');
-  }
-  if (post.post_media.some((m) => m.media_assets.status === 'failed'))
-    throw invalidField('media', 'failed', 'Ein Video liess sich nicht umwandeln');
-  if (post.type === 'poll' && !post.polls) throw invalidField('poll', 'missing', 'Die Umfrage fehlt');
-  const texts = post.post_blocks.filter((b) => !isMark(b));
-  const whole = Boolean(post.polls || post.link_url);
-  if (!texts.length && !post.post_media.length && !whole) {
-    throw invalidField('blocks', 'missing', 'Ein Beitrag braucht Text oder ein Bild');
-  }
-  if (post.post_access_rules.some((r) => r.kind === 'purchase') && !post.prices.length) {
-    throw invalidField('prices', 'missing', 'Ein einzeln verkaufter Beitrag braucht einen Preis');
-  }
-  // Umfrage und Link sind immer ganz gesperrt.
-  if (
-    !isPublic(post.post_access_rules) &&
-    !whole &&
-    ![...texts, ...post.post_media].some((part) => part.is_locked)
-  ) {
-    throw invalidField('blocks', 'nothing_locked', 'Vom Beitrag ist nichts gesperrt');
-  }
 }
 
 /** «%» und «_» wären für die Datenbank Platzhalter. */

@@ -144,6 +144,12 @@ export function LockLabel({ post, price, t }: { post: PostView; price: boolean; 
     </span>
   );
 }
+/** Wer einen Gast-Beitrag geschrieben hat, mit Link auf die eigene Seite (P-4). */
+export const GuestName = ({ guest, t }: { guest: NonNullable<PostView['guest']>; t: Messages }) => (
+  <>
+    {t.guests.by} {guest.url ? <a href={guest.url}>{guest.name}</a> : guest.name}
+  </>
+);
 export const tileStyle = (shape: number) => ({ '--own': shape.toFixed(3) }) as React.CSSProperties;
 
 export function PostCard({
@@ -168,6 +174,12 @@ export function PostCard({
   const text = shows('excerpt') && titlePlace(display) === 'below' && opening(post);
   const reactions = post.reactions.reduce((sum, { count }) => sum + count, 0);
   const meta = [
+    // Die ganze Kachel ist schon ein Link, darum hier nur der Name.
+    post.guest && (
+      <span key="guest">
+        {t.guests.by} {post.guest.name}
+      </span>
+    ),
     shows('date') && (
       <time key="date" dateTime={post.published_at}>
         {postDate(post.published_at, 'Europe/Zurich', locale)}

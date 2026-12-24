@@ -208,5 +208,8 @@ export async function endSplitsOfClosing(db: DbLike) {
   await db.$executeRaw`
     update splits s set status = 'ended', ended_at = now()
     where (s.creator_id in (${closing}) or s.recipient_id in (${closing})) and s.status in ('invited', 'active')`;
+  await db.$executeRaw`
+    update guest_posts g set status = 'ended', ended_at = now()
+    where (g.creator_id in (${closing}) or g.guest_id in (${closing})) and g.status = 'invited'`;
   await leaveBundles(db, Prisma.sql`p.creator_id in (${closing}) or p.partner_id in (${closing})`);
 }
