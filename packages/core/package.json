@@ -14,6 +14,7 @@
     "./page": "./src/page.ts",
     "./link-page": "./src/link-page.ts",
     "./booking": "./src/booking.ts",
+    "./forum": "./src/forum.ts",
     "./rich-text": "./src/rich-text.ts",
     "./fees": "./src/fees.ts",
     "./flags": "./src/flags.ts",

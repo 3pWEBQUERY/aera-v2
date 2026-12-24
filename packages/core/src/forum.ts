@@ -1,0 +1,69 @@
+/** Regeln für Foren und Kanäle, die API, Worker und Web gemeinsam nutzen. */
+
+export const FORUM_NAME_MAX = 60;
+export const FORUM_DESCRIPTION_MAX = 300;
+export const FORUM_RULES_MAX = 4000;
+export const FORUMS_MAX = 50;
+export const FORUM_TEXT_MAX = 20_000;
+export const THREAD_TITLE_MAX = 200;
+export const THREAD_BLOCKS_MAX = 200;
+export const THREAD_IMAGES_MAX = 10;
+export const FLAIRS_MAX = 20;
+export const FLAIR_MAX = 30;
+export const WORD_FILTERS_MAX = 500;
+export const WORD_MAX = 60;
+export const COMMUNITY_REASON_MAX = 500;
+
+/** Was sich je Forum getrennt freigeben lässt (FO-2). */
+export const FORUM_ACTIONS = ['read', 'thread', 'comment'] as const;
+export type ForumAction = (typeof FORUM_ACTIONS)[number];
+
+export const THREAD_TYPES = ['text', 'image', 'video', 'link', 'poll', 'post'] as const;
+export type ThreadType = (typeof THREAD_TYPES)[number];
+
+/** Reihenfolgen (FO-6); die erste gilt ohne Wahl. */
+export const THREAD_SORTS = ['hot', 'new', 'top', 'controversial'] as const;
+export type ThreadSort = (typeof THREAD_SORTS)[number];
+export const THREAD_PERIODS = ['day', 'week', 'month', 'all'] as const;
+export type ThreadPeriod = (typeof THREAD_PERIODS)[number];
+export const COMMENT_SORTS = ['best', 'new', 'old'] as const;
+export type CommentSort = (typeof COMMENT_SORTS)[number];
+
+/** So viele Ebenen lädt eine Ansicht. Tiefere Äste öffnet ein Link (FO-5). */
+export const TREE_DEPTH = 5;
+/** Tiefer lässt sich nicht mehr antworten; die Antwort kommt dann neben die letzte. */
+export const TREE_DEPTH_MAX = 100;
+
+export const LINK_RULES = ['allowed', 'held', 'blocked'] as const;
+
+/** Startwerte eines neuen Forums: lesen darf jeder, schreiben nur, wer folgt. */
+export const FORUM_DEFAULTS = {
+  access: [
+    { action: 'read', kind: 'public', tier_id: null },
+    { action: 'thread', kind: 'follower', tier_id: null },
+    { action: 'comment', kind: 'follower', tier_id: null },
+  ],
+  auto: { approve_first: 0, min_account_days: 0, min_reputation: 0, links: 'held', seconds_between: 10 },
+} as const;
+
+const LINK = /\bhttps?:\/\/|\bwww\.[a-z0-9-]+\.[a-z]/i;
+
+/** Ob in einem Eintrag ein Link steckt, ob als Auszeichnung oder ausgeschrieben. */
+export const hasLink = (blocks: { content: { text: string; styles?: { type: string }[] } }[]) =>
+  blocks.some(({ content }) => LINK.test(content.text) || content.styles?.some((s) => s.type === 'link'));
+
+/**
+ * Strengste Regel, die ein Wort im Text auslöst. Gesucht wird am Wortanfang, damit «Ass» nicht in «Klasse» anschlägt,
+ * eine Endung aber nicht hilft.
+ */
+export function matchFilter(text: string, filters: { word: string; action: string }[]) {
+  const plain = (value: string) => value.normalize('NFKC').toLowerCase();
+  const all = plain(text);
+  const hits = filters.filter(({ word }) => {
+    const part = plain(word);
+    for (let at = all.indexOf(part); at >= 0; at = all.indexOf(part, at + 1))
+      if (at === 0 || !/[\p{L}\p{N}]/u.test(all[at - 1]!)) return true;
+    return false;
+  });
+  return hits.some((hit) => hit.action === 'block') ? 'block' : hits.length ? 'hold' : null;
+}
