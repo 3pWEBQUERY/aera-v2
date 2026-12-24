@@ -92,6 +92,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
     message: null,
     request: null,
     call: null,
+    group: null,
     signIn: () => null,
     older: posts.next_cursor && href({ ...chosen, cursor: posts.next_cursor }),
   };

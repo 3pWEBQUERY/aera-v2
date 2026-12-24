@@ -8,8 +8,10 @@ import { checkoutDe } from './checkout-de';
 import { paymentMethodsDe } from './payment-methods-de';
 import { growthDe, growthErrorsDe } from './growth-de';
 import { splitErrorsDe, splitsDe } from './splits-de';
+import { guestErrorsDe, guestsDe } from './guests-de';
 import { contactDe } from './contact-de';
 import { callsDe } from './calls-de';
+import { groupsDe } from './groups-de';
 import { requestsDe } from './requests-de';
 import { homeDe } from './home-de';
 import { discordDe } from './discord-de';
@@ -22,6 +24,7 @@ import { keepDe } from './keep-de';
 import { inboxDe } from './inbox-de';
 import { onboardingDe } from './onboarding-de';
 import { goalErrorsDe, goalsDe } from './goals-de';
+import { highlightErrorsDe, highlightsDe } from './highlights-de';
 import { giftsDe } from './gifts-de';
 import { coursesDe } from './courses-de';
 import { packsDe } from './packs-de';
@@ -45,11 +48,13 @@ export const de = {
   ...paymentMethodsDe,
   ...growthDe,
   ...splitsDe,
+  ...guestsDe,
   ...homeDe,
   ...inboxDe,
   ...contactDe,
   ...requestsDe,
   ...callsDe,
+  ...groupsDe,
   ...keepDe,
   ...studioDe,
   ...forumDe,
@@ -66,6 +71,7 @@ export const de = {
   ...promosDe,
   ...giftsDe,
   ...goalsDe,
+  ...highlightsDe,
   ...salesRulesDe,
   ...packsDe,
   ...coursesDe,
@@ -276,7 +282,9 @@ export const de = {
     already_exists: 'Diesen Beitrag gibt es in diesem Forum schon.',
     ...growthErrorsDe,
     ...splitErrorsDe,
+    ...guestErrorsDe,
     ...goalErrorsDe,
+    ...highlightErrorsDe,
     message_sent: 'Die Nachricht ist schon gesendet.',
     video_too_long: 'Das Video ist zu lang. Erlaubt sind 3 Minuten.',
     video_unreadable: 'Dieses Video lässt sich nicht umwandeln. Nimm eine andere Fassung.',
@@ -291,6 +299,10 @@ export const de = {
     broadcast_sent: 'Diese Rundnachricht ist schon unterwegs. Lade die Seite neu.',
     broadcast_limit: 'Mehr als fünf Rundnachrichten in 24 Stunden gehen nicht. Plane sie für später.',
     request_closed: 'Diese Anfrage hat sich inzwischen geändert. Lade die Seite neu.',
+    session_closed: 'Diese Session ist vorbei oder schon abgesagt. Lade die Seite neu.',
+    session_sold: 'Inzwischen ist ein Platz verkauft. Lade die Seite neu.',
+    calendar_busy: 'Zu dieser Zeit hast du schon einen Call oder Termin. Wähle eine andere.',
+    room_removed: 'Du wurdest aus diesem Raum entfernt.',
     slot_taken: 'Diese Zeit ist nicht mehr frei. Wähle eine andere.',
     booking_closed: 'Dieser Call ist vorbei oder schon abgesagt. Lade die Seite neu.',
     too_late: 'Dafür ist es zu spät. Lade die Seite neu.',

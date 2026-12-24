@@ -15,6 +15,7 @@ import type { Env } from '../env';
 import type { Billing, ChargeMethod } from './billing';
 import { bundleInclude, isComplete } from './bundles';
 import { callOffers } from './calls';
+import { buyableSession } from './group-sessions';
 import { features, paidOffersVisible } from './creators';
 import type { Discount } from './discount';
 import { checkMentions, forumBlocks } from './forum-write';
@@ -65,6 +66,8 @@ const item = z.discriminatedUnion('kind', [
       .pipe(z.string().max(TOPIC_MAX))
       .optional(),
   }),
+  /** Ein Platz in einer Gruppen-Session. */
+  z.strictObject({ kind: z.literal('group_session'), id: z.uuid() }),
   z.strictObject({
     kind: z.literal('question'),
     /** Das Thema der Fragerunde. */
@@ -115,7 +118,7 @@ export interface Purchase {
   amount: number;
   currency: Currency;
   methods: ChargeMethod[];
-  /** Der Creator hat den Betrag festgelegt; nur darauf gibt es Rabatt. */
+  /** Der Creator hat den Betrag allein festgelegt; nur darauf gibt es Rabatt. */
   fixed: boolean;
   /** Seite, zu der es nach der Zahlung geht; Pfad auf der Seite des Creators oder beim Postfach auf der Hauptdomain. */
   path: string;
@@ -265,6 +268,18 @@ export async function findPurchase(
       true,
     );
   }
+  if (item.kind === 'group_session') {
+    const offer = await buyableSession(db, creator, item.id);
+    const total = offer?.prices.find((price) => price.currency === currency)?.amount_minor;
+    if (!offer || !total) throw notForSale();
+    return result(
+      `${offer.title}, ${creator.name}`,
+      total,
+      { kind: 'order', line: { kind: 'group_session', amount: total, sessionId: offer.id } },
+      `/calls/gruppe/${offer.id}`,
+      true,
+    );
+  }
   if (item.kind === 'question') {
     await requireFlag(db, 'comments');
     const round = on.has('forum') ? await findPaidRound(db, creator, item.id) : null;
@@ -396,11 +411,16 @@ export async function findPurchase(
       bundleId: bundle.id,
       productIds,
       courseIds: bundle.bundle_courses.map((row) => row.course_id),
+      partners: bundle.bundle_partners.length
+        ? Object.fromEntries(bundle.bundle_partners.map((row) => [row.partner_id, row.share_bps]))
+        : undefined,
       amount: Number(price.amount_minor),
       priceId: price.id,
     } as const;
     const path = purchasePath({ bundles: bundle });
-    return { ...result(bundle.name, line.amount, { kind: 'order', line }, path), fixed: true };
+    // Den Preis eines gemeinsamen Bundles haben alle zugesagt, darum gilt darauf kein Rabatt.
+    const fixed = !line.partners;
+    return { ...result(bundle.name, line.amount, { kind: 'order', line }, path), fixed };
   }
   const product = await db.products.findFirst({
     where: { id: item.id, creator_id, status: 'published', deleted_at: null },
@@ -466,9 +486,13 @@ export async function requireNew(db: DbLike, { creator, what }: Purchase, userId
   }
   const { line } = what;
   if (line.kind === 'question') await questionHeld(db, creator, line, userId);
-  if (['paid_message', 'request', 'booking', 'question'].includes(line.kind)) {
+  if (['paid_message', 'request', 'booking', 'group_session', 'question'].includes(line.kind)) {
     // Gesperrte erfahren nicht, dass sie gesperrt sind.
     if ((await findConversation(db, creator.id, userId))?.blocked_at) throw notForSale();
+    if (line.kind === 'group_session') {
+      const where = { session_id: line.sessionId, user_id: userId, status: 'booked' };
+      if (await db.group_seats.count({ where })) throw alreadyOwned();
+    }
     return;
   }
   if (line.kind === 'message_unlock') {
@@ -481,6 +505,9 @@ export async function requireNew(db: DbLike, { creator, what }: Purchase, userId
   // Ein weiterer Zeitpass verlängert den laufenden.
   if (!id || line.kind === 'pass') return;
   if (line.kind === 'bundle') {
+    const own = { id: { in: Object.keys(line.partners ?? {}) }, owner_user_id: userId };
+    if (await db.creators.count({ where: own }))
+      throw new Problem(409, 'own_page', 'Da ist die eigene Seite dabei');
     const [all] = await db.$queryRaw<{ owned: boolean }[]>`
       select bool_and(can_access(${userId}::uuid, kind, id)) as owned from (
         select 'product' as kind, unnest(${line.productIds}::uuid[]) as id
@@ -515,14 +542,14 @@ export async function openCheckouts(db: DbLike, { creator, what }: Purchase, use
   const id = resourceOf(line);
   // Wer eine andere Zeit wählt, gibt die zuerst reservierte wieder frei.
   const same = line.kind === 'booking' ? { kind: line.kind } : id ? { [`${line.kind}_id`]: id } : null;
-  if (!same) return [];
+  if (!same && line.kind !== 'group_session') return [];
   const rows = await db.orders.findMany({
     where: {
       ...mine,
       status: 'pending',
-      order_items: {
-        some: same,
-      },
+      ...(line.kind === 'group_session'
+        ? { group_seats: { session_id: line.sessionId } }
+        : { order_items: { some: same! } }),
     },
   });
   return rows.map((row) => ({ id: row.id, session: row.stripe_checkout_session_id, stalled: isOld(row) }));

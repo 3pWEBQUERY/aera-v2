@@ -21,6 +21,7 @@ import './fan.css';
 import './channels.css';
 import './growth.css';
 import './goals.css';
+import './highlights.css';
 import type { Metadata, Viewport } from 'next';
 import { cookies, headers } from 'next/headers';
 import { I18nProvider } from '@/components/i18n';

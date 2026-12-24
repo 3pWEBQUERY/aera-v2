@@ -45,13 +45,21 @@ const picture = (item: Attachment) =>
 const focus = (id: string) => setTimeout(() => document.getElementById(id)?.focus());
 
 /** Wie weit ein Video ist. Bewusst ohne `role="status"`: Sonst läse ein Screenreader alle paar Sekunden eine Zahl vor. */
-function Converting({ state, percent, seconds_left }: Conversion) {
+export function Converting({
+  state,
+  percent,
+  seconds_left,
+  label,
+}: Conversion & {
+  /** Was gerade geschieht, wenn es nicht das Umwandeln ist. */
+  label?: string;
+}) {
   const t = useMessages().area.editor.conversion;
   const left =
     seconds_left === null ? t.unknown : seconds_left < 60 ? t.soon : t.left(leftText(seconds_left, t));
   return (
     <div className="converting">
-      {state !== 'waiting' && <progress aria-label={t.label} max={100} value={percent} />}
+      {state !== 'waiting' && <progress aria-label={label ?? t.label} max={100} value={percent} />}
       <small className="sub">
         {state === 'waiting' ? t.waiting : `${percent} % · ${state === 'paused' ? t.paused : left}`}
       </small>

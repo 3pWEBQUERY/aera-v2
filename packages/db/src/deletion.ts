@@ -2,7 +2,7 @@ import { allVideoKeys } from '@aera/core/video';
 import { unlinkDiscord } from './discord';
 import { Prisma, type Db, type DbLike } from './index';
 import { updateMembership } from './memberships';
-import { endSplitsOfClosing } from './splits';
+import { endSplitsOfClosing, leaveBundles } from './splits';
 
 /** Offene Geldgeschäfte der eigenen Seite `c`. Erst danach darf das Konto weg, sonst fehlt der Empfänger. */
 const openMoney = Prisma.sql`
@@ -11,6 +11,7 @@ const openMoney = Prisma.sql`
   or exists (select 1 from paid_messages m where m.creator_id = c.id and m.status = 'awaiting_reply')
   or exists (select 1 from requests q where q.creator_id = c.id and q.status in ('open', 'accepted', 'delivering'))
   or exists (select 1 from bookings b where b.creator_id = c.id and b.status in ('booked', 'taken'))
+  or exists (select 1 from group_seats g where g.creator_id = c.id and g.status in ('booked', 'taken'))
   or exists (select 1 from forum_paid_questions f where f.creator_id = c.id and f.status = 'open')
   or exists (select 1 from refunds r where r.creator_id = c.id and r.status = 'pending')
   or exists (select 1 from disputes d where d.creator_id = c.id and d.status in ('needs_response', 'under_review'))`;
@@ -61,8 +62,10 @@ export async function pageNeededUntil(db: DbLike, userId: string) {
       (select max(t.release_at) from transfers t where t.creator_id = c.id and t.status = 'scheduled'),
       (select max(m.reply_due_at) from paid_messages m where m.creator_id = c.id and m.status = 'awaiting_reply'),
       (select max(q.due_at) from requests q where q.creator_id = c.id and q.status in ('open', 'accepted', 'delivering')),
-      (select max(f.answer_due_at) from forum_paid_questions f where f.creator_id = c.id and f.status = 'open'),
-      (select max(b.ends_at) from bookings b where b.creator_id = c.id and b.status = 'booked')
+      (select max(b.ends_at) from bookings b where b.creator_id = c.id and b.status = 'booked'),
+      (select max(s.ends_at) from group_seats g join group_sessions s on s.id = g.session_id
+        where g.creator_id = c.id and g.status = 'booked'),
+      (select max(f.answer_due_at) from forum_paid_questions f where f.creator_id = c.id and f.status = 'open')
     ) as "until"
     from creators c where c.owner_user_id = ${userId}::uuid and c.status <> 'deleted'`;
   return row?.until ?? null;
@@ -163,6 +166,8 @@ export async function accountFiles(db: DbLike, userId: string) {
     where m.uploaded_by = ${userId}::uuid and m.id not in (${kept})
     union select e.storage_key from export_jobs e
     where e.requested_by = ${userId}::uuid and e.storage_key is not null
+    union select h.storage_key from highlight_clips h join creators c on c.id = h.creator_id
+    where c.owner_user_id = ${userId}::uuid and h.storage_key is not null
     union select d.storage_key from download_marks d join media_assets m on m.id = d.media_id
     where d.storage_key is not null
       and (d.user_id = ${userId}::uuid or m.uploaded_by = ${userId}::uuid and m.id not in (${kept}))`;
@@ -214,7 +219,21 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     },
     data: { status: 'ended', ended_at: now },
   });
+  if (creator) {
+    const mine = { OR: [{ creator_id: creator.id }, { guest_id: creator.id }] };
+    await tx.guest_posts.updateMany({
+      where: { ...mine, status: 'invited' },
+      data: { status: 'ended', ended_at: now },
+    });
+    // Eingereichtes gehört schon der anderen Seite und bleibt dort, nur ohne Namen.
+    await tx.guest_posts.updateMany({ where: mine, data: { topic: null, note: null } });
+  }
   if (email) await tx.splits.updateMany({ where: { email }, data: { email: null } });
+  if (creator)
+    await leaveBundles(
+      tx,
+      Prisma.sql`p.creator_id = ${creator.id}::uuid or p.partner_id = ${creator.id}::uuid`,
+    );
   await tx.waitlist_entries.deleteMany({ where: { user_id } });
   await tx.push_subscriptions.deleteMany({ where: { user_id } });
   await tx.sessions.deleteMany({ where: { user_id } });
@@ -388,6 +407,14 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
       data: { status: 'archived', description: null },
     });
     await tx.booking_settings.deleteMany({ where: { creator_id: creator.id } });
+    await tx.group_sessions.updateMany({
+      where: { creator_id: creator.id, status: { in: ['draft', 'published'] } },
+      data: { status: 'canceled', closed_at: now },
+    });
+    await tx.group_sessions.updateMany({
+      where: { creator_id: creator.id },
+      data: { description: null, note: null },
+    });
     await tx.page_sections.deleteMany({ where: { creator_id: creator.id } });
     await tx.page_translations.deleteMany({ where: { creator_id: creator.id } });
     await tx.podcast_feeds.deleteMany({ where: { creator_id: creator.id } });
@@ -417,6 +444,7 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     await tx.win_back_steps.deleteMany({ where: { creator_id: creator.id } });
     await tx.member_activity.deleteMany({ where: { creator_id: creator.id } });
     await tx.alert_widgets.deleteMany({ where: { creator_id: creator.id } });
+    await tx.highlight_runs.deleteMany({ where: { creator_id: creator.id } });
     await tx.funding_goals.deleteMany({ where: { creator_id: creator.id } });
     await tx.overlay_widgets.deleteMany({ where: { creator_id: creator.id } });
     await tx.stream_message_settings.deleteMany({ where: { creator_id: creator.id } });

@@ -1,7 +1,8 @@
 import { createHmac } from 'node:crypto';
-import { freeUntil, MOVES_MAX, roomTimes } from '@aera/core/calls';
+import { type CallSignal, freeUntil, MOVES_MAX, roomTimes } from '@aera/core/calls';
 import type { creators, DbLike, Prisma } from '@aera/db';
 import type { Env } from '../env';
+import { z } from 'zod';
 import { isMinor } from './birth-date';
 import { features, paidOffersVisible } from './creators';
 import { money, publicCreators } from './fan-views';
@@ -92,16 +93,39 @@ export async function callViews(db: DbLike, env: Env, side: Side, rows: CallRow[
   });
 }
 
+const session = z.uuid();
+/** Schema `CallSignal`: was ein Browser für die Verbindung zu einem anderen schickt. */
+export const callSignal = z
+  .discriminatedUnion('kind', [
+    z.strictObject({
+      kind: z.literal('description'),
+      session,
+      data: z.strictObject({ type: z.enum(['offer', 'answer']), sdp: z.string().max(60_000) }),
+    }),
+    z.strictObject({
+      kind: z.literal('candidate'),
+      session,
+      data: z.strictObject({
+        candidate: z.string().max(2000),
+        sdpMid: z.string().max(100).nullable(),
+        sdpMLineIndex: z.number().int().min(0).max(100).nullable(),
+      }),
+    }),
+    z.strictObject({ kind: z.enum(['here', 'restart']), session }),
+  ])
+  .transform(({ session, ...rest }) => ({ session, message: rest satisfies CallSignal }));
+
 /** So lange gelten die Zugangsdaten für den Vermittler. */
 const TURN_SECONDS = 6 * 3600;
 /**
  * Vermittler (coturn) für die Verbindung zwischen beiden Browsern, mit Zugangsdaten auf Zeit: Name ist der Ablauf, das
- * Passwort die Unterschrift dazu. Bild und Ton sind auch dort verschlüsselt.
+ * Passwort die Unterschrift dazu. `user` teilt sich die Zahl der Verbindungen, die coturn je Name zulässt. Bild und Ton
+ * sind auch dort verschlüsselt.
  */
-export function iceServers(env: Env, callId: string, now = Date.now()) {
+export function iceServers(env: Env, user: string, now = Date.now()) {
   if (!env.TURN_HOST || !env.TURN_SECRET) return [];
   const host = env.TURN_HOST.includes(':') ? env.TURN_HOST : `${env.TURN_HOST}:3478`;
-  const username = `${Math.floor(now / 1000) + TURN_SECONDS}:${callId}`;
+  const username = `${Math.floor(now / 1000) + TURN_SECONDS}:${user}`;
   return [
     {
       urls: [`turn:${host}?transport=udp`, `turn:${host}?transport=tcp`],

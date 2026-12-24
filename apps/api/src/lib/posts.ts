@@ -4,6 +4,7 @@ import { isMark, opensLater, placeholderLines } from '@aera/core/page';
 import type { Locale } from '@aera/core/queues';
 import { teaserOf } from '@aera/core/rich-text';
 import type { Env } from '../env';
+import { guestsOf } from './guest-posts';
 import { commentCounts, reactionCounts } from './comments';
 import { postPrice, runningSales, salePrice } from './discount';
 import { mediaView } from './media';
@@ -24,6 +25,10 @@ export const postInclude = {
   prices: currentPrices,
   post_tags: { include: { tags: true } },
   collection_posts: true,
+  // Von wem ein Gast-Beitrag stammt (P-4).
+  guest_posts_guest_posts_creator_id_post_idToposts: {
+    select: { creators_guest_posts_guest_idTocreators: { select: { name: true, status: true } } },
+  },
   polls: {
     include: {
       poll_options: { orderBy: { position: 'asc' }, include: { _count: { select: { poll_votes: true } } } },
@@ -63,6 +68,13 @@ export function pollView(poll: PostRow['polls'], mine: string[], always = false)
 export const isClosed = (poll: { closes_at: Date | null }) =>
   poll.closes_at !== null && poll.closes_at <= new Date();
 
+/** Name des Gasts, solange es sein Konto gibt. */
+const guestName = (post: PostRow) => {
+  const guest =
+    post.guest_posts_guest_posts_creator_id_post_idToposts?.creators_guest_posts_guest_idTocreators;
+  return guest && guest.status !== 'deleted' ? guest.name : null;
+};
+
 /** Schema `PostDraft` aus openapi.yaml: alles, was der Editor braucht. */
 export const draftView = (post: PostRow) => ({
   id: post.id,
@@ -99,6 +111,7 @@ export const draftView = (post: PostRow) => ({
   seo_title: post.seo_title,
   seo_description: post.seo_description,
   updated_at: post.updated_at,
+  guest_name: guestName(post),
 });
 
 /** Wer die Seite ansieht. In der Vorschau spielt der Creator eine Rolle, ohne dass es sie als Konto gibt. */
@@ -181,7 +194,12 @@ export async function postViews(
   locale: Locale,
 ) {
   const access = await readable(db, creator, rows, viewer);
-  const [reactions, comments] = await Promise.all([
+  const [guests, reactions, comments] = await Promise.all([
+    guestsOf(
+      db,
+      env,
+      rows.filter(guestName).map((r) => r.id),
+    ),
     reactionCounts(db, 'post_id', [...access.keys()], viewer.kind === 'user' ? viewer.userId : null),
     commentCounts(
       db,
@@ -372,6 +390,7 @@ export async function postViews(
       type: post.type,
       title: post.title,
       slug: post.slug,
+      guest: guests.get(post.id) ?? null,
       excerpt: post.excerpt,
       link_url: reason ? post.link_url : null,
       published_at: post.published_at ?? post.created_at,

@@ -115,5 +115,7 @@ export const splitsDe = {
 export const splitErrorsDe = {
   payout_required: 'Richte zuerst die Auszahlung ein, dann kannst du annehmen.',
   creator_required: 'Dafür brauchst du eine eigene Seite.',
+  offer_changed: 'Das Angebot hat sich eben geändert. Lade die Seite neu und sieh es dir nochmals an.',
+  too_many_partners: 'Mehr Partner gehen bei einem Bundle nicht.',
   too_many_splits: 'Mehr Anteile gehen nicht auf einmal. Beende zuerst einen.',
 };

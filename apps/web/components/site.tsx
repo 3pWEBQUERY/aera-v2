@@ -15,13 +15,14 @@ import type {
   PublicPage,
 } from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
+import { MeetingTime } from './calls/meeting-time';
 import { BuyButton } from './checkout/context';
 import { initials } from './creator-page';
 import { SiteGoal } from './goal';
 import { FeedPost } from './feed-post';
 import { ChannelLinks, LivePlayer } from './live-now';
 import { JoinButton } from './join';
-import { behindGlass, PostCard, PostTiles } from './post-tiles';
+import { behindGlass, GuestName, PostCard, PostTiles } from './post-tiles';
 import { SavePost } from './reading-list';
 import { RichText } from './rich-text';
 import { Icon, LESSON_ICONS } from './icons';
@@ -69,6 +70,8 @@ export interface SiteLinks {
   request: ((offerId: string) => string) | null;
   /** Zeit für einen Video-Call wählen. */
   call: ((offerId: string) => string) | null;
+  /** Gruppen-Session ansehen und einen Platz kaufen. */
+  group: ((sessionId: string) => string) | null;
   /** Mitgliederbereich und Anmeldung auf der Hauptdomain. */
   members?: string;
   enter?: (path?: string) => string;
@@ -323,7 +326,16 @@ function BundleArt({ bundle, size = 26 }: { bundle: BundleView; size?: number })
   return cover ? <img src={imagePath(cover)} alt={cover.alt ?? ''} /> : <Icon name="shop" size={size} />;
 }
 
+/** «mit Jon und Eva»: wer ausser dieser Seite noch im Bundle steckt; leer, wenn niemand. */
+const withOthers = (bundle: BundleView, handle: string, t: Messages, locale: Locale) => {
+  const names = [bundle.seller, ...bundle.partners]
+    .filter((side) => side.handle !== handle)
+    .map((side) => side.name);
+  return names.length ? t.packs.with(new Intl.ListFormat(locale).format(names)) : '';
+};
+
 const Shelf = ({
+  handle,
   bundles = [],
   products,
   currency,
@@ -331,6 +343,7 @@ const Shelf = ({
   locale,
   links,
 }: {
+  handle: string;
   bundles?: BundleView[];
   products: ProductView[];
   currency: string;
@@ -340,7 +353,12 @@ const Shelf = ({
 }) => (
   <div className="cp-posts shelf">
     {bundles.map((bundle) => (
-      <a className="post" key={bundle.id} href={links.bundle(bundle.slug)}>
+      <a
+        className="post"
+        key={bundle.id}
+        // Ein gemeinsames Bundle verkauft immer die Seite, der es gehört.
+        href={bundle.seller.handle === handle ? links.bundle(bundle.slug) : bundle.url}
+      >
         <span className="art">
           <BundleArt bundle={bundle} />
           {(bundle.owned || bundle.sold_out) && (
@@ -348,7 +366,14 @@ const Shelf = ({
           )}
         </span>
         <strong>{bundle.name}</strong>
-        <small className="sub">{t.packs.count(bundle.products.length, bundle.courses.length)}</small>
+        <small className="sub">
+          {[
+            t.packs.count(bundle.products.length, bundle.courses.length),
+            withOthers(bundle, handle, t, locale),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </small>
         <PriceLine prices={bundle.prices} currency={currency} t={t} locale={locale} />
       </a>
     ))}
@@ -407,13 +432,28 @@ export function Site({
   ...shared
 }: ListShared & { page: PublicPage; collections: Collection[] }) {
   const { t, locale, links, preview } = shared;
-  const { creator, tiers, products, request_offers, call_offers, bundles, passes, pass_ends_at } = page;
+  const {
+    creator,
+    tiers,
+    products,
+    request_offers,
+    call_offers,
+    group_offers,
+    bundles,
+    passes,
+    pass_ends_at,
+  } = page;
   const { post_display: display } = page.theme;
   const body = {
     header: () => null,
     about: ({ text }: { text?: string }) => (text?.trim() ? <p className="cp-text">{text}</p> : null),
     offers: () =>
-      tiers.length || passes.length || page.tips_enabled || request_offers.length || call_offers.length ? (
+      tiers.length ||
+      passes.length ||
+      page.tips_enabled ||
+      request_offers.length ||
+      call_offers.length ||
+      group_offers.length ? (
         <div className="offers">
           {tiers.map((tier) => {
             const months = tier.prices.filter((p) => p.billing_interval === 'month');
@@ -535,6 +575,40 @@ export function Site({
               </div>
             );
           })}
+          {group_offers.map((offer) => {
+            const price =
+              offer.prices.find((p) => p.currency === creator.default_currency) ?? offer.prices[0]!;
+            // Wer schon einen Platz hat, findet ihn auch bei einer ausgebuchten Session.
+            const [text, label] = offer.seats_left
+              ? [t.groups.fan.book, t.groups.fan.bookLabel(offer.title)]
+              : [t.groups.fan.view, t.groups.fan.viewLabel(offer.title)];
+            return (
+              <div className="offer" key={offer.id}>
+                <h3>{offer.title}</h3>
+                <p className="price-line">{formatPrice(price.amount_minor, price.currency)}</p>
+                <p>
+                  <strong>
+                    <MeetingTime at={offer.starts_at} />
+                  </strong>
+                </p>
+                {offer.description && <p className="offer-text">{offer.description}</p>}
+                <p className="sub">
+                  {t.groups.kind(t.calls.duration(offer.minutes))}
+                  <br />
+                  {t.groups.left(offer.seats_left, offer.seats)}
+                </p>
+                {links.group ? (
+                  <a className="bbtn" aria-label={label} href={links.group(offer.id)}>
+                    {text}
+                  </a>
+                ) : (
+                  <button type="button" className="bbtn" aria-label={label}>
+                    {text}
+                  </button>
+                )}
+              </div>
+            );
+          })}
           {page.tips_enabled && (
             <div className="offer">
               <TipHead t={t.page} />
@@ -633,6 +707,7 @@ export function Site({
           title: (!main && own) || t.site.shop,
           body: (
             <Shelf
+              handle={creator.handle}
               bundles={bundles}
               products={products}
               currency={creator.default_currency}
@@ -929,6 +1004,12 @@ export function SitePost({
         <h1>{post.title}</h1>
         <p className="sub">
           <time dateTime={post.published_at}>{eventDate(post.published_at, locale)}</time>
+          {post.guest && (
+            <>
+              {' · '}
+              <GuestName guest={post.guest} t={t} />
+            </>
+          )}
         </p>
         {collections
           .filter((item) => item.post_ids.includes(post.id))
@@ -1346,21 +1427,32 @@ export function SiteBundle({
           <h1>{bundle.name}</h1>
           <PriceLine prices={bundle.prices} currency={currency} t={t} locale={locale} />
           {saves && <p className="sub">{t.packs.single(formatPrice(sum, price.currency))}</p>}
+          {bundle.partners.length > 0 && (
+            <p className="sub">{withOthers(bundle, page.creator.handle, t, locale)}</p>
+          )}
           {bundle.description && <p className="cp-text">{bundle.description}</p>}
           <h2>{t.packs.inBundle}</h2>
           <ul className="bundle-list">
-            {bundle.products.map((product) => (
-              <li key={product.id}>
-                <Icon name={product.kind === 'license_key' ? 'key' : 'file'} size={16} />
-                <a href={links.product(product.slug)}>{product.name}</a>
-                {product.owned && (
-                  <a className="btn small" href={links.delivery(product.id)}>
-                    {t.site.toDelivery}
-                    <span className="vh">: {product.name}</span>
-                  </a>
-                )}
-              </li>
-            ))}
+            {bundle.products.map((product) => {
+              const from = bundle.partners.find((partner) => partner.product_ids.includes(product.id));
+              return (
+                <li key={product.id}>
+                  <Icon name={product.kind === 'license_key' ? 'key' : 'file'} size={16} />
+                  <span>
+                    <a href={from?.url ? `${from.url}/produkt/${product.slug}` : links.product(product.slug)}>
+                      {product.name}
+                    </a>
+                    {from && <small className="sub">{t.packs.from(from.name)}</small>}
+                  </span>
+                  {product.owned && (
+                    <a className="btn small" href={links.delivery(product.id)}>
+                      {t.site.toDelivery}
+                      <span className="vh">: {product.name}</span>
+                    </a>
+                  )}
+                </li>
+              );
+            })}
             {bundle.courses.map((course) => (
               <li key={course.id}>
                 <Icon name="education" size={16} />
@@ -1386,6 +1478,9 @@ export function SiteBundle({
                 {t.site.buy}
               </BuyButton>
             )
+          )}
+          {bundle.partners.length > 0 && !bundle.owned && (
+            <p className="sub">{t.packs.jointNote(bundle.seller.name)}</p>
           )}
         </div>
         <Foot page={page} t={t} links={links} path={path} />

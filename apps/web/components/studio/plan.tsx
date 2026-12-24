@@ -135,6 +135,9 @@ export function Plan({
     t.linkPages(offer.link_pages),
     ...(offer.team_roles ? [t.team] : []),
     offer.can_hide_badge ? t.badge : t.badgeShown,
+    ...(offer.highlight_minutes_per_month
+      ? [t.highlights(String(offer.highlight_minutes_per_month / 60))]
+      : []),
     ...(offer.priority_video ? [t.priority] : []),
     ...(offer.own_email_brand ? [t.ownEmail] : []),
   ];

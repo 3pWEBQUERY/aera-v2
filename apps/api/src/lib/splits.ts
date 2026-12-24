@@ -1,9 +1,8 @@
 import { splitInviteEnd } from '@aera/core/splits';
-import type { creators, DbLike, Prisma } from '@aera/db';
+import type { DbLike, Prisma } from '@aera/db';
 import { splitInvitesSince } from '@aera/db/splits';
 import type { Env } from '../env';
-import { creatorImages } from './creators';
-import { siteUrl } from './site-url';
+import { partnerView } from './partners';
 
 export const splitInclude = {
   posts: { select: { id: true, title: true } },
@@ -13,16 +12,6 @@ export const splitInclude = {
   creators_splits_recipient_idTocreators: true,
 } satisfies Prisma.splitsInclude;
 type Row = Prisma.splitsGetPayload<{ include: typeof splitInclude }>;
-
-/** Wer auf der anderen Seite einer Vereinbarung steht. */
-async function partnerView(db: DbLike, env: Env, creator: creators) {
-  return {
-    name: creator.name,
-    handle: creator.handle,
-    avatar: (await creatorImages(db, env, creator)).avatar,
-    url: creator.status === 'published' ? await siteUrl(db, env.WEB_ORIGIN, creator) : null,
-  };
-}
 
 /** Schema `Split`. `given` ist die Sicht der Seite, die abgibt, `received` jene der Seite, die bekommt. */
 export async function splitView(db: DbLike, env: Env, row: Row, direction: 'given' | 'received') {

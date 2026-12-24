@@ -1,16 +1,16 @@
 'use client';
-import { BUNDLE_MIN } from '@aera/core/passes';
 import { useArea } from '../area/area';
-import { useMessages } from '../i18n';
+import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { OfferRow } from './offer-row';
 
 /** Bundles des Creators. Anlegen lässt sich eines, sobald es genug dafür gibt (E-9). */
 export function Bundles() {
   const t = useMessages().packs;
+  const locale = useLocale();
   const { data, open } = useArea();
-  const enough =
-    [...data.products, ...data.courses].filter((item) => item.status === 'published').length >= BUNDLE_MIN;
+  // Eines genügt, denn die anderen Teile können von einem Partner kommen (P-2).
+  const enough = [...data.products, ...data.courses].some((item) => item.status === 'published');
   return (
     <section className="group" aria-labelledby="bundles">
       <div className="between">
@@ -33,9 +33,28 @@ export function Bundles() {
               tag={bundle.status === 'draft' ? t.draft : null}
               onClick={() => open({ kind: 'bundle', id: bundle.id })}
             >
-              <small>{t.count(bundle.product_ids.length, bundle.course_ids.length)}</small>
-              {bundle.status === 'published' && !bundle.complete && (
-                <small className="todo">{t.incomplete}</small>
+              <small>
+                {[
+                  t.count(
+                    bundle.partners.reduce(
+                      (sum, { products }) => sum + products.length,
+                      bundle.product_ids.length,
+                    ),
+                    bundle.course_ids.length,
+                  ),
+                  bundle.partners.length > 0 &&
+                    t.with(
+                      new Intl.ListFormat(locale).format(bundle.partners.map((row) => row.partner.name)),
+                    ),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </small>
+              {bundle.partners.some(({ status }) => status === 'invited') ? (
+                <small className="todo">{t.waiting}</small>
+              ) : (
+                bundle.status === 'published' &&
+                !bundle.complete && <small className="todo">{t.incomplete}</small>
               )}
             </OfferRow>
           ))}

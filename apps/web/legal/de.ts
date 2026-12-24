@@ -2,7 +2,7 @@ import type { LegalTexts, Operator } from './types';
 
 export const legalDe = ({ name, address, email, site }: Operator): LegalTexts => ({
   draft: 'Dieser Text ist ein Entwurf. Er wird vor dem Start rechtlich geprüft und kann sich noch ändern.',
-  updated: 'Stand: 23. Dezember 2026',
+  updated: 'Stand: 24. Dezember 2026',
   others: 'Weitere Texte',
   names: {
     impressum: 'Impressum',
@@ -64,6 +64,7 @@ export const legalDe = ({ name, address, email, site }: Operator): LegalTexts =>
                 'Dateien, die du hochlädst. Standortangaben entfernen wir aus Bildern.',
                 'Meldungen, Anfragen aus Kontaktformularen und Terminanfragen.',
                 'Video-Calls: Zeit, Thema und wann beide Seiten im Raum waren. Bild und Ton gehen verschlüsselt von Browser zu Browser oder über unseren Server und werden nicht aufgezeichnet. Verbindet ein Creator seinen Kalender, speichern wir daraus nur, wann er besetzt ist.',
+                'Gruppen-Sessions: Zeit, Platz und wann du im Raum warst. Alle in der Runde sehen deinen Namen und, was du über Kamera und Mikrofon zeigst. Bild und Ton gehen verschlüsselt von Browser zu Browser oder über unseren Server und werden nicht aufgezeichnet.',
                 'Downloads: Lädst du eine geschützte Datei, trägt sie deinen Namen und einen Code. Der Creator kann damit nachsehen, wer sie geladen hat.',
                 'Podcast-Feeds: wann dein persönlicher Link zuletzt genutzt wurde und einen Tag lang, von wie vielen Anschlüssen.',
                 'Technisches Protokoll: Unsere Server halten Aufrufe mit IP-Adresse fest, um Fehler und Angriffe zu erkennen.',
@@ -107,6 +108,7 @@ export const legalDe = ({ name, address, email, site }: Operator): LegalTexts =>
                 'Stripe für Zahlungen, Auszahlungen, den Schutz vor Betrug und die Prüfung der Identität von Creatorn ([Datenschutz bei Stripe](https://stripe.com/privacy)).',
                 'Resend für den Versand unserer E-Mails ([Datenschutz bei Resend](https://resend.com/legal/privacy-policy)).',
                 'Google, Apple, Mozilla oder Microsoft, wenn du Mitteilungen einschaltest. Der Anbieter deines Browsers stellt sie zu. Den Inhalt verschlüsseln wir so, dass ihn nur dein Gerät lesen kann.',
+                'OpenAI, wenn du als Creator in einem Video nach Highlights suchst. Den Ton wandeln wir auf unserem eigenen Server in Text um. Nur dieser Text geht an die KI von OpenAI, die daraus Stellen vorschlägt, ohne Bild, Ton und deinen Namen. OpenAI bewahrt ihn in der Regel höchstens 30 Tage auf und trainiert damit keine Modelle ([Umgang mit Daten bei OpenAI](https://developers.openai.com/api/docs/guides/your-data)).',
                 'Der Anbieter unseres Servers. Dort liegen Datenbank, Dateien und Sicherungen.',
                 'Apple oder Google, wenn du dich damit anmeldest. Was dabei geschieht, steht im nächsten Abschnitt.',
                 'Fremde Player: Enthält eine Link-Seite ein Video oder Musik von YouTube, Vimeo, Spotify, Apple, SoundCloud, TikTok oder Twitch, oder zeigt eine Creator-Seite einen Livestream von Twitch, YouTube oder Kick, erhält dieser Anbieter deine IP-Adresse und kann eigene Cookies setzen. Geladen wird der Player erst, wenn du ihn antippst.',
@@ -114,7 +116,7 @@ export const legalDe = ({ name, address, email, site }: Operator): LegalTexts =>
               ],
             },
             'Wir verkaufen keine Daten und zeigen keine Werbung.',
-            'Stripe, Resend, Apple, Google und die Anbieter fremder Player bearbeiten Daten auch in den USA. Die Übermittlung stützt sich auf anerkannte Garantien wie das Data Privacy Framework oder Standardvertragsklauseln.',
+            'Stripe, Resend, OpenAI, Apple, Google und die Anbieter fremder Player bearbeiten Daten auch in den USA. Die Übermittlung stützt sich auf anerkannte Garantien wie das Data Privacy Framework oder Standardvertragsklauseln.',
           ],
         },
         {

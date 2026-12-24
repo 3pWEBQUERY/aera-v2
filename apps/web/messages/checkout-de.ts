@@ -27,6 +27,7 @@ export const checkoutDe = {
       `Lehnt ${name} ab oder kommt innert ${days === 1 ? 'eines Tages' : `${days} Tagen`} nichts, bekommst du dein Geld automatisch zurück.`,
     waiverRequest: 'Die Arbeit an meiner Anfrage soll sofort beginnen.',
     waiverRequestText: 'Mir ist klar, dass ich mein Widerrufsrecht verliere, sobald die Lieferung da ist.',
+    waiverSession: 'Ich buche meinen Platz verbindlich.',
     answerUntil: (name: string, until: string) =>
       `Beantwortet ${name} deine Frage nicht bis ${until}, bekommst du dein Geld automatisch zurück.`,
     waiverQuestion: 'Die Frage soll sofort im Forum erscheinen.',
@@ -78,6 +79,7 @@ export const checkoutDe = {
       message_unlock: 'Freigeschaltet',
       request: 'Anfrage gesendet',
       booking: 'Gebucht',
+      group_session: 'Du bist dabei',
       gift: 'Dein Geschenk ist bereit',
       bundle: 'Gekauft',
       pass: 'Dein Zeitpass läuft',
@@ -92,6 +94,7 @@ export const checkoutDe = {
       paid_message: 'Die Antwort findest du in deinem Postfach.',
       message_unlock: 'Der Anhang liegt jetzt offen im Gespräch.',
       request: 'Du findest sie unter «Anfragen». Zur Entscheidung bekommst du eine E-Mail.',
+      group_session: 'Alle Angaben und den Eintrag für deinen Kalender bekommst du per E-Mail.',
       booking: 'Alle Angaben und den Eintrag für deinen Kalender bekommst du per E-Mail.',
       course: 'Der Kurs liegt jetzt in deiner Bibliothek.',
       bundle: 'Alles darin gehört jetzt zu deinem Konto.',

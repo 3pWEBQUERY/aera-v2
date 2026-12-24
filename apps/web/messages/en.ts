@@ -9,8 +9,10 @@ import { checkoutEn } from './checkout-en';
 import { paymentMethodsEn } from './payment-methods-en';
 import { growthEn, growthErrorsEn } from './growth-en';
 import { splitErrorsEn, splitsEn } from './splits-en';
+import { guestErrorsEn, guestsEn } from './guests-en';
 import { contactEn } from './contact-en';
 import { callsEn } from './calls-en';
+import { groupsEn } from './groups-en';
 import { requestsEn } from './requests-en';
 import { homeEn } from './home-en';
 import { discordEn } from './discord-en';
@@ -23,6 +25,7 @@ import { keepEn } from './keep-en';
 import { inboxEn } from './inbox-en';
 import { onboardingEn } from './onboarding-en';
 import { goalErrorsEn, goalsEn } from './goals-en';
+import { highlightErrorsEn, highlightsEn } from './highlights-en';
 import { giftsEn } from './gifts-en';
 import { coursesEn } from './courses-en';
 import { packsEn } from './packs-en';
@@ -46,11 +49,13 @@ export const en: Messages = {
   ...paymentMethodsEn,
   ...growthEn,
   ...splitsEn,
+  ...guestsEn,
   ...homeEn,
   ...inboxEn,
   ...contactEn,
   ...requestsEn,
   ...callsEn,
+  ...groupsEn,
   ...keepEn,
   ...studioEn,
   ...forumEn,
@@ -67,6 +72,7 @@ export const en: Messages = {
   ...promosEn,
   ...giftsEn,
   ...goalsEn,
+  ...highlightsEn,
   ...salesRulesEn,
   ...packsEn,
   ...coursesEn,
@@ -272,7 +278,9 @@ export const en: Messages = {
     already_exists: 'This post is already in this forum.',
     ...growthErrorsEn,
     ...splitErrorsEn,
+    ...guestErrorsEn,
     ...goalErrorsEn,
+    ...highlightErrorsEn,
     message_sent: 'The message has already been sent.',
     video_too_long: 'The video is too long. The limit is 3 minutes.',
     video_unreadable: 'This video can’t be converted. Try another version.',
@@ -287,6 +295,10 @@ export const en: Messages = {
     broadcast_sent: 'This broadcast is already on its way. Reload the page.',
     broadcast_limit: 'You can send up to five broadcasts in 24 hours. Schedule it for later.',
     request_closed: 'This request has changed in the meantime. Reload the page.',
+    session_closed: 'This session is over or already cancelled. Reload the page.',
+    session_sold: 'A spot has been sold in the meantime. Reload the page.',
+    calendar_busy: 'You already have a call or appointment at this time. Pick another one.',
+    room_removed: 'You were removed from this room.',
     slot_taken: 'This time is no longer free. Pick another one.',
     booking_closed: 'This call is over or already cancelled. Reload the page.',
     too_late: 'It’s too late for that. Reload the page.',

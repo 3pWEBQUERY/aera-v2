@@ -117,7 +117,7 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - Der Inhaber lädt unter `/studio/team` Personen ein und gibt ihnen Rollen (ST-9): Redaktion, Moderation, Postfach, Finanzen (`packages/core/src/team.ts`). Das gibt es in Tarifen mit `plans.team_roles`. Endet der Tarif, ruht der Zugang, die Liste bleibt.
 - Eine Einladung hängt an der E-Mail-Adresse und gilt 14 Tage. Annehmen kann sie nur, wer mit dieser Adresse angemeldet ist, darum steht im Link kein Geheimnis. Unter `/team` nimmt man an, wechselt die Seite oder verlässt ein Team.
 - Eine Sitzung handelt immer für genau eine Seite: `sessions.team_creator_id`, sonst die eigene. Für eine fremde Seite braucht es den zweiten Faktor. Browser schicken die offene Seite als `x-workspace` mit; hat jemand in einem anderen Fenster gewechselt, lehnt die API mit `workspace_changed` ab.
-- Rechte vergibt jede Route selbst: `config: { team: ['editorial'] }` lässt die Redaktion zu, `team: 'any'` jedes Mitglied. **Ohne Angabe kommt nur der Inhaber hinein.** Dieselben Rollen stehen als `x-team-roles` in `openapi.yaml`, und `apps/api/test/isolation.test.ts` prüft jede Rolle gegen jede Route. Ob jemand auf eine einzelne Seite zugreifen darf, beantwortet `actsFor`. Rundnachrichten und Wunsch-Anfragen gehören zum Postfach, die Angebote dazu bestimmt der Inhaber; Video-Calls, Rabatte, Automationen, Empfehlungen und Aktionsseiten bleiben beim Inhaber. Im Web entscheiden `may` und `mayOpen` (`apps/web/lib/team.ts`), was im Studio steht.
+- Rechte vergibt jede Route selbst: `config: { team: ['editorial'] }` lässt die Redaktion zu, `team: 'any'` jedes Mitglied. **Ohne Angabe kommt nur der Inhaber hinein.** Dieselben Rollen stehen als `x-team-roles` in `openapi.yaml`, und `apps/api/test/isolation.test.ts` prüft jede Rolle gegen jede Route. Ob jemand auf eine einzelne Seite zugreifen darf, beantwortet `actsFor`. Rundnachrichten und Wunsch-Anfragen gehören zum Postfach, die Angebote dazu bestimmt der Inhaber; Video-Calls, Gruppen-Sessions, Rabatte, Automationen, Empfehlungen und Aktionsseiten bleiben beim Inhaber. Im Web entscheiden `may` und `mayOpen` (`apps/web/lib/team.ts`), was im Studio steht.
 - Was das Team schreibt, erscheint im Namen der Seite. In Nachrichten sieht nur die Seite, wer geschrieben hat (`sent_by`). Löscht ein Mitglied sein Konto, bleiben diese Texte; sie gehen mit der Seite (`packages/db/src/deletion.ts`).
 - Einladungen, geänderte Rollen und Erstattungen durch das Team stehen in `audit_log`.
 
@@ -141,6 +141,8 @@ Creator lesen und schreiben unter `/studio/postfach`, Fans unter `/postfach`. Da
   - Nach dem Call gibt `settleBookings` die Überweisung frei, wenn der Creator spätestens zur Hälfte im Raum war. Sonst bekommt der Fan sein Geld automatisch zurück. Kommt der Fan nicht, gilt der Call als gehalten.
   - Kalenderabgleich: Der Worker liest alle 15 Minuten den verbundenen Kalender (iCal-Adresse) und merkt sich nur, wann er besetzt ist. In der Gegenrichtung abonniert der Creator seine Calls über eine geheime Adresse (`/v1/calendars/<Token>`). Erinnerungen gehen einen Tag und eine Stunde vorher per E-Mail und als Mitteilung raus.
   - Video-Raum (`/calls/<id>/raum`, `apps/web/lib/call-connection.ts`): offen von zehn Minuten vor bis zehn Minuten nach dem Call. Die Browser verbinden sich über WebRTC, die API reicht nur ihre Meldungen weiter (`routes/call-room.ts`). Mit `TURN_HOST` läuft alles über coturn, siehe [deploy/vps/README.md](deploy/vps/README.md); nichts wird aufgezeichnet.
+- Gruppen-Sessions (D-8, `/studio/calls/gruppen`, `packages/db/src/group-sessions.ts`): Der Creator setzt eine feste Zeit, die Dauer, einen Preis und zwei oder drei Plätze. Die Session belegt seine Agenda wie ein Call. Beim Bezahlen ist ein Platz gut eine halbe Stunde reserviert; kommt eine Zahlung zu spät und ist alles vergeben, geht das Geld zurück. Jede Person hat höchstens einen Platz. Fans geben ihn bis zur Frist des Creators kostenlos auf, danach nicht mehr. Der Creator sagt bis zum Beginn ganz ab, dann bekommen alle ihr Geld. Sind Plätze verkauft, stehen Zeit und Dauer fest. Abschluss, Erstattung und Erinnerungen folgen den Regeln der Calls (`settleSessions`).
+  - Video-Raum (`/calls/gruppe/<id>/raum`, `apps/web/lib/group-connection.ts`): wie bei Calls, nur verbindet sich jeder Browser mit jedem anderen. Es gibt keinen Dienst, der die Bilder verteilt, darum sind es höchstens drei Fans (`SEATS_MAX`). Zugelassen, weitergereicht und festgehalten wird in `routes/group-room.ts`. Der Creator zeigt auf Wunsch seinen Bildschirm, bittet einzelne um Ruhe und entfernt sie; Entfernte kommen nicht mehr hinein.
 - Melden (A-3): Jede Seite kann Nachrichten der anderen melden. Die Moderation sieht dann nur diese Nachricht samt Anhängen und kann sie für beide sperren.
 - E-Mail an den Creator: nach fünf Minuten, falls ungelesen, und danach erst wieder, wenn er ins Postfach geschaut hat. Bezahlte Nachrichten melden sich immer, mit Betrag und Frist. Abstellen geht im Link und unter Konto, Benachrichtigungen (`creator_tasks`).
 
@@ -410,6 +412,20 @@ Unter `/studio/discord` verbindet ein Creator seinen Server und ordnet jeder Stu
 - `bookPayment` bucht die Zahlung wie bisher ganz für den Creator und verschiebt die Anteile mit einer zweiten Buchung (Art `split`, `packages/db/src/splits.ts`). Jede Seite bekommt eine eigene Überweisung. Eine Erstattung oder Rückbuchung holt von allen den gleichen Teil zurück.
 - Wer einen Anteil bekommt, sieht Betrag und Inhalt, aber nie den Fan (`GET /v1/me/split-income`). In der Monatsabrechnung stehen weitergegebene und erhaltene Anteile für sich.
 
+### Gemeinsame Bundles
+
+- Ein Bundle gehört einem Creator (`bundles.creator_id`), andere steuern eigene Produkte bei und bekommen einen festen Anteil (P-2, `bundle_partners`). Eingeladen wird im Editor des Bundles, zugesagt unter `/studio/kooperationen`.
+- Die Zusage umfasst Preis, Anteil und die eigenen Produkte. Ein neuer Preis braucht von allen eine neue Zusage; bis dahin ruht das Bundle (`isAgreed` in `apps/api/src/lib/bundles.ts`). Steigt jemand aus, der schon dabei war, wird es wieder zum Entwurf (`leaveBundles`). Weil alle dem Preis zugesagt haben, gelten weder Rabattcodes noch Aktionen.
+- Es steht auf den Seiten aller, verkauft wird es nur auf jener des Besitzers. Dessen Tarif bestimmt die Gebühr. Die Bestellung hält Anteile und Inhalt fest (`order_items.bundle_shares`).
+- Zuerst bekommt jeder Partner seinen Teil, danach gelten auf jedem Teil die Vereinbarungen dieser Seite (`shareJointly`). Der Zugriff auf ein Produkt gehört der Seite, die es anbietet: Anders als bei einem reinen Anteil sieht sie darum den Käufer, und er folgt ihr. Das steht auf der Seite des Bundles.
+
+### Gast-Beiträge
+
+- Ein Creator lädt unter `/studio/kooperationen` eine andere Seite ein, einen Beitrag zu schreiben (P-4, `guest_posts`), auf Wunsch mit Thema und Anteil. Der Gast schreibt ihn wie jeden eigenen und reicht ihn ein; das ist zugleich die Zusage zum Anteil. Mit Anteil braucht er dafür ein aktives Auszahlungskonto.
+- Beim Einreichen legt die API auf der anderen Seite eine Kopie als Entwurf an (`copyPost` in `apps/api/src/lib/guest-posts.ts`). Sie gehört danach ganz jener Seite, samt eigener Dateien: Preis, Zugang, Speicher und Löschen gelten wie bei jedem anderen Beitrag. Preis, Zugang und Schlagwörter kommen nicht mit.
+- Die Dateien kopiert der Worker (`media_assets.copied_from`, `apps/worker/src/media-copy.ts`). Geprüft sind sie schon; ist das Original inzwischen gesperrt oder gelöscht, scheitert die Kopie.
+- Vor der Veröffentlichung kann die Seite den Entwurf mit einem Hinweis zurückgeben und der Gast ihn zurückziehen, danach nicht mehr. Der Name des Gasts steht beim Beitrag, solange es sein Konto gibt.
+
 ## Kurse
 
 Ein Kurs (`courses`) besteht aus Modulen und Lektionen (`modules`, `lessons`; K-1 bis K-4). Eine Lektion ist ein Video, ein Text, eine Datei oder ein Quiz, jede kann dazu einen Text haben. Regeln für API und Web stehen in `packages/core/src/courses.ts`.
@@ -425,6 +441,15 @@ Ein Kurs (`courses`) besteht aus Modulen und Lektionen (`modules`, `lessons`; K-
 - Unter `/studio/ziel` sammelt ein Creator für etwas Bestimmtes (E-11). Es ist höchstens ein Ziel offen; es steht zuoberst auf der Seite und im Overlay `goal`.
 - Der Stand ist nirgends gespeichert. `goalProgress` (`packages/db/src/goals.ts`) zählt die Zahlungen seit dem Start, vor Gebühren und ohne Erstattetes: nur Trinkgeld oder alles, je nach `counts`. Fremde Währungen zählen zum Kurs am Tag der Zahlung.
 - Nach dem letzten Tag bleibt das Ziel mit seinem Stand stehen, bis der Creator es beendet oder ein neues startet. Das Geld gehört ihm in jedem Fall, auch wenn das Ziel nicht erreicht wird.
+
+## Highlights
+
+- Unter `/studio/highlights` macht ein Creator aus einem langen Video kurze Clips im Hochformat, mit Untertiteln und der Adresse seiner Seite, für TikTok, Reels und Shorts (HL-1, nicht in der PRD). Er wählt aus, ändert und lädt herunter. Selbst veröffentlicht aera nichts.
+- Eine Suche (`highlight_runs`) läuft im Worker in drei Schritten: Ton in Text (`transcribe.ts`), Stellen aussuchen (`highlight-choice.ts`), schneiden (`cutClip` in `highlights.ts`). Sie teilt sich die Warteschlange mit den langen Videos und hält an, solange ein kurzes umgewandelt wird. Jede Änderung an einem Clip erhöht `revision` und schneidet ihn neu.
+- Die Spracherkennung läuft auf dem eigenen Server: Parakeet TDT 0.6b v3 mit `sherpa-onnx`, 25 Sprachen Europas, in einem eigenen Prozess mit rund 1.5 GB Speicher. Nur der Text geht an OpenAI (`gpt-6.2-sol`), ohne Bild, Ton und Namen und mit `store: false`.
+- Der Worker braucht `SPEECH_MODEL_DIR` und `OPENAI_API_KEY`. Fehlt eines, zeigt das Studio, dass Highlights noch eingerichtet werden; das meldet er der API über `highlights:bereit` in Redis. Einrichtung: `deploy/vps/README.md`.
+- Wie viele Minuten Video im Monat drin sind, steht in `plans.highlight_minutes_per_month`: Pro 300, Premium 900, Business 1800. Gescheiterte Suchen zählen nicht.
+- Für die Browser-Tests gibt es Nachbildungen von beidem (`fake-openai.mjs`, `fake-speech.mjs`).
 
 ## Erstattung und Rückbuchung
 

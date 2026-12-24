@@ -8,7 +8,10 @@ import type {
   ReplyEmailJob,
   CallEmailJob,
   RequestEmailJob,
+  SessionEmailJob,
   RowJob,
+  BundleEmailJob,
+  GuestPostEmailJob,
   SplitEmailJob,
   SignInEmailJob,
   VideoLimitJob,
@@ -67,10 +70,14 @@ export interface Context {
   sendRequestEmail(job: RequestEmailJob): Promise<unknown>;
   /** Meldet, was mit einem Video-Call geschehen ist. */
   sendCallEmail(job: CallEmailJob): Promise<unknown>;
+  /** Meldet, was mit einer Gruppen-Session geschehen ist. */
+  sendSessionEmail(job: SessionEmailJob): Promise<unknown>;
   /** Einladung in ein Team; die Zeile steht in creator_members. */
   sendTeamInviteEmail(job: RowJob): Promise<unknown>;
   /** Meldet Einladung, Antwort und Ende eines geteilten Umsatzes. */
   sendSplitEmail(job: SplitEmailJob): Promise<unknown>;
+  sendBundleEmail(job: BundleEmailJob): Promise<unknown>;
+  sendGuestPostEmail(job: GuestPostEmailJob): Promise<unknown>;
   /** Fragt einen Creator, ob er eine gegenseitige Empfehlung möchte. */
   sendRecommendationEmail(job: RowJob): Promise<unknown>;
   /** Bittet um die Bestätigung eines Eintrags auf einer Warteliste. */
@@ -90,6 +97,10 @@ export interface Context {
   processVideo(job: RowJob): Promise<unknown>;
   /** Freier Ausschnitt eines gesperrten Videos. */
   makeVideoClip(job: RowJob): Promise<unknown>;
+  /** Sucht in einem Video nach Highlights; die Zeile steht in highlight_runs. */
+  findHighlights(job: RowJob): Promise<unknown>;
+  /** Schneidet einen Clip in dieser Fassung. */
+  cutClip(job: RowJob, revision: number): Promise<unknown>;
   sendVideoLimitEmail(job: VideoLimitJob): Promise<unknown>;
   /** Meldet einen verknüpften Kanal bei seiner Plattform an. */
   syncChannel(job: RowJob): Promise<unknown>;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shareOut, splitKind } from './splits';
+import { shareJointly, shareOut, splitKind } from './splits';
 
 const rule = (id: string, bps: number, creatorId = id) => ({ id, creatorId, bps });
 
@@ -23,6 +23,29 @@ describe('shareOut', () => {
     expect(shareOut(-20, [], [rule('c', 9000)])).toEqual([]);
     // Unter einem Rappen bleibt der Anteil beim Creator.
     expect(shareOut(5, [], [rule('c', 1000)])).toEqual([]);
+  });
+});
+
+describe('shareJointly', () => {
+  const party = (creatorId: string, pageRules: ReturnType<typeof rule>[] = []) => ({
+    creatorId,
+    items: [{ value: 1, rules: [] }],
+    pageRules,
+  });
+  it('gibt zuerst jedem Partner seinen Teil und wendet darauf dessen Vereinbarungen an', () => {
+    const partners = [
+      { ...party('jon', [rule('schnitt', 1000), rule('zurueck', 1000, 'mira')]), bps: 4000 },
+      { ...party('eva'), bps: 2000 },
+    ];
+    expect(shareJointly(1000, party('mira', [rule('musik', 5000)]), partners)).toEqual([
+      { splitId: 'musik', creatorId: 'musik', amount: 200 },
+      { splitId: null, creatorId: 'jon', amount: 320 },
+      { splitId: 'schnitt', creatorId: 'schnitt', amount: 40 },
+      { splitId: null, creatorId: 'eva', amount: 200 },
+    ]);
+  });
+  it('lässt Kleinstbeträge beim Verkäufer', () => {
+    expect(shareJointly(2, party('mira'), [{ ...party('jon'), bps: 1000 }])).toEqual([]);
   });
 });
 

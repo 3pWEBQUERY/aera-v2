@@ -1,4 +1,5 @@
 import { notifyAlert } from '@aera/core/alerts';
+import { HIGHLIGHTS_READY_KEY } from '@aera/core/highlights';
 import {
   callEmails,
   CHANNEL_QUEUE,
@@ -29,11 +30,14 @@ import {
   postEmailOptions,
   replyEmailOptions,
   VIDEO_QUEUE,
+  cutOptions,
+  highlightOptions,
   videoOptions,
   rowJob,
   type PlanEmailJob,
   type CallEmailJob,
   type RequestEmailJob,
+  type SessionEmailJob,
   type PushJob,
   type RowJob,
 } from '@aera/core/queues';
@@ -45,6 +49,7 @@ import { vatFor } from '@aera/core/vat';
 import { conversionKey } from '@aera/core/video';
 import { createDb } from '@aera/db';
 import { bookingsDueSoon, settleBookings } from '@aera/db/bookings';
+import { sessionsDueSoon, settleSessions } from '@aera/db/group-sessions';
 import { grantLoyalty } from '@aera/db/loyalty';
 import { queueAnnualOffers } from '@aera/db/annual';
 import { sendBroadcasts } from '@aera/db/broadcasts';
@@ -69,6 +74,7 @@ import { Redis } from 'ioredis';
 import { pino } from 'pino';
 import { syncCalendars } from './calendar-sync';
 import { sendCallEmail } from './call-email';
+import { sendSessionEmail } from './session-email';
 import { sendAnnualEmail } from './annual-email';
 import { exportCreatorData } from './creator-export';
 import { sendAccountEmail } from './account-email';
@@ -84,12 +90,23 @@ import {
 } from './growth-email';
 import { sendGuardianEmail, sendGuardianPayoutEmail } from './guardian-email';
 import { ALARM_PAUSE_SECONDS, sendHealthAlarms } from './health-alarm';
+import { createChoose } from './highlight-choice';
+import {
+  cutClip,
+  findHighlights,
+  giveUpClip,
+  giveUpHighlights,
+  releaseHighlights,
+  type HighlightTools,
+} from './highlights';
 import { processImage } from './image';
 import { giveUpMark, markDownload } from './watermark';
 import { giveUpInvite, sendImportInvite } from './import-invite';
 import { createMailer } from './mailer';
 import { sendLiveEmail } from './live-email';
 import { sendLinkBookingEmail } from './link-booking-email';
+import { sendBundleEmail } from './bundle-email';
+import { sendGuestPostEmail } from './guest-post-email';
 import { sendSplitEmail } from './split-email';
 import { sendTeamInviteEmail } from './team-invite-email';
 import { sendLinkRequestEmail } from './link-request-email';
@@ -123,6 +140,7 @@ import {
   sendTransfers,
 } from './settlement';
 import { sendSignInEmail } from './sign-in-email';
+import { createTranscribe } from './speech';
 import { processStripeEvent, stuckEvents } from './stripe-event';
 import { sendVideoFailedEmail, sendVideoLimitEmail } from './video-email';
 import { makeClip, processVideo, type ConvertTools } from './video';
@@ -157,6 +175,7 @@ const deps = {
     // Verspätet, weil der Auftrag kurz vor dem Ende der Transaktion entstehen kann.
     emails.add('request', job, { jobId: `request-${job.id}-${job.event}`, delay: 1000 }),
   sendCallEmail: (job: CallEmailJob) => emails.add('call', job),
+  sendSessionEmail: (job: SessionEmailJob) => emails.add('group_session', job),
   notifyMessage: ({ users, conversation_id }: MessageNotice) =>
     notifyUsers(redis, users, { type: 'message', conversation_id }),
   channels: createChannels(env),
@@ -237,6 +256,10 @@ const videoTools: ConvertTools = {
 };
 const convertVideo = async (tools: ConvertTools, data: unknown) => {
   const result = await processVideo(tools, data);
+  if (['ready', 'failed', 'blocked'].includes(result))
+    await releaseHighlights(deps, data as RowJob, result === 'ready', ({ id }) =>
+      longVideos.add('highlights', { id }, highlightOptions(id)),
+    );
   if (result === 'failed') await reportFailedVideo(data as RowJob);
   // Gesperrt: Die E-Mail dazu verschickt die Prüfung.
   if (result === 'blocked') await refreshPrepared(data as RowJob);
@@ -244,9 +267,22 @@ const convertVideo = async (tools: ConvertTools, data: unknown) => {
     await sendPrepared().catch((err) => log.error({ err }, 'Nachrichten warten weiter'));
   return result;
 };
+/** Clips in dieselbe Schlange wie kurze Videos, aber nach ihnen: Sie sind schnell geschnitten, und jemand wartet darauf. */
+const shortVideos = new Queue<RowJob>(VIDEO_QUEUE, { connection: redis, defaultJobOptions: videoOptions });
+const { SPEECH_MODEL_DIR: model, OPENAI_API_KEY: apiKey } = env;
+const highlightTools: HighlightTools = {
+  ...videoTools,
+  webOrigin: env.WEB_ORIGIN,
+  transcribe: model ? createTranscribe(model, env.SPEECH_PROGRAM) : undefined,
+  choose: apiKey ? createChoose({ apiKey, baseURL: env.OPENAI_BASE_URL }) : undefined,
+  cutClip: ({ id }, revision) => shortVideos.add('cut', { id }, cutOptions(id, revision)),
+};
 const giveUpVideo = async (job: Job) => {
+  if (job.name === 'highlights') return giveUpHighlights(deps, job.data);
+  if (job.name === 'cut') return giveUpClip(deps, job.data);
   if (job.name !== 'convert') return;
   await giveUpMedia(job);
+  await releaseHighlights(deps, job.data, false, async () => {});
   await reportFailedVideo(job.data);
 };
 /** Nachrichten, die auf ein Video gewartet haben. Der Minutentakt holt nach, was hier scheitert. */
@@ -295,10 +331,13 @@ const workers = [
     question_refunded: (data) => sendQuestionRefundedEmail(deps, data),
     request: (data) => sendRequestEmail(deps, data),
     call: (data) => sendCallEmail(deps, data),
+    group_session: (data) => sendSessionEmail(deps, data),
     plan: (data) => sendPlanEmail(deps, data),
     [LINK_BOOKING]: (data) => sendLinkBookingEmail(deps, data),
     [TEAM_INVITE]: (data) => sendTeamInviteEmail(deps, data),
     split: (data) => sendSplitEmail(deps, data),
+    bundle: (data) => sendBundleEmail(deps, data),
+    guest_post: (data) => sendGuestPostEmail(deps, data),
     referral_reward: (data) => sendRewardEmail(deps, data),
     recommendation: (data) => sendRecommendationEmail(deps, data),
     waitlist: (data) => sendWaitlistEmail(deps, data),
@@ -357,6 +396,7 @@ const workers = [
         return turns.short(() => convertVideo({ ...videoTools, defer }, data), stopping.signal);
       },
       clip: (data) => turns.short(() => makeClip(videoTools, data), stopping.signal),
+      cut: (data) => turns.short(() => cutClip(highlightTools, data), stopping.signal),
     },
     giveUpVideo,
     { maxStalledCount: 5 },
@@ -364,7 +404,11 @@ const workers = [
   start(
     LONG_VIDEO_QUEUE,
     1,
-    { convert: (data) => convertVideo({ ...videoTools, turns }, data) },
+    {
+      convert: (data) => convertVideo({ ...videoTools, turns }, data),
+      // In dieser Schlange, damit nie ein langes Video und die Spracherkennung zugleich rechnen.
+      highlights: (data) => findHighlights({ ...highlightTools, turns }, data),
+    },
     giveUpVideo,
     { maxStalledCount: 5 },
   ),
@@ -447,6 +491,10 @@ const workers = [
         const jobs = users.map((user_id): PushJob => ({ kind: 'call', id, user_id }));
         await pushes.addBulk(jobs.map((job) => ({ name: 'push', data: job, opts: pushOptions(job) })));
       }
+      for (const { id, seat_id, event, user_id } of await sessionsDueSoon(db)) {
+        await deps.sendSessionEmail({ id, event, ...(seat_id ? { seat_id, to: 'fan' } : { to: 'creator' }) });
+        if (push && event === 'soon') await addPushes([{ kind: 'group_session', id, user_id }]);
+      }
       await resumeMemberships(db);
       await sendAutomations();
       await queueAnnualOffers(db, (id) =>
@@ -505,6 +553,8 @@ const workers = [
         await emails.add('question_refunded', { id }, { jobId: `question-refunded-${id}` });
       for (const { id, event } of await settleBookings(db, report('booking')))
         await Promise.all(callEmails(id, event).map(deps.sendCallEmail));
+      for (const { event, ...notice } of await settleSessions(db, report('group_session')))
+        await deps.sendSessionEmail({ ...notice, event, to: notice.seat_id ? 'fan' : 'creator' });
       // Zuerst zurück, dann hinaus: So geht kein Geld an den Creator, das dem Fan zusteht.
       await sendRefunds(db, payments, report('refund'));
       await reverseTransfers(db, payments, report('reversal'));
@@ -523,6 +573,8 @@ const workers = [
     },
   }),
 ];
+if (highlightTools.transcribe && highlightTools.choose) await redis.set(HIGHLIGHTS_READY_KEY, '1');
+else await redis.del(HIGHLIGHTS_READY_KEY);
 // Der Plan liegt in Redis. Mehrere Worker teilen ihn sich, jede Minute läuft er einmal.
 const clocks = Object.entries({
   publish_posts: CLOCK_QUEUE,
@@ -551,8 +603,8 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, async () => {
     stopping.abort();
     await Promise.all(
-      [...workers, ...clocks.map((c) => c.queue), emails, postEmails, pushes, longVideos].map((w) =>
-        w.close(),
+      [...workers, ...clocks.map((c) => c.queue), emails, postEmails, pushes, longVideos, shortVideos].map(
+        (w) => w.close(),
       ),
     );
     await db.$disconnect();

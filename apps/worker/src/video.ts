@@ -55,10 +55,10 @@ const REPORT_SECONDS = 2;
 const INPUT = ['-protocol_whitelist', 'file', '-format_whitelist', 'mov,mp4,m4a,3gp,3g2,mj2,matroska,webm'];
 
 /** Die Datei ist kein brauchbares Video: Ein neuer Versuch ändert daran nichts. */
-class Unusable extends Error {}
+export class Unusable extends Error {}
 
 /** Läuft mit der tiefsten Priorität, damit die Seite auf demselben Server immer vorgeht. */
-function run(
+export function run(
   program: string,
   args: string[],
   { signal, turns }: Pick<VideoTools, 'signal' | 'turns'>,
@@ -107,7 +107,7 @@ const probed = z.object({
 
 const known = (color?: string) => (color && color !== 'unknown' ? color : undefined);
 
-async function inspect(file: string, tools: Pick<VideoTools, 'signal' | 'turns'>) {
+export async function inspect(file: string, tools: Pick<VideoTools, 'signal' | 'turns'>) {
   const args = ['-v', 'error', ...INPUT, '-show_streams', '-show_format', '-of', 'json', file];
   const { streams, format } = probed.parse(JSON.parse(await run('ffprobe', args, tools)));
   const video = streams.find((s) => s.codec_type === 'video' && !s.disposition?.attached_pic);
@@ -137,7 +137,7 @@ async function inspect(file: string, tools: Pick<VideoTools, 'signal' | 'turns'>
   };
 }
 
-const even = (value: number) => Math.max(2, Math.round(value / 2) * 2);
+export const even = (value: number) => Math.max(2, Math.round(value / 2) * 2);
 /** Ohne Angabe gilt, was HDR fast immer verwendet. Sonst bricht zscale ab. */
 const HDR_COLORS = { color_primaries: 'bt2020', color_space: 'bt2020nc' };
 const TONEMAP =
@@ -195,7 +195,7 @@ function convertArgs(
 }
 
 /** Rechnet aus den Meldungen von ffmpeg aus, wie lange es noch dauert, und meldet es laufend. */
-function follow(id: string, duration_ms: number | undefined, { showProgress, turns }: VideoTools) {
+export function follow(id: string, duration_ms: number | undefined, { showProgress, turns }: VideoTools) {
   const working = () => performance.now() - (turns?.pausedMs() ?? 0);
   const start = working();
   let percent = 0;
@@ -207,16 +207,18 @@ function follow(id: string, duration_ms: number | undefined, { showProgress, tur
   };
   tell();
   const timer = setInterval(tell, REPORT_SECONDS * 1000);
+  /** Bis zu dieser Stelle im Video ist die Arbeit gemacht. */
+  const reach = (at: number) => {
+    if (!at || !duration_ms) return;
+    const share = Math.min(0.99, at / duration_ms);
+    const spent = (working() - start) / 1000;
+    percent = Math.floor(share * 100);
+    // Ganz am Anfang wäre die Angabe geraten.
+    if (spent >= 5 && share >= 0.01) seconds_left = Math.ceil((spent / share) * (1 - share));
+  };
   return {
-    read(part: string) {
-      const at = Number(/out_time_us=(\d+)/.exec(part)?.[1] ?? 0) / 1000;
-      if (!at || !duration_ms) return;
-      const share = Math.min(0.99, at / duration_ms);
-      const spent = (working() - start) / 1000;
-      percent = Math.floor(share * 100);
-      // Ganz am Anfang wäre die Angabe geraten.
-      if (spent >= 5 && share >= 0.01) seconds_left = Math.ceil((spent / share) * (1 - share));
-    },
+    reach,
+    read: (part: string) => reach(Number(/out_time_us=(\d+)/.exec(part)?.[1] ?? 0) / 1000),
     stop: () => clearInterval(timer),
   };
 }

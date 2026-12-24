@@ -79,6 +79,8 @@ export const pushJob = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('message'), id: z.uuid() }),
   /** Ein Video-Call beginnt bald (D-7). */
   z.object({ kind: z.literal('call'), id: z.uuid(), user_id: z.uuid() }),
+  /** Eine Gruppen-Session beginnt bald (D-8). */
+  z.object({ kind: z.literal('group_session'), id: z.uuid(), user_id: z.uuid() }),
   z.object({ kind: z.literal('community'), id: z.uuid() }),
   /** Kommentar zu einem Beitrag, für den Creator; `id` ist die Mitteilung dazu. */
   z.object({ kind: z.literal('post_comment'), id: z.uuid() }),
@@ -125,6 +127,18 @@ export const splitEmailJob = z.object({
   event: z.enum(['invited', 'accepted', 'declined', 'ended_by_creator', 'ended_by_recipient']),
 });
 export type SplitEmailJob = z.infer<typeof splitEmailJob>;
+/** Was mit einem gemeinsamen Bundle geschehen ist (P-2). Nach `invited`, `changed` und `ended_by_creator` schreibt es dem Partner, sonst dem Creator des Bundles. */
+export const bundleEmailJob = z.object({
+  id: z.uuid(),
+  event: z.enum(['invited', 'changed', 'accepted', 'declined', 'ended_by_creator', 'ended_by_partner']),
+});
+export type BundleEmailJob = z.infer<typeof bundleEmailJob>;
+/** Was mit einem Gast-Beitrag geschehen ist (P-4). Nach `invited` und `returned` schreibt es dem Gast, sonst der Seite, die einlädt. */
+export const guestPostEmailJob = z.object({
+  id: z.uuid(),
+  event: z.enum(['invited', 'submitted', 'returned', 'declined', 'withdrawn']),
+});
+export type GuestPostEmailJob = z.infer<typeof guestPostEmailJob>;
 /** Einladung in das Team eines Creators (ST-9). Als Auftrag in EMAIL_QUEUE. */
 export const TEAM_INVITE = 'team_invite';
 
@@ -141,6 +155,15 @@ export const callEmails = (id: string, event: CallEmailJob['event']): CallEmailJ
   { id, to: 'creator', event },
 ];
 
+/** Was mit einer Gruppen-Session geschehen ist (D-8). Mit Platz geht es um diese eine Person. Als Auftrag in EMAIL_QUEUE. */
+export const sessionEmailJob = z.object({
+  id: z.uuid(),
+  seat_id: z.uuid().optional(),
+  to: z.enum(['creator', 'fan']),
+  event: z.enum(['booked', 'left', 'canceled', 'tomorrow', 'soon', 'missed', 'taken']),
+});
+export type SessionEmailJob = z.infer<typeof sessionEmailJob>;
+
 export const jobOptions = {
   attempts: 5,
   backoff: { type: 'exponential', delay: 2_000 },
@@ -152,6 +175,14 @@ export const jobOptions = {
 export const IMPORT_INVITE = 'import_invite';
 /** Jedes Ausrollen bricht ein laufendes Video ab, und es beginnt von vorn. */
 export const videoOptions = { ...jobOptions, attempts: 10 };
+/** Suche nach Highlights in LONG_VIDEO_QUEUE. Videos, die noch niemand abspielen kann, kommen vorher dran. */
+export const highlightOptions = (id: string) => ({ ...videoOptions, jobId: `highlights-${id}`, priority: 3 });
+/** Clip schneiden, in VIDEO_QUEUE. Jede Fassung ist ein eigener Auftrag. */
+export const cutOptions = (id: string, revision: number) => ({
+  ...videoOptions,
+  jobId: `clip-${id}-${revision}`,
+  priority: 3,
+});
 /** Grenze des kostenlosen Abspielens: zu welchem Creator und wie viel davon aufgebraucht ist. */
 export const videoLimitJob = z.object({ id: z.uuid(), percent: z.union([z.literal(80), z.literal(100)]) });
 export type VideoLimitJob = z.infer<typeof videoLimitJob>;

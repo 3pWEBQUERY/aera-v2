@@ -6,7 +6,7 @@ import { api } from '@/lib/api';
 import { imagePath } from '@/lib/images';
 import { confirmPath } from '@/lib/paths';
 import { postDate } from '@/lib/post-time';
-import type { MySplits, Split, User } from '@/lib/types';
+import type { CollabPartner, MySplits, Split, User } from '@/lib/types';
 import { initials } from './creator-page';
 import { Dialog } from './dialog';
 import { useLocale, useMessages } from './i18n';
@@ -22,16 +22,15 @@ export function useAbout() {
       : new Intl.ListFormat(locale).format(kinds.map((kind) => t.kindShort[kind]));
 }
 /** 1250 Basispunkte als «12.5». */
-export const percentOf = ({ share_bps }: Split) => String(share_bps / 100);
+export const percentOf = ({ share_bps }: Pick<Split, 'share_bps'>) => String(share_bps / 100);
 
-export const SplitFace = ({ split }: { split: Split }) => (
+export const PartnerFace = ({ partner }: { partner: Pick<CollabPartner, 'name' | 'avatar'> }) => (
   <span className="face" aria-hidden="true">
-    {split.partner?.avatar ? (
-      <img src={imagePath(split.partner.avatar)} alt="" />
-    ) : (
-      initials(split.partner?.name ?? split.email ?? '')
-    )}
+    {partner.avatar ? <img src={imagePath(partner.avatar)} alt="" /> : initials(partner.name)}
   </span>
+);
+export const SplitFace = ({ split }: { split: Split }) => (
+  <PartnerFace partner={split.partner ?? { name: split.email ?? '', avatar: null }} />
 );
 
 /** Hinweis mit einem Weg weiter, bevor etwas geht. */

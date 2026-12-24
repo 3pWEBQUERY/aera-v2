@@ -115,7 +115,11 @@ it('übersetzt auch die Seiten von Produkten und Bundles', async () => {
       slug: 'alles',
       status: 'published',
       bundle_items: {
-        create: [first!, second!].map(({ id: product_id }, position) => ({ product_id, position })),
+        create: [first!, second!].map(({ id: product_id }, position) => ({
+          product_id,
+          product_creator_id: c.id,
+          position,
+        })),
       },
     },
   });

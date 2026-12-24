@@ -55,6 +55,7 @@ export async function planRoutes(app: App) {
           video_storage_minutes: plan.video_storage_minutes,
           free_video_minutes_per_month: plan.free_video_minutes_per_month,
           priority_video: plan.priority_video,
+          highlight_minutes_per_month: plan.highlight_minutes_per_month,
           own_email_brand: plan.own_email_brand,
           link_pages: PLAN_LINK_PAGES[code],
         };

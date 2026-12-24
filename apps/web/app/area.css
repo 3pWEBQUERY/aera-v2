@@ -1978,6 +1978,24 @@ textarea.code,
 .bundle-list .btn {
   margin-left: auto;
 }
+.bundle-list small {
+  display: block;
+}
+/* Partner eines gemeinsamen Bundles einladen (P-2). */
+.joint ul {
+  list-style: none;
+}
+.joint-add {
+  display: grid;
+  grid-template-columns: 1fr 9em auto;
+  gap: 10px;
+  align-items: end;
+}
+@media (max-width: 560px) {
+  .joint-add {
+    grid-template-columns: 1fr;
+  }
+}
 .delivery {
   display: grid;
   gap: 18px;

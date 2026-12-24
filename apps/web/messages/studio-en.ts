@@ -104,6 +104,8 @@ export const studioEn: typeof studioDe = {
         message_unlock: () => 'unlocked a message',
         request: () => 'sent you a request',
         booking: () => 'booked a video call',
+        group_session: (name: string) =>
+          name ? `booked a spot in “${name}”` : 'booked a spot in a group session',
         question: () => 'asked a paid question',
         gift: () => 'bought a gift',
         purchase: (name: string) => (name ? `bought “${name}”` : 'made a purchase'),
@@ -537,6 +539,7 @@ export const studioEn: typeof studioDe = {
       badge: '“Made with aera” can be hidden',
       badgeShown: 'Shows “Made with aera”',
       priority: 'Priority video conversion',
+      highlights: (n: string) => `Highlights: short clips from ${n} hours of video a month`,
       ownEmail: 'Post emails in your name, without aera',
       linkPages: (n: number) => `Up to ${n} additional link pages`,
       team: 'Team with roles',

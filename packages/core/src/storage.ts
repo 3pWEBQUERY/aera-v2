@@ -32,8 +32,11 @@ export interface Storage {
   size(key: string): Promise<number | null>;
   get(key: string): Promise<Buffer>;
   put(key: string, body: Buffer, type: string): Promise<void>;
-  /** Für grosse Dateien: liest und schreibt stückweise, ohne sie ganz im Speicher zu halten. Liest auf Wunsch nur den Anfang. */
-  getStream(key: string, firstBytes?: number): Promise<Readable>;
+  /**
+   * Für grosse Dateien: liest und schreibt stückweise, ohne sie ganz im Speicher zu halten. Liest auf Wunsch nur bis vor das
+   * Byte `end` und erst ab `start`.
+   */
+  getStream(key: string, end?: number, start?: number): Promise<Readable>;
   putStream(key: string, body: Readable, type: string): Promise<void>;
   remove(keys: string[]): Promise<void>;
   /** Erlaubt dem Browser Uploads von dieser Adresse und legt einen lokalen Bucket bei Bedarf an. */
@@ -86,8 +89,8 @@ export function createStorage(env: BucketEnv): Storage {
     async put(key, body, type) {
       await s3.send(new PutObjectCommand({ Bucket, Key: key, Body: body, ContentType: type }));
     },
-    async getStream(key, firstBytes) {
-      const Range = firstBytes ? `bytes=0-${firstBytes - 1}` : undefined;
+    async getStream(key, end, start = 0) {
+      const Range = end ? `bytes=${start}-${end - 1}` : undefined;
       const { Body } = await s3.send(new GetObjectCommand({ Bucket, Key: key, Range }));
       if (!Body) throw new Error('Datei ist leer');
       return Body as Readable;

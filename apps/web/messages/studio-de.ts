@@ -104,6 +104,8 @@ export const studioDe = {
         message_unlock: () => 'hat eine Nachricht freigeschaltet',
         request: () => 'hat dir eine Wunsch-Anfrage geschickt',
         booking: () => 'hat einen Video-Call gebucht',
+        group_session: (name: string) =>
+          name ? `hat einen Platz in «${name}» gebucht` : 'hat einen Platz in einer Gruppen-Session gebucht',
         question: () => 'hat eine bezahlte Frage gestellt',
         gift: () => 'hat ein Geschenk gekauft',
         purchase: (name: string) => (name ? `hat «${name}» gekauft` : 'hat etwas gekauft'),
@@ -538,6 +540,7 @@ export const studioDe = {
       badge: 'Hinweis «Erstellt mit aera» abschaltbar',
       badgeShown: 'Mit Hinweis «Erstellt mit aera»',
       priority: 'Videos beim Umwandeln bevorzugt',
+      highlights: (n: string) => `Highlights: kurze Clips aus ${n} Stunden Video im Monat`,
       ownEmail: 'Beiträge per E-Mail in deinem Namen, ohne aera',
       linkPages: (n: number) => `Bis zu ${n} weitere Link-Seiten`,
       team: 'Team mit Rollen',

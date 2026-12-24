@@ -37,6 +37,7 @@ import { linkPagesRoutes } from './routes/link-pages';
 import { linkRequestRoutes } from './routes/link-requests';
 import { linkPageRoutes } from './routes/links';
 import { goalRoutes } from './routes/goals';
+import { highlightRoutes } from './routes/highlights';
 import { growthRoutes, shortLinkRoutes } from './routes/growth';
 import { fanLinkRoutes, fanReferralRoutes } from './routes/fan-referrals';
 import { exportRoutes } from './routes/exports';
@@ -67,6 +68,7 @@ import { priceSuggestionRoutes } from './routes/price-suggestions';
 import { pricingTemplateRoutes } from './routes/pricing-templates';
 import { giftRoutes } from './routes/gifts';
 import { bundleRoutes } from './routes/bundles';
+import { guestPostRoutes } from './routes/guest-posts';
 import { courseRoutes } from './routes/courses';
 import { learningRoutes } from './routes/learning';
 import { passRoutes } from './routes/passes';
@@ -83,6 +85,8 @@ import { retentionRoutes } from './routes/retention';
 import { reportRoutes } from './routes/reports';
 import { callRoutes } from './routes/calls';
 import { callRoomRoutes } from './routes/call-room';
+import { groupSessionRoutes } from './routes/group-sessions';
+import { groupRoomRoutes } from './routes/group-room';
 import { requestRoutes } from './routes/requests';
 import { emailWebhook } from './routes/email-webhook';
 import { stripeWebhook } from './routes/stripe-webhook';
@@ -178,6 +182,7 @@ export async function buildApp(ctx: Context) {
       pricingTemplateRoutes,
       promoCodeRoutes,
       bundleRoutes,
+      guestPostRoutes,
       courseRoutes,
       learningRoutes,
       passRoutes,
@@ -203,6 +208,7 @@ export async function buildApp(ctx: Context) {
       splitRoutes,
       campaignRoutes,
       goalRoutes,
+      highlightRoutes,
       importRoutes,
       publicPageRoutes,
       conversationRoutes,
@@ -210,6 +216,8 @@ export async function buildApp(ctx: Context) {
       broadcastRoutes,
       callRoutes,
       callRoomRoutes,
+      groupSessionRoutes,
+      groupRoomRoutes,
       requestRoutes,
       alertRoutes,
       integrationRoutes,
