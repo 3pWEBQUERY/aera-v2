@@ -167,6 +167,7 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     await tx.link_requests.deleteMany({ where: { email } });
     await tx.link_bookings.deleteMany({ where: { email } });
   }
+  await tx.push_subscriptions.deleteMany({ where: { user_id } });
   await tx.sessions.deleteMany({ where: { user_id } });
   await tx.oauth_accounts.deleteMany({ where: { user_id } });
   await tx.passkeys.deleteMany({ where: { user_id } });

@@ -133,6 +133,15 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Texte, Bild, Ton und Mindestbetrag liest die API bei jedem Alert neu. Änderungen gelten also ohne Neuladen in OBS.
 - Ohne eigenen Ton spielt die Quelle einen kurzen Zweiklang aus dem Browser.
 
+## Web-App und Mitteilungen
+
+- Die Plattform lässt sich als Web-App installieren (`app/app.webmanifest`, `public/sw.js`), die Seite eines einzelnen Creators nicht. In der installierten App leitet `components/web-app.tsx` Klicks auf `name.<Domain>` nach `/c/name` um. Sonst öffnete das Gerät dafür ein zweites Fenster, auf dem iPhone ohne Anmeldung.
+- Der Service Worker läuft nur für Angemeldete. Ohne Verbindung zeigt er `/offline`. Diese Seite kommt ohne Skripte und Dateien aus.
+- Mitteilungen (Web Push) brauchen `VAPID_PRIVATE_KEY` in API und Worker. Den öffentlichen Schlüssel leitet `@aera/core/push` daraus ab. Auf iPhone und iPad gibt es sie erst in der installierten App.
+- Ein Gerät hängt an seiner Sitzung (`push_subscriptions.session_id`): Wer sich dort abmeldet, bekommt nichts mehr. Nach der nächsten Anmeldung desselben Kontos meldet sich das Gerät selbst wieder an.
+- Verschickt wird über die Warteschlange `push` (`apps/worker/src/push.ts`). Eine neue Art braucht einen Eintrag in `pushJob` (`@aera/core/queues`), in `notices` und, wenn sie einstellbar sein soll, in `NOTIFICATIONS` (`@aera/core/page`). Der Worker prüft beim Versand nochmals, ob der Anlass noch gilt.
+- Der Worker ruft die Adresse auf, die das Gerät nennt. Darum lässt `isPushEndpoint` nur die Dienste der Browser zu.
+
 ## Admin-Bereich
 
 - `/admin` öffnet sich nur mit einer Rolle und zweitem Faktor. Routen legen die Rolle mit `config.role` fest: `moderator` oder `admin`; ein Admin darf alles, was die Moderation darf. Auszahlungen anhalten und das Protokoll lesen darf nur ein Admin.

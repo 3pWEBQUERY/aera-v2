@@ -520,6 +520,7 @@ export const adminEn: typeof adminDe = {
       clock: 'Scheduled posts and exchange rates',
       scans: 'Catch-up virus checks',
       domains: 'Custom domains',
+      push: 'Push notifications',
     },
     name: 'Name',
     waiting: 'Waiting',

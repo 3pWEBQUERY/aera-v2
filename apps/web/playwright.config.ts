@@ -36,6 +36,7 @@ export const env = {
   SHIELD_URL: 'http://localhost:4311/',
   SHIELD_USERNAME: 'aera',
   SHIELD_PASSWORD: 'geheim',
+  VAPID_PRIVATE_KEY: Buffer.alloc(32, 9).toString('base64url'),
   SERVER_REPORT_FILE: REPORT_FILE,
   STRIPE_API_URL: STRIPE,
   LEGAL_NAME: 'aera',
@@ -60,6 +61,8 @@ export default defineConfig({
   use: {
     baseURL: env.WEB_ORIGIN,
     locale: 'de-CH',
+    // Ihre Anfragen gingen sonst an der eigenen IP-Adresse je Test vorbei (helpers.ts). web-app.spec.ts lässt sie zu.
+    serviceWorkers: 'block',
     trace: process.env.CI ? 'retain-on-failure' : 'off',
     // Unter .test liegen im Browser die eigenen Domains der Creator und die kurze Domain der Link-Seiten.
     launchOptions: {

@@ -390,6 +390,9 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
     addCaption: { language: 'de', label: 'Deutsch', size_bytes: 10 },
     createPost: { type: 'text', title: 'Neu', access },
     updatePost: { title: 'Neu', access },
+    updateNotificationPrefs: {
+      prefs: [{ creator_id: ids.creator_id, kind: 'new_post', push_enabled: false }],
+    },
     bulkUpdatePosts: { post_ids: [ids.post_id], access: [{ kind: 'public' }] },
     createPricingTemplate: template,
     updatePricingTemplate: template,

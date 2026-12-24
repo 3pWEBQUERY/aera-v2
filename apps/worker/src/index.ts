@@ -10,6 +10,9 @@ import {
   LINK_BOOKING,
   LINK_REQUEST,
   jobOptions,
+  MESSAGE_PUSH_DELAY,
+  PUSH_QUEUE,
+  pushOptions,
   LONG_VIDEO_QUEUE,
   messageEmailOptions,
   MEDIA_QUEUE,
@@ -20,6 +23,7 @@ import {
   VIDEO_QUEUE,
   videoOptions,
   type PlanEmailJob,
+  type PushJob,
   type RowJob,
 } from '@aera/core/queues';
 import { createDomainProbe } from '@aera/core/dns';
@@ -55,6 +59,7 @@ import { sendModerationEmail } from './moderation-email';
 import { createPayments } from './payments';
 import { endUnpaidPlans, sendPlanEmail } from './plan';
 import { exportPersonalData } from './personal-data';
+import { createPush, queuePostPushes, sendPushNotice } from './push';
 import { queuePostEmails, sendPostEmail } from './post-email';
 import { sendReplyEmail } from './reply-email';
 import { publishDuePosts } from './scheduled-posts';
@@ -82,6 +87,8 @@ const db = createDb(env.DATABASE_URL);
 const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null });
 const emails = new Queue<RowJob>(EMAIL_QUEUE, { connection: redis, defaultJobOptions: jobOptions });
 const postEmails = new Queue(POST_EMAIL_QUEUE, { connection: redis });
+const pushes = new Queue<PushJob>(PUSH_QUEUE, { connection: redis });
+const push = createPush(env);
 const payments = createPayments(env);
 const deps = {
   db,
@@ -91,8 +98,13 @@ const deps = {
   sendPlanEmail: (job: PlanEmailJob) => emails.add('plan', job),
   notifyMessage: ({ users, conversation_id }: MessageNotice) =>
     notifyUsers(redis, users, { type: 'message', conversation_id }),
-  sendMessageEmail: (job: RowJob) =>
-    postEmails.add('message', job, { ...messageEmailOptions, jobId: `nachricht-${job.id}` }),
+  push,
+  /** Hinweis auf eine Nachricht: gleich auf die Geräte, später per E-Mail, falls sie ungelesen bleibt. */
+  tellMessage: async ({ id }: RowJob) => {
+    const job: PushJob = { kind: 'message', id };
+    if (push) await pushes.add('push', job, pushOptions(job, MESSAGE_PUSH_DELAY));
+    await postEmails.add('message', { id }, { ...messageEmailOptions, jobId: `nachricht-${id}` });
+  },
   notifyAlert: (creatorId: string, id: string) => notifyAlert(redis, creatorId, id),
   vatFor: (country: string | null) => vatFor(env, country),
   sendMail: createMailer(env),
@@ -171,7 +183,7 @@ async function sendPrepared() {
   for (const notice of await deliverPrepared(db, report)) {
     const { message_id: id } = notice;
     await deps.notifyMessage(notice);
-    await deps.sendMessageEmail({ id });
+    await deps.tellMessage({ id });
   }
 }
 async function reportFailedVideo(job: RowJob) {
@@ -276,8 +288,13 @@ const workers = [
           ids.map((id) => ({ name: 'new_post', data: { id }, opts: { ...postEmailOptions, jobId: id } })),
         ),
       );
+      if (push)
+        await queuePostPushes(db, (jobs) =>
+          pushes.addBulk(jobs.map((job) => ({ name: 'push', data: job, opts: pushOptions(job) }))),
+        );
     },
   }),
+  start(PUSH_QUEUE, 10, { push: (data) => sendPushNotice(deps, data) }),
   start(SETTLEMENT_QUEUE, 1, {
     settle_payments: async () => {
       if (!payments) return;
@@ -334,7 +351,9 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, async () => {
     stopping.abort();
     await Promise.all(
-      [...workers, ...clocks.map((c) => c.queue), emails, postEmails, longVideos].map((w) => w.close()),
+      [...workers, ...clocks.map((c) => c.queue), emails, postEmails, pushes, longVideos].map((w) =>
+        w.close(),
+      ),
     );
     await db.$disconnect();
     redis.disconnect();

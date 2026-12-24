@@ -959,6 +959,7 @@ paths:
       summary: Benachrichtigungen je Creator und Art
       x-requirements:
       - F-6
+      - F-8
       x-role: Angemeldet
       security:
       - session: []
@@ -1010,6 +1011,60 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/me/push-subscription:
+    put:
+      operationId: enablePush
+      tags:
+      - Konto
+      summary: Mitteilungen auf diesem Gerät einschalten
+      description: 'Gilt für die laufende Sitzung. Wer sich abmeldet, bekommt auf dem Gerät keine Mitteilungen mehr.'
+      x-requirements:
+      - F-8
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushSubscription'
+      responses:
+        '204':
+          description: Erfolg ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: disablePush
+      tags:
+      - Konto
+      summary: Mitteilungen auf diesem Gerät ausschalten
+      x-requirements:
+      - F-8
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erfolg ohne Inhalt
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/email-unsubscribe:
@@ -16966,14 +17021,41 @@ components:
           - link_booking
         email_enabled:
           type: boolean
+        push_enabled:
+          type: boolean
       additionalProperties: false
       required:
       - creator_id
       - kind
       - email_enabled
+      - push_enabled
+    PushSubscription:
+      type: object
+      description: Angaben aus PushSubscription.toJSON() des Browsers
+      properties:
+        endpoint:
+          type: string
+          format: uri
+          maxLength: 2000
+        p256dh:
+          type: string
+          maxLength: 200
+        auth:
+          type: string
+          maxLength: 200
+      additionalProperties: false
+      required:
+      - endpoint
+      - p256dh
+      - auth
     NotificationSettings:
       type: object
       properties:
+        push_key:
+          type:
+          - string
+          - 'null'
+          description: Öffentlicher Schlüssel zum Einschalten von Mitteilungen; null, solange es keine gibt
         creators:
           type: array
           items:
@@ -16984,6 +17066,7 @@ components:
             $ref: '#/components/schemas/NotificationPref'
       additionalProperties: false
       required:
+      - push_key
       - creators
       - prefs
       description: 'Creator, von denen E-Mails kommen können, und der geltende Stand je Art.'
@@ -16993,7 +17076,27 @@ components:
         prefs:
           type: array
           items:
-            $ref: '#/components/schemas/NotificationPref'
+            type: object
+            description: Ändert nur, was mitkommt; mindestens eines von beiden.
+            properties:
+              creator_id:
+                type: string
+                format: uuid
+              kind:
+                type: string
+                enum:
+                - new_post
+                - message
+                - comment_reply
+                - creator_tasks
+              email_enabled:
+                type: boolean
+              push_enabled:
+                type: boolean
+            additionalProperties: false
+            required:
+            - creator_id
+            - kind
       additionalProperties: false
       required:
       - prefs

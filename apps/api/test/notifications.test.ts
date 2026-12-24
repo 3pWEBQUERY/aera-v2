@@ -23,7 +23,11 @@ const set = (client: Client, creator_id: string, kind: string, email_enabled: bo
 it('stellt E-Mails je Creator und Art ein', async () => {
   const mira = await creator(h);
   const lea = await fan(h);
-  expect((await lea.request('GET', URL)).json()).toEqual({ creators: [], prefs: [] });
+  expect((await lea.request('GET', URL)).json()).toEqual({
+    push_key: expect.any(String),
+    creators: [],
+    prefs: [],
+  });
   expect((await set(lea, mira.id, 'new_post', true)).statusCode).toBe(422);
 
   // Wer nur kommentiert, folgt noch nicht: Es gibt nur Antworten.
@@ -63,6 +67,7 @@ it('meldet Antworten der Person, der sie gelten, und lässt sie per Link abbeste
   const more = await write(tom, 'Super', answer);
   expect(replies()).toEqual([answer, more]);
   expect(h.replies.map((job) => job.user_id)).toEqual([lea.user.id, mira.user.id]);
+  expect(h.pushes.splice(0)).toEqual(h.replies.map((job) => ({ kind: 'comment_reply', ...job })));
 
   await lea.request('POST', `/v1/creators/${mira.handle}/follow`, { email_opt_in: true });
   const token = randomUUID();
@@ -94,6 +99,9 @@ it('meldet dem Fan Nachrichten des Creators und lässt sie per Link abbestellen'
     answer.json().id,
     thanks.json().id,
   ]);
+  expect(h.pushes).toEqual(
+    [talk.json().last_message, answer.json(), thanks.json()].map(({ id }) => ({ kind: 'message', id })),
+  );
   expect(await prefs(mira)).toEqual({ creator_tasks: true });
   expect((await set(mira, mira.id, 'creator_tasks', false)).statusCode).toBe(200);
   expect(await prefs(mira)).toEqual({ creator_tasks: false });
@@ -114,4 +122,44 @@ it('meldet dem Fan Nachrichten des Creators und lässt sie per Link abbestellen'
   expect(await prefs(lea)).toEqual({ message: false, comment_reply: true });
   expect((await set(lea, mira.id, 'message', true)).statusCode).toBe(200);
   expect(await prefs(lea)).toEqual({ message: true, comment_reply: true });
+});
+
+it('stellt Mitteilungen getrennt von E-Mails ein', async () => {
+  const mira = await creator(h);
+  const lea = await fan(h);
+  await lea.request('POST', `/v1/creators/${mira.handle}/follow`, { email_opt_in: false });
+  const change = (data: object) =>
+    lea.request('PUT', URL, { prefs: [{ creator_id: mira.id, kind: 'new_post', ...data }] });
+  const saved = async () => (await lea.request('GET', URL)).json().prefs[0];
+  expect(await saved()).toMatchObject({ kind: 'new_post', email_enabled: false, push_enabled: true });
+  expect((await change({ push_enabled: false })).statusCode).toBe(200);
+  expect(await saved()).toMatchObject({ email_enabled: false, push_enabled: false });
+  await change({ email_enabled: true });
+  expect(await saved()).toMatchObject({ email_enabled: true, push_enabled: false });
+  await change({ push_enabled: true });
+  expect(await saved()).toMatchObject({ email_enabled: true, push_enabled: true });
+  expect((await change({})).statusCode).toBe(422);
+});
+
+it('merkt sich je Sitzung ein Gerät und gibt es beim Wechsel des Kontos weiter', async () => {
+  const PUSH = '/v1/me/push-subscription';
+  const keys = {
+    p256dh: Buffer.alloc(65, 4).toString('base64url'),
+    auth: Buffer.alloc(16, 1).toString('base64url'),
+  };
+  const [lea, tom] = [await fan(h, 'Lea'), await fan(h, 'Tom')];
+  const endpoint = `https://fcm.googleapis.com/fcm/send/${randomUUID()}`;
+  const owners = async () =>
+    (await h.db.push_subscriptions.findMany({ orderBy: { created_at: 'asc' } })).map((s) => s.user_id);
+  expect((await lea.request('PUT', PUSH, { endpoint, ...keys })).statusCode).toBe(204);
+  expect((await lea.request('PUT', PUSH, { endpoint: `${endpoint}2`, ...keys })).statusCode).toBe(204);
+  expect(await owners()).toEqual([lea.user.id]);
+  await tom.request('PUT', PUSH, { endpoint: `${endpoint}2`, ...keys });
+  expect(await owners()).toEqual([tom.user.id]);
+
+  for (const wrong of [{ endpoint: 'https://intern.example/x' }, { auth: 'kurz' }, { p256dh: 'kurz' }])
+    expect((await lea.request('PUT', PUSH, { endpoint, ...keys, ...wrong })).statusCode).toBe(422);
+  expect((await h.browser().request('PUT', PUSH, { endpoint, ...keys })).statusCode).toBe(401);
+  expect((await tom.request('DELETE', PUSH)).statusCode).toBe(204);
+  expect(await owners()).toEqual([]);
 });
