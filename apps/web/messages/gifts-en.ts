@@ -2,7 +2,6 @@ import type { giftsDe } from './gifts-de';
 
 export const giftsEn: typeof giftsDe = {
   gifts: {
-    give: 'Give as a gift',
     giveTier: (tier) => `Give ${tier} as a gift`,
     allow: 'Fans can give this tier as a gift',
     allowHint: 'For 1, 3, 6 or 12 months, paid once. Not available for tiers with limited places.',

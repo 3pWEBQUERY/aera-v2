@@ -7,6 +7,14 @@ test('verschenkt eine Mitgliedschaft, und jemand anderes löst sie ein', async (
   const giver = await visitor(page);
   await giver.page.goto(shop.home);
   await expectAccessible(giver.page);
+  // Das Symbol zum Verschenken steht vor «Mitglied werden», in derselben Reihe.
+  const [gift, join] = await Promise.all(
+    [/verschenken$/, /^Mitglied werden/].map((name) =>
+      giver.page.locator('.offer-acts').getByRole('button', { name }).boundingBox(),
+    ),
+  );
+  expect(gift!.x + gift!.width).toBeLessThan(join!.x);
+  expect(gift!.y).toBe(join!.y);
   const dialog = await openCheckout(giver.page, /verschenken$/);
   await expect(dialog.getByText('CHF 24', { exact: true })).toBeVisible();
   await dialog.getByLabel('Dauer').selectOption('1');
