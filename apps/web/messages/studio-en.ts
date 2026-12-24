@@ -202,7 +202,8 @@ export const studioEn: typeof studioDe = {
 
     memberships: 'Memberships',
     products: 'Products',
-    tips: 'Tips',
+    trialDays: (n) => (n === 1 ? '1-day trial' : `${n}-day trial`),
+    places: (n) => (n === 1 ? '1 place at most' : `${n} places at most`),
     retention: {
       title: 'Discount when cancelling',
       text: 'People who cancel because it’s too expensive are offered this discount once. Without it, they’re shown a lower tier or yearly payment.',

@@ -77,7 +77,7 @@ test('verkauft zwei Produkte als Bundle', async ({ page }) => {
   await shot(page, '123-bundle', true);
   await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
   await expect(page.locator('.toast')).toContainText('Dein Bundle steht im Shop.');
-  await expect(page.locator('.offer').filter({ hasText: 'Malset' })).toContainText('2 Produkte');
+  await expect(page.locator('.offer-row').filter({ hasText: 'Malset' })).toContainText('2 Produkte');
   await expectAccessible(page);
 
   const fan = await visitor(page);

@@ -1,0 +1,236 @@
+/* Angebote im Studio: Stufen über die ganze Breite, darunter Listen und Einstellungen nebeneinander. */
+.offer-page {
+  display: grid;
+  gap: 32px;
+  /* Die Spalten richten sich nach dem Platz neben der Seitenleiste, nicht nach dem Fenster. */
+  container-type: inline-size;
+}
+.offer-page > *,
+.offer-split > *,
+.offer-lists > * {
+  min-width: 0;
+}
+.offer-page .group + .group {
+  margin-top: 0;
+}
+.offer-page .group > .between {
+  min-height: 36px;
+}
+.tiers {
+  display: grid;
+  gap: 16px;
+}
+.tier {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 20px var(--in);
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+  background: var(--surface);
+  box-shadow: var(--shadow-s);
+  overflow-wrap: anywhere;
+}
+.tier-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  /* So hoch wie mit «Entwurf», damit die Preise einer Reihe auf einer Linie stehen. */
+  min-height: 24px;
+  max-width: 100%;
+}
+.tier-name > h3 {
+  min-width: 0;
+}
+.tier-name > .tag {
+  flex: none;
+}
+.tier .price-line {
+  margin: 4px 0 14px;
+}
+.tier > .sub {
+  margin-top: 14px;
+}
+/* Ein Knopf im Inneren gilt für die ganze Karte oder Zeile. */
+.opens-all {
+  position: relative;
+}
+.opener {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--secondary);
+  font-size: 14px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.opener::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.opener:focus-visible {
+  outline: none;
+}
+.opens-all:has(.opener:focus-visible) {
+  outline: 2px solid var(--secondary);
+  outline-offset: -2px;
+}
+.opens-all:hover .opener {
+  color: var(--text);
+}
+.tier .opener {
+  margin-top: auto;
+  padding-top: 18px;
+}
+.tier:hover {
+  border-color: var(--faint);
+}
+.tier-add {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  min-height: 64px;
+  padding: 20px;
+  border: 1px dashed var(--control);
+  border-radius: var(--r-l);
+  background: none;
+  color: var(--secondary);
+  font-weight: 550;
+  cursor: pointer;
+}
+.tier-add:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.offer-split,
+.offer-lists,
+.offer-side {
+  display: grid;
+  align-content: start;
+  gap: 32px;
+}
+.offer-side {
+  gap: 16px;
+}
+.offer-side .panel {
+  align-self: start;
+}
+.offer-row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 14px var(--in);
+}
+.offer-row + .offer-row {
+  border-top: 1px solid var(--rule);
+}
+.offer-row:hover {
+  background: var(--hover);
+}
+/* Aussen rund wie die Liste, damit die Markierung der Tastatur nicht abgeschnitten wird. */
+.offer-row:first-child {
+  border-radius: var(--r-l) var(--r-l) 0 0;
+}
+.offer-row:last-child {
+  border-radius: 0 0 var(--r-l) var(--r-l);
+}
+.offer-row:only-child {
+  border-radius: var(--r-l);
+}
+.offer-row > .art {
+  width: 72px;
+  aspect-ratio: 1;
+  border-radius: var(--r);
+}
+.offer-info {
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.offer-info > .sub {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+.offer-price {
+  grid-column: 2;
+}
+.offer-row .price-line {
+  font-size: 17px;
+  letter-spacing: -0.015em;
+}
+.offer-row .opener {
+  margin-right: -8px;
+  padding: 8px;
+  grid-row: 1 / span 2;
+  grid-column: 3;
+}
+.tips-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.offer-side .panel:not(:has(.inner)) > header {
+  border-bottom: 0;
+}
+
+@container (min-width: 520px) {
+  .tiers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .offer-row {
+    grid-template-columns: 72px minmax(0, 1fr) auto auto;
+    column-gap: 18px;
+  }
+  .offer-price {
+    grid-column: auto;
+    max-width: 240px;
+    text-align: right;
+  }
+  .offer-price .ok-line {
+    justify-content: flex-end;
+  }
+  .offer-row .opener {
+    grid-row: auto;
+    grid-column: auto;
+  }
+}
+@container (min-width: 640px) and (max-width: 959px) {
+  .offer-side {
+    grid-template: auto 1fr / repeat(2, minmax(0, 1fr));
+  }
+  /* Der Zeitpass ist am höchsten und steht neben den beiden anderen. */
+  .offer-side > :nth-child(2) {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
+}
+@container (min-width: 720px) {
+  .tiers[data-columns='3'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container (min-width: 960px) {
+  .tiers[data-columns='4'] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .offer-split:has(.offer-lists) {
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 24px;
+  }
+  .offer-split:not(:has(.offer-lists)) .offer-side {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
