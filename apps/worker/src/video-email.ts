@@ -38,6 +38,16 @@ const texts = {
       button: 'Zum Postfach',
       note: 'Verwirf die Nachricht und schick das Video nochmals, am besten als MP4.',
     }),
+    broadcast: (name: string): Text => ({
+      subject: 'Dein Video liess sich nicht umwandeln',
+      intro: [
+        'Mit der Datei ',
+        `«${name}»`,
+        ' stimmt etwas nicht. Deine Rundnachricht geht darum nicht raus.',
+      ],
+      button: 'Zur Rundnachricht',
+      note: 'Entferne das Video und lade es nochmals hoch, am besten als MP4.',
+    }),
   },
   en: {
     80: (minutes: string): Text => ({
@@ -77,6 +87,12 @@ const texts = {
       intro: ['Something is wrong with the file ', `“${name}”`, ', so your message wasn’t sent.'],
       button: 'Go to your inbox',
       note: 'Discard the message and send the video again, ideally as MP4.',
+    }),
+    broadcast: (name: string): Text => ({
+      subject: 'Your video couldn’t be converted',
+      intro: ['Something is wrong with the file ', `“${name}”`, ', so your broadcast won’t be sent.'],
+      button: 'Go to the broadcast',
+      note: 'Remove the video and upload it again, ideally as MP4.',
     }),
   },
 };
@@ -127,6 +143,13 @@ export async function sendVideoFailedEmail(deps: EmailDeps, data: unknown) {
   if (message)
     return send(deps, media.creator_id, `/studio/postfach/${message.conversation_id}`, (t) =>
       t.message(media.file_name),
+    );
+  const broadcast = await deps.db.broadcast_attachments.findFirst({
+    where: { media_id: id, broadcasts: { status: { in: ['scheduled', 'failed'] } } },
+  });
+  if (broadcast)
+    return send(deps, media.creator_id, `/studio/rundnachrichten/${broadcast.broadcast_id}`, (t) =>
+      t.broadcast(media.file_name),
     );
   if (!used) return 'obsolete';
   return send(deps, media.creator_id, '/studio/beitraege', (t) =>

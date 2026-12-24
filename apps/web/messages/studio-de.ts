@@ -10,6 +10,8 @@ export const studioDe = {
     calendar: 'Kalender',
     collections: 'Sammlungen',
     inbox: 'Postfach',
+    contactGroup: 'Direktkontakt',
+    broadcasts: 'Rundnachrichten',
     alerts: 'Stream-Alerts',
     unread: 'ungelesene Nachrichten',
     offers: 'Angebote',

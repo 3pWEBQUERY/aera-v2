@@ -32,6 +32,7 @@ import { createStorage } from '@aera/core/storage';
 import { vatFor } from '@aera/core/vat';
 import { conversionKey } from '@aera/core/video';
 import { createDb } from '@aera/db';
+import { sendBroadcasts } from '@aera/db/broadcasts';
 import { closeMemberships } from '@aera/db/deletion';
 import { endUnpaid, queueDunning } from '@aera/db/dunning';
 import { checkDueDomains } from '@aera/db/domains';
@@ -291,6 +292,27 @@ const workers = [
     publish_posts: async () => {
       await publishDuePosts(db);
       await sendPrepared();
+      await sendBroadcasts(db, {
+        notify: (users, conversation_id) => notifyUsers(redis, users, { type: 'message', conversation_id }),
+        push: async (ids) => {
+          if (!push) return;
+          await pushes.addBulk(
+            ids.map((id) => {
+              const data: PushJob = { kind: 'message', id };
+              return { name: 'push', data, opts: pushOptions(data, MESSAGE_PUSH_DELAY) };
+            }),
+          );
+        },
+        email: (ids) =>
+          postEmails.addBulk(
+            ids.map((id) => ({
+              name: 'message',
+              data: { id },
+              opts: { ...messageEmailOptions, jobId: `nachricht-${id}` },
+            })),
+          ),
+        report: (err, id) => log.error({ err, broadcast: id }, 'Rundnachricht'),
+      });
       await resumeMemberships(db);
       await sendAutomations();
       await queuePostEmails(db, (ids) =>

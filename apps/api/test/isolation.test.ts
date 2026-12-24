@@ -193,6 +193,9 @@ async function seed() {
       body: SECRET,
     },
   });
+  const broadcast = await db.broadcasts.create({
+    data: { creator_id, created_by: c.user.id, body: SECRET, send_at: new Date(Date.now() + 86_400_000) },
+  });
   const reply = await db.message_templates.create({ data: { creator_id, title: SECRET, body: SECRET } });
   const widget = await db.alert_widgets.create({
     data: { creator_id, name: SECRET, token_hash: randomBytes(32) },
@@ -325,6 +328,7 @@ async function seed() {
     entitlement_id: entitlement.id,
     conversation_id: talk.id,
     message_id: message.id,
+    broadcast_id: broadcast.id,
     widget_id: widget.id,
     event_id: alert.id,
     import_id: imported.id,
@@ -403,6 +407,8 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
     updatePricingTemplate: template,
     updateMyCreator: { post_defaults: { access } },
     sendMessage: { body: 'Hallo' },
+    createBroadcast: { body: 'Hallo', filter },
+    updateBroadcast: { body: 'Hallo', filter },
     createSegment: { name: 'Auswahl', filter },
     updateSegment: { name: 'Auswahl', filter },
     createImport: { source: 'patreon_csv', file_media_id: ids.file_media_id },

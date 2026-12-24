@@ -5,6 +5,7 @@ import { areaEn } from './area-en';
 import { fanEn } from './fan-en';
 import { checkoutEn } from './checkout-en';
 import { paymentMethodsEn } from './payment-methods-en';
+import { contactEn } from './contact-en';
 import { homeEn } from './home-en';
 import { linksEn } from './links-en';
 import { membersEn } from './members-en';
@@ -24,6 +25,7 @@ export const en: Messages = {
   ...paymentMethodsEn,
   ...homeEn,
   ...inboxEn,
+  ...contactEn,
   ...keepEn,
   ...studioEn,
   ...linksEn,
@@ -208,6 +210,9 @@ export const en: Messages = {
     import_too_large: 'The file is larger than 10 MB.',
     import_not_mapped: 'Save the tier matching first.',
     page_not_published: 'Publish your page first.',
+    payout_missing: 'Set up payouts first.',
+    broadcast_sent: 'This broadcast is already on its way. Reload the page.',
+    broadcast_limit: 'You can send up to five broadcasts in 24 hours. Schedule it for later.',
     payouts_missing: 'Set up payouts first.',
     tier_not_published: 'A matched tier is still a draft. Publish it first.',
     scan_closed: 'This upload has already been decided. Reload the page.',

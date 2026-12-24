@@ -17,6 +17,7 @@ export type StudioView =
   | 'calendar'
   | 'collections'
   | 'inbox'
+  | 'broadcasts'
   | 'alerts'
   | 'offers'
   | 'promos'
@@ -44,6 +45,7 @@ const ITEMS: Record<StudioView, Item> = {
   calendar: { key: 'calendar', href: '/studio/kalender', icon: 'calendar' },
   collections: { key: 'collections', href: '/studio/sammlungen', icon: 'collections' },
   inbox: { key: 'inbox', href: '/studio/postfach', icon: 'inbox' },
+  broadcasts: { key: 'broadcasts', href: '/studio/rundnachrichten', icon: 'share' },
   alerts: { key: 'alerts', href: '/studio/stream-alerts', icon: 'stream_tools' },
   offers: { key: 'offers', href: '/studio/angebote', icon: 'shop' },
   promos: { key: 'promos', href: '/studio/rabatte', icon: 'percent' },
@@ -63,14 +65,16 @@ const ITEMS: Record<StudioView, Item> = {
 };
 
 /** Zeigt nur, was eingeschaltet ist (SN-2). Bereiche kommen dazu, sobald es sie gibt. */
-function menu({ features }: AreaData): { group?: 'contents' | 'siteGroup'; items: Item[] }[] {
+function menu({
+  features,
+}: AreaData): { group?: 'contents' | 'contactGroup' | 'siteGroup'; items: Item[] }[] {
   const on = (...keys: string[]) => features.some((f) => f.enabled && keys.includes(f.key));
   return [
     { items: [ITEMS.start] },
     ...(on('posts')
       ? [{ group: 'contents' as const, items: [ITEMS.posts, ITEMS.calendar, ITEMS.collections] }]
       : []),
-    ...(on('inbox') ? [{ items: [ITEMS.inbox] }] : []),
+    ...(on('inbox') ? [{ group: 'contactGroup' as const, items: [ITEMS.inbox, ITEMS.broadcasts] }] : []),
     ...(on('memberships', 'shop', 'tips') ? [{ items: [ITEMS.offers, ITEMS.promos] }] : []),
     {
       items: [ITEMS.people, ...(on('memberships') ? [ITEMS.keep] : []), ITEMS.income, ITEMS.stats],
@@ -80,7 +84,7 @@ function menu({ features }: AreaData): { group?: 'contents' | 'siteGroup'; items
     { items: [ITEMS.import, ITEMS.referral, ITEMS.tariff, ITEMS.settings] },
   ];
 }
-const GROUP_ICONS = { contents: 'writing', siteGroup: 'page' } as const;
+const GROUP_ICONS = { contents: 'writing', contactGroup: 'inbox', siteGroup: 'page' } as const;
 /** So viele Punkte haben auf dem Handy neben «Mehr» Platz (SN-1). */
 const DOCK = 4;
 
@@ -122,6 +126,7 @@ export function Shell({
     [
       'calendar',
       'collections',
+      'broadcasts',
       'alerts',
       'keep',
       'promos',

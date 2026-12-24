@@ -11,6 +11,8 @@ export const FAN_VIDEO_MAX_MS = 3 * 60_000;
 export const MESSAGE_REACTIONS = ['❤️', '👍', '😂', '😮', '😢', '🔥', '👏'] as const;
 export const MESSAGE_TEMPLATES_MAX = 50;
 export const MESSAGE_TEMPLATE_TITLE_MAX = 60;
+/** Rundnachrichten in 24 Stunden je Creator (D-5). */
+export const BROADCASTS_PER_DAY = 5;
 
 export const WHO_CAN_WRITE = ['everyone', 'followers', 'members', 'paid_only', 'nobody'] as const;
 export type WhoCanWrite = (typeof WHO_CAN_WRITE)[number];

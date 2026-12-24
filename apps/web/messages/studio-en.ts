@@ -11,6 +11,8 @@ export const studioEn: typeof studioDe = {
     calendar: 'Calendar',
     collections: 'Collections',
     inbox: 'Inbox',
+    contactGroup: 'Direct contact',
+    broadcasts: 'Broadcasts',
     alerts: 'Stream alerts',
     unread: 'unread messages',
     offers: 'Offers',

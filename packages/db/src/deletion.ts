@@ -219,6 +219,7 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     },
     data: { body: null, deleted_at: now },
   });
+  await tx.broadcasts.deleteMany({ where: { created_by: userId } });
   await tx.cancellation_feedback.updateMany({
     where: { subscriptions: { user_id } },
     data: { comment: null },

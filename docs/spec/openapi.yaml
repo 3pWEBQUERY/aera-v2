@@ -7609,6 +7609,269 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/broadcasts:
+    get:
+      operationId: listBroadcasts
+      tags:
+      - Postfach
+      summary: Eigene Rundnachrichten, die neusten zuerst
+      x-requirements:
+      - D-5
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                - next_cursor
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Broadcast'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createBroadcast
+      tags:
+      - Postfach
+      summary: Rundnachricht verschicken oder planen; der Worker stellt sie zu
+      x-requirements:
+      - D-5
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BroadcastInput'
+      responses:
+        '201':
+          description: Angelegt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Broadcast'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/broadcasts/audience:
+    get:
+      operationId: countBroadcastAudience
+      tags:
+      - Postfach
+      summary: Wie viele Personen eine Auswahl erreicht
+      x-requirements:
+      - D-5
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: tier_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: min_months
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: purchase
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - any
+          - none
+      - name: product_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: query
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - count
+                - email_count
+                properties:
+                  count:
+                    type: integer
+                  email_count:
+                    type: integer
+                    description: Wer davon den Hinweis per E-Mail erhalten kann
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/broadcasts/{broadcastId}:
+    get:
+      operationId: getBroadcast
+      tags:
+      - Postfach
+      summary: Einzelne Rundnachricht
+      x-requirements:
+      - D-5
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: broadcastId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Broadcast'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      operationId: updateBroadcast
+      tags:
+      - Postfach
+      summary: Rundnachricht ändern oder nach einem Fehler nochmals verschicken, solange sie nicht unterwegs ist
+      x-requirements:
+      - D-5
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: broadcastId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BroadcastInput'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Broadcast'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteBroadcast
+      tags:
+      - Postfach
+      summary: Rundnachricht löschen, solange sie nicht unterwegs ist
+      x-requirements:
+      - D-5
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: broadcastId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/alert-widgets:
     get:
       operationId: listAlertWidgets
@@ -8523,6 +8786,20 @@ paths:
         required: false
         schema:
           type: integer
+      - name: purchase
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - any
+          - none
+      - name: product_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
       - name: query
         in: query
         required: false
@@ -16247,11 +16524,15 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/MessageReaction'
+        broadcast:
+          type: boolean
+          description: Kam aus einer Rundnachricht. Das erfährt nur der Creator, für den Fan steht immer false.
         created_at:
           type: string
           format: date-time
       additionalProperties: false
       required:
+      - broadcast
       - id
       - conversation_id
       - from_creator
@@ -16354,6 +16635,105 @@ components:
       required:
       - creator_id
       - body
+    Broadcast:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        body:
+          type:
+          - string
+          - 'null'
+        filter:
+          type: object
+          additionalProperties: true
+          description: Dieselbe Auswahl wie bei einem Segment. Leer sind es alle Follower und Mitglieder.
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Media'
+        unlock_price:
+          anyOf:
+          - $ref: '#/components/schemas/Money'
+          - type: 'null'
+        send_as_email:
+          type: boolean
+        status:
+          type: string
+          enum:
+          - scheduled
+          - sending
+          - sent
+          - failed
+        send_at:
+          type: string
+          format: date-time
+        sent_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        stats:
+          type: object
+          properties:
+            recipients:
+              type: integer
+            read:
+              type: integer
+            sales:
+              type: integer
+            revenue:
+              anyOf:
+              - $ref: '#/components/schemas/Money'
+              - type: 'null'
+          additionalProperties: false
+          required:
+          - recipients
+          - read
+          - sales
+          - revenue
+      additionalProperties: false
+      required:
+      - id
+      - body
+      - filter
+      - attachments
+      - unlock_price
+      - send_as_email
+      - status
+      - send_at
+      - sent_at
+      - created_at
+      - stats
+    BroadcastInput:
+      type: object
+      properties:
+        body:
+          type: string
+          maxLength: 2000
+        media_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        unlock_price:
+          $ref: '#/components/schemas/Money'
+        filter:
+          type: object
+          additionalProperties: true
+        send_as_email:
+          type: boolean
+        send_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Ohne Zeitpunkt geht sie gleich raus.
+      additionalProperties: false
     MessageTemplate:
       type: object
       properties:
