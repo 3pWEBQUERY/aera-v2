@@ -711,9 +711,6 @@ details.link-tile {
 .plan-row .icon-btn {
   margin-bottom: 4px;
 }
-dialog:has(.add-blocks) {
-  width: min(680px, calc(100vw - 32px));
-}
 .paste {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -740,9 +737,7 @@ dialog:has(.add-blocks) {
 
 .import-list {
   display: grid;
-  max-height: 46dvh;
   margin-inline: -8px;
-  overflow: auto;
 }
 .import-list .check {
   align-items: center;

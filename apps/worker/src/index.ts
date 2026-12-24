@@ -94,6 +94,7 @@ import { createChoose } from './highlight-choice';
 import {
   cutClip,
   findHighlights,
+  heardSchema,
   giveUpClip,
   giveUpHighlights,
   releaseHighlights,
@@ -145,6 +146,7 @@ import { processStripeEvent, stuckEvents } from './stripe-event';
 import { sendVideoFailedEmail, sendVideoLimitEmail } from './video-email';
 import { makeClip, processVideo, type ConvertTools } from './video';
 import { sendWinBackEmail } from './win-back-email';
+import { unlessStopped } from './unless-stopped';
 import { createTurns } from './video-turns';
 
 const env = readEnv();
@@ -218,10 +220,10 @@ function start(
 ) {
   const worker = new Worker(
     queue,
-    async (job) => {
+    async (job, token) => {
       const task = tasks[job.name];
       if (!task) throw new Error(`Unbekannter Auftrag «${job.name}»`);
-      return task(job.data);
+      return unlessStopped(job, token, stopping.signal, () => task(job.data));
     },
     { connection: redis, concurrency, ...options },
   );
@@ -235,14 +237,15 @@ function start(
   return worker;
 }
 
+/** Bricht beim Beenden lange Arbeiten ab. Ein Video würde es sonst um Minuten aufhalten. */
+const stopping = new AbortController();
+
 /** Sonst wartet der Browser ewig auf eine Datei, die niemand mehr bearbeitet. */
 const giveUpMedia = (job: Job) =>
   db.media_assets.updateMany({
     where: { id: job.data.id, status: 'processing' },
     data: { status: 'failed' },
   });
-/** Ein Video würde das Beenden sonst um Minuten aufhalten. */
-const stopping = new AbortController();
 const turns = createTurns();
 const longVideos = new Queue<RowJob>(LONG_VIDEO_QUEUE, {
   connection: redis,
@@ -269,6 +272,9 @@ const convertVideo = async (tools: ConvertTools, data: unknown) => {
 };
 /** Clips in dieselbe Schlange wie kurze Videos, aber nach ihnen: Sie sind schnell geschnitten, und jemand wartet darauf. */
 const shortVideos = new Queue<RowJob>(VIDEO_QUEUE, { connection: redis, defaultJobOptions: videoOptions });
+/** Was die Spracherkennung schon gehört hat. Liegt nur so lange bereit, bis die Suche fertig ist. */
+const heardKey = (id: string) => `highlights:gehoert:${id}`;
+const HEARD_SECONDS = 24 * 3600;
 const { SPEECH_MODEL_DIR: model, OPENAI_API_KEY: apiKey } = env;
 const highlightTools: HighlightTools = {
   ...videoTools,
@@ -281,6 +287,14 @@ const highlightTools: HighlightTools = {
         onUsage: (usage) => log.info(usage, 'Highlights ausgewählt'),
       })
     : undefined,
+  heard: {
+    async load(id) {
+      const text = await redis.get(heardKey(id));
+      return text ? heardSchema.parse(JSON.parse(text)) : null;
+    },
+    save: (id, heard) => redis.set(heardKey(id), JSON.stringify(heard), 'EX', HEARD_SECONDS),
+    clear: (id) => redis.del(heardKey(id)),
+  },
   cutClip: ({ id }, revision) => shortVideos.add('cut', { id }, cutOptions(id, revision)),
 };
 const giveUpVideo = async (job: Job) => {

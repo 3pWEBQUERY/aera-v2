@@ -22,6 +22,7 @@ import { addFound, removeFound } from '@/lib/link-import';
 import type { LinkPageStats } from '@/lib/types';
 import type { Messages } from '@/messages';
 import { useArea } from '../area/area';
+import { Sheet } from '../area/sheet';
 import { initials } from '../creator-page';
 import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
@@ -359,24 +360,22 @@ function AddBlock({
       </Dialog>
     );
   return (
-    <Dialog title={t.add} onClose={onClose}>
-      <form
-        className="paste"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (onAddress(String(new FormData(event.currentTarget).get('address')))) return;
-          setWrong(true);
-          document.getElementById(id)?.focus();
-        }}
-      >
+    <Sheet
+      title={t.add}
+      onClose={onClose}
+      onSubmit={(form) => {
+        if (onAddress(String(new FormData(form).get('address')))) return;
+        setWrong(true);
+        document.getElementById(id)?.focus();
+      }}
+    >
+      <div className="paste">
         <div className="field">
           <label htmlFor={id}>{t.paste}</label>
           <input
             id={id}
             name="address"
             inputMode="url"
-            autoFocus
             autoCapitalize="none"
             autoComplete="off"
             spellCheck={false}
@@ -394,7 +393,7 @@ function AddBlock({
         <p className="err" id={`${id}-error`} role="alert">
           {wrong && t.urlWrong}
         </p>
-      </form>
+      </div>
       <h3>{t.or}</h3>
       <div className="tiles add-blocks">
         {LINK_BLOCKS.filter((kind) => kind !== 'header').map((kind) => {
@@ -416,11 +415,6 @@ function AddBlock({
           );
         })}
       </div>
-      <div className="actions">
-        <button type="button" className="btn" onClick={onClose}>
-          {messages.area.cancel}
-        </button>
-      </div>
-    </Dialog>
+    </Sheet>
   );
 }

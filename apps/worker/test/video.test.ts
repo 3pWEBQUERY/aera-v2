@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -201,6 +201,72 @@ it('beginnt nach einem Abbruch von vorn, und geplante Beiträge warten darauf', 
   expect(await publishDuePosts(db)).toBe(1);
   expect(await db.posts.findUnique({ where: { id: post.id } })).toMatchObject({ status: 'published' });
 }, 60_000);
+
+it('macht ein langes Video nach einem Abbruch dort fertig, wo es war', async () => {
+  // Alle 60 Sekunden blitzt das Bild zugleich mit einem Ton auf.
+  const file = join(folder, 'lang.mp4');
+  const flash = 'lt(mod(t,60),0.5)';
+  execFileSync('ffmpeg', [
+    ...['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=black:s=1024x600:r=30000/1001:d=250'],
+    ...['-f', 'lavfi', '-i', `aevalsrc='if(${flash},sin(2764*t),0)':s=48000:d=250`],
+    ...['-vf', `drawbox=color=white:t=fill:enable='${flash}'`, '-c:a', 'aac'],
+    ...['-c:v', 'libx264', '-preset', 'ultrafast', '-g', '100', '-pix_fmt', 'yuv420p', file],
+  ]);
+  const { id, storage_key } = await upload(readFileSync(file));
+  const stop = new AbortController();
+  const states: Conversion[] = [];
+  const saved = () => [...files.keys()].filter((key) => key.startsWith(`videos/${id}/teile/`));
+  const slow = {
+    ...storage,
+    putStream: async (...args: Parameters<typeof storage.putStream>) => {
+      if (saved().length === 2) stop.abort();
+      stop.signal.throwIfAborted();
+      await storage.putStream(...args);
+    },
+  };
+  const tools = {
+    ...{ ...checks, db, threads: 2 },
+    showProgress: async (_: string, state: Conversion) => states.push(state),
+  };
+  await expect(processVideo({ ...tools, storage: slow, signal: stop.signal }, { id })).rejects.toThrow();
+  expect(saved()).toHaveLength(2);
+  const before = files.get(saved()[0]!);
+
+  states.length = 0;
+  let written = 0;
+  const counting = {
+    ...storage,
+    putStream: async (...args: Parameters<typeof storage.putStream>) => {
+      if (args[0].includes('/teile/')) written++;
+      else expect(files.get(saved()[0]!)).toBe(before);
+      await storage.putStream(...args);
+    },
+  };
+  expect(await processVideo({ ...tools, storage: counting }, { id })).toBe('ready');
+  expect(written).toBe(2);
+  expect(states.every(({ percent }) => percent === 0 || percent >= 48)).toBe(true);
+  expect(saved()).toEqual([]);
+  expect(files.has(storage_key)).toBe(false);
+
+  for (const name of ['high', 'low'] as const) {
+    const playlist = String(files.get(videoKeys(id).playlist(name)));
+    const lengths = [...playlist.matchAll(/#EXTINF:([\d.]+)/g)].map(([, length]) => Number(length));
+    expect(lengths).toHaveLength(42);
+    expect(lengths.slice(0, -1).every((length) => Math.abs(length - 6) < 0.05)).toBe(true);
+  }
+  const result = join(folder, 'fertig.mp4');
+  writeFileSync(result, files.get(videoKeys(id).file('high'))!);
+  // Bild und Ton bleiben zusammen, auch über die Grenzen der Teile hinweg.
+  const args = ['-vf', 'blackdetect=d=1', '-af', 'silencedetect=d=1', '-f', 'null', '-'];
+  const { stderr } = spawnSync('ffmpeg', ['-hide_banner', '-i', result, ...args], { encoding: 'utf8' });
+  const ends = (name: string) =>
+    [...stderr.matchAll(new RegExp(`${name}_end: ?([\\d.]+)`, 'g'))].map(([, at]) => Number(at));
+  const [picture, noise] = [ends('black'), ends('silence')];
+  for (const [i, at] of [60, 120, 180, 240].entries()) {
+    expect(Math.abs(picture[i]! - at)).toBeLessThan(0.05);
+    expect(Math.abs(noise[i]! - at)).toBeLessThan(0.05);
+  }
+}, 240_000);
 
 it('nimmt von Fans nur kurze Videos an', async () => {
   const fan = { creator_id: null, purpose: 'message' };

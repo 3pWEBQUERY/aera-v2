@@ -6,6 +6,26 @@ import { messages, type Locale } from '@/messages';
 import { API_URL, LOCALE_HEADER } from './config';
 import type { ColorMode, User } from './types';
 
+/** So lange darf die API fehlen, etwa beim Ausrollen, bevor die Seite einen Fehler zeigt. */
+const PATIENCE_MS = 15_000;
+const PAUSE_MS = 500;
+
+/** Fragt nochmals, solange die API nicht erreichbar ist. Nur zum Lesen: Eine Anfrage kann doppelt ankommen. */
+async function patientFetch(url: string, init: RequestInit) {
+  const deadline = Date.now() + PATIENCE_MS;
+  for (let again = false; ; again = true) {
+    const late = Date.now() > deadline;
+    try {
+      // React merkt sich gleiche Anfragen je Seite, auch gescheiterte. Mit einem Signal fragt es wirklich nochmals.
+      const response = await fetch(url, again ? { ...init, signal: new AbortController().signal } : init);
+      if (late || ![502, 503, 504].includes(response.status)) return response;
+    } catch (err) {
+      if (late) throw err;
+    }
+    await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
+  }
+}
+
 /** Anfrage vom Server an die API im Namen des Besuchers. Ohne Anmeldung ergibt sie null. */
 export async function serverApi<T>(path: string): Promise<T | null> {
   const incoming = await headers();
@@ -14,7 +34,7 @@ export async function serverApi<T>(path: string): Promise<T | null> {
     const value = incoming.get(name);
     if (value) forwarded[name] = value;
   }
-  const response = await fetch(`${API_URL}/v1${path}`, { headers: forwarded, cache: 'no-store' });
+  const response = await patientFetch(`${API_URL}/v1${path}`, { headers: forwarded, cache: 'no-store' });
   if (response.status === 401) return null;
   if (response.status === 404) notFound();
   if (!response.ok) throw new Error(`API antwortet auf ${path} mit ${response.status}`);

@@ -100,3 +100,30 @@ test('macht aus einem langen Video Clips, die sich ändern und herunterladen las
   await page.getByRole('button', { name: 'Highlights löschen' }).click();
   await expect(page.getByRole('link', { name: /atelier/ })).toHaveCount(0);
 });
+
+test('lädt ein Video auch dann fertig hoch, wenn Speicher und Server zwischendurch fehlen', async ({
+  page,
+}) => {
+  const handle = await openArea(page);
+  await givePlan(handle, 'pro');
+  await page.goto('/studio/highlights');
+  // Nichts davon erreicht den Server: Umzuwandeln gibt es hier nichts, und die anderen Tests brauchen den Worker.
+  const headers = { 'access-control-allow-origin': '*' };
+  const failOnce = async (url: string | RegExp, method: string, status: number, json: object = {}) => {
+    const seen = { count: 0 };
+    await page.route(url, (route) => {
+      if (route.request().method() !== method) return route.fallback();
+      return route.fulfill(seen.count++ ? { headers, json } : { status, headers, body: 'weg' });
+    });
+    return seen;
+  };
+  const media = { id: '00000000-0000-7000-8000-000000000000', status: 'processing', duration_ms: 62_000 };
+  const seen = [
+    await failOnce(/\/uploads\//, 'PUT', 400),
+    await failOnce('**/v1/media/*/complete', 'POST', 502, media),
+    await failOnce('**/v1/creators/me/highlights', 'POST', 500),
+  ];
+  await page.locator('input[type=file][accept*="video"]').setInputFiles(film('unterbruch.mp4', 2));
+  await expect(page.getByText('Die Suche läuft. Du kannst die Seite verlassen.')).toBeVisible();
+  expect(seen.map(({ count }) => count)).toEqual([2, 2, 2]);
+});

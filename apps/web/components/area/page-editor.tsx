@@ -7,7 +7,6 @@ import { pageLook } from '@/lib/color';
 import { imagePath } from '@/lib/images';
 import type { Section, SitePage } from '@/lib/types';
 import { initials } from '../creator-page';
-import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { sectionId } from '../page-parts';
@@ -20,6 +19,7 @@ import { Editable } from './editable';
 import { Head, Status } from './head';
 import { Progress } from './progress';
 import { SectionBody } from './sections';
+import { Sheet } from './sheet';
 
 /** Die eigene Seite im Bearbeitungsmodus. Texte und Reihenfolge speichern sich selbst (MB-1, MB-2, MB-7). */
 export function PageEditor() {
@@ -242,7 +242,7 @@ export function PageEditor() {
           </div>
         </div>
         {adding && (
-          <Dialog title={t.addSection} onClose={() => setAdding(false)}>
+          <Sheet title={t.addSection} onClose={() => setAdding(false)}>
             {missing.map((kind) => (
               <button
                 key={kind}
@@ -261,12 +261,7 @@ export function PageEditor() {
               </button>
             ))}
             {!missing.length && <p>{t.allSections}</p>}
-            <div className="actions">
-              <button type="button" className="btn" onClick={() => setAdding(false)}>
-                {t.cancel}
-              </button>
-            </div>
-          </Dialog>
+          </Sheet>
         )}
       </main>
     </>

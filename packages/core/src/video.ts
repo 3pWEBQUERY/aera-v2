@@ -16,6 +16,8 @@ export const videoKeys = (mediaId: string) => {
     file: (rendition: Rendition) => `${folder}/${rendition}.mp4`,
   };
 };
+/** Fertige Teile eines langen Videos, solange es umgewandelt wird. */
+export const partsFolder = (mediaId: string) => `videos/${mediaId}/teile/`;
 /** Alle Dateien eines Videos, zum Löschen. */
 export const allVideoKeys = (mediaId: string) => {
   const keys = videoKeys(mediaId);

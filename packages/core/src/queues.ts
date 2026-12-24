@@ -173,7 +173,7 @@ export const jobOptions = {
 };
 /** Name des Auftrags in POST_EMAIL_QUEUE für eine Einladung aus dem Patreon-Import (W-1). */
 export const IMPORT_INVITE = 'import_invite';
-/** Jedes Ausrollen bricht ein laufendes Video ab, und es beginnt von vorn. */
+/** Zählt nur, was wirklich scheitert. Ein Neustart des Workers kostet keinen Versuch. */
 export const videoOptions = { ...jobOptions, attempts: 10 };
 /** Suche nach Highlights in LONG_VIDEO_QUEUE. Videos, die noch niemand abspielen kann, kommen vorher dran. */
 export const highlightOptions = (id: string) => ({ ...videoOptions, jobId: `highlights-${id}`, priority: 3 });

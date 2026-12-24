@@ -128,7 +128,12 @@ export const transcript = (list: Sentence[]) =>
   list.map(({ from, text }, i) => `${i + 1} [${time(from)}] ${text}`).join('\n');
 
 /** Findet die besten Stellen in einem Text. */
-export type Choose = (words: Word[], durationMs: number, locale: Locale) => Promise<Passage[]>;
+export type Choose = (
+  words: Word[],
+  durationMs: number,
+  locale: Locale,
+  signal?: AbortSignal,
+) => Promise<Passage[]>;
 
 /** Was eine Auswahl verbraucht hat. Das Nachdenken ist in der Ausgabe enthalten und kostet gleich viel. */
 export interface ChoiceUsage {
@@ -149,18 +154,21 @@ export function createChoose({
   onUsage?: (usage: ChoiceUsage) => void;
 }): Choose {
   const client = new OpenAI({ ...options, timeout: 9 * 60_000 });
-  return async (words, durationMs, locale) => {
+  return async (words, durationMs, locale, signal) => {
     const list = sentences(words);
-    const reply = await client.responses.parse({
-      model: MODEL,
-      max_output_tokens: 16_000,
-      // Sonst bewahrt OpenAI Text und Antwort zum späteren Abrufen auf.
-      store: false,
-      instructions: task(clipCount(durationMs), locale),
-      input: `<transkript>\n${transcript(list)}\n</transkript>`,
-      reasoning: { effort: 'medium' },
-      text: { format: zodTextFormat(answer, 'clips') },
-    });
+    const reply = await client.responses.parse(
+      {
+        model: MODEL,
+        max_output_tokens: 16_000,
+        // Sonst bewahrt OpenAI Text und Antwort zum späteren Abrufen auf.
+        store: false,
+        instructions: task(clipCount(durationMs), locale),
+        input: `<transkript>\n${transcript(list)}\n</transkript>`,
+        reasoning: { effort: 'medium' },
+        text: { format: zodTextFormat(answer, 'clips') },
+      },
+      { signal },
+    );
     if (reply.usage)
       onUsage?.({
         model: MODEL,
