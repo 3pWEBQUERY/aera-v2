@@ -8,7 +8,7 @@ import type { Collection, CommentPage, PostView, ProductView, PublicPage } from 
 import type { Locale, Messages } from '@/messages';
 import { BuyButton } from './checkout/context';
 import { initials } from './creator-page';
-import { LivePlayer } from './live-now';
+import { ChannelLinks, LivePlayer } from './live-now';
 import { JoinButton } from './join';
 import { behindGlass, PostCard, PostTiles } from './post-tiles';
 import { SavePost } from './reading-list';
@@ -525,6 +525,7 @@ export function Site({
                 </a>
               )}
             </div>
+            <ChannelLinks channels={page.channels} />
           </div>
         </div>
         {page.theme.layout === 'banner' && sections.length > 0 && (

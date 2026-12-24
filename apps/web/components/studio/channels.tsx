@@ -188,7 +188,7 @@ function Channel({ item, available }: { item: Integration; available: boolean })
           {error}
         </p>
       )}
-      {toggle(t.showLive, '', item.show_live, (show_live) => void save({ show_live }))}
+      {toggle(t.showLive, t.showLiveHint, item.show_live, (show_live) => void save({ show_live }))}
       {toggle(t.notify, t.notifyHint, item.notify_fans, (notify_fans) => void save({ notify_fans }))}
       {chat &&
         toggle(

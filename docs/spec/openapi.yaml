@@ -9985,6 +9985,12 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: YouTube hat Livestreams für den Kanal nicht freigeschaltet (live_not_enabled)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '502':
@@ -19075,6 +19081,11 @@ components:
         chat_enabled:
           type: boolean
           description: Ob die Seite Kanäle hat
+        channels:
+          type: array
+          description: Verknüpfte Kanäle, die der Creator auf der Seite zeigt, auch ohne laufenden Stream
+          items:
+            $ref: '#/components/schemas/PublicChannel'
         live:
           type: array
           description: Verknüpfte Kanäle, die gerade senden
@@ -19115,6 +19126,7 @@ components:
       - status
       - tips_enabled
       - messages_enabled
+      - channels
       - live
       - fan_referrals_enabled
       - recommendations
@@ -23905,6 +23917,25 @@ components:
       additionalProperties: false
       required:
       - event
+    PublicChannel:
+      type: object
+      properties:
+        platform:
+          type: string
+          enum:
+          - twitch
+          - youtube
+          - kick
+        channel:
+          type: string
+        url:
+          type: string
+          format: uri
+      additionalProperties: false
+      required:
+      - platform
+      - channel
+      - url
     LiveChannel:
       type: object
       properties:
@@ -23963,7 +23994,7 @@ components:
           description: disconnected heisst, die Plattform nimmt den Zugang nicht mehr an; der Creator verknüpft neu.
         show_live:
           type: boolean
-          description: Zeigt den laufenden Stream auf der Seite
+          description: Zeigt den Kanal auf der Seite und, solange er sendet, auch den Stream
         notify_fans:
           type: boolean
           description: Schickt Fans eine E-Mail, höchstens eine in zwölf Stunden je Creator
@@ -26583,6 +26614,7 @@ components:
       - is_guest
       - email_verified
       - role
+      - avatar
       - creator
       - deletion
       - last_seen_at
@@ -26616,6 +26648,11 @@ components:
           - admin
           - moderator
           - null
+        avatar:
+          description: Das Bild der Seite. Nur Creator haben eines.
+          oneOf:
+          - $ref: '#/components/schemas/Image'
+          - type: 'null'
         creator:
           oneOf:
           - type: object

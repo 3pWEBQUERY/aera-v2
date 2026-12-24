@@ -12,6 +12,8 @@ export function createFakePlatforms({ twitchSecret = 'twitch-geheim' } = {}) {
     twitchScopes: null as string[] | null,
     /** Laufende Streams: Kennung und Titel. */
     live: {} as Record<string, string>,
+    /** YouTube hat Livestreams für den Kanal nicht freigeschaltet. */
+    youtubeLiveOff: false,
     subscriptions: [] as { platform: string; id: string; type: string }[],
     said: [] as { platform: string; text: string; token: string }[],
     revoked: [] as string[],
@@ -126,6 +128,8 @@ export function createFakePlatforms({ twitchSecret = 'twitch-geheim' } = {}) {
         });
       }
       case 'GET www.googleapis.com/youtube/v3/liveBroadcasts': {
+        if (state.youtubeLiveOff)
+          return json({ error: { code: 403, errors: [{ reason: 'liveStreamingNotEnabled' }] } }, 403);
         const title = state.live.youtube;
         const stream = { id: 'abcdefghijk', snippet: { title }, status: { privacyStatus: 'public' } };
         return json({ items: title ? [stream] : [] });

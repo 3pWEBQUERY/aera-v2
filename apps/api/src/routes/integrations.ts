@@ -10,7 +10,7 @@ import {
   type Platform,
 } from '@aera/core/channels';
 import { localeOf } from '@aera/core/alerts';
-import { AccessLost, type Channel, type Tokens } from '@aera/core/integrations';
+import { AccessLost, LiveNotEnabled, type Channel, type Tokens } from '@aera/core/integrations';
 import { createToken } from '@aera/core/tokens';
 import type { integration_accounts } from '@aera/db';
 import { chatUrl, checkLive, releaseChannel, sealedTokens } from '@aera/db/channels';
@@ -284,6 +284,8 @@ export async function integrationRoutes(app: App) {
         try {
           await checkLive(db, channels, account);
         } catch (err) {
+          if (err instanceof LiveNotEnabled)
+            throw new Problem(409, 'live_not_enabled', 'YouTube hat Livestreams nicht freigeschaltet');
           request.log.warn({ err }, 'Kanal liess sich nicht prüfen');
           // Ein entzogener Zugang steht jetzt als «getrennt» in der Antwort.
           if (!(err instanceof AccessLost))
