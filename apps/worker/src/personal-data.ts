@@ -52,6 +52,9 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
       from cancellation_feedback f join subscriptions s on s.id = f.subscription_id join creators c on c.id = s.creator_id where s.user_id = ${user}`,
     rabatte: Prisma.sql`select c.name as creator, o.kind, o.percent_off / 100.0 as percent, o.duration_months, o.redeemed_at, o.ended_at
       from offers o join creators c on c.id = o.creator_id where o.user_id = ${user} and o.redeemed_at is not null`,
+    treue_belohnungen: Prisma.sql`select c.name as creator, r.months, r.reward, coalesce(r.badge, p.title, d.name) as title, g.granted_at
+      from loyalty_grants g join loyalty_rules r on r.id = g.rule_id join creators c on c.id = g.creator_id
+      left join posts p on p.id = r.post_id left join products d on d.id = r.product_id where g.user_id = ${user}`,
     bestellungen: Prisma.sql`select o.id, c.name as creator, o.status, o.currency, o.total_minor, o.created_at, o.paid_at,
         (select jsonb_agg(jsonb_build_object('kind', i.kind, 'title', coalesce(p.title, d.name, b.name), 'amount_minor', i.amount_minor, 'tip_message', i.tip_message))
           from order_items i left join posts p on p.id = i.post_id left join products d on d.id = i.product_id
@@ -92,6 +95,8 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
       from community_reports r join creators c on c.id = r.creator_id where r.user_id = ${user}`,
     gehoert: Prisma.sql`select a.file_name, g.position_ms, g.completed_at, g.updated_at
       from content_progress g join media_assets a on a.id = g.media_id where g.user_id = ${user}`,
+    besuche_als_mitglied: Prisma.sql`select c.name as creator, a.day from member_activity a join creators c on c.id = a.creator_id
+      where a.user_id = ${user}`,
     leseliste: Prisma.sql`select c.name as creator, p.title as post, r.created_at
       from reading_list_items r join posts p on p.id = r.post_id join creators c on c.id = p.creator_id where r.user_id = ${user}`,
     podcasts: Prisma.sql`select c.name as creator, f.created_at, f.last_opened_at

@@ -15,11 +15,23 @@ interface MemberRow {
   since: string;
   member_since: Date;
   months: number;
+  at_risk: boolean;
 }
 
 export async function countMembers(db: DbLike, creatorId: string, filter: MemberFilter) {
   const [row] = await db.$queryRaw<{ count: number }[]>`
     select count(*)::int as count from (${people(creatorId)}) people where ${matching(creatorId, filter)}`;
+  return row!.count;
+}
+
+/** Mitglieder mit sinkender Aktivität, denen der Creator in den letzten vier Wochen nicht geschrieben hat (B-7). */
+export async function countFading(db: DbLike, creatorId: string) {
+  const [row] = await db.$queryRaw<{ count: number }[]>`
+    select count(*)::int as count from (${people(creatorId)}) people
+    where at_risk and not exists (
+      select from messages m join conversations c on c.id = m.conversation_id
+      where c.creator_id = ${creatorId}::uuid and c.user_id = people.user_id
+        and m.from_creator and not m.automatic and m.created_at > now() - interval '28 days')`;
   return row!.count;
 }
 

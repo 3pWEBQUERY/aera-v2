@@ -1,5 +1,6 @@
 import { memberFilter, NOTE_MAX, SEGMENT_NAME_MAX, SEGMENTS_MAX } from '@aera/core/members';
 import type { DbLike, member_notes, member_segments } from '@aera/db';
+import { loyaltyBadges } from '@aera/db/loyalty';
 import { giveAccess, isOffered } from '@aera/db/access';
 import { z } from 'zod';
 import { editing } from '../lib/creators';
@@ -82,7 +83,7 @@ export async function memberRoutes(app: App) {
       const { creatorId: creator_id } = requireCreator(request);
       const { userId: user_id } = request.params;
       const member = await requireMember(db, creator_id, user_id);
-      const [notes, payments, events, access, creator] = await Promise.all([
+      const [notes, payments, events, access, badges, creator] = await Promise.all([
         db.member_notes.findMany({ where: { creator_id, user_id }, orderBy: { id: 'desc' } }),
         db.payments.findMany({
           where: { creator_id, user_id },
@@ -96,6 +97,7 @@ export async function memberRoutes(app: App) {
           take: RECENT,
         }),
         memberAccess(db, creator_id, user_id, requestLocale(request)),
+        loyaltyBadges(db, [creator_id], [user_id]),
         db.creators.findUniqueOrThrow({ where: { id: creator_id }, select: { name: true } }),
       ]);
       return {
@@ -104,6 +106,7 @@ export async function memberRoutes(app: App) {
         payments: payments.map(paymentView),
         events: events.map(({ type, occurred_at, data }) => ({ type, occurred_at, data })),
         access,
+        badges: badges(creator_id, user_id),
       };
     },
   );

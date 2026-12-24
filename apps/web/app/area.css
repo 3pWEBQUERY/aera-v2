@@ -864,6 +864,14 @@ blockquote.cp-text {
   margin-left: auto;
 }
 /* Gewählte Schlagworte stehen im Feld, das nächste wird dahinter getippt. */
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.person .badges {
+  margin-top: 6px;
+}
 .tag-box {
   display: flex;
   flex-wrap: wrap;

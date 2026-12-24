@@ -36,6 +36,14 @@ export const membersEn: typeof membersDe = {
     newest: 'Back to newest',
     noName: 'No name',
     granted: 'Access given by you',
+    activity: 'Activity',
+    anyActivity: 'Any activity',
+    fading: 'Around less',
+    fadingText:
+      'Visited your page much less in the last four weeks than before. A personal message may help.',
+    write: 'Write a message',
+    writeTo: (name) => `Message to ${name}`,
+    send: 'Send',
     since: (date) => `since ${date}`,
 
     segments: 'Segments',
@@ -57,6 +65,7 @@ export const membersEn: typeof membersDe = {
     first: 'Here since',
     duration: 'As a member',
     monthCount: (n) => `in month ${n}`,
+    badges: 'Badges',
     durationEnded: (n) => (n === 1 ? 'one month' : `${n} months`),
     spent: 'Paid',
     spentNote: 'before fees, after refunds',

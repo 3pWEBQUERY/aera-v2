@@ -32,8 +32,8 @@ export const checkoutDe = {
     otherMethod: 'Andere Zahlungsart',
     discount: (amount: string, months: number) =>
       months === 1
-        ? `Wechselrabatt: ${amount} im ersten Monat`
-        : `Wechselrabatt: ${amount} im Monat, ${months} Monate lang`,
+        ? `Rabatt: ${amount} im ersten Monat`
+        : `Rabatt: ${amount} im Monat, ${months} Monate lang`,
     after: (price: string) => `Danach ${price} im Monat.`,
     credit: (amount: string) => `Dein Guthaben: ${amount} abgezogen`,
     covered: 'Dein Guthaben deckt den ganzen Betrag. Du bezahlst nichts.',

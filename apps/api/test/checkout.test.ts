@@ -474,6 +474,63 @@ describe('Wechselrabatt (W-1)', () => {
     expect(await quote(c, 'wechsel')).toMatchObject({ discount: null });
   });
 
+  it('gilt auch aus dem Angebot zur Rückkehr (B-4)', async () => {
+    const c = await creator();
+    const former = await h.db.users.create({ data: { email: newEmail() } });
+    const { id: won_back_from } = await h.db.subscriptions.create({
+      data: {
+        creator_id: c.id,
+        user_id: former.id,
+        tier_id: c.tier.id,
+        price_id: c.monthly.id,
+        currency: 'CHF',
+        status: 'canceled',
+        ended_at: new Date(),
+      },
+    });
+    const { id } = await h.db.offers.create({
+      data: {
+        creator_id: c.id,
+        user_id: former.id,
+        kind: 'win_back',
+        percent_off: 5000,
+        duration_months: 2,
+        won_back_from,
+        win_back_days: 30,
+        token_hash: hashToken('rueckkehr'),
+        expires_at: new Date(Date.now() + 3600_000),
+      },
+    });
+    const look = async () => (await h.browser().request('GET', '/v1/invites/rueckkehr')).json();
+    expect(await look()).toMatchObject({
+      kind: 'win_back',
+      tier: { id: c.tier.id },
+      percent_off: 50,
+      duration_months: 2,
+    });
+    expect(await quote(c, 'rueckkehr')).toMatchObject({
+      total: { amount_minor: 400 },
+      discount: { amount_minor: 400 },
+      discount_months: 2,
+    });
+    // Eine Probezeit gibt es für frühere Mitglieder nicht, auch wenn sie noch nicht angemeldet sind.
+    await h.db.tiers.update({ where: { id: c.tier.id }, data: { trial_days: 7 } });
+    expect(await quote(c, 'rueckkehr')).toMatchObject({ total: { amount_minor: 400 }, trial: null });
+    // Von einer laufenden Aktion und dem Angebot gilt das höhere.
+    const sale = { creator_id: c.id, name: 'Winteraktion', ends_at: new Date(Date.now() + 3600_000) };
+    await h.db.promo_codes.create({ data: { ...sale, percent_off: 2000 } });
+    expect(await quote(c, 'rueckkehr')).toMatchObject({ discount: { amount_minor: 400 }, sale: null });
+    await h.db.promo_codes.create({ data: { ...sale, percent_off: 6000, applies_to: 'tier' } });
+    expect(await quote(c, 'rueckkehr')).toMatchObject({
+      discount: { amount_minor: 480 },
+      sale: { name: 'Winteraktion' },
+    });
+    await h.db.promo_codes.updateMany({ where: { creator_id: c.id }, data: { archived_at: new Date() } });
+    await h.db.offers.update({ where: { id }, data: { expires_at: new Date(0) } });
+    expect(await quote(c, 'rueckkehr')).toMatchObject({ discount: null });
+    expect(await look()).toMatchObject({ kind: 'win_back', percent_off: null });
+  });
+
   it('gilt weder abgelaufen noch für eine andere Stufe oder Seite', async () => {
     const c = await creator();
     await invite(c, 'alt', { expires_at: new Date(0) });

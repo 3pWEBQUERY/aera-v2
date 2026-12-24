@@ -5,6 +5,7 @@ const NAMES = {
   status: 'status',
   tier_id: 'stufe',
   min_months: 'monate',
+  at_risk: 'sinkt',
   purchase: 'kauf',
   product_id: 'produkt',
   query: 'suche',

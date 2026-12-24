@@ -7,6 +7,7 @@ import { imagePath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
 import type { ChangePreview, Price, PublicPage, RetentionOffer, Subscription } from '@/lib/types';
 import type { Messages } from '@/messages';
+import { Badges } from './badges';
 import { initials } from './creator-page';
 import { Dialog } from './dialog';
 import { useLocale, useMessages } from './i18n';
@@ -76,7 +77,7 @@ export function Memberships({
   const t = useMessages().memberships;
   const locale = useLocale() === 'de' ? 'de-CH' : 'en-GB';
   const router = useRouter();
-  const [open, setOpen] = useState<{ task: Task; item: Subscription } | null>(null);
+  const [open, setOpen] = useState<{ task: Task; item: Subscription; price?: string } | null>(null);
   const [toast, setToast] = useState('');
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -117,7 +118,7 @@ export function Memberships({
             item={item}
             now={now}
             formats={formats}
-            onTask={(task) => setOpen({ task, item })}
+            onTask={(task, price) => setOpen({ task, item, price })}
             onDone={done}
           />
         ))}
@@ -139,7 +140,13 @@ export function Memberships({
         </section>
       )}
       {open?.task === 'change' && (
-        <ChangeDialog item={open.item} formats={formats} onClose={() => setOpen(null)} onDone={done} />
+        <ChangeDialog
+          item={open.item}
+          first={open.price}
+          formats={formats}
+          onClose={() => setOpen(null)}
+          onDone={done}
+        />
       )}
       {open?.task === 'pause' && <PauseDialog item={open.item} onClose={() => setOpen(null)} onDone={done} />}
       {open?.task === 'cancel' && (
@@ -162,7 +169,7 @@ function Card({
   item: Subscription;
   now: number;
   formats: Formats;
-  onTask: (task: Task) => void;
+  onTask: (task: Task, price?: string) => void;
   onDone: (text: string) => void;
 }) {
   const { memberships: t, trial } = useMessages();
@@ -211,6 +218,7 @@ function Card({
           <small>
             {tier.name}, {price(item.price)}
           </small>
+          <Badges list={item.badges} />
         </span>
       </div>
       <p className={late ? 'err' : 'sub'}>
@@ -233,6 +241,14 @@ function Card({
           </span>
         )}
       </p>
+      {item.annual_offer && (
+        <div className="note between">
+          <span>
+            {t.annual(formatPrice(item.annual_offer.saving.amount_minor, item.annual_offer.saving.currency))}
+          </span>
+          {button(t.annualShow, () => onTask('change', item.annual_offer!.price_id))}
+        </div>
+      )}
       <div className="actions start">
         {item.cancel_at_period_end
           ? button(t.actions.keep, () => act('resume', t.toast.resumed))
@@ -273,7 +289,17 @@ interface TaskProps {
 }
 
 /** Stufen und Zahlweisen in der Währung der Mitgliedschaft. Was es kostet und ab wann, sagt die API. */
-function ChangeDialog({ item, formats: { date, price }, onClose, onDone }: TaskProps & { formats: Formats }) {
+function ChangeDialog({
+  item,
+  first,
+  formats: { date, price },
+  onClose,
+  onDone,
+}: TaskProps & {
+  formats: Formats;
+  /** Dieser Preis ist schon gewählt. */
+  first?: string;
+}) {
   const t = useMessages().memberships;
   const name = useId();
   const { run, pending, error } = useMembershipAction(t);
@@ -281,27 +307,29 @@ function ChangeDialog({ item, formats: { date, price }, onClose, onDone }: TaskP
   const [options, setOptions] = useState<{ tier: string; title: string; price: Price }[] | null>(null);
   const [chosen, setChosen] = useState<{ tier_id: string; price_id: string } | null>(null);
   const [preview, setPreview] = useState<ChangePreview | null>(null);
+  const ask = async (next: NonNullable<typeof chosen>) => {
+    setChosen(next);
+    setPreview(null);
+    setPreview(await api<ChangePreview>('POST', `/subscriptions/${item.id}/change-preview`, next));
+  };
   const load = useRef(() =>
     run('load', async () => {
       const page = await api<PublicPage>('GET', `/creators/${item.creator.handle}`);
-      setOptions(
-        page.tiers.flatMap((tier) =>
-          tier.prices
-            .filter((p) => p.currency === item.price.currency && p.id !== item.price.id)
-            .map((p) => ({ tier: tier.id, title: tier.name, price: p })),
-        ),
+      const found = page.tiers.flatMap((tier) =>
+        tier.prices
+          .filter((p) => p.currency === item.price.currency && p.id !== item.price.id)
+          .map((p) => ({ tier: tier.id, title: tier.name, price: p })),
       );
+      setOptions(found);
+      const wanted = found.find((o) => o.price.id === first);
+      if (wanted) await ask({ tier_id: wanted.tier, price_id: wanted.price.id! });
     }),
   );
   useEffect(() => void load.current(), []);
 
   const choose = (next: NonNullable<typeof chosen>) => {
     if (pending) return;
-    setChosen(next);
-    setPreview(null);
-    void run('preview', async () =>
-      setPreview(await api<ChangePreview>('POST', `/subscriptions/${item.id}/change-preview`, next)),
-    );
+    void run('preview', () => ask(next));
   };
   const next = options?.find((o) => o.price.id === chosen?.price_id);
   const due = preview && formatPrice(preview.due_now.amount_minor, preview.due_now.currency);

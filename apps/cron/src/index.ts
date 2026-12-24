@@ -6,6 +6,7 @@ import { createDb } from '@aera/db';
 import { createStatements } from '@aera/db/statements';
 import { z } from 'zod';
 import {
+  cleanUpActivity,
   cleanUpFiles,
   cleanUpLogins,
   cleanUpNotices,
@@ -30,6 +31,7 @@ const channels = createChannels({ ...env, WEB_ORIGIN: '' });
 const tasks = {
   cleanUpLogins: () => cleanUpLogins(db),
   cleanUpRequests: () => cleanUpRequests(db),
+  cleanUpActivity: () => cleanUpActivity(db),
   cleanUpNotices: () => cleanUpNotices(db),
   cleanUpWaitlists: () => cleanUpWaitlists(db),
   cleanUpUploads: () => cleanUpUploads(db, storage),

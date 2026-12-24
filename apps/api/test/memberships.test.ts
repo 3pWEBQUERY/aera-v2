@@ -96,6 +96,42 @@ describe('Ansicht', () => {
     expect(code(await h.browser().request('GET', '/v1/subscriptions'))).toEqual([401, 'unauthorized']);
   });
 
+  it('zeigt nach zwei bezahlten Monaten, was der Jahrespreis spart (B-6)', async () => {
+    const m = await member();
+    const offer = async () => (await m.fan.request('GET', `/v1/subscriptions/${m.id}`)).json().annual_offer;
+    await h.db.subscriptions.update({
+      where: { id: m.id },
+      data: { created_at: new Date(Date.now() - 33 * DAY) },
+    });
+    const pay = () =>
+      h.db.payments.create({
+        data: {
+          creator_id: m.creator_id,
+          user_id: m.fan.user.id,
+          subscription_id: m.id,
+          status: 'succeeded',
+          method: 'card',
+          currency: 'CHF',
+          gross_minor: 1000,
+          paid_at: new Date(),
+        },
+      });
+    await pay();
+    expect(await offer()).toBeNull();
+    expect((await m.fan.request('GET', '/v1/me/notification-prefs')).json().prefs).toContainEqual({
+      creator_id: m.creator_id,
+      kind: 'offer',
+      email_enabled: true,
+      push_enabled: true,
+    });
+    await pay();
+    expect(await offer()).toEqual({
+      price_id: m.middle.year.id,
+      saving: { amount_minor: 2000, currency: 'CHF' },
+    });
+    expect((await m.post('change', target(m.middle, 'year'))).json().annual_offer).toBeNull();
+  });
+
   it('nennt nach einer gescheiterten Abbuchung das Ende der Karenz', async () => {
     const m = await member('past_due');
     const row = (await m.fan.request('GET', `/v1/subscriptions/${m.id}`)).json();

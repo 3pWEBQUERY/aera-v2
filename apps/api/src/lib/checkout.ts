@@ -12,6 +12,7 @@ import type { Env } from '../env';
 import type { Billing, ChargeMethod } from './billing';
 import { bundleInclude, isComplete } from './bundles';
 import { features, paidOffersVisible } from './creators';
+import type { Discount } from './discount';
 import { findConversation, messageText, paidMessageOffer } from './inbox';
 import { licenseKeyCounts } from './license-keys';
 import { requireOffer, soldFor } from './post-rules';
@@ -309,8 +310,15 @@ export async function findPurchase(
 }
 
 /** Tage der Probezeit für diese Person. Je Seite gibt es sie einmal, für alle, die dort noch nie Mitglied waren. */
-export async function trialFor(db: DbLike, { creator, what }: Purchase, user_id: string | undefined) {
+export async function trialFor(
+  db: DbLike,
+  { creator, what }: Purchase,
+  user_id: string | undefined,
+  discount: Discount | null,
+) {
   if (what.kind !== 'tier' || !what.trialDays) return null;
+  // Der Link zur Rückkehr (B-4) geht nur an frühere Mitglieder. So stimmt der Betrag schon vor der Anmeldung.
+  if (discount && 'offer' in discount.source && discount.source.offer.kind === 'win_back') return null;
   const before =
     user_id &&
     (await db.subscriptions.count({
