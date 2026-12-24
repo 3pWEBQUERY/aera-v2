@@ -1,4 +1,5 @@
 import { COMMENT_MAX, REACTIONS } from '@aera/core/page';
+import { rulesOf } from '@aera/core/sales-rules';
 import type { creators, posts } from '@aera/db';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -6,6 +7,7 @@ import { commentInclude, commentViews, visibleComments, type CommentViewer } fro
 import { isOwner } from '../lib/creators';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { invalidField, notFound, Problem } from '../lib/problem';
+import { hasPaid } from '../lib/post-rules';
 import { rateLimit } from '../lib/rate-limit';
 import { requireFlag } from '../lib/platform';
 import { requireAuth } from '../plugins/sessions';
@@ -45,6 +47,10 @@ export async function commentRoutes(app: App) {
       throw new Problem(409, 'comments_closed', 'Zu diesem Beitrag gibt es keine Kommentare');
   };
 
+  /** Auf Wunsch des Creators schreiben nur, die den Beitrag bezahlt haben (V-14). Mitlesen dürfen alle. */
+  const mayTalk = async (post: posts, { userId, moderator }: CommentViewer) =>
+    moderator || !rulesOf(post).comments_buyers_only || hasPaid(db, post.id, userId);
+
   /** Kommentar samt Beitrag. Eine Antwort gibt es nur, solange auch der Kommentar darüber zu sehen ist. */
   async function openComment(request: FastifyRequest) {
     const { commentId } = request.params as z.infer<typeof commentParams>;
@@ -78,6 +84,7 @@ export async function commentRoutes(app: App) {
         viewer: {
           role: viewer.moderator ? 'creator' : viewer.userId ? 'fan' : 'visitor',
           needs_name: user !== null && user.display_name === null,
+          may_write: await mayTalk(post, viewer),
         },
       };
       if (!post.comments_enabled) return { items: [], next_cursor: null, ...extra };
@@ -133,6 +140,8 @@ export async function commentRoutes(app: App) {
       const { body, parent_id, author_name } = request.body;
       const { post, creator, viewer } = await openPost(request, request.params.postId);
       requireComments(post);
+      if (!(await mayTalk(post, viewer)))
+        throw new Problem(403, 'comments_buyers_only', 'Hier reden nur Käufer mit');
       await rateLimit(redis, `comment:${userId}`, 10, 60);
       let parent: string | null = null;
       let notify: string | null = null;

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   isMark,
   lockBlocks,
@@ -11,6 +12,7 @@ import {
 } from '@aera/core/page';
 import { richContent } from '@aera/core/rich-text';
 import { MEDIA_TITLE_MAX, POLL_OPTION_MAX, POLL_OPTIONS_MAX, POLL_QUESTION_MAX } from '@aera/core/uploads';
+import { rulesOf } from '@aera/core/sales-rules';
 import { Prisma, type creators, type DbLike } from '@aera/db';
 import { z } from 'zod';
 import { setCollections, setTags } from '../lib/collections';
@@ -18,6 +20,7 @@ import { editing, requireOwnContent } from '../lib/creators';
 import { enableFeature } from '../lib/page';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { draftView, isClosed, pollView, postInclude, wasSold, type PostRow } from '../lib/posts';
+import { alignRelease, checkedRules, isRelease } from '../lib/post-rules';
 import { setPrices } from '../lib/prices';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import {
@@ -25,6 +28,7 @@ import {
   previewSettings,
   requireTiers,
   postAccess,
+  salesRules,
   salesSettings,
   tierIds,
   type PostAccess,
@@ -109,6 +113,7 @@ const fields = {
     .nullable(),
   ...salesSettings,
   access: postAccess,
+  sales_rules: salesRules,
   preview_settings: previewSettings.nullable(),
   tags: z.array(z.string().trim().min(1).max(TAG_MAX)).max(TAGS_MAX * 2),
   collection_ids: z.array(z.uuid()).max(100),
@@ -128,6 +133,7 @@ const bulkBody = z
       .transform((ids) => [...new Set(ids)]),
     ...salesSettings,
     access: postAccess,
+    sales_rules: salesRules,
     pricing_template_id: z.uuid(),
     preview_settings: previewSettings,
   })
@@ -243,17 +249,27 @@ async function save(
     tags,
     collection_ids,
     preview_settings,
+    sales_rules,
     ...data
   }: z.infer<typeof updateBody>,
 ) {
-  const known = await findPost(db, creator.id, id);
+  const row = await findPost(db, creator.id, id);
+  // Die Freigabe nach N Tagen kommt am Schluss wieder dazu.
+  const known = { ...row, post_access_rules: row.post_access_rules.filter((rule) => !isRelease(row, rule)) };
   requireLink(data.type ?? known.type, data.link_url === undefined ? known.link_url : data.link_url);
   requireEmailChoice(known, data.send_as_email);
-  if (access) await setAccess(db, creator, auth, known, access);
+  const release = sales_rules ? sales_rules.free_after_days : rulesOf(known).free_after_days;
+  // «Nach N Tagen für alle» und «ab einem Datum für alle» wären dieselbe Regel doppelt.
+  const wanted = access?.filter((rule) => release === null || rule.kind !== 'public' || !opensLater(rule));
+  if (sales_rules && release === null && rulesOf(known).free_after_days !== null)
+    await db.post_access_rules.deleteMany({
+      where: { post_id: id, kind: 'public', available_from: { not: null } },
+    });
+  if (wanted) await setAccess(db, creator, auth, known, wanted);
   if (poll !== undefined) await setPoll(db, creator, known, poll);
   if (tags) await setTags(db, known, tags);
   if (collection_ids) await setCollections(db, known, collection_ids);
-  const rules = access ?? known.post_access_rules;
+  const rules = wanted ?? known.post_access_rules;
   const open = isPublic(rules);
   // Ein Preis gilt nur, solange der Beitrag einzeln zu kaufen ist.
   const single = !open && rules.some((rule) => rule.kind === 'purchase');
@@ -301,7 +317,26 @@ async function save(
     // Wird ein Beitrag geschlossen, sind zuerst alle Bilder gesperrt.
     await db.post_media.updateMany({ where: { post_id: id }, data: { is_locked: !open } });
   }
-  const post = await findPost(db, creator.id, id);
+  let post = await findPost(db, creator.id, id);
+  if (sales_rules || prices || access) {
+    const before = rulesOf(known);
+    const after = await checkedRules(db, creator, post, sales_rules ?? before, { open, single });
+    if (!isDeepStrictEqual(after, before)) {
+      await db.posts.update({ where: { id }, data: { sales_rules: { ...after } } });
+      await db.sales_settings_log.create({
+        data: {
+          creator_id: creator.id,
+          target_type: 'post',
+          target_id: id,
+          changed_by: auth.userId,
+          before: { sales_rules: { ...before } },
+          after: { sales_rules: { ...after } },
+        },
+      });
+    }
+    await alignRelease(db, { ...post, sales_rules: { ...after } });
+    post = await findPost(db, creator.id, id);
+  }
   if (post.post_media.some((m) => m.cover_media_id && !['audio', 'video'].includes(m.media_assets.kind)))
     throw invalidField('media', 'unsupported', 'Ein Cover gibt es nur für Audio und Video');
   // Durchsuchbar ist nur, was alle lesen dürfen. Bei «Nur Titel» verriete ein Treffer sonst den Anriss.
@@ -450,6 +485,7 @@ export async function postRoutes(app: App) {
         ...(template && {
           access: template.access,
           prices: template.prices,
+          sales_rules: template.sales_rules,
           locked_visibility: template.locked_visibility ?? undefined,
         }),
         ...own,
@@ -529,6 +565,7 @@ export async function postRoutes(app: App) {
             },
           });
         }
+        await alignRelease(tx, await findPost(tx, creator.id, post.id));
         return draftView(await findPost(tx, creator.id, post.id));
       }),
   );
@@ -579,6 +616,7 @@ export async function postRoutes(app: App) {
         data: { status: 'draft', publish_at: null },
       });
       if (!count) throw new Problem(409, 'post_not_scheduled', 'Dieser Beitrag ist nicht geplant');
+      await alignRelease(tx, await findPost(tx, creator.id, post.id));
       return draftView(await findPost(tx, creator.id, post.id));
     }),
   );

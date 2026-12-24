@@ -1,4 +1,4 @@
-/** Geschenk-Mitgliedschaften (E-10). Regeln, die API und Web gemeinsam nutzen. */
+/** Geschenke: Mitgliedschaften (E-10) und Beiträge (V-14). Regeln, die API und Web gemeinsam nutzen. */
 
 export const GIFT_MONTHS = [1, 3, 6, 12] as const;
 export type GiftMonths = (typeof GIFT_MONTHS)[number];
@@ -19,7 +19,9 @@ export const cleanGiftCode = (text: string) =>
     .replace(/(.{4})(?=.)/g, '$1-');
 
 /** Name auf Beleg, Kaufliste und in den Einnahmen. */
-export const giftLabel = (locale: 'de' | 'en', tier: string, months: number) =>
-  locale === 'de'
-    ? `Geschenk: ${tier}, ${months === 1 ? '1 Monat' : `${months} Monate`}`
-    : `Gift: ${tier}, ${months === 1 ? '1 month' : `${months} months`}`;
+export const giftLabel = (locale: 'de' | 'en', name: string, months?: number | null) =>
+  !months
+    ? `${locale === 'de' ? 'Geschenk' : 'Gift'}: ${name}`
+    : locale === 'de'
+    ? `Geschenk: ${name}, ${months === 1 ? '1 Monat' : `${months} Monate`}`
+    : `Gift: ${name}, ${months === 1 ? '1 month' : `${months} months`}`;

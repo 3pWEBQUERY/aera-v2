@@ -42,7 +42,7 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
       left join posts p on e.resource_type = 'post' and p.id = e.resource_id
       left join products d on e.resource_type = 'product' and d.id = e.resource_id
       where e.user_id = ${user}`,
-    mitgliedschaften: Prisma.sql`select c.name as creator, t.name as tier, s.status, s.currency, s.created_at, s.current_period_end, s.canceled_at, s.ended_at
+    mitgliedschaften: Prisma.sql`select c.name as creator, coalesce(t.name, p.title) as geschenk, s.status, s.currency, s.created_at, s.current_period_end, s.canceled_at, s.ended_at
       from subscriptions s join creators c on c.id = s.creator_id join tiers t on t.id = s.tier_id where s.user_id = ${user}`,
     kuendigungsgruende: Prisma.sql`select c.name as creator, f.reason, f.comment, f.offered, f.accepted, f.created_at
       from cancellation_feedback f join subscriptions s on s.id = f.subscription_id join creators c on c.id = s.creator_id where s.user_id = ${user}`,
@@ -54,7 +54,7 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
       from orders o join creators c on c.id = o.creator_id where o.user_id = ${user}`,
     geschenke: Prisma.sql`select c.name as creator, t.name as tier, g.months, g.sender_name, g.recipient_email, g.message, g.created_at, g.redeemed_at,
         g.redeemed_by = ${user} as selbst_eingeloest
-      from gifts g join creators c on c.id = g.creator_id join tiers t on t.id = g.tier_id
+      from gifts g join creators c on c.id = g.creator_id left join tiers t on t.id = g.tier_id left join posts p on p.id = g.post_id
       join order_items i on i.id = g.order_item_id join orders o on o.id = i.order_id
       where o.status not in ('pending', 'failed', 'expired') and (o.user_id = ${user} or g.redeemed_by = ${user})`,
     zahlungen: Prisma.sql`select c.name as creator, p.status, p.method, p.currency, p.gross_minor, p.tax_minor, p.receipt_number, p.created_at, p.paid_at

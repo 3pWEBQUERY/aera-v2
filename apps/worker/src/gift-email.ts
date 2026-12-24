@@ -1,35 +1,40 @@
 import { giftPath } from '@aera/core/gifts';
 import { rowJob } from '@aera/core/queues';
-import { giftPaid } from '@aera/db/gifts';
+import { giftName, giftPaid } from '@aera/db/gifts';
 import { deliver, escapeHtml, isSuppressed, renderEmail, type EmailDeps, type EmailText } from './email';
 
 interface Gift {
   from: string | null;
   creator: string;
-  tier: string;
-  months: number;
+  name: string;
+  /** Fehlt bei einem Beitrag. */
+  months: number | null;
 }
 
 const texts: Record<'de' | 'en', (g: Gift) => EmailText> = {
   de: (g) => ({
     subject: g.from
-      ? `${g.from} schenkt dir eine Mitgliedschaft`
-      : 'Du bekommst eine Mitgliedschaft geschenkt',
-    intro: [
-      `${g.months === 1 ? 'Ein Monat' : `${g.months} Monate`} `,
-      `«${g.tier}»`,
-      ` bei ${g.creator}, schon bezahlt. Die Zeit beginnt, wenn du das Geschenk einlöst.`,
-    ],
+      ? `${g.from} schenkt dir ${g.months ? 'eine Mitgliedschaft' : 'einen Beitrag'}`
+      : `Du bekommst ${g.months ? 'eine Mitgliedschaft' : 'einen Beitrag'} geschenkt`,
+    intro: g.months
+      ? [
+          `${g.months === 1 ? 'Ein Monat' : `${g.months} Monate`} `,
+          `«${g.name}»`,
+          ` bei ${g.creator}, schon bezahlt. Die Zeit beginnt, wenn du das Geschenk einlöst.`,
+        ]
+      : ['', `«${g.name}»`, ` von ${g.creator}, schon bezahlt. Löse das Geschenk ein, dann gehört es dir.`],
     button: 'Geschenk ansehen',
     note: 'Es verlängert sich nicht und kostet dich nichts. Kennst du die Person nicht, ignoriere diese E-Mail einfach.',
   }),
   en: (g) => ({
-    subject: g.from ? `${g.from} is giving you a membership` : 'You’ve been given a membership',
-    intro: [
-      `${g.months === 1 ? 'One month' : `${g.months} months`} of `,
-      g.tier,
-      ` at ${g.creator}, already paid for. The time starts when you redeem the gift.`,
-    ],
+    subject: g.from ? `${g.from} is giving you ${g.months ? 'a membership' : 'a post'}` : `You’ve been given ${g.months ? 'a membership' : 'a post'}`,
+    intro: g.months
+      ? [
+          `${g.months === 1 ? 'One month' : `${g.months} months`} of `,
+          g.name,
+          ` at ${g.creator}, already paid for. The time starts when you redeem the gift.`,
+        ]
+      : ['', `“${g.name}”`, ` by ${g.creator}, already paid for. Redeem the gift to open it.`],
     button: 'View gift',
     note: 'It doesn’t renew and costs you nothing. If you don’t know this person, simply ignore this email.',
   }),
@@ -44,6 +49,7 @@ export async function sendGiftEmail(deps: EmailDeps, data: unknown) {
     include: {
       creators: true,
       tiers: true,
+      posts: true,
       order_items: { include: { orders: { include: { users: true } } } },
     },
   });
@@ -56,7 +62,7 @@ export async function sendGiftEmail(deps: EmailDeps, data: unknown) {
   const text = texts[locale]({
     from: gift.sender_name,
     creator: gift.creators.name,
-    tier: gift.tiers.name,
+    name: giftName(gift),
     months: gift.months,
   });
   const body = gift.message

@@ -11,7 +11,7 @@ import { processImage } from '../src/image';
 import type { Mail } from '../src/mailer';
 import { sendModerationEmail } from '../src/moderation-email';
 import { sendReviewEmail } from '../src/review-email';
-import { publishDuePosts } from '../src/scheduled-posts';
+import { applyLaterPrices, publishDuePosts } from '../src/scheduled-posts';
 import { processStripeEvent } from '../src/stripe-event';
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -44,6 +44,39 @@ it('veröffentlicht nur geplante Beiträge, deren Zeitpunkt da ist', async () =>
   expect(await publishDuePosts(db)).toBe(0);
   const live = await db.posts.findMany({ where: { status: 'published' } });
   expect(live).toMatchObject([{ slug: 'faellig', published_at: due.publish_at, publish_at: null }]);
+});
+
+it('setzt den späteren Preis, sobald seine Tage um sind (V-13)', async () => {
+  const day = 24 * 3600_000;
+  const add = (slug: string, age: number) =>
+    db.posts.create({
+      data: {
+        creator_id: creatorId,
+        type: 'text',
+        title: slug,
+        slug,
+        status: 'published',
+        published_at: new Date(Date.now() - age * day),
+        sales_rules: {
+          later_price: { after_days: 7, amount_minor: 500 },
+          first_buyers: { count: 3, amount_minor: 600 },
+        },
+        prices: { create: { currency: 'CHF', billing_interval: 'once', amount_minor: 900 } },
+      },
+    });
+  const old = await add('alt', 8);
+  const young = await add('jung', 6);
+  expect(await applyLaterPrices(db)).toBe(1);
+  expect(await applyLaterPrices(db)).toBe(0);
+  const prices = (post_id: string) => db.prices.findMany({ where: { post_id }, orderBy: { valid_from: 'asc' } });
+  const [before, after] = await prices(old.id);
+  expect(before!.valid_until).not.toBeNull();
+  expect(after).toMatchObject({ amount_minor: 500n, valid_until: null });
+  expect(await prices(young.id)).toMatchObject([{ amount_minor: 900n, valid_until: null }]);
+  const { sales_rules } = await db.posts.findUniqueOrThrow({ where: { id: old.id } });
+  expect(sales_rules).toMatchObject({ later_price: null, first_buyers: null });
+  await db.prices.deleteMany({ where: { post_id: { in: [old.id, young.id] } } });
+  await db.posts.deleteMany({ where: { id: { in: [old.id, young.id] } } });
 });
 
 /** Diese Ereignisse melden und verschicken nichts. */

@@ -1,7 +1,7 @@
 import { splitPayment } from '@aera/core/fees';
 import { giftLabel } from '@aera/core/gifts';
 import type { Vat } from '@aera/core/vat';
-import { giftCode } from './gifts';
+import { giftCode, giftName } from './gifts';
 import { deliverPaidMessage, draftPaidMessage } from './inbox';
 import type { DbLike, orders, payments, prices, Prisma, subscriptions } from './index';
 import { planAt } from './plans';
@@ -14,7 +14,8 @@ import { assignLicenseKey } from './license-keys';
  * und `syncSubscription`. Jede Funktion darf mehrmals mit denselben Angaben laufen.
  */
 
-const DAY = 24 * 3600 * 1000;
+const HOUR = 3600 * 1000;
+const DAY = 24 * HOUR;
 /** So lange bleibt der Zugang nach einer gescheiterten Abbuchung bestehen (AN-5). */
 export const GRACE_MS = 7 * DAY;
 /** So lange gilt ein Creator nach der ersten Zahlung als neu; bis dahin folgt die Überweisung verzögert (AN-9). */
@@ -23,15 +24,18 @@ const NEW_CREATOR_MS = 90 * DAY;
 export type Currency = 'CHF' | 'EUR' | 'USD';
 /** Eine Position der Bestellung. `amount` steht in der kleinsten Einheit der Währung. */
 export type OrderLine = { amount: number; priceId?: string } & (
-  | { kind: 'post'; postId: string }
+  | { kind: 'post'; postId: string; accessHours?: number }
   | { kind: 'product'; productId: string }
   | { kind: 'tip'; message?: string }
   | { kind: 'paid_message'; text: string; replyDays: number }
   | { kind: 'message_unlock'; messageUnlockId: string }
   | {
+      /** Eine Stufe für einige Monate oder ein Beitrag. */
       kind: 'gift';
-      tierId: string;
-      months: number;
+      tierId?: string;
+      months?: number;
+      postId?: string;
+      accessHours?: number;
       senderName?: string;
       recipientEmail?: string;
       message?: string;
@@ -47,8 +51,8 @@ export async function createOrder(
     line: OrderLine;
     checkoutTokenHash: Uint8Array<ArrayBuffer>;
     withdrawalWaiverAt: Date | null;
-    /** Eingelöster Rabattcode; `line.amount` ist schon der Betrag danach. */
-    discount?: { promoCodeId: string; amount: number };
+    /** Rabatt, auf Wunsch aus einem Code; `line.amount` ist schon der Betrag danach. */
+    discount?: { promoCodeId?: string; amount: number };
     /** Herkunft des Kaufs (W-3). */
     trackingLinkId?: string;
     utm?: Prisma.InputJsonObject;
@@ -72,6 +76,7 @@ export async function createOrder(
           kind: line.kind,
           amount_minor: line.amount,
           price_id: line.priceId,
+          access_hours: 'accessHours' in line ? line.accessHours : undefined,
           post_id: line.kind === 'post' ? line.postId : undefined,
           product_id: line.kind === 'product' ? line.productId : undefined,
           message_unlock_id: line.kind === 'message_unlock' ? line.messageUnlockId : undefined,
@@ -82,6 +87,7 @@ export async function createOrder(
                   create: {
                     creator_id,
                     tier_id: line.tierId,
+                    post_id: line.postId,
                     months: line.months,
                     code: giftCode(),
                     sender_name: line.senderName,
@@ -141,7 +147,9 @@ export async function completeOrder(tx: DbLike, orderId: string, paidAt: Date): 
   });
   const access = order.order_items.flatMap((item) => {
     const resource_id = item.post_id ?? item.product_id ?? item.message_unlock_id;
-    return resource_id ? [{ resource_type: item.kind, resource_id }] : [];
+    // Eine Miete läuft ab der Zahlung (V-12).
+    const ends_at = item.access_hours && new Date(paidAt.getTime() + item.access_hours * HOUR);
+    return resource_id ? [{ resource_type: item.kind, resource_id, ends_at: ends_at || null }] : [];
   });
   if (access.length) {
     await tx.entitlements.createMany({
@@ -370,13 +378,13 @@ async function itemName(tx: DbLike, target: { orderId: string } | { subscription
     include: {
       posts: true,
       products: true,
-      gifts: { include: { tiers: true } },
+      gifts: { include: { tiers: true, posts: true } },
       orders: { include: { users: true } },
     },
   });
   if (item?.gifts) {
     const locale = item.orders.users.locale === 'en' ? 'en' : 'de';
-    return giftLabel(locale, item.gifts.tiers.name, item.gifts.months);
+    return giftLabel(locale, giftName(item.gifts), item.gifts.months);
   }
   return item?.posts?.title ?? item?.products?.name ?? null;
 }
