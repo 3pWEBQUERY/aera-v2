@@ -1,0 +1,184 @@
+import { randomUUID } from 'node:crypto';
+import type { PushJob } from '@aera/core/queues';
+import { createDb, type Db } from '@aera/db';
+import { createTestDatabase } from '@aera/db/testing';
+import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
+import { queuePostPushes, sendPushNotice, type PushText, type SendPush } from '../src/push';
+
+let database: Awaited<ReturnType<typeof createTestDatabase>>;
+let db: Db;
+let creator_id: string;
+let mira: string;
+let lea: string;
+let sent: [endpoint: string, text: PushText][] = [];
+let answer: (endpoint: string) => 'sent' | 'gone' = () => 'sent';
+const push: SendPush = async ({ endpoint }, text) => {
+  const result = answer(endpoint);
+  if (result === 'sent') sent.push([endpoint, text]);
+  return result;
+};
+const send = (job: PushJob) => sendPushNotice({ db, push }, job);
+
+/** Angemeldetes Gerät mit eingeschalteten Mitteilungen. */
+async function device(user_id: string) {
+  const { id: session_id } = await db.sessions.create({
+    data: {
+      user_id,
+      token_hash: new Uint8Array(Buffer.from(randomUUID())),
+      expires_at: new Date(Date.now() + 60_000),
+    },
+  });
+  const endpoint = `https://fcm.googleapis.com/${randomUUID()}`;
+  await db.push_subscriptions.create({ data: { user_id, session_id, endpoint, p256dh: 'p', auth: 'a' } });
+  return { session_id, endpoint };
+}
+const post = (kind: 'public' | 'followers' | 'purchase' = 'public', data: object = {}) =>
+  db.posts.create({
+    data: {
+      creator_id,
+      type: 'text',
+      title: 'Nachtfahrt',
+      slug: randomUUID(),
+      status: 'published',
+      published_at: new Date(),
+      post_access_rules: { create: { kind } },
+      ...data,
+    },
+  });
+const turnOff = (user_id: string, kind: string) =>
+  db.notification_prefs.create({ data: { user_id, creator_id, kind, push_enabled: false } });
+
+beforeAll(async () => {
+  database = await createTestDatabase();
+  db = createDb(database.url);
+  ({ id: mira } = await db.users.create({ data: { email: 'mira@example.com' } }));
+  ({ id: lea } = await db.users.create({ data: { email: 'lea@example.com', display_name: 'Lea' } }));
+  ({ id: creator_id } = await db.creators.create({
+    data: { owner_user_id: mira, handle: 'mira', name: 'Mira Vale', status: 'published' },
+  }));
+  await db.follows.create({ data: { creator_id, user_id: lea } });
+}, 60_000);
+beforeEach(async () => {
+  sent = [];
+  answer = () => 'sent';
+  await db.sessions.deleteMany();
+  await db.notification_prefs.deleteMany();
+  await db.posts.updateMany({ data: { push_sent_at: new Date() } });
+});
+afterAll(async () => {
+  await db?.$disconnect();
+  await database?.drop();
+});
+
+it('meldet einen Beitrag einmal allen, die folgen, ihn lesen dürfen und ein Gerät haben', async () => {
+  await device(mira);
+  const { endpoint } = await device(lea);
+  const { id: tom } = await db.users.create({ data: { email: 'tom@example.com' } });
+  await db.follows.create({ data: { creator_id, user_id: tom } });
+  const open = await post();
+  await post('purchase');
+  await post('public', { published_at: new Date(Date.now() - 2 * 24 * 3600_000) });
+  await post('public', { status: 'draft', published_at: null });
+
+  const jobs: PushJob[] = [];
+  const collect = async (list: PushJob[]) => jobs.push(...list);
+  await queuePostPushes(db, collect);
+  await queuePostPushes(db, collect);
+  expect(jobs).toEqual([{ kind: 'new_post', id: open.id, user_id: lea }]);
+
+  expect(await send(jobs[0]!)).toBe('sent');
+  expect(sent).toEqual([
+    [
+      endpoint,
+      {
+        title: 'Mira Vale',
+        body: 'Nachtfahrt',
+        path: `/c/mira/beitrag/${open.slug}`,
+        tag: `post-${open.id}`,
+      },
+    ],
+  ]);
+
+  // Zwischen Auftrag und Versand kann sich alles ändern.
+  await turnOff(lea, 'new_post');
+  expect(await send(jobs[0]!)).toBe('obsolete');
+  await db.notification_prefs.deleteMany();
+  await db.posts.update({ where: { id: open.id }, data: { status: 'archived' } });
+  expect(await send(jobs[0]!)).toBe('obsolete');
+  await post();
+  await turnOff(lea, 'new_post');
+  expect(await queuePostPushes(db, collect)).toBe(1);
+  expect(jobs).toHaveLength(1);
+});
+
+it('schickt an alle Geräte, ausser an abgemeldete, und vergisst, was es nicht mehr gibt', async () => {
+  const [phone, laptop, old, stale] = [
+    await device(lea),
+    await device(lea),
+    await device(lea),
+    await device(lea),
+  ];
+  await db.sessions.update({ where: { id: old.session_id }, data: { revoked_at: new Date() } });
+  await db.sessions.update({ where: { id: stale.session_id }, data: { expires_at: new Date(0) } });
+  const { id } = await post();
+  answer = (endpoint) => (endpoint === laptop.endpoint ? 'gone' : 'sent');
+  expect(await send({ kind: 'new_post', id, user_id: lea })).toBe('sent');
+  expect(sent.map(([endpoint]) => endpoint)).toEqual([phone.endpoint]);
+  expect(await db.push_subscriptions.count({ where: { endpoint: laptop.endpoint } })).toBe(0);
+
+  answer = () => {
+    throw new Error('503');
+  };
+  await expect(send({ kind: 'new_post', id, user_id: lea })).rejects.toThrow('503');
+  expect(await sendPushNotice({ db, push: null }, { kind: 'new_post', id, user_id: lea })).toBe('off');
+});
+
+it('meldet Nachrichten der anderen Seite, solange sie ungelesen sind', async () => {
+  await device(mira);
+  await device(lea);
+  const talk = await db.conversations.create({ data: { creator_id, user_id: lea } });
+  const write = async (from_creator: boolean, body: string | null) =>
+    (
+      await db.messages.create({
+        data: {
+          creator_id,
+          conversation_id: talk.id,
+          sender_user_id: from_creator ? mira : lea,
+          from_creator,
+          body,
+        },
+      })
+    ).id;
+  await send({ kind: 'message', id: await write(false, `Hallo\n\n${'a'.repeat(300)}`) });
+  const id = await write(true, null);
+  await send({ kind: 'message', id });
+  expect(sent.map(([, text]) => text)).toMatchObject([
+    { title: 'Lea', path: `/studio/postfach/${talk.id}`, tag: `gespraech-${talk.id}` },
+    { title: 'Mira Vale', body: 'Anhang', path: `/postfach/${talk.id}` },
+  ]);
+  expect(sent[0]![1].body).toHaveLength(200);
+  expect(sent[0]![1].body.startsWith('Hallo aaa')).toBe(true);
+
+  await db.conversations.update({ where: { id: talk.id }, data: { user_read_at: new Date() } });
+  expect(await send({ kind: 'message', id })).toBe('obsolete');
+  await turnOff(mira, 'creator_tasks');
+  expect(await send({ kind: 'message', id: await write(false, 'Noch da?') })).toBe('obsolete');
+});
+
+it('meldet Antworten auf Kommentare', async () => {
+  await device(lea);
+  await db.users.update({ where: { id: lea }, data: { locale: 'en' } });
+  const { id: post_id, slug } = await post();
+  const comment = (user_id: string, body: string, parent_id?: string) =>
+    db.comments.create({ data: { creator_id, post_id, user_id, body, parent_id } });
+  const { id } = await comment(mira, 'Morgen', (await comment(lea, 'Wann?')).id);
+  expect(await send({ kind: 'comment_reply', id, user_id: lea })).toBe('sent');
+  expect(sent[0]![1]).toEqual({
+    title: 'Mira Vale replied to you',
+    body: 'Morgen',
+    path: `/c/mira/beitrag/${slug}#kommentare`,
+    tag: `kommentar-${id}`,
+  });
+  await db.comments.update({ where: { id }, data: { deleted_at: new Date() } });
+  expect(await send({ kind: 'comment_reply', id, user_id: lea })).toBe('obsolete');
+});

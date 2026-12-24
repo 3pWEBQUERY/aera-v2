@@ -185,7 +185,7 @@ test('sammelt in der Bibliothek, wem ein Fan folgt, und setzt Angefangenes fort'
   await shot(fan, '93-bibliothek-creator-dunkel', true);
 });
 
-test('stellt E-Mails je Creator und Art ein', async ({ page, browser }) => {
+test('stellt E-Mails und Mitteilungen je Creator und Art ein', async ({ page, browser }) => {
   test.setTimeout(120_000);
   const handle = await openArea(page);
   await publishPage(page);
@@ -206,7 +206,7 @@ test('stellt E-Mails je Creator und Art ein', async ({ page, browser }) => {
 
   await fan.goto('/konto/benachrichtigungen');
   const group = fan.getByRole('group', { name: 'Mira Vale' });
-  const posts = group.getByRole('checkbox', { name: 'Neue Beiträge' });
+  const posts = group.getByRole('checkbox', { name: 'Neue Beiträge: E-Mail' });
   await expect(posts).not.toBeChecked();
   await expect(async () => {
     // Ein Klick vor dem Laden der Skripte ändert nur das Häkchen.
@@ -214,9 +214,14 @@ test('stellt E-Mails je Creator und Art ein', async ({ page, browser }) => {
     await posts.check({ timeout: 500 });
     await expect(fan.getByText('Gespeichert', { exact: true })).toBeVisible({ timeout: 1000 });
   }).toPass();
+  const push = group.getByRole('checkbox', { name: 'Neue Beiträge: Mitteilung' });
+  const saved = fan.waitForResponse((r) => r.url().endsWith('/me/notification-prefs') && r.ok());
+  await push.uncheck();
+  await saved;
   await fan.reload();
   await expect(posts).toBeChecked();
-  await expect(group.getByRole('checkbox', { name: 'Antworten auf deine Kommentare' })).toBeChecked();
+  await expect(push).not.toBeChecked();
+  await expect(group.getByRole('checkbox', { name: 'Antworten auf deine Kommentare: E-Mail' })).toBeChecked();
   await expectAccessible(fan);
   await shot(fan, '94-benachrichtigungen');
 });

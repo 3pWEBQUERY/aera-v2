@@ -1,7 +1,11 @@
 import { purchasePath } from '@aera/core/page';
+import { usableCredit } from '@aera/core/growth';
 import { hashToken } from '@aera/core/tokens';
 import { includedVat, vatFor } from '@aera/core/vat';
-import { abandonCheckout, createOrder } from '@aera/db/purchases';
+import type { DbLike } from '@aera/db';
+import { creditBalance } from '@aera/db/credits';
+import { referralLink } from '@aera/db/fan-referrals';
+import { abandonCheckout, completeOrder, createOrder } from '@aera/db/purchases';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { SavedMethodFailed, type Billing } from '../lib/billing';
@@ -47,6 +51,12 @@ export async function checkoutRoutes(app: App) {
     return db.users.findUniqueOrThrow({ where: { id: request.auth.userId } });
   }
 
+  /** Guthaben gilt nur für Beiträge und Produkte und nur für die angemeldete Person selbst (W-4). */
+  const creditOf = async (tx: DbLike, user_id: string, { what, creator, currency }: Purchase) =>
+    what.kind === 'order' && (what.line.kind === 'post' || what.line.kind === 'product')
+      ? creditBalance(tx, { creator_id: creator.id, user_id, currency })
+      : 0;
+
   /** Eine gespeicherte Zahlungsart lässt sich nur für Mitgliedschaften verwenden. */
   const savedFor = async (userId: string, { what, currency, methods }: Purchase) =>
     what.kind === 'tier' ? savedMethods(db, userId, { currency, types: methods }) : [];
@@ -72,9 +82,11 @@ export async function checkoutRoutes(app: App) {
           : [];
       const saved = buyer ? await savedFor(buyer.id, purchase) : [];
       const vat = vatFor(env, buyer?.country);
-      const charge = purchase.amount - (discount?.amount ?? 0);
+      const price = purchase.amount - (discount?.amount ?? 0);
       const trialDays = await trialFor(db, purchase, buyer?.id);
-      const total = trialDays ? 0 : charge;
+      const balance = buyer ? await creditOf(db, buyer.id, purchase) : 0;
+      const credit = usableCredit(price, balance);
+      const total = trialDays ? 0 : price - credit;
       return {
         item_label: purchase.label,
         total: { amount_minor: total, currency },
@@ -83,11 +95,13 @@ export async function checkoutRoutes(app: App) {
         payment_methods: methods.flatMap((m) => (m === 'card' ? ['card', 'apple_pay', 'google_pay'] : [m])),
         prices: prices.map((price) => priceView(price)),
         discount: discount && { amount_minor: discount.amount, currency },
+        credit: credit ? { amount_minor: credit, currency } : null,
+        credit_balance: balance ? { amount_minor: balance, currency } : null,
         discount_months: discount && discount.months,
         trial: trialDays && {
           days: trialDays,
           ends_at: new Date(Date.now() + trialDays * DAY),
-          then: { amount_minor: charge, currency },
+          then: { amount_minor: price, currency },
         },
         promo_code: promo?.code ?? null,
         sale: promo?.name ? { name: promo.name, ends_at: promo.ends_at! } : null,
@@ -168,7 +182,8 @@ export async function checkoutRoutes(app: App) {
           subscription_id: row.kind === 'tier' ? row.id : null,
           client_secret: clientSecret,
           requires_payment: clientSecret !== null,
-          uses_saved_method: clientSecret === null,
+          // Eine Bestellung ohne Zahlung deckt das Guthaben; eine Mitgliedschaft braucht auch in der Probezeit eine Karte.
+          uses_saved_method: clientSecret === null && row.kind === 'tier',
           total,
         };
       };
@@ -176,6 +191,8 @@ export async function checkoutRoutes(app: App) {
       // Die Antwort ging verloren und der Browser fragt nochmals.
       const { order, subscription } = await byToken(hash);
       const known = order ?? subscription;
+      if (order?.status === 'paid' && !order.total_minor)
+        return answer({ kind: 'order', id: order.id }, { amount_minor: 0, currency: order.currency }, null);
       if (known) {
         const session = known.stripe_checkout_session_id;
         const secret = session ? await stripe().clientSecret(session) : null;
@@ -239,12 +256,17 @@ export async function checkoutRoutes(app: App) {
       const link = input.tracking_code
         ? await db.tracking_links.findFirst({ where: { creator_id: creator.id, code: input.tracking_code } })
         : null;
-      const { row, offer } = await db.$transaction(async (tx) => {
+      const friend = input.referral_code
+        ? await referralLink(db, input.referral_code, creator.id, user.id)
+        : null;
+      const { row, credit, offer } = await db.$transaction(async (tx) => {
         await tx.$queryRaw`select id from users where id = ${user.id}::uuid for update`;
         await discreet(requireNew(tx, purchase, user.id));
         if ((await openCheckouts(tx, purchase, user.id)).length) throw inProgress();
         const promo = await discreet(claimPromo(tx, discount, user.id));
         if (what.kind === 'order') {
+          // Erst hier, denn die Sperre auf dem Konto verhindert, dass zwei Käufe dasselbe Guthaben verbrauchen.
+          const credit = here ? usableCredit(amount, await creditOf(tx, user.id, purchase)) : 0;
           const order = await createOrder(tx, {
             creatorId: creator.id,
             userId: user.id,
@@ -254,9 +276,13 @@ export async function checkoutRoutes(app: App) {
             checkoutTokenHash: hash,
             withdrawalWaiverAt: input.withdrawal_waiver ? new Date() : null,
             trackingLinkId: link?.id,
+            fanReferralLinkId: friend?.id,
+            credit,
             utm: input.utm,
           });
-          return { row: order, offer: null };
+          // Deckt das Guthaben alles, gibt es nichts zu bezahlen und Stripe erfährt nichts davon.
+          if (credit === amount) await completeOrder(tx, order.id, new Date());
+          return { row: order, credit, offer: null };
         }
         await requireSeat(tx, what.tierId);
         const made = await tx.subscriptions.create({
@@ -271,13 +297,16 @@ export async function checkoutRoutes(app: App) {
             payment_method_id: method?.id,
             trial_ends_at: trialDays ? new Date(Date.now() + trialDays * DAY) : null,
             tracking_link_id: link?.id,
+            fan_referral_link_id: friend?.id,
             utm: input.utm,
           },
         });
         const offer = discount && (await reserveDiscount(tx, discount, made));
         if (discount && !offer) throw inProgress();
-        return { row: made, offer };
+        return { row: made, credit: 0, offer };
       });
+      const rest = { amount_minor: amount - credit, currency };
+      if (!rest.amount_minor) return answer({ kind: what.kind, id: row.id }, rest, null);
 
       let secret: string | null = null;
       try {
@@ -318,7 +347,7 @@ export async function checkoutRoutes(app: App) {
                   kind: 'once',
                   reference: { order_id: row.id },
                   label: purchase.label,
-                  amount,
+                  amount: rest.amount_minor,
                 },
           );
           secret = session.clientSecret;
@@ -334,11 +363,7 @@ export async function checkoutRoutes(app: App) {
         throw err;
       }
       if (created) await startSession(request, reply, user.id, { secondFactor: false });
-      return answer(
-        { kind: what.kind, id: row.id },
-        { amount_minor: trialDays ? 0 : amount, currency },
-        secret,
-      );
+      return answer({ kind: what.kind, id: row.id }, trialDays ? { ...rest, amount_minor: 0 } : rest, secret);
     },
   );
 
