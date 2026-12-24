@@ -12,7 +12,16 @@ test('legt einen Rabattcode an, und ein Fan kauft damit günstiger', async ({ pa
   }).toPass();
   await editor.getByRole('button', { name: 'Anlegen und Link kopieren' }).click();
   await expect(editor.getByText('Der Code braucht 3 bis 30 Zeichen')).toBeVisible();
-  await editor.getByLabel('Code', { exact: true }).fill('sommer');
+  const code = editor.getByLabel('Code', { exact: true });
+  await editor.getByRole('button', { name: 'Code erzeugen' }).click();
+  await expect(code).toHaveValue(/^[A-Z2-9]{8}$/);
+  await expect(editor.getByText('Der Code braucht 3 bis 30 Zeichen')).toBeHidden();
+  const first = await code.inputValue();
+  await editor.getByRole('button', { name: 'Code erzeugen' }).click();
+  await expect(code).not.toHaveValue(first);
+  await expectAccessible(page);
+  await shot(page, '100-rabattcode-erzeugt', true);
+  await code.fill('sommer');
   await editor.getByLabel('Rabatt in Prozent').fill('20');
   await editor.getByLabel('Höchstzahl Einlösungen').fill('1');
   await expectAccessible(page);

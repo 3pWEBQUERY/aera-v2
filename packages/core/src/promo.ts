@@ -30,6 +30,13 @@ export const promoCode = z
       .regex(/^[A-Z0-9][A-Z0-9-]*$/, 'nur Buchstaben, Ziffern und Bindestriche'),
   );
 
+/** Ohne Zeichen, die man verwechselt (0 und O, 1 und I), und ohne Vokale, damit keine Wörter entstehen. */
+const CODE_LETTERS = '23456789BCDFGHJKLMNPQRSTVWXYZ';
+export const randomPromoCode = () =>
+  Array.from(crypto.getRandomValues(new Uint32Array(8)), (n) => CODE_LETTERS[n % CODE_LETTERS.length]).join(
+    '',
+  );
+
 /** Der kleinste Preis bleibt stehen, darunter nimmt Stripe keine Zahlung an. */
 export const reduced = (amount: number, percent: number, least: number) =>
   Math.max(Math.min(amount, least), amount - Math.round((amount * percent) / 100));
