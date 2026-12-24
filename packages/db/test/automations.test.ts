@@ -65,7 +65,7 @@ async function creator(messages: { delay_hours: number; text: string }[], more: 
       },
     });
     const state = (status: 'active' | 'canceled') => ({
-      stripeId: sub.stripe_subscription_id,
+      stripeId: sub.stripe_subscription_id!,
       status,
       periodStart: new Date(),
       periodEnd: new Date(Date.now() + 30 * DAY),
