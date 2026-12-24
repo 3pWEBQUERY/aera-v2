@@ -69,6 +69,8 @@ export interface Context {
   processMedia(job: RowJob): Promise<unknown>;
   /** Audio und Dateien: prüfen und freigeben. */
   processFile(job: RowJob): Promise<unknown>;
+  /** Zeichnet die persönliche Kopie einer Datei. */
+  markDownload(job: RowJob): Promise<unknown>;
   /** Einladungen aus dem Patreon-Import, je Zeile in import_members ein Auftrag. */
   sendImportInvites(memberIds: string[]): Promise<unknown>;
   processVideo(job: RowJob): Promise<unknown>;

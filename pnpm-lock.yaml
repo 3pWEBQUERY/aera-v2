@@ -248,6 +248,9 @@ importers:
       '@aws-sdk/s3-request-presigner':
         specifier: ^3.1196.0
         version: 3.1196.0
+      '@cantoo/pdf-lib':
+        specifier: ^2.11.1
+        version: 2.11.1(html-entities@2.6.1)
       '@prisma/adapter-pg':
         specifier: 7.10.1
         version: 7.10.1
@@ -257,6 +260,9 @@ importers:
       bullmq:
         specifier: ^6.9.0
         version: 6.9.0(ioredis@6.2.0)(pg@8.23.1)
+      dejavu-fonts-ttf:
+        specifier: ^2.37.3
+        version: 2.37.3
       ioredis:
         specifier: ^6.2.0
         version: 6.2.0
@@ -458,6 +464,11 @@ packages:
 
   '@cacheable/utils@2.5.2':
     resolution: {integrity: sha512-tg+/fHidqcD3cDa1n3CzrGjCVL9UzxP4UORvMgNtR1qSa3k95v8qkD3JfigHJwkoyec3ewI4pDlSIvWbs709pQ==}
+
+  '@cantoo/pdf-lib@2.11.1':
+    resolution: {integrity: sha512-lYuRJFfXgoP8WVE8HYSeoLfDcnSXmjMLmdZS7YvmYHngbcZfiqDOruHrZBqjYizkrNa4ad1yW4WCrPYyb26T3Q==}
+    peerDependencies:
+      html-entities: '>=2.3.2'
 
   '@electric-sql/pglite-socket@0.1.3':
     resolution: {integrity: sha512-LAciWM0M1dCL8hlsxu2venbVZcdxema0BtDfpWYVqr+Y468UADw0pFWidhKw1M8sfJ8rdLT71tjMmnirf/IZRQ==}
@@ -2140,6 +2151,10 @@ packages:
   csstype@3.2.4:
     resolution: {integrity: sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ==}
 
+  culori@4.0.2:
+    resolution: {integrity: sha512-1+BhOB8ahCn4O0cep0Sh2l9KCOfOdY+BXJnKMHFFzDEouSr/el18QwXEMRlOj9UY5nCeA8UN3a/82rUWRBeyBw==}
+    engines: {node: ^12.20.0 || ^14.13.1 || >=16.0.0}
+
   d3-array@3.2.1:
     resolution: {integrity: sha512-gUY/qeHq/yNqqoCKNq4vtpFLdoCdvyNpWoC/KNjhGbhDuQpAM9sIQQKkXSNpXa9h5KySs/gzm7R88WkUutgwWQ==}
     engines: {node: '>=12'}
@@ -2478,6 +2493,9 @@ packages:
     resolution: {integrity: sha512-ORUEDMQ9CkwDKKg4hAwMiCQ4famgD9kSsVzpfsDlyviBRWJ1As3M9yaJvpIH702Ru7MJGFnOLeabeHKxwqE/5A==}
     engines: {node: '>=22.18.0'}
 
+  html-entities@2.6.1:
+    resolution: {integrity: sha512-mmxyZh6DfbtWaS80qiA4FmM74U9SxM72m/MYy27Dz4B/VL2vQ+vIf732aolGGUAlkFlz+yG5YGueGwObLRI06w==}
+
   http_ece@1.2.1:
     resolution: {integrity: sha512-+tzLoMYgXvicu60sVFoswTiu6BiQ6EX3DORRJQ3W2dNpNWCyZ3tcmRFZZ3jgVyw8ziWUCeUARKCkYDY6JgFx+w==}
     engines: {node: '>=16'}
@@ -2774,6 +2792,9 @@ packages:
   node-gyp-build-optional-packages@5.2.2:
     resolution: {integrity: sha512-s+w+rBWnpTMwSFbaE0UXsRlg7hU4FjekKU4eyAih5T8nJuNZT1nNsskXpxmeqSK9UzkBl6UgRlnKc8hz8IEqOw==}
     hasBin: true
+
+  node-html-better-parser@1.5.9:
+    resolution: {integrity: sha512-z1I5UINMezJXYL9cH3h0a9KBth2G978gSLlfkpQ+CQzzVHVQy9gpARgm9eDsz1O4gn1HtgUqjdAIYxKFZm6uHQ==}
 
   nodemailer@11.1.0:
     resolution: {integrity: sha512-Bg69Z1Pb+k6fYoeoyJsNLmRWflW+sINpDq8+Ad5QDyEOT32qk/NpH6elDIqkrcEe7PHLrlRN+RJZp6z0nDFN0w==}
@@ -3795,6 +3816,14 @@ snapshots:
     dependencies:
       hashery: 3.0.6
       keyv: 5.6.0
+
+  '@cantoo/pdf-lib@2.11.1(html-entities@2.6.1)':
+    dependencies:
+      culori: 4.0.2
+      fflate: 0.8.4
+      html-entities: 2.6.1
+      node-html-better-parser: 1.5.9
+      tslib: 2.9.1
 
   '@electric-sql/pglite-socket@0.1.3(@electric-sql/pglite@0.4.3)':
     dependencies:
@@ -5371,6 +5400,8 @@ snapshots:
 
   csstype@3.2.4: {}
 
+  culori@4.0.2: {}
+
   d3-array@3.2.1:
     dependencies:
       internmap: 2.0.3
@@ -5736,6 +5767,8 @@ snapshots:
 
   hookified@3.3.1: {}
 
+  html-entities@2.6.1: {}
+
   http_ece@1.2.1: {}
 
   https-proxy-agent@9.1.0:
@@ -6017,6 +6050,10 @@ snapshots:
     dependencies:
       detect-libc: 2.1.2
     optional: true
+
+  node-html-better-parser@1.5.9:
+    dependencies:
+      html-entities: 2.6.1
 
   nodemailer@11.1.0: {}
 

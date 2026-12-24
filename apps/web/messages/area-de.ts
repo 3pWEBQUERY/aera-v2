@@ -632,6 +632,7 @@ export const areaDe = {
       exitFull: 'Vollbild beenden',
     },
     download: 'Herunterladen',
+    preparing: 'Wird vorbereitet …',
     vote: 'Abstimmen',
     voteChange: 'Stimme ändern',
     voteMissing: 'Wähle zuerst eine Antwort.',

@@ -199,6 +199,7 @@ export async function createHarness(
     sendGuardianPayoutEmail: collect('guardian_payout'),
     processMedia: collect('media'),
     processFile: collect('file'),
+    markDownload: collect('mark'),
     sendImportInvites: async (ids) => ids.forEach((id) => jobs.push(['invite', id])),
     processVideo: collect('video'),
     makeVideoClip: collect('clip'),

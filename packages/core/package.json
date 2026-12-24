@@ -10,6 +10,7 @@
     "./env": "./src/env.ts",
     "./exports": "./src/exports.ts",
     "./onboarding": "./src/onboarding.ts",
+    "./gifts": "./src/gifts.ts",
     "./promo": "./src/promo.ts",
     "./members": "./src/members.ts",
     "./page": "./src/page.ts",
@@ -45,7 +46,11 @@
     "./channels": "./src/channels.ts",
     "./integrations": "./src/integrations.ts",
     "./team": "./src/team.ts",
-    "./push": "./src/push.ts"
+    "./push": "./src/push.ts",
+    "./buy-button": "./src/buy-button.ts",
+    "./watermark": "./src/watermark.ts",
+    "./podcast": "./src/podcast.ts",
+    "./translation": "./src/translation.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",

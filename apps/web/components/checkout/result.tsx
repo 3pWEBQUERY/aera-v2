@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import type { CheckoutStatus } from '@/lib/types';
+import { giftPath } from '@aera/core/gifts';
+import { CopyLink } from './copy-link';
 import { Icon } from '../icons';
 import { useMessages } from '../i18n';
 
@@ -12,18 +14,22 @@ const GIVE_UP_MS = 60_000;
 /** Dritter Schritt: wartet auf die Bestätigung von Stripe und zeigt, wie es weitergeht. */
 export function Result({
   token,
+  origin,
   returned,
   onBought,
   onAgain,
   onClose,
 }: {
   token: string;
+  /** Hauptdomain; dort liegen Geschenke. */
+  origin: string;
   returned: boolean;
   onBought: (kind: CheckoutStatus['kind']) => void;
   onAgain: (() => void) | null;
   onClose: () => void;
 }) {
-  const t = useMessages().checkout;
+  const messages = useMessages();
+  const t = messages.checkout;
   const [state, setState] = useState<CheckoutStatus | 'slow' | null>(null);
   const bought = useRef(onBought);
   useEffect(() => {
@@ -88,7 +94,8 @@ export function Result({
       </>
     );
   }
-  const { kind } = state;
+  const { kind, gift_code } = state;
+  const link = gift_code && new URL(giftPath(gift_code), origin).href;
   return (
     <>
       <div role="status" className="bought">
@@ -96,6 +103,14 @@ export function Result({
         <h3>{t.done[kind]}</h3>
         <p>{state.access_by_email && kind !== 'tip' ? t.byEmail : `${t.doneText[kind]} ${t.mailed}`}</p>
       </div>
+      {link && (
+        <CopyLink
+          label={messages.gifts.link}
+          copy={messages.gifts.copy}
+          copied={messages.gifts.copied}
+          url={link}
+        />
+      )}
       <div className="actions">{close(kind === 'post' && state.has_access ? t.view : t.close)}</div>
     </>
   );

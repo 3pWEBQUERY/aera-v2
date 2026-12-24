@@ -70,6 +70,18 @@ it('zeigt vor dem Start nur den Countdown und danach das Angebot', async () => {
     name: 'Backstage',
     prices: [{ amount_minor: 800 }],
   });
+  await h.db.promo_codes.create({
+    data: {
+      creator_id: c.id,
+      name: 'Winteraktion',
+      percent_off: 2000,
+      starts_at: new Date(0),
+      ends_at: inHours(1),
+    },
+  });
+  expect((await h.browser().request('GET', url)).json().offer.prices).toMatchObject([
+    { amount_minor: 800, sale: { name: 'Winteraktion', amount_minor: 640 } },
+  ]);
   await c.change(made.id, { starts_at: inHours(-3), ends_at: inHours(-2) });
   expect((await h.browser().request('GET', url)).json()).toMatchObject({ state: 'ended', offer: null });
 });

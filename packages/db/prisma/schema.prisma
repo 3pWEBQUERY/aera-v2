@@ -324,6 +324,8 @@ model creators {
   retention_percent_off                                                Int?
   retention_months                                                     Int?                      @db.SmallInt
   plan_checkout_code                                                   String?
+  podcast_enabled                                                      Boolean                   @default(false)
+  watermark_downloads                                                  Boolean                   @default(false)
   alert_events                                                         alert_events[]
   alert_widgets                                                        alert_widgets[]
   analytics_daily                                                      analytics_daily[]
@@ -349,6 +351,7 @@ model creators {
   users_creators_reviewed_byTousers                                    users?                    @relation("creators_reviewed_byTousers", fields: [reviewed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   credits                                                              credits[]
   custom_domains                                                       custom_domains?
+  download_marks                                                       download_marks[]
   email_messages                                                       email_messages[]
   entitlements                                                         entitlements[]
   export_jobs                                                          export_jobs[]
@@ -361,6 +364,7 @@ model creators {
   forum_thread_follows                                                 forum_thread_follows[]
   forum_votes                                                          forum_votes[]
   forums                                                               forums[]
+  gifts                                                                gifts[]
   guardian_consents                                                    guardian_consents?
   imports                                                              imports[]
   inbox_settings                                                       inbox_settings?
@@ -378,10 +382,12 @@ model creators {
   offers                                                               offers[]
   onboarding_events                                                    onboarding_events[]
   orders                                                               orders[]
+  page_translations                                                    page_translations[]
   pages                                                                pages[]
   payments                                                             payments[]
   payout_accounts                                                      payout_accounts?
   payouts                                                              payouts[]
+  podcast_feeds                                                        podcast_feeds[]
   posts                                                                posts[]
   pricing_templates                                                    pricing_templates[]
   products                                                             products[]
@@ -829,6 +835,7 @@ model media_assets {
   content_scans                                                   content_scans[]
   creators_creators_id_avatar_media_idTomedia_assets              creators?               @relation("creators_id_avatar_media_idTomedia_assets")
   creators_creators_id_cover_media_idTomedia_assets               creators?               @relation("creators_id_cover_media_idTomedia_assets")
+  download_marks                                                  download_marks[]
   forum_thread_media                                              forum_thread_media[]
   forums                                                          forums[]
   imports                                                         imports[]
@@ -1108,6 +1115,7 @@ model order_items {
   price_id          String?          @db.Uuid
   amount_minor      BigInt
   tip_message       String?
+  gifts             gifts?
   license_keys      license_keys?
   orders            orders           @relation(fields: [creator_id, order_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
   posts             posts?           @relation(fields: [creator_id, post_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
@@ -1492,48 +1500,49 @@ model post_tags {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model posts {
-  id                String                   @id @default(dbgenerated("uuid_v7()")) @db.Uuid
-  creator_id        String                   @db.Uuid
-  type              String
-  title             String
-  slug              String
-  excerpt           String?
-  link_url          String?
-  status            String                   @default("draft")
-  publish_at        DateTime?                @db.Timestamptz(6)
-  published_at      DateTime?                @db.Timestamptz(6)
-  pinned_at         DateTime?                @db.Timestamptz(6)
-  comments_enabled  Boolean                  @default(true)
-  send_as_email     Boolean                  @default(false)
-  email_sent_at     DateTime?                @db.Timestamptz(6)
-  locked_visibility String                   @default("blurred")
-  preview_settings  Json?
-  lock_message      String?
-  seo_title         String?
-  seo_description   String?
-  search_text       String                   @default("")
-  search_vector     Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, ((COALESCE(title, ''::text) || ' '::text) || search_text))"))
-  deleted_at        DateTime?                @db.Timestamptz(6)
-  created_at        DateTime                 @default(now()) @db.Timestamptz(6)
-  updated_at        DateTime                 @default(now()) @db.Timestamptz(6)
-  push_sent_at      DateTime?                @db.Timestamptz(6)
-  campaign_pages    campaign_pages[]
-  collection_posts  collection_posts[]
-  comments          comments[]
-  content_progress  content_progress[]
-  email_messages    email_messages[]
-  forum_threads     forum_threads[]
-  order_items       order_items[]
-  polls             polls?
-  post_access_rules post_access_rules[]
-  post_blocks       post_blocks[]
-  post_media        post_media[]
-  post_stats_daily  post_stats_daily[]
-  post_tags         post_tags[]
-  creators          creators                 @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  prices            prices[]
-  promo_codes       promo_codes[]
-  reactions         reactions[]
+  id                 String                   @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id         String                   @db.Uuid
+  type               String
+  title              String
+  slug               String
+  excerpt            String?
+  link_url           String?
+  status             String                   @default("draft")
+  publish_at         DateTime?                @db.Timestamptz(6)
+  published_at       DateTime?                @db.Timestamptz(6)
+  pinned_at          DateTime?                @db.Timestamptz(6)
+  comments_enabled   Boolean                  @default(true)
+  send_as_email      Boolean                  @default(false)
+  email_sent_at      DateTime?                @db.Timestamptz(6)
+  locked_visibility  String                   @default("blurred")
+  preview_settings   Json?
+  lock_message       String?
+  seo_title          String?
+  seo_description    String?
+  search_text        String                   @default("")
+  search_vector      Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, ((COALESCE(title, ''::text) || ' '::text) || search_text))"))
+  deleted_at         DateTime?                @db.Timestamptz(6)
+  created_at         DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime                 @default(now()) @db.Timestamptz(6)
+  push_sent_at       DateTime?                @db.Timestamptz(6)
+  campaign_pages     campaign_pages[]
+  collection_posts   collection_posts[]
+  comments           comments[]
+  content_progress   content_progress[]
+  email_messages     email_messages[]
+  forum_threads      forum_threads[]
+  order_items        order_items[]
+  polls              polls?
+  post_access_rules  post_access_rules[]
+  post_blocks        post_blocks[]
+  post_media         post_media[]
+  post_stats_daily   post_stats_daily[]
+  post_tags          post_tags[]
+  creators           creators                 @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  prices             prices[]
+  promo_codes        promo_codes[]
+  reactions          reactions[]
+  reading_list_items reading_list_items[]
 
   @@unique([creator_id, id])
   @@unique([creator_id, slug])
@@ -1831,6 +1840,9 @@ model subscriptions {
   updated_at                                               DateTime                @default(now()) @db.Timestamptz(6)
   stripe_checkout_session_id                               String?                 @unique
   fan_referral_link_id                                     String?                 @db.Uuid
+  trial_ends_at                                            DateTime?               @db.Timestamptz(6)
+  trial_converted_at                                       DateTime?               @db.Timestamptz(6)
+  trial_notices                                            Int                     @default(0) @db.SmallInt
   cancellation_feedback                                    cancellation_feedback[]
   dunning_cases                                            dunning_cases[]
   fan_referral_rewards                                     fan_referral_rewards[]
@@ -1851,6 +1863,7 @@ model subscriptions {
   @@unique([creator_id, user_id], map: "subscriptions_one_live", where: raw("((ended_at IS NULL) AND (status <> 'incomplete'::text))"))
   @@index([resumes_at], where: raw("(status = 'paused'::text)"))
   @@index([user_id])
+  @@index([trial_ends_at], map: "subscriptions_trial", where: raw("((trial_ends_at IS NOT NULL) AND (trial_converted_at IS NULL) AND (ended_at IS NULL))"))
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
@@ -1945,8 +1958,11 @@ model tiers {
   status                                                        String               @default("draft")
   created_at                                                    DateTime             @default(now()) @db.Timestamptz(6)
   updated_at                                                    DateTime             @default(now()) @db.Timestamptz(6)
+  trial_days                                                    Int?                 @db.SmallInt
+  giftable                                                      Boolean              @default(true)
   campaign_pages                                                campaign_pages[]
   forum_access_rules                                            forum_access_rules[]
+  gifts                                                         gifts[]
   import_tiers                                                  import_tiers[]
   offers                                                        offers[]
   post_access_rules                                             post_access_rules[]
@@ -2038,6 +2054,7 @@ model users {
   creators_creators_reviewed_byTousers                                   creators[]                @relation("creators_reviewed_byTousers")
   credits                                                                credits[]
   deletion_requests                                                      deletion_requests?
+  download_marks                                                         download_marks[]
   email_messages                                                         email_messages[]
   entitlements                                                           entitlements[]
   export_jobs                                                            export_jobs[]
@@ -2053,6 +2070,7 @@ model users {
   forum_thread_follows                                                   forum_thread_follows[]
   forum_threads                                                          forum_threads[]
   forum_votes                                                            forum_votes[]
+  gifts                                                                  gifts[]
   idempotency_keys                                                       idempotency_keys[]
   media_assets_media_assets_uploaded_byTousers                           media_assets[]            @relation("media_assets_uploaded_byTousers")
   member_notes_member_notes_author_user_idTousers                        member_notes[]            @relation("member_notes_author_user_idTousers")
@@ -2069,11 +2087,13 @@ model users {
   payments                                                               payments[]
   platform_roles_platform_roles_granted_byTousers                        platform_roles[]          @relation("platform_roles_granted_byTousers")
   platform_roles_platform_roles_user_idTousers                           platform_roles[]          @relation("platform_roles_user_idTousers")
+  podcast_feeds                                                          podcast_feeds[]
   poll_votes                                                             poll_votes[]
   prices                                                                 prices[]
   privacy_consents                                                       privacy_consents[]
   push_subscriptions                                                     push_subscriptions[]
   reactions                                                              reactions[]
+  reading_list_items                                                     reading_list_items[]
   refunds                                                                refunds[]
   reports_reports_assigned_toTousers                                     reports[]                 @relation("reports_assigned_toTousers")
   reports_reports_reporter_user_idTousers                                reports[]                 @relation("reports_reporter_user_idTousers")
@@ -2549,7 +2569,7 @@ model word_filters {
 model promo_codes {
   id              String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
   creator_id      String    @db.Uuid
-  code            String    @db.Citext
+  code            String?   @db.Citext
   percent_off     Int
   duration_months Int       @default(1) @db.SmallInt
   applies_to      String    @default("all")
@@ -2561,6 +2581,7 @@ model promo_codes {
   max_redemptions Int?
   archived_at     DateTime? @db.Timestamptz(6)
   created_at      DateTime  @default(now()) @db.Timestamptz(6)
+  name            String?
   offers          offers[]
   orders          orders[]
   creators        creators  @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -2896,4 +2917,91 @@ model integration_events {
   @@unique([platform, event_id])
   @@index([account_id])
   @@index([created_at])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model download_marks {
+  id           String       @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  code         String       @unique
+  creator_id   String       @db.Uuid
+  media_id     String       @db.Uuid
+  user_id      String       @db.Uuid
+  storage_key  String?      @unique
+  prepared_at  DateTime?    @db.Timestamptz(6)
+  failed_at    DateTime?    @db.Timestamptz(6)
+  created_at   DateTime     @default(now()) @db.Timestamptz(6)
+  creators     creators     @relation(fields: [creator_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  media_assets media_assets @relation(fields: [media_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users        users        @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([media_id, user_id])
+  @@index([creator_id])
+  @@index([prepared_at], where: raw("(storage_key IS NOT NULL)"))
+  @@index([user_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model gifts {
+  id              String      @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id      String      @db.Uuid
+  order_item_id   String      @unique @db.Uuid
+  tier_id         String      @db.Uuid
+  months          Int         @db.SmallInt
+  code            String      @unique
+  sender_name     String?
+  recipient_email String?     @db.Citext
+  message         String?
+  redeemed_by     String?     @db.Uuid
+  redeemed_at     DateTime?   @db.Timestamptz(6)
+  emailed_at      DateTime?   @db.Timestamptz(6)
+  created_at      DateTime    @default(now()) @db.Timestamptz(6)
+  creators        creators    @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  tiers           tiers       @relation(fields: [creator_id, tier_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  order_items     order_items @relation(fields: [order_item_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users           users?      @relation(fields: [redeemed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([created_at], where: raw("((recipient_email IS NOT NULL) AND (emailed_at IS NULL))"))
+  @@index([creator_id])
+  @@index([redeemed_by], where: raw("(redeemed_by IS NOT NULL)"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model page_translations {
+  creator_id   String   @db.Uuid
+  locale       String
+  is_published Boolean  @default(false)
+  texts        Json     @default("{}")
+  updated_at   DateTime @default(now()) @db.Timestamptz(6)
+  creators     creators @relation(fields: [creator_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([creator_id, locale])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model podcast_feeds {
+  id             String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id     String    @db.Uuid
+  user_id        String    @db.Uuid
+  version        Int       @default(1)
+  last_opened_at DateTime? @db.Timestamptz(6)
+  created_at     DateTime  @default(now()) @db.Timestamptz(6)
+  creators       creators  @relation(fields: [creator_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users          users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([user_id, creator_id])
+  @@index([creator_id])
+}
+
+model reading_list_items {
+  user_id    String   @db.Uuid
+  post_id    String   @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  posts      posts    @relation(fields: [post_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users      users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([user_id, post_id])
+  @@index([post_id])
 }

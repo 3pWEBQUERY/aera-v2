@@ -6,6 +6,8 @@ export const webOrigin = () => new URL(process.env.WEB_ORIGIN ?? 'http://localho
 export const linkOrigin = () =>
   process.env.LINK_ORIGIN ? new URL(process.env.LINK_ORIGIN).origin : undefined;
 
+/** Sprache, die jemand auf der Seite eines Creators gewählt hat (?sprache=en). Setzt nur proxy.ts. */
+export const LOCALE_HEADER = 'x-page-locale';
 /** Setzt nur proxy.ts: die eigene Domain, unter der eine Creator-Seite aufgerufen wurde (S-2). */
 export const OWN_DOMAIN_HEADER = 'x-aera-own-domain';
 

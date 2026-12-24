@@ -151,7 +151,10 @@ export async function accountFiles(db: DbLike, userId: string) {
     union select c.storage_key from media_captions c join media_assets m on m.id = c.media_id
     where m.uploaded_by = ${userId}::uuid and m.id not in (${kept})
     union select e.storage_key from export_jobs e
-    where e.requested_by = ${userId}::uuid and e.storage_key is not null`;
+    where e.requested_by = ${userId}::uuid and e.storage_key is not null
+    union select d.storage_key from download_marks d join media_assets m on m.id = d.media_id
+    where d.storage_key is not null
+      and (d.user_id = ${userId}::uuid or m.uploaded_by = ${userId}::uuid and m.id not in (${kept}))`;
   // Von einem Video nennt die Zeile nur die beste Fassung.
   return rows.flatMap(({ key }) => {
     const [folder, id] = key.split('/');
@@ -208,6 +211,9 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
   await tx.follows.deleteMany({ where: { user_id } });
   await tx.automation_runs.deleteMany({ where: { user_id } });
   await tx.content_progress.deleteMany({ where: { user_id } });
+  await tx.reading_list_items.deleteMany({ where: { user_id } });
+  await tx.podcast_feeds.deleteMany({ where: { user_id } });
+  await tx.download_marks.deleteMany({ where: { user_id } });
   await tx.notification_prefs.deleteMany({ where: { user_id } });
   await tx.privacy_consents.deleteMany({ where: { user_id } });
   await tx.email_messages.deleteMany({ where: { user_id } });
@@ -273,6 +279,13 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     where: { orders: { user_id }, tip_message: { not: null } },
     data: { tip_message: null },
   });
+  // Ein offenes Geschenk lässt sich weiter einlösen, nur steht nicht mehr da, von wem es kam.
+  await tx.gifts.updateMany({
+    where: { order_items: { orders: { user_id } } },
+    data: { sender_name: null, message: null, recipient_email: null },
+  });
+  if (email)
+    await tx.gifts.updateMany({ where: { recipient_email: email }, data: { recipient_email: null } });
   // Einblendungen im Stream nennen den Fan und seine Nachricht.
   await tx.alert_events.updateMany({
     where: { payments: { user_id } },
@@ -315,6 +328,8 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     });
     await tx.tiers.updateMany({ where: { creator_id: creator.id }, data: { status: 'archived' } });
     await tx.page_sections.deleteMany({ where: { creator_id: creator.id } });
+    await tx.page_translations.deleteMany({ where: { creator_id: creator.id } });
+    await tx.podcast_feeds.deleteMany({ where: { creator_id: creator.id } });
     await tx.pages.updateMany({
       where: { creator_id: creator.id },
       data: { seo_title: null, seo_description: null, og_image_media_id: null, settings: {} },

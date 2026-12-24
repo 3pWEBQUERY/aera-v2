@@ -84,6 +84,8 @@ export function suggestedPrices(types: string[]) {
 }
 
 export const NAME_MAX = 40;
+/** Längste Probezeit in Tagen (E-10). Kürzer als ein Monat, damit Rabattcodes für die ersten Monate ganz ankommen. */
+export const TRIAL_DAYS_MAX = 14;
 /** In diesen Währungen gibt es Preise (E-7). */
 export const CURRENCIES = ['CHF', 'EUR', 'USD'] as const;
 export type Currency = (typeof CURRENCIES)[number];

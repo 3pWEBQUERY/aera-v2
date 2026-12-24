@@ -129,3 +129,37 @@ it('nimmt den Rabatt einer Stufe nicht auf eine andere mit', async () => {
   expect(await join(small.id)).toBe(true);
   expect(await join(null)).toBe(false);
 });
+
+it('führt befristete Aktionen ohne Code und zeigt ihren Preis auf der Seite', async () => {
+  const mira = await make.creator();
+  const tier = await mira.tier('Backstage', 1);
+  await h.db.creator_features.create({
+    data: { creator_id: mira.id, feature: 'memberships', enabled: true },
+  });
+  await h.db.pages.create({ data: { creator_id: mira.id, kind: 'home' } });
+  await h.db.themes.create({ data: { creator_id: mira.id } });
+  const send = (body: object) => mira.request('POST', '/v1/promo-codes', body);
+  const ends_at = new Date(Date.now() + 86_400_000).toISOString();
+  const sale = { name: 'Winteraktion', percent: 25, months: 3, applies_to: 'tier', ends_at };
+  expect((await send({ ...sale, ends_at: null })).statusCode).toBe(422);
+  expect((await send({ ...sale, code: 'BEIDES' })).statusCode).toBe(422);
+  expect((await send({ percent: 25, ends_at })).statusCode).toBe(422);
+  const made = await send(sale);
+  expect(made.json()).toMatchObject({ code: null, name: 'Winteraktion', status: 'active' });
+  const id = made.json().id;
+  expect((await mira.request('PATCH', `/v1/promo-codes/${id}`, { ends_at: null })).statusCode).toBe(422);
+
+  const { handle } = await h.db.creators.findUniqueOrThrow({ where: { id: mira.id } });
+  const shown = async () => {
+    const response = await mira.request('GET', `/v1/creators/${handle}?preview_as=follower`);
+    return response.json().tiers.find((t: { id: string }) => t.id === tier.id).prices[0];
+  };
+  const price = await shown();
+  expect(price.sale).toMatchObject({
+    name: 'Winteraktion',
+    amount_minor: price.amount_minor * 0.75,
+    months: 3,
+  });
+  await mira.request('DELETE', `/v1/promo-codes/${id}`);
+  expect((await shown()).sale).toBeUndefined();
+});

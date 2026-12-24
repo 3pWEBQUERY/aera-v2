@@ -56,6 +56,11 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
         (select jsonb_agg(jsonb_build_object('kind', i.kind, 'title', coalesce(p.title, d.name), 'amount_minor', i.amount_minor, 'tip_message', i.tip_message))
           from order_items i left join posts p on p.id = i.post_id left join products d on d.id = i.product_id where i.order_id = o.id) as items
       from orders o join creators c on c.id = o.creator_id where o.user_id = ${user}`,
+    geschenke: Prisma.sql`select c.name as creator, t.name as tier, g.months, g.sender_name, g.recipient_email, g.message, g.created_at, g.redeemed_at,
+        g.redeemed_by = ${user} as selbst_eingeloest
+      from gifts g join creators c on c.id = g.creator_id join tiers t on t.id = g.tier_id
+      join order_items i on i.id = g.order_item_id join orders o on o.id = i.order_id
+      where o.status not in ('pending', 'failed', 'expired') and (o.user_id = ${user} or g.redeemed_by = ${user})`,
     zahlungen: Prisma.sql`select c.name as creator, p.status, p.method, p.currency, p.gross_minor, p.tax_minor, p.receipt_number, p.created_at, p.paid_at
       from payments p join creators c on c.id = p.creator_id where p.user_id = ${user}`,
     zahlungsarten: Prisma.sql`select type, wallet, brand, last4, exp_month, exp_year, created_at, revoked_at from payment_methods where user_id = ${user}`,
@@ -86,6 +91,12 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
       from community_reports r join creators c on c.id = r.creator_id where r.user_id = ${user}`,
     gehoert: Prisma.sql`select a.file_name, g.position_ms, g.completed_at, g.updated_at
       from content_progress g join media_assets a on a.id = g.media_id where g.user_id = ${user}`,
+    leseliste: Prisma.sql`select c.name as creator, p.title as post, r.created_at
+      from reading_list_items r join posts p on p.id = r.post_id join creators c on c.id = p.creator_id where r.user_id = ${user}`,
+    podcasts: Prisma.sql`select c.name as creator, f.created_at, f.last_opened_at
+      from podcast_feeds f join creators c on c.id = f.creator_id where f.user_id = ${user}`,
+    downloads_mit_wasserzeichen: Prisma.sql`select c.name as creator, a.file_name, d.code, d.created_at
+      from download_marks d join creators c on c.id = d.creator_id join media_assets a on a.id = d.media_id where d.user_id = ${user}`,
     nachrichten: Prisma.sql`select c.name as creator, m.from_creator, m.body, m.created_at,
         (select jsonb_agg(a.file_name order by t.position) from message_attachments t join media_assets a on a.id = t.media_id
           where t.message_id = m.id and a.uploaded_by = ${user}) as attachments

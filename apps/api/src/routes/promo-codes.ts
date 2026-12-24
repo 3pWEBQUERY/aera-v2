@@ -3,6 +3,7 @@ import {
   PROMO_PARAM,
   PROMO_PERCENT_MAX,
   PROMO_PERCENT_MIN,
+  SALE_NAME_MAX,
   promoCode,
 } from '@aera/core/promo';
 import type { DbLike, Prisma } from '@aera/db';
@@ -22,7 +23,9 @@ const limits = {
 const id = z.uuid().nullable().optional();
 const createBody = z
   .strictObject({
-    code: promoCode,
+    code: promoCode.optional(),
+    /** Ohne Code ist es eine Aktion, die von selbst gilt. Sie braucht dafür einen Namen und ein Ende. */
+    name: z.string().trim().min(1).max(SALE_NAME_MAX).optional(),
     percent: z.number().int().min(PROMO_PERCENT_MIN).max(PROMO_PERCENT_MAX),
     months: z.number().int().min(1).max(12).default(1),
     applies_to: z.enum(['all', 'tier', 'post', 'product']).default('all'),
@@ -36,7 +39,12 @@ const createBody = z
     (body) =>
       (['tier', 'post', 'product'] as const).every((kind) => !body[`${kind}_id`] || body.applies_to === kind),
     { path: ['applies_to'], message: 'Das Ziel passt nicht zur Art' },
-  );
+  )
+  .refine((body) => !body.code !== !body.name, { path: ['code'], message: 'Entweder Code oder Name' })
+  .refine((body) => body.code || body.ends_at, {
+    path: ['ends_at'],
+    message: 'Eine Aktion braucht ein Ende',
+  });
 const updateBody = z.strictObject(limits);
 const params = z.object({ promoCodeId: z.uuid() });
 
@@ -74,7 +82,7 @@ async function results(db: DbLike, creatorId: string, ids: string[]) {
   });
 }
 
-/** Ein Rabatt für alle, die den Code kennen (E-10). Prozentsatz und Ziel stehen fest; anders braucht es einen neuen. */
+/** Rabatte für alle, die den Code kennen, und Aktionen ohne Code für alle (E-10). Prozentsatz und Ziel stehen fest; anders braucht es einen neuen. */
 export async function promoCodeRoutes(app: App) {
   const { db, env } = app.ctx;
 
@@ -92,12 +100,13 @@ export async function promoCodeRoutes(app: App) {
       rows.map((row) => {
         const { redemptions, revenue } = of(row.id);
         const url = new URL(site);
-        url.searchParams.set(PROMO_PARAM, row.code);
+        if (row.code) url.searchParams.set(PROMO_PARAM, row.code);
         return [
           row.id,
           {
             id: row.id,
             code: row.code,
+            name: row.name,
             percent: row.percent_off / 100,
             months: row.duration_months,
             applies_to: row.applies_to,
@@ -163,7 +172,7 @@ export async function promoCodeRoutes(app: App) {
       const view = await editing(request, async (tx, { id: creator_id }) => {
         await requireTarget(tx, creator_id, request.body);
         const active = { creator_id, archived_at: null };
-        if (await tx.promo_codes.count({ where: { ...active, code: data.code } }))
+        if (data.code && (await tx.promo_codes.count({ where: { ...active, code: data.code } })))
           throw new Problem(409, 'promo_code_taken', 'Diesen Code gibt es schon');
         if ((await tx.promo_codes.count({ where: active })) >= PROMO_CODES_MAX)
           throw new Problem(409, 'too_many_promo_codes', `Höchstens ${PROMO_CODES_MAX} Codes auf einmal`);
@@ -197,6 +206,8 @@ export async function promoCodeRoutes(app: App) {
         const known = await tx.promo_codes.findFirst({ where });
         if (!known) throw notFound();
         const ends = typeof ends_at === 'string' ? new Date(ends_at) : ends_at;
+        if (ends === null && !known.code)
+          throw invalidField('ends_at', 'required', 'Eine Aktion braucht ein Ende');
         requireOrder(known.starts_at, ends);
         const row = await tx.promo_codes.update({
           where: { id: known.id },

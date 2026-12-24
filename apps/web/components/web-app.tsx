@@ -3,6 +3,7 @@ import { appPath } from '@aera/core/page';
 import { useEffect, useState } from 'react';
 import { install, useInstall, watchInstall } from '@/lib/install';
 import { isAppleMobile, isStandalone, renewPush, startServiceWorker } from '@/lib/push';
+import { forgetReadingList, syncReadingList } from '@/lib/reading-list';
 import { useMessages } from './i18n';
 import { Icon } from './icons';
 
@@ -10,12 +11,13 @@ import { Icon } from './icons';
  * Web-App auf der Hauptdomain (F-8). Installiert bleibt sie beim Wechsel auf die Seite eines Creators im selben Fenster:
  * name.<Domain> wäre für das Gerät eine fremde Adresse, auf dem iPhone sogar ohne Anmeldung.
  */
-export function WebApp({ origin, userId }: { origin: string; userId: string | null }) {
+export function WebApp({ origin, userId }: { origin: string; userId: string | null | undefined }) {
   useEffect(watchInstall, []);
   useEffect(() => {
+    if (userId === null) void forgetReadingList();
     if (!userId) return;
     startServiceWorker()
-      .then(() => renewPush(userId))
+      .then(() => Promise.all([renewPush(userId), syncReadingList(userId)]))
       .catch((err) => console.error(err));
   }, [userId]);
   useEffect(() => {

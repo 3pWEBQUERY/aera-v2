@@ -18,6 +18,7 @@ import {
   PUSH_QUEUE,
   pushOptions,
   LONG_VIDEO_QUEUE,
+  MARK_QUEUE,
   messageEmailOptions,
   MEDIA_QUEUE,
   POST_EMAIL_QUEUE,
@@ -48,6 +49,8 @@ import { runDueAutomations } from '@aera/db/automations';
 import { deliverPrepared, preparedNotices, refundUnanswered, type MessageNotice } from '@aera/db/inbox';
 import { resumeMemberships } from '@aera/db/memberships';
 import { videoPriority } from '@aera/db/plans';
+import { queueGifts } from '@aera/db/gifts';
+import { queueTrials } from '@aera/db/trials';
 import { Queue, Worker, type Job, type RateLimiterOptions } from 'bullmq';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
@@ -66,6 +69,7 @@ import {
 import { sendGuardianEmail, sendGuardianPayoutEmail } from './guardian-email';
 import { ALARM_PAUSE_SECONDS, sendHealthAlarms } from './health-alarm';
 import { processImage } from './image';
+import { giveUpMark, markDownload } from './watermark';
 import { giveUpInvite, sendImportInvite } from './import-invite';
 import { createMailer } from './mailer';
 import { sendLiveEmail } from './live-email';
@@ -86,6 +90,8 @@ import { fetchLinkPreview, loadPage } from './link-preview';
 import { sendReplyEmail } from './reply-email';
 import { publishDuePosts } from './scheduled-posts';
 import { sendReceiptEmail } from './receipt-email';
+import { sendGiftEmail } from './gift-email';
+import { sendTrialEmail } from './trial-email';
 import { processFile, scanMissing } from './scan';
 import { sendScanAlarm } from './scan-alarm';
 import { createScanners } from './scanners';
@@ -243,6 +249,8 @@ const workers = [
     guardian_payout: (data) => sendGuardianPayoutEmail(deps, data),
     receipt: (data) => sendReceiptEmail(deps, data),
     payment_failed: (data) => sendDunningEmail(deps, data),
+    trial: (data) => sendTrialEmail(deps, data),
+    gift: (data) => sendGiftEmail(deps, data),
     video_limit: (data) => sendVideoLimitEmail(deps, data),
     video_failed: (data) => sendVideoFailedEmail(deps, data),
     message_refunded: (data) => sendMessageRefundedEmail(deps, data),
@@ -291,6 +299,7 @@ const workers = [
     async (job) => job.name === 'image' && giveUpMedia(job),
   ),
   start(FILE_QUEUE, 2, { file: (data) => processFile(deps, data) }, giveUpMedia),
+  start(MARK_QUEUE, 1, { mark: (data) => markDownload(deps, data) }, (job) => giveUpMark(db, job.data)),
   start(SCAN_QUEUE, 1, { scan_missing: () => scanMissing(deps) }),
   // Umwandeln braucht viel Rechenzeit, darum rechnet immer nur ein Video. Lange kommen in eine eigene Schlange und machen
   // Pause, solange ein kurzes läuft. Stürzt der Worker dabei ab, beginnt es von vorn.
@@ -410,6 +419,12 @@ const workers = [
       await queueDunning(db, ({ id, notice }) =>
         emails.add('payment_failed', { id }, { jobId: `payment-failed-${id}-${notice}` }),
       ).catch((err) => report('dunning')(err, 'queue'));
+      await queueTrials(db, (job) =>
+        emails.add('trial', job, { jobId: `trial-${job.id}-${job.notice}` }),
+      ).catch((err) => report('trial')(err, 'queue'));
+      await queueGifts(db, (job) => emails.add('gift', job, { jobId: `gift-${job.id}` })).catch((err) =>
+        report('gift')(err, 'queue'),
+      );
       await endUnpaid(db, payments.endMembership, report('dunning'));
       await closeMemberships(db, payments, report('closing'));
       await bookOpenPayments(db, payments, report('booking'));

@@ -73,3 +73,38 @@ test('gibt einem Mitglied die ersten Monate günstiger', async ({ page }) => {
   await expect(dialog.getByText('START: CHF 4 günstiger im Monat, 3 Monate lang')).toBeVisible();
   await expect(dialog.getByText('Danach CHF 8 im Monat.')).toBeVisible();
 });
+
+test('startet eine Aktion, und die Seite zeigt den Preis daneben', async ({ page }) => {
+  const shop = await openShop(page);
+  await page.goto('/studio/rabatte');
+  const editor = page.getByRole('dialog');
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Aktion anlegen' }).click({ timeout: 1000 });
+    await expect(editor).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await editor.getByLabel('Name der Aktion').fill('Winteraktion');
+  await editor.getByLabel('Rabatt in Prozent').fill('20');
+  await editor.getByRole('button', { name: 'Aktion starten' }).click();
+  await expect(editor.getByText('Wähle einen letzten Tag')).toBeVisible();
+  const last = new Date(Date.now() + 5 * 24 * 3600_000).toISOString().slice(0, 10);
+  await editor.getByLabel('Letzter Tag').fill(last);
+  await expectAccessible(page);
+  await shot(page, '103-aktion-neu', true);
+  await editor.getByRole('button', { name: 'Aktion starten' }).click();
+  await expect(editor).toBeHidden();
+  await expect(page.getByText('Winteraktion').first()).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, '104-aktionen', true);
+
+  const fan = await visitor(page);
+  await fan.page.goto(shop.home);
+  await expect(fan.page.getByText('Winteraktion, bis').first()).toBeVisible();
+  await expectAccessible(fan.page);
+  await shot(fan.page, '105-aktion-seite', true);
+  await fan.page.goto(`${shop.home}/beitrag/${shop.slug}`);
+  await expect(fan.page.getByText(/^CHF\s3\.60 einmalig, statt CHF\s4\.50$/)).toBeVisible();
+  const dialog = await openCheckout(fan.page, 'Freischalten');
+  await expect(dialog.getByText('Winteraktion: CHF 0.90 günstiger')).toBeVisible();
+  await expect(dialog.getByText('CHF 3.60')).toBeVisible();
+  await expectAccessible(fan.page);
+});

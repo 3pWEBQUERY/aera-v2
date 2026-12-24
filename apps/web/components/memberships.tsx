@@ -165,7 +165,7 @@ function Card({
   onTask: (task: Task) => void;
   onDone: (text: string) => void;
 }) {
-  const t = useMessages().memberships;
+  const { memberships: t, trial } = useMessages();
   const { run, pending, error } = useMembershipAction(t);
   const send = useSend(item.id);
   const { creator, tier, status } = item;
@@ -195,7 +195,9 @@ function Card({
         ? item.grace_ends_at && Date.parse(item.grace_ends_at) > now
           ? t.open(date(item.grace_ends_at))
           : t.openEnded
-        : t.next(date(item.current_period_end));
+        : item.trial_ends_at
+          ? trial.running(date(item.trial_ends_at))
+          : t.next(date(item.current_period_end));
   const cancel = button(t.actions.cancel, () => onTask('cancel'));
 
   return (

@@ -24,6 +24,8 @@ const VISITOR = [
 ];
 const FAN = [
   '/bibliothek',
+  '/leseliste',
+  '/bibliothek/podcasts',
   '/empfehlen',
   '/kaeufe',
   '/konto/profil',
@@ -58,6 +60,7 @@ const CREATOR = [
     'forum/neu',
     'kalender',
     'kanaele',
+    'knoepfe',
     'kommentare',
     'kurzlinks',
     'links',
@@ -68,6 +71,7 @@ const CREATOR = [
     'rabatte',
     'sammlungen',
     'stream-alerts',
+    'sprachen',
     'suche',
     'tarif',
     'team',
@@ -115,6 +119,7 @@ const ELSEWHERE: Record<string, string> = {
   '/einwilligung/ausweis': 'guardian-payout.spec.ts',
   '/einwilligung/auszahlung': 'guardian-payout.spec.ts',
   '/folgen/[handle]': 'fan.spec.ts',
+  '/geschenk/[code]': 'gifts.spec.ts',
   '/nachricht/[handle]': 'inbox.spec.ts',
   '/stream-alerts': 'alerts.spec.ts',
   '/studio/auswertungen/[postId]': 'income.spec.ts',

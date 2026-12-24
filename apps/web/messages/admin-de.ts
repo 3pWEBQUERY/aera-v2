@@ -656,6 +656,7 @@ export const adminDe = {
       domains: 'Eigene Domains',
       channels: 'Verknüpfte Kanäle',
       push: 'Mitteilungen auf Geräte',
+      watermarks: 'Wasserzeichen in Downloads',
     },
     name: 'Name',
     waiting: 'Warten',

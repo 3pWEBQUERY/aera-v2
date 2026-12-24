@@ -27,6 +27,7 @@ import { forumRoutes } from './routes/forums';
 import { forumThreadRoutes } from './routes/forum-threads';
 import { creatorRoutes } from './routes/creator';
 import { certificateRoutes, domainRoutes } from './routes/domains';
+import { downloadRoutes } from './routes/downloads';
 import { emailLinkRoutes } from './routes/email-link';
 import { emailUnsubscribeRoutes } from './routes/email-unsubscribe';
 import { linkBookingRoutes } from './routes/link-bookings';
@@ -59,8 +60,10 @@ import { planRoutes } from './routes/plans';
 import { postRoutes } from './routes/posts';
 import { priceSuggestionRoutes } from './routes/price-suggestions';
 import { pricingTemplateRoutes } from './routes/pricing-templates';
+import { giftRoutes } from './routes/gifts';
 import { promoCodeRoutes } from './routes/promo-codes';
 import { privacyRoutes } from './routes/privacy';
+import { podcastRoutes } from './routes/podcasts';
 import { productRoutes } from './routes/products';
 import { publicPageRoutes } from './routes/public-page';
 import { importRoutes } from './routes/imports';
@@ -77,6 +80,7 @@ import { statementRoutes } from './routes/statements';
 import { purchaseRoutes } from './routes/purchases';
 import { subscriptionRoutes } from './routes/subscriptions';
 import { teamRoutes } from './routes/team';
+import { translationRoutes } from './routes/translations';
 import { tierRoutes } from './routes/tiers';
 
 declare module 'fastify' {
@@ -85,6 +89,9 @@ declare module 'fastify' {
   }
 }
 
+/** Podcast-Apps kennen nur Adressen; das Geheimnis eines Feeds steht darum im Pfad (I-9). */
+const withoutSecrets = (url: string) => url.split('?')[0]!.replace(/^(\/v1\/podcast\/)[^/]+/, '$1…');
+
 export async function buildApp(ctx: Context) {
   const app = Fastify({
     logger:
@@ -92,8 +99,8 @@ export async function buildApp(ctx: Context) {
         ? false
         : {
             serializers: {
-              // Ohne Abfrageteil: Bei der Rückkehr von Apple und Google stehen dort Einmal-Codes.
-              req: (req) => ({ method: req.method, path: req.url.split('?')[0], ip: req.ip }),
+              // Ohne Abfrageteil und ohne das Geheimnis eines Podcast-Feeds: Bei der Rückkehr von Apple und Google stehen dort Einmal-Codes.
+              req: (req) => ({ method: req.method, path: withoutSecrets(req.url), ip: req.ip }),
             },
           },
     trustProxy: (_address, hop) => hop < ctx.env.TRUSTED_PROXY_HOPS,
@@ -131,6 +138,7 @@ export async function buildApp(ctx: Context) {
       guardianRoutes,
       emailUnsubscribeRoutes,
       mediaRoutes,
+      downloadRoutes,
       creatorRoutes,
       planRoutes,
       linkPageRoutes,
@@ -148,11 +156,13 @@ export async function buildApp(ctx: Context) {
       communityRoutes,
       discoverRoutes,
       libraryRoutes,
+      podcastRoutes,
       notificationRoutes,
       personalDataRoutes,
       collectionRoutes,
       pricingTemplateRoutes,
       promoCodeRoutes,
+      giftRoutes,
       paymentRoutes,
       statementRoutes,
       paymentMethodRoutes,
@@ -167,6 +177,7 @@ export async function buildApp(ctx: Context) {
       studioRoutes,
       growthRoutes,
       domainRoutes,
+      translationRoutes,
       referralRoutes,
       fanReferralRoutes,
       recommendationRoutes,

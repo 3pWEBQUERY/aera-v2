@@ -16,6 +16,7 @@ import { automationsEn } from './automations-en';
 import { keepEn } from './keep-en';
 import { inboxEn } from './inbox-en';
 import { onboardingEn } from './onboarding-en';
+import { giftsEn } from './gifts-en';
 import { searchEn } from './search-en';
 import { teamEn } from './team-en';
 import { promosEn } from './promos-en';
@@ -44,6 +45,7 @@ export const en: Messages = {
   ...teamEn,
   ...searchEn,
   ...promosEn,
+  ...giftsEn,
   ...alertsEn,
   signIn: {
     title: 'Good to see you',
@@ -260,8 +262,11 @@ export const en: Messages = {
     already_owned: 'You’ve already unlocked this. Reload the page.',
     already_member: 'You’re already a member here.',
     sold_out: 'All spots are taken.',
+    gift_unavailable: 'This gift is no longer available.',
+    gift_redeemed: 'This gift has already been redeemed.',
+    sale_over: 'The sale has just ended. Close the checkout and open it again to see the current price.',
     promo_code_taken: 'This code already exists. Choose another one or end the old one.',
-    too_many_promo_codes: 'You can have up to 100 codes. End an old one first.',
+    too_many_promo_codes: 'You can have up to 100 codes and sales. End an old one first.',
     sign_in_first: 'Sign in with this email address to continue.',
     payment_method_plan: 'Your plan still needs it. Add another one first.',
     account_closing:
@@ -304,6 +309,7 @@ export const en: Messages = {
     post_not_published: 'This post is no longer published. Reload the page.',
     already_sold: 'Someone bought this post, so it can’t be deleted.',
     poll_has_votes: 'Someone has already voted in this poll. Reload the page.',
+    reading_list_full: 'Your reading list is full at 100 posts. Remove one first.',
     comments_closed: 'Comments are closed for this post.',
     poll_closed: 'This poll has ended.',
     segment_name_taken: 'There is already a segment with this name.',

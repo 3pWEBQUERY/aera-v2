@@ -217,6 +217,7 @@ export function createPayments(env: {
           canceledAt: subscription.canceled_at ? date(subscription.canceled_at) : null,
           endedAt: subscription.ended_at ? date(subscription.ended_at) : null,
           priceId: item.price.metadata.price_id ?? null,
+          trialing: subscription.status === 'trialing',
         },
         method: method && typeof method === 'object' ? readMethod(method) : null,
       };

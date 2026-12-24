@@ -17,6 +17,7 @@ import { z } from 'zod';
 import { attachmentAccess, isCreatorFile, isFanUpload, requirePlayable } from '../lib/access';
 import { attachmentsNotAllowed, fanMayAttach, openConversation } from '../lib/inbox';
 import { communityMediaAccess, forumRights, openForum } from '../lib/forum';
+import { personalCopy } from '../lib/downloads';
 import { mediaView, prepareUpload } from '../lib/media';
 import { requireFlag } from '../lib/platform';
 import { invalidField, notFound, Problem } from '../lib/problem';
@@ -349,7 +350,7 @@ export async function mediaRoutes(app: App) {
   app.post(
     '/media/:mediaId/link',
     { config: { fromPages: true }, schema: { params: mediaParams } },
-    async (request) => {
+    async (request, reply) => {
       const { mediaId } = request.params;
       const media = await requirePlayable(db, request.auth, mediaId, ['audio', 'video', 'file']);
       if (!media.storage_key) throw notFound();
@@ -358,11 +359,13 @@ export async function mediaRoutes(app: App) {
         return playbackLink(db, env, request.auth, media);
       }
       const file = media.kind === 'file';
+      const copy = file ? await personalCopy(app.ctx, request.auth, media) : null;
+      if (copy && !copy.storage_key) return reply.code(202).send({ preparing: true });
       const named =
         file && (await db.post_media.findFirst({ where: { media_id: mediaId, title: { not: null } } }));
       return {
         url: await storage.downloadUrl({
-          key: media.storage_key,
+          key: copy?.storage_key ?? media.storage_key,
           type: file ? 'application/octet-stream' : media.mime_type,
           download: file ? downloadName(named ? named.title : null, media.file_name) : undefined,
           expiresIn: LINK_SECONDS,

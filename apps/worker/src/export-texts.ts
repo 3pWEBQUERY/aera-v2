@@ -59,6 +59,7 @@ const de = {
     tip: 'Trinkgeld',
     paid_message: 'Bezahlte Nachricht',
     message_unlock: 'Freigeschaltete Nachricht',
+    gift: 'Geschenk',
   } as Record<string, string>,
   paymentStatus: {
     processing: 'In Arbeit',
@@ -160,6 +161,7 @@ const en: typeof de = {
     tip: 'Tip',
     paid_message: 'Paid message',
     message_unlock: 'Unlocked message',
+    gift: 'Gift',
   },
   paymentStatus: {
     processing: 'Processing',

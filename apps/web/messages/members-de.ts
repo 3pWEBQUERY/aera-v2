@@ -114,6 +114,7 @@ export const membersDe = {
       cancel_scheduled: 'Gekündigt auf Ende der Laufzeit',
       cancel_reverted: 'Kündigung zurückgenommen',
       canceled: 'Mitgliedschaft beendet',
+      trial_converted: 'Probezeit in Mitgliedschaft übergegangen',
       retention_accepted: 'Angebot zum Bleiben angenommen',
     },
   },
@@ -125,6 +126,7 @@ export const membersDe = {
       tip: 'Trinkgeld',
       paid_message: 'Bezahlte Nachricht',
       message_unlock: 'Freigeschaltete Nachricht',
+      gift: 'Geschenk',
     },
     status: {
       processing: 'In Arbeit',
