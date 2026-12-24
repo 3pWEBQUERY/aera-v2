@@ -1,4 +1,5 @@
 import type { DomainProbe } from '@aera/core/dns';
+import type { Discord } from '@aera/core/discord';
 import type { Channels } from '@aera/core/integrations';
 import type {
   AccountEmailJob,
@@ -35,6 +36,8 @@ export interface Context {
   domains: DomainProbe;
   /** Twitch, YouTube und Kick. Ohne Zugangsdaten fehlt die Plattform. */
   channels: Channels;
+  /** Fehlt, solange die App bei Discord nicht eingerichtet ist. */
+  discord: Discord | null;
   queues: QueueReader;
   sendSignInEmail(job: SignInEmailJob): Promise<unknown>;
   sendGuardianEmail(job: RowJob): Promise<unknown>;

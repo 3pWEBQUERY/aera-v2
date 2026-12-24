@@ -9,6 +9,7 @@
     "./alerts": "./src/alerts.ts",
     "./annual": "./src/annual.ts",
     "./channels": "./src/channels.ts",
+    "./discord": "./src/discord.ts",
     "./automations": "./src/automations.ts",
     "./follows": "./src/follows.ts",
     "./broadcasts": "./src/broadcasts.ts",

@@ -1,3 +1,4 @@
+import { loyaltyBadges } from '@aera/db/loyalty';
 import { REACTIONS } from '@aera/core/page';
 import type { creators, DbLike, Prisma } from '@aera/db';
 import type { Env } from '../env';
@@ -73,13 +74,14 @@ export async function commentViews(
   { userId }: CommentViewer,
 ) {
   const byCreator = (row: CommentRow) => row.by_team || row.user_id === creator.owner_user_id;
-  const [reactions, images] = await Promise.all([
+  const [reactions, badges, images] = await Promise.all([
     reactionCounts(
       db,
       'comment_id',
       rows.map((r) => r.id),
       userId,
     ),
+    loyaltyBadges(db, [creator.id], [...new Set(rows.map((r) => r.user_id))]),
     rows.some(byCreator) ? creatorImages(db, env, creator) : null,
   ]);
   return rows.map((row) => ({
@@ -92,6 +94,7 @@ export async function commentViews(
       name: byCreator(row) ? creator.name : (row.users.display_name ?? ''),
       avatar: byCreator(row) ? (images?.avatar ?? null) : null,
       is_creator: byCreator(row),
+      loyalty: byCreator(row) ? [] : badges(creator.id, row.user_id),
     },
     body: row.body,
     pinned: row.pinned_at !== null,

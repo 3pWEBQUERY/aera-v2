@@ -4,6 +4,8 @@ import type { AddressInfo } from 'node:net';
 import { randomUUID } from 'node:crypto';
 import { createChannels } from '@aera/core/integrations';
 import { createMemoryStorage } from '@aera/core/testing';
+import { createDiscord } from '@aera/core/discord';
+import { createFakeDiscord } from '@aera/core/testing-discord';
 import { createFakePlatforms } from '@aera/core/testing-channels';
 import { createApple } from '@aera/core/apple';
 import { createDb, type Db } from '@aera/db';
@@ -403,6 +405,34 @@ it('gibt den Zugang zu verknüpften Kanälen zurück und löscht sie', async () 
   expect(fake.state.revoked).toEqual(['erneuern', 'zugang']);
   expect(await db.integration_accounts.count({ where: { creator_id: creator.id } })).toBe(0);
   expect(await db.alert_events.count({ where: { creator_id: creator.id } })).toBe(0);
+});
+
+it('verlässt den Server bei Discord und vergisst, wer dort war', async () => {
+  const fake = createFakeDiscord();
+  const values = { DISCORD_CLIENT_ID: 'id', DISCORD_CLIENT_SECRET: 'geheim', DISCORD_BOT_TOKEN: 'bot' };
+  const discord = createDiscord({ WEB_ORIGIN: '', ...values }, fake.fetch);
+  const { owner, creator } = await page('discord');
+  const fan = await db.users.create({ data: { email: 'discord-fan@example.com' } });
+  const { id: discord_user_id } = fake.state.person;
+  await db.discord_accounts.create({ data: { user_id: fan.id, discord_user_id, name: 'lea' } });
+  await db.discord_servers.create({
+    data: {
+      creator_id: creator.id,
+      guild_id: fake.state.server.id,
+      name: 'Runde',
+      discord_members: { create: { user_id: fan.id, discord_user_id, role_ids: ['10003'] } },
+    },
+  });
+  // Bis der Worker die Rolle weggenommen hat, bleibt nur die Kennung bei Discord.
+  await request(fan.id, -1);
+  expect(await deleteAccounts(db, storage, null, {}, discord)).toMatchObject({ deleted: 1 });
+  expect(await db.discord_accounts.count()).toBe(0);
+  expect(await db.discord_members.findMany()).toMatchObject([{ user_id: null, role_ids: ['10003'] }]);
+  await request(owner.id, -1);
+  expect(await deleteAccounts(db, storage, null, {}, discord)).toMatchObject({ deleted: 1 });
+  expect(fake.state.left).toEqual([fake.state.server.id]);
+  expect(await db.discord_servers.count()).toBe(0);
+  expect(await db.discord_members.count()).toBe(0);
 });
 
 it('lässt stehen, was ein Teammitglied für die Seite schrieb, bis die Seite selbst geht', async () => {
