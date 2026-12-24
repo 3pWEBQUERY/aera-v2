@@ -192,7 +192,7 @@ test('nimmt Mitglieder auf und Trinkgeld an, in beiden Ansichten der Seite', asy
   await expect(fan.page.getByText('Deine Stufe')).toBeVisible();
   await expect(stream.getByText('Jemand ist neu dabei')).toBeVisible();
 
-  await send(page, 'PATCH', '/creators/me/theme', { layout: 'banner' });
+  await send(page, 'PATCH', '/creators/me/theme', { layout: 'banner', accent_color: '#8a2f5d' });
   await fan.page.reload();
   await expect(fan.page.locator('.layout-banner')).toBeVisible();
   // Ein Betrag auf der Karte ist in der Kasse schon gewählt.
@@ -201,6 +201,9 @@ test('nimmt Mitglieder auf und Trinkgeld an, in beiden Ansichten der Seite', asy
     'aria-pressed',
     'true',
   );
+  // Die Kasse trägt die Farbe des Creators, nicht das Blau von aera.
+  const accent = await tip.evaluate((dialog) => (dialog as HTMLElement).style.getPropertyValue('--accent'));
+  expect(accent).toContain('#8a2f5d');
   await fan.page.keyboard.press('Escape');
   await expect(tip).toBeHidden();
   await openCheckout(fan.page, 'Trinkgeld geben');

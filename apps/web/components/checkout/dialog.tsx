@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '@/lib/api';
+import { accentColors } from '@/lib/color';
 import type { Checkout, CheckoutStatus, PublicPage } from '@/lib/types';
 import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
@@ -13,6 +14,8 @@ export interface Shop {
   creator: Pick<PublicPage['creator'], 'id' | 'handle' | 'name'>;
   stripeKey: string;
   origin: string;
+  /** Farbe des Creators; ohne sie gilt die von aera. */
+  color?: string;
 }
 
 /** Drei Schritte: Angaben, Zahlung, Bestätigung (F-2). */
@@ -50,7 +53,7 @@ export function CheckoutDialog({
     if (!busy.current) onClose(bought);
   };
   return (
-    <Dialog title={label} onClose={close}>
+    <Dialog title={label} onClose={close} style={shop.color ? accentColors(shop.color) : undefined}>
       <p className="sub" ref={head} tabIndex={-1}>
         {t.step(number, t.steps[step.name])}
       </p>

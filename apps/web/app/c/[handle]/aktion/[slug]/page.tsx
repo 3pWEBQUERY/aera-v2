@@ -32,6 +32,7 @@ export default async function Page({ params }: Props) {
         creator={{ id, handle, name }}
         stripeKey={stripeKey()}
         origin={webOrigin()}
+        color={data.page.theme.accent_color}
         elsewhere={await checkoutSite(handle)}
       >
         <SiteCampaign {...data} signedIn={user !== null} t={t} locale={locale} />
