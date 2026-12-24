@@ -68,7 +68,7 @@ export async function redeemGift(tx: DbLike, giftId: string, userId: string): Pr
     where: {
       user_id: userId,
       resource_type: 'tier',
-      resource_id: tier_id,
+      resource_id: tier_id!,
       source_type: 'gift',
       revoked_at: null,
       ends_at: { gt: new Date() },
@@ -83,6 +83,16 @@ export async function redeemGift(tx: DbLike, giftId: string, userId: string): Pr
       where user_id = ${userId}::uuid and resource_type = 'tier' and resource_id = ${tier_id}::uuid
         and source_type = 'gift' and revoked_at is null and ends_at > now()
     ) s`;
+  // Beschenkte sind neue Mitglieder, auch für den Willkommensablauf (B-8). Ein anschliessendes Geschenk verlängert nur.
+  if (!before) {
+    await triggerAutomations(tx, {
+      creator_id,
+      user_id: userId,
+      trigger: 'member_started',
+      source_key: giftId,
+      data: { tier_id: tier_id! },
+    });
+  }
   return finishGift(tx, gift, userId);
 }
 
@@ -92,16 +102,6 @@ async function finishGift(tx: DbLike, { id, creator_id }: gifts, userId: string)
     create: { creator_id, user_id: userId, source: 'checkout' },
     update: { unfollowed_at: null },
   });
-  // Beschenkte sind neue Mitglieder, auch für den Willkommensablauf (B-8). Ein anschliessendes Geschenk verlängert nur.
-  if (!before) {
-    await triggerAutomations(tx, {
-      creator_id,
-      user_id: userId,
-      trigger: 'member_started',
-      source_key: giftId,
-      data: { tier_id },
-    });
-  }
   return tx.gifts.update({
     where: { id },
     data: { redeemed_by: userId, redeemed_at: new Date() },
