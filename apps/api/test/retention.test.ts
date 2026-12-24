@@ -174,3 +174,70 @@ it('speichert die Angebote zur Rückkehr je Zeitpunkt (B-4)', async () => {
   expect((await put([{ days: 45, percent: 10, months: 1 }])).statusCode).toBe(422);
   expect((await put([])).json()).toEqual({ steps: [] });
 });
+
+it('verwaltet Treue-Belohnungen und zeigt Abzeichen (B-5)', async () => {
+  const [c, other, lea] = [await creator(h), await creator(h), await fan(h)];
+  const path = '/v1/retention/loyalty';
+  const post = await h.db.posts.create({
+    data: {
+      creator_id: c.id,
+      type: 'text',
+      title: 'Bonus',
+      slug: 'bonus',
+      status: 'published',
+      published_at: new Date(),
+    },
+  });
+  const rule = { months: 3, message: ' Danke, {name}! ', reward: { type: 'post', post_id: post.id } };
+  const add = await c.request('POST', path, rule);
+  expect(add.statusCode).toBe(201);
+  const [saved] = add.json().rules;
+  expect(saved).toEqual({ ...rule, id: saved.id, message: 'Danke, {name}!', title: 'Bonus', granted: 0 });
+  // Fremde Beiträge und Regeln bleiben fremd.
+  expect((await other.request('POST', path, rule)).statusCode).toBe(422);
+  const badge = { months: 6, message: null, reward: { type: 'badge', badge: 'Treu' } };
+  expect((await other.request('PUT', `${path}/${saved.id}`, badge)).statusCode).toBe(404);
+  expect((await other.request('DELETE', `${path}/${saved.id}`)).statusCode).toBe(404);
+  expect(
+    (await c.request('POST', path, { ...badge, reward: { type: 'badge', badge: ' ' } })).statusCode,
+  ).toBe(422);
+  const changed = (await c.request('PUT', `${path}/${saved.id}`, badge)).json().rules;
+  expect(changed).toEqual([{ ...badge, id: saved.id, title: 'Treu', granted: 0 }]);
+
+  const tier = await h.db.tiers.create({ data: { creator_id: c.id, name: 'Eins', rank: 1 } });
+  const price = await h.db.prices.create({
+    data: {
+      creator_id: c.id,
+      tier_id: tier.id,
+      currency: 'CHF',
+      billing_interval: 'month',
+      amount_minor: 900,
+    },
+  });
+  await h.db.subscriptions.create({
+    data: {
+      creator_id: c.id,
+      user_id: lea.user.id,
+      tier_id: tier.id,
+      price_id: price.id,
+      currency: 'CHF',
+      status: 'active',
+      created_at: new Date(Date.now() - 200 * 24 * 3600_000),
+      current_period_start: new Date(),
+      current_period_end: new Date(Date.now() + 9 * 24 * 3600_000),
+      stripe_subscription_id: 'sub_treu',
+    },
+  });
+  const reach = async (months: number) =>
+    (await c.request('GET', `${path}/reach?months=${months}`)).json().members;
+  expect([await reach(6), await reach(7)]).toEqual([1, 0]);
+  await h.db.loyalty_grants.create({
+    data: { rule_id: saved.id, user_id: lea.user.id, creator_id: c.id },
+  });
+  const badges = async () => (await lea.request('GET', '/v1/subscriptions')).json().items[0].badges;
+  expect(await badges()).toEqual(['Treu']);
+  expect((await c.request('GET', path)).json().rules[0].granted).toBe(1);
+  expect((await c.request('DELETE', `${path}/${saved.id}`)).statusCode).toBe(204);
+  expect((await c.request('GET', path)).json()).toEqual({ rules: [] });
+  expect(await badges()).toEqual([]);
+});

@@ -15,7 +15,8 @@ export function DiscountFields({
   months: number;
   /** Unterscheidet mehrere Rabatte im selben Formular. */
   prefix?: string;
-  texts: { percent: string; none: string; months: string; month: (n: number) => string };
+  /** Ohne `none` lässt sich der Rabatt nicht weglassen. */
+  texts: { percent: string; none?: string; months: string; month: (n: number) => string };
 }) {
   const id = useId();
   return (
@@ -23,7 +24,7 @@ export function DiscountFields({
       <div className="field">
         <label htmlFor={`${id}-percent`}>{t.percent}</label>
         <select id={`${id}-percent`} name={`${prefix}percent`} defaultValue={percent}>
-          <option value={0}>{t.none}</option>
+          {t.none && <option value={0}>{t.none}</option>}
           {PERCENTS.map((n) => (
             <option key={n} value={n}>
               {n} %

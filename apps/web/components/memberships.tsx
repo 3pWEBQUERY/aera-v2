@@ -7,6 +7,7 @@ import { imagePath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
 import type { ChangePreview, Price, PublicPage, RetentionOffer, Subscription } from '@/lib/types';
 import type { Messages } from '@/messages';
+import { Badges } from './badges';
 import { initials } from './creator-page';
 import { Dialog } from './dialog';
 import { useLocale, useMessages } from './i18n';
@@ -215,6 +216,7 @@ function Card({
           <small>
             {tier.name}, {price(item.price)}
           </small>
+          <Badges list={item.badges} />
         </span>
       </div>
       <p className={late ? 'err' : 'sub'}>

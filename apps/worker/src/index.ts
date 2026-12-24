@@ -28,6 +28,7 @@ import { createStorage } from '@aera/core/storage';
 import { vatFor } from '@aera/core/vat';
 import { conversionKey } from '@aera/core/video';
 import { createDb } from '@aera/db';
+import { grantLoyalty } from '@aera/db/loyalty';
 import { queueAnnualOffers } from '@aera/db/annual';
 import { closeMemberships } from '@aera/db/deletion';
 import { endUnpaid, queueDunning } from '@aera/db/dunning';
@@ -182,7 +183,10 @@ async function sendPrepared() {
 }
 async function sendAutomations() {
   const report = (err: unknown, run: string) => log.error({ err, run }, 'Automation gescheitert');
-  for (const notice of await runDueAutomations(db, report)) {
+  await announce(await runDueAutomations(db, report));
+}
+async function announce(notices: MessageNotice[]) {
+  for (const notice of notices) {
     await deps.notifyMessage(notice);
     await deps.sendMessageEmail({ id: notice.message_id });
   }
@@ -323,6 +327,7 @@ const workers = [
       // Zuerst zurück, dann hinaus: So geht kein Geld an den Creator, das dem Fan zusteht.
       await sendRefunds(db, payments, report('refund'));
       await reverseTransfers(db, payments, report('reversal'));
+      await announce(await grantLoyalty(db, payments, report('loyalty')));
       await planReferralShares(db).catch((err) => report('referral_share')(err, 'plan'));
       await sendTransfers(db, payments, report('transfer'));
       await sendHealthAlarms(

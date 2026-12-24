@@ -60,6 +60,7 @@ export const membersDe = {
     first: 'Dabei seit',
     duration: 'Als Mitglied',
     monthCount: (n: number) => (n === 1 ? 'im 1. Monat' : `im ${n}. Monat`),
+    badges: 'Abzeichen',
     durationEnded: (n: number) => (n === 1 ? 'ein Monat' : `${n} Monate`),
     spent: 'Bezahlt',
     spentNote: 'vor Gebühren, nach Rückerstattungen',

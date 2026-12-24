@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import { inboxPath } from '@/lib/inbox';
 import { formatPrice } from '@/lib/money';
 import type { Conversation, Member, MemberAccess, MemberDetail, MemberNote } from '@/lib/types';
+import { Badges } from '../badges';
 import { useArea } from '../area/area';
 import { Confirm } from '../area/sheet';
 import { Dialog } from '../dialog';
@@ -157,7 +158,7 @@ function Listing({ title, none, items }: { title: string; none?: string; items: 
   );
 }
 
-function Facts({ detail: { member } }: { detail: MemberDetail }) {
+function Facts({ detail: { member, badges } }: { detail: MemberDetail }) {
   const t = useMessages().members;
   const { data } = useArea();
   const day = useDay();
@@ -176,6 +177,9 @@ function Facts({ detail: { member } }: { detail: MemberDetail }) {
             member.status === 'canceled' ? t.durationEnded(member.months) : t.monthCount(member.months),
           ] as [string, string],
         ]
+      : []),
+    ...(badges.length
+      ? [[t.badges, <Badges key="badges" list={badges} />] as [string, React.ReactNode]]
       : []),
     member.total_spent.length
       ? [

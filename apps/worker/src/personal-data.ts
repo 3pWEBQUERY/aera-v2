@@ -48,6 +48,9 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
       from cancellation_feedback f join subscriptions s on s.id = f.subscription_id join creators c on c.id = s.creator_id where s.user_id = ${user}`,
     rabatte: Prisma.sql`select c.name as creator, o.kind, o.percent_off / 100.0 as percent, o.duration_months, o.redeemed_at, o.ended_at
       from offers o join creators c on c.id = o.creator_id where o.user_id = ${user} and o.redeemed_at is not null`,
+    treue_belohnungen: Prisma.sql`select c.name as creator, r.months, r.reward, coalesce(r.badge, p.title, d.name) as title, g.granted_at
+      from loyalty_grants g join loyalty_rules r on r.id = g.rule_id join creators c on c.id = g.creator_id
+      left join posts p on p.id = r.post_id left join products d on d.id = r.product_id where g.user_id = ${user}`,
     bestellungen: Prisma.sql`select o.id, c.name as creator, o.status, o.currency, o.total_minor, o.created_at, o.paid_at,
         (select jsonb_agg(jsonb_build_object('kind', i.kind, 'title', coalesce(p.title, d.name), 'amount_minor', i.amount_minor, 'tip_message', i.tip_message))
           from order_items i left join posts p on p.id = i.post_id left join products d on d.id = i.product_id where i.order_id = o.id) as items

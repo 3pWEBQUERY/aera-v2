@@ -1,3 +1,4 @@
+import type { LoyaltyReward } from '@aera/core/loyalty';
 import type { FEE_KINDS, Flag, MESSAGE_AUDIENCES, MESSAGE_SEVERITIES, PlanCode } from '@aera/core/flags';
 import type { MemberFilter, MemberStatus } from '@aera/core/members';
 import type { AlertDesign, AlertEventKind } from '@aera/core/alerts';
@@ -1007,6 +1008,8 @@ export interface Subscription {
   payment_method: SavedMethod | null;
   /** Günstigerer Jahrespreis derselben Stufe, nach zwei bezahlten Monaten. */
   annual_offer: { price_id: string; saving: Money } | null;
+  /** Abzeichen für die Treue. */
+  badges: string[];
   /** Bis dahin bleibt der Zugang trotz offener Zahlung. */
   grace_ends_at: string | null;
 }
@@ -1014,6 +1017,22 @@ export interface ChangePreview {
   due_now: Money;
   effective_at: string;
   new_amount: Money;
+}
+/** Belohnung für so viele Monate Mitgliedschaft (B-5). */
+export interface LoyaltyRule {
+  id: string;
+  months: number;
+  message: string | null;
+  reward: {
+    type: LoyaltyReward;
+    badge?: string;
+    post_id?: string;
+    product_id?: string;
+    percent?: number;
+    months?: number;
+  };
+  title: string | null;
+  granted: number;
 }
 /** Angebot an frühere Mitglieder, so viele Tage nach dem Ende. */
 export interface WinBackStep {
@@ -1098,6 +1117,7 @@ export interface MemberDetail {
   payments: StudioPayment[];
   events: { type: string; occurred_at: string }[];
   access: MemberAccess[];
+  badges: string[];
 }
 export interface Segment {
   id: string;

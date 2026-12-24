@@ -33,8 +33,8 @@ export const checkoutEn: typeof checkoutDe = {
     otherMethod: 'Another payment method',
     discount: (amount: string, months: number) =>
       months === 1
-        ? `Switching discount: ${amount} off the first month`
-        : `Switching discount: ${amount} off per month for ${months} months`,
+        ? `Discount: ${amount} off the first month`
+        : `Discount: ${amount} off per month for ${months} months`,
     after: (price: string) => `After that ${price} per month.`,
     total: 'Total',
     vat: (rate, amount) => `Includes ${amount} VAT (${rate}).`,

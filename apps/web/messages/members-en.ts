@@ -60,6 +60,7 @@ export const membersEn: typeof membersDe = {
     first: 'Here since',
     duration: 'As a member',
     monthCount: (n) => `in month ${n}`,
+    badges: 'Badges',
     durationEnded: (n) => (n === 1 ? 'one month' : `${n} months`),
     spent: 'Paid',
     spentNote: 'before fees, after refunds',

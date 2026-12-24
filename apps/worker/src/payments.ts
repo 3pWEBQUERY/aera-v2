@@ -83,6 +83,10 @@ export interface Payments {
   endMembership(id: string): Promise<void>;
   /** Kündigt auf das Ende der bezahlten Zeit. */
   cancelMembership(id: string): Promise<void>;
+  /** Gutschein für einige Monate einer Mitgliedschaft (B-5). */
+  createCoupon(input: { offerId: string; percent: number; months: number }): Promise<string>;
+  /** Der Gutschein gilt ab der nächsten Abbuchung und ersetzt einen früheren. */
+  applyCoupon(id: string, coupon: string): Promise<void>;
 }
 
 const date = (seconds: number) => new Date(seconds * 1000);
@@ -317,6 +321,21 @@ export function createPayments(env: {
     },
     async cancelMembership(id) {
       await stripe.subscriptions.update(id, { cancel_at_period_end: true });
+    },
+    async createCoupon({ offerId, percent, months }) {
+      const coupon = await stripe.coupons.create(
+        {
+          percent_off: percent,
+          duration: 'repeating',
+          duration_in_months: months,
+          metadata: { offer_id: offerId },
+        },
+        { idempotencyKey: `coupon/${offerId}` },
+      );
+      return coupon.id;
+    },
+    async applyCoupon(id, coupon) {
+      await stripe.subscriptions.update(id, { discounts: [{ coupon }] });
     },
   };
 }

@@ -9,6 +9,7 @@ import {
   newEmail,
   payingFan,
   shot,
+  signIn,
   test,
 } from './helpers';
 import { openShop, visitor } from './shop';
@@ -33,9 +34,11 @@ test('begrüsst neue Mitglieder automatisch', async ({ page }) => {
   await welcome.getByRole('switch').check();
   await welcome.getByRole('button', { name: 'Willkommen speichern' }).click();
   await expect(page.getByText(/Neue Mitglieder bekommen ab jetzt/)).toBeVisible();
+  await page.reload();
+  // Sonst liegt ein Knopf halb unter der Kopfzeile und gilt als zu klein.
+  await page.evaluate(() => scrollTo(0, 0));
   await expectAccessible(page);
   await shot(page, '75-willkommen', true);
-  await page.reload();
   await expect(welcome.getByRole('switch')).toBeChecked();
   await expect(welcome.getByLabel('2. Nachricht', { exact: true })).toHaveValue(
     'Hast du schon alles gefunden?',
@@ -114,6 +117,59 @@ test('begrüsst neue Mitglieder automatisch', async ({ page }) => {
   await expect(page.getByText('Alles gut bei dir?').last()).toBeVisible();
 });
 
+test('belohnt treue Mitglieder', async ({ page }) => {
+  test.setTimeout(240_000);
+  const { handle } = await openShop(page);
+  const email = await payingFan(handle, 'Lea', { months: 7 });
+  await query(
+    `update subscriptions set current_period_start = now() - interval '5 days', current_period_end = now() + interval '25 days'
+     where user_id = (select id from users where email = $1)`,
+    [email],
+  );
+  await page.goto('/studio/bindung');
+  const panel = page.getByRole('region', { name: 'Treue belohnen' });
+  const dialog = page.getByRole('dialog');
+  await clickUntil(panel.getByRole('button', { name: 'Belohnung hinzufügen' }), () =>
+    expect(dialog).toBeVisible({ timeout: 2000 }),
+  );
+  await expect(
+    dialog.getByText('Ein Mitglied ist schon so lange dabei und wird auch belohnt.'),
+  ).toBeVisible();
+  await dialog.getByRole('button', { name: 'Belohnung speichern' }).click();
+  await expect(dialog.getByText('Gib dem Abzeichen einen Text.')).toBeVisible();
+  await dialog.getByLabel('Text auf dem Abzeichen').fill('Ein halbes Jahr dabei');
+  await expectAccessible(page);
+  await shot(page, '82-belohnung');
+  await dialog.getByRole('button', { name: 'Belohnung speichern' }).click();
+  await expect(panel.getByText('Abzeichen: Ein halbes Jahr dabei · 0 vergeben')).toBeVisible();
+
+  await panel.getByRole('button', { name: 'Belohnung hinzufügen' }).click();
+  await dialog.getByLabel('Monate als Mitglied').fill('3');
+  await dialog.getByLabel('Belohnung', { exact: true }).selectOption('post');
+  await dialog.getByLabel('Welcher Beitrag?').selectOption('Hinter den Kulissen');
+  await dialog.getByRole('button', { name: 'Belohnung speichern' }).click();
+  await expect(panel.getByRole('listitem').first()).toContainText('Beitrag: Hinter den Kulissen');
+
+  // Der Worker vergibt im Minutentakt.
+  await expect(async () => {
+    await page.reload();
+    await expect(panel.getByText('1 vergeben')).toHaveCount(2, { timeout: 2000 });
+  }).toPass({ timeout: 90_000 });
+  await expectAccessible(page);
+  await shot(page, '83-treue', true);
+  const { page: fan } = await visitor(page);
+  await signIn(fan, email);
+  await fan.waitForURL(({ pathname }) => !pathname.startsWith('/anmelden'));
+  await fan.goto('/mitgliedschaften');
+  await expect(fan.getByText('Ein halbes Jahr dabei')).toBeVisible();
+  await expectAccessible(fan);
+  await shot(fan, '84-abzeichen');
+
+  await panel.getByRole('button', { name: 'Nach 6 Monaten: Belohnung beenden' }).click();
+  await dialog.getByRole('button', { name: 'Beenden' }).click();
+  await expect(panel.getByRole('listitem')).toHaveCount(1);
+});
+
 test('holt frühere Mitglieder mit einem Rabatt zurück', async ({ page }) => {
   test.setTimeout(240_000);
   const { handle } = await openShop(page);
@@ -127,10 +183,10 @@ test('holt frühere Mitglieder mit einem Rabatt zurück', async ({ page }) => {
   await month.getByLabel('Dauer').selectOption('3');
   await panel.getByRole('button', { name: 'Angebote speichern' }).click();
   await expect(page.getByText('Die Angebote gehen automatisch hinaus.')).toBeVisible();
-  await expectAccessible(page);
-  await shot(page, '80-rueckgewinnung', true);
   await page.reload();
   await expect(month.getByLabel('Rabatt')).toHaveValue('20');
+  await expectAccessible(page);
+  await shot(page, '80-rueckgewinnung', true);
 
   const email = await payingFan(handle, 'Lea', { months: 4 });
   await query(
@@ -155,7 +211,7 @@ test('holt frühere Mitglieder mit einem Rabatt zurück', async ({ page }) => {
   await expect(
     fan
       .getByRole('dialog')
-      .getByText(/CHF 6\.40/)
+      .getByText(/CHF\s6\.40/)
       .first(),
   ).toBeVisible();
 });

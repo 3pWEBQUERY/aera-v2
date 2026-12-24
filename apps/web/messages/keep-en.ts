@@ -28,6 +28,51 @@ export const keepEn: typeof keepDe = {
       saved: 'Saved. New members will get these messages from now on.',
       savedOff: 'Saved. Nothing is sent until you turn it on.',
     },
+    loyalty: {
+      title: 'Reward loyalty',
+      text: 'Anyone who has been a member long enough automatically gets something from you. Pauses do not count.',
+      none: 'No rewards yet.',
+      add: 'Add reward',
+      after: (n: number) => (n === 1 ? 'After one month' : `After ${n} months`),
+      change: (name: string) => `${name}: edit reward`,
+      remove: (name: string) => `${name}: end reward`,
+      types: { badge: 'Badge', post: 'Post', product: 'Product', discount: 'Discount' },
+      discount: (percent: number, months: number) =>
+        months === 1 ? `${percent}% for one month` : `${percent}% for ${months} months`,
+      granted: (n: number) => `${n} given`,
+      months: 'Months as a member',
+      monthsWrong: 'Enter a number from 1 to 120.',
+      reach: (n: number) =>
+        n === 0
+          ? 'Nobody has been here that long yet.'
+          : n === 1
+            ? 'One member has already been here that long and will be rewarded too.'
+            : `${n} members have already been here that long and will be rewarded too.`,
+      reward: 'Reward',
+      badge: 'Text on the badge',
+      badgeHint:
+        'For example “Here for a year”. It shows next to the member while the membership is running.',
+      badgeWrong: 'Give the badge a text.',
+      which: { post: 'Which post?', product: 'Which product?' },
+      whichHint: 'Stays accessible even after a cancellation.',
+      fields: {
+        percent: 'Discount',
+        months: 'Duration',
+        month: (n: number) => (n === 1 ? 'One month' : `${n} months`),
+      },
+      discountHint:
+        'Applies from the next payment and only to monthly payments. If a discount is already running, this one follows.',
+      message: 'Message with it, optional',
+      messageHint: '{name} is replaced by the member’s name.',
+      messageOff: 'Messages are only sent once you turn on your inbox.',
+      suggestion: 'Thank you for your loyalty, {name}!',
+      save: 'Save reward',
+      saved: 'Saved. Rewards are given automatically.',
+      end: 'End this reward?',
+      endText: 'What has been given stays. Only badges disappear.',
+      endNow: 'End',
+      ended: 'Reward ended',
+    },
     annual: {
       title: 'Offer yearly billing',
       text: 'After two paid months, members see how much the yearly price saves on their memberships page and get one email about it.',

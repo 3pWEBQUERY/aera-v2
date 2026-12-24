@@ -10,6 +10,7 @@
     "./automations": "./src/automations.ts",
     "./inbox": "./src/inbox.ts",
     "./license-keys": "./src/license-keys.ts",
+    "./loyalty": "./src/loyalty.ts",
     "./testing": "./src/testing.ts",
     "./domains": "./src/domains.ts",
     "./dunning": "./src/dunning.ts",

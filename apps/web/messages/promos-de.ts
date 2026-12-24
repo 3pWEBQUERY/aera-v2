@@ -56,7 +56,7 @@ export const promosDe = {
         : `${code}: ${amount} günstiger im Monat, ${months} Monate lang`,
     year: (code: string, amount: string) => `${code}: ${amount} günstiger im ersten Jahr`,
     afterYear: (price: string) => `Danach ${price} im Jahr.`,
-    better: 'Dein Wechselrabatt ist höher als dieser Code, darum gilt er.',
+    better: 'Dein persönlicher Rabatt ist höher als dieser Code, darum gilt er.',
     reasons: {
       unknown: 'Diesen Code gibt es nicht.',
       expired: 'Dieser Code ist abgelaufen.',

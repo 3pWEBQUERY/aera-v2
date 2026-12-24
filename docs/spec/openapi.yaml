@@ -7273,6 +7273,180 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/retention/loyalty:
+    get:
+      operationId: listLoyaltyRules
+      tags:
+      - Studio
+      summary: Belohnungen für langjährige Mitglieder
+      x-requirements:
+      - B-5
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoyaltyRules'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createLoyaltyRule
+      tags:
+      - Studio
+      summary: Belohnung anlegen; sie gilt auch für alle, die schon so lange dabei sind
+      x-requirements:
+      - B-5
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoyaltyRuleInput'
+      responses:
+        '201':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoyaltyRules'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/retention/loyalty/reach:
+    get:
+      operationId: getLoyaltyReach
+      tags:
+      - Studio
+      summary: Wie viele Mitglieder schon so lange dabei sind
+      x-requirements:
+      - B-5
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: months
+        in: query
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 120
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoyaltyReach'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/retention/loyalty/{ruleId}:
+    put:
+      operationId: updateLoyaltyRule
+      tags:
+      - Studio
+      summary: Belohnung ändern; wer sie schon hat, bekommt sie nicht nochmals
+      x-requirements:
+      - B-5
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: ruleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoyaltyRuleInput'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoyaltyRules'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteLoyaltyRule
+      tags:
+      - Studio
+      summary: Belohnung beenden; Vergebenes bleibt, nur Abzeichen verschwinden
+      x-requirements:
+      - B-5
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: ruleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/retention/win-back:
     get:
       operationId: getWinBack
@@ -15799,6 +15973,11 @@ components:
             - saving
           - type: 'null'
           description: Günstigerer Jahrespreis derselben Stufe, nach zwei bezahlten Monaten (B-6)
+        badges:
+          type: array
+          description: Abzeichen für die Treue (B-5)
+          items:
+            type: string
         grace_ends_at:
           type:
           - string
@@ -15820,6 +15999,7 @@ components:
       - discount
       - payment_method
       - annual_offer
+      - badges
       - grace_ends_at
     SubscriptionChange:
       type: object
@@ -16525,6 +16705,138 @@ components:
       additionalProperties: false
       required:
       - annual
+    LoyaltyRuleInput:
+      type: object
+      properties:
+        months:
+          type: integer
+          minimum: 1
+          maximum: 120
+          description: Monate ohne Unterbruch, Pausen zählen nicht
+        message:
+          type:
+          - string
+          - 'null'
+          maxLength: 2000
+          description: Geht dazu ins Postfach
+        reward:
+          type: object
+          description: Je nach Art mit badge, post_id, product_id oder percent und months
+          properties:
+            type:
+              type: string
+              enum:
+              - badge
+              - post
+              - product
+              - discount
+            badge:
+              type: string
+              maxLength: 40
+            post_id:
+              type: string
+              format: uuid
+            product_id:
+              type: string
+              format: uuid
+            percent:
+              type: integer
+              minimum: 1
+              maximum: 50
+            months:
+              type: integer
+              minimum: 1
+              maximum: 12
+          additionalProperties: false
+          required:
+          - type
+      additionalProperties: false
+      required:
+      - months
+      - message
+      - reward
+    LoyaltyRules:
+      type: object
+      properties:
+        rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/LoyaltyRule'
+      additionalProperties: false
+      required:
+      - rules
+    LoyaltyRule:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        months:
+          type: integer
+          minimum: 1
+          maximum: 120
+          description: Monate ohne Unterbruch, Pausen zählen nicht
+        message:
+          type:
+          - string
+          - 'null'
+          maxLength: 2000
+          description: Geht dazu ins Postfach
+        reward:
+          type: object
+          description: Je nach Art mit badge, post_id, product_id oder percent und months
+          properties:
+            type:
+              type: string
+              enum:
+              - badge
+              - post
+              - product
+              - discount
+            badge:
+              type: string
+              maxLength: 40
+            post_id:
+              type: string
+              format: uuid
+            product_id:
+              type: string
+              format: uuid
+            percent:
+              type: integer
+              minimum: 1
+              maximum: 50
+            months:
+              type: integer
+              minimum: 1
+              maximum: 12
+          additionalProperties: false
+          required:
+          - type
+        title:
+          type:
+          - string
+          - 'null'
+          description: Name von Beitrag, Produkt oder Abzeichen
+        granted:
+          type: integer
+          description: So viele haben sie schon bekommen
+      additionalProperties: false
+      required:
+      - id
+      - months
+      - message
+      - reward
+      - title
+      - granted
+    LoyaltyReach:
+      type: object
+      properties:
+        members:
+          type: integer
+      additionalProperties: false
+      required:
+      - members
     WinBack:
       type: object
       properties:
@@ -17421,6 +17733,11 @@ components:
           description: Was das Mitglied gerade öffnen darf
           items:
             $ref: '#/components/schemas/MemberAccess'
+        badges:
+          type: array
+          description: Abzeichen für die Treue (B-5)
+          items:
+            type: string
       additionalProperties: false
       required:
       - member
@@ -17428,6 +17745,7 @@ components:
       - payments
       - events
       - access
+      - badges
     MemberAccess:
       type: object
       properties:
