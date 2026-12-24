@@ -101,7 +101,7 @@ export async function supportRoutes(app: App) {
       const owned = user.creators_creators_owner_user_idTousers;
       const creator = owned?.status === 'deleted' ? null : owned;
       const [view, subscriptions, orders, payments, emails, suppressed] = await Promise.all([
-        userView(db, {
+        userView(db, env, {
           userId: user_id,
           creatorId: creator?.id ?? null,
           team: null,

@@ -8,7 +8,7 @@ import type { FastifyRequest } from 'fastify';
 import type { Env } from '../env';
 import { isStaff, needsSecondFactor } from '../plugins/sessions';
 import { creatorImages, isOwner } from './creators';
-import { imageView } from './images';
+import { imageView, userImage } from './images';
 import { mediaView } from './media';
 import { postInclude, postViews } from './posts';
 import { priceView } from './prices';
@@ -262,7 +262,10 @@ export async function authorViews(db: DbLike, env: Env, creator: creators, entri
   const ids = [...new Set(entries.map((e) => e.user_id))];
   const forumIds = [...new Set(entries.map((e) => e.forum_id))];
   const [users, moderators, members, tiers, badges, images] = await Promise.all([
-    db.users.findMany({ where: { id: { in: ids } }, select: { id: true, display_name: true, status: true } }),
+    db.users.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, display_name: true, status: true, ...userImage },
+    }),
     moderatorsAmong(db, creator.id, ids),
     db.forum_members.findMany({
       where: { forum_id: { in: forumIds }, user_id: { in: ids } },
@@ -290,7 +293,9 @@ export async function authorViews(db: DbLike, env: Env, creator: creators, entri
     return {
       user_id,
       name: byCreator ? creator.name : (user?.display_name ?? ''),
-      avatar: byCreator ? (images?.avatar ?? null) : null,
+      avatar: byCreator
+        ? (images?.avatar ?? null)
+        : imageView(env, user?.media_assets_users_avatar_media_idTomedia_assets ?? null),
       role: byCreator ? 'creator' : moderators.includes(user_id) ? 'moderator' : 'member',
       flair: flair ? { id: flair.id, label: flair.label, color: flair.color } : null,
       reputation: member?.reputation ?? 0,

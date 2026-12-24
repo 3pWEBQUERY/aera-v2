@@ -10,6 +10,7 @@ import { accessOf } from '../area/sections';
 import { useLocale, useMessages } from '../i18n';
 import { Icon, type IconName } from '../icons';
 import { firstImage, POST_ICONS } from '../post-tiles';
+import { useNumbers } from './stats';
 
 export const Thumb = ({ post }: { post: PostDraft }) => {
   const image = firstImage(post.media.map((m) => ({ ...m.media, cover_media_id: m.cover_media_id })));
@@ -92,13 +93,62 @@ export function PostMenu({ post }: { post: PostDraft }) {
   );
 }
 
+const COUNTS = [
+  ['views', 'eye'],
+  ['likes', 'heart'],
+  ['comments', 'comment'],
+] as const;
+
+/** Überschriften der Zahlen. Vorgelesen stehen sie bei jeder Zahl selbst, auf dem Handy ersetzen sie Symbole. */
+export const CountsHead = () => {
+  const { columns } = useMessages().studio;
+  return (
+    <div className="counts-head" aria-hidden="true">
+      <span>{columns.post}</span>
+      <span className="counts">
+        {COUNTS.map(([key]) => (
+          <span key={key}>{columns[key]}</span>
+        ))}
+      </span>
+    </div>
+  );
+};
+
+/** Aufrufe, Likes und Kommentare eines Beitrags. Was nie erschienen ist, hat noch keine Zahlen. */
+function Counts({ counts }: Pick<PostDraft, 'counts'>) {
+  const { columns } = useMessages().studio;
+  const { number } = useNumbers();
+  if (!counts)
+    return (
+      <span className="counts empty" aria-hidden="true">
+        {COUNTS.map(([key]) => (
+          <span key={key}>–</span>
+        ))}
+      </span>
+    );
+  return (
+    <span className="counts">
+      {COUNTS.map(([key, icon]) => (
+        <span key={key}>
+          <Icon name={icon} size={16} />
+          <span className="vh"> {columns[key]}: </span>
+          {number(counts[key])}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 /** Zeile in Listen: öffnet den Editor, daneben die übrigen Möglichkeiten. */
 export function PostRow({
   post,
+  counted,
   selected,
   onSelect,
 }: {
   post: PostDraft;
+  /** Zeigt Aufrufe, Likes und Kommentare. */
+  counted?: boolean;
   /** Gesetzt, solange mehrere Beiträge zur Auswahl stehen. */
   selected?: boolean;
   onSelect?: (selected: boolean) => void;
@@ -125,6 +175,7 @@ export function PostRow({
         </small>
       </span>
       <PostTag status={post.status} />
+      {counted && <Counts counts={post.counts} />}
     </>
   );
   if (onSelect)

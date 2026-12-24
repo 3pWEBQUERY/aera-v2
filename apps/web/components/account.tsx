@@ -1,10 +1,12 @@
 'use client';
+import { IMAGE_TYPES } from '@aera/core/onboarding';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ACCOUNT_SECTIONS, accountSection, type AccountSection } from '@/lib/account';
 import { api } from '@/lib/api';
 import { deviceName } from '@/lib/device';
+import { imagePath } from '@/lib/images';
 import { createPasskey } from '@/lib/passkeys';
 import { MEMBER_HOME } from '@/lib/paths';
 import type {
@@ -23,6 +25,7 @@ import type { Locale } from '@/messages';
 import { AppSetup } from './app-setup';
 import { Appearance } from './appearance';
 import { Brand } from './brand';
+import { initials } from './creator-page';
 import { Dialog } from './dialog';
 import { setLocaleCookie, useLocale, useMessages } from './i18n';
 import { Icon, type IconName } from './icons';
@@ -31,6 +34,7 @@ import { PaymentMethods } from './payment-methods';
 import { Notifications } from './notifications';
 import { PersonalData } from './personal-data';
 import { useAction } from './use-action';
+import { useUpload } from './use-upload';
 
 interface Props {
   user: User;
@@ -236,6 +240,82 @@ function CreatorLink({ started }: { started: boolean }) {
   );
 }
 
+/** Das Profilbild der Person, zu sehen bei ihren Kommentaren. Es speichert sich gleich nach dem Hochladen. */
+function Picture({ user, onDone }: { user: User; onDone: (text: string) => void }) {
+  const t = useMessages().account.picture;
+  const router = useRouter();
+  const input = useRef<HTMLInputElement>(null);
+  const choose = useRef<HTMLButtonElement>(null);
+  const upload = useUpload('avatar');
+  const { run, pending, error } = useAction();
+  const busy = upload.busy || pending !== null;
+  const save = (id: string | null, text: string) =>
+    run('save', async () => {
+      await api('PATCH', '/me', { avatar_media_id: id });
+      router.refresh();
+      onDone(text);
+    });
+  return (
+    <div className="own-picture">
+      <span className="face" aria-hidden="true">
+        {user.avatar ? (
+          <img src={imagePath(user.avatar)} alt="" />
+        ) : (
+          initials(user.display_name ?? user.email)
+        )}
+      </span>
+      <div>
+        <h3>{t.title}</h3>
+        <small id="picture-hint">{t.hint}</small>
+        <div className="row">
+          <button
+            ref={choose}
+            type="button"
+            className="btn small"
+            aria-describedby="picture-hint"
+            aria-disabled={busy}
+            onClick={() => !busy && input.current?.click()}
+          >
+            {upload.busy ? t.uploading : user.avatar ? t.change : t.add}
+          </button>
+          {user.avatar && (
+            <button
+              type="button"
+              className="btn small"
+              aria-disabled={busy}
+              onClick={() => {
+                if (busy) return;
+                // Der Knopf verschwindet mit dem Bild.
+                choose.current?.focus();
+                void save(null, t.removed);
+              }}
+            >
+              {t.remove}
+            </button>
+          )}
+        </div>
+        <p className="err" role="alert">
+          {upload.error || error}
+        </p>
+      </div>
+      <input
+        ref={input}
+        type="file"
+        hidden
+        accept={IMAGE_TYPES.join(',')}
+        data-testid="picture-file"
+        onChange={async ({ target }) => {
+          const file = target.files?.[0];
+          target.value = '';
+          if (!file || !upload.valid(file)) return;
+          const media = await upload.upload(file);
+          if (media) await save(media.id, t.saved);
+        }}
+      />
+    </div>
+  );
+}
+
 function Profile({ user, onDone }: { user: User; onDone: (text: string) => void }) {
   const t = useMessages().account;
   const router = useRouter();
@@ -257,6 +337,7 @@ function Profile({ user, onDone }: { user: User; onDone: (text: string) => void 
         });
       }}
     >
+      <Picture user={user} onDone={onDone} />
       <div>
         <h3>{t.email}</h3>
         <p style={{ overflowWrap: 'anywhere' }}>{user.email}</p>

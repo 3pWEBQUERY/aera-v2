@@ -178,6 +178,22 @@ button.face {
   height: 100%;
   object-fit: cover;
 }
+.own-picture {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.own-picture .face {
+  width: 72px;
+  height: 72px;
+  font-size: 22px;
+}
+.own-picture .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
 .strip {
   display: flex;
   align-items: center;

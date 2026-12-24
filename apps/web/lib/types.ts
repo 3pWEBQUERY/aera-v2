@@ -31,6 +31,7 @@ export interface User {
   id: string;
   email: string;
   display_name: string | null;
+  avatar: ApiImage | null;
   locale: 'de' | 'en';
   color_mode: ColorMode;
   time_zone: string;
@@ -455,6 +456,8 @@ export interface PostDraft {
     tier_id: string | null;
     available_from: string | null;
   }[];
+  /** Nur in Listen; null, solange der Beitrag nie erschienen ist. */
+  counts?: { views: number; likes: number; comments: number } | null;
 }
 export interface PostView {
   excerpt?: string | null;

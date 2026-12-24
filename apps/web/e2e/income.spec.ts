@@ -160,3 +160,26 @@ test('exportiert Mitglieder und das ganze Archiv', async ({ page }) => {
   await expectAccessible(page);
   await shot(page, '99-exporte', true);
 });
+
+test('zeigt Aufrufe, Likes und Kommentare in der Liste der Beiträge', async ({ page }) => {
+  test.setTimeout(90_000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  await countedVisits(handle, 'instagram', 1);
+  await page.goto('/studio/beitraege');
+  await expect(page.getByRole('button', { name: /^Hallo/ })).toHaveAccessibleName(
+    /Aufrufe: 1 Likes: 0 Kommentare: 0$/,
+  );
+  await expect(page.getByText('Aufrufe', { exact: true })).toBeVisible({
+    visible: !test.info().project.use.isMobile,
+  });
+  await expectAccessible(page);
+  await shot(page, '57-beitraege-zahlen');
+
+  // In der Auswahl bleiben die Zahlen stehen; unter «Entwürfe» gibt es keine.
+  await page.getByRole('button', { name: 'Auswählen' }).click();
+  await expect(page.getByRole('checkbox', { name: /^Hallo.*Aufrufe: 1/ })).toBeVisible();
+  await shot(page, '58-beitraege-auswahl');
+  await page.goto('/studio/beitraege?status=draft');
+  await expect(page.locator('.counts')).toHaveCount(0);
+});

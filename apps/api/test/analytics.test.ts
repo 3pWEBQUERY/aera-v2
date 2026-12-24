@@ -228,6 +228,48 @@ it('liest gezählte Besuche und den Kaufanteil der Vorschau', async () => {
   expect((await (await f.creator()).request('GET', `/v1/posts/${open.id}/stats`)).statusCode).toBe(404);
 });
 
+it('zählt in der Liste der Beiträge Aufrufe, Likes und Kommentare', async () => {
+  const c = await f.creator();
+  const seen = await post(c, 'Gesehen', 'public');
+  await post(c, 'Neu', 'public');
+  const [ada, ben] = [await f.fan(c, 'Ada'), await f.fan(c, 'Ben')];
+  const of = { creator_id: c.id, post_id: seen.id };
+  const views = (day: string, source: string, count: number) => ({
+    ...of,
+    day: new Date(day),
+    source,
+    views: count,
+  });
+  await h.db.post_stats_daily.createMany({
+    data: [
+      views('2026-01-01', 'direct', 3),
+      views('2026-01-02', 'direct', 4),
+      views('2026-01-02', 'page', 5),
+    ],
+  });
+  await h.db.reactions.createMany({
+    data: [
+      { ...of, user_id: ada.id, emoji: '❤️' },
+      { ...of, user_id: ben.id, emoji: '🔥' },
+    ],
+  });
+  await h.db.comments.createMany({
+    data: [
+      { ...of, user_id: ada.id, body: 'Schön' },
+      { ...of, user_id: ben.id, body: 'Verborgen', status: 'hidden' },
+    ],
+  });
+  const draft = await post(c, 'Entwurf', 'public');
+  await h.db.posts.update({ where: { id: draft.id }, data: { status: 'draft', published_at: null } });
+  const { items } = await c.get('/posts');
+  const counts = items.map((p: { title: string; counts: unknown }) => [p.title, p.counts]);
+  expect(Object.fromEntries(counts)).toEqual({
+    Gesehen: { views: 12, likes: 2, comments: 1 },
+    Neu: { views: 0, likes: 0, comments: 0 },
+    Entwurf: null,
+  });
+});
+
 it('zeigt je Eintrittsmonat, wie viele geblieben sind', async () => {
   const c = await f.creator();
   const tier = await c.tier('Backstage', 1);

@@ -6,6 +6,7 @@ import { createTestDatabase } from '@aera/db/testing';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import {
   cleanUpActivity,
+  cleanUpAvatars,
   cleanUpFiles,
   cleanUpLogins,
   cleanUpRequests,
@@ -316,6 +317,34 @@ it('entfernt gelöschte Beiträge nach 30 Tagen samt ihren Dateien', async () =>
   expect(files.has('original/gesperrt')).toBe(true);
   await db.reports.update({ where: { id: report.id }, data: { status: 'dismissed' } });
   expect(await purgePosts(db)).toEqual({ posts: 1 });
+});
+
+it('löscht Profilbilder, die niemand mehr trägt', async () => {
+  const { files, storage } = createMemoryStorage();
+  const user = await db.users.create({ data: { email: `${randomUUID()}@example.com` } });
+  const picture = async (name: string, days: number, status = 'ready') => {
+    files.set(name, Buffer.from(name));
+    return db.media_assets.create({
+      data: {
+        uploaded_by: user.id,
+        kind: 'image',
+        purpose: 'avatar',
+        status,
+        file_name: name,
+        mime_type: 'image/webp',
+        size_bytes: 1,
+        created_at: new Date(Date.now() - days * 24 * 3600 * 1000),
+        media_variants: { create: { kind: 'display', storage_key: name, mime_type: 'image/webp' } },
+      },
+    });
+  };
+  const worn = await picture('getragen', 5);
+  await picture('ersetzt', 5);
+  await picture('eben', 0);
+  await picture('gesperrt', 5, 'blocked');
+  await db.users.update({ where: { id: user.id }, data: { avatar_media_id: worn.id } });
+  expect(await cleanUpAvatars(db, storage)).toEqual({ avatars: 1 });
+  expect([...files.keys()].sort()).toEqual(['eben', 'gesperrt', 'getragen']);
 });
 
 it('vergisst nach 90 Tagen, wann ein Mitglied da war', async () => {

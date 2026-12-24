@@ -1,5 +1,6 @@
 import { addDays, fromLocal, toLocal } from '@aera/core/time';
 import { Prisma, type DbLike } from '@aera/db';
+import { commentCounts } from './comments';
 import { invalidField } from './problem';
 
 export interface Range {
@@ -200,6 +201,23 @@ export async function postStats(db: DbLike, range: Range, postId: string) {
       }))
       .sort((a, b) => b.views - a.views || b.purchases - a.purchases),
   };
+}
+
+/** Aufrufe, Likes und Kommentare je Beitrag seit dem Erscheinen, für die Liste im Studio. */
+export async function postCounts(db: DbLike, ids: string[]) {
+  const where = { post_id: { in: ids } };
+  const [views, likes, comments] = await Promise.all([
+    db.post_stats_daily.groupBy({ by: ['post_id'], where, _sum: { views: true } }),
+    db.reactions.groupBy({ by: ['post_id'], where, _count: { _all: true } }),
+    commentCounts(db, ids),
+  ]);
+  const viewsOf = new Map(views.map((v) => [v.post_id, v._sum.views ?? 0]));
+  const likesOf = new Map(likes.map((l) => [l.post_id, l._count._all]));
+  return (id: string) => ({
+    views: viewsOf.get(id) ?? 0,
+    likes: likesOf.get(id) ?? 0,
+    comments: comments.get(id) ?? 0,
+  });
 }
 
 /** So viele Monate nach dem Eintritt zeigt die Kohorten-Auswertung. */
