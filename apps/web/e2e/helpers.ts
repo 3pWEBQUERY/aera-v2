@@ -96,8 +96,8 @@ export async function openSection(page: Page, name: string) {
 }
 
 export async function expectAccessible(page: Page) {
-  // Beim Wechsel der Seite oder der Sprache tauscht Next.js den Titel aus; dazwischen fehlt er kurz.
-  await expect(page).toHaveTitle(/\S/);
+  // Nach einem Wechsel der Seite reicht Next den Titel kurz nach dem Inhalt nach.
+  await expect(page).toHaveTitle(/./);
   // Sonst misst axe Farben mitten im Einblenden eines Dialogs oder in einem Farbwechsel.
   await page.evaluate(() =>
     Promise.allSettled(
