@@ -6,7 +6,14 @@ import type { PostDraft } from '@/lib/types';
 import { useMessages } from '../i18n';
 import { useAction } from '../use-action';
 import { useArea } from './area';
-import { SALES_FIELDS, SalesFields, useSales, VisibilityField, type SalesErrors } from './sales-fields';
+import {
+  focusField,
+  SALES_FIELDS,
+  SalesFields,
+  useSales,
+  VisibilityField,
+  type SalesErrors,
+} from './sales-fields';
 import { Sheet } from './sheet';
 
 /** Zugang und Preis mehrerer Beiträge zugleich (V-6). Beginnt mit den Werten des ersten. */
@@ -29,7 +36,7 @@ export function BulkEditor({ posts: chosen, onDone }: { posts: PostDraft[]; onDo
   const [others, setOthers] = useState(false);
   const [errors, setErrors] = useState<SalesErrors>({});
   const [dirty, setDirty] = useState(false);
-  const { access, price, closed, sold, errors: check } = useSales(form);
+  const { access, price, closed, sold, rules, errors: check } = useSales(form);
   const change = (value: SalesForm) => {
     setForm(value);
     setErrors({});
@@ -41,7 +48,7 @@ export function BulkEditor({ posts: chosen, onDone }: { posts: PostDraft[]; onDo
     setErrors(wrong);
     const first = SALES_FIELDS.find(([key]) => wrong[key]);
     if (first) {
-      document.getElementById(first[1])?.focus();
+      focusField(first[1]);
       return;
     }
     void run('save', async () => {
@@ -51,6 +58,7 @@ export function BulkEditor({ posts: chosen, onDone }: { posts: PostDraft[]; onDo
         {
           post_ids: posts.map((post) => post.id),
           access,
+          sales_rules: rules,
           ...(sold && { prices: price }),
           ...(closed && others && { locked_visibility: form.visibility }),
         },

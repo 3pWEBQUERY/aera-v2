@@ -6,7 +6,12 @@ const LETTERS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 const part = () => Array.from({ length: 4 }, () => LETTERS[randomInt(LETTERS.length)]).join('');
 export const giftCode = () => [part(), part(), part()].join('-');
 
-export type GiftProblem = 'gift_unavailable' | 'gift_redeemed' | 'own_page' | 'already_member';
+/** Name der verschenkten Stufe oder des Beitrags. */
+export const giftName = (gift: { tiers: { name: string } | null; posts: { title: string } | null }) =>
+  gift.tiers?.name ?? gift.posts?.title ?? '';
+
+export type GiftProblem =
+  'already_owned' | 'gift_unavailable' | 'gift_redeemed' | 'own_page' | 'already_member';
 export class GiftError extends Error {
   constructor(readonly code: GiftProblem) {
     super(code);
@@ -28,15 +33,33 @@ export async function redeemGift(tx: DbLike, giftId: string, userId: string): Pr
     where: { id: giftId },
     include: { creators: true, order_items: { include: { orders: true } } },
   });
-  const { creator_id, tier_id } = gift;
+  const { creator_id, tier_id, post_id } = gift;
   if (gift.redeemed_by === userId) return gift;
   if (gift.redeemed_at) throw new GiftError('gift_redeemed');
   if (!giftPaid(gift.order_items.orders.status) || gift.creators.status !== 'published')
     throw new GiftError('gift_unavailable');
   if (gift.creators.owner_user_id === userId) throw new GiftError('own_page');
+  if (post_id) {
+    const [mine] = await tx.$queryRaw<{ ok: boolean }[]>`
+      select can_access(${userId}::uuid, 'post', ${post_id}::uuid) as ok`;
+    if (mine?.ok) throw new GiftError('already_owned');
+    const hours = gift.order_items.access_hours;
+    await tx.entitlements.create({
+      data: {
+        user_id: userId,
+        creator_id,
+        resource_type: 'post',
+        resource_id: post_id,
+        source_type: 'gift',
+        source_id: giftId,
+        ends_at: hours ? new Date(Date.now() + hours * 3600_000) : null,
+      },
+    });
+    return finishGift(tx, gift, userId);
+  }
   // Neben einer bezahlten Mitgliedschaft derselben Stufe ginge das Geschenk verloren.
   const running = await tx.subscriptions.count({
-    where: { creator_id, user_id: userId, tier_id, ended_at: null, status: { not: 'incomplete' } },
+    where: { creator_id, user_id: userId, tier_id: tier_id!, ended_at: null, status: { not: 'incomplete' } },
   });
   if (running) throw new GiftError('already_member');
 
@@ -49,13 +72,17 @@ export async function redeemGift(tx: DbLike, giftId: string, userId: string): Pr
       where user_id = ${userId}::uuid and resource_type = 'tier' and resource_id = ${tier_id}::uuid
         and source_type = 'gift' and revoked_at is null and ends_at > now()
     ) s`;
+  return finishGift(tx, gift, userId);
+}
+
+async function finishGift(tx: DbLike, { id, creator_id }: gifts, userId: string) {
   await tx.follows.upsert({
     where: { creator_id_user_id: { creator_id, user_id: userId } },
     create: { creator_id, user_id: userId, source: 'checkout' },
     update: { unfollowed_at: null },
   });
   return tx.gifts.update({
-    where: { id: giftId },
+    where: { id },
     data: { redeemed_by: userId, redeemed_at: new Date() },
   });
 }

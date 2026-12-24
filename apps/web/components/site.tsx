@@ -3,7 +3,7 @@ import { pageLook } from '@/lib/color';
 import { duration, fileSize } from '@/lib/files';
 import { glassPath, imagePath, mediaPath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
-import { postDate } from '@/lib/post-time';
+import { postDate, postTime } from '@/lib/post-time';
 import type { Collection, CommentPage, PostDraft, PostView, ProductView, PublicPage } from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
 import { BuyButton } from './checkout/context';
@@ -636,6 +636,33 @@ export function SiteList({
   );
 }
 
+/** Miete, Restanzeige und Ende des Angebots (V-10 bis V-12). */
+function OfferFacts({ offer, t, locale }: Shared & { offer: NonNullable<PostView['offer']> }) {
+  const last = offer.ends_at && postDate(new Date(Date.parse(offer.ends_at) - 1), 'Europe/Zurich', locale);
+  const facts = [
+    offer.access_hours && t.rules.rentFor(t.rules.hours[offer.access_hours]),
+    offer.left !== null && t.rules.left(offer.left),
+    last && t.rules.sellsUntil(last),
+  ].filter(Boolean);
+  return facts.length > 0 && <p className="sub">{facts.join(' · ')}</p>;
+}
+/** Verschenken geht auch, wenn man den Beitrag selbst schon hat (V-14). */
+function GivePost({ post, t, preview }: Shared & { post: PostView }) {
+  const { offer } = post;
+  return (
+    offer?.giftable &&
+    offer.state === 'open' && (
+      <BuyButton
+        preview={preview}
+        className="gift-link"
+        item={{ kind: 'gift', id: post.id, currency: offer.currency, currencies: [offer.currency] }}
+      >
+        {t.rules.give}
+      </BuyButton>
+    )
+  );
+}
+
 /** Ein Beitrag auf eigener Adresse. Gesperrtes zeigt nur, was die API als Vorschau liefert. */
 export function SitePost({
   page,
@@ -771,15 +798,20 @@ export function SitePost({
                   {file.name ? `${file.name} · ${fileSize(file.size_bytes ?? 0, locale)}` : t.site.hiddenFile}
                 </p>
               ))}
+              {post.offer && post.offer.state !== 'open' && (
+                <p className="sub">{t.rules[post.offer.state === 'ended' ? 'ended' : 'soldOut']}</p>
+              )}
               {offer?.price && <Amount price={offer.price} t={t} locale={locale} />}
+              {offer?.kind === 'purchase' && post.offer && <OfferFacts offer={post.offer} {...shared} />}
               {offer?.kind === 'purchase' && offer.price && (
                 <BuyButton
                   preview={preview}
                   item={{ kind: 'post', id: post.id, currency: offer.price.currency }}
                 >
-                  {t.site.unlock}
+                  {post.offer?.access_hours ? t.rules.rent : t.site.unlock}
                 </BuyButton>
               )}
+              <GivePost post={post} {...shared} />
               {offer?.kind === 'tier' && offer.price && (
                 <BuyButton
                   preview={preview}
@@ -805,6 +837,16 @@ export function SitePost({
               </a>
             ))}
           </nav>
+        )}
+        {post.has_access && (
+          <>
+            {post.access_ends_at && (
+              <p className="sub">
+                {t.rules.accessUntil(postTime(post.access_ends_at, 'Europe/Zurich', locale))}
+              </p>
+            )}
+            <GivePost post={post} {...shared} />
+          </>
         )}
         {post.has_access && !preview && (
           <Reactions

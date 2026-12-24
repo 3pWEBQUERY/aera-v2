@@ -59,9 +59,9 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
         (select jsonb_agg(jsonb_build_object('kind', i.kind, 'title', coalesce(p.title, d.name), 'amount_minor', i.amount_minor, 'tip_message', i.tip_message))
           from order_items i left join posts p on p.id = i.post_id left join products d on d.id = i.product_id where i.order_id = o.id) as items
       from orders o join creators c on c.id = o.creator_id where o.user_id = ${user}`,
-    geschenke: Prisma.sql`select c.name as creator, t.name as tier, g.months, g.sender_name, g.recipient_email, g.message, g.created_at, g.redeemed_at,
+    geschenke: Prisma.sql`select c.name as creator, coalesce(t.name, b.title) as geschenk, g.months, g.sender_name, g.recipient_email, g.message, g.created_at, g.redeemed_at,
         g.redeemed_by = ${user} as selbst_eingeloest
-      from gifts g join creators c on c.id = g.creator_id join tiers t on t.id = g.tier_id
+      from gifts g join creators c on c.id = g.creator_id left join tiers t on t.id = g.tier_id left join posts b on b.id = g.post_id
       join order_items i on i.id = g.order_item_id join orders o on o.id = i.order_id
       where o.status not in ('pending', 'failed', 'expired') and (o.user_id = ${user} or g.redeemed_by = ${user})`,
     zahlungen: Prisma.sql`select c.name as creator, p.status, p.method, p.currency, p.gross_minor, p.tax_minor, p.receipt_number, p.created_at, p.paid_at

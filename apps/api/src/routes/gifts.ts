@@ -1,6 +1,6 @@
 import { cleanGiftCode } from '@aera/core/gifts';
 import type { DbLike } from '@aera/db';
-import { GiftError, giftPaid, redeemGift, type GiftProblem } from '@aera/db/gifts';
+import { GiftError, giftName, giftPaid, redeemGift, type GiftProblem } from '@aera/db/gifts';
 import { z } from 'zod';
 import { publicCreators } from '../lib/fan-views';
 import { notFound, Problem } from '../lib/problem';
@@ -12,6 +12,7 @@ const problems: Record<GiftProblem, string> = {
   gift_unavailable: 'Dieses Geschenk gibt es nicht mehr',
   gift_redeemed: 'Dieses Geschenk ist schon eingelöst',
   own_page: 'Das ist die eigene Seite',
+  already_owned: 'Du kannst diesen Beitrag schon lesen',
   already_member: 'Es läuft schon eine Mitgliedschaft auf dieser Stufe',
 };
 
@@ -23,7 +24,7 @@ export async function giftRoutes(app: App) {
   async function view(tx: DbLike, code: string, userId: string | null) {
     const gift = await tx.gifts.findUnique({
       where: { code },
-      include: { creators: true, tiers: true, order_items: { include: { orders: true } } },
+      include: { creators: true, tiers: true, posts: true, order_items: { include: { orders: true } } },
     });
     const { status } = gift?.order_items.orders ?? {};
     // Eine offene Zahlung gibt es für niemanden.
@@ -39,8 +40,11 @@ export async function giftRoutes(app: App) {
     return {
       code: gift.code,
       creator: creators.get(gift.creator_id)!,
-      tier_name: gift.tiers.name,
-      benefits: gift.tiers.benefits,
+      kind: gift.post_id ? 'post' : 'tier',
+      name: giftName(gift),
+      benefits: gift.tiers?.benefits ?? [],
+      access_hours: gift.order_items.access_hours,
+      target_path: gift.posts ? `/beitrag/${gift.posts.slug}` : null,
       months: gift.months,
       sender_name: gift.sender_name,
       message: gift.message,
