@@ -1,0 +1,212 @@
+import {
+  clickUntil,
+  expect,
+  expectAccessible,
+  newEmail,
+  openArea,
+  openFan,
+  openVisitor,
+  payingFan,
+  PHOTO,
+  publishPage,
+  send,
+  shot,
+  signIn,
+  test,
+} from './helpers';
+
+test('eröffnet ein Forum, diskutiert und moderiert', async ({ page, browser, baseURL }) => {
+  test.setTimeout(180_000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  // Unter name.localhost gilt das Sitzungs-Cookie nicht, darum bleibt der Test auf der Hauptdomain.
+  const site = `/c/${handle}/forum`;
+
+  // Der Creator legt ein Forum an, mit Kennzeichen.
+  await page.goto('/studio/forum/neu');
+  await page.getByLabel('Name', { exact: true }).fill('Allgemein');
+  await page.getByLabel('Kurze Beschreibung').fill('Alles rund um die Videos');
+  await page.getByLabel('Symbol').fill('💬');
+  await page.getByLabel('Regeln dieses Forums').fill('Seid nett zueinander.');
+  await page.getByLabel('Pause zwischen zwei Einträgen in Sekunden').fill('0');
+  await page.getByRole('button', { name: 'Kennzeichen', exact: true }).first().click();
+  await page.getByLabel('Kennzeichen 1', { exact: true }).fill('Frage');
+  await page.getByRole('button', { name: 'Kennzeichen', exact: true }).last().click();
+  await page.getByLabel('Kennzeichen 1', { exact: true }).last().fill('Stammgast');
+  await expectAccessible(page);
+  await shot(page, 'forum-einstellungen', true);
+  await page.getByRole('button', { name: 'Forum erstellen' }).click();
+  await expect(page.getByText('Forum erstellt.')).toBeVisible();
+  await expect(page).toHaveURL(/\/studio\/forum\/[0-9a-f-]{36}$/);
+  await expectAccessible(page);
+
+  // Eine Followerin eröffnet ein Thema.
+  const fan = await openFan(browser, page, '10.71.0.1');
+  await signIn(fan, newEmail());
+  await expect(fan).toHaveURL('/uebersicht');
+  await send(fan, 'POST', `/creators/${handle}/follow`, { email_opt_in: false });
+  await fan.goto(site);
+  await expectAccessible(fan);
+  await expect(fan.getByRole('link', { name: 'Allgemein' })).toBeVisible();
+  await fan.goto(`${site}/allgemein`);
+  await expect(fan.getByRole('link', { name: 'Neues Thema' })).toBeVisible();
+  await fan.goto(`${site}/allgemein/neu`);
+  await fan.getByRole('button', { name: 'Veröffentlichen' }).click();
+  await expect(fan.getByText('Gib dem Thema einen Titel.')).toBeVisible();
+  await fan.getByLabel('Titel').fill('Welche Kamera nutzt du?');
+  const text = fan.getByRole('textbox', { name: 'Text', exact: true });
+  await text.click();
+  await text.pressSequentially('Das Bild gefällt mir sehr. ');
+  await fan.getByRole('button', { name: 'Spoiler' }).click();
+  await text.pressSequentially('Am Schluss gewinnt Tom');
+  await fan.getByRole('combobox', { name: 'Kennzeichen' }).selectOption('Frage');
+  await fan.getByLabel('Dein Name').fill('Lea Brunner');
+  await expectAccessible(fan);
+  await shot(fan, 'forum-neu', true);
+  await fan.getByRole('button', { name: 'Veröffentlichen' }).click();
+  await expect(fan.getByRole('heading', { level: 1, name: 'Welche Kamera nutzt du?' })).toBeVisible();
+  const thread = fan.url();
+  await expect(fan.getByText('Am Schluss gewinnt Tom')).toBeHidden();
+  await clickUntil(fan.getByRole('button', { name: 'Spoiler zeigen' }), () =>
+    expect(fan.getByText('Am Schluss gewinnt Tom')).toBeVisible({ timeout: 1000 }),
+  );
+
+  // Ein Mitglied antwortet, erwähnt den Creator und wertet.
+  const member = await openFan(browser, page, '10.71.0.2');
+  await signIn(member, await payingFan(handle, 'Jonas Keller', { months: 14 }));
+  await expect(member).toHaveURL('/uebersicht');
+  await member.goto(thread);
+  const reply = member.getByRole('textbox', { name: 'Deine Antwort' });
+  await reply.click();
+  await reply.pressSequentially('Das wüsste ich auch gern, @Lea');
+  await expect(member.getByRole('button', { name: 'Lea Brunner', exact: true })).toBeVisible();
+  await reply.press('Enter');
+  await member.getByRole('button', { name: 'Antworten', exact: true }).first().click();
+  await expect(member.getByRole('heading', { name: 'Eine Antwort' })).toBeVisible();
+  await expect(member.locator('.fcomment .mention')).toHaveText('@Lea Brunner');
+  await expect(member.locator('.fcomment').getByText('1 Jahr')).toBeVisible();
+  await member.getByRole('button', { name: 'Hoch werten: Welche Kamera nutzt du?' }).click();
+  await expect(member.locator('.thread-tools .votes b')).toHaveText('1 Punkte');
+
+  // Lea erfährt davon.
+  await fan.goto('/uebersicht');
+  await fan.getByRole('link', { name: '1 neue Mitteilung' }).click();
+  await expect(fan.getByRole('heading', { level: 1, name: 'Mitteilungen' })).toBeVisible();
+  await expectAccessible(fan);
+  await shot(fan, 'mitteilungen');
+  const notice = await fan.getByRole('link', { name: /Jonas Keller hat dich in/ }).getAttribute('href');
+  await fan.goto(`/c/${handle}${new URL(notice!).pathname}${new URL(notice!).search}`);
+  await expect(fan.getByText('Du siehst nur einen Teil der Unterhaltung.')).toBeVisible();
+  await fan.goto(thread);
+  await clickUntil(fan.getByRole('button', { name: 'Jonas Keller antworten' }), () =>
+    expect(fan.getByRole('textbox', { name: 'Jonas Keller antworten' })).toBeVisible({ timeout: 1000 }),
+  );
+  await fan.getByRole('textbox', { name: 'Jonas Keller antworten' }).fill('Dann warten wir zusammen.');
+  await fan.locator('.fcomment form').getByRole('button', { name: 'Antworten', exact: true }).click();
+  await expect(fan.getByRole('heading', { name: '2 Antworten' })).toBeVisible();
+  await expectAccessible(fan);
+  await shot(fan, 'forum-thema', true);
+  // Einklappen verbirgt die Antworten darunter.
+  await fan.getByRole('button', { name: 'Einklappen: Jonas Keller' }).click();
+  await expect(fan.getByText('Dann warten wir zusammen.')).toBeHidden();
+
+  // Der Creator gibt Jonas ein Kennzeichen.
+  await page.goto(thread);
+  await clickUntil(page.getByRole('button', { name: 'Mehr zum Kommentar von Jonas Keller' }), () =>
+    expect(page.getByRole('button', { name: 'Kennzeichen vergeben' })).toBeVisible({ timeout: 1000 }),
+  );
+  await page.getByRole('button', { name: 'Kennzeichen vergeben' }).click();
+  await page.getByRole('dialog').getByLabel('Kennzeichen').selectOption('Stammgast');
+  await expectAccessible(page);
+  await page.getByRole('dialog').getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.locator('.fcomment .flair').getByText('Stammgast')).toBeVisible();
+
+  // Lea meldet Jonas, der Creator entscheidet.
+  await fan.getByRole('button', { name: 'Mehr zum Kommentar von Jonas Keller' }).click();
+  await fan.getByRole('button', { name: 'Melden', exact: true }).click();
+  await expectAccessible(fan);
+  await fan.getByRole('dialog').getByLabel('Grund (freiwillig)').fill('Gehört nicht hierher');
+  await fan.getByRole('dialog').getByRole('button', { name: 'Melden' }).click();
+  await expect(fan.getByText('Danke, die Moderation schaut es sich an.')).toBeVisible();
+  await page.goto('/studio/forum');
+  await expectAccessible(page);
+  await shot(page, 'forum-studio');
+  await expect(page.getByText('Es gibt gemeldete Einträge.')).toBeVisible();
+  await page.goto(`${site}/moderation?ansicht=gemeldet`);
+  await expect(page.getByText('Lea Brunner: Gehört nicht hierher')).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, 'forum-moderation');
+  await clickUntil(page.getByRole('button', { name: 'Entfernen: Jonas Keller' }), () =>
+    expect(page.getByRole('dialog')).toBeVisible({ timeout: 1000 }),
+  );
+  await page.getByRole('dialog').getByLabel('Grund').fill('Am Thema vorbei');
+  await page.getByRole('dialog').getByRole('button', { name: 'Entfernen' }).click();
+  await expect(page.getByText('Es gibt keine offenen Meldungen.')).toBeVisible();
+  for (const [path, view] of [
+    ['gesperrt', 'Gesperrt'],
+    ['team', 'Team'],
+    ['woerter', 'Wortfilter'],
+    ['verlauf', 'Verlauf'],
+  ]) {
+    await page.goto(`${site}/moderation?ansicht=${path}`);
+    await expect(page.getByRole('link', { name: view, exact: true })).toHaveAttribute('aria-current', 'page');
+    await expectAccessible(page);
+  }
+  await expect(page.getByText('hat einen Eintrag von Jonas Keller entfernt')).toBeVisible();
+
+  // Der Platz der entfernten Antwort bleibt, ihr Text nicht.
+  const visitor = await openVisitor(browser, baseURL);
+  await visitor.goto(thread);
+  await expect(visitor.getByText('Von der Moderation entfernt')).toBeVisible();
+  await expect(visitor.getByText('Das wüsste ich auch gern')).toHaveCount(0);
+  await expect(visitor.getByText('Dann warten wir zusammen.')).toBeVisible();
+  await expect(visitor.getByRole('link', { name: 'Melde dich an,' })).toBeVisible();
+  await visitor.goto(site);
+  await visitor.getByLabel('Forum durchsuchen').fill('kamera');
+  await visitor.getByLabel('Forum durchsuchen').press('Enter');
+  await expect(visitor.getByRole('link', { name: 'Welche Kamera nutzt du?' })).toBeVisible();
+  await expectAccessible(visitor);
+  for (const other of [fan, member, visitor]) await other.context().close();
+});
+
+test('zeigt ohne Zugang nur Titel und Milchglas', async ({ page, browser, baseURL }) => {
+  test.setTimeout(120_000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  const { items: tiers } = await (await page.request.get('/v1/tiers')).json();
+  const rule = (action: string) => ({ action, kind: 'tier', tier_id: tiers[0].id });
+  const forum = await send(page, 'POST', '/forums', {
+    name: 'Backstage',
+    access: ['read', 'thread', 'comment'].map(rule),
+  });
+  const site = `/c/${handle}/forum/${forum.slug}`;
+  await page.goto(`${site}/neu`);
+  await clickUntil(page.getByRole('button', { name: 'Bild', exact: true }), () =>
+    expect(page.getByText('Bilder wählen')).toBeVisible({ timeout: 1000 }),
+  );
+  await page.getByLabel('Titel').fill('Blick hinter die Kulissen');
+  await page.getByLabel('Bilder wählen').setInputFiles(PHOTO);
+  await expect(page.getByRole('button', { name: 'Bild 1 entfernen' })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Text', exact: true }).fill('Das bleibt unter uns, ganz sicher.');
+  await page.getByRole('button', { name: 'Veröffentlichen' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Blick hinter die Kulissen' })).toBeVisible();
+  const thread = page.url();
+  await expect(async () => {
+    await page.reload();
+    await expect(page.locator('.forum-image')).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 30_000 });
+
+  const visitor = await openVisitor(browser, baseURL);
+  await visitor.goto(site);
+  await expect(visitor.getByRole('link', { name: 'Blick hinter die Kulissen' })).toBeVisible();
+  await expectAccessible(visitor);
+  await shot(visitor, 'forum-gesperrt', true);
+  const html = await (await visitor.goto(thread))!.text();
+  expect(html).not.toContain('unter uns');
+  expect(html).toContain('"isAccessibleForFree":false');
+  await expect(visitor.getByText('Das gehört zur Mitgliedschaft «Backstage».')).toBeVisible();
+  await expect(visitor.getByRole('button', { name: 'Mitglied werden' })).toBeVisible();
+  await expectAccessible(visitor);
+  await shot(visitor, 'forum-thema-gesperrt', true);
+  await visitor.context().close();
+});

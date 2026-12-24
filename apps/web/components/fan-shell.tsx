@@ -3,16 +3,18 @@ import type { ReactNode } from 'react';
 import { unreadPath } from '@/lib/inbox';
 import { MEMBER_HOME } from '@/lib/paths';
 import { getMessages, serverApi } from '@/lib/server';
+import type { NoticePage } from '@/lib/community';
 import type { Conversation, Page, User } from '@/lib/types';
 import { Brand } from './brand';
 import { initials } from './creator-page';
 import { Icon, type IconName } from './icons';
+import { NoticeBell } from './fan-notices';
 import { FanUnread } from './inbox/fan-unread';
 
 export type FanView =
-  'home' | 'discover' | 'library' | 'inbox' | 'memberships' | 'purchases' | 'refer' | 'account';
+  'home' | 'discover' | 'library' | 'inbox' | 'memberships' | 'purchases' | 'refer' | 'account' | 'notices';
 /** Bereiche der Fans. Einer kommt erst dazu, wenn es ihn gibt. */
-const ITEMS: { key: FanView; href: string; icon: IconName }[] = [
+const ITEMS: { key: Exclude<FanView, 'notices'>; href: string; icon: IconName }[] = [
   { key: 'home', href: MEMBER_HOME, icon: 'home' },
   { key: 'discover', href: '/entdecken', icon: 'discover' },
   { key: 'library', href: '/bibliothek', icon: 'library' },
@@ -41,9 +43,10 @@ export async function FanShell({
   actions?: ReactNode;
   children: ReactNode;
 }) {
-  const [messages, unread] = await Promise.all([
+  const [messages, unread, notices] = await Promise.all([
     getMessages(),
     serverApi<Page<Conversation>>(unreadPath('fan')),
+    serverApi<NoticePage>('/community-notices?limit=1'),
   ]);
   const t = messages.library;
   const link = (item: (typeof ITEMS)[number], here = item.key === view) => (
@@ -94,8 +97,11 @@ export async function FanShell({
           </nav>
         )}
         <div className="heading">
-          <h1>{title ?? t[view]}</h1>
-          {actions && <div className="heading-actions">{actions}</div>}
+          <h1>{title ?? (view === 'notices' ? messages.forum.notices.title : t[view])}</h1>
+          <div className="heading-actions">
+            {actions}
+            <NoticeBell initial={notices?.unread ?? 0} here={view === 'notices'} />
+          </div>
         </div>
         {children}
       </main>

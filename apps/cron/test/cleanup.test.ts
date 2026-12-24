@@ -10,9 +10,11 @@ import {
   cleanUpRequests,
   cleanUpUploads,
   cleanUpVideos,
+  endBans,
   cleanUpWaitlists,
   expireCopies,
   expireExports,
+  purgeForums,
   purgePosts,
 } from '../src/cleanup';
 
@@ -312,6 +314,100 @@ it('entfernt gelöschte Beiträge nach 30 Tagen samt ihren Dateien', async () =>
   expect(files.has('original/gesperrt')).toBe(true);
   await db.reports.update({ where: { id: report.id }, data: { status: 'dismissed' } });
   expect(await purgePosts(db)).toEqual({ posts: 1 });
+});
+
+it('leert Foren 30 Tage nach dem Löschen und beendet Sperren', async () => {
+  const day = (n: number) => new Date(Date.now() - n * 24 * 3600 * 1000);
+  const { files, storage } = createMemoryStorage();
+  const user = await db.users.create({ data: { email: 'forum@example.com' } });
+  const voter = await db.users.create({ data: { email: 'stimme@example.com' } });
+  const { id: creator_id } = await db.creators.create({
+    data: { owner_user_id: user.id, handle: 'forum', name: 'Forum' },
+  });
+  const forum = await db.forums.create({ data: { creator_id, name: 'Küche', slug: 'kueche' } });
+  const base = { creator_id, forum_id: forum.id, user_id: user.id };
+  const thread = async (slug: string, deleted_at: Date | null) => {
+    const file = await db.media_assets.create({
+      data: {
+        uploaded_by: user.id,
+        kind: 'image',
+        purpose: 'community',
+        status: 'ready',
+        storage_key: `forum/${slug}`,
+        file_name: slug,
+        mime_type: 'image/png',
+        size_bytes: 1,
+        created_at: day(90),
+      },
+    });
+    files.set(`forum/${slug}`, Buffer.from(slug));
+    const row = await db.forum_threads.create({
+      data: { ...base, type: 'image', title: slug, slug, deleted_at },
+    });
+    await db.forum_thread_media.create({
+      data: { creator_id, thread_id: row.id, media_id: file.id, position: 0 },
+    });
+    return row;
+  };
+  const answer = (
+    thread_id: string,
+    deleted_at: Date | null = null,
+    parent_id?: string,
+    id: string = randomUUID(),
+  ) =>
+    db.forum_comments.create({
+      data: {
+        id,
+        path: [...(parent_id ? [parent_id] : []), id],
+        ...base,
+        thread_id,
+        parent_id,
+        deleted_at,
+        search_text: 'Text',
+        blocks: [{ kind: 'paragraph', content: { text: 'Text' } }],
+      },
+    });
+  const kept = await thread('sichtbar', null);
+  await thread('eben', day(29));
+  await thread('weg', day(31));
+  const reported = await thread('gemeldet', day(31));
+  await db.reports.create({
+    data: {
+      target_type: 'forum_comment',
+      target_id: (await answer(reported.id)).id,
+      category: 'spam',
+      reporter_email: 'x@example.com',
+      due_at: new Date(),
+    },
+  });
+  const parent = await answer(kept.id, day(31));
+  await answer(kept.id, null, parent.id);
+  await answer(kept.id, day(31));
+  await db.forums.create({ data: { creator_id, name: 'Alt', slug: 'alt', deleted_at: day(31) } });
+
+  expect(await purgeForums(db)).toEqual({ forums: 1, threads: 1, comments: 1 });
+  await cleanUpFiles(db, storage);
+  expect([...files.keys()].sort()).toEqual(['forum/eben', 'forum/gemeldet', 'forum/sichtbar']);
+  expect(await db.forum_comments.findUnique({ where: { id: parent.id } })).toMatchObject({
+    blocks: [],
+    search_text: '',
+  });
+
+  await db.forum_votes.create({ data: { creator_id, user_id: voter.id, thread_id: kept.id, value: 1 } });
+  await db.community_bans.create({
+    data: {
+      creator_id,
+      user_id: voter.id,
+      kind: 'ban',
+      reason: 'Streit',
+      created_by: user.id,
+      created_at: day(3),
+      ends_at: day(1),
+    },
+  });
+  expect(await endBans(db)).toEqual({ bans: 1 });
+  expect(await endBans(db)).toEqual({ bans: 0 });
+  expect(await db.forum_threads.findUnique({ where: { id: kept.id } })).toMatchObject({ ups: 1 });
 });
 
 it('löscht Kopien mit Wasserzeichen nach einem Tag, aber nicht den Code', async () => {

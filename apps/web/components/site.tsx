@@ -40,6 +40,8 @@ import { SectionTabs } from './section-tabs';
 /** Wohin die Links der Seite führen; in der Ansicht als Fan bleiben sie dort. */
 export interface SiteLinks {
   home: string;
+  /** Übersicht der Foren. */
+  forum?: string;
   /** Kompakte Link-Seite. */
   links?: string;
   post: (slug: string) => string;
@@ -578,6 +580,16 @@ export function Site({
                 ) : (
                   <button type="button" className="bbtn line">
                     {t.page.message}
+                  </button>
+                ))}
+              {page.forum_enabled &&
+                (links.forum ? (
+                  <a className="bbtn line" href={links.forum}>
+                    {t.forum.title}
+                  </a>
+                ) : (
+                  <button type="button" className="bbtn line">
+                    {t.forum.title}
                   </button>
                 ))}
               {page.fan_referrals_enabled && creator.following && links.platform && (

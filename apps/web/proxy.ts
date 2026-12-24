@@ -14,7 +14,7 @@ import {
 } from './lib/config';
 
 /** Was ausser Startseite und Beiträgen auf der Domain eines Creators liegt. */
-const OWN = ['/links', '/vorschaubild', '/podcastbild', '/sitemap.xml', '/robots.txt'];
+const OWN = ['/links', '/forum', '/vorschaubild', '/podcastbild', '/sitemap.xml', '/robots.txt'];
 
 /** Name der Seite, wenn die Anfrage an «mira.aera.example» geht. */
 function subdomain(host: string) {
@@ -51,7 +51,8 @@ async function ownDomain(host: string): Promise<OwnDomain | null> {
  */
 function creatorPath(handle: string, pathname: string) {
   if (pathname === '/') return `/c/${handle}`;
-  const own = /^\/(aktion|beitrag|produkt|bundle|links|kaufen)\//.test(pathname) || OWN.includes(pathname);
+  const own =
+    /^\/(aktion|beitrag|produkt|bundle|links|forum|kaufen)\//.test(pathname) || OWN.includes(pathname);
   return own ? `/c/${handle}${pathname}` : null;
 }
 

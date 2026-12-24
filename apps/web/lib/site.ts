@@ -20,7 +20,7 @@ import type {
   PublicPage,
 } from './types';
 
-const load = async <T>(path: string) => (await serverApi<T>(path)) ?? notFound();
+export const load = async <T>(path: string) => (await serverApi<T>(path)) ?? notFound();
 
 /** Je Anfrage einmal, auch wenn Titel und Inhalt dieselbe Seite brauchen. */
 export const loadSite = cache(async (handle: string) =>
@@ -104,6 +104,7 @@ export async function siteLinks(
   return {
     home,
     links: `${home}/links`,
+    forum: `${home}/forum`,
     post: (slug) => `${home}/beitrag/${slug}`,
     product: (slug) => `${home}/produkt/${slug}`,
     bundle: (slug) => `${home}/bundle/${slug}`,

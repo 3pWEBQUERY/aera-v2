@@ -29,8 +29,8 @@ export const FEATURES = [
 ] as const;
 export type Feature = (typeof FEATURES)[number];
 
-/** Forum folgt in Stufe 2, Kurse in Stufe 3. */
-const LATER: Feature[] = ['forum', 'courses'];
+/** Kurse folgen in Stufe 3. */
+const LATER: Feature[] = ['courses'];
 export const isAvailable = (feature: Feature) => !LATER.includes(feature);
 
 interface Preset {

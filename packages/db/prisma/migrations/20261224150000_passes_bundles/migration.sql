@@ -52,10 +52,25 @@ drop index prices_one_current;
 create unique index prices_one_current
   on prices (coalesce(tier_id, product_id, post_id, bundle_id, pass_id), currency, billing_interval) where valid_until is null;
 
-alter table sales_settings_log
-  drop constraint sales_settings_log_target_type_check,
-  add constraint sales_settings_log_target_type_check
-    check (target_type in ('post', 'product', 'tier', 'bundle', 'pass'));
+-- Die neuen Arten kommen zu den bestehenden dazu, damit Werte anderer Migrationen bleiben.
+do $do$
+declare
+  change record;
+begin
+  for change in
+    select c.conname as name, c.conrelid::regclass as target, pg_get_constraintdef(c.oid) as known
+    from pg_constraint c
+    where c.conname in ('sales_settings_log_target_type_check', 'order_items_kind_check', 'fee_rules_item_kind_check')
+  loop
+    if position('ARRAY[' in change.known) = 0 then
+      raise exception '% sieht anders aus als erwartet', change.name;
+    end if;
+    execute format('alter table %s drop constraint %I', change.target, change.name);
+    execute format('alter table %s add constraint %I %s', change.target, change.name,
+      replace(change.known, 'ARRAY[', 'ARRAY[''bundle''::text, ''pass''::text, '));
+  end loop;
+end
+$do$;
 
 alter table order_items
   add column bundle_id uuid,
@@ -63,9 +78,6 @@ alter table order_items
   add column bundle_product_ids uuid[] not null default '{}',
   add foreign key (creator_id, bundle_id) references bundles (creator_id, id),
   add foreign key (creator_id, pass_id) references passes (creator_id, id),
-  drop constraint order_items_kind_check,
-  add constraint order_items_kind_check
-    check (kind in ('post', 'product', 'tip', 'paid_message', 'message_unlock', 'gift', 'bundle', 'pass')),
   add constraint order_items_bundle_check
     check ((kind = 'bundle') = (bundle_id is not null) and (kind = 'bundle') = (cardinality(bundle_product_ids) > 0)),
   add constraint order_items_pass_check check ((kind = 'pass') = (pass_id is not null));
@@ -77,47 +89,23 @@ alter table license_keys
   add constraint license_keys_order_item_id_product_id_key unique (order_item_id, product_id);
 
 -- Ein Bundle kostet dieselbe Gebühr wie ein Produkt, ein Zeitpass dieselbe wie ein Beitrag.
-alter table fee_rules
-  drop constraint fee_rules_item_kind_check,
-  add constraint fee_rules_item_kind_check
-    check (item_kind in ('subscription', 'post', 'product', 'tip', 'paid_message', 'message_unlock', 'gift', 'bundle', 'pass'));
 insert into fee_rules (plan_code, item_kind, fee_bps, creator_id, valid_from)
 select plan_code, case item_kind when 'product' then 'bundle' else 'pass' end, fee_bps, creator_id, valid_from
 from fee_rules where item_kind in ('product', 'post') and valid_until is null;
 
 -- Neu öffnet auch ein laufender Zeitpass einen erschienenen Beitrag.
-create or replace function can_access(p_user uuid, p_type text, p_id uuid) returns boolean language sql stable as $$
-  select case p_type
-    when 'post' then exists (
-      select 1 from posts p join creators c on c.id = p.creator_id
-      where p.id = p_id and (
-        c.owner_user_id = p_user
-        or (p.status in ('published', 'archived') and p.deleted_at is null and c.status in ('published', 'deleted') and (
-          exists (select 1 from post_access_rules r where r.post_id = p.id and p.status = 'published' and c.status = 'published'
-                    and (r.available_from is null or r.available_from <= now())
-                    and (r.kind = 'public'
-                      or (r.kind = 'follower' and (
-                            exists (select 1 from follows f where f.creator_id = p.creator_id and f.user_id = p_user and f.unfollowed_at is null)
-                         or exists (select 1 from entitlements e where e.creator_id = p.creator_id and e.user_id = p_user and e.resource_type = 'tier'
-                                      and e.revoked_at is null and e.starts_at <= now() and (e.ends_at is null or e.ends_at > now()))))
-                      or (r.kind = 'tier' and exists (
-                            select 1 from entitlements e where e.user_id = p_user and e.resource_type = 'tier' and e.resource_id = r.tier_id
-                              and e.revoked_at is null and e.starts_at <= now() and (e.ends_at is null or e.ends_at > now())))))
-          or exists (select 1 from entitlements e where e.user_id = p_user and e.resource_type = 'post' and e.resource_id = p.id
-                       and e.revoked_at is null and e.starts_at <= now() and (e.ends_at is null or e.ends_at > now()))
-          or (p.status = 'published' and c.status = 'published' and p.sales_rules->'in_pass' is distinct from 'false'::jsonb
+do $do$
+declare
+  body text := pg_get_functiondef('can_access(uuid, text, uuid)'::regprocedure);
+  bought text := 'or exists (select 1 from entitlements e where e.user_id = p_user and e.resource_type = ''post'' and';
+begin
+  if length(body) - length(replace(body, bought, '')) <> length(bought) then
+    raise exception 'can_access sieht anders aus als erwartet';
+  end if;
+  execute replace(body, bought,
+    $sql$or (p.status = 'published' and c.status = 'published' and p.sales_rules->'in_pass' is distinct from 'false'::jsonb
               and exists (select 1 from entitlements e where e.creator_id = p.creator_id and e.user_id = p_user and e.resource_type = 'pass'
-                            and e.revoked_at is null and e.starts_at <= now() and e.ends_at > now()))))))
-    when 'message_unlock' then exists (
-      select 1 from message_unlocks u join messages m on m.id = u.message_id join creators c on c.id = u.creator_id
-      where u.id = p_id and m.status = 'sent' and (c.owner_user_id = p_user or c.status <> 'suspended' and exists (
-        select 1 from entitlements e where e.user_id = p_user and e.resource_type = 'message_unlock' and e.resource_id = u.id
-          and e.revoked_at is null and e.starts_at <= now() and (e.ends_at is null or e.ends_at > now()))))
-    when 'product' then exists (
-      select 1 from products p join creators c on c.id = p.creator_id
-      where p.id = p_id and (c.owner_user_id = p_user or (p.status <> 'blocked' and p.deleted_at is null and c.status <> 'suspended' and exists (
-        select 1 from entitlements e where e.user_id = p_user and e.resource_type = 'product' and e.resource_id = p.id
-          and e.revoked_at is null and e.starts_at <= now() and (e.ends_at is null or e.ends_at > now())))))
-    else false
-  end
-$$;
+                            and e.revoked_at is null and e.starts_at <= now() and e.ends_at > now()))
+          $sql$ || bought);
+end
+$do$;

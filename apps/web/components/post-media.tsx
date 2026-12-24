@@ -48,12 +48,14 @@ export function PollBox({
   poll: initial,
   signIn,
   preview,
+  send = (option_ids) => api<Poll>('PUT', `/posts/${postId}/vote`, { option_ids }),
 }: {
   postId: string;
   poll: Poll;
   signIn: string | null;
   /** In der Ansicht als Fan zählt keine Stimme. */
   preview?: boolean;
+  send?: (optionIds: string[]) => Promise<Poll>;
 }) {
   const t = useMessages().site;
   const locale = useLocale();
@@ -75,7 +77,7 @@ export function PollBox({
     if (!chosen.length) return;
     void run('vote', async () => {
       try {
-        setPoll(await api<Poll>('PUT', `/posts/${postId}/vote`, { option_ids: chosen }));
+        setPoll(await send(chosen));
         setChanging(false);
         heading.current?.focus();
       } catch (err) {

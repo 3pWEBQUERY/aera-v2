@@ -293,6 +293,17 @@ Unter `/studio/kanaele` verknüpft ein Creator seine Kanäle. Regeln stehen in `
 - Mitgliedschaften (F-5, B-2, B-3) liegen unter `/mitgliedschaften`, Zahlungen mit Beleg unter `/kaeufe`. Kündigen braucht zwei Klicks. Nur wer einen Grund nennt, sieht einmal ein Angebot; «Trotzdem kündigen» steht gleich daneben. Was ein Wechsel kostet und ab wann er gilt, sagt allein die API.
 - Den persönlichen Rabatt beim Kündigen legt der Creator unter `/studio/angebote` fest (`creators.retention_percent_off`, `retention_months`). Er kommt beim Grund «zu teuer» vor der tieferen Stufe und der jährlichen Zahlung, nur auf Monatspreise und höchstens einmal in zwölf Monaten (`mayRetain`). Es gilt der gezeigte Rabatt (`offers`), einen Tag lang. Ein Wechsel auf jährliche Zahlung beendet jeden laufenden Rabatt.
 
+## Foren
+
+- Ein Creator legt Foren unter `/studio/forum` an, Besucher sehen sie unter `name.<Domain>/forum`. Lesen, Themen erstellen und Antworten haben je eigene Regeln in `forum_access_rules`; `can_access` prüft sie wie bei Beiträgen, auch für Bilder und Videos aus dem Forum.
+- Gesperrte Foren zeigen die Titel, Texte stehen hinter Milchglas und verlassen die API nicht. Mit `titles_public = false` verschwinden auch die Titel. Suchmaschinen erhalten nur, was ohne Anmeldung zu sehen ist.
+- Ein Thema mit Verkaufseinstellungen gehört zu einem gewöhnlichen Beitrag (`forum_threads.post_id`). Zugriff, Preis und Kauf kommen von dort.
+- Automatische Regeln (`packages/core/src/forum.ts`): Freigabe für Neue, Mindestalter des Kontos, Mindestansehen, Links, Pause zwischen Einträgen, Wortfilter. Was sie zurückhalten, wartet unter `/forum/moderation`.
+- Moderatoren gelten für alle Foren eines Creators. Ernannt werden sie einzeln, oder sie haben im Team die Rolle Moderation (ST-9); beides beantwortet `is_moderator` in der Datenbank. Sie schreiben unter ihrem eigenen Namen, nicht im Namen der Seite. Foren einrichten kann nur der Inhaber. Stummgeschaltete lesen weiter, dürfen aber weder schreiben noch abstimmen; Gesperrte sehen nur noch Öffentliches. Entfernen verlangt einen Grund, jeder Schritt steht im Verlauf. Rechtswidriges meldet man zusätzlich der Plattform wie bei Beiträgen.
+- Mitteilungen zu Antworten und Erwähnungen stehen unter `/mitteilungen`. Zu einem Thema geht eine E-Mail und eine Mitteilung auf die Geräte, danach erst wieder eine, wenn die Person es geöffnet hat.
+- Der Worker liest für Themen mit Link nur Titel und Beschreibung der fremden Seite, nie über private Adressen. Der Cron löscht Entferntes nach 30 Tagen endgültig.
+- Hochgeladen wird auch von Creator-Adressen aus. Die Freigabe dafür setzt `setup:bucket` vor dem Start der API.
+
 ## Käufe
 
 - Bestellung, Freischaltung und Buchung stehen in `packages/db/src/purchases.ts`; API und Worker benutzen nur diese Funktionen. `createOrder` legt eine Bestellung an, `completeOrder` schliesst sie nach der Zahlung ab und schaltet frei, `syncSubscription` übernimmt den Stand einer Mitgliedschaft, `recordPayment` und `bookPayment` halten die Zahlung und ihre Verteilung fest. Alle dürfen mehrmals laufen, ohne doppelt zu wirken.

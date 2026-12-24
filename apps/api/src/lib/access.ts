@@ -1,6 +1,7 @@
 import type { TeamRole } from '@aera/core/team';
 import type { DbLike } from '@aera/db';
 import { actsFor, isStaff, needsSecondFactor, type Auth } from '../plugins/sessions';
+import { communityMediaAccess } from './forum';
 import { notFound } from './problem';
 
 /** Datei, die dieser Fan für ein Gespräch hochgeladen hat. Sie gehört keinem Creator. */
@@ -48,7 +49,7 @@ export async function requirePlayable(db: DbLike, auth: Auth | null, mediaId: st
     where: {
       id: mediaId,
       // Alarmtöne hören nur der Creator und die Moderation.
-      purpose: { in: ['content', 'product', 'message', 'alert_sound'] },
+      purpose: { in: ['content', 'product', 'message', 'alert_sound', 'community'] },
       kind: { in: kinds },
       status: 'ready',
       deleted_at: null,
@@ -60,6 +61,10 @@ export async function requirePlayable(db: DbLike, auth: Auth | null, mediaId: st
   // Anhänge aus Gesprächen sind privat. Die Moderation sieht nur gemeldete.
   if (media.purpose === 'message') {
     if (!(await attachmentAccess(db, auth, mediaId))?.readable) throw notFound();
+    return media;
+  }
+  if (media.purpose === 'community') {
+    if (!(await communityMediaAccess(db, auth, mediaId))?.readable) throw notFound();
     return media;
   }
   // Die Moderation öffnet gemeldete Dateien ganz (A-3).

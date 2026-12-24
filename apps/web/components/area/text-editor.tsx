@@ -1,6 +1,6 @@
 'use client';
 import type { TextBlock } from '@aera/core/rich-text';
-import { Extension, type Editor } from '@tiptap/core';
+import { Extension, type Editor, type Extensions } from '@tiptap/core';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { useId, useRef, useState } from 'react';
@@ -17,7 +17,7 @@ const ListBreak = Extension.create({
     'Shift-Enter': ({ editor }) => editor.isActive('listItem') && editor.commands.splitListItem('listItem'),
   }),
 });
-const extensions = [
+export const extensions = [
   StarterKit.configure({
     code: false,
     codeBlock: false,
@@ -36,6 +36,8 @@ export function TextEditor({
   label,
   hint,
   value,
+  extended = extensions,
+  onKey,
   invalid,
   describedBy,
   onReady,
@@ -46,6 +48,9 @@ export function TextEditor({
   label: string;
   hint?: string;
   value: TextBlock[];
+  extended?: Extensions;
+  /** Fängt Tasten ab, bevor der Text sie bekommt. */
+  onKey?: (event: KeyboardEvent) => boolean;
   invalid: boolean;
   describedBy: string;
   onReady: (editor: Editor) => void;
@@ -54,10 +59,11 @@ export function TextEditor({
 }) {
   const [empty, setEmpty] = useState(!value.length);
   const editor = useEditor({
-    extensions,
+    extensions: extended,
     content: toDoc(value),
     immediatelyRender: false,
     editorProps: {
+      handleKeyDown: (_view, event) => onKey?.(event) ?? false,
       attributes: {
         id,
         role: 'textbox',
@@ -82,7 +88,14 @@ export function TextEditor({
 }
 
 /** Schaltflächen zum Formatieren. Sie wirken auf den Teil, in dem zuletzt geschrieben wurde. */
-export function TextTools({ editor }: { editor: Editor | null }) {
+export function TextTools({
+  editor,
+  children,
+}: {
+  editor: Editor | null;
+  /** Weitere Schaltflächen. */
+  children?: React.ReactNode;
+}) {
   const t = useMessages().area.editor.format;
   const id = useId();
   const [link, setLink] = useState<string | null>(null);
@@ -169,6 +182,7 @@ export function TextTools({ editor }: { editor: Editor | null }) {
         >
           <Icon name="link" size={18} />
         </button>
+        {children}
         <i />
         {button('undo', t.undo, () => chain().undo().run(), undefined, !on?.undo)}
         {button('redo', t.redo, () => chain().redo().run(), undefined, !on?.redo)}

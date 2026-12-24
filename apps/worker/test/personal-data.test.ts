@@ -39,6 +39,10 @@ it('schreibt die eigenen Daten in eine Datei, aber keine von anderen', async () 
   const base = { creator_id: creator.id, post_id: post.id };
   await db.comments.create({ data: { ...base, user_id: lea.id, body: 'Mein Kommentar' } });
   await db.comments.create({ data: { ...base, user_id: mira.id, body: 'Fremder Kommentar' } });
+  const forum = await db.forums.create({ data: { creator_id: creator.id, name: 'Küche', slug: 'k' } });
+  const thread = { creator_id: creator.id, forum_id: forum.id, type: 'text' };
+  await db.forum_threads.create({ data: { ...thread, user_id: lea.id, title: 'Mein Thema', slug: 'a' } });
+  await db.forum_threads.create({ data: { ...thread, user_id: mira.id, title: 'Fremdes Thema', slug: 'b' } });
   const { id } = await db.export_jobs.create({ data: { requested_by: lea.id, kind: 'personal_data' } });
 
   expect(await exportPersonalData(deps(), { id })).toBe('ready');
@@ -48,6 +52,9 @@ it('schreibt die eigenen Daten in eine Datei, aber keine von anderen', async () 
   expect(content.konto).toMatchObject([{ email: 'lea@example.com', display_name: 'Lea' }]);
   expect(content.gefolgt).toMatchObject([{ creator: 'Mira Vale' }]);
   expect(content.kommentare).toMatchObject([{ body: 'Mein Kommentar', post: 'Nachtfahrt' }]);
+  expect(content.forum_themen).toMatchObject([{ title: 'Mein Thema', forum: 'Küche' }]);
+  expect(content.community_sperren).toEqual([]);
+  expect(text).not.toContain('Fremdes Thema');
   expect(content.bestellungen).toEqual([]);
   expect(content.tarife).toEqual([]);
   expect(text).not.toContain('Fremder Kommentar');
