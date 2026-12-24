@@ -5,7 +5,7 @@ import type { CreatorRef, LibraryCreator, LibraryItem } from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
 import { initials } from './creator-page';
 import { Icon } from './icons';
-import { POST_ICONS } from './site';
+import { POST_ICONS } from './post-tiles';
 
 interface Links {
   creator: (handle: string | undefined) => string;

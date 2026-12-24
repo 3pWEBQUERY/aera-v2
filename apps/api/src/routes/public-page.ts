@@ -1,5 +1,6 @@
 import { linkPageUrl } from '@aera/core/link-page';
 import { TAG_MAX } from '@aera/core/page';
+import { POST_SORTS } from '@aera/core/post-display';
 import { PAGE_LOCALES } from '@aera/core/translation';
 import type { creators, Prisma } from '@aera/db';
 import { followCreator } from '@aera/db/follows';
@@ -48,6 +49,9 @@ const postCursor = z
   .string()
   .transform((v) => Buffer.from(v, 'base64url').toString().split('|'))
   .pipe(z.tuple([z.iso.datetime(), z.uuid()]));
+
+/** Stelle in der Reihenfolge nach Beliebtheit. */
+const POPULAR_CURSOR = /^p:(\d{1,6})$/;
 
 export async function publicPageRoutes(app: App) {
   const { db, env } = app.ctx;
@@ -304,12 +308,14 @@ export async function publicPageRoutes(app: App) {
           query: z.string().trim().max(120).optional(),
           tag: z.string().trim().max(TAG_MAX).optional(),
           collection: z.uuid().optional(),
+          sort: z.enum(POST_SORTS).default('newest'),
           ...preview,
         }),
       },
     },
     async (request) => {
-      const { slug, query, tag, collection, cursor, limit } = request.query;
+      const { slug, query, tag, collection, sort, limit } = request.query;
+      let { cursor } = request.query;
       const { creator, viewer } = await open(request, request.params.handle, request.query);
       const base = await listed(creator, viewer);
       if (!base) return { items: [], next_cursor: null };
@@ -341,11 +347,19 @@ export async function publicPageRoutes(app: App) {
           next_cursor: rows.length > limit ? Buffer.from(String(start + limit)).toString('base64url') : null,
         };
       }
-      if (cursor) {
-        const after = postCursor.safeParse(cursor);
-        if (!after.success) throw new Problem(400, 'bad_request', 'Cursor ist ungültig');
+      // «Beliebt» ändert sich laufend, darum ist der Cursor dort eine Stelle in der Liste.
+      const popular = sort === 'popular';
+      const place = cursor ? POPULAR_CURSOR.exec(Buffer.from(cursor, 'base64url').toString()) : null;
+      const after = cursor && !place ? postCursor.safeParse(cursor) : null;
+      if (after && !after.success) throw new Problem(400, 'bad_request', 'Cursor ist ungültig');
+      // Hat der Creator die Reihenfolge gewechselt, beginnt eine alte Adresse wieder vorn.
+      if (popular ? after : place) cursor = undefined;
+      const start = popular && place ? Number(place[1]) : 0;
+      const direction = sort === 'oldest' ? 'asc' : 'desc';
+      if (after?.success && !popular) {
         const [published_at, id] = after.data;
-        and.push({ OR: [{ published_at: { lt: published_at } }, { published_at, id: { lt: id } }] });
+        const next = <T>(value: T) => (direction === 'asc' ? { gt: value } : { lt: value });
+        and.push({ OR: [{ published_at: next(published_at) }, { published_at, id: next(id) }] });
       }
       // Archiviertes steht in keiner Liste mehr; wer es gekauft hat, öffnet es weiter über seine Adresse (AN-14).
       const where = { ...base, slug, AND: and, ...(slug && { status: { in: ['published', 'archived'] } }) };
@@ -353,7 +367,12 @@ export async function publicPageRoutes(app: App) {
       const rows = await db.posts.findMany({
         where: search ? where : { ...where, pinned_at: null },
         include: postInclude,
-        orderBy: [{ published_at: 'desc' }, { id: 'desc' }],
+        orderBy: [
+          ...(popular ? [{ reactions: { _count: 'desc' as const } }] : []),
+          { published_at: direction },
+          { id: direction },
+        ],
+        skip: start,
         take: limit + 1,
       });
       const last = rows.length > limit ? rows[limit - 1] : undefined;
@@ -362,11 +381,10 @@ export async function publicPageRoutes(app: App) {
         search || cursor
           ? []
           : await db.posts.findMany({ where: { ...where, pinned_at: { not: null } }, include: postInclude });
+      const next = popular ? `p:${start + limit}` : last && `${last.published_at!.toISOString()}|${last.id}`;
       return {
         items: await show([...pinned, ...rows.slice(0, limit)]),
-        next_cursor: last
-          ? Buffer.from(`${last.published_at!.toISOString()}|${last.id}`).toString('base64url')
-          : null,
+        next_cursor: last ? Buffer.from(next!).toString('base64url') : null,
       };
     },
   );

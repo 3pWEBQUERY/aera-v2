@@ -18,6 +18,7 @@ import { keepEn } from './keep-en';
 import { inboxEn } from './inbox-en';
 import { onboardingEn } from './onboarding-en';
 import { giftsEn } from './gifts-en';
+import { postDisplayEn } from './post-display-en';
 import { searchEn } from './search-en';
 import { teamEn } from './team-en';
 import { promosEn } from './promos-en';
@@ -45,6 +46,7 @@ export const en: Messages = {
   ...statsEn,
   ...automationsEn,
   ...teamEn,
+  ...postDisplayEn,
   ...searchEn,
   ...promosEn,
   ...giftsEn,

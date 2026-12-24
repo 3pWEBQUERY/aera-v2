@@ -62,6 +62,7 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - `/konto` zeigt links die Bereiche und rechts den gewählten; auf dem Handy zuerst nur die Liste. Jeder Bereich hat eine Adresse, etwa `/konto/sicherheit`. Liste und Reihenfolge stehen in `apps/web/lib/account.ts`.
 - Der Fokusrahmen ist grau und erscheint nur nach der Tabulatortaste. `components/input-mode.tsx` setzt bei Maus und Finger `data-pointer` am `<html>`, `globals.css` blendet ihn damit aus. Neue Rahmen beim Anklicken oder Auswählen nie in `--accent`.
 - «Darstellung» wählt die Farben (`users.color_mode`) und die Ansicht der eigenen Seite (`themes.layout`). Farben stehen als `light-dark(hell, dunkel)` in `globals.css`, das Attribut `data-theme` am `<html>` legt sie fest. Die Ansicht mit breitem Titelbild ist dasselbe Markup mit der Klasse `layout-banner` (`app/banner.css`).
+- «Beitragsansicht» (`/studio/beitragsansicht`) stellt ein, wie die Beiträge auf der Seite stehen: Anordnung, Spalten, Bildform, Titel, Angaben, Reihenfolge und Anzahl. Alles liegt in `themes.post_display`; Felder, Startwerte und was in welcher Ansicht wirkt, stehen in `packages/core/src/post-display.ts`. Seite, Vorschau und «Mein Bereich» nutzen dieselben Kacheln (`components/post-tiles.tsx`, `app/post-views.css`). Die Spalten richten sich nach der Breite der Beiträge, nicht nach dem Fenster. Reihenfolge und Anzahl schickt das Web bei `GET /v1/creators/:handle/posts` als `sort` und `limit` mit.
 
 ## Onboarding
 

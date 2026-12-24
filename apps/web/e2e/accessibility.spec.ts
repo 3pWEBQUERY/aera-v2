@@ -49,6 +49,7 @@ const CREATOR = [
     'automationen',
     'auswertungen',
     'beitraege',
+    'beitragsansicht',
     'bindung',
     'design',
     'domain',
