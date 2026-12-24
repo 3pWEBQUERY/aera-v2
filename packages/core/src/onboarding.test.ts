@@ -9,11 +9,10 @@ it.each([
     ['posts', 'memberships', 'shop'],
   ],
   [['coaching'], ['posts', 'memberships', 'inbox']],
-  // Das Forum fehlt, bis es ausgeliefert ist.
-  [['community'], ['memberships']],
+  [['community'], ['memberships', 'forum']],
   [
     ['community', 'music'],
-    ['posts', 'memberships', 'shop', 'tips'],
+    ['posts', 'memberships', 'shop', 'tips', 'forum'],
   ],
   [[], ['posts', 'memberships']],
 ])('%j schaltet %j ein', (types, expected) => expect(suggestedFeatures(types)).toEqual(expected));

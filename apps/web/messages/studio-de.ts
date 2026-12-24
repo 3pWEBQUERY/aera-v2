@@ -14,6 +14,7 @@ export const studioDe = {
     contactGroup: 'Direktkontakt',
     broadcasts: 'Rundnachrichten',
     alerts: 'Stream-Alerts',
+    forum: 'Forum',
     channels: 'Kanäle',
     unread: 'ungelesene Nachrichten',
     offers: 'Angebote',

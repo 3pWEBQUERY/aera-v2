@@ -193,6 +193,7 @@ export const fanDe = {
       message: 'Nachrichten',
       comment_reply: 'Antworten auf deine Kommentare',
       offer: 'Angebote',
+      community: 'Antworten und Erwähnungen im Forum',
       creator_tasks: 'Nachrichten von Fans',
     },
     empty: 'Sobald du jemandem folgst, stellst du hier ein, welche E-Mails du bekommst.',

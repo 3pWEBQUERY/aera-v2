@@ -68,13 +68,14 @@ export const replyEmailJob = z.object({ id: z.uuid(), user_id: z.uuid() });
 export type ReplyEmailJob = z.infer<typeof replyEmailJob>;
 
 /**
- * Mitteilung auf die Geräte einer Person (F-8). `id` ist die Zeile dazu: Beitrag, Kommentar, Nachricht oder, wenn
- * jemand live ist, der Creator. Bei einer Nachricht ergibt sich die Person aus dem Gespräch.
+ * Mitteilung auf die Geräte einer Person (F-8). `id` ist die Zeile dazu: Beitrag, Kommentar, Nachricht, Mitteilung aus
+ * dem Forum oder, wenn jemand live ist, der Creator. Bei Nachricht und Forum ergibt sich die Person daraus.
  */
 export const pushJob = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('new_post'), id: z.uuid(), user_id: z.uuid() }),
   z.object({ kind: z.literal('comment_reply'), id: z.uuid(), user_id: z.uuid() }),
   z.object({ kind: z.literal('message'), id: z.uuid() }),
+  z.object({ kind: z.literal('community'), id: z.uuid() }),
   z.object({ kind: z.literal('live'), id: z.uuid(), user_id: z.uuid() }),
 ]);
 export type PushJob = z.infer<typeof pushJob>;
@@ -134,6 +135,11 @@ export const postEmailOptions = {
 export const replyEmailOptions = { ...postEmailOptions, delay: 60_000 };
 /** Anfrage aus dem Kontaktformular der Link-Seite, als Auftrag in POST_EMAIL_QUEUE. */
 export const LINK_REQUEST = 'link_request';
+/** Mitteilung aus einem Forum (FO-12), als Auftrag in POST_EMAIL_QUEUE. */
+export const COMMUNITY_NOTICE = 'community_notice';
+/** Vorschau zum Link eines Themas (FO-3), als Auftrag in MEDIA_QUEUE. Fremde Seiten fragt der Worker nur wenige Male. */
+export const LINK_PREVIEW = 'link_preview';
+export const linkPreviewOptions = { ...jobOptions, attempts: 2 };
 /** Wer gerade mitliest, braucht keine E-Mail zur neuen Nachricht. */
 export const messageEmailOptions = { ...postEmailOptions, delay: 5 * 60_000 };
 /** Derselbe Anlass kommt je Person nur einmal in die Schlange. Danach lohnt sich eine Mitteilung bald nicht mehr. */

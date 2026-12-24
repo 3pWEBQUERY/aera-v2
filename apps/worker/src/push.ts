@@ -1,9 +1,11 @@
 import { PLATFORM_NAMES, type Platform } from '@aera/core/channels';
 import { vapidPublicKey } from '@aera/core/push';
 import { pushJob, type PushJob } from '@aera/core/queues';
+import { textLines, type TextBlock } from '@aera/core/rich-text';
 import { Prisma, type Db } from '@aera/db';
 import { liveChannels, liveFans } from '@aera/db/channels';
 import { sendNotification, WebPushError } from 'web-push';
+import { loadCommunityNotice } from './community-email';
 import { loadReply } from './reply-email';
 import { money } from './receipt-email';
 
@@ -59,6 +61,12 @@ const shorten = (text: string) => {
   const line = text.replaceAll(/\s+/g, ' ').trim();
   return line.length > BODY_MAX ? `${line.slice(0, BODY_MAX - 1).trimEnd()}…` : line;
 };
+/** Verdecktes bleibt auch auf dem Sperrbildschirm verdeckt. */
+const plainText = (blocks: TextBlock[]) =>
+  blocks
+    .flatMap(({ content }) => textLines(content))
+    .map((line) => line.map((run) => (run.spoiler ? '…' : run.text)).join(''))
+    .join(' ');
 const localeOf = (user: { locale: string }) => (user.locale === 'en' ? 'en' : 'de');
 
 const texts = {
@@ -120,6 +128,21 @@ const notices: {
       body: reply.body,
       path: `/c/${creator.handle}/beitrag/${post.slug}#kommentare`,
       tag: `kommentar-${reply.id}`,
+    };
+  },
+
+  async community(db, { id }) {
+    const found = await loadCommunityNotice(db, id);
+    if (!found) return null;
+    const { creator, person, thread, blocks, text, path } = found;
+    return {
+      user_id: person.id,
+      creator_id: creator.id,
+      pref: 'community',
+      title: text.subject,
+      body: plainText(blocks) || thread.title,
+      path: `/c/${creator.handle}${path}`,
+      tag: `thema-${thread.id}`,
     };
   },
 

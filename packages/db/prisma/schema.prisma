@@ -334,6 +334,10 @@ model creators {
   broadcasts                                                           broadcasts[]
   campaign_pages                                                       campaign_pages[]
   collections                                                          collections[]
+  community_bans                                                       community_bans[]
+  community_log                                                        community_log[]
+  community_notices                                                    community_notices[]
+  community_reports                                                    community_reports[]
   conversations                                                        conversations[]
   creator_features                                                     creator_features[]
   creator_members                                                      creator_members[]
@@ -357,6 +361,10 @@ model creators {
   fan_referral_rewards                                                 fan_referral_rewards[]
   fee_rules                                                            fee_rules[]
   follows                                                              follows[]
+  forum_moderators                                                     forum_moderators[]
+  forum_thread_follows                                                 forum_thread_follows[]
+  forum_votes                                                          forum_votes[]
+  forums                                                               forums[]
   gifts                                                                gifts[]
   guardian_consents                                                    guardian_consents?
   imports                                                              imports[]
@@ -402,6 +410,7 @@ model creators {
   video_usage_monthly                                                  video_usage_monthly[]
   waitlist_entries                                                     waitlist_entries[]
   win_back_steps                                                       win_back_steps[]
+  word_filters                                                         word_filters[]
 
   @@unique([id, avatar_media_id], map: "creators_id_avatar_media_id_idx")
   @@unique([id, cover_media_id], map: "creators_id_cover_media_id_idx")
@@ -832,6 +841,8 @@ model media_assets {
   creators_creators_id_avatar_media_idTomedia_assets              creators?               @relation("creators_id_avatar_media_idTomedia_assets")
   creators_creators_id_cover_media_idTomedia_assets               creators?               @relation("creators_id_cover_media_idTomedia_assets")
   download_marks                                                  download_marks[]
+  forum_thread_media                                              forum_thread_media[]
+  forums                                                          forums[]
   imports                                                         imports[]
   creators_media_assets_creator_idTocreators                      creators?               @relation("media_assets_creator_idTocreators", fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   users_media_assets_uploaded_byTousers                           users                   @relation("media_assets_uploaded_byTousers", fields: [uploaded_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -1529,6 +1540,7 @@ model posts {
   comments           comments[]
   content_progress   content_progress[]
   email_messages     email_messages[]
+  forum_threads      forum_threads[]
   loyalty_rules      loyalty_rules[]
   order_items        order_items[]
   polls              polls?
@@ -1952,28 +1964,29 @@ model themes {
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 /// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
 model tiers {
-  id                                                            String              @id @default(dbgenerated("uuid_v7()")) @db.Uuid
-  creator_id                                                    String              @db.Uuid
+  id                                                            String               @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id                                                    String               @db.Uuid
   name                                                          String
   description                                                   String?
-  benefits                                                      String[]            @default([])
+  benefits                                                      String[]             @default([])
   rank                                                          Int
   member_limit                                                  Int?
-  status                                                        String              @default("draft")
-  created_at                                                    DateTime            @default(now()) @db.Timestamptz(6)
-  updated_at                                                    DateTime            @default(now()) @db.Timestamptz(6)
-  trial_days                                                    Int?                @db.SmallInt
-  giftable                                                      Boolean             @default(true)
+  status                                                        String               @default("draft")
+  created_at                                                    DateTime             @default(now()) @db.Timestamptz(6)
+  updated_at                                                    DateTime             @default(now()) @db.Timestamptz(6)
+  trial_days                                                    Int?                 @db.SmallInt
+  giftable                                                      Boolean              @default(true)
   campaign_pages                                                campaign_pages[]
+  forum_access_rules                                            forum_access_rules[]
   gifts                                                         gifts[]
   import_tiers                                                  import_tiers[]
   offers                                                        offers[]
   post_access_rules                                             post_access_rules[]
   prices                                                        prices[]
   promo_codes                                                   promo_codes[]
-  subscriptions_subscriptions_creator_id_pending_tier_idTotiers subscriptions[]     @relation("subscriptions_creator_id_pending_tier_idTotiers")
-  subscriptions_subscriptions_creator_id_tier_idTotiers         subscriptions[]     @relation("subscriptions_creator_id_tier_idTotiers")
-  creators                                                      creators            @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  subscriptions_subscriptions_creator_id_pending_tier_idTotiers subscriptions[]      @relation("subscriptions_creator_id_pending_tier_idTotiers")
+  subscriptions_subscriptions_creator_id_tier_idTotiers         subscriptions[]      @relation("subscriptions_creator_id_tier_idTotiers")
+  creators                                                      creators             @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([creator_id, id])
   @@unique([creator_id, rank])
@@ -2041,6 +2054,13 @@ model users {
   automation_runs                                                        automation_runs[]
   broadcasts                                                             broadcasts[]
   comments                                                               comments[]
+  community_bans_community_bans_created_byTousers                        community_bans[]          @relation("community_bans_created_byTousers")
+  community_bans_community_bans_user_idTousers                           community_bans[]          @relation("community_bans_user_idTousers")
+  community_log_community_log_actor_user_idTousers                       community_log[]           @relation("community_log_actor_user_idTousers")
+  community_log_community_log_target_user_idTousers                      community_log[]           @relation("community_log_target_user_idTousers")
+  community_notices_community_notices_actor_user_idTousers               community_notices[]       @relation("community_notices_actor_user_idTousers")
+  community_notices_community_notices_user_idTousers                     community_notices[]       @relation("community_notices_user_idTousers")
+  community_reports                                                      community_reports[]
   content_progress                                                       content_progress[]
   content_scans                                                          content_scans[]
   conversations                                                          conversations[]
@@ -2059,6 +2079,13 @@ model users {
   feature_flags                                                          feature_flags[]
   fee_rules                                                              fee_rules[]
   follows                                                                follows[]
+  forum_comments                                                         forum_comments[]
+  forum_members                                                          forum_members[]
+  forum_moderators                                                       forum_moderators[]
+  forum_poll_votes                                                       forum_poll_votes[]
+  forum_thread_follows                                                   forum_thread_follows[]
+  forum_threads                                                          forum_threads[]
+  forum_votes                                                            forum_votes[]
   gifts                                                                  gifts[]
   idempotency_keys                                                       idempotency_keys[]
   loyalty_grants                                                         loyalty_grants[]
@@ -2178,19 +2205,381 @@ model link_bookings {
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-model push_subscriptions {
-  id         String   @id @default(dbgenerated("uuid_v7()")) @db.Uuid
-  user_id    String   @db.Uuid
-  session_id String   @db.Uuid
-  endpoint   String   @unique
-  p256dh     String
-  auth       String
-  created_at DateTime @default(now()) @db.Timestamptz(6)
-  sessions   sessions @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  users      users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model community_bans {
+  id                                     String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id                             String    @db.Uuid
+  user_id                                String    @db.Uuid
+  kind                                   String
+  reason                                 String
+  ends_at                                DateTime? @db.Timestamptz(6)
+  lifted_at                              DateTime? @db.Timestamptz(6)
+  created_by                             String    @db.Uuid
+  created_at                             DateTime  @default(now()) @db.Timestamptz(6)
+  users_community_bans_created_byTousers users     @relation("community_bans_created_byTousers", fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  creators                               creators  @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users_community_bans_user_idTousers    users     @relation("community_bans_user_idTousers", fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
-  @@index([session_id])
+  @@index([creator_id, user_id], where: raw("(lifted_at IS NULL)"))
   @@index([user_id])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model community_log {
+  id                                        String          @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id                                String          @db.Uuid
+  actor_user_id                             String          @db.Uuid
+  action                                    String
+  target_user_id                            String?         @db.Uuid
+  thread_id                                 String?         @db.Uuid
+  comment_id                                String?         @db.Uuid
+  reason                                    String?
+  created_at                                DateTime        @default(now()) @db.Timestamptz(6)
+  users_community_log_actor_user_idTousers  users           @relation("community_log_actor_user_idTousers", fields: [actor_user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  forum_comments                            forum_comments? @relation(fields: [comment_id], references: [id], onUpdate: NoAction)
+  creators                                  creators        @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users_community_log_target_user_idTousers users?          @relation("community_log_target_user_idTousers", fields: [target_user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  forum_threads                             forum_threads?  @relation(fields: [thread_id], references: [id], onUpdate: NoAction)
+
+  @@index([creator_id, id(sort: Desc)])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model community_notices {
+  id                                           String          @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id                                   String          @db.Uuid
+  user_id                                      String          @db.Uuid
+  kind                                         String
+  actor_user_id                                String?         @db.Uuid
+  thread_id                                    String?         @db.Uuid
+  comment_id                                   String?         @db.Uuid
+  read_at                                      DateTime?       @db.Timestamptz(6)
+  created_at                                   DateTime        @default(now()) @db.Timestamptz(6)
+  users_community_notices_actor_user_idTousers users?          @relation("community_notices_actor_user_idTousers", fields: [actor_user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  forum_comments                               forum_comments? @relation(fields: [comment_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  creators                                     creators        @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  forum_threads                                forum_threads?  @relation(fields: [thread_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users_community_notices_user_idTousers       users           @relation("community_notices_user_idTousers", fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([actor_user_id])
+  @@index([user_id, id(sort: Desc)])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model community_reports {
+  id             String          @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id     String          @db.Uuid
+  user_id        String          @db.Uuid
+  thread_id      String?         @db.Uuid
+  comment_id     String?         @db.Uuid
+  reason         String?
+  resolved_at    DateTime?       @db.Timestamptz(6)
+  created_at     DateTime        @default(now()) @db.Timestamptz(6)
+  forum_comments forum_comments? @relation(fields: [comment_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  creators       creators        @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  forum_threads  forum_threads?  @relation(fields: [thread_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users          users           @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([comment_id, user_id], map: "community_reports_comment", where: raw("((comment_id IS NOT NULL) AND (resolved_at IS NULL))"))
+  @@unique([thread_id, user_id], map: "community_reports_thread", where: raw("((thread_id IS NOT NULL) AND (resolved_at IS NULL))"))
+  @@index([creator_id], where: raw("(resolved_at IS NULL)"))
+  @@index([user_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model forum_access_rules {
+  id         String  @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id String  @db.Uuid
+  forum_id   String  @db.Uuid
+  action     String
+  kind       String
+  tier_id    String? @db.Uuid
+  forums     forums  @relation(fields: [creator_id, forum_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  tiers      tiers?  @relation(fields: [creator_id, tier_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model forum_auto_rules {
+  forum_id         String @id @db.Uuid
+  creator_id       String @db.Uuid
+  approve_first    Int    @default(0) @db.SmallInt
+  min_account_days Int    @default(0) @db.SmallInt
+  min_reputation   Int    @default(0)
+  links            String @default("held")
+  seconds_between  Int    @default(10)
+  forums           forums @relation(fields: [creator_id, forum_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([creator_id, forum_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model forum_comments {
+  id                                                               String                   @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id                                                       String                   @db.Uuid
+  forum_id                                                         String                   @db.Uuid
+  thread_id                                                        String                   @db.Uuid
+  user_id                                                          String                   @db.Uuid
+  parent_id                                                        String?                  @db.Uuid
+  path                                                             String[]                 @db.Uuid
+  blocks                                                           Json                     @default("[]")
+  search_text                                                      String                   @default("")
+  status                                                           String                   @default("visible")
+  status_reason                                                    String?
+  ups                                                              Int                      @default(0)
+  downs                                                            Int                      @default(0)
+  score                                                            Int                      @default(dbgenerated("(ups - downs)"))
+  best                                                             Float                    @default(0)
+  search_vector                                                    Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, search_text)"))
+  edited_at                                                        DateTime?                @db.Timestamptz(6)
+  deleted_at                                                       DateTime?                @db.Timestamptz(6)
+  created_at                                                       DateTime                 @default(now()) @db.Timestamptz(6)
+  community_log                                                    community_log[]
+  community_notices                                                community_notices[]
+  community_reports                                                community_reports[]
+  forums                                                           forums                   @relation(fields: [creator_id, forum_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  forum_threads_forum_comments_creator_id_thread_idToforum_threads forum_threads            @relation("forum_comments_creator_id_thread_idToforum_threads", fields: [creator_id, thread_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  forum_comments                                                   forum_comments?          @relation("forum_commentsToforum_comments", fields: [parent_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  other_forum_comments                                             forum_comments[]         @relation("forum_commentsToforum_comments")
+  users                                                            users                    @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  forum_threads_forum_threads_answer_comment_idToforum_comments    forum_threads[]          @relation("forum_threads_answer_comment_idToforum_comments")
+  forum_votes                                                      forum_votes[]
+
+  @@index([creator_id, status], where: raw("((deleted_at IS NULL) AND (status = ANY (ARRAY['pending'::text, 'removed'::text])))"))
+  @@index([parent_id])
+  @@index([path], type: Gin)
+  @@index([search_vector], type: Gin)
+  @@index([thread_id, parent_id])
+  @@index([user_id, forum_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model forum_flairs {
+  id            String          @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id    String          @db.Uuid
+  forum_id      String          @db.Uuid
+  kind          String
+  label         String
+  color         String
+  position      Int             @default(0)
+  forums        forums          @relation(fields: [creator_id, forum_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  forum_members forum_members[]
+  forum_threads forum_threads[]
+
+  @@index([forum_id, position])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model forum_members {
+  forum_id       String        @db.Uuid
+  user_id        String        @db.Uuid
+  creator_id     String        @db.Uuid
+  reputation     Int           @default(0)
+  flair_id       String?       @db.Uuid
+  approved_count Int           @default(0)
+  created_at     DateTime      @default(now()) @db.Timestamptz(6)
+  forums         forums        @relation(fields: [creator_id, forum_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  forum_flairs   forum_flairs? @relation(fields: [flair_id], references: [id], onUpdate: NoAction)
+  users          users         @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([forum_id, user_id])
+  @@index([forum_id, reputation(sort: Desc)])
+  @@index([user_id])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model forum_moderators {
+  creator_id String   @db.Uuid
+  user_id    String   @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  creators   creators @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users      users    @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([creator_id, user_id])
+  @@index([user_id])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model forum_poll_options {
+  id               String             @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  thread_id        String             @db.Uuid
+  label            String
+  position         Int
+  forum_threads    forum_threads      @relation(fields: [thread_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  forum_poll_votes forum_poll_votes[]
+
+  @@unique([thread_id, id])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model forum_poll_votes {
+  thread_id          String             @db.Uuid
+  option_id          String             @db.Uuid
+  user_id            String             @db.Uuid
+  created_at         DateTime           @default(now()) @db.Timestamptz(6)
+  forum_poll_options forum_poll_options @relation(fields: [thread_id, option_id], references: [thread_id, id], onDelete: Cascade, onUpdate: NoAction)
+  users              users              @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([option_id, user_id])
+  @@index([thread_id, user_id])
+  @@index([user_id])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model forum_thread_follows {
+  thread_id     String        @db.Uuid
+  user_id       String        @db.Uuid
+  creator_id    String        @db.Uuid
+  saved_at      DateTime?     @db.Timestamptz(6)
+  followed_at   DateTime?     @db.Timestamptz(6)
+  creators      creators      @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  forum_threads forum_threads @relation(fields: [thread_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users         users         @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([thread_id, user_id])
+  @@index([user_id])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model forum_thread_media {
+  creator_id    String        @db.Uuid
+  thread_id     String        @db.Uuid
+  media_id      String        @db.Uuid
+  position      Int
+  forum_threads forum_threads @relation(fields: [creator_id, thread_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  media_assets  media_assets  @relation(fields: [media_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([thread_id, media_id])
+  @@index([media_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model forum_threads {
+  id                                                                String                   @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id                                                        String                   @db.Uuid
+  forum_id                                                          String                   @db.Uuid
+  user_id                                                           String                   @db.Uuid
+  type                                                              String
+  title                                                             String
+  slug                                                              String
+  blocks                                                            Json                     @default("[]")
+  search_text                                                       String                   @default("")
+  link_url                                                          String?
+  link_title                                                        String?
+  link_description                                                  String?
+  post_id                                                           String?                  @db.Uuid
+  flair_id                                                          String?                  @db.Uuid
+  poll_multiple                                                     Boolean                  @default(false)
+  poll_closes_at                                                    DateTime?                @db.Timestamptz(6)
+  status                                                            String                   @default("visible")
+  status_reason                                                     String?
+  is_announcement                                                   Boolean                  @default(false)
+  pinned_at                                                         DateTime?                @db.Timestamptz(6)
+  locked_at                                                         DateTime?                @db.Timestamptz(6)
+  answer_comment_id                                                 String?                  @db.Uuid
+  ups                                                               Int                      @default(0)
+  downs                                                             Int                      @default(0)
+  score                                                             Int                      @default(dbgenerated("(ups - downs)"))
+  hot                                                               Float                    @default(0)
+  controversy                                                       Float                    @default(0)
+  comment_count                                                     Int                      @default(0)
+  search_vector                                                     Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, ((title || ' '::text) || search_text))"))
+  edited_at                                                         DateTime?                @db.Timestamptz(6)
+  deleted_at                                                        DateTime?                @db.Timestamptz(6)
+  created_at                                                        DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at                                                        DateTime                 @default(now()) @db.Timestamptz(6)
+  community_log                                                     community_log[]
+  community_notices                                                 community_notices[]
+  community_reports                                                 community_reports[]
+  forum_comments_forum_comments_creator_id_thread_idToforum_threads forum_comments[]         @relation("forum_comments_creator_id_thread_idToforum_threads")
+  forum_poll_options                                                forum_poll_options[]
+  forum_thread_follows                                              forum_thread_follows[]
+  forum_thread_media                                                forum_thread_media[]
+  forum_comments_forum_threads_answer_comment_idToforum_comments    forum_comments?          @relation("forum_threads_answer_comment_idToforum_comments", fields: [answer_comment_id], references: [id], onUpdate: NoAction)
+  forums                                                            forums                   @relation(fields: [creator_id, forum_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  posts                                                             posts?                   @relation(fields: [creator_id, post_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  forum_flairs                                                      forum_flairs?            @relation(fields: [flair_id], references: [id], onUpdate: NoAction)
+  users                                                             users                    @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  forum_votes                                                       forum_votes[]
+
+  @@unique([creator_id, id])
+  @@unique([forum_id, slug])
+  @@unique([forum_id, post_id], map: "forum_threads_post", where: raw("((post_id IS NOT NULL) AND (deleted_at IS NULL))"))
+  @@index([creator_id, status], where: raw("((deleted_at IS NULL) AND (status = ANY (ARRAY['pending'::text, 'removed'::text])))"))
+  @@index([forum_id, hot(sort: Desc), id(sort: Desc)], where: raw("(deleted_at IS NULL)"))
+  @@index([forum_id, id(sort: Desc)], where: raw("(deleted_at IS NULL)"))
+  @@index([post_id])
+  @@index([search_vector], type: Gin)
+  @@index([user_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model forum_votes {
+  id             String          @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id     String          @db.Uuid
+  user_id        String          @db.Uuid
+  thread_id      String?         @db.Uuid
+  comment_id     String?         @db.Uuid
+  value          Int             @db.SmallInt
+  created_at     DateTime        @default(now()) @db.Timestamptz(6)
+  forum_comments forum_comments? @relation(fields: [comment_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  creators       creators        @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  forum_threads  forum_threads?  @relation(fields: [thread_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users          users           @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([comment_id, user_id], map: "forum_votes_comment", where: raw("(comment_id IS NOT NULL)"))
+  @@unique([thread_id, user_id], map: "forum_votes_thread", where: raw("(thread_id IS NOT NULL)"))
+  @@index([user_id])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model forums {
+  id                 String               @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id         String               @db.Uuid
+  name               String
+  slug               String
+  description        String?
+  icon               String?
+  cover_media_id     String?              @db.Uuid
+  rules              String?
+  position           Int                  @default(0)
+  titles_public      Boolean              @default(true)
+  show_ranking       Boolean              @default(false)
+  deleted_at         DateTime?            @db.Timestamptz(6)
+  created_at         DateTime             @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime             @default(now()) @db.Timestamptz(6)
+  forum_access_rules forum_access_rules[]
+  forum_auto_rules   forum_auto_rules?
+  forum_comments     forum_comments[]
+  forum_flairs       forum_flairs[]
+  forum_members      forum_members[]
+  forum_threads      forum_threads[]
+  media_assets       media_assets?        @relation(fields: [creator_id, cover_media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  creators           creators             @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([creator_id, id])
+  @@unique([creator_id, slug], map: "forums_slug", where: raw("(deleted_at IS NULL)"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model word_filters {
+  id         String   @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id String   @db.Uuid
+  word       String   @db.Citext
+  action     String   @default("hold")
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  creators   creators @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([creator_id, word])
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -2436,6 +2825,22 @@ model fan_referral_rewards {
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model push_subscriptions {
+  id         String   @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  user_id    String   @db.Uuid
+  session_id String   @db.Uuid
+  endpoint   String   @unique
+  p256dh     String
+  auth       String
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  sessions   sessions @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users      users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([session_id])
+  @@index([user_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model waitlist_entries {
   id                 String         @id @default(dbgenerated("uuid_v7()")) @db.Uuid
@@ -2556,6 +2961,32 @@ model download_marks {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model gifts {
+  id              String      @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id      String      @db.Uuid
+  order_item_id   String      @unique @db.Uuid
+  tier_id         String      @db.Uuid
+  months          Int         @db.SmallInt
+  code            String      @unique
+  sender_name     String?
+  recipient_email String?     @db.Citext
+  message         String?
+  redeemed_by     String?     @db.Uuid
+  redeemed_at     DateTime?   @db.Timestamptz(6)
+  emailed_at      DateTime?   @db.Timestamptz(6)
+  created_at      DateTime    @default(now()) @db.Timestamptz(6)
+  creators        creators    @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  tiers           tiers       @relation(fields: [creator_id, tier_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  order_items     order_items @relation(fields: [order_item_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users           users?      @relation(fields: [redeemed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([created_at], where: raw("((recipient_email IS NOT NULL) AND (emailed_at IS NULL))"))
+  @@index([creator_id])
+  @@index([redeemed_by], where: raw("(redeemed_by IS NOT NULL)"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model page_translations {
   creator_id   String   @db.Uuid
   locale       String
@@ -2591,32 +3022,6 @@ model reading_list_items {
 
   @@id([user_id, post_id])
   @@index([post_id])
-}
-
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
-model gifts {
-  id              String      @id @default(dbgenerated("uuid_v7()")) @db.Uuid
-  creator_id      String      @db.Uuid
-  order_item_id   String      @unique @db.Uuid
-  tier_id         String      @db.Uuid
-  months          Int         @db.SmallInt
-  code            String      @unique
-  sender_name     String?
-  recipient_email String?     @db.Citext
-  message         String?
-  redeemed_by     String?     @db.Uuid
-  redeemed_at     DateTime?   @db.Timestamptz(6)
-  emailed_at      DateTime?   @db.Timestamptz(6)
-  created_at      DateTime    @default(now()) @db.Timestamptz(6)
-  creators        creators    @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  tiers           tiers       @relation(fields: [creator_id, tier_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
-  order_items     order_items @relation(fields: [order_item_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  users           users?      @relation(fields: [redeemed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
-
-  @@index([created_at], where: raw("((recipient_email IS NOT NULL) AND (emailed_at IS NULL))"))
-  @@index([creator_id])
-  @@index([redeemed_by], where: raw("(redeemed_by IS NOT NULL)"))
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments

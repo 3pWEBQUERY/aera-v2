@@ -7,6 +7,7 @@ import {
 import { creatorUrl } from '@aera/core/page';
 import { Prisma, type creators, type DbLike } from '@aera/db';
 import type { Env } from '../env';
+import { recount } from './forum-write';
 import { invalidField, Problem } from './problem';
 
 export type TargetType = ActionTarget | ReportTarget;
@@ -22,6 +23,8 @@ export interface Target {
   /** Wen eine Massnahme trifft. */
   user_id: string;
   post_id: string | null;
+  /** Thema im Forum, zu dem der Inhalt gehört. */
+  thread_id: string | null;
 }
 
 /** Sucht, worauf sich eine Meldung oder Massnahme bezieht. Gelöschtes gibt es nicht mehr. */
@@ -35,6 +38,7 @@ export async function findTarget(db: DbLike, env: Env, type: string, id: string)
     url: creator && creatorUrl(env.WEB_ORIGIN, creator.handle),
     user_id: creator?.owner_user_id ?? id,
     post_id: null,
+    thread_id: null,
     ...data,
   });
   const postUrl = (creator: creators, slug: string) =>
@@ -79,6 +83,24 @@ export async function findTarget(db: DbLike, env: Env, type: string, id: string)
       const { posts: post, status, user_id } = comment;
       const url = postUrl(post.creators, post.slug);
       return found({ type, title: post.title, status, url, user_id, post_id: post.id }, post.creators);
+    }
+    case 'forum_thread':
+    case 'forum_comment': {
+      const include = { forums: true } as const;
+      const comment =
+        type === 'forum_comment'
+          ? await db.forum_comments.findFirst({ where: { id, deleted_at: null } })
+          : null;
+      const threadId = type === 'forum_thread' ? id : comment?.thread_id;
+      const thread =
+        threadId &&
+        (await db.forum_threads.findFirst({ where: { id: threadId, deleted_at: null }, include }));
+      if (!thread) return null;
+      const creator = await db.creators.findUniqueOrThrow({ where: { id: thread.creator_id } });
+      const { status, user_id } = comment ?? thread;
+      const url = `${creatorUrl(env.WEB_ORIGIN, creator.handle)}/forum/${thread.forums.slug}/${thread.slug}`;
+      const at = comment ? `${url}?ast=${comment.id}` : url;
+      return found({ type, title: thread.title, status, user_id, url: at, thread_id: thread.id }, creator);
     }
     case 'product': {
       const product = await db.products.findFirst({
@@ -155,13 +177,17 @@ const TABLES = {
   comment: 'comments',
   product: 'products',
   message: 'messages',
+  forum_thread: 'forum_threads',
+  forum_comment: 'forum_comments',
   media: 'media_assets',
   creator: 'creators',
   user: 'users',
 } as const satisfies Record<ActionTarget, string>;
 
-const setStatus = (tx: DbLike, target: Target, status: string) =>
-  tx.$executeRaw`update ${Prisma.raw(TABLES[target.type])} set status = ${status} where id = ${target.id}::uuid`;
+async function setStatus(tx: DbLike, target: Target, status: string) {
+  await tx.$executeRaw`update ${Prisma.raw(TABLES[target.type])} set status = ${status} where id = ${target.id}::uuid`;
+  if (target.thread_id) await recount(tx, { threadId: target.thread_id, authors: [target.user_id] });
+}
 
 const active = (tx: DbLike, type: string, id: string, action: ModerationKind) =>
   tx.moderation_actions.count({

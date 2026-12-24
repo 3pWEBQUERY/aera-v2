@@ -8,10 +8,16 @@ local n = redis.call('INCR', KEYS[1])
 if n == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
 return { n, redis.call('TTL', KEYS[1]) }`;
 
-export async function rateLimit(redis: Redis, key: string, max: number, windowSeconds: number) {
+export async function rateLimit(
+  redis: Redis,
+  key: string,
+  max: number,
+  windowSeconds: number,
+  code = 'too_many_requests',
+) {
   const [count, ttl] = (await redis.eval(COUNT, 1, `limit:${key}`, windowSeconds)) as [number, number];
   if (count > max) {
-    throw new Problem(429, 'too_many_requests', 'Zu viele Anfragen', undefined, {
+    throw new Problem(429, code, 'Zu viele Anfragen', undefined, {
       'retry-after': String(Math.max(ttl, 1)),
     });
   }

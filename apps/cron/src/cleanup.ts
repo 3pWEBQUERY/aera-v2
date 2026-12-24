@@ -2,7 +2,7 @@ import { REQUEST_DAYS } from '@aera/core/link-page';
 import type { Storage } from '@aera/core/storage';
 import { COPY_HOURS } from '@aera/core/watermark';
 import { allVideoKeys } from '@aera/core/video';
-import type { Db } from '@aera/db';
+import { Prisma, type Db } from '@aera/db';
 import { ACTIVITY_DAYS } from '@aera/db/members';
 
 const DAY = 24 * 3600 * 1000;
@@ -74,6 +74,7 @@ export async function cleanUpUploads(db: Db, storage: Storage, now = new Date())
       // Ein gescheitertes Video kann schon in einem Entwurf oder einer wartenden Nachricht stehen.
       post_media: { none: {} },
       message_attachments: { none: {} },
+      forum_thread_media: { none: {} },
       broadcast_attachments: { none: {} },
       created_at: { lt: new Date(now.getTime() - DAY) },
     },
@@ -111,14 +112,45 @@ export async function purgePosts(db: Db, now = new Date()) {
 }
 
 /**
- * Löscht Bilder, Audio und Dateien, die seit einer Woche oder länger in keinem Beitrag stehen, je Lauf höchstens 500.
+ * Entfernt Themen und Antworten aus Foren, 30 Tage nachdem sie gelöscht wurden, und ganze Foren ebenso. Eine Antwort
+ * bleibt als Platzhalter, solange andere auf sie antworten, dann ohne ihren Text. Gemeldetes wartet auf den Entscheid.
+ */
+export async function purgeForums(db: Db, now = new Date()) {
+  const old = new Date(now.getTime() - 30 * DAY);
+  const reported = Prisma.sql`select r.target_id from reports r
+    where r.target_type in ('forum_thread', 'forum_comment') and r.status in ('open', 'in_review')`;
+  const threadReported = Prisma.sql`(t.id in (${reported})
+    or exists (select from forum_comments c where c.thread_id = t.id and c.id in (${reported})))`;
+  const [, forums, threads, comments] = await db.$transaction([
+    db.$executeRaw`update forum_comments c set blocks = '[]', search_text = ''
+      where c.deleted_at < ${old} and c.blocks <> '[]' and c.id not in (${reported})`,
+    db.$executeRaw`delete from forums f where f.deleted_at < ${old}
+      and not exists (select from forum_threads t where t.forum_id = f.id and ${threadReported})`,
+    db.$executeRaw`delete from forum_threads t where t.deleted_at < ${old} and not ${threadReported}`,
+    db.$executeRaw`delete from forum_comments c where c.deleted_at < ${old} and c.id not in (${reported})
+      and not exists (select from forum_comments d where d.parent_id = c.id)`,
+  ]);
+  return { forums, threads, comments };
+}
+
+/** Beendet abgelaufene Sperren in Communitys. Danach zählen die Stimmen dieser Personen wieder. */
+export async function endBans(db: Db, now = new Date()) {
+  const rows = await db.$queryRaw<{ user_id: string }[]>`
+    update community_bans set lifted_at = ends_at where lifted_at is null and ends_at <= ${now} returning user_id`;
+  for (const id of new Set(rows.map((row) => row.user_id)))
+    await db.$executeRaw`select forum_recount_votes(${id}::uuid)`;
+  return { bans: rows.length };
+}
+
+/**
+ * Löscht Bilder, Audio und Dateien, die seit einer Woche oder länger in keinem Beitrag und keinem Thema stehen, je Lauf höchstens 500.
  * Gesperrte bleiben als Beleg.
  */
 export async function cleanUpFiles(db: Db, storage: Storage, now = new Date()) {
   const rows = await db.media_assets.findMany({
     where: {
       kind: { not: 'video' },
-      purpose: 'content',
+      purpose: { in: ['content', 'community'] },
       status: { in: ['ready', 'failed'] },
       storage_key: { not: null },
       created_at: { lt: new Date(now.getTime() - 7 * DAY) },
@@ -128,6 +160,7 @@ export async function cleanUpFiles(db: Db, storage: Storage, now = new Date()) {
       products: { none: {} },
       product_files: { none: {} },
       message_attachments: { none: {} },
+      forum_thread_media: { none: {} },
       // Zuerst räumt expireCopies die gezeichneten Kopien weg.
       download_marks: { none: { storage_key: { not: null } } },
       broadcast_attachments: { none: {} },
@@ -154,6 +187,7 @@ export async function cleanUpVideos(db: Db, storage: Storage, now = new Date()) 
     select a.id, a.storage_key from media_assets a
     where a.kind = 'video' and a.storage_key is not null and a.status in ('ready', 'failed') and a.created_at < ${ago(7)}
       and not exists (select from message_attachments m where m.media_id = a.id)
+      and not exists (select from forum_thread_media m where m.media_id = a.id)
       and not exists (select from broadcast_attachments b where b.media_id = a.id)
       and not exists (
         select from post_media m join posts p on p.id = m.post_id

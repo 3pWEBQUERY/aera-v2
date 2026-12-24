@@ -73,6 +73,25 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
       from reactions r join creators c on c.id = r.creator_id where r.user_id = ${user}`,
     abstimmungen: Prisma.sql`select p.title as post, o.label as answer, v.created_at
       from poll_votes v join posts p on p.id = v.post_id join poll_options o on o.id = v.option_id where v.user_id = ${user}`,
+    forum_themen: Prisma.sql`select c.name as creator, f.name as forum, t.type, t.title, t.search_text as text, t.link_url, t.status, t.status_reason, t.created_at, t.edited_at, t.deleted_at
+      from forum_threads t join forums f on f.id = t.forum_id join creators c on c.id = t.creator_id where t.user_id = ${user}`,
+    forum_antworten: Prisma.sql`select c.name as creator, t.title as thread, m.search_text as text, m.status, m.status_reason, m.created_at, m.edited_at, m.deleted_at
+      from forum_comments m join forum_threads t on t.id = m.thread_id join creators c on c.id = m.creator_id where m.user_id = ${user}`,
+    forum_wertungen: Prisma.sql`select c.name as creator, v.thread_id, v.comment_id, v.value, v.created_at
+      from forum_votes v join creators c on c.id = v.creator_id where v.user_id = ${user}`,
+    forum_abstimmungen: Prisma.sql`select t.title as thread, o.label as answer, v.created_at
+      from forum_poll_votes v join forum_threads t on t.id = v.thread_id join forum_poll_options o on o.id = v.option_id where v.user_id = ${user}`,
+    forum_mitglied: Prisma.sql`select c.name as creator, f.name as forum, m.reputation, l.label as flair, m.created_at
+      from forum_members m join forums f on f.id = m.forum_id join creators c on c.id = m.creator_id left join forum_flairs l on l.id = m.flair_id where m.user_id = ${user}`,
+    forum_gemerkt: Prisma.sql`select c.name as creator, t.title as thread, s.saved_at, s.followed_at
+      from forum_thread_follows s join forum_threads t on t.id = s.thread_id join creators c on c.id = s.creator_id where s.user_id = ${user}`,
+    community_moderation: Prisma.sql`select c.name as creator, m.created_at from forum_moderators m join creators c on c.id = m.creator_id where m.user_id = ${user}`,
+    community_sperren: Prisma.sql`select c.name as creator, b.kind, b.reason, b.created_at, b.ends_at, b.lifted_at
+      from community_bans b join creators c on c.id = b.creator_id where b.user_id = ${user}`,
+    community_mitteilungen: Prisma.sql`select c.name as creator, n.kind, n.created_at, n.read_at
+      from community_notices n join creators c on c.id = n.creator_id where n.user_id = ${user}`,
+    community_meldungen: Prisma.sql`select c.name as creator, r.reason, r.created_at, r.resolved_at
+      from community_reports r join creators c on c.id = r.creator_id where r.user_id = ${user}`,
     gehoert: Prisma.sql`select a.file_name, g.position_ms, g.completed_at, g.updated_at
       from content_progress g join media_assets a on a.id = g.media_id where g.user_id = ${user}`,
     besuche_als_mitglied: Prisma.sql`select c.name as creator, a.day from member_activity a join creators c on c.id = a.creator_id

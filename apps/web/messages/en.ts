@@ -9,6 +9,7 @@ import { paymentMethodsEn } from './payment-methods-en';
 import { growthEn, growthErrorsEn } from './growth-en';
 import { contactEn } from './contact-en';
 import { homeEn } from './home-en';
+import { forumEn } from './forum-en';
 import { linksEn } from './links-en';
 import { membersEn } from './members-en';
 import { automationsEn } from './automations-en';
@@ -36,6 +37,7 @@ export const en: Messages = {
   ...contactEn,
   ...keepEn,
   ...studioEn,
+  ...forumEn,
   ...linksEn,
   ...membersEn,
   ...statsEn,
@@ -215,6 +217,18 @@ export const en: Messages = {
   },
   systemMessages: 'Notices from aera',
   errors: {
+    forum_locked: 'You don’t have access to this forum.',
+    muted: 'You are muted here and can’t write.',
+    banned: 'You are banned here and can’t write.',
+    account_too_new: 'Your account is too new to write here. Try again in a few days.',
+    reputation_too_low: 'You don’t have enough reputation to start topics here. You can already reply.',
+    too_fast: 'There is a short pause between two entries here. Try again in a moment.',
+    word_blocked: 'Your text contains a word that isn’t allowed here.',
+    links_blocked: 'Links from new people aren’t allowed here.',
+    thread_closed: 'This topic no longer takes replies.',
+    own_entry: 'You can’t vote on your own entries.',
+    already_exists: 'This post is already in this forum.',
+    limit_reached: 'You can’t add any more of these.',
     ...growthErrorsEn,
     message_sent: 'The message has already been sent.',
     video_too_long: 'The video is too long. The limit is 3 minutes.',

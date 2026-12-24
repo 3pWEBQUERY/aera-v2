@@ -120,7 +120,8 @@ export function createStorage(env: BucketEnv): Storage {
           CORSConfiguration: {
             CORSRules: [
               {
-                AllowedOrigins: [origin],
+                // Im Forum laden Fans auch auf name.<Domain> hoch.
+                AllowedOrigins: [origin, origin.replace('://', '://*.')],
                 AllowedMethods: ['PUT'],
                 AllowedHeaders: ['content-type'],
                 MaxAgeSeconds: 3600,
