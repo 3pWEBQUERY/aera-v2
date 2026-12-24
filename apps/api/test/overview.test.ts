@@ -254,6 +254,7 @@ it('reiht auf, was Fans getan haben, je Rolle und seitenweise', async () => {
   const hidden = await get(c, '/activity');
   expect(hidden.items.map((item: { fan_name: string | null }) => item.fan_name)).toEqual([
     'Noah',
+    null,
     'Noah',
     null,
     null,
