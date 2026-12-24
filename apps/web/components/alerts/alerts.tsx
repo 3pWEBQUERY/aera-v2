@@ -1,5 +1,6 @@
 'use client';
-import { ALERT_EVENTS, ALERT_WIDGETS_MAX, type AlertEventKind } from '@aera/core/alerts';
+import { ALERT_EVENTS, ALERT_WIDGETS_MAX, countText, type AlertEventKind } from '@aera/core/alerts';
+import { PLATFORM_NAMES } from '@aera/core/channels';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { formatPrice } from '@/lib/money';
@@ -246,8 +247,14 @@ function Log({ initial }: { initial: Page<AlertEvent> }) {
                   <strong>
                     {name} · {t.events[item.event]}
                     {item.amount && ` · ${formatPrice(item.amount.amount_minor, item.amount.currency)}`}
+                    {item.quantity !== null &&
+                      item.platform &&
+                      ` · ${countText(item.event, item.quantity, item.platform, locale)}`}
                   </strong>
-                  <small>{postTime(item.created_at, data.user.time_zone, locale)}</small>
+                  <small>
+                    {item.platform && `${PLATFORM_NAMES[item.platform]} · `}
+                    {postTime(item.created_at, data.user.time_zone, locale)}
+                  </small>
                 </div>
                 <button
                   type="button"

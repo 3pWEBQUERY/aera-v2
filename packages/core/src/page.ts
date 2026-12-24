@@ -151,7 +151,7 @@ export const TEMPLATES_MAX = 20;
 /** Reaktionen zur Auswahl (I-7), in der Reihenfolge der Anzeige. */
 export const REACTIONS = ['❤️', '👏', '🔥', '😂', '😮'] as const;
 /** E-Mails und Mitteilungen, die Fans je Creator einstellen (F-6, F-8). Eine Art kommt dazu, sobald sie verschickt wird. */
-export const FAN_NOTIFICATIONS = ['new_post', 'message', 'comment_reply'] as const;
+export const FAN_NOTIFICATIONS = ['new_post', 'live', 'message', 'comment_reply'] as const;
 /** Dazu, was nur die eigene Seite betrifft: Nachrichten von Fans (D-1). */
 export const NOTIFICATIONS = [...FAN_NOTIFICATIONS, 'creator_tasks'] as const;
 export const COMMENT_MAX = 2000;

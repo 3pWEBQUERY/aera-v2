@@ -15,6 +15,7 @@ import { adminScanRoutes } from './routes/admin-scans';
 import { adminServerRoutes } from './routes/admin-server';
 import { adminUserRoutes } from './routes/admin-users';
 import { analyticsRoutes } from './routes/analytics';
+import { channelWebhooks } from './routes/channel-webhooks';
 import { campaignRoutes } from './routes/campaigns';
 import { checkoutRoutes } from './routes/checkout';
 import { collectionRoutes } from './routes/collections';
@@ -39,6 +40,7 @@ import { alertRoutes } from './routes/alerts';
 import { inboxRoutes } from './routes/inbox';
 import { meRoutes } from './routes/me';
 import { discoverRoutes } from './routes/discover';
+import { integrationRoutes } from './routes/integrations';
 import { libraryRoutes } from './routes/library';
 import { notificationRoutes } from './routes/notifications';
 import { mediaRoutes } from './routes/media';
@@ -111,6 +113,7 @@ export async function buildApp(ctx: Context) {
   await app.register(stripeWebhook);
   await app.register(stripeAccountWebhook);
   await app.register(emailWebhook);
+  await app.register(channelWebhooks);
   await app.register(shortLinkRoutes);
   await app.register(fanLinkRoutes);
   await app.register(certificateRoutes);
@@ -177,6 +180,7 @@ export async function buildApp(ctx: Context) {
       inboxRoutes,
       broadcastRoutes,
       alertRoutes,
+      integrationRoutes,
       reportRoutes,
       adminRoutes,
       adminCreatorRoutes,

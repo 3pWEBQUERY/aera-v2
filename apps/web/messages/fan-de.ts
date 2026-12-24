@@ -189,6 +189,7 @@ export const fanDe = {
     always: 'Anmelde-Links und Belege kommen immer.',
     kinds: {
       new_post: 'Neue Beiträge',
+      live: 'Wenn jemand live geht',
       message: 'Nachrichten',
       comment_reply: 'Antworten auf deine Kommentare',
       creator_tasks: 'Nachrichten von Fans',

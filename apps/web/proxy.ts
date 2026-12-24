@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { hostname as readHostname, domainUrl } from '@aera/core/domain';
+import { PLAYER_ORIGINS } from '@aera/core/channels';
 import { EMBED_ORIGINS } from '@aera/core/link-page';
 import {
   API_URL,
@@ -84,11 +85,12 @@ export async function proxy(request: NextRequest) {
   // Zahlungsfelder kommen in Rahmen von Stripe. Die Regel gilt überall, denn sie bleibt beim Wechsel der Seite ohne
   // Neuladen bestehen, etwa auf dem Weg ins Konto.
   const pay = Boolean(stripeKey());
-  // Player anderer Dienste gibt es nur auf Link-Seiten.
+  // Player anderer Dienste gibt es auf Link-Seiten und, wenn ein Kanal live ist, auf der Startseite eines Creators.
   const embeds = /^\/c\/[^/]+\/links(\/|$)/.test(site || pathname);
+  const live = /^\/c\/[^/]+\/?$/.test(site || pathname);
   const frames = [
     ...(pay ? ['https://js.stripe.com', 'https://*.js.stripe.com', 'https://hooks.stripe.com'] : []),
-    ...(embeds ? EMBED_ORIGINS : []),
+    ...(embeds ? EMBED_ORIGINS : live ? PLAYER_ORIGINS : []),
   ];
   const policy = [
     `default-src 'self'`,

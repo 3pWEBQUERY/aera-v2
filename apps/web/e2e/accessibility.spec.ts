@@ -56,6 +56,7 @@ const CREATOR = [
     'empfehlungen',
     'exporte',
     'kalender',
+    'kanaele',
     'knoepfe',
     'kommentare',
     'kurzlinks',
