@@ -25,6 +25,7 @@
     "./video": "./src/video.ts",
     "./theme": "./src/theme.ts",
     "./source": "./src/source.ts",
+    "./growth": "./src/growth.ts",
     "./domain": "./src/domain.ts",
     "./dns": "./src/dns.ts",
     "./payout-requirements": "./src/payout-requirements.ts",

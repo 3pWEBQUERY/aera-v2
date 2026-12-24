@@ -1,3 +1,4 @@
+import type { CampaignState, RewardKind } from '@aera/core/growth';
 import type { FEE_KINDS, Flag, MESSAGE_AUDIENCES, MESSAGE_SEVERITIES, PlanCode } from '@aera/core/flags';
 import type { MemberFilter, MemberStatus } from '@aera/core/members';
 import type { AlertDesign, AlertEventKind } from '@aera/core/alerts';
@@ -576,6 +577,13 @@ export interface PageTranslation {
     text: string | null;
   }[];
 }
+export interface RecommendedCreator {
+  name: string;
+  handle: string;
+  bio: string | null;
+  avatar: ApiImage | null;
+  url: string;
+}
 export interface PublicPage {
   creator: Pick<Creator, 'id' | 'handle' | 'name' | 'bio' | 'avatar' | 'cover'> & {
     following: boolean;
@@ -596,6 +604,9 @@ export interface PublicPage {
   /** Sprache, in der die Texte hier stehen, und alle, in denen es die Seite gibt. */
   locale: PageLocale;
   locales: PageLocale[];
+  /** Wer hier Freunde wirbt, bekommt etwas dafür (W-4). */
+  fan_referrals_enabled: boolean;
+  recommendations: (RecommendedCreator & { note: string | null })[];
 }
 export interface ModerationTarget {
   title: string;
@@ -886,6 +897,69 @@ export interface Referral {
   conversions: { creator_name: string | null; starts_at: string; ends_at: string; earned: Money[] }[];
 }
 
+/** Was Fans für Empfehlungen bekommen (W-4). */
+export interface FanReferralProgram {
+  enabled: boolean;
+  reward_kind: RewardKind;
+  credit: Money | null;
+  /** Währung, in der ein neues Guthaben gilt. */
+  currency: string;
+  waiting_count: number;
+  rewarded_count: number;
+}
+export interface FanReferral {
+  creator: Pick<RecommendedCreator, 'name' | 'handle' | 'avatar'>;
+  /** Fehlt, wenn das Programm aus ist oder die Person nicht mehr folgt. */
+  url: string | null;
+  reward_kind: RewardKind | null;
+  credit: Money | null;
+  waiting_count: number;
+  rewarded_count: number;
+  /** Fällige Freimonate, denen eine laufende Mitgliedschaft fehlt. */
+  held_months: number;
+  balance: Money[];
+}
+/** Gegenseitige Empfehlung (W-5). */
+export interface Recommendation {
+  id: string;
+  status: 'pending' | 'active';
+  direction: 'sent' | 'received';
+  partner: RecommendedCreator;
+  note: string | null;
+  partner_note: string | null;
+  created_at: string;
+}
+
+/** Aktionsseite im Studio (W-6). */
+export interface Campaign {
+  id: string;
+  slug: string;
+  title: string;
+  text: string;
+  image: ApiImage | null;
+  starts_at: string;
+  ends_at: string | null;
+  state: CampaignState;
+  status: 'draft' | 'published';
+  offer: { kind: 'tier' | 'product' | 'post'; id: string; name: string; for_sale: boolean };
+  waitlist_count: number;
+  notified_at: string | null;
+}
+/** Was alle davon sehen. Das Angebot fehlt, solange es nicht zu kaufen ist. */
+export interface CampaignView extends Pick<
+  Campaign,
+  'id' | 'slug' | 'title' | 'text' | 'image' | 'starts_at' | 'ends_at' | 'state'
+> {
+  offer: {
+    kind: Campaign['offer']['kind'];
+    id: string;
+    name: string;
+    path: string | null;
+    prices: Price[];
+  } | null;
+  on_waitlist: boolean;
+}
+
 /** Umzug von Patreon (W-1), Schema `Import`. */
 export interface Migration {
   id: string;
@@ -945,7 +1019,22 @@ export interface Message {
   paid: { amount: Money; status: 'awaiting_reply' | 'answered' | 'refunded'; reply_due_at: string } | null;
   /** Je Person höchstens eine. */
   reactions: { emoji: string; from_creator: boolean }[];
+  /** Aus einer Rundnachricht. Das erfährt nur der Creator (D-5). */
+  broadcast: boolean;
   created_at: string;
+}
+export interface Broadcast {
+  id: string;
+  body: string | null;
+  filter: MemberFilter;
+  attachments: MediaItem[];
+  unlock_price: Money | null;
+  send_as_email: boolean;
+  status: 'scheduled' | 'sending' | 'sent' | 'failed';
+  send_at: string;
+  sent_at: string | null;
+  created_at: string;
+  stats: { recipients: number; read: number; sales: number; revenue: Money | null };
 }
 export interface Conversation {
   id: string;
@@ -1215,6 +1304,9 @@ export interface CheckoutQuote {
   total: Money;
   discount: Money | null;
   discount_months: number | null;
+  /** Guthaben, das der Kauf verbraucht; in `total` schon abgezogen. */
+  credit: Money | null;
+  credit_balance: Money | null;
   promo_code: string | null;
   /** Satz der enthaltenen MWST; null ohne MWST. */
   tax_rate_bps: number | null;

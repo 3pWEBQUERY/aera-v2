@@ -76,12 +76,22 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
           where t.message_id = m.id and a.uploaded_by = ${user}) as attachments
       from messages m join conversations v on v.id = m.conversation_id join creators c on c.id = v.creator_id
       where v.user_id = ${user} and m.deleted_at is null and m.status = 'sent'`,
+    rundnachrichten: Prisma.sql`select b.body, b.currency, b.amount_minor, b.status, b.send_at, b.sent_at, b.created_at
+      from broadcasts b where b.created_by = ${user}`,
     einladungen: Prisma.sql`select c.name as creator, m.email, m.name, m.member_since, m.invited_at, m.opened_at, m.unsubscribed_at
       from import_members m join creators c on c.id = m.creator_id join users u on u.email = m.email where u.id = ${user}`,
     kontaktanfragen: Prisma.sql`select c.name as creator, r.form_title, r.name, r.email, r.phone, r.message, r.answers, r.created_at
       from link_requests r join creators c on c.id = r.creator_id join users u on u.email = r.email where u.id = ${user}`,
     termine: Prisma.sql`select c.name as creator, b.title, b.place, b.name, b.email, b.message, b.starts_at, b.ends_at, b.created_at, b.canceled_at, b.canceled_by
       from link_bookings b join creators c on c.id = b.creator_id join users u on u.email = b.email where u.id = ${user}`,
+    empfehlungen: Prisma.sql`select c.name as creator, l.code, l.created_at,
+        (select count(*) from fan_referral_rewards r where r.link_id = l.id and r.status = 'granted') as rewards
+      from fan_referral_links l join creators c on c.id = l.creator_id where l.user_id = ${user}`,
+    guthaben: Prisma.sql`select c.name as creator, g.currency, g.amount_minor, g.reason, g.created_at
+      from credits g join creators c on c.id = g.creator_id where g.user_id = ${user}`,
+    wartelisten: Prisma.sql`select c.name as creator, p.title, w.email, w.confirmed_at, w.notified_at, w.created_at
+      from waitlist_entries w join campaign_pages p on p.id = w.campaign_page_id join creators c on c.id = w.creator_id
+      join users u on u.id = ${user} where w.user_id = u.id or w.email = u.email`,
     emails: Prisma.sql`select to_email, kind, status, created_at, sent_at from email_messages where user_id = ${user}`,
     meldungen: Prisma.sql`select target_type, category, description, copyright_claim, status, created_at from reports where reporter_user_id = ${user}`,
   };

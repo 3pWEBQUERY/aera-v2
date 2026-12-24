@@ -1,7 +1,7 @@
 import 'server-only';
 import type { Metadata } from 'next';
 import { imagePath, mediaPath } from './images';
-import type { ApiImage, LinkPage, PostView, ProductView, PublicPage, SitePage } from './types';
+import type { ApiImage, CampaignView, LinkPage, PostView, ProductView, PublicPage, SitePage } from './types';
 
 type Head = Pick<PublicPage, 'creator' | 'theme' | 'locale' | 'locales'> & { page: SitePage | LinkPage };
 
@@ -103,6 +103,29 @@ export function productMetadata(head: Head, product: ProductView, home: string, 
       images: [
         cover
           ? { url: new URL(mediaPath(cover.media_id, 'og_image'), home).href, alt: cover.alt ?? product.name }
+          : shareImage(head, home),
+      ],
+    },
+  };
+}
+
+export function campaignMetadata(head: Head, campaign: CampaignView, home: string, url: string): Metadata {
+  const base = siteMetadata(head, home, url);
+  const description = shorten(campaign.text) ?? base.description ?? undefined;
+  const { image, title } = campaign;
+  return {
+    ...base,
+    title: { absolute: `${title} · ${head.creator.name}` },
+    description,
+    openGraph: {
+      type: 'website',
+      siteName: head.creator.name,
+      title,
+      description,
+      url,
+      images: [
+        image
+          ? { url: new URL(mediaPath(image.media_id, 'og_image'), home).href, alt: image.alt ?? title }
           : shareImage(head, home),
       ],
     },

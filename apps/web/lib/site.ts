@@ -9,6 +9,7 @@ import { OWN_DOMAIN_HEADER, webOrigin } from './config';
 import { getLocale, serverApi } from './server';
 import { MEMBER_HOME, type SearchParams } from './paths';
 import type {
+  CampaignView,
   Collection,
   CommentPage,
   Page,
@@ -37,6 +38,10 @@ export const loadProduct = cache(async (handle: string, slug: string) =>
   load<ProductView>(
     `/creators/${encodeURIComponent(handle)}/products/${encodeURIComponent(slug)}?locale=${await getLocale()}`,
   ),
+);
+
+export const loadCampaign = cache((handle: string, slug: string) =>
+  load<CampaignView>(`/creators/${encodeURIComponent(handle)}/campaigns/${encodeURIComponent(slug)}`),
 );
 
 export const loadCollections = cache((handle: string) =>

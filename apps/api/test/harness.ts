@@ -18,7 +18,7 @@ import { SavedMethodFailed, type Billing, type CheckoutRequest } from '../src/li
 import { readEnv } from '../src/env';
 
 /** Hier löst jeder Browser zuerst eine kleine Rechenaufgabe. */
-const PROOF_PATHS = ['/v1/auth/email-link', '/v1/checkout'];
+const PROOF_PATHS = /^\/v1\/(auth\/email-link|checkout|creators\/[^/]+\/campaigns\/[^/]+\/waitlist)$/;
 export const ORIGIN = 'https://aera.example';
 export const WEBHOOK_SECRET = 'whsec_beispiel';
 export const DOMAINS_TOKEN = 'a'.repeat(32);
@@ -209,6 +209,8 @@ export async function createHarness(
     sendPush: async (job) => pushes.push(job),
     sendLinkRequestEmail: collect('link_request'),
     sendLinkBookingEmail: async ({ id, to, event }) => jobs.push([`${event}_${to}`, id]),
+    sendRecommendationEmail: collect('recommendation'),
+    sendWaitlistEmail: collect('waitlist'),
     sendDeletionEmail: collect('deletion'),
     sendAccountEmail: async ({ id, change }) => jobs.push([`account_${change}`, id]),
     runExport: async (_name, job) => jobs.push(['export', job.id]),
@@ -238,7 +240,7 @@ export async function createHarness(
             origin: method === 'GET' ? undefined : ORIGIN,
             'x-csrf-token': cookies.csrf,
             ...(method === 'POST' &&
-              PROOF_PATHS.includes(url) && { [PROOF_HEADER]: await solveProof(url.replace('/v1', '')) }),
+              PROOF_PATHS.test(url) && { [PROOF_HEADER]: await solveProof(url.replace('/v1', '')) }),
             ...headers,
           }).filter(([, value]) => value !== undefined),
         ),
