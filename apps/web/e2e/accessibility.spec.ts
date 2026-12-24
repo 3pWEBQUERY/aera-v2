@@ -127,6 +127,8 @@ const ELSEWHERE: Record<string, string> = {
   '/geschenk/[code]': 'gifts.spec.ts',
   '/nachricht/[handle]': 'inbox.spec.ts',
   '/stream-alerts': 'alerts.spec.ts',
+  '/stream-freigabe': 'stream.spec.ts',
+  '/stream-overlay': 'stream.spec.ts',
   '/studio/auswertungen/[postId]': 'income.spec.ts',
   '/studio/chat/[id]': 'chat.spec.ts',
   '/studio/forum/[id]': 'forum.spec.ts',

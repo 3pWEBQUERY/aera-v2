@@ -1,11 +1,13 @@
+import { offerState, rulesOf } from '@aera/core/sales-rules';
 import type { creators, DbLike, posts, Prisma } from '@aera/db';
 import { isMark, opensLater, placeholderLines } from '@aera/core/page';
 import type { Locale } from '@aera/core/queues';
 import { teaserOf } from '@aera/core/rich-text';
 import type { Env } from '../env';
 import { commentCounts, reactionCounts } from './comments';
-import { runningSales, salePrice } from './discount';
+import { postPrice, runningSales, salePrice } from './discount';
 import { mediaView } from './media';
+import { isRelease, memberTiers, soldFor } from './post-rules';
 import type { PreviewSettings } from './sales';
 import { currentPrices, priceView } from './prices';
 import { byPrice, monthlyPrice, tierInclude } from './tiers';
@@ -82,11 +84,10 @@ export const draftView = (post: PostRow) => ({
     cover_media_id: m.cover_media_id,
   })),
   poll: pollView(post.polls, [], true),
-  access: post.post_access_rules.map(({ kind, tier_id, available_from }) => ({
-    kind,
-    tier_id,
-    available_from,
-  })),
+  access: post.post_access_rules
+    .filter((rule) => !isRelease(post, rule))
+    .map(({ kind, tier_id, available_from }) => ({ kind, tier_id, available_from })),
+  sales_rules: rulesOf(post),
   prices: post.prices.map((price) => priceView(price)),
   locked_visibility: post.locked_visibility,
   preview_settings: post.preview_settings,
@@ -159,8 +160,15 @@ const LABELS = {
     follow: 'Kostenlos folgen',
     join: 'Mitglied werden',
     buy: 'Freischalten',
+    rent: 'Leihen',
   },
-  en: { locked: 'Locked content', follow: 'Follow for free', join: 'Become a member', buy: 'Unlock' },
+  en: {
+    locked: 'Locked content',
+    follow: 'Follow for free',
+    join: 'Become a member',
+    buy: 'Unlock',
+    rent: 'Rent',
+  },
 };
 
 /** Schema `PostView` aus openapi.yaml. Gesperrtes steht nur als Vorschau darin. */
@@ -200,6 +208,45 @@ export async function postViews(
         })
       : [];
   const labels = LABELS[locale];
+  const userId = viewer.kind === 'user' ? viewer.userId : null;
+  const [sold, member, rented] = await Promise.all([
+    soldFor(db, rows),
+    viewer.kind === 'tier' ? [viewer.tierId] : memberTiers(db, creator.id, userId),
+    userId
+      ? db.entitlements.findMany({
+          where: {
+            user_id: userId,
+            resource_type: 'post',
+            resource_id: { in: [...access].filter(([, why]) => why === 'purchase').map(([id]) => id) },
+            revoked_at: null,
+          },
+        })
+      : [],
+  ]);
+  /** Bis wann der gekaufte Zugang reicht; null, wenn er bleibt (V-12). */
+  const accessEnds = (id: string) => {
+    const mine = rented.filter((e) => e.resource_id === id);
+    if (!mine.length || mine.some((e) => !e.ends_at)) return null;
+    return new Date(Math.max(...mine.map((e) => e.ends_at!.getTime())));
+  };
+  const priceOf = (post: PostRow) =>
+    post.prices.find((p) => p.currency === creator.default_currency) ?? post.prices[0];
+  /** Einzelkauf eines Beitrags, Schema `PostOffer`. */
+  const offerOf = (post: PostRow) => {
+    const price = priceOf(post);
+    const single = post.post_access_rules.some((r) => r.kind === 'purchase' && !opensLater(r));
+    if (!price || !single || access.get(post.id) === 'public') return null;
+    const rules = rulesOf(post);
+    const count = sold.get(post.id) ?? 0;
+    return {
+      state: offerState(rules, count),
+      left: rules.quantity === null ? null : Math.max(0, rules.quantity - count),
+      ends_at: rules.offer_ends_at,
+      access_hours: rules.access_hours,
+      giftable: rules.giftable,
+      currency: price.currency,
+    } as const;
+  };
   const sales = rows.some((r) => !access.has(r.id)) ? await runningSales(db, creator.id) : [];
   const tiers = rows.some((r) => !access.has(r.id))
     ? (
@@ -224,6 +271,9 @@ export async function postViews(
   const teaser = (post: PostRow) =>
     teaserOf(post.post_blocks, post.post_blocks.some(isMark) ? 0 : previewOf(post).teaser_length);
 
+  const bestPrice = (post: PostRow, price: PostRow['prices'][number]) =>
+    postPrice(creator, post, price, { sales, sold: sold.get(post.id) ?? 0, mine: member, locale });
+
   const locked = (post: PostRow) => {
     const now = post.post_access_rules.filter((r) => !opensLater(r));
     const [next] = post.post_access_rules
@@ -233,9 +283,10 @@ export async function postViews(
     const follow = now.some((r) => r.kind === 'follower');
     const tier = tiers.find((t) => now.some((r) => r.tier_id === t.id));
     const monthly = tier && monthlyPrice(tier, creator.default_currency);
-    const single = post.prices.find((p) => p.currency === creator.default_currency) ?? post.prices[0];
+    const offer = offerOf(post);
+    const single = offer?.state === 'open' && priceOf(post);
     // Gezeigt wird der günstigste Weg (M-9). Einmal kaufen geht bei gleichem Preis vor.
-    const once = single && priceView(single, salePrice(sales, { kind: 'post', id: post.id }, single));
+    const once = single && priceView(single, bestPrice(post, single));
     const joined = monthly && priceView(monthly, salePrice(sales, { kind: 'tier', id: tier.id }, monthly));
     const buy = once && (!joined || pays(once) <= pays(joined));
     // «Nur Titel» verrät weder Bild noch Umfang (M-8).
@@ -293,7 +344,12 @@ export async function postViews(
       cheapest_offer: follow
         ? { kind: 'follow', tier_id: null, price: null, action_label: labels.follow }
         : buy
-          ? { kind: 'purchase', tier_id: null, price: once, action_label: labels.buy }
+          ? {
+              kind: 'purchase',
+              tier_id: null,
+              price: once,
+              action_label: rulesOf(post).access_hours ? labels.rent : labels.buy,
+            }
           : tier
             ? {
                 kind: 'tier',
@@ -321,6 +377,8 @@ export async function postViews(
       pinned: post.pinned_at !== null,
       has_access: reason !== null,
       access_reason: reason,
+      access_ends_at: reason === 'purchase' ? accessEnds(post.id) : null,
+      offer: offerOf(post),
       blocks: [
         ...(!reason && post.locked_visibility === 'blurred'
           ? teaser(post).shown.map((block) => ({ ...block, is_locked: false }))
@@ -351,4 +409,7 @@ export async function postViews(
 
 /** Einzelverkaufte Beiträge bleiben Käufern erhalten und lassen sich nur archivieren (AN-14). */
 export const wasSold = async (db: DbLike, post: Pick<posts, 'id'>) =>
-  (await db.entitlements.count({ where: { resource_type: 'post', resource_id: post.id } })) > 0;
+  (await db.entitlements.count({ where: { resource_type: 'post', resource_id: post.id } })) > 0 ||
+  (await db.gifts.count({
+    where: { post_id: post.id, order_items: { orders: { paid_at: { not: null } } } },
+  })) > 0;

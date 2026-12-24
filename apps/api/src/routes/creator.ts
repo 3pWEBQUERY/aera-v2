@@ -17,7 +17,7 @@ import { checkedBlocks, linkPageView, requireImages, usableIds } from '../lib/li
 import { enableFeature, pageInclude, pageView, touchPage } from '../lib/page';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { publishState } from '../lib/publish';
-import { previewSettings, requireTiers, salesSettings, tierIds } from '../lib/sales';
+import { previewSettings, requireTiers, salesSettings, templateRules, tierIds } from '../lib/sales';
 import { requireCreator } from '../plugins/sessions';
 import { siteUrl } from '../lib/site-url';
 import { parseBody, type App } from '../plugins/validation';
@@ -35,7 +35,7 @@ const profileBody = z
     avatar_media_id: z.uuid().nullable(),
     cover_media_id: z.uuid().nullable(),
     locale: z.enum(['de', 'en']),
-    post_defaults: z.strictObject(salesSettings).partial(),
+    post_defaults: z.strictObject({ ...salesSettings, sales_rules: templateRules }).partial(),
     preview_defaults: previewSettings,
     podcast_enabled: z.boolean(),
     watermark_downloads: z.boolean(),

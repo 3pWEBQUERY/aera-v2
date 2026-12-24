@@ -291,6 +291,7 @@ const example = (index: number, t: Messages['postDisplay']): PostView => ({
   reactions: [{ emoji: '❤️', count: 12 - index, mine: false }],
   comment_count: 1 + index,
   comments_enabled: true,
+  offer: null,
   locked: null,
 });
 /** Breite der Beiträge auf der echten Seite, je nach Ansicht und Gerät. */

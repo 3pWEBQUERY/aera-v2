@@ -180,6 +180,7 @@ export function Comments({
   const {
     comments: t,
     report: { link },
+    rules,
   } = useMessages();
   const locale = useLocale();
   const [items, setItems] = useState(first.items);
@@ -191,7 +192,7 @@ export function Comments({
   const [said, setSaid] = useState('');
   const { run, pending, error } = useAction();
   const heading = useRef<HTMLHeadingElement>(null);
-  const { role } = first.viewer;
+  const { role, may_write } = first.viewer;
   const visitor = role === 'visitor';
   const date = new Intl.DateTimeFormat(locale === 'de' ? 'de-CH' : 'en-GB', {
     day: 'numeric',
@@ -283,7 +284,7 @@ export function Comments({
               choices={REACTIONS.slice(0, 1)}
               signIn={visitor ? signIn : null}
             />
-            {!visitor && !comment.hidden && (
+            {!visitor && may_write && !comment.hidden && (
               <button
                 type="button"
                 className="btn small quiet"
@@ -364,6 +365,8 @@ export function Comments({
         <p className="sub">
           {signIn && <a href={signIn}>{t.signIn}</a>} {t.signInText}
         </p>
+      ) : !may_write ? (
+        <p className="sub">{rules.commentsClosed}</p>
       ) : (
         <Composer
           label={t.write}

@@ -32,6 +32,7 @@ beforeEach(async () => {
     withdrawn: false,
     refreshes: 0,
     twitchScopes: null,
+    stalled: null,
   });
   h.jobs.length = 0;
 });
@@ -178,6 +179,18 @@ describe('Verknüpfen (SA-1)', () => {
     expect(fake.state.subscriptions).toEqual([]);
     expect(fake.state.revoked).toHaveLength(1);
     expect(await h.db.integration_events.count()).toBe(0);
+  });
+
+  it('trennt auch, wenn die Plattform nicht antwortet', async () => {
+    const c = await creator();
+    const { id } = await link(c);
+    let answer = () => {};
+    fake.state.stalled = new Promise((resolve) => (answer = resolve));
+    expect((await c.request('DELETE', `/v1/integrations/${id}`)).statusCode).toBe(204);
+    expect((await list(c)).items).toEqual([]);
+    expect(fake.state.revoked).toEqual([]);
+    answer();
+    await expect.poll(() => fake.state.revoked).toHaveLength(1);
   });
 
   it('erneuert ein abgelaufenes Token und merkt, wenn der Zugang entzogen ist', async () => {

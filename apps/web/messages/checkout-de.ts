@@ -12,7 +12,7 @@ export const checkoutDe = {
     amount: 'Betrag',
     amountHint: (least: string) => `Du bestimmst den Betrag, ab ${least}.`,
     message: 'Nachricht (freiwillig)',
-    messageHint: 'Dein Name und deine Nachricht können in einem Livestream erscheinen.',
+    messageHint: 'Dein Name und deine Nachricht können in einem Livestream erscheinen und vorgelesen werden.',
     email: 'E-Mail',
     emailHint: 'Dorthin schicken wir die Bestätigung und deinen Zugang. Ein Passwort brauchst du nicht.',
     buyer: (email: string) => `Du kaufst mit ${email}.`,
@@ -67,7 +67,7 @@ export const checkoutDe = {
       gift: 'Dein Geschenk ist bereit',
     },
     doneText: {
-      post: 'Der Beitrag gehört jetzt zu deinem Konto.',
+      post: 'Du kannst den Beitrag jetzt ansehen.',
       product: 'Der Kauf gehört jetzt zu deinem Konto.',
       tier: 'Deine Mitgliedschaft hat begonnen.',
       tip: 'Dein Trinkgeld ist angekommen.',
