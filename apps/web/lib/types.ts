@@ -957,6 +957,8 @@ export interface Subscription {
   pending_price: Price | null;
   discount: { percent_off: number; ends_at: string } | null;
   payment_method: SavedMethod | null;
+  /** Günstigerer Jahrespreis derselben Stufe, nach zwei bezahlten Monaten. */
+  annual_offer: { price_id: string; saving: Money } | null;
   /** Bis dahin bleibt der Zugang trotz offener Zahlung. */
   grace_ends_at: string | null;
 }
@@ -964,6 +966,10 @@ export interface ChangePreview {
   due_now: Money;
   effective_at: string;
   new_amount: Money;
+}
+/** Angebote, die Mitglieder automatisch bekommen. */
+export interface RetentionOffers {
+  annual: boolean;
 }
 export interface RetentionOffer {
   feedback_id: string;

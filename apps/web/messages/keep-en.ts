@@ -28,5 +28,13 @@ export const keepEn: typeof keepDe = {
       saved: 'Saved. New members will get these messages from now on.',
       savedOff: 'Saved. Nothing is sent until you turn it on.',
     },
+    annual: {
+      title: 'Offer yearly billing',
+      text: 'After two paid months, members see how much the yearly price saves on their memberships page and get one email about it.',
+      on: 'Offer automatically',
+      onText: 'Applies to tiers whose yearly price is below twelve monthly prices.',
+      saved: 'Yearly billing is offered.',
+      savedOff: 'Yearly billing is no longer offered.',
+    },
   },
 };

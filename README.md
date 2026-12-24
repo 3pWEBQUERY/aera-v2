@@ -130,6 +130,13 @@ Creator lesen und schreiben unter `/studio/postfach`, Fans unter `/postfach`. Da
 - Automatische Nachrichten gehen über `sendAutomatic` und tragen `messages.automatic`. Sie zählen nicht als Antwort: Bezahlte Nachrichten bleiben offen, das Gespräch gilt weiter als unbeantwortet, und der Fan darf dadurch noch keine Dateien schicken. Nur der Creator sieht den Vermerk «Automatisch».
 - Willkommensablauf (B-8): `/studio/bindung`, bis zu fünf Nachrichten an neue Mitglieder. Er ist die Automation mit `kind = 'welcome'`, je Creator höchstens eine. Wer kündigt, bekommt nach dem Ende der Mitgliedschaft nichts mehr; wer zurückkommt, wird nicht nochmals begrüsst.
 
+## Mitglieder halten
+
+- Sinkende Aktivität (B-7): `recordActivity` (`@aera/db/members`) hält je Mitglied und Tag eine Zeile in `member_activity` fest, sobald es die Seite des Creators öffnet oder etwas abspielt. Auf einer eigenen Domain ist niemand angemeldet, dort zählt darum nichts. Als seltener da gilt, wer in vier Wochen höchstens halb so oft kam wie in den vier davor, mit mindestens drei Tagen zum Vergleich. Der Cron löscht die Tage nach 90 Tagen.
+- `POST /members/:userId/messages` lässt den Creator einem laufenden Mitglied zuerst schreiben. Danach verschwindet es für vier Wochen aus den Aufgaben auf der Startseite.
+- Jahresabo (B-6): `annualOffers` (`@aera/db/annual`) nennt das Angebot unter `/mitgliedschaften`, der Worker schickt es einmal per E-Mail, ein bis fünf Tage vor der nächsten Abbuchung. Es ist am Anfang eingeschaltet (`creators.annual_offer`), der Creator ändert es unter `/studio/bindung`.
+- E-Mails mit Angeboten haben die Art `offer` und lassen sich je Creator abbestellen.
+
 ## Stream-Alerts
 
 Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs an. Die Quelle selbst ist die Seite `/stream-alerts#<Token>`: durchsichtig, ohne Anmeldung, verbunden über `/v1/alert-stream`.

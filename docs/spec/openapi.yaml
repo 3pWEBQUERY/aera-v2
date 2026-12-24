@@ -7116,6 +7116,67 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/retention/offers:
+    get:
+      operationId: getRetentionOffers
+      tags:
+      - Studio
+      summary: Welche Angebote Mitglieder automatisch bekommen
+      x-requirements:
+      - B-6
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetentionOffers'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      operationId: updateRetentionOffers
+      tags:
+      - Studio
+      summary: Automatische Angebote ein- und ausschalten
+      x-requirements:
+      - B-6
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetentionOffers'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetentionOffers'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/retention/welcome:
     get:
       operationId: getWelcomeFlow
@@ -14798,6 +14859,21 @@ components:
           anyOf:
           - $ref: '#/components/schemas/PaymentMethod'
           - type: 'null'
+        annual_offer:
+          anyOf:
+          - type: object
+            properties:
+              price_id:
+                type: string
+                format: uuid
+              saving:
+                $ref: '#/components/schemas/Money'
+            additionalProperties: false
+            required:
+            - price_id
+            - saving
+          - type: 'null'
+          description: Günstigerer Jahrespreis derselben Stufe, nach zwei bezahlten Monaten (B-6)
         grace_ends_at:
           type:
           - string
@@ -14818,6 +14894,7 @@ components:
       - pending_price
       - discount
       - payment_method
+      - annual_offer
       - grace_ends_at
     SubscriptionChange:
       type: object
@@ -15514,6 +15591,15 @@ components:
       - title
       - body
       - position
+    RetentionOffers:
+      type: object
+      properties:
+        annual:
+          type: boolean
+          description: Nach zwei bezahlten Monaten das Jahresabo anbieten
+      additionalProperties: false
+      required:
+      - annual
     WelcomeFlow:
       type: object
       properties:

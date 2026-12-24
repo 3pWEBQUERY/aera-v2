@@ -30,7 +30,12 @@ async function welcomeFlow(db: DbLike, creator_id: string) {
   };
 }
 
-/** Mitglieder halten: Willkommensablauf (B-8). */
+const offers = async (db: DbLike, id: string) => {
+  const { annual_offer } = await db.creators.findUniqueOrThrow({ where: { id } });
+  return { annual: annual_offer };
+};
+
+/** Mitglieder halten: Willkommensablauf (B-8) und Angebote (B-6). */
 export async function retentionRoutes(app: App) {
   const { db } = app.ctx;
 
@@ -68,5 +73,19 @@ export async function retentionRoutes(app: App) {
       }
       return welcomeFlow(tx, creator_id);
     }),
+  );
+
+  app.get('/retention/offers', { config: { access: 'user' } }, (request) =>
+    offers(db, requireCreator(request).creatorId),
+  );
+
+  app.put(
+    '/retention/offers',
+    { config: { access: 'user' }, schema: { body: z.strictObject({ annual: z.boolean() }) } },
+    (request) =>
+      editing(request, async (tx, { id }) => {
+        await tx.creators.update({ where: { id }, data: { annual_offer: request.body.annual } });
+        return offers(tx, id);
+      }),
   );
 }

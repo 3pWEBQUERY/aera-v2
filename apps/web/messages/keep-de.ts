@@ -27,5 +27,13 @@ export const keepDe = {
       saved: 'Gespeichert. Neue Mitglieder bekommen ab jetzt diese Nachrichten.',
       savedOff: 'Gespeichert. Es wird nichts verschickt, bis du es einschaltest.',
     },
+    annual: {
+      title: 'Jahresabo anbieten',
+      text: 'Wer zwei Monate bezahlt hat, sieht unter seinen Mitgliedschaften, was der Jahrespreis spart, und bekommt dazu einmal eine E-Mail.',
+      on: 'Automatisch anbieten',
+      onText: 'Gilt für Stufen, deren Jahrespreis unter zwölf Monatspreisen liegt.',
+      saved: 'Das Jahresabo wird angeboten.',
+      savedOff: 'Das Jahresabo wird nicht mehr angeboten.',
+    },
   },
 };

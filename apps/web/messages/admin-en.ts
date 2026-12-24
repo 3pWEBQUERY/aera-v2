@@ -392,6 +392,7 @@ export const adminEn: typeof adminDe = {
       new_post: 'New post',
       message: 'Message',
       comment_reply: 'Reply to a comment',
+      offer: 'Offer',
       payment_failed: 'Payment failed',
       subscription: 'Membership',
       invite: 'Invitation',

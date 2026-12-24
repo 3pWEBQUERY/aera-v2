@@ -25,7 +25,7 @@ export async function notificationRoutes(app: App) {
    * kommentiert hat.
    */
   async function load(userId: string) {
-    const [creators, saved] = await Promise.all([
+    const [creators, saved, memberships] = await Promise.all([
       db.$queryRaw<{ id: string }[]>`
         select c.id from creators c where c.status <> 'deleted' and (c.owner_user_id = ${userId}::uuid or c.id in (${libraryCreators(userId)})
           or exists (select 1 from comments m
@@ -44,6 +44,10 @@ export async function notificationRoutes(app: App) {
           }),
       ),
       db.notification_prefs.findMany({ where: { user_id: userId } }),
+      db.subscriptions.findMany({
+        where: { user_id: userId, status: { not: 'incomplete' } },
+        select: { creator_id: true },
+      }),
     ]);
     return {
       creators: creators.map((c) => ({
@@ -60,8 +64,10 @@ export async function notificationRoutes(app: App) {
               return follow
                 ? [{ creator_id: c.id, kind, email_enabled: follow.email_opt_in_at !== null }]
                 : [];
-            // Ein Gespräch beginnt immer der Fan. Vorher gibt es dazu nichts einzustellen.
+            // Vor dem ersten Gespräch gibt es dazu nichts einzustellen.
             if (kind === 'message' && !c.conversations.length) return [];
+            // Angebote bekommt, wer Mitglied ist oder war.
+            if (kind === 'offer' && !memberships.some((m) => m.creator_id === c.id)) return [];
             const row =
               saved.find((p) => p.kind === kind && p.creator_id === c.id) ??
               saved.find((p) => p.kind === kind && p.creator_id === null);

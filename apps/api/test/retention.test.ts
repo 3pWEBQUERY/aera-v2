@@ -151,3 +151,11 @@ describe('Sinkende Aktivität (B-7)', () => {
     expect(await h.db.member_activity.count({ where: { creator_id: c.id } })).toBe(1);
   });
 });
+
+it('schaltet das Angebot zum Jahresabo ein und aus (B-6)', async () => {
+  const c = await creator(h);
+  const path = '/v1/retention/offers';
+  expect((await c.request('GET', path)).json()).toEqual({ annual: true });
+  expect((await c.request('PUT', path, { annual: false })).json()).toEqual({ annual: false });
+  expect((await c.request('GET', path)).json()).toEqual({ annual: false });
+});

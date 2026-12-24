@@ -28,6 +28,7 @@ import { createStorage } from '@aera/core/storage';
 import { vatFor } from '@aera/core/vat';
 import { conversionKey } from '@aera/core/video';
 import { createDb } from '@aera/db';
+import { queueAnnualOffers } from '@aera/db/annual';
 import { closeMemberships } from '@aera/db/deletion';
 import { endUnpaid, queueDunning } from '@aera/db/dunning';
 import { checkDueDomains } from '@aera/db/domains';
@@ -38,6 +39,7 @@ import { videoPriority } from '@aera/db/plans';
 import { Queue, Worker, type Job, type RateLimiterOptions } from 'bullmq';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
+import { sendAnnualEmail } from './annual-email';
 import { exportCreatorData } from './creator-export';
 import { sendDeletionEmail } from './deletion-email';
 import { readEnv } from './env';
@@ -215,6 +217,7 @@ const workers = [
       comment_reply: (data) => sendReplyEmail(deps, data),
       [IMPORT_INVITE]: (data) => sendImportInvite(deps, data),
       message: (data) => sendMessageEmail(deps, data),
+      annual_offer: (data) => sendAnnualEmail(deps, data),
       [LINK_REQUEST]: (data) => sendLinkRequestEmail(deps, data),
     },
     async (job) => {
@@ -279,6 +282,9 @@ const workers = [
       await sendPrepared();
       await resumeMemberships(db);
       await sendAutomations();
+      await queueAnnualOffers(db, (id) =>
+        postEmails.add('annual_offer', { id }, { ...postEmailOptions, jobId: `jahresabo-${id}` }),
+      ).catch((err) => log.error({ err }, 'Jahresangebote warten'));
       await queuePostEmails(db, (ids) =>
         postEmails.addBulk(
           // Dieselbe Kennung verhindert, dass ein zweiter Anlauf eine Nachricht doppelt einreiht.

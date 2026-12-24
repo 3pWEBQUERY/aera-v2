@@ -4,7 +4,7 @@ import { AreaProvider } from '@/components/area/area';
 import { Retention } from '@/components/studio/retention';
 import { loadArea } from '@/lib/area';
 import { getMessages, serverApi } from '@/lib/server';
-import type { WelcomeFlow } from '@/lib/types';
+import type { RetentionOffers, WelcomeFlow } from '@/lib/types';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getMessages()).studio.keep };
@@ -12,11 +12,14 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function Page() {
   const data = await loadArea('/studio/bindung');
-  const welcome = await serverApi<WelcomeFlow>('/retention/welcome');
-  if (!welcome) notFound();
+  const [welcome, offers] = await Promise.all([
+    serverApi<WelcomeFlow>('/retention/welcome'),
+    serverApi<RetentionOffers>('/retention/offers'),
+  ]);
+  if (!welcome || !offers) notFound();
   return (
     <AreaProvider data={data}>
-      <Retention welcome={welcome} />
+      <Retention welcome={welcome} offers={offers} />
     </AreaProvider>
   );
 }

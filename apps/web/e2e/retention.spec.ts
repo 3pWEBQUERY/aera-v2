@@ -1,3 +1,5 @@
+import { Client } from 'pg';
+import { DATABASE_URL } from '../playwright.config';
 import { clickUntil, expect, expectAccessible, linkFor, newEmail, shot, test } from './helpers';
 import { openShop, visitor } from './shop';
 
@@ -28,6 +30,13 @@ test('begrüsst neue Mitglieder automatisch', async ({ page }) => {
   await expect(welcome.getByLabel('2. Nachricht', { exact: true })).toHaveValue(
     'Hast du schon alles gefunden?',
   );
+
+  const annual = page.getByRole('region', { name: 'Jahresabo anbieten' });
+  await expect(annual.getByRole('switch')).toBeChecked();
+  await annual.getByRole('switch').uncheck();
+  await expect(page.getByText('Das Jahresabo wird nicht mehr angeboten.')).toBeVisible();
+  await annual.getByRole('switch').check();
+  await expect(page.getByText('Das Jahresabo wird angeboten.')).toBeVisible();
 
   const { page: fan } = await visitor(page);
   const email = newEmail();
@@ -60,4 +69,67 @@ test('begrüsst neue Mitglieder automatisch', async ({ page }) => {
   await page.getByRole('link', { name: /Du: Hallo, schön/ }).click();
   await expect(page.getByText(/Automatisch/)).toBeVisible();
   await shot(page, '76-automatisch');
+
+  await passTwoMonths(email);
+  await fan.goto('http://localhost:3100/mitgliedschaften');
+  await expect(fan.getByText('Zahle jährlich und spare CHF 16 im Jahr.')).toBeVisible();
+  await expectAccessible(fan);
+  await shot(fan, '77-jahresabo');
+  const change = fan.getByRole('dialog');
+  await clickUntil(fan.getByRole('button', { name: /^Jährlich zahlen/ }), () =>
+    expect(change).toBeVisible({ timeout: 1000 }),
+  );
+  await expect(change.getByRole('radio', { name: /CHF 80/ })).toBeChecked();
+  await expect(change.getByText(/^Heute zahlst du/)).toBeVisible();
+
+  // Dasselbe Mitglied kam früher öfter: Das Studio weist darauf hin und führt zu einer Nachricht.
+  await page.goto('/studio');
+  await expect(page.getByText('Ein Mitglied ist seltener da als früher')).toBeVisible();
+  await page.goto('/studio/mitglieder?sinkt=true');
+  await expect(page.getByLabel('Aktivität')).toHaveValue('fading');
+  await expect(page.getByText('Seltener da', { exact: true }).last()).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, '78-seltener-da');
+  await page.getByRole('link', { name: new RegExp(email) }).click();
+  await expect(page.getByText(/deutlich seltener auf deiner Seite/)).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, '79-mitglied-seltener-da');
+  const write = page.getByRole('dialog');
+  await clickUntil(page.getByRole('button', { name: 'Nachricht schreiben' }), () =>
+    expect(write).toBeVisible({ timeout: 1000 }),
+  );
+  await write.getByRole('textbox').fill('Alles gut bei dir?');
+  await write.getByRole('button', { name: 'Senden' }).click();
+  await expect(page).toHaveURL(/studio\/postfach\/./);
+  await expect(page.getByText('Alles gut bei dir?').last()).toBeVisible();
 });
+
+/** Stellt die Uhr des Mitglieds vor: zwei bezahlte Monate, früher oft da, zuletzt nicht mehr. Dazu ein Jahrespreis. */
+async function passTwoMonths(email: string) {
+  const db = new Client({ connectionString: DATABASE_URL });
+  await db.connect();
+  try {
+    const { rows } = await db.query(
+      `update subscriptions s set created_at = now() - interval '57 days' from users u
+       where u.id = s.user_id and u.email = $1 returning s.id, s.creator_id, s.user_id, s.tier_id`,
+      [email],
+    );
+    const { id, creator_id, user_id, tier_id } = rows[0];
+    await db.query(
+      `insert into prices (creator_id, tier_id, currency, billing_interval, amount_minor) values ($1, $2, 'CHF', 'year', 8000)`,
+      [creator_id, tier_id],
+    );
+    await db.query(
+      `insert into payments (creator_id, user_id, subscription_id, status, method, currency, gross_minor, paid_at)
+       values ($1, $2, $3, 'succeeded', 'card', 'CHF', 800, now() - interval '57 days')`,
+      [creator_id, user_id, id],
+    );
+    await db.query('delete from member_activity where user_id = $1', [user_id]);
+    await db.query(
+      `insert into member_activity (creator_id, user_id, day) select $1, $2, current_date - n from unnest(array[33, 36, 40]) n`,
+      [creator_id, user_id],
+    );
+  } finally {
+    await db.end();
+  }
+}
