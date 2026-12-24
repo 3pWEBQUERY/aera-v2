@@ -1,3 +1,4 @@
+import type { GoalCounts } from '@aera/core/goals';
 import type { PassHours } from '@aera/core/passes';
 import type { PostDisplay } from '@aera/core/post-display';
 import type { LoyaltyReward } from '@aera/core/loyalty';
@@ -732,6 +733,7 @@ export interface PublicPage {
   /** Bis dann reicht der eigene Zeitpass. */
   pass_ends_at: string | null;
   tips_enabled: boolean;
+  funding_goal: PublicGoal | null;
   request_offers: RequestOffer[];
   call_offers: CallOffer[];
   messages_enabled: boolean;
@@ -1176,6 +1178,24 @@ export interface SplitShare extends Pick<StudioPayment, 'id' | 'paid_at' | 'kind
 }
 
 /** Aktionsseite im Studio (W-6). */
+/** Finanzierungsziel, wie Fans es sehen (E-11). */
+export interface PublicGoal {
+  id: string;
+  title: string;
+  text: string;
+  currency: string;
+  target_minor: number;
+  raised_minor: number;
+  supporters: number;
+  counts: GoalCounts;
+  ends_at: string | null;
+  state: 'running' | 'ended';
+}
+export interface Goal extends PublicGoal {
+  starts_at: string;
+  closed_at: string | null;
+}
+
 export interface Campaign {
   id: string;
   slug: string;

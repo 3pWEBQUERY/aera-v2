@@ -1,0 +1,119 @@
+/* Finanzierungsziel (E-11) */
+.goal {
+  display: grid;
+  gap: 16px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+  background: var(--surface);
+}
+.goal h3 {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.goal-progress {
+  display: grid;
+  gap: 10px;
+}
+.goal-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+}
+.goal-sum strong {
+  color: var(--text);
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  margin-right: 2px;
+}
+.goal-sum b {
+  color: var(--text);
+  font-weight: 600;
+}
+.goal-bar {
+  height: 12px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--press);
+  /* Hebt den leeren Teil auch auf einer farbigen Seite ab. */
+  box-shadow: inset 0 0 0 1px var(--control);
+}
+.goal-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--brand, var(--accent));
+}
+.goal-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.goal-studio {
+  display: grid;
+  gap: 16px;
+}
+.goal-studio h3 {
+  overflow-wrap: anywhere;
+}
+.goal-counts {
+  margin-top: 8px;
+}
+.goal-off {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+.goal-row {
+  flex-wrap: wrap;
+  padding: 14px var(--in);
+}
+.goal-row .post-info {
+  flex: 1 1 200px;
+}
+.goal-row .post-info small {
+  white-space: normal;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.goal-bar, .overlay-bar) i {
+    transition: width 0.8s cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+}
+
+/* Im Stream, Masse wie die übrigen Overlays (alerts.css) */
+.overlay-card .overlay-goal {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(var(--u) * 3);
+  font-variant-numeric: tabular-nums;
+}
+.overlay-card .overlay-goal b {
+  font-size: calc(var(--u) * 7);
+  font-weight: 650;
+}
+.overlay-bar {
+  height: calc(var(--u) * 4);
+  margin-top: calc(var(--u) * 2);
+  overflow: hidden;
+  border-radius: calc(var(--u) * 2);
+  /* Ohne color-mix: Ältere Fassungen von OBS kennen es nicht. */
+  box-shadow: inset 0 0 0 calc(var(--u) * 0.4) currentColor;
+}
+.overlay-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: currentColor;
+}
+.overlay-card strong {
+  overflow-wrap: anywhere;
+}

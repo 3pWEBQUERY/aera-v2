@@ -175,7 +175,7 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 
 Beides steht ebenfalls unter `/studio/stream-alerts`, die API in `routes/stream.ts`, die Abfragen in `packages/db/src/stream.ts`.
 
-- Ein Overlay ist die Seite `/stream-overlay#<Token>` und zeigt die letzten Unterstützer oder die Bestenliste. Sie fragt alle zehn Sekunden nach, das Token reist im Kopf `x-overlay-token`. Erstattete Zahlungen und bezahlte Nachrichten aus dem Postfach zählen nicht mit. Die Bestenliste rechnet mit `fx_rates` in die Währung des Creators um und lässt Fans ohne Namen weg.
+- Ein Overlay ist die Seite `/stream-overlay#<Token>` und zeigt die letzten Unterstützer, die Bestenliste oder das Finanzierungsziel. Sie fragt alle zehn Sekunden nach, das Token reist im Kopf `x-overlay-token`. Erstattete Zahlungen und bezahlte Nachrichten aus dem Postfach zählen nicht mit. Die Bestenliste rechnet mit `fx_rates` in die Währung des Creators um und lässt Fans ohne Namen weg.
 - Mit Freigabe hält `recordAlert` den Alert zurück: `alert_events.released_at` bleibt leer, die Nachricht wartet in `stream_messages`. Erst die Entscheidung (`decideMessage`) gibt ihn frei, abgelehnt ohne die Nachricht.
 - Die Moderation braucht kein Konto. Sie öffnet `/stream-freigabe#<Token>`; ein neuer Link oder «Sperren» beendet den alten sofort.
 - Zum Vorlesen braucht die API das Programm `espeak-ng`. Es erhält den Text über die Standardeingabe und nichts verlässt den Server. Fehlt es, spricht der Browser der Quelle, sofern er eine Stimme hat; OBS hat meist keine.
@@ -403,6 +403,12 @@ Unter `/studio/discord` verbindet ein Creator seinen Server und ordnet jeder Stu
 - Gerechnet wird von dem, was dem Creator nach allen Gebühren bleibt: zuerst die Anteile an den Inhalten, danach vom Rest jene an der ganzen Seite. Abgerundet wird zugunsten des Creators, je Ziel gehen höchstens 90 % weg. Bei Bundles verteilt sich der Betrag nach dem normalen Preis der Produkte (`order_items.bundle_values`).
 - `bookPayment` bucht die Zahlung wie bisher ganz für den Creator und verschiebt die Anteile mit einer zweiten Buchung (Art `split`, `packages/db/src/splits.ts`). Jede Seite bekommt eine eigene Überweisung. Eine Erstattung oder Rückbuchung holt von allen den gleichen Teil zurück.
 - Wer einen Anteil bekommt, sieht Betrag und Inhalt, aber nie den Fan (`GET /v1/me/split-income`). In der Monatsabrechnung stehen weitergegebene und erhaltene Anteile für sich.
+
+## Finanzierungsziel
+
+- Unter `/studio/ziel` sammelt ein Creator für etwas Bestimmtes (E-11). Es ist höchstens ein Ziel offen; es steht zuoberst auf der Seite und im Overlay `goal`.
+- Der Stand ist nirgends gespeichert. `goalProgress` (`packages/db/src/goals.ts`) zählt die Zahlungen seit dem Start, vor Gebühren und ohne Erstattetes: nur Trinkgeld oder alles, je nach `counts`. Fremde Währungen zählen zum Kurs am Tag der Zahlung.
+- Nach dem letzten Tag bleibt das Ziel mit seinem Stand stehen, bis der Creator es beendet oder ein neues startet. Das Geld gehört ihm in jedem Fall, auch wenn das Ziel nicht erreicht wird.
 
 ## Erstattung und Rückbuchung
 

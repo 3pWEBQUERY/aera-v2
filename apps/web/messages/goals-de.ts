@@ -1,0 +1,71 @@
+/** Finanzierungsziel (E-11): im Studio und auf der Seite. */
+export const goalsDe = {
+  goals: {
+    // Auf der Seite.
+    section: 'Finanzierungsziel',
+    of: (target: string) => `von ${target}`,
+    percent: (n: number) => `${n} %`,
+    progress: (percent: number) => `${percent} % des Ziels erreicht`,
+    people: (n: number) =>
+      n === 0 ? 'Noch niemand dabei' : n === 1 ? '1 Person dabei' : `${n} Personen dabei`,
+    until: (day: string) => `läuft bis ${day}`,
+    reached: 'Ziel erreicht',
+    ended: 'Beendet',
+    support: 'Ziel unterstützen',
+    offers: 'Angebote ansehen',
+    countsPublic: {
+      tips: 'Jedes Trinkgeld zählt zum Ziel.',
+      all: 'Alles, was Fans hier zahlen, zählt zum Ziel.',
+    },
+    direct: (name: string) => `Das Geld geht an ${name}, auch wenn das Ziel nicht erreicht wird.`,
+
+    // Im Studio.
+    text: 'Sag deinen Fans, wofür du sammelst. Das Ziel steht zuoberst auf deiner Seite und zeigt, wie weit ihr seid.',
+    none: 'Gerade läuft kein Ziel.',
+    add: 'Neues Ziel',
+    current: 'Auf deiner Seite',
+    past: 'Frühere Ziele',
+    create: 'Ziel starten',
+    save: 'Speichern',
+    started: 'Dein Ziel läuft.',
+    saved: 'Ziel gespeichert.',
+    title: 'Wofür sammelst du?',
+    titleHint: 'Zum Beispiel «Neues Mikrofon»',
+    titleMissing: 'Schreib, wofür du sammelst.',
+    body: 'Beschreibung (freiwillig)',
+    target: 'Zielbetrag',
+    targetWrong: 'Gib einen Betrag zwischen 10 und 999’999 ein.',
+    counts: 'Was zählt',
+    countsNames: { tips: 'Nur Trinkgeld', all: 'Alle Einnahmen' },
+    countsHint: {
+      tips: 'Gezählt wird ab dem Start des Ziels, vor Gebühren und ohne Erstattetes.',
+      all: 'Auch Mitgliedschaften und Käufe zählen, ab dem Start des Ziels, vor Gebühren. Alle sehen damit, wie viel du einnimmst.',
+    },
+    end: 'Letzter Tag (freiwillig)',
+    endHint: 'Ohne Datum läuft das Ziel, bis du es beendest.',
+    endWrong: 'Der letzte Tag darf nicht in der Vergangenheit liegen.',
+    edit: (title: string) => `${title} bearbeiten`,
+    editShort: 'Bearbeiten',
+    close: 'Beenden',
+    closeLabel: (title: string) => `${title} beenden`,
+    closed: 'Das Ziel steht nicht mehr auf deiner Seite.',
+    remove: (title: string) => `${title} löschen`,
+    removeTitle: (title: string) => `${title} löschen?`,
+    removeText:
+      'Das Ziel und sein Stand verschwinden. Dein Geld und die Zahlungen der Fans bleiben, wie sie sind.',
+    removeAction: 'Ziel löschen',
+    removed: 'Ziel gelöscht.',
+    timeUp: 'Die Zeit ist um. Fans sehen noch, wie weit ihr gekommen seid, bis du das Ziel beendest.',
+    payoutFirst: 'Fans sehen das Ziel, sobald deine Auszahlung bestätigt ist.',
+    tipsOff: 'Trinkgeld ist ausgeschaltet. Schalte es ein, damit Fans dein Ziel unterstützen können.',
+    tipsOn: 'Trinkgeld einschalten',
+    tipsDone: 'Trinkgeld ist eingeschaltet.',
+    overlay: 'Du streamst? Unter Stream-Alerts legst du dafür ein Overlay an.',
+    toOverlay: 'Zu den Overlays',
+    dates: (from: string, to: string) => `${from} bis ${to}`,
+  },
+};
+export const goalErrorsDe = {
+  goal_running: 'Es läuft schon ein Ziel. Beende es zuerst.',
+  too_many_goals: 'Mehr Ziele gehen nicht. Lösche zuerst ein altes.',
+};
