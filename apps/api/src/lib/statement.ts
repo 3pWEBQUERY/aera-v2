@@ -1,4 +1,4 @@
-import { lastDay, type StatementTotals } from '@aera/db/statements';
+import { lastDay, statementResult, type StatementTotals } from '@aera/db/statements';
 import { BOLD, createSheet, FONT, pdfMoney, TAGS } from './pdf';
 
 export interface StatementSheet {
@@ -41,6 +41,8 @@ const texts = {
     returnedGross: 'An Fans zurückgezahlt',
     returnedNet: 'Davon aus deinem Anteil',
     referral: 'Dein Anteil für geworbene Creator',
+    shared: 'An andere weitergegeben',
+    received: 'Anteile von anderen Seiten',
     result: 'Dein Anteil in diesem Monat',
     transferred: 'Auf dein Auszahlungskonto überwiesen',
     note: 'Erstattungen zählen in dem Monat, in dem sie geschehen. Überweisungen folgen einige Tage nach dem Verkauf, darum weichen sie vom Anteil ab. Die Tage gelten in Schweizer Zeit.',
@@ -74,6 +76,8 @@ const texts = {
     returnedGross: 'Paid back to fans',
     returnedNet: 'Of which from your share',
     referral: 'Your share for referred creators',
+    shared: 'Shared with others',
+    received: 'Shares from other pages',
     result: 'Your share this month',
     transferred: 'Transferred to your payout account',
     note: 'Refunds count in the month they happen. Transfers follow a few days after a sale, so they differ from your share. Days are in Swiss time.',
@@ -116,7 +120,9 @@ export function renderStatement({ locale, issuer, creator, periodStart, currency
   }
   line();
   if (totals.referral_minor) row(t.referral, money(totals.referral_minor));
-  row(t.result, money(totals.net_minor - totals.returned_net_minor + totals.referral_minor), true);
+  if (totals.shared_minor) row(t.shared, minus(totals.shared_minor));
+  if (totals.received_minor) row(t.received, money(totals.received_minor));
+  row(t.result, money(statementResult(totals)), true);
   row(t.transferred, money(totals.transferred_minor));
   pdf.moveDown(2).font(FONT).fontSize(8.5).fillColor('#5b616d').text(t.note, 56);
   return finish();

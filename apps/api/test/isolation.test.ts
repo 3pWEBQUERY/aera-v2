@@ -369,6 +369,17 @@ async function seed() {
   const recommendation = await db.creator_recommendations.create({
     data: { creator_id: partner.id, partner_id: creator_id, creator_note: SECRET },
   });
+  const split = await db.splits.create({
+    data: {
+      creator_id,
+      recipient_id: partner.id,
+      scope: 'post',
+      post_id: c.postId,
+      role: SECRET,
+      share_bps: 1000,
+      invited_by: c.user.id,
+    },
+  });
   const goal = await db.funding_goals.create({
     data: { creator_id, title: SECRET, text: SECRET, currency: 'CHF', target_minor: 100_000 },
   });
@@ -604,6 +615,7 @@ async function seed() {
     booking_id: booking.id,
     integration_id: channel.id,
     recommendation_id: recommendation.id,
+    split_id: split.id,
     campaign_id: campaign.id,
     fan_referral_link_id: friend.id,
     session_id: session.id,
@@ -684,6 +696,7 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
     steps: [{ type: 'access', delay_hours: 0, resource_type: 'post', resource_id: ids.post_id, days: null }],
   };
   return {
+    createSplit: { to: 'neu@example.com', scope: 'post', post_id: ids.post_id, share_bps: 1000 },
     createCourseLesson: { module_id: ids.module_id, kind: 'text', title: 'Neu' },
     updateCourseLesson: { title: 'Neu', blocks },
     orderCourse: { modules: [{ id: ids.module_id, lesson_ids: [ids.lesson_id] }] },

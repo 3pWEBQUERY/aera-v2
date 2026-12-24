@@ -322,6 +322,8 @@ it('rechnet jeden abgelaufenen Monat einmal ab, je Währung und nur für den Cre
     net_minor: 1414,
     returned_gross_minor: 400,
     returned_net_minor: 353,
+    shared_minor: 0,
+    received_minor: 0,
     referral_minor: 8,
     transferred_minor: 715,
   } satisfies StatementTotals);

@@ -8,6 +8,7 @@ import { channelsEn } from './channels-en';
 import { checkoutEn } from './checkout-en';
 import { paymentMethodsEn } from './payment-methods-en';
 import { growthEn, growthErrorsEn } from './growth-en';
+import { splitErrorsEn, splitsEn } from './splits-en';
 import { contactEn } from './contact-en';
 import { callsEn } from './calls-en';
 import { requestsEn } from './requests-en';
@@ -43,6 +44,7 @@ export const en: Messages = {
   ...checkoutEn,
   ...paymentMethodsEn,
   ...growthEn,
+  ...splitsEn,
   ...homeEn,
   ...inboxEn,
   ...contactEn,
@@ -262,6 +264,7 @@ export const en: Messages = {
     own_entry: 'You can’t vote on your own entries.',
     already_exists: 'This post is already in this forum.',
     ...growthErrorsEn,
+    ...splitErrorsEn,
     ...goalErrorsEn,
     message_sent: 'The message has already been sent.',
     video_too_long: 'The video is too long. The limit is 3 minutes.',

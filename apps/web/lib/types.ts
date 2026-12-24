@@ -3,6 +3,7 @@ import type { PassHours } from '@aera/core/passes';
 import type { PostDisplay } from '@aera/core/post-display';
 import type { LoyaltyReward } from '@aera/core/loyalty';
 import type { Trigger } from '@aera/core/automations';
+import type { SplitKind, SplitScope } from '@aera/core/splits';
 import type { TeamRole } from '@aera/core/team';
 import type { CampaignState, RewardKind } from '@aera/core/growth';
 import type { FEE_KINDS, Flag, MESSAGE_AUDIENCES, MESSAGE_SEVERITIES, PlanCode } from '@aera/core/flags';
@@ -1278,6 +1279,36 @@ export interface Recommendation {
   created_at: string;
 }
 
+/** Anteil am Umsatz, den eine Seite einer anderen gibt (P-1, P-3). */
+export interface Split {
+  id: string;
+  direction: 'given' | 'received';
+  status: 'invited' | 'expired' | 'active' | 'declined' | 'ended';
+  scope: SplitScope;
+  kinds: SplitKind[];
+  target: { id: string; title: string | null } | null;
+  role: string | null;
+  share_bps: number;
+  partner: { name: string; handle: string; avatar: ApiImage | null; url: string | null } | null;
+  email: string | null;
+  invited_at: string;
+  expires_at: string | null;
+  accepted_at: string | null;
+}
+export interface MySplits {
+  has_page: boolean;
+  payout_ready: boolean;
+  items: Split[];
+}
+/** Erhaltener Anteil an einer Zahlung. */
+export interface SplitShare extends Pick<StudioPayment, 'id' | 'paid_at' | 'kind' | 'label' | 'currency'> {
+  creator_name: string;
+  role: string | null;
+  amount_minor: number;
+  returned_minor: number;
+  transfer_status: StudioPayment['transfer_status'];
+}
+
 /** Aktionsseite im Studio (W-6). */
 /** Finanzierungsziel, wie Fans es sehen (E-11). */
 export interface PublicGoal {
@@ -1773,6 +1804,8 @@ export interface StudioPayment {
   /** Betrag der neusten Erstattung, falls sie nicht geklappt hat. */
   refund_failed_minor: number;
   creator_returned_minor: number;
+  /** Was davon an andere Seiten geht (P-1, P-3). */
+  shared_minor: number;
   status: 'processing' | 'succeeded' | 'failed' | 'partially_refunded' | 'refunded' | 'disputed';
   transfer_status:
     'scheduled' | 'awaiting_delivery' | 'held' | 'sent' | 'reversed' | 'failed' | 'canceled' | null;
@@ -1805,7 +1838,14 @@ export interface Statement {
   id: string;
   period_start: string;
   currency: Money['currency'];
-  totals: { net_minor: number; returned_net_minor: number; referral_minor: number };
+  totals: {
+    net_minor: number;
+    returned_net_minor: number;
+    referral_minor: number;
+    /** Fehlt in Abrechnungen von früher. */
+    shared_minor?: number;
+    received_minor?: number;
+  };
 }
 export interface BankPayout {
   id: string;

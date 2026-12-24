@@ -19,6 +19,10 @@ export interface StatementTotals {
   /** Erstattet und zurückgebucht, und was davon den Anteil kürzt. Gewonnene Rückbuchungen zählen dagegen. */
   returned_gross_minor: number;
   returned_net_minor: number;
+  /** An andere abgegeben, nach Erstattungen (P-1, P-3). Fehlt in Abrechnungen von früher. */
+  shared_minor?: number;
+  /** Von anderen erhaltene Anteile, nach Erstattungen. */
+  received_minor?: number;
   /** Anteil für geworbene Creator (W-2), nach Abzug von Erstattungen. */
   referral_minor: number;
   /** An das Auszahlungskonto überwiesen, abzüglich Zurückgeholtem. */
@@ -36,10 +40,11 @@ export async function createStatements(db: Db, now = new Date()) {
   const statements = await db.$executeRaw`
     with entries as (
       select e.creator_id, e.currency, e.account, e.amount_minor, t.kind, t.payment_id,
+        t.kind = 'split' and e.creator_id = (select p.creator_id from payments p where p.id = t.payment_id) as gives,
         date_trunc('month', e.created_at at time zone ${ZONE})::date as month
       from ledger_entries e join ledger_transactions t on t.id = e.transaction_id
       where e.creator_id is not null and e.created_at < ${end}
-        and (t.kind in ('payment', 'refund', 'dispute', 'dispute_won', 'transfer', 'transfer_reversal')
+        and (t.kind in ('payment', 'refund', 'dispute', 'dispute_won', 'transfer', 'transfer_reversal', 'split')
           -- Beim geworbenen Creator steht dieselbe Buchung nur unter der Gebühr der Plattform.
           or (t.kind = 'referral_share' and e.account = 'referral_share'))
         and not exists (
@@ -66,6 +71,8 @@ export async function createStatements(db: Db, now = new Date()) {
         -coalesce(sum(amount_minor) filter (where kind = 'payment' and account = 'creator_balance'), 0)::bigint as net,
         -coalesce(sum(amount_minor) filter (where kind in ('refund', 'dispute', 'dispute_won') and account = 'gross'), 0)::bigint as returned_gross,
         coalesce(sum(amount_minor) filter (where kind in ('refund', 'dispute', 'dispute_won') and account = 'creator_balance'), 0)::bigint as returned_net,
+        coalesce(sum(amount_minor) filter (where gives), 0)::bigint as shared,
+        -coalesce(sum(amount_minor) filter (where kind = 'split' and not gives), 0)::bigint as received,
         -coalesce(sum(amount_minor) filter (where kind = 'referral_share'), 0)::bigint as referral,
         -coalesce(sum(amount_minor) filter (where account = 'creator_transferred'), 0)::bigint as transferred
       from entries group by creator_id, currency, month
@@ -74,12 +81,21 @@ export async function createStatements(db: Db, now = new Date()) {
     select s.creator_id, s.month, s.currency, jsonb_build_object(
       'sales', coalesce(l.list, '[]'), 'gross_minor', gross, 'processing_fee_minor', processing,
       'platform_fee_minor', platform, 'tax_minor', tax, 'net_minor', net, 'returned_gross_minor', returned_gross,
-      'returned_net_minor', returned_net, 'referral_minor', referral, 'transferred_minor', transferred)
+      'returned_net_minor', returned_net, 'shared_minor', shared, 'received_minor', received,
+      'referral_minor', referral, 'transferred_minor', transferred)
     from sums s left join sales l using (creator_id, currency, month)
     order by s.month, s.currency
     on conflict do nothing`;
   return { statements };
 }
+
+/** Was dem Creator aus einem Monat bleibt. */
+export const statementResult = (totals: StatementTotals) =>
+  totals.net_minor -
+  totals.returned_net_minor +
+  totals.referral_minor -
+  (totals.shared_minor ?? 0) +
+  (totals.received_minor ?? 0);
 
 /** Letzter Tag des Monats einer Abrechnung. */
 export const lastDay = (periodStart: string) => {

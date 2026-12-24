@@ -245,7 +245,11 @@ function Statements({ statements }: { statements: Statement[] }) {
                   <small>
                     {t.statementShare(
                       formatPrice(
-                        totals.net_minor - totals.returned_net_minor + totals.referral_minor,
+                        totals.net_minor -
+                          totals.returned_net_minor +
+                          totals.referral_minor -
+                          (totals.shared_minor ?? 0) +
+                          (totals.received_minor ?? 0),
                         currency,
                       ),
                     )}
@@ -318,8 +322,11 @@ function PaymentDialog({ payment, onClose }: { payment: StudioPayment; onClose: 
   if (payment.refunded_minor) facts.push([t.refunded, formatPrice(payment.refunded_minor, currency)]);
   if (payment.refund_pending_minor)
     facts.push([t.refunding, formatPrice(payment.refund_pending_minor, currency)]);
-  if (net !== null && returned)
-    facts.push([t.returned, minus(returned)], [t.kept, formatPrice(net - returned, currency)]);
+  const { shared_minor: shared } = payment;
+  if (net !== null && returned) facts.push([t.returned, minus(returned)]);
+  if (net !== null && shared) facts.push([t.shared, minus(shared)]);
+  if (net !== null && (returned || shared))
+    facts.push([t.kept, formatPrice(net - returned - shared, currency)]);
   if (payment.transfer_status) {
     const at = payment.transfer_status === 'scheduled' && payment.transfer_release_at;
     facts.push([

@@ -135,7 +135,10 @@ export async function sendTransfers(db: Db, payments: Payments, report: Report) 
         const rate = payment ?? (await referralRate(tx, transfer));
         const amount = Number(transfer.amount_minor);
         const again =
-          payment && (await tx.transfers.count({ where: { payment_id, stripe_transfer_id: { not: null } } }));
+          payment &&
+          (await tx.transfers.count({
+            where: { payment_id, creator_id, stripe_transfer_id: { not: null } },
+          }));
         const stripeId = await payments.transfer({
           transferId: id,
           amount: Math.max(1, settled(amount, rate)),
@@ -209,24 +212,24 @@ export async function sendRefunds(db: Db, payments: Payments, report: Report) {
 
 /** Holt von den Creatorn zurück, was nach einer Erstattung oder Rückbuchung zu viel überwiesen ist. */
 export async function reverseTransfers(db: Db, payments: Payments, report: Report) {
-  const open = await db.$queryRaw<{ payment_id: string }[]>`
-    select t.payment_id
+  const open = await db.$queryRaw<{ payment_id: string; creator_id: string }[]>`
+    select t.payment_id, e.creator_id
     from ledger_entries e
     join ledger_transactions t on t.id = e.transaction_id
     where e.account = 'creator_balance' and exists (
       select 1 from transfers s
-      where s.payment_id = t.payment_id and s.status = 'sent' and s.release_at <= now()
+      where s.payment_id = t.payment_id and s.creator_id = e.creator_id and s.status = 'sent' and s.release_at <= now()
     )
-    group by t.payment_id
+    group by t.payment_id, e.creator_id
     having sum(e.amount_minor) > 0
     limit ${BATCH}`;
-  for (const { payment_id } of open) {
+  for (const { payment_id, creator_id } of open) {
     try {
       await db.$transaction(async (tx) => {
         await lock(tx, payment_id);
-        let rest = await creatorOwes(tx, payment_id);
+        let rest = await creatorOwes(tx, payment_id, creator_id);
         const sent = await tx.transfers.findMany({
-          where: { payment_id, status: 'sent' },
+          where: { payment_id, creator_id, status: 'sent' },
           include: { payments: true },
           orderBy: { created_at: 'desc' },
         });
@@ -234,7 +237,7 @@ export async function reverseTransfers(db: Db, payments: Payments, report: Repor
           const before = Number(transfer.reversed_minor);
           const after = Math.min(Number(transfer.amount_minor), before + rest);
           if (after <= before) continue;
-          const { id, creator_id, currency } = transfer;
+          const { id, currency } = transfer;
           const amount = after - before;
           const key = `reversal/${id}/${after}`;
           await payments.reverse({
@@ -269,7 +272,7 @@ export async function reverseTransfers(db: Db, payments: Payments, report: Repor
       // Meist fehlt auf dem Konto des Creators das Geld; mit dem nächsten Verkauf ist es wieder da.
       report(err, payment_id);
       await db.transfers.updateMany({
-        where: { payment_id, status: 'sent' },
+        where: { payment_id, creator_id, status: 'sent' },
         data: { release_at: new Date(Date.now() + HOUR) },
       });
     }

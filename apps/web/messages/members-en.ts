@@ -217,6 +217,7 @@ export const membersEn: typeof membersDe = {
     refundFailedText: (amount: string) =>
       `The refund of ${amount} did not go through, so the fan has not received the money. Try again. If it fails again, contact support.`,
     returned: 'Your share returned',
+    shared: 'Passed on to others',
     kept: 'Left for you',
     refund: 'Refund',
     refundTitle: 'Refund payment',
