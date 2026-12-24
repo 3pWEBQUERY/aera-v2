@@ -3,7 +3,7 @@ import type { Forum, ForumComment, ForumThreadPage } from '@/lib/community';
 import { glassPath, mediaPath } from '@/lib/images';
 import type { Page } from '@/lib/types';
 import { Icon } from '../icons';
-import { firstImage, behindGlass } from '../site';
+import { firstImage, behindGlass } from '../post-tiles';
 import { VideoPlayer } from '../video-player';
 import { ForumComments } from './comments';
 import { ForumGate } from './gate';

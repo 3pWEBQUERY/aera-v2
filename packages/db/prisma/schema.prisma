@@ -1966,6 +1966,7 @@ model themes {
   hide_platform_badge Boolean       @default(false)
   updated_at          DateTime      @default(now()) @db.Timestamptz(6)
   layout              String        @default("split")
+  post_display        Json          @default("{}")
   creators            creators      @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   media_assets        media_assets? @relation(fields: [creator_id, logo_media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
 

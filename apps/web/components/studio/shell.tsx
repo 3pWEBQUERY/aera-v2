@@ -35,6 +35,7 @@ export type StudioView =
   | 'income'
   | 'stats'
   | 'design'
+  | 'postDisplay'
   | 'links'
   | 'seo'
   | 'languages'
@@ -74,6 +75,7 @@ const ITEMS: Record<StudioView, Item> = {
   income: { key: 'income', href: '/studio/einnahmen', icon: 'tips' },
   stats: { key: 'stats', href: '/studio/auswertungen', icon: 'poll' },
   design: { key: 'design', href: '/studio/design', icon: 'art' },
+  postDisplay: { key: 'postDisplay', href: '/studio/beitragsansicht', icon: 'posts' },
   links: { key: 'links', href: '/studio/links', icon: 'link' },
   seo: { key: 'seo', href: '/studio/suche', icon: 'search' },
   languages: { key: 'languages', href: '/studio/sprachen', icon: 'globe' },
@@ -126,7 +128,15 @@ function menu({
     ...(on('stream_tools') ? [{ items: [ITEMS.alerts, ITEMS.channels] }] : []),
     {
       group: 'siteGroup' as const,
-      items: [ITEMS.design, ITEMS.links, ITEMS.tracking, ITEMS.seo, ITEMS.languages, ITEMS.domain],
+      items: [
+        ITEMS.design,
+        ...(on('posts') ? [ITEMS.postDisplay] : []),
+        ITEMS.links,
+        ITEMS.tracking,
+        ITEMS.seo,
+        ITEMS.languages,
+        ITEMS.domain,
+      ],
     },
     { items: [ITEMS.recommend, ITEMS.import, ITEMS.referral, ITEMS.team, ITEMS.tariff, ITEMS.settings] },
   ];
@@ -157,6 +167,7 @@ export function Shell({
   const {
     studio: t,
     promos,
+    postDisplay,
     library: { memberArea },
     find,
   } = useMessages();
@@ -187,7 +198,13 @@ export function Shell({
     may(user, 'inbox') && data.features.some((f) => f.key === 'inbox' && f.enabled),
   );
   const nameOf = (key: StudioView) =>
-    key === 'tariff' ? t.tariff.title : key === 'promos' ? promos.title : t[key];
+    key === 'tariff'
+      ? t.tariff.title
+      : key === 'promos'
+        ? promos.title
+        : key === 'postDisplay'
+          ? postDisplay.title
+          : t[key];
   const groups = menu(data);
   const every = groups.flatMap((g) => g.items);
   /** Selten gebraucht, darum auf dem Handy immer unter «Mehr». Ein Teammitglied hat wenige Punkte. */
@@ -209,6 +226,7 @@ export function Shell({
         'promos',
         'buttons',
         'design',
+        'postDisplay',
         'links',
         'seo',
         'languages',

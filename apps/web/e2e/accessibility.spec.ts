@@ -49,6 +49,7 @@ const CREATOR = [
     'automationen',
     'auswertungen',
     'beitraege',
+    'beitragsansicht',
     'bindung',
     'design',
     'discord',
@@ -190,4 +191,25 @@ test('besteht die Prüfung auf allen Seiten', async ({ page, browser, baseURL })
   await check(owner, [...CREATOR, ...ADMIN]);
   await context.close();
   expect(wrong).toEqual([]);
+});
+
+test('zeigt alle Seiten im Studio gleich breit wie das Postfach', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Auf dem Handy füllt jede Seite den Bildschirm.');
+  test.setTimeout(120_000);
+  await openArea(page);
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  const widths: Record<string, number> = {};
+  for (const path of CREATOR.filter((entry) => entry.startsWith('/studio'))) {
+    await freshAddress(page);
+    await page.goto(path);
+    // Alles unter der Überschrift; einzelne Reiter und Hinweise dürfen schmaler sein.
+    const content = page.locator('main > :not(.heading)');
+    await expect(content.first()).toBeAttached();
+    widths[path] = await content.evaluateAll((all) =>
+      Math.max(...all.map((element) => Math.round(element.getBoundingClientRect().width))),
+    );
+  }
+  const width = widths['/studio/postfach']!;
+  expect(width).toBeGreaterThan(1300);
+  expect(Object.entries(widths).filter(([, other]) => other !== width)).toEqual([]);
 });

@@ -19,6 +19,7 @@ import { keepDe } from './keep-de';
 import { inboxDe } from './inbox-de';
 import { onboardingDe } from './onboarding-de';
 import { giftsDe } from './gifts-de';
+import { postDisplayDe } from './post-display-de';
 import { salesRulesDe } from './sales-rules-de';
 import { searchDe } from './search-de';
 import { teamDe } from './team-de';
@@ -48,6 +49,7 @@ export const de = {
   ...statsDe,
   ...automationsDe,
   ...teamDe,
+  ...postDisplayDe,
   ...searchDe,
   ...promosDe,
   ...giftsDe,

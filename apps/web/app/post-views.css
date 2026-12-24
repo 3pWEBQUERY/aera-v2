@@ -1,0 +1,396 @@
+/* Beiträge auf der Creator-Seite, so angeordnet, wie es der Creator einstellt (components/post-tiles.tsx).
+   Die Spalten richten sich nach dem Platz für die Beiträge, nicht nach dem Fenster. */
+.posts-box {
+  container: posts / inline-size;
+}
+:is(.search, .choices) + .posts-box {
+  margin-top: 16px;
+}
+.posts-box .cp-posts {
+  --columns: var(--phone);
+  --corner: 14px;
+  gap: var(--gap, 12px);
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+}
+@container (min-width: 600px) {
+  .layout-banner :is(.cp-main, .article) {
+    --gap: 14px;
+  }
+}
+@container (min-width: 840px) {
+  .layout-split :is(.cp-main, .article) {
+    --gap: 26px 20px;
+  }
+}
+.posts-box .space-tight {
+  gap: 4px;
+}
+.posts-box .space-wide {
+  gap: clamp(20px, 5cqi, 40px);
+}
+.posts-box .corners-soft {
+  --corner: 6px;
+}
+.posts-box .corners-square {
+  --corner: 0px;
+}
+@container posts (min-width: 460px) {
+  .posts-box .cp-posts {
+    --columns: var(--middle);
+  }
+  /* Ohne eigene Wahl: zwei Spalten neben dem Bild, sonst so viele, wie Platz haben. */
+  .posts-box :is(.view-grid, .view-magazine):not(.own-columns) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .layout-banner .posts-box :is(.view-grid, .view-magazine):not(.own-columns) {
+    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  }
+}
+@container posts (min-width: 620px) {
+  .posts-box .cp-posts {
+    --columns: var(--wide);
+  }
+}
+
+/* Kachel */
+.posts-box .cp-posts .post {
+  position: relative;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: var(--corner);
+  background: none;
+  color: inherit;
+}
+.posts-box .cp-posts .post .art {
+  border-radius: var(--corner);
+}
+.posts-box .shaped .post .art {
+  aspect-ratio: var(--shape);
+}
+.post-text {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-width: 0;
+}
+.posts-box .cp-posts .post > .post-text {
+  padding-inline: 0;
+}
+.posts-box .cp-posts.frame-card .post {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.posts-box .frame-card .post .art {
+  border-radius: 0;
+}
+.posts-box .cp-posts.frame-card .post > .post-text {
+  padding: 0 14px 14px;
+}
+.post-excerpt {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--body);
+  font-size: 15px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.post-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+.post-meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.post-tags {
+  overflow-wrap: anywhere;
+}
+.art .kind {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: #0f1115d9;
+  color: #fff;
+}
+
+/* Titel auf dem Bild */
+.posts-box .cp-posts.title-over .post > .post-text {
+  position: absolute;
+  inset: auto 0 0;
+  gap: 2px;
+  max-height: 100%;
+  padding: 34px 12px 11px;
+  overflow: hidden;
+  border-radius: 0 0 var(--corner) var(--corner);
+  background: linear-gradient(#0f111500, #0f1115b8 34px, #0f1115e6);
+  color: #fff;
+}
+.posts-box .cp-posts.title-over.frame-card .post > .post-text {
+  border-radius: 0;
+}
+.posts-box .title-over .post strong {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.posts-box .title-over .post small {
+  color: #fff;
+}
+.posts-box .title-over .post .lock {
+  top: 8px;
+  bottom: auto;
+}
+.posts-box .title-over .post .lock:has(+ .kind) {
+  max-width: calc(100% - 52px);
+}
+
+/* Liste */
+.posts-box .view-list {
+  grid-template-columns: minmax(0, 1fr);
+}
+.posts-box .view-list .post {
+  grid-template-columns: minmax(104px, 34%) minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+}
+.posts-box .cp-posts.view-list .post > .post-text {
+  padding-block: 4px;
+}
+.posts-box .cp-posts.view-list.frame-card .post > .post-text {
+  padding: 12px 14px 12px 0;
+}
+.posts-box .view-list .post strong {
+  margin-top: 0;
+}
+@container posts (min-width: 460px) {
+  .posts-box .view-list .post {
+    grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
+    gap: 20px;
+  }
+  .posts-box .view-list .post strong {
+    font-size: 18px;
+  }
+}
+
+/* Magazin: der erste Beitrag über die ganze Breite */
+.posts-box .cp-posts.view-magazine .post:first-child {
+  grid-column: 1 / -1;
+}
+.posts-box .cp-posts.view-magazine .post:first-child .art {
+  aspect-ratio: 16 / 9;
+}
+.posts-box .view-magazine .post:first-child strong {
+  font-size: clamp(20px, 4.4cqi, 30px);
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+/* Galerie: jede Reihe ist gleich hoch, jedes Bild behält seine Form */
+.posts-box .view-gallery {
+  display: flex;
+  flex-wrap: wrap;
+}
+.posts-box .view-gallery .post {
+  flex: var(--own) 1 calc(var(--own) * 68cqi / var(--columns));
+}
+.posts-box .cp-posts.view-gallery .post .art {
+  aspect-ratio: var(--own);
+}
+.posts-box .view-gallery.space-normal {
+  gap: 12px;
+}
+@container posts (max-width: 459px) {
+  .posts-box .view-gallery.one-phone-column .post {
+    flex-basis: 100%;
+  }
+}
+/* Die letzte Reihe wird nicht auf die ganze Breite gezogen. */
+.posts-box .view-gallery::after {
+  content: '';
+  flex: 10 1 0;
+}
+
+/* Feed */
+.posts-box .view-feed {
+  grid-template-columns: minmax(0, 640px);
+  justify-content: center;
+}
+.posts-box .view-feed.space-normal {
+  gap: 32px;
+}
+.posts-box .view-feed .post strong {
+  font-size: 21px;
+  line-height: 1.25;
+}
+
+/* Studio */
+.more-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+.post-design {
+  margin-top: 16px;
+}
+.post-preview > .cpage {
+  align-content: start;
+  justify-items: center;
+  padding: 20px 0;
+}
+.post-sheet {
+  overflow: hidden;
+}
+.post-sheet > .cp-main {
+  display: block;
+  padding: 0;
+  transform-origin: 0 0;
+}
+.looks.five {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.post-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* Auf schmalen Bildschirmen bleibt die Vorschau oben stehen, während man darunter einstellt. */
+@media (max-width: 1199px) {
+  .post-design .design-view {
+    order: -1;
+  }
+  .post-design .post-preview {
+    height: 28dvh;
+  }
+}
+@media (max-width: 1199px) and (min-height: 600px) {
+  .post-design {
+    /* Höhe des Kopfs, der im Studio ebenfalls stehen bleibt. */
+    --head: 0px;
+  }
+  .post-design .design-view {
+    position: sticky;
+    z-index: 4;
+    top: var(--head);
+    margin-inline: -4px;
+    padding: 8px 4px 12px;
+    background: var(--canvas);
+  }
+  /* Mit der Tastatur bleibt das Feld zwischen Vorschau und unterer Leiste sichtbar. */
+  .post-design .design-form input {
+    scroll-margin-block: calc(var(--head) + 28dvh + 90px) 90px;
+  }
+}
+@media (max-width: 1020px) and (min-height: 600px) {
+  .post-design {
+    --head: 64px;
+  }
+}
+@media (max-width: 640px) and (min-height: 600px) {
+  .post-design {
+    --head: 113px;
+  }
+}
+@media (min-width: 1200px) {
+  .post-design {
+    grid-template-columns: 400px minmax(0, 1fr);
+  }
+}
+.mini-grid i {
+  top: 12px;
+  left: 10%;
+  width: 24%;
+  height: 28px;
+  box-shadow: 0 36px #8b909c66;
+}
+.mini-grid i:nth-child(2) {
+  left: 38%;
+}
+.mini-grid i:last-child {
+  left: 66%;
+}
+.mini-list i {
+  top: 12px;
+  left: 10%;
+  width: 26%;
+  height: 18px;
+}
+.mini-list i::after {
+  position: absolute;
+  top: 5px;
+  left: 125%;
+  width: 190%;
+  height: 7px;
+  border-radius: 3px;
+  background: #8b909c66;
+  content: '';
+}
+.mini-list i:nth-child(2) {
+  top: 37px;
+}
+.mini-list i:last-child {
+  top: 62px;
+}
+.mini-magazine i {
+  top: 58px;
+  left: 10%;
+  width: 38.5%;
+  height: 22px;
+}
+.mini-magazine i:first-child {
+  top: 12px;
+  width: 80%;
+  height: 40px;
+}
+.mini-magazine i:last-child {
+  left: 51.5%;
+}
+.mini-gallery i {
+  top: 12px;
+  left: 10%;
+  width: 22%;
+  height: 32px;
+}
+.mini-gallery i:nth-child(2) {
+  left: 35%;
+  width: 55%;
+}
+.mini-gallery i:last-child {
+  top: 48px;
+  width: 48%;
+  box-shadow: none;
+}
+.mini-gallery i:last-child::after {
+  position: absolute;
+  inset: 0 -66% 0 106%;
+  border-radius: 3px;
+  background: #8b909c66;
+  content: '';
+}
+.mini-feed i {
+  top: 12px;
+  left: 26%;
+  width: 48%;
+  height: 34px;
+}
+.mini-feed i:nth-child(2) {
+  top: 50px;
+  width: 30%;
+  height: 6px;
+}
+.mini-feed i:last-child {
+  top: 64px;
+  height: 40px;
+}

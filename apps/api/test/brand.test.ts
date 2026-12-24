@@ -1,3 +1,4 @@
+import { POST_DISPLAY } from '@aera/core/post-display';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { code, createHarness, type Harness } from './harness';
@@ -84,6 +85,69 @@ describe('Design (S-4)', () => {
     expect((await theme(c, { font: 'comic' })).statusCode).toBe(422);
     expect((await theme(c, { logo_media_id: (await image(other)).id })).statusCode).toBe(422);
     expect((await theme(c, { logo_media_id: randomUUID() })).statusCode).toBe(422);
+  });
+
+  it('hält fest, wie die Beiträge stehen, und ordnet sie danach (S-4)', async () => {
+    const c = await creator({ published: true });
+    expect((await c.get('/creators/me/theme')).post_display).toEqual(POST_DISPLAY);
+    const post_display = { ...POST_DISPLAY, view: 'gallery', columns: 4, details: ['date'], sort: 'popular' };
+    expect((await theme(c, { post_display })).json().post_display).toEqual(post_display);
+    const visitor = h.browser();
+    const page = await visitor.request('GET', `/v1/creators/${c.handle}`);
+    expect(page.json().theme.post_display).toEqual(post_display);
+    for (const wrong of [{ view: 'karussell' }, { columns: 7 }, { per_page: 1000 }, { eigenes: true }])
+      expect((await theme(c, { post_display: { ...POST_DISPLAY, ...wrong } })).statusCode).toBe(422);
+    expect((await theme(c, { post_display: { view: 'list' } })).statusCode).toBe(422);
+
+    // Fünf Beiträge; der dritte hat zwei Reaktionen, der erste eine, der vierte ist angepinnt.
+    const made = [];
+    for (const [i, slug] of ['eins', 'zwei', 'drei', 'vier', 'fuenf'].entries())
+      made.push(
+        await post(c, slug, 'public', {
+          published_at: new Date(Date.UTC(2026, 0, i + 1)),
+          ...(slug === 'vier' && { pinned_at: new Date() }),
+        }),
+      );
+    const react = (post_id: string, emoji: string) =>
+      h.db.reactions.create({ data: { creator_id: c.id, user_id: c.user.id, post_id, emoji } });
+    await react(made[2]!.id, '❤️');
+    await react(made[2]!.id, '🔥');
+    await react(made[0]!.id, '❤️');
+    const read = async (query: string) => {
+      const response = await visitor.request('GET', `/v1/creators/${c.handle}/posts?${query}`);
+      expect(response.statusCode).toBe(200);
+      return response.json() as { items: { slug: string }[]; next_cursor: string | null };
+    };
+    /** Alle Seiten zu je zwei Beiträgen. */
+    const all = async (sort: string) => {
+      const pages: string[][] = [];
+      let cursor: string | null = null;
+      do {
+        const next = await read(`sort=${sort}&limit=2${cursor ? `&cursor=${cursor}` : ''}`);
+        pages.push(next.items.map((item) => item.slug));
+        cursor = next.next_cursor;
+      } while (cursor);
+      return pages;
+    };
+    expect(await all('newest')).toEqual([
+      ['vier', 'fuenf', 'drei'],
+      ['zwei', 'eins'],
+    ]);
+    expect(await all('oldest')).toEqual([
+      ['vier', 'eins', 'zwei'],
+      ['drei', 'fuenf'],
+    ]);
+    expect(await all('popular')).toEqual([
+      ['vier', 'drei', 'eins'],
+      ['fuenf', 'zwei'],
+    ]);
+    // Wechselt der Creator die Reihenfolge, führt eine alte Adresse an den Anfang statt ins Leere.
+    const popular = (await read('sort=popular&limit=2')).next_cursor;
+    const newest = (await read('limit=2')).next_cursor;
+    expect((await read(`limit=2&cursor=${popular}`)).items).toHaveLength(3);
+    expect((await read(`sort=popular&limit=2&cursor=${newest}`)).items).toHaveLength(3);
+    const broken = await visitor.request('GET', `/v1/creators/${c.handle}/posts?cursor=kaputt`);
+    expect(broken.statusCode).toBe(400);
   });
 
   it('blendet den Hinweis nur im Pro-Tarif aus (S-7)', async () => {
