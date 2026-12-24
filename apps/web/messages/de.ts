@@ -1,4 +1,5 @@
 import { alertsDe } from './alerts-de';
+import { streamDe } from './stream-de';
 import { adminDe } from './admin-de';
 import { areaDe } from './area-de';
 import { fanDe } from './fan-de';
@@ -42,6 +43,7 @@ export const de = {
   ...searchDe,
   ...promosDe,
   ...alertsDe,
+  ...streamDe,
   signIn: {
     title: 'Schön, dass du da bist',
     lead: 'Melde dich an oder erstelle ein Konto. Ein Passwort brauchst du nicht.',

@@ -154,6 +154,15 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Texte, Bild, Ton und Mindestbetrag liest die API bei jedem Alert neu. Änderungen gelten also ohne Neuladen in OBS.
 - Ohne eigenen Ton spielt die Quelle einen kurzen Zweiklang aus dem Browser.
 
+### Overlays und Nachrichten im Stream
+
+Beides steht ebenfalls unter `/studio/stream-alerts`, die API in `routes/stream.ts`, die Abfragen in `packages/db/src/stream.ts`.
+
+- Ein Overlay ist die Seite `/stream-overlay#<Token>` und zeigt die letzten Unterstützer oder die Bestenliste. Sie fragt alle zehn Sekunden nach, das Token reist im Kopf `x-overlay-token`. Erstattete Zahlungen und bezahlte Nachrichten aus dem Postfach zählen nicht mit. Die Bestenliste rechnet mit `fx_rates` in die Währung des Creators um und lässt Fans ohne Namen weg.
+- Mit Freigabe hält `recordAlert` den Alert zurück: `alert_events.released_at` bleibt leer, die Nachricht wartet in `stream_messages`. Erst die Entscheidung (`decideMessage`) gibt ihn frei, abgelehnt ohne die Nachricht.
+- Die Moderation braucht kein Konto. Sie öffnet `/stream-freigabe#<Token>`; ein neuer Link oder «Sperren» beendet den alten sofort.
+- Zum Vorlesen braucht die API das Programm `espeak-ng`. Es erhält den Text über die Standardeingabe und nichts verlässt den Server. Fehlt es, spricht der Browser der Quelle, sofern er eine Stimme hat; OBS hat meist keine.
+
 ## Kanäle bei Twitch, YouTube und Kick
 
 Unter `/studio/kanaele` verknüpft ein Creator seine Kanäle. Regeln stehen in `packages/core/src/channels.ts`, die Anbindung an die drei Plattformen in `integrations.ts`, der Abgleich in `packages/db/src/channels.ts`.

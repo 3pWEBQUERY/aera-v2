@@ -18,6 +18,8 @@ export default function robots(): MetadataRoute.Robots {
         '/postfach',
         '/nachricht/',
         '/stream-alerts',
+        '/stream-freigabe',
+        '/stream-overlay',
         '/studio',
         '/seite',
         '/start',
