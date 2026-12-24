@@ -13,7 +13,7 @@ export function ForumGate({
   links,
   signedIn,
   t,
-}: Omit<ForumShared, 'locale'> & { title: string; offer: ForumOffer | null }) {
+}: Omit<ForumShared, 'locale' | 'zone'> & { title: string; offer: ForumOffer | null }) {
   const f = t.forum;
   const price = offer?.tier?.price;
   return (

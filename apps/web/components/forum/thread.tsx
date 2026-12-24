@@ -1,6 +1,8 @@
 import type { CommentSort } from '@aera/core/forum';
-import type { Forum, ForumComment, ForumThreadPage } from '@/lib/community';
+import type { Forum, ForumComment, ForumThreadPage, QuestionFilter, QuestionRound } from '@/lib/community';
 import { glassPath, mediaPath } from '@/lib/images';
+import { formatPrice } from '@/lib/money';
+import { postTime } from '@/lib/post-time';
 import type { Page } from '@/lib/types';
 import { Icon } from '../icons';
 import { firstImage, behindGlass } from '../post-tiles';
@@ -18,6 +20,7 @@ export function ForumThreadView({
   forums,
   comments,
   sort,
+  filter,
   branch,
   ...shared
 }: ForumShared & {
@@ -25,6 +28,7 @@ export function ForumThreadView({
   forums: Forum[];
   comments: Page<ForumComment> | null;
   sort: CommentSort;
+  filter: QuestionFilter;
   branch?: string;
 }) {
   const { page, links, signedIn, t, locale } = shared;
@@ -74,6 +78,7 @@ export function ForumThreadView({
         </div>
       ) : (
         <>
+          {thread.round && <RoundInfo round={thread.round} {...shared} />}
           {viewer.unread_notices > 0 && <SeenNotices threadId={thread.id} />}
           <ThreadBody
             thread={thread}
@@ -89,13 +94,16 @@ export function ForumThreadView({
           {comments && (
             <ForumComments
               // Eine andere Reihenfolge oder ein anderer Ast beginnt mit der neuen Liste.
-              key={`${sort}-${branch}`}
+              key={`${sort}-${filter}-${branch}`}
               thread={thread}
               forum={forum}
               viewer={viewer}
               handle={page.creator.handle}
+              creator={{ name: page.creator.name, currency: page.creator.default_currency }}
+              zone={shared.zone}
               first={comments}
               sort={sort}
+              filter={filter}
               branch={branch}
               base={base}
               signIn={signIn}
@@ -108,6 +116,39 @@ export function ForumThreadView({
         </>
       )}
     </ForumFrame>
+  );
+}
+
+/** Zeitraum, Stand und Preis einer Fragerunde (FO-18). */
+function RoundInfo({ round, t, locale, zone }: ForumShared & { round: QuestionRound }) {
+  const r = t.forum.round;
+  const at = (time: string) => postTime(time, zone, locale);
+  const { state, prices, paid_open_count: waiting } = round;
+  return (
+    <div className="question-round" data-state={state}>
+      <Icon name="clock" />
+      <div>
+        <strong>
+          {r.state[state]}
+          {state !== 'upcoming' && ` · ${r.counts(round.question_count, round.answered_count)}`}
+        </strong>
+        <p>
+          {state === 'upcoming'
+            ? r.from(at(round.starts_at))
+            : state === 'open'
+              ? r.until(at(round.ends_at))
+              : r.ended(at(round.ends_at))}{' '}
+          {state !== 'closed' &&
+            prices.length > 0 &&
+            r.priceNote(prices.map((p) => formatPrice(p.amount_minor, p.currency)).join(' / '))}
+        </p>
+        {waiting ? (
+          <p>
+            <a href="?fragen=offen#antworten">{r.paidOpen(waiting)}</a>
+          </p>
+        ) : null}
+      </div>
+    </div>
   );
 }
 

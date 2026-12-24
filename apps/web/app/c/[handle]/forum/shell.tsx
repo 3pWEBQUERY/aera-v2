@@ -1,7 +1,7 @@
 import type { ForumKind } from '@aera/core/forum';
 import type { ReactNode } from 'react';
 import { CheckoutProvider } from '@/components/checkout/context';
-import type { ForumShared } from '@/components/forum/parts';
+import { ZONE, type ForumShared } from '@/components/forum/parts';
 import { Visit } from '@/components/visit';
 import { stripeKey, webOrigin } from '@/lib/config';
 import { loadChats, loadForums } from '@/lib/forum';
@@ -18,7 +18,14 @@ export async function forumShared(handle: string, kind: ForumKind = 'forum') {
     getMessages(),
     getLocale(),
   ]);
-  const shared: ForumShared = { page, links, signedIn: user !== null, t, locale };
+  const shared: ForumShared = {
+    page,
+    links,
+    signedIn: user !== null,
+    t,
+    locale,
+    zone: user?.time_zone ?? ZONE,
+  };
   return { shared, forums };
 }
 

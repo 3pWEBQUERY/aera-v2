@@ -1,13 +1,23 @@
 'use client';
-import { THREAD_IMAGES_MAX, THREAD_TITLE_MAX, THREAD_TYPES, type ThreadType } from '@aera/core/forum';
+import {
+  ROUND_DAYS_MAX,
+  THREAD_IMAGES_MAX,
+  THREAD_TITLE_MAX,
+  THREAD_TYPES,
+  type ThreadType,
+} from '@aera/core/forum';
 import type { TextBlock } from '@aera/core/rich-text';
 import { IMAGE_TYPES } from '@aera/core/onboarding';
+import { addDays, fromLocal, toLocal } from '@aera/core/time';
 import { POLL_OPTION_MAX, POLL_OPTIONS_MAX } from '@aera/core/uploads';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import type { Forum, ForumThread } from '@/lib/community';
 import { linkAddress } from '@/lib/files';
 import { mediaPath } from '@/lib/images';
+import { parsePrice } from '@/lib/money';
+import { PriceField } from '../area/offer-editors';
+import { inRange } from '../area/price-range';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
@@ -16,7 +26,17 @@ import { TYPE_ICONS } from './parts';
 import { ForumText } from './text';
 import { FlairField } from './flair';
 
-type Problem = 'title' | 'media' | 'link' | 'poll' | 'post' | 'name';
+type Problem = 'title' | 'media' | 'link' | 'poll' | 'post' | 'name' | 'round' | 'price';
+
+const DAY = 24 * 3600_000;
+/** Vorschlag: ab morgen Abend, bis in einer Woche. */
+const firstTimes = (zone = 'UTC') => {
+  const { day } = toLocal(new Date(), zone);
+  return {
+    start: { day: addDays(day, 1), time: '18:00' },
+    end: { day: addDays(day, 7), time: '20:00' },
+  };
+};
 
 /** Neues Thema (FO-3). Aus einem Beitrag macht nur der Creator eines (FO-16). */
 export function NewThread({
@@ -24,15 +44,19 @@ export function NewThread({
   home,
   needsName,
   posts,
+  owner = null,
 }: {
   forum: Forum;
   home: string;
   needsName: boolean;
   /** Eigene Beiträge; bei allen ausser dem Creator leer. */
   posts: { id: string; title: string }[];
+  /** Nur der Creator eröffnet Fragerunden (FO-18). */
+  owner?: { zone: string; currency: string } | null;
 }) {
   const t = useMessages();
   const f = t.forum;
+  const r = f.round;
   const [type, setType] = useState<ThreadType>('text');
   const [title, setTitle] = useState('');
   const [blocks, setBlocks] = useState<TextBlock[]>([]);
@@ -44,6 +68,11 @@ export function NewThread({
   const [multiple, setMultiple] = useState(false);
   const [postId, setPostId] = useState(posts[0]?.id ?? '');
   const [name, setName] = useState('');
+  const [later, setLater] = useState(false);
+  const [times, setTimes] = useState(() => firstTimes(owner?.zone));
+  const [paid, setPaid] = useState(false);
+  const [price, setPrice] = useState('');
+  const [timeProblem, setTimeProblem] = useState<keyof typeof f.form.problems.round>('missing');
   const [problem, setProblem] = useState<Problem | null>(null);
   const [sent, setSent] = useState<ForumThread | null>(null);
   const { run, pending, error } = useAction();
@@ -51,8 +80,24 @@ export function NewThread({
 
   const filled = options.map((option) => option.trim()).filter(Boolean);
   const target = `${home}/${forum.slug}`;
+  const at = (moment: { day: string; time: string }) =>
+    owner && moment.day && moment.time ? fromLocal(moment.day, moment.time, owner.zone).getTime() : null;
+  /** Was am Zeitraum der Fragerunde nicht stimmt. */
+  const wrongTimes = () => {
+    const [start, end] = [later ? at(times.start) : Date.now(), at(times.end)];
+    if (start === null || end === null) return 'missing';
+    if (end <= Date.now()) return 'past';
+    if (end <= start) return 'order';
+    return end - start > ROUND_DAYS_MAX * DAY ? 'long' : null;
+  };
   const find = (): Problem | null => {
     if (!title.trim()) return 'title';
+    if (type === 'questions') {
+      const wrong = wrongTimes();
+      if (wrong) setTimeProblem(wrong);
+      if (wrong) return 'round';
+      if (paid && !inRange(parsePrice(price))) return 'price';
+    }
     if (type === 'image' && !images.length) return 'media';
     if (type === 'video' && !video) return 'media';
     if (type === 'link' && !linkAddress(link)) return 'link';
@@ -78,6 +123,13 @@ export function NewThread({
         ...(type === 'link' && { link_url: linkAddress(link) }),
         ...(type === 'poll' && { poll: { options: filled, multiple_choice: multiple } }),
         ...(type === 'post' && { post_id: postId }),
+        ...(type === 'questions' && {
+          round: {
+            starts_at: later ? new Date(at(times.start)!).toISOString() : null,
+            ends_at: new Date(at(times.end)!).toISOString(),
+            prices: paid ? [{ currency: owner!.currency, amount_minor: parsePrice(price) }] : [],
+          },
+        }),
       });
       if (made.status === 'pending') setSent(made);
       // Relativ, damit die Anmeldung gilt, egal unter welcher Adresse die Seite offen ist.
@@ -101,7 +153,7 @@ export function NewThread({
       setImages((list) => [...list, media.id]);
     }
   }
-  const wrong = (field: Problem) => (
+  const wrong = (field: Exclude<Problem, 'round' | 'price'>) => (
     <p className="err" id={`thread-${field}-error`} role="alert">
       {problem === field && f.form.problems[field]}
     </p>
@@ -127,7 +179,9 @@ export function NewThread({
     <form className="stack wide" noValidate onSubmit={send} onChange={() => setProblem(null)}>
       {forum.titles_public && !forum.read_public && <p className="sub">{f.form.titlesPublic}</p>}
       <div className="segments thread-types" role="group" aria-label={f.form.type}>
-        {THREAD_TYPES.filter((key) => key !== 'post' || posts.length > 0).map((key) => (
+        {THREAD_TYPES.filter((key) =>
+          key === 'post' ? posts.length > 0 : key === 'questions' ? owner !== null : true,
+        ).map((key) => (
           <button
             key={key}
             type="button"
@@ -243,6 +297,66 @@ export function NewThread({
             </label>
           </div>
         </fieldset>
+      )}
+      {type === 'questions' && owner && (
+        <>
+          <p className="sub">{r.hint}</p>
+          <label className="check">
+            <input type="checkbox" checked={later} onChange={({ target }) => setLater(target.checked)} />
+            <span>{r.later}</span>
+          </label>
+          {(['start', 'end'] as const).map(
+            (key) =>
+              (key === 'end' || later) && (
+                <div className="moment" key={key}>
+                  {(['day', 'time'] as const).map((part) => {
+                    const id = key === 'end' && part === 'day' ? 'thread-round' : `thread-${key}-${part}`;
+                    return (
+                      <div className="field" key={part}>
+                        <label htmlFor={id}>{part === 'day' ? r[key] : `${r.time} (${r[key]})`}</label>
+                        <input
+                          id={id}
+                          type={part === 'day' ? 'date' : 'time'}
+                          value={times[key][part]}
+                          aria-invalid={problem === 'round'}
+                          aria-describedby="thread-round-error thread-round-zone"
+                          onChange={({ target }) =>
+                            setTimes({ ...times, [key]: { ...times[key], [part]: target.value } })
+                          }
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              ),
+          )}
+          <p className="err" id="thread-round-error" role="alert">
+            {problem === 'round' && f.form.problems.round[timeProblem]}
+          </p>
+          <p className="sub" id="thread-round-zone">
+            {r.zone(owner.zone)}
+          </p>
+          <label className="check">
+            <input type="checkbox" checked={paid} onChange={({ target }) => setPaid(target.checked)} />
+            <span>
+              <strong>{r.offer}</strong>
+              <small>{r.offerText}</small>
+            </span>
+          </label>
+          {paid && (
+            <PriceField
+              id="thread-price"
+              label={r.price}
+              currency={owner.currency}
+              value={price}
+              error={problem === 'price' ? t.onboarding.priceInvalid : undefined}
+              onChange={(value) => {
+                setPrice(value);
+                setProblem(null);
+              }}
+            />
+          )}
+        </>
       )}
       {type === 'post' ? (
         <div className="field">

@@ -19,8 +19,28 @@ export const COMMUNITY_REASON_MAX = 500;
 export const FORUM_ACTIONS = ['read', 'thread', 'comment'] as const;
 export type ForumAction = (typeof FORUM_ACTIONS)[number];
 
-export const THREAD_TYPES = ['text', 'image', 'video', 'link', 'poll', 'post'] as const;
+export const THREAD_TYPES = ['text', 'image', 'video', 'link', 'poll', 'post', 'questions'] as const;
 export type ThreadType = (typeof THREAD_TYPES)[number];
+
+/** Fragerunden (FO-18): So lange dauert eine höchstens, und so lange nach ihrem Ende bleibt Zeit für bezahlte Fragen. */
+export const ROUND_DAYS_MAX = 14;
+export const ROUND_ANSWER_DAYS = 3;
+export const ROUND_STATES = ['upcoming', 'open', 'closed'] as const;
+export type RoundState = (typeof ROUND_STATES)[number];
+/** Wer das Thema schliesst, beendet auch die Runde. */
+export const roundState = (
+  round: { starts_at: Date | string; ends_at: Date | string },
+  closed: boolean,
+  now = Date.now(),
+): RoundState =>
+  closed || new Date(round.ends_at).getTime() <= now
+    ? 'closed'
+    : new Date(round.starts_at).getTime() > now
+      ? 'upcoming'
+      : 'open';
+
+/** Fassungen, die von einer Wiki-Seite bleiben (FO-19). */
+export const WIKI_REVISIONS_MAX = 50;
 
 /** Reihenfolgen (FO-6); die erste gilt ohne Wahl. */
 export const THREAD_SORTS = ['hot', 'new', 'top', 'controversial'] as const;

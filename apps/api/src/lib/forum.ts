@@ -13,6 +13,7 @@ import { mediaView } from './media';
 import { postInclude, postViews } from './posts';
 import { priceView } from './prices';
 import { notFound, Problem } from './problem';
+import { questionViews, roundViews } from './rounds';
 import { byPrice, monthlyPrice, tierInclude } from './tiers';
 
 export interface ForumViewer {
@@ -152,7 +153,7 @@ export async function forumViews(
   viewer: ForumViewer,
 ) {
   const ids = rows.map((r) => r.id);
-  const [rights, tiers, unread, counts] = await Promise.all([
+  const [rights, tiers, unread, counts, wikis] = await Promise.all([
     forumRights(db, viewer, ids),
     db.tiers.findMany({ where: { creator_id: creator.id, status: 'published' }, include: tierInclude }),
     unreadChats(db, viewer, rows),
@@ -161,6 +162,10 @@ export async function forumViews(
       where: { type: { not: 'chat' }, forum_id: { in: ids }, status: 'visible', deleted_at: null },
       _count: true,
       _max: { created_at: true },
+    }),
+    db.forum_wiki_pages.findMany({
+      where: { forum_id: { in: ids }, blocks: { not: [] } },
+      select: { forum_id: true },
     }),
   ]);
   tiers.sort(byPrice(creator.default_currency));
@@ -199,6 +204,7 @@ export async function forumViews(
         comment: can('comment') ? null : offer(forum, 'comment'),
       },
       unread: can('read') ? (unread.get(forum.id) ?? 0) : 0,
+      has_wiki: can('read') && wikis.some((wiki) => wiki.forum_id === forum.id),
       thread_count: count?._count ?? 0,
       last_thread_at: count?._max.created_at ?? null,
     };
@@ -354,7 +360,7 @@ export async function threadViews(
   const open = rows.filter((row) => readable.has(row.forum_id));
   const ids = open.map((row) => row.id);
   const postIds = open.flatMap((row) => row.post_id ?? []);
-  const [authorOf, votes, follows, ballots, posts] = await Promise.all([
+  const [authorOf, votes, follows, ballots, posts, rounds] = await Promise.all([
     authorViews(db, env, creator, open),
     userId ? db.forum_votes.findMany({ where: { user_id: userId, thread_id: { in: ids } } }) : [],
     userId ? db.forum_thread_follows.findMany({ where: { user_id: userId, thread_id: { in: ids } } }) : [],
@@ -364,6 +370,7 @@ export async function threadViews(
           .findMany({ where: { id: { in: postIds } }, include: postInclude })
           .then((found) => postViews(db, env, creator, found, { kind: 'user', userId: readerId }, locale))
       : [],
+    roundViews(db, creator, open, viewer),
   ]);
   return rows.map((row) => {
     const locked = !readable.has(row.forum_id);
@@ -418,6 +425,7 @@ export async function threadViews(
             link: null,
             poll: null,
             post: null,
+            round: null,
             answer_comment_id: null,
           }
         : {
@@ -447,6 +455,7 @@ export async function threadViews(
                 }
               : null,
             post,
+            round: rounds.get(row.id) ?? null,
             answer_comment_id: row.answer_comment_id,
           }),
     };
@@ -481,8 +490,9 @@ export async function commentTreeViews(
   viewer: ForumViewer,
 ) {
   const shown = rows.filter((row) => seesComment(viewer, row));
-  const [authorOf, votes] = await Promise.all([
+  const [authorOf, questionOf, votes] = await Promise.all([
     authorViews(db, env, creator, shown),
+    questionViews(db, creator, shown, viewer),
     viewer.userId
       ? db.forum_votes.findMany({
           where: { user_id: viewer.userId, comment_id: { in: shown.map((row) => row.id) } },
@@ -509,6 +519,7 @@ export async function commentTreeViews(
         vote: 0,
         mine: false,
         edited: false,
+        question: null,
       };
     return {
       ...base,
@@ -520,6 +531,7 @@ export async function commentTreeViews(
       vote: votes.find((v) => v.comment_id === row.id)?.value ?? 0,
       mine: row.user_id === viewer.userId,
       edited: row.edited_at !== null,
+      question: questionOf(row),
     };
   });
 }

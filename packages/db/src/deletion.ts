@@ -11,6 +11,7 @@ const openMoney = Prisma.sql`
   or exists (select 1 from paid_messages m where m.creator_id = c.id and m.status = 'awaiting_reply')
   or exists (select 1 from requests q where q.creator_id = c.id and q.status in ('open', 'accepted', 'delivering'))
   or exists (select 1 from bookings b where b.creator_id = c.id and b.status in ('booked', 'taken'))
+  or exists (select 1 from forum_paid_questions f where f.creator_id = c.id and f.status = 'open')
   or exists (select 1 from refunds r where r.creator_id = c.id and r.status = 'pending')
   or exists (select 1 from disputes d where d.creator_id = c.id and d.status in ('needs_response', 'under_review'))`;
 
@@ -60,6 +61,7 @@ export async function pageNeededUntil(db: DbLike, userId: string) {
       (select max(t.release_at) from transfers t where t.creator_id = c.id and t.status = 'scheduled'),
       (select max(m.reply_due_at) from paid_messages m where m.creator_id = c.id and m.status = 'awaiting_reply'),
       (select max(q.due_at) from requests q where q.creator_id = c.id and q.status in ('open', 'accepted', 'delivering')),
+      (select max(f.answer_due_at) from forum_paid_questions f where f.creator_id = c.id and f.status = 'open'),
       (select max(b.ends_at) from bookings b where b.creator_id = c.id and b.status = 'booked')
     ) as "until"
     from creators c where c.owner_user_id = ${userId}::uuid and c.status <> 'deleted'`;
@@ -283,6 +285,8 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     where: { user_id },
     data: { blocks: [], search_text: '', deleted_at: now },
   });
+  // Der Text einer Frage, die nie bezahlt wurde.
+  await tx.forum_paid_questions.updateMany({ where: { orders: { user_id } }, data: { blocks: [] } });
   const ownComments = {
     OR: [{ user_id, by_team: false }, ...(creator ? [{ creator_id: creator.id, by_team: true }] : [])],
   };

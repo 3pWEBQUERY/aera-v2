@@ -16,6 +16,7 @@ import './post-views.css';
 import './links.css';
 import './calls.css';
 import './courses.css';
+import './offers.css';
 import './fan.css';
 import './channels.css';
 import './growth.css';

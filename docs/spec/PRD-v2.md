@@ -391,7 +391,7 @@ Jeder Creator kann eigene Foren eröffnen, aufgebaut wie ein Diskussionsforum mi
 | FO-19 | Wiki-Seite je Forum | 3 |
 | FO-20 | Auswertung: aktive Mitglieder, neue Themen, Antwortzeit des Creators, Einfluss auf die Mitgliederbindung | 3 |
 
-Ergänzungen beim Bau (24.12.2026): Moderatoren gelten für alle Foren und Kanäle eines Creators, nicht je Forum. Der Punktestand beginnt bei 0, die eigene Stimme zählt nicht mit. Das Ansehen ist die Summe der Punkte sichtbarer eigener Einträge. Titel gesperrter Foren lassen sich je Forum ganz verbergen.
+Ergänzungen beim Bau (24.12.2026): Moderatoren gelten für alle Foren und Kanäle eines Creators, nicht je Forum. Der Punktestand beginnt bei 0, die eigene Stimme zählt nicht mit. Das Ansehen ist die Summe der Punkte sichtbarer eigener Einträge. Titel gesperrter Foren lassen sich je Forum ganz verbergen. Fragerunden eröffnet nur der Creator, für höchstens 14 Tage; kostenlose Fragen gehen immer, bezahlte brauchen ein Konto. Ohne Antwort bis drei Tage nach dem Ende geht der Betrag zurück. Das Wiki ist eine Seite je Forum, geschrieben von Creator und Moderation, mit den letzten 50 Fassungen. Die Auswertung vergleicht, ob im Forum Aktive eher Mitglied bleiben, ab fünf Mitgliedern je Gruppe.
 
 Technische Umsetzung:
 

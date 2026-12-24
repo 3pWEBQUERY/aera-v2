@@ -1,3 +1,4 @@
+import { entryPath } from '@aera/core/forum';
 import { purchasePath } from '@aera/core/page';
 import { ruleName, rulesOf } from '@aera/core/sales-rules';
 import { usableCredit } from '@aera/core/growth';
@@ -37,8 +38,10 @@ import { methodView } from '../lib/fan-views';
 import { customerFor, registerWallets, savedMethods } from '../lib/payment-methods';
 import { currentPrices, priceView } from '../lib/prices';
 import { claimPost } from '../lib/post-rules';
+import { requireName } from '../lib/forum-write';
 import { requireProof } from '../lib/proof';
 import { invalidField, mfaRequired, notFound, Problem, unauthorized } from '../lib/problem';
+import { questionHeld } from '../lib/rounds';
 import { checkoutToken } from '../lib/secrets';
 import { accountUnavailable, requestLocale } from '../lib/users';
 import { requireFlag } from '../lib/platform';
@@ -99,7 +102,8 @@ export async function checkoutRoutes(app: App) {
       const rule = discount && 'rule' in discount.source ? discount.source.rule : null;
       const { kind } = request.body.item;
       const prices =
-        'id' in request.body.item && !['message_unlock', 'request', 'booking', 'gift'].includes(kind)
+        'id' in request.body.item &&
+        !['message_unlock', 'request', 'booking', 'question', 'gift'].includes(kind)
           ? await db.prices.findMany({
               ...currentPrices,
               where: { ...currentPrices.where, [`${kind}_id`]: request.body.item.id },
@@ -152,9 +156,9 @@ export async function checkoutRoutes(app: App) {
    */
   async function findBuyer(request: FastifyRequest, { email, age_confirmed, item }: CheckoutInput) {
     const current = await currentBuyer(request);
-    // Beides steht im Postfach, und das braucht ein Konto.
+    // Das alles steht im Postfach oder im Forum und braucht ein Konto.
     if (
-      ['paid_message', 'message_unlock', 'request', 'booking'].includes(item.kind) &&
+      ['paid_message', 'message_unlock', 'request', 'booking', 'question'].includes(item.kind) &&
       (!current || current.is_guest)
     )
       throw unauthorized();
@@ -185,6 +189,9 @@ export async function checkoutRoutes(app: App) {
         include: {
           order_items: {
             include: { posts: true, products: true, courses: true, bundles: true, gifts: true },
+          },
+          forum_paid_questions: {
+            include: { forum_threads: { include: { forums: { select: { slug: true, kind: true } } } } },
           },
         },
       }),
@@ -313,11 +320,21 @@ export async function checkoutRoutes(app: App) {
         if (what.kind === 'order') {
           // Erst hier, denn die Sperre auf dem Konto verhindert, dass zwei Käufe dasselbe Guthaben verbrauchen.
           const credit = here ? usableCredit(amount, await creditOf(tx, user.id, purchase)) : 0;
+          const { line } = what;
+          if (line.kind === 'question')
+            await requireName(
+              tx,
+              { readerId: user.id, userId: user.id, role: 'fan' },
+              input.item.kind === 'question' ? input.item.author_name : undefined,
+            );
+          const held = line.kind === 'question' && {
+            held: await questionHeld(tx, creator, line, user.id),
+          };
           const order = await createOrder(tx, {
             creatorId: creator.id,
             userId: user.id,
             currency,
-            line: { ...what.line, amount },
+            line: { ...line, ...held, amount },
             discount: discount ? { promoCodeId: promo?.id, amount: discount.amount } : undefined,
             checkoutTokenHash: hash,
             withdrawalWaiverAt: input.withdrawal_waiver ? new Date() : null,
@@ -439,6 +456,7 @@ export async function checkoutRoutes(app: App) {
       const canceled =
         pending && request.query.returned && session && (await stripe().clientSecret(session)) !== null;
       const mine = request.auth?.userId === row.user_id;
+      const question = order?.forum_paid_questions;
       return {
         status: paid
           ? 'paid'
@@ -450,7 +468,9 @@ export async function checkoutRoutes(app: App) {
         kind: order ? order.order_items[0]!.kind : 'tier',
         has_access: paid && mine,
         access_by_email: !mine,
-        target_path: targetPath(creator.handle, order?.order_items[0]),
+        target_path: question?.forum_threads
+          ? `/c/${creator.handle}${entryPath(question.forum_threads, question.comment_id)}`
+          : targetPath(creator.handle, order?.order_items[0]),
         gift_code: paid && mine ? (order?.order_items[0]?.gifts?.code ?? null) : null,
         failure_code: canceled ? 'canceled' : null,
       };

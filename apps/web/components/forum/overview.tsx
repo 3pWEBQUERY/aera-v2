@@ -229,6 +229,12 @@ export function ForumBoard({
         )}
       </div>
       {forum.description && <p className="cp-text">{forum.description}</p>}
+      {(forum.has_wiki || (forum.can_read && moderates(viewer))) && (
+        <a className="btn small self-start" href={`${base}/wiki`}>
+          <Icon name="page" size={16} />
+          {forum.has_wiki ? f.wiki.title : f.wiki.write}
+        </a>
+      )}
       <BanNote viewer={viewer} t={t} locale={locale} />
       {forum.rules && (
         <details className="forum-rules">

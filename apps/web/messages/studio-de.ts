@@ -104,6 +104,7 @@ export const studioDe = {
         message_unlock: () => 'hat eine Nachricht freigeschaltet',
         request: () => 'hat dir eine Wunsch-Anfrage geschickt',
         booking: () => 'hat einen Video-Call gebucht',
+        question: () => 'hat eine bezahlte Frage gestellt',
         gift: () => 'hat ein Geschenk gekauft',
         purchase: (name: string) => (name ? `hat «${name}» gekauft` : 'hat etwas gekauft'),
         message: () => 'hat dir geschrieben',
@@ -201,7 +202,8 @@ export const studioDe = {
 
     memberships: 'Mitgliedschaften',
     products: 'Produkte',
-    tips: 'Trinkgeld',
+    trialDays: (n: number) => (n === 1 ? '1 Tag Probezeit' : `${n} Tage Probezeit`),
+    places: (n: number) => (n === 1 ? 'Höchstens 1 Platz' : `Höchstens ${n} Plätze`),
     retention: {
       title: 'Rabatt beim Kündigen',
       text: 'Wer kündigt, weil es zu teuer ist, bekommt diesen Rabatt einmal angeboten. Ohne Rabatt schlägt der Ablauf eine tiefere Stufe oder die jährliche Zahlung vor.',
