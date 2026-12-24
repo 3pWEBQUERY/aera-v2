@@ -5428,6 +5428,74 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/gifts/{code}:
+    get:
+      operationId: getGift
+      tags:
+      - Angebote
+      summary: Geschenk ansehen, auch ohne Anmeldung
+      x-requirements:
+      - E-10
+      x-role: Alle
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Gift'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/gifts/{code}/redeem:
+    post:
+      operationId: redeemGift
+      tags:
+      - Angebote
+      summary: Geschenk mit dem eigenen Konto einlösen
+      x-requirements:
+      - E-10
+      x-role: Fan, Mitglied
+      security:
+      - session: []
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Gift'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/promo-codes:
     get:
       operationId: listPromoCodes
@@ -16714,6 +16782,28 @@ components:
         valid_from:
           type: string
           format: date-time
+        sale:
+          type: object
+          description: Laufende Aktion, nur auf der Seite des Creators. `amount_minor` ist der Preis, solange sie läuft.
+          properties:
+            name:
+              type: string
+            amount_minor:
+              type: integer
+            ends_at:
+              type: string
+              format: date-time
+            months:
+              type:
+              - integer
+              - 'null'
+              description: So viele Monate gilt der Aktionspreis bei monatlicher Zahlung.
+          additionalProperties: false
+          required:
+          - name
+          - amount_minor
+          - ends_at
+          - months
       additionalProperties: false
       required:
       - id
@@ -17427,6 +17517,62 @@ components:
         send_as_email:
           type: boolean
       additionalProperties: false
+    Gift:
+      type: object
+      properties:
+        code:
+          type: string
+        creator:
+          $ref: '#/components/schemas/PublicCreator'
+        tier_name:
+          type: string
+        benefits:
+          type: array
+          items:
+            type: string
+        months:
+          type: integer
+        sender_name:
+          type:
+          - string
+          - 'null'
+        message:
+          type:
+          - string
+          - 'null'
+        status:
+          type: string
+          enum:
+          - open
+          - redeemed
+          - unavailable
+        mine:
+          type: boolean
+          description: Dieses Konto hat das Geschenk eingelöst.
+        starts_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      additionalProperties: false
+      required:
+      - code
+      - creator
+      - tier_name
+      - benefits
+      - months
+      - sender_name
+      - message
+      - status
+      - mine
+      - starts_at
+      - ends_at
+      description: Verschenkte Mitgliedschaft. Wer den Code kennt, kann sie einmal einlösen; sie endet von selbst.
     PromoCode:
       type: object
       properties:
@@ -17434,7 +17580,14 @@ components:
           type: string
           format: uuid
         code:
-          type: string
+          type:
+          - string
+          - 'null'
+        name:
+          type:
+          - string
+          - 'null'
+          description: Name einer Aktion. Sie hat keinen Code und gilt von selbst.
         percent:
           type: integer
         months:
@@ -17500,6 +17653,7 @@ components:
       required:
       - id
       - code
+      - name
       - percent
       - months
       - applies_to
@@ -17514,13 +17668,18 @@ components:
       - redemptions
       - revenue
       - url
-      description: Rabattcode, je Person einmal einlösbar.
+      description: Rabattcode, je Person einmal einlösbar, oder befristete Aktion ohne Code für alle.
     PromoCodeInput:
       type: object
       properties:
         code:
           type: string
           maxLength: 60
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          description: Statt eines Codes; dann ist es eine Aktion und `ends_at` ist Pflicht.
         percent:
           type: integer
           minimum: 5
@@ -17566,7 +17725,6 @@ components:
           minimum: 1
       additionalProperties: false
       required:
-      - code
       - percent
     PromoCodeUpdate:
       type: object
@@ -17928,6 +18086,16 @@ components:
           type:
           - integer
           - 'null'
+        giftable:
+          type: boolean
+          description: Fans können die Stufe verschenken. Mit begrenzten Plätzen geht es nie (E-10).
+        trial_days:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 14
+          description: Probezeit für alle, die auf dieser Seite noch nie Mitglied waren, in Tagen. Null ohne Probezeit (E-10).
         seats_left:
           type:
           - integer
@@ -17950,6 +18118,8 @@ components:
       - benefits
       - rank
       - member_limit
+      - giftable
+      - trial_days
       - seats_left
       - status
       - prices
@@ -17972,6 +18142,16 @@ components:
           type:
           - integer
           - 'null'
+        giftable:
+          type: boolean
+          description: Fans können die Stufe verschenken. Mit begrenzten Plätzen geht es nie (E-10).
+        trial_days:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 14
+          description: Probezeit für alle, die auf dieser Seite noch nie Mitglied waren, in Tagen. Null ohne Probezeit (E-10).
         status:
           type: string
           enum:
@@ -18262,6 +18442,7 @@ components:
           - paid_message
           - message_unlock
           - tier
+          - gift
         id:
           type: string
           format: uuid
@@ -18273,10 +18454,26 @@ components:
           minimum: 1
         message:
           type: string
+        months:
+          type: integer
+          enum:
+          - 1
+          - 3
+          - 6
+          - 12
+          description: Dauer eines Geschenks
+        sender_name:
+          type: string
+          maxLength: 80
+          description: Von wem das Geschenk kommt
+        recipient_email:
+          type: string
+          format: email
+          description: An diese Adresse geht das Geschenk nach der Zahlung. Ohne sie verschickt die Käuferin den Link selbst.
       additionalProperties: false
       required:
       - kind
-      description: id ist der Beitrag, das Produkt, die Stufe oder der gesperrte Anhang. amount_minor nur bei Trinkgeld und freier Preiswahl, message bei Trinkgeld und bezahlter Nachricht.
+      description: id ist der Beitrag, das Produkt, die Stufe oder der gesperrte Anhang, beim Geschenk die verschenkte Stufe. amount_minor nur bei Trinkgeld und freier Preiswahl, message bei Trinkgeld und bezahlter Nachricht.
     CheckoutInput:
       type: object
       properties:
@@ -18378,6 +18575,39 @@ components:
           - string
           - 'null'
           description: Der Rabattcode, der hier gilt.
+        sale:
+          anyOf:
+          - type: object
+            properties:
+              name:
+                type: string
+              ends_at:
+                type: string
+                format: date-time
+            additionalProperties: false
+            required:
+            - name
+            - ends_at
+          - type: 'null'
+          description: Die Aktion, aus der der Rabatt kommt.
+        trial:
+          anyOf:
+          - type: object
+            properties:
+              days:
+                type: integer
+              ends_at:
+                type: string
+                format: date-time
+              then:
+                $ref: '#/components/schemas/Money'
+            additionalProperties: false
+            required:
+            - days
+            - ends_at
+            - then
+          - type: 'null'
+          description: Probezeit. Bis zu ihrem Ende kostet die Mitgliedschaft nichts, danach den Betrag in `then`.
         legal_name:
           type:
           - string
@@ -18420,6 +18650,8 @@ components:
       - credit_balance
       - discount_months
       - promo_code
+      - sale
+      - trial
       - legal_name
       - legal_address
       - buyer
@@ -18478,6 +18710,7 @@ components:
           - paid_message
           - message_unlock
           - tier
+          - gift
         has_access:
           type: boolean
         access_by_email:
@@ -18487,6 +18720,11 @@ components:
           type:
           - string
           - 'null'
+        gift_code:
+          type:
+          - string
+          - 'null'
+          description: Code des gekauften Geschenks, nur für das Konto des Kaufs.
         failure_code:
           type:
           - string
@@ -18498,6 +18736,7 @@ components:
       - has_access
       - access_by_email
       - target_path
+      - gift_code
       - failure_code
     Order:
       type: object
@@ -18583,6 +18822,12 @@ components:
           - string
           - 'null'
           format: date-time
+        trial_ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Ende der Probezeit; bis dahin ist nichts bezahlt.
         resumes_at:
           type:
           - string
@@ -18657,6 +18902,7 @@ components:
       - price
       - status
       - current_period_end
+      - trial_ends_at
       - resumes_at
       - cancel_at_period_end
       - pending_tier_id
@@ -18804,6 +19050,11 @@ components:
           type:
           - string
           - 'null'
+        gift_code:
+          type:
+          - string
+          - 'null'
+          description: Code, falls die Zahlung ein Geschenk war.
       additionalProperties: false
       required:
       - id
@@ -18814,6 +19065,7 @@ components:
       - method
       - paid_at
       - receipt_number
+      - gift_code
     LibraryItem:
       type: object
       properties:
@@ -23833,6 +24085,7 @@ components:
           - tip
           - paid_message
           - message_unlock
+          - gift
         fee_bps:
           type: integer
           minimum: 0
@@ -23883,6 +24136,7 @@ components:
           - tip
           - paid_message
           - message_unlock
+          - gift
         fee_bps:
           type: integer
           minimum: 0
@@ -24161,6 +24415,16 @@ components:
           type:
           - integer
           - 'null'
+        giftable:
+          type: boolean
+          description: Fans können die Stufe verschenken. Mit begrenzten Plätzen geht es nie (E-10).
+        trial_days:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 14
+          description: Probezeit für alle, die auf dieser Seite noch nie Mitglied waren, in Tagen. Null ohne Probezeit (E-10).
         status:
           type: string
           enum:

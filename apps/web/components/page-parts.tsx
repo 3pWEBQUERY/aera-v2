@@ -1,5 +1,6 @@
 import type { SectionKind } from '@aera/core/page';
 import { formatPrice } from '@/lib/money';
+import { postDate } from '@/lib/post-time';
 import type { Price } from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
 import { Icon } from './icons';
@@ -37,19 +38,51 @@ export const eventDate = (date: string, locale: Locale) =>
     timeZone: 'UTC',
   }).format(new Date(date));
 
-/** Preis eines Produkts, bei freier Preiswahl der Mindestpreis. */
 /** Preis in der Währung des Creators, sonst der erste. */
 export const priceIn = (prices: Price[], currency: string) =>
   prices.find((p) => p.currency === currency) ?? prices[0];
 
-export function PriceLine({ prices, currency, t }: { prices: Price[]; currency: string; t: Messages }) {
-  const price = priceIn(prices, currency);
-  return (
-    price && (
+/** Betrag mit Zeitraum, während einer Aktion daneben der normale Preis und das Ende (E-10). */
+export function Amount({ price, t, locale }: { price: Price; t: Messages; locale: Locale }) {
+  const { sale, billing_interval: interval } = price;
+  const per = interval === 'once' ? t.site.once : interval === 'year' ? t.checkout.per.year : t.page.month;
+  const full = formatPrice(price.amount_minor, price.currency);
+  if (!sale) {
+    return (
       <p className="price-line">
         {price.model === 'pay_what_you_want' && <small>{t.site.from} </small>}
-        {formatPrice(price.amount_minor, price.currency)} <small>{t.site.once}</small>
+        {full} <small>{per}</small>
       </p>
-    )
+    );
+  }
+  // Gespeichert ist Mitternacht nach dem letzten Tag.
+  const last = postDate(new Date(Date.parse(sale.ends_at) - 1), 'Europe/Zurich', locale);
+  return (
+    <>
+      <p className="price-line">
+        {formatPrice(sale.amount_minor, price.currency)}{' '}
+        <small>
+          {sale.months ? t.sale.for(sale.months) : interval === 'year' ? t.sale.firstYear : per}
+          {', '}
+          {t.sale.before} <s>{full}</s>
+        </small>
+      </p>
+      <p className="ok-line">{t.sale.until(sale.name, last)}</p>
+    </>
   );
+}
+
+/** Preis eines Produkts, bei freier Preiswahl der Mindestpreis. */
+export function PriceLine({
+  prices,
+  currency,
+  ...shared
+}: {
+  prices: Price[];
+  currency: string;
+  t: Messages;
+  locale: Locale;
+}) {
+  const price = priceIn(prices, currency);
+  return price && <Amount price={price} {...shared} />;
 }

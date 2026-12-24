@@ -42,7 +42,7 @@ export function PromoField({
       </div>
     );
   }
-  if (asked && discount) return <p className="sub">{t.better}</p>;
+  if (asked && discount) return <p className="sub">{quote.sale ? t.betterSale : t.better}</p>;
   if (!open && !reason && !draft) {
     return (
       <button type="button" className="btn quiet start promo-open" onClick={() => setOpen(true)}>

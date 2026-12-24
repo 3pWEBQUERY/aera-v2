@@ -5,8 +5,7 @@ import { pageLook } from '@/lib/color';
 import { CampaignClock } from './campaign-clock';
 import { BuyButton, type BuyItem } from './checkout/context';
 import { Icon } from './icons';
-import { priceIn, PriceLine } from './page-parts';
-import { formatPrice } from '@/lib/money';
+import { Amount, priceIn, PriceLine } from './page-parts';
 import { Back, Foot, type SiteLinks } from './site';
 import { WaitlistForm } from './waitlist-form';
 
@@ -63,14 +62,14 @@ export function SiteCampaign({
               <section className="offer">
                 <h2>{offer.name}</h2>
                 {offer.kind === 'tier' ? (
-                  <p className="price-line">
-                    {formatPrice(price.amount_minor, price.currency)}{' '}
-                    <small>
-                      {messages.checkout.per[price.billing_interval === 'year' ? 'year' : 'month']}
-                    </small>
-                  </p>
+                  <Amount price={price} t={messages} locale={locale} />
                 ) : (
-                  <PriceLine prices={offer.prices} currency={creator.default_currency} t={messages} />
+                  <PriceLine
+                    prices={offer.prices}
+                    currency={creator.default_currency}
+                    t={messages}
+                    locale={locale}
+                  />
                 )}
                 <div className="cp-act">
                   {offer.kind === 'tier' && creator.membership_tier_id ? (

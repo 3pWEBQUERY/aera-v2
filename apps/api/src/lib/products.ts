@@ -1,5 +1,6 @@
-import type { DbLike, Prisma } from '@aera/db';
+import type { DbLike, Prisma, promo_codes } from '@aera/db';
 import type { Env } from '../env';
+import { salePrice } from './discount';
 import { imageView } from './images';
 import { licenseKeyCounts } from './license-keys';
 import { mediaView } from './media';
@@ -44,7 +45,7 @@ export async function productViews(db: DbLike, env: Env, products: ProductRow[])
       description: product.description,
       cover: imageView(env, product.media_assets),
       status: product.status,
-      prices: product.prices.map(priceView),
+      prices: product.prices.map((price) => priceView(price)),
       files: files(product).map(mediaView),
       license_keys_left: licensed ? keys(product.id).left : null,
       license_keys_used: licensed ? keys(product.id).used : null,
@@ -59,6 +60,7 @@ export async function publicProductViews(
   env: Env,
   products: ProductRow[],
   userId: string | null,
+  sales: promo_codes[],
 ) {
   const ids = products.map((product) => product.id);
   const keys = await licenseKeyCounts(db, ids);
@@ -87,7 +89,9 @@ export async function publicProductViews(
     slug: product.slug,
     description: product.description,
     cover: imageView(env, product.media_assets),
-    prices: product.prices.map(priceView),
+    prices: product.prices.map((price) =>
+      priceView(price, salePrice(sales, { kind: 'product', id: product.id }, price)),
+    ),
     file_count: product.product_files.length,
     file_types: [
       ...new Set(

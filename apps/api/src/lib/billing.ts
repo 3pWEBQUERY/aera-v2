@@ -17,7 +17,7 @@ interface CheckoutBase {
 export type CheckoutRequest = CheckoutBase &
   (
     | { kind: 'once'; label: string; amount: number }
-    | { kind: 'recurring'; stripePrice: string; coupon?: string }
+    | { kind: 'recurring'; stripePrice: string; coupon?: string; trialDays?: number }
   );
 
 export type ChargeMethod = 'card' | 'twint' | 'sepa_debit';
@@ -58,6 +58,7 @@ export interface Billing {
     stripePrice: string;
     paymentMethod: string;
     coupon?: string;
+    trialDays?: number;
   }): Promise<string>;
   /** Verschiebt die nächste Abbuchung, ohne etwas zu verrechnen. */
   moveRenewal(id: string, to: Date): Promise<void>;
@@ -189,7 +190,11 @@ export function createBilling(env: Env): Billing | null {
                 mode: 'subscription',
                 line_items: [{ quantity: 1, price: input.stripePrice }],
                 ...(input.coupon && { discounts: [{ coupon: input.coupon }] }),
-                subscription_data: { metadata: reference, billing_mode: BILLING_MODE },
+                subscription_data: {
+                  metadata: reference,
+                  billing_mode: BILLING_MODE,
+                  ...(input.trialDays && { trial_period_days: input.trialDays }),
+                },
               }),
         },
         { idempotencyKey: ['checkout', Object.values(reference)[0], key].filter(Boolean).join('/') },
@@ -212,13 +217,14 @@ export function createBilling(env: Env): Billing | null {
         throw err;
       }
     },
-    async subscribe({ subscriptionId, customer, stripePrice, paymentMethod, coupon }) {
+    async subscribe({ subscriptionId, customer, stripePrice, paymentMethod, coupon, trialDays }) {
       try {
         const subscription = await stripe.subscriptions.create(
           {
             customer,
             items: [{ price: stripePrice }],
             ...(coupon && { discounts: [{ coupon }] }),
+            ...(trialDays && { trial_period_days: trialDays }),
             default_payment_method: paymentMethod,
             off_session: true,
             payment_behavior: 'error_if_incomplete',

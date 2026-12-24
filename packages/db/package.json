@@ -28,6 +28,8 @@
     "./win-back": "./src/win-back.ts",
     "./memberships": "./src/memberships.ts",
     "./statements": "./src/statements.ts",
+    "./gifts": "./src/gifts.ts",
+    "./trials": "./src/trials.ts",
     "./refunds": "./src/refunds.ts",
     "./deletion": "./src/deletion.ts",
     "./team": "./src/team.ts"

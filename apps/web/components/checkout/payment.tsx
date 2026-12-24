@@ -21,7 +21,7 @@ export function Payment({
   onBack: () => void;
   onPaid: () => void;
 }) {
-  const t = useMessages().checkout;
+  const { checkout: t, trial } = useMessages();
   const locale = useLocale();
   const mount = useRef<HTMLDivElement>(null);
   const [actions, setActions] = useState<StripeCheckoutLoadActionsSuccess | null>(null);
@@ -96,7 +96,11 @@ export function Payment({
           aria-disabled={!ready || paying}
           onClick={() => ready && void pay()}
         >
-          {paying ? t.paying : t.pay(formatPrice(total.amount_minor, total.currency))}
+          {paying
+            ? t.paying
+            : total.amount_minor
+              ? t.pay(formatPrice(total.amount_minor, total.currency))
+              : trial.start}
         </button>
       </div>
     </>

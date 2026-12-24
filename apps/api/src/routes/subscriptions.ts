@@ -2,7 +2,7 @@ import type { DbLike, offers, Prisma } from '@aera/db';
 import { annualOffers } from '@aera/db/annual';
 import { loyaltyBadges } from '@aera/db/loyalty';
 import { switchPrice, updateMembership } from '@aera/db/memberships';
-import { GRACE_MS } from '@aera/db/purchases';
+import { GRACE_MS, inTrial } from '@aera/db/purchases';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Env } from '../env';
@@ -80,6 +80,7 @@ export async function subscriptionViews(tx: DbLike, env: Env, rows: Row[], userI
         price: priceView(row.prices_subscriptions_creator_id_price_idToprices),
         status: row.status,
         current_period_end: row.current_period_end,
+        trial_ends_at: inTrial(row) && !row.ended_at ? row.current_period_end : null,
         resumes_at: row.resumes_at,
         cancel_at_period_end: row.cancel_at_period_end,
         pending_tier_id: row.pending_tier_id,
@@ -468,7 +469,7 @@ export async function subscriptionRoutes(app: App) {
               creator_id: row.creator_id,
               subscription_id: row.id,
               type: 'canceled',
-              mrr_delta_minor: -Math.round(value),
+              mrr_delta_minor: inTrial(row) ? 0 : -Math.round(value),
             },
           });
           return;

@@ -2,6 +2,7 @@ import { PRICE_MAX, PRICE_MIN } from '@aera/core/onboarding';
 import type { creators, DbLike, prices } from '@aera/db';
 import { z } from 'zod';
 import type { Auth } from '../plugins/sessions';
+import type { salePrice } from './discount';
 import { invalidField } from './problem';
 
 const priceInput = (interval: z.ZodType<'once' | 'month' | 'year'>) =>
@@ -37,7 +38,7 @@ export const tierPrices = z.array(priceInput(z.enum(['month', 'year']))).max(6);
 type PriceInput = z.infer<typeof tierPrices>[number] | z.infer<typeof oncePrices>[number];
 
 /** Schema `Price` aus openapi.yaml. */
-export const priceView = (price: prices) => ({
+export const priceView = (price: prices, sale?: ReturnType<typeof salePrice>) => ({
   id: price.id,
   currency: price.currency,
   model: price.model,
@@ -45,6 +46,7 @@ export const priceView = (price: prices) => ({
   suggested_minor: price.suggested_minor === null ? null : Number(price.suggested_minor),
   billing_interval: price.billing_interval,
   valid_from: price.valid_from,
+  ...(sale && { sale }),
 });
 
 export const currentPrices = {

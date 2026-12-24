@@ -119,8 +119,13 @@ test('zeigt ein Video hinter Milchglas und spielt es für Follower in passender 
   await player.hover();
   await expect(player).not.toHaveClass(/idle/);
   const counted = visitor.waitForResponse((r) => r.url().endsWith('/playback'));
+  // Die Stelle wird beim Anhalten gesichert. Ein zu frühes Neuladen bricht das ab.
+  const saved = visitor.waitForResponse(
+    (r) => r.url().includes('/library/progress/') && r.request().method() === 'PUT',
+  );
   await player.getByRole('button', { name: /^Pause/ }).click();
   expect((await counted).status()).toBe(204);
+  expect((await saved).ok()).toBe(true);
   await visitor.reload();
   await expect(player.getByText(/^0:1\d \/ 0:20$/)).toBeVisible();
 
