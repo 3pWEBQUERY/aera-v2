@@ -623,6 +623,10 @@ test('öffnet einen Beitrag später für alle und zeigt bis dahin einen Anriss',
   const handle = await openArea(page);
   await publishPage(page);
   await setUpPayouts(page);
+  // Was Stripe erst ab einem höheren Umsatz braucht, ist keine offene Aufgabe.
+  await page.goto('/studio');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByText(/Stripe braucht noch Angaben/)).toHaveCount(0);
   const dialog = page.getByRole('dialog');
   await page.goto('/studio/beitraege');
   await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
