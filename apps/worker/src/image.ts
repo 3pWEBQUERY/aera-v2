@@ -12,6 +12,8 @@ const BLURRED = [
   { kind: 'blur_medium', size: 16 },
   { kind: 'blur_strong', size: 8 },
 ] as const;
+/** Ein Profilbild steht überall klein. */
+const AVATAR_SIZE = 512;
 const MAX_PIXELS = 60_000_000;
 const FORMATS = ['jpeg', 'png', 'webp'];
 
@@ -21,7 +23,8 @@ export async function imageFiles(id: string, original: Buffer, purpose: string) 
   const { format } = await sharp(original, { limitInputPixels: MAX_PIXELS }).metadata();
   if (!FORMATS.includes(format)) throw new Error(`Format ${format} ist nicht erlaubt`);
   const files = [];
-  for (const { kind, size } of VARIANTS) {
+  for (const { kind, size: full } of VARIANTS) {
+    const size = purpose === 'avatar' ? Math.min(full, AVATAR_SIZE) : full;
     const { data: body, info } = await sharp(original, { limitInputPixels: MAX_PIXELS })
       .rotate()
       .resize(size, size, { fit: 'inside', withoutEnlargement: true })

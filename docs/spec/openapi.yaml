@@ -21474,6 +21474,7 @@ components:
           - message
           - alert_sound
           - community
+          - avatar
         forum_id:
           type: string
           format: uuid
