@@ -174,7 +174,7 @@ export async function sendWaitlistOpenEmail(deps: EmailDeps, data: unknown) {
     deps,
     {
       to: entry.email,
-      from_name: `${creator.name} (aera)`,
+      from_name: `${creator.name} (Ovateo)`,
       ...renderEmail(
         locale,
         `${creatorUrl(webOrigin, creator.handle)}/aktion/${slug}?utm_source=warteliste`,

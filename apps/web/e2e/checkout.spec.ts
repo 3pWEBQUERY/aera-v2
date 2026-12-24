@@ -86,7 +86,7 @@ test('verkauft ein Produkt an einen Gast und gibt ihm gleich die Datei', async (
   await expect(fan.page.getByText(/^Produkt «/)).toBeVisible();
   await fan.page.goto(`/c/${shop.handle}/produkt/zeichenheft`);
   await expect(fan.page.getByText('CHF 12')).toBeVisible();
-  await expect(fan.page.getByText('Erstellt mit aera')).toBeVisible();
+  await expect(fan.page.getByText('Erstellt mit Ovateo')).toBeVisible();
   const data = await fan.page.locator('script[type="application/ld+json"]').textContent();
   expect(JSON.parse(data!)).toMatchObject({
     '@type': 'Product',
@@ -201,7 +201,7 @@ test('nimmt Mitglieder auf und Trinkgeld an, in beiden Ansichten der Seite', asy
     'aria-pressed',
     'true',
   );
-  // Die Kasse trägt die Farbe des Creators, nicht das Blau von aera.
+  // Die Kasse trägt die Farbe des Creators, nicht das Blau von Ovateo.
   const accent = await tip.evaluate((dialog) => (dialog as HTMLElement).style.getPropertyValue('--accent'));
   expect(accent).toContain('#8a2f5d');
   await fan.page.keyboard.press('Escape');

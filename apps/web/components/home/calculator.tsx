@@ -21,20 +21,20 @@ export function Calculator() {
 
   const percent = (bps: number) => `${bps / 100}${locale === 'de' ? '\u00a0' : ''}%`;
   const gross = members * price * 100;
-  const atAera = afterFee(gross, FEES.standardBps);
+  const atOvateo = afterFee(gross, FEES.standardBps);
   const atOther = afterFee(gross, FEES.comparisonBps);
-  const difference = (atAera - atOther) * 12;
+  const difference = (atOvateo - atOther) * 12;
   // Unterwegs zählt die Anzeige in ganzen Franken, am Ende steht der genaue Betrag.
   const counted = (exact: number, shown: number) =>
     formatPrice(shown === exact ? exact : Math.round(shown / 100) * 100);
   const shown = {
     difference: counted(difference, useCountUp(difference)),
-    atAera: counted(atAera, useCountUp(atAera)),
+    atOvateo: counted(atOvateo, useCountUp(atOvateo)),
     atOther: counted(atOther, useCountUp(atOther)),
   };
   const [currency, amount] = shown.difference.split('\u00a0');
   const caption = t.more(percent(FEES.comparisonBps));
-  const aeraLabel = t.atAera(percent(FEES.standardBps));
+  const ovateoLabel = t.atOvateo(percent(FEES.standardBps));
   const otherLabel = t.atOther(percent(FEES.comparisonBps));
 
   const slider = (
@@ -85,8 +85,8 @@ export function Calculator() {
             <p className={styles.calcCap}>{caption}</p>
             <div className={styles.calcRows}>
               <div>
-                <span>{aeraLabel}</span>
-                <span>{t.perMonth(shown.atAera)}</span>
+                <span>{ovateoLabel}</span>
+                <span>{t.perMonth(shown.atOvateo)}</span>
               </div>
               <div>
                 <span>{otherLabel}</span>
@@ -99,7 +99,7 @@ export function Calculator() {
               {formatPrice(difference)} {caption}
             </p>
             <p>
-              {aeraLabel}: {t.perMonth(formatPrice(atAera))}
+              {ovateoLabel}: {t.perMonth(formatPrice(atOvateo))}
             </p>
             <p>
               {otherLabel}: {t.perMonth(formatPrice(atOther))}

@@ -84,7 +84,7 @@ it('meldet eine Antwort mit Link, ohne Verdecktes zu verraten', async () => {
   expect(mail).toMatchObject({
     to: 'lea@example.com',
     subject: 'Mira Vale hat in «Teig reisst» geantwortet',
-    from_name: 'Mira Vale (aera)',
+    from_name: 'Mira Vale (Ovateo)',
   });
   expect(mail!.text).toContain(`https://mira.aera.example/forum/kueche/teig-reisst?ast=${id}`);
   expect(mail!.text).toContain('Butter <kalt>');

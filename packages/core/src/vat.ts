@@ -1,5 +1,5 @@
 /*
- * Ausgeschaltet, solange VAT_NUMBER leer ist: Aera weist MWST erst ab CHF 100'000 Umsatz aus.
+ * Ausgeschaltet, solange VAT_NUMBER leer ist: Ovateo weist MWST erst ab CHF 100'000 Umsatz aus.
  * Danach: Schweizer MWST, in jedem Preis enthalten (AN-2). Verkäuferin ist die Plattform, darum steuert sie die ganze Zahlung ab.
  * Annahmen bis zur Bestätigung durch die Treuhand, alle hier an einer Stelle:
  * - Der Normalsatz gilt für jede Zahlung, auch für Trinkgeld.

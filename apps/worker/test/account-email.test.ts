@@ -29,7 +29,7 @@ it('sagt der Person, was ein Admin an ihrem Konto geändert hat', async () => {
       { id, ...data },
     );
   expect(await send({ change: 'created' })).toBe('sent');
-  expect(sent.at(-1)).toMatchObject({ to: 'neu@example.com', subject: 'Your aera account' });
+  expect(sent.at(-1)).toMatchObject({ to: 'neu@example.com', subject: 'Your Ovateo account' });
   expect(sent.at(-1)!.text).toContain('https://aera.example/anmelden');
 
   // Die alte Adresse erfährt davon, aber nicht, welche die neue ist.

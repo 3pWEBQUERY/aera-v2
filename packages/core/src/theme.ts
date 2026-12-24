@@ -1,6 +1,6 @@
 /** Farben und Schriften der Creator-Seite (S-4), die API und Web gemeinsam nutzen. */
 
-/** Schriften zur Wahl. «system» ist die Schrift von aera. Aussehen in apps/web/app/design.css. */
+/** Schriften zur Wahl. «system» ist die Schrift von Ovateo. Aussehen in apps/web/app/design.css. */
 export const PAGE_FONTS = ['system', 'fraunces', 'newsreader', 'grotesk', 'nunito', 'archivo'] as const;
 export type PageFont = (typeof PAGE_FONTS)[number];
 

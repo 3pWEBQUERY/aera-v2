@@ -312,7 +312,7 @@ export const studioDe = {
     referrals: {
       title: 'Dein Einladungslink',
       text: (percent: number) =>
-        `Meldet sich jemand über deinen Link an und eröffnet eine Seite, bekommst du zwölf Monate lang ${percent} % der Gebühr, die aera dort einnimmt. Für die eingeladene Person ändert sich nichts.`,
+        `Meldet sich jemand über deinen Link an und eröffnet eine Seite, bekommst du zwölf Monate lang ${percent} % der Gebühr, die Ovateo dort einnimmt. Für die eingeladene Person ändert sich nichts.`,
       list: 'Von dir eingeladen',
       earned: (sum: string) => `Verdient: ${sum}`,
       none: 'Noch niemand hat über deinen Link eine Seite eröffnet.',
@@ -499,7 +499,7 @@ export const studioDe = {
         'Diese Schrift hebt sich zu wenig vom Hintergrund ab. Wähle einen dunkleren oder helleren Ton.',
       font: 'Schrift',
       fonts: {
-        system: ['aera', 'Elegant und ruhig'],
+        system: ['Ovateo', 'Elegant und ruhig'],
         fraunces: ['Fraunces', 'Weich und warm'],
         newsreader: ['Newsreader', 'Wie in einer Zeitung'],
         grotesk: ['Space Grotesk', 'Technisch und klar'],
@@ -514,9 +514,9 @@ export const studioDe = {
       logoRemove: 'Logo entfernen',
       foot: 'Seitenfuss',
       footText:
-        'Unten auf deiner Seite steht «Erstellt mit aera». Ab dem Pro-Tarif lässt sich das ausblenden.',
+        'Unten auf deiner Seite steht «Erstellt mit Ovateo». Ab dem Pro-Tarif lässt sich das ausblenden.',
       footAction: 'Zum Tarif',
-      badge: '«Erstellt mit aera» zeigen',
+      badge: '«Erstellt mit Ovateo» zeigen',
       badgeText: 'Der Hinweis steht unten auf deiner Seite.',
       preview: 'Vorschau',
       previewScheme: 'Vorschau zeigen',
@@ -525,7 +525,7 @@ export const studioDe = {
       title: 'Tarif',
       settings: {
         standard: 'Standard, ohne Grundgebühr',
-        pro: 'Pro, mit tieferer Gebühr und ohne Hinweis auf aera',
+        pro: 'Pro, mit tieferer Gebühr und ohne Hinweis auf Ovateo',
         premium: 'Premium, mit mehr Video und E-Mails in deinem Namen',
         business: 'Business, ohne Plattformgebühr',
       },
@@ -548,11 +548,11 @@ export const studioDe = {
       storage: (hours: number) => `${hours} Stunden Video speichern`,
       free: (minutes: number) =>
         `${minutes.toLocaleString('de-CH')} Minuten im Monat, die Besucher und Follower kostenlos schauen`,
-      badge: 'Hinweis «Erstellt mit aera» abschaltbar',
-      badgeShown: 'Mit Hinweis «Erstellt mit aera»',
+      badge: 'Hinweis «Erstellt mit Ovateo» abschaltbar',
+      badgeShown: 'Mit Hinweis «Erstellt mit Ovateo»',
       priority: 'Videos beim Umwandeln bevorzugt',
       highlights: (n: string) => `Highlights: kurze Clips aus ${n} Stunden Video im Monat`,
-      ownEmail: 'Beiträge per E-Mail in deinem Namen, ohne aera',
+      ownEmail: 'Beiträge per E-Mail in deinem Namen, ohne Ovateo',
       linkPages: (n: number) => `Bis zu ${n} weitere Link-Seiten`,
       team: 'Team mit Rollen',
       /** Nur nach der Gebühr gerechnet; die übrigen Vorteile zählen nicht mit. */

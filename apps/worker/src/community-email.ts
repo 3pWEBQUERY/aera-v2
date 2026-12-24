@@ -154,7 +154,7 @@ export async function sendCommunityEmail(deps: EmailDeps, data: unknown) {
     deps,
     {
       to,
-      from_name: `${creator.name} (aera)`,
+      from_name: `${creator.name} (Ovateo)`,
       headers: unsubscribeHeaders(webOrigin, token),
       ...renderEmail(
         locale,

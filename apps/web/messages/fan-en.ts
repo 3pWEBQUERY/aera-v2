@@ -153,7 +153,7 @@ export const fanEn: typeof fanDe = {
     state: {
       loading: 'Saving to this device …',
       ready: 'Text and images are saved on this device, even offline. Audio and video need a connection.',
-      partly: 'Some posts couldn’t be saved to this device. We’ll try again next time you open aera.',
+      partly: 'Some posts couldn’t be saved to this device. We’ll try again next time you open Ovateo.',
       unsupported: 'This browser can’t save posts for offline reading.',
     },
     offlineText: 'These posts from your reading list are saved on this device.',
@@ -197,13 +197,13 @@ export const fanEn: typeof fanDe = {
     description: 'Posts, messages and purchases from all your creators',
     push: 'Notifications on this device',
     pushState: {
-      on: 'New posts and messages show up even when aera is closed.',
-      off: 'Hear about new posts and messages right away, even when aera is closed.',
-      denied: 'Your browser is blocking them. Allow notifications for aera in its settings.',
-      install: 'On iPhone and iPad, install aera first, then open it from your Home Screen.',
+      on: 'New posts and messages show up even when Ovateo is closed.',
+      off: 'Hear about new posts and messages right away, even when Ovateo is closed.',
+      denied: 'Your browser is blocking them. Allow notifications for Ovateo in its settings.',
+      install: 'On iPhone and iPad, install Ovateo first, then open it from your Home Screen.',
       unsupported: 'This browser can’t show notifications.',
     },
-    install: 'aera as an app',
+    install: 'Ovateo as an app',
     installText: 'With its own icon and no browser bars.',
     installNow: 'Install',
     installApple: 'In your browser, tap “Share”, then “Add to Home Screen”.',
@@ -258,7 +258,7 @@ export const fanEn: typeof fanDe = {
     scheduledPage:
       'Your page no longer sells anything. If memberships or payouts are still running by then, we wait until they’re done.',
     scheduledByStaff:
-      'The aera team is deleting this account. Until then, download anything you want to keep.',
+      'The Ovateo team is deleting this account. Until then, download anything you want to keep.',
     keep: 'Keep account',
     requested: 'Deletion requested',
     kept: 'Your account stays',

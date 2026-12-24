@@ -1,4 +1,4 @@
-# Aera
+# Ovateo
 
 Creator-Plattform (Arbeitstitel). Massgebend ist [docs/spec/PRD-v2.md](docs/spec/PRD-v2.md).
 
@@ -76,7 +76,7 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 
 - `/seite` ist die Arbeitsfläche: Texte, Bilder und Abschnitte ändert der Creator direkt auf der Seite, jede Eingabe wird gesichert. `/seite/ansicht` zeigt die Seite als Besucher, Follower oder Mitglied.
 - Was vor dem Veröffentlichen fehlt, entscheidet allein die API (`apps/api/src/lib/publish.ts`): Zustimmung unter 18, zweiter Faktor, erster Beitrag, fertige Stufen. Die Auszahlung ist nicht Pflicht; bis sie bestätigt ist, bleiben bezahlte Angebote verborgen.
-- Öffentliche Seiten liegen unter `name.<Domain>` und brauchen dafür einen DNS-Eintrag und ein Zertifikat für `*.<Domain>`. `proxy.ts` leitet sie auf `/c/name`. Läuft Aera unter einer blossen IP-Adresse, gilt `/c/name` direkt. Damit Fans auch auf diesen Seiten angemeldet sind, muss `COOKIE_DOMAIN` gesetzt sein (`.<Domain>`).
+- Öffentliche Seiten liegen unter `name.<Domain>` und brauchen dafür einen DNS-Eintrag und ein Zertifikat für `*.<Domain>`. `proxy.ts` leitet sie auf `/c/name`. Läuft Ovateo unter einer blossen IP-Adresse, gilt `/c/name` direkt. Damit Fans auch auf diesen Seiten angemeldet sind, muss `COOKIE_DOMAIN` gesetzt sein (`.<Domain>`).
 - Auszahlungskonten legt die API bei Stripe Connect an (Accounts v2). Ereignisziel: `<API>/webhooks/stripe/accounts` mit `v2.core.account[requirements].updated` und `v2.core.account[configuration.recipient].capability_status_updated`, eingestellt auf Ereignisse des eigenen Kontos («Your account», `@self`), nicht der verbundenen. Fehlt eine Meldung, fragt `GET /v1/payout-account` den Stand selbst ab: bei offenen Angaben höchstens alle 20 Sekunden, sonst stündlich. Als offen zählt nur, was Stripe jetzt braucht (`openRequirements`), nicht `eventually_due`. Ohne Stripe-Schlüssel meldet die Seite, dass die Einrichtung gerade nicht möglich ist.
 - Unter 18 lautet das Auszahlungskonto auf die gesetzliche Vertretung (`payout_accounts.holder = guardian`). Voraussetzung ist ihre erteilte Einwilligung. Den Weg zu Stripe bekommt sie per E-Mail auf `/einwilligung/auszahlung`; der Link gilt, bis die Auszahlung bestätigt ist, höchstens 14 Tage. Ab 18 kann der Creator ein eigenes Konto anlegen. Es ersetzt das bisherige sofort, bezahlte Angebote ruhen bis zur Bestätigung.
 
@@ -245,7 +245,7 @@ Unter `/studio/discord` verbindet ein Creator seinen Server und ordnet jeder Stu
 
 - `/studio/design` ändert `themes`. Klassen und Farben jeder Creator-Seite kommen aus `pageLook` (`apps/web/lib/color.ts`), Schriften und Logo aus `app/design.css`. Eine neue Schrift braucht einen Eintrag in `PAGE_FONTS` (`packages/core/src/theme.ts`), in `openapi.yaml`, in `design.css` und in den Texten.
 - Mit eigenem Hintergrund leitet `palette` alle Töne aus zwei Farben ab und hält jeden Text über Kontrast 4.5. Ohne ihn gelten die Farben aus `globals.css`; `scheme-light` und `scheme-dark` legen die Helligkeit fest.
-- Der Hinweis «Erstellt mit aera» lässt sich nur im Pro-Tarif ausblenden (`plan_required`). Der Schalter steht im selben Bereich. Endet Pro, erscheint der Hinweis wieder.
+- Der Hinweis «Erstellt mit Ovateo» lässt sich nur im Pro-Tarif ausblenden (`plan_required`). Der Schalter steht im selben Bereich. Endet Pro, erscheint der Hinweis wieder.
 
 ## Mehrsprachige Seiten
 
@@ -285,7 +285,7 @@ Unter `/studio/discord` verbindet ein Creator seinen Server und ordnet jeder Stu
 
 ## Wasserzeichen in Downloads
 
-- Schaltet der Creator es unter `/studio/einstellungen` ein (`creators.watermark_downloads`), tragen PDF, JPG, PNG und WebP bis 60 MB beim Herunterladen Name und Code der Person (`packages/core/src/watermark.ts`). Eine E-Mail-Adresse steht nie darin. Audio und Video sind nicht betroffen; Gäste ohne Konto, der Creator selbst und das Team von aera bekommen das Original.
+- Schaltet der Creator es unter `/studio/einstellungen` ein (`creators.watermark_downloads`), tragen PDF, JPG, PNG und WebP bis 60 MB beim Herunterladen Name und Code der Person (`packages/core/src/watermark.ts`). Eine E-Mail-Adresse steht nie darin. Audio und Video sind nicht betroffen; Gäste ohne Konto, der Creator selbst und das Team von Ovateo bekommen das Original.
 - `POST /media/:id/link` antwortet mit 202, bis der Worker die Kopie gezeichnet hat (Warteschlange `watermarks`, `apps/worker/src/watermark.ts`). Der Browser fragt jede Sekunde nach. Kopien liegen unter `copies/` im Bucket, der Cron löscht sie nach einem Tag.
 - `download_marks` behält den Code, damit der Creator nachsehen kann, wer die Datei geladen hat. Lässt sich eine Datei nicht zeichnen, etwa ein verschlüsseltes PDF, gibt es einen Tag lang das Original.
 
@@ -445,7 +445,7 @@ Ein Kurs (`courses`) besteht aus Modulen und Lektionen (`modules`, `lessons`; K-
 
 ## Highlights
 
-- Unter `/studio/highlights` macht ein Creator aus einem langen Video kurze Clips im Hochformat, mit Untertiteln und der Adresse seiner Seite, für TikTok, Reels und Shorts (HL-1, nicht in der PRD). Er wählt aus, ändert und lädt herunter. Selbst veröffentlicht aera nichts.
+- Unter `/studio/highlights` macht ein Creator aus einem langen Video kurze Clips im Hochformat, mit Untertiteln und der Adresse seiner Seite, für TikTok, Reels und Shorts (HL-1, nicht in der PRD). Er wählt aus, ändert und lädt herunter. Selbst veröffentlicht Ovateo nichts.
 - Eine Suche (`highlight_runs`) läuft im Worker in drei Schritten: Ton in Text (`transcribe.ts`), Stellen aussuchen (`highlight-choice.ts`), schneiden (`cutClip` in `highlights.ts`). Sie teilt sich die Warteschlange mit den langen Videos und hält an, solange ein kurzes umgewandelt wird. Was schon erkannt ist, liegt so lange in Redis (`highlights:gehoert:<id>`), damit es nach einem Neustart dort weitergeht. Jede Änderung an einem Clip erhöht `revision` und schneidet ihn neu.
 - Die Spracherkennung läuft auf dem eigenen Server: Parakeet TDT 0.6b v3 mit `sherpa-onnx`, 25 Sprachen Europas, in einem eigenen Prozess mit rund 1.5 GB Speicher. Nur der Text geht an OpenAI (`gpt-6.2-sol`), ohne Bild, Ton und Namen und mit `store: false`.
 - Der Worker braucht `SPEECH_MODEL_DIR` und `OPENAI_API_KEY`. Fehlt eines, zeigt das Studio, dass Highlights noch eingerichtet werden; das meldet er der API über `highlights:bereit` in Redis. Einrichtung: `deploy/vps/README.md`.
@@ -472,7 +472,7 @@ Ein Kurs (`courses`) besteht aus Modulen und Lektionen (`modules`, `lessons`; K-
 
 ## Kasse
 
-- Die Kasse ist ein Dialog auf der Creator-Seite (`apps/web/components/checkout`): Angaben, Zahlung, Bestätigung. Seiten umschliesst `CheckoutProvider`, jeder Kaufknopf ist ein `BuyButton` mit `item`. Bezahlt wird mit Stripe Checkout Sessions und dem Payment Element; Kartendaten erreichen Aera nie.
+- Die Kasse ist ein Dialog auf der Creator-Seite (`apps/web/components/checkout`): Angaben, Zahlung, Bestätigung. Seiten umschliesst `CheckoutProvider`, jeder Kaufknopf ist ein `BuyButton` mit `item`. Bezahlt wird mit Stripe Checkout Sessions und dem Payment Element; Kartendaten erreichen Ovateo nie.
 - Abgeschlossen wird ein Kauf nur durch die Ereignisse von Stripe im Worker (`apps/worker/src/stripe-event.ts`), nie durch die Rückkehr des Browsers. Der Dialog fragt jede Sekunde nach dem Stand und holt den Inhalt dann ohne Neuladen.
 - Gäste brauchen nur eine E-Mail-Adresse. Ist sie neu, entsteht ein Gastkonto mit eigener Sitzung. Gehört sie zu einem bestehenden Konto, kommt der Zugang nur per E-Mail. Gastsitzungen gelten an geschützten Routen nur mit `guests: true`.
 - Ohne eingerichtete Auszahlung erscheint kein bezahltes Angebot. `apps/worker/src/settlement.ts` überweist den Anteil des Creators erst, wenn die Auszahlung aktiv und die Seite geprüft ist.

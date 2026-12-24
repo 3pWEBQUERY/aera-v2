@@ -7,14 +7,14 @@ const VALID_MINUTES = 15;
 const texts: Record<'de' | 'en', EmailText> = {
   de: {
     subject: 'Dein Link zur Anmeldung',
-    intro: ['Mit diesem Link ', 'meldest du dich bei aera an', `. Er gilt ${VALID_MINUTES} Minuten.`],
-    button: 'Bei aera anmelden',
+    intro: ['Mit diesem Link ', 'meldest du dich bei Ovateo an', `. Er gilt ${VALID_MINUTES} Minuten.`],
+    button: 'Bei Ovateo anmelden',
     note: 'Der Link funktioniert nur einmal, ein Passwort brauchst du nicht. Du hast ihn nicht angefordert? Dann kannst du diese E-Mail ignorieren.',
   },
   en: {
     subject: 'Your sign-in link',
-    intro: ['Use this link to ', 'sign in to aera', `. It expires in ${VALID_MINUTES} minutes.`],
-    button: 'Sign in to aera',
+    intro: ['Use this link to ', 'sign in to Ovateo', `. It expires in ${VALID_MINUTES} minutes.`],
+    button: 'Sign in to Ovateo',
     note: 'The link works once and you don’t need a password. Didn’t request it? You can ignore this email.',
   },
 };

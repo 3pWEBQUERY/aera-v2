@@ -1,6 +1,6 @@
 export const homeDe = {
   home: {
-    metaTitle: 'Aera – Verdiene mit deiner Arbeit, unter deinem Namen',
+    metaTitle: 'Ovateo – Verdiene mit deiner Arbeit, unter deinem Namen',
     metaDescription:
       'Mitgliedschaften, einzelne Beiträge, Trinkgeld, bezahlte Nachrichten und digitale Produkte auf deiner eigenen Seite. Für Fans: unabhängige Creator direkt unterstützen.',
     example: 'Beispiel',
@@ -8,7 +8,7 @@ export const homeDe = {
     menuTitle: 'Menü',
     nav: {
       label: 'Hauptnavigation',
-      home: 'Aera Startseite',
+      home: 'Ovateo Startseite',
       menu: 'Menü öffnen',
       forCreators: 'Für Creator',
       membership: 'Mitgliedschaft',
@@ -26,7 +26,7 @@ export const homeDe = {
       title3: 'Unter deinem Namen.',
       lede: 'Mitgliedschaften, einzelne Beiträge, Trinkgeld, bezahlte Nachrichten und digitale Produkte: alles auf deiner Seite, mit einem Checkout.',
       start: 'Studio eröffnen',
-      fans: 'Aera für Fans',
+      fans: 'Ovateo für Fans',
       films: 'Vier Beispielprofile',
       filmsHint: 'Vier erfundene Profile. Öffne eines.',
       open: (name: string, place: string, example: string) => `${name}, ${place}, ${example}. Profil öffnen`,
@@ -36,13 +36,13 @@ export const homeDe = {
       play: 'Filme abspielen',
     },
     manifest: {
-      title: 'Was Aera ist',
-      text: 'Aera stellt sich nicht zwischen dich und dein Publikum. Deine Seite trägt deinen Namen, deine Farbe und deine Preise. Bei jeder Zahlung siehst du, was ankommt, was Gebühr ist und wann ausgezahlt wird.',
+      title: 'Was Ovateo ist',
+      text: 'Ovateo stellt sich nicht zwischen dich und dein Publikum. Deine Seite trägt deinen Namen, deine Farbe und deine Preise. Bei jeder Zahlung siehst du, was ankommt, was Gebühr ist und wann ausgezahlt wird.',
     },
     ways: {
       title: 'Fünf Wege,',
       titleSecond: 'bezahlt zu werden.',
-      lede: 'Nicht jeder Fan will ein Abo. Auf Aera entscheidest du bei jedem Beitrag neu, was er kostet und wer ihn sieht.',
+      lede: 'Nicht jeder Fan will ein Abo. Auf Ovateo entscheidest du bei jedem Beitrag neu, was er kostet und wer ihn sieht.',
       items: {
         membership: {
           name: 'Mitgliedschaft',
@@ -85,7 +85,7 @@ export const homeDe = {
     fans: {
       title: 'Zu Gast in',
       titleSecond: 'ihren Studios.',
-      lede: 'Schon beim ersten Take dabei sein. Fragen stellen, bevor die Folge erscheint. Auf Aera teilen Kreative ihre Arbeit mit den Menschen, die sie möglich machen.',
+      lede: 'Schon beim ersten Take dabei sein. Fragen stellen, bevor die Folge erscheint. Auf Ovateo teilen Kreative ihre Arbeit mit den Menschen, die sie möglich machen.',
       create: 'Konto erstellen',
       account: 'Mein Bereich',
       discover: 'Creator entdecken',
@@ -108,12 +108,12 @@ export const homeDe = {
       title: 'Was bei dir',
       titleSecond: 'ankommt.',
       lede: (standard: string, pro: string, proPrice: string) =>
-        `Aera behält ${standard} deiner Einnahmen, im Pro-Tarif für ${proPrice} im Monat noch ${pro}. Verschiebe die Regler und sieh, was das übers Jahr ausmacht.`,
-      tips: 'Auf Trinkgeld verlangt Aera keine Plattformgebühr.',
+        `Ovateo behält ${standard} deiner Einnahmen, im Pro-Tarif für ${proPrice} im Monat noch ${pro}. Verschiebe die Regler und sieh, was das übers Jahr ausmacht.`,
+      tips: 'Auf Trinkgeld verlangt Ovateo keine Plattformgebühr.',
       members: 'Zahlende Mitglieder',
       price: 'Preis im Monat',
       more: (rate: string) => `mehr im Jahr als bei ${rate} Plattformgebühr`,
-      atAera: (rate: string) => `Bei Aera, ${rate}`,
+      atOvateo: (rate: string) => `Bei Ovateo, ${rate}`,
       atOther: (rate: string) => `Bei ${rate} Gebühr`,
       perMonth: (amount: string) => `${amount} im Monat`,
       note: (rate: string) =>
@@ -170,13 +170,13 @@ export const homeDe = {
     footer: {
       studio: 'Dein Studio',
       fans: 'Für dich als Fan',
-      about: 'Über Aera',
+      about: 'Über Ovateo',
       imprint: 'Impressum',
       privacy: 'Datenschutz',
       terms: 'Nutzungsbedingungen',
       content: 'Inhaltsrichtlinie',
       language: 'Sprache',
-      examples: 'Mit «Beispiel» markierte Profile sind erfunden. Sie zeigen, was auf Aera möglich ist.',
+      examples: 'Mit «Beispiel» markierte Profile sind erfunden. Sie zeigen, was auf Ovateo möglich ist.',
     },
   },
 };

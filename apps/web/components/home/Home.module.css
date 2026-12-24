@@ -530,15 +530,15 @@
   justify-content: center;
   gap: 0.19em;
   margin: clamp(28px, 5vw, 70px) 0 -0.17em;
-  font-size: clamp(120px, 31vw, 520px);
+  font-size: clamp(76px, 22vw, 370px);
   font-weight: 700;
-  letter-spacing: -0.07em;
+  letter-spacing: -0.06em;
   line-height: 0.8;
   color: #34324a;
   user-select: none;
 }
 .footMark::after {
-  content: 'aera';
+  content: 'Ovateo';
 }
 
 /* Dialog */

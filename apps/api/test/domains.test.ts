@@ -65,7 +65,7 @@ describe('Eigene Domain (S-2)', () => {
       status: 'pending_dns',
       dns_records: [
         { type: 'A', name: 'mira.ch', value: '203.0.113.7' },
-        { type: 'TXT', name: '_aera.mira.ch' },
+        { type: 'TXT', name: '_ovateo.mira.ch' },
       ],
       is_primary: false,
     });

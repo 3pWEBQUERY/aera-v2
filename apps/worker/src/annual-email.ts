@@ -83,7 +83,7 @@ export async function sendAnnualEmail(deps: EmailDeps, data: unknown) {
     deps,
     {
       to: user.email,
-      from_name: `${creator.name} (aera)`,
+      from_name: `${creator.name} (Ovateo)`,
       headers: unsubscribeHeaders(webOrigin, token),
       ...renderEmail(locale, url, {
         ...text,

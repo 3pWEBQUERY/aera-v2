@@ -137,7 +137,7 @@ export async function discordRoutes(app: App) {
         const role = roles.find((r) => r.id === role_id);
         if (!role) throw invalidField('items', 'not_found', 'Diese Rolle gibt es nicht');
         if (!role.assignable)
-          throw new Problem(422, 'role_too_high', 'Diese Rolle steht über jener von aera');
+          throw new Problem(422, 'role_too_high', 'Diese Rolle steht über jener von Ovateo');
         return { creator_id, tier_id, role_id, role_name: role.name };
       });
       await editing(request, async (tx) => {

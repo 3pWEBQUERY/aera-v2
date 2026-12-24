@@ -33,7 +33,7 @@ test('wechselt zu Pro, blendet den Hinweis aus und kündigt', async ({ page, bro
   await publishPage(page);
 
   await page.goto('/studio/design');
-  await expect(page.getByRole('switch', { name: /Erstellt mit aera/ })).toBeHidden();
+  await expect(page.getByRole('switch', { name: /Erstellt mit Ovateo/ })).toBeHidden();
   await page.getByRole('link', { name: 'Zum Tarif' }).click();
   await expect(
     page.getByText(/lohnt sich Pro ab etwa CHF.1.300 und Business ab etwa CHF.5.500 Umsatz/),
@@ -69,16 +69,16 @@ test('wechselt zu Pro, blendet den Hinweis aus und kündigt', async ({ page, bro
 
   const fan = await openVisitor(browser, baseURL);
   await fan.goto(`/c/${handle}`);
-  await expect(fan.getByText('Erstellt mit aera')).toBeVisible();
+  await expect(fan.getByText('Erstellt mit Ovateo')).toBeVisible();
   await page.goto('/studio/design');
   const saved = page.waitForResponse((r) => r.url().endsWith('/theme') && r.request().method() === 'PATCH');
-  await page.getByRole('switch', { name: /Erstellt mit aera/ }).uncheck();
+  await page.getByRole('switch', { name: /Erstellt mit Ovateo/ }).uncheck();
   expect((await saved).status()).toBe(200);
   await expectAccessible(page);
   await shot(page, '123-design-pro', true);
   await fan.reload();
   await expect(fan.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(fan.getByText('Erstellt mit aera')).toBeHidden();
+  await expect(fan.getByText('Erstellt mit Ovateo')).toBeHidden();
 
   await page.goto('/studio/tarif');
   await page.getByRole('button', { name: 'Pro kündigen' }).click();

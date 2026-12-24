@@ -38,7 +38,7 @@ test('zeigt Saldo, Zahlungen mit Abzügen und Auszahlungen', async ({ page }) =>
   const download = page.waitForEvent('download');
   await page.getByRole('link', { name: 'PDF laden: Januar 2026, CHF' }).click();
   const statement = await download;
-  expect(statement.suggestedFilename()).toBe('aera-abrechnung-2026-01-CHF.pdf');
+  expect(statement.suggestedFilename()).toBe('ovateo-abrechnung-2026-01-CHF.pdf');
   expect((await readFile(await statement.path())).subarray(0, 5).toString()).toBe('%PDF-');
 
   await list.getByRole('button').first().click();
@@ -152,7 +152,7 @@ test('exportiert Mitglieder und das ganze Archiv', async ({ page }) => {
     const button = page.getByRole('button', { name: `${kind}: Herunterladen` });
     await expect(button).toBeVisible({ timeout: 30_000 });
     const [file] = await Promise.all([page.waitForEvent('download'), button.click()]);
-    expect(file.suggestedFilename()).toMatch(new RegExp(`^aera-${handle}-.+\\.${type}$`));
+    expect(file.suggestedFilename()).toMatch(new RegExp(`^ovateo-${handle}-.+\\.${type}$`));
     const content = await readFile(await file.path());
     if (type === 'csv') expect(content.toString()).toContain('Lea Brunner;');
     else expect(content.subarray(0, 2).toString()).toBe('PK');

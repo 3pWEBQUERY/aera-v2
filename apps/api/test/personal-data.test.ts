@@ -27,7 +27,7 @@ it('bereitet den Datenexport vor und gibt ihn nur der Person selbst', async () =
   };
   await h.db.export_jobs.update({ where: { id }, data });
   expect((await lea.request('GET', '/v1/exports')).json().items).toMatchObject([{ id, status: 'ready' }]);
-  expect((await lea.request('GET', url)).json().url).toMatch(/exports\/x\.json\?name=aera-daten-/);
+  expect((await lea.request('GET', url)).json().url).toMatch(/exports\/x\.json\?name=ovateo-daten-/);
   expect((await tom.request('GET', url)).statusCode).toBe(404);
   expect((await tom.request('GET', '/v1/exports')).json().items).toEqual([]);
   await h.db.export_jobs.update({ where: { id }, data: { expires_at: new Date(0) } });

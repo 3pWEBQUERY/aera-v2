@@ -101,7 +101,7 @@ const HANDLE = /^(?!..--)[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 export const isHandle = (value: string) => HANDLE.test(value);
 
 const RESERVED = new Set(
-  `about admin aera agb alerts anmelden api app assets auth beta billing blog cdn checkout cdn-cgi community
+  `about admin aera ovateo agb alerts anmelden api app assets auth beta billing blog cdn checkout cdn-cgi community
   dashboard datenschutz demo dev developer docs einwilligung email explore faq feedback fotos ftp help hilfe home
   images imap impressum info intern jobs kontakt konto kurse legal live login mail media moderation news
   nutzungsbedingungen payments pop postmaster presse press preview privacy pro registrieren root security seite

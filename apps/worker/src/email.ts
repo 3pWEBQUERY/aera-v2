@@ -20,7 +20,7 @@ export interface EmailText {
   body?: { html: string; text: string };
   /** Link zum Abmelden unter dem Hinweis. */
   leave?: { label: string; url: string };
-  /** Absender statt aera, etwa der Creator mit seiner Seite (Tarife mit `own_email_brand`). */
+  /** Absender statt Ovateo, etwa der Creator mit seiner Seite (Tarife mit `own_email_brand`). */
   brand?: { name: string; url: string };
 }
 
@@ -72,7 +72,7 @@ export function renderEmail(locale: 'de' | 'en', url: string, t: EmailText, home
 ${
   brand
     ? `<p class="strong" style="margin:0;font-size:20px;line-height:28px;font-weight:600;color:#0a0a0a">${escapeHtml(brand.name)}</p>`
-    : `<picture><source srcset="${origin}/email/logo-dunkel.png" media="(prefers-color-scheme:dark)"><img class="strong" src="${origin}/email/logo-hell.png" width="72" height="72" alt="aera" style="display:block;margin:0 auto;border:0;font-size:20px;font-weight:600;color:#0a0a0a"></picture>`
+    : `<picture><source srcset="${origin}/email/logo-dunkel.png" media="(prefers-color-scheme:dark)"><img class="strong" src="${origin}/email/logo-hell.png" width="72" height="72" alt="Ovateo" style="display:block;margin:0 auto;border:0;font-size:20px;font-weight:600;color:#0a0a0a"></picture>`
 }
 <h1 class="title strong" style="margin:56px 0 0;font-size:44px;line-height:1.15;font-weight:500;letter-spacing:-.025em;color:#0a0a0a">${escapeHtml(t.subject)}</h1>
 <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;margin:0 auto"><tr><td align="center" style="padding:28px 0 0;font-family:${FONT}">
@@ -88,7 +88,7 @@ ${t.body.html}
 <p style="margin:40px 0"><a class="button" href="${escapeHtml(url)}" style="display:inline-block;padding:16px 32px;background:#0a0a0a;color:#fff;border-radius:14px;font-size:18px;line-height:24px;font-weight:600;text-decoration:none">${escapeHtml(t.button)}</a></p>
 <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="max-width:440px;margin:0 auto"><tr><td align="center" style="font-family:${FONT}">
 <p class="muted" style="${muted}">${escapeHtml(t.note)}${t.leave ? `<br><a class="muted" href="${escapeHtml(t.leave.url)}" style="color:#666;text-decoration:underline">${escapeHtml(t.leave.label)}</a>` : ''}</p>
-<p class="muted" style="${muted};padding-top:88px">${brand ? escapeHtml(brand.name) : 'aera'}<br><a class="muted" href="${escapeHtml(brand?.url ?? origin)}" style="color:#666;text-decoration:none">${escapeHtml(brand ? new URL(brand.url).host : host)}</a></p>
+<p class="muted" style="${muted};padding-top:88px">${brand ? escapeHtml(brand.name) : 'Ovateo'}<br><a class="muted" href="${escapeHtml(brand?.url ?? origin)}" style="color:#666;text-decoration:none">${escapeHtml(brand ? new URL(brand.url).host : host)}</a></p>
 </td></tr></table>
 </td></tr></table>
 </body>

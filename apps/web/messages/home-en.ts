@@ -1,6 +1,6 @@
 export const homeEn = {
   home: {
-    metaTitle: 'Aera – Earn from your work, under your own name',
+    metaTitle: 'Ovateo – Earn from your work, under your own name',
     metaDescription:
       'Memberships, single posts, tips, paid messages and digital products on a page of your own. For fans: support independent creators directly.',
     example: 'Example',
@@ -8,7 +8,7 @@ export const homeEn = {
     menuTitle: 'Menu',
     nav: {
       label: 'Main navigation',
-      home: 'Aera home',
+      home: 'Ovateo home',
       menu: 'Open menu',
       forCreators: 'For creators',
       membership: 'Membership',
@@ -26,7 +26,7 @@ export const homeEn = {
       title3: 'Under your own name.',
       lede: 'Memberships, single posts, tips, paid messages and digital products: all on your page, with one checkout.',
       start: 'Open a studio',
-      fans: 'Aera for fans',
+      fans: 'Ovateo for fans',
       films: 'Four example profiles',
       filmsHint: 'Four made-up profiles. Open one.',
       open: (name: string, place: string, example: string) => `${name}, ${place}, ${example}. Open profile`,
@@ -36,13 +36,13 @@ export const homeEn = {
       play: 'Play films',
     },
     manifest: {
-      title: 'What Aera is',
-      text: 'Aera does not stand between you and your audience. Your page carries your name, your colour and your prices. For every payment you see what arrives, what is a fee and when it is paid out.',
+      title: 'What Ovateo is',
+      text: 'Ovateo does not stand between you and your audience. Your page carries your name, your colour and your prices. For every payment you see what arrives, what is a fee and when it is paid out.',
     },
     ways: {
       title: 'Five ways',
       titleSecond: 'to get paid.',
-      lede: 'Not every fan wants a subscription. On Aera you decide for every post what it costs and who sees it.',
+      lede: 'Not every fan wants a subscription. On Ovateo you decide for every post what it costs and who sees it.',
       items: {
         membership: {
           name: 'Membership',
@@ -85,7 +85,7 @@ export const homeEn = {
     fans: {
       title: 'A guest in',
       titleSecond: 'their studios.',
-      lede: 'Be there for the very first take. Ask questions before the episode comes out. On Aera, creative people share their work with the people who make it possible.',
+      lede: 'Be there for the very first take. Ask questions before the episode comes out. On Ovateo, creative people share their work with the people who make it possible.',
       create: 'Create an account',
       account: 'My area',
       discover: 'Discover creators',
@@ -108,12 +108,12 @@ export const homeEn = {
       title: 'What reaches',
       titleSecond: 'you.',
       lede: (standard: string, pro: string, proPrice: string) =>
-        `Aera keeps ${standard} of your income, or ${pro} on the Pro plan for ${proPrice} a month. Move the sliders and see what that means over a year.`,
-      tips: 'Aera charges no platform fee on tips.',
+        `Ovateo keeps ${standard} of your income, or ${pro} on the Pro plan for ${proPrice} a month. Move the sliders and see what that means over a year.`,
+      tips: 'Ovateo charges no platform fee on tips.',
       members: 'Paying members',
       price: 'Price per month',
       more: (rate: string) => `more a year than with a ${rate} platform fee`,
-      atAera: (rate: string) => `With Aera, ${rate}`,
+      atOvateo: (rate: string) => `With Ovateo, ${rate}`,
       atOther: (rate: string) => `With a ${rate} fee`,
       perMonth: (amount: string) => `${amount} a month`,
       note: (rate: string) => `Example on the Standard plan at ${rate}, before payment fees and taxes.`,
@@ -169,13 +169,13 @@ export const homeEn = {
     footer: {
       studio: 'Your studio',
       fans: 'For you as a fan',
-      about: 'About Aera',
+      about: 'About Ovateo',
       imprint: 'Legal notice',
       privacy: 'Privacy',
       terms: 'Terms of use',
       content: 'Content policy',
       language: 'Language',
-      examples: 'Profiles marked “Example” are made up. They show what is possible on Aera.',
+      examples: 'Profiles marked “Example” are made up. They show what is possible on Ovateo.',
     },
   },
 };

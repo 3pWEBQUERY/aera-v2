@@ -49,7 +49,7 @@ export const searchEn: typeof searchDe = {
       look: ['Colors and font', 'design look accent background logo dark light'],
       postDisplay: ['Post layout', 'grid list gallery magazine feed columns tiles arrangement order'],
       avatars: ['Avatars for members', 'profile picture pack images initials designs upload own'],
-      badge: ['“Made with aera” note', 'badge logo branding hide'],
+      badge: ['“Made with Ovateo” note', 'badge logo branding hide'],
       features: ['Turn features on and off', 'memberships shop tips inbox posts'],
       defaults: ['Defaults for new posts', 'access price template frosted glass preview teaser'],
       video: ['Video storage', 'minutes hours space limit'],

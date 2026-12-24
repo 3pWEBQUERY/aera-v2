@@ -172,8 +172,8 @@ export async function oauthRoutes(app: App) {
   );
 
   /**
-   * Meldungen von Apple: Jemand hat die Verbindung zu aera getrennt oder sein Apple-Konto gelöscht. Dann endet die
-   * Verknüpfung und jede Sitzung. Das Konto bei aera bleibt; löschen kann es nur die Person selbst.
+   * Meldungen von Apple: Jemand hat die Verbindung zu Ovateo getrennt oder sein Apple-Konto gelöscht. Dann endet die
+   * Verknüpfung und jede Sitzung. Das Konto bei Ovateo bleibt; löschen kann es nur die Person selbst.
    */
   app.post(
     '/auth/oauth/apple/notifications',

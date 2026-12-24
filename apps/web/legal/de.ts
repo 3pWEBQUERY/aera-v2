@@ -13,7 +13,7 @@ export const legalDe = ({ name, address, email, site }: Operator): LegalTexts =>
   pages: {
     impressum: {
       title: 'Impressum',
-      lead: 'Wer hinter aera steht und wie du uns erreichst.',
+      lead: 'Wer hinter Ovateo steht und wie du uns erreichst.',
       sections: [
         {
           title: 'Betreiberin',
@@ -46,7 +46,7 @@ export const legalDe = ({ name, address, email, site }: Operator): LegalTexts =>
         {
           title: 'Verantwortlich',
           body: [
-            `Verantwortlich ist ${[name ?? 'die Betreiberin von aera', address].filter(Boolean).join(', ')}. Fragen zum Datenschutz beantworten wir unter [${email}](mailto:${email}).`,
+            `Verantwortlich ist ${[name ?? 'die Betreiberin von Ovateo', address].filter(Boolean).join(', ')}. Fragen zum Datenschutz beantworten wir unter [${email}](mailto:${email}).`,
             'Es gilt das Schweizer Datenschutzgesetz. Für Personen in der EU gilt zusätzlich die Datenschutz-Grundverordnung (DSGVO).',
           ],
         },
@@ -123,23 +123,23 @@ export const legalDe = ({ name, address, email, site }: Operator): LegalTexts =>
           title: 'Anmeldung mit Apple oder Google',
           body: [
             'Beides ist freiwillig. Du kannst dich genauso gut mit einem Link per E-Mail oder einem Passkey anmelden.',
-            'Wählst du Apple oder Google, öffnet sich deren Seite. Der Anbieter erfährt, dass du dich bei aera anmeldest, und sieht technische Angaben wie deine IP-Adresse. Dafür gelten der [Datenschutz bei Apple](https://www.apple.com/legal/privacy/) und der [Datenschutz bei Google](https://policies.google.com/privacy).',
+            'Wählst du Apple oder Google, öffnet sich deren Seite. Der Anbieter erfährt, dass du dich bei Ovateo anmeldest, und sieht technische Angaben wie deine IP-Adresse. Dafür gelten der [Datenschutz bei Apple](https://www.apple.com/legal/privacy/) und der [Datenschutz bei Google](https://policies.google.com/privacy).',
             {
               list: [
                 'Von Google erhalten wir die Kennung deines Google-Kontos, deine E-Mail-Adresse, ob sie bestätigt ist und bei einem Firmenkonto dessen Domain.',
-                'Von Apple erhalten wir die Kennung deines Apple-Kontos für aera, deine E-Mail-Adresse, ob sie bestätigt ist, und ein Token, mit dem wir die Verbindung wieder aufheben können. Verbirgst du deine Adresse, erhalten wir nur die Weiterleitungsadresse von Apple.',
+                'Von Apple erhalten wir die Kennung deines Apple-Kontos für Ovateo, deine E-Mail-Adresse, ob sie bestätigt ist, und ein Token, mit dem wir die Verbindung wieder aufheben können. Verbirgst du deine Adresse, erhalten wir nur die Weiterleitungsadresse von Apple.',
                 'Nicht abgerufen werden Name, Bild, Kontakte, Kalender und Dateien. Dein Passwort sehen wir nie.',
               ],
             },
-            'Wir verwenden diese Angaben nur, um dein Konto anzulegen, dich wiederzuerkennen und dir E-Mails von aera zu schicken. Grundlage ist der Vertrag mit dir. Gespeichert werden die Kennung und der Zeitpunkt der Verknüpfung, bei einem neuen Konto auch die E-Mail-Adresse und bei Apple das Token, verschlüsselt. Von Google speichern wir kein Token.',
+            'Wir verwenden diese Angaben nur, um dein Konto anzulegen, dich wiederzuerkennen und dir E-Mails von Ovateo zu schicken. Grundlage ist der Vertrag mit dir. Gespeichert werden die Kennung und der Zeitpunkt der Verknüpfung, bei einem neuen Konto auch die E-Mail-Adresse und bei Apple das Token, verschlüsselt. Von Google speichern wir kein Token.',
             'Betreibt der Anbieter dein Postfach nicht selbst, schicken wir dir zur Sicherheit einen Anmelde-Link und verknüpfen nichts.',
-            'Angaben aus deinem Apple- oder Google-Konto verkaufen wir nicht, nutzen sie nicht für Werbung und trainieren damit keine künstliche Intelligenz. Weiter geht nur deine E-Mail-Adresse: an Dienste aus dem vorigen Abschnitt, soweit aera sie braucht, etwa an Resend für den Versand, und an Creator, bei denen du Mitglied bist oder deren E-Mails du zugestimmt hast. Bei uns sieht jemand diese Angaben nur an, um dir zu helfen, die Sicherheit zu schützen oder das Gesetz einzuhalten.',
-            'Die Nutzung von Daten, die aera aus Google-Schnittstellen erhält, entspricht der [Richtlinie zu Nutzerdaten der Google-API-Dienste](https://developers.google.com/terms/api-services-user-data-policy), einschliesslich der Anforderungen an die eingeschränkte Nutzung.',
+            'Angaben aus deinem Apple- oder Google-Konto verkaufen wir nicht, nutzen sie nicht für Werbung und trainieren damit keine künstliche Intelligenz. Weiter geht nur deine E-Mail-Adresse: an Dienste aus dem vorigen Abschnitt, soweit Ovateo sie braucht, etwa an Resend für den Versand, und an Creator, bei denen du Mitglied bist oder deren E-Mails du zugestimmt hast. Bei uns sieht jemand diese Angaben nur an, um dir zu helfen, die Sicherheit zu schützen oder das Gesetz einzuhalten.',
+            'Die Nutzung von Daten, die Ovateo aus Google-Schnittstellen erhält, entspricht der [Richtlinie zu Nutzerdaten der Google-API-Dienste](https://developers.google.com/terms/api-services-user-data-policy), einschliesslich der Anforderungen an die eingeschränkte Nutzung.',
             {
               list: [
-                'Löschst du dein Konto bei aera, löschen wir Kennung und Token und widerrufen den Zugang bei Apple. In Sicherungen verschwinden sie nach 14 Tagen.',
+                'Löschst du dein Konto bei Ovateo, löschen wir Kennung und Token und widerrufen den Zugang bei Apple. In Sicherungen verschwinden sie nach 14 Tagen.',
                 'Die Verbindung trennen kannst du jederzeit selbst, bei [Google unter «Verbindungen»](https://myaccount.google.com/connections) oder [in den Einstellungen deines Apple-Kontos](https://support.apple.com/102571).',
-                'Trennst du sie bei Apple, melden wir dich überall ab und löschen die Verknüpfung. Dein Konto bei aera bleibt bestehen. Mit einer verborgenen Adresse erreichen dich unsere E-Mails dann nicht mehr. Willst du aera nicht mehr nutzen, lösche darum zuerst [dein Konto](/konto/datenschutz).',
+                'Trennst du sie bei Apple, melden wir dich überall ab und löschen die Verknüpfung. Dein Konto bei Ovateo bleibt bestehen. Mit einer verborgenen Adresse erreichen dich unsere E-Mails dann nicht mehr. Willst du Ovateo nicht mehr nutzen, lösche darum zuerst [dein Konto](/konto/datenschutz).',
               ],
             },
           ],
@@ -156,7 +156,7 @@ export const legalDe = ({ name, address, email, site }: Operator): LegalTexts =>
                 'Schaltet der Creator den Befehl im Chat ein, erhalten wir die Nachrichten im Chat und prüfen, ob eine davon der Befehl ist. Nachrichten und Namen speichern wir dabei nicht.',
               ],
             },
-            'Für YouTube nutzt aera die YouTube-API-Dienste und liest nur, welcher Kanal zum Konto gehört und ob er live ist. Es gilt der [Datenschutz bei Google](https://policies.google.com/privacy). Auch für diese Daten halten wir die [Richtlinie zu Nutzerdaten der Google-API-Dienste](https://developers.google.com/terms/api-services-user-data-policy) samt der eingeschränkten Nutzung ein. Wir verkaufen sie nicht, nutzen sie nicht für Werbung und trainieren damit keine künstliche Intelligenz.',
+            'Für YouTube nutzt Ovateo die YouTube-API-Dienste und liest nur, welcher Kanal zum Konto gehört und ob er live ist. Es gilt der [Datenschutz bei Google](https://policies.google.com/privacy). Auch für diese Daten halten wir die [Richtlinie zu Nutzerdaten der Google-API-Dienste](https://developers.google.com/terms/api-services-user-data-policy) samt der eingeschränkten Nutzung ein. Wir verkaufen sie nicht, nutzen sie nicht für Werbung und trainieren damit keine künstliche Intelligenz.',
             'Trennt der Creator den Kanal im Studio oder löscht er sein Konto, löschen wir Zugang und Angaben zum Kanal sofort. Den Zugang entziehen kann er auch bei der Plattform, bei Google unter [«Verbindungen»](https://myaccount.google.com/connections).',
           ],
         },
@@ -167,7 +167,7 @@ export const legalDe = ({ name, address, email, site }: Operator): LegalTexts =>
             {
               list: [
                 'Vom Creator speichern wir Kennung und Namen des Servers und die Rollen, die er seinen Stufen zuordnet.',
-                'Von dir speichern wir Kennung und Namen deines Kontos bei Discord und auf welchen Servern du über aera bist. Den Zugang, den Discord uns für den Beitritt gibt, geben wir gleich danach zurück.',
+                'Von dir speichern wir Kennung und Namen deines Kontos bei Discord und auf welchen Servern du über Ovateo bist. Den Zugang, den Discord uns für den Beitritt gibt, geben wir gleich danach zurück.',
                 'Discord erfährt, dass du dem Server beitrittst und welche Rolle du dort hast. Wer auf dem Server ist, sieht je nach Einstellung deine Rolle und damit deine Stufe.',
               ],
             },
@@ -230,7 +230,7 @@ export const legalDe = ({ name, address, email, site }: Operator): LegalTexts =>
         {
           title: 'Mindestalter',
           body: [
-            'aera ist ab 16 Jahren. Erfahren wir von einem Konto einer jüngeren Person, löschen wir es.',
+            'Ovateo ist ab 16 Jahren. Erfahren wir von einem Konto einer jüngeren Person, löschen wir es.',
           ],
         },
       ],
@@ -238,7 +238,7 @@ export const legalDe = ({ name, address, email, site }: Operator): LegalTexts =>
 
     inhaltsrichtlinie: {
       title: 'Inhaltsrichtlinie',
-      lead: 'Sie gilt für alles auf aera: Beiträge, Dateien, Nachrichten, Kommentare, Profile und Angebote. Auch für Inhalte, die mit künstlicher Intelligenz erzeugt wurden.',
+      lead: 'Sie gilt für alles auf Ovateo: Beiträge, Dateien, Nachrichten, Kommentare, Profile und Angebote. Auch für Inhalte, die mit künstlicher Intelligenz erzeugt wurden.',
       sections: [
         {
           title: 'Was erlaubt ist',
@@ -320,13 +320,13 @@ export const legalDe = ({ name, address, email, site }: Operator): LegalTexts =>
 
     nutzungsbedingungen: {
       title: 'Nutzungsbedingungen',
-      lead: 'Was gilt, wenn du aera als Fan oder als Creator nutzt.',
+      lead: 'Was gilt, wenn du Ovateo als Fan oder als Creator nutzt.',
       sections: [
         {
           title: '1. Wer mit wem einen Vertrag schliesst',
           body: [
-            `aera wird betrieben von ${[name ?? 'der im Impressum genannten Betreiberin', address].filter(Boolean).join(', ')}. Mit deinem Konto oder deinem ersten Kauf schliesst du einen Vertrag mit uns.`,
-            'Kaufst du etwas auf der Seite eines Creators, ist aera deine Verkäuferin. Der Creator erstellt den Inhalt und ist für ihn verantwortlich.',
+            `Ovateo wird betrieben von ${[name ?? 'der im Impressum genannten Betreiberin', address].filter(Boolean).join(', ')}. Mit deinem Konto oder deinem ersten Kauf schliesst du einen Vertrag mit uns.`,
+            'Kaufst du etwas auf der Seite eines Creators, ist Ovateo deine Verkäuferin. Der Creator erstellt den Inhalt und ist für ihn verantwortlich.',
           ],
         },
         {
@@ -385,7 +385,7 @@ export const legalDe = ({ name, address, email, site }: Operator): LegalTexts =>
           body: [
             'Jedes Konto kann in der jetzigen Fassung eine Creator-Seite haben. Für bezahlte Angebote richtest du die Auszahlung ein und weist dich bei Stripe aus. Dafür gelten auch die [Bedingungen für verbundene Konten von Stripe](https://stripe.com/legal/connect-account).',
             'Unter 18 brauchst du die Einwilligung deiner gesetzlichen Vertretung. Bezahlte Nachrichten und Anhänge gibt es erst ab 18.',
-            'Deine Inhalte bleiben deine. Du erlaubst uns, sie zu speichern, umzuwandeln, anzuzeigen und in deinem Auftrag zu verkaufen, solange sie auf aera stehen oder Käufer darauf Zugang haben.',
+            'Deine Inhalte bleiben deine. Du erlaubst uns, sie zu speichern, umzuwandeln, anzuzeigen und in deinem Auftrag zu verkaufen, solange sie auf Ovateo stehen oder Käufer darauf Zugang haben.',
             'Verknüpfst du einen Kanal, gelten dort weiterhin die Regeln der Plattform, bei YouTube die [Nutzungsbedingungen von YouTube](https://www.youtube.com/t/terms). Was dein Kanal über den Befehl im Chat antwortet, legst du fest.',
             'Du bestätigst, dass du alle nötigen Rechte hast, und hältst dich an die [Inhaltsrichtlinie](/inhaltsrichtlinie). Verlangen Dritte wegen deiner Inhalte etwas von uns, stehst du dafür ein, sofern du die Verletzung verschuldet hast.',
           ],
@@ -427,7 +427,7 @@ export const legalDe = ({ name, address, email, site }: Operator): LegalTexts =>
         {
           title: '11. Verfügbarkeit und Haftung',
           body: [
-            'Wir sorgen dafür, dass aera zuverlässig läuft, können aber keinen Betrieb ohne Unterbruch versprechen.',
+            'Wir sorgen dafür, dass Ovateo zuverlässig läuft, können aber keinen Betrieb ohne Unterbruch versprechen.',
             'Wir haften unbeschränkt bei Absicht, grober Fahrlässigkeit und Personenschäden. Im Übrigen ist unsere Haftung auf den vorhersehbaren Schaden beschränkt, soweit das Gesetz es zulässt. Deine gesetzlichen Rechte bei Mängeln bleiben bestehen.',
           ],
         },

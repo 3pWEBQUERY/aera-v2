@@ -164,7 +164,7 @@ export const onboardingDe = {
     tip: 'Trinkgeld geben',
     tipText: 'Unterstütze mich einmalig, wenn du magst mit einer Nachricht.',
     month: 'im Monat',
-    badge: 'Erstellt mit aera',
+    badge: 'Erstellt mit Ovateo',
     imprint: 'Impressum',
     privacy: 'Datenschutz',
   },

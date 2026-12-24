@@ -120,7 +120,7 @@ it('schickt zu jedem festgelegten Zeitpunkt genau ein Angebot', async () => {
   expect(sent[0]).toMatchObject({
     to: lea.email,
     subject: '20 % Rabatt bei Mira Vale',
-    from_name: 'Mira Vale (aera)',
+    from_name: 'Mira Vale (Ovateo)',
   });
   const token = sent[0]!.text.match(/einladung#(\S+)/)![1]!;
   const offer = await db.offers.findUniqueOrThrow({ where: { token_hash: hashToken(token) } });

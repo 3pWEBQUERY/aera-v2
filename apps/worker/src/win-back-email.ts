@@ -73,7 +73,7 @@ export async function sendWinBackEmail(deps: EmailDeps, data: unknown) {
     deps,
     {
       to: user.email,
-      from_name: `${creator.name} (aera)`,
+      from_name: `${creator.name} (Ovateo)`,
       headers: unsubscribeHeaders(webOrigin, leaveToken),
       ...renderEmail(locale, `${webOrigin}/einladung#${token}`, {
         ...text,

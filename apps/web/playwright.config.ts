@@ -19,7 +19,7 @@ export const env = {
   WEB_ORIGIN: `http://localhost:${WEB}`,
   API_INTERNAL_URL: `http://localhost:${API}`,
   APP_SECRET: Buffer.alloc(32, 9).toString('base64'),
-  MAIL_FROM: 'aera <no-reply@localhost>',
+  MAIL_FROM: 'Ovateo <no-reply@localhost>',
   MAIL_DIR,
   BUCKET_ENDPOINT: process.env.BUCKET_ENDPOINT ?? 'http://localhost:7070',
   BUCKET_NAME: 'aera-e2e',
@@ -39,7 +39,7 @@ export const env = {
   VAPID_PRIVATE_KEY: Buffer.alloc(32, 9).toString('base64url'),
   SERVER_REPORT_FILE: REPORT_FILE,
   STRIPE_API_URL: STRIPE,
-  LEGAL_NAME: 'aera',
+  LEGAL_NAME: 'Ovateo',
   // Zeigt die Schaltflächen von Apple und Google. Deren Seiten bilden die Tests nach.
   GOOGLE_CLIENT_ID: 'aera-e2e',
   GOOGLE_CLIENT_SECRET: 'geheim',

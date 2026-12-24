@@ -164,7 +164,7 @@ export const onboardingEn: typeof onboardingDe = {
     tip: 'Leave a tip',
     tipText: 'Support me once, with a message if you like.',
     month: 'per month',
-    badge: 'Made with aera',
+    badge: 'Made with Ovateo',
     imprint: 'Legal notice',
     privacy: 'Privacy',
   },
