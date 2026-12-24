@@ -1394,7 +1394,7 @@ describe('Bezahlte Frage einer Fragerunde', () => {
       const email = {
         db,
         webOrigin: 'https://aera.example',
-        sendMail: async (m: Mail) => `${sent.push(m)}-r`,
+        sendMail: async (m: Mail) => (sent.push(m), randomUUID()),
       };
       expect(await sendQuestionRefundedEmail(email, { id: o.id })).toBe('sent');
       return sent[0]!;
