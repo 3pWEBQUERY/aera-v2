@@ -6,12 +6,16 @@ export const otherLocale = (locale: string): PageLocale => (locale === 'en' ? 'd
 export const TRANSLATION_MAX = 6000;
 
 /** Felder eines Abschnitts oder Bausteins, die Besucher lesen. Adressen, Codes und Namen bleiben, wie sie sind. */
-const KEYS = ['title', 'text', 'note', 'question', 'answer', 'place', 'alt'];
+const KEYS = ['title', 'text', 'note', 'question', 'answer', 'place', 'alt', 'items'];
 
-/** Wendet `change` auf jeden lesbaren Text an, auch in den Einträgen einer Liste. */
+const sorted = (content: object): [string, unknown][] =>
+  Object.entries(content).sort(([a], [b]) => KEYS.indexOf(a) - KEYS.indexOf(b));
+
+/** Wendet `change` auf jeden lesbaren Text an, in der Reihenfolge auf der Seite und auch in den Einträgen einer Liste. */
 export function mapTexts<T extends object>(content: T, change: (text: string) => string): T {
   return Object.fromEntries(
-    Object.entries(content).map(([key, value]) => {
+    // Die Datenbank ordnet Felder nach ihrer Länge.
+    sorted(content).map(([key, value]) => {
       if (typeof value === 'string' && KEYS.includes(key)) return [key, change(value)];
       if (key === 'items' && Array.isArray(value))
         return [

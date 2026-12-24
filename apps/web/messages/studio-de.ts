@@ -14,6 +14,7 @@ export const studioDe = {
     unread: 'ungelesene Nachrichten',
     offers: 'Angebote',
     people: 'Mitglieder',
+    keep: 'Mitglieder halten',
     income: 'Einnahmen',
     stats: 'Auswertungen',
     exports: 'Daten exportieren',
@@ -307,6 +308,7 @@ export const studioDe = {
       names: { de: 'Deutsch', en: 'Englisch' },
       page: 'Sprache deiner Seite',
       pageHint: 'In dieser Sprache hast du deine Seite geschrieben.',
+      pageSaved: 'Sprache geändert.',
       other: 'Zweite Sprache',
       show: (name: string) => `Seite auch auf ${name} zeigen`,
       showText:

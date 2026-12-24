@@ -20,6 +20,7 @@ import {
   videoOptions,
   type PushJob,
   type ReplyEmailJob,
+  type AccountEmailJob,
   type RowJob,
   type SignInEmailJob,
   type VideoLimitJob,
@@ -41,7 +42,10 @@ const env = readEnv();
 const db = createDb(env.DATABASE_URL);
 const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 2 });
 const queueOptions = { connection: redis, defaultJobOptions: jobOptions };
-const emails = new Queue<SignInEmailJob | RowJob | VideoLimitJob>(EMAIL_QUEUE, queueOptions);
+const emails = new Queue<SignInEmailJob | RowJob | VideoLimitJob | AccountEmailJob>(
+  EMAIL_QUEUE,
+  queueOptions,
+);
 const postEmails = new Queue<ReplyEmailJob | RowJob>(POST_EMAIL_QUEUE, queueOptions);
 const pushes = new Queue<PushJob>(PUSH_QUEUE, { connection: redis });
 const media = new Queue<RowJob>(MEDIA_QUEUE, queueOptions);
@@ -84,6 +88,7 @@ const app = await buildApp({
     postEmails.add(LINK_REQUEST, job, { ...postEmailOptions, jobId: `anfrage-${job.id}` }),
   sendLinkBookingEmail: (job) => emails.add(LINK_BOOKING, job),
   sendDeletionEmail: (job) => emails.add('account_deletion', job),
+  sendAccountEmail: (job) => emails.add('account', job),
   runExport: (name, job) => exportJobs.add(name, job, { jobId: job.id }),
   processMedia: (job) => media.add('image', job, { jobId: job.id }),
   processFile: (job) => files.add('file', job, { jobId: job.id }),

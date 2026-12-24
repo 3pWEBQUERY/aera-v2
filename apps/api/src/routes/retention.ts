@@ -1,0 +1,72 @@
+import { WELCOME_DELAY_MAX_HOURS, WELCOME_MAX, WELCOME_TEXT_MAX } from '@aera/core/automations';
+import type { DbLike } from '@aera/db';
+import { actionsOf } from '@aera/db/automations';
+import { z } from 'zod';
+import { editing } from '../lib/creators';
+import { invalidField } from '../lib/problem';
+import { requireCreator } from '../plugins/sessions';
+import type { App } from '../plugins/validation';
+
+const welcomeBody = z.strictObject({
+  enabled: z.boolean(),
+  messages: z
+    .array(
+      z.strictObject({
+        delay_hours: z.number().int().min(0).max(WELCOME_DELAY_MAX_HOURS),
+        text: z
+          .string()
+          .transform((v) => v.replaceAll('\0', '').trim())
+          .pipe(z.string().min(1).max(WELCOME_TEXT_MAX)),
+      }),
+    )
+    .max(WELCOME_MAX),
+});
+
+async function welcomeFlow(db: DbLike, creator_id: string) {
+  const row = await db.automations.findFirst({ where: { creator_id, kind: 'welcome' } });
+  return {
+    enabled: row?.enabled ?? false,
+    messages: row ? actionsOf(row).map(({ delay_hours, text }) => ({ delay_hours, text })) : [],
+  };
+}
+
+/** Mitglieder halten: Willkommensablauf (B-8). */
+export async function retentionRoutes(app: App) {
+  const { db } = app.ctx;
+
+  app.get('/retention/welcome', { config: { access: 'user' } }, (request) =>
+    welcomeFlow(db, requireCreator(request).creatorId),
+  );
+
+  app.put('/retention/welcome', { config: { access: 'user' }, schema: { body: welcomeBody } }, (request) =>
+    editing(request, async (tx, { id: creator_id }) => {
+      const { enabled, messages } = request.body;
+      if (enabled && !messages.length) {
+        throw invalidField('messages', 'required', 'Es braucht mindestens eine Nachricht');
+      }
+      const data = {
+        enabled,
+        actions: messages
+          .toSorted((a, b) => a.delay_hours - b.delay_hours)
+          .map((message) => ({ type: 'message', ...message })),
+      };
+      const known = await tx.automations.findFirst({ where: { creator_id, kind: 'welcome' } });
+      if (known) {
+        await tx.automations.update({ where: { id: known.id }, data: { ...data, updated_at: new Date() } });
+      } else {
+        await tx.automations.create({
+          data: {
+            ...data,
+            creator_id,
+            kind: 'welcome',
+            name: 'Willkommen',
+            trigger: 'member_started',
+            // Wer zurückkommt, kennt die Begrüssung schon.
+            conditions: { once: true },
+          },
+        });
+      }
+      return welcomeFlow(tx, creator_id);
+    }),
+  );
+}

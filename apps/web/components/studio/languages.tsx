@@ -55,7 +55,7 @@ export function Languages({ translation }: { translation: PageTranslation }) {
                   act(async () => {
                     await settle();
                     await api('PATCH', '/creators/me', { locale: target.value as PageLocale });
-                  })
+                  }, t.pageSaved)
                 }
               >
                 {PAGE_LOCALES.map((key) => (

@@ -1,5 +1,6 @@
 import type { DomainProbe } from '@aera/core/dns';
 import type {
+  AccountEmailJob,
   LinkBookingJob,
   PushJob,
   ReplyEmailJob,
@@ -48,6 +49,8 @@ export interface Context {
   /** Meldet einen gebuchten oder abgesagten Termin. */
   sendLinkBookingEmail(job: LinkBookingJob): Promise<unknown>;
   sendDeletionEmail(job: RowJob): Promise<unknown>;
+  /** Sagt einer Person, was ein Admin an ihrem Konto geändert hat. */
+  sendAccountEmail(job: AccountEmailJob): Promise<unknown>;
   /** Baut den Export eines Creators oder den Datenexport eines Kontos. */
   runExport(name: 'creator' | 'personal_data', job: RowJob): Promise<unknown>;
   processMedia(job: RowJob): Promise<unknown>;

@@ -19,7 +19,9 @@ export type StudioView =
   | 'inbox'
   | 'alerts'
   | 'offers'
+  | 'promos'
   | 'people'
+  | 'keep'
   | 'income'
   | 'stats'
   | 'design'
@@ -45,7 +47,9 @@ const ITEMS: Record<StudioView, Item> = {
   inbox: { key: 'inbox', href: '/studio/postfach', icon: 'inbox' },
   alerts: { key: 'alerts', href: '/studio/stream-alerts', icon: 'stream_tools' },
   offers: { key: 'offers', href: '/studio/angebote', icon: 'shop' },
+  promos: { key: 'promos', href: '/studio/rabatte', icon: 'percent' },
   people: { key: 'people', href: '/studio/mitglieder', icon: 'community' },
+  keep: { key: 'keep', href: '/studio/bindung', icon: 'memberships' },
   income: { key: 'income', href: '/studio/einnahmen', icon: 'tips' },
   stats: { key: 'stats', href: '/studio/auswertungen', icon: 'poll' },
   design: { key: 'design', href: '/studio/design', icon: 'art' },
@@ -69,8 +73,10 @@ function menu({ features }: AreaData): { group?: 'contents' | 'siteGroup'; items
       ? [{ group: 'contents' as const, items: [ITEMS.posts, ITEMS.calendar, ITEMS.collections] }]
       : []),
     ...(on('inbox') ? [{ items: [ITEMS.inbox] }] : []),
-    ...(on('memberships', 'shop', 'tips') ? [{ items: [ITEMS.offers] }] : []),
-    { items: [ITEMS.people, ITEMS.income, ITEMS.stats] },
+    ...(on('memberships', 'shop', 'tips') ? [{ items: [ITEMS.offers, ITEMS.promos] }] : []),
+    {
+      items: [ITEMS.people, ...(on('memberships') ? [ITEMS.keep] : []), ITEMS.income, ITEMS.stats],
+    },
     ...(on('stream_tools') ? [{ items: [ITEMS.alerts] }] : []),
     {
       group: 'siteGroup',
@@ -101,6 +107,7 @@ export function Shell({
 }) {
   const {
     studio: t,
+    promos,
     library: { memberArea },
   } = useMessages();
   const { data } = useArea();
@@ -111,7 +118,8 @@ export function Shell({
     data.unread,
     data.features.some((f) => f.key === 'inbox' && f.enabled),
   );
-  const nameOf = (key: StudioView) => (key === 'tariff' ? t.tariff.title : t[key]);
+  const nameOf = (key: StudioView) =>
+    key === 'tariff' ? t.tariff.title : key === 'promos' ? promos.title : t[key];
   const groups = menu(data);
   const every = groups.flatMap((g) => g.items);
   /** Selten gebraucht, darum auf dem Handy immer unter «Mehr». */
@@ -120,6 +128,8 @@ export function Shell({
       'calendar',
       'collections',
       'alerts',
+      'keep',
+      'promos',
       'design',
       'links',
       'seo',

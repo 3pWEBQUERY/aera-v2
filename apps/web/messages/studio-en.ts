@@ -15,6 +15,7 @@ export const studioEn: typeof studioDe = {
     unread: 'unread messages',
     offers: 'Offers',
     people: 'Members',
+    keep: 'Keep members',
     income: 'Income',
     stats: 'Statistics',
     exports: 'Export your data',
@@ -309,6 +310,7 @@ export const studioEn: typeof studioDe = {
       names: { de: 'German', en: 'English' },
       page: 'Your page’s language',
       pageHint: 'The language you wrote your page in.',
+      pageSaved: 'Language changed.',
       other: 'Second language',
       show: (name: string) => `Show page in ${name} too`,
       showText:
