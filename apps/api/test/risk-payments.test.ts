@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { bookPlanDispute, bookPlanPayment, bookPlanRefund } from '@aera/db/plans';
 import { bookPayment, completeOrder, createOrder, recordPayment } from '@aera/db/purchases';
 import { applyDispute, applyRefund } from '@aera/db/refunds';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -82,6 +83,79 @@ it('trennt Rückbuchungen, Erstattungen und Verdacht vom Rest', async () => {
   expect(await ids(`receipt_number=${receipt_number!.toLowerCase()}`)).toEqual([normal]);
   const moderator = await signInStaff(h, 'moderator');
   expect(code(await moderator.request('GET', '/v1/admin/payments'))).toEqual([403, 'role_required']);
+});
+
+it('zeigt Zahlungen für Tarife in derselben Liste, ohne sie dem Creator anzurechnen', async () => {
+  const older = await sale();
+  const stripe_subscription_id = `sub_${randomUUID()}`;
+  const switchedAt = new Date('2026-12-24T20:55:10.400Z');
+  await h.db.creator_plans.create({
+    data: {
+      creator_id: creatorId,
+      plan_code: 'business',
+      previous_plan_code: 'pro',
+      plan_since: switchedAt,
+      status: 'active',
+      stripe_subscription_id,
+    },
+  });
+  // Stripe schneidet die Bruchteile der Sekunde ab; bezahlt ist trotzdem der neue Tarif.
+  const paidAt = new Date('2026-12-24T20:55:10Z');
+  const charge = { id: `py_${randomUUID()}`, amount: 14900, currency: 'CHF', paidAt };
+  await bookPlanPayment(h.db, stripe_subscription_id, charge);
+  await bookPlanPayment(h.db, stripe_subscription_id, charge);
+  const newer = await sale();
+
+  type Item = { plan?: string; id?: string; payment?: { id: string } };
+  const items = async (query = '') =>
+    (await admin.request('GET', `/v1/admin/payments?limit=100&${query}`)).json().items as Item[];
+  const plans = async (query = '') => (await items(query)).filter((item) => item.plan);
+  const [paid, ...more] = await plans();
+  expect(more).toEqual([]);
+  expect(paid).toEqual({
+    id: expect.any(String),
+    plan: 'business',
+    creator_id: creatorId,
+    creator_name: 'Mira',
+    amount: { amount_minor: 14900, currency: 'CHF' },
+    refunded_minor: 0,
+    status: 'succeeded',
+    paid_at: paidAt.toISOString(),
+    stripe_url: expect.stringMatching(new RegExp(`payments/${charge.id}$`)),
+  });
+  expect((await items()).slice(0, 3).map((item) => item.id ?? item.payment!.id)).toEqual([
+    newer,
+    paid!.id,
+    older,
+  ]);
+  // Seite für Seite kommt jede Zahlung genau einmal.
+  const seen: string[] = [];
+  let cursor = '';
+  do {
+    const page = (await admin.request('GET', `/v1/admin/payments?limit=1${cursor}`)).json();
+    seen.push(...page.items.map((item: Item) => item.id ?? item.payment!.id));
+    cursor = page.next_cursor ? `&cursor=${page.next_cursor}` : '';
+  } while (cursor);
+  expect(seen).toEqual((await items()).map((item) => item.id ?? item.payment!.id));
+
+  for (const query of ['has_refund=true', 'has_dispute=true', 'risk_level=highest', 'receipt_number=X'])
+    expect(await plans(query)).toEqual([]);
+  const refund = { stripeId: `re_${randomUUID()}`, charge: charge.id, amount: 900 };
+  await bookPlanRefund(h.db, { ...refund, status: 'succeeded' });
+  await bookPlanRefund(h.db, { ...refund, status: 'succeeded' });
+  expect(await plans('has_refund=true')).toMatchObject([
+    { refunded_minor: 900, status: 'partially_refunded' },
+  ]);
+  await bookPlanRefund(h.db, { ...refund, status: 'failed' });
+  expect(await plans()).toMatchObject([{ refunded_minor: 0, status: 'succeeded' }]);
+  const dispute = { stripeId: `dp_${randomUUID()}`, charge: charge.id, amount: 14900 };
+  await bookPlanDispute(h.db, { ...dispute, status: 'needs_response', withdrawn: true });
+  expect(await plans('has_dispute=true')).toMatchObject([{ status: 'disputed' }]);
+  await bookPlanDispute(h.db, { ...dispute, status: 'won', withdrawn: false });
+  expect(await plans('has_dispute=false')).toMatchObject([{ status: 'succeeded' }]);
+
+  expect(await h.db.ledger_entries.count({ where: { creator_id: creatorId, amount_minor: 14900 } })).toBe(0);
+  expect(await h.db.payments.count({ where: { gross_minor: 14900 } })).toBe(0);
 });
 
 it('erstattet als Plattform, einmal je Schlüssel, und hält es im Protokoll fest', async () => {

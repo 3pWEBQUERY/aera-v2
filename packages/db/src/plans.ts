@@ -126,7 +126,7 @@ export const unpaidPlans = (db: DbLike, now = new Date()) =>
 
 /*
  * Einnahmen aus Pro im Kontobuch (A-8). Sie stehen ohne Creator da, denn in seine Abrechnung gehört nur, was er
- * verkauft. Darum fehlt auch `payment_id`; die Belastung steht im Schlüssel.
+ * verkauft. Darum fehlt auch `payment_id`; die Belastung steht im Schlüssel. Wer bezahlt hat, steht in `plan_payments`.
  */
 async function bookRevenue(
   tx: DbLike,
@@ -139,7 +139,7 @@ async function bookRevenue(
   },
 ) {
   const { kind, key: source_key, currency, amount } = input;
-  if (!amount || (await tx.ledger_transactions.count({ where: { source_key } }))) return;
+  if (!amount || (await isBooked(tx, source_key))) return false;
   await tx.ledger_transactions.create({
     data: {
       kind,
@@ -152,22 +152,34 @@ async function bookRevenue(
       },
     },
   });
+  return true;
 }
 
 const paymentKey = (charge: string) => `plan/${charge}`;
+/** Belastung bei Stripe zu einer gebuchten Zahlung. */
+export const planCharge = (source_key: string) => source_key.slice(paymentKey('').length);
 
 /** Bucht eine bezahlte Rechnung für Pro. Andere Abos lässt sie aus. */
 export async function bookPlanPayment(
   tx: DbLike,
   stripe_subscription_id: string,
-  charge: { id: string; amount: number; currency: string },
+  charge: { id: string; amount: number; currency: string; paidAt: Date },
 ) {
-  if (!(await tx.creator_plans.count({ where: { stripe_subscription_id } }))) return;
-  await bookRevenue(tx, { ...charge, kind: 'payment', key: paymentKey(charge.id) });
+  const plan = await tx.creator_plans.findUnique({ where: { stripe_subscription_id } });
+  if (!plan || !charge.amount) return;
+  const source_key = paymentKey(charge.id);
+  await bookRevenue(tx, { ...charge, kind: 'payment', key: source_key });
+  const { id } = await tx.ledger_transactions.findUniqueOrThrow({ where: { source_key } });
+  // Stripe nennt nur ganze Sekunden; ohne Spielraum läge die Zahlung vor dem Wechsel, den sie bezahlt.
+  const plan_code = planAt(plan, new Date(charge.paidAt.getTime() + 1000));
+  await tx.plan_payments.createMany({
+    data: { id, creator_id: plan.creator_id, plan_code, paid_at: charge.paidAt },
+    skipDuplicates: true,
+  });
 }
 
-/** Währung einer gebuchten Zahlung für Pro, sonst null. Zwei Ereignisse dazu buchen nacheinander. */
-async function planCurrency(tx: DbLike, charge: string | null) {
+/** Gebuchte Zahlung für Pro, sonst null. Zwei Ereignisse dazu buchen nacheinander. */
+async function bookedPlan(tx: DbLike, charge: string | null) {
   if (!charge) return null;
   const source_key = paymentKey(charge);
   await tx.$queryRaw`select id from ledger_transactions where source_key = ${source_key} for update`;
@@ -175,7 +187,8 @@ async function planCurrency(tx: DbLike, charge: string | null) {
     where: { source_key },
     include: { ledger_entries: { take: 1 } },
   });
-  return booked?.ledger_entries[0]?.currency ?? null;
+  const currency = booked?.ledger_entries[0]?.currency;
+  return booked && currency ? { id: booked.id, currency } : null;
 }
 const isBooked = async (tx: DbLike, source_key: string) =>
   (await tx.ledger_transactions.count({ where: { source_key } })) > 0;
@@ -190,12 +203,21 @@ export async function bookPlanRefund(
     status: 'pending' | 'succeeded' | 'failed';
   },
 ) {
-  const currency = await planCurrency(tx, now.charge);
-  if (!currency) return;
+  const paid = await bookedPlan(tx, now.charge);
+  if (!paid) return;
+  const { currency } = paid;
   const key = `plan/refund/${now.stripeId}`;
-  if (now.status !== 'failed') await bookRevenue(tx, { kind: 'refund', key, currency, amount: -now.amount });
-  else if (await isBooked(tx, key))
-    await bookRevenue(tx, { kind: 'refund', key: `${key}/failed`, currency, amount: now.amount });
+  let refunded = 0;
+  if (now.status !== 'failed') {
+    if (await bookRevenue(tx, { kind: 'refund', key, currency, amount: -now.amount })) refunded = now.amount;
+  } else if (await isBooked(tx, key)) {
+    const back = { kind: 'refund', key: `${key}/failed`, currency, amount: now.amount } as const;
+    if (await bookRevenue(tx, back)) refunded = -now.amount;
+  }
+  await tx.plan_payments.updateMany({
+    where: { id: paid.id },
+    data: { refunded_minor: { increment: refunded } },
+  });
 }
 
 /** Rückbuchung einer Zahlung für Pro. */
@@ -203,10 +225,19 @@ export async function bookPlanDispute(
   tx: DbLike,
   now: Pick<DisputeState, 'stripeId' | 'amount' | 'status' | 'withdrawn'> & { charge: string | null },
 ) {
-  const currency = await planCurrency(tx, now.charge);
-  if (!currency) return;
+  const paid = await bookedPlan(tx, now.charge);
+  if (!paid) return;
+  const { currency } = paid;
   const key = `plan/dispute/${now.stripeId}`;
-  if (now.withdrawn) await bookRevenue(tx, { kind: 'dispute', key, currency, amount: -now.amount });
-  else if (now.status === 'won' && (await isBooked(tx, key)))
-    await bookRevenue(tx, { kind: 'dispute_won', key: `${key}/won`, currency, amount: now.amount });
+  let disputed = 0;
+  if (now.withdrawn) {
+    if (await bookRevenue(tx, { kind: 'dispute', key, currency, amount: -now.amount })) disputed = now.amount;
+  } else if (now.status === 'won' && (await isBooked(tx, key))) {
+    const back = { kind: 'dispute_won', key: `${key}/won`, currency, amount: now.amount } as const;
+    if (await bookRevenue(tx, back)) disputed = -now.amount;
+  }
+  await tx.plan_payments.updateMany({
+    where: { id: paid.id },
+    data: { disputed_minor: { increment: disputed } },
+  });
 }
