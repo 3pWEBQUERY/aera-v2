@@ -5,6 +5,7 @@ import { giveAccess, isOffered } from '@aera/db/access';
 import { z } from 'zod';
 import { editing } from '../lib/creators';
 import { countMembers, entitlementView, findMember, listMembers, memberAccess } from '../lib/members';
+import { requestLocale } from '../lib/users';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { paymentInclude, paymentView } from '../lib/payments';
 import { invalidField, notFound, Problem } from '../lib/problem';
@@ -95,7 +96,7 @@ export async function memberRoutes(app: App) {
           orderBy: [{ occurred_at: 'desc' }, { id: 'desc' }],
           take: RECENT,
         }),
-        memberAccess(db, creator_id, user_id),
+        memberAccess(db, creator_id, user_id, requestLocale(request)),
         loyaltyBadges(db, [creator_id], [user_id]),
         db.creators.findUniqueOrThrow({ where: { id: creator_id }, select: { name: true } }),
       ]);

@@ -116,6 +116,7 @@ const ELSEWHERE: Record<string, string> = {
   '/anmelden/fertig': 'sign-in.spec.ts',
   '/anmelden/link': 'sign-in.spec.ts',
   '/bibliothek/produkt/[productId]': 'products.spec.ts',
+  '/c/[handle]/bundle/[slug]': 'packs.spec.ts',
   '/c/[handle]/chat': 'chat.spec.ts',
   '/c/[handle]/chat/[slug]': 'chat.spec.ts',
   '/c/[handle]/forum': 'forum.spec.ts',

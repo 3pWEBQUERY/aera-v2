@@ -137,6 +137,8 @@ export const membersDe = {
       message_unlock: 'Freigeschaltete Nachricht',
       request: 'Wunsch-Anfrage',
       gift: 'Geschenk',
+      bundle: 'Bundle',
+      pass: 'Zeitpass',
     },
     status: {
       processing: 'In Arbeit',

@@ -4,6 +4,7 @@ import { unreadPath } from './inbox';
 import { requireUser, serverApi } from './server';
 import { may, mayOpen } from './team';
 import type {
+  Bundle,
   Collection,
   Conversation,
   Creator,
@@ -11,6 +12,7 @@ import type {
   GuardianStatus,
   Onboarding,
   Page,
+  Pass,
   PayoutAccount,
   PostDraft,
   PricingTemplate,
@@ -34,6 +36,8 @@ export interface AreaData {
   page: SitePage;
   tiers: Tier[];
   products: Product[];
+  bundles: Bundle[];
+  passes: Pass[];
   posts: PostDraft[];
   collections: Collection[];
   templates: PricingTemplate[];
@@ -78,6 +82,8 @@ export async function loadArea(path: string): Promise<AreaData> {
     page,
     tiers,
     products,
+    bundles,
+    passes,
     posts,
     collections,
     templates,
@@ -92,6 +98,8 @@ export async function loadArea(path: string): Promise<AreaData> {
     load<SitePage>('/pages/home'),
     load<Page<Tier>>('/tiers?limit=100'),
     load<Page<Product>>('/products?limit=100'),
+    load<Page<Bundle>>('/bundles?limit=100'),
+    load<Page<Pass>>('/passes'),
     load<Page<PostDraft>>('/posts?limit=50'),
     load<Page<Collection>>('/collections?limit=100'),
     load<Page<PricingTemplate>>('/pricing-templates?limit=100'),
@@ -109,6 +117,8 @@ export async function loadArea(path: string): Promise<AreaData> {
     page,
     tiers: tiers.items,
     products: products.items,
+    bundles: bundles.items,
+    passes: passes.items,
     posts: posts.items,
     collections: collections.items,
     templates: templates.items,
@@ -152,6 +162,8 @@ async function loadTeamArea(user: User, path: string): Promise<AreaData> {
     page: NO_PAGE,
     tiers: tiers.items,
     products: [],
+    bundles: [],
+    passes: [],
     posts: posts.items,
     collections: collections.items,
     templates: templates.items,

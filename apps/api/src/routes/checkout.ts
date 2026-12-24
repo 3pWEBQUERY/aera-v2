@@ -176,7 +176,7 @@ export async function checkoutRoutes(app: App) {
     const [order, subscription] = await Promise.all([
       db.orders.findUnique({
         where,
-        include: { order_items: { include: { posts: true, products: true, gifts: true } } },
+        include: { order_items: { include: { posts: true, products: true, bundles: true, gifts: true } } },
       }),
       db.subscriptions.findUnique({
         where,

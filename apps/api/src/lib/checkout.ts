@@ -2,6 +2,7 @@ import { GIFT_MESSAGE_MAX, GIFT_MONTHS, GIFT_NAME_MAX, giftAmount, giftLabel } f
 import { PRICE_MAX, PRICE_MIN } from '@aera/core/onboarding';
 import { ANSWER_MAX } from '@aera/core/requests';
 import { creatorUrl, purchasePath } from '@aera/core/page';
+import { passLabel } from '@aera/core/passes';
 import { promoCode } from '@aera/core/promo';
 import type { Locale } from '@aera/core/queues';
 import { rulesOf } from '@aera/core/sales-rules';
@@ -10,9 +11,11 @@ import type { Currency, OrderLine } from '@aera/db/purchases';
 import { z } from 'zod';
 import type { Env } from '../env';
 import type { Billing, ChargeMethod } from './billing';
+import { bundleInclude, isComplete } from './bundles';
 import { features, paidOffersVisible } from './creators';
 import type { Discount } from './discount';
 import { findConversation, messageText, paidMessageOffer } from './inbox';
+import { licenseKeyCounts } from './license-keys';
 import { requireOffer, soldFor } from './post-rules';
 import { invalidField, notFound, Problem } from './problem';
 import { readAnswers, requestOffers } from './requests';
@@ -23,6 +26,8 @@ const item = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('tier'), id: z.uuid(), price_id: z.uuid() }),
   z.strictObject({ kind: z.literal('post'), id: z.uuid(), amount_minor: amount.optional() }),
   z.strictObject({ kind: z.literal('product'), id: z.uuid(), amount_minor: amount.optional() }),
+  z.strictObject({ kind: z.literal('bundle'), id: z.uuid() }),
+  z.strictObject({ kind: z.literal('pass'), id: z.uuid() }),
   z.strictObject({
     kind: z.literal('tip'),
     amount_minor: amount,
@@ -99,6 +104,8 @@ export interface Purchase {
 }
 
 const notForSale = () => new Problem(409, 'not_for_sale', 'Dieses Angebot gibt es gerade nicht zu kaufen');
+
+const soldOut = () => new Problem(409, 'product_sold_out', 'Das Produkt ist ausverkauft');
 
 const giftWords = (item: { sender_name?: string; recipient_email?: string; message?: string }) => ({
   senderName: item.sender_name || undefined,
@@ -282,6 +289,45 @@ export async function findPurchase(
       post: { row: post, price, sold },
     };
   }
+  if (item.kind === 'pass') {
+    const pass = await db.passes.findFirst({ where: { id: item.id, creator_id, status: 'published' } });
+    const price = await db.prices.findFirst({ where: { ...current, pass_id: item.id } });
+    if (!on.has('posts') || !pass || !price) throw notForSale();
+    const line = {
+      kind: 'pass',
+      passId: pass.id,
+      amount: Number(price.amount_minor),
+      priceId: price.id,
+      accessHours: pass.hours,
+    } as const;
+    return {
+      ...result(`${passLabel(locale, pass.hours)}, ${creator.name}`, line.amount, { kind: 'order', line }),
+      fixed: true,
+    };
+  }
+  if (item.kind === 'bundle') {
+    const bundle = await db.bundles.findFirst({
+      where: { id: item.id, creator_id, status: 'published' },
+      include: bundleInclude,
+    });
+    const price = await db.prices.findFirst({ where: { ...current, bundle_id: item.id } });
+    if (!on.has('shop') || !bundle || !price || !isComplete(bundle)) throw notForSale();
+    const productIds = bundle.bundle_items.map((row) => row.product_id);
+    const licensed = bundle.bundle_items
+      .filter((row) => row.products.kind === 'license_key')
+      .map((row) => row.product_id);
+    const left = await licenseKeyCounts(db, licensed);
+    if (licensed.some((id) => !left(id).left)) throw soldOut();
+    const line = {
+      kind: 'bundle',
+      bundleId: bundle.id,
+      productIds,
+      amount: Number(price.amount_minor),
+      priceId: price.id,
+    } as const;
+    const path = purchasePath({ bundles: bundle });
+    return { ...result(bundle.name, line.amount, { kind: 'order', line }, path), fixed: true };
+  }
   const product = await db.products.findFirst({
     where: { id: item.id, creator_id, status: 'published', deleted_at: null },
   });
@@ -291,7 +337,7 @@ export async function findPurchase(
     product.kind === 'license_key' &&
     !(await db.license_keys.count({ where: { product_id: product.id, order_item_id: null } }))
   )
-    throw new Problem(409, 'product_sold_out', 'Das Produkt ist ausverkauft');
+    throw soldOut();
   const total = chosenAmount(price, item.amount_minor, suggest);
   const line = { kind: 'product', productId: product.id, amount: total, priceId: price.id } as const;
   const path = purchasePath({ posts: null, products: product });
@@ -316,6 +362,7 @@ export async function trialFor(
   return before ? null : what.trialDays;
 }
 
+/** Trinkgeld, Nachrichten und Geschenke haben nichts, was man nur einmal kauft. */
 const resourceOf = (line: OrderLine) =>
   line.kind === 'post'
     ? line.postId
@@ -323,7 +370,13 @@ const resourceOf = (line: OrderLine) =>
       ? line.productId
       : line.kind === 'message_unlock'
         ? line.messageUnlockId
-        : null;
+        : line.kind === 'bundle'
+          ? line.bundleId
+          : line.kind === 'pass'
+            ? line.passId
+            : null;
+
+const alreadyOwned = () => new Problem(409, 'already_owned', 'Das ist schon freigeschaltet');
 
 /** Hat die Person das schon? Trinkgeld und Nachrichten gehen mehrmals. */
 export async function requireNew(db: DbLike, { creator, what }: Purchase, userId: string) {
@@ -348,10 +401,17 @@ export async function requireNew(db: DbLike, { creator, what }: Purchase, userId
     if (!mine) throw notForSale();
   }
   const id = resourceOf(line);
-  if (!id) return;
+  // Ein weiterer Zeitpass verlängert den laufenden.
+  if (!id || line.kind === 'pass') return;
+  if (line.kind === 'bundle') {
+    const [all] = await db.$queryRaw<{ owned: boolean }[]>`
+      select bool_and(can_access(${userId}::uuid, 'product', id)) as owned from unnest(${line.productIds}::uuid[]) as id`;
+    if (all?.owned) throw alreadyOwned();
+    return;
+  }
   const [row] = await db.$queryRaw<{ owned: boolean }[]>`
     select can_access(${userId}::uuid, ${line.kind}, ${id}::uuid) as owned`;
-  if (row?.owned) throw new Problem(409, 'already_owned', 'Das ist schon freigeschaltet');
+  if (row?.owned) throw alreadyOwned();
 }
 
 /** Ohne Zahlung bei Stripe liegen geblieben, etwa nach einem Absturz mitten im Beginn. */

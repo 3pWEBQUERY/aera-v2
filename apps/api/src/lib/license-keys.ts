@@ -48,13 +48,13 @@ export async function licenseKeyCounts(db: DbLike, productIds: string[]) {
 export async function licenseKeysOf(db: DbLike, env: Env, userId: string, productIds: string[]) {
   if (!productIds.length) return new Map<string, string>();
   const items = await db.$queryRaw<{ id: string }[]>`
-    select i.id from order_items i join orders o on o.id = i.order_id
-    where i.product_id = any(${productIds}::uuid[]) and o.user_id = ${userId}::uuid and exists (
+    select k.id from license_keys k join order_items i on i.id = k.order_item_id join orders o on o.id = i.order_id
+    where k.product_id = any(${productIds}::uuid[]) and o.user_id = ${userId}::uuid and exists (
       select 1 from entitlements e where e.source_type = 'order' and e.source_id = o.id
-        and e.user_id = o.user_id and e.resource_type = 'product' and e.resource_id = i.product_id
+        and e.user_id = o.user_id and e.resource_type = 'product' and e.resource_id = k.product_id
         and e.revoked_at is null and (e.ends_at is null or e.ends_at > now()))`;
   const rows = await db.license_keys.findMany({
-    where: { order_item_id: { in: items.map((item) => item.id) } },
+    where: { id: { in: items.map((item) => item.id) } },
     orderBy: [{ assigned_at: 'asc' }, { id: 'asc' }],
   });
   return new Map(

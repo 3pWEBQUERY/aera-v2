@@ -1,3 +1,4 @@
+import type { PassHours } from '@aera/core/passes';
 import type { PostDisplay } from '@aera/core/post-display';
 import type { LoyaltyReward } from '@aera/core/loyalty';
 import type { Trigger } from '@aera/core/automations';
@@ -309,6 +310,34 @@ export interface ProductView extends Pick<
   sold_out: boolean;
   owned: boolean;
 }
+/** Mehrere Produkte zu einem Preis (E-9). */
+export interface Bundle {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  cover: ApiImage | null;
+  status: 'draft' | 'published' | 'archived';
+  prices: Price[];
+  product_ids: string[];
+  /** Alle Produkte stehen im Shop. */
+  complete: boolean;
+}
+export interface BundleView extends Pick<
+  Bundle,
+  'id' | 'name' | 'slug' | 'description' | 'cover' | 'prices'
+> {
+  products: ProductView[];
+  sold_out: boolean;
+  owned: boolean;
+}
+/** Zeitpass für alle Beiträge (E-8). */
+export interface Pass {
+  id: string;
+  hours: PassHours;
+  status: 'draft' | 'published';
+  prices: Price[];
+}
 export interface ProductDelivery extends Pick<Product, 'id' | 'kind' | 'name' | 'description' | 'cover'> {
   creator: { name: string; handle: string };
   files: MediaItem[];
@@ -465,6 +494,8 @@ export interface PostView {
     cover_media_id: string | null;
     /** Wie `blur` oben, für das Cover. */
     cover_blur?: PreviewSettings['blur'];
+    /** Ein Zeitpass öffnet diesen Beitrag. */
+    in_pass: boolean;
     placeholder_line_lengths: number[];
     hidden_media_count: number;
     /** Freier Ausschnitt eines Videos. Fehlt in der Ansicht des Editors. */
@@ -679,6 +710,10 @@ export interface PublicPage {
   page: SitePage;
   tiers: Tier[];
   products: ProductView[];
+  bundles: BundleView[];
+  passes: Pass[];
+  /** Bis dann reicht der eigene Zeitpass. */
+  pass_ends_at: string | null;
   tips_enabled: boolean;
   request_offers: RequestOffer[];
   messages_enabled: boolean;
@@ -1473,7 +1508,7 @@ export interface MemberNote {
 }
 export interface MemberAccess {
   id: string;
-  resource_type: 'tier' | 'post' | 'product';
+  resource_type: 'tier' | 'post' | 'product' | 'pass';
   resource_id: string;
   title: string;
   source_type: 'subscription' | 'order' | 'gift' | 'loyalty' | 'manual';
@@ -1482,7 +1517,17 @@ export interface MemberAccess {
 export interface StudioPayment {
   id: string;
   paid_at: string | null;
-  kind: 'subscription' | 'post' | 'product' | 'tip' | 'paid_message' | 'message_unlock' | 'request' | 'gift';
+  kind:
+    | 'subscription'
+    | 'post'
+    | 'product'
+    | 'tip'
+    | 'paid_message'
+    | 'message_unlock'
+    | 'request'
+    | 'gift'
+    | 'bundle'
+    | 'pass';
   label: string;
   fan_name: string | null;
   currency: string;
@@ -1606,7 +1651,7 @@ export interface CheckoutQuote {
   promo_code: string | null;
   sale: { name: string; ends_at: string | null } | null;
   /** Miete in Stunden ab der Zahlung. */
-  access_hours: RentalHours | null;
+  access_hours: RentalHours | PassHours | null;
   trial: { days: number; ends_at: string; then: Money } | null;
   /** Satz der enthaltenen MWST; null ohne MWST. */
   tax_rate_bps: number | null;
@@ -1623,7 +1668,17 @@ export interface Checkout {
 }
 export interface CheckoutStatus {
   status: 'processing' | 'paid' | 'failed' | 'expired';
-  kind: 'tier' | 'post' | 'product' | 'tip' | 'paid_message' | 'message_unlock' | 'request' | 'gift';
+  kind:
+    | 'tier'
+    | 'post'
+    | 'product'
+    | 'tip'
+    | 'paid_message'
+    | 'message_unlock'
+    | 'request'
+    | 'gift'
+    | 'bundle'
+    | 'pass';
   has_access: boolean;
   /** Code eines gekauften Geschenks. */
   gift_code: string | null;

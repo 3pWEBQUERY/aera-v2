@@ -30,8 +30,11 @@ export function SalesRulesFields({
   tiers: Tier[];
   active: number;
 }) {
-  const t = useMessages().rules;
-  const currency = useArea().data.creator.default_currency;
+  const messages = useMessages();
+  const t = messages.rules;
+  const { data } = useArea();
+  const currency = data.creator.default_currency;
+  const hasPass = data.passes.some((pass) => pass.status === 'published');
   const [open, setOpen] = useState(false);
   const wrong = Object.values(errors).some(Boolean);
   useEffect(() => {
@@ -79,7 +82,7 @@ export function SalesRulesFields({
       {errors[key]}
     </p>
   );
-  const check = (name: 'giftable' | 'discounts' | 'buyersOnly', label: string, hint?: string) => (
+  const check = (name: 'giftable' | 'discounts' | 'buyersOnly' | 'inPass', label: string, hint?: string) => (
     <label className="check">
       <input
         type="checkbox"
@@ -181,6 +184,7 @@ export function SalesRulesFields({
         {problem('free')}
         {sold && check('giftable', t.giftable)}
         {sold && check('discounts', t.discounts)}
+        {(hasPass || !value.inPass) && check('inPass', messages.packs.inPass)}
         {check('buyersOnly', t.buyersOnly, t.buyersOnlyHint)}
       </div>
     </details>

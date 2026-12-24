@@ -340,6 +340,11 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
       where: { id: { in: keptIds('product') }, status: 'published' },
       data: { status: 'archived' },
     });
+    await tx.bundles.updateMany({
+      where: { creator_id: creator.id },
+      data: { name: '', description: null, status: 'archived' },
+    });
+    await tx.passes.updateMany({ where: { creator_id: creator.id }, data: { status: 'draft' } });
     await tx.tiers.updateMany({ where: { creator_id: creator.id }, data: { status: 'archived' } });
     await tx.request_types.updateMany({
       where: { creator_id: creator.id },

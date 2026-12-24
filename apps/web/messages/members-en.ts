@@ -137,6 +137,8 @@ export const membersEn: typeof membersDe = {
       message_unlock: 'Unlocked message',
       request: 'Custom request',
       gift: 'Gift',
+      bundle: 'Bundle',
+      pass: 'Pass',
     },
     status: {
       processing: 'Processing',

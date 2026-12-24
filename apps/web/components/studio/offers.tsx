@@ -5,7 +5,9 @@ import { Blank, Offers as Cards } from '../area/sections';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
+import { Bundles } from './bundles';
 import { DiscountFields, readDiscount } from './discount-fields';
+import { Passes } from './passes';
 import { Shell } from './shell';
 
 /** Rabatt für Mitglieder, denen es zu teuer wird (B-2). */
@@ -85,6 +87,8 @@ export function Offers() {
           {key === 'tiers' && data.tiers.length > 0 && <RetentionDiscount />}
         </section>
       ))}
+      {on('shop') && data.products.length > 0 && <Bundles />}
+      {on('posts') && <Passes />}
     </Shell>
   );
 }

@@ -71,6 +71,8 @@ export const checkoutEn: typeof checkoutDe = {
       message_unlock: 'Unlocked',
       request: 'Request sent',
       gift: 'Your gift is ready',
+      bundle: 'Purchased',
+      pass: 'Your pass is active',
     },
     doneText: {
       post: 'This post now belongs to your account.',
@@ -80,6 +82,8 @@ export const checkoutEn: typeof checkoutDe = {
       paid_message: 'You’ll find the reply in your inbox.',
       message_unlock: 'The attachment is now open in your conversation.',
       request: 'You’ll find it under “Requests”. We’ll email you the decision.',
+      bundle: 'All the products inside now belong to your account.',
+      pass: 'You can now read every post included in the pass.',
       gift: 'Whoever opens the link can redeem it. You’ll also find it under “Purchases”.',
     },
     mailed: 'Your confirmation is on its way by email.',

@@ -99,19 +99,44 @@ it('zeigt die Seite in der zweiten Sprache und lässt stehen, was nicht überset
   expect((await read()).texts[0]).toEqual({ source: 'Musik aus Basel', group: 'profile', text: null });
 });
 
-it('übersetzt auch die Produktseite', async () => {
+it('übersetzt auch die Seiten von Produkten und Bundles', async () => {
   const c = await creator(h);
   await h.db.creator_features.create({ data: { creator_id: c.id, feature: 'shop', enabled: true } });
-  await h.db.products.create({
-    data: { creator_id: c.id, kind: 'file', name: 'Klänge', slug: 'klaenge', status: 'published' },
+  const [first, second] = await h.db.products.createManyAndReturn({
+    data: [
+      { creator_id: c.id, kind: 'file', name: 'Klänge', slug: 'klaenge', status: 'published' },
+      { creator_id: c.id, kind: 'file', name: 'Noten', slug: 'noten', status: 'published' },
+    ],
+  });
+  await h.db.bundles.create({
+    data: {
+      creator_id: c.id,
+      name: 'Alles zusammen',
+      slug: 'alles',
+      status: 'published',
+      bundle_items: {
+        create: [first!, second!].map(({ id: product_id }, position) => ({ product_id, position })),
+      },
+    },
   });
   await c.request('PUT', '/v1/creators/me/translation', {
     is_published: false,
-    texts: [{ source: 'Klänge', text: 'Sounds' }],
+    texts: [
+      { source: 'Klänge', text: 'Sounds' },
+      { source: 'Alles zusammen', text: 'All in one' },
+    ],
   });
   const product = await c.request(
     'GET',
     `/v1/creators/${c.handle}/products/klaenge?locale=en&preview_as=visitor`,
   );
   expect(product.json().name).toBe('Sounds');
+  const bundle = await c.request(
+    'GET',
+    `/v1/creators/${c.handle}/bundles/alles?locale=en&preview_as=visitor`,
+  );
+  expect(bundle.json()).toMatchObject({
+    name: 'All in one',
+    products: [{ name: 'Sounds' }, { name: 'Noten' }],
+  });
 });
