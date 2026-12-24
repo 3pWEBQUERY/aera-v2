@@ -489,7 +489,8 @@ export interface ReactionCount {
 export interface Comment {
   id: string;
   parent_id: string | null;
-  author: { name: string; avatar: ApiImage | null; is_creator: boolean };
+  /** `loyalty`: Abzeichen für die Treue, das jüngste zuerst. */
+  author: { name: string; avatar: ApiImage | null; is_creator: boolean; loyalty: string[] };
   body: string;
   pinned: boolean;
   hidden: boolean;
@@ -725,6 +726,25 @@ export interface Integrations {
   /** Plattformen, bei denen sich hier ein Kanal verknüpfen lässt. */
   platforms: Platform[];
   items: Integration[];
+}
+export interface DiscordSettings {
+  available: boolean;
+  server: {
+    name: string;
+    status: 'active' | 'disconnected';
+    /** Leer, wenn Discord gerade nicht antwortet. */
+    roles: { id: string; name: string; assignable: boolean }[] | null;
+    mappings: { tier_id: string; role_id: string; role_name: string; failed: boolean }[];
+    member_count: number;
+  } | null;
+}
+export interface MyDiscord {
+  account: { name: string } | null;
+  items: {
+    creator: { handle: string; name: string; avatar: ApiImage | null };
+    server: string;
+    joined: boolean;
+  }[];
 }
 export interface ModerationTarget {
   title: string;

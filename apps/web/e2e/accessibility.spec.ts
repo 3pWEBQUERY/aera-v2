@@ -52,6 +52,7 @@ const CREATOR = [
     'beitragsansicht',
     'bindung',
     'design',
+    'discord',
     'domain',
     'einnahmen',
     'einstellungen',

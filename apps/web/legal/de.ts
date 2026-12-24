@@ -158,6 +158,20 @@ export const legalDe = ({ name, address, email, site }: Operator): LegalTexts =>
           ],
         },
         {
+          title: 'Server bei Discord',
+          body: [
+            'Creator können ihren Server bei Discord verbinden. Als Mitglied trittst du ihm freiwillig bei und meldest dich dafür bei Discord an.',
+            {
+              list: [
+                'Vom Creator speichern wir Kennung und Namen des Servers und die Rollen, die er seinen Stufen zuordnet.',
+                'Von dir speichern wir Kennung und Namen deines Kontos bei Discord und auf welchen Servern du über aera bist. Den Zugang, den Discord uns für den Beitritt gibt, geben wir gleich danach zurück.',
+                'Discord erfährt, dass du dem Server beitrittst und welche Rolle du dort hast. Wer auf dem Server ist, sieht je nach Einstellung deine Rolle und damit deine Stufe.',
+              ],
+            },
+            'Trennst du Discord unter «Mitgliedschaften» oder löschst du dein Konto, entfernen wir deine Rollen und löschen diese Angaben. Discord bearbeitet Daten auch in den USA, es gilt der [Datenschutz bei Discord](https://discord.com/privacy).',
+          ],
+        },
+        {
           title: 'Prüfung von Uploads',
           body: [
             'Jede hochgeladene Datei prüfen wir auf unserem eigenen Server automatisch auf Schadsoftware. Wird etwas gefunden, sperren wir die Datei, und die Person erfährt es per E-Mail. Du kannst verlangen, dass ein Mensch den Fall ansieht.',
@@ -172,7 +186,7 @@ export const legalDe = ({ name, address, email, site }: Operator): LegalTexts =>
                 ['Name', 'Wozu'],
                 ['session, csrf', 'Hält dich angemeldet und schützt vor fremden Zugriffen'],
                 ['locale', 'Merkt sich deine Sprache, ein Jahr lang'],
-                ['Anmeldung mit Apple oder Google', 'Schützt die Anmeldung, wenige Minuten lang'],
+                ['Anmeldung mit Apple, Google oder Discord', 'Schützt die Anmeldung, wenige Minuten lang'],
                 ['Kennung für die Messung', 'Nur mit deiner Einwilligung'],
                 [
                   'Web-App',

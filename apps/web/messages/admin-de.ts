@@ -658,6 +658,7 @@ export const adminDe = {
       channels: 'Verknüpfte Kanäle',
       push: 'Mitteilungen auf Geräte',
       watermarks: 'Wasserzeichen in Downloads',
+      discord: 'Discord',
     },
     name: 'Name',
     waiting: 'Warten',

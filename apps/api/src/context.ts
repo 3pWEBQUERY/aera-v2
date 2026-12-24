@@ -1,4 +1,5 @@
 import type { DomainProbe } from '@aera/core/dns';
+import type { Discord } from '@aera/core/discord';
 import type { Channels } from '@aera/core/integrations';
 import type {
   AccountEmailJob,
@@ -35,6 +36,8 @@ export interface Context {
   domains: DomainProbe;
   /** Twitch, YouTube und Kick. Ohne Zugangsdaten fehlt die Plattform. */
   channels: Channels;
+  /** Fehlt, solange die App bei Discord nicht eingerichtet ist. */
+  discord: Discord | null;
   /** Liest einen Text als WAV vor. Null, wenn der Server das nicht kann. */
   speak(text: string, locale: 'de' | 'en'): Promise<Buffer | null>;
   queues: QueueReader;

@@ -23,6 +23,7 @@ export const DOMAIN_QUEUE = 'domains';
 export const SETTLEMENT_QUEUE = 'settlement';
 /** Kanäle bei Twitch, YouTube und Kick. Getrennt, damit eine langsame Plattform keine Zahlung aufhält. */
 export const CHANNEL_QUEUE = 'channels';
+export const DISCORD_QUEUE = 'discord';
 /** Mitteilungen auf Geräte (F-8). */
 export const PUSH_QUEUE = 'push';
 /** Persönliche Kopien mit Wasserzeichen (I-10). Getrennt, denn jemand wartet darauf, und jede braucht viel Speicher. */
@@ -41,6 +42,7 @@ export const QUEUES = [
   SCAN_QUEUE,
   DOMAIN_QUEUE,
   CHANNEL_QUEUE,
+  DISCORD_QUEUE,
   PUSH_QUEUE,
   MARK_QUEUE,
 ] as const;

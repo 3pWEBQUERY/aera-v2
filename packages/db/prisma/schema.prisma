@@ -354,6 +354,7 @@ model creators {
   users_creators_reviewed_byTousers                                    users?                    @relation("creators_reviewed_byTousers", fields: [reviewed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   credits                                                              credits[]
   custom_domains                                                       custom_domains?
+  discord_servers                                                      discord_servers?
   download_marks                                                       download_marks[]
   email_messages                                                       email_messages[]
   entitlements                                                         entitlements[]
@@ -1976,19 +1977,20 @@ model themes {
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 /// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
 model tiers {
-  id                                                            String               @id @default(dbgenerated("uuid_v7()")) @db.Uuid
-  creator_id                                                    String               @db.Uuid
+  id                                                            String                 @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id                                                    String                 @db.Uuid
   name                                                          String
   description                                                   String?
-  benefits                                                      String[]             @default([])
+  benefits                                                      String[]               @default([])
   rank                                                          Int
   member_limit                                                  Int?
-  status                                                        String               @default("draft")
-  created_at                                                    DateTime             @default(now()) @db.Timestamptz(6)
-  updated_at                                                    DateTime             @default(now()) @db.Timestamptz(6)
-  trial_days                                                    Int?                 @db.SmallInt
-  giftable                                                      Boolean              @default(true)
+  status                                                        String                 @default("draft")
+  created_at                                                    DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at                                                    DateTime               @default(now()) @db.Timestamptz(6)
+  trial_days                                                    Int?                   @db.SmallInt
+  giftable                                                      Boolean                @default(true)
   campaign_pages                                                campaign_pages[]
+  discord_role_mappings                                         discord_role_mappings?
   forum_access_rules                                            forum_access_rules[]
   gifts                                                         gifts[]
   import_tiers                                                  import_tiers[]
@@ -1996,9 +1998,9 @@ model tiers {
   post_access_rules                                             post_access_rules[]
   prices                                                        prices[]
   promo_codes                                                   promo_codes[]
-  subscriptions_subscriptions_creator_id_pending_tier_idTotiers subscriptions[]      @relation("subscriptions_creator_id_pending_tier_idTotiers")
-  subscriptions_subscriptions_creator_id_tier_idTotiers         subscriptions[]      @relation("subscriptions_creator_id_tier_idTotiers")
-  creators                                                      creators             @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  subscriptions_subscriptions_creator_id_pending_tier_idTotiers subscriptions[]        @relation("subscriptions_creator_id_pending_tier_idTotiers")
+  subscriptions_subscriptions_creator_id_tier_idTotiers         subscriptions[]        @relation("subscriptions_creator_id_tier_idTotiers")
+  creators                                                      creators               @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([creator_id, id])
   @@unique([creator_id, rank])
@@ -2083,6 +2085,8 @@ model users {
   creators_creators_reviewed_byTousers                                   creators[]                @relation("creators_reviewed_byTousers")
   credits                                                                credits[]
   deletion_requests                                                      deletion_requests?
+  discord_accounts                                                       discord_accounts?
+  discord_members                                                        discord_members[]
   download_marks                                                         download_marks[]
   email_messages                                                         email_messages[]
   entitlements                                                           entitlements[]
@@ -2994,6 +2998,59 @@ model waitlist_entries {
   @@unique([campaign_page_id, email])
   @@index([email])
   @@index([user_id], where: raw("(user_id IS NOT NULL)"))
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model discord_accounts {
+  user_id         String   @id @db.Uuid
+  discord_user_id String   @unique
+  name            String
+  created_at      DateTime @default(now()) @db.Timestamptz(6)
+  users           users    @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model discord_members {
+  id              String          @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id      String          @db.Uuid
+  user_id         String?         @db.Uuid
+  discord_user_id String
+  role_ids        String[]        @default([])
+  retry_at        DateTime?       @db.Timestamptz(6)
+  created_at      DateTime        @default(now()) @db.Timestamptz(6)
+  discord_servers discord_servers @relation(fields: [creator_id], references: [creator_id], onDelete: Cascade, onUpdate: NoAction)
+  users           users?          @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([creator_id, discord_user_id])
+  @@index([user_id])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model discord_role_mappings {
+  creator_id      String          @db.Uuid
+  tier_id         String          @db.Uuid
+  role_id         String
+  role_name       String
+  failed_at       DateTime?       @db.Timestamptz(6)
+  discord_servers discord_servers @relation(fields: [creator_id], references: [creator_id], onDelete: Cascade, onUpdate: NoAction)
+  tiers           tiers           @relation(fields: [creator_id, tier_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([creator_id, tier_id])
+  @@index([tier_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model discord_servers {
+  creator_id            String                  @id @db.Uuid
+  guild_id              String                  @unique
+  name                  String
+  status                String                  @default("active")
+  created_at            DateTime                @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime                @default(now()) @db.Timestamptz(6)
+  discord_members       discord_members[]
+  discord_role_mappings discord_role_mappings[]
+  creators              creators                @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.

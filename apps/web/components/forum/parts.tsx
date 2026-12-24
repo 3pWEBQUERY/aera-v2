@@ -5,6 +5,7 @@ import { glassPath, imagePath, mediaPath } from '@/lib/images';
 import { postTime } from '@/lib/post-time';
 import type { PublicPage } from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
+import { Badges } from '../badges';
 import { initials } from '../creator-page';
 import { Icon, type IconName } from '../icons';
 import { Back, Foot, type SiteLinks } from '../site';
@@ -104,6 +105,8 @@ export function Author({
           <small>{f.months(author.badge.months)}</small>
         </span>
       )}
+      {/* Alle stehen im Profil. */}
+      <Badges list={author.loyalty.slice(0, 1)} />
       {author.flair && <Flair flair={author.flair} />}
       {!small && author.role !== 'creator' && author.reputation !== 0 && (
         <small>

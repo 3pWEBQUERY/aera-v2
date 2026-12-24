@@ -10,6 +10,7 @@ import { paymentMethodsEn } from './payment-methods-en';
 import { growthEn, growthErrorsEn } from './growth-en';
 import { contactEn } from './contact-en';
 import { homeEn } from './home-en';
+import { discordEn } from './discord-en';
 import { chatEn } from './chat-en';
 import { forumEn } from './forum-en';
 import { linksEn } from './links-en';
@@ -43,6 +44,7 @@ export const en: Messages = {
   ...studioEn,
   ...forumEn,
   ...chatEn,
+  ...discordEn,
   ...linksEn,
   ...membersEn,
   ...statsEn,

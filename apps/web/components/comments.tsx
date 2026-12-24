@@ -5,6 +5,7 @@ import { api } from '@/lib/api';
 import { imagePath } from '@/lib/images';
 import type { Comment, CommentPage, ReactionCount } from '@/lib/types';
 import { Menu } from './area/menu';
+import { Badges } from './badges';
 import { initials } from './creator-page';
 import { useLocale, useMessages } from './i18n';
 import { Icon } from './icons';
@@ -254,6 +255,7 @@ export function Comments({
           <p className="comment-head">
             <strong>{name}</strong>
             {author.is_creator && <span className="tag">{t.creator}</span>}
+            <Badges list={author.loyalty.slice(0, 1)} />
             <small>
               <time dateTime={comment.created_at}>{date.format(new Date(comment.created_at))}</time>
               {comment.edited && ` · ${t.edited}`}

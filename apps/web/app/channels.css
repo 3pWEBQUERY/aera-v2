@@ -47,6 +47,11 @@
   overflow-wrap: anywhere;
 }
 
+/* Rollen bei Discord */
+.discord-roles {
+  padding: 16px var(--in) var(--in);
+}
+
 /* Verknüpfte Kanäle unter dem Namen auf der Creator-Seite */
 .cp-channels {
   display: flex;

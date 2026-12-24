@@ -1,4 +1,5 @@
 import { allVideoKeys } from '@aera/core/video';
+import { unlinkDiscord } from './discord';
 import { Prisma, type Db, type DbLike } from './index';
 import { updateMembership } from './memberships';
 
@@ -231,6 +232,8 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
   await tx.forum_reactions.deleteMany({ where: { user_id } });
   await tx.chat_reads.deleteMany({ where: { user_id } });
   await tx.forum_moderators.deleteMany({ where: { user_id } });
+  // Der Worker nimmt die Rollen auf den Servern weg und löscht dann auch die Zeilen dazu.
+  await unlinkDiscord(tx, user_id);
   await tx.forum_members.deleteMany({ where: { user_id } });
   await tx.community_bans.deleteMany({ where: { user_id } });
   await tx.community_reports.updateMany({ where: { user_id }, data: { reason: null } });
@@ -367,6 +370,7 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     await tx.stream_message_settings.deleteMany({ where: { creator_id: creator.id } });
     await tx.alert_events.deleteMany({ where: { creator_id: creator.id, platform: { not: null } } });
     await tx.integration_accounts.deleteMany({ where: { creator_id: creator.id } });
+    await tx.discord_servers.deleteMany({ where: { creator_id: creator.id } });
     await tx.guardian_consents.deleteMany({ where: { creator_id: creator.id } });
     await tx.creators.update({
       where: { id: creator.id },

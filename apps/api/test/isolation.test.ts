@@ -422,6 +422,16 @@ async function seed() {
       blocks: [{ kind: 'paragraph', content: { text: SECRET } }],
     },
   });
+  await db.discord_servers.create({
+    data: {
+      creator_id,
+      guild_id: randomUUID(),
+      name: SECRET,
+      discord_role_mappings: { create: { tier_id: tier.id, role_id: '10003', role_name: SECRET } },
+      discord_members: { create: { user_id, discord_user_id: '70001' } },
+    },
+  });
+  await db.discord_accounts.create({ data: { user_id, discord_user_id: randomUUID(), name: SECRET } });
   const flair = await db.forum_flairs.create({
     data: { creator_id, forum_id: forum.id, kind: 'member', label: 'Profi', color: '#112233' },
   });
@@ -619,6 +629,7 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
       mime_type: 'image/png',
       size_bytes: 10,
     },
+    setDiscordRoles: { items: [{ tier_id: ids.tier_id, role_id: '10003' }] },
     createForum: forum,
     updateForum: forum,
     createChatMessage: { blocks },

@@ -187,6 +187,17 @@ Unter `/studio/kanaele` verknüpft ein Creator seine Kanäle. Regeln stehen in `
 - Der Chat-Befehl nennt die Creator-Seite mit `?von=<Plattform>`. Sie zeigt dann nur den Stream dieser Plattform, weil Twitch Verweise auf Livestreams anderswo untersagt.
 - Tests bilden die Plattformen mit `createFakePlatforms` (`@aera/core/testing-channels`) nach.
 
+## Rollen bei Discord
+
+Unter `/studio/discord` verbindet ein Creator seinen Server und ordnet jeder Stufe eine Rolle zu. Mitglieder treten unter `/mitgliedschaften` bei. Die Anbindung steht in `packages/core/src/discord.ts`, der Abgleich in `packages/db/src/discord.ts`.
+
+- Zugangsdaten: `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` und `DISCORD_BOT_TOKEN`, gleich in API, Worker und Cron. Fehlt einer, bietet das Studio Discord nicht an.
+- Bei Discord braucht die Anwendung einen Bot mit «Public Bot» und «Requires OAuth2 Code Grant», aber keine «Privileged Gateway Intents». Rückkehradresse: `<WEB_ORIGIN>/v1/discord/callback`.
+- Der Worker vergleicht jede Minute die laufenden Stufen mit den vergebenen Rollen. Kauf, Kündigung und Geschenke müssen darum nichts melden. Er nimmt nur Rollen weg, die er selbst vergeben hat.
+- Tokens speichern wir keine. Jenes des Mitglieds gilt nur für den Beitritt und wird danach widerrufen.
+- Trennt der Creator den Server, geht der Bot, und vergebene Rollen bleiben dort. Trennt ein Mitglied sein Konto oder löscht es, verliert es sie.
+- Tests bilden Discord mit `createFakeDiscord` (`@aera/core/testing-discord`) nach.
+
 ## Web-App und Mitteilungen
 
 - Die Plattform lässt sich als Web-App installieren (`app/app.webmanifest`, `public/sw.js`), die Seite eines einzelnen Creators nicht. In der installierten App leitet `components/web-app.tsx` Klicks auf `name.<Domain>` nach `/c/name` um. Sonst öffnete das Gerät dafür ein zweites Fenster, auf dem iPhone ohne Anmeldung.

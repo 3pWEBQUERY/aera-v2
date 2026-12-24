@@ -133,6 +133,7 @@ export async function createHarness(
     domains?: Context['domains'];
     /** Nachbildung von Twitch, YouTube und Kick. */
     channels?: Context['channels'];
+    discord?: Context['discord'];
     queues?: Context['queues'];
     reportFile?: string;
     billing?: Context['billing'];
@@ -188,6 +189,7 @@ export async function createHarness(
       certificate: async () => false,
     },
     channels: options.channels ?? {},
+    discord: options.discord ?? null,
     queues: options.queues ?? {
       read: async () => ({ workers: 1, queues: [], failed: [] }),
       close: async () => {},
