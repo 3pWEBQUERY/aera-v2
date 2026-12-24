@@ -7368,7 +7368,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-  /v1/retention/loyalty/{ruleId}:
+  /v1/retention/loyalty/{loyaltyRuleId}:
     put:
       operationId: updateLoyaltyRule
       tags:
@@ -7380,7 +7380,7 @@ paths:
       security:
       - session: []
       parameters:
-      - name: ruleId
+      - name: loyaltyRuleId
         in: path
         required: true
         schema:
@@ -7425,7 +7425,7 @@ paths:
       security:
       - session: []
       parameters:
-      - name: ruleId
+      - name: loyaltyRuleId
         in: path
         required: true
         schema:

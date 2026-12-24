@@ -195,14 +195,14 @@ export async function retentionRoutes(app: App) {
     },
   );
 
-  const rule = { params: z.object({ ruleId: z.uuid() }) };
+  const rule = { params: z.object({ loyaltyRuleId: z.uuid() }) };
   app.put(
-    '/retention/loyalty/:ruleId',
+    '/retention/loyalty/:loyaltyRuleId',
     { config: { access: 'user' }, schema: { ...rule, body: loyaltyBody } },
     (request) =>
       editing(request, async (tx, { id: creator_id }) => {
         const { count } = await tx.loyalty_rules.updateMany({
-          where: { id: request.params.ruleId, creator_id, archived_at: null },
+          where: { id: request.params.loyaltyRuleId, creator_id, archived_at: null },
           data: { ...(await loyaltyData(tx, creator_id, request.body)), updated_at: new Date() },
         });
         if (!count) throw notFound();
@@ -212,12 +212,12 @@ export async function retentionRoutes(app: App) {
 
   // Was schon vergeben ist, bleibt; nur Abzeichen verschwinden.
   app.delete(
-    '/retention/loyalty/:ruleId',
+    '/retention/loyalty/:loyaltyRuleId',
     { config: { access: 'user' }, schema: rule },
     async (request, reply) => {
       await editing(request, async (tx, { id: creator_id }) => {
         const { count } = await tx.loyalty_rules.updateMany({
-          where: { id: request.params.ruleId, creator_id, archived_at: null },
+          where: { id: request.params.loyaltyRuleId, creator_id, archived_at: null },
           data: { archived_at: new Date() },
         });
         if (!count) throw notFound();
