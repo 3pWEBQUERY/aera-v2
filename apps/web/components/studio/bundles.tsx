@@ -1,16 +1,13 @@
 'use client';
 import { BUNDLE_MIN } from '@aera/core/passes';
-import { imagePath } from '@/lib/images';
 import { useArea } from '../area/area';
-import { useLocale, useMessages } from '../i18n';
+import { useMessages } from '../i18n';
 import { Icon } from '../icons';
-import { PriceLine } from '../page-parts';
+import { OfferRow } from './offer-row';
 
 /** Bundles des Creators. Anlegen lässt sich eines, sobald es genug dafür gibt (E-9). */
 export function Bundles() {
-  const messages = useMessages();
-  const locale = useLocale();
-  const t = messages.packs;
+  const t = useMessages().packs;
   const { data, open } = useArea();
   const enough =
     [...data.products, ...data.courses].filter((item) => item.status === 'published').length >= BUNDLE_MIN;
@@ -25,34 +22,26 @@ export function Bundles() {
           </button>
         )}
       </div>
-      {!data.bundles.length && <p className="sub">{enough ? t.bundlesText : t.needsProducts}</p>}
-      {data.bundles.length > 0 && (
-        <div className="offers">
+      {data.bundles.length ? (
+        <ul className="panel">
           {data.bundles.map((bundle) => (
-            <div className="offer" key={bundle.id}>
-              {bundle.cover && <img className="pic" src={imagePath(bundle.cover)} alt="" />}
-              {bundle.status === 'draft' && <span className="tag warn">{t.draft}</span>}
-              <h3>{bundle.name}</h3>
-              <PriceLine
-                prices={bundle.prices}
-                currency={data.creator.default_currency}
-                t={messages}
-                locale={locale}
-              />
-              <p className="sub">{t.count(bundle.product_ids.length, bundle.course_ids.length)}</p>
-              {bundle.status === 'published' && !bundle.complete && <p className="todo">{t.incomplete}</p>}
-              <button
-                type="button"
-                className="btn small"
-                aria-label={`${bundle.name}: ${t.editBundle}`}
-                onClick={() => open({ kind: 'bundle', id: bundle.id })}
-              >
-                <Icon name="edit" size={16} />
-                {t.editBundle}
-              </button>
-            </div>
+            <OfferRow
+              key={bundle.id}
+              item={bundle}
+              icon="collections"
+              action={t.editBundle}
+              tag={bundle.status === 'draft' ? t.draft : null}
+              onClick={() => open({ kind: 'bundle', id: bundle.id })}
+            >
+              <small>{t.count(bundle.product_ids.length, bundle.course_ids.length)}</small>
+              {bundle.status === 'published' && !bundle.complete && (
+                <small className="todo">{t.incomplete}</small>
+              )}
+            </OfferRow>
           ))}
-        </div>
+        </ul>
+      ) : (
+        <p className="panel nothing">{enough ? t.bundlesText : t.needsProducts}</p>
       )}
     </section>
   );

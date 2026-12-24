@@ -96,8 +96,8 @@ function About({ section, onChange, onDone }: Props) {
   );
 }
 
-/** Angebote auf der eigenen Seite. Das Studio zeigt dieselben Karten nach Art getrennt. */
-export function Offers({ only }: { only?: 'tiers' | 'products' | 'tips' }) {
+/** Angebote auf der eigenen Seite. */
+function Offers() {
   const locale = useLocale();
   const messages = useMessages();
   const t = messages.area;
@@ -105,12 +105,11 @@ export function Offers({ only }: { only?: 'tiers' | 'products' | 'tips' }) {
   const { run, error } = useAction();
   const currency = data.creator.default_currency;
   const on = (key: string) => data.features.some((f) => f.key === key && f.enabled);
-  const tiers =
-    on('memberships') && (!only || only === 'tiers') ? [...data.tiers].sort(byPrice(currency)) : [];
-  const products = on('shop') && (!only || only === 'products') ? data.products : [];
-  const tips = on('tips') && (!only || only === 'tips');
+  const tiers = on('memberships') ? [...data.tiers].sort(byPrice(currency)) : [];
+  const products = on('shop') ? data.products : [];
+  const tips = on('tips');
   if (!tiers.length && !products.length && !tips) {
-    return on('memberships') && only !== 'products' ? (
+    return on('memberships') ? (
       <Blank text={t.empty.tier} onClick={() => open({ kind: 'tier' })} />
     ) : on('shop') ? (
       <Blank text={t.empty.product} onClick={() => open({ kind: 'product' })} />
@@ -202,7 +201,7 @@ export function Offers({ only }: { only?: 'tiers' | 'products' | 'tips' }) {
           {error}
         </p>
       )}
-      {!only && <More label={t.moreOffer} onClick={() => open({ kind: 'offer' })} />}
+      <More label={t.moreOffer} onClick={() => open({ kind: 'offer' })} />
     </>
   );
 }

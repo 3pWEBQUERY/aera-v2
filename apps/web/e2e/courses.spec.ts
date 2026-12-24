@@ -315,7 +315,9 @@ test('nimmt einen Kurs mit einem Produkt in ein Bundle auf', async ({ page }) =>
   await expect(dialog.getByText('Einzeln zusammen CHF 59')).toBeVisible();
   await dialog.getByLabel('Betrag').fill('50');
   await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
-  await expect(page.locator('.offer').filter({ hasText: 'Startpaket' })).toContainText('1 Produkt, 1 Kurs');
+  await expect(page.locator('.offer-row').filter({ hasText: 'Startpaket' })).toContainText(
+    '1 Produkt, 1 Kurs',
+  );
 
   const fan = await visitor(page);
   await fan.page.goto(`${shop.home}/bundle/startpaket`);
