@@ -1,5 +1,16 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, newEmail, openArea, publishPage, shot, signIn, test } from './helpers';
+import {
+  clickUntil,
+  expect,
+  expectAccessible,
+  newEmail,
+  openArea,
+  PHOTO,
+  publishPage,
+  shot,
+  signIn,
+  test,
+} from './helpers';
 
 test.use({ serviceWorkers: 'allow' });
 
@@ -111,4 +122,72 @@ test('lässt sich installieren und bleibt dann auf der Hauptdomain', async ({ pa
   await app.goto(new URL(`http://${handle}.${new URL(baseURL!).host}`).href);
   await expect(app.locator('link[rel=manifest]')).toHaveCount(0);
   await app.context().close();
+});
+
+test('hält die Leseliste auch ohne Verbindung bereit', async ({ page, browser, baseURL }) => {
+  test.setTimeout(80_000);
+  const handle = await openArea(page);
+  await publishPage(page);
+  const dialog = page.getByRole('dialog');
+  await page.goto('/studio');
+  await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
+  await page.getByRole('button', { name: /^Beitrag Text, Bilder/ }).click();
+  await dialog.getByRole('textbox', { name: 'Titel' }).fill('Nachtfahrt');
+  await dialog.getByTestId('post-file').setInputFiles(PHOTO);
+  await expect(dialog.locator('img').first()).toBeVisible();
+  await dialog.getByText('Alle', { exact: true }).click();
+  await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
+  await expect(dialog).toBeHidden();
+
+  const context = await browser.newContext({ locale: 'de-CH', baseURL, viewport: page.viewportSize() });
+  const fan = await context.newPage();
+  await signIn(fan, newEmail());
+  await expect(fan).toHaveURL('/uebersicht');
+  await fan.goto('/leseliste');
+  await expect(fan.getByText('Merk dir Beiträge für später')).toBeVisible();
+  await expectAccessible(fan);
+  for (const slug of ['hallo', 'nachtfahrt']) {
+    await fan.goto(`/c/${handle}/beitrag/${slug}`);
+    const drop = fan.getByRole('button', { name: 'Von der Leseliste nehmen' });
+    await clickUntil(fan.getByRole('button', { name: 'Auf die Leseliste' }), () =>
+      expect(drop).toBeVisible({ timeout: 2000 }),
+    );
+  }
+  await shot(fan, '96-beitrag-merken', true);
+  await fan.getByRole('link', { name: 'Leseliste ansehen' }).click();
+  await expect(fan.getByRole('listitem').filter({ hasText: 'Nachtfahrt' })).toBeVisible();
+  await expect(fan.getByText('sind auf diesem Gerät gespeichert')).toBeVisible();
+  await expectAccessible(fan);
+  await shot(fan, '97-leseliste');
+
+  await context.setOffline(true);
+  await fan.goto('/bibliothek');
+  await expect(fan.getByText('Diese Beiträge aus deiner Leseliste')).toBeVisible();
+  await expectAccessible(fan);
+  await shot(fan, '98-ohne-verbindung');
+  await fan.getByRole('link', { name: /Nachtfahrt/ }).click();
+  await expect(fan.getByRole('heading', { name: 'Nachtfahrt' })).toBeVisible();
+  const picture = fan.locator('main img');
+  await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await expectAccessible(fan);
+  await shot(fan, '99-beitrag-ohne-verbindung');
+  await fan.getByRole('link', { name: 'Zur Leseliste' }).click();
+  await fan.getByRole('link', { name: /Hallo/ }).click();
+  await expect(fan.getByText('Hallo zusammen')).toBeVisible();
+  await context.setOffline(false);
+
+  // Was von der Liste geht, verschwindet auch vom Gerät, und nach dem Abmelden bleibt nichts.
+  const stored = () =>
+    fan.evaluate(async () =>
+      (await caches.has('leseliste')) ? (await (await caches.open('leseliste')).keys()).length : 0,
+    );
+  await fan.goto('/leseliste');
+  expect(await stored()).toBe(4);
+  await fan.getByRole('button', { name: '«Nachtfahrt» von der Leseliste nehmen' }).click();
+  await expect(fan.getByRole('listitem').filter({ hasText: 'Nachtfahrt' })).toBeHidden();
+  await expect.poll(stored).toBe(2);
+  await context.clearCookies();
+  await fan.goto('/entdecken');
+  await expect.poll(stored).toBe(0);
+  await context.close();
 });

@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import { creatorUrl } from '@aera/core/page';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { FanShell } from '@/components/fan-shell';
+import { Icon } from '@/components/icons';
 import { Library } from '@/components/library';
 import { webOrigin } from '@/lib/config';
 import type { SearchParams } from '@/lib/paths';
@@ -49,7 +51,16 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
     kind ? null : load({ kind: 'product', limit: '1', ...(creator && { creator_id: creator.id }) }),
   ]);
   return (
-    <FanShell view="library" user={user}>
+    <FanShell
+      view="library"
+      user={user}
+      actions={
+        <Link className="btn small" href="/leseliste">
+          <Icon name="bookmark" size={18} />
+          {t.reading.title}
+        </Link>
+      }
+    >
       <Library
         t={t}
         locale={locale}

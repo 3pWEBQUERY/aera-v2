@@ -23,6 +23,7 @@ const VISITOR = [
 ];
 const FAN = [
   '/bibliothek',
+  '/leseliste',
   '/kaeufe',
   '/konto/profil',
   '/mitgliedschaften',

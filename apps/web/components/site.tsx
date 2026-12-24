@@ -9,6 +9,7 @@ import type { Locale, Messages } from '@/messages';
 import { BuyButton } from './checkout/context';
 import { initials } from './creator-page';
 import { JoinButton } from './join';
+import { SavePost } from './reading-list';
 import { RichText } from './rich-text';
 import { Icon, type IconName } from './icons';
 import { AudioPlayer } from './audio-player';
@@ -517,6 +518,7 @@ export function SitePost({
   post,
   collections = [],
   comments,
+  saved = false,
   ...shared
 }: Shared & {
   page: PageHead;
@@ -524,6 +526,8 @@ export function SitePost({
   collections?: Collection[];
   /** Fehlt in Ansichten, die nur zeigen, und wo Kommentare aus sind. */
   comments?: CommentPage | null;
+  /** Steht auf der eigenen Leseliste. */
+  saved?: boolean;
 }) {
   const { t, locale, links, signedIn, preview } = shared;
   const offer = post.locked?.cheapest_offer;
@@ -680,6 +684,14 @@ export function SitePost({
           <Reactions
             path={`/posts/${post.id}`}
             initial={post.reactions}
+            signIn={signedIn ? null : links.signIn(post.slug)}
+          />
+        )}
+        {post.has_access && !preview && (
+          <SavePost
+            postId={post.id}
+            initial={saved}
+            list={`${links.platform ?? ''}/leseliste`}
             signIn={signedIn ? null : links.signIn(post.slug)}
           />
         )}

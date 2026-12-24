@@ -183,6 +183,7 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
 
   await tx.follows.deleteMany({ where: { user_id } });
   await tx.content_progress.deleteMany({ where: { user_id } });
+  await tx.reading_list_items.deleteMany({ where: { user_id } });
   await tx.notification_prefs.deleteMany({ where: { user_id } });
   await tx.privacy_consents.deleteMany({ where: { user_id } });
   await tx.email_messages.deleteMany({ where: { user_id } });

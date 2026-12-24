@@ -161,6 +161,7 @@ const icons = {
   bell: <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.500 2h-15zM10 21h4" />,
   receipt: <path d="M6 3.500h12v17l-3-2-3 2-3-2-3 2zM9 8.500h6M9 12.500h6" />,
   library: <path d="M5 4v16M10 4v16M14.5 5l4.5 15" />,
+  bookmark: <path d="M6.500 4h11v16L12 15.800 6.500 20z" />,
   collections: <path d="M4 8.500h16V20H4zM6.500 5.500h11M9 2.500h6" />,
   pause: <path d="M8.500 5v14M15.500 5v14" strokeWidth="3.4" />,
   film: (

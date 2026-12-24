@@ -1440,45 +1440,46 @@ model post_tags {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model posts {
-  id                String                   @id @default(dbgenerated("uuid_v7()")) @db.Uuid
-  creator_id        String                   @db.Uuid
-  type              String
-  title             String
-  slug              String
-  excerpt           String?
-  link_url          String?
-  status            String                   @default("draft")
-  publish_at        DateTime?                @db.Timestamptz(6)
-  published_at      DateTime?                @db.Timestamptz(6)
-  pinned_at         DateTime?                @db.Timestamptz(6)
-  comments_enabled  Boolean                  @default(true)
-  send_as_email     Boolean                  @default(false)
-  email_sent_at     DateTime?                @db.Timestamptz(6)
-  locked_visibility String                   @default("blurred")
-  preview_settings  Json?
-  lock_message      String?
-  seo_title         String?
-  seo_description   String?
-  search_text       String                   @default("")
-  search_vector     Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, ((COALESCE(title, ''::text) || ' '::text) || search_text))"))
-  deleted_at        DateTime?                @db.Timestamptz(6)
-  created_at        DateTime                 @default(now()) @db.Timestamptz(6)
-  updated_at        DateTime                 @default(now()) @db.Timestamptz(6)
-  push_sent_at      DateTime?                @db.Timestamptz(6)
-  collection_posts  collection_posts[]
-  comments          comments[]
-  content_progress  content_progress[]
-  email_messages    email_messages[]
-  order_items       order_items[]
-  polls             polls?
-  post_access_rules post_access_rules[]
-  post_blocks       post_blocks[]
-  post_media        post_media[]
-  post_stats_daily  post_stats_daily[]
-  post_tags         post_tags[]
-  creators          creators                 @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  prices            prices[]
-  reactions         reactions[]
+  id                 String                   @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id         String                   @db.Uuid
+  type               String
+  title              String
+  slug               String
+  excerpt            String?
+  link_url           String?
+  status             String                   @default("draft")
+  publish_at         DateTime?                @db.Timestamptz(6)
+  published_at       DateTime?                @db.Timestamptz(6)
+  pinned_at          DateTime?                @db.Timestamptz(6)
+  comments_enabled   Boolean                  @default(true)
+  send_as_email      Boolean                  @default(false)
+  email_sent_at      DateTime?                @db.Timestamptz(6)
+  locked_visibility  String                   @default("blurred")
+  preview_settings   Json?
+  lock_message       String?
+  seo_title          String?
+  seo_description    String?
+  search_text        String                   @default("")
+  search_vector      Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, ((COALESCE(title, ''::text) || ' '::text) || search_text))"))
+  deleted_at         DateTime?                @db.Timestamptz(6)
+  created_at         DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime                 @default(now()) @db.Timestamptz(6)
+  push_sent_at       DateTime?                @db.Timestamptz(6)
+  collection_posts   collection_posts[]
+  comments           comments[]
+  content_progress   content_progress[]
+  email_messages     email_messages[]
+  order_items        order_items[]
+  polls              polls?
+  post_access_rules  post_access_rules[]
+  post_blocks        post_blocks[]
+  post_media         post_media[]
+  post_stats_daily   post_stats_daily[]
+  post_tags          post_tags[]
+  creators           creators                 @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  prices             prices[]
+  reactions          reactions[]
+  reading_list_items reading_list_items[]
 
   @@unique([creator_id, id])
   @@unique([creator_id, slug])
@@ -1988,6 +1989,7 @@ model users {
   privacy_consents                                                       privacy_consents[]
   push_subscriptions                                                     push_subscriptions[]
   reactions                                                              reactions[]
+  reading_list_items                                                     reading_list_items[]
   refunds                                                                refunds[]
   reports_reports_assigned_toTousers                                     reports[]                 @relation("reports_assigned_toTousers")
   reports_reports_reporter_user_idTousers                                reports[]                 @relation("reports_reporter_user_idTousers")
@@ -2093,4 +2095,15 @@ model push_subscriptions {
 
   @@index([session_id])
   @@index([user_id])
+}
+
+model reading_list_items {
+  user_id    String   @db.Uuid
+  post_id    String   @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  posts      posts    @relation(fields: [post_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users      users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([user_id, post_id])
+  @@index([post_id])
 }

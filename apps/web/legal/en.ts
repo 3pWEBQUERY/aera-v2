@@ -149,7 +149,10 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
                 ['locale', 'Remembers your language for one year'],
                 ['Sign-in with Apple or Google', 'Protects the sign-in for a few minutes'],
                 ['Measurement identifier', 'Only with your consent'],
-                ['Web app', 'A page for when you’re offline, and whether this device gets notifications'],
+                [
+                  'Web app',
+                  'A page for when you’re offline, the posts on your reading list, and whether this device gets notifications',
+                ],
                 ['Browser storage', 'Remembers drafts and where you want to go after signing in'],
               ],
             },

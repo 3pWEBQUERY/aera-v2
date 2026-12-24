@@ -470,6 +470,17 @@ export interface LibraryItem {
   progress_ms: number | null;
   duration_ms: number | null;
 }
+/** Beitrag auf der Leseliste (F-8). */
+export interface ReadingItem {
+  id: string;
+  title: string;
+  slug: string;
+  post_type: PostDraft['type'];
+  creator: CreatorRef;
+  cover: ApiImage | null;
+  added_at: string;
+  updated_at: string;
+}
 export interface LibraryCreator extends CreatorRef {
   online: boolean;
   following: boolean;

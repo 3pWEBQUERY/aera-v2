@@ -149,7 +149,10 @@ export const legalDe = ({ name, address, email, site }: Operator): LegalTexts =>
                 ['locale', 'Merkt sich deine Sprache, ein Jahr lang'],
                 ['Anmeldung mit Apple oder Google', 'Schützt die Anmeldung, wenige Minuten lang'],
                 ['Kennung für die Messung', 'Nur mit deiner Einwilligung'],
-                ['Web-App', 'Seite für unterwegs ohne Verbindung und ob dieses Gerät Mitteilungen bekommt'],
+                [
+                  'Web-App',
+                  'Seite für unterwegs ohne Verbindung, die Beiträge deiner Leseliste und ob dieses Gerät Mitteilungen bekommt',
+                ],
                 ['Speicher im Browser', 'Merkt sich Entwürfe und wohin du nach der Anmeldung willst'],
               ],
             },

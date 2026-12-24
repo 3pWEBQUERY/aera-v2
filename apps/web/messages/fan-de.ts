@@ -106,6 +106,29 @@ export const fanDe = {
     other: 'Andere Möglichkeiten zum Anmelden',
     close: 'Schliessen',
   },
+  reading: {
+    title: 'Leseliste',
+    add: 'Auf die Leseliste',
+    drop: 'Von der Leseliste nehmen',
+    dropNamed: (title: string) => `«${title}» von der Leseliste nehmen`,
+    see: 'Leseliste ansehen',
+    empty: 'Merk dir Beiträge für später',
+    emptyText:
+      'Unter jedem Beitrag findest du «Auf die Leseliste». Was darauf steht, liest du auch ohne Internet.',
+    toLibrary: 'Zur Bibliothek',
+    state: {
+      loading: 'Wird auf dieses Gerät geladen …',
+      ready:
+        'Text und Bilder sind auf diesem Gerät gespeichert, auch ohne Internet. Audio und Video brauchen eine Verbindung.',
+      partly:
+        'Nicht alles liess sich auf dieses Gerät laden. Beim nächsten Öffnen versuchen wir es noch einmal.',
+      unsupported: 'Dieser Browser kann die Beiträge nicht für unterwegs speichern.',
+    },
+    offlineText: 'Diese Beiträge aus deiner Leseliste sind auf diesem Gerät gespeichert.',
+    needsOnline: 'Audio, Video, Dateien und Umfragen gibt es nur mit Verbindung.',
+    original: 'Zum Beitrag mit Kommentaren',
+    back: 'Zur Leseliste',
+  },
   webApp: {
     description: 'Beiträge, Nachrichten und Käufe bei allen deinen Creatorn',
     push: 'Mitteilungen auf diesem Gerät',
