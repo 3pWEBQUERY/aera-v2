@@ -20,9 +20,11 @@ const VISITOR = [
   '/melden',
   '/nutzungsbedingungen',
   '/registrieren',
+  '/warteliste',
 ];
 const FAN = [
   '/bibliothek',
+  '/empfehlen',
   '/kaeufe',
   '/konto/profil',
   '/mitgliedschaften',
@@ -38,6 +40,7 @@ const CREATOR = [
   '/seite/ansicht',
   '/studio',
   ...[
+    'aktionsseiten',
     'angebote',
     'auswertungen',
     'beitraege',
@@ -46,6 +49,7 @@ const CREATOR = [
     'domain',
     'einnahmen',
     'einstellungen',
+    'empfehlungen',
     'exporte',
     'kalender',
     'kurzlinks',
@@ -90,6 +94,7 @@ const ELSEWHERE: Record<string, string> = {
   '/anmelden/fertig': 'sign-in.spec.ts',
   '/anmelden/link': 'sign-in.spec.ts',
   '/bibliothek/produkt/[productId]': 'products.spec.ts',
+  '/c/[handle]/aktion/[slug]': 'campaigns.spec.ts',
   '/c/[handle]/links/[slug]': 'links-pages.spec.ts',
   '/c/[handle]/produkt/[slug]': 'products.spec.ts',
   '/einladung': 'import.spec.ts',

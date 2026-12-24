@@ -34,6 +34,7 @@ import { conversionKey } from '@aera/core/video';
 import { createDb } from '@aera/db';
 import { sendBroadcasts } from '@aera/db/broadcasts';
 import { closeMemberships } from '@aera/db/deletion';
+import { releaseRewards } from '@aera/db/fan-referrals';
 import { endUnpaid, queueDunning } from '@aera/db/dunning';
 import { checkDueDomains } from '@aera/db/domains';
 import { runDueAutomations } from '@aera/db/automations';
@@ -48,6 +49,13 @@ import { sendAccountEmail } from './account-email';
 import { sendDeletionEmail } from './deletion-email';
 import { readEnv } from './env';
 import { saveExchangeRates } from './exchange-rates';
+import {
+  queueWaitlists,
+  sendRecommendationEmail,
+  sendRewardEmail,
+  sendWaitlistEmail,
+  sendWaitlistOpenEmail,
+} from './growth-email';
 import { sendGuardianEmail, sendGuardianPayoutEmail } from './guardian-email';
 import { ALARM_PAUSE_SECONDS, sendHealthAlarms } from './health-alarm';
 import { processImage } from './image';
@@ -219,6 +227,9 @@ const workers = [
     message_refunded: (data) => sendMessageRefundedEmail(deps, data),
     plan: (data) => sendPlanEmail(deps, data),
     [LINK_BOOKING]: (data) => sendLinkBookingEmail(deps, data),
+    referral_reward: (data) => sendRewardEmail(deps, data),
+    recommendation: (data) => sendRecommendationEmail(deps, data),
+    waitlist: (data) => sendWaitlistEmail(deps, data),
     account: (data) => sendAccountEmail(deps, data),
     account_deletion: (data) => sendDeletionEmail(deps, data),
   }),
@@ -231,6 +242,7 @@ const workers = [
       [IMPORT_INVITE]: (data) => sendImportInvite(deps, data),
       message: (data) => sendMessageEmail(deps, data),
       [LINK_REQUEST]: (data) => sendLinkRequestEmail(deps, data),
+      waitlist_open: (data) => sendWaitlistOpenEmail(deps, data),
     },
     async (job) => {
       if (job.name === IMPORT_INVITE) return giveUpInvite(db, job.data);
@@ -321,6 +333,15 @@ const workers = [
           ids.map((id) => ({ name: 'new_post', data: { id }, opts: { ...postEmailOptions, jobId: id } })),
         ),
       );
+      await queueWaitlists(db, (ids) =>
+        postEmails.addBulk(
+          ids.map((id) => ({
+            name: 'waitlist_open',
+            data: { id },
+            opts: { ...postEmailOptions, jobId: `start-${id}` },
+          })),
+        ),
+      );
       if (push)
         await queuePostPushes(db, (jobs) =>
           pushes.addBulk(jobs.map((job) => ({ name: 'push', data: job, opts: pushOptions(job) }))),
@@ -352,6 +373,11 @@ const workers = [
       await reverseTransfers(db, payments, report('reversal'));
       await planReferralShares(db).catch((err) => report('referral_share')(err, 'plan'));
       await sendTransfers(db, payments, report('transfer'));
+      const rewards = await releaseRewards(db, payments.moveRenewal, report('reward')).catch((err) => {
+        report('reward')(err, 'release');
+        return [];
+      });
+      for (const id of rewards) await emails.add('referral_reward', { id }, { jobId: `belohnung-${id}` });
       await sendHealthAlarms(
         deps,
         async (kind) => (await redis.set(`alarm:${kind}`, '1', 'EX', ALARM_PAUSE_SECONDS, 'NX')) === 'OK',

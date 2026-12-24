@@ -5,6 +5,7 @@ import { areaEn } from './area-en';
 import { fanEn } from './fan-en';
 import { checkoutEn } from './checkout-en';
 import { paymentMethodsEn } from './payment-methods-en';
+import { growthEn, growthErrorsEn } from './growth-en';
 import { contactEn } from './contact-en';
 import { homeEn } from './home-en';
 import { linksEn } from './links-en';
@@ -23,6 +24,7 @@ export const en: Messages = {
   ...fanEn,
   ...checkoutEn,
   ...paymentMethodsEn,
+  ...growthEn,
   ...homeEn,
   ...inboxEn,
   ...contactEn,
@@ -200,6 +202,7 @@ export const en: Messages = {
   },
   systemMessages: 'Notices from aera',
   errors: {
+    ...growthErrorsEn,
     message_sent: 'The message has already been sent.',
     video_too_long: 'The video is too long. The limit is 3 minutes.',
     video_unreadable: 'This video can’t be converted. Try another version.',

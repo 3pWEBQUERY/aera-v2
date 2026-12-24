@@ -27,6 +27,8 @@ export const studioEn: typeof studioDe = {
     tracking: 'Short links',
     domain: 'Custom domain',
     referral: 'Invite creators',
+    recommend: 'Referrals',
+    campaigns: 'Campaign pages',
     import: 'Move from Patreon',
     siteGroup: 'Your page',
     settings: 'Settings',

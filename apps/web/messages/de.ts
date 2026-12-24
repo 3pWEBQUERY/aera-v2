@@ -4,6 +4,7 @@ import { areaDe } from './area-de';
 import { fanDe } from './fan-de';
 import { checkoutDe } from './checkout-de';
 import { paymentMethodsDe } from './payment-methods-de';
+import { growthDe, growthErrorsDe } from './growth-de';
 import { contactDe } from './contact-de';
 import { homeDe } from './home-de';
 import { linksDe } from './links-de';
@@ -22,6 +23,7 @@ export const de = {
   ...fanDe,
   ...checkoutDe,
   ...paymentMethodsDe,
+  ...growthDe,
   ...homeDe,
   ...inboxDe,
   ...contactDe,
@@ -204,6 +206,7 @@ export const de = {
   },
   systemMessages: 'Hinweise von aera',
   errors: {
+    ...growthErrorsDe,
     message_sent: 'Die Nachricht ist schon gesendet.',
     video_too_long: 'Das Video ist zu lang. Erlaubt sind 3 Minuten.',
     video_unreadable: 'Dieses Video lässt sich nicht umwandeln. Nimm eine andere Fassung.',

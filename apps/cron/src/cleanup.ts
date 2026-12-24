@@ -27,6 +27,24 @@ export async function cleanUpRequests(db: Db, now = new Date()) {
   return { requests: requests.count, bookings: bookings.count };
 }
 
+/**
+ * Leert Wartelisten: eine Woche nach der E-Mail zum Start, eine Woche ohne Bestätigung der Adresse, und drei Monate
+ * nach dem Start, falls das Angebot nie zu kaufen war.
+ */
+export async function cleanUpWaitlists(db: Db, now = new Date()) {
+  const ago = (days: number) => ({ lt: new Date(now.getTime() - days * DAY) });
+  const { count } = await db.waitlist_entries.deleteMany({
+    where: {
+      OR: [
+        { notified_at: ago(7) },
+        { confirmed_at: null, created_at: ago(7) },
+        { campaign_pages: { starts_at: ago(90) } },
+      ],
+    },
+  });
+  return { waitlist: count };
+}
+
 /** Entfernt angemeldete, aber nie abgeschlossene Uploads und unlesbare Dateien nach einem Tag, je Lauf höchstens 1000. */
 export async function cleanUpUploads(db: Db, storage: Storage, now = new Date()) {
   const rows = await db.media_assets.findMany({
@@ -65,6 +83,8 @@ export async function purgePosts(db: Db, now = new Date()) {
     db.entitlements.deleteMany({ where: { resource_type: 'post', resource_id: { in: ids } } }),
     db.email_messages.updateMany({ where: { post_id: { in: ids } }, data: { post_id: null } }),
     db.prices.deleteMany({ where: { post_id: { in: ids } } }),
+    db.waitlist_entries.deleteMany({ where: { campaign_pages: { post_id: { in: ids } } } }),
+    db.campaign_pages.deleteMany({ where: { post_id: { in: ids } } }),
     db.posts.deleteMany({ where: { id: { in: ids } } }),
   ]);
   return { posts: ids.length };

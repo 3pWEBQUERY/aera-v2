@@ -48,6 +48,10 @@ export interface Context {
   sendLinkRequestEmail(job: RowJob): Promise<unknown>;
   /** Meldet einen gebuchten oder abgesagten Termin. */
   sendLinkBookingEmail(job: LinkBookingJob): Promise<unknown>;
+  /** Fragt einen Creator, ob er eine gegenseitige Empfehlung möchte. */
+  sendRecommendationEmail(job: RowJob): Promise<unknown>;
+  /** Bittet um die Bestätigung eines Eintrags auf einer Warteliste. */
+  sendWaitlistEmail(job: RowJob): Promise<unknown>;
   sendDeletionEmail(job: RowJob): Promise<unknown>;
   /** Sagt einer Person, was ein Admin an ihrem Konto geändert hat. */
   sendAccountEmail(job: AccountEmailJob): Promise<unknown>;

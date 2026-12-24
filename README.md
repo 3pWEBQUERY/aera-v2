@@ -215,6 +215,18 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Der Anteil steht im Kontobuch (`ledger_entries`, Konto `referral_share`). `bookReferralShare` läuft mit jeder Buchung einer Zahlung, Erstattung oder Rückbuchung in derselben Transaktion.
 - Der Worker überweist ihn am Monatsanfang (`planReferralShares` in `apps/worker/src/settlement.ts`), je Creator und Währung einmal und nur an geprüfte Creator mit aktiver Auszahlung; sonst sammelt er sich an. Erstattungen kürzen die nächste Überweisung. Diese Überweisungen hängen an keiner Zahlung und brauchen verfügbares Guthaben auf dem Stripe-Konto der Plattform; fehlt es, versucht der Worker es stündlich wieder. Automatische Auszahlungen der Plattform dürfen das Konto darum nicht leeren.
 
+## Empfehlungen
+
+- Fans werben Fans (W-4): Der Creator schaltet das Programm unter `/studio/empfehlungen` ein und wählt Freimonat oder Guthaben (`fan_referral_programs`). Follower finden ihren Link unter `/empfehlen`. `/e/<code>` leitet auf die Seite weiter, der Code reist als `?von=` mit und geht erst mit dem Kauf an die API (`referralCode` in `apps/web/lib/visit.ts`).
+- Die erste Zahlung einer geworbenen Person merkt eine Belohnung vor (`planReward`), im selben Schritt wie die Zahlung. Der Worker gibt sie nach 14 Tagen frei (`releaseRewards`), sofern nichts erstattet ist. Ein Freimonat verschiebt bei Stripe die nächste Abbuchung und wartet bis zu einem Jahr auf eine laufende Mitgliedschaft. Die Grenzen stehen in `packages/core/src/growth.ts`.
+- Guthaben (`credits`) ist ein Journal je Fan, Creator und Währung. Es gilt nur für Beiträge und Produkte und lässt sich nicht auszahlen. Die Kasse zieht es zuletzt ab, also nach einem Rabattcode; `orders.total_minor` ist der Rest, `credit_minor` der eingelöste Teil. Deckt es alles, schliesst die API die Bestellung ohne Stripe ab. `alignCredit` gibt es bei Abbruch und voller Erstattung zurück.
+- Creator empfehlen sich gegenseitig (W-5, `creator_recommendations`): Eine Seite fragt an, die andere sagt zu. Erst dann stehen beide auf der Seite des anderen. Wer ablehnt, wird von derselben Seite nicht nochmals gefragt. Geld fliesst keines.
+
+## Aktionsseiten
+
+- `/aktion/<slug>` (W-6, `campaign_pages`) kündigt eine Stufe, ein Produkt oder einen Beitrag an. Vor dem Start nennt die API das Angebot nicht. Die Seite selbst verkauft nichts zu früh oder zu spät: Zu kaufen ist, was veröffentlicht ist, und das steuert der Creator beim Angebot.
+- Auf die Warteliste kommen Angemeldete mit einem Klick, alle anderen nach der Bestätigung unter `/warteliste`. Zum Start schickt der Worker genau eine E-Mail, aber erst, wenn das Angebot zu kaufen ist (`queueWaitlists`). Der Cron löscht die Adressen eine Woche danach (`cleanUpWaitlists`).
+
 ## Fans
 
 - Jedes Konto ist zuerst ein Mitgliedskonto und landet nach dem Anmelden unter `/uebersicht` (F-10); eine eigene Seite kommt freiwillig über `/start` dazu. Dort stehen die neuen Beiträge aller Creator, denen man folgt oder bei denen man Mitglied ist (`GET /v1/feed`), auch gesperrte, aber nur mit dem, was auf der Seite des Creators ebenfalls zu sehen ist.
