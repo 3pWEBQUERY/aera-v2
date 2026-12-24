@@ -67,22 +67,29 @@ test('zeigt eine Mitteilung und ohne Verbindung eine eigene Seite', async ({ pag
   );
   await cdp.send('ServiceWorker.enable');
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  // Chromium ohne Oberfläche führt keine Liste der Mitteilungen, darum zählt, was der Service Worker anzeigen lässt.
+  interface Shown {
+    shown: object[];
+    registration: ServiceWorkerRegistration;
+  }
+  const worker = context.serviceWorkers()[0]!;
+  await worker.evaluate(() => {
+    const scope = self as unknown as Shown;
+    scope.shown = [];
+    const show = scope.registration.showNotification.bind(scope.registration);
+    scope.registration.showNotification = (title, options) => {
+      const { body, tag, data } = options!;
+      scope.shown.push({ title, body, path: data.path, tag });
+      return show(title, options);
+    };
+  });
   const text = { title: 'Mira Vale', body: 'Nachtfahrt', path: '/c/mira/beitrag/nachtfahrt', tag: 'post-1' };
   await cdp.send('ServiceWorker.deliverPushMessage', {
     origin: baseURL!,
     registrationId: await registered,
     data: JSON.stringify(text),
   });
-  await expect
-    .poll(() =>
-      page.evaluate(async () =>
-        (await (await navigator.serviceWorker.ready).getNotifications()).map(({ title, body }) => ({
-          title,
-          body,
-        })),
-      ),
-    )
-    .toEqual([{ title: 'Mira Vale', body: 'Nachtfahrt' }]);
+  await expect.poll(() => worker.evaluate(() => (self as unknown as Shown).shown)).toEqual([text]);
 
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   await context.setOffline(true);

@@ -185,6 +185,7 @@ export async function publicPageRoutes(app: App) {
           name: tr.t(product.name),
           description: tr.t(product.description),
         })),
+        podcast_enabled: creator.podcast_enabled,
         locale: tr.locale,
         locales: tr.locales,
         url: await siteUrl(db, env.WEB_ORIGIN, creator),

@@ -6982,6 +6982,178 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/library/podcasts:
+    get:
+      operationId: listPodcasts
+      tags:
+      - Bibliothek
+      summary: Creator, deren Audio die Person in ihrer Podcast-App hören kann
+      x-requirements:
+      - I-9
+      x-role: Angemeldet
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PodcastFeed'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/library/podcasts/{creatorId}:
+    put:
+      operationId: createPodcastFeed
+      tags:
+      - Bibliothek
+      summary: Eigenen Feed anlegen. Gibt es ihn schon, bleibt seine Adresse
+      x-requirements:
+      - I-9
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - name: creatorId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PodcastFeed'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/library/podcasts/{creatorId}/reset:
+    post:
+      operationId: resetPodcastFeed
+      tags:
+      - Bibliothek
+      summary: Neue Adresse für den Feed. Die bisherige gilt sofort nicht mehr
+      x-requirements:
+      - I-9
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - name: creatorId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PodcastFeed'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/podcast/{feedToken}:
+    get:
+      operationId: getPodcastFeed
+      tags:
+      - Bibliothek
+      summary: Feed für die Podcast-App mit allem Audio, das die Person bei diesem Creator öffnen darf
+      x-requirements:
+      - I-9
+      x-role: Öffentlich
+      security: []
+      parameters:
+      - name: feedToken
+        in: path
+        required: true
+        description: Geheimer Teil der Adresse
+        schema:
+          type: string
+      responses:
+        '200':
+          description: RSS 2.0
+          content:
+            application/rss+xml:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/podcast/{feedToken}/{episodeFile}:
+    get:
+      operationId: getPodcastEpisode
+      tags:
+      - Bibliothek
+      summary: Leitet zur Audiodatei. Es gilt dieselbe Zugriffsprüfung wie auf der Seite
+      x-requirements:
+      - I-9
+      x-role: Öffentlich
+      security: []
+      parameters:
+      - name: feedToken
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: episodeFile
+        in: path
+        required: true
+        description: Kennung der Datei mit ihrer Endung
+        schema:
+          type: string
+      responses:
+        '302':
+          description: Kurzlebiger Link zur Datei
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/library/progress/{mediaId}:
     put:
       operationId: saveProgress
@@ -12378,6 +12550,9 @@ components:
           $ref: '#/components/schemas/SalesDefaults'
         preview_defaults:
           $ref: '#/components/schemas/PreviewSettings'
+        podcast_enabled:
+          type: boolean
+          description: Fans dürfen Audio aus Beiträgen in ihrer Podcast-App hören
         retention_discount:
           anyOf:
           - $ref: '#/components/schemas/RetentionDiscount'
@@ -12404,6 +12579,7 @@ components:
       - plan
       - post_defaults
       - preview_defaults
+      - podcast_enabled
       - retention_discount
       - published_at
     RetentionDiscount:
@@ -12458,6 +12634,8 @@ components:
           $ref: '#/components/schemas/SalesDefaults'
         preview_defaults:
           $ref: '#/components/schemas/PreviewSettings'
+        podcast_enabled:
+          type: boolean
         retention_discount:
           anyOf:
           - $ref: '#/components/schemas/RetentionDiscount'
@@ -13449,6 +13627,9 @@ components:
           description: Ob Fans hier überhaupt schreiben können. Wer genau, sagt getContactOptions.
         show_platform_badge:
           type: boolean
+        podcast_enabled:
+          type: boolean
+          description: Fans dürfen Audio in ihrer Podcast-App hören
         locale:
           $ref: '#/components/schemas/PageLocale'
         locales:
@@ -13472,6 +13653,7 @@ components:
       - tips_enabled
       - messages_enabled
       - show_platform_badge
+      - podcast_enabled
       - locale
       - locales
       - system_messages
@@ -16164,6 +16346,32 @@ components:
       - ends_at
       - progress_ms
       - duration_ms
+      - last_opened_at
+    PodcastFeed:
+      type: object
+      properties:
+        creator:
+          $ref: '#/components/schemas/CreatorRef'
+        episodes:
+          type: integer
+          description: So viele Folgen kann die Person gerade hören
+        url:
+          type:
+          - string
+          - 'null'
+          format: uri
+          description: 'Persönliche Adresse. Leer: Es gibt noch keinen Feed'
+        last_opened_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Zuletzt von einer Podcast-App abgerufen
+      additionalProperties: false
+      required:
+      - creator
+      - episodes
+      - url
       - last_opened_at
     ReadingListItem:
       type: object

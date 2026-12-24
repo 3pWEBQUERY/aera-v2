@@ -83,7 +83,10 @@ export const behindGlass = ({ locked }: PostView) =>
   locked?.blurred_images[0] ??
   (locked?.cover_media_id ? { media_id: locked.cover_media_id, blur: locked.cover_blur } : undefined);
 
-type PageHead = Pick<PublicPage, 'creator' | 'theme' | 'show_platform_badge' | 'locale' | 'locales'>;
+type PageHead = Pick<
+  PublicPage,
+  'creator' | 'theme' | 'show_platform_badge' | 'podcast_enabled' | 'locale' | 'locales'
+>;
 
 /** Wechsel zur anderen Sprache der Seite (S-8). Die Adresse bleibt, dazu kommt die Sprache. */
 const LanguageLink = ({
@@ -594,6 +597,14 @@ export function SitePost({
         {of('audio').map((media) => (
           <AudioPlayer key={media.id} media={media} artist={page.creator.name} remember={signedIn} />
         ))}
+        {of('audio').length > 0 && signedIn && !preview && page.podcast_enabled && (
+          <p>
+            <a className="btn small" href={`${links.platform ?? ''}/bibliothek/podcasts`}>
+              <Icon name="music" size={16} />
+              {t.podcasts.listen}
+            </a>
+          </p>
+        )}
         <RichText blocks={post.blocks} />
         {post.link_url && (
           <a className="attached link" href={post.link_url} rel="noopener nofollow">

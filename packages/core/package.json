@@ -40,6 +40,7 @@
     "./apple": "./src/apple.ts",
     "./push": "./src/push.ts",
     "./buy-button": "./src/buy-button.ts",
+    "./podcast": "./src/podcast.ts",
     "./translation": "./src/translation.ts"
   },
   "scripts": {

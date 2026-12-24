@@ -307,6 +307,15 @@ export const studioEn: typeof studioDe = {
       },
       more: 'Load more',
     },
+    podcast: {
+      title: 'Podcast',
+      text: 'Fans listen to the audio from your posts in Pocket Casts, Apple Podcasts or another app.',
+      allow: 'Allow podcast apps',
+      allowText:
+        'Every fan gets their own secret link and only hears what they can hear here. Apps can download episodes; those files stay on the device even after a cancellation. MP3 and M4A work best.',
+      on: 'Fans can now listen to you in their podcast app',
+      off: 'Podcast feeds turned off',
+    },
     buyButtons: {
       none: [
         'Nothing to sell yet',

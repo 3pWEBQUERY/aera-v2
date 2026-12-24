@@ -67,6 +67,8 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
       from content_progress g join media_assets a on a.id = g.media_id where g.user_id = ${user}`,
     leseliste: Prisma.sql`select c.name as creator, p.title as post, r.created_at
       from reading_list_items r join posts p on p.id = r.post_id join creators c on c.id = p.creator_id where r.user_id = ${user}`,
+    podcasts: Prisma.sql`select c.name as creator, f.created_at, f.last_opened_at
+      from podcast_feeds f join creators c on c.id = f.creator_id where f.user_id = ${user}`,
     nachrichten: Prisma.sql`select c.name as creator, m.from_creator, m.body, m.created_at,
         (select jsonb_agg(a.file_name order by t.position) from message_attachments t join media_assets a on a.id = t.media_id
           where t.message_id = m.id and a.uploaded_by = ${user}) as attachments

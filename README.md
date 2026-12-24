@@ -208,6 +208,13 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Jeder Aufruf meldet sich bei `POST /v1/visits` und erhöht Tageswerte in `analytics_daily`: `page_views`, `visits` je Kanal, `link_clicks` je Kurzlink. Je Beitrag zählt `post_stats_daily`; die Herkunft `page` heisst dort: von der Seite des Creators. Eigene Besuche, Suchmaschinen und Neuladen zählen nicht.
 - Käufe und Umsatz eines Kurzlinks kommen aus `orders`, `subscriptions` und `payments` über `tracking_link_id`.
 
+## Privater Podcast-Feed
+
+- Schaltet der Creator es unter `/studio/einstellungen` ein (`creators.podcast_enabled`), holt sich jeder angemeldete Fan unter `/bibliothek/podcasts` eine eigene Adresse `/v1/podcast/<geheim>`. Der Feed enthält das Audio aller Beiträge, die `can_access` ihm gerade öffnet, höchstens 300 Folgen.
+- Das Geheimnis entsteht aus `podcast_feeds.id`, `version` und `APP_SECRET` und steht weder in der Datenbank noch im Protokoll der API. Eine neue Adresse erhöht `version`.
+- Jede Folge leitet nach erneuter Prüfung auf einen Link zum Bucket, der vier Stunden gilt. Laden an einem Tag mehr als 20 Anschlüsse über denselben Feed, bekommen weitere eine Absage.
+- Die Kennung einer Folge (`guid`) darf sich nie ändern, sonst erscheint sie in den Apps doppelt.
+
 ## Kauf-Buttons für andere Websites
 
 - `/studio/knoepfe` erzeugt einen Link als HTML mit eigenem Aussehen (`packages/core/src/buy-button.ts`). Es gibt kein Skript und keinen Rahmen: Die Kasse öffnet sich immer auf der Seite des Creators, denn `frame-ancestors` verbietet das Einbetten.

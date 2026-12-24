@@ -305,6 +305,15 @@ export const studioDe = {
       },
       more: 'Weitere laden',
     },
+    podcast: {
+      title: 'Podcast',
+      text: 'Fans hören das Audio aus deinen Beiträgen in Pocket Casts, Apple Podcasts oder einer anderen App.',
+      allow: 'Podcast-Apps erlauben',
+      allowText:
+        'Jeder Fan bekommt einen eigenen, geheimen Link und hört nur, was er auch hier hören darf. Apps können Folgen herunterladen; diese Dateien bleiben auch nach einer Kündigung auf dem Gerät. Am besten sind MP3 und M4A.',
+      on: 'Fans können dich jetzt in ihrer Podcast-App hören',
+      off: 'Podcast-Feeds ausgeschaltet',
+    },
     buyButtons: {
       none: [
         'Noch nichts zu verkaufen',

@@ -24,6 +24,7 @@ const VISITOR = [
 const FAN = [
   '/bibliothek',
   '/leseliste',
+  '/bibliothek/podcasts',
   '/kaeufe',
   '/konto/profil',
   '/mitgliedschaften',

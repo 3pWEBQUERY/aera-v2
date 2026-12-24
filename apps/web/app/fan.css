@@ -476,3 +476,58 @@
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+
+/* Podcast-Feeds */
+.podcast-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.podcast-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.podcast-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 172px;
+  gap: 28px;
+}
+.podcast-link .qr {
+  width: 172px;
+  height: 172px;
+  border: 1px solid var(--line);
+}
+.podcast-apps-title {
+  margin-bottom: 8px;
+  font-weight: 500;
+}
+.podcasts details summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+.podcasts details ol {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+  padding-left: 22px;
+  list-style: decimal;
+}
+.podcast-reset {
+  margin-left: -14px;
+}
+.podcasts .notice .actions {
+  margin-top: 10px;
+}
+.podcasts [role='status']:empty,
+.podcasts .err:empty {
+  display: none;
+}
+@media (max-width: 640px) {
+  .podcast-link {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Wer am Handy sitzt, kopiert den Link. */
+  .podcast-link .qr {
+    display: none;
+  }
+}

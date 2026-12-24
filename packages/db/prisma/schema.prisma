@@ -316,6 +316,7 @@ model creators {
   retention_percent_off                                  Int?
   retention_months                                       Int?                  @db.SmallInt
   plan_checkout_code                                     String?
+  podcast_enabled                                        Boolean               @default(false)
   alert_events                                           alert_events[]
   alert_widgets                                          alert_widgets[]
   analytics_daily                                        analytics_daily[]
@@ -357,6 +358,7 @@ model creators {
   payments                                               payments[]
   payout_accounts                                        payout_accounts?
   payouts                                                payouts[]
+  podcast_feeds                                          podcast_feeds[]
   posts                                                  posts[]
   pricing_templates                                      pricing_templates[]
   products                                               products[]
@@ -2000,6 +2002,7 @@ model users {
   payments                                                               payments[]
   platform_roles_platform_roles_granted_byTousers                        platform_roles[]          @relation("platform_roles_granted_byTousers")
   platform_roles_platform_roles_user_idTousers                           platform_roles[]          @relation("platform_roles_user_idTousers")
+  podcast_feeds                                                          podcast_feeds[]
   poll_votes                                                             poll_votes[]
   prices                                                                 prices[]
   privacy_consents                                                       privacy_consents[]
@@ -2207,4 +2210,19 @@ model reading_list_items {
 
   @@id([user_id, post_id])
   @@index([post_id])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model podcast_feeds {
+  id             String    @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id     String    @db.Uuid
+  user_id        String    @db.Uuid
+  version        Int       @default(1)
+  last_opened_at DateTime? @db.Timestamptz(6)
+  created_at     DateTime  @default(now()) @db.Timestamptz(6)
+  creators       creators  @relation(fields: [creator_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users          users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([user_id, creator_id])
+  @@index([creator_id])
 }

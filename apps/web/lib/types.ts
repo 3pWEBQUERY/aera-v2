@@ -111,6 +111,8 @@ export interface Creator {
   post_defaults: Partial<SalesSettings>;
   preview_defaults: PreviewSettings;
   /** Persönlicher Rabatt im Kündigungsablauf. */
+  /** Fans dürfen Audio aus Beiträgen in ihrer Podcast-App hören (I-9). */
+  podcast_enabled: boolean;
   retention_discount: { percent: number; months: number } | null;
 }
 export interface SalesSettings {
@@ -489,6 +491,13 @@ export interface LibraryCreator extends CreatorRef {
   /** Name der Stufe, falls eine Mitgliedschaft läuft. */
   membership: string | null;
 }
+/** Eigener Podcast-Feed bei einem Creator (I-9). */
+export interface PodcastFeed {
+  creator: CreatorRef;
+  episodes: number;
+  url: string | null;
+  last_opened_at: string | null;
+}
 export interface DeletionState {
   /** Hat das Team sie veranlasst, lässt sie sich nicht selbst zurückziehen. */
   request: { id: string; execute_at: string; by_staff: boolean } | null;
@@ -572,6 +581,7 @@ export interface PublicPage {
   tips_enabled: boolean;
   messages_enabled: boolean;
   show_platform_badge: boolean;
+  podcast_enabled: boolean;
   /** Sprache, in der die Texte hier stehen, und alle, in denen es die Seite gibt. */
   locale: PageLocale;
   locales: PageLocale[];

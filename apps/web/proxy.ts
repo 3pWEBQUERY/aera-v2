@@ -13,7 +13,7 @@ import {
 } from './lib/config';
 
 /** Was ausser Startseite und Beiträgen auf der Domain eines Creators liegt. */
-const OWN = ['/links', '/vorschaubild', '/sitemap.xml', '/robots.txt'];
+const OWN = ['/links', '/vorschaubild', '/podcastbild', '/sitemap.xml', '/robots.txt'];
 
 /** Name der Seite, wenn die Anfrage an «mira.aera.example» geht. */
 function subdomain(host: string) {

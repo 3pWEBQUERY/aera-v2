@@ -8,7 +8,7 @@ import { Library } from '@/components/library';
 import { webOrigin } from '@/lib/config';
 import type { SearchParams } from '@/lib/paths';
 import { getLocale, getMessages, requireUser, serverApi } from '@/lib/server';
-import type { LibraryCreator, LibraryItem, Page as ApiPage } from '@/lib/types';
+import type { LibraryCreator, LibraryItem, Page as ApiPage, PodcastFeed } from '@/lib/types';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getMessages()).library.library };
@@ -36,7 +36,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   const filtered = Boolean(creator || kind || chosen.suche || cursor);
   const load = (query: Record<string, string>) =>
     serverApi<ApiPage<LibraryItem>>(`/library?${new URLSearchParams(query)}`);
-  const [t, locale, items, started, products] = await Promise.all([
+  const [t, locale, items, started, products, podcasts] = await Promise.all([
     getMessages(),
     getLocale(),
     load({
@@ -49,16 +49,25 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
     filtered ? null : load({ state: 'in_progress', limit: '3' }),
     // Die Auswahl nach Art hilft erst, wenn es beide gibt.
     kind ? null : load({ kind: 'product', limit: '1', ...(creator && { creator_id: creator.id }) }),
+    serverApi<{ items: PodcastFeed[] }>('/library/podcasts'),
   ]);
   return (
     <FanShell
       view="library"
       user={user}
       actions={
-        <Link className="btn small" href="/leseliste">
-          <Icon name="bookmark" size={18} />
-          {t.reading.title}
-        </Link>
+        <>
+          {podcasts?.items.length ? (
+            <Link className="btn small" href="/bibliothek/podcasts">
+              <Icon name="music" size={18} />
+              {t.podcasts.title}
+            </Link>
+          ) : null}
+          <Link className="btn small" href="/leseliste">
+            <Icon name="bookmark" size={18} />
+            {t.reading.title}
+          </Link>
+        </>
       }
     >
       <Library

@@ -36,6 +36,7 @@ const profileBody = z
     locale: z.enum(['de', 'en']),
     post_defaults: z.strictObject(salesSettings).partial(),
     preview_defaults: previewSettings,
+    podcast_enabled: z.boolean(),
     retention_discount: z
       .strictObject({ percent: z.number().int().min(1).max(50), months: z.number().int().min(1).max(12) })
       .nullable(),
@@ -111,6 +112,7 @@ export async function creatorView(app: App, db: DbLike, creator: creators) {
       creator.retention_percent_off === null
         ? null
         : { percent: creator.retention_percent_off / 100, months: creator.retention_months },
+    podcast_enabled: creator.podcast_enabled,
     published_at: creator.published_at,
   };
 }

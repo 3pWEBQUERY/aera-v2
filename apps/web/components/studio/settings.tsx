@@ -11,6 +11,7 @@ import { accessOf } from '../area/sections';
 import { Icon } from '../icons';
 import { useMessages } from '../i18n';
 import { Shell } from './shell';
+import { Toggle } from './toggle';
 import { VideoUsage } from './video-usage';
 
 export function Settings() {
@@ -150,6 +151,25 @@ export function Settings() {
               value={creator.preview_defaults}
               onChange={(preview_defaults) =>
                 act(() => api('PATCH', '/creators/me', { preview_defaults }), t.glassSaved)
+              }
+            />
+          </div>
+        </section>
+        <section className="panel" aria-labelledby="settings-podcast">
+          <header>
+            <h2 id="settings-podcast">{t.podcast.title}</h2>
+            <p className="sub">{t.podcast.text}</p>
+          </header>
+          <div className="inner">
+            <Toggle
+              title={t.podcast.allow}
+              text={t.podcast.allowText}
+              checked={creator.podcast_enabled}
+              onChange={(podcast_enabled) =>
+                act(
+                  () => api('PATCH', '/creators/me', { podcast_enabled }),
+                  podcast_enabled ? t.podcast.on : t.podcast.off,
+                )
               }
             />
           </div>
