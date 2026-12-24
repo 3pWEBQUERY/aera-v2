@@ -31,6 +31,7 @@ export interface User {
   id: string;
   email: string;
   display_name: string | null;
+  avatar: ApiImage | null;
   locale: 'de' | 'en';
   color_mode: ColorMode;
   time_zone: string;

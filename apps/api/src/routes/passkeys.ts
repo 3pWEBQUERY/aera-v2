@@ -85,7 +85,7 @@ export async function passkeyRoutes(app: App) {
         where: { id: passkey.id },
         data: { sign_count: authenticationInfo.newCounter, last_used_at: new Date() },
       });
-      return userView(db, await startSession(request, reply, passkey.user_id, { secondFactor: true }));
+      return userView(db, env, await startSession(request, reply, passkey.user_id, { secondFactor: true }));
     },
   );
 

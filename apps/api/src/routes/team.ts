@@ -231,7 +231,7 @@ export async function teamRoutes(app: App) {
         given = toTeamRoles(row.roles);
       }
       await db.sessions.update({ where: { id: auth.sessionId }, data: { team_creator_id: target } });
-      return userView(db, { ...auth, team: target ? { creatorId: target, roles: given } : null });
+      return userView(db, env, { ...auth, team: target ? { creatorId: target, roles: given } : null });
     },
   );
 }

@@ -2,6 +2,7 @@ import {
   clickUntil,
   expect,
   expectAccessible,
+  expectRound,
   film,
   openArea,
   openFan,
@@ -35,6 +36,15 @@ test('führt Gespräche mit Bildern, Videos und Smileys, und der Creator verwalt
     return fan;
   };
   const lea = await member('Lea Brunner', '10.70.0.1');
+  // Lea wählt im Konto ein Profilbild. Es steht danach bei allem, was sie schreibt.
+  await lea.goto('/konto/profil');
+  await lea.getByTestId('picture-file').setInputFiles(PHOTO);
+  await expect(lea.getByText('Profilbild gespeichert')).toBeVisible({ timeout: 20_000 });
+  await expect(lea.getByRole('button', { name: 'Bild ändern' })).toBeVisible();
+  await expectRound(lea, 1);
+  await expectAccessible(lea);
+  await shot(lea, '93-profilbild');
+  await lea.goto(post);
   const field = lea.getByLabel('Schreib einen Kommentar');
   await field.fill('Wie schön, wo ist das?');
   const smileys = lea.getByRole('button', { name: 'Smileys' });
@@ -116,6 +126,10 @@ test('führt Gespräche mit Bildern, Videos und Smileys, und der Creator verwalt
   await expect(page.getByText('Wie schön, wo ist das?')).toBeHidden();
   await page.getByRole('link', { name: 'Alle', exact: true }).click();
   await expect(page.getByText('Wie schön, wo ist das?')).toBeVisible();
+  // Bei Lea steht ihr Bild, bei Tim ohne Bild die Anfangsbuchstaben.
+  const card = (name: string) => page.locator('.comment', { hasText: name }).first().locator('.face');
+  await expect(card('Wie schön, wo ist das?').locator('img')).toHaveJSProperty('complete', true);
+  await expect(card('Billige Uhren')).toHaveText('TM');
   await expectAccessible(page);
   await shot(page, '98-verwaltung', true);
   const more = page.getByRole('button', { name: 'Mehr zum Kommentar von Tim Meier' }).first();

@@ -2177,6 +2177,8 @@ model users {
   system_messages                                                        system_messages[]
   media_assets_users_avatar_media_idTomedia_assets                       media_assets?             @relation("users_avatar_media_idTomedia_assets", fields: [avatar_media_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   waitlist_entries                                                       waitlist_entries[]
+
+  @@index([avatar_media_id], where: raw("(avatar_media_id IS NOT NULL)"))
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.

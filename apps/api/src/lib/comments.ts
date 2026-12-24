@@ -6,6 +6,7 @@ import type { FastifyRequest } from 'fastify';
 import type { Env } from '../env';
 import { actsFor, isStaff, type Auth } from '../plugins/sessions';
 import { creatorImages } from './creators';
+import { imageView, userImage } from './images';
 import { mediaView } from './media';
 import { activeBan } from './forum';
 import { hasPaid } from './post-rules';
@@ -126,8 +127,9 @@ export async function commentMediaAccess(db: DbLike, auth: Auth | null, mediaId:
 }
 
 const writer = { select: { id: true, display_name: true, status: true } } as const;
+const author = { select: { ...writer.select, ...userImage } } as const;
 export const commentInclude = {
-  users: writer,
+  users: author,
   comments_comments_reply_to_idTocomments: { include: { users: writer } },
   comment_media: {
     orderBy: { position: 'asc' },
@@ -170,7 +172,9 @@ export async function commentViews(
       // Wer im Team geschrieben hat, erfährt draussen niemand.
       user_id: row.by_team ? creator.owner_user_id : row.user_id,
       name: byCreator(row) ? creator.name : (row.users.display_name ?? ''),
-      avatar: byCreator(row) ? (images?.avatar ?? null) : null,
+      avatar: byCreator(row)
+        ? (images?.avatar ?? null)
+        : imageView(env, row.users.media_assets_users_avatar_media_idTomedia_assets),
       is_creator: byCreator(row),
       loyalty: byCreator(row) ? [] : badges(creator.id, row.user_id),
     },

@@ -93,7 +93,7 @@ function Entry({ item: { comment, post } }: { item: StudioComment }) {
   const allow = (enabled: boolean) => () => api('PATCH', `/posts/${post.id}/comments`, { enabled });
   return (
     <li className={hidden ? 'comment concealed' : 'comment'}>
-      <Face name={name} />
+      <Face name={name} image={author.avatar} />
       <div>
         <p className="comment-head">
           <strong>{name}</strong>

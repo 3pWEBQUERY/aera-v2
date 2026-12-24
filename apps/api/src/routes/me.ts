@@ -30,15 +30,28 @@ const updateBody = z.strictObject({
 });
 
 export async function meRoutes(app: App) {
-  const { db } = app.ctx;
+  const { db, env } = app.ctx;
 
-  app.get('/me', { config: { access: 'partial' } }, async (request) => userView(db, requireAuth(request)));
+  app.get('/me', { config: { access: 'partial' } }, async (request) =>
+    userView(db, env, requireAuth(request)),
+  );
 
   app.patch('/me', { config: { access: 'user' }, schema: { body: updateBody } }, async (request) => {
     const auth = requireAuth(request);
     const { avatar_media_id, birth_date, ...rest } = request.body;
-    const data: Prisma.usersUpdateInput = rest;
-    if (avatar_media_id) throw invalidField('avatar_media_id', 'not_found', 'Dieses Bild gibt es nicht');
+    const data: Prisma.usersUncheckedUpdateInput = { ...rest, avatar_media_id };
+    if (avatar_media_id) {
+      const usable = await db.media_assets.count({
+        where: {
+          id: avatar_media_id,
+          uploaded_by: auth.userId,
+          purpose: 'avatar',
+          status: 'ready',
+          deleted_at: null,
+        },
+      });
+      if (!usable) throw invalidField('avatar_media_id', 'not_found', 'Dieses Bild gibt es nicht');
+    }
     if (birth_date) {
       const date = checkBirthDate(birth_date);
       if (await birthDateLocked(db, auth.userId))
@@ -46,7 +59,7 @@ export async function meRoutes(app: App) {
       data.birth_date = date;
     }
     await db.users.update({ where: { id: auth.userId }, data });
-    return userView(db, auth);
+    return userView(db, env, auth);
   });
 
   app.get(
