@@ -14,7 +14,7 @@ export interface Shop {
   creator: Pick<PublicPage['creator'], 'id' | 'handle' | 'name'>;
   stripeKey: string;
   origin: string;
-  /** Farbe des Creators; ohne sie gilt die von aera. */
+  /** Farbe des Creators; ohne sie gilt die von Ovateo. */
   color?: string;
 }
 

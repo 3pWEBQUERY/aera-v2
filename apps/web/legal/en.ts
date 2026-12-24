@@ -13,7 +13,7 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
   pages: {
     impressum: {
       title: 'Legal notice',
-      lead: 'Who runs aera and how to reach us.',
+      lead: 'Who runs Ovateo and how to reach us.',
       sections: [
         {
           title: 'Operator',
@@ -46,7 +46,7 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
         {
           title: 'Who is responsible',
           body: [
-            `The controller is ${[name ?? 'the operator of aera', address].filter(Boolean).join(', ')}. We answer privacy questions at [${email}](mailto:${email}).`,
+            `The controller is ${[name ?? 'the operator of Ovateo', address].filter(Boolean).join(', ')}. We answer privacy questions at [${email}](mailto:${email}).`,
             'The Swiss Data Protection Act applies. For people in the EU, the General Data Protection Regulation (GDPR) applies as well.',
           ],
         },
@@ -123,23 +123,23 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
           title: 'Signing in with Apple or Google',
           body: [
             'Both are optional. You can just as well sign in with a link by email or a passkey.',
-            'If you choose Apple or Google, their page opens. The provider learns that you are signing in to aera and sees technical details such as your IP address. [Apple’s privacy policy](https://www.apple.com/legal/privacy/) and [Google’s privacy policy](https://policies.google.com/privacy) apply to this.',
+            'If you choose Apple or Google, their page opens. The provider learns that you are signing in to Ovateo and sees technical details such as your IP address. [Apple’s privacy policy](https://www.apple.com/legal/privacy/) and [Google’s privacy policy](https://policies.google.com/privacy) apply to this.',
             {
               list: [
                 'From Google we receive the identifier of your Google Account, your email address, whether it is verified and, for a company account, its domain.',
-                'From Apple we receive the identifier of your Apple Account for aera, your email address, whether it is verified, and a token that lets us end the connection later. If you hide your address, we only receive Apple’s forwarding address.',
+                'From Apple we receive the identifier of your Apple Account for Ovateo, your email address, whether it is verified, and a token that lets us end the connection later. If you hide your address, we only receive Apple’s forwarding address.',
                 'We do not request your name, picture, contacts, calendar or files. We never see your password.',
               ],
             },
-            'We use these details only to create your account, recognise you and send you emails from aera. The basis is our contract with you. We store the identifier and the time of the connection, for a new account also the email address, and for Apple the token, encrypted. We do not store any token from Google.',
+            'We use these details only to create your account, recognise you and send you emails from Ovateo. The basis is our contract with you. We store the identifier and the time of the connection, for a new account also the email address, and for Apple the token, encrypted. We do not store any token from Google.',
             'If the provider does not run your mailbox itself, we send you a sign-in link to be safe and do not connect anything.',
-            'We do not sell details from your Apple or Google account, do not use them for advertising and do not train artificial intelligence with them. Only your email address is passed on: to services from the previous section where aera needs it, such as Resend for sending emails, and to creators whose member you are or whose emails you agreed to. On our side, someone looks at these details only to help you, to protect security or to comply with the law.',
-            'aera’s use of information received from Google APIs adheres to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements.',
+            'We do not sell details from your Apple or Google account, do not use them for advertising and do not train artificial intelligence with them. Only your email address is passed on: to services from the previous section where Ovateo needs it, such as Resend for sending emails, and to creators whose member you are or whose emails you agreed to. On our side, someone looks at these details only to help you, to protect security or to comply with the law.',
+            'Ovateo’s use of information received from Google APIs adheres to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements.',
             {
               list: [
-                'If you delete your aera account, we delete the identifier and the token and revoke the access at Apple. They disappear from backups after 14 days.',
+                'If you delete your Ovateo account, we delete the identifier and the token and revoke the access at Apple. They disappear from backups after 14 days.',
                 'You can end the connection yourself at any time, at [Google under “Connections”](https://myaccount.google.com/connections) or [in the settings of your Apple Account](https://support.apple.com/102571).',
-                'If you end it at Apple, we sign you out everywhere and delete the connection. Your aera account remains. With a hidden address, our emails then no longer reach you. So if you no longer want to use aera, delete [your account](/konto/datenschutz) first.',
+                'If you end it at Apple, we sign you out everywhere and delete the connection. Your Ovateo account remains. With a hidden address, our emails then no longer reach you. So if you no longer want to use Ovateo, delete [your account](/konto/datenschutz) first.',
               ],
             },
           ],
@@ -156,7 +156,7 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
                 'If the creator turns on the chat command, we receive the chat messages and check whether one of them is the command. We don’t store messages or names in doing so.',
               ],
             },
-            'For YouTube, aera uses the YouTube API Services and only reads which channel belongs to the account and whether it is live. [Google’s privacy policy](https://policies.google.com/privacy) applies. For this data too, we follow the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements. We do not sell it, do not use it for advertising and do not train artificial intelligence with it.',
+            'For YouTube, Ovateo uses the YouTube API Services and only reads which channel belongs to the account and whether it is live. [Google’s privacy policy](https://policies.google.com/privacy) applies. For this data too, we follow the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements. We do not sell it, do not use it for advertising and do not train artificial intelligence with it.',
             'If the creator unlinks the channel in the studio or deletes their account, we immediately delete the access and the channel’s details. They can also withdraw access on the platform, at Google under [“Connections”](https://myaccount.google.com/connections).',
           ],
         },
@@ -167,7 +167,7 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
             {
               list: [
                 'From the creator we store the server’s identifier and name and the roles they assign to their tiers.',
-                'From you we store the identifier and name of your Discord account and which servers you joined through aera. We return the access Discord gives us for joining right afterwards.',
+                'From you we store the identifier and name of your Discord account and which servers you joined through Ovateo. We return the access Discord gives us for joining right afterwards.',
                 'Discord learns that you join the server and which role you have there. Depending on its settings, people on the server can see your role and therefore your tier.',
               ],
             },
@@ -230,7 +230,7 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
         {
           title: 'Minimum age',
           body: [
-            'aera is for people aged 16 and over. If we learn that an account belongs to a younger person, we delete it.',
+            'Ovateo is for people aged 16 and over. If we learn that an account belongs to a younger person, we delete it.',
           ],
         },
       ],
@@ -238,7 +238,7 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
 
     inhaltsrichtlinie: {
       title: 'Content policy',
-      lead: 'It applies to everything on aera: posts, files, messages, comments, profiles and offers. It also applies to content made with artificial intelligence.',
+      lead: 'It applies to everything on Ovateo: posts, files, messages, comments, profiles and offers. It also applies to content made with artificial intelligence.',
       sections: [
         {
           title: 'What is allowed',
@@ -320,13 +320,13 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
 
     nutzungsbedingungen: {
       title: 'Terms of use',
-      lead: 'What applies when you use aera as a fan or as a creator.',
+      lead: 'What applies when you use Ovateo as a fan or as a creator.',
       sections: [
         {
           title: '1. Who the contract is with',
           body: [
-            `aera is run by ${[name ?? 'the operator named in the legal notice', address].filter(Boolean).join(', ')}. By creating an account or making your first purchase, you enter into a contract with us.`,
-            'When you buy something on a creator’s page, aera is the seller. The creator makes the content and is responsible for it.',
+            `Ovateo is run by ${[name ?? 'the operator named in the legal notice', address].filter(Boolean).join(', ')}. By creating an account or making your first purchase, you enter into a contract with us.`,
+            'When you buy something on a creator’s page, Ovateo is the seller. The creator makes the content and is responsible for it.',
           ],
         },
         {
@@ -385,7 +385,7 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
           body: [
             'In the current version, each account can have one creator page. For paid offers, you set up payouts and verify your identity with Stripe. The [Stripe terms for connected accounts](https://stripe.com/legal/connect-account) apply to this as well.',
             'If you are under 18, you need the consent of your legal guardian. Paid messages and attachments are only available from the age of 18.',
-            'Your content remains yours. You allow us to store, convert, display and sell it on your behalf for as long as it is on aera or buyers have access to it.',
+            'Your content remains yours. You allow us to store, convert, display and sell it on your behalf for as long as it is on Ovateo or buyers have access to it.',
             'If you link a channel, the platform’s rules still apply there, for YouTube the [YouTube Terms of Service](https://www.youtube.com/t/terms). You decide what your channel answers to the chat command.',
             'You confirm that you hold all the necessary rights and you follow the [content policy](/inhaltsrichtlinie). If third parties make claims against us because of your content, you are liable for them if the infringement was your fault.',
           ],
@@ -427,7 +427,7 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
         {
           title: '11. Availability and liability',
           body: [
-            'We make sure that aera runs reliably but cannot promise uninterrupted operation.',
+            'We make sure that Ovateo runs reliably but cannot promise uninterrupted operation.',
             'Our liability is unlimited for intent, gross negligence and personal injury. Otherwise it is limited to foreseeable damage, as far as the law allows. Your statutory rights in case of defects remain unaffected.',
           ],
         },

@@ -161,7 +161,7 @@ export async function sendPostEmail({ db, sendMail, webOrigin }: EmailDeps, data
     to: person.email,
     // Der Zusatz zeigt, woher die Nachricht kommt, falls sich jemand nach einer fremden Marke nennt. In Premium und
     // Business fällt er weg; dort hat die Person bezahlt und ist uns bekannt.
-    from_name: own ? creators.name : `${creators.name} (aera)`,
+    from_name: own ? creators.name : `${creators.name} (Ovateo)`,
     headers: unsubscribeHeaders(webOrigin, token),
     ...renderEmail(
       locale,

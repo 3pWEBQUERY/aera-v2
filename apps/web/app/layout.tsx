@@ -40,10 +40,10 @@ const onMainDomain = async () => (await headers()).get('host')?.toLowerCase() ==
 /** Installieren lässt sich nur die Plattform, nicht die Seite eines Creators (F-8). */
 export async function generateMetadata(): Promise<Metadata> {
   return {
-    title: { default: 'aera', template: '%s · aera' },
+    title: { default: 'Ovateo', template: '%s · Ovateo' },
     ...((await onMainDomain()) && {
       manifest: '/app.webmanifest',
-      appleWebApp: { capable: true, title: 'aera' },
+      appleWebApp: { capable: true, title: 'Ovateo' },
     }),
   };
 }

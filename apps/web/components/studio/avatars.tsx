@@ -25,7 +25,7 @@ const EXAMPLES = [0, 21, 10, 31];
 /** So viele Bilder zeigt die Karte eines eigenen Pakets. */
 const SHOWN = 32;
 
-/** Ein Paket von aera, ein eigenes (`own`) oder keines. */
+/** Ein Paket von Ovateo, ein eigenes (`own`) oder keines. */
 interface Choice {
   avatar_pack: AvatarPack | null;
   own_avatar_pack_id: string | null;

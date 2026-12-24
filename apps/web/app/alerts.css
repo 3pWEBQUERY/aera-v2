@@ -5,7 +5,7 @@ html.see-through body {
   background: transparent;
   color-scheme: normal;
 }
-/* Hinweise von aera gehören nicht in einen laufenden Stream. */
+/* Hinweise von Ovateo gehören nicht in einen laufenden Stream. */
 html.see-through .system-messages {
   display: none;
 }

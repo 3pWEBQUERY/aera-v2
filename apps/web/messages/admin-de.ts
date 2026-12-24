@@ -7,7 +7,7 @@ export const adminDe = {
     addressTitle: 'Was möchtest du melden?',
     address: 'Adresse der Seite oder des Beitrags',
     addressHint: 'Du findest sie oben im Browser.',
-    addressWrong: 'Unter dieser Adresse gibt es bei aera nichts Öffentliches. Prüfe sie nochmals.',
+    addressWrong: 'Unter dieser Adresse gibt es bei Ovateo nichts Öffentliches. Prüfe sie nochmals.',
     next: 'Weiter',
     other: 'Etwas anderes melden',
     target: {
@@ -292,7 +292,7 @@ export const adminDe = {
     refundStatus: { pending: 'Erstattung läuft', succeeded: 'Erstattet', failed: 'Erstattung gescheitert' },
     refundAutomatic: 'automatisch',
     refundText: (creator: string) =>
-      `Das Geld geht auf dem gleichen Weg an den Fan zurück. ${creator} gibt nur den eigenen Anteil zurück, die Gebühren übernimmt aera. Bei einer vollen Erstattung endet auch der Zugang.`,
+      `Das Geld geht auf dem gleichen Weg an den Fan zurück. ${creator} gibt nur den eigenen Anteil zurück, die Gebühren übernimmt Ovateo. Bei einer vollen Erstattung endet auch der Zugang.`,
     openAtStripe: 'Bei Stripe',
     answerAtStripe: 'Bei Stripe antworten',
     cancel: 'Abbrechen',

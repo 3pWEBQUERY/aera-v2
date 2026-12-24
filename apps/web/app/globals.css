@@ -1491,12 +1491,19 @@ dialog .phone {
     align-items: flex-start;
   }
 }
+/* Auf dem Handy ist neben den Schaltflächen kein Platz für den ganzen Namen. Vorgelesen wird er weiter. */
+@media (max-width: 480px) {
+  :is(.ob-head, .area-mast, .mast:has(.mast-tools)) .brand > span:last-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
 @media (max-width: 370px) {
   .ob-head {
     gap: 5px;
-  }
-  .ob-head .brand {
-    font-size: 20px;
   }
   .ob-head .btn {
     padding: 0 8px;
@@ -1507,7 +1514,7 @@ dialog .phone {
   }
 }
 
-/* Hinweise von aera über jeder Seite */
+/* Hinweise von Ovateo über jeder Seite */
 .system-messages p {
   padding: 10px 20px;
   background: var(--press);

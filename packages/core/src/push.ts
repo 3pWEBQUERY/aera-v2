@@ -1,7 +1,7 @@
 import { createECDH } from 'node:crypto';
 import { z } from 'zod';
 
-/** Schlüssel, mit dem sich aera bei den Diensten der Browser ausweist (VAPID). Ohne ihn gibt es keine Mitteilungen. */
+/** Schlüssel, mit dem sich Ovateo bei den Diensten der Browser ausweist (VAPID). Ohne ihn gibt es keine Mitteilungen. */
 export const pushEnv = {
   VAPID_PRIVATE_KEY: z
     .string()

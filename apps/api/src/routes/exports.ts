@@ -136,14 +136,14 @@ export async function exportRoutes(app: App) {
       });
       if (!job?.storage_key) throw notFound();
       const day = job.created_at.toISOString().slice(0, 10);
-      let file = { type: 'application/json', download: `aera-daten-${day}.json` };
+      let file = { type: 'application/json', download: `ovateo-daten-${day}.json` };
       if (job.kind !== 'personal_data') {
         requireSecondFactor(auth);
         if (!job.creators || !isCreatorExport(job.kind)) throw notFound();
         const type = job.storage_key.endsWith('.zip') ? 'zip' : 'csv';
         file = {
           type: type === 'zip' ? 'application/zip' : 'text/csv; charset=utf-8',
-          download: `aera-${job.creators.handle}-${FILE_NAMES[job.kind]}-${day}.${type}`,
+          download: `ovateo-${job.creators.handle}-${FILE_NAMES[job.kind]}-${day}.${type}`,
         };
       }
       return {

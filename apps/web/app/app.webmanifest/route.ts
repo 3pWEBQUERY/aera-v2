@@ -14,8 +14,8 @@ export async function GET() {
   return Response.json(
     {
       id: '/',
-      name: 'aera',
-      short_name: 'aera',
+      name: 'Ovateo',
+      short_name: 'Ovateo',
       description: t.webApp.description,
       start_url: MEMBER_HOME,
       scope: '/',

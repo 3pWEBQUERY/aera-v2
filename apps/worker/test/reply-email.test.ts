@@ -57,7 +57,7 @@ it('schickt die Antwort mit Link zum Gespräch und zum Abbestellen', async () =>
   expect(mail).toMatchObject({
     to: 'lea@example.com',
     subject: 'Mira Vale hat dir geantwortet',
-    from_name: 'Mira Vale (aera)',
+    from_name: 'Mira Vale (Ovateo)',
   });
   expect(mail!.text).toContain('Morgen <früh>');
   expect(mail!.text).toContain('https://mira.aera.example/beitrag/nachtfahrt#kommentare');

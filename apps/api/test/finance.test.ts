@@ -330,7 +330,7 @@ it('rechnet jeden abgelaufenen Monat einmal ab, je Währung und nur für den Cre
 
   const pdf = await c.request('GET', `/v1/statements/${chf.id}/pdf`);
   expect(pdf.headers['content-type']).toBe('application/pdf');
-  expect(pdf.headers['content-disposition']).toContain('aera-abrechnung-2026-02-CHF.pdf');
+  expect(pdf.headers['content-disposition']).toContain('ovateo-abrechnung-2026-02-CHF.pdf');
   expect(pdf.rawPayload.subarray(0, 5).toString()).toBe('%PDF-');
   if (process.env.STATEMENT_FILE) {
     const { writeFile } = await import('node:fs/promises');

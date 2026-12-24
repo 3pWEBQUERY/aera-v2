@@ -58,7 +58,7 @@ export async function sendLiveEmail({ db, sendMail, webOrigin }: EmailDeps, data
   const title = live.find((channel) => channel.live_title)?.live_title ?? null;
   const provider_message_id = await sendMail({
     to: person.email,
-    from_name: own ? creator.name : `${creator.name} (aera)`,
+    from_name: own ? creator.name : `${creator.name} (Ovateo)`,
     headers: unsubscribeHeaders(webOrigin, token),
     ...renderEmail(
       locale,

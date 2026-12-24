@@ -117,7 +117,7 @@ export async function sendLinkBookingEmail(deps: EmailDeps, data: unknown) {
     deps,
     {
       to: address,
-      ...(visitor ? { from_name: `${creator.name} (aera)` } : { replyTo: email }),
+      ...(visitor ? { from_name: `${creator.name} (Ovateo)` } : { replyTo: email }),
       ...renderEmail(
         locale,
         url,

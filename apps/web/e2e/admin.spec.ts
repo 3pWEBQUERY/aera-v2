@@ -122,7 +122,7 @@ test('findet den Inhalt auch über eine eingegebene Adresse', async ({ page }) =
   await expectAccessible(page);
   await page.getByLabel('Adresse der Seite oder des Beitrags').fill('https://example.com/irgendwo');
   await page.getByRole('button', { name: 'Weiter' }).click();
-  await expect(page.getByText('Unter dieser Adresse gibt es bei aera nichts Öffentliches.')).toBeVisible();
+  await expect(page.getByText('Unter dieser Adresse gibt es bei Ovateo nichts Öffentliches.')).toBeVisible();
 });
 
 test('Seite ablehnen, nochmals prüfen, freigeben und das Konto ansehen', async ({
@@ -264,7 +264,7 @@ test('Kennzahlen, Schalter, Gebühren und Hinweise', async ({ page, browser, bas
   const row = admin.getByRole('listitem').filter({ hasText: text });
   await expect(row.getByText('Sichtbar')).toBeVisible();
   await visitor.goto('/');
-  await expect(visitor.getByRole('complementary', { name: 'Hinweise von aera' })).toContainText(text);
+  await expect(visitor.getByRole('complementary', { name: 'Hinweise von Ovateo' })).toContainText(text);
   await expectAccessible(visitor);
   // Über einem laufenden Stream hat der Hinweis nichts verloren.
   await visitor.goto('/stream-alerts');
@@ -604,7 +604,7 @@ test('Konten verwalten: anlegen, ändern, Rechte, sperren und löschen', async (
   await expectAccessible(staff);
   await shot(staff, 'admin-konto-geplant');
   await nora.goto('/konto/datenschutz');
-  await expect(nora.getByText('Das Team von aera hat die Löschung veranlasst.')).toBeVisible();
+  await expect(nora.getByText('Das Team von Ovateo hat die Löschung veranlasst.')).toBeVisible();
   await expect(nora.getByRole('button', { name: 'Konto behalten' })).toHaveCount(0);
   await expectAccessible(nora);
   await staff.getByRole('button', { name: 'Löschung zurücknehmen' }).click();

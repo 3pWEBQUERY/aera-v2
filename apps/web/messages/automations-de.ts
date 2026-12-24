@@ -16,7 +16,7 @@ const upper = (text: string) => text[0]!.toUpperCase() + text.slice(1);
 export const automationsDe = {
   automations: {
     title: 'Automationen',
-    lead: 'Du sagst, was bei welchem Anlass geschehen soll. Den Rest erledigt aera, auch wenn du nicht da bist.',
+    lead: 'Du sagst, was bei welchem Anlass geschehen soll. Den Rest erledigt Ovateo, auch wenn du nicht da bist.',
     inboxOff:
       'Dein Postfach ist ausgeschaltet. Solange werden keine Nachrichten verschickt. Einschalten kannst du es in den Einstellungen.',
     add: 'Neue Automation',

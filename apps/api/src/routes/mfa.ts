@@ -10,7 +10,7 @@ import { requireAuth } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
 const SETUP_SECONDS = 15 * 60;
-const ISSUER = 'aera';
+const ISSUER = 'Ovateo';
 const codeBody = z.strictObject({ code: z.string().trim().min(6).max(40) });
 
 const invalidCode = () => new Problem(422, 'code_invalid', 'Der Code stimmt nicht');

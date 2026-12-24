@@ -115,7 +115,7 @@ export async function sendMessageEmail(deps: EmailDeps, data: unknown) {
     deps,
     {
       to: person.email,
-      from_name: `${name} (aera)`,
+      from_name: `${name} (Ovateo)`,
       headers: {
         'List-Unsubscribe': `<${webOrigin}/v1/email-unsubscribe/one-click?token=${token}>`,
         'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',

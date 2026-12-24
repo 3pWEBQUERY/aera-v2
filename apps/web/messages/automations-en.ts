@@ -15,7 +15,7 @@ const upper = (text: string) => text[0]!.toUpperCase() + text.slice(1);
 export const automationsEn: typeof automationsDe = {
   automations: {
     title: 'Automations',
-    lead: 'You decide what happens on which occasion. aera does the rest, even when you’re away.',
+    lead: 'You decide what happens on which occasion. Ovateo does the rest, even when you’re away.',
     inboxOff: 'Your inbox is turned off, so no messages are being sent. You can turn it on in your settings.',
     add: 'New automation',
     edit: 'Edit automation',

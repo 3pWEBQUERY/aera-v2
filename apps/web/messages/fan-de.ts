@@ -200,13 +200,13 @@ export const fanDe = {
     description: 'Beiträge, Nachrichten und Käufe bei allen deinen Creatorn',
     push: 'Mitteilungen auf diesem Gerät',
     pushState: {
-      on: 'Neue Beiträge und Nachrichten erscheinen auch, wenn aera geschlossen ist.',
-      off: 'Erfahre sofort von neuen Beiträgen und Nachrichten, auch wenn aera geschlossen ist.',
-      denied: 'Dein Browser blockiert sie. Erlaube Mitteilungen für aera in seinen Einstellungen.',
-      install: 'Auf iPhone und iPad geht das erst, wenn du aera installierst und dann von dort öffnest.',
+      on: 'Neue Beiträge und Nachrichten erscheinen auch, wenn Ovateo geschlossen ist.',
+      off: 'Erfahre sofort von neuen Beiträgen und Nachrichten, auch wenn Ovateo geschlossen ist.',
+      denied: 'Dein Browser blockiert sie. Erlaube Mitteilungen für Ovateo in seinen Einstellungen.',
+      install: 'Auf iPhone und iPad geht das erst, wenn du Ovateo installierst und dann von dort öffnest.',
       unsupported: 'Dieser Browser kann keine Mitteilungen anzeigen.',
     },
-    install: 'aera als App',
+    install: 'Ovateo als App',
     installText: 'Mit eigenem Symbol und ohne Leisten des Browsers.',
     installNow: 'Installieren',
     installApple: 'Tippe im Browser auf «Teilen» und dann auf «Zum Home-Bildschirm».',
@@ -263,7 +263,7 @@ export const fanDe = {
     scheduledPage:
       'Deine Seite verkauft nichts mehr. Laufen dann noch Mitgliedschaften oder Auszahlungen, warten wir, bis sie abgeschlossen sind.',
     scheduledByStaff:
-      'Das Team von aera hat die Löschung veranlasst. Lade bis dahin herunter, was du behalten möchtest.',
+      'Das Team von Ovateo hat die Löschung veranlasst. Lade bis dahin herunter, was du behalten möchtest.',
     keep: 'Konto behalten',
     requested: 'Löschung beantragt',
     kept: 'Dein Konto bleibt',

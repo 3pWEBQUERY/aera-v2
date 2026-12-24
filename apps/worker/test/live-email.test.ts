@@ -94,7 +94,7 @@ it('schreibt Followern mit Zustimmung und Mitgliedern, einmal je Stream', async 
   for (const id of ids) expect(await sendLiveEmail(deps(), { id })).toBe('sent');
   expect(await sendLiveEmail(deps(), { id: ids[0] })).toBe('obsolete');
   expect(sent.map((mail) => mail.to).sort()).toEqual(['follower@example.com', 'mitglied@example.com']);
-  expect(sent[0]).toMatchObject({ subject: 'Mira Vale ist jetzt live', from_name: 'Mira Vale (aera)' });
+  expect(sent[0]).toMatchObject({ subject: 'Mira Vale ist jetzt live', from_name: 'Mira Vale (Ovateo)' });
   expect(sent[0]!.text).toContain('Wir malen');
   expect(sent[0]!.text).toContain('Twitch und Kick');
   expect(sent[0]!.text).toContain('https://mira.aera.example');

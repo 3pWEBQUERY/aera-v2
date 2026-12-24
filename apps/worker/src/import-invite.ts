@@ -21,7 +21,7 @@ const texts: Record<'de' | 'en', (terms: Terms) => EmailText> = {
     intro: [
       '',
       creator,
-      ` hat eine neue Seite bei aera und lädt dich ein mitzukommen${tier ? `, mit der Mitgliedschaft «${tier}»` : ''}.`,
+      ` hat eine neue Seite bei Ovateo und lädt dich ein mitzukommen${tier ? `, mit der Mitgliedschaft «${tier}»` : ''}.`,
     ],
     body: paragraphs([
       ...(discount
@@ -41,7 +41,7 @@ const texts: Record<'de' | 'en', (terms: Terms) => EmailText> = {
     intro: [
       '',
       creator,
-      ` has a new page on aera and invites you to come along${tier ? ` with the “${tier}” membership` : ''}.`,
+      ` has a new page on Ovateo and invites you to come along${tier ? ` with the “${tier}” membership` : ''}.`,
     ],
     body: paragraphs([
       ...(discount
@@ -120,7 +120,7 @@ export async function sendImportInvite(deps: EmailDeps, data: unknown) {
     deps,
     {
       to: member.email,
-      from_name: `${creator.name} (aera)`,
+      from_name: `${creator.name} (Ovateo)`,
       headers: unsubscribeHeaders(webOrigin, leave),
       ...renderEmail(
         locale,

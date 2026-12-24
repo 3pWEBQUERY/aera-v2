@@ -79,7 +79,7 @@ export function ReasonDialog({
   );
 }
 
-/** Meldet einen Eintrag der Moderation. Rechtswidriges geht an aera (A-3). */
+/** Meldet einen Eintrag der Moderation. Rechtswidriges geht an Ovateo (A-3). */
 export function ReportEntry({
   target,
   illegal,

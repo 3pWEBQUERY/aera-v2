@@ -5,7 +5,7 @@ import type { Theme } from './types';
 export const brandColors = (color: string) =>
   ({ '--brand': color, '--on-brand': textOn(color) }) as React.CSSProperties;
 
-/** Die Kasse liegt über der Seite, ausserhalb ihrer Farben. So trägt sie statt des Blaus von aera die des Creators. */
+/** Die Kasse liegt über der Seite, ausserhalb ihrer Farben. So trägt sie statt des Blaus von Ovateo die des Creators. */
 export function accentColors(color: string) {
   const [light, dark] = [accentOn(color, 'light'), accentOn(color, 'dark')];
   return {

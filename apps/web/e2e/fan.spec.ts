@@ -239,7 +239,7 @@ test('gibt die eigenen Daten heraus und plant die Löschung des Kontos', async (
   await expect(page.getByText(/^Bereit bis/)).toBeVisible({ timeout: 15_000 });
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Herunterladen' }).click();
-  expect((await download).suggestedFilename()).toMatch(/^aera-daten-.*\.json$/);
+  expect((await download).suggestedFilename()).toMatch(/^ovateo-daten-.*\.json$/);
 
   await page.getByRole('button', { name: 'Konto löschen …' }).click();
   await expectAccessible(page);

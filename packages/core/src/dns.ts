@@ -1,7 +1,7 @@
 import { Resolver, promises as system } from 'node:dns';
 import { promisify } from 'node:util';
 import { connect } from 'node:tls';
-import { VERIFY_LABEL, type DomainProblem } from './domain';
+import { VERIFY_LABEL, VERIFY_LABEL_BEFORE, type DomainProblem } from './domain';
 
 /** Prüfungen von aussen, die eine eigene Domain braucht. Tests setzen hier eigene Antworten ein. */
 export interface DomainProbe {
@@ -70,11 +70,12 @@ export function createDomainProbe(webOrigin: string): DomainProbe {
 
   async function check(host: string, token: string): Promise<DomainProblem | null> {
     const [dns, cached] = [await authority(host), client()];
-    const [aliases, direct, six, texts, ips, sixes] = await Promise.all([
+    const [aliases, direct, six, texts, textsBefore, ips, sixes] = await Promise.all([
       dns.cname(host),
       dns.a(host),
       dns.aaaa(host),
       dns.txt(`${VERIFY_LABEL}.${host}`),
+      dns.txt(`${VERIFY_LABEL_BEFORE}.${host}`),
       ours(4),
       ours(6),
     ]);
@@ -90,7 +91,7 @@ export function createDomainProbe(webOrigin: string): DomainProbe {
       // Let's Encrypt prüft zuerst über IPv6. Ein alter Eintrag dort verhindert das Zertifikat.
       if (foundSix.some((ip) => !sixes.includes(ip))) return 'ipv6';
     }
-    if (!texts.some((parts) => parts.join('').trim() === token)) return 'no_txt';
+    if (![...texts, ...textsBefore].some((parts) => parts.join('').trim() === token)) return 'no_txt';
     for (const zone of parents(host)) {
       const rules = await orEmpty(() => system.resolveCaa(zone));
       if (!rules.length) continue;

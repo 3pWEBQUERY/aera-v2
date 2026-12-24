@@ -80,7 +80,7 @@ export interface SiteLinks {
   older: string | null;
   /** Meldet die Seite oder den Beitrag. Fehlt in der Ansicht als Fan. */
   report?: (path?: string) => string;
-  /** Startseite von aera, für den Hinweis und die Rechtstexte im Seitenfuss. */
+  /** Startseite von Ovateo, für den Hinweis und die Rechtstexte im Seitenfuss. */
   platform?: string;
 }
 interface Shared {
@@ -142,7 +142,7 @@ export const Back = ({
   </div>
 );
 
-/** Hinweis auf aera (S-7), Impressum, Datenschutz und Link zum Melden (A-3). Ob der Hinweis erscheint, entscheidet die API nach dem Tarif. */
+/** Hinweis auf Ovateo (S-7), Impressum, Datenschutz und Link zum Melden (A-3). Ob der Hinweis erscheint, entscheidet die API nach dem Tarif. */
 export const Foot = ({
   page,
   t,
