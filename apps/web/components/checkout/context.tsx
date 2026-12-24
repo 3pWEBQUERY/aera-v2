@@ -95,6 +95,7 @@ export function BuyButton({
   item,
   preview,
   label,
+  title,
   className = 'bbtn',
   children,
 }: {
@@ -102,6 +103,8 @@ export function BuyButton({
   preview?: boolean;
   /** Voller Name für Screenreader, wenn mehrere gleiche Knöpfe auf der Seite stehen. */
   label?: string;
+  /** Hinweis beim Zeigen, für Knöpfe nur mit Symbol. */
+  title?: string;
   /** Ausserhalb der Seite eines Creators fehlen ihre Farben. */
   className?: string;
   children: React.ReactNode;
@@ -113,6 +116,7 @@ export function BuyButton({
       type="button"
       className={className}
       aria-label={label}
+      title={title}
       onClick={preview ? undefined : () => buy?.(item)}
     >
       {children}
