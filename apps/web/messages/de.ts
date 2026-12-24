@@ -1,4 +1,5 @@
 import { alertsDe } from './alerts-de';
+import { streamDe } from './stream-de';
 import { adminDe } from './admin-de';
 import { areaDe } from './area-de';
 import { fanDe } from './fan-de';
@@ -18,6 +19,7 @@ import { keepDe } from './keep-de';
 import { inboxDe } from './inbox-de';
 import { onboardingDe } from './onboarding-de';
 import { giftsDe } from './gifts-de';
+import { salesRulesDe } from './sales-rules-de';
 import { searchDe } from './search-de';
 import { teamDe } from './team-de';
 import { promosDe } from './promos-de';
@@ -49,7 +51,9 @@ export const de = {
   ...searchDe,
   ...promosDe,
   ...giftsDe,
+  ...salesRulesDe,
   ...alertsDe,
+  ...streamDe,
   signIn: {
     title: 'Schön, dass du da bist',
     lead: 'Melde dich an oder erstelle ein Konto. Ein Passwort brauchst du nicht.',
@@ -272,6 +276,9 @@ export const de = {
     checkout_in_progress:
       'Für diesen Kauf läuft schon eine Zahlung. Warte einen Moment und lade die Seite dann neu.',
     product_sold_out: 'Das ist inzwischen ausverkauft. Dir wurde nichts belastet.',
+    post_sold_out: 'Dieser Beitrag ist inzwischen ausverkauft. Dir wurde nichts belastet.',
+    offer_ended: 'Dieses Angebot ist vorbei. Dir wurde nichts belastet.',
+    comments_buyers_only: 'Hier reden nur Käufer und Mitglieder mit.',
     already_owned: 'Das hast du schon freigeschaltet. Lade die Seite neu.',
     already_member: 'Du bist hier schon Mitglied.',
     sold_out: 'Alle Plätze sind vergeben.',

@@ -70,7 +70,8 @@ export const alertsDe = {
     texts: { light: 'Hell', dark: 'Dunkel' },
     volume: 'Lautstärke',
     showMessage: 'Nachricht des Fans zeigen',
-    showMessageHint: 'Was jemand zum Trinkgeld schreibt, erscheint ungeprüft im Stream.',
+    showMessageHint:
+      'Was jemand zum Trinkgeld schreibt. Ob du es vorher prüfst, stellst du unter «Nachrichten im Stream» ein.',
     on: 'Alert zeigen',
     template: 'Text',
     templateHint: (words: string) => `${words} füllen wir aus.`,

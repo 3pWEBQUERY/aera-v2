@@ -9258,6 +9258,486 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/overlay-widgets:
+    get:
+      operationId: listOverlayWidgets
+      tags:
+      - Stream-Alerts
+      summary: Overlays für letzte Unterstützer und Bestenliste
+      x-requirements:
+      - SW-2
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OverlayWidget'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createOverlayWidget
+      tags:
+      - Stream-Alerts
+      summary: Overlay anlegen
+      x-requirements:
+      - SW-2
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OverlayInput'
+      responses:
+        '201':
+          description: Angelegt
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - overlay
+                - source_url
+                properties:
+                  overlay:
+                    $ref: '#/components/schemas/OverlayWidget'
+                  source_url:
+                    type: string
+                    format: uri
+                    description: Nur jetzt zu sehen; das Token steht hinter dem Rautezeichen
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/overlay-widgets/{overlayId}:
+    put:
+      operationId: updateOverlayWidget
+      tags:
+      - Stream-Alerts
+      summary: Overlay ändern
+      x-requirements:
+      - SW-2
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: overlayId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OverlayInput'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayWidget'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteOverlayWidget
+      tags:
+      - Stream-Alerts
+      summary: Overlay löschen
+      x-requirements:
+      - SW-2
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: overlayId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/overlay-widgets/{overlayId}/rotate-token:
+    post:
+      operationId: rotateOverlayToken
+      tags:
+      - Stream-Alerts
+      summary: Neuen Link für OBS erstellen; der alte gilt nicht mehr
+      x-requirements:
+      - SW-2
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: overlayId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - overlay
+                - source_url
+                properties:
+                  overlay:
+                    $ref: '#/components/schemas/OverlayWidget'
+                  source_url:
+                    type: string
+                    format: uri
+                    description: Nur jetzt zu sehen; das Token steht hinter dem Rautezeichen
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/stream-overlay:
+    get:
+      operationId: getStreamOverlay
+      tags:
+      - Stream-Alerts
+      summary: Inhalt eines Overlays für die Browser-Quelle
+      x-requirements:
+      - SW-2
+      x-role: Browser-Quelle mit Token
+      security: []
+      parameters:
+      - name: X-Overlay-Token
+        in: header
+        required: true
+        description: Token aus dem geheimen Link
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StreamOverlay'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/stream-messages:
+    get:
+      operationId: getStreamMessages
+      tags:
+      - Stream-Alerts
+      summary: Einstellungen und wartende Nachrichten im Stream
+      x-requirements:
+      - SW-3
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StreamMessages'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/stream-messages/settings:
+    put:
+      operationId: updateStreamMessageSettings
+      tags:
+      - Stream-Alerts
+      summary: Freigabe, Vorlesen und Mindestbetrag einstellen
+      x-requirements:
+      - SW-3
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StreamMessageSettingsInput'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StreamMessages'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/stream-messages/moderator-link:
+    post:
+      operationId: createStreamModeratorLink
+      tags:
+      - Stream-Alerts
+      summary: Geheimen Link für die Moderation erstellen; ein alter gilt nicht mehr
+      x-requirements:
+      - SW-3
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - url
+                properties:
+                  url:
+                    type: string
+                    format: uri
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteStreamModeratorLink
+      tags:
+      - Stream-Alerts
+      summary: Link für die Moderation sperren
+      x-requirements:
+      - SW-3
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/stream-messages/{streamMessageId}/decision:
+    post:
+      operationId: decideStreamMessage
+      tags:
+      - Stream-Alerts
+      summary: Nachricht freigeben oder ablehnen
+      x-requirements:
+      - SW-3
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: streamMessageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StreamMessageDecision'
+      responses:
+        '204':
+          description: Entschieden. Der Alert läuft, abgelehnt ohne die Nachricht
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/stream-moderation:
+    get:
+      operationId: getStreamModeration
+      tags:
+      - Stream-Alerts
+      summary: Wartende Nachrichten für die Moderation
+      x-requirements:
+      - SW-3
+      x-role: Moderation mit Token
+      security: []
+      parameters:
+      - name: X-Moderation-Token
+        in: header
+        required: true
+        description: Token aus dem geheimen Link
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StreamModeration'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/stream-moderation/{streamMessageId}/decision:
+    post:
+      operationId: decideAsStreamModerator
+      tags:
+      - Stream-Alerts
+      summary: Als Moderation freigeben oder ablehnen
+      x-requirements:
+      - SW-3
+      x-role: Moderation mit Token
+      security: []
+      parameters:
+      - name: streamMessageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Moderation-Token
+        in: header
+        required: true
+        description: Token aus dem geheimen Link
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StreamMessageDecision'
+      responses:
+        '204':
+          description: Entschieden. Der Alert läuft, abgelehnt ohne die Nachricht
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/alert-stream:
     get:
       operationId: openAlertStream
@@ -17742,6 +18222,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PriceInput'
+        sales_rules:
+          $ref: '#/components/schemas/SalesRulesInput'
         locked_visibility:
           type: string
           enum:
@@ -19332,15 +19814,22 @@ components:
           format: date-time
         sale:
           type: object
-          description: Laufende Aktion, nur auf der Seite des Creators. `amount_minor` ist der Preis, solange sie läuft.
+          description: Laufende Aktion, Einführungspreis oder Mitgliederpreis, nur auf der Seite des Creators. `amount_minor` ist der Preis, solange sie läuft.
           properties:
             name:
               type: string
             amount_minor:
               type: integer
             ends_at:
-              type: string
+              type:
+              - string
+              - 'null'
               format: date-time
+            left:
+              type:
+              - integer
+              - 'null'
+              description: So viele Käufe gelten noch zu diesem Preis.
             months:
               type:
               - integer
@@ -19351,6 +19840,7 @@ components:
           - name
           - amount_minor
           - ends_at
+          - left
           - months
       additionalProperties: false
       required:
@@ -19361,6 +19851,255 @@ components:
       - suggested_minor
       - billing_interval
       - valid_from
+    SalesRules:
+      type: object
+      properties:
+        member_prices:
+          type: array
+          items:
+            type: object
+            properties:
+              tier_id:
+                type: string
+                format: uuid
+              percent_off:
+                type: integer
+                minimum: 5
+                maximum: 90
+            additionalProperties: false
+            required:
+            - tier_id
+            - percent_off
+          description: Rabatt für Mitglieder dieser Stufen
+        free_after_days:
+          type:
+          - integer
+          - 'null'
+          description: So viele Tage nach dem Erscheinen öffnet sich der Beitrag für alle.
+        intro_price:
+          anyOf:
+          - type: object
+            properties:
+              amount_minor:
+                type: integer
+              ends_at:
+                type: string
+                format: date-time
+            additionalProperties: false
+            required:
+            - amount_minor
+            - ends_at
+          - type: 'null'
+          description: Einführungspreis bis zu diesem Zeitpunkt
+        offer_ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Danach gibt es den Beitrag nicht mehr einzeln zu kaufen.
+        quantity:
+          type:
+          - integer
+          - 'null'
+          description: Höchste Stückzahl
+        first_buyers:
+          anyOf:
+          - type: object
+            properties:
+              amount_minor:
+                type: integer
+              count:
+                type: integer
+            additionalProperties: false
+            required:
+            - amount_minor
+            - count
+          - type: 'null'
+          description: Preis für die ersten Käufer
+        access_hours:
+          type:
+          - integer
+          - 'null'
+          enum:
+          - 48
+          - 168
+          - 720
+          - null
+          description: Miete in Stunden; null heisst dauerhaft.
+        later_price:
+          anyOf:
+          - type: object
+            properties:
+              amount_minor:
+                type: integer
+              after_days:
+                type: integer
+            additionalProperties: false
+            required:
+            - amount_minor
+            - after_days
+          - type: 'null'
+          description: Preis, der so viele Tage nach dem Erscheinen gilt
+        giftable:
+          type: boolean
+          description: Lässt sich verschenken
+        discounts_allowed:
+          type: boolean
+          description: Rabattcodes und Aktionen gelten auch hier.
+        comments_buyers_only:
+          type: boolean
+          description: Nur Käufer und Mitglieder einer enthaltenen Stufe reden mit.
+      additionalProperties: false
+      required:
+      - member_prices
+      - free_after_days
+      - intro_price
+      - offer_ends_at
+      - quantity
+      - first_buyers
+      - access_hours
+      - later_price
+      - giftable
+      - discounts_allowed
+      - comments_buyers_only
+      description: Verkaufsregeln eines Beitrags (V-9 bis V-14). Beträge gelten in der Währung des Creators.
+    SalesRulesInput:
+      type: object
+      properties:
+        member_prices:
+          type: array
+          items:
+            type: object
+            properties:
+              tier_id:
+                type: string
+                format: uuid
+              percent_off:
+                type: integer
+                minimum: 5
+                maximum: 90
+            additionalProperties: false
+            required:
+            - tier_id
+            - percent_off
+          description: Rabatt für Mitglieder dieser Stufen
+        free_after_days:
+          type:
+          - integer
+          - 'null'
+          description: So viele Tage nach dem Erscheinen öffnet sich der Beitrag für alle.
+        intro_price:
+          anyOf:
+          - type: object
+            properties:
+              amount_minor:
+                type: integer
+              ends_at:
+                type: string
+                format: date-time
+            additionalProperties: false
+            required:
+            - amount_minor
+            - ends_at
+          - type: 'null'
+          description: Einführungspreis bis zu diesem Zeitpunkt
+        offer_ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Danach gibt es den Beitrag nicht mehr einzeln zu kaufen.
+        quantity:
+          type:
+          - integer
+          - 'null'
+          description: Höchste Stückzahl
+        first_buyers:
+          anyOf:
+          - type: object
+            properties:
+              amount_minor:
+                type: integer
+              count:
+                type: integer
+            additionalProperties: false
+            required:
+            - amount_minor
+            - count
+          - type: 'null'
+          description: Preis für die ersten Käufer
+        access_hours:
+          type:
+          - integer
+          - 'null'
+          enum:
+          - 48
+          - 168
+          - 720
+          - null
+          description: Miete in Stunden; null heisst dauerhaft.
+        later_price:
+          anyOf:
+          - type: object
+            properties:
+              amount_minor:
+                type: integer
+              after_days:
+                type: integer
+            additionalProperties: false
+            required:
+            - amount_minor
+            - after_days
+          - type: 'null'
+          description: Preis, der so viele Tage nach dem Erscheinen gilt
+        giftable:
+          type: boolean
+          description: Lässt sich verschenken
+        discounts_allowed:
+          type: boolean
+          description: Rabattcodes und Aktionen gelten auch hier.
+        comments_buyers_only:
+          type: boolean
+          description: Nur Käufer und Mitglieder einer enthaltenen Stufe reden mit.
+      additionalProperties: false
+      description: Was fehlt, ist nicht eingeschaltet. Vorlagen haben keine festen Daten.
+    PostOffer:
+      type: object
+      properties:
+        state:
+          type: string
+          enum:
+          - open
+          - sold_out
+          - ended
+        left:
+          type:
+          - integer
+          - 'null'
+          description: So viele sind noch zu haben; null ohne Grenze.
+        ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        access_hours:
+          type:
+          - integer
+          - 'null'
+          description: Miete in Stunden; null heisst dauerhaft.
+        giftable:
+          type: boolean
+        currency:
+          type: string
+      additionalProperties: false
+      required:
+      - state
+      - left
+      - ends_at
+      - access_hours
+      - giftable
+      - currency
+      description: Einzelkauf eines Beitrags
     PostMedia:
       type: object
       properties:
@@ -19528,6 +20267,8 @@ components:
         pricing_template_id:
           type: string
           format: uuid
+        sales_rules:
+          $ref: '#/components/schemas/SalesRulesInput'
         locked_visibility:
           type: string
           enum:
@@ -19614,6 +20355,8 @@ components:
         pricing_template_id:
           type: string
           format: uuid
+        sales_rules:
+          $ref: '#/components/schemas/SalesRulesInput'
         locked_visibility:
           type: string
           enum:
@@ -19711,6 +20454,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Price'
+        sales_rules:
+          $ref: '#/components/schemas/SalesRules'
         locked_visibility:
           type: string
           enum:
@@ -19766,6 +20511,7 @@ components:
       - poll
       - access
       - prices
+      - sales_rules
       - locked_visibility
       - preview_settings
       - lock_message
@@ -19947,6 +20693,16 @@ components:
             - purchase
             - owner
           - type: 'null'
+        access_ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Ende einer Miete; null bei dauerhaftem Zugang.
+        offer:
+          anyOf:
+          - $ref: '#/components/schemas/PostOffer'
+          - type: 'null'
         blocks:
           type: array
           items:
@@ -19990,6 +20746,8 @@ components:
       - pinned
       - has_access
       - access_reason
+      - access_ends_at
+      - offer
       - blocks
       - media
       - poll
@@ -20018,6 +20776,8 @@ components:
         pricing_template_id:
           type: string
           format: uuid
+        sales_rules:
+          $ref: '#/components/schemas/SalesRulesInput'
         locked_visibility:
           type: string
           enum:
@@ -20072,14 +20832,33 @@ components:
           type: string
         creator:
           $ref: '#/components/schemas/PublicCreator'
-        tier_name:
+        kind:
           type: string
+          enum:
+          - tier
+          - post
+        name:
+          type: string
+          description: Name der Stufe oder Titel des Beitrags
         benefits:
           type: array
           items:
             type: string
         months:
-          type: integer
+          type:
+          - integer
+          - 'null'
+          description: Nur bei Mitgliedschaften
+        access_hours:
+          type:
+          - integer
+          - 'null'
+          description: Nur bei einem Beitrag, der sich leihen lässt
+        target_path:
+          type:
+          - string
+          - 'null'
+          description: Beitrag auf der Seite des Creators
         sender_name:
           type:
           - string
@@ -20111,16 +20890,19 @@ components:
       required:
       - code
       - creator
-      - tier_name
+      - kind
+      - name
       - benefits
       - months
+      - access_hours
+      - target_path
       - sender_name
       - message
       - status
       - mine
       - starts_at
       - ends_at
-      description: Verschenkte Mitgliedschaft. Wer den Code kennt, kann sie einmal einlösen; sie endet von selbst.
+      description: Verschenkte Mitgliedschaft oder verschenkter Beitrag. Wer den Code kennt, kann das Geschenk einmal einlösen.
     PromoCode:
       type: object
       properties:
@@ -20304,6 +21086,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PriceInput'
+        sales_rules:
+          $ref: '#/components/schemas/SalesRules'
         locked_visibility:
           anyOf:
           - type: string
@@ -20318,6 +21102,7 @@ components:
       - name
       - access
       - prices
+      - sales_rules
       - locked_visibility
     PricingTemplateInput:
       type: object
@@ -20332,6 +21117,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PriceInput'
+        sales_rules:
+          $ref: '#/components/schemas/SalesRulesInput'
         locked_visibility:
           anyOf:
           - type: string
@@ -20549,10 +21336,14 @@ components:
         needs_name:
           type: boolean
           description: Vor dem ersten Kommentar fehlt noch ein Anzeigename
+        may_write:
+          type: boolean
+          description: Bei manchen Beiträgen reden nur Käufer mit.
       additionalProperties: false
       required:
       - role
       - needs_name
+      - may_write
     CommentInput:
       type: object
       properties:
@@ -21015,7 +21806,7 @@ components:
           - 3
           - 6
           - 12
-          description: Dauer eines Geschenks
+          description: Dauer einer geschenkten Mitgliedschaft; fehlt, wenn ein Beitrag verschenkt wird
         sender_name:
           type: string
           maxLength: 80
@@ -21027,7 +21818,7 @@ components:
       additionalProperties: false
       required:
       - kind
-      description: id ist der Beitrag, das Produkt, die Stufe oder der gesperrte Anhang, beim Geschenk die verschenkte Stufe. amount_minor nur bei Trinkgeld und freier Preiswahl, message bei Trinkgeld und bezahlter Nachricht.
+      description: id ist der Beitrag, das Produkt, die Stufe oder der gesperrte Anhang, beim Geschenk die verschenkte Stufe oder der Beitrag. amount_minor nur bei Trinkgeld und freier Preiswahl, message bei Trinkgeld und bezahlter Nachricht.
     CheckoutInput:
       type: object
       properties:
@@ -21136,14 +21927,16 @@ components:
               name:
                 type: string
               ends_at:
-                type: string
+                type:
+                - string
+                - 'null'
                 format: date-time
             additionalProperties: false
             required:
             - name
             - ends_at
           - type: 'null'
-          description: Die Aktion, aus der der Rabatt kommt.
+          description: Die Aktion oder die Regel des Beitrags, aus der der Rabatt kommt.
         trial:
           anyOf:
           - type: object
@@ -21162,6 +21955,11 @@ components:
             - then
           - type: 'null'
           description: Probezeit. Bis zu ihrem Ende kostet die Mitgliedschaft nichts, danach den Betrag in `then`.
+        access_hours:
+          type:
+          - integer
+          - 'null'
+          description: So lange reicht bei einer Miete der Zugang ab der Zahlung.
         legal_name:
           type:
           - string
@@ -21206,6 +22004,7 @@ components:
       - promo_code
       - sale
       - trial
+      - access_hours
       - legal_name
       - legal_address
       - buyer
@@ -22962,6 +23761,269 @@ components:
       - message
       - is_test
       - created_at
+    OverlayWidget:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - recent
+          - top
+          description: Letzte Unterstützer oder Bestenliste
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        item_count:
+          type: integer
+          minimum: 1
+          maximum: 10
+        period:
+          type: string
+          enum:
+          - day
+          - week
+          - month
+          - all
+          description: Zeitraum der Bestenliste, rollend 24 Stunden, 7 oder 30 Tage
+        design:
+          type: object
+          additionalProperties: false
+          required:
+          - background
+          - color
+          - show_amount
+          properties:
+            background:
+              type:
+              - string
+              - 'null'
+              pattern: ^#[0-9a-f]{6}$
+            color:
+              type: string
+              pattern: ^#[0-9a-f]{6}$
+            show_amount:
+              type: boolean
+        created_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - kind
+      - name
+      - item_count
+      - period
+      - design
+      - created_at
+    OverlayInput:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - recent
+          - top
+          description: Letzte Unterstützer oder Bestenliste
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        item_count:
+          type: integer
+          minimum: 1
+          maximum: 10
+        period:
+          type: string
+          enum:
+          - day
+          - week
+          - month
+          - all
+          description: Zeitraum der Bestenliste, rollend 24 Stunden, 7 oder 30 Tage
+        design:
+          type: object
+          additionalProperties: false
+          required:
+          - background
+          - color
+          - show_amount
+          properties:
+            background:
+              type:
+              - string
+              - 'null'
+              pattern: ^#[0-9a-f]{6}$
+            color:
+              type: string
+              pattern: ^#[0-9a-f]{6}$
+            show_amount:
+              type: boolean
+      additionalProperties: false
+      required:
+      - kind
+      - name
+    StreamOverlay:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - recent
+          - top
+          description: Letzte Unterstützer oder Bestenliste
+        period:
+          type: string
+          enum:
+          - day
+          - week
+          - month
+          - all
+          description: Zeitraum der Bestenliste, rollend 24 Stunden, 7 oder 30 Tage
+        design:
+          type: object
+          additionalProperties: false
+          required:
+          - background
+          - color
+          - show_amount
+          properties:
+            background:
+              type:
+              - string
+              - 'null'
+              pattern: ^#[0-9a-f]{6}$
+            color:
+              type: string
+              pattern: ^#[0-9a-f]{6}$
+            show_amount:
+              type: boolean
+        locale:
+          type: string
+          enum:
+          - de
+          - en
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - name
+            - amount
+            properties:
+              name:
+                type: string
+              amount:
+                anyOf:
+                - $ref: '#/components/schemas/Money'
+                - type: 'null'
+      additionalProperties: false
+      required:
+      - kind
+      - period
+      - design
+      - locale
+      - items
+    PendingStreamMessage:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+        message:
+          type: string
+        amount:
+          $ref: '#/components/schemas/Money'
+        created_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - display_name
+      - message
+      - amount
+      - created_at
+    StreamMessageSettingsInput:
+      type: object
+      properties:
+        approval:
+          type: boolean
+          description: Nachrichten erst nach Freigabe zeigen
+        read_aloud:
+          type: boolean
+        min_amounts:
+          type: array
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/Money'
+          description: Darunter erscheint der Alert ohne Nachricht
+      additionalProperties: false
+      required:
+      - approval
+      - read_aloud
+      - min_amounts
+    StreamMessages:
+      type: object
+      properties:
+        settings:
+          type: object
+          additionalProperties: false
+          required:
+          - approval
+          - read_aloud
+          - min_amounts
+          - moderator_link
+          properties:
+            approval:
+              type: boolean
+              description: Nachrichten erst nach Freigabe zeigen
+            read_aloud:
+              type: boolean
+            min_amounts:
+              type: array
+              maxItems: 3
+              items:
+                $ref: '#/components/schemas/Money'
+              description: Darunter erscheint der Alert ohne Nachricht
+            moderator_link:
+              type: boolean
+              description: Es gibt einen gültigen Link für die Moderation
+        pending:
+          type: array
+          items:
+            $ref: '#/components/schemas/PendingStreamMessage'
+      additionalProperties: false
+      required:
+      - settings
+      - pending
+    StreamModeration:
+      type: object
+      properties:
+        creator_name:
+          type: string
+        pending:
+          type: array
+          items:
+            $ref: '#/components/schemas/PendingStreamMessage'
+      additionalProperties: false
+      required:
+      - creator_name
+      - pending
+    StreamMessageDecision:
+      type: object
+      properties:
+        approve:
+          type: boolean
+      additionalProperties: false
+      required:
+      - approve
     AlertTestInput:
       type: object
       properties:

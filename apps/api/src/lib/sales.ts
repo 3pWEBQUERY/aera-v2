@@ -1,4 +1,12 @@
 import { opensLater } from '@aera/core/page';
+import { PRICE_MAX, PRICE_MIN } from '@aera/core/onboarding';
+import {
+  MEMBER_PERCENT,
+  NO_RULES,
+  RENTAL_HOURS,
+  RULE_COUNT_MAX,
+  RULE_DAYS_MAX,
+} from '@aera/core/sales-rules';
 import type { creators, DbLike } from '@aera/db';
 import { z } from 'zod';
 import { oncePrices } from './prices';
@@ -41,6 +49,40 @@ export const postAccess = z
   });
 export type PostAccess = z.infer<typeof postAccess>;
 
+const ruleAmount = z.number().int().min(PRICE_MIN).max(PRICE_MAX);
+const days = z.number().int().min(1).max(RULE_DAYS_MAX);
+const count = z.number().int().min(1).max(RULE_COUNT_MAX);
+const moment = z.iso.datetime({ offset: true });
+/** Verkaufsregeln je Beitrag (V-9 bis V-14), Schema `SalesRules`. Was fehlt, ist nicht eingeschaltet. */
+export const salesRules = z.strictObject({
+  member_prices: z
+    .array(
+      z.strictObject({
+        tier_id: z.uuid(),
+        percent_off: z.number().int().min(MEMBER_PERCENT.min).max(MEMBER_PERCENT.max),
+      }),
+    )
+    .max(50)
+    .refine((list) => new Set(list.map((m) => m.tier_id)).size === list.length, {
+      message: 'Jede Stufe hat höchstens einen Mitgliederpreis',
+    })
+    .default(NO_RULES.member_prices),
+  free_after_days: days.nullable().default(null),
+  intro_price: z.strictObject({ amount_minor: ruleAmount, ends_at: moment }).nullable().default(null),
+  offer_ends_at: moment.nullable().default(null),
+  quantity: count.nullable().default(null),
+  first_buyers: z.strictObject({ count, amount_minor: ruleAmount }).nullable().default(null),
+  access_hours: z.literal(RENTAL_HOURS).nullable().default(null),
+  later_price: z.strictObject({ after_days: days, amount_minor: ruleAmount }).nullable().default(null),
+  giftable: z.boolean().default(true),
+  discounts_allowed: z.boolean().default(true),
+  comments_buyers_only: z.boolean().default(false),
+});
+/** Eine Vorlage gilt immer wieder, ein festes Datum darin wäre bald vorbei. */
+export const templateRules = salesRules.refine((rules) => !rules.intro_price && !rules.offer_ends_at, {
+  message: 'Vorlagen haben kein festes Datum',
+});
+
 /** Zugang und Preis als Startwert für neue Beiträge oder als Vorlage (V-6). */
 export const salesSettings = {
   access,
@@ -51,6 +93,7 @@ export const salesSettings = {
 export const templateSettings = z.strictObject({
   ...salesSettings,
   locked_visibility: lockedVisibility.nullable().default(null),
+  sales_rules: templateRules.default(NO_RULES),
 });
 export async function findTemplate(db: DbLike, creator_id: string, id: string) {
   const row = await db.pricing_templates.findFirst({ where: { id, creator_id } });

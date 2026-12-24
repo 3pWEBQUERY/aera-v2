@@ -102,6 +102,7 @@ export const legalDe = ({ name, address, email, site }: Operator): LegalTexts =>
             {
               list: [
                 'Der Creator, dem du folgst, schreibst oder etwas abkaufst: Anzeigename und was zwischen euch geschieht. Deine E-Mail-Adresse sieht er nur, wenn du Mitglied bist oder seinen E-Mails zugestimmt hast.',
+                'Zuschauer im Livestream: Streamt ein Creator, kann er bei Trinkgeld, Mitgliedschaft und Kauf deinen Anzeigenamen und den Betrag zeigen, auch in einer Bestenliste. Deine Nachricht zum Trinkgeld kann erscheinen und vorgelesen werden. Vorher sieht sie vielleicht eine Person, die für den Creator Nachrichten freigibt.',
                 'Stripe für Zahlungen, Auszahlungen, den Schutz vor Betrug und die Prüfung der Identität von Creatorn ([Datenschutz bei Stripe](https://stripe.com/privacy)).',
                 'Resend für den Versand unserer E-Mails ([Datenschutz bei Resend](https://resend.com/legal/privacy-policy)).',
                 'Google, Apple, Mozilla oder Microsoft, wenn du Mitteilungen einschaltest. Der Anbieter deines Browsers stellt sie zu. Den Inhalt verschlüsseln wir so, dass ihn nur dein Gerät lesen kann.',

@@ -163,6 +163,15 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Texte, Bild, Ton und Mindestbetrag liest die API bei jedem Alert neu. Änderungen gelten also ohne Neuladen in OBS.
 - Ohne eigenen Ton spielt die Quelle einen kurzen Zweiklang aus dem Browser.
 
+### Overlays und Nachrichten im Stream
+
+Beides steht ebenfalls unter `/studio/stream-alerts`, die API in `routes/stream.ts`, die Abfragen in `packages/db/src/stream.ts`.
+
+- Ein Overlay ist die Seite `/stream-overlay#<Token>` und zeigt die letzten Unterstützer oder die Bestenliste. Sie fragt alle zehn Sekunden nach, das Token reist im Kopf `x-overlay-token`. Erstattete Zahlungen und bezahlte Nachrichten aus dem Postfach zählen nicht mit. Die Bestenliste rechnet mit `fx_rates` in die Währung des Creators um und lässt Fans ohne Namen weg.
+- Mit Freigabe hält `recordAlert` den Alert zurück: `alert_events.released_at` bleibt leer, die Nachricht wartet in `stream_messages`. Erst die Entscheidung (`decideMessage`) gibt ihn frei, abgelehnt ohne die Nachricht.
+- Die Moderation braucht kein Konto. Sie öffnet `/stream-freigabe#<Token>`; ein neuer Link oder «Sperren» beendet den alten sofort.
+- Zum Vorlesen braucht die API das Programm `espeak-ng`. Es erhält den Text über die Standardeingabe und nichts verlässt den Server. Fehlt es, spricht der Browser der Quelle, sofern er eine Stimme hat; OBS hat meist keine.
+
 ## Kanäle bei Twitch, YouTube und Kick
 
 Unter `/studio/kanaele` verknüpft ein Creator seine Kanäle. Regeln stehen in `packages/core/src/channels.ts`, die Anbindung an die drei Plattformen in `integrations.ts`, der Abgleich in `packages/db/src/channels.ts`.
@@ -358,6 +367,15 @@ Unter `/studio/discord` verbindet ein Creator seinen Server und ordnet jeder Stu
 - Eine Stufe lässt sich für 1, 3, 6 oder 12 Monate verschenken (`tiers.giftable`), ausser sie hat begrenzte Plätze. Es ist eine einmalige Bestellung (`order_items.kind = 'gift'`) mit einer Zeile in `gifts`; die Gebühr entspricht der einer Mitgliedschaft.
 - Der Code steht in der Adresse `/geschenk/<Code>`. Wer schenkt, sieht ihn nach der Zahlung, in der E-Mail und unter «Käufe». Mit `recipient_email` schickt der Worker das Geschenk direkt.
 - `redeemGift` (`@aera/db/gifts`) macht daraus ein Zugriffsrecht mit `source_type = 'gift'` und Enddatum. Weitere Geschenke derselben Stufe schliessen daran an. Eine volle Erstattung entzieht den Zugang.
+
+## Verkaufsregeln je Beitrag
+
+- `posts.sales_rules` (Aufbau und Rechenregeln in `packages/core/src/sales-rules.ts`) enthält Mitgliederpreis, Einführungspreis, Stückzahl, Preis der ersten Käufer, Miete, späteren Preis und Schalter (V-9 bis V-14). Vorlagen übernehmen sie ohne feste Daten. `apps/api/src/lib/post-rules.ts` prüft sie gegen Zugang und Preis.
+- Es gilt immer nur der günstigste Preis aus Regeln, Aktionen und Rabattcode. Beträge gelten in der Währung des Creators, in den anderen nur Prozente. Bei freier Preiswahl gibt es keine Preisregeln.
+- `claimPost` sperrt den Beitrag beim Kauf, damit die Stückzahl auch bei gleichzeitigen Käufen stimmt. Laufende Zahlungen zählen mit, bis sie ablaufen.
+- «Nach N Tagen für alle» steht als datierte Regel in `post_access_rules`, sobald der Tag des Erscheinens feststeht (`alignRelease`). `can_access` braucht dafür nichts Neues.
+- Eine Miete steht in `order_items.access_hours` und ergibt bei der Zahlung das Enddatum des Zugriffsrechts. Den späteren Preis setzt der Worker (`applyLaterPrices`) als neuen Preis und löscht die Regel.
+- Auch Beiträge lassen sich verschenken (`gifts.post_id`), zum normalen Preis.
 
 ## Erstattung und Rückbuchung
 

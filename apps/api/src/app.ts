@@ -46,6 +46,7 @@ import { meRoutes } from './routes/me';
 import { discoverRoutes } from './routes/discover';
 import { discordRoutes } from './routes/discord';
 import { integrationRoutes } from './routes/integrations';
+import { streamRoutes } from './routes/stream';
 import { libraryRoutes } from './routes/library';
 import { notificationRoutes } from './routes/notifications';
 import { mediaRoutes } from './routes/media';
@@ -193,6 +194,7 @@ export async function buildApp(ctx: Context) {
       alertRoutes,
       integrationRoutes,
       discordRoutes,
+      streamRoutes,
       reportRoutes,
       adminRoutes,
       adminCreatorRoutes,

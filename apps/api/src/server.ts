@@ -40,6 +40,7 @@ import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { buildApp } from './app';
 import { readEnv } from './env';
+import { speak } from './lib/speech';
 import { createBilling } from './lib/billing';
 import { createIdentityCheck } from './lib/identity';
 import { createOAuthProviders } from './lib/oauth';
@@ -117,6 +118,7 @@ const app = await buildApp({
   sendVideoLimitEmail: (job) => emails.add('video_limit', job),
   processVideo: async (job) =>
     videos.add('convert', job, { jobId: job.id, priority: await videoPriority(db, job.id) }),
+  speak,
   syncChannel: (job) => channelJobs.add('sync', job),
   processNotice: (job) => channelJobs.add('notice', job, { jobId: job.id }),
   processEvent: (job) => events.add('stripe', job, { jobId: job.id }),

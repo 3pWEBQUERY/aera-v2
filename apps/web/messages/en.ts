@@ -1,4 +1,5 @@
 import { alertsEn } from './alerts-en';
+import { streamEn } from './stream-en';
 import type { Messages } from '.';
 import { adminEn } from './admin-en';
 import { areaEn } from './area-en';
@@ -19,6 +20,7 @@ import { keepEn } from './keep-en';
 import { inboxEn } from './inbox-en';
 import { onboardingEn } from './onboarding-en';
 import { giftsEn } from './gifts-en';
+import { salesRulesEn } from './sales-rules-en';
 import { searchEn } from './search-en';
 import { teamEn } from './team-en';
 import { promosEn } from './promos-en';
@@ -50,7 +52,9 @@ export const en: Messages = {
   ...searchEn,
   ...promosEn,
   ...giftsEn,
+  ...salesRulesEn,
   ...alertsEn,
+  ...streamEn,
   signIn: {
     title: 'Good to see you',
     lead: 'Sign in or create an account. You don’t need a password.',
@@ -267,6 +271,9 @@ export const en: Messages = {
     payments_unavailable: 'Payments aren’t available yet. Try again later.',
     checkout_in_progress: 'A payment for this is already in progress. Wait a moment, then reload the page.',
     product_sold_out: 'This has just sold out. You haven’t been charged.',
+    post_sold_out: 'This post has sold out in the meantime. You weren’t charged.',
+    offer_ended: 'This offer has ended. You weren’t charged.',
+    comments_buyers_only: 'Only buyers and members can join in here.',
     already_owned: 'You’ve already unlocked this. Reload the page.',
     already_member: 'You’re already a member here.',
     sold_out: 'All spots are taken.',

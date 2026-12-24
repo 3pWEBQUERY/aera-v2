@@ -86,6 +86,36 @@ it('zeigt vor dem Start nur den Countdown und danach das Angebot', async () => {
   expect((await h.browser().request('GET', url)).json()).toMatchObject({ state: 'ended', offer: null });
 });
 
+it('zeigt bei einem Beitrag den Preis nach seinen eigenen Regeln und nichts, wenn er ausverkauft ist', async () => {
+  const c = await creator();
+  await h.db.creator_features.createMany({
+    data: [{ creator_id: c.id, feature: 'posts', enabled: true }],
+    skipDuplicates: true,
+  });
+  await h.db.post_access_rules.deleteMany({ where: { post_id: c.postId } });
+  await h.db.post_access_rules.create({
+    data: { creator_id: c.id, post_id: c.postId, kind: 'purchase' },
+  });
+  await h.db.prices.create({
+    data: {
+      creator_id: c.id,
+      post_id: c.postId,
+      currency: 'CHF',
+      billing_interval: 'once',
+      amount_minor: 900,
+    },
+  });
+  const rules = (sales_rules: object) =>
+    h.db.posts.update({ where: { id: c.postId }, data: { sales_rules } });
+  await rules({ intro_price: { amount_minor: 500, ends_at: inHours(5) } });
+  const made = (await c.make({ offer: { kind: 'post', id: c.postId }, starts_at: inHours(-1) })).json();
+  await c.change(made.id, { status: 'published' });
+  const offer = async () => (await h.browser().request('GET', `${c.at}/${made.slug}`)).json().offer;
+  expect((await offer()).prices).toMatchObject([{ amount_minor: 900, sale: { amount_minor: 500 } }]);
+  await rules({ offer_ends_at: inHours(-1) });
+  expect(await offer()).toBeNull();
+});
+
 it('prüft Zeiten, Angebot und Bild', async () => {
   const c = await creator();
   const field = async (more: object) => (await c.make(more)).json().errors[0].field;

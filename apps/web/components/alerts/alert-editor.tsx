@@ -28,6 +28,7 @@ import { useLocale, useMessages } from '../i18n';
 import { useAction } from '../use-action';
 import { useUpload } from '../use-upload';
 import { AlertCard } from './alert-card';
+import { Segments } from './segments';
 
 const COLORS = { light: '#ffffff', dark: '#14161b' };
 const BOX = '#14161b';
@@ -45,32 +46,6 @@ type Draft = Omit<AlertRule, 'duration_ms' | 'min_amounts' | 'min_count'> & {
   count: string;
 };
 type Errors = Partial<Record<'template' | 'seconds' | 'minimum' | 'count', string>>;
-
-/** Schaltflächen, von denen eine gewählt ist. */
-function Segments<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: [T, string][];
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div className="field">
-      <strong aria-hidden="true">{label}</strong>
-      <div className="segments" role="group" aria-label={label}>
-        {options.map(([key, name]) => (
-          <button key={key} type="button" aria-pressed={value === key} onClick={() => onChange(key)}>
-            {name}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 export function AlertEditor({ widget }: { widget: AlertWidget }) {
   const messages = useMessages();

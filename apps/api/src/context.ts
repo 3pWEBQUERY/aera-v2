@@ -38,6 +38,8 @@ export interface Context {
   channels: Channels;
   /** Fehlt, solange die App bei Discord nicht eingerichtet ist. */
   discord: Discord | null;
+  /** Liest einen Text als WAV vor. Null, wenn der Server das nicht kann. */
+  speak(text: string, locale: 'de' | 'en'): Promise<Buffer | null>;
   queues: QueueReader;
   sendSignInEmail(job: SignInEmailJob): Promise<unknown>;
   sendGuardianEmail(job: RowJob): Promise<unknown>;
