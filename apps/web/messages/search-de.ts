@@ -55,6 +55,7 @@ export const searchDe = {
         'Ansicht der Beiträge',
         'raster liste galerie magazin feed spalten kacheln anordnung layout reihenfolge',
       ],
+      avatars: ['Avatare für Mitglieder', 'profilbild paket bilder initialen anfangsbuchstaben motive'],
       badge: ['Hinweis «Erstellt mit aera»', 'badge logo branding ausblenden'],
       features: ['Funktionen ein- und ausschalten', 'mitgliedschaften shop trinkgeld postfach beiträge'],
       defaults: ['Vorgaben für neue Beiträge', 'zugang preis vorlage milchglas vorschau anriss'],

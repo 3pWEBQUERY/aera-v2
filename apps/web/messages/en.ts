@@ -26,6 +26,7 @@ import { goalErrorsEn, goalsEn } from './goals-en';
 import { giftsEn } from './gifts-en';
 import { coursesEn } from './courses-en';
 import { packsEn } from './packs-en';
+import { avatarsEn } from './avatars-en';
 import { postDisplayEn } from './post-display-en';
 import { salesRulesEn } from './sales-rules-en';
 import { searchEn } from './search-en';
@@ -61,6 +62,7 @@ export const en: Messages = {
   ...automationsEn,
   ...teamEn,
   ...postDisplayEn,
+  ...avatarsEn,
   ...searchEn,
   ...promosEn,
   ...giftsEn,

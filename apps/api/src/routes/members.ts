@@ -5,6 +5,7 @@ import { giveAccess, isOffered } from '@aera/db/access';
 import { z } from 'zod';
 import { editing } from '../lib/creators';
 import { countMembers, entitlementView, findMember, listMembers, memberAccess } from '../lib/members';
+import { memberImages } from '../lib/images';
 import { requestLocale } from '../lib/users';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { paymentInclude, paymentView } from '../lib/payments';
@@ -27,7 +28,7 @@ const RECENT = 50;
 
 /** Mitglieder, Notizen, Zugang von Hand und Segmente (ST-4). */
 export async function memberRoutes(app: App) {
-  const { db } = app.ctx;
+  const { db, env } = app.ctx;
 
   const readSegment = async (tx: DbLike, creator_id: string, id: string) => {
     const row = await tx.member_segments.findFirst({ where: { id, creator_id } });
@@ -72,7 +73,7 @@ export async function memberRoutes(app: App) {
       const { cursor, limit, segment_id, ...filter } = request.query;
       const saved = segment_id ? await readSegment(db, creatorId, segment_id) : {};
       const given = Object.fromEntries(Object.entries(filter).filter(([, value]) => value));
-      return listMembers(db, creatorId, { ...saved, ...given }, { cursor, limit });
+      return listMembers(db, env, creatorId, { ...saved, ...given }, { cursor, limit });
     },
   );
 
@@ -83,7 +84,7 @@ export async function memberRoutes(app: App) {
       const { creatorId: creator_id } = requireCreator(request);
       const { userId: user_id } = request.params;
       const member = await requireMember(db, creator_id, user_id);
-      const [notes, payments, events, access, badges, creator] = await Promise.all([
+      const [notes, payments, events, access, badges, creator, imageOf] = await Promise.all([
         db.member_notes.findMany({ where: { creator_id, user_id }, orderBy: { id: 'desc' } }),
         db.payments.findMany({
           where: { creator_id, user_id },
@@ -99,9 +100,10 @@ export async function memberRoutes(app: App) {
         memberAccess(db, creator_id, user_id, requestLocale(request)),
         loyaltyBadges(db, [creator_id], [user_id]),
         db.creators.findUniqueOrThrow({ where: { id: creator_id }, select: { name: true } }),
+        memberImages(db, env, creator_id, [user_id]),
       ]);
       return {
-        member,
+        member: { ...member, avatar: imageOf(user_id) },
         notes: await Promise.all(notes.map((row) => noteView(db, row, creator.name))),
         payments: payments.map(paymentView),
         events: events.map(({ type, occurred_at, data }) => ({ type, occurred_at, data })),

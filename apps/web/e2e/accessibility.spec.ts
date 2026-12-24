@@ -58,6 +58,7 @@ const CREATOR = [
     'aktionsseiten',
     'angebote',
     'automationen',
+    'avatare',
     'auswertungen',
     'beitraege',
     'beitragsansicht',

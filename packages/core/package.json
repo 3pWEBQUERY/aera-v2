@@ -35,6 +35,7 @@
     "./uploads": "./src/uploads.ts",
     "./video": "./src/video.ts",
     "./theme": "./src/theme.ts",
+    "./avatar-packs": "./src/avatar-packs.ts",
     "./source": "./src/source.ts",
     "./growth": "./src/growth.ts",
     "./domain": "./src/domain.ts",

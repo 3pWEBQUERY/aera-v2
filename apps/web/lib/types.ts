@@ -1,3 +1,4 @@
+import type { AvatarPack } from '@aera/core/avatar-packs';
 import type { GoalCounts } from '@aera/core/goals';
 import type { PassHours } from '@aera/core/passes';
 import type { PostDisplay } from '@aera/core/post-display';
@@ -84,6 +85,8 @@ export interface ApiImage {
   height: number | null;
   alt: string | null;
 }
+/** Bild eines Mitglieds. Aus einem Paket des Creators hat es keine `media_id`. */
+export type MemberImage = Omit<ApiImage, 'media_id'> & { media_id: string | null };
 export interface Offer {
   kind: 'tier' | 'tips' | 'skip';
   tier_name?: string;
@@ -135,6 +138,8 @@ export interface Creator {
   podcast_enabled: boolean;
   /** PDF und Bilder zum Herunterladen tragen Name und Code der Person (I-10). */
   watermark_downloads: boolean;
+  /** Bilder für Mitglieder ohne eigenes Profilbild. */
+  avatar_pack: AvatarPack | null;
   retention_discount: { percent: number; months: number } | null;
 }
 export interface SalesSettings {
@@ -629,7 +634,13 @@ export interface Comment {
   /** Wem eine Antwort innerhalb des Gesprächs gilt. */
   reply_to: { comment_id: string; name: string } | null;
   /** `loyalty`: Abzeichen für die Treue, das jüngste zuerst. */
-  author: { user_id: string; name: string; avatar: ApiImage | null; is_creator: boolean; loyalty: string[] };
+  author: {
+    user_id: string;
+    name: string;
+    avatar: MemberImage | null;
+    is_creator: boolean;
+    loyalty: string[];
+  };
   body: string;
   media: MediaItem[];
   /** Ein Video wird noch umgewandelt. */
@@ -807,7 +818,7 @@ export interface StudioActivity {
   at: string;
   user_id: string;
   fan_name: string | null;
-  fan_avatar: ApiImage | null;
+  fan_avatar: MemberImage | null;
   label: string | null;
   amount: Money | null;
   conversation_id: string | null;
@@ -1532,6 +1543,8 @@ export interface Conversation {
   creator: PublicPage['creator'];
   /** Leer, wenn der Fan keinen Namen angegeben hat. */
   fan_name: string;
+  /** Nur in der Ansicht des Creators. */
+  fan_avatar: MemberImage | null;
   last_message: Message | null;
   unread: boolean;
   blocked: boolean;
@@ -1544,6 +1557,7 @@ export interface Conversation {
 export interface ConversationFan {
   user_id: string;
   name: string | null;
+  avatar: MemberImage | null;
   email: string | null;
   /** Null: folgt nicht und ist nicht Mitglied. */
   status: MemberStatus | null;
@@ -1750,6 +1764,7 @@ export interface Payment {
 export interface Member {
   user_id: string;
   name: string | null;
+  avatar: MemberImage | null;
   /** Fehlt bei Followern, die E-Mails nicht zugestimmt haben. */
   email: string | null;
   tier_id: string | null;

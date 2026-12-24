@@ -51,6 +51,7 @@ const SETTINGS: Record<keyof Messages['find']['settings'], string> = {
   visibility: '/studio/einstellungen',
   look: '/studio/design',
   postDisplay: '/studio/beitragsansicht',
+  avatars: '/studio/avatare',
   badge: '/studio/design',
   features: '/studio/einstellungen#settings-features',
   defaults: '/studio/einstellungen#settings-posts',
@@ -217,7 +218,7 @@ export function Find({
           note: person.name ? (person.email ?? undefined) : undefined,
           sign: (
             <span className="hit-sign round" aria-hidden="true">
-              {initials(name)}
+              {person.avatar ? <img src={imagePath(person.avatar)} alt="" /> : initials(name)}
             </span>
           ),
           aside: (

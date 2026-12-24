@@ -20783,6 +20783,38 @@ components:
       - width
       - height
       - alt
+    MemberImage:
+      type: object
+      description: Eigenes Bild eines Mitglieds oder eines aus dem Paket, das der Creator gewählt hat.
+      properties:
+        media_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Null bei einem Bild aus einem Paket.
+        url:
+          type: string
+          format: uri
+        width:
+          type:
+          - integer
+          - 'null'
+        height:
+          type:
+          - integer
+          - 'null'
+        alt:
+          type:
+          - string
+          - 'null'
+      additionalProperties: false
+      required:
+      - media_id
+      - url
+      - width
+      - height
+      - alt
     User:
       type: object
       properties:
@@ -21142,6 +21174,18 @@ components:
         watermark_downloads:
           type: boolean
           description: PDF und Bilder zum Herunterladen tragen Name und Code der Person
+        avatar_pack:
+          type:
+          - string
+          - 'null'
+          enum:
+          - glow
+          - collage
+          - heroes
+          - doodles
+          - monsters
+          - null
+          description: 'Bilder für Mitglieder ohne eigenes Profilbild. Leer: Es bleiben die Anfangsbuchstaben.'
         retention_discount:
           anyOf:
           - $ref: '#/components/schemas/RetentionDiscount'
@@ -21170,6 +21214,7 @@ components:
       - preview_defaults
       - podcast_enabled
       - watermark_downloads
+      - avatar_pack
       - retention_discount
       - published_at
     RetentionDiscount:
@@ -21228,6 +21273,18 @@ components:
           type: boolean
         watermark_downloads:
           type: boolean
+        avatar_pack:
+          type:
+          - string
+          - 'null'
+          enum:
+          - glow
+          - collage
+          - heroes
+          - doodles
+          - monsters
+          - null
+          description: 'Bilder für Mitglieder ohne eigenes Profilbild. Leer: Es bleiben die Anfangsbuchstaben.'
         retention_discount:
           anyOf:
           - $ref: '#/components/schemas/RetentionDiscount'
@@ -24552,7 +24609,7 @@ components:
           type: string
         avatar:
           anyOf:
-          - $ref: '#/components/schemas/Image'
+          - $ref: '#/components/schemas/MemberImage'
           - type: 'null'
         is_creator:
           type: boolean
@@ -27107,6 +27164,11 @@ components:
         fan_name:
           type: string
           description: Leer, wenn der Fan keinen Namen angegeben hat.
+        fan_avatar:
+          anyOf:
+          - $ref: '#/components/schemas/MemberImage'
+          - type: 'null'
+          description: Null in der Ansicht des Fans.
         fan_user_id:
           type: string
           format: uuid
@@ -27137,6 +27199,7 @@ components:
       - id
       - creator
       - fan_name
+      - fan_avatar
       - fan_user_id
       - last_message
       - unread
@@ -27186,6 +27249,10 @@ components:
           type:
           - string
           - 'null'
+        avatar:
+          anyOf:
+          - $ref: '#/components/schemas/MemberImage'
+          - type: 'null'
         email:
           type:
           - string
@@ -27228,6 +27295,7 @@ components:
       required:
       - user_id
       - name
+      - avatar
       - email
       - status
       - tier_name
@@ -30937,7 +31005,7 @@ components:
           description: Null ohne Namen und, bei Zahlungen und Followern, ohne zweiten Faktor.
         fan_avatar:
           anyOf:
-          - $ref: '#/components/schemas/Image'
+          - $ref: '#/components/schemas/MemberImage'
           - type: 'null'
         label:
           type:
@@ -31174,6 +31242,10 @@ components:
           type:
           - string
           - 'null'
+        avatar:
+          anyOf:
+          - $ref: '#/components/schemas/MemberImage'
+          - type: 'null'
         email:
           type:
           - string
@@ -31212,6 +31284,7 @@ components:
       required:
       - user_id
       - name
+      - avatar
       - email
       - tier_id
       - status
@@ -34477,7 +34550,7 @@ components:
           type: string
         avatar:
           anyOf:
-          - $ref: '#/components/schemas/Image'
+          - $ref: '#/components/schemas/MemberImage'
           - type: 'null'
         role:
           type: string

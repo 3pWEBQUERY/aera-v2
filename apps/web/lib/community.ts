@@ -1,6 +1,6 @@
 import type { COMMENT_SORTS, ForumAction, ForumKind, LINK_RULES, ThreadType } from '@aera/core/forum';
 import type { TextBlock } from '@aera/core/rich-text';
-import type { ApiImage, MediaItem, Page, Poll, PostView, Price } from './types';
+import type { ApiImage, MediaItem, MemberImage, Page, Poll, PostView, Price } from './types';
 
 export interface ForumFlair {
   id: string;
@@ -69,7 +69,7 @@ export const moderates = ({ role }: Pick<CommunityViewer, 'role'>) =>
 export interface CommunityAuthor {
   user_id: string;
   name: string;
-  avatar: ApiImage | null;
+  avatar: MemberImage | null;
   role: 'creator' | 'moderator' | 'member';
   flair: Pick<ForumFlair, 'id' | 'label' | 'color'> | null;
   reputation: number;

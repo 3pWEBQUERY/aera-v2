@@ -167,7 +167,7 @@ function MemberRow({ member }: { member: Member }) {
   return (
     <li className="post-row">
       <Link className="post-open" href={`/studio/mitglieder/${member.user_id}`}>
-        <Face name={member.name} />
+        <Face name={member.name} image={member.avatar} />
         <span className="post-info">
           <strong>{member.name || member.email || t.noName}</strong>
           <small>{facts.filter(Boolean).join(' · ')}</small>

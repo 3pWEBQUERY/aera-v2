@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { creator as makeCreator, fan as makeFan, type Client } from './fans';
 import { code, createHarness, type Harness } from './harness';
@@ -94,6 +95,58 @@ describe('Kommentare', () => {
     expect((await choose(lea, null)).json().avatar).toBeNull();
     expect(await avatar(visitor, c.comments)).toBeNull();
     expect(await image(visitor)).toBe(404);
+  });
+
+  it('gibt Mitgliedern ohne eigenes Bild eines aus dem Paket des Creators', async () => {
+    const c = await creator();
+    const other = await creator();
+    const [lea, tim] = [await fan(), await fan('Tim')];
+    await lea.request('POST', `/v1/creators/${c.handle}/follow`, { email_opt_in: false });
+    for (const who of [lea, tim]) await write(who, c.comments, 'Hallo');
+    await write(lea, other.comments, 'Hallo');
+    await write(c, c.comments, 'Danke');
+    const choose = (pack: unknown) => c.request('PATCH', '/v1/creators/me', { avatar_pack: pack });
+    const faces = async (path = c.comments) =>
+      Object.fromEntries(
+        (await read(h.browser(), path)).items.map((item: { author: { name: string; avatar: unknown } }) => [
+          item.author.name,
+          item.author.avatar,
+        ]),
+      );
+    expect(await faces()).toEqual({ Lea: null, Tim: null, 'Mira Vale': null });
+    expect((await choose('gibt-es-nicht')).statusCode).toBe(422);
+    expect((await choose('glow')).json().avatar_pack).toBe('glow');
+
+    const before = await faces();
+    expect(before).toMatchObject({ Lea: { media_id: null, width: 256 }, 'Mira Vale': null });
+    expect(before.Lea.url).toMatch(/\/avatare\/glow\/\d\d\.webp$/);
+    expect(await faces()).toEqual(before);
+    // Im Studio steht überall dasselbe Bild, bei anderen Creatorn keines.
+    expect((await read(c, '/v1/studio/activity')).items[0].fan_avatar).toEqual(before.Tim);
+    const [member] = (await read(c, '/v1/members')).items;
+    expect(member).toMatchObject({ name: 'Lea', avatar: before.Lea });
+    expect((await read(c, `/v1/members/${member.user_id}`)).member.avatar).toEqual(before.Lea);
+    expect((await faces(other.comments)).Lea).toBeNull();
+
+    // Ein eigenes Bild geht vor.
+    const { id: media_id } = await h.db.media_assets.create({
+      data: {
+        uploaded_by: lea.user.id,
+        kind: 'image',
+        purpose: 'avatar',
+        status: 'ready',
+        storage_key: randomUUID(),
+        file_name: 'lea.png',
+        mime_type: 'image/png',
+        size_bytes: 10,
+      },
+    });
+    await h.db.users.update({ where: { id: lea.user.id }, data: { avatar_media_id: media_id } });
+    expect(await faces()).toMatchObject({ Lea: { media_id }, Tim: before.Tim });
+    expect((await choose('monsters')).statusCode).toBe(200);
+    expect((await faces()).Tim.url).toBe(before.Tim.url.replace('glow', 'monsters'));
+    expect((await choose(null)).json().avatar_pack).toBeNull();
+    expect((await faces()).Tim).toBeNull();
   });
 
   it('verlangt Anmeldung, Zugang und einen Namen', async () => {

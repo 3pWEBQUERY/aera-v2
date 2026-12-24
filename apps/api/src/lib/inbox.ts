@@ -14,7 +14,7 @@ import { actsFor, type Auth } from '../plugins/sessions';
 import { isMinor } from './birth-date';
 import { features, paidOffersVisible } from './creators';
 import { money, publicCreators } from './fan-views';
-import { imageView } from './images';
+import { imageView, memberImages } from './images';
 import { mediaView } from './media';
 import { invalidField, notFound, Problem } from './problem';
 
@@ -403,11 +403,23 @@ export async function conversationViews(
     await db.creators.findMany({ where: { id: { in: rows.map((r) => r.creator_id) } } }),
     auth.userId,
   );
+  // Im Postfach eines Creators gehören alle Gespräche zu seiner Seite.
+  const [first] = side === 'creator' ? rows : [];
+  const imageOf =
+    first &&
+    (await memberImages(
+      db,
+      env,
+      first.creator_id,
+      rows.map((row) => row.user_id),
+    ));
   return rows.map((row) => {
     return {
       id: row.id,
       creator: creators.get(row.creator_id)!,
       fan_name: row.fan_name ?? '',
+      // Sein eigenes Bild braucht der Fan hier nicht.
+      fan_avatar: imageOf?.(row.user_id) ?? null,
       fan_user_id: row.user_id,
       last_message: views.find((view) => view.id === row.last_message_id) ?? null,
       unread: row.unread,

@@ -431,7 +431,7 @@ export async function conversationRoutes(app: App) {
       const auth = requireAuth(request);
       const { conversation, side } = await openConversation(db, auth, request.params.conversationId);
       if (side !== 'creator') throw notFound();
-      return fanDetail(db, conversation, { withEmail: auth.mfaVerified });
+      return fanDetail(db, env, conversation, { withEmail: auth.mfaVerified });
     },
   );
 

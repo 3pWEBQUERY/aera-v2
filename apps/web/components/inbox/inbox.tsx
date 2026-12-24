@@ -21,10 +21,10 @@ const FIRST = 25;
 /** Name und Bild des Gegenübers. */
 export function useOther(side: Side) {
   const t = useMessages().inbox;
-  return ({ creator, fan_name }: Conversation) =>
+  return ({ creator, fan_name, fan_avatar }: Conversation) =>
     side === 'fan'
       ? { name: creator.name, image: creator.avatar && imagePath(creator.avatar) }
-      : { name: fan_name || t.nameless, image: null };
+      : { name: fan_name || t.nameless, image: fan_avatar && imagePath(fan_avatar) };
 }
 export const Face = ({ name, image }: { name: string; image: string | null }) => (
   <span className="face" aria-hidden="true">
