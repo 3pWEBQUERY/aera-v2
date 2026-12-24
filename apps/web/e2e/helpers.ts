@@ -452,6 +452,23 @@ export async function addStatement(handle: string) {
   }
 }
 
+/** Verknüpfter Kanal, der gerade sendet. Verknüpfen ginge nur mit einem echten Konto bei der Plattform. */
+export async function addLiveChannel(handle: string, platform: string, title: string) {
+  const db = new Client({ connectionString: DATABASE_URL });
+  await db.connect();
+  try {
+    await db.query(
+      `insert into integration_accounts (creator_id, platform, external_id, login, title, scopes, chat_command,
+        chat_text, live_started_at, live_title, live_video_id, live_checked_at, synced_at)
+      select id, $2, $3, 'mira', $4, '{}', '!support', 'Hier kannst du mich unterstützen:', now(), $5, 'video', now(), now()
+      from creators where handle = $1`,
+      [handle, platform, randomBytes(8).toString('hex'), title, `${title} spielt`],
+    );
+  } finally {
+    await db.end();
+  }
+}
+
 /** Besuche von heute, wie das Zählen auf den Creator-Seiten sie als Tageswerte ablegt; einer davon beim Beitrag «Hallo». */
 export async function countedVisits(handle: string, source: string, count: number) {
   const db = new Client({ connectionString: DATABASE_URL });

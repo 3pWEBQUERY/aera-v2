@@ -308,6 +308,8 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     await tx.win_back_steps.deleteMany({ where: { creator_id: creator.id } });
     await tx.member_activity.deleteMany({ where: { creator_id: creator.id } });
     await tx.alert_widgets.deleteMany({ where: { creator_id: creator.id } });
+    await tx.alert_events.deleteMany({ where: { creator_id: creator.id, platform: { not: null } } });
+    await tx.integration_accounts.deleteMany({ where: { creator_id: creator.id } });
     await tx.guardian_consents.deleteMany({ where: { creator_id: creator.id } });
     await tx.creators.update({
       where: { id: creator.id },

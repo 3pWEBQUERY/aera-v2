@@ -2,7 +2,7 @@ import { FAN_NOTIFICATIONS, NOTIFICATIONS } from '@aera/core/page';
 import { isPushEndpoint, vapidPublicKey } from '@aera/core/push';
 import { z } from 'zod';
 import { imageView } from '../lib/images';
-import { libraryCreators } from '../lib/library';
+import { libraryCreators, validEntitlement } from '../lib/library';
 import { setNotification } from '../lib/notifications';
 import { invalidField } from '../lib/problem';
 import { requireAuth } from '../plugins/sessions';
@@ -35,7 +35,7 @@ export async function notificationRoutes(app: App) {
    * kommentiert hat.
    */
   async function load(userId: string) {
-    const [creators, saved, memberships] = await Promise.all([
+    const [creators, saved, subscribed, memberships] = await Promise.all([
       db.$queryRaw<{ id: string }[]>`
         select c.id from creators c where c.status <> 'deleted' and (c.owner_user_id = ${userId}::uuid or c.id in (${libraryCreators(userId)})
           or exists (select 1 from comments m
@@ -58,6 +58,9 @@ export async function notificationRoutes(app: App) {
         where: { user_id: userId, status: { not: 'incomplete' } },
         select: { creator_id: true },
       }),
+      db.$queryRaw<{ creator_id: string }[]>`
+        select distinct e.creator_id from entitlements e
+        where e.user_id = ${userId}::uuid and e.resource_type = 'tier' and ${validEntitlement}`,
     ]);
     return {
       push_key: env.VAPID_PRIVATE_KEY ? vapidPublicKey(env.VAPID_PRIVATE_KEY) : null,
@@ -79,11 +82,15 @@ export async function notificationRoutes(app: App) {
               return follow
                 ? [{ creator_id: c.id, kind, email_enabled: follow.email_opt_in_at !== null, push_enabled }]
                 : [];
+            const member = memberships.some((m) => m.creator_id === c.id);
+            if (kind === 'live' && !follow && !member) return [];
             // Ein Gespräch beginnt immer der Fan. Vorher gibt es dazu nichts einzustellen.
             if (kind === 'message' && !c.conversations.length) return [];
             // Angebote bekommt, wer Mitglied ist oder war.
-            if (kind === 'offer' && !memberships.some((m) => m.creator_id === c.id)) return [];
-            return [{ creator_id: c.id, kind, email_enabled: row?.email_enabled ?? true, push_enabled }];
+            if (kind === 'offer' && !subscribed.some((m) => m.creator_id === c.id)) return [];
+            // E-Mails zu Streams gehen an Mitglieder und an alle, die beim Folgen E-Mails zugestimmt haben.
+            const start = kind !== 'live' || member || Boolean(follow?.email_opt_in_at);
+            return [{ creator_id: c.id, kind, email_enabled: row?.email_enabled ?? start, push_enabled }];
           },
         ),
       ),

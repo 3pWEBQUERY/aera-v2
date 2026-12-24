@@ -8,6 +8,7 @@
     "./access": "./src/access.ts",
     "./alerts": "./src/alerts.ts",
     "./annual": "./src/annual.ts",
+    "./channels": "./src/channels.ts",
     "./automations": "./src/automations.ts",
     "./follows": "./src/follows.ts",
     "./broadcasts": "./src/broadcasts.ts",

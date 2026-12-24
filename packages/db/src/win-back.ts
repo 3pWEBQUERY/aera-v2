@@ -21,8 +21,9 @@ interface Due {
 }
 
 /**
- * Legt fällige Angebote an und reiht ihre E-Mails ein. Wer wieder Mitglied ist, zuletzt Geld zurückverlangt hat, gesperrt
- * ist oder in den letzten zwölf Monaten schon so zurückkam, bekommt keines.
+ * Legt fällige Angebote an und reiht ihre E-Mails ein. Wer wieder Mitglied ist, eine
+ * Stufe geschenkt bekam, nie bezahlt oder zuletzt Geld zurückverlangt hat, gesperrt ist oder in den letzten zwölf Monaten
+ * schon so zurückkam, bekommt keines.
  */
 export async function queueWinBacks(db: Db, queue: (offerId: string) => Promise<unknown>) {
   const due = await db.$queryRaw<Due[]>`
@@ -37,6 +38,9 @@ export async function queueWinBacks(db: Db, queue: (offerId: string) => Promise<
       and not exists (select from subscriptions o
         where o.creator_id = s.creator_id and o.user_id = s.user_id and o.status <> 'incomplete'
           and (o.ended_at is null or o.ended_at > s.ended_at))
+      and not exists (select from entitlements e
+        where e.creator_id = s.creator_id and e.user_id = s.user_id and e.resource_type = 'tier'
+          and e.revoked_at is null and (e.ends_at is null or e.ends_at > now()))
       and exists (select from creator_features f
         where f.creator_id = s.creator_id and f.feature = 'memberships' and f.enabled)
       and exists (select from prices p join tiers t on t.id = p.tier_id

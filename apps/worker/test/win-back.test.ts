@@ -128,9 +128,25 @@ it('schickt zu jedem festgelegten Zeitpunkt genau ein Angebot', async () => {
   expect(offer.expires_at!.getTime()).toBeGreaterThan(Date.now() + 13 * DAY);
 });
 
-it('lässt aus, wer zurück ist, Geld zurückbekam, gesperrt ist oder schon einmal so zurückkam', async () => {
+it('lässt aus, wer zurück ist, eine Stufe geschenkt bekam, nie bezahlte, Geld zurückbekam, gesperrt ist oder schon einmal so zurückkam', async () => {
   const back = await former(31);
   await subscribe(back.user_id, { status: 'active', created_at: ago(3) });
+  // Geschenkt oder von Hand gegeben: Die Stufe ist offen, ohne dass jemand dafür bezahlt.
+  const gifted = await former(31);
+  await db.entitlements.create({
+    data: {
+      creator_id,
+      user_id: gifted.user_id,
+      resource_type: 'tier',
+      resource_id: tier_id,
+      source_type: 'gift',
+      source_id: randomUUID(),
+      ends_at: ago(-20),
+    },
+  });
+  // Nur die Probezeit genutzt.
+  const tried = await former(31);
+  await db.payments.deleteMany({ where: { subscription_id: tried.id } });
   await former(31, 'refunded');
   await former(31, 'disputed');
   const blocked = await former(31);

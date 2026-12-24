@@ -35,6 +35,7 @@ tags:
 - name: Bibliothek
 - name: Postfach
 - name: Stream-Alerts
+- name: Kanäle
 - name: Wachstum
 - name: Studio
 - name: Meldungen
@@ -8800,6 +8801,232 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/integrations:
+    get:
+      operationId: listIntegrations
+      tags:
+      - Kanäle
+      summary: Verknüpfte Kanäle bei Twitch, YouTube und Kick
+      x-requirements:
+      - SA-1
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Integrations'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/integrations/{platform}/start:
+    get:
+      operationId: startIntegration
+      tags:
+      - Kanäle
+      summary: Zur Plattform weiterleiten, um einen Kanal zu verknüpfen
+      x-requirements:
+      - SA-1
+      - SA-5
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: platform
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - twitch
+          - youtube
+          - kick
+      - name: chat
+        in: query
+        description: Verlangt auch das Recht, im Chat zu lesen und zu schreiben
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '302':
+          description: Weiterleitung
+          headers:
+            Location:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/integrations/{platform}/callback:
+    get:
+      operationId: finishIntegration
+      tags:
+      - Kanäle
+      summary: Rückkehr von der Plattform; führt ins Studio mit verknuepft oder fehler in der Adresse
+      x-requirements:
+      - SA-1
+      x-role: Creator (Inhaber)
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: platform
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - twitch
+          - youtube
+          - kick
+      responses:
+        '302':
+          description: Weiterleitung
+          headers:
+            Location:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/integrations/{integrationId}:
+    patch:
+      operationId: updateIntegration
+      tags:
+      - Kanäle
+      summary: Live-Status, Mitteilungen und Chat-Befehl einstellen
+      x-requirements:
+      - SA-2
+      - SA-4
+      - SA-5
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: integrationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IntegrationInput'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Integration'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteIntegration
+      tags:
+      - Kanäle
+      summary: Kanal trennen und den Zugang zurückgeben
+      x-requirements:
+      - SA-1
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: integrationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/integrations/{integrationId}/check:
+    post:
+      operationId: checkIntegration
+      tags:
+      - Kanäle
+      summary: Live-Status sofort prüfen
+      x-requirements:
+      - SA-2
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: integrationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Integration'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '502':
+          description: Die Plattform antwortet nicht (platform_unavailable)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /v1/imports:
     get:
       operationId: listImports
@@ -13793,6 +14020,72 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /webhooks/twitch:
+    post:
+      operationId: receiveTwitchWebhook
+      tags:
+      - Eingehend
+      summary: Meldung von Twitch, etwa Beginn eines Streams oder ein neuer Follower
+      x-requirements:
+      - SA-2
+      - SA-3
+      - SA-5
+      x-role: Externer Dienst
+      security:
+      - webhookSignature: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelWebhook'
+      responses:
+        '200':
+          description: Antwort auf die Prüfung der Adresse
+          content:
+            text/plain:
+              schema:
+                type: string
+        '204':
+          description: Angenommen oder ohne Bedeutung für uns
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /webhooks/kick:
+    post:
+      operationId: receiveKickWebhook
+      tags:
+      - Eingehend
+      summary: Meldung von Kick, etwa Beginn eines Streams oder ein neuer Follower
+      x-requirements:
+      - SA-2
+      - SA-3
+      - SA-5
+      x-role: Externer Dienst
+      security:
+      - webhookSignature: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelWebhook'
+      responses:
+        '204':
+          description: Angenommen oder ohne Bedeutung für uns
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 components:
   securitySchemes:
     session:
@@ -14812,6 +15105,7 @@ components:
           - tiers_ready
           - guardian_consent
           - second_factor
+          - link_channel
           - publish_page
         done:
           type: boolean
@@ -15330,6 +15624,11 @@ components:
         messages_enabled:
           type: boolean
           description: Ob Fans hier überhaupt schreiben können. Wer genau, sagt getContactOptions.
+        live:
+          type: array
+          description: Verknüpfte Kanäle, die gerade senden
+          items:
+            $ref: '#/components/schemas/LiveChannel'
         fan_referrals_enabled:
           type: boolean
           description: Ob der Creator Fans für Empfehlungen belohnt
@@ -15355,6 +15654,7 @@ components:
       - status
       - tips_enabled
       - messages_enabled
+      - live
       - fan_referrals_enabled
       - recommendations
       - show_platform_badge
@@ -19084,6 +19384,10 @@ components:
           - tip
           - new_member
           - purchase
+          - channel_follow
+          - channel_sub
+          - channel_gift
+          - channel_cheer
         enabled:
           type: boolean
         message_template:
@@ -19107,6 +19411,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Money'
+        min_count:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+          description: Ab so vielen verschenkten Abos, Bits oder Kicks
       additionalProperties: false
       required:
       - event
@@ -19116,6 +19425,7 @@ components:
       - image_media_id
       - duration_ms
       - min_amounts
+      - min_count
     AlertDesign:
       type: object
       properties:
@@ -19217,12 +19527,29 @@ components:
           - tip
           - new_member
           - purchase
+          - channel_follow
+          - channel_sub
+          - channel_gift
+          - channel_cheer
         display_name:
           type: string
         amount:
           anyOf:
           - $ref: '#/components/schemas/Money'
           - type: 'null'
+        platform:
+          type:
+          - string
+          - 'null'
+          enum:
+          - twitch
+          - kick
+          - null
+        quantity:
+          type:
+          - integer
+          - 'null'
+          description: Monate, verschenkte Abos, Bits oder Kicks
         message:
           type:
           - string
@@ -19238,6 +19565,8 @@ components:
       - event
       - display_name
       - amount
+      - platform
+      - quantity
       - message
       - is_test
       - created_at
@@ -19250,9 +19579,175 @@ components:
           - tip
           - new_member
           - purchase
+          - channel_follow
+          - channel_sub
+          - channel_gift
+          - channel_cheer
       additionalProperties: false
       required:
       - event
+    LiveChannel:
+      type: object
+      properties:
+        platform:
+          type: string
+          enum:
+          - twitch
+          - youtube
+          - kick
+        channel:
+          type: string
+        title:
+          type:
+          - string
+          - 'null'
+        url:
+          type: string
+          format: uri
+        player_url:
+          type: string
+          format: uri
+          description: Bei Twitch ergänzt der Browser parent mit der Domain, auf der er steht.
+        started_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - platform
+      - channel
+      - title
+      - url
+      - player_url
+      - started_at
+    Integration:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        platform:
+          type: string
+          enum:
+          - twitch
+          - youtube
+          - kick
+        title:
+          type: string
+        url:
+          type: string
+          format: uri
+        status:
+          type: string
+          enum:
+          - active
+          - disconnected
+          description: disconnected heisst, die Plattform nimmt den Zugang nicht mehr an; der Creator verknüpft neu.
+        show_live:
+          type: boolean
+          description: Zeigt den laufenden Stream auf der Seite
+        notify_fans:
+          type: boolean
+          description: Schickt Fans eine E-Mail, höchstens eine in zwölf Stunden je Creator
+        chat:
+          anyOf:
+          - type: object
+            properties:
+              enabled:
+                type: boolean
+              command:
+                type: string
+              text:
+                type: string
+              url:
+                type: string
+                format: uri
+                description: Hängt an jeder Antwort
+              allowed:
+                type: boolean
+                description: Falsch, bis der Creator das Recht auf den Chat gegeben hat (start mit chat=1)
+            additionalProperties: false
+            required:
+            - enabled
+            - command
+            - text
+            - url
+            - allowed
+          - type: 'null'
+        live:
+          anyOf:
+          - $ref: '#/components/schemas/LiveChannel'
+          - type: 'null'
+        checked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - platform
+      - title
+      - url
+      - status
+      - show_live
+      - notify_fans
+      - chat
+      - live
+      - checked_at
+      - created_at
+    Integrations:
+      type: object
+      properties:
+        platforms:
+          type: array
+          description: Plattformen, die sich verknüpfen lassen
+          items:
+            type: string
+            enum:
+            - twitch
+            - youtube
+            - kick
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Integration'
+      additionalProperties: false
+      required:
+      - platforms
+      - items
+    IntegrationInput:
+      type: object
+      properties:
+        show_live:
+          type: boolean
+        notify_fans:
+          type: boolean
+        chat:
+          type: object
+          properties:
+            enabled:
+              type: boolean
+            command:
+              type: string
+              maxLength: 25
+              description: Ausrufezeichen und ein Wort, etwa !support
+            text:
+              type: string
+              maxLength: 200
+              description: Ohne Links; die Adresse der eigenen Seite ergänzt aera
+          additionalProperties: false
+          required:
+          - enabled
+          - command
+          - text
+      additionalProperties: false
+    ChannelWebhook:
+      type: object
+      description: Aufbau je nach Plattform und Ereignis, siehe deren Dokumentation
+      additionalProperties: true
     ImportInput:
       type: object
       properties:
@@ -21268,6 +21763,7 @@ components:
           - offer
           - creator_sales
           - creator_tasks
+          - live
           - link_request
           - link_booking
         email_enabled:

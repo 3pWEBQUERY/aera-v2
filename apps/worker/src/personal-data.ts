@@ -34,6 +34,8 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
       from creator_plans p join creators c on c.id = p.creator_id where c.owner_user_id = ${user}`,
     gefolgt: Prisma.sql`select c.name as creator, c.handle, f.source, f.email_opt_in_at, f.created_at, f.unfollowed_at
       from follows f join creators c on c.id = f.creator_id where f.user_id = ${user}`,
+    verknuepfte_kanaele: Prisma.sql`select a.platform, a.title as kanal, a.login, a.status, a.created_at
+      from integration_accounts a join creators c on c.id = a.creator_id where c.owner_user_id = ${user}`,
     benachrichtigungen: Prisma.sql`select c.name as creator, n.kind, n.email_enabled, n.push_enabled, n.updated_at
       from notification_prefs n left join creators c on c.id = n.creator_id where n.user_id = ${user}`,
     mitteilungen_auf_geraeten: Prisma.sql`select split_part(p.endpoint, '/', 3) as dienst, s.user_agent, p.created_at

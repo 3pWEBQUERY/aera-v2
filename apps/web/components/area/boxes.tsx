@@ -26,6 +26,7 @@ export function PublishBox() {
     first_post: t.checklist.post,
     tiers_ready: t.checklist.tiers,
     payout_account: t.checklist.payout,
+    link_channel: t.checklist.channel,
     publish_page: t.checklist.publish,
   };
   const waitsForPayout =
