@@ -84,6 +84,7 @@ import { emailWebhook } from './routes/email-webhook';
 import { stripeWebhook } from './routes/stripe-webhook';
 import { studioRoutes } from './routes/studio';
 import { supportRoutes } from './routes/support';
+import { splitRoutes } from './routes/splits';
 import { statementRoutes } from './routes/statements';
 import { purchaseRoutes } from './routes/purchases';
 import { subscriptionRoutes } from './routes/subscriptions';
@@ -192,6 +193,7 @@ export async function buildApp(ctx: Context) {
       referralRoutes,
       fanReferralRoutes,
       recommendationRoutes,
+      splitRoutes,
       campaignRoutes,
       importRoutes,
       publicPageRoutes,

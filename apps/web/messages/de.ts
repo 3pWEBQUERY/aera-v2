@@ -7,6 +7,7 @@ import { channelsDe } from './channels-de';
 import { checkoutDe } from './checkout-de';
 import { paymentMethodsDe } from './payment-methods-de';
 import { growthDe, growthErrorsDe } from './growth-de';
+import { splitErrorsDe, splitsDe } from './splits-de';
 import { contactDe } from './contact-de';
 import { callsDe } from './calls-de';
 import { requestsDe } from './requests-de';
@@ -40,6 +41,7 @@ export const de = {
   ...checkoutDe,
   ...paymentMethodsDe,
   ...growthDe,
+  ...splitsDe,
   ...homeDe,
   ...inboxDe,
   ...contactDe,
@@ -252,6 +254,7 @@ export const de = {
     own_entry: 'Eigene Einträge kannst du nicht werten.',
     already_exists: 'Diesen Beitrag gibt es in diesem Forum schon.',
     ...growthErrorsDe,
+    ...splitErrorsDe,
     message_sent: 'Die Nachricht ist schon gesendet.',
     video_too_long: 'Das Video ist zu lang. Erlaubt sind 3 Minuten.',
     video_unreadable: 'Dieses Video lässt sich nicht umwandeln. Nimm eine andere Fassung.',

@@ -51,6 +51,7 @@ export const studioDe = {
     domain: 'Eigene Domain',
     referral: 'Creator einladen',
     recommend: 'Empfehlungen',
+    collab: 'Kooperationen',
     campaigns: 'Aktionsseiten',
     import: 'Umzug von Patreon',
     settings: 'Einstellungen',

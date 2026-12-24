@@ -51,6 +51,7 @@ export const studioEn: typeof studioDe = {
     domain: 'Custom domain',
     referral: 'Invite creators',
     recommend: 'Referrals',
+    collab: 'Collaborations',
     campaigns: 'Campaign pages',
     import: 'Move from Patreon',
     settings: 'Settings',

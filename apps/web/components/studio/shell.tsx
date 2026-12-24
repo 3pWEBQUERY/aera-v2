@@ -46,6 +46,7 @@ export type StudioView =
   | 'domain'
   | 'referral'
   | 'recommend'
+  | 'collab'
   | 'campaigns'
   | 'import'
   | 'team'
@@ -88,6 +89,7 @@ const ITEMS: Record<StudioView, Item> = {
   domain: { key: 'domain', href: '/studio/domain', icon: 'page' },
   referral: { key: 'referral', href: '/studio/werben', icon: 'community' },
   recommend: { key: 'recommend', href: '/studio/empfehlungen', icon: 'share' },
+  collab: { key: 'collab', href: '/studio/kooperationen', icon: 'community' },
   campaigns: { key: 'campaigns', href: '/studio/aktionsseiten', icon: 'clock' },
   import: { key: 'import', href: '/studio/umzug', icon: 'upload' },
   team: { key: 'team', href: '/studio/team', icon: 'person' },
@@ -132,6 +134,7 @@ function menu({ features, user }: AreaData): { group?: GroupKey; items: Item[] }
         on('inbox') && ITEMS.calls,
         selling && ITEMS.promos,
         selling && ITEMS.buttons,
+        ITEMS.collab,
         ITEMS.income,
       ],
     },

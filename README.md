@@ -395,6 +395,14 @@ Unter `/studio/discord` verbindet ein Creator seinen Server und ordnet jeder Stu
 - Die Bestellung hält fest, was im Bundle war (`order_items.bundle_product_ids`). Käufer behalten diesen Inhalt, auch wenn der Creator das Bundle später ändert.
 - Die Gebühr folgt bei Bundles den Produkten, beim Zeitpass den Beiträgen. Rabattcodes und Aktionen für «Alles» gelten auch hier.
 
+## Umsatz teilen
+
+- Unter `/studio/kooperationen` bietet ein Creator anderen einen Anteil an (P-1, P-3): an einem Beitrag, einem Produkt oder an der ganzen Seite, dort nach Einnahmen getrennt. Eingeladen wird per E-Mail oder Adresse der Seite, gültig 30 Tage. Die Regeln stehen in `packages/core/src/splits.ts`.
+- Der Anteil gilt ab der Zusage (`splits`) und wird nie geändert, nur beendet und neu angeboten. Beenden kann jede Seite sofort; massgebend ist, wann der Fan bezahlt hat. Annehmen geht nur mit aktivem Auszahlungskonto, sonst bliebe das Geld liegen. Wer noch keine Seite hat, sieht die Einladung unter `/beteiligungen`.
+- Gerechnet wird von dem, was dem Creator nach allen Gebühren bleibt: zuerst die Anteile an den Inhalten, danach vom Rest jene an der ganzen Seite. Abgerundet wird zugunsten des Creators, je Ziel gehen höchstens 90 % weg. Bei Bundles verteilt sich der Betrag nach dem normalen Preis der Produkte (`order_items.bundle_values`).
+- `bookPayment` bucht die Zahlung wie bisher ganz für den Creator und verschiebt die Anteile mit einer zweiten Buchung (Art `split`, `packages/db/src/splits.ts`). Jede Seite bekommt eine eigene Überweisung. Eine Erstattung oder Rückbuchung holt von allen den gleichen Teil zurück.
+- Wer einen Anteil bekommt, sieht Betrag und Inhalt, aber nie den Fan (`GET /v1/me/split-income`). In der Monatsabrechnung stehen weitergegebene und erhaltene Anteile für sich.
+
 ## Erstattung und Rückbuchung
 
 - `requestRefund` aus `@aera/db/refunds` merkt eine Erstattung in der laufenden Transaktion vor. Der Worker löst sie innert einer Minute bei Stripe aus. Das gilt auch für automatische Erstattungen, etwa bei unbeantworteten Nachrichten.

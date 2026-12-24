@@ -56,6 +56,7 @@
     "./stream": "./src/stream.ts",
     "./integrations": "./src/integrations.ts",
     "./team": "./src/team.ts",
+    "./splits": "./src/splits.ts",
     "./push": "./src/push.ts",
     "./buy-button": "./src/buy-button.ts",
     "./watermark": "./src/watermark.ts",

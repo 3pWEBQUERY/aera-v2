@@ -424,6 +424,9 @@ model creators {
   requests                                                             requests[]
   sales_settings_log                                                   sales_settings_log[]
   sessions                                                             sessions[]
+  split_shares                                                         split_shares[]
+  splits_splits_creator_idTocreators                                   splits[]                  @relation("splits_creator_idTocreators")
+  splits_splits_recipient_idTocreators                                 splits[]                  @relation("splits_recipient_idTocreators")
   stream_message_settings                                              stream_message_settings?
   stream_messages                                                      stream_messages[]
   tags                                                                 tags[]
@@ -1158,6 +1161,7 @@ model order_items {
   bundle_id          String?          @db.Uuid
   pass_id            String?          @db.Uuid
   bundle_product_ids String[]         @default([]) @db.Uuid
+  bundle_values      Json?
   gifts              gifts?
   license_keys       license_keys[]
   bundles            bundles?         @relation(fields: [creator_id, bundle_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
@@ -1346,6 +1350,7 @@ model payments {
   subscriptions        subscriptions?        @relation(fields: [creator_id, subscription_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
   users                users                 @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   refunds              refunds[]
+  split_shares         split_shares[]
   tax_records          tax_records[]
   transfers            transfers[]
 
@@ -1593,6 +1598,7 @@ model posts {
   promo_codes        promo_codes[]
   reactions          reactions[]
   reading_list_items reading_list_items[]
+  splits             splits[]
 
   @@unique([creator_id, id])
   @@unique([creator_id, slug])
@@ -1702,6 +1708,7 @@ model products {
   media_assets   media_assets?    @relation(fields: [creator_id, cover_media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
   creators       creators         @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   promo_codes    promo_codes[]
+  splits         splits[]
 
   @@unique([creator_id, id])
   @@unique([creator_id, slug])
@@ -2077,6 +2084,7 @@ model transfers {
 
   @@index([creator_id])
   @@index([release_at], where: raw("(status = 'scheduled'::text)"))
+  @@index([payment_id])
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -2170,6 +2178,7 @@ model users {
   requests                                                               requests[]
   sales_settings_log                                                     sales_settings_log[]
   sessions                                                               sessions[]
+  splits                                                                 splits[]
   stripe_customers                                                       stripe_customers[]
   subscriptions                                                          subscriptions[]
   support_access_sessions_support_access_sessions_admin_user_idTousers   support_access_sessions[] @relation("support_access_sessions_admin_user_idTousers")
@@ -3534,4 +3543,53 @@ model comment_media {
 
   @@id([comment_id, media_id])
   @@index([media_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model split_shares {
+  id           String   @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  payment_id   String   @db.Uuid
+  creator_id   String   @db.Uuid
+  split_id     String?  @db.Uuid
+  amount_minor BigInt
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  creators     creators @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  payments     payments @relation(fields: [payment_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  splits       splits?  @relation(fields: [split_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([creator_id, id(sort: Desc)])
+  @@index([split_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model splits {
+  id                                     String         @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id                             String         @db.Uuid
+  recipient_id                           String?        @db.Uuid
+  email                                  String?        @db.Citext
+  scope                                  String
+  post_id                                String?        @db.Uuid
+  product_id                             String?        @db.Uuid
+  kinds                                  String[]       @default([])
+  role                                   String?
+  share_bps                              Int
+  status                                 String         @default("invited")
+  invited_by                             String         @db.Uuid
+  invited_at                             DateTime       @default(now()) @db.Timestamptz(6)
+  accepted_at                            DateTime?      @db.Timestamptz(6)
+  ended_at                               DateTime?      @db.Timestamptz(6)
+  created_at                             DateTime       @default(now()) @db.Timestamptz(6)
+  split_shares                           split_shares[]
+  creators_splits_creator_idTocreators   creators       @relation("splits_creator_idTocreators", fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  posts                                  posts?         @relation(fields: [creator_id, post_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  products                               products?      @relation(fields: [creator_id, product_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  users                                  users          @relation(fields: [invited_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  creators_splits_recipient_idTocreators creators?      @relation("splits_recipient_idTocreators", fields: [recipient_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([creator_id])
+  @@index([email], where: raw("(recipient_id IS NULL)"))
+  @@index([recipient_id])
 }

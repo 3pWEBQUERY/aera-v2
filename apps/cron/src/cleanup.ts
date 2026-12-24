@@ -108,6 +108,8 @@ export async function purgePosts(db: Db, now = new Date()) {
     db.prices.deleteMany({ where: { post_id: { in: ids } } }),
     db.waitlist_entries.deleteMany({ where: { campaign_pages: { post_id: { in: ids } } } }),
     db.campaign_pages.deleteMany({ where: { post_id: { in: ids } } }),
+    // Nie verkauft, also gab die Vereinbarung auch niemandem etwas.
+    db.splits.deleteMany({ where: { post_id: { in: ids } } }),
     db.posts.deleteMany({ where: { id: { in: ids } } }),
   ]);
   return { posts: ids.length };

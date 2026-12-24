@@ -9,6 +9,7 @@ import { dunningNotice, endUnpaid, queueDunning } from '@aera/db/dunning';
 import { bookPayment, createOrder, type OrderLine } from '@aera/db/purchases';
 import { queueGifts, redeemGift } from '@aera/db/gifts';
 import { requestRefund } from '@aera/db/refunds';
+import { createStatements, statementResult, type StatementTotals } from '@aera/db/statements';
 import { queueTrials } from '@aera/db/trials';
 import { planAt, videoPriority } from '@aera/db/plans';
 import { createTestDatabase } from '@aera/db/testing';
@@ -846,8 +847,8 @@ describe('Erstattung und Rückbuchung', () => {
     await task(db, payments, (err) => errors.push(err));
     return errors;
   };
-  async function sale(sent: boolean) {
-    const s = await shop();
+  async function sale(sent: boolean, given?: Shop) {
+    const s = given ?? (await shop());
     const fan = await s.user();
     const o = await order(s, fan.id);
     await event('checkout.session.completed', o.session);
@@ -1010,6 +1011,108 @@ describe('Erstattung und Rückbuchung', () => {
       platform_cost: 1500,
       creator_balance: 0,
       creator_transferred: -891,
+    });
+  });
+
+  describe('mit geteiltem Umsatz', () => {
+    /** Beitrag für 1000: Nach Gebühren bleiben 891, davon gehen 25 % für den Schnitt und 10 % der ganzen Seite weg. */
+    async function shared(sent: boolean) {
+      const s = await shop();
+      const [cut, host] = [await shop(), await shop()];
+      const common = {
+        creator_id: s.creator.id,
+        status: 'active',
+        invited_by: s.creator.owner_user_id,
+        accepted_at: new Date(Date.now() - DAY),
+      };
+      await db.splits.createMany({
+        data: [
+          { ...common, recipient_id: cut.creator.id, scope: 'post', post_id: s.post.id, share_bps: 2500 },
+          { ...common, recipient_id: host.creator.id, scope: 'page', kinds: ['posts'], share_bps: 1000 },
+          { ...common, recipient_id: host.creator.id, scope: 'page', kinds: ['tips'], share_bps: 5000 },
+          {
+            ...common,
+            recipient_id: cut.creator.id,
+            scope: 'page',
+            kinds: ['posts'],
+            share_bps: 5000,
+            status: 'ended',
+            ended_at: new Date(Date.now() - 1000),
+          },
+        ],
+      });
+      const of = await sale(sent, s);
+      const owed = async () =>
+        Promise.all(
+          [s, cut, host].map(
+            async ({ creator }) =>
+              0 - ((await balance(creator.id)) as { creator_balance: number }).creator_balance,
+          ),
+        );
+      const zero = async () => {
+        const sums =
+          await db.$queryRaw`select 1 from ledger_entries e join ledger_transactions t on t.id = e.transaction_id
+          where t.payment_id = ${of.payment.id}::uuid group by t.id having sum(e.amount_minor) <> 0`;
+        expect(sums).toEqual([]);
+      };
+      return { ...of, owed, zero, accounts: [s, cut, host].map((one) => `acct_${one.creator.handle}`) };
+    }
+
+    it('verteilt jede Zahlung und überweist jedem seinen Teil', async () => {
+      const s = await shared(false);
+      expect(await s.owed()).toEqual([603, 222, 66]);
+      await s.zero();
+      await run(sendTransfers);
+      const sent = Object.fromEntries(stripe.transfers.map(({ account, amount }) => [account, amount]));
+      expect(s.accounts.map((account) => sent[account])).toEqual([603, 222, 66]);
+      expect(await s.owed()).toEqual([0, 0, 0]);
+    });
+
+    it('holt bei einer Erstattung von allen den gleichen Teil zurück', async () => {
+      const s = await shared(false);
+      await s.refund(500);
+      // Von 891 bleiben 445, von jedem Anteil die Hälfte.
+      expect(await s.owed()).toEqual([301, 111, 33]);
+      await run(sendTransfers);
+      expect(stripe.transfers.map(({ amount }) => amount).sort((a, b) => b - a)).toEqual([301, 111, 33]);
+      await s.refund(500);
+      expect(stripe.reversals.map(({ amount }) => amount).sort((a, b) => b - a)).toEqual([301, 111, 33]);
+      expect(await s.owed()).toEqual([0, 0, 0]);
+      await s.zero();
+    });
+
+    it('nimmt bei einer Rückbuchung alles zurück und verteilt es nach einem Erfolg wieder', async () => {
+      const s = await shared(true);
+      stripe.transfers = [];
+      await s.dispute('needs_response', true);
+      await run(reverseTransfers);
+      expect(stripe.reversals.map(({ amount }) => amount).sort((a, b) => b - a)).toEqual([603, 222, 66]);
+      expect(await s.owed()).toEqual([0, 0, 0]);
+      await s.dispute('won');
+      await run(sendTransfers);
+      expect(stripe.transfers.map(({ amount }) => amount).sort((a, b) => b - a)).toEqual([603, 222, 66]);
+      await s.zero();
+    });
+
+    it('zeigt in der Monatsabrechnung, was gegeben und erhalten wurde', async () => {
+      const s = await shared(false);
+      await createStatements(db, new Date(Date.now() + 40 * DAY));
+      const rows = await db.creator_statements.findMany({
+        where: { creators: { handle: { in: s.accounts.map((account) => account.slice(5)) } } },
+      });
+      const all = rows.map((row) => row.totals as unknown as StatementTotals);
+      expect(
+        all.map(({ net_minor, shared_minor, received_minor }) => [net_minor, shared_minor, received_minor]),
+      ).toEqual(
+        expect.arrayContaining([
+          [891, 288, 0],
+          [0, 0, 222],
+          [0, 0, 66],
+        ]),
+      );
+      expect(all.map(statementResult).sort((a, b) => b - a)).toEqual([603, 222, 66]);
+      // Offene Überweisungen gingen sonst im nächsten Test hinaus.
+      await run(sendTransfers);
     });
   });
 
