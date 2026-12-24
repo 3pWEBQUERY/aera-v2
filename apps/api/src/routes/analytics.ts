@@ -1,6 +1,6 @@
 import { addDays } from '@aera/core/time';
 import { z } from 'zod';
-import { postStats, RANGE_DAYS_MAX, requireRange, summary, today } from '../lib/analytics';
+import { cohorts, postStats, RANGE_DAYS_MAX, requireRange, summary, today } from '../lib/analytics';
 import { notFound } from '../lib/problem';
 import { requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
@@ -26,6 +26,12 @@ export async function analyticsRoutes(app: App) {
       return summary(db, { creatorId, zone: await zoneOf(userId), from, to });
     },
   );
+
+  /** Wie lange Mitglieder bleiben, nach Eintrittsmonat (ST-7). */
+  app.get('/analytics/cohorts', { config: { access: 'user', team: ['finance'] } }, async (request) => {
+    const { creatorId, userId } = requireCreator(request);
+    return { items: await cohorts(db, creatorId, await zoneOf(userId)) };
+  });
 
   app.get(
     '/posts/:postId/stats',

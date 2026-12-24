@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { AreaData } from '@/lib/area';
 import { useArea } from '../area/area';
 import { AccountMenu, CreateMenu, Views } from '../area/head';
@@ -11,6 +11,7 @@ import { Icon, type IconName } from '../icons';
 import { MEMBER_HOME } from '@/lib/paths';
 import { may, mayOpen } from '@/lib/team';
 import { useUnread } from '../inbox/use-unread';
+import { Find } from './find';
 
 export type StudioView =
   | 'start'
@@ -113,10 +114,29 @@ export function Shell({
   const {
     studio: t,
     library: { memberArea },
+    find,
   } = useMessages();
   const { data } = useArea();
   const { creator, user } = data;
   const [more, setMore] = useState(false);
+  const [search, setSearch] = useState(false);
+  useEffect(() => {
+    const shortcut = (event: KeyboardEvent) => {
+      if (
+        event.key.toLowerCase() !== 'k' ||
+        !(event.metaKey || event.ctrlKey) ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return;
+      // Im Editor setzt dieselbe Taste einen Link.
+      if (document.querySelector('dialog[open]')) return;
+      event.preventDefault();
+      setSearch(true);
+    };
+    document.addEventListener('keydown', shortcut);
+    return () => document.removeEventListener('keydown', shortcut);
+  }, []);
   const unread = useUnread(
     'creator',
     data.unread,
@@ -171,6 +191,16 @@ export function Shell({
         <Brand />
         {!user.team && <Views view="studio" />}
         <nav className="side-nav" aria-label={t.nav}>
+          <button
+            type="button"
+            className="nav-item"
+            aria-haspopup="dialog"
+            aria-keyshortcuts="Control+K Meta+K"
+            onClick={() => setSearch(true)}
+          >
+            <Icon name="search" />
+            {find.open}
+          </button>
           {groups.map(({ group, items }) =>
             group ? (
               <div key={group} role="group" aria-label={t[group]}>
@@ -221,9 +251,19 @@ export function Shell({
           {t.more}
         </button>
       </nav>
+      {search && (
+        <Find
+          areas={every.map((item) => ({ ...item, name: nameOf(item.key) }))}
+          onClose={() => setSearch(false)}
+        />
+      )}
       {more && (
         <Dialog title={t.more} onClose={() => setMore(false)}>
           <nav className="more-list" aria-label={t.more} onClick={() => setMore(false)}>
+            <button type="button" className="nav-item" aria-haspopup="dialog" onClick={() => setSearch(true)}>
+              <Icon name="search" />
+              {find.open}
+            </button>
             {rest.map((item) => link(item))}
             {user.team_count > 0 && (
               <Link href="/team" className="nav-item">

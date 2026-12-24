@@ -201,3 +201,61 @@ export async function postStats(db: DbLike, range: Range, postId: string) {
       .sort((a, b) => b.views - a.views || b.purchases - a.purchases),
   };
 }
+
+/** So viele Monate nach dem Eintritt zeigt die Kohorten-Auswertung. */
+export const COHORT_MONTHS = 12;
+
+/**
+ * Wie lange Mitglieder bleiben, nach dem Monat ihres ersten Eintritts (ST-7). Gezählt werden Personen: Wer geht und
+ * wiederkommt, bleibt in seinem ersten Monat. Jede Person wird genau n Monate nach ihrem eigenen Eintritt geprüft; ein
+ * Wert erscheint darum erst, wenn der ganze Monat so lange her ist.
+ */
+export async function cohorts(db: DbLike, creatorId: string, zone: string, now = new Date()) {
+  const people = Prisma.sql`
+    life as (
+      select s.user_id, e.subscription_id,
+        min(e.occurred_at) filter (where e.type = 'started') as started,
+        min(e.occurred_at) filter (where e.type = 'canceled') as canceled
+      from subscription_events e join subscriptions s on s.id = e.subscription_id
+      where e.creator_id = ${creatorId}::uuid group by 1, 2
+    ),
+    people as (
+      select user_id, min(started) as joined, date_trunc('month', min(started) at time zone ${zone}) as month
+      from life where started is not null group by 1
+      having min(started) at time zone ${zone} >=
+        date_trunc('month', ${now}::timestamptz at time zone ${zone}) - make_interval(months => ${COHORT_MONTHS}::int)
+    )`;
+  const [rows, revenue] = await Promise.all([
+    db.$queryRaw<{ month: string; step: number; members: number; stayed: number }[]>`
+      with ${people}
+      select to_char(p.month, 'YYYY-MM') as month, n as step, count(*)::int as members,
+        count(*) filter (where exists (
+          select 1 from life l where l.user_id = p.user_id
+            and l.started <= p.joined + make_interval(months => n)
+            and (l.canceled is null or l.canceled > p.joined + make_interval(months => n))
+        ))::int as stayed
+      from people p cross join generate_series(0, ${COHORT_MONTHS}::int) n
+      where (p.month + make_interval(months => n + 1)) at time zone ${zone} <= ${now} or n = 0
+      group by 1, 2 order by 1 desc, 2`,
+    db.$queryRaw<{ month: string; currency: string; amount: bigint }[]>`
+      with ${people}
+      select to_char(p.month, 'YYYY-MM') as month, pay.currency::text as currency,
+        sum(pay.gross_minor - coalesce((
+          select sum(r.amount_minor) from refunds r where r.payment_id = pay.id and r.status = 'succeeded'
+        ), 0))::bigint as amount
+      from people p join payments pay on pay.user_id = p.user_id and pay.creator_id = ${creatorId}::uuid
+      where pay.subscription_id is not null and pay.status in ('succeeded', 'partially_refunded')
+      group by 1, 2 order by 1, 2`,
+  ]);
+  return [...new Set(rows.map((r) => r.month))].map((month) => {
+    const steps = rows.filter((r) => r.month === month);
+    return {
+      month,
+      members: steps[0]!.members,
+      retained: steps.slice(1).map((r) => r.stayed),
+      revenue: revenue
+        .filter((r) => r.month === month)
+        .map(({ currency, amount }) => ({ currency, amount_minor: Number(amount) })),
+    };
+  });
+}

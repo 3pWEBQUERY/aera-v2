@@ -10,6 +10,7 @@ import { linksEn } from './links-en';
 import { membersEn } from './members-en';
 import { inboxEn } from './inbox-en';
 import { onboardingEn } from './onboarding-en';
+import { searchEn } from './search-en';
 import { teamEn } from './team-en';
 import { statsEn } from './stats-en';
 import { studioEn } from './studio-en';
@@ -28,6 +29,7 @@ export const en: Messages = {
   ...membersEn,
   ...statsEn,
   ...teamEn,
+  ...searchEn,
   ...alertsEn,
   signIn: {
     title: 'Good to see you',

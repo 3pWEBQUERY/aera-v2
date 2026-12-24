@@ -1121,6 +1121,14 @@ export interface AnalyticsSummary {
   cancellation_reasons: NamedCount[];
   series: { day: string; metric: string; value: number; currency: string | null }[];
 }
+/** Mitglieder mit demselben Eintrittsmonat (ST-7). */
+export interface Cohort {
+  month: string;
+  members: number;
+  /** Wer 1, 2, 3 … Monate nach dem Eintritt noch Mitglied war. */
+  retained: number[];
+  revenue: Money[];
+}
 export interface PostStats {
   views: number;
   preview_views: number;

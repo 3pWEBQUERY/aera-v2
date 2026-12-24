@@ -7,6 +7,7 @@ import type {
   AnalyticsSummary,
   Balance,
   BankPayout,
+  Cohort,
   CreatorPlan,
   Export,
   Member,
@@ -90,6 +91,9 @@ export async function loadPostStats(id: string) {
   ]);
   return post && stats ? { post, stats } : redirect('/anmelden');
 }
+
+export const loadCohorts = async () =>
+  ((await serverApi<{ items: Cohort[] }>('/analytics/cohorts')) ?? redirect('/anmelden')).items;
 
 export const loadPlan = async () =>
   (await serverApi<CreatorPlan>('/creators/me/plan')) ?? redirect('/anmelden');
