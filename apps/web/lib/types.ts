@@ -1,6 +1,7 @@
 import type { FEE_KINDS, Flag, MESSAGE_AUDIENCES, MESSAGE_SEVERITIES, PlanCode } from '@aera/core/flags';
 import type { MemberFilter, MemberStatus } from '@aera/core/members';
 import type { AlertDesign, AlertEventKind } from '@aera/core/alerts';
+import type { OverlayDesign, OverlayKind, OverlayPeriod } from '@aera/core/stream';
 import type { Platform } from '@aera/core/channels';
 import type { WhoCanWrite } from '@aera/core/inbox';
 import type { ActionTarget, ModerationKind, ReportCategory, ReportTarget } from '@aera/core/moderation';
@@ -969,6 +970,29 @@ export interface AlertEvent {
   quantity: number | null;
   message: string | null;
   created_at: string;
+}
+
+/** Overlay mit den letzten Unterstützern oder der Bestenliste (SW-2). */
+export interface OverlayWidget {
+  id: string;
+  kind: OverlayKind;
+  name: string;
+  item_count: number;
+  period: OverlayPeriod;
+  design: OverlayDesign;
+  created_at: string;
+}
+/** Bezahlte Nachricht, die auf die Freigabe für den Stream wartet (SW-3). */
+export interface PendingStreamMessage {
+  id: string;
+  display_name: string;
+  message: string;
+  amount: Money;
+  created_at: string;
+}
+export interface StreamMessages {
+  settings: { approval: boolean; read_aloud: boolean; min_amounts: Money[]; moderator_link: boolean };
+  pending: PendingStreamMessage[];
 }
 
 /** Zahlungsart im Konto. */

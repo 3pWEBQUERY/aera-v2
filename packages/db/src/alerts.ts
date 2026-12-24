@@ -14,9 +14,8 @@ export interface NewAlert {
 /**
  * Hält einen Stream-Alert zu einer Zahlung fest (SW-1) und ergibt seine ID. Null heisst: nichts zu zeigen, weil es die
  * Zahlung schon gab, die Seite keine Quelle hat, die Streaming-Werkzeuge ausgeschaltet sind oder die Nachricht zuerst
- * freizugeben ist (SW-3). Danach, also nach dem
- * Ende der Transaktion, meldet `notifyAlert` aus @aera/core/alerts den Alert an die offenen Quellen. Geht die Meldung
- * verloren, holt die Quelle ihn beim nächsten Verbinden nach.
+ * freizugeben ist (SW-3). Danach, also nach dem Ende der Transaktion, meldet `notifyAlert` aus @aera/core/alerts den
+ * Alert an die offenen Quellen. Geht die Meldung verloren, holt die Quelle ihn beim nächsten Verbinden nach.
  */
 export async function recordAlert(db: DbLike, alert: NewAlert): Promise<string | null> {
   const { creator_id, currency } = alert;

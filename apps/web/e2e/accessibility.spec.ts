@@ -94,6 +94,8 @@ const ELSEWHERE: Record<string, string> = {
   '/folgen/[handle]': 'fan.spec.ts',
   '/nachricht/[handle]': 'inbox.spec.ts',
   '/stream-alerts': 'alerts.spec.ts',
+  '/stream-freigabe': 'stream.spec.ts',
+  '/stream-overlay': 'stream.spec.ts',
   '/studio/auswertungen/[postId]': 'income.spec.ts',
   '/studio/mitglieder/[userId]': 'members.spec.ts',
   '/termin': 'links-booking.spec.ts',

@@ -450,6 +450,35 @@ export async function addStatement(handle: string) {
   }
 }
 
+/** Bezahltes Trinkgeld mit einer Nachricht, die auf die Freigabe wartet. Ein echter Kauf bräuchte Stripe. */
+export async function addPaidMessage(handle: string, name: string, message: string) {
+  const db = new Client({ connectionString: DATABASE_URL });
+  await db.connect();
+  try {
+    await db.query(
+      `with creator as (select id from creators where handle = $1),
+        fan as (insert into users (email, display_name) values ($2, $3) returning id),
+        bought as (
+          insert into orders (creator_id, user_id, currency, total_minor)
+          select creator.id, fan.id, 'CHF', 1000 from creator, fan returning *),
+        item as (
+          insert into order_items (creator_id, order_id, kind, amount_minor, tip_message)
+          select creator_id, id, 'tip', 1000, $4 from bought),
+        paid as (
+          insert into payments (creator_id, user_id, order_id, status, method, currency, gross_minor, paid_at)
+          select creator_id, user_id, id, 'succeeded', 'card', 'CHF', 1000, now() from bought returning *),
+        alert as (
+          insert into alert_events (creator_id, event, payment_id, display_name, amount_minor, currency, message, released_at)
+          select creator_id, 'tip', id, $3, 1000, 'CHF', $4, null from paid returning *)
+      insert into stream_messages (creator_id, alert_event_id, status, read_aloud)
+      select creator_id, id, 'pending', true from alert`,
+      [handle, newEmail(), name, message],
+    );
+  } finally {
+    await db.end();
+  }
+}
+
 /** Verknüpfter Kanal, der gerade sendet. Verknüpfen ginge nur mit einem echten Konto bei der Plattform. */
 export async function addLiveChannel(handle: string, platform: string, title: string) {
   const db = new Client({ connectionString: DATABASE_URL });

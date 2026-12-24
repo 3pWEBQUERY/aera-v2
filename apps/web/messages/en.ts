@@ -1,4 +1,5 @@
 import { alertsEn } from './alerts-en';
+import { streamEn } from './stream-en';
 import type { Messages } from '.';
 import { adminEn } from './admin-en';
 import { areaEn } from './area-en';
@@ -29,6 +30,7 @@ export const en: Messages = {
   ...membersEn,
   ...statsEn,
   ...alertsEn,
+  ...streamEn,
   signIn: {
     title: 'Good to see you',
     lead: 'Sign in or create an account. You don’t need a password.',

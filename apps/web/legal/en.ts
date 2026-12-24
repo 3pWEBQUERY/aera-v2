@@ -99,6 +99,7 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
             {
               list: [
                 'The creator you follow, write to or buy from: your display name and what happens between you. They only see your email address if you are a member or have agreed to receive their emails.',
+                'Viewers of a live stream: if a creator streams, they can show your display name and the amount when you tip, join or buy, including in a leaderboard. Your message with a tip can appear and be read aloud. A person who approves messages for the creator may see it first.',
                 'Stripe for payments, payouts, fraud protection and verifying the identity of creators ([Stripe’s privacy policy](https://stripe.com/privacy)).',
                 'Resend for sending our emails ([Resend’s privacy policy](https://resend.com/legal/privacy-policy)).',
                 'The provider of our server. The database, files and backups are stored there.',

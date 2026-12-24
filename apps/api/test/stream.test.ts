@@ -72,7 +72,13 @@ describe('Overlays (SW-2)', () => {
     await pay(c, noa, 900, { ...ago(3), kind: 'paid_message' });
     const back = await pay(c, noa, 1100, ago(2));
     await h.db.refunds.create({
-      data: { creator_id: c.id, payment_id: back.id, amount_minor: 1100, reason: 'requested', status: 'succeeded' },
+      data: {
+        creator_id: c.id,
+        payment_id: back.id,
+        amount_minor: 1100,
+        reason: 'requested',
+        status: 'succeeded',
+      },
     });
     await pay(other, noa, 1300);
 
