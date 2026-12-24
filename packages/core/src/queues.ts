@@ -25,6 +25,8 @@ export const SETTLEMENT_QUEUE = 'settlement';
 export const CHANNEL_QUEUE = 'channels';
 /** Mitteilungen auf Geräte (F-8). */
 export const PUSH_QUEUE = 'push';
+/** Persönliche Kopien mit Wasserzeichen (I-10). Getrennt, denn jemand wartet darauf, und jede braucht viel Speicher. */
+export const MARK_QUEUE = 'watermarks';
 /** Alle Warteschlangen, in der Reihenfolge des Admin-Bereichs (A-11). Neue hier eintragen. */
 export const QUEUES = [
   EMAIL_QUEUE,
@@ -40,6 +42,7 @@ export const QUEUES = [
   DOMAIN_QUEUE,
   CHANNEL_QUEUE,
   PUSH_QUEUE,
+  MARK_QUEUE,
 ] as const;
 export type QueueName = (typeof QUEUES)[number];
 

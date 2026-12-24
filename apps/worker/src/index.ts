@@ -16,6 +16,7 @@ import {
   PUSH_QUEUE,
   pushOptions,
   LONG_VIDEO_QUEUE,
+  MARK_QUEUE,
   messageEmailOptions,
   MEDIA_QUEUE,
   POST_EMAIL_QUEUE,
@@ -64,6 +65,7 @@ import {
 import { sendGuardianEmail, sendGuardianPayoutEmail } from './guardian-email';
 import { ALARM_PAUSE_SECONDS, sendHealthAlarms } from './health-alarm';
 import { processImage } from './image';
+import { giveUpMark, markDownload } from './watermark';
 import { giveUpInvite, sendImportInvite } from './import-invite';
 import { createMailer } from './mailer';
 import { sendLiveEmail } from './live-email';
@@ -278,6 +280,7 @@ const workers = [
   ),
   start(MEDIA_QUEUE, 2, { image: (data) => processImage(deps, data) }, giveUpMedia),
   start(FILE_QUEUE, 2, { file: (data) => processFile(deps, data) }, giveUpMedia),
+  start(MARK_QUEUE, 1, { mark: (data) => markDownload(deps, data) }, (job) => giveUpMark(db, job.data)),
   start(SCAN_QUEUE, 1, { scan_missing: () => scanMissing(deps) }),
   // Umwandeln braucht viel Rechenzeit, darum rechnet immer nur ein Video. Lange kommen in eine eigene Schlange und machen
   // Pause, solange ein kurzes läuft. Stürzt der Worker dabei ab, beginnt es von vorn.

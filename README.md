@@ -171,6 +171,8 @@ Unter `/studio/kanaele` verknüpft ein Creator seine Kanäle. Regeln stehen in `
 
 - Die Plattform lässt sich als Web-App installieren (`app/app.webmanifest`, `public/sw.js`), die Seite eines einzelnen Creators nicht. In der installierten App leitet `components/web-app.tsx` Klicks auf `name.<Domain>` nach `/c/name` um. Sonst öffnete das Gerät dafür ein zweites Fenster, auf dem iPhone ohne Anmeldung.
 - Der Service Worker läuft nur für Angemeldete. Ohne Verbindung zeigt er `/offline`. Diese Seite kommt ohne Skripte und Dateien aus.
+- Die Leseliste (`/leseliste`, Tabelle `reading_list_items`) liegt beim Konto. Jedes Gerät gleicht sich beim Öffnen einer Seite der Hauptdomain ab (`lib/reading-list.ts`): Es speichert je Beitrag eine Seite ohne Skripte aus `/leseliste/offline/<id>` samt Bildern. Ohne Verbindung zeigt der Service Worker die Liste, wo sonst `/offline` stünde.
+- Gespeichert bleibt nur, was die Person beim letzten Abgleich lesen durfte. Nach dem Abmelden löscht das Gerät alles, ohne Abgleich nach 30 Tagen. Audio, Video und Dateien gibt es nur mit Verbindung.
 - Mitteilungen (Web Push) brauchen `VAPID_PRIVATE_KEY` in API und Worker. Den öffentlichen Schlüssel leitet `@aera/core/push` daraus ab. Auf iPhone und iPad gibt es sie erst in der installierten App.
 - Ein Gerät hängt an seiner Sitzung (`push_subscriptions.session_id`): Wer sich dort abmeldet, bekommt nichts mehr. Nach der nächsten Anmeldung desselben Kontos meldet sich das Gerät selbst wieder an.
 - Verschickt wird über die Warteschlange `push` (`apps/worker/src/push.ts`). Eine neue Art braucht einen Eintrag in `pushJob` (`@aera/core/queues`), in `notices` und, wenn sie einstellbar sein soll, in `NOTIFICATIONS` (`@aera/core/page`). Der Worker prüft beim Versand nochmals, ob der Anlass noch gilt.
@@ -204,6 +206,13 @@ Unter `/studio/kanaele` verknüpft ein Creator seine Kanäle. Regeln stehen in `
 - Mit eigenem Hintergrund leitet `palette` alle Töne aus zwei Farben ab und hält jeden Text über Kontrast 4.5. Ohne ihn gelten die Farben aus `globals.css`; `scheme-light` und `scheme-dark` legen die Helligkeit fest.
 - Der Hinweis «Erstellt mit aera» lässt sich nur im Pro-Tarif ausblenden (`plan_required`). Der Schalter steht im selben Bereich. Endet Pro, erscheint der Hinweis wieder.
 
+## Mehrsprachige Seiten
+
+- `creators.locale` ist die Sprache, in der eine Seite geschrieben ist, `page_translations` enthält die zweite (Deutsch oder Englisch). Übersetzt wird unter `/studio/sprachen`: Profil, Abschnitte, Mitgliedschaft, Produkte und Link-Seiten. Beiträge bleiben in ihrer Sprache.
+- Gespeichert ist je Originaltext eine Übersetzung. Ändert sich das Original, gilt es wieder selbst, damit nie eine veraltete Übersetzung etwas anderes verspricht. Neue lesbare Felder in Abschnitten gehören in `KEYS` (`packages/core/src/translation.ts`).
+- Die API übersetzt mit `translator` erst beim Ausliefern der öffentlichen Seite. Belege und Bestellungen nennen immer das Original.
+- `?sprache=en` wählt die Sprache; `proxy.ts` merkt sie sich auf der Adresse des Creators. Jede Fassung hat so ihre eigene Adresse für Suchmaschinen (`hreflang`).
+
 ## Link-Seite und Suchmaschinen
 
 - `/studio/links` und `/studio/suche` ändern die Seiten `links` und `home` eines Creators. Besucher sehen die Link-Seite unter `name.<Domain>/links`, mit `LINK_ORIGIN` zusätzlich unter `<kurze Domain>/name`.
@@ -225,6 +234,24 @@ Unter `/studio/kanaele` verknüpft ein Creator seine Kanäle. Regeln stehen in `
 - `/l/<code>` leitet auf die Seite des Creators und gibt Kurzlink und UTM-Angaben in der Adresse mit (`?l=`, `utm_*`). Die Seite reicht sie beim Weiterklicken weiter; auf dem Gerät wird nichts gespeichert. Die Kasse liest sie mit `purchaseSource` (`apps/web/lib/visit.ts`).
 - Jeder Aufruf meldet sich bei `POST /v1/visits` und erhöht Tageswerte in `analytics_daily`: `page_views`, `visits` je Kanal, `link_clicks` je Kurzlink. Je Beitrag zählt `post_stats_daily`; die Herkunft `page` heisst dort: von der Seite des Creators. Eigene Besuche, Suchmaschinen und Neuladen zählen nicht.
 - Käufe und Umsatz eines Kurzlinks kommen aus `orders`, `subscriptions` und `payments` über `tracking_link_id`.
+
+## Privater Podcast-Feed
+
+- Schaltet der Creator es unter `/studio/einstellungen` ein (`creators.podcast_enabled`), holt sich jeder angemeldete Fan unter `/bibliothek/podcasts` eine eigene Adresse `/v1/podcast/<geheim>`. Der Feed enthält das Audio aller Beiträge, die `can_access` ihm gerade öffnet, höchstens 300 Folgen.
+- Das Geheimnis entsteht aus `podcast_feeds.id`, `version` und `APP_SECRET` und steht weder in der Datenbank noch im Protokoll der API. Eine neue Adresse erhöht `version`.
+- Jede Folge leitet nach erneuter Prüfung auf einen Link zum Bucket, der vier Stunden gilt. Laden an einem Tag mehr als 20 Anschlüsse über denselben Feed, bekommen weitere eine Absage.
+- Die Kennung einer Folge (`guid`) darf sich nie ändern, sonst erscheint sie in den Apps doppelt.
+
+## Wasserzeichen in Downloads
+
+- Schaltet der Creator es unter `/studio/einstellungen` ein (`creators.watermark_downloads`), tragen PDF, JPG, PNG und WebP bis 60 MB beim Herunterladen Name und Code der Person (`packages/core/src/watermark.ts`). Eine E-Mail-Adresse steht nie darin. Audio und Video sind nicht betroffen; Gäste ohne Konto, der Creator selbst und das Team von aera bekommen das Original.
+- `POST /media/:id/link` antwortet mit 202, bis der Worker die Kopie gezeichnet hat (Warteschlange `watermarks`, `apps/worker/src/watermark.ts`). Der Browser fragt jede Sekunde nach. Kopien liegen unter `copies/` im Bucket, der Cron löscht sie nach einem Tag.
+- `download_marks` behält den Code, damit der Creator nachsehen kann, wer die Datei geladen hat. Lässt sich eine Datei nicht zeichnen, etwa ein verschlüsseltes PDF, gibt es einen Tag lang das Original.
+
+## Kauf-Buttons für andere Websites
+
+- `/studio/knoepfe` erzeugt einen Link als HTML mit eigenem Aussehen (`packages/core/src/buy-button.ts`). Es gibt kein Skript und keinen Rahmen: Die Kasse öffnet sich immer auf der Seite des Creators, denn `frame-ancestors` verbietet das Einbetten.
+- `/kaufen/tip`, `/kaufen/tier.<id>` und `/kaufen/product.<id>` auf der Adresse des Creators suchen den heutigen Preis und leiten in die Kasse. Diese Adressen stehen auf fremden Websites und dürfen sich nie ändern. Gibt es das Angebot nicht mehr, erscheint die Seite.
 
 ## Eigene Domain
 

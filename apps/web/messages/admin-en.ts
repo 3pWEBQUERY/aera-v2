@@ -635,6 +635,7 @@ export const adminEn: typeof adminDe = {
       domains: 'Custom domains',
       channels: 'Linked channels',
       push: 'Push notifications',
+      watermarks: 'Watermarks in downloads',
     },
     name: 'Name',
     waiting: 'Waiting',

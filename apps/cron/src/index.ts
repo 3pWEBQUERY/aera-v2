@@ -13,6 +13,7 @@ import {
   cleanUpWaitlists,
   cleanUpUploads,
   cleanUpVideos,
+  expireCopies,
   expireExports,
   purgePosts,
 } from './cleanup';
@@ -31,6 +32,7 @@ const tasks = {
   cleanUpWaitlists: () => cleanUpWaitlists(db),
   cleanUpUploads: () => cleanUpUploads(db, storage),
   purgePosts: () => purgePosts(db),
+  expireCopies: () => expireCopies(db, storage),
   cleanUpFiles: () => cleanUpFiles(db, storage),
   cleanUpVideos: () => cleanUpVideos(db, storage),
   expireExports: () => expireExports(db, storage),
