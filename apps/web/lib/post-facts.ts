@@ -28,8 +28,11 @@ type Facts = Pick<PostView, 'type' | 'blocks' | 'poll'> & {
 /** Was einen im Beitrag erwartet: «12:48», «4 Bilder», «PDF, 2,4 MB», «3 Min.». Leer, wenn es nichts zu sagen gibt. */
 export function postFact({ type, blocks, poll, media, locked }: Facts, t: Messages, locale: Locale) {
   const { fact } = t.postDisplay;
-  const longest = Math.max(locked?.duration_ms ?? 0, ...media.map((m) => m.duration_ms ?? 0));
-  if (longest > 0) return duration(longest);
+  // Neben «Umfrage» läse sich die Länge eines angehängten Audios wie eine Restzeit.
+  if (type === 'video' || type === 'audio') {
+    const longest = Math.max(locked?.duration_ms ?? 0, ...media.map((m) => m.duration_ms ?? 0));
+    return longest > 0 ? duration(longest) : '';
+  }
   if (type === 'image') {
     const images = media.filter((m) => m.kind === 'image').length + (locked?.hidden_media_count ?? 0);
     return images > 1 ? fact.images(images) : '';

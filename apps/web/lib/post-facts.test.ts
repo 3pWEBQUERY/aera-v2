@@ -19,6 +19,18 @@ it('nennt, was einen im Beitrag erwartet', () => {
   expect(fact({ blocks: text('Kurz.') })).toBe('');
 });
 
+it('nennt neben einer Umfrage nicht die Länge ihres Audios', () => {
+  const audio = [media('audio', { duration_ms: 6_286_498 })];
+  const locked = {
+    duration_ms: 6_286_498,
+    hidden_media_count: 2,
+    files: [],
+  } as unknown as PostView['locked'];
+  expect(fact({ type: 'poll', media: audio })).toBe('');
+  expect(fact({ type: 'poll', locked })).toBe('');
+  expect(fact({ type: 'audio', locked })).toBe('1:44:46');
+});
+
 it('rechnet aus dem Anfang eines gesperrten Textes keine Lesezeit', () => {
   const locked = { duration_ms: null, hidden_media_count: 0, files: [] } as unknown as PostView['locked'];
   expect(fact({ blocks: text('Wort '.repeat(600)), locked })).toBe('');
