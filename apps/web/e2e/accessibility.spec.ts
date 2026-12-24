@@ -46,6 +46,7 @@ const CREATOR = [
   '/seite/ansicht',
   '/studio',
   ...[
+    'aktivitaet',
     'anfragen',
     'anfragen/angebote',
     'anfragen/angebote/neu',

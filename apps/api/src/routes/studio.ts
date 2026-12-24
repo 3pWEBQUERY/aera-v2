@@ -1,5 +1,8 @@
 import { missingDetails } from '@aera/core/payout-requirements';
 import type { TeamRole } from '@aera/core/team';
+import { z } from 'zod';
+import { activity, overview } from '../lib/overview';
+import { pageQuery } from '../lib/pagination';
 import { paidOffersVisible } from '../lib/creators';
 import { publishState } from '../lib/publish';
 import { requestLocale } from '../lib/users';
@@ -140,4 +143,46 @@ export async function studioRoutes(app: App) {
       system_messages: await currentMessages(db, request),
     };
   });
+
+  /** Umsatz, aktive Mitglieder und Beitragsaufrufe je Tag. Was eine Rolle nicht sehen darf, ist null. */
+  app.get(
+    '/studio/overview',
+    {
+      config: { access: 'user', team: 'any' },
+      schema: { querystring: z.object({ days: z.coerce.number().int().min(1).max(90).default(7) }) },
+    },
+    async (request) => {
+      const { creatorId, userId, team } = requireCreator(request);
+      const { time_zone } = await db.users.findUniqueOrThrow({
+        where: { id: userId },
+        select: { time_zone: true },
+      });
+      return overview(db, {
+        creatorId,
+        zone: time_zone,
+        days: request.query.days,
+        may: (role) => !team || team.roles.includes(role),
+      });
+    },
+  );
+
+  app.get(
+    '/studio/activity',
+    { config: { access: 'user', team: 'any' }, schema: { querystring: pageQuery } },
+    async (request) => {
+      const { creatorId, team } = requireCreator(request);
+      const { owner_user_id } = await db.creators.findUniqueOrThrow({
+        where: { id: creatorId },
+        select: { owner_user_id: true },
+      });
+      return activity(db, {
+        creatorId,
+        ownerId: owner_user_id,
+        team: Boolean(team),
+        may: (role) => !team || team.roles.includes(role),
+        names: Boolean(request.auth?.mfaVerified),
+        ...request.query,
+      });
+    },
+  );
 }

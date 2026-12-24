@@ -14154,6 +14154,84 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/studio/overview:
+    get:
+      operationId: getStudioOverview
+      tags:
+      - Studio
+      summary: Umsatz, aktive Mitglieder und Beitragsaufrufe je Tag
+      x-requirements:
+      - ST-2
+      x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
+      - moderation
+      - inbox
+      - finance
+      security:
+      - session: []
+      parameters:
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 90
+          default: 7
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudioOverview'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/studio/activity:
+    get:
+      operationId: listStudioActivity
+      tags:
+      - Studio
+      summary: Was Fans zuletzt getan haben
+      x-requirements:
+      - ST-2
+      x-role: Creator (Inhaber)
+      x-team-roles:
+      - editorial
+      - moderation
+      - inbox
+      - finance
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudioActivityPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/analytics:
     get:
       operationId: getAnalytics
@@ -29368,6 +29446,136 @@ components:
       - new_followers_month
       - tasks
       - system_messages
+    StudioOverview:
+      type: object
+      description: >-
+        Tageswerte vom ersten bis zum letzten Tag. Die erste Hälfte ist die Vorperiode. Was eine Rolle im Team nicht
+        sehen darf, ist null.
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        days:
+          type: integer
+          description: Länge des Zeitraums; die Werte umfassen doppelt so viele Tage.
+        revenue:
+          type:
+          - array
+          - 'null'
+          description: Vor Gebühren und nach Rückerstattungen, je Währung mit Zahlungen.
+          items:
+            type: object
+            properties:
+              currency:
+                type: string
+              values:
+                type: array
+                items:
+                  type: integer
+            additionalProperties: false
+            required:
+            - currency
+            - values
+        members:
+          type: array
+          description: Mitglieder am Ende jedes Tages.
+          items:
+            type: integer
+        post_views:
+          type:
+          - array
+          - 'null'
+          items:
+            type: integer
+      additionalProperties: false
+      required:
+      - from
+      - to
+      - days
+      - revenue
+      - members
+      - post_views
+    StudioActivity:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - joined
+          - renewed
+          - post
+          - product
+          - tip
+          - paid_message
+          - message_unlock
+          - request
+          - booking
+          - gift
+          - bundle
+          - pass
+          - purchase
+          - message
+          - comment
+          - follow
+        at:
+          type: string
+          format: date-time
+        user_id:
+          type: string
+          format: uuid
+        fan_name:
+          type:
+          - string
+          - 'null'
+          description: Null ohne Namen und, bei Zahlungen und Followern, ohne zweiten Faktor.
+        label:
+          type:
+          - string
+          - 'null'
+          description: Titel des Beitrags, Name des Produkts oder der Stufe.
+        amount:
+          anyOf:
+          - $ref: '#/components/schemas/Money'
+          - type: 'null'
+        conversation_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        needs_reply:
+          type: boolean
+      additionalProperties: false
+      required:
+      - id
+      - kind
+      - at
+      - user_id
+      - fan_name
+      - label
+      - amount
+      - conversation_id
+      - needs_reply
+    StudioActivityPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/StudioActivity'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+      additionalProperties: false
+      required:
+      - items
+      - next_cursor
     StudioTask:
       type: object
       properties:

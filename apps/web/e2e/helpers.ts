@@ -387,6 +387,12 @@ export async function clickUntil(button: Locator, done: () => Promise<void>) {
   }).toPass({ timeout: 15_000 });
 }
 
+/** Öffnet auf der Startseite des Studios den Reiter mit den offenen Aufgaben. */
+export async function openTasks(page: Page) {
+  const tab = page.getByRole('button', { name: /^Aufgaben/ });
+  await clickUntil(tab, () => expect(tab).toHaveAttribute('aria-pressed', 'true', { timeout: 1000 }));
+}
+
 /** Richtet auf der Seite des zweiten Faktors einen Passkey ein. */
 export const addPasskey = (page: Page) =>
   clickUntil(page.getByRole('button', { name: 'Passkey hinzufügen' }), () =>

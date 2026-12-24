@@ -681,6 +681,42 @@ export interface StudioHome {
   new_followers_month: number;
   tasks: { kind: string; title: string; due_at: string | null; target_path: string }[];
 }
+/** Tageswerte der Übersicht. Die erste Hälfte ist die Vorperiode; null ist, was die Rolle nicht sehen darf. */
+export interface StudioOverview {
+  from: string;
+  to: string;
+  days: number;
+  revenue: { currency: string; values: number[] }[] | null;
+  members: number[];
+  post_views: number[] | null;
+}
+export interface StudioActivity {
+  id: string;
+  kind:
+    | 'joined'
+    | 'renewed'
+    | 'post'
+    | 'product'
+    | 'tip'
+    | 'paid_message'
+    | 'message_unlock'
+    | 'request'
+    | 'booking'
+    | 'gift'
+    | 'bundle'
+    | 'pass'
+    | 'purchase'
+    | 'message'
+    | 'comment'
+    | 'follow';
+  at: string;
+  user_id: string;
+  fan_name: string | null;
+  label: string | null;
+  amount: Money | null;
+  conversation_id: string | null;
+  needs_reply: boolean;
+}
 export interface Theme {
   accent_color: string;
   /** Eigener Hintergrund. Ohne ihn gelten die Farben für hell und dunkel. */
