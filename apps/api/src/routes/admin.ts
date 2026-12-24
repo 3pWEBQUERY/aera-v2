@@ -161,7 +161,12 @@ export async function adminRoutes(app: App) {
           : null;
       const answer =
         target_type === 'forum_comment'
-          ? await db.forum_comments.findUnique({ where: { id: target_id } })
+          ? await db.forum_comments.findUnique({
+              where: { id: target_id },
+              include: {
+                forum_comment_media: { orderBy: { position: 'asc' }, include: { media_assets: true } },
+              },
+            })
           : null;
       const text = post
         ? post.post_blocks
@@ -199,6 +204,7 @@ export async function adminRoutes(app: App) {
           product?.product_files ??
           message?.message_attachments ??
           thread?.forum_thread_media ??
+          answer?.forum_comment_media ??
           []
         ).map((m) => {
           const file = m.media_assets;

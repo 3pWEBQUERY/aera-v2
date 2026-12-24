@@ -8,7 +8,8 @@ import { VideoPlayer } from '../video-player';
 import { ForumComments } from './comments';
 import { ForumGate } from './gate';
 import { BanNote } from './overview';
-import { Author, ForumFrame, Marks, Time, type ForumShared } from './parts';
+import { MemberName } from './member';
+import { ForumFrame, Marks, Time, type ForumShared } from './parts';
 import { SeenNotices, ThreadBody, ThreadPoll } from './thread-tools';
 
 /** Ein Thema mit seinen Antworten. Ohne Zugang stehen nur der Titel und Milchglas da (M-13). */
@@ -26,7 +27,7 @@ export function ForumThreadView({
   sort: CommentSort;
   branch?: string;
 }) {
-  const { page, links, t, locale } = shared;
+  const { page, links, signedIn, t, locale } = shared;
   const f = t.forum;
   const path = `/forum/${forum.slug}/${thread.slug}`;
   const base = `${links.forum}/${forum.slug}/${thread.slug}`;
@@ -43,12 +44,14 @@ export function ForumThreadView({
       ]}
     >
       <h1>{thread.title}</h1>
-      <p className="thread-meta">
-        {thread.author && <Author author={thread.author} t={t} />}
+      <div className="thread-meta">
+        {thread.author && (
+          <MemberName author={thread.author} handle={page.creator.handle} signedIn={signedIn} />
+        )}
         <Time at={thread.created_at} locale={locale} />
         {thread.edited && <span>{t.comments.edited}</span>}
         <Marks thread={thread} t={t} />
-      </p>
+      </div>
       <BanNote viewer={viewer} t={t} locale={locale} />
       {thread.status !== 'visible' && (
         <p className="notice">

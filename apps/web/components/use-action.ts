@@ -5,7 +5,7 @@ import { errorText } from '@/messages';
 import { useMessages } from './i18n';
 
 /** Diese Gründe stehen beim Feld und sagen mehr als der allgemeine Code. */
-const IN_FIELD = ['word_blocked', 'links_blocked'];
+const IN_FIELD = ['word_blocked', 'links_blocked', 'too_long'];
 const codeOf = ({ code, fields }: ApiError) =>
   Object.values(fields).find((field) => IN_FIELD.includes(field)) ?? code;
 

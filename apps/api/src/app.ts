@@ -22,6 +22,7 @@ import { collectionRoutes } from './routes/collections';
 import { broadcastRoutes } from './routes/broadcasts';
 import { conversationRoutes } from './routes/conversations';
 import { commentRoutes } from './routes/comments';
+import { chatRoutes } from './routes/chat';
 import { communityRoutes } from './routes/community';
 import { forumRoutes } from './routes/forums';
 import { forumThreadRoutes } from './routes/forum-threads';
@@ -155,6 +156,7 @@ export async function buildApp(ctx: Context) {
       forumRoutes,
       forumThreadRoutes,
       communityRoutes,
+      chatRoutes,
       discoverRoutes,
       libraryRoutes,
       podcastRoutes,

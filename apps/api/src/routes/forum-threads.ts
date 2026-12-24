@@ -15,7 +15,6 @@ import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { findPublicCreator, isOwner } from '../lib/creators';
 import {
-  activeBan,
   canOpenThread,
   commentTreeViews,
   excerptOf,
@@ -38,12 +37,18 @@ import {
 } from '../lib/forum';
 import {
   announce,
+  chatChanged,
   checkMentions,
   deliverNotices,
   forumBlocks,
   joinForum,
   judge,
+  pace,
   recount,
+  requireChatText,
+  requireName,
+  requireRight,
+  requireUploads,
   vote,
 } from '../lib/forum-write';
 import { pageQuery } from '../lib/pagination';
@@ -128,6 +133,7 @@ export async function forumThreadRoutes(app: App) {
   /** Forum, dessen Themen diese Person wenigstens dem Titel nach sieht. */
   async function listable(request: FastifyRequest, forumId: string) {
     const open = await openForum(db, request, { id: forumId });
+    if (open.forum.kind !== 'forum') throw notFound();
     const rights = (await forumRights(db, open.viewer, [forumId])).get(forumId)!;
     if (!rights.read && !open.forum.titles_public)
       throw new Problem(403, 'forum_locked', 'Dieses Forum ist gesperrt');
@@ -190,7 +196,11 @@ export async function forumThreadRoutes(app: App) {
     },
     async (request) => {
       const { handle, forumSlug: slug, threadSlug } = request.params;
-      const { forum, creator, viewer } = await openForum(db, request, { slug, creators: { handle } });
+      const { forum, creator, viewer } = await openForum(db, request, {
+        slug,
+        kind: 'forum',
+        creators: { handle },
+      });
       const [row] = await db.$queryRaw<{ id: string }[]>`
         select t.id from forum_threads t
         where t.forum_id = ${forum.id}::uuid and t.slug = ${threadSlug} and ${listedThreads(viewer)}`;
@@ -230,7 +240,7 @@ export async function forumThreadRoutes(app: App) {
       if (!isOwner(request.auth, creator.id) && !(await forumsOpen(db, creator))) return none;
       if ((!words.length && !saved) || (saved && !viewer.userId)) return none;
       const all = await db.forums.findMany({
-        where: { creator_id: creator.id, deleted_at: null, id: forum_id },
+        where: { creator_id: creator.id, kind: 'forum', deleted_at: null, id: forum_id },
         select: { id: true },
       });
       const rights = await forumRights(
@@ -279,52 +289,9 @@ export async function forumThreadRoutes(app: App) {
 
   // ───────────────────────────── Schreiben ─────────────────────────────
 
-  /** Bricht mit dem Grund ab, wenn jemand hier nicht schreiben darf. */
-  async function requireRight(forum: ForumRow, viewer: ForumViewer, action: 'thread' | 'comment') {
-    const rights = (await forumRights(db, viewer, [forum.id])).get(forum.id);
-    if (rights?.[action]) return;
-    const ban = await activeBan(db, forum.creator_id, viewer.userId);
-    if (ban)
-      throw new Problem(403, ban.kind === 'ban' ? 'banned' : 'muted', 'Du kannst hier nicht schreiben');
-    throw new Problem(403, 'forum_locked', 'Dafür fehlt der Zugang zu diesem Forum');
-  }
-
-  /** Ein Name steht bei jedem Eintrag. Die eigene Seite des Creators hat schon einen. */
-  async function requireName(viewer: ForumViewer, name: string | undefined) {
-    if (viewer.role === 'creator') return;
-    const id = viewer.userId!;
-    if (name) await db.users.updateMany({ where: { id, display_name: null }, data: { display_name: name } });
-    if (!(await db.users.count({ where: { id, display_name: { not: null } } })))
-      throw invalidField('author_name', 'missing', 'Zum Schreiben braucht es einen Namen');
-  }
-
-  /** Bremse je Forum (FO-15) und eine Grenze über alle Foren. */
-  async function pace(forum: ForumRow, viewer: ForumViewer) {
-    await rateLimit(redis, `forum:${viewer.userId}`, 10, 60);
-    const seconds = forum.forum_auto_rules!.seconds_between;
-    if (seconds && !moderates(viewer))
-      await rateLimit(redis, `forum-pace:${forum.id}:${viewer.userId}`, 1, seconds, 'too_fast');
-  }
-
   async function requireFlair(tx: DbLike, forum_id: string, id: string | null | undefined) {
     if (id && !(await tx.forum_flairs.count({ where: { id, forum_id, kind: 'thread' } })))
       throw invalidField('flair_id', 'not_found', 'Dieses Kennzeichen gibt es nicht');
-  }
-
-  /** Eigene Uploads, die noch in keinem Thema stehen. Ein Video darf noch in Arbeit sein. */
-  async function requireUploads(uploaded_by: string, ids: string[], kind: string) {
-    const found = await db.media_assets.count({
-      where: {
-        id: { in: ids },
-        uploaded_by,
-        kind,
-        purpose: 'community',
-        deleted_at: null,
-        status: { in: kind === 'video' ? ['ready', 'processing'] : ['ready'] },
-        forum_thread_media: { none: {} },
-      },
-    });
-    if (found !== ids.length) throw invalidField('media_ids', 'not_found', 'Diese Datei gibt es nicht');
   }
 
   /** Nur der Creator macht aus einem Beitrag ein Thema. Zugang und Preis bleiben beim Beitrag (FO-16). */
@@ -360,10 +327,11 @@ export async function forumThreadRoutes(app: App) {
       const { userId } = requireAuth(request);
       const { body } = request;
       const { forum, creator, viewer } = await openForum(db, request, { id: request.params.forumId });
-      await requireRight(forum, viewer, 'thread');
+      if (forum.kind !== 'forum') throw notFound();
+      await requireRight(db, forum, viewer, 'thread');
       await requireFlair(db, forum.id, body.flair_id);
       const media = 'media_ids' in body ? body.media_ids : [];
-      if (media.length) await requireUploads(userId, media, body.type);
+      if (media.length) await requireUploads(db, userId, media, body.type);
       if (body.type === 'post') await requirePost(viewer, forum, body.post_id);
       if (body.type === 'poll' && body.poll.closes_at && new Date(body.poll.closes_at) <= new Date())
         throw invalidField('poll.closes_at', 'in_past', 'Das Ende liegt in der Vergangenheit');
@@ -377,8 +345,8 @@ export async function forumThreadRoutes(app: App) {
         link_url,
         labels: options,
       });
-      await requireName(viewer, body.author_name);
-      await pace(forum, viewer);
+      await requireName(db, viewer, body.author_name);
+      await pace(app.ctx, forum, viewer);
       const { id, notices } = await db.$transaction(async (tx) => {
         const row = await tx.forum_threads.create({
           data: {
@@ -431,10 +399,14 @@ export async function forumThreadRoutes(app: App) {
     },
   );
 
-  /** Thema, das diese Person öffnen darf. Hinter einem gekauften Beitrag zählt auch dessen Zugang. */
-  async function openThread(request: FastifyRequest, id: string) {
+  /**
+   * Thema, das diese Person öffnen darf. Hinter einem gekauften Beitrag zählt auch dessen Zugang. Das verborgene Thema
+   * eines Kanals öffnet sich nur auf dem Weg über eine seiner Nachrichten.
+   */
+  async function openThread(request: FastifyRequest, id: string, chat = false) {
     if (!(await canOpenThread(db, request.auth?.userId ?? null, id))) throw notFound();
     const thread = await db.forum_threads.findUniqueOrThrow({ where: { id } });
+    if (thread.type === 'chat' && !chat) throw notFound();
     return { thread, ...(await openForum(db, request, { id: thread.forum_id })) };
   }
 
@@ -479,7 +451,7 @@ export async function forumThreadRoutes(app: App) {
       let target = forum;
       if (forum_id && forum_id !== forum.id) {
         const other = await db.forums.findFirst({
-          where: { id: forum_id, creator_id: creator.id, deleted_at: null },
+          where: { id: forum_id, creator_id: creator.id, kind: 'forum', deleted_at: null },
           include: { ...forumInclude, creators: true },
         });
         if (!other) throw invalidField('forum_id', 'not_found', 'Dieses Forum gibt es nicht');
@@ -497,7 +469,7 @@ export async function forumThreadRoutes(app: App) {
       const changed = title !== undefined || blocks !== undefined;
       const text = blocks && (await checkMentions(db, creator, forum.id, blocks));
       if (changed) {
-        await requireRight(forum, viewer, 'thread');
+        await requireRight(db, forum, viewer, 'thread');
         await rateLimit(redis, `forum:${viewer.userId}`, 10, 60);
       }
       // Sonst käme ein gefiltertes Wort über eine Änderung doch noch hinein.
@@ -633,7 +605,7 @@ export async function forumThreadRoutes(app: App) {
     async (request) => {
       const { userId: user_id } = requireAuth(request);
       const { thread, forum, viewer } = await openThread(request, request.params.threadId);
-      await requireRight(forum, viewer, 'comment');
+      await requireRight(db, forum, viewer, 'comment');
       const ids = [...new Set(request.body.option_ids)];
       const known = await db.forum_poll_options.count({ where: { thread_id: thread.id, id: { in: ids } } });
       if (known !== ids.length) throw invalidField('option_ids', 'not_found', 'Diese Antwort gibt es nicht');
@@ -755,7 +727,7 @@ export async function forumThreadRoutes(app: App) {
       await requireFlag(db, 'comments');
       const { userId } = requireAuth(request);
       const { thread, forum, creator, viewer } = await openThread(request, request.params.threadId);
-      await requireRight(forum, viewer, 'comment');
+      await requireRight(db, forum, viewer, 'comment');
       if (!moderates(viewer) && (thread.locked_at || thread.status !== 'visible'))
         throw new Problem(409, 'thread_closed', 'Dieses Thema nimmt keine Antworten mehr an');
       const { parent_id, author_name } = request.body;
@@ -767,8 +739,8 @@ export async function forumThreadRoutes(app: App) {
       }
       const blocks = await checkMentions(db, creator, forum.id, request.body.blocks);
       const status = await judge(db, forum, viewer, { kind: 'comment', blocks });
-      await requireName(viewer, author_name);
-      await pace(forum, viewer);
+      await requireName(db, viewer, author_name);
+      await pace(app.ctx, forum, viewer);
       // Ganz unten kommt die Antwort neben die letzte statt darunter.
       const path = (parent?.path ?? []).slice(0, TREE_DEPTH_MAX - 1);
       const { row, notices } = await db.$transaction(async (tx) => {
@@ -805,7 +777,7 @@ export async function forumThreadRoutes(app: App) {
   async function openComment(request: FastifyRequest, id: string) {
     const comment = await db.forum_comments.findUnique({ where: { id } });
     if (!comment) throw notFound();
-    const open = await openThread(request, comment.thread_id);
+    const open = await openThread(request, comment.thread_id, true);
     if (!seesComment(open.viewer, comment)) throw notFound();
     return { ...open, comment };
   }
@@ -823,8 +795,9 @@ export async function forumThreadRoutes(app: App) {
       );
       if (comment.user_id !== viewer.userId)
         throw new Problem(403, 'forbidden', 'Nur eigene Antworten lassen sich ändern');
-      await requireRight(forum, viewer, 'comment');
+      await requireRight(db, forum, viewer, 'comment');
       await rateLimit(redis, `forum:${viewer.userId}`, 10, 60);
+      if (forum.kind === 'chat') requireChatText(request.body.blocks);
       const blocks = await checkMentions(db, creator, forum.id, request.body.blocks);
       const held =
         (await judge(db, forum, viewer, { kind: 'comment', blocks }, { editing: true })) === 'pending';
@@ -842,6 +815,7 @@ export async function forumThreadRoutes(app: App) {
         }
         return tx.forum_comments.findUniqueOrThrow({ where: { id: comment.id } });
       });
+      await chatChanged(app.ctx, request, forum, comment);
       return commentView(row, viewer);
     },
   );
@@ -850,7 +824,7 @@ export async function forumThreadRoutes(app: App) {
     '/forum-comments/:commentId',
     { config: write, schema: { params: commentParams } },
     async (request, reply) => {
-      const { comment, thread, viewer } = await openComment(request, request.params.commentId);
+      const { comment, thread, forum, viewer } = await openComment(request, request.params.commentId);
       if (comment.user_id !== viewer.userId)
         throw new Problem(403, 'forbidden', 'Nur eigene Antworten lassen sich löschen');
       await db.$transaction(async (tx) => {
@@ -861,6 +835,7 @@ export async function forumThreadRoutes(app: App) {
         });
         await recount(tx, { threadId: thread.id, authors: [comment.user_id] });
       });
+      await chatChanged(app.ctx, request, forum, comment);
       return reply.code(204).send();
     },
   );
@@ -890,8 +865,8 @@ export async function forumThreadRoutes(app: App) {
         ? await openComment(request, comment_id)
         : { comment: null, ...(await openThread(request, thread_id!)) };
       const entry = comment ?? thread;
-      if (entry.status !== 'visible') throw notFound();
-      await requireRight(forum, viewer, 'comment');
+      if (entry.status !== 'visible' || forum.kind === 'chat') throw notFound();
+      await requireRight(db, forum, viewer, 'comment');
       if (entry.user_id === userId)
         throw new Problem(409, 'own_entry', 'Eigene Einträge lassen sich nicht werten');
       await rateLimit(redis, `forum-vote:${userId}`, 60, 60);

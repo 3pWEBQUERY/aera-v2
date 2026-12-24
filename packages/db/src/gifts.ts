@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto';
+import { triggerAutomations } from './automations';
 import type { Db, DbLike, gifts } from './index';
 
 /** Ohne Zeichen, die man verwechselt (0 und O, 1 und I und L). */
@@ -63,6 +64,16 @@ export async function redeemGift(tx: DbLike, giftId: string, userId: string): Pr
   });
   if (running) throw new GiftError('already_member');
 
+  const before = await tx.entitlements.count({
+    where: {
+      user_id: userId,
+      resource_type: 'tier',
+      resource_id: tier_id!,
+      source_type: 'gift',
+      revoked_at: null,
+      ends_at: { gt: new Date() },
+    },
+  });
   await tx.$executeRaw`
     insert into entitlements (user_id, creator_id, resource_type, resource_id, source_type, source_id, starts_at, ends_at)
     select ${userId}::uuid, ${creator_id}::uuid, 'tier', ${tier_id}::uuid, 'gift', ${giftId}::uuid,
@@ -72,6 +83,16 @@ export async function redeemGift(tx: DbLike, giftId: string, userId: string): Pr
       where user_id = ${userId}::uuid and resource_type = 'tier' and resource_id = ${tier_id}::uuid
         and source_type = 'gift' and revoked_at is null and ends_at > now()
     ) s`;
+  // Beschenkte sind neue Mitglieder, auch für den Willkommensablauf (B-8). Ein anschliessendes Geschenk verlängert nur.
+  if (!before) {
+    await triggerAutomations(tx, {
+      creator_id,
+      user_id: userId,
+      trigger: 'member_started',
+      source_key: giftId,
+      data: { tier_id: tier_id! },
+    });
+  }
   return finishGift(tx, gift, userId);
 }
 

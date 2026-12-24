@@ -246,14 +246,14 @@ input[type='range']#alert-volume {
   flex: 1;
   min-width: 0;
 }
-.moderation {
+.stream-release {
   display: grid;
   gap: 24px;
   max-width: 720px;
   margin: 0 auto;
   padding: 24px 16px 48px;
 }
-.moderation > main {
+.stream-release > main {
   display: grid;
   gap: 16px;
 }
