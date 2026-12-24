@@ -4,9 +4,11 @@ import { Prisma, type DbLike, type deletion_requests } from '@aera/db';
 import { pageNeededUntil } from '@aera/db/deletion';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import type { Env } from '../env';
 import { audit } from '../lib/audit';
 import { birthDateLocked, checkBirthDate } from '../lib/birth-date';
 import { actionView, findActions, liftAction, notifyModeration, takeAction } from '../lib/moderation';
+import { imageView } from '../lib/images';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { normalizeEmail } from '../lib/users';
@@ -22,7 +24,15 @@ const email = z.string().trim().max(254).pipe(z.email());
 const display_name = z.string().trim().min(1).max(80);
 
 const include = {
-  creators_creators_owner_user_idTousers: { select: { id: true, handle: true, name: true, status: true } },
+  creators_creators_owner_user_idTousers: {
+    select: {
+      id: true,
+      handle: true,
+      name: true,
+      status: true,
+      media_assets_creators_id_avatar_media_idTomedia_assets: true,
+    },
+  },
   platform_roles_platform_roles_user_idTousers: { select: { role: true } },
   sessions: { select: { last_seen_at: true }, orderBy: { last_seen_at: 'desc' }, take: 1 },
 } satisfies Prisma.usersInclude;
@@ -30,6 +40,13 @@ type Row = Prisma.usersGetPayload<{ include: typeof include }>;
 
 const creatorOf = ({ creators_creators_owner_user_idTousers: creator }: Row) =>
   creator?.status === 'deleted' ? null : creator;
+/** Ein Bild haben bisher nur Creator, nämlich das ihrer Seite. */
+const facesOf = (env: Env, row: Row) => {
+  const creator = creatorOf(row);
+  if (!creator) return { avatar: null, creator };
+  const { media_assets_creators_id_avatar_media_idTomedia_assets: image, ...ref } = creator;
+  return { avatar: imageView(env, image), creator: ref };
+};
 /** Das höchste Recht zählt: Ein Admin darf alles, was die Moderation darf. */
 const roleOf = ({ platform_roles_platform_roles_user_idTousers: roles }: Row) =>
   roles.some(({ role }) => role === 'admin') ? 'admin' : (roles[0]?.role ?? null);
@@ -38,7 +55,7 @@ const openDeletions = (tx: DbLike, ids: string[]) =>
   tx.deletion_requests.findMany({ where: { user_id: { in: ids }, status: 'scheduled' } });
 
 /** Schema `AdminUser`. */
-const userRow = (row: Row, deletions: deletion_requests[]) => ({
+const userRow = (env: Env, row: Row, deletions: deletion_requests[]) => ({
   id: row.id,
   email: row.email,
   display_name: row.display_name,
@@ -46,7 +63,7 @@ const userRow = (row: Row, deletions: deletion_requests[]) => ({
   is_guest: row.is_guest,
   email_verified: row.email_verified_at !== null,
   role: roleOf(row),
-  creator: creatorOf(row),
+  ...facesOf(env, row),
   deletion: deletions.filter(({ user_id }) => user_id === row.id).map(deletionView)[0] ?? null,
   last_seen_at: row.sessions[0]?.last_seen_at ?? null,
   created_at: row.created_at,
@@ -121,7 +138,7 @@ export async function adminUserRoutes(app: App) {
       }),
     ]);
     return {
-      user: userRow(row, deletions),
+      user: userRow(env, row, deletions),
       own: requireAuth(request).userId === id,
       locale: row.locale,
       country: row.country,
@@ -174,7 +191,7 @@ export async function adminUserRoutes(app: App) {
         db,
         rows.map((row) => row.id),
       );
-      return { ...page(rows, limit, (row) => userRow(row, deletions)), total };
+      return { ...page(rows, limit, (row) => userRow(env, row, deletions)), total };
     },
   );
 

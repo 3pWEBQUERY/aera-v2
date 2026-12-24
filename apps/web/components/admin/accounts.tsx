@@ -4,8 +4,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { api, ApiError } from '@/lib/api';
+import { imagePath } from '@/lib/images';
 import { postDate } from '@/lib/post-time';
 import type { AdminUser, AdminUserDetail, User } from '@/lib/types';
+import { initials } from '../creator-page';
 import { Dialog } from '../dialog';
 import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
@@ -86,6 +88,7 @@ export function Accounts({
               {items.map((item) => (
                 <li key={item.id} className="post-row">
                   <Link className="post-open" href={`${PATH}/${item.id}`}>
+                    <AccountFace account={item} />
                     <span className="post-info">
                       <strong>{item.display_name ?? item.email}</strong>
                       {item.display_name && <small>{item.email}</small>}
@@ -113,6 +116,17 @@ export function Accounts({
     </AdminShell>
   );
 }
+
+/** Bild der Seite, sonst die Anfangsbuchstaben: Ein eigenes Bild haben nur Creator. */
+export const AccountFace = ({ account }: { account: AdminUser }) => (
+  <span className="face" aria-hidden="true">
+    {account.avatar ? (
+      <img src={imagePath(account.avatar)} alt="" loading="lazy" />
+    ) : (
+      initials(account.display_name ?? account.creator?.name ?? account.email)
+    )}
+  </span>
+);
 
 /** Nur, was vom Normalfall abweicht. */
 export function AccountTags({ account }: { account: AdminUser }) {
