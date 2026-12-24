@@ -41,6 +41,7 @@ export const KeyIcon = () => (
 );
 
 const icons = {
+  automation: <path d="M13 3 5 13.5h6L10 21l9-11.5h-6.5z" />,
   contrast: (
     <>
       <circle cx="12" cy="12" r="8.5" />

@@ -13,7 +13,7 @@ const periodStart = (row: creator_statements) => row.period_start.toISOString().
 /** Monatsabrechnungen (ST-5). Der Cron legt sie nach jedem Monat an, das PDF entsteht beim Abrufen. */
 export async function statementRoutes(app: App) {
   const { db, env } = app.ctx;
-  const config = { access: 'second_factor' } as const;
+  const config = { access: 'second_factor', team: ['finance'] } as const;
 
   app.get('/statements', { config, schema: { querystring: pageQuery } }, async (request) => {
     const { creatorId: creator_id } = requireCreator(request);

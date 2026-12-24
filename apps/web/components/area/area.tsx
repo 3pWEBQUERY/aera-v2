@@ -1,14 +1,15 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { ApiError } from '@/lib/api';
+import { ApiError, setWorkspace } from '@/lib/api';
 import type { AreaData } from '@/lib/area';
-import type { AlertWidget, PostDraft } from '@/lib/types';
+import type { AlertWidget, AutomationInput, PostDraft } from '@/lib/types';
 import { errorText } from '@/messages';
 import { AlertEditor } from '../alerts/alert-editor';
 import { useMessages } from '../i18n';
 import { ColorBox, FeatureBox, GuardianBox, OfferBox, PayoutBox, PublishBox } from './boxes';
 import { BundleEditor } from './bundle-editor';
+import { AutomationEditor } from './automation-editor';
 import { BulkEditor } from './bulk-editor';
 import { CollectionEditor } from './collection-editor';
 import { PostEditor } from './post-editor';
@@ -22,6 +23,8 @@ export type Task =
   /** `posts`: alle Beiträge zur Auswahl. */
   | { kind: 'collection'; id?: string; posts: PostDraft[] }
   | { kind: 'bulk'; posts: PostDraft[]; onDone: () => void }
+  /** `first`: Stand oder Vorschlag, mit dem der Editor aufgeht. `posts`: alle veröffentlichten Beiträge. */
+  | { kind: 'automation'; id?: string; first?: AutomationInput; posts: PostDraft[] }
   | { kind: 'alerts'; widget: AlertWidget }
   | { kind: 'offer' | 'publish' | 'payout' | 'guardian' | 'color' | 'features' };
 interface Toast {
@@ -100,6 +103,10 @@ export function AreaProvider({
   }, [data, close, router, messages, t]);
 
   useEffect(() => {
+    setWorkspace(data.creator.id);
+    return () => setWorkspace(null);
+  }, [data.creator.id]);
+  useEffect(() => {
     if (start) history.replaceState(null, '', location.pathname);
   }, [start]);
   useEffect(() => {
@@ -124,6 +131,7 @@ export function AreaProvider({
       {task?.kind === 'product' && <ProductEditor key={task.id} id={task.id} />}
       {task?.kind === 'bundle' && <BundleEditor key={task.id} id={task.id} />}
       {task?.kind === 'alerts' && <AlertEditor key={task.widget.id} widget={task.widget} />}
+      {task?.kind === 'automation' && <AutomationEditor id={task.id} first={task.first} posts={task.posts} />}
       {task?.kind === 'offer' && <OfferBox />}
       {task?.kind === 'publish' && <PublishBox />}
       {task?.kind === 'payout' && <PayoutBox />}

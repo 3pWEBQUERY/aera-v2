@@ -21,7 +21,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
   // Die Seite leitet dann zur Anmeldung, denn nur sie kennt den gewählten Bereich.
   if (!user || user.mfa_required) return children;
   const loadTheme = async () =>
-    user.creator_id && (await serverApi<Onboarding>('/onboarding'))?.completed
+    user.creator_id && !user.team && (await serverApi<Onboarding>('/onboarding'))?.completed
       ? serverApi<Theme>('/creators/me/theme')
       : null;
   const [passkeys, sessions, methods, theme, notifications, exports, deletion] = await Promise.all([
@@ -43,7 +43,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
         methods={(methods ?? empty).items}
         stripeKey={stripeKey()}
         theme={theme}
-        notifications={notifications ?? { creators: [], prefs: [] }}
+        notifications={notifications ?? { push_key: null, creators: [], prefs: [] }}
         exports={(exports ?? empty).items}
         deletion={deletion ?? { request: null, blocked_by: null }}
         now={Date.now()}

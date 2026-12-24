@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { TEAM_ROLES, type TeamRole } from '@aera/core/team';
 import { Prisma } from '@aera/db';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { creator, fan } from './fans';
@@ -12,6 +13,18 @@ import { createHarness, spec, type Harness } from './harness';
  */
 
 const SECRET = 'GEHEIM';
+/** Beträge einer Monatsabrechnung, alle null. */
+const TOTALS = [
+  'gross_minor',
+  'processing_fee_minor',
+  'platform_fee_minor',
+  'tax_minor',
+  'net_minor',
+  'returned_gross_minor',
+  'returned_net_minor',
+  'referral_minor',
+  'transferred_minor',
+];
 let h: Harness;
 beforeAll(async () => {
   h = await createHarness();
@@ -31,6 +44,8 @@ const operations = Object.entries<Schema>(spec.paths).flatMap(([path, item]) =>
             id: item[method].operationId as string,
             tag: item[method].tags?.[0] as string,
             parameters: [...(item.parameters ?? []), ...(item[method].parameters ?? [])].map(resolve),
+            /** Rollen, mit denen ein Teammitglied die Operation für die Seite nutzt (ST-9). */
+            team: (item[method]['x-team-roles'] ?? []) as TeamRole[],
             body: item[method].requestBody?.content?.['application/json']?.schema as Schema | undefined,
           },
         ]
@@ -133,7 +148,9 @@ async function seed() {
   await db.collection_posts.create({
     data: { creator_id, collection_id: collection.id, post_id: c.postId, position: 0 },
   });
-  const template = await db.pricing_templates.create({ data: { creator_id, name: SECRET, settings: {} } });
+  const template = await db.pricing_templates.create({
+    data: { creator_id, name: SECRET, settings: { access: [{ kind: 'public' }], prices: [] } },
+  });
   const promo = await db.promo_codes.create({
     data: { creator_id, code: SECRET, percent_off: 2000, applies_to: 'tier', tier_id: tier.id },
   });
@@ -195,6 +212,9 @@ async function seed() {
       body: SECRET,
     },
   });
+  const broadcast = await db.broadcasts.create({
+    data: { creator_id, created_by: c.user.id, body: SECRET, send_at: new Date(Date.now() + 86_400_000) },
+  });
   const reply = await db.message_templates.create({ data: { creator_id, title: SECRET, body: SECRET } });
   const widget = await db.alert_widgets.create({
     data: { creator_id, name: SECRET, token_hash: randomBytes(32) },
@@ -215,7 +235,12 @@ async function seed() {
   });
   const segment = await db.member_segments.create({ data: { creator_id, name: SECRET, filter: {} } });
   const statement = await db.creator_statements.create({
-    data: { creator_id, period_start: new Date('2026-11-01'), currency: 'CHF', totals: { note: SECRET } },
+    data: {
+      creator_id,
+      period_start: new Date('2026-11-01'),
+      currency: 'CHF',
+      totals: { note: SECRET, sales: [], ...Object.fromEntries(TOTALS.map((name) => [name, 0])) },
+    },
   });
   const exported = await db.export_jobs.create({
     data: {
@@ -226,6 +251,17 @@ async function seed() {
       storage_key: `${SECRET}.csv`,
       expires_at: new Date(Date.now() + 86_400_000),
     },
+  });
+  const colleague = await db.creator_members.create({
+    data: {
+      creator_id,
+      email: 'geheim-team@example.com',
+      roles: ['finance'],
+      invited_by: c.user.id,
+    },
+  });
+  const automation = await db.automations.create({
+    data: { creator_id, kind: 'custom', name: SECRET, trigger: 'followed', actions: [] },
   });
   const domain = await db.custom_domains.create({
     data: { creator_id, hostname: 'geheim.example', verification_token: SECRET },
@@ -247,6 +283,23 @@ async function seed() {
     data: { creator_id, form_title: SECRET, name: SECRET, email: 'geheim@example.com', message: SECRET },
   });
   const starts_at = new Date(Date.now() + 86_400_000);
+  const partner = await creator(h);
+  const recommendation = await db.creator_recommendations.create({
+    data: { creator_id: partner.id, partner_id: creator_id, creator_note: SECRET },
+  });
+  const campaign = await db.campaign_pages.create({
+    data: { creator_id, slug: 'geheim', title: SECRET, tier_id: tier.id, starts_at },
+  });
+  await db.waitlist_entries.create({
+    data: { creator_id, campaign_page_id: campaign.id, email: 'geheim@example.com' },
+  });
+  await db.fan_referral_programs.create({
+    data: { creator_id, reward_kind: 'credit', credit_minor: 500, currency: 'CHF' },
+  });
+  const friend = await db.fan_referral_links.create({ data: { creator_id, user_id, code: 'geheim3' } });
+  await db.credits.create({
+    data: { creator_id, user_id, currency: 'CHF', amount_minor: 500, reason: 'referral' },
+  });
   const booking = await db.link_bookings.create({
     data: {
       creator_id,
@@ -329,6 +382,7 @@ async function seed() {
     entitlement_id: entitlement.id,
     conversation_id: talk.id,
     message_id: message.id,
+    broadcast_id: broadcast.id,
     widget_id: widget.id,
     event_id: alert.id,
     import_id: imported.id,
@@ -343,6 +397,9 @@ async function seed() {
     block_id: block.id,
     request_id: request.id,
     booking_id: booking.id,
+    recommendation_id: recommendation.id,
+    campaign_id: campaign.id,
+    fan_referral_link_id: friend.id,
     session_id: session.id,
     passkey_id: passkey.id,
     payment_method_id: method.id,
@@ -351,6 +408,8 @@ async function seed() {
     scan_id: scan.id,
     support_session_id: support.id,
     rule_id: fee.id,
+    member_id: colleague.id,
+    automation_id: automation.id,
   };
   return { c, lea, ids, templates: { pricing: template.id, inbox: reply.id }, notice: notice.id };
 }
@@ -388,7 +447,18 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
     age_confirmed: true,
     withdrawal_waiver: true,
   };
+  const automation = {
+    name: 'Danke',
+    trigger: 'member_started',
+    tier_ids: [ids.tier_id],
+    item_ids: [],
+    once: true,
+    enabled: true,
+    steps: [{ type: 'access', delay_hours: 0, resource_type: 'post', resource_id: ids.post_id, days: null }],
+  };
   return {
+    createAutomation: automation,
+    updateAutomation: automation,
     sendLinkRequest: { ...guest, message: 'Hallo' },
     bookAppointment: {
       ...guest,
@@ -398,12 +468,17 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
     addCaption: { language: 'de', label: 'Deutsch', size_bytes: 10 },
     createPost: { type: 'text', title: 'Neu', access },
     updatePost: { title: 'Neu', access },
+    updateNotificationPrefs: {
+      prefs: [{ creator_id: ids.creator_id, kind: 'new_post', push_enabled: false }],
+    },
     bulkUpdatePosts: { post_ids: [ids.post_id], access: [{ kind: 'public' }] },
     createPromoCode: { code: 'NEU', percent: 10, applies_to: 'tier', tier_id: ids.tier_id },
     createPricingTemplate: template,
     updatePricingTemplate: template,
     updateMyCreator: { post_defaults: { access } },
     sendMessage: { body: 'Hallo' },
+    createBroadcast: { body: 'Hallo', filter },
+    updateBroadcast: { body: 'Hallo', filter },
     createSegment: { name: 'Auswahl', filter },
     updateSegment: { name: 'Auswahl', filter },
     createImport: { source: 'patreon_csv', file_media_id: ids.file_media_id },
@@ -415,6 +490,13 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
       mime_type: 'image/png',
       size_bytes: 10,
     },
+    createExport: { kind: 'revenue' },
+    createCampaign: {
+      title: 'Neu',
+      offer: { kind: 'tier', id: ids.tier_id },
+      starts_at: new Date(Date.now() + 86_400_000).toISOString(),
+    },
+    updateCampaign: { offer: { kind: 'tier', id: ids.tier_id } },
     createReport: { target_type: 'post', target_id: ids.post_id, category: 'spam' },
     quoteCheckout: purchase,
     createCheckout: purchase,
@@ -435,22 +517,15 @@ it('kennt jede Operation aus openapi.yaml', () => {
   expect(missing.map(({ id }) => id)).toEqual([]);
 });
 
-it('trennt die Creator bei jeder Operation', async () => {
-  const mira = await seed();
-  const other = await creator(h);
-  await h.db.payout_accounts.create({
-    data: {
-      creator_id: other.id,
-      stripe_account_id: 'acct_other',
-      account_type: 'express',
-      country: 'CH',
-      payout_currency: 'CHF',
-      payouts_enabled: true,
-    },
-  });
-  await h.db.pages.createMany({
-    data: ['home', 'links'].map((kind) => ({ creator_id: other.id, kind })),
-  });
+type Mira = Awaited<ReturnType<typeof seed>>;
+
+/** Ruft Operationen mit Miras Kennungen auf und meldet, wo etwas hinaus- oder hineinkommt. */
+async function attack(
+  mira: Mira,
+  other: { cookies: Record<string, string> },
+  chosen: typeof operations,
+  harmless: string[] = [],
+) {
   const users = [mira.c.user.id, mira.lea.user.id];
   const before = await snapshot(mira.ids.creator_id, users);
 
@@ -469,12 +544,14 @@ it('trennt die Creator bei jeder Operation', async () => {
     token: 'x'.repeat(43),
     code: 'geheim2',
     key: 'signups',
+    action: 'confirm',
   };
   const snake = (name: string) => name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
   const leaks: string[] = [];
   const reached: string[] = [];
   const invalid: string[] = [];
-  for (const { method, path, id, body, parameters } of operations) {
+  const refused: string[] = [];
+  for (const { method, path, id, body, parameters } of chosen) {
     if (OWN_SESSION.includes(id)) continue;
     const known: Record<string, unknown> = {
       ...mira.ids,
@@ -512,10 +589,11 @@ it('trennt die Creator bei jeder Operation', async () => {
     });
     reached.push(id);
     const status = response.statusCode;
+    if (status === 403 && response.json().code === 'team_role_required') refused.push(id);
     if (/geheim/i.test(response.body.replaceAll(/geheim[12]?(\.example)?"/g, '"')))
       leaks.push(`${id} zeigt ${SECRET}`);
     if (status >= 500) leaks.push(`${id} antwortet mit ${status}`);
-    if (foreign && status < 400 && ![...AS_VISITOR, ...HARMLESS].includes(id))
+    if (foreign && status < 400 && ![...AS_VISITOR, ...HARMLESS, ...harmless].includes(id))
       leaks.push(`${id} antwortet mit ${status}`);
     if (foreign && [400, 422].includes(status)) {
       const errors: { field: string; code: string }[] = response.json().errors ?? [
@@ -530,7 +608,80 @@ it('trennt die Creator bei jeder Operation', async () => {
       before[name] = now[name]!;
     }
   }
+  return { leaks, invalid, refused };
+}
+
+it('trennt die Creator bei jeder Operation', async () => {
+  const other = await creator(h);
+  await h.db.payout_accounts.create({
+    data: {
+      creator_id: other.id,
+      stripe_account_id: 'acct_other',
+      account_type: 'express',
+      country: 'CH',
+      payout_currency: 'CHF',
+      payouts_enabled: true,
+    },
+  });
+  await h.db.pages.createMany({
+    data: ['home', 'links'].map((kind) => ({ creator_id: other.id, kind })),
+  });
+  const { leaks, invalid } = await attack(await seed(), other, operations);
   expect(leaks).toEqual([]);
   // Eine ungültige Anfrage beweist nichts. Darum muss jede bis zur Prüfung der Kennung kommen.
   expect(invalid).toEqual([]);
 }, 120_000);
+
+/*
+ * ST-9: Wer für Mira handelt, kommt mit seiner Rolle nur an das, was openapi.yaml unter `x-team-roles` nennt. Alles
+ * andere bleibt ihm verschlossen wie einem Fremden.
+ */
+it.each(TEAM_ROLES)(
+  'gibt der Rolle %s nur, was ihr zusteht',
+  async (role) => {
+    const own = await createHarness();
+    const shared = h;
+    h = own;
+    try {
+      const mira = await seed();
+      await h.db.creator_plans.create({
+        data: {
+          creator_id: mira.c.id,
+          plan_code: 'pro',
+          status: 'active',
+          stripe_subscription_id: 'sub_team',
+        },
+      });
+      await h.db.pages.create({ data: { creator_id: mira.c.id, kind: 'home' } });
+      const helper = await fan(h, 'Tom');
+      await h.db.creator_members.create({
+        data: {
+          creator_id: mira.c.id,
+          user_id: helper.user.id,
+          email: helper.user.email,
+          roles: [role],
+          invited_by: mira.c.user.id,
+          accepted_at: new Date(),
+        },
+      });
+      await h.db.sessions.updateMany({
+        where: { user_id: helper.user.id },
+        data: { mfa_verified_at: new Date(), team_creator_id: mira.c.id },
+      });
+      const open = operations.filter(({ team }) => team.includes(role));
+      const closed = operations.filter(({ team }) => !team.includes(role));
+      // Zuerst das Verbotene, solange noch alles da ist. Die Seite wechseln darf jedes Mitglied, und wer ein Video
+      // abspielen darf, merkt sich dabei nur die eigene Stelle.
+      const outside = await attack(mira, helper, closed, ['switchWorkspace', 'saveProgress']);
+      expect(outside.leaks).toEqual([]);
+      expect(outside.invalid).toEqual([]);
+      const inside = await attack(mira, helper, open);
+      expect(inside.refused).toEqual([]);
+      expect(inside.leaks.filter((leak) => leak.includes('antwortet mit 5'))).toEqual([]);
+    } finally {
+      h = shared;
+      await own.close();
+    }
+  },
+  120_000,
+);

@@ -1,13 +1,13 @@
-import { offerState, ruleName, rulesOf } from '@aera/core/sales-rules';
+import { offerState, rulesOf } from '@aera/core/sales-rules';
 import type { creators, DbLike, posts, Prisma } from '@aera/db';
 import { isMark, opensLater, placeholderLines } from '@aera/core/page';
 import type { Locale } from '@aera/core/queues';
 import { teaserOf } from '@aera/core/rich-text';
 import type { Env } from '../env';
 import { commentCounts, reactionCounts } from './comments';
-import { runningSales, salePrice } from './discount';
+import { postPrice, runningSales, salePrice } from './discount';
 import { mediaView } from './media';
-import { isRelease, memberTiers, ownPrice, soldFor } from './post-rules';
+import { isRelease, memberTiers, soldFor } from './post-rules';
 import type { PreviewSettings } from './sales';
 import { currentPrices, priceView } from './prices';
 import { byPrice, monthlyPrice, tierInclude } from './tiers';
@@ -271,16 +271,8 @@ export async function postViews(
   const teaser = (post: PostRow) =>
     teaserOf(post.post_blocks, post.post_blocks.some(isMark) ? 0 : previewOf(post).teaser_length);
 
-  /** Aktion oder eigene Regel des Beitrags, je nachdem was günstiger ist. */
-  const bestPrice = (post: PostRow, price: PostRow['prices'][number]) => {
-    const sale = rulesOf(post).discounts_allowed
-      ? salePrice(sales, { kind: 'post', id: post.id }, price)
-      : undefined;
-    const own = ownPrice(creator, post, price, sold.get(post.id) ?? 0, member);
-    if (!own || (sale && sale.amount_minor <= own.amount_minor)) return sale;
-    const { amount_minor, ends_at, left } = own;
-    return { name: ruleName(locale, rulesOf(post), own), amount_minor, ends_at, months: null, left };
-  };
+  const bestPrice = (post: PostRow, price: PostRow['prices'][number]) =>
+    postPrice(creator, post, price, { sales, sold: sold.get(post.id) ?? 0, mine: member, locale });
 
   const locked = (post: PostRow) => {
     const now = post.post_access_rules.filter((r) => !opensLater(r));
