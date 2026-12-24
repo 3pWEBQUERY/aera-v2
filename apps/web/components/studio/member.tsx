@@ -1,10 +1,14 @@
 'use client';
+import { MESSAGE_MAX } from '@aera/core/inbox';
 import { NOTE_MAX } from '@aera/core/members';
 import { addDays, fromLocal, toLocal } from '@aera/core/time';
+import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
 import { api } from '@/lib/api';
+import { inboxPath } from '@/lib/inbox';
 import { formatPrice } from '@/lib/money';
-import type { MemberAccess, MemberDetail, MemberNote } from '@/lib/types';
+import type { Conversation, Member, MemberAccess, MemberDetail, MemberNote } from '@/lib/types';
+import { Badges } from '../badges';
 import { useArea } from '../area/area';
 import { Confirm } from '../area/sheet';
 import { Dialog } from '../dialog';
@@ -19,12 +23,25 @@ export function MemberPage({ detail }: { detail: MemberDetail }) {
   const t = useMessages().members;
   const { member, payments, events } = detail;
   const day = useDay();
+  const { features } = useArea().data;
+  const [writing, setWriting] = useState(false);
+  const mayWrite =
+    ['active', 'past_due', 'paused'].includes(member.status) &&
+    features.some((f) => f.key === 'inbox' && f.enabled);
   return (
     <Shell
       view="people"
       title={member.name || member.email || t.noName}
       back={{ href: '/studio/mitglieder', label: t.back }}
+      actions={
+        mayWrite && (
+          <button type="button" className="btn small" onClick={() => setWriting(true)}>
+            {t.write}
+          </button>
+        )
+      }
     >
+      {writing && <WriteDialog member={member} onClose={() => setWriting(false)} />}
       <div className="member">
         <div className="stack wide">
           <Facts detail={detail} />
@@ -56,6 +73,63 @@ export function MemberPage({ detail }: { detail: MemberDetail }) {
   );
 }
 
+/** Erste Nachricht oder eine weitere, danach geht es im Postfach weiter. */
+function WriteDialog({ member, onClose }: { member: Member; onClose: () => void }) {
+  const { area, members: t } = useMessages();
+  const router = useRouter();
+  const [text, setText] = useState('');
+  const { run, pending, error, setError } = useAction();
+  return (
+    <Dialog title={t.write} onClose={onClose}>
+      <form
+        className="stack"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!text.trim()) {
+            setError(t.noteMissing);
+            document.getElementById('write-text')?.focus();
+            return;
+          }
+          void run('write', async () => {
+            const { id } = await api<Conversation>('POST', `/members/${member.user_id}/messages`, {
+              body: text.trim(),
+            });
+            router.push(`${inboxPath.creator}/${id}`);
+          });
+        }}
+      >
+        <div className="field">
+          <label htmlFor="write-text">{t.writeTo(member.name || member.email || t.noName)}</label>
+          <textarea
+            id="write-text"
+            rows={5}
+            maxLength={MESSAGE_MAX}
+            value={text}
+            onChange={({ target }) => {
+              setText(target.value);
+              setError('');
+            }}
+            aria-invalid={Boolean(error)}
+            aria-describedby="write-error"
+          />
+          <p className="err" id="write-error" role="alert">
+            {error}
+          </p>
+        </div>
+        <div className="actions">
+          <button type="button" className="btn" onClick={onClose}>
+            {area.cancel}
+          </button>
+          <button className="btn primary" aria-disabled={pending !== null}>
+            {t.send}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
 const SHOWN = 5;
 
 /** Kurze Liste; der Rest kommt auf Wunsch. */
@@ -84,7 +158,7 @@ function Listing({ title, none, items }: { title: string; none?: string; items: 
   );
 }
 
-function Facts({ detail: { member } }: { detail: MemberDetail }) {
+function Facts({ detail: { member, badges } }: { detail: MemberDetail }) {
   const t = useMessages().members;
   const { data } = useArea();
   const day = useDay();
@@ -104,6 +178,9 @@ function Facts({ detail: { member } }: { detail: MemberDetail }) {
           ] as [string, string],
         ]
       : []),
+    ...(badges.length
+      ? [[t.badges, <Badges key="badges" list={badges} />] as [string, React.ReactNode]]
+      : []),
     member.total_spent.length
       ? [
           t.spent,
@@ -119,9 +196,14 @@ function Facts({ detail: { member } }: { detail: MemberDetail }) {
         {member.status === 'follower' ? (
           <span className="tag calm">{t.status.follower}</span>
         ) : (
-          <MemberTag status={member.status} />
+          <MemberTag {...member} />
         )}
       </header>
+      {member.at_risk && (
+        <div className="inner">
+          <p className="notice">{t.fadingText}</p>
+        </div>
+      )}
       <dl className="pairs">
         {facts.map(([name, value, note]) => (
           <div key={name}>

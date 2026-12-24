@@ -35,6 +35,14 @@ export const membersDe = {
     newest: 'Zu den neusten',
     noName: 'Ohne Namen',
     granted: 'Zugang geschenkt',
+    activity: 'Aktivität',
+    anyActivity: 'Jede Aktivität',
+    fading: 'Seltener da',
+    fadingText:
+      'War in den letzten vier Wochen deutlich seltener auf deiner Seite als davor. Vielleicht hilft eine persönliche Nachricht.',
+    write: 'Nachricht schreiben',
+    writeTo: (name: string) => `Nachricht an ${name}`,
+    send: 'Senden',
     since: (date: string) => `seit ${date}`,
 
     segments: 'Segmente',
@@ -57,6 +65,7 @@ export const membersDe = {
     first: 'Dabei seit',
     duration: 'Als Mitglied',
     monthCount: (n: number) => (n === 1 ? 'im 1. Monat' : `im ${n}. Monat`),
+    badges: 'Abzeichen',
     durationEnded: (n: number) => (n === 1 ? 'ein Monat' : `${n} Monate`),
     spent: 'Bezahlt',
     spentNote: 'vor Gebühren, nach Rückerstattungen',

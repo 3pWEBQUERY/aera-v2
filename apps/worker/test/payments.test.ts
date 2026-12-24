@@ -84,6 +84,8 @@ const payments: Payments = {
   dispute: async (id) => stripe.disputes.get(id)!,
   moveRenewal: async (id, to) => void stripe.postponed.push([id, to]),
   endMembership: async (id) => void stripe.ended.push(id),
+  createCoupon: async ({ offerId }) => `coupon_${offerId}`,
+  applyCoupon: async () => {},
   cancelMembership: async (id) => void stripe.canceled.push(id),
 };
 let receipts: string[] = [];

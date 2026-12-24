@@ -400,6 +400,7 @@ export const adminEn: typeof adminDe = {
       live: 'Live stream',
       message: 'Message',
       comment_reply: 'Reply to a comment',
+      offer: 'Offer',
       payment_failed: 'Payment failed',
       subscription: 'Membership',
       invite: 'Invitation',

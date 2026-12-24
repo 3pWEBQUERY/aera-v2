@@ -405,6 +405,7 @@ export const adminDe = {
       live: 'Live-Stream',
       message: 'Nachricht',
       comment_reply: 'Antwort auf einen Kommentar',
+      offer: 'Angebot',
       payment_failed: 'Zahlung gescheitert',
       subscription: 'Mitgliedschaft',
       invite: 'Einladung',

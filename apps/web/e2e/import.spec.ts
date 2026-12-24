@@ -78,7 +78,7 @@ test('zieht mit der Mitgliederliste von Patreon um und lädt ein', async ({ page
   // «Mitglied werden» öffnet die Kasse der Creator-Seite mit dem Rabatt.
   await fan.getByRole('link', { name: 'Mitglied werden' }).click();
   const dialog = fan.getByRole('dialog');
-  await expect(dialog.getByText('Wechselrabatt: CHF 1.60 im Monat, 3 Monate lang')).toBeVisible();
+  await expect(dialog.getByText('Rabatt: CHF 1.60 im Monat, 3 Monate lang')).toBeVisible();
   await expect(dialog.getByText('Danach CHF 8 im Monat.')).toBeVisible();
   await expect(dialog.getByText('CHF 6.40')).toBeVisible();
   await expectAccessible(fan);

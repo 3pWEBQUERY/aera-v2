@@ -78,6 +78,7 @@ export function Members({
             {filter.status && <input type="hidden" name="status" value={filter.status} />}
             {filter.tier_id && <input type="hidden" name="stufe" value={filter.tier_id} />}
             {filter.min_months && <input type="hidden" name="monate" value={filter.min_months} />}
+            {filter.at_risk && <input type="hidden" name="sinkt" value="true" />}
             {filter.purchase && <input type="hidden" name="kauf" value={filter.purchase} />}
             {filter.product_id && <input type="hidden" name="produkt" value={filter.product_id} />}
             <input
@@ -171,7 +172,7 @@ function MemberRow({ member }: { member: Member }) {
           <strong>{member.name || member.email || t.noName}</strong>
           <small>{facts.filter(Boolean).join(' · ')}</small>
         </span>
-        <MemberTag status={member.status} />
+        <MemberTag {...member} />
       </Link>
     </li>
   );

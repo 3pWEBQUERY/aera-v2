@@ -35,7 +35,7 @@ export async function notificationRoutes(app: App) {
    * denen man kommentiert oder im Forum mitgemacht hat.
    */
   async function load(userId: string) {
-    const [creators, saved, forums, memberships] = await Promise.all([
+    const [creators, saved, subscribed, forums, memberships] = await Promise.all([
       db.$queryRaw<{ id: string }[]>`
         select c.id from creators c where c.status <> 'deleted' and (c.owner_user_id = ${userId}::uuid or c.id in (${libraryCreators(userId)})
           or exists (select 1 from comments m
@@ -55,6 +55,10 @@ export async function notificationRoutes(app: App) {
           }),
       ),
       db.notification_prefs.findMany({ where: { user_id: userId } }),
+      db.subscriptions.findMany({
+        where: { user_id: userId, status: { not: 'incomplete' } },
+        select: { creator_id: true },
+      }),
       db.forum_members.findMany({ where: { user_id: userId }, distinct: ['creator_id'] }),
       db.$queryRaw<{ creator_id: string }[]>`
         select distinct e.creator_id from entitlements e
@@ -86,6 +90,8 @@ export async function notificationRoutes(app: App) {
             if (kind === 'live' && !follow && !member) return [];
             // Ein Gespräch beginnt immer der Fan. Vorher gibt es dazu nichts einzustellen.
             if (kind === 'message' && !c.conversations.length) return [];
+            // Angebote bekommt, wer Mitglied ist oder war.
+            if (kind === 'offer' && !subscribed.some((m) => m.creator_id === c.id)) return [];
             // E-Mails zu Streams gehen an Mitglieder und an alle, die beim Folgen E-Mails zugestimmt haben.
             const start = kind !== 'live' || member || Boolean(follow?.email_opt_in_at);
             return [{ creator_id: c.id, kind, email_enabled: row?.email_enabled ?? start, push_enabled }];

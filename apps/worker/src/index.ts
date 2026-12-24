@@ -39,6 +39,8 @@ import { createStorage } from '@aera/core/storage';
 import { vatFor } from '@aera/core/vat';
 import { conversionKey } from '@aera/core/video';
 import { createDb } from '@aera/db';
+import { grantLoyalty } from '@aera/db/loyalty';
+import { queueAnnualOffers } from '@aera/db/annual';
 import { sendBroadcasts } from '@aera/db/broadcasts';
 import { checkChannels, processNotice, queueLiveNotices, stuckNotices, syncChannel } from '@aera/db/channels';
 import { closeMemberships } from '@aera/db/deletion';
@@ -49,11 +51,13 @@ import { runDueAutomations } from '@aera/db/automations';
 import { deliverPrepared, preparedNotices, refundUnanswered, type MessageNotice } from '@aera/db/inbox';
 import { resumeMemberships } from '@aera/db/memberships';
 import { videoPriority } from '@aera/db/plans';
+import { queueWinBacks } from '@aera/db/win-back';
 import { queueGifts } from '@aera/db/gifts';
 import { queueTrials } from '@aera/db/trials';
 import { Queue, Worker, type Job, type RateLimiterOptions } from 'bullmq';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
+import { sendAnnualEmail } from './annual-email';
 import { exportCreatorData } from './creator-export';
 import { sendAccountEmail } from './account-email';
 import { sendDeletionEmail } from './deletion-email';
@@ -107,6 +111,7 @@ import { sendSignInEmail } from './sign-in-email';
 import { processStripeEvent, stuckEvents } from './stripe-event';
 import { sendVideoFailedEmail, sendVideoLimitEmail } from './video-email';
 import { makeClip, processVideo, type ConvertTools } from './video';
+import { sendWinBackEmail } from './win-back-email';
 import { createTurns } from './video-turns';
 
 const env = readEnv();
@@ -226,7 +231,10 @@ async function sendPrepared() {
 }
 async function sendAutomations() {
   const report = (err: unknown, run: string) => log.error({ err, run }, 'Automation gescheitert');
-  for (const notice of await runDueAutomations(db, report)) {
+  await announce(await runDueAutomations(db, report));
+}
+async function announce(notices: MessageNotice[]) {
+  for (const notice of notices) {
     await deps.notifyMessage(notice);
     await deps.tellMessage({ id: notice.message_id });
   }
@@ -272,6 +280,8 @@ const workers = [
       [COMMUNITY_NOTICE]: (data) => sendCommunityEmail(deps, data),
       [IMPORT_INVITE]: (data) => sendImportInvite(deps, data),
       message: (data) => sendMessageEmail(deps, data),
+      annual_offer: (data) => sendAnnualEmail(deps, data),
+      win_back: (data) => sendWinBackEmail(deps, data),
       live: (data) => sendLiveEmail(deps, data),
       [LINK_REQUEST]: (data) => sendLinkRequestEmail(deps, data),
       waitlist_open: (data) => sendWaitlistOpenEmail(deps, data),
@@ -390,6 +400,12 @@ const workers = [
       });
       await resumeMemberships(db);
       await sendAutomations();
+      await queueAnnualOffers(db, (id) =>
+        postEmails.add('annual_offer', { id }, { ...postEmailOptions, jobId: `jahresabo-${id}` }),
+      ).catch((err) => log.error({ err }, 'Jahresangebote warten'));
+      await queueWinBacks(db, (id) =>
+        postEmails.add('win_back', { id }, { ...postEmailOptions, jobId: `rueckkehr-${id}` }),
+      ).catch((err) => log.error({ err }, 'Angebote zur Rückkehr warten'));
       await queuePostEmails(db, (ids) =>
         postEmails.addBulk(
           // Dieselbe Kennung verhindert, dass ein zweiter Anlauf eine Nachricht doppelt einreiht.
@@ -437,6 +453,7 @@ const workers = [
       // Zuerst zurück, dann hinaus: So geht kein Geld an den Creator, das dem Fan zusteht.
       await sendRefunds(db, payments, report('refund'));
       await reverseTransfers(db, payments, report('reversal'));
+      await announce(await grantLoyalty(db, payments, report('loyalty')));
       await planReferralShares(db).catch((err) => report('referral_share')(err, 'plan'));
       await sendTransfers(db, payments, report('transfer'));
       const rewards = await releaseRewards(db, payments.moveRenewal, report('reward')).catch((err) => {
