@@ -1,8 +1,8 @@
-import { ATTACHMENTS_MAX, MESSAGE_REACTIONS } from '@aera/core/inbox';
-import { PRICE_MAX, PRICE_MIN } from '@aera/core/onboarding';
-import { notifyUsers, userChannel } from '@aera/core/realtime';
-import type { creators, DbLike } from '@aera/db';
+import { MESSAGE_REACTIONS } from '@aera/core/inbox';
+import { notifyUsers, userChannel, type RealtimeEvent } from '@aera/core/realtime';
+import type { creators } from '@aera/db';
 import { answerPaidMessages, discardPrepared } from '@aera/db/inbox';
+import { creatorUsers } from '@aera/db/team';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
@@ -14,11 +14,14 @@ import {
   findConversation,
   inboxFilter,
   inboxSettings,
+  messageContent,
   messageInclude,
   messageText as text,
   messageViews,
   openConversation,
   paidMessageOffer,
+  requireMessageFiles,
+  requirePaidContact,
   visibleTo,
   attachmentsNotAllowed,
   writingNotAllowed,
@@ -27,8 +30,6 @@ import {
 } from '../lib/inbox';
 import { pageQuery } from '../lib/pagination';
 import { invalidField, notFound, Problem } from '../lib/problem';
-import { paidOffersVisible } from '../lib/creators';
-import { isMinor } from '../lib/birth-date';
 import { fanDetail } from '../lib/members';
 import { rateLimit } from '../lib/rate-limit';
 import { timeCursor, timeCursorOf } from '../lib/time-cursor';
@@ -37,27 +38,7 @@ import { requireAuth, requireCreator, type Auth } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
 const params = z.object({ conversationId: z.uuid() });
-const messageBody = z
-  .strictObject({
-    body: text.optional(),
-    reply_to_id: z.uuid().optional(),
-    media_ids: z
-      .array(z.uuid())
-      .max(ATTACHMENTS_MAX)
-      .refine((ids) => new Set(ids).size === ids.length, 'Jeder Anhang einmal')
-      .default([]),
-    unlock_price: z
-      .strictObject({
-        currency: z.enum(['CHF', 'EUR', 'USD']),
-        amount_minor: z.number().int().min(PRICE_MIN).max(PRICE_MAX),
-      })
-      .optional(),
-  })
-  .refine((m) => m.body || m.media_ids.length, { path: ['body'], message: 'Die Nachricht ist leer' })
-  .refine((m) => !m.unlock_price || m.media_ids.length, {
-    path: ['unlock_price'],
-    message: 'Ein Preis gehört zu einem Anhang',
-  });
+const messageBody = messageContent({ reply_to_id: z.uuid().optional() });
 
 function readCursor(cursor: string | undefined) {
   if (cursor === undefined) return undefined;
@@ -66,28 +47,17 @@ function readCursor(cursor: string | undefined) {
   return result.data;
 }
 
-/** Unter 18 gibt es keinen bezahlten Direktkontakt (ON-9), und ohne Auszahlung könnte niemand bezahlen. */
-async function requirePaidContact(db: DbLike, creator: creators) {
-  const owner = await db.users.findUniqueOrThrow({ where: { id: creator.owner_user_id } });
-  if (isMinor(owner.birth_date)) {
-    throw new Problem(403, 'age_restricted', 'Bezahlte Anhänge gibt es erst ab 18 Jahren');
-  }
-  if (!(await paidOffersVisible(db, creator.id))) {
-    throw new Problem(409, 'payout_missing', 'Zuerst muss die Auszahlung eingerichtet sein');
-  }
-}
-
 /** Postfach zwischen Creator und Fan (D-1). Beide Seiten nutzen dieselben Routen. */
 export async function conversationRoutes(app: App) {
-  const { db, env, redis, sendMessageEmail } = app.ctx;
+  const { db, env, redis, sendMessageEmail, sendPush } = app.ctx;
 
-  /** Hinweis per E-Mail an die andere Seite. Die Nachricht steht schon; fällt die Warteschlange aus, fehlt nur er. */
+  /** Hinweis an die andere Seite. Die Nachricht steht schon; fällt die Warteschlange aus, fehlt nur er. */
   const tell = (request: FastifyRequest, id: string) =>
-    sendMessageEmail({ id }).catch((err) =>
-      request.log.error({ err, message: id }, 'Nachricht liess sich nicht per E-Mail melden'),
+    Promise.all([sendMessageEmail({ id }), sendPush({ kind: 'message', id })]).catch((err) =>
+      request.log.error({ err, message: id }, 'Nachricht liess sich nicht melden'),
     );
 
-  const view = async (auth: Auth, side: Side, id: string) => {
+  const view = async (auth: Pick<Auth, 'userId' | 'creatorId'>, side: Side, id: string) => {
     const [conversation] = await conversationViews(
       db,
       env,
@@ -98,8 +68,13 @@ export async function conversationRoutes(app: App) {
     if (!conversation) throw notFound();
     return conversation;
   };
-  const notify = (creator: creators, fanId: string, conversation_id: string) =>
-    notifyUsers(redis, [creator.owner_user_id, fanId], { type: 'message', conversation_id });
+  /** Beide Seiten erfahren davon, beim Creator auch sein Team im Postfach. */
+  const notify = async (
+    creator: creators,
+    fanId: string,
+    conversation_id: string,
+    type: RealtimeEvent['type'] = 'message',
+  ) => notifyUsers(redis, [...(await creatorUsers(db, creator, 'inbox')), fanId], { type, conversation_id });
 
   app.get(
     '/realtime',
@@ -138,7 +113,7 @@ export async function conversationRoutes(app: App) {
   app.get(
     '/conversations',
     {
-      config: { access: 'user' },
+      config: { access: 'user', team: ['inbox'] },
       schema: {
         querystring: pageQuery.extend({
           as: z.enum(['fan', 'creator']).default('fan'),
@@ -158,7 +133,7 @@ export async function conversationRoutes(app: App) {
       const last = rows.length > limit ? shown.at(-1) : undefined;
       return {
         items: await conversationViews(db, env, auth, as, shown),
-        next_cursor: last ? timeCursorOf(last.last_message_at, last.id) : null,
+        next_cursor: last ? timeCursorOf(last.last_message_at!, last.id) : null,
       };
     },
   );
@@ -199,7 +174,7 @@ export async function conversationRoutes(app: App) {
     async (request) => {
       const auth = requireAuth(request);
       const { conversation, side } = await openConversation(db, auth, request.params.conversationId);
-      return view(auth, side, conversation.id);
+      return view({ userId: auth.userId, creatorId: conversation.creator_id }, side, conversation.id);
     },
   );
 
@@ -266,26 +241,11 @@ export async function conversationRoutes(app: App) {
         if (!reachable) throw new Problem(409, 'recipient_unavailable', 'Dieses Konto gibt es nicht mehr');
         if (price) await requirePaidContact(db, creator);
       }
-      const files = await db.media_assets.findMany({
-        where: {
-          id: { in: mediaIds },
-          ...(side === 'creator'
-            ? { creator_id: creator.id }
-            : { creator_id: null, uploaded_by: auth.userId }),
-          purpose: 'message',
-          deleted_at: null,
-          OR: [{ status: 'ready' }, { kind: 'video', status: { in: ['processing', 'failed', 'blocked'] } }],
-        },
-        select: { status: true },
-      });
-      if (files.some(({ status }) => status === 'failed'))
-        throw new Problem(422, 'video_unreadable', 'Dieses Video lässt sich nicht umwandeln');
-      if (files.some(({ status }) => status === 'blocked'))
-        throw new Problem(422, 'file_blocked', 'Diese Datei wurde gesperrt');
-      const preparing = files.some(({ status }) => status === 'processing');
-      if (files.length !== mediaIds.length) {
-        throw invalidField('media_ids', 'not_found', 'Diese Datei gibt es nicht');
-      }
+      const preparing = await requireMessageFiles(
+        db,
+        side === 'creator' ? { creator_id: creator.id } : { creator_id: null, uploaded_by: auth.userId },
+        mediaIds,
+      );
       if (
         replyTo &&
         !(await db.messages.count({
@@ -334,10 +294,7 @@ export async function conversationRoutes(app: App) {
         where: { id: conversation.id },
         data: side === 'creator' ? { creator_read_at: now } : { user_read_at: now },
       });
-      await notifyUsers(redis, [creator.owner_user_id, conversation.user_id], {
-        type: 'seen',
-        conversation_id: conversation.id,
-      });
+      await notify(creator, conversation.user_id, conversation.id, 'seen');
       return reply.code(204).send();
     },
   );
@@ -394,6 +351,11 @@ export async function conversationRoutes(app: App) {
       if (!known) throw notFound();
       await rateLimit(redis, `reaction:${userId}`, 60, 60);
       const { emoji } = request.body;
+      // Der Creator hat je Nachricht eine Reaktion, auch wenn mehrere aus seinem Team antworten.
+      if (side === 'creator')
+        await db.reactions.deleteMany({
+          where: { message_id, user_id: { notIn: [conversation.user_id, userId] } },
+        });
       if (emoji) {
         await db.$executeRaw`
           insert into reactions (creator_id, user_id, message_id, emoji)
@@ -426,7 +388,7 @@ export async function conversationRoutes(app: App) {
     app.route({
       method,
       url: '/conversations/:conversationId/block',
-      config: { access: 'user' },
+      config: { access: 'user', team: ['inbox'] },
       schema: { params },
       handler: async (request, reply) => {
         const { count } = await db.conversations.updateMany({

@@ -33,12 +33,15 @@ export function InboxTools({
   templates: MessageTemplate[];
 }) {
   const t = useMessages().inbox;
+  const { team } = useArea().data.user;
   const [open, setOpen] = useState<'rules' | 'templates' | null>(null);
   return (
     <div className="inbox-tools">
-      <button type="button" className="btn small" onClick={() => setOpen('rules')}>
-        {t.rulesShort}
-      </button>
+      {!team && (
+        <button type="button" className="btn small" onClick={() => setOpen('rules')}>
+          {t.rulesShort}
+        </button>
+      )}
       <button type="button" className="btn small" onClick={() => setOpen('templates')}>
         {t.templates}
       </button>

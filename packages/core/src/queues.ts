@@ -23,6 +23,8 @@ export const DOMAIN_QUEUE = 'domains';
 export const SETTLEMENT_QUEUE = 'settlement';
 /** Kanäle bei Twitch, YouTube und Kick. Getrennt, damit eine langsame Plattform keine Zahlung aufhält. */
 export const CHANNEL_QUEUE = 'channels';
+/** Mitteilungen auf Geräte (F-8). */
+export const PUSH_QUEUE = 'push';
 /** Alle Warteschlangen, in der Reihenfolge des Admin-Bereichs (A-11). Neue hier eintragen. */
 export const QUEUES = [
   EMAIL_QUEUE,
@@ -37,6 +39,7 @@ export const QUEUES = [
   SCAN_QUEUE,
   DOMAIN_QUEUE,
   CHANNEL_QUEUE,
+  PUSH_QUEUE,
 ] as const;
 export type QueueName = (typeof QUEUES)[number];
 
@@ -61,6 +64,18 @@ export type RowJob = z.infer<typeof rowJob>;
 export const replyEmailJob = z.object({ id: z.uuid(), user_id: z.uuid() });
 export type ReplyEmailJob = z.infer<typeof replyEmailJob>;
 
+/**
+ * Mitteilung auf die Geräte einer Person (F-8). `id` ist die Zeile dazu: Beitrag, Kommentar, Nachricht oder, wenn
+ * jemand live ist, der Creator. Bei einer Nachricht ergibt sich die Person aus dem Gespräch.
+ */
+export const pushJob = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('new_post'), id: z.uuid(), user_id: z.uuid() }),
+  z.object({ kind: z.literal('comment_reply'), id: z.uuid(), user_id: z.uuid() }),
+  z.object({ kind: z.literal('message'), id: z.uuid() }),
+  z.object({ kind: z.literal('live'), id: z.uuid(), user_id: z.uuid() }),
+]);
+export type PushJob = z.infer<typeof pushJob>;
+
 /** Tarif eines Creators und was damit geschehen ist (S-7). */
 export const planEmailJob = z.object({
   id: z.uuid(),
@@ -83,6 +98,9 @@ export const linkBookingJob = z.object({
   event: z.enum(['booked', 'canceled']),
 });
 export type LinkBookingJob = z.infer<typeof linkBookingJob>;
+
+/** Einladung in das Team eines Creators (ST-9). Als Auftrag in EMAIL_QUEUE. */
+export const TEAM_INVITE = 'team_invite';
 
 export const jobOptions = {
   attempts: 5,
@@ -111,3 +129,12 @@ export const replyEmailOptions = { ...postEmailOptions, delay: 60_000 };
 export const LINK_REQUEST = 'link_request';
 /** Wer gerade mitliest, braucht keine E-Mail zur neuen Nachricht. */
 export const messageEmailOptions = { ...postEmailOptions, delay: 5 * 60_000 };
+/** Derselbe Anlass kommt je Person nur einmal in die Schlange. Danach lohnt sich eine Mitteilung bald nicht mehr. */
+export const pushOptions = (job: PushJob, delay = 0) => ({
+  ...jobOptions,
+  delay,
+  backoff: { type: 'exponential', delay: 10_000 },
+  jobId: [job.kind, job.id, ...('user_id' in job ? [job.user_id] : [])].join('-'),
+});
+/** Wer das Gespräch gerade offen hat, liest die Nachricht in dieser Zeit und braucht keine Mitteilung. */
+export const MESSAGE_PUSH_DELAY = 5000;

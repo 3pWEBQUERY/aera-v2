@@ -45,6 +45,8 @@ export const inboxEn = {
     reactOrReport: 'React or report',
     reactedYou: 'you',
     reactedBy: (names: string[]) => `from ${names.join(' and ')}`,
+    broadcast: 'Broadcast',
+    automatic: 'Automatic',
     seen: 'Read',
     sent: 'Sent',
     dueNote: (until: string) => `Paid message. Reply by ${until}, or the fan gets their money back.`,

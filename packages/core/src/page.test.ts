@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { creatorUrl, handleOf, sectionContent, toSlug, webAddress } from './page';
+import { appPath, creatorUrl, handleOf, sectionContent, toSlug, webAddress } from './page';
 
 describe('toSlug', () => {
   it('macht aus Titeln lesbare Adressen', () => {
@@ -44,4 +44,15 @@ it('macht aus einer Eingabe eine Adresse im Web', () => {
   expect(webAddress('video.example:8080/x')).toBe('https://video.example:8080/x');
   for (const wrong of ['', 'video', 'javascript:alert(1)', 'mailto:a@b.example', 'https://a:b@c.example'])
     expect(webAddress(wrong), wrong).toBeNull();
+});
+
+it('hält Creator-Seiten in der Web-App auf der Hauptdomain', () => {
+  const path = (address: string) => appPath('https://aera.example', address);
+  expect(path('https://mira.aera.example/')).toBe('/c/mira');
+  expect(path('https://mira.aera.example/?suche=x#neu')).toBe('/c/mira?suche=x#neu');
+  expect(path('https://mira.aera.example/beitrag/hallo#kommentare')).toBe('/c/mira/beitrag/hallo#kommentare');
+  expect(path('https://mira.aera.example/links')).toBe('/c/mira/links');
+  expect(path('https://mira.aera.example/konto')).toBe('/konto');
+  for (const other of ['https://aera.example/', 'https://example.com/', 'https://a.b.aera.example/', 'x'])
+    expect(path(other), other).toBeNull();
 });

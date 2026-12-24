@@ -4,6 +4,7 @@ import { CreatorThread } from '@/components/inbox/creator-inbox';
 import { NoTalk } from '@/components/inbox/inbox';
 import { loadTalk } from '@/lib/inbox-server';
 import { getMessages, requireUser, serverApi } from '@/lib/server';
+import { may } from '@/lib/team';
 import type { ConversationFan, InboxSettings, MessageTemplate, Page as ApiPage } from '@/lib/types';
 
 interface Props {
@@ -17,7 +18,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function Page({ params }: Props) {
   const { id } = await params;
   const user = await requireUser(['/studio/postfach', ...(id ?? [])].join('/'));
-  if (!user.creator_id) redirect('/start');
+  if (user.team && !may(user, 'inbox')) redirect('/studio');
+  if (!user.team && !user.creator_id) redirect('/start');
   const [talk, fan, settings, templates] = await Promise.all([
     loadTalk(id),
     id ? serverApi<ConversationFan>(`/conversations/${encodeURIComponent(id[0]!)}/fan`) : null,

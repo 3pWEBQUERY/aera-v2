@@ -649,6 +649,7 @@ export const adminDe = {
       scans: 'Nachgeholte Virenprüfung',
       domains: 'Eigene Domains',
       channels: 'Verknüpfte Kanäle',
+      push: 'Mitteilungen auf Geräte',
     },
     name: 'Name',
     waiting: 'Warten',

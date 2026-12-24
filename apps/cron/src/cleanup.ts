@@ -37,6 +37,24 @@ export async function cleanUpNotices(db: Db, now = new Date()) {
   return { notices: notices.count, alerts: alerts.count };
 }
 
+/**
+ * Leert Wartelisten: eine Woche nach der E-Mail zum Start, eine Woche ohne Bestätigung der Adresse, und drei Monate
+ * nach dem Start, falls das Angebot nie zu kaufen war.
+ */
+export async function cleanUpWaitlists(db: Db, now = new Date()) {
+  const ago = (days: number) => ({ lt: new Date(now.getTime() - days * DAY) });
+  const { count } = await db.waitlist_entries.deleteMany({
+    where: {
+      OR: [
+        { notified_at: ago(7) },
+        { confirmed_at: null, created_at: ago(7) },
+        { campaign_pages: { starts_at: ago(90) } },
+      ],
+    },
+  });
+  return { waitlist: count };
+}
+
 /** Entfernt angemeldete, aber nie abgeschlossene Uploads und unlesbare Dateien nach einem Tag, je Lauf höchstens 1000. */
 export async function cleanUpUploads(db: Db, storage: Storage, now = new Date()) {
   const rows = await db.media_assets.findMany({
@@ -46,6 +64,7 @@ export async function cleanUpUploads(db: Db, storage: Storage, now = new Date())
       // Ein gescheitertes Video kann schon in einem Entwurf oder einer wartenden Nachricht stehen.
       post_media: { none: {} },
       message_attachments: { none: {} },
+      broadcast_attachments: { none: {} },
       created_at: { lt: new Date(now.getTime() - DAY) },
     },
     select: { id: true, storage_key: true },
@@ -74,6 +93,8 @@ export async function purgePosts(db: Db, now = new Date()) {
     db.entitlements.deleteMany({ where: { resource_type: 'post', resource_id: { in: ids } } }),
     db.email_messages.updateMany({ where: { post_id: { in: ids } }, data: { post_id: null } }),
     db.prices.deleteMany({ where: { post_id: { in: ids } } }),
+    db.waitlist_entries.deleteMany({ where: { campaign_pages: { post_id: { in: ids } } } }),
+    db.campaign_pages.deleteMany({ where: { post_id: { in: ids } } }),
     db.posts.deleteMany({ where: { id: { in: ids } } }),
   ]);
   return { posts: ids.length };
@@ -97,6 +118,7 @@ export async function cleanUpFiles(db: Db, storage: Storage, now = new Date()) {
       products: { none: {} },
       product_files: { none: {} },
       message_attachments: { none: {} },
+      broadcast_attachments: { none: {} },
     },
     include: { media_variants: true, media_captions: true },
     take: 500,
@@ -120,6 +142,7 @@ export async function cleanUpVideos(db: Db, storage: Storage, now = new Date()) 
     select a.id, a.storage_key from media_assets a
     where a.kind = 'video' and a.storage_key is not null and a.status in ('ready', 'failed') and a.created_at < ${ago(7)}
       and not exists (select from message_attachments m where m.media_id = a.id)
+      and not exists (select from broadcast_attachments b where b.media_id = a.id)
       and not exists (
         select from post_media m join posts p on p.id = m.post_id
         where m.media_id = a.id and (p.deleted_at is null or p.deleted_at > ${ago(31)}))

@@ -182,7 +182,16 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
   if (email) {
     await tx.link_requests.deleteMany({ where: { email } });
     await tx.link_bookings.deleteMany({ where: { email } });
+    await tx.waitlist_entries.deleteMany({ where: { email } });
   }
+  // Mitarbeit in fremden Teams, offene Einladungen dazu und das eigene Team.
+  await tx.creator_members.deleteMany({
+    where: {
+      OR: [{ user_id }, ...(email ? [{ email }] : []), ...(creator ? [{ creator_id: creator.id }] : [])],
+    },
+  });
+  await tx.waitlist_entries.deleteMany({ where: { user_id } });
+  await tx.push_subscriptions.deleteMany({ where: { user_id } });
   await tx.sessions.deleteMany({ where: { user_id } });
   await tx.oauth_accounts.deleteMany({ where: { user_id } });
   await tx.passkeys.deleteMany({ where: { user_id } });
@@ -197,6 +206,7 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
   });
 
   await tx.follows.deleteMany({ where: { user_id } });
+  await tx.automation_runs.deleteMany({ where: { user_id } });
   await tx.content_progress.deleteMany({ where: { user_id } });
   await tx.notification_prefs.deleteMany({ where: { user_id } });
   await tx.privacy_consents.deleteMany({ where: { user_id } });
@@ -207,16 +217,23 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
   await tx.poll_votes.deleteMany({ where: { user_id } });
   // Der leere Kommentar bleibt, weil Antworten anderer auf ihn zeigen.
   await tx.comments.updateMany({
-    where: { user_id },
+    where: {
+      OR: [{ user_id, by_team: false }, ...(creator ? [{ creator_id: creator.id, by_team: true }] : [])],
+    },
     data: { body: '', deleted_at: now, pinned_at: null },
   });
+  // Was das Team einer Seite geschrieben hat, gehört zu ihr: Es bleibt, wenn das Mitglied geht, und geht mit der Seite.
   await tx.messages.updateMany({
     where: {
-      sender_user_id: userId,
+      OR: [
+        { sender_user_id: userId, from_creator: false },
+        ...(creator ? [{ creator_id: creator.id, from_creator: true }] : []),
+      ],
       NOT: { message_unlocks: { id: { in: keptIds('message_unlock') } } },
     },
     data: { body: null, deleted_at: now },
   });
+  await tx.broadcasts.deleteMany({ where: { created_by: userId } });
   await tx.cancellation_feedback.updateMany({
     where: { subscriptions: { user_id } },
     data: { comment: null },
@@ -277,6 +294,13 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     await tx.imports.deleteMany({ where: { creator_id: creator.id } });
     await tx.link_requests.deleteMany({ where: { creator_id: creator.id } });
     await tx.link_bookings.deleteMany({ where: { creator_id: creator.id } });
+    await tx.waitlist_entries.deleteMany({ where: { creator_id: creator.id } });
+    await tx.campaign_pages.deleteMany({ where: { creator_id: creator.id } });
+    await tx.fan_referral_programs.deleteMany({ where: { creator_id: creator.id } });
+    await tx.creator_recommendations.deleteMany({
+      where: { OR: [{ creator_id: creator.id }, { partner_id: creator.id }] },
+    });
+    await tx.automations.deleteMany({ where: { creator_id: creator.id } });
     await tx.alert_widgets.deleteMany({ where: { creator_id: creator.id } });
     await tx.alert_events.deleteMany({ where: { creator_id: creator.id, platform: { not: null } } });
     await tx.integration_accounts.deleteMany({ where: { creator_id: creator.id } });

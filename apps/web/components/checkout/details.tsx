@@ -1,17 +1,20 @@
 'use client';
 import { useEffect, useId, useState } from 'react';
+import { usableCredit } from '@aera/core/growth';
+import { cleanPromoCode } from '@aera/core/promo';
 import { includedVat, vatPercent } from '@aera/core/vat';
 import { api, apiAsVisitor, ApiError } from '@/lib/api';
 import { formatPrice, parsePrice, priceText } from '@/lib/money';
 import { pagePath } from '@/lib/paths';
 import type { Checkout, CheckoutQuote } from '@/lib/types';
-import { inviteToken, purchaseSource } from '@/lib/visit';
+import { inviteToken, promoFromAddress, purchaseSource, referralCode } from '@/lib/visit';
 import { errorText } from '@/messages';
 import { useMessages } from '../i18n';
 import { useMethodName } from './method-name';
 import { useAction } from '../use-action';
 import type { BuyItem } from './context';
 import { codeOf, type Shop } from './dialog';
+import { PromoField } from './promo-field';
 
 const TIPS = [300, 500, 1000, 2000];
 const CURRENCIES = ['CHF', 'EUR', 'USD'];
@@ -35,7 +38,7 @@ export function Details({
   const t = messages.checkout;
   const id = useId();
   const [item, setItem] = useState(initial);
-  const [quote, setQuote] = useState<CheckoutQuote | null>(null);
+  const [quote, setQuote] = useState<(CheckoutQuote & { for: BuyItem }) | null>(null);
   const [failure, setFailure] = useState('');
   const [amount, setAmount] = useState('');
   const [message, setMessage] = useState('');
@@ -47,6 +50,10 @@ export function Details({
   const [key, setKey] = useState<string>(() => crypto.randomUUID());
   const { run, pending, error } = useAction();
   const [needsSignIn, setNeedsSignIn] = useState(false);
+  /** Code, mit dem die Kasse rechnet, und was im Feld steht. */
+  const [promo, setPromo] = useState(promoFromAddress);
+  const [promoDraft, setPromoDraft] = useState(promo);
+  const [promoReason, setPromoReason] = useState('');
 
   const { currency } = item;
   const tip = item.kind === 'tip';
@@ -62,6 +69,23 @@ export function Details({
     },
   };
 
+  const sells = item.kind === 'tier' || item.kind === 'post' || item.kind === 'product';
+  const promoCode = sells && promo ? { promo_code: promo } : {};
+  /** Ohne gültigen Code gilt wieder der normale Preis. */
+  const refusePromo = (err: unknown) => {
+    const reason = err instanceof ApiError && err.fields.promo_code;
+    if (!reason || !promo) return false;
+    setPromoReason(reason);
+    setPromo('');
+    return true;
+  };
+  const applyPromo = (text: string) => {
+    const code = cleanPromoCode(text);
+    setPromoReason('');
+    setPromoDraft(code);
+    setPromo(code);
+  };
+
   useEffect(() => {
     let current = true;
     api<CheckoutQuote>('POST', '/checkout/quote', {
@@ -70,22 +94,26 @@ export function Details({
       age_confirmed: false,
       withdrawal_waiver: false,
       ...inviteToken(),
+      ...promoCode,
     })
       .then((next) => {
         if (!current) return;
-        setQuote(next);
-        setAmount(priceText(next.total.amount_minor));
-        setMethod(next.saved_methods[0]?.id ?? null);
+        // Ein Code ändert nur den Preis; Betrag und Zahlungsart bleiben, wie sie gewählt sind.
+        if (quote?.for !== item) {
+          setAmount(priceText(next.total.amount_minor + (next.credit?.amount_minor ?? 0)));
+          setMethod(next.saved_methods[0]?.id ?? null);
+        }
+        setQuote({ ...next, for: item });
         onLabel(next.item_label);
       })
       .catch((err: unknown) => {
-        if (current) setFailure(errorText(messages, codeOf(err)));
+        if (current && !refusePromo(err)) setFailure(errorText(messages, codeOf(err)));
       });
     return () => {
       current = false;
     };
-    // Nur eine andere Währung oder Zahlweise ändert das Angebot.
-  }, [item]);
+    // Nur eine andere Währung oder Zahlweise und ein Rabattcode ändern das Angebot.
+  }, [item, promo]);
 
   if (failure) {
     return (
@@ -108,7 +136,11 @@ export function Details({
   const interval =
     price?.billing_interval === 'year' ? 'year' : price?.billing_interval === 'month' ? 'month' : null;
   const free = tip || price?.model === 'pay_what_you_want';
-  const total = free ? parsePrice(amount) : quote.total.amount_minor;
+  const chosen = free ? parsePrice(amount) : null;
+  const credit = free
+    ? usableCredit(chosen ?? 0, quote.credit_balance?.amount_minor ?? 0)
+    : (quote.credit?.amount_minor ?? 0);
+  const total = free ? chosen && chosen - credit : quote.total.amount_minor;
   const currencies = tip
     ? CURRENCIES
     : letter
@@ -121,6 +153,7 @@ export function Details({
     const match = same.find((p) => p.billing_interval === price?.billing_interval) ?? same[0];
     if (match?.id) setItem({ ...item, currency: next, price_id: match.id });
   };
+  const discountable = sells && price?.model === 'fixed';
   const start = () =>
     run('start', async () => {
       setFields({});
@@ -132,7 +165,7 @@ export function Details({
             ...body,
             item: {
               ...body.item,
-              ...(free && { amount_minor: total ?? undefined }),
+              ...(free && { amount_minor: chosen ?? undefined }),
               ...(tip && message.trim() && { message: message.trim() }),
             },
             ...(!buyer && { email: email.trim() }),
@@ -141,6 +174,8 @@ export function Details({
             withdrawal_waiver: waiver,
             ...purchaseSource(),
             ...inviteToken(),
+            ...referralCode(),
+            ...promoCode,
           },
           { 'idempotency-key': key },
         );
@@ -150,6 +185,7 @@ export function Details({
         // Ohne Antwort zählt der nächste Versuch als derselbe Kauf, sonst als neuer.
         if (err instanceof ApiError && err.code !== 'offline') setKey(crypto.randomUUID());
         if (err instanceof ApiError && err.code === 'sign_in_first') setNeedsSignIn(true);
+        if (refusePromo(err)) return;
         if (err instanceof ApiError && Object.keys(err.fields).length) setFields(err.fields);
         throw err;
       }
@@ -162,6 +198,9 @@ export function Details({
       className="stack"
       onSubmit={(event) => {
         event.preventDefault();
+        // Ein getippter, noch nicht eingelöster Code soll niemandem entgehen.
+        if (discountable && cleanPromoCode(promoDraft) !== promo && !promoReason)
+          return applyPromo(promoDraft);
         void start();
       }}
     >
@@ -204,7 +243,7 @@ export function Details({
                 <button
                   key={value}
                   type="button"
-                  aria-pressed={total === value}
+                  aria-pressed={chosen === value}
                   onClick={() => setAmount(priceText(value))}
                 >
                   {formatPrice(value, currency)}
@@ -303,11 +342,26 @@ export function Details({
           </span>
         </label>
       )}
-      {quote.discount && quote.discount_months && (
+      {discountable && (
+        <PromoField
+          quote={quote}
+          interval={interval}
+          draft={promoDraft}
+          asked={promo}
+          reason={promoReason}
+          onDraft={(code) => {
+            setPromoDraft(code);
+            setPromoReason('');
+          }}
+          onApply={applyPromo}
+        />
+      )}
+      {quote.discount && quote.discount_months && !quote.promo_code && (
         <p className="ok-line">
           {t.discount(formatPrice(quote.discount.amount_minor, currency), quote.discount_months)}
         </p>
       )}
+      {credit > 0 && <p className="ok-line">{t.credit(formatPrice(credit, currency))}</p>}
       <div className="sum">
         <span>{t.total}</span>
         <strong>
@@ -315,6 +369,7 @@ export function Details({
           {interval && <small> {t.per[interval]}</small>}
         </strong>
       </div>
+      {credit > 0 && total === 0 && <p className="sub">{t.covered}</p>}
       {total !== null && quote.tax_rate_bps && (
         <p className="sub fine">
           {t.vat(
@@ -325,7 +380,10 @@ export function Details({
       )}
       <p className="sub fine">
         {interval && `${t.renews[interval]} `}
-        {quote.discount && price && `${t.after(formatPrice(price.amount_minor, currency))} `}
+        {quote.discount &&
+          price &&
+          interval &&
+          `${(interval === 'year' ? messages.promoField.afterYear : t.after)(formatPrice(price.amount_minor, currency))} `}
         {quote.legal_name && `${t.seller(quote.legal_name, quote.legal_address)} `}
         <a href={`${shop.origin}/nutzungsbedingungen`} target="_blank" rel="noopener">
           {t.terms}
@@ -349,7 +407,11 @@ export function Details({
           </a>
         )}
         <button className="btn primary" aria-disabled={pending !== null}>
-          {method && total !== null ? t.pay(formatPrice(total, currency)) : t.toPayment}
+          {credit > 0 && total === 0
+            ? t.redeem
+            : method && total !== null
+              ? t.pay(formatPrice(total, currency))
+              : t.toPayment}
         </button>
       </div>
     </form>

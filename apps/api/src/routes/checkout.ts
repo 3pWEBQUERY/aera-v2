@@ -1,8 +1,11 @@
 import { purchasePath } from '@aera/core/page';
+import { usableCredit } from '@aera/core/growth';
 import { hashToken } from '@aera/core/tokens';
 import { includedVat, vatFor } from '@aera/core/vat';
 import type { DbLike } from '@aera/db';
-import { abandonCheckout, createOrder } from '@aera/db/purchases';
+import { creditBalance } from '@aera/db/credits';
+import { referralLink } from '@aera/db/fan-referrals';
+import { abandonCheckout, completeOrder, createOrder } from '@aera/db/purchases';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { SavedMethodFailed, type Billing } from '../lib/billing';
@@ -18,7 +21,7 @@ import {
   type CheckoutInput,
   type Purchase,
 } from '../lib/checkout';
-import { discountOn, findDiscount, reserveDiscount, stripeCoupon } from '../lib/discount';
+import { claimPromo, discountOn, findDiscount, reserveDiscount, stripeCoupon } from '../lib/discount';
 import { methodView } from '../lib/fan-views';
 import { customerFor, registerWallets, savedMethods } from '../lib/payment-methods';
 import { currentPrices, priceView } from '../lib/prices';
@@ -46,6 +49,12 @@ export async function checkoutRoutes(app: App) {
     return db.users.findUniqueOrThrow({ where: { id: request.auth.userId } });
   }
 
+  /** Guthaben gilt nur für Beiträge und Produkte und nur für die angemeldete Person selbst (W-4). */
+  const creditOf = async (tx: DbLike, user_id: string, { what, creator, currency }: Purchase) =>
+    what.kind === 'order' && (what.line.kind === 'post' || what.line.kind === 'product')
+      ? creditBalance(tx, { creator_id: creator.id, user_id, currency })
+      : 0;
+
   /** Eine gespeicherte Zahlungsart lässt sich nur für Mitgliedschaften verwenden. */
   const savedFor = async (userId: string, { what, currency, methods }: Purchase) =>
     what.kind === 'tier' ? savedMethods(db, userId, { currency, types: methods }) : [];
@@ -59,7 +68,7 @@ export async function checkoutRoutes(app: App) {
       const purchase = await findPurchase(db, request.body, requestLocale(request), true);
       if (buyer) await requireNew(db, purchase, buyer.id);
       const { currency, methods } = purchase;
-      const discount = await findDiscount(db, request.body, purchase);
+      const discount = await findDiscount(db, request.body, purchase, buyer?.id);
       const { kind } = request.body.item;
       const prices =
         'id' in request.body.item && kind !== 'message_unlock'
@@ -70,7 +79,10 @@ export async function checkoutRoutes(app: App) {
           : [];
       const saved = buyer ? await savedFor(buyer.id, purchase) : [];
       const vat = vatFor(env, buyer?.country);
-      const total = purchase.amount - (discount?.amount ?? 0);
+      const price = purchase.amount - (discount?.amount ?? 0);
+      const balance = buyer ? await creditOf(db, buyer.id, purchase) : 0;
+      const credit = usableCredit(price, balance);
+      const total = price - credit;
       return {
         item_label: purchase.label,
         total: { amount_minor: total, currency },
@@ -79,7 +91,10 @@ export async function checkoutRoutes(app: App) {
         payment_methods: methods.flatMap((m) => (m === 'card' ? ['card', 'apple_pay', 'google_pay'] : [m])),
         prices: prices.map(priceView),
         discount: discount && { amount_minor: discount.amount, currency },
-        discount_months: discount && discount.offer.duration_months,
+        credit: credit ? { amount_minor: credit, currency } : null,
+        credit_balance: balance ? { amount_minor: balance, currency } : null,
+        discount_months: discount && discount.months,
+        promo_code: discount && 'promo' in discount.source ? discount.source.promo.code : null,
         legal_name: env.LEGAL_NAME ?? null,
         legal_address: env.LEGAL_ADDRESS ?? null,
         buyer: buyer && { email: buyer.email, age_confirmed: buyer.age_confirmed_at !== null },
@@ -154,7 +169,7 @@ export async function checkoutRoutes(app: App) {
           subscription_id: row.kind === 'tier' ? row.id : null,
           client_secret: clientSecret,
           requires_payment: clientSecret !== null,
-          uses_saved_method: clientSecret === null,
+          uses_saved_method: clientSecret === null && total.amount_minor > 0,
           total,
         };
       };
@@ -162,6 +177,8 @@ export async function checkoutRoutes(app: App) {
       // Die Antwort ging verloren und der Browser fragt nochmals.
       const { order, subscription } = await byToken(hash);
       const known = order ?? subscription;
+      if (order?.status === 'paid' && !order.total_minor)
+        return answer({ kind: 'order', id: order.id }, { amount_minor: 0, currency: order.currency }, null);
       if (known) {
         const session = known.stripe_checkout_session_id;
         const secret = session ? await stripe().clientSecret(session) : null;
@@ -181,23 +198,23 @@ export async function checkoutRoutes(app: App) {
       stripe();
       const purchase = await findPurchase(db, input, requestLocale(request));
       const { what, creator, currency } = purchase;
-      const discount = await findDiscount(db, input, purchase);
+      const discount = await findDiscount(db, input, purchase, undefined);
       const amount = purchase.amount - (discount?.amount ?? 0);
       const tip = what.kind === 'order' && what.line.kind === 'tip';
       if (!tip && !input.withdrawal_waiver) {
         throw invalidField('withdrawal_waiver', 'required', 'Die Zustimmung zum sofortigen Beginn fehlt');
       }
       const { user, here, created } = await findBuyer(request, input);
-      const requireFresh = async (tx: DbLike) => {
+      /** Ohne Anmeldung erfährt niemand, was zu dieser E-Mail gehört. */
+      const discreet = async <T>(check: Promise<T>) => {
         try {
-          await requireNew(tx, purchase, user.id);
+          return await check;
         } catch (err) {
-          // Ohne Anmeldung erfährt niemand, was zu dieser E-Mail gehört.
           if (!here) throw new Problem(409, 'sign_in_first', 'Bitte zuerst anmelden');
           throw err;
         }
       };
-      await requireFresh(db);
+      await discreet(requireNew(db, purchase, user.id));
       const method =
         input.payment_method_id && here
           ? (await savedFor(user.id, purchase)).find((m) => m.id === input.payment_method_id)
@@ -217,21 +234,33 @@ export async function checkoutRoutes(app: App) {
       const link = input.tracking_code
         ? await db.tracking_links.findFirst({ where: { creator_id: creator.id, code: input.tracking_code } })
         : null;
-      const row = await db.$transaction(async (tx) => {
+      const friend = input.referral_code
+        ? await referralLink(db, input.referral_code, creator.id, user.id)
+        : null;
+      const { row, credit, offer } = await db.$transaction(async (tx) => {
         await tx.$queryRaw`select id from users where id = ${user.id}::uuid for update`;
-        await requireFresh(tx);
+        await discreet(requireNew(tx, purchase, user.id));
         if ((await openCheckouts(tx, purchase, user.id)).length) throw inProgress();
+        const promo = await discreet(claimPromo(tx, discount, user.id));
         if (what.kind === 'order') {
-          return createOrder(tx, {
+          // Erst hier, denn die Sperre auf dem Konto verhindert, dass zwei Käufe dasselbe Guthaben verbrauchen.
+          const credit = here ? usableCredit(amount, await creditOf(tx, user.id, purchase)) : 0;
+          const order = await createOrder(tx, {
             creatorId: creator.id,
             userId: user.id,
             currency,
-            line: what.line,
+            line: { ...what.line, amount },
+            discount: promo && discount ? { promoCodeId: promo.id, amount: discount.amount } : undefined,
             checkoutTokenHash: hash,
             withdrawalWaiverAt: input.withdrawal_waiver ? new Date() : null,
             trackingLinkId: link?.id,
+            fanReferralLinkId: friend?.id,
+            credit,
             utm: input.utm,
           });
+          // Deckt das Guthaben alles, gibt es nichts zu bezahlen und Stripe erfährt nichts davon.
+          if (credit === amount) await completeOrder(tx, order.id, new Date());
+          return { row: order, credit, offer: null };
         }
         await requireSeat(tx, what.tierId);
         const made = await tx.subscriptions.create({
@@ -245,19 +274,23 @@ export async function checkoutRoutes(app: App) {
             checkout_token_hash: hash,
             payment_method_id: method?.id,
             tracking_link_id: link?.id,
+            fan_referral_link_id: friend?.id,
             utm: input.utm,
           },
         });
-        if (discount && !(await reserveDiscount(tx, discount, made.id))) throw inProgress();
-        return made;
+        const offer = discount && (await reserveDiscount(tx, discount, made));
+        if (discount && !offer) throw inProgress();
+        return { row: made, credit: 0, offer };
       });
+      const rest = { amount_minor: amount - credit, currency };
+      if (!rest.amount_minor) return answer({ kind: what.kind, id: row.id }, rest, null);
 
       let secret: string | null = null;
       try {
         const customer = await customerFor(db, stripe(), user, currency);
         const price =
           what.kind === 'tier' ? await stripePrice(db, stripe(), what.price, purchase.label) : null;
-        const coupon = discount ? await stripeCoupon(db, stripe(), discount.offer) : undefined;
+        const coupon = offer ? await stripeCoupon(db, stripe(), offer) : undefined;
         if (method) {
           const id = await stripe().subscribe({
             subscriptionId: row.id,
@@ -289,7 +322,7 @@ export async function checkoutRoutes(app: App) {
                   kind: 'once',
                   reference: { order_id: row.id },
                   label: purchase.label,
-                  amount,
+                  amount: rest.amount_minor,
                 },
           );
           secret = session.clientSecret;
@@ -305,7 +338,7 @@ export async function checkoutRoutes(app: App) {
         throw err;
       }
       if (created) await startSession(request, reply, user.id, { secondFactor: false });
-      return answer({ kind: what.kind, id: row.id }, { amount_minor: amount, currency }, secret);
+      return answer({ kind: what.kind, id: row.id }, rest, secret);
     },
   );
 

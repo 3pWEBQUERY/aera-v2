@@ -227,6 +227,10 @@
   font-size: 12px;
   color: var(--secondary);
 }
+.bubble .sent-by {
+  color: inherit;
+  opacity: 0.85;
+}
 .bubble .paid {
   display: block;
   margin-top: 4px;
@@ -658,4 +662,24 @@
   .bubble {
     max-width: 85%;
   }
+}
+
+/* Rundnachrichten */
+.broadcast-form {
+  max-width: 760px;
+}
+.broadcast-files {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+.broadcast-files > :is(.field, .note, .between) {
+  width: 100%;
+}
+.broadcast-files > p:empty {
+  display: none;
+}
+.broadcast-text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }

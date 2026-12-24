@@ -634,6 +634,7 @@ export const adminEn: typeof adminDe = {
       scans: 'Catch-up virus checks',
       domains: 'Custom domains',
       channels: 'Linked channels',
+      push: 'Push notifications',
     },
     name: 'Name',
     waiting: 'Waiting',
