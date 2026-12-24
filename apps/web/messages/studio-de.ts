@@ -532,7 +532,7 @@ export const studioDe = {
       names: PLAN_NAMES,
       current: 'Dein Tarif',
       active: 'Aktiv',
-      popular: 'Beliebt',
+      recommended: 'Empfohlen',
       here: 'Dein aktueller Tarif',
       for: {
         standard: 'Zum Starten, ohne feste Kosten',

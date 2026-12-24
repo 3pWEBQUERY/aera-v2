@@ -16,8 +16,8 @@ import { Shell } from './shell';
 
 const EVERY_MS = 1000;
 const GIVE_UP_MS = 60_000;
-/** Trägt «Beliebt», entschieden von der Plattform. */
-const POPULAR: PlanOffer['code'] = 'pro';
+/** Trägt «Empfohlen», entschieden von der Plattform. */
+const RECOMMENDED: PlanOffer['code'] = 'pro';
 
 const change = (plan: PlanOffer['code']) =>
   api<{ client_secret: string | null }>(
@@ -153,7 +153,7 @@ export function Plan({
       return (
         <button
           type="button"
-          className={offer.code === POPULAR ? 'btn primary' : 'btn'}
+          className={offer.code === RECOMMENDED ? 'btn primary' : 'btn'}
           aria-disabled={pending !== null || waiting}
           onClick={() => !waiting && start(offer)}
         >
@@ -255,7 +255,7 @@ export function Plan({
         <div className="plans">
           {offers.map((offer, i) => {
             const current = offer.code === plan.plan;
-            const popular = offer.code === POPULAR;
+            const recommended = offer.code === RECOMMENDED;
             const { amount_minor, currency } = offer.monthly_price;
             const below = offers[i - 1];
             const known = below ? extras(below) : [];
@@ -263,7 +263,7 @@ export function Plan({
             const planned = offer.code === plan.pending_plan && !plan.cancel_at_period_end && until;
             return (
               <section
-                className={['plan-card', popular && 'popular', current && 'current']
+                className={['plan-card', recommended && 'advised', current && 'current']
                   .filter(Boolean)
                   .join(' ')}
                 key={offer.code}
@@ -273,7 +273,7 @@ export function Plan({
                   <h2 id={`plan-${offer.code}`}>{t.names[offer.code]}</h2>
                   {current && <ActiveTag>{t.active}</ActiveTag>}
                   {planned && <span className="tag">{t.from(planned)}</span>}
-                  {popular && <span className="tag plan-popular">{t.popular}</span>}
+                  {recommended && <span className="tag plan-recommended">{t.recommended}</span>}
                 </div>
                 <p className="plan-for">{t.for[offer.code]}</p>
                 <p className="price-line">

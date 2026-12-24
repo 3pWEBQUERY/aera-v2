@@ -1026,14 +1026,14 @@ describe('Erstattung und Rückbuchung', () => {
 
   describe('mit geteiltem Umsatz', () => {
     /** Beitrag für 1000: Nach Gebühren bleiben 891, davon gehen 25 % für den Schnitt und 10 % der ganzen Seite weg. */
-    async function shared(sent: boolean) {
+    async function shared(sent: boolean, acceptedAgo = DAY) {
       const s = await shop();
       const [cut, host] = [await shop(), await shop()];
       const common = {
         creator_id: s.creator.id,
         status: 'active',
         invited_by: s.creator.owner_user_id,
-        accepted_at: new Date(Date.now() - DAY),
+        accepted_at: new Date(Date.now() - acceptedAgo),
       };
       await db.splits.createMany({
         data: [
@@ -1076,6 +1076,13 @@ describe('Erstattung und Rückbuchung', () => {
       const sent = Object.fromEntries(stripe.transfers.map(({ account, amount }) => [account, amount]));
       expect(s.accounts.map((account) => sent[account])).toEqual([603, 222, 66]);
       expect(await s.owed()).toEqual([0, 0, 0]);
+    });
+
+    it('beteiligt auch, wer in der Sekunde der Zahlung angenommen hat', async () => {
+      // Stripe nennt nur ganze Sekunden, die Zahlung scheint darum bis zu einer Sekunde früher.
+      const s = await shared(true, -900);
+      const sent = Object.fromEntries(stripe.transfers.map(({ account, amount }) => [account, amount]));
+      expect(s.accounts.map((account) => sent[account])).toEqual([603, 222, 66]);
     });
 
     it('holt bei einer Erstattung von allen den gleichen Teil zurück', async () => {
