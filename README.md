@@ -149,7 +149,8 @@ Unter `/studio/kanaele` verknüpft ein Creator seine Kanäle. Regeln stehen in `
 ## Admin-Bereich
 
 - `/admin` öffnet sich nur mit einer Rolle und zweitem Faktor. Routen legen die Rolle mit `config.role` fest: `moderator` oder `admin`; ein Admin darf alles, was die Moderation darf. Auszahlungen anhalten und das Protokoll lesen darf nur ein Admin.
-- Rollen vergibt nur, wer Zugriff auf den Server hat: im Ordner der API `node dist/set-role.js admin <E-Mail>`, zurücknehmen mit `none`. Das Konto muss es schon geben. Die Oberfläche bietet das absichtlich nicht an.
+- Rechte vergeben Admins unter `/admin/konten`, die eigenen ändert immer jemand anderes. Den ersten Admin gibt es nur über den Server: im Ordner der API `node dist/set-role.js admin <E-Mail>`, zurücknehmen mit `none`. Das Konto muss es schon geben.
+- `/admin/konten` zeigt alle Konten (A-12). Löschen läuft über denselben Weg wie im Konto (`deletion_requests`, mit `by_staff`), nachts durch den Cron. Eigene Mitgliedschaften und den Tarif kündigt dabei der Worker.
 - Jede Handlung schreibt mit `audit()` einen Eintrag in `audit_log`, in derselben Transaktion. Die Datenbank verhindert Ändern und Löschen.
 - Gemeldet wird unter `/melden`, auch ohne Konto; `reportUrl` in `apps/web/lib/site.ts` baut den Link. Die Fristen stehen in `packages/core/src/moderation.ts`.
 - Massnahmen setzen den Status des Inhalts auf `blocked`, den von Seite oder Konto auf `suspended`. Beim Aufheben gilt wieder der Stand von vorher (`previous_status`). Wer neue Wege baut, einen Status zu ändern, darf `blocked` und `suspended` nicht überschreiben.

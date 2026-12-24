@@ -68,6 +68,13 @@ export const planEmailJob = z.object({
 });
 export type PlanEmailJob = z.infer<typeof planEmailJob>;
 
+/** Was ein Admin an einem Konto geändert hat (A-12). Beim Wechsel der Adresse geht die Nachricht an die alte. */
+export const accountEmailJob = z.discriminatedUnion('change', [
+  z.object({ id: z.uuid(), change: z.enum(['created', 'role']) }),
+  z.object({ id: z.uuid(), change: z.literal('email_changed'), to: z.email() }),
+]);
+export type AccountEmailJob = z.infer<typeof accountEmailJob>;
+
 /** Neuer oder abgesagter Termin von der Link-Seite, und wer davon erfährt. Als Auftrag in EMAIL_QUEUE. */
 export const LINK_BOOKING = 'link_booking';
 export const linkBookingJob = z.object({

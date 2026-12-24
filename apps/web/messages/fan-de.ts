@@ -147,6 +147,8 @@ export const fanDe = {
     scheduledText: 'Bis dahin funktioniert alles wie bisher.',
     scheduledPage:
       'Deine Seite verkauft nichts mehr. Laufen dann noch Mitgliedschaften oder Auszahlungen, warten wir, bis sie abgeschlossen sind.',
+    scheduledByStaff:
+      'Das Team von aera hat die Löschung veranlasst. Lade bis dahin herunter, was du behalten möchtest.',
     keep: 'Konto behalten',
     requested: 'Löschung beantragt',
     kept: 'Dein Konto bleibt',
