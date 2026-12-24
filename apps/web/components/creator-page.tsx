@@ -2,6 +2,7 @@ import type { Feature } from '@aera/core/onboarding';
 import { brandColors } from '@/lib/color';
 import { formatPrice } from '@/lib/money';
 import type { Messages } from '@/messages';
+import { TipAmounts, TipHead } from './page-parts';
 
 export interface PageContent {
   name: string;
@@ -73,13 +74,8 @@ export function CreatorPage({ page, t }: { page: PageContent; t: Messages['page'
                 )}
                 {page.tips && (
                   <div className="offer">
-                    <h3>{t.tip}</h3>
-                    <p className="sub">{t.tipText}</p>
-                    <div className="amounts">
-                      {[300, 500, 1000].map((amount) => (
-                        <span key={amount}>{formatPrice(amount)}</span>
-                      ))}
-                    </div>
+                    <TipHead t={t} />
+                    <TipAmounts />
                   </div>
                 )}
                 {!page.tier && !page.tips && <div className="ghost-box" />}

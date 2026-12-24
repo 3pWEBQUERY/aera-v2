@@ -2,6 +2,7 @@ import type { creators, DbLike, Prisma } from '@aera/db';
 import { isClosing } from '@aera/db/deletion';
 import type { FastifyRequest } from 'fastify';
 import type { Env } from '../env';
+import { toPostDisplay } from '@aera/core/post-display';
 import { needsSecondFactor, requireCreator, type Auth } from '../plugins/sessions';
 import { imageView } from './images';
 import { invalidField, notFound, Problem } from './problem';
@@ -87,6 +88,7 @@ export const themeView = (env: Env, theme: Prisma.themesGetPayload<{ include: ty
   logo: imageView(env, theme.media_assets),
   mode: theme.mode,
   layout: theme.layout,
+  post_display: toPostDisplay(theme.post_display),
   hide_platform_badge: theme.hide_platform_badge,
 });
 

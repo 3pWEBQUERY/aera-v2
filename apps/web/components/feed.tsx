@@ -3,15 +3,7 @@ import type { FeedItem } from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
 import { initials } from './creator-page';
 import { Icon } from './icons';
-import { behindGlass, firstImage, POST_ICONS } from './site';
-
-/** Anfang des Textes: die Kurzfassung, sonst die ersten lesbaren Absätze. */
-const opening = ({ excerpt, blocks }: FeedItem['post']) =>
-  excerpt ??
-  blocks
-    .flatMap(({ content }) => ('text' in content && typeof content.text === 'string' ? content.text : []))
-    .join(' ')
-    .slice(0, 400);
+import { behindGlass, firstImage, opening, POST_ICONS } from './post-tiles';
 
 /** Neue Beiträge aller Creator, denen man folgt (F-10). Gesperrtes zeigt, was es zum Öffnen braucht. */
 export function Feed({
