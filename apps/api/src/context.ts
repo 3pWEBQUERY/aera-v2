@@ -48,6 +48,8 @@ export interface Context {
   sendLinkRequestEmail(job: RowJob): Promise<unknown>;
   /** Meldet einen gebuchten oder abgesagten Termin. */
   sendLinkBookingEmail(job: LinkBookingJob): Promise<unknown>;
+  /** Einladung in ein Team; die Zeile steht in creator_members. */
+  sendTeamInviteEmail(job: RowJob): Promise<unknown>;
   /** Fragt einen Creator, ob er eine gegenseitige Empfehlung möchte. */
   sendRecommendationEmail(job: RowJob): Promise<unknown>;
   /** Bittet um die Bestätigung eines Eintrags auf einer Warteliste. */

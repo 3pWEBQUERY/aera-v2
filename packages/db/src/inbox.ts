@@ -1,5 +1,6 @@
 import type { Db, DbLike } from './index';
 import { RefundError, requestRefund } from './refunds';
+import { creatorUsers } from './team';
 
 /*
  * Bezahlte Nachrichten (D-2). Der Text entsteht mit der Bestellung und bleibt verborgen, bis das Geld da ist. Antwortet
@@ -134,7 +135,7 @@ export async function deliverPrepared(db: Db, report: (err: unknown, id: string)
         return {
           message_id: id,
           conversation_id,
-          users: [talk.user_id, creator.owner_user_id],
+          users: [talk.user_id, ...(await creatorUsers(tx, creator, 'inbox'))],
           from_creator,
         };
       });
@@ -162,7 +163,7 @@ export async function preparedNotices(db: DbLike, media_id: string): Promise<Mes
 export interface MessageNotice {
   message_id: string;
   conversation_id: string;
-  /** Konten von Fan und Creator. */
+  /** Konten von Fan, Creator und seinem Team im Postfach. */
   users: string[];
 }
 
@@ -179,7 +180,11 @@ export async function messageNotice(db: DbLike, orderId: string): Promise<Messag
   const message_id = order.paid_messages?.message_id ?? order.order_items[0]?.message_unlocks?.message_id;
   if (!message_id) return null;
   const { conversation_id } = await db.messages.findUniqueOrThrow({ where: { id: message_id } });
-  return { message_id, conversation_id, users: [order.user_id, order.creators.owner_user_id] };
+  return {
+    message_id,
+    conversation_id,
+    users: [order.user_id, ...(await creatorUsers(db, order.creators, 'inbox'))],
+  };
 }
 
 /** Erstattet bezahlte Nachrichten, deren Frist ohne Antwort abgelaufen ist. */

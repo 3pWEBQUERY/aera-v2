@@ -7,6 +7,7 @@ import type {
   AnalyticsSummary,
   Balance,
   BankPayout,
+  Cohort,
   Broadcast,
   CreatorPlan,
   Export,
@@ -18,7 +19,9 @@ import type {
   PostStats,
   Segment,
   Statement,
+  StudioComment,
   StudioPayment,
+  Team,
 } from './types';
 
 export async function loadPosts(query: Record<string, string | undefined>): Promise<Page<PostDraft>> {
@@ -96,6 +99,9 @@ export async function loadPostStats(id: string) {
   return post && stats ? { post, stats } : redirect('/anmelden');
 }
 
+export const loadCohorts = async () =>
+  ((await serverApi<{ items: Cohort[] }>('/analytics/cohorts')) ?? redirect('/anmelden')).items;
+
 export const loadPlan = async () =>
   (await serverApi<CreatorPlan>('/creators/me/plan')) ?? redirect('/anmelden');
 export const loadPlanOffers = async () =>
@@ -103,3 +109,10 @@ export const loadPlanOffers = async () =>
 
 export const loadExports = async () =>
   ((await serverApi<Page<Export>>('/exports?limit=100')) ?? redirect('/anmelden')).items;
+
+export const loadTeam = async () => (await serverApi<Team>('/team')) ?? redirect('/anmelden');
+
+export async function loadComments(filter: 'all' | 'hidden', cursor?: string): Promise<Page<StudioComment>> {
+  const query = new URLSearchParams({ filter, limit: '25', ...(cursor && { cursor }) });
+  return (await serverApi<Page<StudioComment>>(`/comments?${query}`)) ?? redirect('/anmelden');
+}

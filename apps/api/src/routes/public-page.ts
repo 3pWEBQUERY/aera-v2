@@ -1,6 +1,7 @@
 import { linkPageUrl } from '@aera/core/link-page';
 import { TAG_MAX } from '@aera/core/page';
 import type { creators, Prisma } from '@aera/db';
+import { followCreator } from '@aera/db/follows';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { collectionInclude, collectionView, searchPosts } from '../lib/collections';
@@ -463,11 +464,7 @@ export async function publicPageRoutes(app: App) {
         throw new Problem(409, 'own_page', 'Der eigenen Seite kann man nicht folgen');
       }
       const email_opt_in_at = request.body.email_opt_in ? new Date() : null;
-      await db.follows.upsert({
-        where: { creator_id_user_id: { creator_id: creator.id, user_id } },
-        create: { creator_id: creator.id, user_id, email_opt_in_at },
-        update: { email_opt_in_at, unfollowed_at: null },
-      });
+      await db.$transaction((tx) => followCreator(tx, { creator_id: creator.id, user_id, email_opt_in_at }));
       return reply.code(204).send();
     },
   );

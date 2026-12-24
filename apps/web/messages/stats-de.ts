@@ -43,6 +43,16 @@ export const statsDe = {
       other: 'Anderes',
     },
     source: { direct: 'Direkt', qr: 'QR-Code', page: 'Über deine Seite', other: 'Weitere' },
+    cohorts: 'Wie lange Mitglieder bleiben',
+    cohortsText:
+      'Jede Zeile steht für alle, die in diesem Monat zum ersten Mal Mitglied wurden. Die Spalten zeigen, wie viele davon nach so vielen Monaten noch dabei waren.',
+    cohortMonth: 'Eintritt',
+    cohortMembers: 'Mitglieder',
+    cohortRevenue: 'Umsatz',
+    cohortAfter: (n: number) => (n === 1 ? 'nach 1 Monat' : `nach ${n} Monaten`),
+    cohortOf: (stayed: number, members: number) => `${stayed} von ${members}`,
+    cohortsSoon:
+      'Die ersten Werte erscheinen, sobald alle aus einem Monat einen ganzen Monat dabei sein konnten.',
     post: 'Auswertung ansehen',
     back: 'Alle Auswertungen',
     preview: 'Nur Vorschau gesehen',
