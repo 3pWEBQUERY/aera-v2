@@ -151,6 +151,9 @@ async function seed() {
   const template = await db.pricing_templates.create({
     data: { creator_id, name: SECRET, settings: { access: [{ kind: 'public' }], prices: [] } },
   });
+  const promo = await db.promo_codes.create({
+    data: { creator_id, code: SECRET, percent_off: 2000, applies_to: 'tier', tier_id: tier.id },
+  });
   const product = await db.products.create({
     data: { creator_id, kind: 'license_key', name: SECRET, slug: 'geheim' },
   });
@@ -356,6 +359,7 @@ async function seed() {
     event_id: alert.id,
     import_id: imported.id,
     link_id: link.id,
+    promo_code_id: promo.id,
     user_id,
     note_id: note.id,
     segment_id: segment.id,
@@ -422,6 +426,7 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
     createPost: { type: 'text', title: 'Neu', access },
     updatePost: { title: 'Neu', access },
     bulkUpdatePosts: { post_ids: [ids.post_id], access: [{ kind: 'public' }] },
+    createPromoCode: { code: 'NEU', percent: 10, applies_to: 'tier', tier_id: ids.tier_id },
     createPricingTemplate: template,
     updatePricingTemplate: template,
     updateMyCreator: { post_defaults: { access } },

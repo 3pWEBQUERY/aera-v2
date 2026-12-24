@@ -21,6 +21,7 @@ export const studioDe = {
     inTeam: 'Du arbeitest im Team',
     switchTeam: 'Seite wechseln',
     teamDraft: 'Diese Seite ist noch nicht veröffentlicht.',
+    keep: 'Mitglieder halten',
     income: 'Einnahmen',
     stats: 'Auswertungen',
     exports: 'Daten exportieren',

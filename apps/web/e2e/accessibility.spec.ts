@@ -42,6 +42,7 @@ const CREATOR = [
     'angebote',
     'auswertungen',
     'beitraege',
+    'bindung',
     'design',
     'domain',
     'einnahmen',
@@ -53,6 +54,7 @@ const CREATOR = [
     'links',
     'mitglieder',
     'postfach',
+    'rabatte',
     'sammlungen',
     'stream-alerts',
     'suche',
@@ -65,6 +67,7 @@ const CREATOR = [
 const ADMIN = [
   'creator',
   'kennzahlen',
+  'konten',
   'massnahmen',
   'meldungen',
   'plattform',
@@ -80,6 +83,7 @@ const ADMIN = [
 const ELSEWHERE: Record<string, string> = {
   '/admin': 'admin.spec.ts',
   '/admin/creator/[id]': 'admin.spec.ts',
+  '/admin/konten/[id]': 'admin.spec.ts',
   '/admin/meldungen/[id]': 'admin.spec.ts',
   '/admin/support/[id]': 'admin.spec.ts',
   '/admin/zugang': 'admin.spec.ts',

@@ -32,6 +32,7 @@ import { createDb } from '@aera/db';
 import { closeMemberships } from '@aera/db/deletion';
 import { endUnpaid, queueDunning } from '@aera/db/dunning';
 import { checkDueDomains } from '@aera/db/domains';
+import { runDueAutomations } from '@aera/db/automations';
 import { deliverPrepared, preparedNotices, refundUnanswered, type MessageNotice } from '@aera/db/inbox';
 import { resumeMemberships } from '@aera/db/memberships';
 import { videoPriority } from '@aera/db/plans';
@@ -39,6 +40,7 @@ import { Queue, Worker, type Job, type RateLimiterOptions } from 'bullmq';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
 import { exportCreatorData } from './creator-export';
+import { sendAccountEmail } from './account-email';
 import { sendDeletionEmail } from './deletion-email';
 import { readEnv } from './env';
 import { saveExchangeRates } from './exchange-rates';
@@ -176,6 +178,13 @@ async function sendPrepared() {
     await deps.sendMessageEmail({ id });
   }
 }
+async function sendAutomations() {
+  const report = (err: unknown, run: string) => log.error({ err, run }, 'Automation gescheitert');
+  for (const notice of await runDueAutomations(db, report)) {
+    await deps.notifyMessage(notice);
+    await deps.sendMessageEmail({ id: notice.message_id });
+  }
+}
 async function reportFailedVideo(job: RowJob) {
   await emails.add('video_failed', job);
   await refreshPrepared(job);
@@ -200,6 +209,7 @@ const workers = [
     plan: (data) => sendPlanEmail(deps, data),
     [LINK_BOOKING]: (data) => sendLinkBookingEmail(deps, data),
     [TEAM_INVITE]: (data) => sendTeamInviteEmail(deps, data),
+    account: (data) => sendAccountEmail(deps, data),
     account_deletion: (data) => sendDeletionEmail(deps, data),
   }),
   start(
@@ -273,6 +283,7 @@ const workers = [
       await publishDuePosts(db);
       await sendPrepared();
       await resumeMemberships(db);
+      await sendAutomations();
       await queuePostEmails(db, (ids) =>
         postEmails.addBulk(
           // Dieselbe Kennung verhindert, dass ein zweiter Anlauf eine Nachricht doppelt einreiht.

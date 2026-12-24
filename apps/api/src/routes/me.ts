@@ -1,6 +1,6 @@
 import type { Prisma } from '@aera/db';
 import { z } from 'zod';
-import { checkBirthDate } from '../lib/birth-date';
+import { birthDateLocked, checkBirthDate } from '../lib/birth-date';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { userView } from '../lib/users';
@@ -41,11 +41,7 @@ export async function meRoutes(app: App) {
     if (avatar_media_id) throw invalidField('avatar_media_id', 'not_found', 'Dieses Bild gibt es nicht');
     if (birth_date) {
       const date = checkBirthDate(birth_date);
-      // Am Geburtsdatum hängen die Regeln für Minderjährige (ON-9), darum ist es nach dem Onboarding fest.
-      const locked = await db.creators.count({
-        where: { owner_user_id: auth.userId, onboarding_completed_at: { not: null } },
-      });
-      if (locked)
+      if (await birthDateLocked(db, auth.userId))
         throw new Problem(409, 'birth_date_locked', 'Das Geburtsdatum lässt sich nicht mehr ändern');
       data.birth_date = date;
     }
