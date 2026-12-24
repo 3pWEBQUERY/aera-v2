@@ -22,6 +22,9 @@ import { collectionRoutes } from './routes/collections';
 import { broadcastRoutes } from './routes/broadcasts';
 import { conversationRoutes } from './routes/conversations';
 import { commentRoutes } from './routes/comments';
+import { communityRoutes } from './routes/community';
+import { forumRoutes } from './routes/forums';
+import { forumThreadRoutes } from './routes/forum-threads';
 import { creatorRoutes } from './routes/creator';
 import { certificateRoutes, domainRoutes } from './routes/domains';
 import { downloadRoutes } from './routes/downloads';
@@ -148,6 +151,9 @@ export async function buildApp(ctx: Context) {
       priceSuggestionRoutes,
       postRoutes,
       commentRoutes,
+      forumRoutes,
+      forumThreadRoutes,
+      communityRoutes,
       discoverRoutes,
       libraryRoutes,
       podcastRoutes,

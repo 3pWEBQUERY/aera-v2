@@ -30,6 +30,7 @@ tags:
 - name: Creator und Seite
 - name: Medien
 - name: Beiträge
+- name: Community
 - name: Angebote
 - name: Checkout und Mitgliedschaft
 - name: Bibliothek
@@ -14038,6 +14039,1924 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/forums:
+    get:
+      operationId: listForums
+      tags:
+      - Community
+      summary: Eigene Foren mit allen Einstellungen
+      x-requirements:
+      - FO-1
+      - FO-2
+      x-role: Creator
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ForumSettings'
+                additionalProperties: false
+                required:
+                - items
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createForum
+      tags:
+      - Community
+      summary: Forum eröffnen. Das erste schaltet den Bereich ein
+      x-requirements:
+      - FO-1
+      - FO-2
+      - FO-7
+      - FO-15
+      x-role: Creator
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForumInput'
+      responses:
+        '201':
+          description: Angelegt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForumSettings'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/forums/order:
+    put:
+      operationId: orderForums
+      tags:
+      - Community
+      summary: Reihenfolge aller eigenen Foren
+      x-requirements:
+      - FO-1
+      x-role: Creator
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                forum_ids:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                  maxItems: 50
+              additionalProperties: false
+              required:
+              - forum_ids
+      responses:
+        '204':
+          description: Erledigt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/forums/{forumId}:
+    patch:
+      operationId: updateForum
+      tags:
+      - Community
+      summary: Forum ändern. Die Adresse bleibt
+      x-requirements:
+      - FO-1
+      - FO-2
+      - FO-7
+      - FO-15
+      x-role: Creator
+      security:
+      - session: []
+      parameters:
+      - name: forumId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForumUpdate'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForumSettings'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteForum
+      tags:
+      - Community
+      summary: Forum samt Themen von der Seite nehmen
+      x-requirements:
+      - FO-1
+      x-role: Creator
+      security:
+      - session: []
+      parameters:
+      - name: forumId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/{handle}/forums:
+    get:
+      operationId: listPublicForums
+      tags:
+      - Community
+      summary: Foren einer Seite, gesperrte mit dem Weg dorthin
+      x-requirements:
+      - FO-1
+      - FO-2
+      - FO-17
+      x-role: Alle
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: handle
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Forum'
+                  viewer:
+                    $ref: '#/components/schemas/CommunityViewer'
+                additionalProperties: false
+                required:
+                - items
+                - viewer
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/{handle}/forums/{forumSlug}/threads/{threadSlug}:
+    get:
+      operationId: getForumThread
+      tags:
+      - Community
+      summary: Ein Thema. Ohne Zugang nur Titel und Milchglas
+      x-requirements:
+      - FO-3
+      - FO-16
+      - FO-17
+      - M-13
+      x-role: Alle
+      x-team-roles:
+      - moderation
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: handle
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: forumSlug
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: threadSlug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  thread:
+                    $ref: '#/components/schemas/ForumThread'
+                  forum:
+                    $ref: '#/components/schemas/Forum'
+                  viewer:
+                    $ref: '#/components/schemas/CommunityViewer'
+                additionalProperties: false
+                required:
+                - thread
+                - forum
+                - viewer
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/{handle}/threads:
+    get:
+      operationId: searchForumThreads
+      tags:
+      - Community
+      summary: Suche über Themen und Antworten der lesbaren Foren, oder die gespeicherten Themen
+      x-requirements:
+      - FO-12
+      - FO-13
+      x-role: Alle
+      x-team-roles:
+      - moderation
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: handle
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: query
+        in: query
+        schema:
+          type: string
+          maxLength: 120
+      - name: forum_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: saved
+        in: query
+        schema:
+          type: boolean
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        thread:
+                          $ref: '#/components/schemas/ForumThread'
+                        comment:
+                          type:
+                          - object
+                          - 'null'
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                            excerpt:
+                              type: string
+                          additionalProperties: false
+                          required:
+                          - id
+                          - excerpt
+                      additionalProperties: false
+                      required:
+                      - thread
+                      - comment
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                additionalProperties: false
+                required:
+                - items
+                - next_cursor
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/forums/{forumId}/threads:
+    get:
+      operationId: listForumThreads
+      tags:
+      - Community
+      summary: Themen eines Forums; auf der ersten Seite stehen die angepinnten zuerst
+      x-requirements:
+      - FO-6
+      - FO-7
+      - FO-8
+      - M-13
+      x-role: Alle
+      x-team-roles:
+      - moderation
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: forumId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sort
+        in: query
+        schema:
+          type: string
+          enum:
+          - hot
+          - new
+          - top
+          - controversial
+      - name: period
+        in: query
+        schema:
+          type: string
+          enum:
+          - day
+          - week
+          - month
+          - all
+      - name: flair_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ForumThread'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                additionalProperties: false
+                required:
+                - items
+                - next_cursor
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createForumThread
+      tags:
+      - Community
+      summary: Thema eröffnen. Je nach Regeln wartet es auf Freigabe (status pending)
+      x-requirements:
+      - FO-3
+      - FO-11
+      - FO-14
+      - FO-15
+      - FO-16
+      x-role: Angemeldet
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - name: forumId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForumThreadInput'
+      responses:
+        '201':
+          description: Angelegt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForumThread'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/forums/{forumId}/members:
+    get:
+      operationId: searchForumMembers
+      tags:
+      - Community
+      summary: Vorschläge für Erwähnungen
+      x-requirements:
+      - FO-11
+      x-role: Angemeldet
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - name: forumId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: query
+        in: query
+        schema:
+          type: string
+          maxLength: 80
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CommunityAuthor'
+                additionalProperties: false
+                required:
+                - items
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/forums/{forumId}/ranking:
+    get:
+      operationId: getForumRanking
+      tags:
+      - Community
+      summary: Rangliste nach Ansehen, sofern der Creator sie zeigt
+      x-requirements:
+      - FO-10
+      x-role: Alle
+      x-team-roles:
+      - moderation
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: forumId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CommunityAuthor'
+                additionalProperties: false
+                required:
+                - items
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/forums/{forumId}/members/{userId}/flair:
+    put:
+      operationId: setMemberFlair
+      tags:
+      - Community
+      summary: Kennzeichen eines Mitglieds setzen
+      x-requirements:
+      - FO-7
+      x-role: Moderation der Community
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - name: forumId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                flair_id:
+                  type:
+                  - string
+                  - 'null'
+                  format: uuid
+              additionalProperties: false
+              required:
+              - flair_id
+      responses:
+        '204':
+          description: Erledigt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/threads/{threadId}:
+    patch:
+      operationId: updateForumThread
+      tags:
+      - Community
+      summary: Thema ändern, anpinnen, schliessen, verschieben oder als beantwortet markieren
+      x-requirements:
+      - FO-7
+      - FO-8
+      - FO-14
+      x-role: Angemeldet
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - name: threadId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForumThreadUpdate'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForumThread'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteForumThread
+      tags:
+      - Community
+      summary: Eigenes Thema löschen
+      x-requirements:
+      - FO-3
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - name: threadId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/threads/{threadId}/subscription:
+    put:
+      operationId: setThreadSubscription
+      tags:
+      - Community
+      summary: Thema speichern oder ihm folgen
+      x-requirements:
+      - FO-12
+      x-role: Angemeldet
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - name: threadId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                saved:
+                  type: boolean
+                following:
+                  type: boolean
+              additionalProperties: false
+      responses:
+        '204':
+          description: Erledigt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/threads/{threadId}/poll-vote:
+    put:
+      operationId: voteInForumPoll
+      tags:
+      - Community
+      summary: In der Umfrage eines Themas abstimmen
+      x-requirements:
+      - FO-3
+      x-role: Angemeldet
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - name: threadId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                option_ids:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                  minItems: 1
+              additionalProperties: false
+              required:
+              - option_ids
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForumThread'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/threads/{threadId}/comments:
+    get:
+      operationId: listForumComments
+      tags:
+      - Community
+      summary: 'Antworten als flache Liste: jede der obersten Ebene, gefolgt von ihrem Ast. Mit parent_id beginnt sie bei dieser Antwort'
+      x-requirements:
+      - FO-5
+      - FO-6
+      - FO-9
+      x-role: Alle
+      x-team-roles:
+      - moderation
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: threadId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sort
+        in: query
+        schema:
+          type: string
+          enum:
+          - best
+          - new
+          - old
+      - name: parent_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ForumComment'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                additionalProperties: false
+                required:
+                - items
+                - next_cursor
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createForumComment
+      tags:
+      - Community
+      summary: Antworten. Je nach Regeln wartet die Antwort auf Freigabe (status pending)
+      x-requirements:
+      - FO-5
+      - FO-11
+      - FO-14
+      - FO-15
+      x-role: Angemeldet
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - name: threadId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                blocks:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/ForumBlock'
+                  maxItems: 200
+                  minItems: 1
+                parent_id:
+                  type:
+                  - string
+                  - 'null'
+                  format: uuid
+                author_name:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                  description: Nötig beim ersten Eintrag, wenn das Konto noch keinen Namen hat
+              additionalProperties: false
+              required:
+              - blocks
+      responses:
+        '201':
+          description: Angelegt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForumComment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/forum-comments/{commentId}:
+    patch:
+      operationId: updateForumComment
+      tags:
+      - Community
+      summary: Eigene Antwort ändern
+      x-requirements:
+      - FO-5
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - name: commentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                blocks:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/ForumBlock'
+                  maxItems: 200
+                  minItems: 1
+              additionalProperties: false
+              required:
+              - blocks
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForumComment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteForumComment
+      tags:
+      - Community
+      summary: Eigene Antwort löschen
+      x-requirements:
+      - FO-5
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - name: commentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/votes:
+    put:
+      operationId: vote
+      tags:
+      - Community
+      summary: Thema oder Antwort hoch- oder runterwerten; 0 nimmt die Stimme zurück
+      x-requirements:
+      - FO-4
+      - FO-10
+      x-role: Angemeldet
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Genau eines von thread_id und comment_id
+              properties:
+                thread_id:
+                  type: string
+                  format: uuid
+                comment_id:
+                  type: string
+                  format: uuid
+                value:
+                  type: integer
+                  enum:
+                  - -1
+                  - 0
+                  - 1
+              additionalProperties: false
+              required:
+              - value
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  score:
+                    type: integer
+                  vote:
+                    type: integer
+                    enum:
+                    - -1
+                    - 0
+                    - 1
+                additionalProperties: false
+                required:
+                - score
+                - vote
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/{handle}/moderation/queue:
+    get:
+      operationId: listCommunityQueue
+      tags:
+      - Community
+      summary: Was auf die Moderation wartet, gemeldet oder entfernt wurde
+      x-requirements:
+      - C-3
+      - FO-14
+      x-role: Moderation der Community
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - name: handle
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - pending
+          - reported
+          - removed
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CommunityQueueItem'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                additionalProperties: false
+                required:
+                - items
+                - next_cursor
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/{handle}/moderation/decisions:
+    post:
+      operationId: decideCommunityEntries
+      tags:
+      - Community
+      summary: Einträge freigeben oder mit Begründung entfernen, auch mehrere auf einmal
+      x-requirements:
+      - C-3
+      - FO-14
+      x-role: Moderation der Community
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - name: handle
+        in: path
+        required: true
+        schema:
+          type: string
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                action:
+                  type: string
+                  enum:
+                  - approve
+                  - remove
+                thread_ids:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                  maxItems: 50
+                comment_ids:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                  maxItems: 50
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+              additionalProperties: false
+              required:
+              - action
+      responses:
+        '204':
+          description: Erledigt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/{handle}/moderation/bans:
+    get:
+      operationId: listCommunityBans
+      tags:
+      - Community
+      summary: Wer stummgeschaltet oder gesperrt ist
+      x-requirements:
+      - C-3
+      - FO-14
+      x-role: Moderation der Community
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - name: handle
+        in: path
+        required: true
+        schema:
+          type: string
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        user_id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        kind:
+                          type: string
+                          enum:
+                          - mute
+                          - ban
+                        reason:
+                          type: string
+                        ends_at:
+                          type:
+                          - string
+                          - 'null'
+                          format: date-time
+                        created_at:
+                          type: string
+                          format: date-time
+                      additionalProperties: false
+                      required:
+                      - id
+                      - user_id
+                      - name
+                      - kind
+                      - reason
+                      - ends_at
+                      - created_at
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                additionalProperties: false
+                required:
+                - items
+                - next_cursor
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: banCommunityMember
+      tags:
+      - Community
+      summary: Stummschalten oder sperren, auf Zeit oder bis auf Weiteres. Ersetzt eine laufende Einschränkung
+      x-requirements:
+      - C-3
+      - FO-14
+      x-role: Moderation der Community
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - name: handle
+        in: path
+        required: true
+        schema:
+          type: string
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                user_id:
+                  type: string
+                  format: uuid
+                kind:
+                  type: string
+                  enum:
+                  - mute
+                  - ban
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+                days:
+                  type:
+                  - integer
+                  - 'null'
+                  minimum: 1
+                  maximum: 3650
+              additionalProperties: false
+              required:
+              - user_id
+              - kind
+              - reason
+              - days
+      responses:
+        '204':
+          description: Erledigt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/{handle}/moderation/bans/{banId}:
+    delete:
+      operationId: liftCommunityBan
+      tags:
+      - Community
+      summary: Einschränkung aufheben
+      x-requirements:
+      - C-3
+      - FO-14
+      x-role: Moderation der Community
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - name: handle
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: banId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/{handle}/moderation/moderators:
+    get:
+      operationId: listCommunityModerators
+      tags:
+      - Community
+      summary: Moderatoren dieser Community
+      x-requirements:
+      - C-3
+      - FO-14
+      x-role: Moderation der Community
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - name: handle
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommunityModerators'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/{handle}/moderation/moderators/{userId}:
+    put:
+      operationId: setCommunityModerator
+      tags:
+      - Community
+      summary: Moderator ernennen oder absetzen
+      x-requirements:
+      - C-3
+      - FO-14
+      x-role: Creator
+      security:
+      - session: []
+      parameters:
+      - name: handle
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                moderator:
+                  type: boolean
+              additionalProperties: false
+              required:
+              - moderator
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommunityModerators'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/{handle}/moderation/word-filters:
+    get:
+      operationId: listWordFilters
+      tags:
+      - Community
+      summary: Gefilterte Wörter
+      x-requirements:
+      - C-3
+      - FO-14
+      x-role: Moderation der Community
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - name: handle
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WordFilters'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      operationId: setWordFilters
+      tags:
+      - Community
+      summary: Gefilterte Wörter ersetzen
+      x-requirements:
+      - C-3
+      - FO-14
+      x-role: Moderation der Community
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - name: handle
+        in: path
+        required: true
+        schema:
+          type: string
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WordFilters'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WordFilters'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/{handle}/moderation/log:
+    get:
+      operationId: listCommunityLog
+      tags:
+      - Community
+      summary: Was die Moderation entschieden hat
+      x-requirements:
+      - C-3
+      - FO-14
+      x-role: Moderation der Community
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - name: handle
+        in: path
+        required: true
+        schema:
+          type: string
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        action:
+                          type: string
+                        actor:
+                          type:
+                          - string
+                          - 'null'
+                        target:
+                          type:
+                          - string
+                          - 'null'
+                        reason:
+                          type:
+                          - string
+                          - 'null'
+                        thread:
+                          type:
+                          - object
+                          - 'null'
+                          properties:
+                            title:
+                              type: string
+                            path:
+                              type: string
+                          additionalProperties: false
+                          required:
+                          - title
+                          - path
+                        created_at:
+                          type: string
+                          format: date-time
+                      additionalProperties: false
+                      required:
+                      - id
+                      - action
+                      - actor
+                      - target
+                      - reason
+                      - thread
+                      - created_at
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                additionalProperties: false
+                required:
+                - items
+                - next_cursor
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/community-reports:
+    post:
+      operationId: reportToCommunity
+      tags:
+      - Community
+      summary: Der Moderation der Community melden. Rechtswidriges geht über /v1/reports an die Plattform
+      x-requirements:
+      - C-3
+      - FO-14
+      x-role: Angemeldet
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Genau eines von thread_id und comment_id
+              properties:
+                thread_id:
+                  type: string
+                  format: uuid
+                comment_id:
+                  type: string
+                  format: uuid
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+              additionalProperties: false
+      responses:
+        '204':
+          description: Erledigt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/community-notices:
+    get:
+      operationId: listCommunityNotices
+      tags:
+      - Community
+      summary: Mitteilungen zu Antworten, Erwähnungen und Entscheiden der Moderation
+      x-requirements:
+      - FO-12
+      - FO-14
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CommunityNotice'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                  unread:
+                    type: integer
+                additionalProperties: false
+                required:
+                - items
+                - next_cursor
+                - unread
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/community-notices/read:
+    post:
+      operationId: readCommunityNotices
+      tags:
+      - Community
+      summary: 'Als gelesen markieren: alle oder die eines Themas'
+      x-requirements:
+      - FO-12
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                thread_id:
+                  type: string
+                  format: uuid
+              additionalProperties: false
+      responses:
+        '204':
+          description: Erledigt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/realtime:
     get:
       operationId: openRealtime
@@ -15830,6 +17749,9 @@ components:
         messages_enabled:
           type: boolean
           description: Ob Fans hier überhaupt schreiben können. Wer genau, sagt getContactOptions.
+        forum_enabled:
+          type: boolean
+          description: Ob die Seite Foren hat
         live:
           type: array
           description: Verknüpfte Kanäle, die gerade senden
@@ -16074,6 +17996,11 @@ components:
           - product
           - message
           - alert_sound
+          - community
+        forum_id:
+          type: string
+          format: uuid
+          description: Forum, in dem die Datei erscheinen soll. Nur mit purpose community.
         conversation_id:
           type: string
           format: uuid
@@ -22346,6 +24273,7 @@ components:
           - new_post
           - message
           - comment_reply
+          - community
           - offer
           - creator_sales
           - creator_tasks
@@ -22500,6 +24428,8 @@ components:
           - message
           - product
           - media
+          - forum_thread
+          - forum_comment
         target_id:
           type: string
           format: uuid
@@ -24220,3 +26150,1408 @@ components:
             type: string
             format: uuid
       additionalProperties: false
+    ForumRule:
+      type: object
+      description: 'Mehrere Regeln je Handlung gelten als «oder». Beim Schreiben heisst public: jedes Konto'
+      properties:
+        action:
+          type: string
+          enum:
+          - read
+          - thread
+          - comment
+        kind:
+          type: string
+          enum:
+          - public
+          - follower
+          - tier
+        tier_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+      additionalProperties: false
+      required:
+      - action
+      - kind
+    ForumFlairInput:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - thread
+          - member
+        label:
+          type: string
+          minLength: 1
+          maxLength: 30
+        color:
+          type: string
+          pattern: ^#[0-9a-f]{6}$
+      additionalProperties: false
+      required:
+      - kind
+      - label
+      - color
+    ForumFlair:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - thread
+          - member
+        label:
+          type: string
+        color:
+          type: string
+      additionalProperties: false
+      required:
+      - id
+      - kind
+      - label
+      - color
+    ForumInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        description:
+          type:
+          - string
+          - 'null'
+          maxLength: 300
+        icon:
+          type:
+          - string
+          - 'null'
+          maxLength: 16
+        cover_media_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        rules:
+          type:
+          - string
+          - 'null'
+          maxLength: 4000
+        titles_public:
+          type: boolean
+          description: Wer nicht lesen darf, sieht trotzdem die Titel
+        show_ranking:
+          type: boolean
+        access:
+          type: array
+          items:
+            $ref: '#/components/schemas/ForumRule'
+          maxItems: 100
+        auto:
+          type: object
+          properties:
+            approve_first:
+              type: integer
+              minimum: 0
+              maximum: 20
+              description: So viele Einträge eines neuen Mitglieds warten auf Freigabe
+            min_account_days:
+              type: integer
+              minimum: 0
+              maximum: 365
+            min_reputation:
+              type: integer
+              minimum: 0
+              maximum: 10000
+              description: Nötig für eigene Themen
+            links:
+              type: string
+              enum:
+              - allowed
+              - held
+              - blocked
+              description: Gilt für Mitglieder ohne freigegebenen Eintrag
+            seconds_between:
+              type: integer
+              minimum: 0
+              maximum: 86400
+          additionalProperties: false
+        flairs:
+          type: array
+          items:
+            $ref: '#/components/schemas/ForumFlairInput'
+          maxItems: 40
+      additionalProperties: false
+      required:
+      - name
+    ForumUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        description:
+          type:
+          - string
+          - 'null'
+          maxLength: 300
+        icon:
+          type:
+          - string
+          - 'null'
+          maxLength: 16
+        cover_media_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        rules:
+          type:
+          - string
+          - 'null'
+          maxLength: 4000
+        titles_public:
+          type: boolean
+          description: Wer nicht lesen darf, sieht trotzdem die Titel
+        show_ranking:
+          type: boolean
+        access:
+          type: array
+          items:
+            $ref: '#/components/schemas/ForumRule'
+          maxItems: 100
+        auto:
+          type: object
+          properties:
+            approve_first:
+              type: integer
+              minimum: 0
+              maximum: 20
+              description: So viele Einträge eines neuen Mitglieds warten auf Freigabe
+            min_account_days:
+              type: integer
+              minimum: 0
+              maximum: 365
+            min_reputation:
+              type: integer
+              minimum: 0
+              maximum: 10000
+              description: Nötig für eigene Themen
+            links:
+              type: string
+              enum:
+              - allowed
+              - held
+              - blocked
+              description: Gilt für Mitglieder ohne freigegebenen Eintrag
+            seconds_between:
+              type: integer
+              minimum: 0
+              maximum: 86400
+          additionalProperties: false
+        flairs:
+          type: array
+          items:
+            $ref: '#/components/schemas/ForumFlairInput'
+          maxItems: 40
+      additionalProperties: false
+    ForumSettings:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        icon:
+          type:
+          - string
+          - 'null'
+        cover:
+          anyOf:
+          - $ref: '#/components/schemas/Image'
+          - type: 'null'
+        rules:
+          type:
+          - string
+          - 'null'
+        titles_public:
+          type: boolean
+        show_ranking:
+          type: boolean
+        access:
+          type: array
+          items:
+            $ref: '#/components/schemas/ForumRule'
+        auto:
+          type: object
+          properties:
+            approve_first:
+              type: integer
+              minimum: 0
+              maximum: 20
+              description: So viele Einträge eines neuen Mitglieds warten auf Freigabe
+            min_account_days:
+              type: integer
+              minimum: 0
+              maximum: 365
+            min_reputation:
+              type: integer
+              minimum: 0
+              maximum: 10000
+              description: Nötig für eigene Themen
+            links:
+              type: string
+              enum:
+              - allowed
+              - held
+              - blocked
+              description: Gilt für Mitglieder ohne freigegebenen Eintrag
+            seconds_between:
+              type: integer
+              minimum: 0
+              maximum: 86400
+          additionalProperties: false
+          required:
+          - approve_first
+          - min_account_days
+          - min_reputation
+          - links
+          - seconds_between
+        flairs:
+          type: array
+          items:
+            $ref: '#/components/schemas/ForumFlair'
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - slug
+      - description
+      - icon
+      - cover
+      - rules
+      - titles_public
+      - show_ranking
+      - access
+      - auto
+      - flairs
+    Forum:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        icon:
+          type:
+          - string
+          - 'null'
+        cover:
+          anyOf:
+          - $ref: '#/components/schemas/Image'
+          - type: 'null'
+        rules:
+          type:
+          - string
+          - 'null'
+        titles_public:
+          type: boolean
+        show_ranking:
+          type: boolean
+        flairs:
+          type: array
+          items:
+            $ref: '#/components/schemas/ForumFlair'
+        links:
+          type: string
+          enum:
+          - allowed
+          - held
+          - blocked
+        read_public:
+          type: boolean
+          description: Lesen dürfen alle, auch ohne Konto
+        can_read:
+          type: boolean
+        can_thread:
+          type: boolean
+        can_comment:
+          type: boolean
+        offers:
+          type: object
+          description: Günstigster Weg zu dem, was noch gesperrt ist
+          properties:
+            read:
+              type:
+              - object
+              - 'null'
+              properties:
+                kind:
+                  type: string
+                  enum:
+                  - follow
+                  - tier
+                tier:
+                  type:
+                  - object
+                  - 'null'
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    name:
+                      type: string
+                    price:
+                      anyOf:
+                      - $ref: '#/components/schemas/Price'
+                      - type: 'null'
+                  additionalProperties: false
+                  required:
+                  - id
+                  - name
+                  - price
+              additionalProperties: false
+              required:
+              - kind
+              - tier
+            thread:
+              type:
+              - object
+              - 'null'
+              properties:
+                kind:
+                  type: string
+                  enum:
+                  - follow
+                  - tier
+                tier:
+                  type:
+                  - object
+                  - 'null'
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    name:
+                      type: string
+                    price:
+                      anyOf:
+                      - $ref: '#/components/schemas/Price'
+                      - type: 'null'
+                  additionalProperties: false
+                  required:
+                  - id
+                  - name
+                  - price
+              additionalProperties: false
+              required:
+              - kind
+              - tier
+            comment:
+              type:
+              - object
+              - 'null'
+              properties:
+                kind:
+                  type: string
+                  enum:
+                  - follow
+                  - tier
+                tier:
+                  type:
+                  - object
+                  - 'null'
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    name:
+                      type: string
+                    price:
+                      anyOf:
+                      - $ref: '#/components/schemas/Price'
+                      - type: 'null'
+                  additionalProperties: false
+                  required:
+                  - id
+                  - name
+                  - price
+              additionalProperties: false
+              required:
+              - kind
+              - tier
+          additionalProperties: false
+          required:
+          - read
+          - thread
+          - comment
+        thread_count:
+          type: integer
+        last_thread_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - slug
+      - description
+      - icon
+      - cover
+      - rules
+      - titles_public
+      - show_ranking
+      - flairs
+      - links
+      - read_public
+      - can_read
+      - can_thread
+      - can_comment
+      - offers
+      - thread_count
+      - last_thread_at
+    CommunityViewer:
+      type: object
+      properties:
+        user_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        role:
+          type: string
+          enum:
+          - visitor
+          - fan
+          - moderator
+          - creator
+        needs_name:
+          type: boolean
+        ban:
+          type:
+          - object
+          - 'null'
+          properties:
+            kind:
+              type: string
+              enum:
+              - mute
+              - ban
+            reason:
+              type: string
+            ends_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+          additionalProperties: false
+          required:
+          - kind
+          - reason
+          - ends_at
+        unread_notices:
+          type: integer
+      additionalProperties: false
+      required:
+      - user_id
+      - role
+      - needs_name
+      - ban
+      - unread_notices
+    CommunityAuthor:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        avatar:
+          anyOf:
+          - $ref: '#/components/schemas/Image'
+          - type: 'null'
+        role:
+          type: string
+          enum:
+          - creator
+          - moderator
+          - member
+        flair:
+          type:
+          - object
+          - 'null'
+          properties:
+            id:
+              type: string
+              format: uuid
+            label:
+              type: string
+            color:
+              type: string
+          additionalProperties: false
+          required:
+          - id
+          - label
+          - color
+        reputation:
+          type: integer
+        badge:
+          type:
+          - object
+          - 'null'
+          properties:
+            tier:
+              type: string
+            months:
+              type: integer
+          additionalProperties: false
+          required:
+          - tier
+          - months
+          description: Laufende Stufe und volle Monate der Mitgliedschaft
+      additionalProperties: false
+      required:
+      - user_id
+      - name
+      - avatar
+      - role
+      - flair
+      - reputation
+      - badge
+    ForumBlock:
+      type: object
+      description: Wie die Bausteine eines Beitrags, dazu Code, Spoiler und Erwähnungen
+      properties:
+        kind:
+          type: string
+          enum:
+          - paragraph
+          - heading
+          - list
+          - quote
+          - code
+        content:
+          type: object
+          properties:
+            text:
+              type: string
+            level:
+              type: integer
+              enum:
+              - 2
+              - 3
+            ordered:
+              type: boolean
+            styles:
+              type: array
+              items:
+                type: object
+                properties:
+                  type:
+                    type: string
+                    enum:
+                    - bold
+                    - italic
+                    - strike
+                    - link
+                    - code
+                    - spoiler
+                    - mention
+                  from:
+                    type: integer
+                  to:
+                    type: integer
+                  href:
+                    type: string
+                    format: uri
+                  user_id:
+                    type: string
+                    format: uuid
+                additionalProperties: false
+                required:
+                - type
+                - from
+                - to
+          additionalProperties: false
+      additionalProperties: false
+      required:
+      - kind
+      - content
+    ForumThreadInput:
+      oneOf:
+      - type: object
+        properties:
+          type:
+            const: text
+          title:
+            type: string
+            minLength: 1
+            maxLength: 200
+          blocks:
+            type: array
+            items:
+              $ref: '#/components/schemas/ForumBlock'
+            maxItems: 200
+          flair_id:
+            type:
+            - string
+            - 'null'
+            format: uuid
+          author_name:
+            type: string
+            minLength: 1
+            maxLength: 80
+            description: Nötig beim ersten Eintrag, wenn das Konto noch keinen Namen hat
+        additionalProperties: false
+        required:
+        - type
+        - title
+      - type: object
+        properties:
+          type:
+            const: image
+          title:
+            type: string
+            minLength: 1
+            maxLength: 200
+          blocks:
+            type: array
+            items:
+              $ref: '#/components/schemas/ForumBlock'
+            maxItems: 200
+          flair_id:
+            type:
+            - string
+            - 'null'
+            format: uuid
+          author_name:
+            type: string
+            minLength: 1
+            maxLength: 80
+            description: Nötig beim ersten Eintrag, wenn das Konto noch keinen Namen hat
+          media_ids:
+            type: array
+            items:
+              type: string
+              format: uuid
+            minItems: 1
+            maxItems: 10
+        additionalProperties: false
+        required:
+        - type
+        - title
+        - media_ids
+      - type: object
+        properties:
+          type:
+            const: video
+          title:
+            type: string
+            minLength: 1
+            maxLength: 200
+          blocks:
+            type: array
+            items:
+              $ref: '#/components/schemas/ForumBlock'
+            maxItems: 200
+          flair_id:
+            type:
+            - string
+            - 'null'
+            format: uuid
+          author_name:
+            type: string
+            minLength: 1
+            maxLength: 80
+            description: Nötig beim ersten Eintrag, wenn das Konto noch keinen Namen hat
+          media_ids:
+            type: array
+            items:
+              type: string
+              format: uuid
+            minItems: 1
+            maxItems: 1
+        additionalProperties: false
+        required:
+        - type
+        - title
+        - media_ids
+      - type: object
+        properties:
+          type:
+            const: link
+          title:
+            type: string
+            minLength: 1
+            maxLength: 200
+          blocks:
+            type: array
+            items:
+              $ref: '#/components/schemas/ForumBlock'
+            maxItems: 200
+          flair_id:
+            type:
+            - string
+            - 'null'
+            format: uuid
+          author_name:
+            type: string
+            minLength: 1
+            maxLength: 80
+            description: Nötig beim ersten Eintrag, wenn das Konto noch keinen Namen hat
+          link_url:
+            type: string
+            format: uri
+        additionalProperties: false
+        required:
+        - type
+        - title
+        - link_url
+      - type: object
+        properties:
+          type:
+            const: poll
+          title:
+            type: string
+            minLength: 1
+            maxLength: 200
+          blocks:
+            type: array
+            items:
+              $ref: '#/components/schemas/ForumBlock'
+            maxItems: 200
+          flair_id:
+            type:
+            - string
+            - 'null'
+            format: uuid
+          author_name:
+            type: string
+            minLength: 1
+            maxLength: 80
+            description: Nötig beim ersten Eintrag, wenn das Konto noch keinen Namen hat
+          poll:
+            type: object
+            properties:
+              options:
+                type: array
+                items:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                minItems: 2
+              multiple_choice:
+                type: boolean
+              closes_at:
+                type:
+                - string
+                - 'null'
+                format: date-time
+            additionalProperties: false
+            required:
+            - options
+            - multiple_choice
+        additionalProperties: false
+        required:
+        - type
+        - title
+        - poll
+      - type: object
+        properties:
+          type:
+            const: post
+          title:
+            type: string
+            minLength: 1
+            maxLength: 200
+          blocks:
+            type: array
+            items:
+              $ref: '#/components/schemas/ForumBlock'
+            maxItems: 200
+          flair_id:
+            type:
+            - string
+            - 'null'
+            format: uuid
+          author_name:
+            type: string
+            minLength: 1
+            maxLength: 80
+            description: Nötig beim ersten Eintrag, wenn das Konto noch keinen Namen hat
+          post_id:
+            type: string
+            format: uuid
+            description: Beitrag des Creators; Zugang, Preis und Vorschau folgen ihm
+        additionalProperties: false
+        required:
+        - type
+        - title
+        - post_id
+    ForumThreadUpdate:
+      type: object
+      description: Titel und Text ändert nur, wer das Thema geschrieben hat. Anpinnen, schliessen, ankündigen und verschieben kann nur die Moderation
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        blocks:
+          type: array
+          items:
+            $ref: '#/components/schemas/ForumBlock'
+          maxItems: 200
+        flair_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        answer_comment_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        pinned:
+          type: boolean
+        closed:
+          type: boolean
+        announcement:
+          type: boolean
+        forum_id:
+          type: string
+          format: uuid
+      additionalProperties: false
+    ForumThread:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        forum:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            slug:
+              type: string
+          additionalProperties: false
+          required:
+          - id
+          - name
+          - slug
+        type:
+          type: string
+          enum:
+          - text
+          - image
+          - video
+          - link
+          - poll
+          - post
+        title:
+          type: string
+        slug:
+          type: string
+        status:
+          type: string
+          enum:
+          - visible
+          - pending
+          - removed
+        status_reason:
+          type:
+          - string
+          - 'null'
+        flair:
+          type:
+          - object
+          - 'null'
+          properties:
+            id:
+              type: string
+              format: uuid
+            label:
+              type: string
+            color:
+              type: string
+          additionalProperties: false
+          required:
+          - id
+          - label
+          - color
+        announcement:
+          type: boolean
+        pinned:
+          type: boolean
+        closed:
+          type: boolean
+        answered:
+          type: boolean
+        comment_count:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        edited:
+          type: boolean
+        locked:
+          type: boolean
+          description: Ohne Zugang stehen nur Titel und Milchglas da
+        placeholder_line_lengths:
+          type: array
+          items:
+            type: integer
+        blurred_images:
+          type: array
+          items:
+            $ref: '#/components/schemas/Image'
+        author:
+          anyOf:
+          - $ref: '#/components/schemas/CommunityAuthor'
+          - type: 'null'
+        mine:
+          type: boolean
+        score:
+          type:
+          - integer
+          - 'null'
+        vote:
+          type: integer
+          enum:
+          - -1
+          - 0
+          - 1
+        saved:
+          type: boolean
+        following:
+          type: boolean
+        excerpt:
+          type: string
+        blocks:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/ForumBlock'
+          description: Nur bei einem einzelnen Thema
+        media:
+          type: array
+          items:
+            $ref: '#/components/schemas/Media'
+        media_pending:
+          type: boolean
+        link:
+          type:
+          - object
+          - 'null'
+          properties:
+            url:
+              type: string
+            title:
+              type:
+              - string
+              - 'null'
+            description:
+              type:
+              - string
+              - 'null'
+          additionalProperties: false
+          required:
+          - url
+          - title
+          - description
+        poll:
+          type:
+          - object
+          - 'null'
+          properties:
+            multiple_choice:
+              type: boolean
+            closes_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            options:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  label:
+                    type: string
+                  votes:
+                    type:
+                    - integer
+                    - 'null'
+                additionalProperties: false
+                required:
+                - id
+                - label
+                - votes
+            my_option_ids:
+              type: array
+              items:
+                type: string
+                format: uuid
+          additionalProperties: false
+          required:
+          - multiple_choice
+          - closes_at
+          - options
+          - my_option_ids
+        post:
+          anyOf:
+          - $ref: '#/components/schemas/PostView'
+          - type: 'null'
+        answer_comment_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+      additionalProperties: false
+      required:
+      - id
+      - forum
+      - type
+      - title
+      - slug
+      - status
+      - status_reason
+      - flair
+      - announcement
+      - pinned
+      - closed
+      - answered
+      - comment_count
+      - created_at
+      - edited
+      - locked
+      - placeholder_line_lengths
+      - blurred_images
+      - author
+      - mine
+      - score
+      - vote
+      - saved
+      - following
+      - excerpt
+      - blocks
+      - media
+      - media_pending
+      - link
+      - poll
+      - post
+      - answer_comment_id
+    ForumComment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        thread_id:
+          type: string
+          format: uuid
+        parent_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        depth:
+          type: integer
+        reply_count:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - visible
+          - pending
+          - removed
+          - deleted
+          description: Von Entferntem und Gelöschtem bleibt ein Platzhalter, solange darunter etwas steht
+        status_reason:
+          type:
+          - string
+          - 'null'
+        author:
+          anyOf:
+          - $ref: '#/components/schemas/CommunityAuthor'
+          - type: 'null'
+        blocks:
+          type: array
+          items:
+            $ref: '#/components/schemas/ForumBlock'
+        score:
+          type:
+          - integer
+          - 'null'
+        vote:
+          type: integer
+          enum:
+          - -1
+          - 0
+          - 1
+        mine:
+          type: boolean
+        edited:
+          type: boolean
+      additionalProperties: false
+      required:
+      - id
+      - thread_id
+      - parent_id
+      - depth
+      - reply_count
+      - created_at
+      - status
+      - status_reason
+      - author
+      - blocks
+      - score
+      - vote
+      - mine
+      - edited
+    CommunityQueueItem:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - thread
+          - comment
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - visible
+          - pending
+          - removed
+        status_reason:
+          type:
+          - string
+          - 'null'
+        thread:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            title:
+              type: string
+            slug:
+              type: string
+          additionalProperties: false
+          required:
+          - id
+          - title
+          - slug
+        forum:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            slug:
+              type: string
+          additionalProperties: false
+          required:
+          - id
+          - name
+          - slug
+        author:
+          $ref: '#/components/schemas/CommunityAuthor'
+        excerpt:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        reports:
+          type: array
+          items:
+            type: object
+            properties:
+              reason:
+                type:
+                - string
+                - 'null'
+              reporter:
+                type:
+                - string
+                - 'null'
+              created_at:
+                type: string
+                format: date-time
+            additionalProperties: false
+            required:
+            - reason
+            - reporter
+            - created_at
+      additionalProperties: false
+      required:
+      - type
+      - id
+      - status
+      - status_reason
+      - thread
+      - forum
+      - author
+      - excerpt
+      - created_at
+      - reports
+    CommunityModerators:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              user_id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              created_at:
+                type: string
+                format: date-time
+            additionalProperties: false
+            required:
+            - user_id
+            - name
+            - created_at
+      additionalProperties: false
+      required:
+      - items
+    WordFilters:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              word:
+                type: string
+                minLength: 2
+                maxLength: 60
+              action:
+                type: string
+                enum:
+                - hold
+                - block
+            additionalProperties: false
+            required:
+            - word
+            - action
+          maxItems: 500
+      additionalProperties: false
+      required:
+      - items
+    CommunityNotice:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - reply
+          - mention
+          - approved
+          - removed
+        creator:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            handle:
+              type: string
+          additionalProperties: false
+          required:
+          - id
+          - name
+          - handle
+        actor:
+          type:
+          - string
+          - 'null'
+        thread:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            title:
+              type: string
+          additionalProperties: false
+          required:
+          - id
+          - title
+        path:
+          type: string
+          description: Pfad auf der Seite des Creators
+        excerpt:
+          type: string
+        reason:
+          type:
+          - string
+          - 'null'
+        read:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - kind
+      - creator
+      - actor
+      - thread
+      - path
+      - excerpt
+      - reason
+      - read
+      - created_at

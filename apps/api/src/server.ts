@@ -8,6 +8,9 @@ import {
   FILE_QUEUE,
   IMPORT_INVITE,
   LINK_BOOKING,
+  COMMUNITY_NOTICE,
+  LINK_PREVIEW,
+  linkPreviewOptions,
   LINK_REQUEST,
   jobOptions,
   MARK_QUEUE,
@@ -83,6 +86,9 @@ const app = await buildApp({
     postEmails.add('message', job, { ...messageEmailOptions, jobId: `nachricht-${job.id}` }),
   sendReplyEmail: (job) =>
     postEmails.add('comment_reply', job, { ...replyEmailOptions, jobId: `antwort-${job.id}` }),
+  sendCommunityEmail: (job) =>
+    postEmails.add(COMMUNITY_NOTICE, job, { ...replyEmailOptions, jobId: `community-${job.id}` }),
+  fetchLinkPreview: (job) => media.add(LINK_PREVIEW, job, linkPreviewOptions),
   // Eine Antwort lässt sich in der ersten Minute noch zurücknehmen, wie bei der E-Mail dazu.
   sendPush: async (job) =>
     env.VAPID_PRIVATE_KEY &&

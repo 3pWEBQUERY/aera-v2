@@ -12,9 +12,11 @@ import {
   RENDITIONS,
   type Conversion,
 } from '@aera/core/video';
+import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { attachmentAccess, isCreatorFile, isFanUpload, requirePlayable } from '../lib/access';
 import { attachmentsNotAllowed, fanMayAttach, openConversation } from '../lib/inbox';
+import { communityMediaAccess, forumRights, openForum } from '../lib/forum';
 import { personalCopy } from '../lib/downloads';
 import { mediaView, prepareUpload } from '../lib/media';
 import { requireFlag } from '../lib/platform';
@@ -33,7 +35,9 @@ const LINK_SECONDS = 5 * 60;
 
 const uploadBody = z.strictObject({
   kind: z.enum(['image', 'video', 'audio', 'file']),
-  purpose: z.enum(['content', 'public_image', 'product', 'message', 'alert_sound']),
+  purpose: z.enum(['content', 'public_image', 'product', 'message', 'alert_sound', 'community']),
+  /** Forum, in dem die Datei erscheinen soll. */
+  forum_id: z.uuid().optional(),
   /** Gespräch, in das ein Fan die Datei schickt. */
   conversation_id: z.uuid().optional(),
   file_name: z.string().trim().min(1).max(200),
@@ -42,6 +46,8 @@ const uploadBody = z.strictObject({
   duration_ms: z.number().int().min(1).optional(),
   checksum_sha256: z.string().max(100).optional(),
 });
+/** Aus dem Forum laden Fans auch auf der Adresse des Creators hoch. */
+const uploads = { access: 'user', fromPages: true } as const;
 const mediaParams = z.object({ mediaId: z.uuid() });
 const captionParams = mediaParams.extend({ captionId: z.uuid() });
 const tokenQuery = z.object({ token: z.string().max(1000) });
@@ -95,18 +101,32 @@ export async function mediaRoutes(app: App) {
     return true;
   }
 
+  /** Uploads für ein Forum gehören keinem Creator, auch wenn er selbst schreibt. */
+  async function forumUpload(
+    request: FastifyRequest,
+    { forum_id, purpose, kind }: z.infer<typeof uploadBody>,
+  ) {
+    if (purpose !== 'community') return false;
+    if (!forum_id) throw invalidField('forum_id', 'missing', 'Es fehlt das Forum');
+    if (kind !== 'image' && kind !== 'video')
+      throw invalidField('kind', 'unsupported', 'In Foren gehen Bilder und Videos');
+    const { viewer } = await openForum(db, request, { id: forum_id });
+    if (!(await forumRights(db, viewer, [forum_id])).get(forum_id)?.thread) throw notFound();
+    return true;
+  }
+
   app.post(
     '/media',
     { config: { access: 'user', team: ['editorial', 'inbox'] }, schema: { body: uploadBody } },
     async (request, reply) => {
       await requireFlag(db, 'uploads');
       const auth = requireAuth(request);
-      const fan = await fanUpload(auth, request.body);
+      const fan = (await forumUpload(request, request.body)) || (await fanUpload(auth, request.body));
       const creatorId = fan ? null : requireCreator(request).creatorId;
       const { kind, purpose, file_name, mime_type, size_bytes, duration_ms, checksum_sha256 } = request.body;
       const only = { public_image: 'image', product: 'file', alert_sound: 'audio' }[purpose as string];
       if (creatorId && !isCreatorFile(auth, { creator_id: creatorId, purpose })) throw teamRoleRequired();
-      if (purpose !== 'content' && purpose !== 'message' && only !== kind)
+      if (!['content', 'message', 'community'].includes(purpose) && only !== kind)
         throw invalidField('purpose', 'unsupported', 'Noch nicht verfügbar');
       const problem =
         uploadProblem(kind, { name: file_name, type: mime_type, size: size_bytes }) ??
@@ -164,7 +184,7 @@ export async function mediaRoutes(app: App) {
 
   app.post(
     '/media/:mediaId/complete',
-    { config: { access: 'user' }, schema: { params: mediaParams } },
+    { config: uploads, schema: { params: mediaParams } },
     async (request, reply) => {
       let media = await findOwn(request.params.mediaId, requireAuth(request));
       if (media.status === 'awaiting_upload') {
@@ -192,17 +212,13 @@ export async function mediaRoutes(app: App) {
     },
   );
 
-  app.get(
-    '/media/:mediaId',
-    { config: { access: 'user' }, schema: { params: mediaParams } },
-    async (request) => {
-      const media = await findOwn(request.params.mediaId, requireAuth(request));
-      if (media.kind !== 'video' || media.status !== 'processing') return mediaView(media);
-      const conversion = await redis.get(conversionKey(media.id));
-      const waiting: Conversion = { state: 'waiting', percent: 0, seconds_left: null };
-      return { ...mediaView(media), conversion: conversion ? JSON.parse(conversion) : waiting };
-    },
-  );
+  app.get('/media/:mediaId', { config: uploads, schema: { params: mediaParams } }, async (request) => {
+    const media = await findOwn(request.params.mediaId, requireAuth(request));
+    if (media.kind !== 'video' || media.status !== 'processing') return mediaView(media);
+    const conversion = await redis.get(conversionKey(media.id));
+    const waiting: Conversion = { state: 'waiting', percent: 0, seconds_left: null };
+    return { ...mediaView(media), conversion: conversion ? JSON.parse(conversion) : waiting };
+  });
 
   app.patch(
     '/media/:mediaId',
@@ -430,7 +446,7 @@ export async function mediaRoutes(app: App) {
       const media = await db.media_assets.findFirst({
         where: {
           id: mediaId,
-          purpose: { in: ['public_image', 'content', 'message'] },
+          purpose: { in: ['public_image', 'content', 'message', 'community'] },
           status: 'ready',
           deleted_at: null,
         },
@@ -443,7 +459,9 @@ export async function mediaRoutes(app: App) {
         const [post] =
           media.purpose === 'message'
             ? [await attachmentAccess(db, request.auth, mediaId)]
-            : await db.$queryRaw<{ readable: boolean; blur: string }[]>`
+            : media.purpose === 'community'
+              ? [await communityMediaAccess(db, request.auth, mediaId)]
+              : await db.$queryRaw<{ readable: boolean; blur: string }[]>`
           select * from (
             select coalesce(p.preview_settings ->> 'blur', c.preview_defaults ->> 'blur', 'medium') as blur,
               (p.status = 'published' and not m.is_locked and p.locked_visibility = 'blurred')

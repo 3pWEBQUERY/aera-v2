@@ -178,6 +178,7 @@ export const areaDe = {
         'Einschalten',
       ],
       inboxOff: ['Das Postfach ist ausgeschaltet', 'Fans können dir nicht schreiben.', 'Einschalten'],
+      forumOff: ['Das Forum ist ausgeschaltet', 'Auf deiner Seite ist es nicht zu sehen.', 'Einschalten'],
       alertsOff: [
         'Die Stream-Werkzeuge sind ausgeschaltet',
         'Zahlungen lösen keine Alerts aus, und deine Kanäle erscheinen nicht auf deiner Seite.',

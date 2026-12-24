@@ -31,17 +31,18 @@ export async function notificationRoutes(app: App) {
   const { db, env } = app.ctx;
 
   /**
-   * Creator, von denen etwas kommen kann: die eigene Seite, die der Bibliothek und alle, denen man geschrieben oder bei denen man
-   * kommentiert hat.
+   * Creator, von denen etwas kommen kann: die eigene Seite, die der Bibliothek und alle, denen man geschrieben oder bei
+   * denen man kommentiert oder im Forum mitgemacht hat.
    */
   async function load(userId: string) {
-    const [creators, saved, memberships] = await Promise.all([
+    const [creators, saved, forums, memberships] = await Promise.all([
       db.$queryRaw<{ id: string }[]>`
         select c.id from creators c where c.status <> 'deleted' and (c.owner_user_id = ${userId}::uuid or c.id in (${libraryCreators(userId)})
           or exists (select 1 from comments m
             where m.creator_id = c.id and m.user_id = ${userId}::uuid and m.deleted_at is null)
           or exists (select 1 from conversations t
-            where t.creator_id = c.id and t.user_id = ${userId}::uuid and t.last_message_at is not null))`.then(
+            where t.creator_id = c.id and t.user_id = ${userId}::uuid and t.last_message_at is not null)
+          or exists (select 1 from forum_members f where f.creator_id = c.id and f.user_id = ${userId}::uuid))`.then(
         (rows) =>
           db.creators.findMany({
             where: { id: { in: rows.map((r) => r.id) } },
@@ -54,10 +55,12 @@ export async function notificationRoutes(app: App) {
           }),
       ),
       db.notification_prefs.findMany({ where: { user_id: userId } }),
+      db.forum_members.findMany({ where: { user_id: userId }, distinct: ['creator_id'] }),
       db.$queryRaw<{ creator_id: string }[]>`
         select distinct e.creator_id from entitlements e
         where e.user_id = ${userId}::uuid and e.resource_type = 'tier' and ${validEntitlement}`,
     ]);
+    const inForum = new Set(forums.map((row) => row.creator_id));
     return {
       push_key: env.VAPID_PRIVATE_KEY ? vapidPublicKey(env.VAPID_PRIVATE_KEY) : null,
       creators: creators.map((c) => ({
@@ -67,8 +70,9 @@ export async function notificationRoutes(app: App) {
         avatar: imageView(env, c.media_assets_creators_id_avatar_media_idTomedia_assets),
       })),
       prefs: creators.flatMap((c) =>
-        (c.owner_user_id === userId ? (['creator_tasks'] as const) : FAN_NOTIFICATIONS).flatMap(
+        (c.owner_user_id === userId ? (['creator_tasks', 'community'] as const) : FAN_NOTIFICATIONS).flatMap(
           (kind): z.infer<typeof pref>[] => {
+            if (kind === 'community' && !inForum.has(c.id)) return [];
             const row =
               saved.find((p) => p.kind === kind && p.creator_id === c.id) ??
               saved.find((p) => p.kind === kind && p.creator_id === null);

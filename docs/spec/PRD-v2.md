@@ -391,6 +391,8 @@ Jeder Creator kann eigene Foren eröffnen, aufgebaut wie ein Diskussionsforum mi
 | FO-19 | Wiki-Seite je Forum | 3 |
 | FO-20 | Auswertung: aktive Mitglieder, neue Themen, Antwortzeit des Creators, Einfluss auf die Mitgliederbindung | 3 |
 
+Ergänzungen beim Bau (24.12.2026): Moderatoren gelten für alle Foren und Kanäle eines Creators, nicht je Forum. Der Punktestand beginnt bei 0, die eigene Stimme zählt nicht mit. Das Ansehen ist die Summe der Punkte sichtbarer eigener Einträge. Titel gesperrter Foren lassen sich je Forum ganz verbergen.
+
 Technische Umsetzung:
 
 - Tabellen: siehe Abschnitt 11, Bereich Forum.

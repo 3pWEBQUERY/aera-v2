@@ -167,6 +167,7 @@ export const areaEn: typeof areaDe = {
         'Turn on',
       ],
       inboxOff: ['Your inbox is turned off', 'Fans can’t write to you.', 'Turn on'],
+      forumOff: ['Your forum is turned off', 'It isn’t visible on your page.', 'Turn on'],
       alertsOff: [
         'Stream tools are turned off',
         'Payments don’t trigger alerts and your channels don’t show on your page.',
