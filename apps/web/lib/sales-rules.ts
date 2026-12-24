@@ -28,6 +28,7 @@ export interface RulesForm {
   giftable: boolean;
   discounts: boolean;
   buyersOnly: boolean;
+  inPass: boolean;
 }
 export type RuleErrors = Partial<
   Record<'members' | 'intro' | 'first' | 'later' | 'ends' | 'quantity' | 'free', string>
@@ -56,6 +57,7 @@ export function rulesForm(rules: SalesRules = NO_RULES, zone: string): RulesForm
     giftable: rules.giftable,
     discounts: rules.discounts_allowed,
     buyersOnly: rules.comments_buyers_only,
+    inPass: rules.in_pass,
   };
 }
 
@@ -163,6 +165,7 @@ export function readRules(
       giftable: form.giftable,
       discounts_allowed: form.discounts,
       comments_buyers_only: form.buyersOnly,
+      in_pass: form.inPass,
       ...(!fixed && NO_PRICE_RULES),
       ...(!sold && NO_SINGLE_RULES),
     },

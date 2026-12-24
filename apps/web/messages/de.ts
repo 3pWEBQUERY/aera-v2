@@ -21,6 +21,7 @@ import { keepDe } from './keep-de';
 import { inboxDe } from './inbox-de';
 import { onboardingDe } from './onboarding-de';
 import { giftsDe } from './gifts-de';
+import { packsDe } from './packs-de';
 import { postDisplayDe } from './post-display-de';
 import { salesRulesDe } from './sales-rules-de';
 import { searchDe } from './search-de';
@@ -58,6 +59,7 @@ export const de = {
   ...promosDe,
   ...giftsDe,
   ...salesRulesDe,
+  ...packsDe,
   ...alertsDe,
   ...streamDe,
   signIn: {

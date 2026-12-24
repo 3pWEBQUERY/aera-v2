@@ -184,6 +184,7 @@ export function previewOf(
           blurred_images: shut.map(({ id }) => ({ media_id: id, blur: post.glass.blur })),
           cover_media_id: shutFiles.map(shines).find(Boolean) ?? null,
           cover_blur: post.glass.blur,
+          in_pass: rules.in_pass,
           placeholder_line_lengths: glass
             ? placeholderLines(
                 blocks.some(isMark)

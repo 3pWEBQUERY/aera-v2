@@ -64,6 +64,8 @@ import { postRoutes } from './routes/posts';
 import { priceSuggestionRoutes } from './routes/price-suggestions';
 import { pricingTemplateRoutes } from './routes/pricing-templates';
 import { giftRoutes } from './routes/gifts';
+import { bundleRoutes } from './routes/bundles';
+import { passRoutes } from './routes/passes';
 import { promoCodeRoutes } from './routes/promo-codes';
 import { privacyRoutes } from './routes/privacy';
 import { podcastRoutes } from './routes/podcasts';
@@ -169,6 +171,8 @@ export async function buildApp(ctx: Context) {
       collectionRoutes,
       pricingTemplateRoutes,
       promoCodeRoutes,
+      bundleRoutes,
+      passRoutes,
       giftRoutes,
       paymentRoutes,
       statementRoutes,

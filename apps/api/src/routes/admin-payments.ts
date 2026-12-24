@@ -12,7 +12,7 @@ const include = {
   ...paymentInclude,
   creators: { select: { name: true } },
   disputes: { orderBy: { id: 'desc' }, take: 1 },
-  refunds: { orderBy: { id: 'desc' } },
+  refunds: { orderBy: { created_at: 'desc' } },
 } satisfies Prisma.paymentsInclude;
 type RiskRow = Prisma.paymentsGetPayload<{ include: typeof include }>;
 
@@ -31,7 +31,7 @@ export async function adminPaymentRoutes(app: App) {
     const [dispute] = row.disputes;
     const { currency } = row;
     return {
-      payment: paymentView({ ...row, refunds: row.refunds.filter((refund) => refund.status !== 'failed') }),
+      payment: paymentView(row),
       creator_id: row.creator_id,
       creator_name: row.creators.name,
       receipt_number: row.receipt_number,

@@ -21,6 +21,8 @@ const query = pageQuery.extend({
       'request',
       'booking',
       'gift',
+      'bundle',
+      'pass',
     ])
     .optional(),
 });

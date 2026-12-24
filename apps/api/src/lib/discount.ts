@@ -131,7 +131,11 @@ function applied(promo: promo_codes, { what, amount: full, fixed, post }: Purcha
         ? what.line.postId
         : what.line.kind === 'product'
           ? what.line.productId
-          : null;
+          : what.line.kind === 'bundle'
+            ? what.line.bundleId
+            : what.line.kind === 'pass'
+              ? what.line.passId
+              : null;
   // Bei freier Preiswahl bestimmt schon der Fan den Betrag.
   if (post && !rulesOf(post.row).discounts_allowed) return null;
   if (!id || !fixed || !appliesTo(promo, kind, id)) return null;
@@ -172,7 +176,7 @@ export async function runningSales(db: DbLike, creator_id: string) {
 /** Aktionspreis, wie ihn die Seite neben dem normalen Preis zeigt; null ohne passende Aktion. */
 export function salePrice(
   sales: promo_codes[],
-  target: { kind: 'tier' | 'post' | 'product'; id: string },
+  target: { kind: 'tier' | 'post' | 'product' | 'bundle' | 'pass'; id: string },
   price: Pick<prices, 'model' | 'amount_minor' | 'billing_interval'>,
 ) {
   if (price.model !== 'fixed') return null;

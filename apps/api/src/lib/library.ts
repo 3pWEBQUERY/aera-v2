@@ -53,8 +53,19 @@ export function libraryRows(
     ) own on true`;
   const posts = Prisma.sql`
     select 'post' as kind, p.id, p.creator_id, p.title, date_trunc('milliseconds', coalesce(own.starts_at, p.published_at)) as added_at,
-      own.source_type, own.ends_at
+      coalesce(own.source_type, case when pass.ends_at is not null then 'order' end) as source_type,
+      coalesce(own.ends_at, case when own.source_type is null then pass.ends_at end) as ends_at
     from posts p ${direct('post', Prisma.sql`p.id`)}
+    left join lateral (
+      -- Nur was sonst zu wäre, verschwindet mit dem Zeitpass wieder (E-8).
+      select max(e.ends_at) as ends_at from entitlements e
+      where e.user_id = ${userId}::uuid and e.creator_id = p.creator_id and e.resource_type = 'pass' and ${validEntitlement}
+        and not exists (
+          select 1 from post_access_rules r where r.post_id = p.id and (r.available_from is null or r.available_from <= now())
+            and (r.kind in ('public', 'follower') or exists (
+              select 1 from entitlements e where e.user_id = ${userId}::uuid and e.resource_type = 'tier'
+                and e.resource_id = r.tier_id and ${validEntitlement})))
+    ) pass on true
     where p.deleted_at is null and p.published_at is not null
       and (p.status = 'published' or p.status = 'archived' and own.source_type is not null)`;
   const products = Prisma.sql`

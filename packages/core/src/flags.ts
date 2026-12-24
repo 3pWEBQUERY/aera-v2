@@ -17,6 +17,8 @@ export const FEE_KINDS = [
   'request',
   'booking',
   'gift',
+  'bundle',
+  'pass',
 ] as const;
 /** Tarife der Creator, der kleinste zuerst (S-7). */
 export const PLANS = ['standard', 'pro', 'premium', 'business'] as const;

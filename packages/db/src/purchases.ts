@@ -1,5 +1,6 @@
 import { splitPayment } from '@aera/core/fees';
 import { giftLabel } from '@aera/core/gifts';
+import { passLabel } from '@aera/core/passes';
 import type { Vat } from '@aera/core/vat';
 import { draftBooking, openBooking, type BookingDraft } from './bookings';
 import { giftCode, giftName } from './gifts';
@@ -31,6 +32,10 @@ export type Currency = 'CHF' | 'EUR' | 'USD';
 export type OrderLine = { amount: number; priceId?: string } & (
   | { kind: 'post'; postId: string; accessHours?: number }
   | { kind: 'product'; productId: string }
+  /** `productIds`: was im Moment des Kaufs im Bundle steckt. */
+  | { kind: 'bundle'; bundleId: string; productIds: string[] }
+  /** `accessHours`: Dauer des Zeitpasses. */
+  | { kind: 'pass'; passId: string; accessHours: number }
   | { kind: 'tip'; message?: string }
   | { kind: 'paid_message'; text: string; replyDays: number }
   | { kind: 'message_unlock'; messageUnlockId: string }
@@ -93,6 +98,9 @@ export async function createOrder(
           post_id: line.kind === 'post' ? line.postId : undefined,
           product_id: line.kind === 'product' ? line.productId : undefined,
           message_unlock_id: line.kind === 'message_unlock' ? line.messageUnlockId : undefined,
+          bundle_id: line.kind === 'bundle' ? line.bundleId : undefined,
+          bundle_product_ids: line.kind === 'bundle' ? line.productIds : undefined,
+          pass_id: line.kind === 'pass' ? line.passId : undefined,
           tip_message: line.kind === 'tip' ? line.message : undefined,
           gifts:
             line.kind === 'gift'
@@ -153,6 +161,21 @@ const follow = (tx: DbLike, creator_id: string, user_id: string) =>
     update: { unfollowed_at: null },
   });
 
+/** Ab wann ein neuer Zeitpass zählt: gleich, oder wenn der laufende endet. */
+async function passStart(tx: DbLike, order: Pick<orders, 'creator_id' | 'user_id'>, paidAt: Date) {
+  const { _max } = await tx.entitlements.aggregate({
+    where: {
+      creator_id: order.creator_id,
+      user_id: order.user_id,
+      resource_type: 'pass',
+      revoked_at: null,
+      ends_at: { gt: paidAt },
+    },
+    _max: { ends_at: true },
+  });
+  return _max.ends_at ?? paidAt;
+}
+
 /**
  * Die Zahlung ist eingegangen: Bestellung abschliessen und freischalten. Ergibt null, wenn das schon geschehen ist.
  * `failed` und `expired` sind kein Hindernis, denn das Geld ist da.
@@ -165,16 +188,29 @@ export async function completeOrder(tx: DbLike, orderId: string, paidAt: Date): 
   if (!count) return null;
   const order = await tx.orders.findUniqueOrThrow({
     where: { id: orderId },
-    include: { order_items: { include: { products: { select: { kind: true } } } } },
+    include: { order_items: true },
   });
   // War der Kauf schon abgelaufen, ist das Guthaben zurück und muss nochmals weg.
   await alignCredit(tx, order.id);
-  const access = order.order_items.flatMap((item) => {
-    const resource_id = item.post_id ?? item.product_id ?? item.message_unlock_id;
-    // Eine Miete läuft ab der Zahlung (V-12).
-    const ends_at = item.access_hours && new Date(paidAt.getTime() + item.access_hours * HOUR);
-    return resource_id ? [{ resource_type: item.kind, resource_id, ends_at: ends_at || null }] : [];
-  });
+  const products = order.order_items.flatMap((item) =>
+    [...item.bundle_product_ids, ...(item.product_id ? [item.product_id] : [])].map((id) => ({ item, id })),
+  );
+  const access: Pick<
+    Prisma.entitlementsCreateManyInput,
+    'resource_type' | 'resource_id' | 'starts_at' | 'ends_at'
+  >[] = products.map(({ id }) => ({ resource_type: 'product', resource_id: id }));
+  for (const item of order.order_items) {
+    const resource_id = item.post_id ?? item.message_unlock_id ?? item.pass_id;
+    if (!resource_id) continue;
+    // Miete und Zeitpass laufen ab der Zahlung (V-12, E-8), ein zweiter Zeitpass erst nach dem ersten.
+    const starts = item.kind === 'pass' ? await passStart(tx, order, paidAt) : paidAt;
+    access.push({
+      resource_type: item.kind,
+      resource_id,
+      ...(item.kind === 'pass' && { starts_at: starts }),
+      ends_at: item.access_hours ? new Date(starts.getTime() + item.access_hours * HOUR) : null,
+    });
+  }
   if (access.length) {
     await tx.entitlements.createMany({
       data: access.map((item) => ({
@@ -190,16 +226,24 @@ export async function completeOrder(tx: DbLike, orderId: string, paidAt: Date): 
   if (order.order_items.some((item) => item.kind === 'paid_message')) await deliverPaidMessage(tx, order.id);
   if (order.order_items.some((item) => item.kind === 'request')) await openRequest(tx, order.id, paidAt);
   if (order.order_items.some((item) => item.kind === 'booking')) await openBooking(tx, order.id, paidAt);
-  for (const item of order.order_items) {
+  const licensed = await tx.products.findMany({
+    where: { id: { in: products.map(({ id }) => id) }, kind: 'license_key' },
+  });
+  // Immer in derselben Reihenfolge, damit sich zwei Käufe nicht gegenseitig sperren.
+  for (const { id } of licensed.sort((a, b) => (a.id < b.id ? -1 : 1)))
     // Ist der letzte Schlüssel während der Zahlung weggegangen, wartet der Kauf auf Nachschub.
-    if (item.products?.kind === 'license_key') await assignLicenseKey(tx, item.product_id!, item.id);
-  }
-  const item_ids = order.order_items.flatMap((item) => item.post_id ?? item.product_id ?? []);
-  const trigger = item_ids.length
-    ? 'purchased'
-    : order.order_items.some((item) => item.kind === 'tip')
-      ? 'tipped'
-      : null;
+    for (const { item } of products.filter((product) => product.id === id))
+      await assignLicenseKey(tx, id, item.id);
+  const item_ids = [
+    ...products.map(({ id }) => id),
+    ...order.order_items.flatMap((item) => item.post_id ?? []),
+  ];
+  const trigger =
+    item_ids.length || order.order_items.some((item) => item.kind === 'pass')
+      ? 'purchased'
+      : order.order_items.some((item) => item.kind === 'tip')
+        ? 'tipped'
+        : null;
   if (trigger) {
     const { creator_id, user_id } = order;
     await triggerAutomations(tx, { creator_id, user_id, trigger, source_key: order.id, data: { item_ids } });
@@ -417,17 +461,19 @@ async function itemName(tx: DbLike, target: { orderId: string } | { subscription
     include: {
       posts: true,
       products: true,
+      bundles: true,
+      passes: true,
       gifts: { include: { tiers: true, posts: true } },
       orders: { include: { users: true, requests: true, bookings: true } },
     },
   });
-  if (item?.gifts) {
-    const locale = item.orders.users.locale === 'en' ? 'en' : 'de';
-    return giftLabel(locale, giftName(item.gifts), item.gifts.months);
-  }
+  const locale = item?.orders.users.locale === 'en' ? 'en' : 'de';
+  if (item?.gifts) return giftLabel(locale, giftName(item.gifts), item.gifts.months);
+  if (item?.passes) return passLabel(locale, item.passes.hours);
   return (
     item?.posts?.title ??
     item?.products?.name ??
+    item?.bundles?.name ??
     item?.orders.requests?.title ??
     item?.orders.bookings?.title ??
     null

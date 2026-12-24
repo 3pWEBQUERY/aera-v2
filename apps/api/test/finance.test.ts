@@ -194,6 +194,28 @@ it('zeigt laufende und gebuchte Erstattungen samt dem Anteil des Creators', asyn
   });
 });
 
+it('zeigt eine abgelehnte Erstattung, bis ein neuer Versuch läuft', async () => {
+  const c = await f.creator();
+  const lea = await f.fan(c, 'Lea');
+  const id = await payment(c.id, lea.id, await f.subscribe(c, lea.id, await c.tier('Backstage', 1)));
+  const refund = () =>
+    c.request(
+      'POST',
+      `/v1/payments/${id}/refund`,
+      { reason: 'duplicate', amount_minor: 400 },
+      { 'idempotency-key': randomUUID() },
+    );
+  const first = await refund();
+  await h.db.refunds.update({ where: { id: first.json().id }, data: { status: 'failed' } });
+  expect((await c.get('/payments')).items).toMatchObject([
+    { status: 'succeeded', refund_failed_minor: 400, refund_pending_minor: 0, refunded_minor: 0 },
+  ]);
+  expect((await refund()).statusCode).toBe(201);
+  expect((await c.get('/payments')).items).toMatchObject([
+    { refund_failed_minor: 0, refund_pending_minor: 400 },
+  ]);
+});
+
 it('holt Auszahlungen bei Stripe und stellt den Rhythmus um', async () => {
   const c = await f.creator();
   const schedule = () => c.request('PATCH', '/v1/payout-account', { payout_interval: 'daily' });

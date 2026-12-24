@@ -62,6 +62,8 @@ const de = {
     booking: 'Video-Call',
     message_unlock: 'Freigeschaltete Nachricht',
     gift: 'Geschenk',
+    bundle: 'Bundle',
+    pass: 'Zeitpass',
   } as Record<string, string>,
   paymentStatus: {
     processing: 'In Arbeit',
@@ -166,6 +168,8 @@ const en: typeof de = {
     booking: 'Video call',
     message_unlock: 'Unlocked message',
     gift: 'Gift',
+    bundle: 'Bundle',
+    pass: 'Pass',
   },
   paymentStatus: {
     processing: 'Processing',

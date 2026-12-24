@@ -4,7 +4,7 @@ import { duration, fileSize } from '@/lib/files';
 import { glassPath, imagePath, mediaPath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
 import { postDate, postTime } from '@/lib/post-time';
-import type { Collection, CommentPage, PostView, ProductView, PublicPage } from '@/lib/types';
+import type { BundleView, Collection, CommentPage, PostView, ProductView, PublicPage } from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
 import { BuyButton } from './checkout/context';
 import { initials } from './creator-page';
@@ -41,6 +41,7 @@ export interface SiteLinks {
   links?: string;
   post: (slug: string) => string;
   product: (slug: string) => string;
+  bundle: (slug: string) => string;
   /** Dateien und Schlüssel nach dem Kauf. */
   delivery: (id: string) => string;
   /** Liste nach einem Suchwort, Schlagwort oder einer Sammlung. */
@@ -78,6 +79,7 @@ type PageHead = Pick<
   PublicPage,
   'creator' | 'theme' | 'show_platform_badge' | 'podcast_enabled' | 'locale' | 'locales'
 >;
+type PostHead = PageHead & Partial<Pick<PublicPage, 'passes'>>;
 
 /** Wechsel zur anderen Sprache der Seite (S-8). Die Adresse bleibt, dazu kommt die Sprache. */
 const LanguageLink = ({
@@ -267,13 +269,21 @@ const PostGrid = ({
   </>
 );
 
+/** Bild des Bundles, sonst das erste Bild aus seinen Produkten. */
+function BundleArt({ bundle, size = 26 }: { bundle: BundleView; size?: number }) {
+  const cover = bundle.cover ?? bundle.products.find((product) => product.cover)?.cover;
+  return cover ? <img src={imagePath(cover)} alt={cover.alt ?? ''} /> : <Icon name="shop" size={size} />;
+}
+
 const Shelf = ({
+  bundles = [],
   products,
   currency,
   t,
   locale,
   links,
 }: {
+  bundles?: BundleView[];
   products: ProductView[];
   currency: string;
   t: Messages;
@@ -281,6 +291,19 @@ const Shelf = ({
   links: SiteLinks;
 }) => (
   <div className="cp-posts shelf">
+    {bundles.map((bundle) => (
+      <a className="post" key={bundle.id} href={links.bundle(bundle.slug)}>
+        <span className="art">
+          <BundleArt bundle={bundle} />
+          {(bundle.owned || bundle.sold_out) && (
+            <span className="lock">{bundle.owned ? t.site.owned : t.site.soldOut}</span>
+          )}
+        </span>
+        <strong>{bundle.name}</strong>
+        <small className="sub">{t.packs.count(bundle.products.length)}</small>
+        <PriceLine prices={bundle.prices} currency={currency} t={t} locale={locale} />
+      </a>
+    ))}
     {products.map((product) => (
       <a className="post" key={product.id} href={links.product(product.slug)}>
         <span className="art">
@@ -308,13 +331,13 @@ export function Site({
   ...shared
 }: Shared & { page: PublicPage; posts: PostView[]; collections: Collection[] }) {
   const { t, locale, links, preview } = shared;
-  const { creator, tiers, products, request_offers, call_offers } = page;
+  const { creator, tiers, products, request_offers, call_offers, bundles, passes, pass_ends_at } = page;
   const { post_display: display } = page.theme;
   const body = {
     header: () => null,
     about: ({ text }: { text?: string }) => (text?.trim() ? <p className="cp-text">{text}</p> : null),
     offers: () =>
-      tiers.length || page.tips_enabled || request_offers.length || call_offers.length ? (
+      tiers.length || passes.length || page.tips_enabled || request_offers.length || call_offers.length ? (
         <div className="offers">
           {tiers.map((tier) => {
             const months = tier.prices.filter((p) => p.billing_interval === 'month');
@@ -369,6 +392,26 @@ export function Site({
                   )}
                 </div>
               </div>
+            );
+          })}
+          {passes.map((pass) => {
+            const price = priceIn(pass.prices, creator.default_currency);
+            return (
+              price && (
+                <div className="offer" key={pass.id}>
+                  <h3>{t.packs.pass(t.packs.times[pass.hours])}</h3>
+                  <Amount price={price} t={t} locale={locale} />
+                  <p className="sub">{t.packs.passText}</p>
+                  {pass_ends_at && (
+                    <p className="ok-line">
+                      {t.packs.passUntil(postTime(pass_ends_at, 'Europe/Zurich', locale))}
+                    </p>
+                  )}
+                  <BuyButton preview={preview} item={{ kind: 'pass', id: pass.id, currency: price.currency }}>
+                    {pass_ends_at ? t.packs.passMore : t.packs.passBuy}
+                  </BuyButton>
+                </div>
+              )
             );
           })}
           {request_offers.map((offer) => {
@@ -497,12 +540,13 @@ export function Site({
         ? [{ kind, title: own || t.area.sections[kind], body: main }]
         : [];
       // Produkte folgen den übrigen Angeboten. Stehen sie allein, gilt der Titel des Abschnitts für sie.
-      if (kind === 'offers' && products.length)
+      if (kind === 'offers' && (products.length || bundles.length))
         parts.push({
           kind: 'shop',
           title: (!main && own) || t.site.shop,
           body: (
             <Shelf
+              bundles={bundles}
               products={products}
               currency={creator.default_currency}
               t={t}
@@ -722,6 +766,27 @@ function GivePost({ post, t, preview }: Shared & { post: PostView }) {
   );
 }
 
+/** Statt des einzelnen Beitrags: alles lesen mit einem Zeitpass (E-8). */
+const PassLinks = ({ page, t, preview }: Shared & { page: PostHead }) =>
+  page.passes?.map((pass) => {
+    const price = priceIn(pass.prices, page.creator.default_currency);
+    return (
+      price && (
+        <BuyButton
+          key={pass.id}
+          preview={preview}
+          className="gift-link"
+          item={{ kind: 'pass', id: pass.id, currency: price.currency }}
+        >
+          {t.packs.passOr(
+            t.packs.times[pass.hours],
+            formatPrice(price.sale?.amount_minor ?? price.amount_minor, price.currency),
+          )}
+        </BuyButton>
+      )
+    );
+  });
+
 /** Ein Beitrag auf eigener Adresse. Gesperrtes zeigt nur, was die API als Vorschau liefert. */
 export function SitePost({
   page,
@@ -731,7 +796,7 @@ export function SitePost({
   saved = false,
   ...shared
 }: Shared & {
-  page: PageHead;
+  page: PostHead;
   post: PostView;
   collections?: Collection[];
   /** Fehlt in Ansichten, die nur zeigen, und wo Kommentare aus sind. */
@@ -885,6 +950,7 @@ export function SitePost({
                 </BuyButton>
               )}
               {offer?.kind === 'follow' && <Follow page={page} {...shared} />}
+              {post.locked.in_pass && page.passes && <PassLinks page={page} {...shared} />}
             </div>
           </div>
         )}
@@ -1010,6 +1076,73 @@ export function SiteProduct({
           )}
         </div>
         <Foot page={page} t={t} links={links} path={`/produkt/${product.slug}`} />
+      </article>
+    </div>
+  );
+}
+
+/** Bundle auf eigener Adresse, mit Links zu den Produkten darin (E-9). */
+export function SiteBundle({
+  page,
+  bundle,
+  t,
+  locale,
+  links,
+  signedIn,
+  preview,
+}: Shared & { page: PageHead; bundle: BundleView }) {
+  const currency = page.creator.default_currency;
+  const price = priceIn(bundle.prices, currency);
+  const singles = bundle.products.map((product) => {
+    const own = product.prices.find((p) => p.currency === price?.currency);
+    return own?.model === 'fixed' ? own.amount_minor : null;
+  });
+  // Nur wenn jedes Produkt einen festen Preis hat, lässt sich ehrlich vergleichen.
+  const sum = singles.reduce<number>((all, one) => all + (one ?? 0), 0);
+  const saves = price && singles.every((one) => one !== null) && sum > price.amount_minor;
+  const path = `/bundle/${bundle.slug}`;
+  return (
+    <div {...pageLook(page.theme)}>
+      <article className="article product">
+        <Back page={page} t={t} links={links} signedIn={signedIn} path={path} />
+        <div className="art">
+          <BundleArt bundle={bundle} size={40} />
+        </div>
+        <div className="product-text">
+          <h1>{bundle.name}</h1>
+          <PriceLine prices={bundle.prices} currency={currency} t={t} locale={locale} />
+          {saves && <p className="sub">{t.packs.single(formatPrice(sum, price.currency))}</p>}
+          {bundle.description && <p className="cp-text">{bundle.description}</p>}
+          <h2>{t.packs.inBundle}</h2>
+          <ul className="bundle-list">
+            {bundle.products.map((product) => (
+              <li key={product.id}>
+                <Icon name={product.kind === 'license_key' ? 'key' : 'file'} size={16} />
+                <a href={links.product(product.slug)}>{product.name}</a>
+                {product.owned && (
+                  <a className="btn small" href={links.delivery(product.id)}>
+                    {t.site.toDelivery}
+                    <span className="vh">: {product.name}</span>
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+          {bundle.owned ? (
+            <p className="tag">
+              <Icon name="ok" size={14} /> {t.packs.owned}
+            </p>
+          ) : bundle.sold_out ? (
+            <p className="tag warn">{t.site.soldOut}</p>
+          ) : (
+            price && (
+              <BuyButton preview={preview} item={{ kind: 'bundle', id: bundle.id, currency: price.currency }}>
+                {t.site.buy}
+              </BuyButton>
+            )
+          )}
+        </div>
+        <Foot page={page} t={t} links={links} path={path} />
       </article>
     </div>
   );

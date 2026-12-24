@@ -75,6 +75,8 @@ export const checkoutDe = {
       request: 'Anfrage gesendet',
       booking: 'Gebucht',
       gift: 'Dein Geschenk ist bereit',
+      bundle: 'Gekauft',
+      pass: 'Dein Zeitpass läuft',
     },
     doneText: {
       post: 'Du kannst den Beitrag jetzt ansehen.',
@@ -85,6 +87,8 @@ export const checkoutDe = {
       message_unlock: 'Der Anhang liegt jetzt offen im Gespräch.',
       request: 'Du findest sie unter «Anfragen». Zur Entscheidung bekommst du eine E-Mail.',
       booking: 'Alle Angaben und den Eintrag für deinen Kalender bekommst du per E-Mail.',
+      bundle: 'Alle Produkte darin gehören jetzt zu deinem Konto.',
+      pass: 'Du kannst jetzt alle Beiträge lesen, die im Zeitpass enthalten sind.',
       gift: 'Wer den Link öffnet, kann es einlösen. Du findest ihn auch unter «Käufe».',
     },
     mailed: 'Die Bestätigung ist per E-Mail unterwegs.',

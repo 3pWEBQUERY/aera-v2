@@ -94,9 +94,11 @@ export function PaymentRow({ payment, onOpen }: { payment: StudioPayment; onOpen
         <small>
           {payment.refund_pending_minor
             ? t.refunding
-            : status === 'succeeded'
-              ? net !== null && t.net(formatPrice(net, currency))
-              : t.status[status]}
+            : payment.refund_failed_minor
+              ? t.refundFailed
+              : status === 'succeeded'
+                ? net !== null && t.net(formatPrice(net, currency))
+                : t.status[status]}
         </small>
       </span>
     </>

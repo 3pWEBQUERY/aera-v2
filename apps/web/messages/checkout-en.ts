@@ -75,6 +75,8 @@ export const checkoutEn: typeof checkoutDe = {
       request: 'Request sent',
       booking: 'Booked',
       gift: 'Your gift is ready',
+      bundle: 'Purchased',
+      pass: 'Your pass is active',
     },
     doneText: {
       post: 'This post now belongs to your account.',
@@ -85,6 +87,8 @@ export const checkoutEn: typeof checkoutDe = {
       message_unlock: 'The attachment is now open in your conversation.',
       request: 'You’ll find it under “Requests”. We’ll email you the decision.',
       booking: 'We’ll email you all the details and an entry for your calendar.',
+      bundle: 'All the products inside now belong to your account.',
+      pass: 'You can now read every post included in the pass.',
       gift: 'Whoever opens the link can redeem it. You’ll also find it under “Purchases”.',
     },
     mailed: 'Your confirmation is on its way by email.',

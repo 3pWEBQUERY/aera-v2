@@ -33,7 +33,7 @@ export const salesRulesDe = {
     daysOver: 'So lange ist der Beitrag schon erschienen. Gib mehr Tage ein.',
     rental: 'Zugang nach dem Kauf',
     forever: 'Dauerhaft',
-    hours: { 48: '48 Stunden', 168: '7 Tage', 720: '30 Tage' },
+    hours: { 24: '24 Stunden', 48: '48 Stunden', 168: '7 Tage', 720: '30 Tage' },
     giftable: 'Lässt sich verschenken',
     discounts: 'Rabattcodes und Aktionen gelten auch hier',
     buyersOnly: 'Nur Käufer und Mitglieder dürfen kommentieren',

@@ -8,7 +8,7 @@ type Group = (typeof TEXT_GROUPS)[number];
 /** Jeder Text, den Besucher auf den Seiten eines Creators lesen, einmal und in der Reihenfolge der Seite. */
 export async function pageTexts(db: DbLike, creator: creators) {
   const creator_id = creator.id;
-  const [pages, tiers, products] = await Promise.all([
+  const [pages, tiers, products, bundles] = await Promise.all([
     db.pages.findMany({
       where: { creator_id },
       include: { page_sections: { where: { is_visible: true }, orderBy: { position: 'asc' } } },
@@ -19,6 +19,7 @@ export async function pageTexts(db: DbLike, creator: creators) {
       where: { creator_id, status: 'published', deleted_at: null },
       orderBy: { id: 'desc' },
     }),
+    db.bundles.findMany({ where: { creator_id, status: 'published' }, orderBy: { id: 'desc' } }),
   ]);
   const found = new Map<string, Group>();
   const add = (group: Group, ...texts: (string | null)[]) => {
@@ -36,7 +37,7 @@ export async function pageTexts(db: DbLike, creator: creators) {
     add(group, page.seo_title, page.seo_description);
   }
   for (const tier of tiers) add('offers', tier.name, tier.description, ...tier.benefits);
-  for (const product of products) add('products', product.name, product.description);
+  for (const product of [...products, ...bundles]) add('products', product.name, product.description);
   return [...found]
     .map(([source, group]) => ({ source, group }))
     .sort((a, b) => TEXT_GROUPS.indexOf(a.group) - TEXT_GROUPS.indexOf(b.group));

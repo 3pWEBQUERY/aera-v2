@@ -138,6 +138,8 @@ export const membersEn: typeof membersDe = {
       request: 'Custom request',
       booking: 'Video call',
       gift: 'Gift',
+      bundle: 'Bundle',
+      pass: 'Pass',
     },
     status: {
       processing: 'Processing',
@@ -210,6 +212,9 @@ export const membersEn: typeof membersDe = {
     creatorNet: 'For you',
     refunded: 'Of which refunded',
     refunding: 'Refund in progress',
+    refundFailed: 'Refund failed',
+    refundFailedText: (amount: string) =>
+      `The refund of ${amount} did not go through, so the fan has not received the money. Try again. If it fails again, contact support.`,
     returned: 'Your share returned',
     kept: 'Left for you',
     refund: 'Refund',

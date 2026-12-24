@@ -338,6 +338,7 @@ model creators {
   booking_types                                                        booking_types[]
   bookings                                                             bookings[]
   broadcasts                                                           broadcasts[]
+  bundles                                                              bundles[]
   campaign_pages                                                       campaign_pages[]
   collections                                                          collections[]
   community_bans                                                       community_bans[]
@@ -397,6 +398,7 @@ model creators {
   overlay_widgets                                                      overlay_widgets[]
   page_translations                                                    page_translations[]
   pages                                                                pages[]
+  passes                                                               passes[]
   payments                                                             payments[]
   payout_accounts                                                      payout_accounts?
   payouts                                                              payouts[]
@@ -789,13 +791,14 @@ model license_keys {
   product_id    String       @db.Uuid
   key_encrypted Bytes
   key_hash      Bytes
-  order_item_id String?      @unique @db.Uuid
+  order_item_id String?      @db.Uuid
   assigned_at   DateTime?    @db.Timestamptz(6)
   created_at    DateTime     @default(now()) @db.Timestamptz(6)
   products      products     @relation(fields: [creator_id, product_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
   order_items   order_items? @relation(fields: [order_item_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([product_id, key_hash])
+  @@unique([order_item_id, product_id])
   @@index([product_id], map: "license_keys_free", where: raw("(order_item_id IS NULL)"))
 }
 
@@ -847,6 +850,7 @@ model media_assets {
   alert_rules_alert_rules_creator_id_image_media_idTomedia_assets alert_rules[]           @relation("alert_rules_creator_id_image_media_idTomedia_assets")
   alert_rules_alert_rules_creator_id_sound_media_idTomedia_assets alert_rules[]           @relation("alert_rules_creator_id_sound_media_idTomedia_assets")
   broadcast_attachments                                           broadcast_attachments[]
+  bundles                                                         bundles[]
   campaign_pages                                                  campaign_pages[]
   collections                                                     collections[]
   content_progress                                                content_progress[]
@@ -1130,24 +1134,29 @@ model onboarding_events {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model order_items {
-  id                String           @id @default(dbgenerated("uuid_v7()")) @db.Uuid
-  creator_id        String           @db.Uuid
-  order_id          String           @db.Uuid
-  kind              String
-  post_id           String?          @db.Uuid
-  product_id        String?          @db.Uuid
-  message_unlock_id String?          @db.Uuid
-  price_id          String?          @db.Uuid
-  amount_minor      BigInt
-  tip_message       String?
-  access_hours      Int?
-  gifts             gifts?
-  license_keys      license_keys?
-  orders            orders           @relation(fields: [creator_id, order_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
-  posts             posts?           @relation(fields: [creator_id, post_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
-  prices            prices?          @relation(fields: [creator_id, price_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
-  products          products?        @relation(fields: [creator_id, product_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
-  message_unlocks   message_unlocks? @relation(fields: [message_unlock_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  id                 String           @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id         String           @db.Uuid
+  order_id           String           @db.Uuid
+  kind               String
+  post_id            String?          @db.Uuid
+  product_id         String?          @db.Uuid
+  message_unlock_id  String?          @db.Uuid
+  price_id           String?          @db.Uuid
+  amount_minor       BigInt
+  tip_message        String?
+  access_hours       Int?
+  bundle_id          String?          @db.Uuid
+  pass_id            String?          @db.Uuid
+  bundle_product_ids String[]         @default([]) @db.Uuid
+  gifts              gifts?
+  license_keys       license_keys[]
+  bundles            bundles?         @relation(fields: [creator_id, bundle_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  orders             orders           @relation(fields: [creator_id, order_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  passes             passes?          @relation(fields: [creator_id, pass_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  posts              posts?           @relation(fields: [creator_id, post_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  prices             prices?          @relation(fields: [creator_id, price_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  products           products?        @relation(fields: [creator_id, product_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  message_unlocks    message_unlocks? @relation(fields: [message_unlock_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([order_id])
   @@index([post_id], where: raw("(post_id IS NOT NULL)"))
@@ -1603,8 +1612,12 @@ model prices {
   valid_from                                                      DateTime        @default(now()) @db.Timestamptz(6)
   valid_until                                                     DateTime?       @db.Timestamptz(6)
   created_by                                                      String?         @db.Uuid
+  bundle_id                                                       String?         @db.Uuid
+  pass_id                                                         String?         @db.Uuid
   order_items                                                     order_items[]
   users                                                           users?          @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  bundles                                                         bundles?        @relation(fields: [creator_id, bundle_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  passes                                                          passes?         @relation(fields: [creator_id, pass_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
   posts                                                           posts?          @relation(fields: [creator_id, post_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
   products                                                        products?       @relation(fields: [creator_id, product_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
   tiers                                                           tiers?          @relation(fields: [creator_id, tier_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
@@ -1669,6 +1682,7 @@ model products {
   deleted_at     DateTime?        @db.Timestamptz(6)
   created_at     DateTime         @default(now()) @db.Timestamptz(6)
   updated_at     DateTime         @default(now()) @db.Timestamptz(6)
+  bundle_items   bundle_items[]
   campaign_pages campaign_pages[]
   license_keys   license_keys[]
   loyalty_rules  loyalty_rules[]
@@ -3442,4 +3456,55 @@ model calendar_busy {
   booking_settings booking_settings @relation(fields: [creator_id], references: [creator_id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([creator_id, ends_at])
+}
+
+model bundle_items {
+  creator_id String   @db.Uuid
+  bundle_id  String   @db.Uuid
+  product_id String   @db.Uuid
+  position   Int
+  bundles    bundles  @relation(fields: [creator_id, bundle_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  products   products @relation(fields: [creator_id, product_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([bundle_id, product_id])
+  @@index([product_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model bundles {
+  id             String         @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id     String         @db.Uuid
+  name           String
+  slug           String
+  description    String?
+  cover_media_id String?        @db.Uuid
+  status         String         @default("draft")
+  created_at     DateTime       @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime       @default(now()) @db.Timestamptz(6)
+  bundle_items   bundle_items[]
+  media_assets   media_assets?  @relation(fields: [creator_id, cover_media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  creators       creators       @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  order_items    order_items[]
+  prices         prices[]
+
+  @@unique([creator_id, id])
+  @@unique([creator_id, slug])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model passes {
+  id          String        @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id  String        @db.Uuid
+  hours       Int
+  status      String        @default("draft")
+  created_at  DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime      @default(now()) @db.Timestamptz(6)
+  order_items order_items[]
+  creators    creators      @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  prices      prices[]
+
+  @@unique([creator_id, hours])
+  @@unique([creator_id, id])
 }

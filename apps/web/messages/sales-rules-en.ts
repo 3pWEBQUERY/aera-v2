@@ -34,7 +34,7 @@ export const salesRulesEn: typeof salesRulesDe = {
     daysOver: 'The post has already been out that long. Enter more days.',
     rental: 'Access after purchase',
     forever: 'Permanent',
-    hours: { 48: '48 hours', 168: '7 days', 720: '30 days' },
+    hours: { 24: '24 hours', 48: '48 hours', 168: '7 days', 720: '30 days' },
     giftable: 'Can be given as a gift',
     discounts: 'Promo codes and sales apply here too',
     buyersOnly: 'Only buyers and members can comment',

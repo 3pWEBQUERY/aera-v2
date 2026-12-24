@@ -7,6 +7,7 @@ import {
   openArea,
   payingFan,
   publishPage,
+  rejectRefund,
   shot,
   test,
 } from './helpers';
@@ -55,6 +56,17 @@ test('zeigt Saldo, Zahlungen mit Abzügen und Auszahlungen', async ({ page }) =>
   await shot(page, '96b-erstatten');
   await dialog.getByRole('button', { name: /3 erstatten$/ }).click();
   await expect(page.getByText(/^Erstattung ausgelöst/)).toBeVisible();
+  await expect(list.getByRole('listitem').first()).toContainText('Erstattung läuft');
+  await rejectRefund(handle);
+  await page.reload();
+  await expect(list.getByRole('listitem').first()).toContainText('Erstattung fehlgeschlagen');
+  await list.getByRole('button').first().click();
+  await expect(dialog.getByText(/^Die Erstattung von CHF.3 hat nicht geklappt/)).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, '96c-erstattung-fehlgeschlagen');
+  await dialog.getByRole('button', { name: 'Erstatten' }).click();
+  await dialog.getByLabel('Betrag').fill('3');
+  await dialog.getByRole('button', { name: /3 erstatten$/ }).click();
   await expect(list.getByRole('listitem').first()).toContainText('Erstattung läuft');
   await list.getByRole('button').first().click();
   await dialog.getByRole('button', { name: 'Erstatten' }).click();

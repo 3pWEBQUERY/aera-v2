@@ -54,7 +54,7 @@ export async function checkedRules(
   const rules: SalesRules = {
     ...wanted,
     ...(!single && NO_SINGLE_RULES),
-    ...(open && { free_after_days: null, comments_buyers_only: false }),
+    ...(open && { free_after_days: null, comments_buyers_only: false, in_pass: true }),
     // Bei freier Preiswahl bestimmt schon der Fan den Betrag.
     ...(price?.model === 'pay_what_you_want' && NO_PRICE_RULES),
   };
@@ -177,7 +177,7 @@ export async function claimPost(tx: DbLike, postId: string, rule: RulePrice['rul
     throw new Problem(409, 'sale_over', 'Die Aktion ist vorbei');
 }
 
-/** Mitreden darf hier, wer für den Beitrag bezahlt hat: einzeln, als Geschenk oder über eine Stufe, in der er steckt. */
+/** Mitreden darf hier, wer für den Beitrag bezahlt hat: einzeln, als Geschenk, über eine Stufe oder mit einem Zeitpass. */
 export async function hasPaid(db: DbLike, postId: string, userId: string | null) {
   if (!userId) return false;
   const [row] = await db.$queryRaw<{ ok: boolean }[]>`
@@ -185,6 +185,9 @@ export async function hasPaid(db: DbLike, postId: string, userId: string | null)
       select 1 from entitlements e where e.user_id = ${userId}::uuid and e.revoked_at is null and e.starts_at <= now()
         and (e.resource_type = 'post' and e.resource_id = ${postId}::uuid
           or e.resource_type = 'tier' and (e.ends_at is null or e.ends_at > now()) and exists (
-            select 1 from post_access_rules r where r.post_id = ${postId}::uuid and r.tier_id = e.resource_id))) as ok`;
+            select 1 from post_access_rules r where r.post_id = ${postId}::uuid and r.tier_id = e.resource_id)
+          or e.resource_type = 'pass' and e.ends_at > now() and exists (
+            select 1 from posts p where p.id = ${postId}::uuid and p.creator_id = e.creator_id
+              and p.sales_rules->'in_pass' is distinct from 'false'::jsonb))) as ok`;
   return row!.ok;
 }

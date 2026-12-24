@@ -155,8 +155,9 @@ async function notesTable({ db, creator, zone, t }: Source) {
 const sale = Prisma.sql`
   left join users u on u.id = p.user_id
   left join lateral (
-    select i.kind, coalesce(post.title, product.name) as title from order_items i
+    select i.kind, coalesce(post.title, product.name, bundle.name) as title from order_items i
     left join posts post on post.id = i.post_id left join products product on product.id = i.product_id
+    left join bundles bundle on bundle.id = i.bundle_id
     where i.order_id = p.order_id limit 1
   ) i on true
   left join subscriptions s on s.id = p.subscription_id left join tiers t on t.id = s.tier_id`;

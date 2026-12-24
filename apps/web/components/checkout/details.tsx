@@ -88,7 +88,7 @@ export function Details({
       : call
         ? [t.waiverCall, t.waiverCallText(call.cancel_hours)]
         : [t.waiver, t.waiverText];
-  const sells = item.kind === 'tier' || item.kind === 'post' || item.kind === 'product';
+  const sells = ['tier', 'post', 'product', 'bundle', 'pass'].includes(item.kind);
   const promoCode = sells && promo ? { promo_code: promo } : {};
   /** Ohne gültigen Code gilt wieder der normale Preis. */
   const refusePromo = (err: unknown) => {

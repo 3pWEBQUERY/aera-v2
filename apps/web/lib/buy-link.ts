@@ -3,7 +3,7 @@ import type { GiftMonths } from '@aera/core/gifts';
 /** Was ein Knopf verkauft. Den Preis bestimmt die API, die Währung und bei Stufen der Preis sind nur der Startwert. */
 export type BuyItem =
   | { kind: 'tier'; id: string; price_id: string; currency: string }
-  | { kind: 'post' | 'product' | 'message_unlock'; id: string; currency: string }
+  | { kind: 'post' | 'product' | 'bundle' | 'pass' | 'message_unlock'; id: string; currency: string }
   /** Ohne Monate ist es ein Beitrag, sonst eine Stufe. */
   | { kind: 'gift'; id: string; months?: GiftMonths; currency: string; currencies: string[] }
   | { kind: 'tip'; currency: string; amount_minor?: number }
@@ -32,7 +32,7 @@ export type BuyItem =
 export const BUY_PARAM = 'kaufen';
 const ID = '[0-9a-f-]{36}';
 const BUY = new RegExp(
-  `^(?:(tip)(?:[.](\\d{3,6}))?|(gift)[.](${ID})(?:[.](1|3|6|12))?|(tier)[.](${ID})[.](${ID})|(post|product)[.](${ID}))[.](CHF|EUR|USD)$`,
+  `^(?:(tip)(?:[.](\\d{3,6}))?|(gift)[.](${ID})(?:[.](1|3|6|12))?|(tier)[.](${ID})[.](${ID})|(post|product|bundle|pass)[.](${ID}))[.](CHF|EUR|USD)$`,
 );
 export const writeItem = (item: BuyItem) =>
   [
@@ -58,5 +58,5 @@ export function readItem(text: string): BuyItem | null {
       currencies: [currency],
     };
   if (tier) return { kind: 'tier', id: tierId!, price_id: price_id!, currency };
-  return kind ? { kind: kind as 'post' | 'product', id: id!, currency } : null;
+  return kind ? { kind: kind as 'post' | 'product' | 'bundle' | 'pass', id: id!, currency } : null;
 }

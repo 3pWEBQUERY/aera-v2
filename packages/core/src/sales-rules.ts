@@ -28,6 +28,8 @@ export interface SalesRules {
   discounts_allowed: boolean;
   /** Mitreden kann nur, wer den Beitrag gekauft hat oder über seine Stufe liest (V-14). */
   comments_buyers_only: boolean;
+  /** Ein laufender Zeitpass öffnet auch diesen Beitrag; ausgewertet in can_access (V-14). */
+  in_pass: boolean;
 }
 
 export const NO_RULES: SalesRules = {
@@ -42,6 +44,7 @@ export const NO_RULES: SalesRules = {
   giftable: true,
   discounts_allowed: true,
   comments_buyers_only: false,
+  in_pass: true,
 };
 
 /** Beträge in den Regeln gelten in der Währung des Creators. In den anderen gibt es nur Rabatte in Prozent. */
