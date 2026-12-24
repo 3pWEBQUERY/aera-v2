@@ -64,6 +64,9 @@ test('macht aus einem langen Video Clips, die sich ändern und herunterladen las
   await expect(form.getByLabel('Beginn im Video')).toBeFocused();
   await form.getByLabel('Ende im Video').fill('0:12.5');
   await form.getByLabel('Titel', { exact: true }).fill('Mein Morgen im Atelier');
+  await form
+    .getByLabel('Text für den Beitrag')
+    .fill(`${'Ein ganzer Morgen im Atelier, von Anfang an. '.repeat(20)}#atelier`);
   await form.getByLabel('Sichtbarer Teil').fill('20');
   await form.getByLabel('Zeile 1', { exact: true }).fill('Jeden Tag setze ich');
   await expectAccessible(page);
@@ -76,6 +79,21 @@ test('macht aus einem langen Video Clips, die sich ändern und herunterladen las
   await expect(page.locator('.hl-clip video')).toHaveCount(2, { timeout: 60_000 });
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.duration || 0)).toBeCloseTo(12.5, 0);
   await shot(page, '134-highlights-ganzes-bild', true);
+
+  // Ein langer Text macht seine Karte nicht höher, und die Knöpfe stehen überall gleich weit unten.
+  const sizes = await clips.evaluateAll((cards) =>
+    cards.map((card) => {
+      const { bottom, height } = card.getBoundingClientRect();
+      const actions = card.querySelector('.refer-actions')!.getBoundingClientRect();
+      return [height, bottom - actions.bottom].map(Math.round);
+    }),
+  );
+  expect(sizes[1]).toEqual(sizes[0]);
+  const long = page.getByText('Ein ganzer Morgen im Atelier');
+  await long.focus();
+  await page.keyboard.press('End');
+  await expect.poll(() => long.evaluate((text) => text.scrollTop)).toBeGreaterThan(0);
+  await expectAccessible(page);
 
   const saved = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Herunterladen: Mein Morgen im Atelier' }).click();

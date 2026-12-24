@@ -264,7 +264,17 @@ function ClipCard({
           {t.seconds(Math.round((clip.ends_at_ms - clip.starts_at_ms) / 1000))}
         </small>
         {clip.reason && <p className="sub">{clip.reason}</p>}
-        {clip.post_text && <p className="hl-post">{clip.post_text}</p>}
+        {clip.post_text && (
+          <p
+            className="hl-post"
+            // Safari erreicht einen rollenden Text sonst nicht mit der Tastatur.
+            ref={(text) => {
+              if (text) text.tabIndex = text.scrollHeight > text.clientHeight ? 0 : -1;
+            }}
+          >
+            {clip.post_text}
+          </p>
+        )}
         <p className="err" role="alert">
           {error}
         </p>
