@@ -35,8 +35,18 @@ export async function forumViewer(
     auth &&
     userId &&
     !needsSecondFactor(auth) &&
-    (await db.forum_moderators.count({ where: { creator_id: creatorId, user_id: userId } }));
+    (await moderatorsAmong(db, creatorId, [userId])).length > 0 &&
+    // Ernannte brauchen den zweiten Faktor nur, wenn sie einen haben. Im Team ist er Pflicht (ST-9).
+    (auth.mfaVerified ||
+      (await db.forum_moderators.count({ where: { creator_id: creatorId, user_id: userId } })) > 0);
   return { readerId, userId, role: moderator ? 'moderator' : userId ? 'fan' : 'visitor' };
+}
+
+/** Wer von diesen Personen hier moderiert: der Creator, Ernannte und die Moderation aus seinem Team. */
+export async function moderatorsAmong(db: DbLike, creatorId: string, ids: string[]) {
+  const rows = await db.$queryRaw<{ id: string }[]>`
+    select id from unnest(${ids}::uuid[]) as id where is_moderator(id, ${creatorId}::uuid)`;
+  return rows.map((row) => row.id);
 }
 
 export async function requireModerator(db: DbLike, request: FastifyRequest, creatorId: string) {
@@ -227,7 +237,7 @@ export async function authorViews(db: DbLike, env: Env, creator: creators, entri
   const forumIds = [...new Set(entries.map((e) => e.forum_id))];
   const [users, moderators, members, tiers, images] = await Promise.all([
     db.users.findMany({ where: { id: { in: ids } }, select: { id: true, display_name: true, status: true } }),
-    db.forum_moderators.findMany({ where: { creator_id: creator.id, user_id: { in: ids } } }),
+    moderatorsAmong(db, creator.id, ids),
     db.forum_members.findMany({
       where: { forum_id: { in: forumIds }, user_id: { in: ids } },
       include: { forum_flairs: true },
@@ -254,7 +264,7 @@ export async function authorViews(db: DbLike, env: Env, creator: creators, entri
       user_id,
       name: byCreator ? creator.name : (user?.display_name ?? ''),
       avatar: byCreator ? (images?.avatar ?? null) : null,
-      role: byCreator ? 'creator' : moderators.some((m) => m.user_id === user_id) ? 'moderator' : 'member',
+      role: byCreator ? 'creator' : moderators.includes(user_id) ? 'moderator' : 'member',
       flair: flair ? { id: flair.id, label: flair.label, color: flair.color } : null,
       reputation: member?.reputation ?? 0,
       badge: tier ? { tier: tier.name, months: months(tier.since) } : null,

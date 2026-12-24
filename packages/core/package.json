@@ -22,6 +22,7 @@
     "./time": "./src/time.ts",
     "./storage": "./src/storage.ts",
     "./testing": "./src/testing.ts",
+    "./testing-channels": "./src/testing-channels.ts",
     "./uploads": "./src/uploads.ts",
     "./video": "./src/video.ts",
     "./theme": "./src/theme.ts",
@@ -41,6 +42,9 @@
     "./server-report": "./src/server-report.ts",
     "./proof": "./src/proof.ts",
     "./apple": "./src/apple.ts",
+    "./channels": "./src/channels.ts",
+    "./integrations": "./src/integrations.ts",
+    "./team": "./src/team.ts",
     "./push": "./src/push.ts"
   },
   "scripts": {

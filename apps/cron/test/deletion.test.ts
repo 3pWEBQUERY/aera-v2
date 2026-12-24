@@ -2,9 +2,12 @@ import { generateKeyPairSync } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { randomUUID } from 'node:crypto';
+import { createChannels } from '@aera/core/integrations';
 import { createMemoryStorage } from '@aera/core/testing';
+import { createFakePlatforms } from '@aera/core/testing-channels';
 import { createApple } from '@aera/core/apple';
 import { createDb, type Db } from '@aera/db';
+import { sealedTokens } from '@aera/db/channels';
 import { createTestDatabase } from '@aera/db/testing';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { deleteAccounts } from '../src/deletion';
@@ -366,4 +369,91 @@ it('widerruft den Zugang bei Apple und wartet höchstens drei Tage darauf', asyn
   } finally {
     server.close();
   }
+});
+
+it('gibt den Zugang zu verknüpften Kanälen zurück und löscht sie', async () => {
+  const fake = createFakePlatforms();
+  const channels = createChannels(
+    { WEB_ORIGIN: '', KICK_CLIENT_ID: 'kick-id', KICK_CLIENT_SECRET: 'kick-geheim' },
+    fake.fetch,
+  );
+  const { owner, creator } = await page('streamt');
+  const account = { platform: 'kick', external_id: '100' };
+  await db.integration_accounts.create({
+    data: {
+      ...account,
+      creator_id: creator.id,
+      login: 'mira',
+      title: 'Mira',
+      chat_command: '!support',
+      chat_text: 'x',
+      ...sealedTokens(channels.kick!, account, {
+        access: 'zugang',
+        refresh: 'erneuern',
+        expiresAt: null,
+        scopes: [],
+      }),
+    },
+  });
+  await db.alert_events.create({
+    data: { creator_id: creator.id, event: 'channel_follow', platform: 'kick', display_name: 'Noa' },
+  });
+  await request(owner.id, -1);
+  expect(await deleteAccounts(db, storage, null, channels)).toMatchObject({ deleted: 1 });
+  expect(fake.state.revoked).toEqual(['erneuern', 'zugang']);
+  expect(await db.integration_accounts.count({ where: { creator_id: creator.id } })).toBe(0);
+  expect(await db.alert_events.count({ where: { creator_id: creator.id } })).toBe(0);
+});
+
+it('lässt stehen, was ein Teammitglied für die Seite schrieb, bis die Seite selbst geht', async () => {
+  const { owner, creator, post } = await page('team');
+  const [helper, fan] = await Promise.all(
+    ['hilfe@example.com', 'teamfan@example.com'].map((email) => db.users.create({ data: { email } })),
+  );
+  await db.creator_members.create({
+    data: {
+      creator_id: creator.id,
+      email: 'hilfe@example.com',
+      user_id: helper!.id,
+      accepted_at: new Date(),
+      roles: ['moderation', 'inbox'],
+      invited_by: owner.id,
+    },
+  });
+  const comment = await db.comments.create({
+    data: {
+      creator_id: creator.id,
+      post_id: post.id,
+      user_id: helper!.id,
+      body: 'Danke für deine Frage',
+      by_team: true,
+    },
+  });
+  const talk = await db.conversations.create({ data: { creator_id: creator.id, user_id: fan!.id } });
+  const message = await db.messages.create({
+    data: {
+      creator_id: creator.id,
+      conversation_id: talk.id,
+      sender_user_id: helper!.id,
+      from_creator: true,
+      body: 'Gern geschehen',
+    },
+  });
+  const bodies = async () => [
+    (await db.comments.findUniqueOrThrow({ where: { id: comment.id } })).body,
+    (await db.messages.findUniqueOrThrow({ where: { id: message.id } })).body,
+  ];
+
+  await request(helper!.id, -1);
+  expect(await deleteAccounts(db, storage)).toMatchObject({ deleted: 1 });
+  expect(await db.creator_members.count({ where: { creator_id: creator.id } })).toBe(0);
+  expect(await bodies()).toEqual(['Danke für deine Frage', 'Gern geschehen']);
+
+  await db.creator_members.create({
+    data: { creator_id: creator.id, email: 'neu@example.com', roles: ['inbox'], invited_by: owner.id },
+  });
+  await request(owner.id, -1);
+  expect(await deleteAccounts(db, storage)).toMatchObject({ deleted: 1 });
+  expect(await db.creator_members.count({ where: { creator_id: creator.id } })).toBe(0);
+  expect(await bodies()).toEqual(['', null]);
 });

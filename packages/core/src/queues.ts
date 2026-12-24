@@ -21,6 +21,8 @@ export const SCAN_QUEUE = 'scans';
 export const DOMAIN_QUEUE = 'domains';
 /** Abrechnung mit Stripe nach der Uhr. Eigene Warteschlange, damit sie das Veröffentlichen nicht aufhält. */
 export const SETTLEMENT_QUEUE = 'settlement';
+/** Kanäle bei Twitch, YouTube und Kick. Getrennt, damit eine langsame Plattform keine Zahlung aufhält. */
+export const CHANNEL_QUEUE = 'channels';
 /** Mitteilungen auf Geräte (F-8). */
 export const PUSH_QUEUE = 'push';
 /** Alle Warteschlangen, in der Reihenfolge des Admin-Bereichs (A-11). Neue hier eintragen. */
@@ -36,6 +38,7 @@ export const QUEUES = [
   CLOCK_QUEUE,
   SCAN_QUEUE,
   DOMAIN_QUEUE,
+  CHANNEL_QUEUE,
   PUSH_QUEUE,
 ] as const;
 export type QueueName = (typeof QUEUES)[number];
@@ -62,14 +65,15 @@ export const replyEmailJob = z.object({ id: z.uuid(), user_id: z.uuid() });
 export type ReplyEmailJob = z.infer<typeof replyEmailJob>;
 
 /**
- * Mitteilung auf die Geräte einer Person (F-8). `id` ist die Zeile dazu: Beitrag, Kommentar, Nachricht oder Mitteilung aus
- * dem Forum. Bei den letzten beiden ergibt sich die Person daraus.
+ * Mitteilung auf die Geräte einer Person (F-8). `id` ist die Zeile dazu: Beitrag, Kommentar, Nachricht, Mitteilung aus
+ * dem Forum oder, wenn jemand live ist, der Creator. Bei Nachricht und Forum ergibt sich die Person daraus.
  */
 export const pushJob = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('new_post'), id: z.uuid(), user_id: z.uuid() }),
   z.object({ kind: z.literal('comment_reply'), id: z.uuid(), user_id: z.uuid() }),
   z.object({ kind: z.literal('message'), id: z.uuid() }),
   z.object({ kind: z.literal('community'), id: z.uuid() }),
+  z.object({ kind: z.literal('live'), id: z.uuid(), user_id: z.uuid() }),
 ]);
 export type PushJob = z.infer<typeof pushJob>;
 
@@ -95,6 +99,9 @@ export const linkBookingJob = z.object({
   event: z.enum(['booked', 'canceled']),
 });
 export type LinkBookingJob = z.infer<typeof linkBookingJob>;
+
+/** Einladung in das Team eines Creators (ST-9). Als Auftrag in EMAIL_QUEUE. */
+export const TEAM_INVITE = 'team_invite';
 
 export const jobOptions = {
   attempts: 5,

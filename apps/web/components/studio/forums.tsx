@@ -23,6 +23,8 @@ export function Forums({
   const f = t.forumStudio;
   const { data, act } = useArea();
   const site = `${data.creator.url}/forum`;
+  /** Das Team moderiert, eingestellt wird vom Inhaber. */
+  const own = !data.user.team;
   const live = data.creator.status === 'published';
   const move = (from: number, step: 1 | -1) => {
     const ids = forums.map(({ id }) => id);
@@ -41,7 +43,7 @@ export function Forums({
         <>
           <FeatureOff feature="forum" />
           <div className="actions start">
-            {forums.length < FORUMS_MAX && add}
+            {own && forums.length < FORUMS_MAX && add}
             {live && (
               <a className="btn" href={`${site}/moderation`}>
                 <Icon name="shield" size={18} />
@@ -62,7 +64,10 @@ export function Forums({
           <ul>
             {forums.map((forum, i) => (
               <li className="post-row forum-row" key={forum.id}>
-                <Link className="post-open" href={`/studio/forum/${forum.id}`}>
+                <Link
+                  className="post-open"
+                  href={own ? `/studio/forum/${forum.id}` : `${site}/${forum.slug}`}
+                >
                   <span className="art" aria-hidden="true">
                     {forum.icon ?? <Icon name="community" size={22} />}
                   </span>
@@ -73,7 +78,7 @@ export function Forums({
                     </small>
                   </span>
                 </Link>
-                {forums.length > 1 && (
+                {own && forums.length > 1 && (
                   <>
                     <button
                       type="button"
@@ -106,7 +111,7 @@ export function Forums({
         ) : (
           <div className="nothing">
             <p>{f.none}</p>
-            {add}
+            {own && add}
           </div>
         )}
       </section>

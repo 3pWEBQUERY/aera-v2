@@ -9,16 +9,16 @@ export function FeatureOff({ feature }: { feature: 'posts' | 'inbox' | 'stream_t
   const t = useMessages().area;
   const { data, act } = useArea();
   if (data.features.some((f) => f.key === feature && f.enabled)) return null;
+  const text = {
+    posts: t.empty.postsOff,
+    inbox: t.empty.inboxOff,
+    stream_tools: t.empty.alertsOff,
+    forum: t.empty.forumOff,
+  }[feature];
+  if (data.user.team) return <p className="panel nothing">{text[0]}</p>;
   return (
     <Blank
-      text={
-        {
-          posts: t.empty.postsOff,
-          inbox: t.empty.inboxOff,
-          stream_tools: t.empty.alertsOff,
-          forum: t.empty.forumOff,
-        }[feature]
-      }
+      text={text}
       onClick={() => act(() => api('PATCH', `/creators/me/features/${feature}`, { enabled: true }), t.saved)}
     />
   );

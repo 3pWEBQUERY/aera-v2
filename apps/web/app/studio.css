@@ -947,3 +947,93 @@ strong > .icon {
   gap: 8px;
   margin-top: auto;
 }
+
+/* Team mit Rollen (ST-9) */
+.rows .actions {
+  align-items: center;
+}
+.rows .person {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+}
+.moderation {
+  padding: 0 var(--in);
+}
+.moderation .comment {
+  padding: 18px 0;
+}
+.moderation .comment + .comment {
+  border-top: 1px solid var(--line);
+}
+
+/* Kohorten (ST-7): Die Tönung folgt dem Anteil, die Schrift bleibt immer in der Textfarbe. */
+.cohorts {
+  overflow-x: auto;
+  padding: 0 var(--in) var(--in);
+}
+.cohorts table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.cohorts :is(th, td) {
+  padding: 8px 10px;
+  text-align: right;
+  white-space: nowrap;
+}
+.cohorts thead th {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--secondary);
+}
+.cohorts :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  padding-left: 0;
+  background: var(--surface);
+  font-weight: 550;
+  text-align: left;
+}
+.cohorts .kept {
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) calc(var(--part) * 0.35), var(--surface));
+}
+.cohorts .kept small {
+  display: block;
+  color: inherit;
+}
+
+/* Suche im Studio (SN-4) */
+.find h3 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--secondary);
+}
+.hit {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 10px;
+  margin: 0 -10px;
+  box-sizing: content-box;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.hit:hover {
+  background: var(--hover);
+}
+.hit > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hit small {
+  display: block;
+}

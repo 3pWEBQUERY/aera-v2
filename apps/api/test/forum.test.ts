@@ -517,6 +517,45 @@ it('moderiert mit Moderatoren, Gründen, Stummschalten und Sperren (C-3, FO-14)'
   expect((await call(c, 'GET', `/threads/${thread.id}/comments`)).status).toBe(404);
 });
 
+it('lässt auch das Team moderieren, solange der Tarif es enthält (ST-9)', async () => {
+  const { c, forum } = await setup({
+    access: ['read', 'thread', 'comment'].map((action) => ({ action, kind: 'follower' })),
+  });
+  const [lea, helper] = [await follower(c, 'Lea'), await fan(h, 'Tom')];
+  const at = `/creators/${c.handle}/moderation`;
+  const thread = await post(lea, forum, 'Streit');
+  await h.db.creator_members.create({
+    data: {
+      creator_id: c.id,
+      user_id: helper.user.id,
+      email: helper.user.email!,
+      roles: ['moderation'],
+      invited_by: c.user.id,
+      accepted_at: new Date(),
+    },
+  });
+  // Ohne passenden Tarif zählt die Rolle nichts.
+  expect((await call(helper, 'GET', `/threads/${thread.id}/comments`)).status).toBe(404);
+  const plan = await h.db.creator_plans.create({
+    data: { creator_id: c.id, plan_code: 'pro', status: 'active', stripe_subscription_id: 'sub_forum' },
+  });
+  expect(await codeOf(helper, 'GET', `${at}/queue`)).toBe('403 forbidden');
+  await h.db.sessions.updateMany({
+    where: { user_id: helper.user.id },
+    data: { mfa_verified_at: new Date() },
+  });
+  const said = await answer(helper, thread, 'Ruhig bitte');
+  expect(said.author).toMatchObject({ name: 'Tom', role: 'moderator' });
+  await ok(helper, 'POST', `${at}/decisions`, {
+    action: 'remove',
+    thread_ids: [thread.id],
+    reason: 'Streit',
+  });
+  expect(await codeOf(helper, 'PATCH', `/forums/${forum.id}`, { name: 'Neu' })).toMatch(/^40[34]/);
+  await h.db.creator_plans.update({ where: { id: plan.id }, data: { ended_at: new Date() } });
+  expect(await codeOf(helper, 'GET', `${at}/queue`)).toBe('403 forbidden');
+});
+
 it('verschiebt Themen, sucht, speichert und benachrichtigt (FO-7, FO-12, FO-13, FO-14)', async () => {
   const { c, forum } = await setup({ flairs: [{ kind: 'member', label: 'Profi', color: '#112233' }] });
   const other = await ok(c, 'POST', '/forums', { name: 'Anderes', ...OPEN });

@@ -2,6 +2,7 @@ import { alertsDe } from './alerts-de';
 import { adminDe } from './admin-de';
 import { areaDe } from './area-de';
 import { fanDe } from './fan-de';
+import { channelsDe } from './channels-de';
 import { checkoutDe } from './checkout-de';
 import { paymentMethodsDe } from './payment-methods-de';
 import { growthDe, growthErrorsDe } from './growth-de';
@@ -10,9 +11,12 @@ import { homeDe } from './home-de';
 import { forumDe } from './forum-de';
 import { linksDe } from './links-de';
 import { membersDe } from './members-de';
+import { automationsDe } from './automations-de';
 import { keepDe } from './keep-de';
 import { inboxDe } from './inbox-de';
 import { onboardingDe } from './onboarding-de';
+import { searchDe } from './search-de';
+import { teamDe } from './team-de';
 import { promosDe } from './promos-de';
 import { statsDe } from './stats-de';
 import { studioDe } from './studio-de';
@@ -22,6 +26,7 @@ export const de = {
   ...adminDe,
   ...areaDe,
   ...fanDe,
+  ...channelsDe,
   ...checkoutDe,
   ...paymentMethodsDe,
   ...growthDe,
@@ -34,6 +39,9 @@ export const de = {
   ...linksDe,
   ...membersDe,
   ...statsDe,
+  ...automationsDe,
+  ...teamDe,
+  ...searchDe,
   ...promosDe,
   ...alertsDe,
   signIn: {
@@ -319,6 +327,7 @@ export const de = {
     identity_check_unavailable:
       'Die Ausweisprüfung ist gerade nicht möglich. Versuche es später mit demselben Link.',
     already_decided: 'Über diese Anfrage ist schon entschieden.',
+    platform_unavailable: 'Die Plattform antwortet gerade nicht. Versuche es in ein paar Minuten nochmals.',
     offline: 'Keine Verbindung. Prüfe dein Internet und versuche es nochmals.',
     proof_missing: 'Das hat zu lange gedauert. Lade die Seite neu und versuche es nochmals.',
     internal_error: 'Das hat nicht geklappt. Versuche es in ein paar Minuten nochmals.',
@@ -335,6 +344,11 @@ export const de = {
     link_invalid: 'Er ist abgelaufen oder wurde schon benutzt. Fordere einfach einen neuen an.',
     account_unavailable: 'Dieses Konto ist gesperrt oder gelöscht.',
     code_invalid: 'Der Code stimmt nicht. Warte auf den nächsten und versuche es nochmals.',
+    team_role_required: 'Deine Rolle im Team erlaubt das nicht.',
+    workspace_changed: 'Du arbeitest inzwischen für eine andere Seite. Lade dieses Fenster neu.',
+    team_unavailable: 'Der Tarif dieser Seite enthält kein Team mehr.',
+    plan_required: 'Dafür braucht es mindestens den Pro-Tarif.',
+    already_joined: 'Diese Person gehört schon dazu.',
     invalid_input: 'Prüfe deine Eingabe.',
     mfa_required: 'Melde dich mit deinem zweiten Faktor neu an, um das zu tun.',
     mfa_setup_expired: 'Die Einrichtung ist abgelaufen. Beginne nochmals von vorn.',

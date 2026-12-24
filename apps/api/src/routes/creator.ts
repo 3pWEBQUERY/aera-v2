@@ -133,7 +133,7 @@ export async function creatorRoutes(app: App) {
   const { db, env } = app.ctx;
   const own = (creatorId: string) => db.creators.findUniqueOrThrow({ where: { id: creatorId } });
 
-  app.get('/creators/me', { config: { access: 'user' } }, async (request) =>
+  app.get('/creators/me', { config: { access: 'user', team: 'any' } }, async (request) =>
     creatorView(app, db, await own(requireCreator(request).creatorId)),
   );
 
@@ -159,7 +159,7 @@ export async function creatorRoutes(app: App) {
 
   app.get(
     '/creators/me/publish-state',
-    { config: { access: 'user' } },
+    { config: { access: 'user', team: 'any' } },
     async (request) => (await publishState(db, await own(requireCreator(request).creatorId))).view,
   );
 
@@ -213,7 +213,7 @@ export async function creatorRoutes(app: App) {
     },
   );
 
-  app.get('/creators/me/features', { config: { access: 'user' } }, async (request) => {
+  app.get('/creators/me/features', { config: { access: 'user', team: 'any' } }, async (request) => {
     const rows = await db.creator_features.findMany({
       where: { creator_id: requireCreator(request).creatorId },
     });
@@ -254,7 +254,7 @@ export async function creatorRoutes(app: App) {
       }),
   );
 
-  app.get('/creators/me/theme', { config: { access: 'user' } }, async (request) => {
+  app.get('/creators/me/theme', { config: { access: 'user', team: 'any' } }, async (request) => {
     const theme = await db.themes.findUnique({
       where: { creator_id: requireCreator(request).creatorId },
       include: themeInclude,

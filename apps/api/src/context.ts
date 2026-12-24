@@ -1,4 +1,5 @@
 import type { DomainProbe } from '@aera/core/dns';
+import type { Channels } from '@aera/core/integrations';
 import type {
   AccountEmailJob,
   LinkBookingJob,
@@ -32,6 +33,8 @@ export interface Context {
   /** Fehlt, solange Stripe Connect nicht eingerichtet ist. */
   payouts: Payouts | null;
   domains: DomainProbe;
+  /** Twitch, YouTube und Kick. Ohne Zugangsdaten fehlt die Plattform. */
+  channels: Channels;
   queues: QueueReader;
   sendSignInEmail(job: SignInEmailJob): Promise<unknown>;
   sendGuardianEmail(job: RowJob): Promise<unknown>;
@@ -52,6 +55,8 @@ export interface Context {
   sendLinkRequestEmail(job: RowJob): Promise<unknown>;
   /** Meldet einen gebuchten oder abgesagten Termin. */
   sendLinkBookingEmail(job: LinkBookingJob): Promise<unknown>;
+  /** Einladung in ein Team; die Zeile steht in creator_members. */
+  sendTeamInviteEmail(job: RowJob): Promise<unknown>;
   /** Fragt einen Creator, ob er eine gegenseitige Empfehlung möchte. */
   sendRecommendationEmail(job: RowJob): Promise<unknown>;
   /** Bittet um die Bestätigung eines Eintrags auf einer Warteliste. */
@@ -70,5 +75,9 @@ export interface Context {
   /** Freier Ausschnitt eines gesperrten Videos. */
   makeVideoClip(job: RowJob): Promise<unknown>;
   sendVideoLimitEmail(job: VideoLimitJob): Promise<unknown>;
+  /** Meldet einen verknüpften Kanal bei seiner Plattform an. */
+  syncChannel(job: RowJob): Promise<unknown>;
+  /** Meldung von Twitch oder Kick; die Zeile steht in integration_events. */
+  processNotice(job: RowJob): Promise<unknown>;
   processEvent(job: RowJob): Promise<unknown>;
 }

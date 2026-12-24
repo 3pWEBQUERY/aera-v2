@@ -70,7 +70,7 @@ export async function broadcastRoutes(app: App) {
 
   app.get(
     '/broadcasts',
-    { config: { access: 'user' }, schema: { querystring: pageQuery } },
+    { config: { access: 'user', team: ['inbox'] }, schema: { querystring: pageQuery } },
     async (request) => {
       const { where, ...args } = pageArgs(request.query);
       const rows = await db.broadcasts.findMany({
@@ -85,18 +85,22 @@ export async function broadcastRoutes(app: App) {
 
   app.get(
     '/broadcasts/audience',
-    { config: { access: 'user' }, schema: { querystring: memberFilter } },
+    { config: { access: 'user', team: ['inbox'] }, schema: { querystring: memberFilter } },
     (request) => countAudience(db, requireCreator(request).creatorId, request.query),
   );
 
-  app.get('/broadcasts/:broadcastId', { config: { access: 'user' }, schema: { params } }, async (request) => {
-    const row = await db.broadcasts.findFirst({
-      where: { id: request.params.broadcastId, creator_id: requireCreator(request).creatorId },
-      include,
-    });
-    if (!row) throw notFound();
-    return (await views(db, [row]))[0];
-  });
+  app.get(
+    '/broadcasts/:broadcastId',
+    { config: { access: 'user', team: ['inbox'] }, schema: { params } },
+    async (request) => {
+      const row = await db.broadcasts.findFirst({
+        where: { id: request.params.broadcastId, creator_id: requireCreator(request).creatorId },
+        include,
+      });
+      if (!row) throw notFound();
+      return (await views(db, [row]))[0];
+    },
+  );
 
   async function requireFilter(tx: DbLike, creator_id: string, { tier_id, product_id }: MemberFilter) {
     if (tier_id && !(await tx.tiers.count({ where: { id: tier_id, creator_id } })))
@@ -163,19 +167,19 @@ export async function broadcastRoutes(app: App) {
 
   app.post(
     '/broadcasts',
-    { config: { access: 'user' }, schema: { body: broadcastBody } },
+    { config: { access: 'user', team: ['inbox'] }, schema: { body: broadcastBody } },
     async (request, reply) => reply.code(201).send(await save(request, request.body)),
   );
 
   app.put(
     '/broadcasts/:broadcastId',
-    { config: { access: 'user' }, schema: { params, body: broadcastBody } },
+    { config: { access: 'user', team: ['inbox'] }, schema: { params, body: broadcastBody } },
     (request) => save(request, request.body, request.params.broadcastId),
   );
 
   app.delete(
     '/broadcasts/:broadcastId',
-    { config: { access: 'user' }, schema: { params } },
+    { config: { access: 'user', team: ['inbox'] }, schema: { params } },
     async (request, reply) => {
       const where = { id: request.params.broadcastId, creator_id: requireCreator(request).creatorId };
       if (!(await db.broadcasts.count({ where }))) throw notFound();

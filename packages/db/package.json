@@ -5,8 +5,11 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./access": "./src/access.ts",
     "./alerts": "./src/alerts.ts",
+    "./channels": "./src/channels.ts",
     "./automations": "./src/automations.ts",
+    "./follows": "./src/follows.ts",
     "./broadcasts": "./src/broadcasts.ts",
     "./inbox": "./src/inbox.ts",
     "./license-keys": "./src/license-keys.ts",
@@ -23,7 +26,8 @@
     "./memberships": "./src/memberships.ts",
     "./statements": "./src/statements.ts",
     "./refunds": "./src/refunds.ts",
-    "./deletion": "./src/deletion.ts"
+    "./deletion": "./src/deletion.ts",
+    "./team": "./src/team.ts"
   },
   "scripts": {
     "postinstall": "prisma generate",

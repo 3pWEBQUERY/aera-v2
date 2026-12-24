@@ -328,9 +328,14 @@ $do$;
 
 -- ───────────────────────────── Zugriff ─────────────────────────────
 
+-- Wer ernannt ist oder im Team der Seite moderiert (ST-9). Ohne Tarif mit Team-Rollen ruht das Zweite.
 create function is_moderator(p_user uuid, p_creator uuid) returns boolean language sql stable as $$
   select exists (select 1 from creators c where c.id = p_creator and c.owner_user_id = p_user)
     or exists (select 1 from forum_moderators m where m.creator_id = p_creator and m.user_id = p_user)
+    or exists (select 1 from creator_members m
+      join creator_plans a on a.creator_id = m.creator_id and a.ended_at is null
+      join plans l on l.code = a.plan_code and l.team_roles
+      where m.creator_id = p_creator and m.user_id = p_user and 'moderation' = any(m.roles))
 $$;
 
 -- Trifft eine Regel zu? «public» gilt auch ohne Konto, «follower» schliesst alle Mitglieder ein.

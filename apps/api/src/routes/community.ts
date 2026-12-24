@@ -3,7 +3,7 @@ import type { creators, DbLike } from '@aera/db';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { editing, findPublicCreator, isOwner } from '../lib/creators';
-import { authorViews, canOpenThread, excerptOf, requireModerator } from '../lib/forum';
+import { authorViews, canOpenThread, excerptOf, moderatorsAmong, requireModerator } from '../lib/forum';
 import { announce, deliverNotices, forumBlocks, joinForum, recount } from '../lib/forum-write';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { invalidField, notFound, Problem } from '../lib/problem';
@@ -54,10 +54,8 @@ export async function communityRoutes(app: App) {
   /** Gegen den Creator und unter sich entscheidet die Moderation nichts. Das kann nur der Creator. */
   async function requirePower(creator: creators, role: string, userIds: string[]) {
     if (role === 'creator') return;
-    const staff = userIds.includes(creator.owner_user_id)
-      ? 1
-      : await db.forum_moderators.count({ where: { creator_id: creator.id, user_id: { in: userIds } } });
-    if (staff) throw new Problem(409, 'target_is_staff', 'Das kann nur der Creator entscheiden');
+    if ((await moderatorsAmong(db, creator.id, userIds)).length)
+      throw new Problem(409, 'target_is_staff', 'Das kann nur der Creator entscheiden');
   }
 
   // ───────────────────────────── Warteschlange ─────────────────────────────

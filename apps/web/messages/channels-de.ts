@@ -1,0 +1,68 @@
+/** Texte der verknüpften Kanäle: Studio und «Jetzt live» auf der Seite. */
+export const channelsDe = {
+  channels: {
+    title: 'Kanäle',
+    intro:
+      'Verknüpfe deine Kanäle bei Twitch, YouTube oder Kick. Bist du live, zeigt deine Seite den Stream neben Trinkgeld und Mitgliedschaft.',
+    link: (platform: string) => `${platform} verknüpfen`,
+    add: 'Kanal verknüpfen',
+    notReady: 'Kanäle lassen sich hier im Moment nicht verknüpfen.',
+    youtube:
+      'Bei YouTube sehen wir nur, ob du live bist. Neue Abonnenten und der Chat stehen anderen Anwendungen dort nicht offen.',
+    linked: (name: string) => `«${name}» ist verknüpft.`,
+    failed: {
+      abgelaufen: 'Das hat zu lange gedauert. Versuche es nochmals.',
+      abgebrochen: 'Du hast das Verknüpfen abgebrochen.',
+      anbieter: 'Die Plattform hat nicht richtig geantwortet. Versuche es in ein paar Minuten nochmals.',
+      rechte: 'Dafür fehlt eine Erlaubnis. Versuche es nochmals und lass alle Häkchen stehen.',
+      kein_kanal:
+        'Zu diesem Konto gehört kein Kanal. Lege zuerst einen an oder melde dich mit einem anderen an.',
+      vergeben: 'Dieser Kanal ist schon mit einer anderen Seite verknüpft. Trenne ihn zuerst dort.',
+      zu_viele: 'Mehr als zehn Kanäle gehen nicht. Trenne zuerst einen.',
+    },
+    active: 'Verknüpft',
+    live: 'Live',
+    disconnected: 'Getrennt',
+    disconnectedText: (platform: string) =>
+      `${platform} lässt uns nicht mehr zu. Verknüpfe den Kanal neu, deine Einstellungen bleiben.`,
+    checkedAt: (when: string) => `Zuletzt geprüft: ${when}`,
+    notChecked: 'Noch nicht geprüft',
+    options: (name: string) => `Optionen für ${name}`,
+    check: 'Jetzt prüfen',
+    isLive: 'Der Kanal ist live.',
+    notLive: 'Der Kanal ist gerade nicht live.',
+    relink: 'Neu verknüpfen',
+    remove: 'Trennen',
+    removeTitle: (name: string) => `«${name}» trennen?`,
+    removeText:
+      'Wir löschen den Zugang zum Kanal. Live-Anzeige, Alerts daraus und der Chat-Befehl hören auf. Du kannst ihn jederzeit neu verknüpfen.',
+    removed: 'Kanal getrennt',
+    showLive: 'Auf meiner Seite zeigen, wenn ich live bin',
+    notify: 'Fans per E-Mail Bescheid geben',
+    notifyHint: 'An Mitglieder und an Follower, die E-Mails wollen. Höchstens einmal in zwölf Stunden.',
+    chat: 'Befehl im Chat',
+    chatOn: (command: string) => `Auf ${command} antwortet dein Kanal mit dem Link zu deiner Seite.`,
+    chatOff: 'Fans schreiben einen Befehl, und dein Kanal antwortet mit dem Link zu deiner Seite.',
+    chatEdit: 'Text ändern',
+    chatTitle: 'Befehl im Chat',
+    command: 'Befehl',
+    commandHint: 'Ein Ausrufezeichen und ein Wort.',
+    commandInvalid: 'Beginne mit einem Ausrufezeichen, zum Beispiel !support.',
+    text: 'Antwort',
+    textHint: 'Den Link zu deiner Seite hängen wir an. Andere Links gehen hier nicht.',
+    textMissing: 'Schreib eine Antwort.',
+    textLink: 'Nimm die Adresse heraus. Den Link zu deiner Seite hängen wir selbst an.',
+    preview: 'So antwortet dein Kanal',
+    chatAllowTitle: (platform: string) => `${platform} fragt nochmals nach`,
+    chatAllowText: (platform: string) =>
+      `Damit dein Kanal im Chat antworten kann, brauchen wir von ${platform} eine weitere Erlaubnis: den Chat lesen und darin schreiben. Wir achten nur auf den Befehl und speichern keine Nachrichten.`,
+    chatAllow: (platform: string) => `Weiter zu ${platform}`,
+  },
+  liveNow: {
+    title: 'Jetzt live',
+    play: (platform: string) => `Stream von ${platform} abspielen`,
+    note: 'Lädt erst, wenn du tippst',
+    open: (platform: string) => `Auf ${platform} ansehen`,
+    support: 'Gefällt dir der Stream?',
+  },
+};

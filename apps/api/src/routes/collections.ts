@@ -50,7 +50,7 @@ export async function collectionRoutes(app: App) {
 
   app.get(
     '/collections',
-    { config: { access: 'user' }, schema: { querystring: pageQuery } },
+    { config: { access: 'user', team: ['editorial'] }, schema: { querystring: pageQuery } },
     async (request) => {
       const { where, ...args } = pageArgs(request.query);
       const rows = await db.collections.findMany({
@@ -62,36 +62,43 @@ export async function collectionRoutes(app: App) {
     },
   );
 
-  app.post('/collections', { config: { access: 'user' }, schema: { body } }, async (request, reply) => {
-    const { post_ids = [], ...data } = request.body;
-    const view = await editing(request, async (tx, { id: creator_id }) => {
-      const { id } = await tx.collections.create({
-        data: { ...data, creator_id, slug: await slugFor(tx, creator_id, data.title) },
+  app.post(
+    '/collections',
+    { config: { access: 'user', team: ['editorial'] }, schema: { body } },
+    async (request, reply) => {
+      const { post_ids = [], ...data } = request.body;
+      const view = await editing(request, async (tx, { id: creator_id }) => {
+        const { id } = await tx.collections.create({
+          data: { ...data, creator_id, slug: await slugFor(tx, creator_id, data.title) },
+        });
+        await setPosts(tx, creator_id, id, post_ids);
+        return read(tx, id);
       });
-      await setPosts(tx, creator_id, id, post_ids);
-      return read(tx, id);
-    });
-    return reply.code(201).send(view);
-  });
+      return reply.code(201).send(view);
+    },
+  );
 
-  app.put('/collections/:collectionId', { config: { access: 'user' }, schema: { params, body } }, (request) =>
-    editing(request, async (tx, { id: creator_id }) => {
-      const { collectionId: id } = request.params;
-      const { post_ids, ...data } = request.body;
-      // Die Adresse bleibt auch bei einem neuen Titel, damit geteilte Links gelten.
-      const { count } = await tx.collections.updateMany({
-        where: { id, creator_id },
-        data: { ...data, updated_at: new Date() },
-      });
-      if (!count) throw notFound();
-      if (post_ids) await setPosts(tx, creator_id, id, post_ids);
-      return read(tx, id);
-    }),
+  app.put(
+    '/collections/:collectionId',
+    { config: { access: 'user', team: ['editorial'] }, schema: { params, body } },
+    (request) =>
+      editing(request, async (tx, { id: creator_id }) => {
+        const { collectionId: id } = request.params;
+        const { post_ids, ...data } = request.body;
+        // Die Adresse bleibt auch bei einem neuen Titel, damit geteilte Links gelten.
+        const { count } = await tx.collections.updateMany({
+          where: { id, creator_id },
+          data: { ...data, updated_at: new Date() },
+        });
+        if (!count) throw notFound();
+        if (post_ids) await setPosts(tx, creator_id, id, post_ids);
+        return read(tx, id);
+      }),
   );
 
   app.delete(
     '/collections/:collectionId',
-    { config: { access: 'user' }, schema: { params } },
+    { config: { access: 'user', team: ['editorial'] }, schema: { params } },
     async (request, reply) => {
       await editing(request, async (tx, { id: creator_id }) => {
         const { count } = await tx.collections.deleteMany({
@@ -103,17 +110,21 @@ export async function collectionRoutes(app: App) {
     },
   );
 
-  app.get('/tags', { config: { access: 'user' }, schema: { querystring: pageQuery } }, async (request) => {
-    const { where, ...args } = pageArgs(request.query);
-    const rows = await db.tags.findMany({
-      where: { ...where, creator_id: requireCreator(request).creatorId },
-      include: { _count: { select: { post_tags: { where: { posts: { deleted_at: null } } } } } },
-      ...args,
-    });
-    return page(rows, request.query.limit, (tag) => ({
-      id: tag.id,
-      name: tag.name,
-      post_count: tag._count.post_tags,
-    }));
-  });
+  app.get(
+    '/tags',
+    { config: { access: 'user', team: ['editorial'] }, schema: { querystring: pageQuery } },
+    async (request) => {
+      const { where, ...args } = pageArgs(request.query);
+      const rows = await db.tags.findMany({
+        where: { ...where, creator_id: requireCreator(request).creatorId },
+        include: { _count: { select: { post_tags: { where: { posts: { deleted_at: null } } } } } },
+        ...args,
+      });
+      return page(rows, request.query.limit, (tag) => ({
+        id: tag.id,
+        name: tag.name,
+        post_count: tag._count.post_tags,
+      }));
+    },
+  );
 }

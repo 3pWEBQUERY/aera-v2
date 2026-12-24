@@ -1,0 +1,31 @@
+import type { TeamRole } from '@aera/core/team';
+import type { User } from './types';
+
+type Acting = Pick<User, 'team'>;
+
+/** Ob diese Person das darf: der Inhaber immer, ein Teammitglied mit einer der genannten Rollen (ST-9). */
+export const may = ({ team }: Acting, ...roles: TeamRole[]) =>
+  !team || team.roles.some((role) => roles.includes(role));
+
+/** Bereiche des Studios, die auch das Team öffnen darf. Was fehlt, gehört dem Inhaber. */
+const AREAS: [path: string, ...roles: TeamRole[]][] = [
+  ['/studio/beitraege', 'editorial'],
+  ['/studio/kalender', 'editorial'],
+  ['/studio/sammlungen', 'editorial'],
+  ['/studio/kommentare', 'moderation'],
+  ['/studio/forum', 'moderation'],
+  // Einstellen kann ein Forum nur der Inhaber.
+  ['/studio/forum/'],
+  ['/studio/postfach', 'inbox'],
+  ['/studio/rundnachrichten', 'inbox'],
+  ['/studio/einnahmen', 'finance'],
+  ['/studio/exporte', 'finance'],
+  ['/studio/auswertungen', 'finance'],
+  // Zahlen eines Beitrags zeigen auch seinen Entwurf.
+  ['/studio/auswertungen/', 'editorial'],
+];
+export function mayOpen(user: Acting, path: string) {
+  if (!user.team || path === '/studio') return true;
+  const [, ...roles] = AREAS.findLast(([area]) => path === area || path.startsWith(area)) ?? [''];
+  return roles.length > 0 && may(user, ...roles);
+}

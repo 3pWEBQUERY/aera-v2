@@ -133,7 +133,7 @@ export async function forumRoutes(app: App) {
     }
   }
 
-  app.get('/forums', { config: { access: 'user' } }, async (request) => {
+  app.get('/forums', { config: { access: 'user', team: ['moderation'] } }, async (request) => {
     const rows = await db.forums.findMany({
       where: { creator_id: requireCreator(request).creatorId, deleted_at: null },
       include: forumInclude,

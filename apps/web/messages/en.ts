@@ -3,6 +3,7 @@ import type { Messages } from '.';
 import { adminEn } from './admin-en';
 import { areaEn } from './area-en';
 import { fanEn } from './fan-en';
+import { channelsEn } from './channels-en';
 import { checkoutEn } from './checkout-en';
 import { paymentMethodsEn } from './payment-methods-en';
 import { growthEn, growthErrorsEn } from './growth-en';
@@ -11,9 +12,12 @@ import { homeEn } from './home-en';
 import { forumEn } from './forum-en';
 import { linksEn } from './links-en';
 import { membersEn } from './members-en';
+import { automationsEn } from './automations-en';
 import { keepEn } from './keep-en';
 import { inboxEn } from './inbox-en';
 import { onboardingEn } from './onboarding-en';
+import { searchEn } from './search-en';
+import { teamEn } from './team-en';
 import { promosEn } from './promos-en';
 import { statsEn } from './stats-en';
 import { studioEn } from './studio-en';
@@ -23,6 +27,7 @@ export const en: Messages = {
   ...adminEn,
   ...areaEn,
   ...fanEn,
+  ...channelsEn,
   ...checkoutEn,
   ...paymentMethodsEn,
   ...growthEn,
@@ -35,6 +40,9 @@ export const en: Messages = {
   ...linksEn,
   ...membersEn,
   ...statsEn,
+  ...automationsEn,
+  ...teamEn,
+  ...searchEn,
   ...promosEn,
   ...alertsEn,
   signIn: {
@@ -312,6 +320,7 @@ export const en: Messages = {
     guardian_not_required: 'You no longer need consent. Reload the page.',
     identity_check_unavailable: 'The ID check isn’t available right now. Try again later with the same link.',
     already_decided: 'This request has already been decided.',
+    platform_unavailable: 'The platform isn’t responding. Try again in a few minutes.',
     offline: 'No connection. Check your internet and try again.',
     proof_missing: 'That took too long. Reload the page and try again.',
     internal_error: 'That didn’t work. Try again in a few minutes.',
@@ -328,6 +337,11 @@ export const en: Messages = {
     link_invalid: 'It has expired or was already used. Just request a new one.',
     account_unavailable: 'This account is suspended or deleted.',
     code_invalid: 'That code isn’t right. Wait for the next one and try again.',
+    team_role_required: 'Your role on this team doesn’t allow that.',
+    workspace_changed: 'You’re now working on another page. Reload this window.',
+    team_unavailable: 'This page’s plan no longer includes a team.',
+    plan_required: 'This needs at least the Pro plan.',
+    already_joined: 'This person is already on the team.',
     invalid_input: 'Check your input.',
     mfa_required: 'Sign in again with your second factor to do this.',
     mfa_setup_expired: 'The setup has expired. Start again.',

@@ -12,6 +12,7 @@ import './looks.css';
 import './design.css';
 import './links.css';
 import './fan.css';
+import './channels.css';
 import './growth.css';
 import type { Metadata, Viewport } from 'next';
 import { cookies, headers } from 'next/headers';

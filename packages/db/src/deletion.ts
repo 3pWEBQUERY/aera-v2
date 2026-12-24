@@ -184,6 +184,12 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     await tx.link_bookings.deleteMany({ where: { email } });
     await tx.waitlist_entries.deleteMany({ where: { email } });
   }
+  // Mitarbeit in fremden Teams, offene Einladungen dazu und das eigene Team.
+  await tx.creator_members.deleteMany({
+    where: {
+      OR: [{ user_id }, ...(email ? [{ email }] : []), ...(creator ? [{ creator_id: creator.id }] : [])],
+    },
+  });
   await tx.waitlist_entries.deleteMany({ where: { user_id } });
   await tx.push_subscriptions.deleteMany({ where: { user_id } });
   await tx.sessions.deleteMany({ where: { user_id } });
@@ -242,12 +248,18 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
   });
   // Der leere Kommentar bleibt, weil Antworten anderer auf ihn zeigen.
   await tx.comments.updateMany({
-    where: { user_id },
+    where: {
+      OR: [{ user_id, by_team: false }, ...(creator ? [{ creator_id: creator.id, by_team: true }] : [])],
+    },
     data: { body: '', deleted_at: now, pinned_at: null },
   });
+  // Was das Team einer Seite geschrieben hat, gehört zu ihr: Es bleibt, wenn das Mitglied geht, und geht mit der Seite.
   await tx.messages.updateMany({
     where: {
-      sender_user_id: userId,
+      OR: [
+        { sender_user_id: userId, from_creator: false },
+        ...(creator ? [{ creator_id: creator.id, from_creator: true }] : []),
+      ],
       NOT: { message_unlocks: { id: { in: keptIds('message_unlock') } } },
     },
     data: { body: null, deleted_at: now },
@@ -326,6 +338,8 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     });
     await tx.automations.deleteMany({ where: { creator_id: creator.id } });
     await tx.alert_widgets.deleteMany({ where: { creator_id: creator.id } });
+    await tx.alert_events.deleteMany({ where: { creator_id: creator.id, platform: { not: null } } });
+    await tx.integration_accounts.deleteMany({ where: { creator_id: creator.id } });
     await tx.guardian_consents.deleteMany({ where: { creator_id: creator.id } });
     await tx.creators.update({
       where: { id: creator.id },

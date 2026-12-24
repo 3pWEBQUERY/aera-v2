@@ -100,12 +100,23 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - Mitglieder (ST-4): Die Liste umfasst Follower, laufende und beendete Mitgliedschaften und alle mit gültigem Zugang (`apps/api/src/lib/members.ts`). Namen und Adressen brauchen den zweiten Faktor. Die E-Mail-Adresse steht nur bei Mitgliedern und bei Followern, die E-Mails zugestimmt haben; auch die Suche verrät sie sonst nicht. Ein Segment ist eine gespeicherte Auswahl, keine Liste von Personen. Von Hand gegebener Zugang (`source_type = 'manual'`) macht niemanden zum zahlenden Mitglied; nur er lässt sich hier entziehen.
 - Einnahmen (ST-5): Ausstehendes und angehaltenes Geld steht in `transfers`; was schon beim Creator auf dem Konto bei Stripe liegt, und die Auszahlungen auf das Bankkonto fragt die API bei Stripe ab (`balance` und `recent` in `apps/api/src/lib/payouts.ts`). Antwortet Stripe nicht, steht das da statt einer Null. Der Rhythmus der Auszahlung geht mit der Freigabe des Kontos an Stripe. Lehnt Stripe ihn ab, gilt «täglich», und die Freigabe bleibt.
 - Auswertungen (ST-3, V-8): `apps/api/src/lib/analytics.ts` rechnet Umsatz, Kündigungen und gerettete Zahlungen aus den Zahlungen und `subscription_events`. Umsatz steht vor Gebühren und nach Rückerstattungen. Besuche kommen als Tageswerte aus `analytics_daily` (`visits`, je Herkunft) und `post_stats_daily`; solange dort nichts steht, erscheinen sie im Studio nicht.
+- Kohorten (ST-7): `cohorts` in `apps/api/src/lib/analytics.ts` rechnet beim Aufruf aus `subscription_events`, ohne eigene Tabelle. Gezählt werden Personen im Monat ihres ersten Eintritts. Wer nach n Monaten noch dabei ist, prüft es je Person auf den Zeitpunkt genau; ein Wert erscheint erst, wenn alle aus dem Monat so weit sind.
+- Suche (SN-4, `components/studio/find.tsx`): Beiträge und Mitglieder sucht die API mit denselben Regeln wie in den Listen, Angebote, Sammlungen und Einstellungen der Browser. Eine neue Einstellung kommt mit Suchwörtern in `messages/search-*.ts` und mit ihrem Ort in `SETTINGS`; neue Bereiche des Menüs findet die Suche von selbst.
 - Monatsabrechnungen (ST-5): Der Cron legt nach jedem Monat je Creator und Währung eine Zeile in `creator_statements` an (`packages/db/src/statements.ts`), aus dem Kontobuch und in Schweizer Zeit. Fehlende Monate holt er nach. Das PDF entsteht beim Abrufen (`apps/api/src/lib/statement.ts`). Eine Zeile für die MWST erscheint erst, wenn Zahlungen MWST enthalten.
 - Exporte (ST-5, ST-6): `POST /v1/exports` legt einen Auftrag an, der Worker baut die Datei (`apps/worker/src/creator-export.ts`): Tabellen als CSV, Inhalte als ZIP mit einem Ordner je Beitrag. Medien fliessen stückweise aus dem Bucket ins Archiv und zurück, ohne ganz im Speicher zu liegen. Von jeder Art bleibt nur der neuste Export, höchstens sieben Tage; abgelaufene entfernt der Cron. Bilder sind in der Fassung der Seite dabei, weil das Original nach der Bearbeitung gelöscht wird. Lizenzschlüssel und Nachrichten fehlen.
 - Archivieren nimmt einen Beitrag von der Seite und behält sein Erscheinungsdatum. Angepinnt ist höchstens ein Beitrag.
 - Produkte (E-6) brauchen zum Erscheinen einen Preis in der Währung des Creators und etwas zu liefern: Dateien oder Lizenzschlüssel. Dateien laufen mit `purpose: product` über dieselben Uploads und Links wie in Beiträgen. Wer ein Produkt hat, entscheidet `can_access`; `GET /v1/products/:id/delivery` liefert dann Dateien und eigene Schlüssel, auch nach dem Archivieren. Schlüssel liegen verschlüsselt in der Datenbank (hängen an `APP_SECRET`), zugeteilt werden sie beim Abschluss der Bestellung (`completeOrder`). Ist der Vorrat leer, verkauft die Kasse nichts mehr; wer den letzten Schlüssel knapp verpasst hat, bekommt den ersten neuen.
 - Kennzahlen kommen aus der Datenbank. Bis Zahlungen möglich sind, stehen sie auf null.
 - Die API zählt je IP und Minute 1200 lesende und 300 ändernde Anfragen, weil eine Ansicht über zehn Adressen liest.
+
+## Team
+
+- Der Inhaber lädt unter `/studio/team` Personen ein und gibt ihnen Rollen (ST-9): Redaktion, Moderation, Postfach, Finanzen (`packages/core/src/team.ts`). Das gibt es in Tarifen mit `plans.team_roles`. Endet der Tarif, ruht der Zugang, die Liste bleibt.
+- Eine Einladung hängt an der E-Mail-Adresse und gilt 14 Tage. Annehmen kann sie nur, wer mit dieser Adresse angemeldet ist, darum steht im Link kein Geheimnis. Unter `/team` nimmt man an, wechselt die Seite oder verlässt ein Team.
+- Eine Sitzung handelt immer für genau eine Seite: `sessions.team_creator_id`, sonst die eigene. Für eine fremde Seite braucht es den zweiten Faktor. Browser schicken die offene Seite als `x-workspace` mit; hat jemand in einem anderen Fenster gewechselt, lehnt die API mit `workspace_changed` ab.
+- Rechte vergibt jede Route selbst: `config: { team: ['editorial'] }` lässt die Redaktion zu, `team: 'any'` jedes Mitglied. **Ohne Angabe kommt nur der Inhaber hinein.** Dieselben Rollen stehen als `x-team-roles` in `openapi.yaml`, und `apps/api/test/isolation.test.ts` prüft jede Rolle gegen jede Route. Ob jemand auf eine einzelne Seite zugreifen darf, beantwortet `actsFor`. Rundnachrichten gehören zum Postfach; Rabatte, Automationen, Empfehlungen und Aktionsseiten bleiben beim Inhaber. Im Web entscheiden `may` und `mayOpen` (`apps/web/lib/team.ts`), was im Studio steht.
+- Was das Team schreibt, erscheint im Namen der Seite. In Nachrichten sieht nur die Seite, wer geschrieben hat (`sent_by`). Löscht ein Mitglied sein Konto, bleiben diese Texte; sie gehen mit der Seite (`packages/db/src/deletion.ts`).
+- Einladungen, geänderte Rollen und Erstattungen durch das Team stehen in `audit_log`.
 
 ## Postfach
 
@@ -127,7 +138,9 @@ Creator lesen und schreiben unter `/studio/postfach`, Fans unter `/postfach`. Da
 ## Automationen
 
 - Eine Automation (`automations`) hat einen Auslöser und Schritte mit Abstand in Stunden. `triggerAutomations` (`packages/db/src/automations.ts`) plant sie in der Transaktion des Anlasses als Zeilen in `automation_runs`, der Worker führt Fälliges jede Minute aus. Den Inhalt liest er erst dann, Änderungen gelten also auch für schon Geplantes.
-- Neue Auslöser kommen in `Trigger` und `STILL_VALID`, neue Arten von Schritten in `RUNNERS`. `conditions` kennt `tier_ids` und `once` (je Person nur beim ersten Anlass).
+- Neue Auslöser kommen in `TRIGGERS` (`packages/core/src/automations.ts`) und `STILL_VALID`, neue Arten von Schritten in `RUNNERS`. `conditions` kennt `tier_ids`, `item_ids` (Käufe) und `once` (je Person nur beim ersten Anlass).
+- Auslöser: neues Mitglied, Kündigung, Ende der Mitgliedschaft, Folgen, Kauf, Trinkgeld. Vor jedem Schritt prüft der Worker, ob der Anlass noch gilt: Wer die Kündigung zurücknimmt, nicht mehr folgt oder sein Geld zurückbekommen hat, ist ausgenommen. Löscht der Creator sein Konto, ruhen alle Automationen.
+- Eigene Automationen (ST-8): `/studio/automationen`, höchstens 20 mit je fünf Schritten (`kind = 'custom'`). Ein Schritt schickt eine Nachricht oder schenkt Zugang (`giveAccess` in `packages/db/src/access.ts`, wie von Hand unter Mitglieder). Folgen läuft über `followCreator` (`packages/db/src/follows.ts`) und zählt je Person einmal. Mit einem neuen Auslöser verfällt, was schon geplant war. Nur der Inhaber sieht und ändert Automationen.
 - Automatische Nachrichten gehen über `sendAutomatic` und tragen `messages.automatic`. Sie zählen nicht als Antwort: Bezahlte Nachrichten bleiben offen, das Gespräch gilt weiter als unbeantwortet, und der Fan darf dadurch noch keine Dateien schicken. Nur der Creator sieht den Vermerk «Automatisch».
 - Willkommensablauf (B-8): `/studio/bindung`, bis zu fünf Nachrichten an neue Mitglieder. Er ist die Automation mit `kind = 'welcome'`, je Creator höchstens eine. Wer kündigt, bekommt nach dem Ende der Mitgliedschaft nichts mehr; wer zurückkommt, wird nicht nochmals begrüsst.
 
@@ -140,6 +153,19 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Die Quelle bestätigt jeden gezeigten Alert. Nach einem Abbruch holt sie Unbestätigte der letzten zehn Minuten nach.
 - Texte, Bild, Ton und Mindestbetrag liest die API bei jedem Alert neu. Änderungen gelten also ohne Neuladen in OBS.
 - Ohne eigenen Ton spielt die Quelle einen kurzen Zweiklang aus dem Browser.
+
+## Kanäle bei Twitch, YouTube und Kick
+
+Unter `/studio/kanaele` verknüpft ein Creator seine Kanäle. Regeln stehen in `packages/core/src/channels.ts`, die Anbindung an die drei Plattformen in `integrations.ts`, der Abgleich in `packages/db/src/channels.ts`.
+
+- Zugangsdaten: `TWITCH_`, `YOUTUBE_` und `KICK_CLIENT_ID` samt `_CLIENT_SECRET`, gleich in API, Worker und Cron. Eine Plattform ohne beide Werte bietet das Studio nicht an. Rückkehradresse bei der Plattform: `<WEB_ORIGIN>/v1/integrations/<twitch|youtube|kick>/callback`.
+- Webhooks: `<WEB_ORIGIN>/webhooks/twitch` meldet der Worker selbst an. `<WEB_ORIGIN>/webhooks/kick` trägt man bei Kick in der App ein. Beide brauchen eine öffentliche Adresse mit HTTPS, lokal kommt also nichts an.
+- Die Tokens liegen verschlüsselt in `integration_accounts` (Schlüssel aus dem Geheimnis der jeweiligen Plattform; wechselt es, müssen Creator neu verknüpfen). Weist eine Plattform sie zurück, gilt der Kanal als getrennt, und die Einstellungen bleiben.
+- Jede Meldung steht einmal in `integration_events`. Der Worker macht daraus den Live-Status, Alerts und die Antwort im Chat. Nachrichten aus dem Chat speichern wir nicht.
+- YouTube meldet nichts von selbst. Der Worker fragt nach, mindestens alle zwei Minuten und je mehr Kanäle, desto seltener, damit das Tageskontingent von 10'000 Einheiten reicht.
+- Die E-Mail «ist live» geht zwei Minuten nach dem Beginn raus, falls der Stream noch läuft, höchstens einmal in zwölf Stunden je Creator.
+- Der Chat-Befehl nennt die Creator-Seite mit `?von=<Plattform>`. Sie zeigt dann nur den Stream dieser Plattform, weil Twitch Verweise auf Livestreams anderswo untersagt.
+- Tests bilden die Plattformen mit `createFakePlatforms` (`@aera/core/testing-channels`) nach.
 
 ## Web-App und Mitteilungen
 
@@ -246,7 +272,7 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Gesperrte Foren zeigen die Titel, Texte stehen hinter Milchglas und verlassen die API nicht. Mit `titles_public = false` verschwinden auch die Titel. Suchmaschinen erhalten nur, was ohne Anmeldung zu sehen ist.
 - Ein Thema mit Verkaufseinstellungen gehört zu einem gewöhnlichen Beitrag (`forum_threads.post_id`). Zugriff, Preis und Kauf kommen von dort.
 - Automatische Regeln (`packages/core/src/forum.ts`): Freigabe für Neue, Mindestalter des Kontos, Mindestansehen, Links, Pause zwischen Einträgen, Wortfilter. Was sie zurückhalten, wartet unter `/forum/moderation`.
-- Moderatoren gelten für alle Foren eines Creators. Stummgeschaltete lesen weiter, dürfen aber weder schreiben noch abstimmen; Gesperrte sehen nur noch Öffentliches. Entfernen verlangt einen Grund, jeder Schritt steht im Verlauf. Rechtswidriges meldet man zusätzlich der Plattform wie bei Beiträgen.
+- Moderatoren gelten für alle Foren eines Creators. Ernannt werden sie einzeln, oder sie haben im Team die Rolle Moderation (ST-9); beides beantwortet `is_moderator` in der Datenbank. Sie schreiben unter ihrem eigenen Namen, nicht im Namen der Seite. Foren einrichten kann nur der Inhaber. Stummgeschaltete lesen weiter, dürfen aber weder schreiben noch abstimmen; Gesperrte sehen nur noch Öffentliches. Entfernen verlangt einen Grund, jeder Schritt steht im Verlauf. Rechtswidriges meldet man zusätzlich der Plattform wie bei Beiträgen.
 - Mitteilungen zu Antworten und Erwähnungen stehen unter `/mitteilungen`. Zu einem Thema geht eine E-Mail und eine Mitteilung auf die Geräte, danach erst wieder eine, wenn die Person es geöffnet hat.
 - Der Worker liest für Themen mit Link nur Titel und Beschreibung der fremden Seite, nie über private Adressen. Der Cron löscht Entferntes nach 30 Tagen endgültig.
 - Hochgeladen wird auch von Creator-Adressen aus. Die Freigabe dafür setzt `setup:bucket` vor dem Start der API.

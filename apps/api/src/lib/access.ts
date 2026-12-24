@@ -1,12 +1,19 @@
+import type { TeamRole } from '@aera/core/team';
 import type { DbLike } from '@aera/db';
-import { isStaff, needsSecondFactor, type Auth } from '../plugins/sessions';
-import { isOwner } from './creators';
+import { actsFor, isStaff, needsSecondFactor, type Auth } from '../plugins/sessions';
 import { communityMediaAccess } from './forum';
 import { notFound } from './problem';
 
 /** Datei, die dieser Fan für ein Gespräch hochgeladen hat. Sie gehört keinem Creator. */
 export const isFanUpload = (auth: Auth | null, media: { creator_id: string | null; uploaded_by: string }) =>
   auth !== null && media.creator_id === null && media.uploaded_by === auth.userId;
+
+/** Welche Rolle im Team mit einer Datei arbeitet, je nach ihrem Zweck. Alles andere gehört dem Inhaber allein. */
+const ROLE_FOR: Record<string, TeamRole[]> = { content: ['editorial'], message: ['inbox'] };
+
+/** Darf diese Person die Datei als Creator nutzen, als Inhaber oder im Team? */
+export const isCreatorFile = (auth: Auth | null, media: { creator_id: string | null; purpose: string }) =>
+  media.creator_id !== null && actsFor(auth, media.creator_id, ROLE_FOR[media.purpose] ?? []);
 
 /** Zugang zu einem Anhang im eigenen Gespräch (D-3). Wer es nicht führt, erhält undefined. */
 export async function attachmentAccess(db: DbLike, auth: Auth | null, mediaId: string) {
@@ -19,15 +26,18 @@ export async function attachmentAccess(db: DbLike, auth: Auth | null, mediaId: s
       where a.media_id = ${mediaId}::uuid limit 1`;
     if (reported) return { readable: true, blur: 'medium' };
   }
+  const sides = [auth.creatorId, auth.team?.creatorId ?? null].filter(
+    (id) => id !== null && actsFor(auth, id, ['inbox']),
+  );
   const [row] = await db.$queryRaw<{ readable: boolean; blur: string }[]>`
-    select bool_or(c.creator_id = ${auth.creatorId}::uuid or u.id is null or can_access(${auth.userId}::uuid, 'message_unlock', u.id)) as readable,
+    select bool_or(c.creator_id = any(${sides}::uuid[]) or u.id is null or can_access(${auth.userId}::uuid, 'message_unlock', u.id)) as readable,
       coalesce(min(cr.preview_defaults ->> 'blur'), 'medium') as blur
     from message_attachments a
     join messages m on m.id = a.message_id
     join conversations c on c.id = m.conversation_id
     join creators cr on cr.id = c.creator_id
     left join message_unlocks u on u.message_id = m.id
-    where a.media_id = ${mediaId}::uuid and (c.user_id = ${auth.userId}::uuid or c.creator_id = ${auth.creatorId}::uuid)
+    where a.media_id = ${mediaId}::uuid and (c.user_id = ${auth.userId}::uuid or c.creator_id = any(${sides}::uuid[]))
       and m.status = 'sent' and m.deleted_at is null
     having count(*) > 0`;
   return row;
@@ -46,7 +56,7 @@ export async function requirePlayable(db: DbLike, auth: Auth | null, mediaId: st
     },
   });
   if (!media) throw notFound();
-  if (media.creator_id !== null && isOwner(auth, media.creator_id)) return media;
+  if (isCreatorFile(auth, media)) return media;
   if (isFanUpload(auth, media)) return media;
   // Anhänge aus Gesprächen sind privat. Die Moderation sieht nur gemeldete.
   if (media.purpose === 'message') {

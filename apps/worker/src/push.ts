@@ -1,7 +1,9 @@
+import { PLATFORM_NAMES, type Platform } from '@aera/core/channels';
 import { vapidPublicKey } from '@aera/core/push';
 import { pushJob, type PushJob } from '@aera/core/queues';
 import { textLines, type TextBlock } from '@aera/core/rich-text';
 import { Prisma, type Db } from '@aera/db';
+import { liveChannels, liveFans } from '@aera/db/channels';
 import { sendNotification, WebPushError } from 'web-push';
 import { loadCommunityNotice } from './community-email';
 import { loadReply } from './reply-email';
@@ -70,11 +72,13 @@ const localeOf = (user: { locale: string }) => (user.locale === 'en' ? 'en' : 'd
 const texts = {
   de: {
     reply: (name: string) => `${name} hat dir geantwortet`,
+    live: (name: string) => `${name} ist jetzt live`,
     attachment: 'Anhang',
     paid: (amount: string) => `Bezahlte Nachricht, ${amount}`,
   },
   en: {
     reply: (name: string) => `${name} replied to you`,
+    live: (name: string) => `${name} is live now`,
     attachment: 'Attachment',
     paid: (amount: string) => `Paid message, ${amount}`,
   },
@@ -177,6 +181,27 @@ const notices: {
       tag: `gespraech-${talk}`,
     };
   },
+
+  async live(db, { id, user_id }) {
+    const creator = Prisma.sql`${id}::uuid`;
+    const [streams, [person], page] = await Promise.all([
+      liveChannels(db, id),
+      db.$queryRaw<{ locale: string }[]>`select u.locale ${liveFans(creator)} and u.id = ${user_id}::uuid`,
+      db.creators.findUnique({ where: { id } }),
+    ]);
+    if (!streams.length || !person || !page) return null;
+    const platforms = [...new Set(streams.map((s) => PLATFORM_NAMES[s.platform as Platform]))].join(', ');
+    const title = streams.find((s) => s.live_title)?.live_title;
+    return {
+      user_id,
+      creator_id: id,
+      pref: 'live',
+      title: texts[localeOf(person)].live(page.name),
+      body: title ? `${title} · ${platforms}` : platforms,
+      path: `/c/${page.handle}`,
+      tag: `live-${id}`,
+    };
+  },
 };
 
 /** Ob jemand diese Art auf dem Gerät will. Die Einstellung für den Creator geht der Vorgabe für alle vor. */
@@ -254,4 +279,18 @@ export async function queuePostPushes(db: Db, add: (jobs: PushJob[]) => Promise<
     await db.posts.update({ where: { id }, data: { push_sent_at: new Date() } });
   }
   return posts.length;
+}
+
+/** Meldet einen neuen Stream allen, die folgen oder Mitglied sind und ein Gerät dafür haben (SA-4). */
+export async function queueLivePushes(
+  db: Db,
+  creator_id: string,
+  add: (jobs: PushJob[]) => Promise<unknown>,
+) {
+  const creator = Prisma.sql`${creator_id}::uuid`;
+  const people = await db.$queryRaw<{ user_id: string }[]>`
+    select p.id as user_id from (select u.id ${liveFans(creator)}) p
+    where exists (select 1 ${devices(Prisma.sql`p.id`)}) and ${wanted(Prisma.sql`p.id`, creator, 'live')}`;
+  for (let i = 0; i < people.length; i += BATCH)
+    await add(people.slice(i, i + BATCH).map(({ user_id }) => ({ kind: 'live', id: creator_id, user_id })));
 }

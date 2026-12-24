@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { formatPrice } from '@/lib/money';
 import type { AreaData } from '@/lib/area';
+import { may } from '@/lib/team';
 import type { Money, PostDraft } from '@/lib/types';
 import { useArea } from '../area/area';
 import { Checklist, TaskRows } from '../area/progress';
@@ -18,8 +19,8 @@ const SHOWN = 4;
 export function Start({ scheduled }: { scheduled: PostDraft[] }) {
   const t = useMessages().studio;
   const { data } = useArea();
-  const { home, creator, features } = data;
-  const posts = features.some((f) => f.key === 'posts' && f.enabled);
+  const { home, creator, features, user } = data;
+  const posts = may(user, 'editorial') && features.some((f) => f.key === 'posts' && f.enabled);
   return (
     <Shell
       view="start"
@@ -32,7 +33,13 @@ export function Start({ scheduled }: { scheduled: PostDraft[] }) {
         )
       }
     >
-      {home ? <Numbers home={home} next={posts ? (scheduled[0] ?? null) : undefined} /> : <Checklist />}
+      {home ? (
+        <Numbers home={home} next={posts ? (scheduled[0] ?? null) : undefined} />
+      ) : user.team ? (
+        <p className="panel nothing">{t.teamDraft}</p>
+      ) : (
+        <Checklist />
+      )}
       {posts && <Recent scheduled={scheduled} />}
     </Shell>
   );
@@ -40,12 +47,16 @@ export function Start({ scheduled }: { scheduled: PostDraft[] }) {
 
 function Numbers({ home, next }: { home: NonNullable<AreaData['home']>; next?: PostDraft | null }) {
   const { area, studio: t } = useMessages();
-  const { open } = useArea();
+  const { open, data } = useArea();
   const time = usePostTime();
   const money = (list: Money[]) => list.map((m) => formatPrice(m.amount_minor, m.currency)).join(' + ');
   const numbers: [string, string, string][] = [
-    [t.today, money(home.revenue_today), t.beforeFees],
-    [t.month, money(home.revenue_month), t.beforeFees],
+    ...(may(data.user, 'finance')
+      ? ([
+          [t.today, money(home.revenue_today), t.beforeFees],
+          [t.month, money(home.revenue_month), t.beforeFees],
+        ] as [string, string, string][])
+      : []),
     [t.members, String(home.new_members_month), t.inMonth],
     [t.followers, String(home.new_followers_month), t.inMonth],
   ];

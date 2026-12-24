@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { formatPrice } from '@/lib/money';
 import type { AreaData } from '@/lib/area';
 import { postTime } from '@/lib/post-time';
+import { may } from '@/lib/team';
 import type { PublishState } from '@/lib/types';
 import type { Messages } from '@/messages';
 import { useLocale, useMessages } from '../i18n';
@@ -55,6 +56,8 @@ function describe({ key, done }: Item, data: AreaData, area: Messages['area']): 
             }[payout.status],
         payout.status === 'verifying' ? t.view : area.setUp,
       ];
+    case 'link_channel':
+      return [t.channel, done ? t.channelDone : t.channelText, t.channelAction];
     case 'publish_page':
       return [
         t.publish,
@@ -193,12 +196,14 @@ export function TaskRows({ home }: { home: NonNullable<AreaData['home']> }) {
       {!home.tasks.length && (
         <Row
           title={t.overview.none}
-          text={t.overview.noneText}
+          text={may(data.user, 'editorial') ? t.overview.noneText : undefined}
           state="done"
           action={
-            <button type="button" className="btn small" onClick={() => open({ kind: 'post' })}>
-              {t.checklist.postAction}
-            </button>
+            may(data.user, 'editorial') && (
+              <button type="button" className="btn small" onClick={() => open({ kind: 'post' })}>
+                {t.checklist.postAction}
+              </button>
+            )
           }
         />
       )}

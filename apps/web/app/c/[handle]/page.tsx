@@ -1,3 +1,4 @@
+import { FROM_PARAM, PLATFORMS } from '@aera/core/channels';
 import type { Metadata } from 'next';
 import { CheckoutProvider } from '@/components/checkout/context';
 import { Site, SiteList } from '@/components/site';
@@ -50,8 +51,10 @@ export default async function Page({ params, searchParams }: Props) {
     ),
     getUser(),
   ]);
+  // Wer aus dem Chat einer Plattform kommt, sieht keinen Stream einer anderen; Twitch untersagt solche Verweise.
+  const from = PLATFORMS.find((platform) => platform === search[FROM_PARAM]);
   const shared = {
-    page,
+    page: from ? { ...page, live: page.live.filter(({ platform }) => platform === from) } : page,
     posts: posts.items,
     t,
     locale,

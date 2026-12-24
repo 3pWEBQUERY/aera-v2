@@ -1,6 +1,6 @@
 import { splitPayment } from '@aera/core/fees';
 import type { Vat } from '@aera/core/vat';
-import { triggerAutomations } from './automations';
+import { triggerAutomations, triggerMembership } from './automations';
 import { deliverPaidMessage, draftPaidMessage } from './inbox';
 import type { DbLike, orders, payments, prices, Prisma, subscriptions } from './index';
 import { planAt } from './plans';
@@ -153,6 +153,16 @@ export async function completeOrder(tx: DbLike, orderId: string, paidAt: Date): 
   for (const item of order.order_items) {
     // Ist der letzte Schlüssel während der Zahlung weggegangen, wartet der Kauf auf Nachschub.
     if (item.products?.kind === 'license_key') await assignLicenseKey(tx, item.product_id!, item.id);
+  }
+  const item_ids = order.order_items.flatMap((item) => item.post_id ?? item.product_id ?? []);
+  const trigger = item_ids.length
+    ? 'purchased'
+    : order.order_items.some((item) => item.kind === 'tip')
+      ? 'tipped'
+      : null;
+  if (trigger) {
+    const { creator_id, user_id } = order;
+    await triggerAutomations(tx, { creator_id, user_id, trigger, source_key: order.id, data: { item_ids } });
   }
   return order;
 }
@@ -322,14 +332,10 @@ export async function syncSubscription(tx: DbLike, subscriptionId: string, now: 
   if (events.includes('started')) {
     await follow(tx, creator_id, user_id);
     await finishInvite(tx, subscription);
-    await triggerAutomations(tx, {
-      creator_id,
-      user_id,
-      trigger: 'member_started',
-      source_key: subscription.id,
-      data: { tier_id: subscription.tier_id },
-    });
+    await triggerMembership(tx, subscription, 'member_started');
   }
+  if (events.includes('cancel_scheduled')) await triggerMembership(tx, subscription, 'member_canceling');
+  if (events.includes('canceled')) await triggerMembership(tx, subscription, 'member_ended');
   return { subscription, events };
 }
 

@@ -1,7 +1,10 @@
+import type { Trigger } from '@aera/core/automations';
+import type { TeamRole } from '@aera/core/team';
 import type { CampaignState, RewardKind } from '@aera/core/growth';
 import type { FEE_KINDS, Flag, MESSAGE_AUDIENCES, MESSAGE_SEVERITIES, PlanCode } from '@aera/core/flags';
 import type { MemberFilter, MemberStatus } from '@aera/core/members';
 import type { AlertDesign, AlertEventKind } from '@aera/core/alerts';
+import type { Platform } from '@aera/core/channels';
 import type { WhoCanWrite } from '@aera/core/inbox';
 import type { ActionTarget, ModerationKind, ReportCategory, ReportTarget } from '@aera/core/moderation';
 import type { TextBlock } from '@aera/core/rich-text';
@@ -24,6 +27,10 @@ export interface User {
   color_mode: ColorMode;
   time_zone: string;
   creator_id: string | null;
+  /** Creator-Seite, für die diese Sitzung als Teammitglied handelt. */
+  team: { creator_id: string; name: string; roles: TeamRole[] } | null;
+  /** Teams samt offenen Einladungen. */
+  team_count: number;
   roles: ('moderator' | 'admin')[];
   mfa_enabled: boolean;
   mfa_verified: boolean;
@@ -128,7 +135,13 @@ export interface PreviewSettings {
   show: string[];
 }
 export type ChecklistKey =
-  'guardian_consent' | 'second_factor' | 'first_post' | 'tiers_ready' | 'payout_account' | 'publish_page';
+  | 'guardian_consent'
+  | 'second_factor'
+  | 'first_post'
+  | 'tiers_ready'
+  | 'payout_account'
+  | 'link_channel'
+  | 'publish_page';
 export interface PublishState {
   status: Creator['status'];
   can_publish: boolean;
@@ -294,6 +307,8 @@ export interface PlanOffer {
   priority_video: boolean;
   own_email_brand: boolean;
   link_pages: number;
+  /** Team mit Rollen (ST-9). */
+  team_roles: boolean;
 }
 export interface CreatorPlan {
   plan: PlanOffer['code'];
@@ -444,6 +459,35 @@ export interface Comment {
   created_at: string;
   edited: boolean;
 }
+/** Kommentar in der Übersicht des Studios. */
+export interface StudioComment {
+  comment: Comment;
+  post: { id: string; title: string; slug: string };
+}
+export interface TeamMember {
+  id: string;
+  email: string;
+  name: string | null;
+  roles: TeamRole[];
+  status: 'invited' | 'expired' | 'active';
+  invited_at: string;
+  accepted_at: string | null;
+}
+export interface Team {
+  /** Ob der Tarif Team-Rollen enthält. */
+  available: boolean;
+  limit: number;
+  items: TeamMember[];
+}
+/** Seite, in deren Team jemand ist oder eingeladen wurde. */
+export interface TeamMembership {
+  id: string;
+  creator: CreatorRef;
+  roles: TeamRole[];
+  status: 'active' | 'invited';
+  available: boolean;
+  current: boolean;
+}
 export type CommentPage = Page<Comment> & {
   viewer: { role: 'visitor' | 'fan' | 'creator'; needs_name: boolean };
 };
@@ -558,9 +602,41 @@ export interface PublicPage {
   messages_enabled: boolean;
   forum_enabled: boolean;
   show_platform_badge: boolean;
+  /** Verknüpfte Kanäle, die gerade senden (SA-2). */
+  live: LiveChannel[];
   /** Wer hier Freunde wirbt, bekommt etwas dafür (W-4). */
   fan_referrals_enabled: boolean;
   recommendations: (RecommendedCreator & { note: string | null })[];
+}
+export interface LiveChannel {
+  platform: Platform;
+  /** Name des Kanals. */
+  channel: string;
+  /** Titel des Streams. */
+  title: string | null;
+  url: string;
+  player_url: string;
+  started_at: string;
+}
+/** Verknüpfter Kanal im Studio (SA-1). */
+export interface Integration {
+  id: string;
+  platform: Platform;
+  title: string;
+  url: string;
+  status: 'active' | 'disconnected';
+  show_live: boolean;
+  notify_fans: boolean;
+  /** Fehlt bei YouTube, das den Chat nicht freigibt. */
+  chat: { enabled: boolean; command: string; text: string; url: string; allowed: boolean } | null;
+  live: LiveChannel | null;
+  checked_at: string | null;
+  created_at: string;
+}
+export interface Integrations {
+  /** Plattformen, bei denen sich hier ein Kanal verknüpfen lässt. */
+  platforms: Platform[];
+  items: Integration[];
 }
 export interface ModerationTarget {
   title: string;
@@ -956,6 +1032,8 @@ export interface Message {
   id: string;
   conversation_id: string;
   from_creator: boolean;
+  /** Teammitglied, das für den Creator schrieb; nur auf dessen Seite gesetzt. */
+  sent_by: string | null;
   /** Von einer Automation verschickt (B-8). */
   automatic: boolean;
   body: string | null;
@@ -1047,6 +1125,32 @@ export interface WelcomeFlow {
   messages: { delay_hours: number; text: string }[];
 }
 
+/** Schritt einer Automation (ST-8). */
+export type AutomationStep = { delay_hours: number } & (
+  | { type: 'message'; text: string }
+  | {
+      type: 'access';
+      resource_type: 'tier' | 'post' | 'product';
+      resource_id: string;
+      /** `null` gilt unbefristet. */
+      days: number | null;
+    }
+);
+export interface AutomationInput {
+  name: string;
+  trigger: Trigger;
+  tier_ids: string[];
+  item_ids: string[];
+  once: boolean;
+  enabled: boolean;
+  steps: AutomationStep[];
+}
+export interface Automation extends AutomationInput {
+  id: string;
+  runs: { done: number; waiting: number; failed: number };
+  created_at: string;
+}
+
 /** Vorlage eines Alerts je Ereignis (SW-1). */
 export interface AlertRule {
   event: AlertEventKind;
@@ -1056,6 +1160,8 @@ export interface AlertRule {
   image_media_id: string | null;
   duration_ms: number;
   min_amounts: Money[];
+  /** Untergrenze für verschenkte Abos und für Bits und Kicks. */
+  min_count: number;
 }
 export interface AlertWidget {
   id: string;
@@ -1070,6 +1176,9 @@ export interface AlertEvent {
   event: AlertEventKind;
   display_name: string;
   amount: Money | null;
+  /** Bei Ereignissen eines verknüpften Kanals (SA-3). */
+  platform: Platform | null;
+  quantity: number | null;
   message: string | null;
   created_at: string;
 }
@@ -1229,6 +1338,14 @@ export interface AnalyticsSummary {
   top_posts: NamedMoney[];
   cancellation_reasons: NamedCount[];
   series: { day: string; metric: string; value: number; currency: string | null }[];
+}
+/** Mitglieder mit demselben Eintrittsmonat (ST-7). */
+export interface Cohort {
+  month: string;
+  members: number;
+  /** Wer 1, 2, 3 … Monate nach dem Eintritt noch Mitglied war. */
+  retained: number[];
+  revenue: Money[];
 }
 export interface PostStats {
   views: number;

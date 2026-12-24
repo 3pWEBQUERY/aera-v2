@@ -15,6 +15,7 @@ import { adminScanRoutes } from './routes/admin-scans';
 import { adminServerRoutes } from './routes/admin-server';
 import { adminUserRoutes } from './routes/admin-users';
 import { analyticsRoutes } from './routes/analytics';
+import { channelWebhooks } from './routes/channel-webhooks';
 import { campaignRoutes } from './routes/campaigns';
 import { checkoutRoutes } from './routes/checkout';
 import { collectionRoutes } from './routes/collections';
@@ -41,6 +42,7 @@ import { alertRoutes } from './routes/alerts';
 import { inboxRoutes } from './routes/inbox';
 import { meRoutes } from './routes/me';
 import { discoverRoutes } from './routes/discover';
+import { integrationRoutes } from './routes/integrations';
 import { libraryRoutes } from './routes/library';
 import { notificationRoutes } from './routes/notifications';
 import { mediaRoutes } from './routes/media';
@@ -63,6 +65,7 @@ import { productRoutes } from './routes/products';
 import { publicPageRoutes } from './routes/public-page';
 import { importRoutes } from './routes/imports';
 import { referralRoutes } from './routes/referrals';
+import { automationRoutes } from './routes/automations';
 import { recommendationRoutes } from './routes/recommendations';
 import { retentionRoutes } from './routes/retention';
 import { reportRoutes } from './routes/reports';
@@ -73,6 +76,7 @@ import { supportRoutes } from './routes/support';
 import { statementRoutes } from './routes/statements';
 import { purchaseRoutes } from './routes/purchases';
 import { subscriptionRoutes } from './routes/subscriptions';
+import { teamRoutes } from './routes/team';
 import { tierRoutes } from './routes/tiers';
 
 declare module 'fastify' {
@@ -106,6 +110,7 @@ export async function buildApp(ctx: Context) {
   await app.register(stripeWebhook);
   await app.register(stripeAccountWebhook);
   await app.register(emailWebhook);
+  await app.register(channelWebhooks);
   await app.register(shortLinkRoutes);
   await app.register(fanLinkRoutes);
   await app.register(certificateRoutes);
@@ -132,6 +137,7 @@ export async function buildApp(ctx: Context) {
       linkBookingRoutes,
       linkPagesRoutes,
       linkRequestRoutes,
+      teamRoutes,
       tierRoutes,
       productRoutes,
       priceSuggestionRoutes,
@@ -152,6 +158,7 @@ export async function buildApp(ctx: Context) {
       paymentMethodRoutes,
       purchaseRoutes,
       subscriptionRoutes,
+      automationRoutes,
       retentionRoutes,
       payoutRoutes,
       memberRoutes,
@@ -170,6 +177,7 @@ export async function buildApp(ctx: Context) {
       inboxRoutes,
       broadcastRoutes,
       alertRoutes,
+      integrationRoutes,
       reportRoutes,
       adminRoutes,
       adminCreatorRoutes,
