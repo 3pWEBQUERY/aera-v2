@@ -42,9 +42,9 @@ export function bars(
   return list;
 }
 
-/** Runde Werte für die Achse, von null bis über das Maximum. */
-export function ticks(max: number, unit = 1): number[] {
-  const raw = Math.max(max / unit, 1) / 3;
+/** Runde Werte für die Achse, von null bis über das Maximum, mit höchstens so vielen Schritten. */
+export function ticks(max: number, unit = 1, steps = 3): number[] {
+  const raw = Math.max(max / unit, 1) / steps;
   const power = 10 ** Math.floor(Math.log10(raw));
   const step = Math.max(
     1,
@@ -53,3 +53,21 @@ export function ticks(max: number, unit = 1): number[] {
   const count = Math.ceil(Math.max(max / unit, 1) / step);
   return Array.from({ length: count + 1 }, (_, i) => i * step * unit);
 }
+
+/** Zeiträume der Übersicht im Studio. */
+export const OVERVIEW_DAYS = [7, 30, 90] as const;
+
+/** Achse für einen Bestand wie die Mitglieder: beginnt knapp unter dem kleinsten Wert statt bei null. */
+export function levelTicks(values: number[]): number[] {
+  const [low, high] = [Math.min(...values), Math.max(...values)];
+  const step = ticks(high - low)[1]!;
+  let floor = Math.floor(low / step) * step;
+  // Sonst läge die Linie auf dem Rand, bei gleichbleibendem Wert auch oben.
+  if (floor === low && floor > 0) floor -= step;
+  const count = Math.max(1, Math.ceil((high - floor) / step) + (high === low && high > 0 ? 1 : 0));
+  return Array.from({ length: count + 1 }, (_, i) => floor + i * step);
+}
+
+/** Veränderung in Basispunkten; ohne Wert davor gibt es keine. */
+export const change = (now: number, before: number) =>
+  before > 0 ? Math.round(((now - before) / before) * 10_000) : null;

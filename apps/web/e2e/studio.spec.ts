@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import {
   addAuthenticator,
+  clickUntil,
   expect,
   expectAccessible,
   linkFor,
@@ -188,9 +189,14 @@ test('zeigt nach dem Veröffentlichen echte Zahlen und offene Aufgaben', async (
   await publishPage(page);
 
   await page.goto('/studio');
-  await expect(page.getByText('Umsatz heute')).toBeVisible();
-  await expect(page.locator('.figures dd').first()).toContainText(/CHF\s0/);
+  await expect(page.locator('.metric').first()).toContainText('0');
   await expect(page.getByText('Noch nichts geplant.')).toBeVisible();
+  await expect(page.getByText(/^Noch nichts passiert/)).toBeVisible();
+  await clickUntil(page.getByRole('button', { name: /^Aufgaben/ }), () =>
+    expect(page.getByRole('button', { name: /^Aufgaben/ })).toHaveAttribute('aria-pressed', 'true', {
+      timeout: 1000,
+    }),
+  );
   await expect(page.getByRole('button', { name: /Öffnen: Auszahlung einrichten/ })).toBeVisible();
   await expectAccessible(page);
   await shot(page, '56-start', true);
