@@ -152,7 +152,7 @@ function BookingDialog({
               <>
                 <fieldset>
                   <legend>{t.day}</legend>
-                  <div className="days">
+                  <div className="day-list">
                     {days.map((key) => (
                       <label key={key}>
                         <input type="radio" name="day" checked={key === day} onChange={() => setDay(key)} />

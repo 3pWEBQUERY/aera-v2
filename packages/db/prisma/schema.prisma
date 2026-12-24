@@ -334,6 +334,9 @@ model creators {
   alert_widgets                                                        alert_widgets[]
   analytics_daily                                                      analytics_daily[]
   automations                                                          automations[]
+  booking_settings                                                     booking_settings?
+  booking_types                                                        booking_types[]
+  bookings                                                             bookings[]
   broadcasts                                                           broadcasts[]
   campaign_pages                                                       campaign_pages[]
   collections                                                          collections[]
@@ -1172,6 +1175,7 @@ model orders {
   discount_minor             BigInt              @default(0)
   fan_referral_link_id       String?             @db.Uuid
   credit_minor               BigInt              @default(0)
+  bookings                   bookings?
   credits                    credits[]
   order_items                order_items[]
   fan_referral_links         fan_referral_links? @relation(fields: [creator_id, fan_referral_link_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
@@ -2071,6 +2075,7 @@ model users {
   updated_at                                                             DateTime                  @default(now()) @db.Timestamptz(6)
   color_mode                                                             String                    @default("auto")
   automation_runs                                                        automation_runs[]
+  bookings                                                               bookings[]
   broadcasts                                                             broadcasts[]
   chat_reads                                                             chat_reads[]
   comments                                                               comments[]
@@ -3324,4 +3329,117 @@ model requests {
   @@index([creator_id, id])
   @@index([due_at], map: "requests_due", where: raw("(status = ANY (ARRAY['open'::text, 'accepted'::text, 'delivering'::text]))"))
   @@index([user_id, id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model availability_rules {
+  id               String           @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id       String           @db.Uuid
+  weekday          Int              @db.SmallInt
+  from_time        String
+  to_time          String
+  booking_settings booking_settings @relation(fields: [creator_id], references: [creator_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([creator_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model booking_settings {
+  creator_id          String               @id @db.Uuid
+  gap_minutes         Int                  @default(15) @db.SmallInt
+  notice_hours        Int                  @default(24) @db.SmallInt
+  ahead_days          Int                  @default(30) @db.SmallInt
+  cancel_hours        Int                  @default(24) @db.SmallInt
+  away_from           DateTime?            @db.Date
+  away_until          DateTime?            @db.Date
+  feed_token_hash     Bytes?               @unique
+  calendar_url        String?
+  calendar_checked_at DateTime?            @db.Timestamptz(6)
+  calendar_synced_at  DateTime?            @db.Timestamptz(6)
+  updated_at          DateTime             @default(now()) @db.Timestamptz(6)
+  availability_rules  availability_rules[]
+  creators            creators             @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  calendar_busy       calendar_busy[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model booking_type_prices {
+  creator_id      String        @db.Uuid
+  booking_type_id String        @db.Uuid
+  currency        String
+  amount_minor    BigInt
+  booking_types   booking_types @relation(fields: [creator_id, booking_type_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([booking_type_id, currency])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model booking_types {
+  id                  String                @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id          String                @db.Uuid
+  title               String
+  description         String?
+  minutes             Int                   @db.SmallInt
+  status              String                @default("draft")
+  created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime              @default(now()) @db.Timestamptz(6)
+  booking_type_prices booking_type_prices[]
+  creators            creators              @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  bookings            bookings[]
+
+  @@unique([creator_id, id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model bookings {
+  id                String        @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id        String        @db.Uuid
+  user_id           String        @db.Uuid
+  order_id          String        @unique @db.Uuid
+  booking_type_id   String        @db.Uuid
+  title             String
+  minutes           Int           @db.SmallInt
+  starts_at         DateTime      @db.Timestamptz(6)
+  ends_at           DateTime      @db.Timestamptz(6)
+  cancel_hours      Int           @db.SmallInt
+  topic             String?
+  status            String        @default("awaiting_payment")
+  moves             Int           @default(0) @db.SmallInt
+  move_asked_at     DateTime?     @db.Timestamptz(6)
+  note              String?
+  canceled_by       String?
+  creator_joined_at DateTime?     @db.Timestamptz(6)
+  fan_joined_at     DateTime?     @db.Timestamptz(6)
+  planned_at        DateTime?     @db.Timestamptz(6)
+  reminded_day_at   DateTime?     @db.Timestamptz(6)
+  reminded_soon_at  DateTime?     @db.Timestamptz(6)
+  closed_at         DateTime?     @db.Timestamptz(6)
+  created_at        DateTime      @default(now()) @db.Timestamptz(6)
+  booking_types     booking_types @relation(fields: [creator_id, booking_type_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  creators          creators      @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  orders            orders        @relation(fields: [creator_id, order_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  users             users         @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([creator_id, order_id], map: "bookings_creator_id_order_id_idx")
+  @@index([creator_id, id])
+  @@index([creator_id, starts_at])
+  @@index([ends_at], map: "bookings_due", where: raw("(status = ANY (ARRAY['booked'::text, 'taken'::text]))"))
+  @@index([user_id, id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model calendar_busy {
+  id               String           @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id       String           @db.Uuid
+  starts_at        DateTime         @db.Timestamptz(6)
+  ends_at          DateTime         @db.Timestamptz(6)
+  booking_settings booking_settings @relation(fields: [creator_id], references: [creator_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([creator_id, ends_at])
 }

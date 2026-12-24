@@ -847,13 +847,16 @@ dialog:has(.add-blocks) {
   text-align: left;
 }
 /* Termine */
-.days {
+.day-list {
   display: flex;
   gap: 8px;
   padding: 2px 2px 8px;
   overflow-x: auto;
 }
-.days label {
+.day-list.wrap {
+  flex-wrap: wrap;
+}
+.day-list label {
   position: relative;
   display: grid;
   flex: none;
@@ -865,20 +868,20 @@ dialog:has(.add-blocks) {
   font-weight: 400;
   cursor: pointer;
 }
-.days label:hover {
+.day-list label:hover {
   background: var(--hover);
 }
-.days label:has(:checked) {
+.day-list label:has(:checked) {
   background: var(--press);
   font-weight: 600;
 }
-.days label:has(:focus-visible) {
+.day-list label:has(:focus-visible) {
   outline: 2px solid var(--secondary);
 }
-.days small {
+.day-list small {
   color: var(--secondary);
 }
-.days input {
+.day-list input {
   position: absolute;
   inset: 0;
   min-height: 0;

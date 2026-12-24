@@ -16,6 +16,7 @@ const TASKS = {
     rejected: 'Deine Seite ist noch nicht für Auszahlungen freigegeben',
     replies: (n: number) =>
       n === 1 ? 'Eine bezahlte Nachricht beantworten' : `${n} bezahlte Nachrichten beantworten`,
+    calls: (n: number) => (n === 1 ? 'Bald hast du einen Video-Call' : `Bald hast du ${n} Video-Calls`),
     requests: (n: number) => (n === 1 ? 'Eine Wunsch-Anfrage erledigen' : `${n} Wunsch-Anfragen erledigen`),
     fading: (n: number) =>
       n === 1 ? 'Ein Mitglied ist seltener da als früher' : `${n} Mitglieder sind seltener da als früher`,
@@ -26,6 +27,7 @@ const TASKS = {
     tiers: 'Finish your tiers so fans can see them',
     rejected: 'Your page has not been approved for payouts yet',
     replies: (n: number) => (n === 1 ? 'Reply to a paid message' : `Reply to ${n} paid messages`),
+    calls: (n: number) => (n === 1 ? 'You have a video call soon' : `You have ${n} video calls soon`),
     requests: (n: number) => (n === 1 ? 'Take care of a request' : `Take care of ${n} requests`),
     fading: (n: number) =>
       n === 1 ? 'One member is around less than before' : `${n} members are around less than before`,
@@ -44,7 +46,7 @@ export async function studioRoutes(app: App) {
       db.users.findUniqueOrThrow({ where: { id: userId }, select: { time_zone: true } }),
     ]);
     const zone = user.time_zone;
-    const [revenue, [counts], account, paid, { view }, offers, unanswered, requested, fading] =
+    const [revenue, [counts], account, paid, { view }, offers, unanswered, requested, calls, fading] =
       await Promise.all([
         db.$queryRaw<{ currency: 'CHF' | 'EUR' | 'USD'; today: bigint; month: bigint }[]>`
         select currency::text as currency, sum(gross_minor)::bigint as month,
@@ -75,6 +77,10 @@ export async function studioRoutes(app: App) {
         db.$queryRaw<{ count: number; due: Date | null }[]>`
         select count(*)::int as count, min(case status when 'open' then decide_by else due_at end) as due
         from requests where creator_id = ${creatorId}::uuid and status in ('open', 'accepted')`,
+        db.$queryRaw<{ count: number; due: Date | null }[]>`
+        select count(*)::int as count, min(starts_at) as due from bookings
+        where creator_id = ${creatorId}::uuid and status = 'booked' and ends_at > now()
+          and starts_at < now() + interval '24 hours'`,
         countFading(db, creatorId),
       ]);
     const amounts = (key: 'today' | 'month') => {
@@ -103,6 +109,8 @@ export async function studioRoutes(app: App) {
         ),
       );
     }
+    if (!team && calls[0]!.count)
+      tasks.push(task('call_soon', texts.calls(calls[0]!.count), '/studio/calls', calls[0]!.due));
     if (requested[0]!.count && may('inbox')) {
       tasks.push(
         task('request_due', texts.requests(requested[0]!.count), '/studio/anfragen', requested[0]!.due),

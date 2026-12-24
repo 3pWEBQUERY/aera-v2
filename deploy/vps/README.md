@@ -32,6 +32,19 @@ Sobald es die Domain gibt, sind die Link-Seiten zusätzlich unter `https://<kurz
 4. `LINK_ORIGIN=https://<kurze Domain>` in die Umgebung von Web und API eintragen und beide neu starten.
 5. Prüfen: `https://<kurze Domain>/<name>` zeigt die Link-Seite, `https://<kurze Domain>/` führt zur Hauptdomain.
 
+# Vermittler für Video-Calls (D-7)
+
+Bild und Ton gehen verschlüsselt über coturn. So kommen Calls auch hinter strengen Netzen zustande, und Fan und Creator erfahren die IP-Adresse der anderen Seite nicht. Ohne coturn verbinden sich die Browser direkt; dann scheitert ein Teil der Calls, und die Adressen sind für die andere Seite sichtbar.
+
+1. `apt-get install coturn`. Der Dienst braucht wenig Speicher und fast keine Rechenleistung, aber Bandbreite: rund 3 Mbit/s je Call und Richtung.
+2. `openssl rand -hex 32` erzeugt das Geheimnis. `turnserver.conf` aus diesem Ordner nach `/etc/turnserver.conf` kopieren, die Platzhalter ersetzen und die Rechte einschränken: `chown root:turnserver` und `chmod 640`.
+3. In der Firewall öffnen: 3478 für TCP und UDP, 49160 bis 49200 für UDP.
+4. `systemctl enable --now coturn`, dann `journalctl -u coturn` ansehen.
+5. In die Umgebung der API eintragen und sie neu starten: `TURN_HOST=<Adresse oder Name des Servers>` und `TURN_SECRET=<dasselbe Geheimnis>`. Ein Name muss direkt auf den Server zeigen, nicht auf einen Proxy.
+6. Prüfen: einen Call mit zwei Geräten in verschiedenen Netzen öffnen. `journalctl -u coturn` zeigt danach `ALLOCATE processed, success`.
+
+nginx reicht `/v1` samt WebSockets schon durch; für `/v1/bookings/<id>/live` ist nichts zu ändern.
+
 # Bericht über den Server (A-11)
 
 `/admin/server` zeigt Platz, Auslastung, Dienste, Sicherung, Fassung und die letzten Fehler. Das Skript `server-bericht.py` misst jede Minute und schreibt eine JSON-Datei; die API liest sie nur und braucht keinen Zugriff auf Docker. Nötig ist Python ab 3.11, sonst nichts.

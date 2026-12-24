@@ -11,7 +11,7 @@ import {
   type EmailText,
 } from './email';
 
-type Kind = 'content' | 'request' | 'gift' | 'tip' | 'message' | 'joined' | 'renewed';
+type Kind = 'content' | 'request' | 'booking' | 'gift' | 'tip' | 'message' | 'joined' | 'renewed';
 interface Purchase {
   /** Beitrag, Produkt oder Stufe. */
   item: string;
@@ -31,13 +31,14 @@ const texts: Record<'de' | 'en', (kind: Kind, p: Purchase) => EmailText> = {
       tip: `Danke für dein Trinkgeld an ${p.creator}`,
       message: `Deine Nachricht an ${p.creator} ist angekommen`,
       request: `Deine Anfrage ist bei ${p.creator}`,
+      booking: `Zahlung für deinen Call mit ${p.creator}`,
       joined: `Willkommen bei ${p.creator}`,
       renewed: `Deine Mitgliedschaft bei ${p.creator} läuft weiter`,
     }[kind],
     intro: [
       'Deine Zahlung von ',
       p.total,
-      `${['joined', 'renewed', 'request', 'gift'].includes(kind) ? ` für ${p.item}` : ''} ist eingegangen. Belegnummer ${p.receipt}.`,
+      `${['joined', 'renewed', 'request', 'booking', 'gift'].includes(kind) ? ` für ${p.item}` : ''} ist eingegangen. Belegnummer ${p.receipt}.`,
     ],
     button:
       kind === 'content'
@@ -48,7 +49,9 @@ const texts: Record<'de' | 'en', (kind: Kind, p: Purchase) => EmailText> = {
             ? 'Zum Gespräch'
             : kind === 'request'
               ? 'Anfrage ansehen'
-              : `Zur Seite von ${p.creator}`,
+              : kind === 'booking'
+                ? 'Call ansehen'
+                : `Zur Seite von ${p.creator}`,
     note: p.gift
       ? `Schick diesen Link weiter: ${p.gift}. Wer ihn öffnet, löst das Geschenk mit einem Konto ein. Es verlängert sich nicht. Den Link findest du auch unter «Käufe».`
       : p.guest
@@ -57,7 +60,9 @@ const texts: Record<'de' | 'en', (kind: Kind, p: Purchase) => EmailText> = {
           ? 'Kommt innert der Frist keine Antwort, erhältst du dein Geld automatisch zurück.'
           : kind === 'request'
             ? 'Lehnt der Creator ab oder liefert er nicht rechtzeitig, erhältst du dein Geld automatisch zurück.'
-            : 'Deinen Kauf findest du in deinem Konto, wenn du mit dieser E-Mail-Adresse angemeldet bist.',
+            : kind === 'booking'
+              ? 'Die Zeit und alles Weitere steht in der E-Mail zu deinem Call.'
+              : 'Deinen Kauf findest du in deinem Konto, wenn du mit dieser E-Mail-Adresse angemeldet bist.',
   }),
   en: (kind, p) => ({
     subject: {
@@ -66,13 +71,14 @@ const texts: Record<'de' | 'en', (kind: Kind, p: Purchase) => EmailText> = {
       tip: `Thanks for tipping ${p.creator}`,
       message: `Your message to ${p.creator} was delivered`,
       request: `Your request is with ${p.creator}`,
+      booking: `Payment for your call with ${p.creator}`,
       joined: `Welcome to ${p.creator}`,
       renewed: `Your ${p.creator} membership continues`,
     }[kind],
     intro: [
       'We received your payment of ',
       p.total,
-      `${['joined', 'renewed', 'request', 'gift'].includes(kind) ? ` for ${p.item}` : ''}. Receipt number ${p.receipt}.`,
+      `${['joined', 'renewed', 'request', 'booking', 'gift'].includes(kind) ? ` for ${p.item}` : ''}. Receipt number ${p.receipt}.`,
     ],
     button:
       kind === 'content'
@@ -83,7 +89,9 @@ const texts: Record<'de' | 'en', (kind: Kind, p: Purchase) => EmailText> = {
             ? 'Open the conversation'
             : kind === 'request'
               ? 'View request'
-              : `Go to ${p.creator}`,
+              : kind === 'booking'
+                ? 'View call'
+                : `Go to ${p.creator}`,
     note: p.gift
       ? `Share this link: ${p.gift}. Whoever opens it can redeem the gift with an account. It doesn’t renew. You’ll also find the link under “Purchases”.`
       : p.guest
@@ -92,7 +100,9 @@ const texts: Record<'de' | 'en', (kind: Kind, p: Purchase) => EmailText> = {
           ? 'If there’s no reply before the deadline, you’ll get your money back automatically.'
           : kind === 'request'
             ? 'If the creator declines or doesn’t deliver in time, you’ll get your money back automatically.'
-            : 'You’ll find your purchase when you’re signed in with this email address.',
+            : kind === 'booking'
+              ? 'You’ll find the time and everything else in the email about your call.'
+              : 'You’ll find your purchase when you’re signed in with this email address.',
   }),
 };
 
@@ -132,16 +142,18 @@ export async function sendReceiptEmail(deps: EmailDeps, data: unknown) {
         ? 'gift'
         : item?.kind === 'paid_message'
           ? 'message'
-          : item?.kind === 'request'
-            ? 'request'
+          : item?.kind === 'request' || item?.kind === 'booking'
+            ? item.kind
             : 'content';
   const inTalk = item?.kind === 'paid_message' || item?.kind === 'message_unlock';
   const path =
     kind === 'request'
       ? '/anfragen'
-      : inTalk
-        ? `/nachricht/${creator.handle}`
-        : `/c/${creator.handle}${purchasePath(item)}`;
+      : kind === 'booking'
+        ? '/calls'
+        : inTalk
+          ? `/nachricht/${creator.handle}`
+          : `/c/${creator.handle}${purchasePath(item)}`;
   const gift = item?.gifts ? new URL(giftPath(item.gifts.code), deps.webOrigin).href : null;
   // Der Link zum Geschenk meldet niemanden an, denn er wird weitergegeben.
   const { url, guest } = gift ? { url: gift, guest: false } : await memberLink(deps, user, path);

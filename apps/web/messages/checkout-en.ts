@@ -28,6 +28,9 @@ export const checkoutEn: typeof checkoutDe = {
       `If ${name} declines or nothing arrives within ${days === 1 ? 'one day' : `${days} days`}, you’ll get your money back automatically.`,
     waiverRequest: 'Start working on my request right away.',
     waiverRequestText: 'I understand that I lose my right of withdrawal once it is delivered.',
+    waiverCall: 'I’m making a firm booking for this time.',
+    waiverCallText: (hours: number) =>
+      `I can cancel for free until ${hours < 48 ? `${hours} hours` : `${hours / 24} days`} before, but not after that.`,
     waiverText: 'I understand that I lose my right of withdrawal once the content is unlocked.',
     method: 'Payment method',
     saved: {
@@ -70,6 +73,7 @@ export const checkoutEn: typeof checkoutDe = {
       paid_message: 'Message sent',
       message_unlock: 'Unlocked',
       request: 'Request sent',
+      booking: 'Booked',
       gift: 'Your gift is ready',
     },
     doneText: {
@@ -80,6 +84,7 @@ export const checkoutEn: typeof checkoutDe = {
       paid_message: 'You’ll find the reply in your inbox.',
       message_unlock: 'The attachment is now open in your conversation.',
       request: 'You’ll find it under “Requests”. We’ll email you the decision.',
+      booking: 'We’ll email you all the details and an entry for your calendar.',
       gift: 'Whoever opens the link can redeem it. You’ll also find it under “Purchases”.',
     },
     mailed: 'Your confirmation is on its way by email.',

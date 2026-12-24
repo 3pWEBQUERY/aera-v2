@@ -15,6 +15,9 @@ import type {
   MemberDetail,
   Page,
   PlanOffer,
+  Call,
+  CallSettings,
+  CallType,
   RequestType,
   WishRequest,
   PostDraft,
@@ -77,6 +80,17 @@ export const loadBroadcasts = async (cursor?: string) =>
   redirect('/anmelden');
 export const loadBroadcast = async (id: string) =>
   (await serverApi<Broadcast>(`/broadcasts/${encodeURIComponent(id)}`)) ?? redirect('/anmelden');
+
+export const loadCalls = async (state: 'open' | 'done', cursor?: string) =>
+  (await serverApi<Page<Call>>(
+    `/bookings?${new URLSearchParams({ as: 'creator', state, ...(cursor && { cursor }) })}`,
+  )) ?? redirect('/anmelden');
+export const loadCall = async (id: string) =>
+  (await serverApi<Call>(`/bookings/${encodeURIComponent(id)}`)) ?? redirect('/anmelden');
+export const loadCallTypes = async () =>
+  ((await serverApi<{ items: CallType[] }>('/booking-types')) ?? redirect('/anmelden')).items;
+export const loadCallSettings = async () =>
+  (await serverApi<CallSettings>('/booking-settings')) ?? redirect('/anmelden');
 
 export const loadRequests = async (state: 'open' | 'done', cursor?: string) =>
   (await serverApi<Page<WishRequest>>(

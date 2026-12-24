@@ -9,6 +9,7 @@ import { checkoutEn } from './checkout-en';
 import { paymentMethodsEn } from './payment-methods-en';
 import { growthEn, growthErrorsEn } from './growth-en';
 import { contactEn } from './contact-en';
+import { callsEn } from './calls-en';
 import { requestsEn } from './requests-en';
 import { homeEn } from './home-en';
 import { discordEn } from './discord-en';
@@ -42,6 +43,7 @@ export const en: Messages = {
   ...inboxEn,
   ...contactEn,
   ...requestsEn,
+  ...callsEn,
   ...keepEn,
   ...studioEn,
   ...forumEn,
@@ -256,6 +258,10 @@ export const en: Messages = {
     broadcast_sent: 'This broadcast is already on its way. Reload the page.',
     broadcast_limit: 'You can send up to five broadcasts in 24 hours. Schedule it for later.',
     request_closed: 'This request has changed in the meantime. Reload the page.',
+    slot_taken: 'This time is no longer free. Pick another one.',
+    booking_closed: 'This call is over or already cancelled. Reload the page.',
+    too_late: 'It’s too late for that. Reload the page.',
+    room_closed: 'The video room isn’t open right now.',
     limit_reached: 'You can’t add more. Delete something you no longer need first.',
     payouts_missing: 'Set up payouts first.',
     tier_not_published: 'A matched tier is still a draft. Publish it first.',

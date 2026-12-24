@@ -77,6 +77,8 @@ export const pushJob = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('new_post'), id: z.uuid(), user_id: z.uuid() }),
   z.object({ kind: z.literal('comment_reply'), id: z.uuid(), user_id: z.uuid() }),
   z.object({ kind: z.literal('message'), id: z.uuid() }),
+  /** Ein Video-Call beginnt bald (D-7). */
+  z.object({ kind: z.literal('call'), id: z.uuid(), user_id: z.uuid() }),
   z.object({ kind: z.literal('community'), id: z.uuid() }),
   z.object({ kind: z.literal('live'), id: z.uuid(), user_id: z.uuid() }),
 ]);
@@ -117,6 +119,19 @@ export const requestEmailJob = z.object({
 export type RequestEmailJob = z.infer<typeof requestEmailJob>;
 /** Einladung in das Team eines Creators (ST-9). Als Auftrag in EMAIL_QUEUE. */
 export const TEAM_INVITE = 'team_invite';
+
+/** Was mit einem Video-Call geschehen ist (D-7), und wer davon erfährt. Als Auftrag in EMAIL_QUEUE. */
+export const callEmailJob = z.object({
+  id: z.uuid(),
+  to: z.enum(['creator', 'fan']),
+  event: z.enum(['booked', 'moved', 'move_asked', 'canceled', 'tomorrow', 'soon', 'missed', 'taken']),
+});
+export type CallEmailJob = z.infer<typeof callEmailJob>;
+/** Beide Seiten desselben Ereignisses. */
+export const callEmails = (id: string, event: CallEmailJob['event']): CallEmailJob[] => [
+  { id, to: 'fan', event },
+  { id, to: 'creator', event },
+];
 
 export const jobOptions = {
   attempts: 5,

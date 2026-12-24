@@ -1,5 +1,6 @@
 import { notifyAlert } from '@aera/core/alerts';
 import {
+  callEmails,
   CHANNEL_QUEUE,
   DISCORD_QUEUE,
   CLOCK_QUEUE,
@@ -30,6 +31,7 @@ import {
   videoOptions,
   rowJob,
   type PlanEmailJob,
+  type CallEmailJob,
   type RequestEmailJob,
   type PushJob,
   type RowJob,
@@ -41,6 +43,7 @@ import { createStorage } from '@aera/core/storage';
 import { vatFor } from '@aera/core/vat';
 import { conversionKey } from '@aera/core/video';
 import { createDb } from '@aera/db';
+import { bookingsDueSoon, settleBookings } from '@aera/db/bookings';
 import { grantLoyalty } from '@aera/db/loyalty';
 import { queueAnnualOffers } from '@aera/db/annual';
 import { sendBroadcasts } from '@aera/db/broadcasts';
@@ -62,6 +65,8 @@ import { queueTrials } from '@aera/db/trials';
 import { Queue, Worker, type Job, type RateLimiterOptions } from 'bullmq';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
+import { syncCalendars } from './calendar-sync';
+import { sendCallEmail } from './call-email';
 import { sendAnnualEmail } from './annual-email';
 import { exportCreatorData } from './creator-export';
 import { sendAccountEmail } from './account-email';
@@ -147,6 +152,7 @@ const deps = {
   sendRequestEmail: (job: RequestEmailJob) =>
     // Verspätet, weil der Auftrag kurz vor dem Ende der Transaktion entstehen kann.
     emails.add('request', job, { jobId: `request-${job.id}-${job.event}`, delay: 1000 }),
+  sendCallEmail: (job: CallEmailJob) => emails.add('call', job),
   notifyMessage: ({ users, conversation_id }: MessageNotice) =>
     notifyUsers(redis, users, { type: 'message', conversation_id }),
   channels: createChannels(env),
@@ -273,6 +279,7 @@ const workers = [
     video_failed: (data) => sendVideoFailedEmail(deps, data),
     message_refunded: (data) => sendMessageRefundedEmail(deps, data),
     request: (data) => sendRequestEmail(deps, data),
+    call: (data) => sendCallEmail(deps, data),
     plan: (data) => sendPlanEmail(deps, data),
     [LINK_BOOKING]: (data) => sendLinkBookingEmail(deps, data),
     [TEAM_INVITE]: (data) => sendTeamInviteEmail(deps, data),
@@ -346,8 +353,12 @@ const workers = [
     { maxStalledCount: 5 },
   ),
   start(EVENT_QUEUE, 5, { stripe: (data) => processStripeEvent(deps, data) }),
-  // Eigene Schlange: Auf fremde Nameserver zu warten, darf keinen geplanten Beitrag aufhalten.
-  start(DOMAIN_QUEUE, 1, { check_domains: () => checkDueDomains(db, domains) }),
+  // Eigene Schlange: Auf fremde Server zu warten, darf keinen geplanten Beitrag aufhalten.
+  start(DOMAIN_QUEUE, 2, {
+    check_domains: () => checkDueDomains(db, domains),
+    sync_calendars: () =>
+      syncCalendars(db, (err, creator) => log.warn({ err, creator }, 'Kalender liess sich nicht abgleichen')),
+  }),
   start(CHANNEL_QUEUE, 3, {
     notice: (data) => processNotice(deps, rowJob.parse(data).id),
     sync: (data) => syncChannel(db, deps.channels, rowJob.parse(data).id),
@@ -414,6 +425,12 @@ const workers = [
         report: (err, id) => log.error({ err, broadcast: id }, 'Rundnachricht'),
       });
       for (const { id } of await requestsDueSoon(db)) await deps.sendRequestEmail({ id, event: 'due' });
+      for (const { id, event, users } of await bookingsDueSoon(db)) {
+        await Promise.all(callEmails(id, event).map(deps.sendCallEmail));
+        if (!push || event !== 'soon') continue;
+        const jobs = users.map((user_id): PushJob => ({ kind: 'call', id, user_id }));
+        await pushes.addBulk(jobs.map((job) => ({ name: 'push', data: job, opts: pushOptions(job) })));
+      }
       await resumeMemberships(db);
       await sendAutomations();
       await queueAnnualOffers(db, (id) =>
@@ -468,6 +485,8 @@ const workers = [
       }
       for (const id of await expireRequests(db, report('request')))
         await deps.sendRequestEmail({ id, event: 'expired' });
+      for (const { id, event } of await settleBookings(db, report('booking')))
+        await Promise.all(callEmails(id, event).map(deps.sendCallEmail));
       // Zuerst zurück, dann hinaus: So geht kein Geld an den Creator, das dem Fan zusteht.
       await sendRefunds(db, payments, report('refund'));
       await reverseTransfers(db, payments, report('reversal'));
@@ -492,6 +511,7 @@ const clocks = Object.entries({
   settle_payments: SETTLEMENT_QUEUE,
   scan_missing: SCAN_QUEUE,
   check_domains: DOMAIN_QUEUE,
+  sync_calendars: DOMAIN_QUEUE,
   check_channels: CHANNEL_QUEUE,
   sync_discord: DISCORD_QUEUE,
 }).map(([name, queue]) => ({ name, queue: new Queue(queue, { connection: redis }) }));

@@ -20,6 +20,11 @@ const config: NextConfig = {
           : []),
       ],
     },
+    // Nur der Video-Raum darf Kamera und Mikrofon benutzen (D-7).
+    {
+      source: '/calls/:id/raum',
+      headers: [{ key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), geolocation=()' }],
+    },
   ],
 };
 export default config;

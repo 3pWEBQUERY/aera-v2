@@ -136,6 +136,7 @@ export const membersDe = {
       paid_message: 'Bezahlte Nachricht',
       message_unlock: 'Freigeschaltete Nachricht',
       request: 'Wunsch-Anfrage',
+      booking: 'Video-Call',
       gift: 'Geschenk',
     },
     status: {

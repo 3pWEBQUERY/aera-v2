@@ -50,6 +50,7 @@ export const fanDe = {
     memberships: 'Mitgliedschaften',
     purchases: 'Käufe',
     requests: 'Anfragen',
+    calls: 'Video-Calls',
     refer: 'Empfehlen',
     manage: 'Mitgliedschaft verwalten',
     account: 'Konto',

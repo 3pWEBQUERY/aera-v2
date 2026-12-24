@@ -24,6 +24,12 @@ const schema = z
     DOMAINS_TOKEN: z.string().min(32).optional(),
     /** Datei, in die der Server jede Minute seinen Bericht schreibt, siehe deploy/vps. */
     SERVER_REPORT_FILE: z.string().optional(),
+    /** Server und Geheimnis von coturn, über den Video-Calls laufen (D-7), siehe deploy/vps. */
+    TURN_HOST: z
+      .string()
+      .regex(/^[a-z0-9.-]+(:\d+)?$/i)
+      .optional(),
+    TURN_SECRET: z.string().min(32).optional(),
     TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).default(1),
     GOOGLE_CLIENT_ID: z.string().optional(),
     GOOGLE_CLIENT_SECRET: z.string().optional(),
@@ -45,6 +51,10 @@ const schema = z
   .refine((env) => !env.STRIPE_SECRET_KEY === !env.STRIPE_WEBHOOK_SECRET, {
     path: ['STRIPE_WEBHOOK_SECRET'],
     message: 'gehört zu STRIPE_SECRET_KEY; beide setzen oder keinen',
+  })
+  .refine((env) => !env.TURN_HOST === !env.TURN_SECRET, {
+    path: ['TURN_SECRET'],
+    message: 'gehört zu TURN_HOST; beide setzen oder keinen',
   })
   .refine(isSecureOrigin, { path: ['WEB_ORIGIN'], message: 'muss in Produktion mit https:// beginnen' });
 

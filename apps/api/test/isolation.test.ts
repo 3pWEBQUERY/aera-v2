@@ -231,6 +231,25 @@ async function seed() {
       due_at: new Date(Date.now() + 86_400_000),
     },
   });
+  const callType = await db.booking_types.create({
+    data: { creator_id, title: SECRET, description: SECRET, minutes: 30 },
+  });
+  const callStart = new Date(Date.now() + 5 * 60_000);
+  const call = await db.bookings.create({
+    data: {
+      creator_id,
+      user_id,
+      order_id: order.id,
+      booking_type_id: callType.id,
+      title: SECRET,
+      topic: SECRET,
+      minutes: 30,
+      cancel_hours: 24,
+      starts_at: callStart,
+      ends_at: new Date(callStart.getTime() + 1_800_000),
+      status: 'booked',
+    },
+  });
   const reply = await db.message_templates.create({ data: { creator_id, title: SECRET, body: SECRET } });
   const widget = await db.alert_widgets.create({
     data: { creator_id, name: SECRET, token_hash: randomBytes(32) },
@@ -516,6 +535,8 @@ async function seed() {
     broadcast_id: broadcast.id,
     request_type_id: requestType.id,
     wish_request_id: wish.id,
+    booking_type_id: callType.id,
+    call_id: call.id,
     widget_id: widget.id,
     event_id: alert.id,
     overlay_id: overlay.id,
@@ -638,6 +659,12 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
     sendMessage: { body: 'Hallo' },
     createBroadcast: { body: 'Hallo', filter },
     updateBroadcast: { body: 'Hallo', filter },
+    updateBookingType: {
+      title: 'Call',
+      minutes: 30,
+      prices: [{ currency: 'CHF', amount_minor: 500 }],
+      published: false,
+    },
     updateRequestType: {
       kind: 'other',
       title: 'Wunsch',
@@ -724,6 +751,7 @@ async function attack(
     hostname: 'geheim.example',
     variant: 'display',
     playlist: 'high.m3u8',
+    calendarToken: 'x'.repeat(43),
     checkoutToken: 'x'.repeat(43),
     markCode: 'GEHE-1M00',
     feedToken: 'x'.repeat(65),

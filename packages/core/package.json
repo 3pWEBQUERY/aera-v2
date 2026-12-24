@@ -18,6 +18,8 @@
     "./post-display": "./src/post-display.ts",
     "./link-page": "./src/link-page.ts",
     "./booking": "./src/booking.ts",
+    "./calendar": "./src/calendar.ts",
+    "./calls": "./src/calls.ts",
     "./forum": "./src/forum.ts",
     "./discord": "./src/discord.ts",
     "./testing-discord": "./src/testing-discord.ts",

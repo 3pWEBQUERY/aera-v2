@@ -27,6 +27,9 @@ export const checkoutDe = {
       `Lehnt ${name} ab oder kommt innert ${days === 1 ? 'eines Tages' : `${days} Tagen`} nichts, bekommst du dein Geld automatisch zurück.`,
     waiverRequest: 'Die Arbeit an meiner Anfrage soll sofort beginnen.',
     waiverRequestText: 'Mir ist klar, dass ich mein Widerrufsrecht verliere, sobald die Lieferung da ist.',
+    waiverCall: 'Ich buche diese Zeit verbindlich.',
+    waiverCallText: (hours: number) =>
+      `Bis ${hours < 48 ? `${hours} Stunden` : `${hours / 24} Tage`} vorher kann ich kostenlos absagen, danach nicht mehr.`,
     waiverText: 'Mir ist klar, dass ich mein Widerrufsrecht verliere, sobald der Inhalt freigeschaltet ist.',
     method: 'Zahlungsart',
     saved: {
@@ -70,6 +73,7 @@ export const checkoutDe = {
       paid_message: 'Nachricht gesendet',
       message_unlock: 'Freigeschaltet',
       request: 'Anfrage gesendet',
+      booking: 'Gebucht',
       gift: 'Dein Geschenk ist bereit',
     },
     doneText: {
@@ -80,6 +84,7 @@ export const checkoutDe = {
       paid_message: 'Die Antwort findest du in deinem Postfach.',
       message_unlock: 'Der Anhang liegt jetzt offen im Gespräch.',
       request: 'Du findest sie unter «Anfragen». Zur Entscheidung bekommst du eine E-Mail.',
+      booking: 'Alle Angaben und den Eintrag für deinen Kalender bekommst du per E-Mail.',
       gift: 'Wer den Link öffnet, kann es einlösen. Du findest ihn auch unter «Käufe».',
     },
     mailed: 'Die Bestätigung ist per E-Mail unterwegs.',

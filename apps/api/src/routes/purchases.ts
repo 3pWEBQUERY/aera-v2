@@ -17,6 +17,7 @@ export const orderInclude = {
   creators: true,
   payments: true,
   requests: { select: { title: true } },
+  bookings: { select: { title: true } },
   order_items: { include: { posts: true, products: true, gifts: { include: { tiers: true, posts: true } } } },
 } satisfies Prisma.ordersInclude;
 type OrderRow = Prisma.ordersGetPayload<{ include: typeof orderInclude }>;
@@ -32,6 +33,7 @@ const names = {
     paid_message: 'Bezahlte Nachricht',
     message_unlock: 'Anhang',
     request: 'Wunsch-Anfrage',
+    booking: 'Video-Call',
     other: 'Kauf',
   },
   en: {
@@ -39,11 +41,13 @@ const names = {
     paid_message: 'Paid message',
     message_unlock: 'Attachment',
     request: 'Request',
+    booking: 'Video call',
     other: 'Purchase',
   },
 };
 const kindName = (kind: string | undefined, locale: Locale) =>
-  names[locale][kind as 'tip' | 'paid_message' | 'message_unlock' | 'request'] ?? names[locale].other;
+  names[locale][kind as 'tip' | 'paid_message' | 'message_unlock' | 'request' | 'booking'] ??
+  names[locale].other;
 const itemLabel = (item: OrderRow['order_items'][number], locale: Locale, requested?: string) =>
   (item.gifts && giftLabel(locale, giftName(item.gifts), item.gifts.months)) ??
   item.posts?.title ??
@@ -83,7 +87,7 @@ export async function orderViews(
         creator: creators.get(row.creator_id)!,
         items: row.order_items.map((item) => ({
           kind: item.kind,
-          label: itemLabel(item, locale, row.requests?.title),
+          label: itemLabel(item, locale, row.requests?.title ?? row.bookings?.title),
           amount: money(item.amount_minor, row.currency),
           license_key: keys?.get(item.id) ?? null,
         })),

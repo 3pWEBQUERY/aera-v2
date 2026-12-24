@@ -24,6 +24,7 @@ const VISITOR = [
 ];
 const FAN = [
   '/anfragen',
+  '/calls',
   '/bibliothek',
   '/leseliste',
   '/bibliothek/podcasts',
@@ -48,6 +49,10 @@ const CREATOR = [
     'anfragen',
     'anfragen/angebote',
     'anfragen/angebote/neu',
+    'calls',
+    'calls/angebote',
+    'calls/angebote/neu',
+    'calls/zeiten',
     'aktionsseiten',
     'angebote',
     'automationen',
@@ -112,6 +117,9 @@ const ELSEWHERE: Record<string, string> = {
   '/admin/zugang': 'admin.spec.ts',
   '/anfragen/[id]': 'requests.spec.ts',
   '/anfragen/neu/[handle]/[typeId]': 'requests.spec.ts',
+  '/calls/[id]': 'calls.spec.ts',
+  '/calls/[id]/raum': 'calls.spec.ts',
+  '/calls/neu/[handle]/[typeId]': 'calls.spec.ts',
   '/anmelden/bestaetigen': 'sign-in.spec.ts',
   '/anmelden/fertig': 'sign-in.spec.ts',
   '/anmelden/link': 'sign-in.spec.ts',

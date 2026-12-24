@@ -9,6 +9,7 @@ import type { AlertDesign, AlertEventKind } from '@aera/core/alerts';
 import type { OverlayDesign, OverlayKind, OverlayPeriod } from '@aera/core/stream';
 import type { Platform } from '@aera/core/channels';
 import type { WhoCanWrite } from '@aera/core/inbox';
+import type { CallSide } from '@aera/core/calls';
 import type { RequestAnswer, RequestField, RequestKind } from '@aera/core/requests';
 import type { ActionTarget, ModerationKind, ReportCategory, ReportTarget } from '@aera/core/moderation';
 import type { RentalHours, SalesRules } from '@aera/core/sales-rules';
@@ -681,6 +682,7 @@ export interface PublicPage {
   products: ProductView[];
   tips_enabled: boolean;
   request_offers: RequestOffer[];
+  call_offers: CallOffer[];
   messages_enabled: boolean;
   forum_enabled: boolean;
   chat_enabled: boolean;
@@ -1201,6 +1203,66 @@ export interface Broadcast {
   created_at: string;
   stats: { recipients: number; read: number; sales: number; revenue: Money | null };
 }
+/** Angebot für einen Video-Call, wie Fans es sehen (D-7). */
+export interface CallOffer {
+  id: string;
+  title: string;
+  description: string | null;
+  minutes: number;
+  prices: Money[];
+}
+export interface CallType extends CallOffer {
+  status: 'draft' | 'published';
+}
+export interface CallSlots {
+  slots: string[];
+  cancel_hours: number;
+}
+export interface CallHours {
+  weekday: number;
+  from: string;
+  to: string;
+}
+export interface CallSettings {
+  hours: CallHours[];
+  gap_minutes: number;
+  notice_hours: number;
+  ahead_days: number;
+  cancel_hours: number;
+  away_from: string | null;
+  away_until: string | null;
+  time_zone: string;
+  feed_active: boolean;
+  calendar: { host: string; status: 'pending' | 'ok' | 'failed'; synced_at: string | null } | null;
+}
+export interface Call {
+  id: string;
+  creator: PublicPage['creator'];
+  /** Nur für den Creator. */
+  fan: { user_id: string; display_name: string | null } | null;
+  title: string;
+  topic: string | null;
+  minutes: number;
+  starts_at: string;
+  ends_at: string;
+  room_opens_at: string;
+  room_closes_at: string;
+  price: Money;
+  status: 'booked' | 'completed' | 'missed' | 'canceled' | 'refunded';
+  canceled_by: 'creator' | 'fan' | null;
+  note: string | null;
+  free_until: string;
+  move_asked: boolean;
+  can_cancel: boolean;
+  can_move: boolean;
+  created_at: string;
+  closed_at: string | null;
+}
+export interface CallRoom {
+  side: CallSide;
+  ice_servers: RTCIceServer[];
+}
+
 /** Angebot für Wunsch-Anfragen, wie Fans es sehen (D-6). */
 export interface RequestOffer {
   id: string;
@@ -1482,7 +1544,16 @@ export interface MemberAccess {
 export interface StudioPayment {
   id: string;
   paid_at: string | null;
-  kind: 'subscription' | 'post' | 'product' | 'tip' | 'paid_message' | 'message_unlock' | 'request' | 'gift';
+  kind:
+    | 'subscription'
+    | 'post'
+    | 'product'
+    | 'tip'
+    | 'paid_message'
+    | 'message_unlock'
+    | 'request'
+    | 'booking'
+    | 'gift';
   label: string;
   fan_name: string | null;
   currency: string;
@@ -1621,7 +1692,8 @@ export interface Checkout {
 }
 export interface CheckoutStatus {
   status: 'processing' | 'paid' | 'failed' | 'expired';
-  kind: 'tier' | 'post' | 'product' | 'tip' | 'paid_message' | 'message_unlock' | 'request' | 'gift';
+  kind:
+    'tier' | 'post' | 'product' | 'tip' | 'paid_message' | 'message_unlock' | 'request' | 'booking' | 'gift';
   has_access: boolean;
   /** Code eines gekauften Geschenks. */
   gift_code: string | null;

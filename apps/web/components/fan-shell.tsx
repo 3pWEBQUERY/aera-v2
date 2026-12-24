@@ -19,6 +19,7 @@ export type FanView =
   | 'memberships'
   | 'purchases'
   | 'requests'
+  | 'calls'
   | 'refer'
   | 'account'
   | 'notices';
@@ -31,12 +32,13 @@ const ITEMS: { key: Exclude<FanView, 'notices'>; href: string; icon: IconName }[
   { key: 'memberships', href: '/mitgliedschaften', icon: 'card' },
   { key: 'purchases', href: '/kaeufe', icon: 'receipt' },
   { key: 'requests', href: '/anfragen', icon: 'smile' },
+  { key: 'calls', href: '/calls', icon: 'camera' },
   { key: 'refer', href: '/empfehlen', icon: 'share' },
   { key: 'account', href: '/konto', icon: 'person' },
 ];
 
-/** Auf dem Handy teilen sich diese vier einen Platz in der unteren Leiste und haben oben eine Auswahl. */
-const OWNED: FanView[] = ['library', 'memberships', 'purchases', 'requests', 'refer'];
+/** Auf dem Handy teilen sich diese sechs einen Platz in der unteren Leiste und haben oben eine Auswahl. */
+const OWNED: FanView[] = ['library', 'memberships', 'purchases', 'requests', 'calls', 'refer'];
 
 /** Rahmen des Fan-Bereichs: Seitenleiste wie im Studio, auf dem Handy eine untere Leiste. */
 export async function FanShell({

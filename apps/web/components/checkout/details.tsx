@@ -63,9 +63,10 @@ export function Details({
   const tip = item.kind === 'tip';
   const letter = item.kind === 'paid_message' ? item : null;
   const wish = item.kind === 'request' ? item : null;
+  const call = item.kind === 'booking' ? item : null;
   const gift = item.kind === 'gift' ? item : null;
   /** Hat einen festen Preis, der nicht aus der Liste der Preise kommt. */
-  const priced = letter ?? wish ?? gift;
+  const priced = letter ?? wish ?? call ?? gift;
   const body = {
     creator_id: shop.creator.id,
     currency,
@@ -75,10 +76,18 @@ export function Details({
       ...('price_id' in item && { price_id: item.price_id }),
       ...(letter && { message: letter.message }),
       ...(wish && { answers: wish.answers }),
+      ...(call && { start: call.start, topic: call.topic }),
       ...(gift && { months: gift.months }),
     },
   };
 
+  const waiverText = letter
+    ? [t.waiverMessage, t.waiverMessageText]
+    : wish
+      ? [t.waiverRequest, t.waiverRequestText]
+      : call
+        ? [t.waiverCall, t.waiverCallText(call.cancel_hours)]
+        : [t.waiver, t.waiverText];
   const sells = item.kind === 'tier' || item.kind === 'post' || item.kind === 'product';
   const promoCode = sells && promo ? { promo_code: promo } : {};
   /** Ohne gültigen Code gilt wieder der normale Preis. */
@@ -349,6 +358,13 @@ export function Details({
       )}
       {letter && <p>{t.deadline(shop.creator.name, letter.days)}</p>}
       {wish && <p>{t.delivery(shop.creator.name, wish.days)}</p>}
+      {call && (
+        <p>
+          <strong>{call.when}</strong>
+          <br />
+          {messages.calls.fan.promise(shop.creator.name)}
+        </p>
+      )}
       {buyer ? (
         <p className="sub">{t.buyer(buyer.email)}</p>
       ) : (
@@ -405,8 +421,8 @@ export function Details({
             onChange={({ target }) => setWaiver(target.checked)}
           />
           <span>
-            <strong>{letter ? t.waiverMessage : wish ? t.waiverRequest : t.waiver}</strong>
-            <small>{letter ? t.waiverMessageText : wish ? t.waiverRequestText : t.waiverText}</small>
+            <strong>{waiverText[0]}</strong>
+            <small>{waiverText[1]}</small>
           </span>
         </label>
       )}
