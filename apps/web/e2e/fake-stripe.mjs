@@ -23,6 +23,12 @@ const fail = (message) => {
 const need = (body, ...keys) => {
   for (const key of keys) if (!body[key]) fail(`${key} fehlt`);
 };
+/** Tiefer verschachtelte Angaben liefert Stripe nicht auf einmal. */
+const checkExpand = (body) => {
+  for (const [key, path] of Object.entries(body))
+    if (key.startsWith('expand') && String(path).split('.').length > 4)
+      fail(`You cannot expand more than 4 levels of a property. Property: ${path}`);
+};
 const metadata = (body, prefix = 'metadata') =>
   Object.fromEntries(
     Object.entries(body).flatMap(([key, value]) =>
@@ -237,9 +243,12 @@ const routes = [
     /^\/v1\/invoice_payments$/,
     (body) => ({
       object: 'list',
-      data: [find(body.invoice).intent]
-        .filter(Boolean)
-        .map((intent) => ({ payment: { type: 'payment_intent', payment_intent: intent } })),
+      data: [find(body.invoice).intent].filter(Boolean).map((intent) => ({
+        payment: {
+          type: 'payment_intent',
+          payment_intent: { ...intent, latest_charge: intent.latest_charge.id },
+        },
+      })),
     }),
   ],
   ['GET', /^\/v1\/charges\/(\w+)$/, (_body, id) => find(id)],
@@ -374,6 +383,7 @@ createServer(async (request, response) => {
     const match = request.method === method && path.exec(url.pathname);
     if (!match) continue;
     try {
+      checkExpand(body);
       return answer(200, await handle(body, match[1]));
     } catch (error) {
       if (!(error instanceof Refused)) console.error(error);

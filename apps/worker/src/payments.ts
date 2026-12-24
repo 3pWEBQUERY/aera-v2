@@ -191,6 +191,8 @@ export function createPayments(env: {
     intent && typeof intent === 'object' && intent.status === 'succeeded' && intent.latest_charge
       ? readCharge(intent.latest_charge as Stripe.Charge)
       : null;
+  const charge = async (id: string) =>
+    readCharge(await stripe.charges.retrieve(id, { expand: ['balance_transaction'] }));
   return {
     async checkout(id) {
       const session = await stripe.checkout.sessions.retrieve(id, { expand: [`payment_intent.${latest}`] });
@@ -231,16 +233,20 @@ export function createPayments(env: {
       const { data } = await stripe.invoicePayments.list({
         invoice: id,
         status: 'paid',
-        expand: [`data.payment.payment_intent.${latest}`],
+        // Die Belastung samt Abrechnung läge tiefer als die vier Ebenen, die Stripe auf einmal liefert.
+        expand: ['data.payment.payment_intent'],
       });
+      const intent = data[0]?.payment.payment_intent;
+      const paid =
+        intent && typeof intent === 'object' && intent.status === 'succeeded' && idOf(intent.latest_charge);
       return {
         subscription: idOf(invoice.parent?.subscription_details?.subscription),
-        charge: chargeOf(data[0]?.payment.payment_intent),
+        charge: paid ? await charge(paid) : null,
         attempts: invoice.attempt_count,
         nextAttemptAt: invoice.next_payment_attempt ? date(invoice.next_payment_attempt) : null,
       };
     },
-    charge: async (id) => readCharge(await stripe.charges.retrieve(id, { expand: ['balance_transaction'] })),
+    charge,
     async setup(id) {
       const setup = await stripe.setupIntents.retrieve(id, { expand: ['payment_method'] });
       const { user_id, currency } = setup.metadata ?? {};
