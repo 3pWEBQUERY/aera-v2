@@ -32,6 +32,8 @@ beforeEach(async () => {
     withdrawn: false,
     refreshes: 0,
     twitchScopes: null,
+    stalled: null,
+    youtubeLiveOff: false,
   });
   h.jobs.length = 0;
 });
@@ -180,6 +182,18 @@ describe('Verknüpfen (SA-1)', () => {
     expect(await h.db.integration_events.count()).toBe(0);
   });
 
+  it('trennt auch, wenn die Plattform nicht antwortet', async () => {
+    const c = await creator();
+    const { id } = await link(c);
+    let answer = () => {};
+    fake.state.stalled = new Promise((resolve) => (answer = resolve));
+    expect((await c.request('DELETE', `/v1/integrations/${id}`)).statusCode).toBe(204);
+    expect((await list(c)).items).toEqual([]);
+    expect(fake.state.revoked).toEqual([]);
+    answer();
+    await expect.poll(() => fake.state.revoked).toHaveLength(1);
+  });
+
   it('erneuert ein abgelaufenes Token und merkt, wenn der Zugang entzogen ist', async () => {
     const c = await creator();
     const { id } = await link(c, 'kick');
@@ -227,6 +241,35 @@ describe('Live-Status (SA-2)', () => {
     await hook('twitch', fake.twitchHook('stream.offline', {}));
     await work();
     expect(await live(c)).toEqual([]);
+  });
+
+  it('zeigt verknüpfte Kanäle auch ohne laufenden Stream', async () => {
+    const c = await creator();
+    const { id } = await link(c);
+    const shown = async () => (await h.browser().request('GET', `/v1/creators/${c.handle}`)).json().channels;
+    const channel = { platform: 'twitch', channel: 'MIRA', url: 'https://www.twitch.tv/mira' };
+    expect(await live(c)).toEqual([]);
+    expect(await shown()).toEqual([channel]);
+    await h.db.integration_accounts.update({ where: { id }, data: { status: 'disconnected' } });
+    expect(await shown()).toEqual([channel]);
+    await c.request('PATCH', `/v1/integrations/${id}`, { show_live: false });
+    expect(await shown()).toEqual([]);
+    await c.request('PATCH', `/v1/integrations/${id}`, { show_live: true });
+    await h.db.creator_features.updateMany({ where: { creator_id: c.id }, data: { enabled: false } });
+    expect(await shown()).toEqual([]);
+  });
+
+  it('erkennt, dass YouTube keine Livestreams freigeschaltet hat', async () => {
+    const c = await creator();
+    const { id } = await link(c, 'youtube');
+    fake.state.youtubeLiveOff = true;
+    const answer = await c.request('POST', `/v1/integrations/${id}/check`);
+    expect(code(answer)).toEqual([409, 'live_not_enabled']);
+    const reports: unknown[] = [];
+    await checkChannels(h.db, channels, ORIGIN, (err) => reports.push(err));
+    expect(reports).toEqual([]);
+    expect((await list(c)).items[0]).toMatchObject({ status: 'active', live: null });
+    expect((await list(c)).items[0].checked_at).not.toBeNull();
   });
 
   it('fragt YouTube ab, auch auf Wunsch sofort', async () => {

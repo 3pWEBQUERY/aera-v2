@@ -12,6 +12,8 @@ export function createFakePlatforms({ twitchSecret = 'twitch-geheim' } = {}) {
     twitchScopes: null as string[] | null,
     /** Laufende Streams: Kennung und Titel. */
     live: {} as Record<string, string>,
+    /** YouTube hat Livestreams für den Kanal nicht freigeschaltet. */
+    youtubeLiveOff: false,
     subscriptions: [] as { platform: string; id: string; type: string }[],
     said: [] as { platform: string; text: string; token: string }[],
     revoked: [] as string[],
@@ -19,6 +21,8 @@ export function createFakePlatforms({ twitchSecret = 'twitch-geheim' } = {}) {
     withdrawn: false,
     refreshes: 0,
     requests: [] as string[],
+    /** Hält jede Antwort zurück, bis dieses Versprechen erfüllt ist. */
+    stalled: null as Promise<void> | null,
   };
   const ids: Record<string, string> = { mira: '100', zweite: '200' };
   const idOf = (name: string | null) => ids[name ?? ''] ?? '1';
@@ -41,6 +45,7 @@ export function createFakePlatforms({ twitchSecret = 'twitch-geheim' } = {}) {
     const method = init.method ?? 'GET';
     const at = url.host + url.pathname;
     state.requests.push(`${method} ${at}`);
+    await state.stalled;
     const auth = new Headers(init.headers).get('authorization')?.replace('Bearer ', '') ?? '';
     const form = init.body instanceof URLSearchParams ? init.body : new URLSearchParams();
     const body = typeof init.body === 'string' ? JSON.parse(init.body) : {};
@@ -123,6 +128,8 @@ export function createFakePlatforms({ twitchSecret = 'twitch-geheim' } = {}) {
         });
       }
       case 'GET www.googleapis.com/youtube/v3/liveBroadcasts': {
+        if (state.youtubeLiveOff)
+          return json({ error: { code: 403, errors: [{ reason: 'liveStreamingNotEnabled' }] } }, 403);
         const title = state.live.youtube;
         const stream = { id: 'abcdefghijk', snippet: { title }, status: { privacyStatus: 'public' } };
         return json({ items: title ? [stream] : [] });

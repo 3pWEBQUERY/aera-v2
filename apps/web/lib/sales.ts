@@ -1,6 +1,7 @@
 import { opensLater } from '@aera/core/page';
 import { addDays, toLocal } from '@aera/core/time';
 import { priceText } from './money';
+import { rulesForm } from './sales-rules';
 import type { PostDraft, SalesSettings } from './types';
 
 export type Who = 'public' | 'follower' | 'tier' | 'purchase';
@@ -43,6 +44,9 @@ export function salesFields(sales: Partial<SalesSettings>, usable: string[], cur
     price: price ? priceText(price.amount_minor) : '',
     suggested: price?.suggested_minor ? priceText(price.suggested_minor) : '',
     visibility: sales.locked_visibility ?? ('blurred' as const),
+    rules: rulesForm(sales.sales_rules, zone),
+    /** Regeln beim Öffnen: Ein altes Datum darf stehen bleiben. */
+    known: sales.sales_rules,
   };
 }
 export type SalesForm = Omit<ReturnType<typeof salesFields>, 'who' | 'visibility'> & {

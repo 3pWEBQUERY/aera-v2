@@ -291,20 +291,22 @@ export function Details({
       )}
       {gift && (
         <>
-          <div className="field">
-            <label htmlFor={`${id}-months`}>{messages.gifts.months}</label>
-            <select
-              id={`${id}-months`}
-              value={gift.months}
-              onChange={({ target }) => setItem({ ...gift, months: Number(target.value) as GiftMonths })}
-            >
-              {GIFT_MONTHS.map((months) => (
-                <option key={months} value={months}>
-                  {messages.gifts.month(months)}
-                </option>
-              ))}
-            </select>
-          </div>
+          {gift.months && (
+            <div className="field">
+              <label htmlFor={`${id}-months`}>{messages.gifts.months}</label>
+              <select
+                id={`${id}-months`}
+                value={gift.months}
+                onChange={({ target }) => setItem({ ...gift, months: Number(target.value) as GiftMonths })}
+              >
+                {GIFT_MONTHS.map((months) => (
+                  <option key={months} value={months}>
+                    {messages.gifts.month(months)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <div className="field">
             <label htmlFor={`${id}-sender`}>{messages.gifts.sender}</label>
             <input
@@ -464,7 +466,8 @@ export function Details({
         </p>
       )}
       <p className="sub fine">
-        {gift && `${messages.gifts.once} `}
+        {gift && `${messages.gifts[gift.months ? 'once' : 'oncePost']} `}
+        {quote.access_hours && `${messages.rules.rentFor(messages.rules.hours[quote.access_hours])}. `}
         {interval && `${t.renews[interval]} `}
         {quote.discount &&
           price &&

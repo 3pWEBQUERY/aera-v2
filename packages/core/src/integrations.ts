@@ -21,6 +21,8 @@ type Fetch = typeof fetch;
 
 /** Der Creator hat uns den Zugang entzogen, oder das Token gilt aus einem anderen Grund nicht mehr. */
 export class AccessLost extends Error {}
+/** Für diesen Kanal hat YouTube Livestreams nicht freigeschaltet, er kann also nicht live sein. */
+export class LiveNotEnabled extends Error {}
 
 export interface Tokens {
   access: string;
@@ -139,13 +141,19 @@ const alert = (
   message: cut(message, MESSAGE_MAX) || null,
 });
 
+const googleError = z.object({
+  error: z.object({ errors: z.array(z.object({ reason: z.string().regex(/^\w{1,60}$/) })) }),
+});
+
 function request(fetcher: Fetch) {
   async function send(url: string, init: RequestInit = {}) {
     const response = await fetcher(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
     if (response.ok) return response;
-    // Der Text der Antwort kann ein Token wiederholen, darum nur Adresse und Status.
-    const message = `${new URL(url).host}${new URL(url).pathname} ergab ${response.status}`;
-    await response.body?.cancel();
+    // Der Text der Antwort kann ein Token wiederholen, darum nur Adresse, Status und das Kennwort von Google.
+    const { data } = googleError.safeParse(await response.json().catch(() => null));
+    const reason = data?.error.errors[0]?.reason;
+    const message = `${new URL(url).host}${new URL(url).pathname} ergab ${response.status}${reason ? ` (${reason})` : ''}`;
+    if (reason === 'liveStreamingNotEnabled') throw new LiveNotEnabled(message);
     throw response.status === 401
       ? new AccessLost(message)
       : Object.assign(new Error(message), { status: response.status });

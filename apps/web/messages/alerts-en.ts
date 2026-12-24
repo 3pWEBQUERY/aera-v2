@@ -70,7 +70,8 @@ export const alertsEn: typeof alertsDe = {
     texts: { light: 'Light', dark: 'Dark' },
     volume: 'Volume',
     showMessage: 'Show the fan’s message',
-    showMessageHint: 'What someone writes with a tip appears on stream unchecked.',
+    showMessageHint:
+      'What someone writes with a tip. Choose under “Messages on stream” whether you check it first.',
     on: 'Show alert',
     template: 'Text',
     templateHint: (words) => `We fill in ${words}.`,

@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { runDueAutomations } from '../src/automations';
+import { redeemGift } from '../src/gifts';
 import { createDb, type Db, type Prisma } from '../src/index';
 import { updateMembership } from '../src/memberships';
 import { completeOrder, createOrder, syncSubscription } from '../src/purchases';
@@ -288,4 +289,54 @@ it('schenkt nach dem Kauf Zugang und dankt für Trinkgeld', async () => {
   expect(gifts[0]!.ends_at!.getTime()).toBeGreaterThan(Date.now() + 6 * DAY);
   expect(await texts(noa.id)).toEqual(['Danke!']);
   expect(await texts(lea.id)).toEqual([]);
+});
+
+it('begrüsst auch, wer eine geschenkte Mitgliedschaft einlöst', async () => {
+  const c = await creator([
+    { delay_hours: 0, text: 'Hallo {name}!' },
+    { delay_hours: 48, text: 'Schon umgesehen?' },
+  ]);
+  const every = await db.automations.create({
+    data: {
+      creator_id: c.id,
+      kind: 'custom',
+      name: 'Backstage',
+      trigger: 'member_started',
+      conditions: { tier_ids: [c.tier.id] },
+      actions: [{ type: 'message', delay_hours: 0, text: 'Willkommen in Backstage' }],
+      enabled: true,
+    },
+  });
+  const lea = await user('Lea');
+  const giver = await user();
+  const redeem = async () => {
+    const order = await createOrder(db, {
+      creatorId: c.id,
+      userId: giver.id,
+      currency: 'CHF',
+      line: { kind: 'gift', tierId: c.tier.id, months: 3, amount: 2400 },
+      checkoutTokenHash: randomBytes(32),
+      withdrawalWaiverAt: null,
+    });
+    await db.$transaction((tx) => completeOrder(tx, order.id, new Date()));
+    const { id } = await db.gifts.findFirstOrThrow({ where: { order_items: { order_id: order.id } } });
+    await db.$transaction((tx) => redeemGift(tx, id, lea.id));
+    return id;
+  };
+  const gift = await redeem();
+  await run();
+  expect((await texts(lea.id)).sort()).toEqual(['Hallo Lea!', 'Willkommen in Backstage']);
+
+  // Ein zweites Geschenk verlängert nur und begrüsst nicht nochmals.
+  await redeem();
+  expect(await db.automation_runs.count({ where: { user_id: lea.id, automation_id: every.id } })).toBe(1);
+
+  // Nach einer Erstattung bleibt der Rest des Ablaufs aus.
+  await db.entitlements.updateMany({
+    where: { source_id: gift },
+    data: { revoked_at: new Date(), revoke_reason: 'refund' },
+  });
+  await later(lea.id);
+  await run();
+  expect(await texts(lea.id)).toHaveLength(2);
 });

@@ -32,6 +32,44 @@ function chime(volume: number) {
   setTimeout(() => void context.close(), 1500);
 }
 
+/** So lange läuft ein eigener Ton höchstens, bevor die Stimme beginnt; danach spielt er leise weiter. */
+const SOUND_FIRST_MS = 3000;
+const CHIME_MS = 1200;
+/** Länger liest die Quelle nicht vor, damit der nächste Alert nicht ewig wartet. */
+const SPEECH_MAX_MS = 60_000;
+
+/** Liest vor und endet mit dem letzten Wort. Ohne Ton vom Server spricht der Browser, falls er eine Stimme hat. */
+function speak({ text, locale, audio }: NonNullable<AlertShow['speech']>, volume: number) {
+  return new Promise<void>((resolve) => {
+    let stop = () => {};
+    const done = () => {
+      clearTimeout(timer);
+      stop();
+      resolve();
+    };
+    const timer = setTimeout(done, SPEECH_MAX_MS);
+    if (audio) {
+      const bytes = Uint8Array.from(atob(audio), (char) => char.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
+      const voice = new Audio(url);
+      voice.volume = volume;
+      voice.onended = voice.onerror = done;
+      stop = () => {
+        voice.pause();
+        URL.revokeObjectURL(url);
+      };
+      voice.play().catch(done);
+    } else if ('speechSynthesis' in window && speechSynthesis.getVoices().length) {
+      const words = new SpeechSynthesisUtterance(text);
+      words.lang = locale;
+      words.volume = volume;
+      words.onend = words.onerror = done;
+      stop = () => speechSynthesis.cancel();
+      speechSynthesis.speak(words);
+    } else done();
+  });
+}
+
 interface Item {
   alert: AlertShow;
   audio: HTMLAudioElement | null;
@@ -75,7 +113,18 @@ export function AlertSource() {
         // Ohne Klick erlaubt ein gewöhnlicher Browser keinen Ton; das Bild läuft trotzdem.
         if (audio) audio.play().catch(() => {});
         else if (volume) chime(volume);
-        await sleep(alert.duration_ms);
+        const voice = async () => {
+          if (!alert.speech || !volume) return;
+          if (audio) {
+            await Promise.race([
+              new Promise((resolve) => (audio.onended = audio.onerror = resolve)),
+              sleep(SOUND_FIRST_MS),
+            ]);
+            audio.volume = volume / 4;
+          } else await sleep(CHIME_MS);
+          await speak(alert.speech, volume);
+        };
+        await Promise.all([sleep(alert.duration_ms), voice()]);
         setLeaving(true);
         await sleep(LEAVE_MS);
         audio?.pause();

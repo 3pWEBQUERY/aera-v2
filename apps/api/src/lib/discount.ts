@@ -1,10 +1,13 @@
 import { PRICE_MIN } from '@aera/core/onboarding';
 import { reduced } from '@aera/core/promo';
 import { hashToken } from '@aera/core/tokens';
-import type { DbLike, offers, prices, promo_codes, subscriptions } from '@aera/db';
+import type { Locale } from '@aera/core/queues';
+import { ruleName, rulesOf, type RulePrice } from '@aera/core/sales-rules';
+import type { creators, DbLike, offers, posts, prices, promo_codes, subscriptions } from '@aera/db';
 import type { Billing } from './billing';
 import type { CheckoutInput, Purchase } from './checkout';
 import { addMonths } from './months';
+import { memberTiers, ownPrice } from './post-rules';
 import { invalidField, Problem } from './problem';
 
 /** Rabatt auf einen Kauf oder auf die ersten Monate einer Mitgliedschaft. */
@@ -13,7 +16,7 @@ export interface Discount {
   amount: number;
   /** So viele Monate gilt er; null bei einmaligen Käufen und bei jährlicher Zahlung. */
   months: number | null;
-  source: { offer: offers } | { promo: promo_codes };
+  source: { offer: offers } | { promo: promo_codes } | { rule: RulePrice };
 }
 type Asked = Pick<CheckoutInput, 'invite_token' | 'promo_code'>;
 
@@ -27,9 +30,24 @@ export async function findDiscount(
   const invited = await switchDiscount(db, input, purchase);
   const promo = input.promo_code ? await promoDiscount(db, input.promo_code, purchase, userId) : null;
   const sale = await saleDiscount(db, purchase);
+  const own = await ruleDiscount(db, purchase, userId);
   // Bei gleicher Höhe bleibt der Code unverbraucht und die Einladung auch.
-  return [sale, invited, promo].reduce((best, next) =>
+  return [own, sale, invited, promo].reduce((best, next) =>
     next && next.amount > (best?.amount ?? 0) ? next : best,
+  );
+}
+
+/** Einführungspreis, Preis der ersten Käufer oder Mitgliederpreis eines Beitrags (V-9 bis V-11). */
+export async function ruleDiscount(
+  db: DbLike,
+  { creator, post }: Purchase,
+  userId: string | undefined,
+): Promise<Discount | null> {
+  if (!post) return null;
+  const mine = await memberTiers(db, creator.id, userId);
+  const rule = ownPrice(creator, post.row, post.price, post.sold, mine);
+  return (
+    rule && { amount: Number(post.price.amount_minor) - rule.amount_minor, months: null, source: { rule } }
   );
 }
 
@@ -104,7 +122,7 @@ async function saleDiscount(db: DbLike, purchase: Purchase) {
 }
 
 /** Was ein Rabatt an diesem Kauf ändert; null, wenn er dafür nicht gilt. */
-function applied(promo: promo_codes, { what, amount: full, fixed }: Purchase): Discount | null {
+function applied(promo: promo_codes, { what, amount: full, fixed, post }: Purchase): Discount | null {
   const kind = what.kind === 'tier' ? 'tier' : what.line.kind;
   const id =
     what.kind === 'tier'
@@ -115,6 +133,7 @@ function applied(promo: promo_codes, { what, amount: full, fixed }: Purchase): D
           ? what.line.productId
           : null;
   // Bei freier Preiswahl bestimmt schon der Fan den Betrag.
+  if (post && !rulesOf(post.row).discounts_allowed) return null;
   if (!id || !fixed || !appliesTo(promo, kind, id)) return null;
   const amount = saved(promo, kind, full);
   if (!amount) return null;
@@ -169,8 +188,24 @@ export function salePrice(
       amount_minor: full - best.amount,
       ends_at: best.sale.ends_at!,
       months: price.billing_interval === 'month' ? best.sale.duration_months : null,
+      left: null,
     }
   );
+}
+
+/** Preis eines Beitrags aus einer Aktion oder seinen eigenen Regeln, je nachdem was günstiger ist; null ohne beides. */
+export function postPrice(
+  creator: Pick<creators, 'default_currency'>,
+  post: Pick<posts, 'id' | 'sales_rules'>,
+  price: prices,
+  { sales, sold, mine, locale }: { sales: promo_codes[]; sold: number; mine: string[]; locale: Locale },
+) {
+  const rules = rulesOf(post);
+  const sale = rules.discounts_allowed ? salePrice(sales, { kind: 'post', id: post.id }, price) : null;
+  const own = ownPrice(creator, post, price, sold, mine);
+  if (!own || (sale && sale.amount_minor <= own.amount_minor)) return sale;
+  const { amount_minor, ends_at, left } = own;
+  return { name: ruleName(locale, rules, own), amount_minor, ends_at, months: null, left };
 }
 
 async function requireUnused(db: DbLike, promo: promo_codes, userId: string | undefined) {
@@ -225,6 +260,7 @@ export async function reserveDiscount(
       },
     });
   }
+  if (!('offer' in source)) return null;
   const { offer } = source;
   await tx.$queryRaw`select id from offers where id = ${offer.id}::uuid for update`;
   const now = await tx.offers.findUniqueOrThrow({
