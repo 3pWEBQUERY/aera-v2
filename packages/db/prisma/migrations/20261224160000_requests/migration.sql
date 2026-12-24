@@ -55,18 +55,30 @@ create index on requests (conversation_id);
 create index requests_due on requests (due_at) where status in ('open', 'accepted', 'delivering');
 comment on table requests is 'Bezahlte Wunsch-Anfrage. Der Transfer folgt nach der Lieferung, sonst wird automatisch erstattet. [D-6]';
 
-alter table order_items drop constraint order_items_kind_check;
-alter table order_items add constraint order_items_kind_check
-  check (kind in ('post', 'product', 'tip', 'paid_message', 'message_unlock', 'gift', 'request'));
+-- Die neuen Werte kommen zu den bestehenden dazu, damit Werte anderer Migrationen bleiben.
+do $do$
+declare
+  change record;
+begin
+  for change in
+    select v.name, v.added, c.conrelid::regclass as target, pg_get_constraintdef(c.oid) as known
+    from (values
+      ('order_items_kind_check', array['request']),
+      ('fee_rules_item_kind_check', array['request']),
+      ('refunds_reason_check', array['request_declined', 'request_canceled', 'request_expired'])
+    ) as v (name, added) join pg_constraint c on c.conname = v.name
+  loop
+    if position('ARRAY[' in change.known) = 0 then
+      raise exception '% sieht anders aus als erwartet', change.name;
+    end if;
+    execute format('alter table %s drop constraint %I', change.target, change.name);
+    execute format('alter table %s add constraint %I %s', change.target, change.name, replace(change.known, 'ARRAY[',
+      'ARRAY[' || (select string_agg(quote_literal(value) || '::text, ', '') from unnest(change.added) as value)));
+  end loop;
+end;
+$do$;
 
-alter table fee_rules drop constraint fee_rules_item_kind_check;
-alter table fee_rules add constraint fee_rules_item_kind_check
-  check (item_kind in ('subscription', 'post', 'product', 'tip', 'paid_message', 'message_unlock', 'gift', 'request'));
 -- Dieselbe Gebühr wie für bezahlte Nachrichten, auch wo sie für einen Tarif oder Creator schon geändert wurde.
 insert into fee_rules (plan_code, creator_id, item_kind, fee_bps, valid_from, valid_until)
 select plan_code, creator_id, 'request', fee_bps, valid_from, valid_until from fee_rules where item_kind = 'paid_message';
 
-alter table refunds drop constraint refunds_reason_check;
-alter table refunds add constraint refunds_reason_check
-  check (reason in ('requested', 'message_unanswered', 'moderation', 'duplicate', 'fraud', 'withdrawal',
-    'request_declined', 'request_canceled', 'request_expired'));
