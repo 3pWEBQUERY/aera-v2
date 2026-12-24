@@ -8,6 +8,10 @@
   min-height: 100dvh;
   padding: 26px var(--pad) 72px;
 }
+/* Im Studio sind alle Seiten gleich breit wie das Postfach. */
+.studio:not(.fan, .admin) > main {
+  max-width: 1480px;
+}
 .side {
   z-index: 20;
   background: var(--surface);
@@ -92,7 +96,6 @@
 .settings {
   display: grid;
   gap: 20px;
-  width: min(760px, 100%);
 }
 .inner-rows {
   padding: 4px var(--in);
