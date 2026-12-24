@@ -19,6 +19,7 @@ const AREAS: [path: string, ...roles: TeamRole[]][] = [
   // Einstellen kann ein Forum oder einen Kanal nur der Inhaber.
   ['/studio/forum/'],
   ['/studio/chat/'],
+  ['/studio/forum/auswertung', 'moderation'],
   ['/studio/postfach', 'inbox'],
   ['/studio/rundnachrichten', 'inbox'],
   ['/studio/anfragen', 'inbox'],

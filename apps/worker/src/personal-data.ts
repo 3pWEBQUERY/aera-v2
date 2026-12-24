@@ -85,6 +85,8 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
       from forum_threads t join forums f on f.id = t.forum_id join creators c on c.id = t.creator_id where t.user_id = ${user}`,
     forum_antworten: Prisma.sql`select c.name as creator, t.title as thread, m.search_text as text, m.status, m.status_reason, m.created_at, m.edited_at, m.deleted_at
       from forum_comments m join forum_threads t on t.id = m.thread_id join creators c on c.id = m.creator_id where m.user_id = ${user}`,
+    forum_wiki: Prisma.sql`select c.name as creator, f.name as forum, w.revision, w.blocks, w.created_at
+      from forum_wiki_revisions w join forums f on f.id = w.forum_id join creators c on c.id = f.creator_id where w.user_id = ${user}`,
     forum_wertungen: Prisma.sql`select c.name as creator, v.thread_id, v.comment_id, v.value, v.created_at
       from forum_votes v join creators c on c.id = v.creator_id where v.user_id = ${user}`,
     forum_abstimmungen: Prisma.sql`select t.title as thread, o.label as answer, v.created_at

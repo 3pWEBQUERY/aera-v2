@@ -12,6 +12,7 @@ export const PAYMENT_KINDS = [
   'gift',
   'bundle',
   'pass',
+  'question',
   'course',
 ] as const;
 export const PERIODS = ['all', 'month', 'last', 'year'] as const;

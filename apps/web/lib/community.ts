@@ -1,6 +1,13 @@
-import type { COMMENT_SORTS, ForumAction, ForumKind, LINK_RULES, ThreadType } from '@aera/core/forum';
+import type {
+  COMMENT_SORTS,
+  ForumAction,
+  ForumKind,
+  LINK_RULES,
+  RoundState,
+  ThreadType,
+} from '@aera/core/forum';
 import type { TextBlock } from '@aera/core/rich-text';
-import type { ApiImage, MediaItem, Page, Poll, PostView, Price } from './types';
+import type { ApiImage, MediaItem, Money, Page, Poll, PostView, Price } from './types';
 
 export interface ForumFlair {
   id: string;
@@ -55,6 +62,8 @@ export interface Forum extends ForumBase {
   last_thread_at: string | null;
   /** Ungelesene Nachrichten in einem Kanal. */
   unread: number;
+  /** Es gibt eine Wiki-Seite, und diese Person darf sie lesen (FO-19). */
+  has_wiki: boolean;
 }
 export interface CommunityViewer {
   user_id: string | null;
@@ -82,6 +91,19 @@ interface ForumRef {
   id: string;
   name: string;
   slug: string;
+}
+/** Fragerunde (FO-18): Einträge der obersten Ebene sind Fragen. */
+export interface QuestionRound {
+  starts_at: string;
+  ends_at: string;
+  state: RoundState;
+  /** Leer, wenn es keine bezahlten Fragen gibt. */
+  prices: Money[];
+  answer_days: number;
+  question_count: number;
+  answered_count: number;
+  /** Nur für Creator und Moderation. */
+  paid_open_count: number | null;
 }
 export interface ForumThread {
   id: string;
@@ -117,6 +139,7 @@ export interface ForumThread {
   poll: Omit<Poll, 'question'> | null;
   post: PostView | null;
   answer_comment_id: string | null;
+  round: QuestionRound | null;
 }
 export interface ForumComment {
   id: string;
@@ -133,9 +156,35 @@ export interface ForumComment {
   vote: Vote;
   mine: boolean;
   edited: boolean;
+  /** Nur in einer Fragerunde auf der obersten Ebene. */
+  question: {
+    answered: boolean;
+    paid: boolean;
+    /** Betrag und Frist sehen nur der Creator und die Person, die gefragt hat. */
+    sale: { status: 'open' | 'answered' | 'refunded'; amount: Money; answer_due_at: string | null } | null;
+  } | null;
+}
+export interface Wiki {
+  blocks: TextBlock[];
+  revision: number;
+  updated_at: string;
+  updated_by: string;
+}
+export interface WikiPage {
+  forum: Forum;
+  viewer: CommunityViewer;
+  wiki: Wiki | null;
+}
+export interface WikiRevision {
+  revision: number;
+  created_at: string;
+  author: string;
 }
 /** Nachricht in einem Kanal (C-2). */
-export interface ChatMessage extends Omit<ForumComment, 'thread_id' | 'depth' | 'score' | 'vote'> {
+export interface ChatMessage extends Omit<
+  ForumComment,
+  'thread_id' | 'depth' | 'score' | 'vote' | 'question'
+> {
   forum_id: string;
   last_reply_at: string | null;
   media: MediaItem[];
@@ -206,7 +255,7 @@ export interface CommunityLogEntry {
 }
 export interface CommunityNotice {
   id: string;
-  kind: 'reply' | 'mention' | 'approved' | 'removed' | 'post_comment';
+  kind: 'reply' | 'mention' | 'approved' | 'removed' | 'post_comment' | 'question';
   creator: { id: string; name: string; handle: string };
   actor: string | null;
   /** Thema im Forum oder, bei `post_comment`, der Beitrag. Das andere ist null. */
@@ -234,6 +283,8 @@ export const COMMENT_PARAMS: Record<(typeof COMMENT_SORTS)[number], string> = {
   new: 'neu',
   old: 'alt',
 };
+export const QUESTION_PARAMS = { all: 'alle', open: 'offen', answered: 'beantwortet' } as const;
+export type QuestionFilter = keyof typeof QUESTION_PARAMS;
 /** Wert der API zu einem aus der Adresse. */
 export function fromParam<K extends string>(params: Record<K, string>, value: unknown, fallback: K): K {
   const [found] = (Object.entries(params) as [K, string][]).find(([, name]) => name === value) ?? [];

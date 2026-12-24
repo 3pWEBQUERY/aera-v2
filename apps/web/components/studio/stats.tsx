@@ -199,13 +199,18 @@ export function Figures({ title, numbers }: { title: string; numbers: [string, s
 export function Shares({
   title,
   none,
+  note,
   rows,
+  most = Math.max(1, ...rows.map((row) => row.size)),
 }: {
   title: string;
   none?: string;
+  /** Erklärung unter den Balken. */
+  note?: string;
+  /** Wert für einen vollen Balken; ohne Angabe der grösste. */
+  most?: number;
   rows: { key: string; name: string; value: string; size: number; href?: string }[];
 }) {
-  const most = Math.max(1, ...rows.map((row) => row.size));
   const id = `anteil-${title.replace(/\s+/g, '-')}`;
   return (
     <section className="panel" aria-labelledby={id}>
@@ -225,6 +230,7 @@ export function Shares({
       ) : (
         <p className="nothing">{none}</p>
       )}
+      {note && <p className="sub">{note}</p>}
     </section>
   );
 }
