@@ -12,6 +12,7 @@ import { alignCredit } from './credits';
 import { planReward } from './fan-referrals';
 import { bookReferralShare } from './referrals';
 import { assignLicenseKey } from './license-keys';
+import { bundleValues, splitSale } from './splits';
 import { draftRequest, openRequest, type RequestDraft } from './requests';
 
 /*
@@ -101,6 +102,10 @@ export async function createOrder(
           message_unlock_id: line.kind === 'message_unlock' ? line.messageUnlockId : undefined,
           bundle_id: line.kind === 'bundle' ? line.bundleId : undefined,
           bundle_product_ids: line.kind === 'bundle' ? line.productIds : undefined,
+          bundle_values:
+            line.kind === 'bundle'
+              ? await bundleValues(tx, [...line.productIds, ...line.courseIds], order.currency)
+              : undefined,
           bundle_course_ids: line.kind === 'bundle' ? line.courseIds : undefined,
           course_id: line.kind === 'course' ? line.courseId : undefined,
           pass_id: line.kind === 'pass' ? line.passId : undefined,
@@ -634,6 +639,7 @@ export async function bookPayment(
     platformFee,
     sourceKey: `payment/${payment.stripe_charge_id}`,
   });
+  const shares = await splitSale(tx, payment, creatorNet, `payment/${payment.stripe_charge_id}`);
   if (creatorNet > 0) {
     const first = await tx.payments.aggregate({
       where: { creator_id, paid_at: { not: null } },
@@ -648,16 +654,25 @@ export async function bookPayment(
       (kind === 'request' && !(await tx.requests.count({ where: { order_id, status: 'delivered' } }))) ||
       (kind === 'booking' && !(await tx.bookings.count({ where: { order_id, status: 'completed' } })));
     const isNew = paid_at!.getTime() - first._min.paid_at!.getTime() < NEW_CREATOR_MS;
-    await tx.transfers.create({
-      data: {
-        creator_id,
-        payment_id: paymentId,
-        kind: 'sale',
-        currency,
-        amount_minor: creatorNet,
-        status: waiting ? 'awaiting_delivery' : 'scheduled',
-        release_at: new Date(paid_at!.getTime() + (isNew ? payment.creators.transfer_delay_days * DAY : 0)),
-      },
+    const amounts = new Map<string, number>();
+    for (const { creatorId, amount } of shares)
+      amounts.set(creatorId, (amounts.get(creatorId) ?? 0) + amount);
+    const rest = creatorNet - shares.reduce((sum, { amount }) => sum + amount, 0);
+    // Das Risiko hängt an der Zahlung, darum wartet jeder Anteil so lange wie der des Verkäufers.
+    const plan = (creator_id: string, kind: 'sale' | 'split', amount_minor: number) => ({
+      creator_id,
+      payment_id: paymentId,
+      kind,
+      currency,
+      amount_minor,
+      status: waiting ? 'awaiting_delivery' : 'scheduled',
+      release_at: new Date(paid_at!.getTime() + (isNew ? payment.creators.transfer_delay_days * DAY : 0)),
+    });
+    await tx.transfers.createMany({
+      data: [
+        plan(creator_id, 'sale', rest),
+        ...[...amounts].map(([creatorId, amount]) => plan(creatorId, 'split', amount)),
+      ],
     });
   }
   return true;

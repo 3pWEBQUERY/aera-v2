@@ -2,6 +2,7 @@ import { allVideoKeys } from '@aera/core/video';
 import { unlinkDiscord } from './discord';
 import { Prisma, type Db, type DbLike } from './index';
 import { updateMembership } from './memberships';
+import { endSplitsOfClosing } from './splits';
 
 /** Offene Geldgeschäfte der eigenen Seite `c`. Erst danach darf das Konto weg, sonst fehlt der Empfänger. */
 const openMoney = Prisma.sql`
@@ -87,6 +88,7 @@ export async function closeMemberships(
   stripe: { endMembership(id: string): Promise<void>; cancelMembership(id: string): Promise<void> },
   report: (err: unknown, id: string) => void,
 ) {
+  await endSplitsOfClosing(db);
   const due = await db.$queryRaw<{ id: string; stripe: string; status: string }[]>`
     select distinct s.id, s.stripe_subscription_id as stripe, s.status from subscriptions s
     join creators c on c.id = s.creator_id
@@ -200,6 +202,17 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
       OR: [{ user_id }, ...(email ? [{ email }] : []), ...(creator ? [{ creator_id: creator.id }] : [])],
     },
   });
+  await tx.splits.updateMany({
+    where: {
+      status: { in: ['invited', 'active'] },
+      OR: [
+        ...(email ? [{ email, recipient_id: null }] : []),
+        ...(creator ? [{ creator_id: creator.id }, { recipient_id: creator.id }] : []),
+      ],
+    },
+    data: { status: 'ended', ended_at: now },
+  });
+  if (email) await tx.splits.updateMany({ where: { email }, data: { email: null } });
   await tx.waitlist_entries.deleteMany({ where: { user_id } });
   await tx.push_subscriptions.deleteMany({ where: { user_id } });
   await tx.sessions.deleteMany({ where: { user_id } });
