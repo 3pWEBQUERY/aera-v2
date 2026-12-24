@@ -14,6 +14,7 @@ import type { App } from '../plugins/validation';
 export const orderInclude = {
   creators: true,
   payments: true,
+  requests: { select: { title: true } },
   order_items: { include: { posts: true, products: true } },
 } satisfies Prisma.ordersInclude;
 type OrderRow = Prisma.ordersGetPayload<{ include: typeof orderInclude }>;
@@ -24,13 +25,25 @@ export const paymentInclude = {
 type PaymentRow = Prisma.paymentsGetPayload<{ include: typeof paymentInclude }>;
 
 const names = {
-  de: { tip: 'Trinkgeld', paid_message: 'Bezahlte Nachricht', message_unlock: 'Anhang', other: 'Kauf' },
-  en: { tip: 'Tip', paid_message: 'Paid message', message_unlock: 'Attachment', other: 'Purchase' },
+  de: {
+    tip: 'Trinkgeld',
+    paid_message: 'Bezahlte Nachricht',
+    message_unlock: 'Anhang',
+    request: 'Wunsch-Anfrage',
+    other: 'Kauf',
+  },
+  en: {
+    tip: 'Tip',
+    paid_message: 'Paid message',
+    message_unlock: 'Attachment',
+    request: 'Request',
+    other: 'Purchase',
+  },
 };
 const kindName = (kind: string | undefined, locale: Locale) =>
-  names[locale][kind as 'tip' | 'paid_message' | 'message_unlock'] ?? names[locale].other;
-const itemLabel = (item: OrderRow['order_items'][number], locale: Locale) =>
-  item.posts?.title ?? item.products?.name ?? kindName(item.kind, locale);
+  names[locale][kind as 'tip' | 'paid_message' | 'message_unlock' | 'request'] ?? names[locale].other;
+const itemLabel = (item: OrderRow['order_items'][number], locale: Locale, requested?: string) =>
+  item.posts?.title ?? item.products?.name ?? requested ?? kindName(item.kind, locale);
 const paymentLabel = (payment: PaymentRow, locale: Locale) =>
   payment.item_name ?? kindName(payment.orders?.order_items[0]?.kind, locale);
 
@@ -64,7 +77,7 @@ export async function orderViews(
         creator: creators.get(row.creator_id)!,
         items: row.order_items.map((item) => ({
           kind: item.kind,
-          label: itemLabel(item, locale),
+          label: itemLabel(item, locale, row.requests?.title),
           amount: money(item.amount_minor, row.currency),
           license_key: keys?.get(item.id) ?? null,
         })),

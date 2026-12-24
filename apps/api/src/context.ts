@@ -1,5 +1,12 @@
 import type { DomainProbe } from '@aera/core/dns';
-import type { LinkBookingJob, ReplyEmailJob, RowJob, SignInEmailJob, VideoLimitJob } from '@aera/core/queues';
+import type {
+  LinkBookingJob,
+  ReplyEmailJob,
+  RequestEmailJob,
+  RowJob,
+  SignInEmailJob,
+  VideoLimitJob,
+} from '@aera/core/queues';
 import type { Storage } from '@aera/core/storage';
 import type { Db } from '@aera/db';
 import type { Redis } from 'ioredis';
@@ -38,6 +45,8 @@ export interface Context {
   sendLinkRequestEmail(job: RowJob): Promise<unknown>;
   /** Meldet einen gebuchten oder abgesagten Termin. */
   sendLinkBookingEmail(job: LinkBookingJob): Promise<unknown>;
+  /** Meldet Zusage, Absage oder Rückzug einer Wunsch-Anfrage. */
+  sendRequestEmail(job: RequestEmailJob): Promise<unknown>;
   sendDeletionEmail(job: RowJob): Promise<unknown>;
   /** Baut den Export eines Creators oder den Datenexport eines Kontos. */
   runExport(name: 'creator' | 'personal_data', job: RowJob): Promise<unknown>;

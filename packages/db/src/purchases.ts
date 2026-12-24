@@ -5,6 +5,7 @@ import type { DbLike, orders, payments, prices, Prisma, subscriptions } from './
 import { planAt } from './plans';
 import { bookReferralShare } from './referrals';
 import { assignLicenseKey } from './license-keys';
+import { draftRequest, openRequest, type RequestDraft } from './requests';
 
 /*
  * Bestellung, Freischaltung und Buchung an einer Stelle. API und Worker rufen diese Funktionen in ihrer Transaktion auf;
@@ -26,6 +27,7 @@ export type OrderLine = { amount: number; priceId?: string } & (
   | { kind: 'tip'; message?: string }
   | { kind: 'paid_message'; text: string; replyDays: number }
   | { kind: 'message_unlock'; messageUnlockId: string }
+  | ({ kind: 'request' } & RequestDraft)
 );
 
 export async function createOrder(
@@ -67,6 +69,7 @@ export async function createOrder(
     },
   });
   if (line.kind === 'paid_message') await draftPaidMessage(tx, row, line);
+  if (line.kind === 'request') await draftRequest(tx, row, line);
   return row;
 }
 
@@ -128,6 +131,7 @@ export async function completeOrder(tx: DbLike, orderId: string, paidAt: Date): 
     await follow(tx, order.creator_id, order.user_id);
   }
   if (order.order_items.some((item) => item.kind === 'paid_message')) await deliverPaidMessage(tx, order.id);
+  if (order.order_items.some((item) => item.kind === 'request')) await openRequest(tx, order.id, paidAt);
   for (const item of order.order_items) {
     // Ist der letzte Schlüssel während der Zahlung weggegangen, wartet der Kauf auf Nachschub.
     if (item.products?.kind === 'license_key') await assignLicenseKey(tx, item.product_id!, item.id);
@@ -317,9 +321,9 @@ async function itemName(tx: DbLike, target: { orderId: string } | { subscription
   }
   const item = await tx.order_items.findFirst({
     where: { order_id: target.orderId },
-    include: { posts: true, products: true },
+    include: { posts: true, products: true, orders: { include: { requests: true } } },
   });
-  return item?.posts?.title ?? item?.products?.name ?? null;
+  return item?.posts?.title ?? item?.products?.name ?? item?.orders.requests?.title ?? null;
 }
 
 /** Hält eine eingegangene Zahlung fest, je Belastung bei Stripe genau einmal. Verteilt wird sie mit `bookPayment`. */
@@ -466,10 +470,13 @@ export async function bookPayment(
       where: { creator_id, paid_at: { not: null } },
       _min: { paid_at: true },
     });
-    // Bei bezahlten Nachrichten fliesst das Geld erst nach der Antwort (D-2). Sie kann vor der Abrechnung da sein.
+    // Im Direktkontakt fliesst das Geld erst nach der Antwort oder Lieferung (D-2, D-6). Sie kann vor der Abrechnung
+    // da sein.
+    const order_id = payment.order_id!;
     const waiting =
-      kind === 'paid_message' &&
-      !(await tx.paid_messages.count({ where: { order_id: payment.order_id!, status: 'answered' } }));
+      (kind === 'paid_message' &&
+        !(await tx.paid_messages.count({ where: { order_id, status: 'answered' } }))) ||
+      (kind === 'request' && !(await tx.requests.count({ where: { order_id, status: 'delivered' } })));
     const isNew = paid_at!.getTime() - first._min.paid_at!.getTime() < NEW_CREATOR_MS;
     await tx.transfers.create({
       data: {

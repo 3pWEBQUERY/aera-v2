@@ -32,6 +32,7 @@
     "./money": "./src/money.ts",
     "./vat": "./src/vat.ts",
     "./inbox": "./src/inbox.ts",
+    "./requests": "./src/requests.ts",
     "./realtime": "./src/realtime.ts",
     "./server-report": "./src/server-report.ts",
     "./proof": "./src/proof.ts",

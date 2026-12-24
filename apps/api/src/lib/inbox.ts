@@ -66,6 +66,22 @@ export async function requirePaidContact(db: DbLike, creator: creators) {
   }
 }
 
+/** Kann der Creator diesem Fan schreiben? */
+export async function requireReachable(
+  db: DbLike,
+  creator: creators,
+  conversation: { user_id: string; blocked_at: Date | null },
+) {
+  if (creator.status === 'suspended') {
+    throw new Problem(403, 'creator_suspended', 'Diese Seite ist gesperrt');
+  }
+  if (conversation.blocked_at) {
+    throw new Problem(409, 'conversation_blocked', 'Zuerst muss die Sperre weg');
+  }
+  const reachable = await db.users.count({ where: { id: conversation.user_id, status: 'active' } });
+  if (!reachable) throw new Problem(409, 'recipient_unavailable', 'Dieses Konto gibt es nicht mehr');
+}
+
 /** Prüft die Anhänge einer Nachricht. Ergibt true, wenn ein Video noch umgewandelt wird. */
 export async function requireMessageFiles(db: DbLike, owner: Prisma.media_assetsWhereInput, ids: string[]) {
   const files = await db.media_assets.findMany({
@@ -116,6 +132,9 @@ const membershipOf = (user_id: string, now = new Date()) =>
 export const findConversation = (db: DbLike, creator_id: string, user_id: string) =>
   db.conversations.findUnique({ where: { creator_id_user_id: { creator_id, user_id } } });
 
+const hasAcceptedRequest = async (db: DbLike, conversation_id: string) =>
+  (await db.requests.count({ where: { conversation_id, status: { in: ['accepted', 'delivering'] } } })) > 0;
+
 /** Ob hier jemand Mitglied werden kann. Ohne eingerichtete Auszahlung steht keine Stufe zum Kauf. */
 export async function membershipsOnSale(db: DbLike, creator_id: string, on: Set<string>) {
   if (!on.has('memberships') || !(await paidOffersVisible(db, creator_id))) return false;
@@ -141,6 +160,9 @@ export async function writingRules(
   ]);
   if (!on.has('inbox') || conversation?.blocked_at) return no;
   if (creator.status !== 'published' && !conversation) return no;
+  // Zu einer angenommenen Wunsch-Anfrage gibt es oft Rückfragen (D-6).
+  if (conversation && (await hasAcceptedRequest(db, conversation.id)))
+    return { can_write_free: true, needs: null };
   if (who_can_write === 'nobody' || who_can_write === 'paid_only') return no;
   if (who_can_write === 'everyone') return { can_write_free: true, needs: null };
   const [member, follower] = userId
@@ -156,11 +178,12 @@ export async function writingRules(
 
 /**
  * Darf dieser Fan Dateien schicken? Erst, wenn der Creator in diesem Gespräch geschrieben hat. So bekommt niemand
- * ungefragt Bilder von Unbekannten. Eine Rundnachricht zählt nicht.
+ * ungefragt Bilder von Unbekannten. Eine Rundnachricht zählt nicht, eine angenommene Wunsch-Anfrage schon.
  */
 export async function fanMayAttach(db: DbLike, creator: creators, conversation_id: string, userId: string) {
   if (!(await writingRules(db, creator, userId)).can_write_free) return false;
   return (
+    (await hasAcceptedRequest(db, conversation_id)) ||
     (await db.messages.count({
       where: { conversation_id, from_creator: true, broadcast_id: null, ...delivered },
     })) > 0

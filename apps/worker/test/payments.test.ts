@@ -23,6 +23,7 @@ import {
 import { endUnpaidPlans, sendPlanEmail } from '../src/plan';
 import { sendDunningEmail } from '../src/dunning-email';
 import { sendReceiptEmail } from '../src/receipt-email';
+import { sendRequestEmail } from '../src/request-email';
 import {
   bookOpenPayments,
   planReferralShares,
@@ -84,6 +85,7 @@ let receipts: string[] = [];
 let notices: string[][] = [];
 let mailed: string[] = [];
 let alerts: string[] = [];
+let requested: { id: string; event: string }[] = [];
 let planMails: PlanEmailJob[] = [];
 const deps = {
   db: undefined as unknown as Db,
@@ -92,6 +94,7 @@ const deps = {
   sendPlanEmail: async (job: PlanEmailJob) => planMails.push(job),
   notifyMessage: async ({ users }: { users: string[] }) => notices.push(users),
   sendMessageEmail: async ({ id }: { id: string }) => mailed.push(id),
+  sendRequestEmail: async (job: { id: string; event: string }) => requested.push(job),
   notifyAlert: async (_creator: string, id: string) => alerts.push(id),
   vatFor: (_country: string | null): Vat | null => null,
 };
@@ -101,6 +104,7 @@ beforeEach(() => {
   notices = [];
   mailed = [];
   alerts = [];
+  requested = [];
   planMails = [];
   stripe.moved = [];
   stripe.retried = [];
@@ -957,6 +961,59 @@ describe('Erstattung und Rückbuchung', () => {
     await requestRefund(db, { paymentId: second!.id, reason: 'requested' });
     await run(sendRefunds);
     expect(stripe.ended).toEqual([m.stripeId]);
+  });
+});
+
+describe('Wunsch-Anfrage', () => {
+  it('meldet sich nach der Zahlung beim Creator und wartet mit der Überweisung', async () => {
+    const s = await shop();
+    const fan = await s.user({ email: 'noah@example.com', email_verified_at: new Date(), display_name: 'Noah' });
+    const type = await db.request_types.create({
+      data: { creator_id: s.creator.id, kind: 'greeting', title: 'Gruss' },
+    });
+    const o = await order(s, fan.id, {
+      kind: 'request',
+      amount: 1000,
+      typeId: type.id,
+      type: 'greeting',
+      title: 'Gruss',
+      deliveryDays: 3,
+      answers: [{ label: 'Für wen?', type: 'short', value: 'Lea <3' }],
+    });
+    await event('checkout.session.completed', o.session);
+    await event('checkout.session.completed', o.session);
+    const request = await db.requests.findUniqueOrThrow({ where: { order_id: o.id } });
+    expect(request.status).toBe('open');
+    // Bei kurzer Lieferfrist endet die Zeit für die Zusage mit ihr.
+    expect(request.decide_by).toEqual(request.due_at);
+    expect(requested).toEqual([{ id: request.id, event: 'new' }]);
+    const { status } = await db.transfers.findFirstOrThrow({ where: { payments: { order_id: o.id } } });
+    expect(status).toBe('awaiting_delivery');
+
+    const mails: Mail[] = [];
+    const email = (id: string, name: string) =>
+      sendRequestEmail(
+        { db, webOrigin: 'https://aera.example', sendMail: async (mail) => (mails.push(mail), randomUUID()) },
+        { id, event: name },
+      );
+    await db.users.update({
+      where: { id: s.creator.owner_user_id },
+      data: { email: 'creator-wunsch@example.com' },
+    });
+    expect(await email(request.id, 'new')).toBe('sent');
+    expect(mails[0]).toMatchObject({ to: 'creator-wunsch@example.com', subject: 'Neue Anfrage von Noah' });
+    expect(mails[0]!.html).toContain('Lea &#60;3');
+    expect(mails[0]!.text).toContain(`https://aera.example/studio/anfragen/${request.id}`);
+    // Die Zusage steht noch aus.
+    expect(await email(request.id, 'accepted')).toBe('obsolete');
+    await db.requests.update({
+      where: { id: request.id },
+      data: { status: 'declined', note: 'Leider krank' },
+    });
+    expect(await email(request.id, 'declined')).toBe('sent');
+    expect(mails[1]).toMatchObject({ to: 'noah@example.com' });
+    expect(mails[1]!.text).toContain('Leider krank');
+    expect(mails[1]!.text).toContain(`https://aera.example/anfragen/${request.id}`);
   });
 });
 

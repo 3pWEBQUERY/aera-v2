@@ -32,6 +32,16 @@ import type { App } from '../plugins/validation';
 
 const inProgress = () => new Problem(409, 'checkout_in_progress', 'Für diesen Kauf läuft schon eine Zahlung');
 
+/** Wohin es nach dem Kauf geht. */
+const targetPath = (
+  handle: string,
+  item: (NonNullable<Parameters<typeof purchasePath>[0]> & { kind: string }) | undefined,
+) => {
+  if (item?.kind === 'request') return '/anfragen';
+  if (item?.kind === 'paid_message' || item?.kind === 'message_unlock') return `/nachricht/${handle}`;
+  return `/c/${handle}${purchasePath(item)}`;
+};
+
 export async function checkoutRoutes(app: App) {
   const { db, redis, env, billing } = app.ctx;
   const stripe = (): Billing => {
@@ -62,7 +72,7 @@ export async function checkoutRoutes(app: App) {
       const discount = await findDiscount(db, request.body, purchase);
       const { kind } = request.body.item;
       const prices =
-        'id' in request.body.item && kind !== 'message_unlock'
+        'id' in request.body.item && kind !== 'message_unlock' && kind !== 'request'
           ? await db.prices.findMany({
               ...currentPrices,
               where: { ...currentPrices.where, [`${kind}_id`]: request.body.item.id },
@@ -95,7 +105,7 @@ export async function checkoutRoutes(app: App) {
   async function findBuyer(request: FastifyRequest, { email, age_confirmed, item }: CheckoutInput) {
     const current = await currentBuyer(request);
     // Beides steht im Postfach, und das braucht ein Konto.
-    if ((item.kind === 'paid_message' || item.kind === 'message_unlock') && (!current || current.is_guest))
+    if (['paid_message', 'message_unlock', 'request'].includes(item.kind) && (!current || current.is_guest))
       throw unauthorized();
     if (current) {
       if (!current.age_confirmed_at) {
@@ -344,9 +354,7 @@ export async function checkoutRoutes(app: App) {
         kind: order ? order.order_items[0]!.kind : 'tier',
         has_access: paid && mine,
         access_by_email: !mine,
-        target_path: ['paid_message', 'message_unlock'].includes(order?.order_items[0]?.kind ?? '')
-          ? `/nachricht/${creator.handle}`
-          : `/c/${creator.handle}${purchasePath(order?.order_items[0])}`,
+        target_path: targetPath(creator.handle, order?.order_items[0]),
         failure_code: canceled ? 'canceled' : null,
       };
     },

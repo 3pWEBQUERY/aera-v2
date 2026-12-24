@@ -21,6 +21,7 @@ import {
   paidMessageOffer,
   requireMessageFiles,
   requirePaidContact,
+  requireReachable,
   visibleTo,
   attachmentsNotAllowed,
   writingNotAllowed,
@@ -225,14 +226,7 @@ export async function conversationRoutes(app: App) {
         if (mediaIds.length && !(await fanMayAttach(db, creator, conversation.id, auth.userId)))
           throw attachmentsNotAllowed();
       } else {
-        if (creator.status === 'suspended') {
-          throw new Problem(403, 'creator_suspended', 'Diese Seite ist gesperrt');
-        }
-        if (conversation.blocked_at) {
-          throw new Problem(409, 'conversation_blocked', 'Zuerst muss die Sperre weg');
-        }
-        const reachable = await db.users.count({ where: { id: conversation.user_id, status: 'active' } });
-        if (!reachable) throw new Problem(409, 'recipient_unavailable', 'Dieses Konto gibt es nicht mehr');
+        await requireReachable(db, creator, conversation);
         if (price) await requirePaidContact(db, creator);
       }
       const preparing = await requireMessageFiles(

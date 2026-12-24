@@ -10,7 +10,7 @@ import {
   type EmailText,
 } from './email';
 
-type Kind = 'content' | 'tip' | 'message' | 'joined' | 'renewed';
+type Kind = 'content' | 'tip' | 'message' | 'request' | 'joined' | 'renewed';
 interface Purchase {
   /** Beitrag, Produkt oder Stufe. */
   item: string;
@@ -26,50 +26,60 @@ const texts: Record<'de' | 'en', (kind: Kind, p: Purchase) => EmailText> = {
       content: `Freigeschaltet: ${p.item}`,
       tip: `Danke für dein Trinkgeld an ${p.creator}`,
       message: `Deine Nachricht an ${p.creator} ist angekommen`,
+      request: `Deine Anfrage ist bei ${p.creator}`,
       joined: `Willkommen bei ${p.creator}`,
       renewed: `Deine Mitgliedschaft bei ${p.creator} läuft weiter`,
     }[kind],
     intro: [
       'Deine Zahlung von ',
       p.total,
-      `${kind === 'joined' || kind === 'renewed' ? ` für ${p.item}` : ''} ist eingegangen. Belegnummer ${p.receipt}.`,
+      `${['joined', 'renewed', 'request'].includes(kind) ? ` für ${p.item}` : ''} ist eingegangen. Belegnummer ${p.receipt}.`,
     ],
     button:
       kind === 'content'
         ? 'Jetzt ansehen'
         : kind === 'message'
           ? 'Zum Gespräch'
-          : `Zur Seite von ${p.creator}`,
+          : kind === 'request'
+            ? 'Anfrage ansehen'
+            : `Zur Seite von ${p.creator}`,
     note: p.guest
       ? `Der Link meldet dich gleich an. Er funktioniert einmal und gilt ${GUEST_LINK_HOURS} Stunden. Danach meldest du dich mit dieser E-Mail-Adresse an, ein Passwort brauchst du nicht.`
       : kind === 'message'
         ? 'Kommt innert der Frist keine Antwort, erhältst du dein Geld automatisch zurück.'
-        : 'Deinen Kauf findest du in deinem Konto, wenn du mit dieser E-Mail-Adresse angemeldet bist.',
+        : kind === 'request'
+          ? 'Lehnt der Creator ab oder liefert er nicht rechtzeitig, erhältst du dein Geld automatisch zurück.'
+          : 'Deinen Kauf findest du in deinem Konto, wenn du mit dieser E-Mail-Adresse angemeldet bist.',
   }),
   en: (kind, p) => ({
     subject: {
       content: `Unlocked: ${p.item}`,
       tip: `Thanks for tipping ${p.creator}`,
       message: `Your message to ${p.creator} was delivered`,
+      request: `Your request is with ${p.creator}`,
       joined: `Welcome to ${p.creator}`,
       renewed: `Your ${p.creator} membership continues`,
     }[kind],
     intro: [
       'We received your payment of ',
       p.total,
-      `${kind === 'joined' || kind === 'renewed' ? ` for ${p.item}` : ''}. Receipt number ${p.receipt}.`,
+      `${['joined', 'renewed', 'request'].includes(kind) ? ` for ${p.item}` : ''}. Receipt number ${p.receipt}.`,
     ],
     button:
       kind === 'content'
         ? 'View it now'
         : kind === 'message'
           ? 'Open the conversation'
-          : `Go to ${p.creator}`,
+          : kind === 'request'
+            ? 'View request'
+            : `Go to ${p.creator}`,
     note: p.guest
       ? `The link signs you in. It works once and expires in ${GUEST_LINK_HOURS} hours. After that, sign in with this email address; you don’t need a password.`
       : kind === 'message'
         ? 'If there’s no reply before the deadline, you’ll get your money back automatically.'
-        : 'You’ll find your purchase when you’re signed in with this email address.',
+        : kind === 'request'
+          ? 'If the creator declines or doesn’t deliver in time, you’ll get your money back automatically.'
+          : 'You’ll find your purchase when you’re signed in with this email address.',
   }),
 };
 
@@ -107,9 +117,16 @@ export async function sendReceiptEmail(deps: EmailDeps, data: unknown) {
       ? 'tip'
       : item?.kind === 'paid_message'
         ? 'message'
-        : 'content';
+        : item?.kind === 'request'
+          ? 'request'
+          : 'content';
   const inTalk = item?.kind === 'paid_message' || item?.kind === 'message_unlock';
-  const path = inTalk ? `/nachricht/${creator.handle}` : `/c/${creator.handle}${purchasePath(item)}`;
+  const path =
+    kind === 'request'
+      ? '/anfragen'
+      : inTalk
+        ? `/nachricht/${creator.handle}`
+        : `/c/${creator.handle}${purchasePath(item)}`;
   const { url, guest } = await memberLink(deps, user, path);
   const locale = user.locale === 'en' ? 'en' : 'de';
   const text = texts[locale](kind, {

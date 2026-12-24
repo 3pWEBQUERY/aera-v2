@@ -19,6 +19,7 @@
     "./memberships": "./src/memberships.ts",
     "./statements": "./src/statements.ts",
     "./refunds": "./src/refunds.ts",
+    "./requests": "./src/requests.ts",
     "./deletion": "./src/deletion.ts"
   },
   "scripts": {

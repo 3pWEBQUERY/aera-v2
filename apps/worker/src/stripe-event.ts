@@ -1,4 +1,4 @@
-import { rowJob, type PlanEmailJob, type RowJob } from '@aera/core/queues';
+import { rowJob, type PlanEmailJob, type RequestEmailJob, type RowJob } from '@aera/core/queues';
 import { includedVat, type Vat } from '@aera/core/vat';
 import type { Db, DbLike, payment_methods } from '@aera/db';
 import { recordAlert, type NewAlert } from '@aera/db/alerts';
@@ -29,6 +29,8 @@ export interface EventDeps {
   notifyMessage(notice: MessageNotice): Promise<unknown>;
   /** Meldet eine bezahlte Nachricht auch per E-Mail. */
   sendMessageEmail(job: { id: string }): Promise<unknown>;
+  /** Meldet dem Creator eine neue Wunsch-Anfrage. */
+  sendRequestEmail(job: RequestEmailJob): Promise<unknown>;
   /** Meldet einen Stream-Alert an die offenen Quellen des Creators. */
   notifyAlert(creatorId: string, alertId: string): Promise<unknown>;
   /** MWST auf Zahlungen von Fans aus diesem Land. */
@@ -264,6 +266,8 @@ const finishCheckout: Handler = async (deps, tx, id) => {
       if (await tx.paid_messages.count({ where: { order_id: order.id } }))
         deps.after(() => deps.sendMessageEmail({ id: notice.message_id }));
     }
+    const request = await tx.requests.findUnique({ where: { order_id: order.id } });
+    if (request) deps.after(() => deps.sendRequestEmail({ id: request.id, event: 'new' }));
   }
   await saveCharge(deps, tx, order, { orderId: order.id }, charge);
 };

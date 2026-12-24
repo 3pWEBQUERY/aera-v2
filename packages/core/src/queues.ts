@@ -74,6 +74,13 @@ export const linkBookingJob = z.object({
 });
 export type LinkBookingJob = z.infer<typeof linkBookingJob>;
 
+/** Was mit einer Wunsch-Anfrage geschehen ist (D-6). Als Auftrag in EMAIL_QUEUE; wer davon erfährt, folgt daraus. */
+export const requestEmailJob = z.object({
+  id: z.uuid(),
+  event: z.enum(['new', 'due', 'accepted', 'declined', 'canceled', 'expired']),
+});
+export type RequestEmailJob = z.infer<typeof requestEmailJob>;
+
 export const jobOptions = {
   attempts: 5,
   backoff: { type: 'exponential', delay: 2_000 },

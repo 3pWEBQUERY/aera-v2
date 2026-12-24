@@ -223,6 +223,7 @@ model conversations {
   creators        creators   @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   users           users      @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   messages        messages[]
+  requests        requests[]
 
   @@unique([creator_id, id])
   @@unique([creator_id, user_id])
@@ -365,6 +366,8 @@ model creators {
   referral_conversions                                   referral_conversions?
   referral_links                                         referral_links[]
   reports                                                reports[]
+  request_types                                          request_types[]
+  requests                                               requests[]
   sales_settings_log                                     sales_settings_log[]
   tags                                                   tags[]
   themes                                                 themes?
@@ -943,6 +946,7 @@ model messages {
   paid_messages_paid_messages_creator_id_answered_message_idTomessages paid_messages[]       @relation("paid_messages_creator_id_answered_message_idTomessages")
   paid_messages_paid_messages_creator_id_message_idTomessages          paid_messages?        @relation("paid_messages_creator_id_message_idTomessages")
   reactions                                                            reactions[]
+  requests                                                             requests?
 
   @@unique([creator_id, id])
   @@unique([broadcast_id, conversation_id], map: "messages_broadcast", where: raw("(broadcast_id IS NOT NULL)"))
@@ -1106,6 +1110,7 @@ model orders {
   users                      users           @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   paid_messages              paid_messages?
   payments                   payments[]
+  requests                   requests?
 
   @@unique([creator_id, id])
   @@index([creator_id, created_at(sort: Desc)])
@@ -1994,6 +1999,7 @@ model users {
   refunds                                                                refunds[]
   reports_reports_assigned_toTousers                                     reports[]                 @relation("reports_assigned_toTousers")
   reports_reports_reporter_user_idTousers                                reports[]                 @relation("reports_reporter_user_idTousers")
+  requests                                                               requests[]
   sales_settings_log                                                     sales_settings_log[]
   sessions                                                               sessions[]
   stripe_customers                                                       stripe_customers[]
@@ -2117,4 +2123,71 @@ model broadcasts {
 
   @@unique([creator_id, id])
   @@index([send_at], map: "broadcasts_due", where: raw("(status = ANY (ARRAY['scheduled'::text, 'sending'::text]))"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model request_type_prices {
+  creator_id      String        @db.Uuid
+  request_type_id String        @db.Uuid
+  currency        String
+  amount_minor    BigInt
+  request_types   request_types @relation(fields: [creator_id, request_type_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([request_type_id, currency])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model request_types {
+  id                  String                @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id          String                @db.Uuid
+  kind                String
+  title               String
+  description         String?
+  delivery_days       Int                   @default(7) @db.SmallInt
+  fields              Json                  @default("[]")
+  status              String                @default("draft")
+  created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime              @default(now()) @db.Timestamptz(6)
+  request_type_prices request_type_prices[]
+  creators            creators              @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  requests            requests[]
+
+  @@unique([creator_id, id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model requests {
+  id                   String        @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id           String        @db.Uuid
+  user_id              String        @db.Uuid
+  order_id             String        @unique @db.Uuid
+  request_type_id      String        @db.Uuid
+  conversation_id      String        @db.Uuid
+  kind                 String
+  title                String
+  answers              Json          @default("[]")
+  delivery_days        Int           @db.SmallInt
+  status               String        @default("awaiting_payment")
+  decide_by            DateTime?     @db.Timestamptz(6)
+  due_at               DateTime?     @db.Timestamptz(6)
+  note                 String?
+  delivered_message_id String?       @unique @db.Uuid
+  reminded_at          DateTime?     @db.Timestamptz(6)
+  closed_at            DateTime?     @db.Timestamptz(6)
+  created_at           DateTime      @default(now()) @db.Timestamptz(6)
+  conversations        conversations @relation(fields: [conversation_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  creators             creators      @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  orders               orders        @relation(fields: [creator_id, order_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  request_types        request_types @relation(fields: [creator_id, request_type_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  messages             messages?     @relation(fields: [delivered_message_id], references: [id], onUpdate: NoAction)
+  users                users         @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([creator_id, order_id], map: "requests_creator_id_order_id_idx")
+  @@index([conversation_id])
+  @@index([creator_id, id])
+  @@index([due_at], map: "requests_due", where: raw("(status = ANY (ARRAY['open'::text, 'accepted'::text, 'delivering'::text]))"))
+  @@index([user_id, id])
 }

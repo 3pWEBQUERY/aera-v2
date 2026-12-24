@@ -68,6 +68,8 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
           where t.message_id = m.id and a.uploaded_by = ${user}) as attachments
       from messages m join conversations v on v.id = m.conversation_id join creators c on c.id = v.creator_id
       where v.user_id = ${user} and m.deleted_at is null and m.status = 'sent'`,
+    wunsch_anfragen: Prisma.sql`select c.name as creator, r.title, r.answers, r.status, r.note, r.due_at, r.created_at, r.closed_at
+      from requests r join creators c on c.id = r.creator_id where r.user_id = ${user} and r.status <> 'awaiting_payment'`,
     rundnachrichten: Prisma.sql`select b.body, b.currency, b.amount_minor, b.status, b.send_at, b.sent_at, b.created_at
       from broadcasts b where b.created_by = ${user}`,
     einladungen: Prisma.sql`select c.name as creator, m.email, m.name, m.member_since, m.invited_at, m.opened_at, m.unsubscribed_at

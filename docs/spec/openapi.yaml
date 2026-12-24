@@ -7336,6 +7336,429 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/request-types:
+    get:
+      operationId: listRequestTypes
+      tags:
+      - Postfach
+      summary: Eigene Angebote für Wunsch-Anfragen
+      x-requirements:
+      - D-6
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RequestType'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createRequestType
+      tags:
+      - Postfach
+      summary: Angebot für Wunsch-Anfragen anlegen
+      x-requirements:
+      - D-6
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestTypeInput'
+      responses:
+        '201':
+          description: Angelegt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RequestType'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/request-types/{requestTypeId}:
+    put:
+      operationId: updateRequestType
+      tags:
+      - Postfach
+      summary: Angebot ändern; schon gekaufte Anfragen bleiben, wie sie waren
+      x-requirements:
+      - D-6
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: requestTypeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestTypeInput'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RequestType'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteRequestType
+      tags:
+      - Postfach
+      summary: Angebot löschen; offene Anfragen daraus laufen weiter
+      x-requirements:
+      - D-6
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: requestTypeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/requests:
+    get:
+      operationId: listRequests
+      tags:
+      - Postfach
+      summary: Wunsch-Anfragen als Fan oder Creator; offene nach Frist, erledigte die neusten zuerst
+      x-requirements:
+      - D-6
+      x-role: Fan oder Creator
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: as
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - fan
+          - creator
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - open
+          - done
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                - next_cursor
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Request'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/requests/{wishRequestId}:
+    get:
+      operationId: getRequest
+      tags:
+      - Postfach
+      summary: Einzelne Wunsch-Anfrage
+      x-requirements:
+      - D-6
+      x-role: Fan oder Creator
+      security:
+      - session: []
+      parameters:
+      - name: wishRequestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Request'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/requests/{wishRequestId}/accept:
+    post:
+      operationId: acceptRequest
+      tags:
+      - Postfach
+      summary: Anfrage annehmen; geliefert wird bis due_at
+      x-requirements:
+      - D-6
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: wishRequestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Request'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/requests/{wishRequestId}/decline:
+    post:
+      operationId: declineRequest
+      tags:
+      - Postfach
+      summary: Anfrage ablehnen, auch nach der Zusage; der Fan erhält sein Geld zurück
+      x-requirements:
+      - D-6
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: wishRequestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                note:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 500
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Request'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/requests/{wishRequestId}/cancel:
+    post:
+      operationId: cancelRequest
+      tags:
+      - Postfach
+      summary: Anfrage zurückziehen, solange sie nicht angenommen ist
+      x-requirements:
+      - D-6
+      x-role: Fan
+      security:
+      - session: []
+      parameters:
+      - name: wishRequestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Request'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/requests/{wishRequestId}/deliver:
+    post:
+      operationId: deliverRequest
+      tags:
+      - Postfach
+      summary: Lieferung als Nachricht im Gespräch; danach wird das Geld frei
+      x-requirements:
+      - D-6
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: wishRequestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                body:
+                  type: string
+                  maxLength: 2000
+                media_ids:
+                  type: array
+                  maxItems: 10
+                  items:
+                    type: string
+                    format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Request'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/broadcasts:
     get:
       operationId: listBroadcasts
@@ -12652,6 +13075,11 @@ components:
           - published
         tips_enabled:
           type: boolean
+        request_offers:
+          type: array
+          items:
+            $ref: '#/components/schemas/RequestOffer'
+          description: Leer, solange Fans hier keine Wunsch-Anfragen kaufen können.
         messages_enabled:
           type: boolean
           description: Ob Fans hier überhaupt schreiben können. Wer genau, sagt getContactOptions.
@@ -12671,6 +13099,7 @@ components:
       - url
       - status
       - tips_enabled
+      - request_offers
       - messages_enabled
       - show_platform_badge
       - system_messages
@@ -14621,6 +15050,7 @@ components:
           - tip
           - paid_message
           - message_unlock
+          - request
           - tier
         id:
           type: string
@@ -14633,10 +15063,16 @@ components:
           minimum: 1
         message:
           type: string
+        answers:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 1000
+          description: Nur bei einer Wunsch-Anfrage, je Kennung der Frage eine Antwort
       additionalProperties: false
       required:
       - kind
-      description: id ist der Beitrag, das Produkt, die Stufe oder der gesperrte Anhang. amount_minor nur bei Trinkgeld und freier Preiswahl, message bei Trinkgeld und bezahlter Nachricht.
+      description: id ist der Beitrag, das Produkt, die Stufe, der gesperrte Anhang oder das Angebot für Wunsch-Anfragen. amount_minor nur bei Trinkgeld und freier Preiswahl, message bei Trinkgeld und bezahlter Nachricht.
     CheckoutInput:
       type: object
       properties:
@@ -14813,6 +15249,7 @@ components:
           - tip
           - paid_message
           - message_unlock
+          - request
           - tier
         has_access:
           type: boolean
@@ -15138,6 +15575,7 @@ components:
           - product
           - tier
           - message_unlock
+          - request
         id:
           type: string
           format: uuid
@@ -15652,6 +16090,272 @@ components:
       required:
       - creator_id
       - body
+    RequestField:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[a-z0-9-]{1,36}$
+        label:
+          type: string
+          minLength: 1
+          maxLength: 120
+        type:
+          type: string
+          enum:
+          - short
+          - long
+          - link
+        required:
+          type: boolean
+      additionalProperties: false
+      required:
+      - id
+      - label
+      - type
+      - required
+    RequestOffer:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - video
+          - feedback
+          - greeting
+          - other
+        title:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        delivery_days:
+          type: integer
+          minimum: 1
+          maximum: 30
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/RequestField'
+        prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/Money'
+      additionalProperties: false
+      required:
+      - id
+      - kind
+      - title
+      - description
+      - delivery_days
+      - fields
+      - prices
+      description: Angebot für Wunsch-Anfragen, wie Fans es sehen. [D-6]
+    RequestType:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - video
+          - feedback
+          - greeting
+          - other
+        title:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        delivery_days:
+          type: integer
+          minimum: 1
+          maximum: 30
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/RequestField'
+        prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/Money'
+        status:
+          type: string
+          enum:
+          - draft
+          - published
+      additionalProperties: false
+      required:
+      - id
+      - kind
+      - title
+      - description
+      - delivery_days
+      - fields
+      - prices
+      - status
+    RequestTypeInput:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - video
+          - feedback
+          - greeting
+          - other
+        title:
+          type: string
+          minLength: 1
+          maxLength: 80
+        description:
+          type:
+          - string
+          - 'null'
+          maxLength: 600
+        delivery_days:
+          type: integer
+          minimum: 1
+          maximum: 30
+        fields:
+          type: array
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/RequestField'
+        prices:
+          type: array
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/Money'
+        published:
+          type: boolean
+          description: Für Fans sichtbar. Dafür braucht es einen Preis und die eingerichtete Auszahlung.
+      additionalProperties: false
+      required:
+      - kind
+      - title
+      - delivery_days
+      - fields
+      - prices
+      - published
+    Request:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        creator:
+          $ref: '#/components/schemas/PublicCreator'
+        fan:
+          anyOf:
+          - type: object
+            properties:
+              user_id:
+                type: string
+                format: uuid
+              display_name:
+                type:
+                - string
+                - 'null'
+            additionalProperties: false
+            required:
+            - user_id
+            - display_name
+          - type: 'null'
+          description: Nur für den Creator.
+        kind:
+          type: string
+          enum:
+          - video
+          - feedback
+          - greeting
+          - other
+        title:
+          type: string
+        answers:
+          type: array
+          items:
+            type: object
+            properties:
+              label:
+                type: string
+              type:
+                type: string
+                enum:
+                - short
+                - long
+                - link
+              value:
+                type: string
+            additionalProperties: false
+            required:
+            - label
+            - type
+            - value
+        price:
+          $ref: '#/components/schemas/Money'
+        status:
+          type: string
+          enum:
+          - open
+          - accepted
+          - delivering
+          - delivered
+          - declined
+          - canceled
+          - expired
+          - refunded
+          description: delivering sieht nur der Creator. Die Lieferung wartet dann noch auf ihr Video.
+        decide_by:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        due_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        note:
+          type:
+          - string
+          - 'null'
+          description: Begründung der Absage
+        conversation_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        closed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - creator
+      - fan
+      - kind
+      - title
+      - answers
+      - price
+      - status
+      - decide_by
+      - due_at
+      - note
+      - conversation_id
+      - created_at
+      - closed_at
+      description: Bezahlte Wunsch-Anfrage. Bis decide_by sagt der Creator zu, bis due_at liefert er, sonst wird erstattet. [D-6]
     Broadcast:
       type: object
       properties:
@@ -16373,6 +17077,7 @@ components:
           type: string
           enum:
           - paid_message_due
+          - request_due
           - payout_requirements
           - checklist
           - report_action
@@ -18650,6 +19355,7 @@ components:
           - tip
           - paid_message
           - message_unlock
+          - request
         fee_bps:
           type: integer
           minimum: 0
@@ -18700,6 +19406,7 @@ components:
           - tip
           - paid_message
           - message_unlock
+          - request
         fee_bps:
           type: integer
           minimum: 0
