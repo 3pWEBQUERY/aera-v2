@@ -2477,5 +2477,3 @@ model requests {
   @@index([due_at], map: "requests_due", where: raw("(status = ANY (ARRAY['open'::text, 'accepted'::text, 'delivering'::text]))"))
   @@index([user_id, id])
 }
-
-

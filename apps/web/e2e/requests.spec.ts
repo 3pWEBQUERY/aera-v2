@@ -75,6 +75,11 @@ test('Ein Fan bestellt ein persönliches Video, der Creator sagt zu und liefert'
     await checkout.getByRole('button', { name: 'Schliessen' }).click();
     await expect(fan).toHaveURL('/anfragen');
   };
+  // Erst wenn das Formular reagiert, behält es Eingaben.
+  await expect(async () => {
+    await fan.getByRole('button', { name: 'Weiter zur Zahlung' }).click();
+    await expect(fan.getByText('Gib deinen Namen an.')).toBeVisible({ timeout: 1000 });
+  }).toPass();
   await fan.getByLabel('Dein Name').fill('Noah Frei');
   await fan.getByLabel('Link zu deiner Arbeit').fill('kein link');
   await fan.getByRole('button', { name: 'Weiter zur Zahlung' }).click();
