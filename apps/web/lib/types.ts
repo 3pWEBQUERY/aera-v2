@@ -456,6 +456,8 @@ export interface PostDraft {
     tier_id: string | null;
     available_from: string | null;
   }[];
+  /** Nur in Listen; null, solange der Beitrag nie erschienen ist. */
+  counts?: { views: number; likes: number; comments: number } | null;
 }
 export interface PostView {
   excerpt?: string | null;
