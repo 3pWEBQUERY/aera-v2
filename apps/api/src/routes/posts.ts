@@ -15,6 +15,7 @@ import { MEDIA_TITLE_MAX, POLL_OPTION_MAX, POLL_OPTIONS_MAX, POLL_QUESTION_MAX }
 import { rulesOf } from '@aera/core/sales-rules';
 import { Prisma, type creators, type DbLike } from '@aera/db';
 import { z } from 'zod';
+import { postCounts } from '../lib/analytics';
 import { setCollections, setTags } from '../lib/collections';
 import { editing, requireOwnContent } from '../lib/creators';
 import { enableFeature } from '../lib/page';
@@ -448,7 +449,16 @@ export async function postRoutes(app: App) {
         include: postInclude,
         ...args,
       });
-      return page(rows, request.query.limit, draftView);
+      const appeared = (post: PostRow) =>
+        post.published_at !== null && !['draft', 'scheduled'].includes(post.status);
+      const counts = await postCounts(
+        db,
+        rows.filter(appeared).map((r) => r.id),
+      );
+      return page(rows, request.query.limit, (post) => ({
+        ...draftView(post),
+        counts: appeared(post) ? counts(post.id) : null,
+      }));
     },
   );
 

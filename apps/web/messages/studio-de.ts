@@ -85,6 +85,8 @@ export const studioDe = {
       archived: 'Archiviert',
       blocked: 'Gesperrt',
     },
+    /** Spalten der Liste. */
+    columns: { post: 'Beitrag', views: 'Aufrufe', likes: 'Likes', comments: 'Kommentare' },
     type: {
       text: 'Text',
       image: 'Bild',
