@@ -10,6 +10,7 @@ import { membersDe } from './members-de';
 import { inboxDe } from './inbox-de';
 import { onboardingDe } from './onboarding-de';
 import { giftsDe } from './gifts-de';
+import { packsDe } from './packs-de';
 import { salesRulesDe } from './sales-rules-de';
 import { promosDe } from './promos-de';
 import { statsDe } from './stats-de';
@@ -31,6 +32,7 @@ export const de = {
   ...promosDe,
   ...giftsDe,
   ...salesRulesDe,
+  ...packsDe,
   ...alertsDe,
   signIn: {
     title: 'Schön, dass du da bist',

@@ -122,6 +122,8 @@ export const membersEn: typeof membersDe = {
       paid_message: 'Paid message',
       message_unlock: 'Unlocked message',
       gift: 'Gift',
+      bundle: 'Bundle',
+      pass: 'Pass',
     },
     status: {
       processing: 'Processing',

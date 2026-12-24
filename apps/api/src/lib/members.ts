@@ -1,3 +1,5 @@
+import { passLabel } from '@aera/core/passes';
+import type { Locale } from '@aera/core/queues';
 import type { MemberFilter, MemberStatus } from '@aera/core/members';
 import { Prisma, type DbLike } from '@aera/db';
 import { people } from '@aera/db/members';
@@ -130,12 +132,12 @@ async function withTotals<T extends Pick<MemberRow, 'user_id' | 'since'>>(
 }
 
 /** Was ein Mitglied gerade öffnen darf, mit dem Namen der Sache. */
-export async function memberAccess(db: DbLike, creator_id: string, user_id: string) {
+export async function memberAccess(db: DbLike, creator_id: string, user_id: string, locale: Locale) {
   const rows = await db.entitlements.findMany({
     where: {
       creator_id,
       user_id,
-      resource_type: { in: ['tier', 'post', 'product'] },
+      resource_type: { in: ['tier', 'post', 'product', 'pass'] },
       revoked_at: null,
       OR: [{ ends_at: null }, { ends_at: { gt: new Date() } }],
     },
@@ -144,15 +146,17 @@ export async function memberAccess(db: DbLike, creator_id: string, user_id: stri
   const find = (type: string) => ({
     where: { id: { in: rows.filter((r) => r.resource_type === type).map((r) => r.resource_id) } },
   });
-  const [tiers, posts, products] = await Promise.all([
+  const [tiers, posts, products, passes] = await Promise.all([
     db.tiers.findMany({ ...find('tier'), select: { id: true, name: true } }),
     db.posts.findMany({ ...find('post'), select: { id: true, title: true } }),
     db.products.findMany({ ...find('product'), select: { id: true, name: true } }),
+    db.passes.findMany(find('pass')),
   ]);
   const titles = new Map([
     ...tiers.map((t) => [t.id, t.name] as const),
     ...posts.map((p) => [p.id, p.title] as const),
     ...products.map((p) => [p.id, p.name] as const),
+    ...passes.map((p) => [p.id, passLabel(locale, p.hours)] as const),
   ]);
   return rows.map((row) => ({ ...entitlementView(row), title: titles.get(row.resource_id) ?? '' }));
 }

@@ -143,6 +143,8 @@ async function seed() {
   await db.license_keys.create({
     data: { creator_id, product_id: product.id, key_encrypted: randomBytes(8), key_hash: randomBytes(32) },
   });
+  const bundle = await db.bundles.create({ data: { creator_id, name: SECRET, slug: 'geheim' } });
+  await db.passes.create({ data: { creator_id, hours: 24 } });
   const order = await db.orders.create({
     data: { creator_id, user_id, currency: 'CHF', total_minor: 500, status: 'paid', paid_at: new Date() },
   });
@@ -319,6 +321,8 @@ async function seed() {
     price_id: price.id,
     collection_id: collection.id,
     product_id: product.id,
+    product_ids: product.id,
+    bundle_id: bundle.id,
     order_id: order.id,
     payment_id: payment.id,
     subscription_id: subscription.id,
@@ -452,6 +456,7 @@ it('trennt die Creator bei jeder Operation', async () => {
 
   /** Werte, die keine Kennung sind, aber gültig sein müssen. */
   const plain: Record<string, string> = {
+    hours: '24',
     provider: 'google',
     step: '1',
     feature: 'posts',

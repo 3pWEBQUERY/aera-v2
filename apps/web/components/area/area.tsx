@@ -8,6 +8,7 @@ import { errorText } from '@/messages';
 import { AlertEditor } from '../alerts/alert-editor';
 import { useMessages } from '../i18n';
 import { ColorBox, FeatureBox, GuardianBox, OfferBox, PayoutBox, PublishBox } from './boxes';
+import { BundleEditor } from './bundle-editor';
 import { BulkEditor } from './bulk-editor';
 import { CollectionEditor } from './collection-editor';
 import { PostEditor } from './post-editor';
@@ -17,7 +18,7 @@ import { ProductEditor } from './product-editor';
 export type Task =
   /** `post`: ein Beitrag, der nicht in AreaData steht. `day`: Tag, für den ein neuer Beitrag geplant wird. */
   | { kind: 'post'; id?: string; post?: PostDraft; day?: string }
-  | { kind: 'tier' | 'product'; id?: string }
+  | { kind: 'tier' | 'product' | 'bundle'; id?: string }
   /** `posts`: alle Beiträge zur Auswahl. */
   | { kind: 'collection'; id?: string; posts: PostDraft[] }
   | { kind: 'bulk'; posts: PostDraft[]; onDone: () => void }
@@ -121,6 +122,7 @@ export function AreaProvider({
       {task?.kind === 'collection' && <CollectionEditor key={task.id} id={task.id} posts={task.posts} />}
       {task?.kind === 'bulk' && <BulkEditor posts={task.posts} onDone={task.onDone} />}
       {task?.kind === 'product' && <ProductEditor key={task.id} id={task.id} />}
+      {task?.kind === 'bundle' && <BundleEditor key={task.id} id={task.id} />}
       {task?.kind === 'alerts' && <AlertEditor key={task.widget.id} widget={task.widget} />}
       {task?.kind === 'offer' && <OfferBox />}
       {task?.kind === 'publish' && <PublishBox />}

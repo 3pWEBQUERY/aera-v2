@@ -79,9 +79,16 @@ export function placeholderLines(counts: number[]) {
       lines.push(Math.min(rest, LINE_LENGTH));
   return lines;
 }
-/** Adresse des Gekauften auf der Seite des Creators; leer bei Trinkgeld und Mitgliedschaft. */
-export const purchasePath = (item?: { posts: { slug: string } | null; products: { slug: string } | null }) =>
-  item?.posts ? `/beitrag/${item.posts.slug}` : item?.products ? `/produkt/${item.products.slug}` : '';
+type Named = { slug: string } | null;
+/** Adresse des Gekauften auf der Seite des Creators; leer bei Trinkgeld, Mitgliedschaft und Zeitpass. */
+export const purchasePath = (item?: { posts?: Named; products?: Named; bundles?: Named }) =>
+  item?.posts
+    ? `/beitrag/${item.posts.slug}`
+    : item?.products
+      ? `/produkt/${item.products.slug}`
+      : item?.bundles
+        ? `/bundle/${item.bundles.slug}`
+        : '';
 /** Eine Zugangsregel mit einem Datum in der Zukunft öffnet noch nichts (I-4). */
 export const opensLater = (rule: { available_from?: Date | string | null }) =>
   Boolean(rule.available_from && new Date(rule.available_from) > new Date());

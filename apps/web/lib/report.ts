@@ -36,7 +36,7 @@ async function parseAddress(address: string) {
     path = `/c/${own.handle}${pathname}`;
   }
   const [, handle, kind, slug] =
-    path.match(/^\/c\/([a-z0-9-]+)(?:\/links|\/(beitrag|produkt)\/([^/]+))?\/?$/i) ?? [];
+    path.match(/^\/c\/([a-z0-9-]+)(?:\/links|\/(beitrag|produkt|bundle)\/([^/]+))?\/?$/i) ?? [];
   return handle ? { handle, kind, slug: slug && decodeURIComponent(slug) } : null;
 }
 
@@ -61,7 +61,8 @@ export async function findReported(address: string, comment?: string): Promise<R
     const { handle, kind, slug } = place;
     const site = await loadSite(handle);
     const home = `${webOrigin()}/c/${handle}`;
-    if (!slug) {
+    // Ein Bundle besteht aus Produkten; gemeldet wird die Seite.
+    if (!slug || kind === 'bundle') {
       return { type: 'creator', id: site.creator.id, title: site.creator.name, url: home };
     }
     if (kind === 'produkt') {

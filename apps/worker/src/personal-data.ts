@@ -49,8 +49,9 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
     rabatte: Prisma.sql`select c.name as creator, o.kind, o.percent_off / 100.0 as percent, o.duration_months, o.redeemed_at, o.ended_at
       from offers o join creators c on c.id = o.creator_id where o.user_id = ${user} and o.redeemed_at is not null`,
     bestellungen: Prisma.sql`select o.id, c.name as creator, o.status, o.currency, o.total_minor, o.created_at, o.paid_at,
-        (select jsonb_agg(jsonb_build_object('kind', i.kind, 'title', coalesce(p.title, d.name), 'amount_minor', i.amount_minor, 'tip_message', i.tip_message))
-          from order_items i left join posts p on p.id = i.post_id left join products d on d.id = i.product_id where i.order_id = o.id) as items
+        (select jsonb_agg(jsonb_build_object('kind', i.kind, 'title', coalesce(p.title, d.name, b.name), 'amount_minor', i.amount_minor, 'tip_message', i.tip_message))
+          from order_items i left join posts p on p.id = i.post_id left join products d on d.id = i.product_id
+            left join bundles b on b.id = i.bundle_id where i.order_id = o.id) as items
       from orders o join creators c on c.id = o.creator_id where o.user_id = ${user}`,
     geschenke: Prisma.sql`select c.name as creator, coalesce(t.name, b.title) as geschenk, g.months, g.sender_name, g.recipient_email, g.message, g.created_at, g.redeemed_at,
         g.redeemed_by = ${user} as selbst_eingeloest

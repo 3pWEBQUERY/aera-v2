@@ -4,6 +4,7 @@ import type { creators, Prisma } from '@aera/db';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { collectionInclude, collectionView, searchPosts } from '../lib/collections';
+import { bundleInclude, isComplete, publicBundles } from '../lib/bundles';
 import {
   creatorImages,
   features,
@@ -18,6 +19,7 @@ import { inboxSettings, paidMessageOffer } from '../lib/inbox';
 import { linkPageView } from '../lib/link-page';
 import { pageInclude, pageView } from '../lib/page';
 import { page as listPage, pageArgs, pageQuery } from '../lib/pagination';
+import { passEnds, passInclude, passView } from '../lib/passes';
 import { postInclude, postViews, readable, type PostRow, type Viewer } from '../lib/posts';
 import { notFound, Problem } from '../lib/problem';
 import { productInclude, publicProductViews } from '../lib/products';
@@ -125,7 +127,7 @@ export async function publicPageRoutes(app: App) {
       if (!page) throw notFound();
       // In der Vorschau sieht der Creator seine Angebote schon, bevor Stripe die Auszahlung bestätigt hat.
       const offers = paid || viewer.kind !== 'user';
-      const [tiers, products, sales] = await Promise.all([
+      const [tiers, products, sales, passes] = await Promise.all([
         offers && on.has('memberships')
           ? db.tiers.findMany({ where: { creator_id, status: 'published' }, include: tierInclude })
           : [],
@@ -137,7 +139,15 @@ export async function publicPageRoutes(app: App) {
             })
           : [],
         offers ? runningSales(db, creator_id) : [],
+        offers && on.has('posts')
+          ? db.passes.findMany({
+              where: { creator_id, status: 'published' },
+              include: passInclude,
+              orderBy: { hours: 'asc' },
+            })
+          : [],
       ]);
+      const userId = viewer.kind === 'user' ? viewer.userId : null;
       /** «Nachricht» erscheint nur, wenn dahinter jemand schreiben kann: frei, als Mitglied oder gegen Bezahlung. */
       const writable = async () => {
         if (who_can_write === 'nobody') return false;
@@ -164,13 +174,10 @@ export async function publicPageRoutes(app: App) {
         theme: themeView(env, theme),
         page: { ...view, sections: view.sections.filter((s) => s.is_visible) },
         tiers: await tierViews(db, tiers.sort(byPrice(creator.default_currency)), sales),
-        products: await publicProductViews(
-          db,
-          env,
-          products,
-          viewer.kind === 'user' ? viewer.userId : null,
-          sales,
-        ),
+        products: await publicProductViews(db, env, products, userId, sales),
+        bundles: offers && on.has('shop') ? await publicBundles(db, env, { creator_id }, userId, sales) : [],
+        passes: passes.map((pass) => passView(pass, sales)),
+        pass_ends_at: await passEnds(db, creator_id, userId),
         url: await siteUrl(db, env.WEB_ORIGIN, creator),
         status: creator.status,
         tips_enabled: offers && on.has('tips'),
@@ -212,6 +219,28 @@ export async function publicPageRoutes(app: App) {
           await runningSales(db, creator.id),
         )
       )[0];
+    },
+  );
+
+  /** Seite eines Bundles, zu sehen unter denselben Bedingungen wie ein Produkt (E-9). */
+  app.get(
+    '/creators/:handle/bundles/:slug',
+    {
+      schema: { params: handleParams.extend({ slug: z.string().max(100) }), querystring: z.object(preview) },
+    },
+    async (request) => {
+      const { creator, viewer } = await open(request, request.params.handle, request.query);
+      const [on, paid, sales] = await Promise.all([
+        features(db, creator.id),
+        paidOffersVisible(db, creator.id),
+        runningSales(db, creator.id),
+      ]);
+      if (!on.has('shop') || (!paid && viewer.kind === 'user')) throw notFound();
+      const { slug } = request.params;
+      const userId = viewer.kind === 'user' ? viewer.userId : null;
+      const [bundle] = await publicBundles(db, env, { creator_id: creator.id, slug }, userId, sales);
+      if (!bundle) throw notFound();
+      return bundle;
     },
   );
 
@@ -348,7 +377,7 @@ export async function publicPageRoutes(app: App) {
       const base = await listed(creator, { kind: 'user', userId: null });
       const shop =
         !cursor && (await features(db, creator.id)).has('shop') && (await paidOffersVisible(db, creator.id));
-      const [pages, products, posts] = await Promise.all([
+      const [pages, products, bundles, posts] = await Promise.all([
         cursor
           ? []
           : db.pages.findMany({
@@ -359,6 +388,13 @@ export async function publicPageRoutes(app: App) {
           ? db.products.findMany({
               where: { creator_id: creator.id, status: 'published', deleted_at: null },
               select: { slug: true, updated_at: true },
+              orderBy: { id: 'desc' },
+            })
+          : [],
+        shop
+          ? db.bundles.findMany({
+              where: { creator_id: creator.id, status: 'published' },
+              include: bundleInclude,
               orderBy: { id: 'desc' },
             })
           : [],
@@ -388,6 +424,9 @@ export async function publicPageRoutes(app: App) {
             path: `/produkt/${product.slug}`,
             updated_at: product.updated_at,
           })),
+          ...bundles
+            .filter(isComplete)
+            .map((bundle) => ({ path: `/bundle/${bundle.slug}`, updated_at: bundle.updated_at })),
           ...shown
             .filter((post) => post.locked_visibility !== 'hidden' || access.has(post.id))
             .map((post) => ({ path: `/beitrag/${post.slug}`, updated_at: post.updated_at })),

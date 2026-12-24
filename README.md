@@ -248,6 +248,14 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Eine Miete steht in `order_items.access_hours` und ergibt bei der Zahlung das Enddatum des Zugriffsrechts. Den späteren Preis setzt der Worker (`applyLaterPrices`) als neuen Preis und löscht die Regel.
 - Auch Beiträge lassen sich verschenken (`gifts.post_id`), zum normalen Preis.
 
+## Zeitpass und Bundles
+
+- Ein Zeitpass (`passes`, 24 Stunden oder 7 Tage) öffnet alle erschienenen Beiträge des Creators, ausser jenen, bei denen «Im Zeitpass enthalten» ausgeschaltet ist (`posts.sales_rules.in_pass`). Produkte gehören nicht dazu. Die Prüfung steht in `can_access`.
+- Wer während eines laufenden Zeitpasses einen weiteren kauft, verlängert: Der neue beginnt, wenn der alte endet.
+- Ein Bundle (`bundles`, `bundle_items`) verkauft 2 bis 20 Produkte zu einem festen Preis. Steht eines davon nicht mehr im Shop, ruht das Bundle.
+- Die Bestellung hält fest, was im Bundle war (`order_items.bundle_product_ids`). Käufer behalten diesen Inhalt, auch wenn der Creator das Bundle später ändert.
+- Die Gebühr folgt bei Bundles den Produkten, beim Zeitpass den Beiträgen. Rabattcodes und Aktionen für «Alles» gelten auch hier.
+
 ## Erstattung und Rückbuchung
 
 - `requestRefund` aus `@aera/db/refunds` merkt eine Erstattung in der laufenden Transaktion vor. Der Worker löst sie innert einer Minute bei Stripe aus. Das gilt auch für automatische Erstattungen, etwa bei unbeantworteten Nachrichten.

@@ -60,6 +60,8 @@ const de = {
     paid_message: 'Bezahlte Nachricht',
     message_unlock: 'Freigeschaltete Nachricht',
     gift: 'Geschenk',
+    bundle: 'Bundle',
+    pass: 'Zeitpass',
   } as Record<string, string>,
   paymentStatus: {
     processing: 'In Arbeit',
@@ -162,6 +164,8 @@ const en: typeof de = {
     paid_message: 'Paid message',
     message_unlock: 'Unlocked message',
     gift: 'Gift',
+    bundle: 'Bundle',
+    pass: 'Pass',
   },
   paymentStatus: {
     processing: 'Processing',

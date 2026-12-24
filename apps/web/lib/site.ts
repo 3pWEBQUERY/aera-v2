@@ -13,6 +13,7 @@ import type {
   CommentPage,
   Page,
   PostView,
+  BundleView,
   ProductView,
   PublicLinkPage,
   PublicPage,
@@ -33,6 +34,10 @@ export const loadPosts = cache((handle: string, query: string) =>
 
 export const loadProduct = cache((handle: string, slug: string) =>
   load<ProductView>(`/creators/${encodeURIComponent(handle)}/products/${encodeURIComponent(slug)}`),
+);
+
+export const loadBundle = cache((handle: string, slug: string) =>
+  load<BundleView>(`/creators/${encodeURIComponent(handle)}/bundles/${encodeURIComponent(slug)}`),
 );
 
 export const loadCollections = cache((handle: string) =>
@@ -90,6 +95,7 @@ export async function siteLinks(
     links: `${home}/links`,
     post: (slug) => `${home}/beitrag/${slug}`,
     product: (slug) => `${home}/produkt/${slug}`,
+    bundle: (slug) => `${home}/bundle/${slug}`,
     delivery: (id) => `${webOrigin()}/bibliothek/produkt/${id}`,
     list: (chosen) => `${home}?${new URLSearchParams(chosen)}`,
     follow: `${webOrigin()}/folgen/${handle}`,

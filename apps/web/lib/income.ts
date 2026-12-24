@@ -8,6 +8,8 @@ export const PAYMENT_KINDS = [
   'paid_message',
   'message_unlock',
   'gift',
+  'bundle',
+  'pass',
 ] as const;
 export const PERIODS = ['all', 'month', 'last', 'year'] as const;
 /** Für die Buchhaltung zählt vor allem das abgeschlossene Jahr. */

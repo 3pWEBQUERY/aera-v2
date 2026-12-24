@@ -5538,6 +5538,238 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/bundles:
+    get:
+      operationId: listBundles
+      tags:
+      - Angebote
+      summary: Eigene Bundles
+      x-requirements:
+      - E-9
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                - next_cursor
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Bundle'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createBundle
+      tags:
+      - Angebote
+      summary: Bundle anlegen
+      x-requirements:
+      - E-9
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BundleInput'
+      responses:
+        '201':
+          description: Angelegt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Bundle'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/bundles/{bundleId}:
+    patch:
+      operationId: updateBundle
+      tags:
+      - Angebote
+      summary: Bundle ändern
+      x-requirements:
+      - E-9
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: bundleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BundleUpdate'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Bundle'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: archiveBundle
+      tags:
+      - Angebote
+      summary: Bundle archivieren; Käufer behalten die Produkte
+      x-requirements:
+      - E-9
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: bundleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/passes:
+    get:
+      operationId: listPasses
+      tags:
+      - Angebote
+      summary: Eigene Zeitpässe
+      x-requirements:
+      - E-8
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Pass'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/passes/{hours}:
+    put:
+      operationId: setPass
+      tags:
+      - Angebote
+      summary: Zeitpass mit seinem Preis festlegen; ein laufender behält seine Dauer
+      x-requirements:
+      - E-8
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: hours
+        in: path
+        required: true
+        schema:
+          type: integer
+          enum:
+          - 24
+          - 168
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PassInput'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pass'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/products:
     get:
       operationId: listProducts
@@ -5847,6 +6079,57 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/{handle}/bundles/{slug}:
+    get:
+      operationId: getPublicBundle
+      tags:
+      - Angebote
+      summary: Seite eines Bundles
+      x-requirements:
+      - E-9
+      x-role: Alle
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: handle
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: preview_as
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - visitor
+          - follower
+          - tier
+      - name: tier_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BundleView'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
         '429':
@@ -13133,6 +13416,20 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ProductView'
+        bundles:
+          type: array
+          items:
+            $ref: '#/components/schemas/BundleView'
+        passes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Pass'
+        pass_ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Bis dann reicht der Zeitpass dieser Person.
         url:
           type: string
           format: uri
@@ -13160,6 +13457,9 @@ components:
       - page
       - tiers
       - products
+      - bundles
+      - passes
+      - pass_ends_at
       - url
       - status
       - tips_enabled
@@ -13858,6 +14158,9 @@ components:
         comments_buyers_only:
           type: boolean
           description: Nur Käufer und Mitglieder einer enthaltenen Stufe reden mit.
+        in_pass:
+          type: boolean
+          description: Ein laufender Zeitpass öffnet auch diesen Beitrag.
       additionalProperties: false
       required:
       - member_prices
@@ -13871,6 +14174,7 @@ components:
       - giftable
       - discounts_allowed
       - comments_buyers_only
+      - in_pass
       description: Verkaufsregeln eines Beitrags (V-9 bis V-14). Beträge gelten in der Währung des Creators.
     SalesRulesInput:
       type: object
@@ -13970,6 +14274,9 @@ components:
         comments_buyers_only:
           type: boolean
           description: Nur Käufer und Mitglieder einer enthaltenen Stufe reden mit.
+        in_pass:
+          type: boolean
+          description: Ein laufender Zeitpass öffnet auch diesen Beitrag.
       additionalProperties: false
       description: Was fehlt, ist nicht eingeschaltet. Vorlagen haben keine festen Daten.
     PostOffer:
@@ -14470,6 +14777,9 @@ components:
           - 'null'
         accessible_label:
           type: string
+        in_pass:
+          type: boolean
+          description: Ein Zeitpass öffnet diesen Beitrag; zu haben ist er nur, wenn die Seite einen nennt.
         cheapest_offer:
           anyOf:
           - $ref: '#/components/schemas/CheapestOffer'
@@ -14489,6 +14799,7 @@ components:
       - preview_clip_url
       - message
       - accessible_label
+      - in_pass
       - cheapest_offer
       - opens
       description: Alles, was Nicht-Berechtigte über den gesperrten Teil erfahren. Enthält nie echten Inhalt.
@@ -15517,6 +15828,202 @@ components:
       required:
       - kind
       - name
+    Bundle:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        slug:
+          type: string
+        cover:
+          anyOf:
+          - $ref: '#/components/schemas/Image'
+          - type: 'null'
+        status:
+          type: string
+          enum:
+          - draft
+          - published
+          - archived
+        prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/Price'
+        product_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        complete:
+          type: boolean
+          description: Alle Produkte stehen im Shop. Sonst ruht das Bundle, bis sie zurück sind.
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - description
+      - slug
+      - cover
+      - status
+      - prices
+      - product_ids
+      - complete
+    BundleInput:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        cover_media_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        status:
+          type: string
+          enum:
+          - draft
+          - published
+          - archived
+        prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/PriceInput'
+        product_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+      additionalProperties: false
+      required:
+      - name
+      description: Zum Veröffentlichen braucht es mindestens zwei Produkte aus dem Shop und einen Festpreis.
+    BundleUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        cover_media_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        status:
+          type: string
+          enum:
+          - draft
+          - published
+          - archived
+        prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/PriceInput'
+        product_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+      additionalProperties: false
+    BundleView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        slug:
+          type: string
+        cover:
+          anyOf:
+          - $ref: '#/components/schemas/Image'
+          - type: 'null'
+        prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/Price'
+        products:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductView'
+        sold_out:
+          type: boolean
+          description: Von einem Produkt ist kein Lizenzschlüssel mehr frei
+        owned:
+          type: boolean
+          description: Die Person hat schon alle Produkte.
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - description
+      - slug
+      - cover
+      - prices
+      - products
+      - sold_out
+      - owned
+    Pass:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        hours:
+          type: integer
+          enum:
+          - 24
+          - 168
+        status:
+          type: string
+          enum:
+          - draft
+          - published
+        prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/Price'
+      additionalProperties: false
+      required:
+      - id
+      - hours
+      - status
+      - prices
+      description: Zeitpass für alle Beiträge, die nicht ausgenommen sind. Er läuft ab der Zahlung; ein weiterer schliesst an den laufenden an.
+    PassInput:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - draft
+          - published
+        prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/PriceInput'
+      additionalProperties: false
+      required:
+      - status
+      - prices
     ProductView:
       type: object
       properties:
@@ -15691,6 +16198,8 @@ components:
           - message_unlock
           - tier
           - gift
+          - bundle
+          - pass
         id:
           type: string
           format: uuid
@@ -15721,7 +16230,7 @@ components:
       additionalProperties: false
       required:
       - kind
-      description: id ist der Beitrag, das Produkt, die Stufe oder der gesperrte Anhang, beim Geschenk die verschenkte Stufe oder der Beitrag. amount_minor nur bei Trinkgeld und freier Preiswahl, message bei Trinkgeld und bezahlter Nachricht.
+      description: id ist der Beitrag, das Produkt, das Bundle, der Zeitpass, die Stufe oder der gesperrte Anhang, beim Geschenk die verschenkte Stufe oder der Beitrag. amount_minor nur bei Trinkgeld und freier Preiswahl, message bei Trinkgeld und bezahlter Nachricht.
     CheckoutInput:
       type: object
       properties:
@@ -15952,6 +16461,8 @@ components:
           - message_unlock
           - tier
           - gift
+          - bundle
+          - pass
         has_access:
           type: boolean
         access_by_email:
@@ -19832,6 +20343,8 @@ components:
           - paid_message
           - message_unlock
           - gift
+          - bundle
+          - pass
         fee_bps:
           type: integer
           minimum: 0
@@ -19883,6 +20396,8 @@ components:
           - paid_message
           - message_unlock
           - gift
+          - bundle
+          - pass
         fee_bps:
           type: integer
           minimum: 0

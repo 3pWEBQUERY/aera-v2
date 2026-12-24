@@ -77,6 +77,7 @@ export const salesRules = z.strictObject({
   giftable: z.boolean().default(true),
   discounts_allowed: z.boolean().default(true),
   comments_buyers_only: z.boolean().default(false),
+  in_pass: z.boolean().default(true),
 });
 /** Eine Vorlage gilt immer wieder, ein festes Datum darin wäre bald vorbei. */
 export const templateRules = salesRules.refine((rules) => !rules.intro_price && !rules.offer_ends_at, {

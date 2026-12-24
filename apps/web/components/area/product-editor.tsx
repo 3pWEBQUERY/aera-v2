@@ -322,7 +322,7 @@ export function ProductEditor({ id }: { id?: string }) {
   );
 }
 
-function Cover({
+export function Cover({
   value,
   picture,
   onChange,

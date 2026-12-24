@@ -11,6 +11,7 @@ import { membersEn } from './members-en';
 import { inboxEn } from './inbox-en';
 import { onboardingEn } from './onboarding-en';
 import { giftsEn } from './gifts-en';
+import { packsEn } from './packs-en';
 import { salesRulesEn } from './sales-rules-en';
 import { promosEn } from './promos-en';
 import { statsEn } from './stats-en';
@@ -32,6 +33,7 @@ export const en: Messages = {
   ...promosEn,
   ...giftsEn,
   ...salesRulesEn,
+  ...packsEn,
   ...alertsEn,
   signIn: {
     title: 'Good to see you',

@@ -33,6 +33,8 @@ export const oncePrices = z
     ]),
   )
   .max(3);
+/** Bundles und Zeitpässe haben einen festen Preis je Währung (E-8, E-9). */
+export const fixedPrices = z.array(priceInput(z.literal('once'))).max(3);
 export const tierPrices = z.array(priceInput(z.enum(['month', 'year']))).max(6);
 type PriceInput = z.infer<typeof tierPrices>[number] | z.infer<typeof oncePrices>[number];
 
@@ -88,7 +90,7 @@ export async function setPrices(
   db: DbLike,
   creator: creators,
   auth: Auth,
-  target: { type: 'tier' | 'product' | 'post'; id: string },
+  target: { type: 'tier' | 'product' | 'post' | 'bundle' | 'pass'; id: string },
   wanted: PriceInput[],
 ) {
   if (new Set(wanted.map(key)).size !== wanted.length) {
@@ -98,6 +100,8 @@ export async function setPrices(
     tier: { tier_id: target.id },
     product: { product_id: target.id },
     post: { post_id: target.id },
+    bundle: { bundle_id: target.id },
+    pass: { pass_id: target.id },
   }[target.type];
   const current = await db.prices.findMany({ where: { ...owner, valid_until: null } });
   const same = (a: (typeof current)[number], b: PriceInput) =>

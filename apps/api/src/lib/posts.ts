@@ -342,6 +342,7 @@ export async function postViews(
       preview_clip_url: clip ? `${env.WEB_ORIGIN}/v1/media/${clip.media_id}/preview` : null,
       message: post.lock_message,
       accessible_label: labels.locked,
+      in_pass: rulesOf(post).in_pass,
       opens: next
         ? {
             at: next.available_from!,

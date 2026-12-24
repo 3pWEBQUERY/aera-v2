@@ -122,6 +122,8 @@ export const membersDe = {
       paid_message: 'Bezahlte Nachricht',
       message_unlock: 'Freigeschaltete Nachricht',
       gift: 'Geschenk',
+      bundle: 'Bundle',
+      pass: 'Zeitpass',
     },
     status: {
       processing: 'In Arbeit',

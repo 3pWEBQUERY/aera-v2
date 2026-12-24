@@ -1936,6 +1936,21 @@ textarea.code,
     grid-column: 1 / -1;
   }
 }
+.bundle-list {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  list-style: none;
+}
+.bundle-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+}
+.bundle-list .btn {
+  margin-left: auto;
+}
 .delivery {
   display: grid;
   gap: 18px;

@@ -1,7 +1,7 @@
 import 'server-only';
 import type { Metadata } from 'next';
 import { imagePath, mediaPath } from './images';
-import type { ApiImage, LinkPage, PostView, ProductView, PublicPage, SitePage } from './types';
+import type { ApiImage, BundleView, LinkPage, PostView, ProductView, PublicPage, SitePage } from './types';
 
 type Head = Pick<PublicPage, 'creator' | 'theme'> & { page: SitePage | LinkPage };
 
@@ -70,7 +70,10 @@ export function postMetadata(head: Head, post: PostView, home: string, url: stri
   };
 }
 
-export function productMetadata(head: Head, product: ProductView, home: string, url: string): Metadata {
+/** Gilt auch für Bundles. */
+type Goods = Pick<ProductView | BundleView, 'name' | 'description' | 'cover' | 'prices' | 'sold_out'>;
+
+export function productMetadata(head: Head, product: Goods, home: string, url: string): Metadata {
   const { creator } = head;
   const base = siteMetadata(head, home, url);
   const description = shorten(product.description ?? '') ?? base.description ?? undefined;
@@ -124,7 +127,7 @@ export const postData = (head: Head, post: PostView, home: string, url: string) 
     hasPart: { '@type': 'WebPageElement', isAccessibleForFree: false, cssSelector: '.locked' },
   }),
 });
-export const productData = (head: Head, product: ProductView, home: string, url: string) => ({
+export const productData = (head: Head, product: Goods, home: string, url: string) => ({
   '@context': 'https://schema.org',
   '@type': 'Product',
   name: product.name,

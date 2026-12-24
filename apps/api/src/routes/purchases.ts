@@ -1,5 +1,6 @@
 import { giftLabel } from '@aera/core/gifts';
 import { giftName } from '@aera/db/gifts';
+import { passLabel } from '@aera/core/passes';
 import type { Locale } from '@aera/core/queues';
 import type { DbLike, Prisma } from '@aera/db';
 import { z } from 'zod';
@@ -16,7 +17,15 @@ import type { App } from '../plugins/validation';
 export const orderInclude = {
   creators: true,
   payments: true,
-  order_items: { include: { posts: true, products: true, gifts: { include: { tiers: true, posts: true } } } },
+  order_items: {
+    include: {
+      posts: true,
+      products: true,
+      bundles: true,
+      passes: true,
+      gifts: { include: { tiers: true, posts: true } },
+    },
+  },
 } satisfies Prisma.ordersInclude;
 type OrderRow = Prisma.ordersGetPayload<{ include: typeof orderInclude }>;
 export const paymentInclude = {
@@ -35,6 +44,8 @@ const itemLabel = (item: OrderRow['order_items'][number], locale: Locale) =>
   (item.gifts && giftLabel(locale, giftName(item.gifts), item.gifts.months)) ??
   item.posts?.title ??
   item.products?.name ??
+  item.bundles?.name ??
+  (item.passes && passLabel(locale, item.passes.hours)) ??
   kindName(item.kind, locale);
 const paymentLabel = (payment: PaymentRow, locale: Locale) =>
   payment.item_name ?? kindName(payment.orders?.order_items[0]?.kind, locale);
@@ -71,7 +82,8 @@ export async function orderViews(
           kind: item.kind,
           label: itemLabel(item, locale),
           amount: money(item.amount_minor, row.currency),
-          license_key: keys?.get(item.id) ?? null,
+          // Die Schlüssel aus einem Bundle stehen beim einzelnen Produkt in der Bibliothek.
+          license_key: (item.product_id && keys?.get(item.id)) || null,
         })),
         total: money(row.total_minor, row.currency),
         status: row.status,
