@@ -201,7 +201,8 @@ export const studioDe = {
 
     memberships: 'Mitgliedschaften',
     products: 'Produkte',
-    tips: 'Trinkgeld',
+    trialDays: (n: number) => (n === 1 ? '1 Tag Probezeit' : `${n} Tage Probezeit`),
+    places: (n: number) => (n === 1 ? 'Höchstens 1 Platz' : `Höchstens ${n} Plätze`),
     retention: {
       title: 'Rabatt beim Kündigen',
       text: 'Wer kündigt, weil es zu teuer ist, bekommt diesen Rabatt einmal angeboten. Ohne Rabatt schlägt der Ablauf eine tiefere Stufe oder die jährliche Zahlung vor.',

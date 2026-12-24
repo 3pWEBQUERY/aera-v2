@@ -153,6 +153,17 @@ test('führt durch Beiträge, Zeitplan, Kalender und Einstellungen', async ({ pa
   await expect(page.getByRole('heading', { name: 'Backstage' })).toBeVisible();
   await expectAccessible(page);
   await shot(page, '54-angebote', true);
+  // Ein Klick irgendwo auf die Karte öffnet den Editor.
+  await page.locator('.tier').click({ position: { x: 5, y: 5 } });
+  await expect(dialog.getByLabel('Name der Stufe')).toHaveValue('Backstage');
+  await dialog.getByRole('button', { name: 'Schliessen' }).click();
+  const tipping = page.getByRole('switch', { name: 'Trinkgeld' });
+  const tipped = await tipping.isChecked();
+  for (const on of [!tipped, tipped]) {
+    await tipping.click();
+    await expect(page.locator('.toast')).toContainText(`Trinkgeld ist ${on ? 'ein' : 'aus'}geschaltet.`);
+    await expect(tipping).toBeChecked({ checked: on });
+  }
 
   // SN-2, SN-3: Ausschalten blendet aus und löscht nichts.
   await go(page, 'Einstellungen');

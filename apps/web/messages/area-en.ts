@@ -200,6 +200,7 @@ export const areaEn: typeof areaDe = {
     untitled: 'Untitled',
     tipsOff: 'Turn off tips',
     tipsOffDone: 'Tips are turned off.',
+    tipsOnDone: 'Tips are turned on.',
     offerChoice: 'What would you like to offer?',
     tips: ['Tips', 'Fans give whenever they like'],
     waitsForPayout: 'Waiting for your payouts',
