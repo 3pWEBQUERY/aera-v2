@@ -1,3 +1,4 @@
+import { toTeamRoles, type TeamRole } from '@aera/core/team';
 import { createToken, hashToken } from '@aera/core/tokens';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
@@ -9,7 +10,13 @@ export type Role = 'moderator' | 'admin';
 export interface Auth {
   sessionId: string;
   userId: string;
+  /** Die eigene Seite, auch während die Sitzung für ein Team handelt. */
   creatorId: string | null;
+  /**
+   * Fremde Seite, für die diese Sitzung gerade handelt (ST-9). Ohne Rollen, wenn die Mitgliedschaft oder der Tarif
+   * inzwischen fehlt: Dann geht nichts, statt dass die Änderung unbemerkt auf der eigenen Seite landet.
+   */
+  team: { creatorId: string; roles: TeamRole[] } | null;
   roles: string[];
   /** Gastkonto: Die E-Mail ist noch nicht bestätigt, es gibt nur den Zugang zum Gekauften (AN-8). */
   isGuest: boolean;
@@ -32,6 +39,11 @@ declare module 'fastify' {
     role?: Role;
     /** Auch für Gastkonten. Ohne diese Angabe gelten sie bei Routen mit `access` als nicht angemeldet. */
     guests?: boolean;
+    /**
+     * Rollen aus dem Team eines Creators, die `requireCreator` hier zulässt; `any` für jede. Ohne diese Angabe ist die
+     * Route dem Inhaber vorbehalten.
+     */
+    team?: readonly TeamRole[] | 'any';
   }
 }
 
@@ -58,11 +70,41 @@ export const hasRole = ({ roles }: Auth, role: Role) => roles.includes('admin') 
 /** Moderation oder Admin, mit zweitem Faktor. */
 export const isStaff = (auth: Auth | null) => auth !== null && auth.mfaVerified && hasRole(auth, 'moderator');
 
+export const teamRoleRequired = () =>
+  new Problem(403, 'team_role_required', 'Dafür fehlt dir im Team dieser Seite die Rolle');
+
+/** Handelt diese Sitzung für diese Seite, mit einer dieser Rollen und mit zweitem Faktor? */
+const inTeam = (auth: Auth, creatorId: string, roles: readonly TeamRole[] | 'any') =>
+  auth.mfaVerified &&
+  auth.team?.creatorId === creatorId &&
+  auth.team.roles.some((role) => roles === 'any' || roles.includes(role));
+
+/**
+ * Die Seite, für die diese Anfrage handelt: die eigene oder jene, deren Team die Person gerade vertritt (ST-9).
+ * `creatorId` in der Antwort ist diese Seite. Wer etwas nur dem Inhaber erlaubt, prüft mit `isOwner` und `request.auth`.
+ */
 export function requireCreator(request: FastifyRequest): Auth & { creatorId: string } {
   const auth = requireAuth(request);
-  if (!auth.creatorId) throw new Problem(403, 'creator_required', 'Dafür braucht es eine Creator-Seite');
-  return { ...auth, creatorId: auth.creatorId };
+  const creatorId = auth.team?.creatorId ?? auth.creatorId;
+  // Ein anderes Fenster hat inzwischen die Seite gewechselt. Sonst landet die Änderung auf der falschen.
+  const expected = request.headers['x-workspace'];
+  if (expected !== undefined && expected !== creatorId)
+    throw new Problem(409, 'workspace_changed', 'In einem anderen Fenster ist eine andere Seite offen');
+  if (!creatorId) throw new Problem(403, 'creator_required', 'Dafür braucht es eine Creator-Seite');
+  if (auth.team) {
+    if (!auth.mfaVerified) throw mfaRequired();
+    if (!inTeam(auth, creatorId, request.routeOptions.config.team ?? [])) throw teamRoleRequired();
+  }
+  return { ...auth, creatorId };
 }
+
+/** Gehört die Seite dieser Person, oder handelt sie dort gerade mit einer dieser Rollen? Mit zweitem Faktor. */
+export const actsFor = (auth: Auth | null, creatorId: string, roles: readonly TeamRole[]) =>
+  auth !== null &&
+  ((auth.creatorId === creatorId && !needsSecondFactor(auth)) || inTeam(auth, creatorId, roles));
+
+/** Handelt die Person als Teammitglied, also für eine fremde Seite? */
+export const isTeamMember = (auth: Auth, creatorId: string) => auth.creatorId !== creatorId;
 
 interface SessionRow {
   id: string;
@@ -74,6 +116,8 @@ interface SessionRow {
   roles: string[];
   has_totp: boolean;
   has_passkey: boolean;
+  team_creator_id: string | null;
+  team_roles: string[] | null;
 }
 
 export const sessions = fp(async (app) => {
@@ -88,7 +132,10 @@ export const sessions = fp(async (app) => {
           (select c.id from creators c where c.owner_user_id = u.id and c.status <> 'deleted') as creator_id,
           array(select r.role from platform_roles r where r.user_id = u.id order by r.role) as roles,
           exists (select 1 from mfa_factors f where f.user_id = u.id and f.kind = 'totp' and f.confirmed_at is not null) as has_totp,
-          exists (select 1 from passkeys p where p.user_id = u.id) as has_passkey
+          exists (select 1 from passkeys p where p.user_id = u.id) as has_passkey, s.team_creator_id,
+          (select m.roles from creator_members m join creators c on c.id = m.creator_id
+            join creator_plans a on a.creator_id = c.id and a.ended_at is null join plans l on l.code = a.plan_code
+            where m.creator_id = s.team_creator_id and m.user_id = u.id and c.status <> 'deleted' and l.team_roles) as team_roles
         from sessions s join users u on u.id = s.user_id
         where s.token_hash = ${hashToken(token)} and s.revoked_at is null and s.expires_at > now() and u.status = 'active'`;
       if (row) {
@@ -96,6 +143,9 @@ export const sessions = fp(async (app) => {
           sessionId: row.id,
           userId: row.user_id,
           creatorId: row.creator_id,
+          team: row.team_creator_id
+            ? { creatorId: row.team_creator_id, roles: toTeamRoles(row.team_roles) }
+            : null,
           roles: row.roles,
           isGuest: row.is_guest,
           hasTotp: row.has_totp,
@@ -185,6 +235,7 @@ export async function startSession(
     sessionId: session.id,
     userId,
     creatorId: creator?.id ?? null,
+    team: null,
     roles: roles.map((r) => r.role),
     isGuest: user.is_guest,
     hasTotp: totp > 0,

@@ -1,0 +1,88 @@
+/* Empfehlungen und Aktionsseiten (W-4 bis W-6) */
+.refer-row,
+.campaign-row {
+  flex-wrap: wrap;
+  padding: 14px var(--in);
+}
+.refer-row .post-info,
+.campaign-row .post-info {
+  flex: 1 1 200px;
+}
+.refer-row .post-info small,
+.campaign-row .post-info small {
+  white-space: normal;
+}
+.refer-facts {
+  color: var(--text);
+}
+.refer-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.warn-text {
+  color: var(--text);
+}
+.reward-kinds small {
+  font-weight: 400;
+}
+.short-field {
+  max-width: 320px;
+}
+.recommended {
+  display: grid;
+  gap: 12px;
+}
+.recommended a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: inherit;
+  text-decoration: none;
+}
+.recommended .cp-ava {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  background: var(--press);
+  box-shadow: none;
+  font-size: 16px;
+}
+.recommended strong,
+.recommended small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.recommended a:hover strong {
+  text-decoration: underline;
+}
+.recommended small {
+  color: var(--secondary);
+}
+.campaign > img {
+  aspect-ratio: 1200 / 630;
+  object-fit: cover;
+}
+.campaign .link-count {
+  justify-self: stretch;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+}
+.campaign .offer > .field {
+  width: min(360px, 100%);
+}
+@media (max-width: 719px) {
+  .ask-head {
+    flex-wrap: wrap;
+  }
+  /* Hier steht der Stand auch auf schmalen Bildschirmen, er sagt mehr als «Veröffentlicht». */
+  .campaign-row.post-row .tag:not(.warn, .plan, .calm) {
+    display: inline-block;
+  }
+}
+@media (min-width: 720px) {
+  .recommended {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

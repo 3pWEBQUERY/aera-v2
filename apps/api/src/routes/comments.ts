@@ -3,12 +3,11 @@ import type { creators, posts } from '@aera/db';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { commentInclude, commentViews, visibleComments, type CommentViewer } from '../lib/comments';
-import { isOwner } from '../lib/creators';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { rateLimit } from '../lib/rate-limit';
 import { requireFlag } from '../lib/platform';
-import { requireAuth } from '../plugins/sessions';
+import { actsFor, requireAuth, requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
 const postParams = z.object({ postId: z.uuid() });
@@ -20,23 +19,21 @@ const write = { access: 'user', fromPages: true } as const;
 
 /** Kommentare und Reaktionen (I-7), nur für Leute mit Zugang zum Beitrag. */
 export async function commentRoutes(app: App) {
-  const { db, redis, env, sendReplyEmail } = app.ctx;
+  const { db, redis, env, sendReplyEmail, sendPush } = app.ctx;
 
   async function openPost(request: FastifyRequest, id: string) {
     const userId = request.auth?.userId ?? null;
     const [access] = await db.$queryRaw<{ ok: boolean }[]>`
       select can_access(${userId}::uuid, 'post', ${id}::uuid) as ok`;
-    const post = access?.ok
-      ? await db.posts.findFirst({
-          where: { id, deleted_at: null },
-          include: { creators: true },
-        })
-      : null;
+    const post = await db.posts.findFirst({ where: { id, deleted_at: null }, include: { creators: true } });
     if (!post) throw notFound();
+    const moderator = actsFor(request.auth, post.creator_id, ['moderation']);
+    // Wer im Team moderiert, braucht keinen eigenen Zugang. Entwürfe bleiben ihm verborgen.
+    if (!access?.ok && !(moderator && ['published', 'archived'].includes(post.status))) throw notFound();
     // Gäste lesen mit, zum Mitreden braucht es ein Konto mit bestätigter E-Mail.
     const viewer = {
       userId: request.auth?.isGuest ? null : userId,
-      moderator: isOwner(request.auth, post.creator_id),
+      moderator,
     };
     return { post, creator: post.creators, viewer };
   }
@@ -114,6 +111,42 @@ export async function commentRoutes(app: App) {
     },
   );
 
+  /** Alle Kommentare der eigenen Beiträge für die Moderation im Studio (ST-9), der neuste zuerst. */
+  app.get(
+    '/comments',
+    {
+      config: { access: 'user', team: ['moderation'] },
+      schema: { querystring: pageQuery.extend({ filter: z.enum(['all', 'hidden']).default('all') }) },
+    },
+    async (request) => {
+      const { creatorId, userId } = requireCreator(request);
+      const viewer = { userId, moderator: true };
+      const { where, ...args } = pageArgs(request.query);
+      const visible = visibleComments(viewer);
+      const [creator, rows] = await Promise.all([
+        db.creators.findUniqueOrThrow({ where: { id: creatorId } }),
+        db.comments.findMany({
+          where: {
+            ...where,
+            ...visible,
+            creator_id: creatorId,
+            ...(request.query.filter === 'hidden' && { status: 'hidden' }),
+            posts: { deleted_at: null, status: { in: ['published', 'archived'] } },
+            AND: { OR: [{ parent_id: null }, { comments: visible }] },
+          },
+          include: { ...commentInclude, posts: { select: { id: true, title: true, slug: true } } },
+          ...args,
+        }),
+      ]);
+      const list = page(rows, request.query.limit, (row) => row);
+      const views = await commentViews(db, env, creator, list.items, viewer);
+      return {
+        items: views.map((comment, i) => ({ comment, post: list.items[i]!.posts })),
+        next_cursor: list.next_cursor,
+      };
+    },
+  );
+
   app.post(
     '/posts/:postId/comments',
     {
@@ -149,7 +182,10 @@ export async function commentRoutes(app: App) {
         if (!target) throw invalidField('parent_id', 'not_found', 'Diesen Kommentar gibt es nicht mehr');
         // Es gibt nur eine Ebene: Wer auf eine Antwort antwortet, antwortet im selben Gespräch.
         parent = target.parent_id ?? target.id;
-        if (target.user_id !== userId) notify = target.user_id;
+        const byPage = target.by_team || target.user_id === creator.owner_user_id;
+        // Was das Team geschrieben hat, gehört zur Seite. Antwortet sie sich selbst, braucht es keine E-Mail.
+        const writer = byPage ? creator.owner_user_id : target.user_id;
+        if (writer !== userId && !(byPage && viewer.moderator)) notify = writer;
       }
       // Ein Name steht bei jedem Kommentar. Die eigene Seite des Creators hat schon einen.
       if (!viewer.moderator) {
@@ -162,13 +198,21 @@ export async function commentRoutes(app: App) {
         if (!named) throw invalidField('author_name', 'missing', 'Zum Kommentieren braucht es einen Namen');
       }
       const { id } = await db.comments.create({
-        data: { creator_id: creator.id, post_id: post.id, user_id: userId, parent_id: parent, body },
+        data: {
+          creator_id: creator.id,
+          post_id: post.id,
+          user_id: userId,
+          parent_id: parent,
+          body,
+          by_team: viewer.moderator && creator.owner_user_id !== userId,
+        },
       });
       if (notify) {
-        // Der Kommentar steht. Fällt die Warteschlange aus, fehlt nur die E-Mail dazu.
-        await sendReplyEmail({ id, user_id: notify }).catch((err) =>
-          request.log.error({ err, comment: id }, 'Antwort liess sich nicht melden'),
-        );
+        // Der Kommentar steht. Fällt die Warteschlange aus, fehlt nur der Hinweis dazu.
+        await Promise.all([
+          sendReplyEmail({ id, user_id: notify }),
+          sendPush({ kind: 'comment_reply', id, user_id: notify }),
+        ]).catch((err) => request.log.error({ err, comment: id }, 'Antwort liess sich nicht melden'));
       }
       return reply.code(201).send(await view(id, creator, viewer));
     },

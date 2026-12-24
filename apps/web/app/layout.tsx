@@ -12,14 +12,30 @@ import './design.css';
 import './links.css';
 import './fan.css';
 import './channels.css';
+import './growth.css';
 import type { Metadata, Viewport } from 'next';
+import { cookies, headers } from 'next/headers';
 import { I18nProvider } from '@/components/i18n';
 import { SystemMessages } from '@/components/system-messages';
+import { WebApp } from '@/components/web-app';
 import { InputMode } from '@/components/input-mode';
-import { getColorMode, getLocale } from '@/lib/server';
+import { creatorHost, webOrigin } from '@/lib/config';
+import { getColorMode, getLocale, getUser } from '@/lib/server';
 import { messages } from '@/messages';
 
-export const metadata: Metadata = { title: { default: 'aera', template: '%s · aera' } };
+/** Auf der Hauptdomain und nicht unter name.<Domain> oder einer eigenen Domain. */
+const onMainDomain = async () => (await headers()).get('host')?.toLowerCase() === creatorHost();
+
+/** Installieren lässt sich nur die Plattform, nicht die Seite eines Creators (F-8). */
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: { default: 'aera', template: '%s · aera' },
+    ...((await onMainDomain()) && {
+      manifest: '/app.webmanifest',
+      appleWebApp: { capable: true, title: 'aera' },
+    }),
+  };
+}
 const BAR = { light: '#ffffff', dark: '#17191d' };
 export async function generateViewport(): Promise<Viewport> {
   const mode = await getColorMode();
@@ -36,10 +52,13 @@ export async function generateViewport(): Promise<Viewport> {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [locale, mode] = await Promise.all([getLocale(), getColorMode()]);
+  const [main, signedIn] = [await onMainDomain(), (await cookies()).has('session')];
+  const user = main && signedIn ? await getUser().catch(() => null) : null;
   return (
     <html lang={locale === 'de' ? 'de-CH' : 'en'} data-theme={mode}>
       <body>
         <InputMode />
+        {main && <WebApp origin={webOrigin()} userId={user?.mfa_required ? null : (user?.id ?? null)} />}
         <a className="skip" href="#inhalt">
           {messages[locale].skip}
         </a>

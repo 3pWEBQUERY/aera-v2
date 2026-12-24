@@ -348,30 +348,39 @@ export async function releaseChannel(channels: Channels, account: Account, repor
 
 // ------------------------------------------------------------------ Mitteilung an Fans (SA-4)
 
-/**
- * Wer erfährt, dass `c` live ist: Follower, die E-Mails zugestimmt haben, und Mitglieder. Die eigene Einstellung geht
- * vor, die für diesen Creator zuerst.
- */
-export const liveAudience = Prisma.sql`
-  from creators c join users u on u.status = 'active' and u.email is not null and u.id <> c.owner_user_id
+/** Follower und Mitglieder von `c`, jede Person einmal. */
+const fans = Prisma.sql`
+  from creators c join users u on u.status = 'active' and u.id <> c.owner_user_id
   left join follows f on f.creator_id = c.id and f.user_id = u.id and f.unfollowed_at is null
   left join lateral (
     select true as member from entitlements e where e.creator_id = c.id and e.user_id = u.id and e.resource_type = 'tier'
       and e.revoked_at is null and e.starts_at <= now() and (e.ends_at is null or e.ends_at > now()) limit 1
   ) m on true
-  where c.status = 'published' and (f.user_id is not null or m.member)
+  where c.status = 'published' and (f.user_id is not null or m.member)`;
+/**
+ * Wer per E-Mail erfährt, dass `c` live ist: Follower, die E-Mails zugestimmt haben, und Mitglieder. Die eigene
+ * Einstellung geht vor, die für diesen Creator zuerst.
+ */
+export const liveAudience = Prisma.sql`${fans} and u.email is not null
     and not exists (select 1 from email_suppressions s where s.email = u.email)
     and coalesce((
       select n.email_enabled from notification_prefs n
       where n.user_id = u.id and n.kind = 'live' and (n.creator_id = c.id or n.creator_id is null)
       order by n.creator_id nulls last limit 1
     ), f.email_opt_in_at is not null or m.member)`;
+/** Wer es auf seinen Geräten erfahren kann. Das Einschalten der Mitteilungen ist die Zustimmung. */
+export const liveFans = (creator: Prisma.Sql) => Prisma.sql`${fans} and c.id = ${creator}`;
 
 /**
  * Plant die Mitteilungen zu neuen Streams und ergibt die Aufträge. Ein Stream gilt erst nach zwei Minuten: So löst ein
  * kurzer Test keine E-Mails aus, und bei Twitch ist der Titel bekannt.
  */
-export async function queueLiveNotices(db: Db, add: (ids: string[]) => Promise<unknown>) {
+export async function queueLiveNotices(
+  db: Db,
+  add: (ids: string[]) => Promise<unknown>,
+  /** Reiht die Mitteilungen auf Geräte ein, sobald der Stream als gemeldet gilt. */
+  push?: (creator_id: string) => Promise<unknown>,
+) {
   const due = await db.$queryRaw<{ creator_id: string }[]>`
     select distinct a.creator_id from integration_accounts a join creators c on c.id = a.creator_id
     where a.status = 'active' and a.show_live and a.notify_fans and c.status = 'published'
@@ -380,7 +389,7 @@ export async function queueLiveNotices(db: Db, add: (ids: string[]) => Promise<u
       and not exists (select 1 from integration_accounts o where o.creator_id = a.creator_id
         and o.notified_at > now() - make_interval(hours => ${LIVE_NOTICE_HOURS}))`;
   for (const { creator_id } of due) {
-    await db.$transaction(async (tx) => {
+    const fresh = await db.$transaction(async (tx) => {
       const { count } = await tx.integration_accounts.updateMany({
         where: {
           creator_id,
@@ -391,11 +400,13 @@ export async function queueLiveNotices(db: Db, add: (ids: string[]) => Promise<u
         },
         data: { notified_at: new Date() },
       });
-      if (!count) return;
+      if (!count) return false;
       await tx.$executeRaw`
         insert into email_messages (creator_id, user_id, to_email, kind)
         select c.id, u.id, u.email, 'live' ${liveAudience} and c.id = ${creator_id}::uuid`;
+      return true;
     });
+    if (fresh) await push?.(creator_id);
   }
   // Auch, was ein abgebrochener Lauf stehen liess. Dieselbe Kennung reiht nichts doppelt ein.
   const waiting = await db.email_messages.findMany({

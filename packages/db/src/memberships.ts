@@ -1,3 +1,4 @@
+import { triggerMembership } from './automations';
 import type { Db, DbLike, Prisma, subscriptions } from './index';
 import { alignAccess, applyPrice } from './purchases';
 
@@ -23,6 +24,8 @@ export async function updateMembership(
     });
   }
   await alignAccess(tx, row);
+  if (type === 'cancel_scheduled') await triggerMembership(tx, row, 'member_canceling');
+  if (data.status === 'canceled') await triggerMembership(tx, row, 'member_ended');
   return row;
 }
 

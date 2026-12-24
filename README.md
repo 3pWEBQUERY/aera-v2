@@ -100,12 +100,23 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 - Mitglieder (ST-4): Die Liste umfasst Follower, laufende und beendete Mitgliedschaften und alle mit gültigem Zugang (`apps/api/src/lib/members.ts`). Namen und Adressen brauchen den zweiten Faktor. Die E-Mail-Adresse steht nur bei Mitgliedern und bei Followern, die E-Mails zugestimmt haben; auch die Suche verrät sie sonst nicht. Ein Segment ist eine gespeicherte Auswahl, keine Liste von Personen. Von Hand gegebener Zugang (`source_type = 'manual'`) macht niemanden zum zahlenden Mitglied; nur er lässt sich hier entziehen.
 - Einnahmen (ST-5): Ausstehendes und angehaltenes Geld steht in `transfers`; was schon beim Creator auf dem Konto bei Stripe liegt, und die Auszahlungen auf das Bankkonto fragt die API bei Stripe ab (`balance` und `recent` in `apps/api/src/lib/payouts.ts`). Antwortet Stripe nicht, steht das da statt einer Null. Der Rhythmus der Auszahlung geht mit der Freigabe des Kontos an Stripe. Lehnt Stripe ihn ab, gilt «täglich», und die Freigabe bleibt.
 - Auswertungen (ST-3, V-8): `apps/api/src/lib/analytics.ts` rechnet Umsatz, Kündigungen und gerettete Zahlungen aus den Zahlungen und `subscription_events`. Umsatz steht vor Gebühren und nach Rückerstattungen. Besuche kommen als Tageswerte aus `analytics_daily` (`visits`, je Herkunft) und `post_stats_daily`; solange dort nichts steht, erscheinen sie im Studio nicht.
+- Kohorten (ST-7): `cohorts` in `apps/api/src/lib/analytics.ts` rechnet beim Aufruf aus `subscription_events`, ohne eigene Tabelle. Gezählt werden Personen im Monat ihres ersten Eintritts. Wer nach n Monaten noch dabei ist, prüft es je Person auf den Zeitpunkt genau; ein Wert erscheint erst, wenn alle aus dem Monat so weit sind.
+- Suche (SN-4, `components/studio/find.tsx`): Beiträge und Mitglieder sucht die API mit denselben Regeln wie in den Listen, Angebote, Sammlungen und Einstellungen der Browser. Eine neue Einstellung kommt mit Suchwörtern in `messages/search-*.ts` und mit ihrem Ort in `SETTINGS`; neue Bereiche des Menüs findet die Suche von selbst.
 - Monatsabrechnungen (ST-5): Der Cron legt nach jedem Monat je Creator und Währung eine Zeile in `creator_statements` an (`packages/db/src/statements.ts`), aus dem Kontobuch und in Schweizer Zeit. Fehlende Monate holt er nach. Das PDF entsteht beim Abrufen (`apps/api/src/lib/statement.ts`). Eine Zeile für die MWST erscheint erst, wenn Zahlungen MWST enthalten.
 - Exporte (ST-5, ST-6): `POST /v1/exports` legt einen Auftrag an, der Worker baut die Datei (`apps/worker/src/creator-export.ts`): Tabellen als CSV, Inhalte als ZIP mit einem Ordner je Beitrag. Medien fliessen stückweise aus dem Bucket ins Archiv und zurück, ohne ganz im Speicher zu liegen. Von jeder Art bleibt nur der neuste Export, höchstens sieben Tage; abgelaufene entfernt der Cron. Bilder sind in der Fassung der Seite dabei, weil das Original nach der Bearbeitung gelöscht wird. Lizenzschlüssel und Nachrichten fehlen.
 - Archivieren nimmt einen Beitrag von der Seite und behält sein Erscheinungsdatum. Angepinnt ist höchstens ein Beitrag.
 - Produkte (E-6) brauchen zum Erscheinen einen Preis in der Währung des Creators und etwas zu liefern: Dateien oder Lizenzschlüssel. Dateien laufen mit `purpose: product` über dieselben Uploads und Links wie in Beiträgen. Wer ein Produkt hat, entscheidet `can_access`; `GET /v1/products/:id/delivery` liefert dann Dateien und eigene Schlüssel, auch nach dem Archivieren. Schlüssel liegen verschlüsselt in der Datenbank (hängen an `APP_SECRET`), zugeteilt werden sie beim Abschluss der Bestellung (`completeOrder`). Ist der Vorrat leer, verkauft die Kasse nichts mehr; wer den letzten Schlüssel knapp verpasst hat, bekommt den ersten neuen.
 - Kennzahlen kommen aus der Datenbank. Bis Zahlungen möglich sind, stehen sie auf null.
 - Die API zählt je IP und Minute 1200 lesende und 300 ändernde Anfragen, weil eine Ansicht über zehn Adressen liest.
+
+## Team
+
+- Der Inhaber lädt unter `/studio/team` Personen ein und gibt ihnen Rollen (ST-9): Redaktion, Moderation, Postfach, Finanzen (`packages/core/src/team.ts`). Das gibt es in Tarifen mit `plans.team_roles`. Endet der Tarif, ruht der Zugang, die Liste bleibt.
+- Eine Einladung hängt an der E-Mail-Adresse und gilt 14 Tage. Annehmen kann sie nur, wer mit dieser Adresse angemeldet ist, darum steht im Link kein Geheimnis. Unter `/team` nimmt man an, wechselt die Seite oder verlässt ein Team.
+- Eine Sitzung handelt immer für genau eine Seite: `sessions.team_creator_id`, sonst die eigene. Für eine fremde Seite braucht es den zweiten Faktor. Browser schicken die offene Seite als `x-workspace` mit; hat jemand in einem anderen Fenster gewechselt, lehnt die API mit `workspace_changed` ab.
+- Rechte vergibt jede Route selbst: `config: { team: ['editorial'] }` lässt die Redaktion zu, `team: 'any'` jedes Mitglied. **Ohne Angabe kommt nur der Inhaber hinein.** Dieselben Rollen stehen als `x-team-roles` in `openapi.yaml`, und `apps/api/test/isolation.test.ts` prüft jede Rolle gegen jede Route. Ob jemand auf eine einzelne Seite zugreifen darf, beantwortet `actsFor`. Rundnachrichten gehören zum Postfach; Rabatte, Automationen, Empfehlungen und Aktionsseiten bleiben beim Inhaber. Im Web entscheiden `may` und `mayOpen` (`apps/web/lib/team.ts`), was im Studio steht.
+- Was das Team schreibt, erscheint im Namen der Seite. In Nachrichten sieht nur die Seite, wer geschrieben hat (`sent_by`). Löscht ein Mitglied sein Konto, bleiben diese Texte; sie gehen mit der Seite (`packages/db/src/deletion.ts`).
+- Einladungen, geänderte Rollen und Erstattungen durch das Team stehen in `audit_log`.
 
 ## Postfach
 
@@ -120,8 +131,18 @@ Creator lesen und schreiben unter `/studio/postfach`, Fans unter `/postfach`. Da
 - Rechts vom Gespräch sieht der Creator Angaben zum Fan und seine Regeln, auf schmalen Bildschirmen hinter der Schaltfläche mit dem «i». Die E-Mail-Adresse steht dort unter denselben Bedingungen wie bei den Mitgliedern.
 - Anhänge: höchstens zehn je Nachricht (Bild, Video, Audio, Datei; `media_assets.purpose = 'message'`). Fans dürfen sie schicken, sobald der Creator im Gespräch geantwortet hat, bis 50 MB je Datei und 3 Minuten je Video; ihre Uploads liegen unter `uploads/fans/` und gehören keinem Creator. Nur der Creator kann einen Preis verlangen. Eine Nachricht mit Video wartet (`messages.status = 'preparing'`), bis es umgewandelt ist; danach stellt der Worker sie von selbst zu (`deliverPrepared`). Bis dahin sieht sie nur, wer sie schreibt, und kann sie verwerfen. Läuft währenddessen eine bezahlte Frist ab, gilt die Antwort trotzdem. Videos des Creators zählen zu seinen Grenzen, jene von Fans zu keiner. Mit einem Preis (`message_unlocks`) sind alle Anhänge der Nachricht gesperrt: Der Fan sieht nur ihre Art und bei Bildern eine unkenntliche Fassung, nie den Dateinamen. Den Zugang entscheidet auch hier `can_access`. Einen Preis gibt es erst mit eingerichteter Auszahlung und ab 18.
 - Eine Nachricht hat höchstens 2000 Zeichen, je Creator gibt es höchstens 50 Vorlagen.
+- Rundnachrichten (D-5, `/studio/rundnachrichten`, `packages/db/src/broadcasts.ts`): Empfänger sind alle Follower, laufenden Mitglieder und Käufer, eingegrenzt mit derselben Auswahl wie bei den Segmenten (Stufe, Dauer, Stand, Kaufverhalten). Der Worker prüft jede Minute, was fällig ist, wartet auf Videos und legt jeder Person eine eigene Nachricht ins Gespräch (`messages.broadcast_id`). Bricht er ab, macht er beim nächsten Lauf bei den übrigen weiter. Scheitern kann der Versand an einer defekten Datei oder einer Seite, die nicht mehr online ist; dann lässt er sich wiederholen. Im Postfach des Creators rückt eine Rundnachricht kein Gespräch nach oben (`conversations.creator_last_at`), und der Fan erfährt nicht, dass andere sie auch haben. Sie gibt keine bezahlte Nachricht frei. Mitteilungen auf die Geräte bekommen alle, die sie eingeschaltet haben. E-Mails gehen nur an laufende Mitglieder und an Follower, die E-Mails zugestimmt haben. Höchstens fünf in 24 Stunden.
 - Melden (A-3): Jede Seite kann Nachrichten der anderen melden. Die Moderation sieht dann nur diese Nachricht samt Anhängen und kann sie für beide sperren.
 - E-Mail an den Creator: nach fünf Minuten, falls ungelesen, und danach erst wieder, wenn er ins Postfach geschaut hat. Bezahlte Nachrichten melden sich immer, mit Betrag und Frist. Abstellen geht im Link und unter Konto, Benachrichtigungen (`creator_tasks`).
+
+## Automationen
+
+- Eine Automation (`automations`) hat einen Auslöser und Schritte mit Abstand in Stunden. `triggerAutomations` (`packages/db/src/automations.ts`) plant sie in der Transaktion des Anlasses als Zeilen in `automation_runs`, der Worker führt Fälliges jede Minute aus. Den Inhalt liest er erst dann, Änderungen gelten also auch für schon Geplantes.
+- Neue Auslöser kommen in `TRIGGERS` (`packages/core/src/automations.ts`) und `STILL_VALID`, neue Arten von Schritten in `RUNNERS`. `conditions` kennt `tier_ids`, `item_ids` (Käufe) und `once` (je Person nur beim ersten Anlass).
+- Auslöser: neues Mitglied, Kündigung, Ende der Mitgliedschaft, Folgen, Kauf, Trinkgeld. Vor jedem Schritt prüft der Worker, ob der Anlass noch gilt: Wer die Kündigung zurücknimmt, nicht mehr folgt oder sein Geld zurückbekommen hat, ist ausgenommen. Löscht der Creator sein Konto, ruhen alle Automationen.
+- Eigene Automationen (ST-8): `/studio/automationen`, höchstens 20 mit je fünf Schritten (`kind = 'custom'`). Ein Schritt schickt eine Nachricht oder schenkt Zugang (`giveAccess` in `packages/db/src/access.ts`, wie von Hand unter Mitglieder). Folgen läuft über `followCreator` (`packages/db/src/follows.ts`) und zählt je Person einmal. Mit einem neuen Auslöser verfällt, was schon geplant war. Nur der Inhaber sieht und ändert Automationen.
+- Automatische Nachrichten gehen über `sendAutomatic` und tragen `messages.automatic`. Sie zählen nicht als Antwort: Bezahlte Nachrichten bleiben offen, das Gespräch gilt weiter als unbeantwortet, und der Fan darf dadurch noch keine Dateien schicken. Nur der Creator sieht den Vermerk «Automatisch».
+- Willkommensablauf (B-8): `/studio/bindung`, bis zu fünf Nachrichten an neue Mitglieder. Er ist die Automation mit `kind = 'welcome'`, je Creator höchstens eine. Wer kündigt, bekommt nach dem Ende der Mitgliedschaft nichts mehr; wer zurückkommt, wird nicht nochmals begrüsst.
 
 ## Stream-Alerts
 
@@ -155,10 +176,20 @@ Unter `/studio/kanaele` verknüpft ein Creator seine Kanäle. Regeln stehen in `
 - Der Chat-Befehl nennt die Creator-Seite mit `?von=<Plattform>`. Sie zeigt dann nur den Stream dieser Plattform, weil Twitch Verweise auf Livestreams anderswo untersagt.
 - Tests bilden die Plattformen mit `createFakePlatforms` (`@aera/core/testing-channels`) nach.
 
+## Web-App und Mitteilungen
+
+- Die Plattform lässt sich als Web-App installieren (`app/app.webmanifest`, `public/sw.js`), die Seite eines einzelnen Creators nicht. In der installierten App leitet `components/web-app.tsx` Klicks auf `name.<Domain>` nach `/c/name` um. Sonst öffnete das Gerät dafür ein zweites Fenster, auf dem iPhone ohne Anmeldung.
+- Der Service Worker läuft nur für Angemeldete. Ohne Verbindung zeigt er `/offline`. Diese Seite kommt ohne Skripte und Dateien aus.
+- Mitteilungen (Web Push) brauchen `VAPID_PRIVATE_KEY` in API und Worker. Den öffentlichen Schlüssel leitet `@aera/core/push` daraus ab. Auf iPhone und iPad gibt es sie erst in der installierten App.
+- Ein Gerät hängt an seiner Sitzung (`push_subscriptions.session_id`): Wer sich dort abmeldet, bekommt nichts mehr. Nach der nächsten Anmeldung desselben Kontos meldet sich das Gerät selbst wieder an.
+- Verschickt wird über die Warteschlange `push` (`apps/worker/src/push.ts`). Eine neue Art braucht einen Eintrag in `pushJob` (`@aera/core/queues`), in `notices` und, wenn sie einstellbar sein soll, in `NOTIFICATIONS` (`@aera/core/page`). Der Worker prüft beim Versand nochmals, ob der Anlass noch gilt.
+- Der Worker ruft die Adresse auf, die das Gerät nennt. Darum lässt `isPushEndpoint` nur die Dienste der Browser zu.
+
 ## Admin-Bereich
 
 - `/admin` öffnet sich nur mit einer Rolle und zweitem Faktor. Routen legen die Rolle mit `config.role` fest: `moderator` oder `admin`; ein Admin darf alles, was die Moderation darf. Auszahlungen anhalten und das Protokoll lesen darf nur ein Admin.
-- Rollen vergibt nur, wer Zugriff auf den Server hat: im Ordner der API `node dist/set-role.js admin <E-Mail>`, zurücknehmen mit `none`. Das Konto muss es schon geben. Die Oberfläche bietet das absichtlich nicht an.
+- Rechte vergeben Admins unter `/admin/konten`, die eigenen ändert immer jemand anderes. Den ersten Admin gibt es nur über den Server: im Ordner der API `node dist/set-role.js admin <E-Mail>`, zurücknehmen mit `none`. Das Konto muss es schon geben.
+- `/admin/konten` zeigt alle Konten (A-12). Löschen läuft über denselben Weg wie im Konto (`deletion_requests`, mit `by_staff`), nachts durch den Cron. Eigene Mitgliedschaften und den Tarif kündigt dabei der Worker.
 - Jede Handlung schreibt mit `audit()` einen Eintrag in `audit_log`, in derselben Transaktion. Die Datenbank verhindert Ändern und Löschen.
 - Gemeldet wird unter `/melden`, auch ohne Konto; `reportUrl` in `apps/web/lib/site.ts` baut den Link. Die Fristen stehen in `packages/core/src/moderation.ts`.
 - Massnahmen setzen den Status des Inhalts auf `blocked`, den von Seite oder Konto auf `suspended`. Beim Aufheben gilt wieder der Stand von vorher (`previous_status`). Wer neue Wege baut, einen Status zu ändern, darf `blocked` und `suspended` nicht überschreiben.
@@ -219,6 +250,18 @@ Unter `/studio/kanaele` verknüpft ein Creator seine Kanäle. Regeln stehen in `
 - Der Anteil steht im Kontobuch (`ledger_entries`, Konto `referral_share`). `bookReferralShare` läuft mit jeder Buchung einer Zahlung, Erstattung oder Rückbuchung in derselben Transaktion.
 - Der Worker überweist ihn am Monatsanfang (`planReferralShares` in `apps/worker/src/settlement.ts`), je Creator und Währung einmal und nur an geprüfte Creator mit aktiver Auszahlung; sonst sammelt er sich an. Erstattungen kürzen die nächste Überweisung. Diese Überweisungen hängen an keiner Zahlung und brauchen verfügbares Guthaben auf dem Stripe-Konto der Plattform; fehlt es, versucht der Worker es stündlich wieder. Automatische Auszahlungen der Plattform dürfen das Konto darum nicht leeren.
 
+## Empfehlungen
+
+- Fans werben Fans (W-4): Der Creator schaltet das Programm unter `/studio/empfehlungen` ein und wählt Freimonat oder Guthaben (`fan_referral_programs`). Follower finden ihren Link unter `/empfehlen`. `/e/<code>` leitet auf die Seite weiter, der Code reist als `?von=` mit und geht erst mit dem Kauf an die API (`referralCode` in `apps/web/lib/visit.ts`).
+- Die erste Zahlung einer geworbenen Person merkt eine Belohnung vor (`planReward`), im selben Schritt wie die Zahlung. Der Worker gibt sie nach 14 Tagen frei (`releaseRewards`), sofern nichts erstattet ist. Ein Freimonat verschiebt bei Stripe die nächste Abbuchung und wartet bis zu einem Jahr auf eine laufende Mitgliedschaft. Die Grenzen stehen in `packages/core/src/growth.ts`.
+- Guthaben (`credits`) ist ein Journal je Fan, Creator und Währung. Es gilt nur für Beiträge und Produkte und lässt sich nicht auszahlen. Die Kasse zieht es zuletzt ab, also nach einem Rabattcode; `orders.total_minor` ist der Rest, `credit_minor` der eingelöste Teil. Deckt es alles, schliesst die API die Bestellung ohne Stripe ab. `alignCredit` gibt es bei Abbruch und voller Erstattung zurück.
+- Creator empfehlen sich gegenseitig (W-5, `creator_recommendations`): Eine Seite fragt an, die andere sagt zu. Erst dann stehen beide auf der Seite des anderen. Wer ablehnt, wird von derselben Seite nicht nochmals gefragt. Geld fliesst keines.
+
+## Aktionsseiten
+
+- `/aktion/<slug>` (W-6, `campaign_pages`) kündigt eine Stufe, ein Produkt oder einen Beitrag an. Vor dem Start nennt die API das Angebot nicht. Die Seite selbst verkauft nichts zu früh oder zu spät: Zu kaufen ist, was veröffentlicht ist, und das steuert der Creator beim Angebot.
+- Auf die Warteliste kommen Angemeldete mit einem Klick, alle anderen nach der Bestätigung unter `/warteliste`. Zum Start schickt der Worker genau eine E-Mail, aber erst, wenn das Angebot zu kaufen ist (`queueWaitlists`). Der Cron löscht die Adressen eine Woche danach (`cleanUpWaitlists`).
+
 ## Fans
 
 - Jedes Konto ist zuerst ein Mitgliedskonto und landet nach dem Anmelden unter `/uebersicht` (F-10); eine eigene Seite kommt freiwillig über `/start` dazu. Dort stehen die neuen Beiträge aller Creator, denen man folgt oder bei denen man Mitglied ist (`GET /v1/feed`), auch gesperrte, aber nur mit dem, was auf der Seite des Creators ebenfalls zu sehen ist.
@@ -239,6 +282,14 @@ Unter `/studio/kanaele` verknüpft ein Creator seine Kanäle. Regeln stehen in `
 - Eine Bestellung hat genau eine Position. Trinkgeld schaltet nichts frei. Kauf und Abo machen zum Follower (`source = 'checkout'`), ohne Zustimmung zu E-Mails.
 - Gebühren kommen aus `fee_rules`, je Tarif und Erlösart. Die Einträge im Kontobuch ergeben je Zahlung null; das prüft die Datenbank.
 
+## Rabattcodes
+
+- Creator legen sie unter `/studio/rabatte` an (`promo_codes`): 5 bis 90 %, für alles mit festem Preis, eine Art oder ein einzelnes Angebot. Danach lassen sich nur noch Ende und Höchstzahl ändern. «Beenden» archiviert den Code, sein Name ist dann wieder frei.
+- `?rabatt=<Code>` an jeder Seite des Creators füllt das Feld in der Kasse aus. Ein ungültiger Code hält den Kauf an, statt still zum vollen Preis zu verkaufen.
+- Jede Person löst einen Code einmal ein. `claimPromo` (`apps/api/src/lib/discount.ts`) hält die Einlösung frei, bevor die Bestellung entsteht; gescheiterte und abgelaufene Käufe geben sie wieder frei.
+- Bei einmaligen Käufen steht der Nachlass in `orders.discount_minor`. Bei Mitgliedschaften entsteht ein persönlicher Rabatt in `offers` (`kind = 'promo'`) samt Gutschein bei Stripe, bei jährlicher Zahlung nur für die erste Rechnung.
+- Rabatte lassen sich nicht zusammenlegen, es gilt der höhere. Kein Preis fällt unter CHF 1. Trinkgeld, freie Preiswahl und Nachrichten haben keinen Rabatt.
+
 ## Erstattung und Rückbuchung
 
 - `requestRefund` aus `@aera/db/refunds` merkt eine Erstattung in der laufenden Transaktion vor. Der Worker löst sie innert einer Minute bei Stripe aus. Das gilt auch für automatische Erstattungen, etwa bei unbeantworteten Nachrichten.
@@ -251,7 +302,7 @@ Unter `/studio/kanaele` verknüpft ein Creator seine Kanäle. Regeln stehen in `
 - `apps/api/src/routes/subscriptions.ts`: ansehen, pausieren, wechseln, kündigen. Zuerst ändert die API den Stand bei Stripe, dann hält sie ihn mit `@aera/db/memberships` fest; das Ereignis von Stripe bestätigt ihn.
 - Eine Pause kennt Stripe nicht: Der Zugriff ruht hier, bei Stripe rückt nur die nächste Abbuchung um die Dauer der Pause nach hinten (`trial_end`). So geht keine bezahlte Zeit verloren. Der Worker beendet abgelaufene Pausen jede Minute.
 - Teurer oder von Monat auf Jahr gilt sofort, der Unterschied wird belastet. Alles andere gilt ab der nächsten Abbuchung (`pending_price_id`).
-- Der Grund einer Kündigung ist freiwillig. Angeboten werden Pause, tiefere Stufe oder Jahresabo; einen persönlichen Rabatt gibt es noch nicht.
+- Der Grund einer Kündigung ist freiwillig. Angeboten werden Pause, tiefere Stufe, Jahresabo oder ein persönlicher Rabatt.
 - Belege entstehen beim Herunterladen als PDF (`apps/api/src/lib/receipt.ts`).
 - Unter `/konto/zahlungsarten` hat jede Währung einen Standard. Wer ihn wechselt oder eine Zahlungsart hinterlegt, stellt alle Mitgliedschaften dieser Währung um. Eingegeben wird sie direkt bei Stripe (SetupIntent). Mit dem Ereignis `setup_intent.succeeded` stellt der Worker alle Mitgliedschaften der Währung um und versucht offene Abbuchungen nochmals. Entfernen geht nur, solange keine Mitgliedschaft die Zahlungsart braucht.
 - Zahlungsrettung (B-1, AN-5): Scheitert eine Verlängerung, entsteht ein Eintrag in `dunning_cases` (`packages/db/src/dunning.ts`). Der Fan bekommt höchstens drei E-Mails: gleich, zwei Tage vor dem Ende der Karenz und wenn der Zugang ruht. Die Schaltfläche führt zur Zahlungsart, Gäste meldet der Link an. Nach 21 Tagen beendet der Worker die Mitgliedschaft. Gelingt die Zahlung vorher, gilt sie als gerettet (`payments.is_recovered`) und zählt so in den Auswertungen.

@@ -30,7 +30,7 @@ export async function pricingTemplateRoutes(app: App) {
 
   app.get(
     '/pricing-templates',
-    { config: { access: 'user' }, schema: { querystring: pageQuery } },
+    { config: { access: 'user', team: ['editorial'] }, schema: { querystring: pageQuery } },
     async (request) => {
       const { where, ...args } = pageArgs(request.query);
       const rows = await db.pricing_templates.findMany({
@@ -41,22 +41,26 @@ export async function pricingTemplateRoutes(app: App) {
     },
   );
 
-  app.post('/pricing-templates', { config: { access: 'user' }, schema: { body } }, async (request, reply) => {
-    const { name, ...data } = request.body;
-    const row = await editing(request, async (tx, creator) => {
-      await requireTiers(tx, creator, tierIds(data.access));
-      await requireFreeName(tx, creator.id, name);
-      if ((await tx.pricing_templates.count({ where: { creator_id: creator.id } })) >= TEMPLATES_MAX) {
-        throw invalidField('name', 'too_many', `Höchstens ${TEMPLATES_MAX} Vorlagen`);
-      }
-      return tx.pricing_templates.create({ data: { creator_id: creator.id, name, settings: data } });
-    });
-    return reply.code(201).send(templateView(row));
-  });
+  app.post(
+    '/pricing-templates',
+    { config: { access: 'user', team: ['editorial'] }, schema: { body } },
+    async (request, reply) => {
+      const { name, ...data } = request.body;
+      const row = await editing(request, async (tx, creator) => {
+        await requireTiers(tx, creator, tierIds(data.access));
+        await requireFreeName(tx, creator.id, name);
+        if ((await tx.pricing_templates.count({ where: { creator_id: creator.id } })) >= TEMPLATES_MAX) {
+          throw invalidField('name', 'too_many', `Höchstens ${TEMPLATES_MAX} Vorlagen`);
+        }
+        return tx.pricing_templates.create({ data: { creator_id: creator.id, name, settings: data } });
+      });
+      return reply.code(201).send(templateView(row));
+    },
+  );
 
   app.put(
     '/pricing-templates/:templateId',
-    { config: { access: 'user' }, schema: { params, body } },
+    { config: { access: 'user', team: ['editorial'] }, schema: { params, body } },
     (request) =>
       editing(request, async (tx, creator) => {
         const { templateId: id } = request.params;
@@ -75,7 +79,7 @@ export async function pricingTemplateRoutes(app: App) {
 
   app.delete(
     '/pricing-templates/:templateId',
-    { config: { access: 'user' }, schema: { params } },
+    { config: { access: 'user', team: ['editorial'] }, schema: { params } },
     async (request, reply) => {
       await editing(request, async (tx, creator) => {
         const { count } = await tx.pricing_templates.deleteMany({

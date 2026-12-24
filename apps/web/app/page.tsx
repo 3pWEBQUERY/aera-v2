@@ -20,7 +20,7 @@ export default async function Page() {
   const [user, incoming] = await Promise.all([getUser().catch(() => null), headers()]);
   return (
     <Shell
-      visitor={!user ? 'guest' : user.creator_id ? 'creator' : 'fan'}
+      visitor={!user ? 'guest' : user.creator_id || user.team ? 'creator' : 'fan'}
       nonce={incoming.get('x-nonce') ?? undefined}
     >
       <Films>

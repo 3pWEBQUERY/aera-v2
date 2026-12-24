@@ -1,5 +1,6 @@
 import { isSecureOrigin, loadEnv, nodeEnv, stripeEnv, vatEnv, webOrigin } from '@aera/core/env';
 import { channelEnv } from '@aera/core/integrations';
+import { pushEnv } from '@aera/core/push';
 import { bucketEnv } from '@aera/core/storage';
 import { z } from 'zod';
 
@@ -27,6 +28,7 @@ const schema = z
     ...stripeEnv,
     ...vatEnv,
     ...channelEnv,
+    ...pushEnv,
   })
   .refine(isSecureOrigin, { path: ['WEB_ORIGIN'], message: 'muss in Produktion mit https:// beginnen' })
   .refine((env) => Boolean(env.SHIELD_USERNAME) === Boolean(env.SHIELD_PASSWORD), {

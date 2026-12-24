@@ -6,7 +6,7 @@ import { z } from 'zod';
 import type { Context } from '../context';
 import type { Env } from '../env';
 import { isStaff, type Auth } from '../plugins/sessions';
-import { isOwner } from './creators';
+import { isCreatorFile } from './access';
 import { notFound, Problem } from './problem';
 import { safeEqual, secretKey } from './secrets';
 
@@ -40,7 +40,7 @@ export function readToken(env: Env, token: string, mediaId: string) {
 /** Frei schauen Besucher und Follower. Was zahlende Fans dieses Creators schauen, scheitert nie an der Grenze. */
 async function watchKind(db: DbLike, auth: Auth | null, media: media_assets): Promise<z.infer<typeof watch>> {
   // Videos von Fans gehören keinem Creator und zählen darum gegen keine Grenze.
-  if (!media.creator_id || isOwner(auth, media.creator_id) || isStaff(auth)) return 'own';
+  if (!media.creator_id || isCreatorFile(auth, media) || isStaff(auth)) return 'own';
   if (!auth) return 'free';
   const now = new Date();
   const paid = await db.entitlements.count({
@@ -76,6 +76,7 @@ export async function videoUsage(db: DbLike, creator_id: string) {
         and a.deleted_at is null
         and (
           exists (select from message_attachments m where m.media_id = a.id)
+          or exists (select from broadcast_attachments b where b.media_id = a.id)
           or exists (select from post_media m join posts p on p.id = m.post_id where m.media_id = a.id and p.deleted_at is null)
           or (a.created_at > now() - interval '1 day' and not exists (select from post_media m where m.media_id = a.id)))`,
   ]);

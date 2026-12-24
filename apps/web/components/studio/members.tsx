@@ -14,10 +14,8 @@ import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
-import { ExportLink, Face, MemberTag, useDay } from './member-parts';
+import { ExportLink, Face, FilterPicks, MemberTag, useDay } from './member-parts';
 import { Shell } from './shell';
-
-const MONTHS = [3, 6, 12, 24];
 
 /** Mitglieder und Follower mit Filtern und Segmenten (ST-4). Die Auswahl steht in der Adresse. */
 export function Members({
@@ -47,8 +45,6 @@ export function Members({
       setFilter(next);
       router.push(membersPath(next));
     });
-  // Der eigene Wert bleibt wählbar, auch wenn er nur aus der Adresse kommt.
-  const months = [...new Set([...MONTHS, ...(filter.min_months ? [filter.min_months] : [])])];
   return (
     <Shell view="people" actions={<ExportLink />}>
       {segments.length > 0 && (
@@ -82,6 +78,8 @@ export function Members({
             {filter.status && <input type="hidden" name="status" value={filter.status} />}
             {filter.tier_id && <input type="hidden" name="stufe" value={filter.tier_id} />}
             {filter.min_months && <input type="hidden" name="monate" value={filter.min_months} />}
+            {filter.purchase && <input type="hidden" name="kauf" value={filter.purchase} />}
+            {filter.product_id && <input type="hidden" name="produkt" value={filter.product_id} />}
             <input
               type="search"
               name="suche"
@@ -95,36 +93,19 @@ export function Members({
             </button>
           </Form>
           <div className="picks">
-            <select
-              aria-label={t.tier}
-              value={filter.tier_id ?? ''}
-              onChange={({ target }) => pick({ tier_id: target.value || undefined })}
-            >
-              <option value="">{t.allTiers}</option>
-              {data.tiers.map((tier) => (
-                <option key={tier.id} value={tier.id}>
-                  {tier.name}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label={t.months}
-              value={filter.min_months ?? ''}
-              onChange={({ target }) => pick({ min_months: Number(target.value) || undefined })}
-            >
-              <option value="">{t.anyMonths}</option>
-              {months
-                .sort((a, b) => a - b)
-                .map((n) => (
-                  <option key={n} value={n}>
-                    {t.fromMonth(n)}
-                  </option>
-                ))}
-            </select>
+            <FilterPicks filter={filter} pick={pick} />
             {filtered && !current && (
               <button type="button" className="btn small" onClick={() => setNaming('new')}>
                 {t.segmentSave}
               </button>
+            )}
+            {filtered && members.length > 0 && data.features.some((f) => f.key === 'inbox' && f.enabled) && (
+              <Link
+                className="btn small"
+                href={membersPath(loaded).replace('/studio/mitglieder', '/studio/rundnachrichten/neu')}
+              >
+                {t.writeThem}
+              </Link>
             )}
           </div>
         </div>

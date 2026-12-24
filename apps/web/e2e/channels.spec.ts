@@ -29,14 +29,19 @@ test('verknüpft Kanäle und zeigt den laufenden Stream auf der Seite', async ({
   await expectAccessible(page);
   await shot(page, '84-kanaele-leer', true);
 
-  // Bei Twitch bricht die Person ab und landet wieder im Studio.
-  await page.route('https://id.twitch.tv/**', (route) => {
-    const asked = new URL(route.request().url()).searchParams;
+  // Bei Twitch bricht die Person ab und landet wieder im Studio. Das Ziel einer Weiterleitung fängt Playwright nicht
+  // ab, darum steht die Seite von Twitch hier anstelle der Weiterleitung.
+  await page.route('**/v1/integrations/twitch/start', async (route) => {
+    const response = await route.fetch({ maxRedirects: 0 });
+    const target = new URL(response.headers().location!);
+    expect(target.host).toBe('id.twitch.tv');
+    const asked = target.searchParams;
     expect(asked.get('client_id')).toBe('aera-e2e');
     const back = new URL(asked.get('redirect_uri')!);
     back.search = String(new URLSearchParams({ error: 'access_denied', state: asked.get('state')! }));
-    return route.fulfill({
-      contentType: 'text/html',
+    await route.fulfill({
+      status: 200,
+      headers: { 'set-cookie': response.headers()['set-cookie']!, 'content-type': 'text/html' },
       body: `<a href="${back.href.replaceAll('&', '&amp;')}">Abbrechen</a>`,
     });
   });

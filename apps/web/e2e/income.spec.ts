@@ -92,6 +92,12 @@ test('wertet Umsatz, Aufrufe und einzelne Beiträge aus', async ({ page }) => {
   await expect(numbers).toContainText('CHF\u00a024aus laufenden Mitgliedschaften');
   await expect(numbers).toContainText('Besuche2');
   await expect(page.getByText('Instagram')).toBeVisible();
+  // Drei Eintrittsmonate; Lea ist seit sieben Monaten dabei und damit in ihrer Zeile immer noch da.
+  const cohorts = page.getByRole('region', { name: 'Wie lange Mitglieder bleiben' });
+  const rows = cohorts.getByRole('row');
+  await expect(rows).toHaveCount(4);
+  await expect(rows.first()).toContainText('nach 6 Monaten');
+  await expect(rows.last()).toContainText(/100\s?%1 von 1/);
   const chart = page.getByRole('group', { name: 'Umsatz pro Tag' });
   await chart.focus();
   await page.keyboard.press('End');

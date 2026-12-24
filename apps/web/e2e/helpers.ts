@@ -96,6 +96,8 @@ export async function openSection(page: Page, name: string) {
 }
 
 export async function expectAccessible(page: Page) {
+  // Beim Wechsel der Seite oder der Sprache tauscht Next.js den Titel aus; dazwischen fehlt er kurz.
+  await expect(page).toHaveTitle(/\S/);
   // Sonst misst axe Farben mitten im Einblenden eines Dialogs oder in einem Farbwechsel.
   await page.evaluate(() =>
     Promise.allSettled(
@@ -547,4 +549,19 @@ export function film(name: string, seconds: number) {
     ...['-pix_fmt', 'yuv420p', '-c:a', 'aac', file],
   ]);
   return file;
+}
+
+/** Bezahlter Tarif, direkt in der Datenbank. Den Kauf prüft plan.spec.ts. */
+export async function givePlan(handle: string, plan: 'pro' | 'premium' | 'business') {
+  const db = new Client({ connectionString: DATABASE_URL });
+  await db.connect();
+  try {
+    await db.query(
+      `insert into creator_plans (creator_id, plan_code, status, stripe_subscription_id)
+      select id, $2, 'active', 'sub_' || gen_random_uuid() from creators where handle = $1`,
+      [handle, plan],
+    );
+  } finally {
+    await db.end();
+  }
 }

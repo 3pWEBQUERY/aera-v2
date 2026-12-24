@@ -10,6 +10,7 @@
     "./env": "./src/env.ts",
     "./exports": "./src/exports.ts",
     "./onboarding": "./src/onboarding.ts",
+    "./promo": "./src/promo.ts",
     "./members": "./src/members.ts",
     "./page": "./src/page.ts",
     "./link-page": "./src/link-page.ts",
@@ -25,6 +26,7 @@
     "./video": "./src/video.ts",
     "./theme": "./src/theme.ts",
     "./source": "./src/source.ts",
+    "./growth": "./src/growth.ts",
     "./domain": "./src/domain.ts",
     "./dns": "./src/dns.ts",
     "./patreon": "./src/patreon.ts",
@@ -32,6 +34,7 @@
     "./alerts": "./src/alerts.ts",
     "./money": "./src/money.ts",
     "./vat": "./src/vat.ts",
+    "./automations": "./src/automations.ts",
     "./inbox": "./src/inbox.ts",
     "./realtime": "./src/realtime.ts",
     "./server-report": "./src/server-report.ts",
@@ -39,7 +42,9 @@
     "./apple": "./src/apple.ts",
     "./channels": "./src/channels.ts",
     "./stream": "./src/stream.ts",
-    "./integrations": "./src/integrations.ts"
+    "./integrations": "./src/integrations.ts",
+    "./team": "./src/team.ts",
+    "./push": "./src/push.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",
