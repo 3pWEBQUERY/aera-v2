@@ -2763,6 +2763,41 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/me/download-marks/{markCode}:
+    get:
+      operationId: findDownloadMark
+      tags:
+      - Creator und Seite
+      summary: Wer eine Datei mit diesem Wasserzeichen geladen hat
+      x-requirements:
+      - I-10
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: markCode
+        in: path
+        required: true
+        description: Code aus der Datei, mit oder ohne Strich
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DownloadMark'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/creators/me/translation:
     get:
       operationId: getPageTranslation
@@ -3960,6 +3995,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MediaLink'
+        '202':
+          description: >-
+            Die persönliche Kopie mit Wasserzeichen entsteht gerade (I-10). Dieselbe Anfrage nach einer Sekunde wiederholen.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  preparing:
+                    type: boolean
+                    const: true
+                additionalProperties: false
+                required:
+                - preparing
         '400':
           $ref: '#/components/responses/BadRequest'
         '403':
@@ -12553,6 +12602,9 @@ components:
         podcast_enabled:
           type: boolean
           description: Fans dürfen Audio aus Beiträgen in ihrer Podcast-App hören
+        watermark_downloads:
+          type: boolean
+          description: PDF und Bilder zum Herunterladen tragen Name und Code der Person
         retention_discount:
           anyOf:
           - $ref: '#/components/schemas/RetentionDiscount'
@@ -12580,6 +12632,7 @@ components:
       - post_defaults
       - preview_defaults
       - podcast_enabled
+      - watermark_downloads
       - retention_discount
       - published_at
     RetentionDiscount:
@@ -12635,6 +12688,8 @@ components:
         preview_defaults:
           $ref: '#/components/schemas/PreviewSettings'
         podcast_enabled:
+          type: boolean
+        watermark_downloads:
           type: boolean
         retention_discount:
           anyOf:
@@ -16347,6 +16402,31 @@ components:
       - progress_ms
       - duration_ms
       - last_opened_at
+    DownloadMark:
+      type: object
+      properties:
+        code:
+          type: string
+        file_name:
+          type: string
+        user_id:
+          type: string
+          format: uuid
+        display_name:
+          type:
+          - string
+          - 'null'
+        created_at:
+          type: string
+          format: date-time
+          description: Zum ersten Mal geladen
+      additionalProperties: false
+      required:
+      - code
+      - file_name
+      - user_id
+      - display_name
+      - created_at
     PodcastFeed:
       type: object
       properties:

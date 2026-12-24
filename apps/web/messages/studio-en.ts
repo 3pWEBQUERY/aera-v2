@@ -316,6 +316,20 @@ export const studioEn: typeof studioDe = {
       on: 'Fans can now listen to you in their podcast app',
       off: 'Podcast feeds turned off',
     },
+    marks: {
+      title: 'Download protection',
+      text: 'If a file turns up online, you can see who downloaded it.',
+      allow: 'Personal watermark',
+      allowText:
+        'PDF, JPG, PNG and WebP files up to 60 MB carry the fan’s name and a code when downloaded. This makes the first download take a few seconds longer. Your original stays unchanged.',
+      on: 'New downloads carry a watermark',
+      off: 'Watermark turned off',
+      code: 'Code from a file',
+      find: 'Look up',
+      none: 'You don’t have this code. Check that you typed it correctly.',
+      noName: 'A fan without a name',
+      result: (name: string, file: string, date: string) => `${name} downloaded “${file}” on ${date}.`,
+    },
     buyButtons: {
       none: [
         'Nothing to sell yet',

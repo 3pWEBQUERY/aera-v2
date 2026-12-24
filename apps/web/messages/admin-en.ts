@@ -633,6 +633,7 @@ export const adminEn: typeof adminDe = {
       scans: 'Catch-up virus checks',
       domains: 'Custom domains',
       push: 'Push notifications',
+      watermarks: 'Watermarks in downloads',
     },
     name: 'Name',
     waiting: 'Waiting',

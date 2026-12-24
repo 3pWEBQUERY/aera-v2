@@ -648,6 +648,7 @@ export const adminDe = {
       scans: 'Nachgeholte Virenprüfung',
       domains: 'Eigene Domains',
       push: 'Mitteilungen auf Geräte',
+      watermarks: 'Wasserzeichen in Downloads',
     },
     name: 'Name',
     waiting: 'Warten',

@@ -10,6 +10,7 @@ import { hostOf } from '@/lib/images';
 import { accessOf } from '../area/sections';
 import { Icon } from '../icons';
 import { useMessages } from '../i18n';
+import { DownloadMarks } from './download-marks';
 import { Shell } from './shell';
 import { Toggle } from './toggle';
 import { VideoUsage } from './video-usage';
@@ -174,6 +175,7 @@ export function Settings() {
             />
           </div>
         </section>
+        <DownloadMarks />
         <VideoUsage />
         <section className="panel" aria-labelledby="settings-account">
           <header>

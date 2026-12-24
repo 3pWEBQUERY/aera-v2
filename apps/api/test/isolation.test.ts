@@ -467,6 +467,7 @@ it('trennt die Creator bei jeder Operation', async () => {
     variant: 'display',
     playlist: 'high.m3u8',
     checkoutToken: 'x'.repeat(43),
+    markCode: 'GEHE-1M00',
     feedToken: 'x'.repeat(65),
     episodeFile: `${randomUUID()}.mp3`,
     token: 'x'.repeat(43),

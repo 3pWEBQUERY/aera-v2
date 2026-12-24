@@ -215,6 +215,12 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Jede Folge leitet nach erneuter Prüfung auf einen Link zum Bucket, der vier Stunden gilt. Laden an einem Tag mehr als 20 Anschlüsse über denselben Feed, bekommen weitere eine Absage.
 - Die Kennung einer Folge (`guid`) darf sich nie ändern, sonst erscheint sie in den Apps doppelt.
 
+## Wasserzeichen in Downloads
+
+- Schaltet der Creator es unter `/studio/einstellungen` ein (`creators.watermark_downloads`), tragen PDF, JPG, PNG und WebP bis 60 MB beim Herunterladen Name und Code der Person (`packages/core/src/watermark.ts`). Eine E-Mail-Adresse steht nie darin. Audio und Video sind nicht betroffen; Gäste ohne Konto, der Creator selbst und das Team von aera bekommen das Original.
+- `POST /media/:id/link` antwortet mit 202, bis der Worker die Kopie gezeichnet hat (Warteschlange `watermarks`, `apps/worker/src/watermark.ts`). Der Browser fragt jede Sekunde nach. Kopien liegen unter `copies/` im Bucket, der Cron löscht sie nach einem Tag.
+- `download_marks` behält den Code, damit der Creator nachsehen kann, wer die Datei geladen hat. Lässt sich eine Datei nicht zeichnen, etwa ein verschlüsseltes PDF, gibt es einen Tag lang das Original.
+
 ## Kauf-Buttons für andere Websites
 
 - `/studio/knoepfe` erzeugt einen Link als HTML mit eigenem Aussehen (`packages/core/src/buy-button.ts`). Es gibt kein Skript und keinen Rahmen: Die Kasse öffnet sich immer auf der Seite des Creators, denn `frame-ancestors` verbietet das Einbetten.

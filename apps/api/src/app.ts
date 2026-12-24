@@ -21,6 +21,7 @@ import { conversationRoutes } from './routes/conversations';
 import { commentRoutes } from './routes/comments';
 import { creatorRoutes } from './routes/creator';
 import { certificateRoutes, domainRoutes } from './routes/domains';
+import { downloadRoutes } from './routes/downloads';
 import { emailLinkRoutes } from './routes/email-link';
 import { emailUnsubscribeRoutes } from './routes/email-unsubscribe';
 import { linkBookingRoutes } from './routes/link-bookings';
@@ -123,6 +124,7 @@ export async function buildApp(ctx: Context) {
       guardianRoutes,
       emailUnsubscribeRoutes,
       mediaRoutes,
+      downloadRoutes,
       creatorRoutes,
       planRoutes,
       linkPageRoutes,

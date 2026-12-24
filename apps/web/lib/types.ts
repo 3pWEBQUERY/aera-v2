@@ -113,6 +113,8 @@ export interface Creator {
   /** Persönlicher Rabatt im Kündigungsablauf. */
   /** Fans dürfen Audio aus Beiträgen in ihrer Podcast-App hören (I-9). */
   podcast_enabled: boolean;
+  /** PDF und Bilder zum Herunterladen tragen Name und Code der Person (I-10). */
+  watermark_downloads: boolean;
   retention_discount: { percent: number; months: number } | null;
 }
 export interface SalesSettings {
@@ -492,6 +494,15 @@ export interface LibraryCreator extends CreatorRef {
   membership: string | null;
 }
 /** Eigener Podcast-Feed bei einem Creator (I-9). */
+/** Wer eine Datei mit einem bestimmten Code geladen hat (I-10). */
+export interface DownloadMark {
+  code: string;
+  file_name: string;
+  user_id: string;
+  display_name: string | null;
+  created_at: string;
+}
+
 export interface PodcastFeed {
   creator: CreatorRef;
   episodes: number;

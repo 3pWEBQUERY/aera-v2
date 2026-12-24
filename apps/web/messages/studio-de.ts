@@ -314,6 +314,20 @@ export const studioDe = {
       on: 'Fans können dich jetzt in ihrer Podcast-App hören',
       off: 'Podcast-Feeds ausgeschaltet',
     },
+    marks: {
+      title: 'Schutz für Downloads',
+      text: 'Taucht eine Datei im Netz auf, siehst du, wer sie geladen hat.',
+      allow: 'Persönliches Wasserzeichen',
+      allowText:
+        'PDF, JPG, PNG und WebP bis 60 MB tragen beim Herunterladen den Namen des Fans und einen Code. Der erste Download dauert dadurch ein paar Sekunden länger. Dein Original bleibt unverändert.',
+      on: 'Neue Downloads tragen ein Wasserzeichen',
+      off: 'Wasserzeichen ausgeschaltet',
+      code: 'Code aus einer Datei',
+      find: 'Nachsehen',
+      none: 'Diesen Code gibt es bei dir nicht. Prüfe, ob du ihn richtig abgetippt hast.',
+      noName: 'Ein Fan ohne Namen',
+      result: (name: string, file: string, date: string) => `${name} hat «${file}» am ${date} geladen.`,
+    },
     buyButtons: {
       none: [
         'Noch nichts zu verkaufen',

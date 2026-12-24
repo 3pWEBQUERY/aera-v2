@@ -151,7 +151,10 @@ export async function accountFiles(db: DbLike, userId: string) {
     union select c.storage_key from media_captions c join media_assets m on m.id = c.media_id
     where m.uploaded_by = ${userId}::uuid and m.id not in (${kept})
     union select e.storage_key from export_jobs e
-    where e.requested_by = ${userId}::uuid and e.storage_key is not null`;
+    where e.requested_by = ${userId}::uuid and e.storage_key is not null
+    union select d.storage_key from download_marks d join media_assets m on m.id = d.media_id
+    where d.storage_key is not null
+      and (d.user_id = ${userId}::uuid or m.uploaded_by = ${userId}::uuid and m.id not in (${kept}))`;
   // Von einem Video nennt die Zeile nur die beste Fassung.
   return rows.flatMap(({ key }) => {
     const [folder, id] = key.split('/');
@@ -202,6 +205,7 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
   await tx.content_progress.deleteMany({ where: { user_id } });
   await tx.reading_list_items.deleteMany({ where: { user_id } });
   await tx.podcast_feeds.deleteMany({ where: { user_id } });
+  await tx.download_marks.deleteMany({ where: { user_id } });
   await tx.notification_prefs.deleteMany({ where: { user_id } });
   await tx.privacy_consents.deleteMany({ where: { user_id } });
   await tx.email_messages.deleteMany({ where: { user_id } });

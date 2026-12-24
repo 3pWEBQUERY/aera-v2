@@ -604,6 +604,7 @@ export const areaEn: typeof areaDe = {
       exitFull: 'Exit full screen',
     },
     download: 'Download',
+    preparing: 'Getting it ready …',
     vote: 'Vote',
     voteChange: 'Change vote',
     voteMissing: 'Choose an answer first.',
