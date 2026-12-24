@@ -23,12 +23,13 @@ export function GiftCard({
   page: string;
   zone: string;
 }) {
-  const t = useMessages().gifts;
+  const { gifts: t, rules } = useMessages();
   const locale = useLocale();
   const router = useRouter();
   const [gift, setGift] = useState(first);
   const { run, pending, error } = useAction();
   const { creator, status, mine } = gift;
+  const post = gift.kind === 'post';
   const open = status === 'open';
   const day = (at: string) => postDate(at, zone, locale);
   const lost = !open && !mine;
@@ -44,7 +45,9 @@ export function GiftCard({
               ? t[status === 'redeemed' ? 'redeemed' : 'unavailable']
               : mine
                 ? t.done
-                : t.headline(t.month(gift.months), creator.name)}
+                : gift.months
+                  ? t.headline(t.month(gift.months), creator.name)
+                  : t.postHeadline(creator.name)}
           </h1>
           <p className="sub">
             {lost
@@ -53,12 +56,16 @@ export function GiftCard({
                 ? new Date(gift.starts_at) > new Date()
                   ? t.later(day(gift.starts_at), day(gift.ends_at))
                   : t.until(day(gift.ends_at))
-                : t.text}
+                : post
+                  ? mine
+                    ? t.postDone
+                    : `${t.postText}${gift.access_hours ? ` ${rules.rentFor(rules.hours[gift.access_hours])}.` : ''}`
+                  : t.text}
           </p>
         </div>
         {!lost && (
           <div className="note invited-tier">
-            <strong>{gift.tier_name}</strong>
+            <strong>{gift.name}</strong>
             {gift.benefits.length > 0 && (
               <ul className="facts">
                 {gift.benefits.map((benefit) => (
@@ -99,8 +106,8 @@ export function GiftCard({
               </button>
             )
           ) : (
-            <a className="btn primary" href={page}>
-              {t.toPage(creator.name)}
+            <a className="btn primary" href={mine && gift.target_path ? page + gift.target_path : page}>
+              {mine && post ? t.toPost : t.toPage(creator.name)}
             </a>
           )}
         </div>

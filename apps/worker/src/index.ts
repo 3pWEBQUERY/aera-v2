@@ -94,7 +94,7 @@ import { queuePostEmails, sendPostEmail } from './post-email';
 import { sendCommunityEmail } from './community-email';
 import { fetchLinkPreview, loadPage } from './link-preview';
 import { sendReplyEmail } from './reply-email';
-import { publishDuePosts } from './scheduled-posts';
+import { applyLaterPrices, publishDuePosts } from './scheduled-posts';
 import { sendReceiptEmail } from './receipt-email';
 import { sendGiftEmail } from './gift-email';
 import { sendTrialEmail } from './trial-email';
@@ -383,6 +383,7 @@ const workers = [
     exchange_rates: () => saveExchangeRates(db),
     publish_posts: async () => {
       await publishDuePosts(db);
+      await applyLaterPrices(db);
       await sendPrepared();
       await sendBroadcasts(db, {
         notify: (users, conversation_id) => notifyUsers(redis, users, { type: 'message', conversation_id }),

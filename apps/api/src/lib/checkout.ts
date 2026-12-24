@@ -4,7 +4,8 @@ import { ANSWER_MAX } from '@aera/core/requests';
 import { creatorUrl, purchasePath } from '@aera/core/page';
 import { promoCode } from '@aera/core/promo';
 import type { Locale } from '@aera/core/queues';
-import type { creators, DbLike, prices } from '@aera/db';
+import { rulesOf } from '@aera/core/sales-rules';
+import type { creators, DbLike, posts, prices } from '@aera/db';
 import type { Currency, OrderLine } from '@aera/db/purchases';
 import { z } from 'zod';
 import type { Env } from '../env';
@@ -12,6 +13,7 @@ import type { Billing, ChargeMethod } from './billing';
 import { features, paidOffersVisible } from './creators';
 import type { Discount } from './discount';
 import { findConversation, messageText, paidMessageOffer } from './inbox';
+import { requireOffer, soldFor } from './post-rules';
 import { invalidField, notFound, Problem } from './problem';
 import { readAnswers, requestOffers } from './requests';
 
@@ -43,7 +45,8 @@ const item = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('gift'),
     id: z.uuid(),
-    months: z.literal(GIFT_MONTHS),
+    /** Nur bei Mitgliedschaften; ohne Monate ist `id` ein Beitrag. */
+    months: z.literal(GIFT_MONTHS).optional(),
     sender_name: z.string().trim().max(GIFT_NAME_MAX).optional(),
     recipient_email: emailInput.optional(),
     message: z.string().trim().max(GIFT_MESSAGE_MAX).optional(),
@@ -87,6 +90,8 @@ export interface Purchase {
   /** Seite, zu der es nach der Zahlung geht; Pfad auf der Seite des Creators oder beim Postfach auf der Hauptdomain. */
   path: string;
   onMainDomain: boolean;
+  /** Beitrag mit eigenen Verkaufsregeln; fehlt bei allem anderen und bei Geschenken. */
+  post?: { row: posts; price: prices; sold: number };
   what:
     | { kind: 'order'; line: OrderLine }
     /** `trialDays`: So lange zahlen neue Mitglieder nichts. */
@@ -94,6 +99,12 @@ export interface Purchase {
 }
 
 const notForSale = () => new Problem(409, 'not_for_sale', 'Dieses Angebot gibt es gerade nicht zu kaufen');
+
+const giftWords = (item: { sender_name?: string; recipient_email?: string; message?: string }) => ({
+  senderName: item.sender_name || undefined,
+  recipientEmail: item.recipient_email,
+  message: item.message || undefined,
+});
 
 /** Der Preis zählt, nicht die Anfrage. Nur bei freier Preiswahl bestimmt der Fan den Betrag. */
 function chosenAmount(price: prices, wanted: number | undefined, suggest: boolean) {
@@ -200,7 +211,8 @@ export async function findPurchase(
       true,
     );
   }
-  if (item.kind === 'gift') {
+  const { months } = item.kind === 'gift' ? item : {};
+  if (item.kind === 'gift' && months) {
     const tier = await db.tiers.findFirst({
       where: { id: item.id, creator_id, status: 'published', giftable: true, member_limit: null },
     });
@@ -211,15 +223,12 @@ export async function findPurchase(
     };
     const monthly = per('month');
     if (!on.has('memberships') || !tier || !monthly) throw notForSale();
-    const { months, sender_name, recipient_email, message } = item;
     const line = {
       kind: 'gift',
       tierId: tier.id,
       months,
       amount: giftAmount(monthly, per('year'), months),
-      senderName: sender_name || undefined,
-      recipientEmail: recipient_email,
-      message: message || undefined,
+      ...giftWords(item),
     } as const;
     return result(giftLabel(locale, tier.name, months), line.amount, { kind: 'order', line });
   }
@@ -234,7 +243,7 @@ export async function findPurchase(
       trialDays: tier.trial_days,
     });
   }
-  if (item.kind === 'post') {
+  if (item.kind === 'post' || item.kind === 'gift') {
     const post = await db.posts.findFirst({
       where: {
         id: item.id,
@@ -248,10 +257,30 @@ export async function findPurchase(
     });
     const price = await db.prices.findFirst({ where: { ...current, post_id: item.id } });
     if (!on.has('posts') || !post || !price) throw notForSale();
+    const rules = rulesOf(post);
+    const sold = (await soldFor(db, [post])).get(post.id) ?? 0;
+    requireOffer(post, sold);
+    const accessHours = rules.access_hours ?? undefined;
+    if (item.kind === 'gift') {
+      if (!rules.giftable) throw notForSale();
+      // Verschenkt wird zum normalen Preis, bei freier Preiswahl zum Mindestpreis.
+      const line = {
+        kind: 'gift',
+        postId: post.id,
+        amount: Number(price.amount_minor),
+        accessHours,
+        ...giftWords(item),
+      } as const;
+      return result(giftLabel(locale, post.title), line.amount, { kind: 'order', line });
+    }
     const total = chosenAmount(price, item.amount_minor, suggest);
-    const line = { kind: 'post', postId: post.id, amount: total, priceId: price.id } as const;
+    const line = { kind: 'post', postId: post.id, amount: total, priceId: price.id, accessHours } as const;
     const path = purchasePath({ posts: post, products: null });
-    return { ...result(post.title, total, { kind: 'order', line }, path), fixed: price.model === 'fixed' };
+    return {
+      ...result(post.title, total, { kind: 'order', line }, path),
+      fixed: price.model === 'fixed',
+      post: { row: post, price, sold },
+    };
   }
   const product = await db.products.findFirst({
     where: { id: item.id, creator_id, status: 'published', deleted_at: null },

@@ -19,6 +19,8 @@ export function createFakePlatforms({ twitchSecret = 'twitch-geheim' } = {}) {
     withdrawn: false,
     refreshes: 0,
     requests: [] as string[],
+    /** Hält jede Antwort zurück, bis dieses Versprechen erfüllt ist. */
+    stalled: null as Promise<void> | null,
   };
   const ids: Record<string, string> = { mira: '100', zweite: '200' };
   const idOf = (name: string | null) => ids[name ?? ''] ?? '1';
@@ -41,6 +43,7 @@ export function createFakePlatforms({ twitchSecret = 'twitch-geheim' } = {}) {
     const method = init.method ?? 'GET';
     const at = url.host + url.pathname;
     state.requests.push(`${method} ${at}`);
+    await state.stalled;
     const auth = new Headers(init.headers).get('authorization')?.replace('Bearer ', '') ?? '';
     const form = init.body instanceof URLSearchParams ? init.body : new URLSearchParams();
     const body = typeof init.body === 'string' ? JSON.parse(init.body) : {};

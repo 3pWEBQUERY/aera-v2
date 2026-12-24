@@ -1,4 +1,5 @@
 import { giftLabel } from '@aera/core/gifts';
+import { giftName } from '@aera/db/gifts';
 import type { Locale } from '@aera/core/queues';
 import type { DbLike, Prisma } from '@aera/db';
 import { z } from 'zod';
@@ -16,7 +17,7 @@ export const orderInclude = {
   creators: true,
   payments: true,
   requests: { select: { title: true } },
-  order_items: { include: { posts: true, products: true, gifts: { include: { tiers: true } } } },
+  order_items: { include: { posts: true, products: true, gifts: { include: { tiers: true, posts: true } } } },
 } satisfies Prisma.ordersInclude;
 type OrderRow = Prisma.ordersGetPayload<{ include: typeof orderInclude }>;
 export const paymentInclude = {
@@ -44,7 +45,7 @@ const names = {
 const kindName = (kind: string | undefined, locale: Locale) =>
   names[locale][kind as 'tip' | 'paid_message' | 'message_unlock' | 'request'] ?? names[locale].other;
 const itemLabel = (item: OrderRow['order_items'][number], locale: Locale, requested?: string) =>
-  (item.gifts && giftLabel(locale, item.gifts.tiers.name, item.gifts.months)) ??
+  (item.gifts && giftLabel(locale, giftName(item.gifts), item.gifts.months)) ??
   item.posts?.title ??
   item.products?.name ??
   requested ??

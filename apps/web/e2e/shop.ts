@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test';
 import { openArea, publishPage, send, setUpPayouts, withStripe } from './helpers';
 
-/** Seite mit eingerichteter Auszahlung, Stufe zu CHF 8, Trinkgeld und einem Beitrag zu CHF 4.50. */
-export async function openShop(page: Page) {
+/** Seite mit eingerichteter Auszahlung, Stufe zu CHF 8, Trinkgeld und einem Beitrag zu CHF 4.50, auf Wunsch mit Verkaufsregeln. */
+export async function openShop(page: Page, sales_rules: object = {}) {
   const handle = await openArea(page);
   await publishPage(page);
   await setUpPayouts(page);
@@ -12,6 +12,7 @@ export async function openShop(page: Page) {
     title: 'Hinter den Kulissen',
     blocks: [{ kind: 'paragraph', content: { text: 'So ist das Lied entstanden.' } }],
     access: [{ kind: 'purchase' }],
+    sales_rules,
     prices: [{ currency: 'CHF', model: 'fixed', amount_minor: 450, billing_interval: 'once' }],
   });
   await send(page, 'POST', `/posts/${post.id}/publish`, {});

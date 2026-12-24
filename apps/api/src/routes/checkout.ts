@@ -1,4 +1,5 @@
 import { purchasePath } from '@aera/core/page';
+import { ruleName, rulesOf } from '@aera/core/sales-rules';
 import { usableCredit } from '@aera/core/growth';
 import { hashToken } from '@aera/core/tokens';
 import { includedVat, vatFor } from '@aera/core/vat';
@@ -22,10 +23,18 @@ import {
   type CheckoutInput,
   type Purchase,
 } from '../lib/checkout';
-import { claimPromo, discountOn, findDiscount, reserveDiscount, stripeCoupon } from '../lib/discount';
+import {
+  claimPromo,
+  discountOn,
+  findDiscount,
+  reserveDiscount,
+  ruleDiscount,
+  stripeCoupon,
+} from '../lib/discount';
 import { methodView } from '../lib/fan-views';
 import { customerFor, registerWallets, savedMethods } from '../lib/payment-methods';
 import { currentPrices, priceView } from '../lib/prices';
+import { claimPost } from '../lib/post-rules';
 import { requireProof } from '../lib/proof';
 import { invalidField, mfaRequired, notFound, Problem, unauthorized } from '../lib/problem';
 import { checkoutToken } from '../lib/secrets';
@@ -35,6 +44,8 @@ import { needsSecondFactor, startSession } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
 const DAY = 24 * 3600_000;
+const rentalHours = ({ what }: Purchase) =>
+  (what.kind === 'order' && 'accessHours' in what.line && what.line.accessHours) || null;
 const inProgress = () => new Problem(409, 'checkout_in_progress', 'Für diesen Kauf läuft schon eine Zahlung');
 
 /** Wohin es nach dem Kauf geht. */
@@ -82,6 +93,7 @@ export async function checkoutRoutes(app: App) {
       const { currency, methods } = purchase;
       const discount = await findDiscount(db, request.body, purchase, buyer?.id);
       const promo = discount && 'promo' in discount.source ? discount.source.promo : null;
+      const rule = discount && 'rule' in discount.source ? discount.source.rule : null;
       const { kind } = request.body.item;
       const prices =
         'id' in request.body.item && kind !== 'message_unlock' && kind !== 'request' && kind !== 'gift'
@@ -114,7 +126,15 @@ export async function checkoutRoutes(app: App) {
           then: { amount_minor: price, currency },
         },
         promo_code: promo?.code ?? null,
-        sale: promo?.name ? { name: promo.name, ends_at: promo.ends_at! } : null,
+        sale: rule
+          ? {
+              name: ruleName(requestLocale(request), rulesOf(purchase.post!.row), rule),
+              ends_at: rule.ends_at,
+            }
+          : promo?.name
+            ? { name: promo.name, ends_at: promo.ends_at! }
+            : null,
+        access_hours: rentalHours(purchase),
         legal_name: env.LEGAL_NAME ?? null,
         legal_address: env.LEGAL_ADDRESS ?? null,
         buyer: buyer && { email: buyer.email, age_confirmed: buyer.age_confirmed_at !== null },
@@ -225,8 +245,7 @@ export async function checkoutRoutes(app: App) {
       stripe();
       const purchase = await findPurchase(db, input, requestLocale(request));
       const { what, creator, currency } = purchase;
-      const discount = await findDiscount(db, input, purchase, undefined);
-      const amount = purchase.amount - (discount?.amount ?? 0);
+      let discount = await findDiscount(db, input, purchase, undefined);
       const offered = await trialFor(db, purchase, undefined, discount);
       // Ein Geschenk beginnt erst mit dem Einlösen, bis dahin bleibt das Widerrufsrecht.
       const later = what.kind === 'order' && ['tip', 'gift'].includes(what.line.kind);
@@ -244,6 +263,10 @@ export async function checkoutRoutes(app: App) {
         }
       };
       await discreet(requireNew(db, purchase, user.id));
+      // Den Mitgliederpreis zeigt die Kasse nur Angemeldeten.
+      const own = here ? await ruleDiscount(db, purchase, user.id) : null;
+      if (own && own.amount >= (discount?.amount ?? 0)) discount = own;
+      const amount = purchase.amount - (discount?.amount ?? 0);
       const trialDays = offered && (await trialFor(db, purchase, user.id, discount));
       // Die Kasse zeigte eine Probezeit, und dieses Konto hatte schon eine Mitgliedschaft.
       if (offered && !trialDays && !here) throw new Problem(409, 'sign_in_first', 'Bitte zuerst anmelden');
@@ -274,6 +297,9 @@ export async function checkoutRoutes(app: App) {
         await discreet(requireNew(tx, purchase, user.id));
         if ((await openCheckouts(tx, purchase, user.id)).length) throw inProgress();
         const promo = await discreet(claimPromo(tx, discount, user.id));
+        const rule = discount && 'rule' in discount.source ? discount.source.rule : null;
+        const postId = what.kind === 'order' && 'postId' in what.line && what.line.postId;
+        if (postId) await claimPost(tx, postId, rule && rule.rule);
         if (what.kind === 'order') {
           // Erst hier, denn die Sperre auf dem Konto verhindert, dass zwei Käufe dasselbe Guthaben verbrauchen.
           const credit = here ? usableCredit(amount, await creditOf(tx, user.id, purchase)) : 0;
@@ -282,7 +308,7 @@ export async function checkoutRoutes(app: App) {
             userId: user.id,
             currency,
             line: { ...what.line, amount },
-            discount: promo && discount ? { promoCodeId: promo.id, amount: discount.amount } : undefined,
+            discount: discount ? { promoCodeId: promo?.id, amount: discount.amount } : undefined,
             checkoutTokenHash: hash,
             withdrawalWaiverAt: input.withdrawal_waiver ? new Date() : null,
             trackingLinkId: link?.id,

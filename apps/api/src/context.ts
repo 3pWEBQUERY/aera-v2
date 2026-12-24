@@ -36,6 +36,8 @@ export interface Context {
   domains: DomainProbe;
   /** Twitch, YouTube und Kick. Ohne Zugangsdaten fehlt die Plattform. */
   channels: Channels;
+  /** Liest einen Text als WAV vor. Null, wenn der Server das nicht kann. */
+  speak(text: string, locale: 'de' | 'en'): Promise<Buffer | null>;
   queues: QueueReader;
   sendSignInEmail(job: SignInEmailJob): Promise<unknown>;
   sendGuardianEmail(job: RowJob): Promise<unknown>;

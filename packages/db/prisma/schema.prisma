@@ -25,9 +25,11 @@ model alert_events {
   platform             String?
   quantity             Int?
   integration_event_id String?             @unique @db.Uuid
+  released_at          DateTime?           @default(now()) @db.Timestamptz(6)
   creators             creators            @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   integration_events   integration_events? @relation(fields: [integration_event_id], references: [id], onUpdate: NoAction)
   payments             payments?           @relation(fields: [payment_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  stream_messages      stream_messages?
 
   @@index([creator_id, created_at(sort: Desc)])
 }
@@ -387,6 +389,7 @@ model creators {
   offers                                                               offers[]
   onboarding_events                                                    onboarding_events[]
   orders                                                               orders[]
+  overlay_widgets                                                      overlay_widgets[]
   page_translations                                                    page_translations[]
   pages                                                                pages[]
   payments                                                             payments[]
@@ -405,6 +408,8 @@ model creators {
   requests                                                             requests[]
   sales_settings_log                                                   sales_settings_log[]
   sessions                                                             sessions[]
+  stream_message_settings                                              stream_message_settings?
+  stream_messages                                                      stream_messages[]
   tags                                                                 tags[]
   themes                                                               themes?
   tiers                                                                tiers[]
@@ -1129,6 +1134,7 @@ model order_items {
   price_id          String?          @db.Uuid
   amount_minor      BigInt
   tip_message       String?
+  access_hours      Int?
   gifts             gifts?
   license_keys      license_keys?
   orders            orders           @relation(fields: [creator_id, order_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
@@ -1540,12 +1546,14 @@ model posts {
   created_at         DateTime                 @default(now()) @db.Timestamptz(6)
   updated_at         DateTime                 @default(now()) @db.Timestamptz(6)
   push_sent_at       DateTime?                @db.Timestamptz(6)
+  sales_rules        Json                     @default("{}")
   campaign_pages     campaign_pages[]
   collection_posts   collection_posts[]
   comments           comments[]
   content_progress   content_progress[]
   email_messages     email_messages[]
   forum_threads      forum_threads[]
+  gifts              gifts[]
   loyalty_rules      loyalty_rules[]
   order_items        order_items[]
   polls              polls?
@@ -1567,6 +1575,7 @@ model posts {
   @@index([search_vector], type: Gin)
   @@index([published_at], where: raw("((status = 'published'::text) AND send_as_email AND (email_sent_at IS NULL))"))
   @@index([published_at], map: "posts_published_at_idx1", where: raw("((status = 'published'::text) AND (push_sent_at IS NULL))"))
+  @@index([published_at], map: "posts_published_at_idx2", where: raw("((sales_rules -> 'later_price'::text) <> 'null'::jsonb)"))
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -2971,8 +2980,8 @@ model gifts {
   id              String      @id @default(dbgenerated("uuid_v7()")) @db.Uuid
   creator_id      String      @db.Uuid
   order_item_id   String      @unique @db.Uuid
-  tier_id         String      @db.Uuid
-  months          Int         @db.SmallInt
+  tier_id         String?     @db.Uuid
+  months          Int?        @db.SmallInt
   code            String      @unique
   sender_name     String?
   recipient_email String?     @db.Citext
@@ -2981,8 +2990,10 @@ model gifts {
   redeemed_at     DateTime?   @db.Timestamptz(6)
   emailed_at      DateTime?   @db.Timestamptz(6)
   created_at      DateTime    @default(now()) @db.Timestamptz(6)
+  post_id         String?     @db.Uuid
   creators        creators    @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  tiers           tiers       @relation(fields: [creator_id, tier_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  posts           posts?      @relation(fields: [creator_id, post_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
+  tiers           tiers?      @relation(fields: [creator_id, tier_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
   order_items     order_items @relation(fields: [order_item_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   users           users?      @relation(fields: [redeemed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
@@ -3093,6 +3104,52 @@ model win_back_steps {
   creators        creators @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@id([creator_id, days])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model overlay_widgets {
+  id         String   @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id String   @db.Uuid
+  kind       String
+  name       String
+  token_hash Bytes    @unique
+  design     Json     @default("{}")
+  item_count Int      @default(5)
+  period     String   @default("month")
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  creators   creators @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([creator_id])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model stream_message_settings {
+  creator_id           String   @id @db.Uuid
+  approval             Boolean  @default(false)
+  read_aloud           Boolean  @default(false)
+  min_amounts          Json     @default("{}")
+  moderator_token_hash Bytes?   @unique
+  updated_at           DateTime @default(now()) @db.Timestamptz(6)
+  creators             creators @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model stream_messages {
+  id             String       @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id     String       @db.Uuid
+  alert_event_id String       @unique @db.Uuid
+  status         String
+  read_aloud     Boolean
+  decided_by     String?
+  decided_at     DateTime?    @db.Timestamptz(6)
+  created_at     DateTime     @default(now()) @db.Timestamptz(6)
+  alert_events   alert_events @relation(fields: [alert_event_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  creators       creators     @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([creator_id, id], where: raw("(status = 'pending'::text)"))
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.

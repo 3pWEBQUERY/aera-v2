@@ -339,6 +339,9 @@ it('verkauft ein Thema über den Beitrag dahinter (FO-16)', async () => {
   const { c, forum } = await setup();
   const [lea, tom] = [await follower(c, 'Lea'), await follower(c, 'Tom')];
   await h.db.post_access_rules.deleteMany({ where: { post_id: c.postId } });
+  await h.db.post_access_rules.create({
+    data: { creator_id: c.id, post_id: c.postId, kind: 'purchase' },
+  });
   await h.db.prices.create({
     data: {
       creator_id: c.id,
