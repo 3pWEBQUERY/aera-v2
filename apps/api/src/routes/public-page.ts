@@ -21,6 +21,7 @@ import {
 } from '../lib/creators';
 import { forumsOpen } from '../lib/forum';
 import { runningSales } from '../lib/discount';
+import { publicOpenGoal } from '../lib/goals';
 import { inboxSettings, paidMessageOffer } from '../lib/inbox';
 import { linkPageView } from '../lib/link-page';
 import { pageInclude, pageView } from '../lib/page';
@@ -187,6 +188,7 @@ export async function publicPageRoutes(app: App) {
         : [];
       const has = (kind: string) => community.some((row) => row.kind === kind);
       const following = viewer.kind === 'user' ? follow !== null : viewer.kind !== 'visitor';
+      const goal = offers && page.kind === 'home' ? await publicOpenGoal(db, creator_id) : null;
       const view =
         page.kind === 'links' ? await linkPageView(db, env, page, { following }) : pageView(env, page);
       return {
@@ -235,6 +237,7 @@ export async function publicPageRoutes(app: App) {
         url: await siteUrl(db, env.WEB_ORIGIN, creator),
         status: creator.status,
         tips_enabled: offers && on.has('tips'),
+        funding_goal: goal && { ...goal, title: tr.t(goal.title), text: tr.t(goal.text) },
         call_offers: await callOffers(db, creator, { preview: viewer.kind !== 'user' }),
         request_offers: await requestOffers(db, creator, { preview: viewer.kind !== 'user' }),
         messages_enabled: on.has('inbox') && (await writable()),

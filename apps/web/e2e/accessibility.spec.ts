@@ -91,6 +91,7 @@ const CREATOR = [
     'team',
     'umzug',
     'werben',
+    'ziel',
   ].map((page) => `/studio/${page}`),
 ];
 const ADMIN = [

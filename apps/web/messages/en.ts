@@ -21,6 +21,7 @@ import { automationsEn } from './automations-en';
 import { keepEn } from './keep-en';
 import { inboxEn } from './inbox-en';
 import { onboardingEn } from './onboarding-en';
+import { goalErrorsEn, goalsEn } from './goals-en';
 import { giftsEn } from './gifts-en';
 import { coursesEn } from './courses-en';
 import { packsEn } from './packs-en';
@@ -61,6 +62,7 @@ export const en: Messages = {
   ...searchEn,
   ...promosEn,
   ...giftsEn,
+  ...goalsEn,
   ...salesRulesEn,
   ...packsEn,
   ...coursesEn,
@@ -260,6 +262,7 @@ export const en: Messages = {
     own_entry: 'You can’t vote on your own entries.',
     already_exists: 'This post is already in this forum.',
     ...growthErrorsEn,
+    ...goalErrorsEn,
     message_sent: 'The message has already been sent.',
     video_too_long: 'The video is too long. The limit is 3 minutes.',
     video_unreadable: 'This video can’t be converted. Try another version.',
