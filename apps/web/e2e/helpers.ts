@@ -501,6 +501,21 @@ export async function addLiveChannel(handle: string, platform: string, title: st
   }
 }
 
+/** Beendet die laufenden Streams eines Creators. */
+export async function endStreams(handle: string) {
+  const db = new Client({ connectionString: DATABASE_URL });
+  await db.connect();
+  try {
+    await db.query(
+      `update integration_accounts set live_started_at = null, live_checked_at = now()
+      where creator_id = (select id from creators where handle = $1)`,
+      [handle],
+    );
+  } finally {
+    await db.end();
+  }
+}
+
 /** Besuche von heute, wie das Zählen auf den Creator-Seiten sie als Tageswerte ablegt; einer davon beim Beitrag «Hallo». */
 export async function countedVisits(handle: string, source: string, count: number) {
   const db = new Client({ connectionString: DATABASE_URL });

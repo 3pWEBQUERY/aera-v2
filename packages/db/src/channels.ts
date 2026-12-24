@@ -1,5 +1,6 @@
 import { FROM_PARAM, REPORTING_PLATFORMS, type Platform } from '@aera/core/channels';
 import {
+  LiveNotEnabled,
   AccessLost,
   type Channels,
   type ChannelNotice,
@@ -228,6 +229,7 @@ export async function checkChannels(db: Db, channels: Channels, webOrigin: strin
           try {
             await checkLive(db, channels, account);
           } catch (err) {
+            if (err instanceof LiveNotEnabled) return saveLive(db, account, null);
             // Auch ein Fehler zählt als Prüfung, sonst verbraucht ein Kanal das Kontingent aller anderen.
             await db.integration_accounts.updateMany({
               where: { id: account.id },
@@ -417,6 +419,10 @@ export async function queueLiveNotices(
     await add(waiting.slice(i, i + 500).map((message) => message.id));
   return due.length;
 }
+
+/** Kanäle, die eine Seite immer zeigt. Der Link stimmt auch, wenn die Plattform uns nicht mehr zulässt. */
+export const shownChannels = (db: DbLike, creator_id: string) =>
+  db.integration_accounts.findMany({ where: { creator_id, show_live: true }, orderBy: { id: 'asc' } });
 
 /** Laufende Streams, die eine Seite zeigt. */
 export const liveChannels = (db: DbLike, creator_id: string) =>
