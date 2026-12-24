@@ -1009,35 +1009,414 @@ strong > .icon {
   color: inherit;
 }
 
-/* Suche im Studio (SN-4) */
-.find h3 {
-  font-size: 13px;
-  font-weight: 600;
+/* Suche im Studio (SN-4). Eigenes Fenster, unabhängig von den Fenstern der Formulare. */
+kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--press);
   color: var(--secondary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
 }
-.hit {
-  width: 100%;
-  min-height: 44px;
+.find-open {
+  margin-bottom: 8px;
+  border: 1px solid var(--line);
+  background: var(--canvas);
+  cursor: pointer;
+}
+.find-open kbd {
+  margin-left: auto;
+}
+.find-quick {
+  display: none;
+}
+dialog.find {
+  flex-direction: column;
+  width: min(680px, calc(100vw - 32px));
+  max-width: none;
+  max-height: min(640px, 76dvh);
+  margin: 12dvh auto auto;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 20px;
+}
+/* Nur offen, sonst bliebe das geschlossene Fenster sichtbar. */
+dialog.find[open] {
+  display: flex;
+}
+dialog.find::backdrop {
+  backdrop-filter: blur(4px);
+}
+.find > * {
+  flex: none;
+}
+.find-head {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 6px 10px;
-  margin: 0 -10px;
-  box-sizing: content-box;
+  gap: 10px;
+  min-height: 64px;
+  padding: 0 14px 0 20px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--secondary);
+}
+.find-head input {
+  flex: 1;
+  min-width: 0;
+  min-height: 62px;
+  padding: 0;
   border: 0;
-  border-radius: 9px;
+  border-radius: 0;
   background: none;
+  box-shadow: none;
+  outline: none;
+  color: var(--text);
+  font-size: 18px;
+  letter-spacing: -0.012em;
+}
+.find-head input::placeholder {
+  color: var(--faint);
+}
+.find-close {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  cursor: pointer;
+}
+.find-close:hover kbd {
+  color: var(--text);
+}
+/* Läuft unter dem Suchfeld, solange der Server noch sucht. */
+.find-head[data-busy]::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 30%;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.find-filter {
+  display: flex;
+  gap: 6px;
+  padding: 12px 16px 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.find-filter button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: none;
+  color: var(--body);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.find-filter button:hover {
+  background: var(--hover);
+}
+.find-filter button[aria-pressed='true'] {
+  border-color: var(--solid);
+  background: var(--solid);
+  color: var(--on-solid);
+}
+.find-filter small {
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.find > .find-list {
+  flex: 0 1 auto;
+  min-height: 0;
+  padding: 0 8px 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.find-title {
+  padding: 16px 12px 6px;
+  color: var(--secondary);
+  font-size: 13px;
+  font-weight: 550;
+}
+.hit {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 56px;
+  padding: 7px 12px;
+  /* Beim Blättern mit den Pfeiltasten kommt auch die Überschrift ins Bild. */
+  scroll-margin: 44px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--text);
   text-align: left;
   text-decoration: none;
   cursor: pointer;
 }
-.hit:hover {
-  background: var(--hover);
+.hit[aria-selected='true'] {
+  background: var(--accent-soft);
 }
-.hit > span {
+.hit .art,
+.hit-sign {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  aspect-ratio: 1;
+  border-radius: 10px;
+}
+.hit-sign {
+  display: grid;
+  place-items: center;
+  background: var(--press);
+  color: var(--body);
+  font-size: 14px;
+  font-weight: 600;
+}
+.hit-sign.round {
+  border-radius: 50%;
+}
+.hit[aria-selected='true'] :is(.hit-sign, .art) {
+  background: var(--raised);
+}
+.hit-text {
+  flex: 1;
   min-width: 0;
+}
+.hit-text > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hit-name {
+  font-weight: 500;
+}
+.hit mark {
+  background: none;
+  color: var(--accent-text);
+  font-weight: 650;
+}
+.hit-price {
+  flex: none;
+  color: var(--body);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.hit .tag {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Vor der ersten Eingabe: Kacheln zum Erstellen, Bereiche nebeneinander. */
+.find-list :is(.tiles, .places) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+}
+.find-list > .tiles {
+  gap: 8px;
+  padding: 0 12px;
+}
+:is(.tiles, .places) > .find-title {
+  grid-column: 1 / -1;
+}
+.tiles > .find-title {
+  padding: 16px 0 0;
+}
+.tiles .hit {
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+}
+.tiles .hit[aria-selected='true'] {
+  border-color: var(--accent);
+}
+.places .hit {
+  gap: 10px;
+  min-height: 44px;
+}
+.places .hit-sign {
+  width: 22px;
+  height: 22px;
+  background: none !important;
+}
+.find-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px 0;
+  color: var(--secondary);
+  font-size: 14px;
+}
+.find-note.err {
+  color: var(--danger-text);
+}
+.find-none {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 48px 24px 52px;
+  color: var(--secondary);
+  text-align: center;
   overflow-wrap: anywhere;
 }
-.hit small {
-  display: block;
+.find-none strong {
+  margin-top: 8px;
+  color: var(--text);
+  font-weight: 600;
+}
+/* Platzhalter in der Höhe der Zeilen, damit die Liste nicht springt. */
+.find-wait {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+}
+.find-wait i {
+  height: 42px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, var(--press) 42px, transparent 42px 56px, var(--hover) 56px);
+}
+.find-lock {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--rule);
+  color: var(--secondary);
+  font-size: 13px;
+}
+.find-lock > span {
+  flex: 1;
+}
+.find-lock a {
+  color: var(--accent-text);
+  font-weight: 550;
+  white-space: nowrap;
+}
+.find-keys {
+  display: flex;
+  gap: 18px;
+  padding: 10px 20px;
+  border-top: 1px solid var(--rule);
+  color: var(--secondary);
+  font-size: 13px;
+}
+.find-keys span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.find-keys kbd + kbd {
+  margin-right: 3px;
+}
+@media (min-width: 641px) {
+  .find-close > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (hover: none) {
+  .find-keys {
+    display: none;
+  }
+}
+@media (max-width: 1020px) {
+  .side-foot {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .find-quick {
+    display: inline-grid;
+    width: 44px;
+    height: 44px;
+  }
+}
+/* Auf dem Handy füllt die Suche den Bildschirm. */
+@media (max-width: 640px) {
+  dialog.find {
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border-radius: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  dialog.find::backdrop {
+    backdrop-filter: none;
+  }
+  .find-head {
+    padding: env(safe-area-inset-top) 16px 0;
+  }
+  .find-head input {
+    font-size: 17px;
+  }
+  .find-close {
+    color: var(--accent-text);
+    font-weight: 550;
+  }
+  .find-close kbd,
+  .find-keys {
+    display: none;
+  }
+  .find-filter button {
+    min-height: 38px;
+  }
+  .find-list .hit {
+    min-height: 60px;
+  }
+  .tiles .hit {
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px 6px;
+    text-align: center;
+  }
+  .tiles .hit-name {
+    font-size: 14px;
+    white-space: normal;
+  }
+  .find-list > .places {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .find-list > .places .hit {
+    min-height: 48px;
+  }
+  .find-lock {
+    margin-top: auto;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .find-head[data-busy]::after {
+    animation: find-busy 1s ease-in-out infinite alternate;
+  }
+  @keyframes find-busy {
+    to {
+      left: 70%;
+    }
+  }
 }

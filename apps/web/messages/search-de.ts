@@ -3,15 +3,36 @@ export const searchDe = {
   find: {
     open: 'Suchen',
     title: 'Suchen',
-    label: 'Beiträge, Mitglieder oder Einstellungen',
+    label: 'Beiträge, Mitglieder oder Einstellungen suchen',
     close: 'Schliessen',
     hint: 'Gib mindestens zwei Zeichen ein.',
+    placeholder: 'Im Studio suchen',
+    clear: 'Eingabe löschen',
+    noneTip: 'Prüfe die Schreibweise oder suche nach einem kürzeren Wort.',
+    retry: 'Nochmals versuchen',
+    setUpFactor: 'Zweiter Faktor',
     searching: 'Wird gesucht …',
     none: (query: string) => `Nichts gefunden für «${query}».`,
-    found: (n: number) => (n === 1 ? 'Ein Treffer' : `${n} Treffer`),
-    failed: 'Beiträge und Mitglieder lassen sich gerade nicht durchsuchen. Versuche es nochmals.',
+    /** `more`: Die Suche hat nicht alle geholt. */
+    found: (n: number, more: boolean) =>
+      more ? `Mindestens ${n} Treffer` : n === 1 ? 'Ein Treffer' : `${n} Treffer`,
+    failed: 'Beiträge und Mitglieder lassen sich gerade nicht durchsuchen.',
     memberFactor: 'Mitglieder findest du hier, sobald du dich mit deinem zweiten Faktor angemeldet hast.',
+    /** Vor der ersten Eingabe. */
+    latest: 'Neueste Beiträge',
+    places: 'Bereiche',
+    filter: 'Treffer eingrenzen',
+    all: 'Alle',
+    results: 'Treffer',
+    keys: { choose: 'Auswählen', open: 'Öffnen', ctrl: 'Strg' },
+    /** Name und weitere Wörter, wie bei den Einstellungen. */
+    create: {
+      post: ['Beitrag erstellen', 'neu neuer schreiben veröffentlichen text bild video audio umfrage'],
+      tier: ['Stufe erstellen', 'neu neue mitgliedschaft anlegen'],
+      product: ['Produkt erstellen', 'neu neues shop datei verkaufen anlegen'],
+    },
     groups: {
+      create: 'Erstellen',
       posts: 'Beiträge',
       collections: 'Sammlungen',
       offers: 'Angebote',
@@ -20,6 +41,8 @@ export const searchDe = {
     },
     tier: 'Stufe',
     product: 'Produkt',
+    collection: 'Sammlung',
+    series: 'Serie',
     allPosts: 'Alle passenden Beiträge',
     allPeople: 'Alle passenden Mitglieder',
     /** Name und weitere Wörter, unter denen jemand die Einstellung sucht. */
