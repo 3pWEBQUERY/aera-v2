@@ -15,6 +15,7 @@ import { createToken } from '@aera/core/tokens';
 import type { integration_accounts } from '@aera/db';
 import { chatUrl, checkLive, releaseChannel, sealedTokens } from '@aera/db/channels';
 import type { FastifyReply } from 'fastify';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { z } from 'zod';
 import { liveView } from '../lib/channels';
 import { editing, isOwner } from '../lib/creators';
@@ -25,6 +26,7 @@ import { requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
 const STATE_SECONDS = 10 * 60;
+const RELEASE_WAIT_MS = 2000;
 const COOKIE = 'channel_state';
 const COOKIE_PATH = '/v1/integrations';
 const STUDIO = '/studio/kanaele';
@@ -298,8 +300,12 @@ export async function integrationRoutes(app: App) {
     { config: { access: 'user' }, schema: { params } },
     async (request, reply) => {
       const account = await find(requireCreator(request).creatorId, request.params.integrationId);
-      await releaseChannel(channels, account, (err) => request.log.warn({ err }, 'Kanal abmelden'));
       await db.integration_accounts.deleteMany({ where: { id: account.id } });
+      const released = releaseChannel(channels, account, (err) =>
+        request.log.warn({ err }, 'Kanal abmelden'),
+      );
+      // Eine langsame Plattform hält das Trennen nicht auf. Das Abmelden läuft dann im Hintergrund zu Ende.
+      await Promise.race([released, sleep(RELEASE_WAIT_MS, undefined, { ref: false })]);
       return reply.code(204).send();
     },
   );
