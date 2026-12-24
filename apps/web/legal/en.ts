@@ -96,13 +96,38 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
                 'Stripe for payments, payouts, fraud protection and verifying the identity of creators ([Stripe’s privacy policy](https://stripe.com/privacy)).',
                 'Resend for sending our emails ([Resend’s privacy policy](https://resend.com/legal/privacy-policy)).',
                 'The provider of our server. The database, files and backups are stored there.',
-                'Apple or Google, if you sign in with them.',
+                'Apple or Google, if you sign in with them. The next section explains what happens then.',
                 'Third-party players: if a link page contains video or music from YouTube, Vimeo, Spotify, Apple, SoundCloud, TikTok or Twitch, that provider receives your IP address when it loads and may set its own cookies.',
                 'Authorities, where the law requires it.',
               ],
             },
             'We don’t sell data and we don’t show ads.',
             'Stripe, Resend, Apple, Google and the providers of third-party players also process data in the USA. The transfer relies on recognised safeguards such as the Data Privacy Framework or standard contractual clauses.',
+          ],
+        },
+        {
+          title: 'Signing in with Apple or Google',
+          body: [
+            'Both are optional. You can just as well sign in with a link by email or a passkey.',
+            'If you choose Apple or Google, their page opens. The provider learns that you are signing in to aera and sees technical details such as your IP address. [Apple’s privacy policy](https://www.apple.com/legal/privacy/) and [Google’s privacy policy](https://policies.google.com/privacy) apply to this.',
+            {
+              list: [
+                'From Google we receive the identifier of your Google Account, your email address, whether it is verified and, for a company account, its domain.',
+                'From Apple we receive the identifier of your Apple Account for aera, your email address, whether it is verified, and a token that lets us end the connection later. If you hide your address, we only receive Apple’s forwarding address.',
+                'We do not request your name, picture, contacts, calendar or files. We never see your password.',
+              ],
+            },
+            'We use these details only to create your account, recognise you and send you emails from aera. The basis is our contract with you. We store the identifier and the time of the connection, for a new account also the email address, and for Apple the token, encrypted. We do not store any token from Google.',
+            'If the provider does not run your mailbox itself, we send you a sign-in link to be safe and do not connect anything.',
+            'We do not sell details from your Apple or Google account, do not use them for advertising and do not train artificial intelligence with them. Only your email address is passed on: to services from the previous section where aera needs it, such as Resend for sending emails, and to creators whose member you are or whose emails you agreed to. On our side, someone looks at these details only to help you, to protect security or to comply with the law.',
+            'aera’s use of information received from Google APIs adheres to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements.',
+            {
+              list: [
+                'If you delete your aera account, we delete the identifier and the token and revoke the access at Apple. They disappear from backups after 14 days.',
+                'You can end the connection yourself at any time, at [Google under “Connections”](https://myaccount.google.com/connections) or [in the settings of your Apple Account](https://support.apple.com/102571).',
+                'If you end it at Apple, we sign you out everywhere and delete the connection. Your aera account remains. With a hidden address, our emails then no longer reach you. So if you no longer want to use aera, delete [your account](/konto/datenschutz) first.',
+              ],
+            },
           ],
         },
         {

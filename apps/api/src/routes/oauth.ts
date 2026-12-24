@@ -12,6 +12,8 @@ import type { App } from '../plugins/validation';
 const STATE_SECONDS = 10 * 60;
 const COOKIE = 'oauth_state';
 const DEFAULT_PATH = '/konto';
+/** Steht im «state» selbst, damit auch eine abgelaufene Anmeldung noch weiss, dass sie in einem Popup läuft. */
+const POPUP = 'popup.';
 
 const params = z.object({ provider: providerName });
 const callbackInput = z.object({
@@ -41,13 +43,16 @@ export async function oauthRoutes(app: App) {
     '/auth/oauth/:provider/start',
     {
       config: { perMinute: 20 },
-      schema: { params, querystring: z.object({ redirect_path: z.string().optional() }) },
+      schema: {
+        params,
+        querystring: z.object({ redirect_path: z.string().optional(), popup: z.literal('1').optional() }),
+      },
     },
     async (request, reply) => {
       const name = request.params.provider;
       const provider = oauth[name];
       if (!provider) throw notFound();
-      const state = createToken();
+      const state = (request.query.popup ? POPUP : '') + createToken();
       const pending: PendingLogin = {
         provider: name,
         nonce: createToken(),
@@ -68,13 +73,27 @@ export async function oauthRoutes(app: App) {
     },
   );
 
+  /** Ohne Verknüpfung mit einem Konto brauchen wir den Zugang bei Apple nicht. */
+  async function letGo(request: FastifyRequest, { refreshToken }: OAuthIdentity) {
+    if (!refreshToken) return;
+    await oauth.appleAccess
+      ?.revoke(refreshToken)
+      .catch((err) => request.log.warn({ err }, 'Der Zugang bei Apple liess sich nicht widerrufen'));
+  }
+
   async function finish(
     request: FastifyRequest,
     reply: FastifyReply,
     name: ProviderName,
     input: z.infer<typeof callbackInput>,
   ) {
-    const back = (path: string) => reply.redirect(env.WEB_ORIGIN + path, 302);
+    // Im Popup gibt eine eigene Seite das Ziel an das erste Fenster weiter und schliesst sich.
+    const popup = input.state?.startsWith(POPUP);
+    const back = (path: string) =>
+      reply.redirect(
+        env.WEB_ORIGIN + (popup ? `/anmelden/fertig?weiter=${encodeURIComponent(path)}` : path),
+        302,
+      );
     const fail = (code: string) => back(`/anmelden?fehler=${code}`);
     const provider = oauth[name];
     if (!provider) throw notFound();
@@ -106,10 +125,14 @@ export async function oauthRoutes(app: App) {
       if (known && known.users.status !== 'active') throw accountUnavailable();
       let userId = known?.user_id;
       if (!userId) {
-        if (!identity.email) return fail('email_fehlt');
+        if (!identity.email) {
+          await letGo(request, identity);
+          return fail('email_fehlt');
+        }
         const locale = requestLocale(request);
         const { email } = identity;
         if (!identity.ownsMailbox) {
+          await letGo(request, identity);
           await app.ctx.sendSignInEmail({ email, redirect_path: pending.redirect_path, locale });
           return back('/anmelden?gesendet=1');
         }
@@ -120,6 +143,15 @@ export async function oauthRoutes(app: App) {
             skipDuplicates: true,
           });
           return id;
+        });
+      }
+      if (identity.refreshToken && oauth.appleAccess) {
+        // Das neuste Token genügt; es hebt die Verbindung als Ganzes auf.
+        await db.oauth_accounts.updateMany({
+          where: { provider: name, subject: identity.subject },
+          data: {
+            refresh_token_encrypted: oauth.appleAccess.seal(identity.subject, identity.refreshToken),
+          },
         });
       }
       const auth = await startSession(request, reply, userId, { secondFactor: false });
@@ -137,6 +169,39 @@ export async function oauthRoutes(app: App) {
     '/auth/oauth/:provider/callback',
     { config: { perMinute: 20 }, schema: { params, querystring: callbackInput } },
     (request, reply) => finish(request, reply, request.params.provider, request.query),
+  );
+
+  /**
+   * Meldungen von Apple: Jemand hat die Verbindung zu aera getrennt oder sein Apple-Konto gelöscht. Dann endet die
+   * Verknüpfung und jede Sitzung. Das Konto bei aera bleibt; löschen kann es nur die Person selbst.
+   */
+  app.post(
+    '/auth/oauth/apple/notifications',
+    {
+      config: { perMinute: 120, crossSite: true },
+      schema: { body: z.object({ payload: z.string().max(10_000) }) },
+    },
+    async (request, reply) => {
+      if (!oauth.appleAccess) throw notFound();
+      const notice = await oauth.appleAccess.readNotice(request.body.payload).catch((err) => {
+        request.log.warn({ err }, 'Meldung von Apple ist ungültig');
+        throw new Problem(401, 'signature_invalid', 'Signatur ist ungültig');
+      });
+      // Apple nennt das Löschen in der Dokumentation «account-deleted», verschickt aber auch «account-delete».
+      if (['consent-revoked', 'account-delete', 'account-deleted'].includes(notice.type)) {
+        await db.$transaction(async (tx) => {
+          const where = { provider: 'apple', subject: notice.subject };
+          const account = await tx.oauth_accounts.findFirst({ where });
+          if (!account) return;
+          await tx.oauth_accounts.deleteMany({ where });
+          await tx.sessions.updateMany({
+            where: { user_id: account.user_id, revoked_at: null },
+            data: { revoked_at: new Date() },
+          });
+        });
+      }
+      return reply.code(200).send();
+    },
   );
 
   await app.register(async (forms: App) => {

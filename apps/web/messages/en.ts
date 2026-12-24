@@ -62,6 +62,12 @@ export const en: Messages = {
     done: 'A new link is on its way.',
     other: 'Use a different email',
   },
+  popup: {
+    title: 'One moment',
+    lead: 'You will continue in the first window.',
+    next: 'Continue here',
+    done: 'You can close this window.',
+  },
   link: {
     title: 'Almost there',
     lead: 'Confirm that you want to sign in on this device.',

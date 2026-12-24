@@ -1,3 +1,4 @@
+import { appleEnv, createApple } from '@aera/core/apple';
 import { loadEnv } from '@aera/core/env';
 import { bucketEnv, createStorage } from '@aera/core/storage';
 import { createDb } from '@aera/db';
@@ -15,7 +16,7 @@ import {
 import { deleteAccounts } from './deletion';
 
 // Railway Cron startet diesen Prozess nach Zeitplan. Er erledigt seine Aufgaben und endet.
-const env = loadEnv(z.object({ DATABASE_URL: z.url(), ...bucketEnv }));
+const env = loadEnv(z.object({ DATABASE_URL: z.url(), ...bucketEnv, ...appleEnv }));
 const db = createDb(env.DATABASE_URL);
 const storage = createStorage(env);
 const tasks = {
@@ -27,7 +28,7 @@ const tasks = {
   cleanUpVideos: () => cleanUpVideos(db, storage),
   expireExports: () => expireExports(db, storage),
   createStatements: () => createStatements(db),
-  deleteAccounts: () => deleteAccounts(db, storage),
+  deleteAccounts: () => deleteAccounts(db, storage, createApple(env)),
 };
 try {
   for (const [task, run] of Object.entries(tasks)) {

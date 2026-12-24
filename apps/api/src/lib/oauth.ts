@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { createRemoteJWKSet, importPKCS8, jwtVerify, SignJWT } from 'jose';
+import { createApple, type Apple } from '@aera/core/apple';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { z } from 'zod';
 import type { Env } from '../env';
 
@@ -14,6 +15,14 @@ export interface OAuthIdentity {
    * sonst könnte ein altes Google-Konto die Adresse einer anderen Person tragen.
    */
   ownsMailbox: boolean;
+  /** Nur von Apple: hebt die Verbindung später wieder auf. */
+  refreshToken: string | null;
+}
+
+/** Meldung von Apple, dass jemand die Verbindung getrennt oder sein Apple-Konto gelöscht hat. */
+export interface AppleNotice {
+  type: string;
+  subject: string;
 }
 
 interface AuthorizeInput {
@@ -28,13 +37,16 @@ export interface OAuthProvider {
   authorizeUrl(input: AuthorizeInput): string;
   exchange(input: { code: string; nonce: string; verifier: string }): Promise<OAuthIdentity>;
 }
-export type OAuthProviders = Partial<Record<ProviderName, OAuthProvider>>;
+export type OAuthProviders = Partial<Record<ProviderName, OAuthProvider>> & {
+  appleAccess?: Apple & { readNotice(payload: string): Promise<AppleNotice> };
+};
 
 interface Endpoints {
   issuer: string;
   authorize: string;
   token: string;
   jwks: string;
+  revoke?: string;
 }
 const GOOGLE: Endpoints = {
   issuer: 'https://accounts.google.com',
@@ -60,6 +72,25 @@ const claimsSchema = z.object({
 });
 type Claims = z.infer<typeof claimsSchema>;
 
+const noticeEvents = z.object({ type: z.string(), sub: z.string().min(1) });
+const noticeSchema = z.object({
+  // Die Dokumentation zeigt ein Objekt, verschickt wird es auch als Text.
+  events: z.union([
+    noticeEvents,
+    z
+      .string()
+      .transform((text, ctx) => {
+        try {
+          return JSON.parse(text) as unknown;
+        } catch {
+          ctx.addIssue('kein JSON');
+          return z.NEVER;
+        }
+      })
+      .pipe(noticeEvents),
+  ]),
+});
+
 function createProvider(options: {
   endpoints: Endpoints;
   clientId: string;
@@ -67,7 +98,9 @@ function createProvider(options: {
   scope: string;
   formPost: boolean;
   pkce: boolean;
-  clientSecret(): Promise<string>;
+  clientSecret(): string;
+  /** Der Anbieter gibt ein Token heraus, das wir zum Widerrufen behalten. */
+  keepsToken?: boolean;
   ownsMailbox(email: string, claims: Claims): boolean;
 }): OAuthProvider {
   const { endpoints, clientId, redirectUri } = options;
@@ -100,12 +133,14 @@ function createProvider(options: {
           code,
           redirect_uri: redirectUri,
           client_id: clientId,
-          client_secret: await options.clientSecret(),
+          client_secret: options.clientSecret(),
           ...(options.pkce && { code_verifier: verifier }),
         }),
       });
       if (!response.ok) throw new Error(`Token-Abruf bei ${endpoints.issuer} ergab ${response.status}`);
-      const { id_token } = z.object({ id_token: z.string() }).parse(await response.json());
+      const { id_token, refresh_token } = z
+        .object({ id_token: z.string(), refresh_token: z.string().optional() })
+        .parse(await response.json());
       const { payload } = await jwtVerify(id_token, jwks, { issuer: endpoints.issuer, audience: clientId });
       const claims = claimsSchema.parse(payload);
       if (claims.nonce !== nonce) throw new Error('nonce stimmt nicht überein');
@@ -114,6 +149,7 @@ function createProvider(options: {
         subject: claims.sub,
         email,
         ownsMailbox: email !== null && options.ownsMailbox(email, claims),
+        refreshToken: (options.keepsToken && refresh_token) || null,
       };
     },
   };
@@ -135,31 +171,37 @@ export function createOAuthProviders(
       scope: 'openid email',
       formPost: false,
       pkce: true,
-      clientSecret: async () => GOOGLE_CLIENT_SECRET,
+      clientSecret: () => GOOGLE_CLIENT_SECRET,
       ownsMailbox: (email, claims) => email.endsWith('@gmail.com') || claims.hd !== undefined,
     });
   }
 
-  const { APPLE_CLIENT_ID, APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_PRIVATE_KEY } = env;
-  if (APPLE_CLIENT_ID && APPLE_TEAM_ID && APPLE_KEY_ID && APPLE_PRIVATE_KEY) {
+  const appleEndpoints = endpoints.apple ?? APPLE;
+  const apple = createApple(env, appleEndpoints.revoke);
+  if (apple) {
+    const jwks = createRemoteJWKSet(new URL(appleEndpoints.jwks));
     providers.apple = createProvider({
-      endpoints: endpoints.apple ?? APPLE,
-      clientId: APPLE_CLIENT_ID,
+      endpoints: appleEndpoints,
+      clientId: apple.clientId,
       redirectUri: redirectUri('apple'),
       scope: 'email',
       formPost: true,
       pkce: false,
-      clientSecret: async () =>
-        new SignJWT()
-          .setProtectedHeader({ alg: 'ES256', kid: APPLE_KEY_ID })
-          .setIssuer(APPLE_TEAM_ID)
-          .setSubject(APPLE_CLIENT_ID)
-          .setAudience(APPLE.issuer)
-          .setIssuedAt()
-          .setExpirationTime('5m')
-          .sign(await importPKCS8(APPLE_PRIVATE_KEY, 'ES256')),
+      clientSecret: apple.clientSecret,
+      keepsToken: true,
       ownsMailbox: (email) => APPLE_MAIL.some((domain) => email.endsWith(domain)),
     });
+    providers.appleAccess = {
+      ...apple,
+      async readNotice(token) {
+        const { payload } = await jwtVerify(token, jwks, {
+          issuer: appleEndpoints.issuer,
+          audience: apple.clientId,
+        });
+        const { type, sub } = noticeSchema.parse(payload).events;
+        return { type, subject: sub };
+      },
+    };
   }
   return providers;
 }

@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
@@ -38,6 +39,15 @@ export const env = {
   SERVER_REPORT_FILE: REPORT_FILE,
   STRIPE_API_URL: STRIPE,
   LEGAL_NAME: 'aera',
+  // Zeigt die Schaltflächen von Apple und Google. Deren Seiten bilden die Tests nach.
+  GOOGLE_CLIENT_ID: 'aera-e2e',
+  GOOGLE_CLIENT_SECRET: 'geheim',
+  APPLE_CLIENT_ID: 'aera.e2e',
+  APPLE_TEAM_ID: 'TEAM',
+  APPLE_KEY_ID: 'KEY',
+  APPLE_PRIVATE_KEY: generateKeyPairSync('ec', { namedCurve: 'P-256' })
+    .privateKey.export({ type: 'pkcs8', format: 'pem' })
+    .toString(),
   LINK_ORIGIN: `http://kurz.test:${WEB}`,
 };
 

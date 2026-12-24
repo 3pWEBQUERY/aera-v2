@@ -96,13 +96,38 @@ export const legalDe = ({ name, address, email, site }: Operator): LegalTexts =>
                 'Stripe für Zahlungen, Auszahlungen, den Schutz vor Betrug und die Prüfung der Identität von Creatorn ([Datenschutz bei Stripe](https://stripe.com/privacy)).',
                 'Resend für den Versand unserer E-Mails ([Datenschutz bei Resend](https://resend.com/legal/privacy-policy)).',
                 'Der Anbieter unseres Servers. Dort liegen Datenbank, Dateien und Sicherungen.',
-                'Apple oder Google, wenn du dich damit anmeldest.',
+                'Apple oder Google, wenn du dich damit anmeldest. Was dabei geschieht, steht im nächsten Abschnitt.',
                 'Fremde Player: Enthält eine Link-Seite ein Video oder Musik von YouTube, Vimeo, Spotify, Apple, SoundCloud, TikTok oder Twitch, erhält dieser Anbieter beim Laden deine IP-Adresse und kann eigene Cookies setzen.',
                 'Behörden, wenn uns das Gesetz dazu verpflichtet.',
               ],
             },
             'Wir verkaufen keine Daten und zeigen keine Werbung.',
             'Stripe, Resend, Apple, Google und die Anbieter fremder Player bearbeiten Daten auch in den USA. Die Übermittlung stützt sich auf anerkannte Garantien wie das Data Privacy Framework oder Standardvertragsklauseln.',
+          ],
+        },
+        {
+          title: 'Anmeldung mit Apple oder Google',
+          body: [
+            'Beides ist freiwillig. Du kannst dich genauso gut mit einem Link per E-Mail oder einem Passkey anmelden.',
+            'Wählst du Apple oder Google, öffnet sich deren Seite. Der Anbieter erfährt, dass du dich bei aera anmeldest, und sieht technische Angaben wie deine IP-Adresse. Dafür gelten der [Datenschutz bei Apple](https://www.apple.com/legal/privacy/) und der [Datenschutz bei Google](https://policies.google.com/privacy).',
+            {
+              list: [
+                'Von Google erhalten wir die Kennung deines Google-Kontos, deine E-Mail-Adresse, ob sie bestätigt ist und bei einem Firmenkonto dessen Domain.',
+                'Von Apple erhalten wir die Kennung deines Apple-Kontos für aera, deine E-Mail-Adresse, ob sie bestätigt ist, und ein Token, mit dem wir die Verbindung wieder aufheben können. Verbirgst du deine Adresse, erhalten wir nur die Weiterleitungsadresse von Apple.',
+                'Nicht abgerufen werden Name, Bild, Kontakte, Kalender und Dateien. Dein Passwort sehen wir nie.',
+              ],
+            },
+            'Wir verwenden diese Angaben nur, um dein Konto anzulegen, dich wiederzuerkennen und dir E-Mails von aera zu schicken. Grundlage ist der Vertrag mit dir. Gespeichert werden die Kennung und der Zeitpunkt der Verknüpfung, bei einem neuen Konto auch die E-Mail-Adresse und bei Apple das Token, verschlüsselt. Von Google speichern wir kein Token.',
+            'Betreibt der Anbieter dein Postfach nicht selbst, schicken wir dir zur Sicherheit einen Anmelde-Link und verknüpfen nichts.',
+            'Angaben aus deinem Apple- oder Google-Konto verkaufen wir nicht, nutzen sie nicht für Werbung und trainieren damit keine künstliche Intelligenz. Weiter geht nur deine E-Mail-Adresse: an Dienste aus dem vorigen Abschnitt, soweit aera sie braucht, etwa an Resend für den Versand, und an Creator, bei denen du Mitglied bist oder deren E-Mails du zugestimmt hast. Bei uns sieht jemand diese Angaben nur an, um dir zu helfen, die Sicherheit zu schützen oder das Gesetz einzuhalten.',
+            'Die Nutzung von Daten, die aera aus Google-Schnittstellen erhält, entspricht der [Richtlinie zu Nutzerdaten der Google-API-Dienste](https://developers.google.com/terms/api-services-user-data-policy), einschliesslich der Anforderungen an die eingeschränkte Nutzung.',
+            {
+              list: [
+                'Löschst du dein Konto bei aera, löschen wir Kennung und Token und widerrufen den Zugang bei Apple. In Sicherungen verschwinden sie nach 14 Tagen.',
+                'Die Verbindung trennen kannst du jederzeit selbst, bei [Google unter «Verbindungen»](https://myaccount.google.com/connections) oder [in den Einstellungen deines Apple-Kontos](https://support.apple.com/102571).',
+                'Trennst du sie bei Apple, melden wir dich überall ab und löschen die Verknüpfung. Dein Konto bei aera bleibt bestehen. Mit einer verborgenen Adresse erreichen dich unsere E-Mails dann nicht mehr. Willst du aera nicht mehr nutzen, lösche darum zuerst [dein Konto](/konto/datenschutz).',
+              ],
+            },
           ],
         },
         {

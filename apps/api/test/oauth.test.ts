@@ -14,6 +14,7 @@ let server: Server;
 let issuer: string;
 let claims: Record<string, unknown> = {};
 let tokenRequest: URLSearchParams;
+const revoked: string[] = [];
 let h: Harness;
 
 beforeAll(async () => {
@@ -25,6 +26,11 @@ beforeAll(async () => {
     }
     let body = '';
     for await (const chunk of req) body += chunk;
+    if (req.url === '/revoke') {
+      revoked.push(new URLSearchParams(body).get('token')!);
+      res.end();
+      return;
+    }
     tokenRequest = new URLSearchParams(body);
     const id_token = await new SignJWT(claims)
       .setProtectedHeader({ alg: 'RS256', kid: 'k' })
@@ -33,7 +39,7 @@ beforeAll(async () => {
       .setIssuedAt()
       .setExpirationTime('5m')
       .sign(privateKey);
-    res.end(JSON.stringify({ id_token }));
+    res.end(JSON.stringify({ id_token, refresh_token: `token-${claims.sub as string}` }));
   }).listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   issuer = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -42,6 +48,7 @@ beforeAll(async () => {
     authorize: `${issuer}/authorize`,
     token: `${issuer}/token`,
     jwks: `${issuer}/jwks`,
+    revoke: `${issuer}/revoke`,
   };
   h = await createHarness({
     oauth: (env) =>
@@ -150,6 +157,81 @@ it('nimmt das Formular von Apple an, obwohl es von aussen kommt', async () => {
     sub: 'apple-client',
     aud: 'https://appleid.apple.com',
   });
+});
+
+it('führt aus dem Popup auf die Seite, die es schliesst', async () => {
+  const client = h.browser();
+  const begin = async () => {
+    const { headers } = await client.request('GET', '/v1/auth/oauth/apple/start?redirect_path=/ziel&popup=1');
+    const sent = new URL(headers.location!).searchParams;
+    return { state: sent.get('state')!, nonce: sent.get('nonce')! };
+  };
+  const callback = async (query: Record<string, string>) =>
+    (await client.request('GET', `/v1/auth/oauth/apple/callback?${new URLSearchParams(query).toString()}`))
+      .headers.location;
+  const { state, nonce } = await begin();
+  claims = { sub: 'a-popup', nonce, email: 'popup@icloud.com', email_verified: 'true' };
+  expect(await callback({ state, code: 'c' })).toBe(`${ORIGIN}/anmelden/fertig?weiter=%2Fziel`);
+  const failed = (code: string) =>
+    `${ORIGIN}/anmelden/fertig?weiter=${encodeURIComponent(`/anmelden?fehler=${code}`)}`;
+  expect(await callback({ state, code: 'c' })).toBe(failed('abgelaufen'));
+  const cancelled = await begin();
+  expect(await callback({ state: cancelled.state, error: 'user_cancelled_authorize' })).toBe(
+    failed('abgebrochen'),
+  );
+});
+
+async function apple(identity: Record<string, unknown>) {
+  const { client, state, nonce } = await start('apple');
+  claims = { nonce, email_verified: 'true', ...identity };
+  const done = await client.request(
+    'POST',
+    '/v1/auth/oauth/apple/callback',
+    new URLSearchParams({ state, code: 'c' }).toString(),
+    { origin: 'https://appleid.apple.com', 'content-type': 'application/x-www-form-urlencoded' },
+  );
+  return { client, done };
+}
+const notify = async (events: unknown, aud = 'apple-client') =>
+  h.browser().request('POST', '/v1/auth/oauth/apple/notifications', {
+    payload: await new SignJWT({ events })
+      .setProtectedHeader({ alg: 'RS256', kid: 'k' })
+      .setIssuer(issuer)
+      .setAudience(aud)
+      .setIssuedAt()
+      .sign(privateKey),
+  });
+
+it('behält nur das Token von Apple, und zwar verschlüsselt', async () => {
+  await apple({ sub: 'a2', email: 'a2@icloud.com' });
+  const row = await h.db.oauth_accounts.findFirstOrThrow({ where: { subject: 'a2' } });
+  expect(Buffer.from(row.refresh_token_encrypted!).toString('latin1')).not.toContain('token-a2');
+  await google({ sub: 'g7', email: 'g7@gmail.com' });
+  expect(await h.db.oauth_accounts.findFirst({ where: { subject: 'g7' } })).toMatchObject({
+    refresh_token_encrypted: null,
+  });
+});
+
+it('gibt den Zugang bei Apple zurück, wenn daraus keine Verknüpfung wird', async () => {
+  const { done } = await apple({ sub: 'a3', email: 'person@firma.example' });
+  expect(done.headers.location).toBe(`${ORIGIN}/anmelden?gesendet=1`);
+  expect(revoked).toEqual(['token-a3']);
+});
+
+it('meldet ab, wenn jemand die Verbindung bei Apple trennt', async () => {
+  const { client } = await apple({ sub: 'a4', email: 'a4@icloud.com' });
+  const status = async () => (await client.request('GET', '/v1/me')).statusCode;
+  const event = { type: 'consent-revoked', sub: 'a4', event_time: 1 };
+  expect((await notify(event, 'andere-app')).statusCode).toBe(401);
+  expect((await notify({ ...event, type: 'email-disabled' })).statusCode).toBe(200);
+  expect((await notify('kein JSON')).statusCode).toBe(401);
+  expect(await status()).toBe(200);
+  // Apple verschickt die Angaben auch als Text.
+  expect((await notify(JSON.stringify(event))).statusCode).toBe(200);
+  expect(await status()).toBe(401);
+  expect(await h.db.oauth_accounts.count({ where: { subject: 'a4' } })).toBe(0);
+  expect(await h.db.users.count({ where: { email: 'a4@icloud.com', status: 'active' } })).toBe(1);
+  expect((await notify(event)).statusCode).toBe(200);
 });
 
 it('meldet einen Abbruch als Abbruch', async () => {

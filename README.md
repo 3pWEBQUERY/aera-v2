@@ -50,7 +50,7 @@ anwenden und das Prisma-Schema mit `pnpm --filter @aera/db exec prisma db pull` 
 
 ## Anmeldung
 
-- Ohne Passwort: E-Mail-Link (15 Minuten, einmal gültig), Passkey, Apple, Google. Apple und Google erscheinen erst, wenn ihre Zugangsdaten gesetzt sind. Rückkehradresse: `<WEB_ORIGIN>/v1/auth/oauth/<google|apple>/callback`.
+- Ohne Passwort: E-Mail-Link (15 Minuten, einmal gültig), Passkey, Apple, Google. Apple und Google erscheinen erst, wenn ihre Zugangsdaten gesetzt sind. Rückkehradresse: `<WEB_ORIGIN>/v1/auth/oauth/<google|apple>/callback`. Beide öffnen sich am Computer in einem Popup (`apps/web/lib/sign-in-popup.ts`), auf Handy und Tablet oder bei gesperrtem Popup im ganzen Fenster. Von Google behalten wir kein Token. Das Token von Apple liegt verschlüsselt in `oauth_accounts`, allein damit der Cron beim Löschen eines Kontos den Zugang widerrufen kann (`@aera/core/apple`); darum braucht auch er die Variablen `APPLE_…`. Trennt jemand die Verbindung bei Apple, meldet Apple das an `<WEB_ORIGIN>/v1/auth/oauth/apple/notifications`, und Verknüpfung und Sitzungen enden.
 - Wer eine Authenticator-App eingerichtet hat, bestätigt jede Anmeldung damit oder mit einem Passkey. Für Creator und Admins gilt das auch, wenn sie nur einen Passkey haben.
 - Routen legen ihren Schutz mit `config.access` fest: `user`, `partial` (auch vor dem zweiten Faktor) oder `second_factor` (`x-second-factor` in der API-Beschreibung).
 - Schreibende Anfragen mit Sitzung brauchen das Kopffeld `X-CSRF-Token` mit dem Wert des Cookies `csrf`.
