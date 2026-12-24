@@ -1,4 +1,5 @@
 import {
+  clickUntil,
   expect,
   expectAccessible,
   newEmail,
@@ -95,6 +96,11 @@ test('Der Creator eröffnet eine Fragerunde, eine bezahlte Frage steht oben und 
 
   // Von der Aufgabe im Studio zur Antwort.
   await page.goto('/studio');
+  const side = page.getByRole('region', { name: 'Aktivität und Aufgaben' });
+  await expect(side.getByText('hat eine bezahlte Frage gestellt')).toBeVisible();
+  await clickUntil(side.getByRole('button', { name: /^Aufgaben/ }), () =>
+    expect(side.getByRole('link', { name: /Eine bezahlte Frage/ })).toBeVisible({ timeout: 1000 }),
+  );
   await page.getByRole('link', { name: /Eine bezahlte Frage beantworten/ }).click();
   await expect(page).toHaveURL(/fragen=offen/);
   await expect(page.getByText('Eine bezahlte Frage wartet auf Antwort')).toBeVisible();

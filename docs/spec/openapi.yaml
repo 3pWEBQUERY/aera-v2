@@ -28946,6 +28946,7 @@ components:
           - message_unlock
           - request
           - booking
+          - question
           - gift
           - bundle
           - pass

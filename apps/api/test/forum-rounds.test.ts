@@ -241,6 +241,9 @@ describe('Fragerunde (FO-18)', () => {
         target_path: `/c/${c.handle}/forum/${forum.slug}/${thread.slug}?fragen=offen`,
       }),
     );
+    expect((await ok(c, 'GET', '/studio/activity?limit=1')).items).toMatchObject([
+      { kind: 'question', fan_name: 'Lea', amount: { amount_minor: 1500 } },
+    ]);
     expect(await ok(lea, 'GET', `/checkout/${second.token}`)).toMatchObject({
       status: 'paid',
       kind: 'question',
