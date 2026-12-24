@@ -87,7 +87,7 @@ describe('Kennzahlen', () => {
     await h.db.creator_plans.create({
       data: { creator_id: creator.id, plan_code: 'pro', status: 'active', stripe_subscription_id },
     });
-    const charge = { id: `ch_${creator.id}`, amount: 3900, currency: 'CHF' };
+    const charge = { id: `ch_${creator.id}`, amount: 3900, currency: 'CHF', paidAt: new Date() };
     await bookPlanPayment(h.db, stripe_subscription_id, charge);
     const day = today();
     const result = (await metrics(day, day)).json();

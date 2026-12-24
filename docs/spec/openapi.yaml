@@ -18944,6 +18944,7 @@ paths:
       tags:
       - Admin
       summary: Rückbuchungen, Erstattungen, Betrugsverdacht
+      description: Von neu nach alt. Darunter sind auch Zahlungen von Creatorn für ihren Tarif (`PlanPayment`).
       x-requirements:
       - A-6
       x-role: Plattform-Admin
@@ -18988,7 +18989,9 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: '#/components/schemas/RiskPayment'
+                      anyOf:
+                      - $ref: '#/components/schemas/RiskPayment'
+                      - $ref: '#/components/schemas/PlanPayment'
                   next_cursor:
                     type:
                     - string
@@ -35852,6 +35855,53 @@ components:
       - risk_level
       - dispute
       - refunds
+    PlanPayment:
+      type: object
+      description: Zahlung eines Creators an die Plattform für seinen Tarif.
+      properties:
+        id:
+          type: string
+          format: uuid
+        plan:
+          type: string
+          enum:
+          - pro
+          - premium
+          - business
+        creator_id:
+          type: string
+          format: uuid
+        creator_name:
+          type: string
+        amount:
+          $ref: '#/components/schemas/Money'
+        refunded_minor:
+          type: integer
+        status:
+          type: string
+          enum:
+          - succeeded
+          - partially_refunded
+          - refunded
+          - disputed
+        paid_at:
+          type: string
+          format: date-time
+        stripe_url:
+          type: string
+          format: uri
+          description: Zahlung bei Stripe; erstatten lässt sie sich nur dort.
+      additionalProperties: false
+      required:
+      - id
+      - plan
+      - creator_id
+      - creator_name
+      - amount
+      - refunded_minor
+      - status
+      - paid_at
+      - stripe_url
     Dispute:
       type: object
       properties:

@@ -17,6 +17,7 @@ import {
   openArea,
   payingFan,
   openVisitor,
+  payPlan,
   portrait,
   publishPage,
   setRole,
@@ -387,6 +388,7 @@ test('Rückbuchung sehen und eine Zahlung erstatten', async ({ page, browser, ba
   await publishPage(page);
   const fan = `Lea ${handle}`;
   await chargeback(await payingFan(handle, fan, { months: 1 }));
+  await payPlan(handle, 'business');
   const admin = await openVisitor(browser, baseURL);
   await openAdmin(admin);
   await admin.goto('/admin/zahlungen');
@@ -406,6 +408,13 @@ test('Rückbuchung sehen und eine Zahlung erstatten', async ({ page, browser, ba
 
   await admin.getByRole('link', { name: 'Alle', exact: true }).click();
   await expect(row).toHaveCount(2);
+  // Den Tarif bezahlt der Creator selbst. Er steht dabei, ist gekennzeichnet und lässt sich nur bei Stripe erstatten.
+  const plan = admin.getByRole('listitem').filter({ hasText: 'Tarif Business' }).first();
+  await expect(plan).toContainText('149');
+  await expect(plan).toContainText('an aera');
+  await expect(plan.getByRole('button')).toHaveCount(0);
+  await expectAccessible(admin);
+  await shot(admin, 'admin-zahlungen-alle');
   await row.getByRole('button', { name: /^Erstatten/ }).click();
   const dialog = admin.getByRole('dialog', { name: 'Zahlung erstatten' });
   await dialog.getByLabel('Betrag').fill('3');

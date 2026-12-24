@@ -1175,6 +1175,18 @@ export interface RiskPayment {
     created_at: string;
   }[];
 }
+/** Zahlung eines Creators für seinen Tarif; steht in derselben Liste. */
+export interface PlanPayment {
+  id: string;
+  plan: Exclude<PlanCode, 'standard'>;
+  creator_id: string;
+  creator_name: string;
+  amount: Money;
+  refunded_minor: number;
+  status: 'succeeded' | 'partially_refunded' | 'refunded' | 'disputed';
+  paid_at: string;
+  stripe_url: string;
+}
 export interface PlatformMetrics {
   from: string;
   to: string;
