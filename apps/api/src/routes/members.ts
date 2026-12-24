@@ -1,5 +1,6 @@
 import { memberFilter, NOTE_MAX, SEGMENT_NAME_MAX, SEGMENTS_MAX } from '@aera/core/members';
 import type { DbLike, member_notes, member_segments } from '@aera/db';
+import { giveAccess, isOffered } from '@aera/db/access';
 import { z } from 'zod';
 import { editing } from '../lib/creators';
 import { countMembers, entitlementView, findMember, listMembers, memberAccess } from '../lib/members';
@@ -173,29 +174,11 @@ export async function memberRoutes(app: App) {
       const row = await editing(request, async (tx, { id: creator_id }) => {
         const { userId: user_id } = request.params;
         await requireMember(tx, creator_id, user_id);
-        const where = { id: resource_id, creator_id, status: 'published' };
-        const found = await {
-          tier: () => tx.tiers.count({ where }),
-          post: () => tx.posts.count({ where: { ...where, deleted_at: null } }),
-          product: () => tx.products.count({ where: { ...where, deleted_at: null } }),
-        }[resource_type]();
-        if (!found)
+        if (!(await isOffered(tx, creator_id, { resource_type, resource_id })))
           throw invalidField('resource_id', 'not_found', 'Das gibt es nicht oder ist nicht öffentlich');
-        const known = await tx.entitlements.count({
-          where: {
-            creator_id,
-            user_id,
-            resource_type,
-            resource_id,
-            source_type: 'manual',
-            revoked_at: null,
-            OR: [{ ends_at: null }, { ends_at: { gt: new Date() } }],
-          },
-        });
-        if (known) throw new Problem(409, 'access_exists', 'Diesen Zugang gibt es schon');
-        return tx.entitlements.create({
-          data: { creator_id, user_id, resource_type, resource_id, source_type: 'manual', ends_at },
-        });
+        const given = await giveAccess(tx, { creator_id, user_id, resource_type, resource_id, ends_at });
+        if (!given) throw new Problem(409, 'access_exists', 'Diesen Zugang gibt es schon');
+        return given;
       });
       return reply.code(201).send(entitlementView(row));
     },
@@ -227,7 +210,7 @@ export async function memberRoutes(app: App) {
 
   app.get(
     '/segments',
-    { config: { access: 'user' }, schema: { querystring: pageQuery } },
+    { config: { access: 'user', team: ['inbox'] }, schema: { querystring: pageQuery } },
     async (request) => {
       const { where, ...args } = pageArgs(request.query);
       const rows = await db.member_segments.findMany({

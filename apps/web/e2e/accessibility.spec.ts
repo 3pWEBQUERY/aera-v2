@@ -32,6 +32,7 @@ const FAN = [
   '/mitgliedschaften',
   '/postfach',
   '/start',
+  '/team',
   '/uebersicht',
 ];
 const CREATOR = [
@@ -44,6 +45,7 @@ const CREATOR = [
   ...[
     'aktionsseiten',
     'angebote',
+    'automationen',
     'auswertungen',
     'beitraege',
     'bindung',
@@ -55,6 +57,7 @@ const CREATOR = [
     'exporte',
     'kalender',
     'knoepfe',
+    'kommentare',
     'kurzlinks',
     'links',
     'mitglieder',
@@ -67,6 +70,7 @@ const CREATOR = [
     'sprachen',
     'suche',
     'tarif',
+    'team',
     'umzug',
     'werben',
   ].map((page) => `/studio/${page}`),

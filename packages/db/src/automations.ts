@@ -1,17 +1,19 @@
-import { fillName } from '@aera/core/automations';
+import { fillName, type Trigger } from '@aera/core/automations';
+import { giveAccess, isOffered, type AccessKind } from './access';
+import { isClosing } from './deletion';
 import type { MessageNotice } from './inbox';
-import type { automation_runs, automations, Db, DbLike, Prisma } from './index';
+import type { automation_runs, automations, Db, DbLike, Prisma, subscriptions } from './index';
 
 /*
  * Automationen (B-8, ST-8): Ein Auslöser plant die Schritte jeder passenden Regel in derselben Transaktion, der Worker
  * führt sie aus, sobald sie fällig sind. Den Inhalt liest er erst dann; Änderungen gelten also auch für Geplantes.
  */
 
-/** Weitere Auslöser hier eintragen. */
-export type Trigger = 'member_started';
 export interface Conditions {
   /** Nur für diese Stufen. */
   tier_ids?: string[];
+  /** Nur beim Kauf eines dieser Beiträge oder Produkte. */
+  item_ids?: string[];
   /** Je Person nur beim ersten Anlass. */
   once?: boolean;
 }
@@ -33,15 +35,16 @@ export async function triggerAutomations(
     user_id: string;
     trigger: Trigger;
     source_key: string;
-    data?: { tier_id?: string };
+    data?: { tier_id?: string; item_ids?: string[] };
   },
 ) {
   const { creator_id, user_id, trigger, source_key, data } = event;
   const rules = await tx.automations.findMany({ where: { creator_id, trigger, enabled: true } });
   const now = Date.now();
   for (const rule of rules) {
-    const { tier_ids, once } = rule.conditions as Conditions;
+    const { tier_ids, item_ids, once } = rule.conditions as Conditions;
     if (tier_ids?.length && !tier_ids.includes(data?.tier_id ?? '')) continue;
+    if (item_ids?.length && !data?.item_ids?.some((id) => item_ids.includes(id))) continue;
     if (once && (await tx.automation_runs.count({ where: { automation_id: rule.id, user_id } }))) continue;
     await tx.automation_runs.createMany({
       data: actionsOf(rule).map(({ delay_hours }, step) => ({
@@ -56,6 +59,13 @@ export async function triggerAutomations(
     });
   }
 }
+
+/** Meldet einen Anlass rund um eine Mitgliedschaft. */
+export const triggerMembership = (
+  tx: DbLike,
+  { id, creator_id, user_id, tier_id }: subscriptions,
+  trigger: 'member_started' | 'member_canceling' | 'member_ended',
+) => triggerAutomations(tx, { creator_id, user_id, trigger, source_key: id, data: { tier_id } });
 
 /**
  * Schreibt im Namen des Creators ins Postfach. Ergibt null, wenn die Person hier nichts mehr bekommen soll. Die
@@ -110,14 +120,41 @@ const RUNNERS: Record<string, Runner> = {
     const notice = await sendAutomatic(tx, { creator_id, user_id, text: String(action.text) });
     return notice ? { notice } : 'skipped';
   },
+  access: async (tx, { creator_id, user_id }, action) => {
+    const target = {
+      resource_type: action.resource_type as AccessKind,
+      resource_id: String(action.resource_id),
+    };
+    const days = action.days as number | null;
+    const person = await tx.users.findUniqueOrThrow({ where: { id: user_id } });
+    // Was inzwischen nicht mehr angeboten wird, verschenkt auch eine Automation nicht.
+    if (person.status !== 'active' || !(await isOffered(tx, creator_id, target))) return 'skipped';
+    const ends_at = days ? new Date(Date.now() + days * 24 * HOUR) : null;
+    return (await giveAccess(tx, { creator_id, user_id, ...target, ends_at })) ? {} : 'skipped';
+  },
 };
+
+const LIVE = { in: ['active', 'past_due', 'paused'] };
+const paid = async (tx: DbLike, { source_key: id }: automation_runs) =>
+  (await tx.orders.count({ where: { id, status: 'paid' } })) > 0;
 
 /** Gilt der Anlass noch? Wer inzwischen gekündigt hat und keinen Zugang mehr besitzt, bekommt kein Willkommen. */
 const STILL_VALID: Record<Trigger, (tx: DbLike, run: automation_runs) => Promise<boolean>> = {
   member_started: async (tx, run) =>
     (await tx.subscriptions.count({
-      where: { id: run.source_key, status: { in: ['active', 'past_due', 'paused'] } },
+      where: { id: run.source_key, status: LIVE },
     })) > 0,
+  member_canceling: async (tx, run) =>
+    (await tx.subscriptions.count({
+      where: { id: run.source_key, status: LIVE, cancel_at_period_end: true },
+    })) > 0,
+  // Wer inzwischen wieder Mitglied ist, braucht keinen Abschied.
+  member_ended: async (tx, { creator_id, user_id }) =>
+    (await tx.subscriptions.count({ where: { creator_id, user_id, status: LIVE } })) === 0,
+  followed: async (tx, { creator_id, user_id }) =>
+    (await tx.follows.count({ where: { creator_id, user_id, unfollowed_at: null } })) > 0,
+  purchased: paid,
+  tipped: paid,
 };
 
 /** So viele Schritte übernimmt ein Durchgang. */
@@ -147,7 +184,9 @@ export async function runDueAutomations(db: Db, report: (err: unknown, id: strin
         });
         const action = actionsOf(run.automations)[run.step];
         const valid =
-          run.automations.enabled && (await STILL_VALID[run.automations.trigger as Trigger](tx, run));
+          run.automations.enabled &&
+          !(await isClosing(tx, run.creator_id)) &&
+          (await STILL_VALID[run.automations.trigger as Trigger](tx, run));
         const runner = action && RUNNERS[action.type];
         if (action && !runner) throw new Error(`Unbekannter Schritt «${action.type}»`);
         const done = valid && runner ? await runner(tx, run, action) : 'skipped';

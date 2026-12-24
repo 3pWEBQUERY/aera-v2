@@ -62,6 +62,7 @@ import { productRoutes } from './routes/products';
 import { publicPageRoutes } from './routes/public-page';
 import { importRoutes } from './routes/imports';
 import { referralRoutes } from './routes/referrals';
+import { automationRoutes } from './routes/automations';
 import { recommendationRoutes } from './routes/recommendations';
 import { retentionRoutes } from './routes/retention';
 import { reportRoutes } from './routes/reports';
@@ -72,6 +73,7 @@ import { supportRoutes } from './routes/support';
 import { statementRoutes } from './routes/statements';
 import { purchaseRoutes } from './routes/purchases';
 import { subscriptionRoutes } from './routes/subscriptions';
+import { teamRoutes } from './routes/team';
 import { translationRoutes } from './routes/translations';
 import { tierRoutes } from './routes/tiers';
 
@@ -136,6 +138,7 @@ export async function buildApp(ctx: Context) {
       linkBookingRoutes,
       linkPagesRoutes,
       linkRequestRoutes,
+      teamRoutes,
       tierRoutes,
       productRoutes,
       priceSuggestionRoutes,
@@ -154,6 +157,7 @@ export async function buildApp(ctx: Context) {
       paymentMethodRoutes,
       purchaseRoutes,
       subscriptionRoutes,
+      automationRoutes,
       retentionRoutes,
       payoutRoutes,
       memberRoutes,

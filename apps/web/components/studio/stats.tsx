@@ -3,10 +3,11 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { formatPrice } from '@/lib/money';
 import { bars, isWeekly, METRICS, PERIOD_DAYS, type Metric, type PeriodDays } from '@/lib/stats';
-import type { AnalyticsSummary, Money, NamedMoney, PostDraft, PostStats } from '@/lib/types';
+import type { AnalyticsSummary, Cohort, Money, NamedMoney, PostDraft, PostStats } from '@/lib/types';
 import { useArea } from '../area/area';
 import { useLocale, useMessages } from '../i18n';
 import { BarChart } from './chart';
+import { Cohorts } from './cohorts';
 import { useSum } from './member-parts';
 import { Shell } from './shell';
 
@@ -44,10 +45,12 @@ export function Stats({
   days,
   now,
   before,
+  cohorts,
 }: {
   days: PeriodDays;
   now: AnalyticsSummary;
   before: AnalyticsSummary;
+  cohorts: Cohort[];
 }) {
   const { payments, stats: t } = useMessages();
   const { number, percent } = useNumbers();
@@ -169,6 +172,7 @@ export function Stats({
           <Shares title={t.reasons} rows={counts(now.cancellation_reasons, (key) => reasons[key] ?? key)} />
         )}
       </div>
+      {cohorts.length > 0 && <Cohorts cohorts={cohorts} />}
     </Shell>
   );
 }

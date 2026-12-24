@@ -6,7 +6,7 @@ import { loadArea } from '@/lib/area';
 import type { SearchParams } from '@/lib/paths';
 import { getMessages } from '@/lib/server';
 import { PERIOD_DAYS } from '@/lib/stats';
-import { loadAnalytics } from '@/lib/studio';
+import { loadAnalytics, loadCohorts } from '@/lib/studio';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getMessages()).studio.stats };
@@ -18,13 +18,14 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   const days = PERIOD_DAYS.find((n) => String(n) === tage) ?? 30;
   const to = toLocal(new Date(), data.user.time_zone).day;
   const from = addDays(to, 1 - days);
-  const [now, before] = await Promise.all([
+  const [now, before, cohorts] = await Promise.all([
     loadAnalytics(from, to),
     loadAnalytics(addDays(from, -days), addDays(from, -1)),
+    loadCohorts(),
   ]);
   return (
     <AreaProvider data={data}>
-      <Stats days={days} now={now} before={before} />
+      <Stats days={days} now={now} before={before} cohorts={cohorts} />
     </AreaProvider>
   );
 }

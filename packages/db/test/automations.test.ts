@@ -2,7 +2,8 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { runDueAutomations } from '../src/automations';
 import { createDb, type Db, type Prisma } from '../src/index';
-import { syncSubscription } from '../src/purchases';
+import { updateMembership } from '../src/memberships';
+import { completeOrder, createOrder, syncSubscription } from '../src/purchases';
 import { createTestDatabase } from '../src/testing';
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -78,7 +79,7 @@ async function creator(messages: { delay_hours: number; text: string }[], more: 
     // Stripe meldet denselben Stand oft mehrmals.
     await sync('active');
     await sync('active');
-    return { end: () => sync('canceled') };
+    return { id: sub.id, end: () => sync('canceled') };
   };
   return { ...row, tier, automation, join };
 }
@@ -188,4 +189,103 @@ it('hält einen Fehler fest und macht mit den anderen weiter', async () => {
     status: 'failed',
     error: expect.stringContaining('gibt_es_nicht'),
   });
+});
+
+it('verabschiedet Mitglieder beim Kündigen und nach dem Ende, ausser sie bleiben doch', async () => {
+  const farewell = [{ delay_hours: 24, text: 'Schade' }];
+  const c = await creator(farewell, { kind: 'custom', trigger: 'member_canceling', conditions: {} });
+  await db.automations.create({
+    data: {
+      creator_id: c.id,
+      kind: 'custom',
+      name: 'Ende',
+      trigger: 'member_ended',
+      actions: [{ type: 'message', delay_hours: 24, text: 'Bis bald' }],
+      enabled: true,
+    },
+  });
+  const [stays, leaves, returns] = [await user(), await user(), await user()];
+  const cancel = (id: string, on: boolean) =>
+    db.$transaction((tx) =>
+      updateMembership(tx, id, { cancel_at_period_end: on }, on ? 'cancel_scheduled' : 'cancel_reverted'),
+    );
+  const first = await c.join(stays.id);
+  await cancel(first.id, true);
+  await cancel(first.id, false);
+  const second = await c.join(leaves.id);
+  await cancel(second.id, true);
+  await later(leaves.id);
+  await run();
+  await second.end();
+  const third = await c.join(returns.id);
+  await third.end();
+  await c.join(returns.id);
+  for (const person of [stays, leaves, returns]) await later(person.id);
+  await run();
+  expect(await texts(stays.id)).toEqual([]);
+  expect(await texts(leaves.id)).toEqual(['Schade', 'Bis bald']);
+  expect(await texts(returns.id)).toEqual([]);
+
+  // Löscht der Creator sein Konto, verabschiedet er niemanden mehr.
+  const last = await user();
+  await cancel((await c.join(last.id)).id, true);
+  await later(last.id);
+  await db.deletion_requests.create({
+    data: { user_id: c.owner_user_id, status: 'scheduled', execute_at: new Date(Date.now() + 30 * DAY) },
+  });
+  await run();
+  expect(await texts(last.id)).toEqual([]);
+});
+
+it('schenkt nach dem Kauf Zugang und dankt für Trinkgeld', async () => {
+  const c = await creator([], { kind: 'custom', trigger: 'tipped', conditions: {} });
+  const bonus = await db.products.create({
+    data: { creator_id: c.id, kind: 'file', name: 'Bonus', slug: 'bonus', status: 'published' },
+  });
+  const [wanted, other] = await Promise.all(
+    ['a', 'b'].map((slug) =>
+      db.products.create({
+        data: { creator_id: c.id, kind: 'file', name: slug, slug, status: 'published' },
+      }),
+    ),
+  );
+  await db.automations.update({
+    where: { id: c.automation.id },
+    data: { actions: [{ type: 'message', delay_hours: 0, text: 'Danke!' }] },
+  });
+  await db.automations.create({
+    data: {
+      creator_id: c.id,
+      kind: 'custom',
+      name: 'Bonus',
+      trigger: 'purchased',
+      conditions: { item_ids: [wanted!.id] },
+      actions: [{ type: 'access', delay_hours: 0, resource_type: 'product', resource_id: bonus.id, days: 7 }],
+      enabled: true,
+    },
+  });
+  const buy = async (user_id: string, line: Parameters<typeof createOrder>[1]['line']) => {
+    const order = await createOrder(db, {
+      creatorId: c.id,
+      userId: user_id,
+      currency: 'CHF',
+      line,
+      checkoutTokenHash: randomBytes(32),
+      withdrawalWaiverAt: null,
+    });
+    await db.$transaction((tx) => completeOrder(tx, order.id, new Date()));
+    return order;
+  };
+  const [lea, noa] = [await user(), await user()];
+  await buy(lea.id, { kind: 'product', productId: wanted!.id, amount: 500 });
+  await buy(noa.id, { kind: 'product', productId: other!.id, amount: 500 });
+  await buy(noa.id, { kind: 'tip', amount: 500 });
+  const refunded = await buy(lea.id, { kind: 'tip', amount: 500 });
+  await db.orders.update({ where: { id: refunded.id }, data: { status: 'refunded' } });
+  await run();
+  const gifts = await db.entitlements.findMany({ where: { creator_id: c.id, source_type: 'manual' } });
+  expect(gifts).toMatchObject([{ user_id: lea.id, resource_id: bonus.id }]);
+  expect(gifts[0]!.ends_at!.getTime()).toBeGreaterThan(Date.now() + 6 * DAY);
+  expect(await texts(noa.id)).toEqual(['Danke!']);
+  expect(await texts(lea.id)).toEqual([]);
 });

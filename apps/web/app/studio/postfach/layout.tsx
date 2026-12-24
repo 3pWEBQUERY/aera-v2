@@ -7,13 +7,14 @@ import { Shell } from '@/components/studio/shell';
 import { loadArea } from '@/lib/area';
 import { loadTalks } from '@/lib/inbox-server';
 import { getUser, serverApi } from '@/lib/server';
+import { may } from '@/lib/team';
 import type { InboxSettings, MessageTemplate, Page } from '@/lib/types';
 
 /** Die Liste liegt im Layout, damit sie beim Wechsel des Gesprächs stehen bleibt. */
 export default async function Layout({ children }: { children: ReactNode }) {
   const user = await getUser();
   // Die Seite leitet dann zur Anmeldung, denn nur sie kennt das gewählte Gespräch.
-  if (!user || user.mfa_required) return children;
+  if (!user || user.mfa_required || !may(user, 'inbox')) return children;
   const [data, talks, settings, templates] = await Promise.all([
     loadArea('/studio/postfach'),
     loadTalks('creator'),

@@ -48,7 +48,7 @@ export async function findMessage(talkId: string, id: string): Promise<Reported 
     getUser(),
   ]);
   if (!talk || !user) return null;
-  const side = talk.creator.id === user.creator_id ? 'creator' : 'fan';
+  const side = talk.creator.id === (user.team?.creator_id ?? user.creator_id) ? 'creator' : 'fan';
   const title = side === 'creator' ? talk.fan_name : talk.creator.name;
   return { type: 'message', id, title, url: `${inboxPath[side]}/${talkId}` };
 }

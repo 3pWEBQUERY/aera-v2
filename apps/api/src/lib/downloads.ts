@@ -3,7 +3,7 @@ import { COPY_HOURS, markableType, markCode } from '@aera/core/watermark';
 import type { media_assets } from '@aera/db';
 import type { Context } from '../context';
 import { isStaff, type Auth } from '../plugins/sessions';
-import { isOwner } from './creators';
+import { isCreatorFile } from './access';
 
 const HOUR = 3_600_000;
 
@@ -13,8 +13,8 @@ const HOUR = 3_600_000;
  */
 export async function personalCopy(ctx: Context, auth: Auth | null, media: media_assets) {
   const { creator_id, id: media_id } = media;
-  // Ohne Konto gibt es niemanden, dessen Namen die Datei tragen könnte.
-  if (!auth || !creator_id || isOwner(auth, creator_id) || isStaff(auth)) return null;
+  // Wer die Datei als Creator oder in seinem Team bearbeitet, braucht das Original. Ohne Konto gibt es niemanden, dessen Namen die Datei tragen könnte.
+  if (!auth || !creator_id || isCreatorFile(auth, media) || isStaff(auth)) return null;
   if (!markableType({ file_name: media.file_name, size_bytes: Number(media.size_bytes) })) return null;
   const { watermark_downloads } = await ctx.db.creators.findUniqueOrThrow({ where: { id: creator_id } });
   if (!watermark_downloads) return null;
