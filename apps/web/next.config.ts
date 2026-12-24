@@ -20,6 +20,11 @@ const config: NextConfig = {
           : []),
       ],
     },
+    // Die Bilder der Pakete ändern sich nie, siehe packages/core/src/avatar-packs.ts.
+    {
+      source: '/avatare/:path*',
+      headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+    },
     // Nur die Video-Räume dürfen Kamera und Mikrofon benutzen (D-7, D-8).
     {
       source: '/calls/:path*/raum',

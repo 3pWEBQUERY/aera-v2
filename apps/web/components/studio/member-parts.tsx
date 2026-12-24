@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { imagePath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
 import { postDate } from '@/lib/post-time';
-import type { ApiImage, Member, Money, StudioPayment } from '@/lib/types';
+import type { Member, MemberImage, Money, StudioPayment } from '@/lib/types';
 import { useArea } from '../area/area';
 import { initials } from '../creator-page';
 import { useLocale, useMessages } from '../i18n';
@@ -59,7 +59,7 @@ export function useSum() {
       .join(' + ');
 }
 
-export const Face = ({ name, image }: { name: string | null; image?: ApiImage | null }) => (
+export const Face = ({ name, image }: { name: string | null; image?: MemberImage | null }) => (
   <span className="face" aria-hidden="true">
     {image ? <img src={imagePath(image)} alt="" /> : name ? initials(name) : <Icon name="person" size={18} />}
   </span>

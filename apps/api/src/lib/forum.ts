@@ -8,7 +8,7 @@ import type { FastifyRequest } from 'fastify';
 import type { Env } from '../env';
 import { isStaff, needsSecondFactor } from '../plugins/sessions';
 import { creatorImages, isOwner } from './creators';
-import { imageView, userImage } from './images';
+import { imageView, memberImage, userImage } from './images';
 import { mediaView } from './media';
 import { postInclude, postViews } from './posts';
 import { priceView } from './prices';
@@ -293,9 +293,7 @@ export async function authorViews(db: DbLike, env: Env, creator: creators, entri
     return {
       user_id,
       name: byCreator ? creator.name : (user?.display_name ?? ''),
-      avatar: byCreator
-        ? (images?.avatar ?? null)
-        : imageView(env, user?.media_assets_users_avatar_media_idTomedia_assets ?? null),
+      avatar: byCreator ? (images?.avatar ?? null) : user ? memberImage(env, creator, user) : null,
       role: byCreator ? 'creator' : moderators.includes(user_id) ? 'moderator' : 'member',
       flair: flair ? { id: flair.id, label: flair.label, color: flair.color } : null,
       reputation: member?.reputation ?? 0,

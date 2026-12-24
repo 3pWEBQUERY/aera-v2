@@ -3,6 +3,8 @@ import type { Locale } from '@aera/core/queues';
 import type { MemberFilter, MemberStatus } from '@aera/core/members';
 import { Prisma, type DbLike } from '@aera/db';
 import { matching, people } from '@aera/db/members';
+import type { Env } from '../env';
+import { memberImages } from './images';
 import { Problem } from './problem';
 
 interface MemberRow {
@@ -45,6 +47,7 @@ const readCursor = (cursor: string) => {
 /** Mitglieder und Follower, die neusten zuerst. */
 export async function listMembers(
   db: DbLike,
+  env: Env,
   creatorId: string,
   filter: MemberFilter,
   { cursor, limit }: { cursor?: string; limit: number },
@@ -54,8 +57,15 @@ export async function listMembers(
     where ${matching(creatorId, filter)} and ${cursor === undefined ? Prisma.sql`true` : readCursor(cursor)}
     order by member_since desc, user_id desc limit ${limit + 1}`;
   const last = rows.length > limit ? rows[limit - 1] : undefined;
+  const shown = await withTotals(db, creatorId, rows.slice(0, limit));
+  const imageOf = await memberImages(
+    db,
+    env,
+    creatorId,
+    shown.map((row) => row.user_id),
+  );
   return {
-    items: await withTotals(db, creatorId, rows.slice(0, limit)),
+    items: shown.map((row) => ({ ...row, avatar: imageOf(row.user_id) })),
     next_cursor: last ? Buffer.from(`${last.since} ${last.user_id}`).toString('base64url') : null,
   };
 }
@@ -69,13 +79,15 @@ export async function findMember(db: DbLike, creatorId: string, userId: string) 
 /** Was der Creator neben einem Gespräch über den Fan sieht. Auch für Fans, die weder folgen noch Mitglied sind. */
 export async function fanDetail(
   db: DbLike,
+  env: Env,
   { creator_id, user_id }: { creator_id: string; user_id: string },
   { withEmail }: { withEmail: boolean },
 ) {
-  const [member, person, purchases] = await Promise.all([
+  const [member, person, purchases, imageOf] = await Promise.all([
     findMember(db, creator_id, user_id),
     db.users.findUniqueOrThrow({ where: { id: user_id }, select: { display_name: true } }),
     db.orders.count({ where: { creator_id, user_id, status: { in: ['paid', 'partially_refunded'] } } }),
+    memberImages(db, env, creator_id, [user_id]),
   ]);
   const [totals] = member ? [member] : await withTotals(db, creator_id, [{ user_id, since: '' }]);
   const tier = member?.tier_id
@@ -84,6 +96,7 @@ export async function fanDetail(
   return {
     user_id,
     name: person.display_name,
+    avatar: imageOf(user_id),
     // Adressen zeigt das Studio nur nach dem zweiten Faktor, wie bei den Mitgliedern.
     email: withEmail ? (member?.email ?? null) : null,
     status: member?.status ?? null,

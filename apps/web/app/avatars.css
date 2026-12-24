@@ -1,0 +1,52 @@
+/* Pakete mit Profilbildern für Mitglieder, /studio/avatare. */
+.avatar-packs {
+  display: grid;
+  gap: 16px;
+}
+.packs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 14px;
+}
+.pack {
+  padding: 16px 16px 18px;
+  background: var(--surface);
+}
+.pack-faces {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 7px;
+}
+.pack-faces img {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--press);
+}
+.pack-faces.initials {
+  display: flex;
+  align-items: center;
+}
+.pack .look-name {
+  align-items: center;
+  margin-top: 12px;
+}
+.pack .look-name .tag {
+  margin-left: auto;
+}
+.pack-preview ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 16px 24px;
+  margin: 0;
+  padding: 18px 20px 20px;
+  list-style: none;
+}
+.pack-preview li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pack-preview li > :last-child > * {
+  display: block;
+}

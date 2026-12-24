@@ -1,3 +1,4 @@
+import { AVATAR_PACKS } from '@aera/core/avatar-packs';
 import { isAvailable, FEATURES, NAME_MAX } from '@aera/core/onboarding';
 import { LINK_BLOCKS, LINK_BLOCKS_MAX, linkSettings } from '@aera/core/link-page';
 import {
@@ -39,6 +40,7 @@ const profileBody = z
     preview_defaults: previewSettings,
     podcast_enabled: z.boolean(),
     watermark_downloads: z.boolean(),
+    avatar_pack: z.enum(AVATAR_PACKS).nullable(),
     retention_discount: z
       .strictObject({ percent: z.number().int().min(1).max(50), months: z.number().int().min(1).max(12) })
       .nullable(),
@@ -117,6 +119,7 @@ export async function creatorView(app: App, db: DbLike, creator: creators) {
         : { percent: creator.retention_percent_off / 100, months: creator.retention_months },
     podcast_enabled: creator.podcast_enabled,
     watermark_downloads: creator.watermark_downloads,
+    avatar_pack: creator.avatar_pack,
     published_at: creator.published_at,
   };
 }

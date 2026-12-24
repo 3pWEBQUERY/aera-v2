@@ -61,6 +61,12 @@ describe('Schreiben (D-1)', () => {
       unread: false,
     });
     expect(await list(c, 'as=creator')).toMatchObject([{ id, unread: true, fan_name: 'Noa' }]);
+    // Ein Paket mit Profilbildern gilt auch im Postfach, aber nur auf der Seite des Creators.
+    await h.db.creators.update({ where: { id: c.id }, data: { avatar_pack: 'heroes' } });
+    const [{ fan_avatar }] = await list(c, 'as=creator');
+    expect(fan_avatar.url).toContain('/avatare/heroes/');
+    expect((await c.request('GET', `/v1/conversations/${id}/fan`)).json().avatar).toEqual(fan_avatar);
+    expect(await list(f, 'as=fan')).toMatchObject([{ id, fan_avatar: null }]);
 
     expect((await c.request('POST', `/v1/conversations/${id}/read`)).statusCode).toBe(204);
     expect(await list(c, 'as=creator&filter=unread')).toEqual([]);
@@ -264,6 +270,7 @@ describe('Schreiben (D-1)', () => {
     expect((await info(c)).json()).toEqual({
       user_id: f.user.id,
       name: 'Noah',
+      avatar: null,
       email: null,
       status: null,
       tier_name: null,

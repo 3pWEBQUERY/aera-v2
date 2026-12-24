@@ -28,6 +28,7 @@ import { highlightErrorsDe, highlightsDe } from './highlights-de';
 import { giftsDe } from './gifts-de';
 import { coursesDe } from './courses-de';
 import { packsDe } from './packs-de';
+import { avatarsDe } from './avatars-de';
 import { postDisplayDe } from './post-display-de';
 import { salesRulesDe } from './sales-rules-de';
 import { searchDe } from './search-de';
@@ -65,6 +66,7 @@ export const de = {
   ...automationsDe,
   ...teamDe,
   ...postDisplayDe,
+  ...avatarsDe,
   ...searchDe,
   ...promosDe,
   ...giftsDe,

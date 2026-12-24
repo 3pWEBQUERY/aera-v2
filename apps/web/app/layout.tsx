@@ -11,6 +11,7 @@ import './chat.css';
 import './alerts.css';
 import './looks.css';
 import './design.css';
+import './avatars.css';
 import './post-views.css';
 import './links.css';
 import './calls.css';

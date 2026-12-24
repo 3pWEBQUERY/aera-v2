@@ -338,6 +338,7 @@ model creators {
   podcast_enabled                                                      Boolean                   @default(false)
   watermark_downloads                                                  Boolean                   @default(false)
   annual_offer                                                         Boolean                   @default(true)
+  avatar_pack                                                          String?
   alert_events                                                         alert_events[]
   alert_widgets                                                        alert_widgets[]
   analytics_daily                                                      analytics_daily[]

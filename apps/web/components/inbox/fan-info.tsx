@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { imagePath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
 import type { ConversationFan, InboxSettings } from '@/lib/types';
 import { useMessages } from '../i18n';
@@ -75,7 +76,7 @@ export function FanInfo({
         <Icon name="close" />
       </button>
       <div className="info-who">
-        <Face name={name} image={null} />
+        <Face name={name} image={fan.avatar && imagePath(fan.avatar)} />
         <h3>{name}</h3>
         {status === null || status === 'follower' ? (
           <span className="tag calm">{standing({ ...fan, tier_name: null })}</span>

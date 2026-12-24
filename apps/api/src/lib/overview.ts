@@ -3,7 +3,7 @@ import type { TeamRole } from '@aera/core/team';
 import { Prisma, type DbLike } from '@aera/db';
 import type { Env } from '../env';
 import { revenue, today } from './analytics';
-import { imageView, userImage } from './images';
+import { memberImages } from './images';
 import { Problem } from './problem';
 import { timeCursor, timeCursorOf } from './time-cursor';
 
@@ -167,19 +167,18 @@ export async function activity(
     order by e.at desc, e.id desc limit ${limit + 1}`;
   const last = rows.length > limit ? rows[limit - 1] : undefined;
   const shown = rows.slice(0, limit);
-  const users = await db.users.findMany({
-    where: { id: { in: shown.filter((row) => row.named).map((row) => row.user_id) } },
-    select: { id: true, ...userImage },
-  });
-  const faces = new Map(
-    users.map((user) => [user.id, imageView(env, user.media_assets_users_avatar_media_idTomedia_assets)]),
+  const imageOf = await memberImages(
+    db,
+    env,
+    creatorId,
+    shown.filter((row) => row.named).map((row) => row.user_id),
   );
   return {
     items: shown.map(({ user_id, named, name, amount, currency, open, ...row }) => ({
       ...row,
       user_id,
       fan_name: name,
-      fan_avatar: (named && faces.get(user_id)) || null,
+      fan_avatar: named ? imageOf(user_id) : null,
       amount: amount === null ? null : { amount_minor: Number(amount), currency: currency! },
       needs_reply: open,
     })),
