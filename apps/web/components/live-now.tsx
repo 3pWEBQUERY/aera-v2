@@ -1,10 +1,30 @@
 'use client';
 import { PLATFORM_NAMES } from '@aera/core/channels';
 import { useState } from 'react';
-import type { LiveChannel } from '@/lib/types';
+import type { LiveChannel, PublicChannel } from '@/lib/types';
 import { useMessages } from './i18n';
 import { Icon } from './icons';
 import { SocialIcon } from './social-icons';
+
+/** Verknüpfte Kanäle unter dem Namen des Creators, auch wenn gerade nichts läuft. */
+export function ChannelLinks({ channels }: { channels: PublicChannel[] }) {
+  const t = useMessages().liveNow;
+  return (
+    channels.length > 0 && (
+      <ul className="cp-channels" aria-label={t.channels}>
+        {channels.map(({ platform, channel, url }) => (
+          <li key={url}>
+            <a href={url} target="_blank" rel="noopener noreferrer">
+              <SocialIcon network={platform} size={18} />
+              {channel}
+              <span className="vh"> {t.on(PLATFORM_NAMES[platform])}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    )
+  );
+}
 
 /** Laufender Stream (SA-2). Erst der Klick lädt den Player; vorher erfährt die Plattform nichts vom Besuch. */
 export function LivePlayer({ live, preview }: { live: LiveChannel; preview?: boolean }) {
