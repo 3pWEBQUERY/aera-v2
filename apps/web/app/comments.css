@@ -330,9 +330,9 @@
     padding-left: 0;
   }
   .moderation .comment-tools .btn {
-    padding-inline: 10px;
+    padding-inline: 9px;
   }
   .moderation .comment-tools .btn.quiet {
-    padding-inline: 4px;
+    padding-inline: 0;
   }
 }
