@@ -29,6 +29,7 @@ import { searchEn } from './search-en';
 import { teamEn } from './team-en';
 import { promosEn } from './promos-en';
 import { statsEn } from './stats-en';
+import { sidebarEn } from './sidebar';
 import { studioEn } from './studio-en';
 
 export const en: Messages = {
@@ -61,6 +62,7 @@ export const en: Messages = {
   ...giftsEn,
   ...salesRulesEn,
   ...packsEn,
+  ...sidebarEn,
   ...alertsEn,
   ...streamEn,
   signIn: {

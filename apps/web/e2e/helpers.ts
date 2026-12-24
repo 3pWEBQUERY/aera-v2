@@ -22,7 +22,8 @@ export const test = base.extend({
     const ip = `10.${randomInt(255)}.${randomInt(255)}.${randomInt(1, 255)}`;
     // Nur für die eigene Seite: Der Bucket lehnt Uploads mit fremden Kopffeldern ab.
     await context.route(`${baseURL}/**`, (route) =>
-      route.continue({ headers: { ...route.request().headers(), 'x-forwarded-for': ip } }),
+      // Setzt der Test selbst eine Adresse, gilt seine.
+      route.continue({ headers: { 'x-forwarded-for': ip, ...route.request().headers() } }),
     );
     await use(context);
   },

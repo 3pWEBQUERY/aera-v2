@@ -51,6 +51,7 @@ export const adminDe = {
   admin: {
     title: 'Admin',
     nav: 'Bereiche',
+    groups: { review: 'Prüfen', users: 'Personen', operations: 'Betrieb' },
     account: 'Zum Konto',
     reports: 'Meldungen',
     actions: 'Massnahmen',

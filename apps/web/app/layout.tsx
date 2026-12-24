@@ -20,11 +20,13 @@ import './growth.css';
 import type { Metadata, Viewport } from 'next';
 import { cookies, headers } from 'next/headers';
 import { I18nProvider } from '@/components/i18n';
+import { SidebarProvider } from '@/components/sidebar';
 import { SystemMessages } from '@/components/system-messages';
 import { WebApp } from '@/components/web-app';
 import { InputMode } from '@/components/input-mode';
 import { creatorHost, webOrigin } from '@/lib/config';
 import { getColorMode, getLocale, getUser } from '@/lib/server';
+import { SIDEBAR_COOKIE } from '@/lib/sidebar';
 import { messages } from '@/messages';
 
 /** Auf der Hauptdomain und nicht unter name.<Domain> oder einer eigenen Domain. */
@@ -68,7 +70,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {messages[locale].skip}
         </a>
         <SystemMessages />
-        <I18nProvider locale={locale}>{children}</I18nProvider>
+        <I18nProvider locale={locale}>
+          <SidebarProvider initial={(await cookies()).get(SIDEBAR_COOKIE)?.value}>{children}</SidebarProvider>
+        </I18nProvider>
       </body>
     </html>
   );

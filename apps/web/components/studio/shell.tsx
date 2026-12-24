@@ -3,14 +3,14 @@ import Link from 'next/link';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { AreaData } from '@/lib/area';
 import { useArea } from '../area/area';
-import { AccountMenu, CreateMenu, Views } from '../area/head';
-import { Brand } from '../brand';
+import { AccountMenu, CreateMenu, ViewLinks, Views } from '../area/head';
 import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
 import { Icon, type IconName } from '../icons';
 import { MEMBER_HOME } from '@/lib/paths';
 import { may, mayOpen } from '@/lib/team';
 import { useUnread } from '../inbox/use-unread';
+import { Flyout, NavLink, NavParts, Side, useSidebar, type NavItem, type NavPart } from '../sidebar';
 import { Find } from './find';
 
 export type StudioView =
@@ -94,68 +94,81 @@ const ITEMS: Record<StudioView, Item> = {
   settings: { key: 'settings', href: '/studio/einstellungen', icon: 'settings' },
 };
 
+type GroupKey = 'contents' | 'community' | 'sales' | 'growth' | 'streaming' | 'site' | 'manage';
+const GROUP_ICONS: Record<GroupKey, IconName> = {
+  contents: 'writing',
+  community: 'community',
+  sales: 'shop',
+  growth: 'poll',
+  streaming: 'stream_tools',
+  site: 'page',
+  manage: 'settings',
+};
+
 /** Zeigt nur, was eingeschaltet ist (SN-2) und was die Rolle im Team erlaubt (ST-9). */
-function menu({
-  features,
-  user,
-}: AreaData): { group?: 'contents' | 'contactGroup' | 'siteGroup'; items: Item[] }[] {
+function menu({ features, user }: AreaData): { group?: GroupKey; items: Item[] }[] {
   const on = (...keys: string[]) => features.some((f) => f.enabled && keys.includes(f.key));
-  const all = [
-    { items: [ITEMS.start] },
-    ...(on('posts')
-      ? [
-          {
-            group: 'contents' as const,
-            items: [ITEMS.posts, ITEMS.calendar, ITEMS.collections, ITEMS.comments],
-          },
-        ]
-      : []),
-    ...(on('inbox')
-      ? [
-          {
-            group: 'contactGroup' as const,
-            items: [ITEMS.inbox, ITEMS.requests, ITEMS.calls, ITEMS.broadcasts],
-          },
-        ]
-      : []),
+  const selling = on('memberships', 'shop', 'tips');
+  const all: { group?: GroupKey; items: (Item | false)[] }[] = [
+    { items: [ITEMS.start, on('inbox') && ITEMS.inbox] },
+    { group: 'contents', items: on('posts') ? [ITEMS.posts, ITEMS.calendar, ITEMS.collections] : [] },
     {
-      items: [
-        ...(on('forum') ? [ITEMS.forum, ITEMS.chat] : []),
-        ...(on('memberships') ? [ITEMS.discord] : []),
-      ],
-    },
-    ...(on('memberships', 'shop', 'tips')
-      ? [{ items: [ITEMS.offers, ITEMS.promos, ITEMS.campaigns, ITEMS.buttons] }]
-      : []),
-    {
+      group: 'community',
       items: [
         ITEMS.people,
-        ...(on('memberships') ? [ITEMS.keep] : []),
-        ITEMS.automations,
-        ITEMS.income,
-        ITEMS.stats,
+        on('posts') && ITEMS.comments,
+        on('inbox') && ITEMS.broadcasts,
+        on('forum') && ITEMS.forum,
+        on('forum') && ITEMS.chat,
+        on('memberships') && ITEMS.discord,
       ],
     },
-    ...(on('stream_tools') ? [{ items: [ITEMS.alerts, ITEMS.channels] }] : []),
     {
-      group: 'siteGroup' as const,
+      group: 'sales',
+      items: [
+        selling && ITEMS.offers,
+        on('inbox') && ITEMS.requests,
+        on('inbox') && ITEMS.calls,
+        selling && ITEMS.promos,
+        selling && ITEMS.buttons,
+        ITEMS.income,
+      ],
+    },
+    {
+      group: 'growth',
+      items: [
+        ITEMS.stats,
+        on('memberships') && ITEMS.keep,
+        ITEMS.automations,
+        ITEMS.recommend,
+        selling && ITEMS.campaigns,
+        ITEMS.tracking,
+      ],
+    },
+    { group: 'streaming', items: on('stream_tools') ? [ITEMS.alerts, ITEMS.channels] : [] },
+    {
+      group: 'site',
       items: [
         ITEMS.design,
-        ...(on('posts') ? [ITEMS.postDisplay] : []),
+        on('posts') && ITEMS.postDisplay,
         ITEMS.links,
-        ITEMS.tracking,
         ITEMS.seo,
         ITEMS.languages,
         ITEMS.domain,
       ],
     },
-    { items: [ITEMS.recommend, ITEMS.import, ITEMS.referral, ITEMS.team, ITEMS.tariff, ITEMS.settings] },
+    {
+      group: 'manage',
+      items: [ITEMS.settings, ITEMS.team, ITEMS.tariff, ITEMS.import, ITEMS.referral],
+    },
   ];
   return all
-    .map((part) => ({ ...part, items: part.items.filter((item) => mayOpen(user, item.href)) }))
+    .map((part) => ({
+      ...part,
+      items: part.items.filter((item) => item !== false).filter((item) => mayOpen(user, item.href)),
+    }))
     .filter(({ items }) => items.length > 0);
 }
-const GROUP_ICONS = { contents: 'writing', contactGroup: 'inbox', siteGroup: 'page' } as const;
 const never = () => () => {};
 /** Tasten für die Suche, wie sie auf diesem Gerät heissen. Der Server kennt es nicht und lässt sie weg. */
 const useSearchKeys = (ctrl: string) =>
@@ -164,8 +177,9 @@ const useSearchKeys = (ctrl: string) =>
     () => (/Mac|iP/.test(navigator.platform) ? '⌘ K' : `${ctrl} K`),
     () => null,
   );
-/** So viele Punkte haben auf dem Handy neben «Mehr» Platz (SN-1). */
-const DOCK = 4;
+/** Auf dem Handy stehen die ersten vier davon neben «Mehr» (SN-1). */
+const DOCK: StudioView[] = ['start', 'posts', 'inbox', 'offers', 'people', 'income', 'stats'];
+const DOCK_SIZE = 4;
 
 /** Rahmen des Studios: Seitenleiste, auf dem Handy eine untere Leiste. */
 export function Shell({
@@ -185,12 +199,14 @@ export function Shell({
 }) {
   const {
     studio: t,
+    area,
     promos,
     postDisplay,
     library: { memberArea },
     find,
   } = useMessages();
   const { data } = useArea();
+  const { state } = useSidebar();
   const { creator, user } = data;
   const searchKeys = useSearchKeys(find.keys.ctrl);
   const [more, setMore] = useState(false);
@@ -217,6 +233,7 @@ export function Shell({
     data.unread,
     may(user, 'inbox') && data.features.some((f) => f.key === 'inbox' && f.enabled),
   );
+  const status = user.team ? t.inTeam : t.pageStatus[creator.status];
   const nameOf = (key: StudioView) =>
     key === 'tariff'
       ? t.tariff.title
@@ -227,109 +244,76 @@ export function Shell({
           : t[key];
   const groups = menu(data);
   const every = groups.flatMap((g) => g.items);
-  /** Selten gebraucht, darum auf dem Handy immer unter «Mehr». Ein Teammitglied hat wenige Punkte. */
-  const second = every.filter(
-    (item) =>
-      !user.team &&
-      [
-        'calendar',
-        'collections',
-        'comments',
-        'broadcasts',
-        'requests',
-        'calls',
-        'alerts',
-        'channels',
-        'forum',
-        'chat',
-        'discord',
-        'keep',
-        'automations',
-        'promos',
-        'buttons',
-        'design',
-        'postDisplay',
-        'links',
-        'seo',
-        'languages',
-        'tracking',
-        'domain',
-        'referral',
-        'recommend',
-        'campaigns',
-        'import',
-        'team',
-        'tariff',
-        'settings',
-      ].includes(item.key),
+  const item = ({ key, href, icon }: Item): NavItem => ({
+    key,
+    href,
+    icon,
+    name: nameOf(key),
+    news: key === 'inbox' && unread ? t.unread : undefined,
+  });
+  const parts = groups.flatMap(({ group, items }): NavPart[] =>
+    // Für einen einzigen Punkt lohnt sich keine Kategorie.
+    group && items.length > 1
+      ? [{ key: group, icon: GROUP_ICONS[group], name: t.groups[group], items: items.map(item) }]
+      : items.map(item),
   );
-  const all = every.filter((item) => !second.includes(item));
-  const dock = all.slice(0, DOCK);
-  const rest = [...all.slice(DOCK), ...second];
-  const link = (item: Item, sub = false, icon = !sub) => (
-    <Link
-      key={item.key}
-      href={item.href}
-      className={sub ? 'nav-item sub' : 'nav-item'}
-      aria-current={item.key === view ? 'page' : undefined}
-    >
-      {icon && <Icon name={item.icon} />}
-      {nameOf(item.key)}
-      {item.key === 'inbox' && unread && (
-        <i className="news">
-          <span className="vh">{t.unread}</span>
-        </i>
-      )}
-    </Link>
-  );
+  // Ein Teammitglied hat wenige Punkte, darum steht bei ihm alles offen.
+  const openAtFirst = user.team ? Object.keys(GROUP_ICONS) : ['contents'];
+  const dock = (user.team ? every : DOCK.flatMap((key) => every.find((entry) => entry.key === key) ?? []))
+    .slice(0, DOCK_SIZE)
+    .map(item);
+  const docked = (key: string) => dock.some((entry) => entry.key === key);
+  const rest = parts.filter((part) => 'items' in part || !docked(part.key));
   return (
-    <div className="studio">
-      <header className="side">
-        <Brand />
-        {!user.team && <Views view="studio" />}
-        <nav className="side-nav" aria-label={t.nav}>
+    <div className="studio" data-rail={state.rail || undefined}>
+      <Side
+        label={t.nav}
+        parts={parts}
+        view={view}
+        openAtFirst={openAtFirst}
+        top={
+          !user.team && (
+            <>
+              <Views view="studio" />
+              <Flyout className="rail-only" icon="eye" name={area.views} count={3}>
+                <ViewLinks view="studio" />
+              </Flyout>
+            </>
+          )
+        }
+        search={
           <button
             type="button"
             className="nav-item find-open"
             aria-haspopup="dialog"
             aria-keyshortcuts="Control+K Meta+K"
+            data-tip={searchKeys ? `${find.open} (${searchKeys})` : find.open}
             onClick={() => setSearch(true)}
           >
             <Icon name="search" />
-            {find.open}
+            <span className="nav-name">{find.open}</span>
             {searchKeys && <kbd aria-hidden="true">{searchKeys}</kbd>}
           </button>
-          {groups.map(({ group, items }) =>
-            group ? (
-              <div key={group} role="group" aria-label={t[group]}>
-                <span className="nav-item" aria-hidden="true">
-                  <Icon name={GROUP_ICONS[group]} />
-                  {t[group]}
-                </span>
-                {items.map((item) => link(item, true))}
-              </div>
-            ) : (
-              items.map((item) => link(item))
-            ),
-          )}
-        </nav>
-        <div className="side-foot">
-          <button
-            type="button"
-            className="icon-btn find-quick"
-            aria-label={find.open}
-            aria-haspopup="dialog"
-            onClick={() => setSearch(true)}
-          >
-            <Icon name="search" />
-          </button>
-          <AccountMenu />
-          <span>
-            <strong>{creator.name}</strong>
-            <small>{user.team ? t.inTeam : t.pageStatus[creator.status]}</small>
-          </span>
-        </div>
-      </header>
+        }
+        foot={
+          <div className="side-foot" data-tip={`${creator.name}, ${status}`}>
+            <button
+              type="button"
+              className="icon-btn find-quick"
+              aria-label={find.open}
+              aria-haspopup="dialog"
+              onClick={() => setSearch(true)}
+            >
+              <Icon name="search" />
+            </button>
+            <AccountMenu />
+            <span>
+              <strong>{creator.name}</strong>
+              <small>{status}</small>
+            </span>
+          </div>
+        }
+      />
       <main id="inhalt">
         {back && (
           <Link className="trail" href={back.href}>
@@ -347,10 +331,12 @@ export function Shell({
         {children}
       </main>
       <nav className="dock" aria-label={t.nav}>
-        {dock.map((item) => link(item, false, true))}
+        {dock.map((entry) => (
+          <NavLink key={entry.key} item={entry} view={view} />
+        ))}
         <button
           type="button"
-          className={rest.some((item) => item.key === view) ? 'nav-item here' : 'nav-item'}
+          className={!docked(view) ? 'nav-item here' : 'nav-item'}
           aria-haspopup="dialog"
           onClick={() => setMore(true)}
         >
@@ -366,12 +352,18 @@ export function Shell({
       )}
       {more && (
         <Dialog title={t.more} onClose={() => setMore(false)}>
-          <nav className="more-list" aria-label={t.more} onClick={() => setMore(false)}>
+          <nav
+            className="more-list"
+            aria-label={t.more}
+            onClick={({ target }) => {
+              if (!(target as Element).closest('.nav-group')) setMore(false);
+            }}
+          >
             <button type="button" className="nav-item" aria-haspopup="dialog" onClick={() => setSearch(true)}>
               <Icon name="search" />
               {find.open}
             </button>
-            {rest.map((item) => link(item))}
+            <NavParts parts={rest} view={view} openAtFirst={openAtFirst} />
             {user.team_count > 0 && (
               <Link href="/team" className="nav-item">
                 <Icon name="community" />
