@@ -74,7 +74,7 @@ test('führt von der Registrierung bis zum fertigen Entwurf', async ({ page }) =
   await expect(page.getByText('Vorgeschlagen für Musik.')).toBeVisible();
   await expect(page.getByRole('switch', { name: /Shop/ })).toBeChecked();
   await expect(page.getByRole('switch', { name: /Mitgliedschaft/ })).not.toBeChecked();
-  await expect(page.getByRole('switch', { name: /Kurse/ })).toHaveCount(0);
+  await expect(page.getByRole('switch', { name: /Kurse/ })).not.toBeChecked();
   await expect(page.getByRole('switch', { name: /Forum/ })).toBeVisible();
   await page.getByRole('switch', { name: /Postfach/ }).check();
   await expectAccessible(page);

@@ -24,6 +24,7 @@ export const orderInclude = {
     include: {
       posts: true,
       products: true,
+      courses: true,
       bundles: true,
       passes: true,
       gifts: { include: { tiers: true, posts: true } },
@@ -45,6 +46,7 @@ const names = {
     request: 'Wunsch-Anfrage',
     booking: 'Video-Call',
     group_session: 'Gruppen-Session',
+    question: 'Frage im Forum',
     other: 'Kauf',
   },
   en: {
@@ -54,6 +56,7 @@ const names = {
     request: 'Request',
     booking: 'Video call',
     group_session: 'Group session',
+    question: 'Forum question',
     other: 'Purchase',
   },
 };
@@ -63,6 +66,7 @@ const itemLabel = (item: OrderRow['order_items'][number], locale: Locale, reques
   (item.gifts && giftLabel(locale, giftName(item.gifts), item.gifts.months)) ??
   item.posts?.title ??
   item.products?.name ??
+  item.courses?.name ??
   item.bundles?.name ??
   (item.passes && passLabel(locale, item.passes.hours)) ??
   requested ??

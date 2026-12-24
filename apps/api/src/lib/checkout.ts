@@ -2,6 +2,7 @@ import { GIFT_MESSAGE_MAX, GIFT_MONTHS, GIFT_NAME_MAX, giftAmount, giftLabel } f
 import { PRICE_MAX, PRICE_MIN } from '@aera/core/onboarding';
 import { TOPIC_MAX } from '@aera/core/calls';
 import { ANSWER_MAX } from '@aera/core/requests';
+import { entryPath } from '@aera/core/forum';
 import { creatorUrl, purchasePath } from '@aera/core/page';
 import { passLabel } from '@aera/core/passes';
 import { promoCode } from '@aera/core/promo';
@@ -17,11 +18,14 @@ import { callOffers } from './calls';
 import { buyableSession } from './group-sessions';
 import { features, paidOffersVisible } from './creators';
 import type { Discount } from './discount';
+import { checkMentions, forumBlocks } from './forum-write';
 import { findConversation, messageText, paidMessageOffer } from './inbox';
 import { licenseKeyCounts } from './license-keys';
 import { requireOffer, soldFor } from './post-rules';
 import { invalidField, notFound, Problem } from './problem';
+import { requireFlag } from './platform';
 import { readAnswers, requestOffers } from './requests';
+import { findPaidRound, questionHeld } from './rounds';
 
 const amount = z.number().int().positive();
 const emailInput = z.string().trim().toLowerCase().max(254).pipe(z.email());
@@ -29,6 +33,7 @@ const item = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('tier'), id: z.uuid(), price_id: z.uuid() }),
   z.strictObject({ kind: z.literal('post'), id: z.uuid(), amount_minor: amount.optional() }),
   z.strictObject({ kind: z.literal('product'), id: z.uuid(), amount_minor: amount.optional() }),
+  z.strictObject({ kind: z.literal('course'), id: z.uuid(), amount_minor: amount.optional() }),
   z.strictObject({ kind: z.literal('bundle'), id: z.uuid() }),
   z.strictObject({ kind: z.literal('pass'), id: z.uuid() }),
   z.strictObject({
@@ -63,6 +68,13 @@ const item = z.discriminatedUnion('kind', [
   }),
   /** Ein Platz in einer Gruppen-Session. */
   z.strictObject({ kind: z.literal('group_session'), id: z.uuid() }),
+  z.strictObject({
+    kind: z.literal('question'),
+    /** Das Thema der Fragerunde. */
+    id: z.uuid(),
+    blocks: forumBlocks.min(1),
+    author_name: z.string().trim().min(1).max(80).optional(),
+  }),
   z.strictObject({
     kind: z.literal('gift'),
     id: z.uuid(),
@@ -268,6 +280,23 @@ export async function findPurchase(
       true,
     );
   }
+  if (item.kind === 'question') {
+    await requireFlag(db, 'comments');
+    const round = on.has('forum') ? await findPaidRound(db, creator, item.id) : null;
+    const price = round?.prices.find((p) => p.currency === currency);
+    if (!round || !price) throw notForSale();
+    const { thread } = round;
+    const line = {
+      kind: 'question',
+      amount: Number(price.amount_minor),
+      threadId: thread.id,
+      blocks: await checkMentions(db, creator, thread.forum_id, item.blocks),
+      // Ob die Moderation sie zuerst freigibt, hängt von der Person ab und entscheidet sich bei der Bestellung.
+      held: true,
+    } as const;
+    const label = `${locale === 'de' ? 'Frage an' : 'Question for'} ${creator.name}`;
+    return result(label, line.amount, { kind: 'order', line }, entryPath(thread));
+  }
   const { months } = item.kind === 'gift' ? item : {};
   if (item.kind === 'gift' && months) {
     const tier = await db.tiers.findFirst({
@@ -355,6 +384,15 @@ export async function findPurchase(
       fixed: true,
     };
   }
+  if (item.kind === 'course') {
+    const course = await db.courses.findFirst({ where: { id: item.id, creator_id, status: 'published' } });
+    const price = await db.prices.findFirst({ where: { ...current, course_id: item.id } });
+    if (!on.has('courses') || !course || !price) throw notForSale();
+    const total = chosenAmount(price, item.amount_minor, suggest);
+    const line = { kind: 'course', courseId: course.id, amount: total, priceId: price.id } as const;
+    const path = purchasePath({ courses: course });
+    return { ...result(course.name, total, { kind: 'order', line }, path), fixed: price.model === 'fixed' };
+  }
   if (item.kind === 'bundle') {
     const bundle = await db.bundles.findFirst({
       where: { id: item.id, creator_id, status: 'published' },
@@ -372,6 +410,7 @@ export async function findPurchase(
       kind: 'bundle',
       bundleId: bundle.id,
       productIds,
+      courseIds: bundle.bundle_courses.map((row) => row.course_id),
       amount: Number(price.amount_minor),
       priceId: price.id,
     } as const;
@@ -420,11 +459,13 @@ const resourceOf = (line: OrderLine) =>
       ? line.productId
       : line.kind === 'message_unlock'
         ? line.messageUnlockId
-        : line.kind === 'bundle'
-          ? line.bundleId
-          : line.kind === 'pass'
-            ? line.passId
-            : null;
+        : line.kind === 'course'
+          ? line.courseId
+          : line.kind === 'bundle'
+            ? line.bundleId
+            : line.kind === 'pass'
+              ? line.passId
+              : null;
 
 const alreadyOwned = () => new Problem(409, 'already_owned', 'Das ist schon freigeschaltet');
 
@@ -439,7 +480,8 @@ export async function requireNew(db: DbLike, { creator, what }: Purchase, userId
     return;
   }
   const { line } = what;
-  if (['paid_message', 'request', 'booking', 'group_session'].includes(line.kind)) {
+  if (line.kind === 'question') await questionHeld(db, creator, line, userId);
+  if (['paid_message', 'request', 'booking', 'group_session', 'question'].includes(line.kind)) {
     // Gesperrte erfahren nicht, dass sie gesperrt sind.
     if ((await findConversation(db, creator.id, userId))?.blocked_at) throw notForSale();
     if (line.kind === 'group_session') {
@@ -459,7 +501,10 @@ export async function requireNew(db: DbLike, { creator, what }: Purchase, userId
   if (!id || line.kind === 'pass') return;
   if (line.kind === 'bundle') {
     const [all] = await db.$queryRaw<{ owned: boolean }[]>`
-      select bool_and(can_access(${userId}::uuid, 'product', id)) as owned from unnest(${line.productIds}::uuid[]) as id`;
+      select bool_and(can_access(${userId}::uuid, kind, id)) as owned from (
+        select 'product' as kind, unnest(${line.productIds}::uuid[]) as id
+        union all select 'course', unnest(${line.courseIds}::uuid[])
+      ) as content`;
     if (all?.owned) throw alreadyOwned();
     return;
   }

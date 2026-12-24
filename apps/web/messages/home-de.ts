@@ -65,7 +65,7 @@ export const homeDe = {
           text: 'Samples, Presets, Vorlagen oder ein Druck als Datei. Einmal bezahlt, dann zum Herunterladen bereit.',
         },
       },
-      note: 'Die Preise sind Beispiele. Du legst sie selbst fest. Kurse und eigene Livestreams folgen später.',
+      note: 'Die Preise sind Beispiele. Du legst sie selbst fest. Eigene Livestreams folgen später.',
     },
     glass: {
       title: 'Zeig, dass es',

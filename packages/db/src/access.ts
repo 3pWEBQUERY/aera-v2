@@ -1,6 +1,6 @@
 import type { DbLike, entitlements } from './index';
 
-export type AccessKind = 'tier' | 'post' | 'product';
+export type AccessKind = 'tier' | 'post' | 'product' | 'course';
 
 /** Ob es dieses Angebot beim Creator gibt und es veröffentlicht ist. */
 export async function isOffered(
@@ -13,6 +13,7 @@ export async function isOffered(
     tier: () => tx.tiers.count({ where }),
     post: () => tx.posts.count({ where: { ...where, deleted_at: null } }),
     product: () => tx.products.count({ where: { ...where, deleted_at: null } }),
+    course: () => tx.courses.count({ where }),
   }[resource_type]();
   return found > 0;
 }

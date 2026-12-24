@@ -21,7 +21,9 @@ const query = pageQuery.extend({
       'request',
       'booking',
       'group_session',
+      'question',
       'gift',
+      'course',
       'bundle',
       'pass',
     ])

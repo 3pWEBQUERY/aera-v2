@@ -121,6 +121,12 @@ export const requestEmailJob = z.object({
   event: z.enum(['new', 'due', 'accepted', 'declined', 'canceled', 'expired']),
 });
 export type RequestEmailJob = z.infer<typeof requestEmailJob>;
+/** Was mit einem geteilten Umsatz geschehen ist (P-1, P-3). Bei der Einladung schreibt der Verkäufer, sonst je nach Ereignis. */
+export const splitEmailJob = z.object({
+  id: z.uuid(),
+  event: z.enum(['invited', 'accepted', 'declined', 'ended_by_creator', 'ended_by_recipient']),
+});
+export type SplitEmailJob = z.infer<typeof splitEmailJob>;
 /** Einladung in das Team eines Creators (ST-9). Als Auftrag in EMAIL_QUEUE. */
 export const TEAM_INVITE = 'team_invite';
 

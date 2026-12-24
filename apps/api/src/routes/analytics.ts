@@ -1,6 +1,7 @@
 import { addDays } from '@aera/core/time';
 import { z } from 'zod';
 import { cohorts, postStats, RANGE_DAYS_MAX, requireRange, summary, today } from '../lib/analytics';
+import { forumStats } from '../lib/forum-stats';
 import { notFound } from '../lib/problem';
 import { requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
@@ -32,6 +33,28 @@ export async function analyticsRoutes(app: App) {
     const { creatorId, userId } = requireCreator(request);
     return { items: await cohorts(db, creatorId, await zoneOf(userId)) };
   });
+
+  /** Was in den Foren läuft (FO-20). */
+  app.get(
+    '/analytics/forums',
+    {
+      config: { access: 'user', team: ['moderation'] },
+      schema: { querystring: z.object({ from: day, to: day, forum_id: z.uuid().optional() }) },
+    },
+    async (request) => {
+      const { creatorId, userId } = requireCreator(request);
+      const { from, to, forum_id: forumId } = request.query;
+      requireRange(from, to);
+      if (
+        forumId &&
+        !(await db.forums.count({
+          where: { id: forumId, creator_id: creatorId, kind: 'forum', deleted_at: null },
+        }))
+      )
+        throw notFound();
+      return forumStats(db, { creatorId, zone: await zoneOf(userId), from, to, forumId });
+    },
+  );
 
   app.get(
     '/posts/:postId/stats',

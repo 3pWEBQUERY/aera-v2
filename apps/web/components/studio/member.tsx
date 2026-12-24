@@ -290,6 +290,7 @@ function AccessDialog({ path, onClose }: { path: string; onClose: () => void }) 
   const groups = [
     ['tier', data.tiers.map((x) => ({ ...x, title: x.name }))],
     ['product', data.products.map((x) => ({ ...x, title: x.name }))],
+    ['course', data.courses.map((x) => ({ ...x, title: x.name }))],
     ['post', data.posts],
   ] as const;
   const offered = groups

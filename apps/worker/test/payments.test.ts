@@ -4,12 +4,14 @@ import { hashToken } from '@aera/core/tokens';
 import type { Vat } from '@aera/core/vat';
 import { createDb, type Db } from '@aera/db';
 import { callSlots, settleBookings, SlotTaken } from '@aera/db/bookings';
+import { answerQuestion, refundQuestions } from '@aera/db/forum';
 import { answerPaidMessages, refundUnanswered } from '@aera/db/inbox';
 import { cancelSession, SessionFull, settleSessions } from '@aera/db/group-sessions';
 import { dunningNotice, endUnpaid, queueDunning } from '@aera/db/dunning';
 import { bookPayment, createOrder, type OrderLine } from '@aera/db/purchases';
 import { queueGifts, redeemGift } from '@aera/db/gifts';
 import { requestRefund } from '@aera/db/refunds';
+import { createStatements, statementResult, type StatementTotals } from '@aera/db/statements';
 import { queueTrials } from '@aera/db/trials';
 import { planAt, videoPriority } from '@aera/db/plans';
 import { createTestDatabase } from '@aera/db/testing';
@@ -28,6 +30,7 @@ import {
 } from '../src/payments';
 import { endUnpaidPlans, sendPlanEmail } from '../src/plan';
 import { sendDunningEmail } from '../src/dunning-email';
+import { sendQuestionRefundedEmail } from '../src/question-refunded-email';
 import { sendReceiptEmail } from '../src/receipt-email';
 import { sendRequestEmail } from '../src/request-email';
 import { sendGiftEmail } from '../src/gift-email';
@@ -96,6 +99,7 @@ const payments: Payments = {
 let receipts: string[] = [];
 let notices: string[][] = [];
 let mailed: string[] = [];
+let told: string[] = [];
 let alerts: string[] = [];
 let requested: { id: string; event: string }[] = [];
 let called: CallEmailJob[] = [];
@@ -111,6 +115,7 @@ const deps = {
   sendCallEmail: async (job: CallEmailJob) => called.push(job),
   sendSessionEmail: async (job: SessionEmailJob) => seated.push(job),
   tellMessage: async ({ id }: { id: string }) => mailed.push(id),
+  tellCommunity: async (rows: { id: string }[]) => told.push(...rows.map(({ id }) => id)),
   notifyAlert: async (_creator: string, id: string) => alerts.push(id),
   vatFor: (_country: string | null): Vat | null => null,
 };
@@ -119,6 +124,7 @@ beforeEach(() => {
   receipts = [];
   notices = [];
   mailed = [];
+  told = [];
   alerts = [];
   requested = [];
   called = [];
@@ -851,10 +857,10 @@ describe('Erstattung und Rückbuchung', () => {
     await task(db, payments, (err) => errors.push(err));
     return errors;
   };
-  async function sale(sent: boolean) {
-    const s = await shop();
+  async function sale(sent: boolean, given?: Shop, line?: OrderLine) {
+    const s = given ?? (await shop());
     const fan = await s.user();
-    const o = await order(s, fan.id);
+    const o = await order(s, fan.id, line);
     await event('checkout.session.completed', o.session);
     const where = { order_id: o.id };
     const payment = await db.payments.findFirstOrThrow({ where });
@@ -1015,6 +1021,152 @@ describe('Erstattung und Rückbuchung', () => {
       platform_cost: 1500,
       creator_balance: 0,
       creator_transferred: -891,
+    });
+  });
+
+  describe('mit geteiltem Umsatz', () => {
+    /** Beitrag für 1000: Nach Gebühren bleiben 891, davon gehen 25 % für den Schnitt und 10 % der ganzen Seite weg. */
+    async function shared(sent: boolean) {
+      const s = await shop();
+      const [cut, host] = [await shop(), await shop()];
+      const common = {
+        creator_id: s.creator.id,
+        status: 'active',
+        invited_by: s.creator.owner_user_id,
+        accepted_at: new Date(Date.now() - DAY),
+      };
+      await db.splits.createMany({
+        data: [
+          { ...common, recipient_id: cut.creator.id, scope: 'post', post_id: s.post.id, share_bps: 2500 },
+          { ...common, recipient_id: host.creator.id, scope: 'page', kinds: ['posts'], share_bps: 1000 },
+          { ...common, recipient_id: host.creator.id, scope: 'page', kinds: ['tips'], share_bps: 5000 },
+          {
+            ...common,
+            recipient_id: cut.creator.id,
+            scope: 'page',
+            kinds: ['posts'],
+            share_bps: 5000,
+            status: 'ended',
+            ended_at: new Date(Date.now() - 1000),
+          },
+        ],
+      });
+      const of = await sale(sent, s);
+      const owed = async () =>
+        Promise.all(
+          [s, cut, host].map(
+            async ({ creator }) =>
+              0 - ((await balance(creator.id)) as { creator_balance: number }).creator_balance,
+          ),
+        );
+      const zero = async () => {
+        const sums =
+          await db.$queryRaw`select 1 from ledger_entries e join ledger_transactions t on t.id = e.transaction_id
+          where t.payment_id = ${of.payment.id}::uuid group by t.id having sum(e.amount_minor) <> 0`;
+        expect(sums).toEqual([]);
+      };
+      return { ...of, owed, zero, accounts: [s, cut, host].map((one) => `acct_${one.creator.handle}`) };
+    }
+
+    it('verteilt jede Zahlung und überweist jedem seinen Teil', async () => {
+      const s = await shared(false);
+      expect(await s.owed()).toEqual([603, 222, 66]);
+      await s.zero();
+      await run(sendTransfers);
+      const sent = Object.fromEntries(stripe.transfers.map(({ account, amount }) => [account, amount]));
+      expect(s.accounts.map((account) => sent[account])).toEqual([603, 222, 66]);
+      expect(await s.owed()).toEqual([0, 0, 0]);
+    });
+
+    it('holt bei einer Erstattung von allen den gleichen Teil zurück', async () => {
+      const s = await shared(false);
+      await s.refund(500);
+      // Von 891 bleiben 445, von jedem Anteil die Hälfte.
+      expect(await s.owed()).toEqual([301, 111, 33]);
+      await run(sendTransfers);
+      expect(stripe.transfers.map(({ amount }) => amount).sort((a, b) => b - a)).toEqual([301, 111, 33]);
+      await s.refund(500);
+      expect(stripe.reversals.map(({ amount }) => amount).sort((a, b) => b - a)).toEqual([301, 111, 33]);
+      expect(await s.owed()).toEqual([0, 0, 0]);
+      await s.zero();
+    });
+
+    it('nimmt bei einer Rückbuchung alles zurück und verteilt es nach einem Erfolg wieder', async () => {
+      const s = await shared(true);
+      stripe.transfers = [];
+      await s.dispute('needs_response', true);
+      await run(reverseTransfers);
+      expect(stripe.reversals.map(({ amount }) => amount).sort((a, b) => b - a)).toEqual([603, 222, 66]);
+      expect(await s.owed()).toEqual([0, 0, 0]);
+      await s.dispute('won');
+      await run(sendTransfers);
+      expect(stripe.transfers.map(({ amount }) => amount).sort((a, b) => b - a)).toEqual([603, 222, 66]);
+      await s.zero();
+    });
+
+    it('verteilt den Kauf eines Kurses und eines Bundles mit einem Kurs', async () => {
+      const [s, cut, host] = [await shop(), await shop(), await shop()];
+      const creator_id = s.creator.id;
+      const priced = { currency: 'CHF', model: 'fixed', billing_interval: 'once', creator_id };
+      const course = await db.courses.create({
+        data: { creator_id, name: 'Licht', slug: 'licht' },
+      });
+      const product = await db.products.create({
+        data: { creator_id, kind: 'file', name: 'Pinsel', slug: 'pinsel' },
+      });
+      const bundle = await db.bundles.create({ data: { creator_id, name: 'Alles', slug: 'alles' } });
+      await db.prices.createMany({
+        data: [
+          { ...priced, course_id: course.id, amount_minor: 3000 },
+          { ...priced, product_id: product.id, amount_minor: 1000 },
+        ],
+      });
+      const common = {
+        creator_id,
+        status: 'active',
+        invited_by: s.creator.owner_user_id,
+        accepted_at: new Date(Date.now() - DAY),
+      };
+      await db.splits.createMany({
+        data: [
+          { ...common, recipient_id: cut.creator.id, scope: 'course', course_id: course.id, share_bps: 5000 },
+          { ...common, recipient_id: host.creator.id, scope: 'page', kinds: ['products'], share_bps: 1000 },
+        ],
+      });
+      const shares = async (line: OrderLine) => {
+        const { payment } = await sale(false, s, line);
+        const rows = await db.split_shares.findMany({ where: { payment_id: payment.id } });
+        const of = (id: string) => Number(rows.find((row) => row.creator_id === id)!.amount_minor);
+        const [net, a, b] = [Number(payment.creator_net_minor), of(cut.creator.id), of(host.creator.id)];
+        expect(b).toBe(Math.floor((net - a) / 10));
+        return a / net;
+      };
+      expect(await shares({ kind: 'course', courseId: course.id, amount: 1000 })).toBeCloseTo(0.5, 2);
+      // Der Kurs macht drei Viertel des Bundles aus, davon geht die Hälfte weg.
+      const inBundle = { productIds: [product.id], courseIds: [course.id], amount: 1000 };
+      expect(await shares({ kind: 'bundle', bundleId: bundle.id, ...inBundle })).toBeCloseTo(0.375, 2);
+      await run(sendTransfers);
+    });
+
+    it('zeigt in der Monatsabrechnung, was gegeben und erhalten wurde', async () => {
+      const s = await shared(false);
+      await createStatements(db, new Date(Date.now() + 40 * DAY));
+      const rows = await db.creator_statements.findMany({
+        where: { creators: { handle: { in: s.accounts.map((account) => account.slice(5)) } } },
+      });
+      const all = rows.map((row) => row.totals as unknown as StatementTotals);
+      expect(
+        all.map(({ net_minor, shared_minor, received_minor }) => [net_minor, shared_minor, received_minor]),
+      ).toEqual(
+        expect.arrayContaining([
+          [891, 288, 0],
+          [0, 0, 222],
+          [0, 0, 66],
+        ]),
+      );
+      expect(all.map(statementResult).sort((a, b) => b - a)).toEqual([603, 222, 66]);
+      // Offene Überweisungen gingen sonst im nächsten Test hinaus.
+      await run(sendTransfers);
     });
   });
 
@@ -1423,6 +1575,145 @@ describe('Bezahlte Nachricht', () => {
     await requestRefund(db, { paymentId, reason: 'requested' });
     await sendRefunds(db, payments, fail);
     expect((await m.read()).status).toBe('refunded');
+  });
+});
+
+describe('Bezahlte Frage einer Fragerunde', () => {
+  const fail = (err: unknown) => {
+    throw err;
+  };
+  const blocks = [{ kind: 'paragraph', content: { text: 'Womit schneidest du?' } }];
+  /** Laufende Fragerunde mit einer bestellten Frage. */
+  async function paidQuestion({ held = false } = {}) {
+    const s = await shop();
+    const fan = await s.user({ email_verified_at: new Date() });
+    const creator_id = s.creator.id;
+    const forum = await db.forums.create({ data: { creator_id, name: 'Allgemein', slug: 'allgemein' } });
+    const ends_at = new Date(Date.now() + DAY);
+    const thread = await db.forum_threads.create({
+      data: {
+        creator_id,
+        forum_id: forum.id,
+        user_id: s.creator.owner_user_id,
+        type: 'questions',
+        title: 'Fragt mich alles',
+        slug: 'fragt-mich-alles',
+        forum_question_rounds: { create: { starts_at: new Date(), ends_at } },
+      },
+    });
+    const o = await order(s, fan.id, { kind: 'question', amount: 1000, threadId: thread.id, blocks, held });
+    const read = () => db.forum_paid_questions.findUniqueOrThrow({ where: { order_id: o.id } });
+    const transfer = () => db.transfers.findFirstOrThrow({ where: { payments: { order_id: o.id } } });
+    const comment = async () =>
+      db.forum_comments.findUniqueOrThrow({ where: { id: (await read()).comment_id! } });
+    const answer = () =>
+      db.$transaction(async (tx) => {
+        const question = await comment();
+        const id = randomUUID();
+        await tx.forum_comments.create({
+          data: {
+            id,
+            creator_id,
+            forum_id: forum.id,
+            thread_id: thread.id,
+            user_id: s.creator.owner_user_id,
+            parent_id: question.id,
+            path: [question.id, id],
+            blocks,
+          },
+        });
+        await answerQuestion(tx, question.id, id);
+      });
+    const expire = () =>
+      db.forum_paid_questions.update({
+        where: { order_id: o.id },
+        data: { answer_due_at: new Date(Date.now() - 1000) },
+      });
+    const mail = async () => {
+      const sent: Mail[] = [];
+      const email = {
+        db,
+        webOrigin: 'https://aera.example',
+        sendMail: async (m: Mail) => (sent.push(m), randomUUID()),
+      };
+      expect(await sendQuestionRefundedEmail(email, { id: o.id })).toBe('sent');
+      return sent[0]!;
+    };
+    return { ...o, s, fan, thread, ends_at, read, transfer, comment, answer, expire, mail };
+  }
+
+  it('erscheint einmal nach der Zahlung, die Überweisung folgt mit der Antwort', async () => {
+    const q = await paidQuestion();
+    expect(await db.forum_comments.count({ where: { thread_id: q.thread.id } })).toBe(0);
+    await event('checkout.session.completed', q.session);
+    await event('checkout.session.completed', q.session);
+    expect(await db.forum_comments.count({ where: { thread_id: q.thread.id } })).toBe(1);
+    expect(await q.comment()).toMatchObject({ blocks, user_id: q.fan.id, status: 'visible' });
+    expect(await q.read()).toMatchObject({ status: 'open', blocks: [] });
+    expect((await q.read()).answer_due_at!.getTime()).toBe(q.ends_at.getTime() + 3 * DAY);
+    const notice = await db.community_notices.findFirstOrThrow({ where: { thread_id: q.thread.id } });
+    expect(notice).toMatchObject({ kind: 'question', user_id: q.s.creator.owner_user_id });
+    expect(told).toEqual([notice.id]);
+    await sendTransfers(db, payments, fail);
+    expect(stripe.transfers).toHaveLength(0);
+
+    await q.answer();
+    expect((await q.read()).status).toBe('answered');
+    expect((await q.transfer()).status).toBe('scheduled');
+    await q.expire();
+    expect(await refundQuestions(db, fail)).toEqual([]);
+  });
+
+  it('gibt das Geld auch frei, wenn die Antwort vor der Abrechnung kommt', async () => {
+    const q = await paidQuestion();
+    q.state.charge = { ...q.state.charge!, costs: null };
+    await event('checkout.session.completed', q.session);
+    await q.answer();
+    const { id } = await db.payments.findFirstOrThrow({ where: { order_id: q.id } });
+    await db.$transaction((tx) => bookPayment(tx, id, charge().costs!));
+    expect((await q.transfer()).status).toBe('scheduled');
+  });
+
+  it('erstattet ohne Antwort genau einmal und schreibt dem Fan', async () => {
+    const q = await paidQuestion();
+    await q.expire();
+    expect(await refundQuestions(db, fail)).toEqual([]);
+    await event('checkout.session.completed', q.session);
+    await q.expire();
+    expect(await refundQuestions(db, fail)).toEqual([q.id]);
+    expect(await refundQuestions(db, fail)).toEqual([]);
+    await sendRefunds(db, payments, fail);
+    expect((await q.transfer()).status).toBe('canceled');
+    expect(await db.refunds.findMany({ where: { payments: { order_id: q.id } } })).toMatchObject([
+      { amount_minor: 1000n, reason: 'question_unanswered', status: 'succeeded', initiated_by: null },
+    ]);
+    const mail = await q.mail();
+    expect(mail).toMatchObject({
+      to: q.fan.email,
+      subject: 'Mira Vale hat deine Frage nicht rechtzeitig beantwortet',
+    });
+    expect(mail.text).toMatch(/CHF.10\.00/);
+  });
+
+  it('erstattet, wenn das Thema zwischen Bestellung und Zahlung verschwindet', async () => {
+    const q = await paidQuestion();
+    await db.forum_threads.delete({ where: { id: q.thread.id } });
+    await event('checkout.session.completed', q.session);
+    expect(await q.read()).toMatchObject({ status: 'open', comment_id: null });
+    expect(told).toEqual([]);
+    expect(await refundQuestions(db, fail)).toEqual([q.id]);
+    expect((await q.mail()).subject).toBe('Deine Frage an Mira Vale gibt es nicht mehr');
+  });
+
+  it('wartet auf die Freigabe und verlangt nach einer Erstattung keine Antwort mehr', async () => {
+    const q = await paidQuestion({ held: true });
+    await event('checkout.session.completed', q.session);
+    expect((await q.comment()).status).toBe('pending');
+    expect(told).toEqual([]);
+    const { id: paymentId } = await db.payments.findFirstOrThrow({ where: { order_id: q.id } });
+    await requestRefund(db, { paymentId, reason: 'requested' });
+    await sendRefunds(db, payments, fail);
+    expect((await q.read()).status).toBe('refunded');
   });
 });
 

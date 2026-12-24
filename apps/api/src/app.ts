@@ -26,6 +26,7 @@ import { chatRoutes } from './routes/chat';
 import { communityRoutes } from './routes/community';
 import { forumRoutes } from './routes/forums';
 import { forumThreadRoutes } from './routes/forum-threads';
+import { forumWikiRoutes } from './routes/forum-wiki';
 import { creatorRoutes } from './routes/creator';
 import { certificateRoutes, domainRoutes } from './routes/domains';
 import { downloadRoutes } from './routes/downloads';
@@ -66,6 +67,8 @@ import { priceSuggestionRoutes } from './routes/price-suggestions';
 import { pricingTemplateRoutes } from './routes/pricing-templates';
 import { giftRoutes } from './routes/gifts';
 import { bundleRoutes } from './routes/bundles';
+import { courseRoutes } from './routes/courses';
+import { learningRoutes } from './routes/learning';
 import { passRoutes } from './routes/passes';
 import { promoCodeRoutes } from './routes/promo-codes';
 import { privacyRoutes } from './routes/privacy';
@@ -87,6 +90,7 @@ import { emailWebhook } from './routes/email-webhook';
 import { stripeWebhook } from './routes/stripe-webhook';
 import { studioRoutes } from './routes/studio';
 import { supportRoutes } from './routes/support';
+import { splitRoutes } from './routes/splits';
 import { statementRoutes } from './routes/statements';
 import { purchaseRoutes } from './routes/purchases';
 import { subscriptionRoutes } from './routes/subscriptions';
@@ -164,6 +168,7 @@ export async function buildApp(ctx: Context) {
       commentRoutes,
       forumRoutes,
       forumThreadRoutes,
+      forumWikiRoutes,
       communityRoutes,
       chatRoutes,
       discoverRoutes,
@@ -175,6 +180,8 @@ export async function buildApp(ctx: Context) {
       pricingTemplateRoutes,
       promoCodeRoutes,
       bundleRoutes,
+      courseRoutes,
+      learningRoutes,
       passRoutes,
       giftRoutes,
       paymentRoutes,
@@ -195,6 +202,7 @@ export async function buildApp(ctx: Context) {
       referralRoutes,
       fanReferralRoutes,
       recommendationRoutes,
+      splitRoutes,
       campaignRoutes,
       goalRoutes,
       importRoutes,

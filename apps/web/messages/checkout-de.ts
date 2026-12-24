@@ -28,6 +28,10 @@ export const checkoutDe = {
     waiverRequest: 'Die Arbeit an meiner Anfrage soll sofort beginnen.',
     waiverRequestText: 'Mir ist klar, dass ich mein Widerrufsrecht verliere, sobald die Lieferung da ist.',
     waiverSession: 'Ich buche meinen Platz verbindlich.',
+    answerUntil: (name: string, until: string) =>
+      `Beantwortet ${name} deine Frage nicht bis ${until}, bekommst du dein Geld automatisch zurück.`,
+    waiverQuestion: 'Die Frage soll sofort im Forum erscheinen.',
+    waiverQuestionText: 'Mir ist klar, dass ich mein Widerrufsrecht verliere, sobald die Antwort da ist.',
     waiverCall: 'Ich buche diese Zeit verbindlich.',
     waiverCallText: (hours: number) =>
       `Bis ${hours < 48 ? `${hours} Stunden` : `${hours / 24} Tage`} vorher kann ich kostenlos absagen, danach nicht mehr.`,
@@ -79,6 +83,8 @@ export const checkoutDe = {
       gift: 'Dein Geschenk ist bereit',
       bundle: 'Gekauft',
       pass: 'Dein Zeitpass läuft',
+      question: 'Frage gestellt',
+      course: 'Gekauft',
     },
     doneText: {
       post: 'Du kannst den Beitrag jetzt ansehen.',
@@ -90,8 +96,10 @@ export const checkoutDe = {
       request: 'Du findest sie unter «Anfragen». Zur Entscheidung bekommst du eine E-Mail.',
       group_session: 'Alle Angaben und den Eintrag für deinen Kalender bekommst du per E-Mail.',
       booking: 'Alle Angaben und den Eintrag für deinen Kalender bekommst du per E-Mail.',
-      bundle: 'Alle Produkte darin gehören jetzt zu deinem Konto.',
+      course: 'Der Kurs liegt jetzt in deiner Bibliothek.',
+      bundle: 'Alles darin gehört jetzt zu deinem Konto.',
       pass: 'Du kannst jetzt alle Beiträge lesen, die im Zeitpass enthalten sind.',
+      question: 'Sie steht jetzt oben in der Fragerunde. Zur Antwort bekommst du Bescheid.',
       gift: 'Wer den Link öffnet, kann es einlösen. Du findest ihn auch unter «Käufe».',
     },
     mailed: 'Die Bestätigung ist per E-Mail unterwegs.',

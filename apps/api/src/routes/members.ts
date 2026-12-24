@@ -164,7 +164,7 @@ export async function memberRoutes(app: App) {
       schema: {
         params,
         body: z.strictObject({
-          resource_type: z.enum(['tier', 'post', 'product']),
+          resource_type: z.enum(['tier', 'post', 'product', 'course']),
           resource_id: z.uuid(),
           ends_at: z.iso.datetime({ offset: true }).nullable().optional(),
         }),

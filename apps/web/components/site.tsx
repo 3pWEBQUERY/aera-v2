@@ -4,7 +4,16 @@ import { duration, fileSize } from '@/lib/files';
 import { glassPath, imagePath, mediaPath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
 import { postDate, postTime } from '@/lib/post-time';
-import type { BundleView, Collection, CommentPage, PostView, ProductView, PublicPage } from '@/lib/types';
+import type {
+  BundleView,
+  Collection,
+  CommentPage,
+  CourseView,
+  PostView,
+  ProductView,
+  PublicCourse,
+  PublicPage,
+} from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
 import { MeetingTime } from './calls/meeting-time';
 import { BuyButton } from './checkout/context';
@@ -16,7 +25,7 @@ import { JoinButton } from './join';
 import { behindGlass, PostCard, PostTiles } from './post-tiles';
 import { SavePost } from './reading-list';
 import { RichText } from './rich-text';
-import { Icon } from './icons';
+import { Icon, LESSON_ICONS } from './icons';
 import { AudioPlayer } from './audio-player';
 import { VideoPlayer } from './video-player';
 import { Comments, Reactions } from './comments';
@@ -33,6 +42,7 @@ import {
   type SiteSection,
 } from './page-parts';
 import { SectionTabs } from './section-tabs';
+import { Tooltip } from './tooltip';
 
 /** Wohin die Links der Seite führen; in der Ansicht als Fan bleiben sie dort. */
 export interface SiteLinks {
@@ -45,6 +55,9 @@ export interface SiteLinks {
   post: (slug: string) => string;
   product: (slug: string) => string;
   bundle: (slug: string) => string;
+  course: (slug: string) => string;
+  /** Lernansicht eines Kurses, zu dem man Zugang hat. */
+  learn: (id: string) => string;
   /** Dateien und Schlüssel nach dem Kauf. */
   delivery: (id: string) => string;
   /** Liste nach einem Suchwort, Schlagwort oder einer Sammlung. */
@@ -307,9 +320,9 @@ const PostGrid = ({ posts, page, saved = [], list, ...shared }: ListShared & { l
   );
 };
 
-/** Bild des Bundles, sonst das erste Bild aus seinen Produkten. */
+/** Bild des Bundles, sonst das erste Bild aus seinem Inhalt. */
 function BundleArt({ bundle, size = 26 }: { bundle: BundleView; size?: number }) {
-  const cover = bundle.cover ?? bundle.products.find((product) => product.cover)?.cover;
+  const cover = bundle.cover ?? [...bundle.products, ...bundle.courses].find((item) => item.cover)?.cover;
   return cover ? <img src={imagePath(cover)} alt={cover.alt ?? ''} /> : <Icon name="shop" size={size} />;
 }
 
@@ -338,7 +351,7 @@ const Shelf = ({
           )}
         </span>
         <strong>{bundle.name}</strong>
-        <small className="sub">{t.packs.count(bundle.products.length)}</small>
+        <small className="sub">{t.packs.count(bundle.products.length, bundle.courses.length)}</small>
         <PriceLine prices={bundle.prices} currency={currency} t={t} locale={locale} />
       </a>
     ))}
@@ -356,6 +369,33 @@ const Shelf = ({
         </span>
         <strong>{product.name}</strong>
         <PriceLine prices={product.prices} currency={currency} t={t} locale={locale} />
+      </a>
+    ))}
+  </div>
+);
+
+/** Kurse nebeneinander, mit Preis oder den Stufen, die sie enthalten (K-4). */
+const Courses = ({
+  courses,
+  currency,
+  t,
+  locale,
+  links,
+}: Pick<Shared, 't' | 'locale' | 'links'> & { courses: CourseView[]; currency: string }) => (
+  <div className="cp-posts shelf">
+    {courses.map((course) => (
+      <a className="post" key={course.id} href={links.course(course.slug)}>
+        <span className="art">
+          {course.cover ? <img src={imagePath(course.cover)} alt="" /> : <Icon name="education" size={26} />}
+          {course.owned && <span className="lock">{t.site.owned}</span>}
+        </span>
+        <strong>{course.name}</strong>
+        <small className="sub">{t.courses.lessons(course.lesson_count)}</small>
+        {course.prices.length ? (
+          <PriceLine prices={course.prices} currency={currency} t={t} locale={locale} />
+        ) : (
+          course.tiers[0] && <small className="sub">{t.courses.site.inTier(course.tiers[0].name)}</small>
+        )}
       </a>
     ))}
   </div>
@@ -406,21 +446,22 @@ export function Site({
                 <Benefits list={tier.benefits} />
                 <div className="offer-acts">
                   {tier.giftable && tier.member_limit === null && price && (
-                    <BuyButton
-                      preview={preview}
-                      className="btn gift-btn"
-                      item={{
-                        kind: 'gift',
-                        id: tier.id,
-                        months: 3,
-                        currency: price.currency,
-                        currencies: months.map((p) => p.currency),
-                      }}
-                      label={t.gifts.giveTier(tier.name)}
-                      title={t.gifts.giveTier(tier.name)}
-                    >
-                      <Icon name="gift" size={20} />
-                    </BuyButton>
+                    <Tooltip text={t.gifts.giveTier(tier.name)}>
+                      <BuyButton
+                        preview={preview}
+                        className="btn gift-btn"
+                        item={{
+                          kind: 'gift',
+                          id: tier.id,
+                          months: 3,
+                          currency: price.currency,
+                          currencies: months.map((p) => p.currency),
+                        }}
+                        label={t.gifts.giveTier(tier.name)}
+                      >
+                        <Icon name="gift" size={20} />
+                      </BuyButton>
+                    </Tooltip>
                   )}
                   {creator.membership_tier_id === tier.id ? (
                     <span className="tag">
@@ -571,6 +612,16 @@ export function Site({
             </div>
           )}
         </div>
+      ) : null,
+    courses: () =>
+      page.courses.length ? (
+        <Courses
+          courses={page.courses}
+          currency={creator.default_currency}
+          t={t}
+          locale={locale}
+          links={links}
+        />
       ) : null,
     posts: () =>
       posts.length ? (
@@ -1194,7 +1245,129 @@ export function SiteProduct({
   );
 }
 
-/** Bundle auf eigener Adresse, mit Links zu den Produkten darin (E-9). */
+/** Kurs auf eigener Adresse: Inhalt, Zeitplan und der Weg hinein (K-1, K-4). */
+export function SiteCourse({
+  page,
+  course,
+  t,
+  locale,
+  links,
+  signedIn,
+  preview,
+}: Shared & { page: PageHead; course: PublicCourse }) {
+  const currency = page.creator.default_currency;
+  const price = priceIn(course.prices, currency);
+  const c = t.courses;
+  const path = `/kurs/${course.slug}`;
+  const lessons = c.lessons(course.lesson_count);
+  return (
+    <div {...pageLook(page.theme)}>
+      <article className="article product">
+        <Back page={page} t={t} links={links} signedIn={signedIn} path={path} />
+        <div className="art">
+          {course.cover ? (
+            <img src={imagePath(course.cover)} alt={course.cover.alt ?? ''} />
+          ) : (
+            <Icon name="education" size={40} />
+          )}
+        </div>
+        <div className="product-text">
+          <h1>{course.name}</h1>
+          <PriceLine prices={course.prices} currency={currency} t={t} locale={locale} />
+          {price?.model === 'pay_what_you_want' && (
+            <p className="sub">
+              {t.site.minimum}
+              {price.suggested_minor
+                ? `. ${t.site.suggestion(formatPrice(price.suggested_minor, price.currency))}`
+                : ''}
+            </p>
+          )}
+          <ul className="benefits">
+            <li>
+              <Icon name="education" size={16} />
+              {course.video_ms ? c.site.lessonsAndVideo(lessons, duration(course.video_ms)) : lessons}
+            </li>
+            {course.certificate && (
+              <li>
+                <Icon name="ok" size={16} />
+                {c.site.certificate}
+              </li>
+            )}
+            {price && (
+              <li>
+                <Icon name="library" size={16} />
+                {c.site.forever}
+              </li>
+            )}
+            {course.tiers.map((tier) => (
+              <li key={tier.id}>
+                <Icon name="memberships" size={16} />
+                {c.site.inTier(tier.name)}
+              </li>
+            ))}
+          </ul>
+          {course.owned ? (
+            <a className="bbtn" href={links.learn(course.id)}>
+              {c.site.open}
+            </a>
+          ) : (
+            <>
+              {price && (
+                <BuyButton
+                  preview={preview}
+                  item={{ kind: 'course', id: course.id, currency: price.currency }}
+                >
+                  {t.site.buy}
+                </BuyButton>
+              )}
+              {course.tiers.length > 0 && (
+                <a className={price ? 'bbtn line' : 'bbtn'} href={`${links.home}#${sectionId('offers')}`}>
+                  {c.site.toTiers}
+                </a>
+              )}
+            </>
+          )}
+        </div>
+        <div className="course-about">
+          {course.description && <p className="cp-text">{course.description}</p>}
+          <h2>{c.site.content}</h2>
+          {course.modules.map((module, i) => (
+            <details key={i} open={i === 0}>
+              <summary>
+                <span>
+                  <strong>{module.title}</strong>
+                  <small>
+                    {[
+                      c.lessons(module.lessons.length),
+                      module.release_days && c.site.after(module.release_days),
+                      module.release_at &&
+                        new Date(module.release_at) > new Date() &&
+                        c.site.at(postDate(module.release_at, 'Europe/Zurich', locale)),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </small>
+                </span>
+              </summary>
+              <ol>
+                {module.lessons.map((lesson, k) => (
+                  <li key={k}>
+                    <Icon name={LESSON_ICONS[lesson.kind]} size={16} />
+                    <span>{lesson.title}</span>
+                    <small>{lesson.duration_ms ? duration(lesson.duration_ms) : c.kinds[lesson.kind]}</small>
+                  </li>
+                ))}
+              </ol>
+            </details>
+          ))}
+        </div>
+        <Foot page={page} t={t} links={links} path={path} />
+      </article>
+    </div>
+  );
+}
+
+/** Bundle auf eigener Adresse, mit Links zu dem, was darin steckt (E-9). */
 export function SiteBundle({
   page,
   bundle,
@@ -1206,11 +1379,11 @@ export function SiteBundle({
 }: Shared & { page: PageHead; bundle: BundleView }) {
   const currency = page.creator.default_currency;
   const price = priceIn(bundle.prices, currency);
-  const singles = bundle.products.map((product) => {
-    const own = product.prices.find((p) => p.currency === price?.currency);
+  const singles = [...bundle.products, ...bundle.courses].map((item) => {
+    const own = item.prices.find((p) => p.currency === price?.currency);
     return own?.model === 'fixed' ? own.amount_minor : null;
   });
-  // Nur wenn jedes Produkt einen festen Preis hat, lässt sich ehrlich vergleichen.
+  // Nur wenn alles darin einen festen Preis hat, lässt sich ehrlich vergleichen.
   const sum = singles.reduce<number>((all, one) => all + (one ?? 0), 0);
   const saves = price && singles.every((one) => one !== null) && sum > price.amount_minor;
   const path = `/bundle/${bundle.slug}`;
@@ -1236,6 +1409,18 @@ export function SiteBundle({
                   <a className="btn small" href={links.delivery(product.id)}>
                     {t.site.toDelivery}
                     <span className="vh">: {product.name}</span>
+                  </a>
+                )}
+              </li>
+            ))}
+            {bundle.courses.map((course) => (
+              <li key={course.id}>
+                <Icon name="education" size={16} />
+                <a href={links.course(course.slug)}>{course.name}</a>
+                {course.owned && (
+                  <a className="btn small" href={links.learn(course.id)}>
+                    {t.courses.site.open}
+                    <span className="vh">: {course.name}</span>
                   </a>
                 )}
               </li>

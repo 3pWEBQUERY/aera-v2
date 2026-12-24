@@ -1,6 +1,7 @@
 import type { DbLike, refunds } from './index';
 import { alignCredit } from './credits';
 import { bookReferralShare } from './referrals';
+import { returnShares } from './splits';
 
 /*
  * Erstattungen und Rückbuchungen. Wer erstatten will, ruft `requestRefund` in seiner Transaktion auf; der Worker löst
@@ -18,6 +19,8 @@ export type RefundReason =
   | 'booking_missed'
   | 'session_canceled'
   | 'session_missed'
+  | 'question_unanswered'
+  | 'question_removed'
   | 'moderation'
   | 'duplicate'
   | 'fraud'
@@ -115,6 +118,7 @@ async function book(
       },
     },
   });
+  await returnShares(tx, payment, sourceKey, { gross, before, after });
   // Mit der Gebühr geht auch der Anteil dessen zurück, der den Creator geworben hat (W-2).
   await bookReferralShare(tx, { paymentId, platformFee: -platformFee, sourceKey });
 }
@@ -131,10 +135,10 @@ async function returned(tx: DbLike, paymentId: string) {
   return -Number(_sum.amount_minor ?? 0);
 }
 
-/** Was der Creator aus einer Zahlung zu viel erhalten hat; negativ, was ihm noch zusteht. */
-export async function creatorOwes(tx: DbLike, paymentId: string) {
+/** Was eine Seite aus einer Zahlung zu viel erhalten hat; negativ, was ihr noch zusteht. */
+export async function creatorOwes(tx: DbLike, paymentId: string, creator_id: string) {
   const { _sum } = await tx.ledger_entries.aggregate({
-    where: { account: 'creator_balance', ledger_transactions: { payment_id: paymentId } },
+    where: { creator_id, account: 'creator_balance', ledger_transactions: { payment_id: paymentId } },
     _sum: { amount_minor: true },
   });
   return Number(_sum.amount_minor ?? 0);
@@ -142,9 +146,22 @@ export async function creatorOwes(tx: DbLike, paymentId: string) {
 
 /** Passt vorgemerkte Überweisungen an. Schon überwiesenes Geld holt der Worker zurück (`creatorOwes`). */
 async function planTransfers(tx: DbLike, paymentId: string) {
-  const due = Math.max(0, -(await creatorOwes(tx, paymentId)));
+  const { creator_id, currency } = await tx.payments.findUniqueOrThrow({ where: { id: paymentId } });
+  const shares = await tx.split_shares.findMany({ where: { payment_id: paymentId } });
+  const plan = { payment_id: paymentId, currency };
+  await planTransfer(tx, { ...plan, creator_id, kind: 'sale' });
+  for (const id of new Set(shares.map((share) => share.creator_id)))
+    await planTransfer(tx, { ...plan, creator_id: id, kind: 'split' });
+}
+
+async function planTransfer(
+  tx: DbLike,
+  plan: { payment_id: string; creator_id: string; currency: string; kind: 'sale' | 'split' },
+) {
+  const { payment_id, creator_id } = plan;
+  const due = Math.max(0, -(await creatorOwes(tx, payment_id, creator_id)));
   const planned = await tx.transfers.findFirst({
-    where: { payment_id: paymentId, status: { in: ['scheduled', 'awaiting_delivery', 'held'] } },
+    where: { payment_id, creator_id, status: { in: ['scheduled', 'awaiting_delivery', 'held'] } },
   });
   if (planned) {
     await tx.transfers.update({
@@ -152,17 +169,7 @@ async function planTransfers(tx: DbLike, paymentId: string) {
       data: due ? { amount_minor: due } : { status: 'canceled' },
     });
   } else if (due) {
-    const { creator_id, currency } = await tx.payments.findUniqueOrThrow({ where: { id: paymentId } });
-    await tx.transfers.create({
-      data: {
-        creator_id,
-        payment_id: paymentId,
-        kind: 'sale',
-        currency,
-        amount_minor: due,
-        release_at: new Date(),
-      },
-    });
+    await tx.transfers.create({ data: { ...plan, amount_minor: due, release_at: new Date() } });
   }
 }
 
@@ -219,6 +226,10 @@ async function settle(tx: DbLike, paymentId: string) {
       await tx.group_seats.updateMany({
         where: { order_id: payment.order_id, status: { in: ['booked', 'taken'] } },
         data: { status: 'refunded', closed_at: new Date() },
+      });
+      await tx.forum_paid_questions.updateMany({
+        where: { order_id: payment.order_id, status: 'open' },
+        data: { status: 'refunded', resolved_at: new Date() },
       });
     } else {
       await tx.entitlements.updateMany({

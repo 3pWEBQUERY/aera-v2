@@ -759,6 +759,8 @@ export function PostEditor({ post, day }: { post?: PostDraft; day?: string }) {
               post: () => '#',
               product: () => '#',
               bundle: () => '#',
+              course: () => '#',
+              learn: () => '#',
               delivery: () => '#',
               follow: null,
               message: null,

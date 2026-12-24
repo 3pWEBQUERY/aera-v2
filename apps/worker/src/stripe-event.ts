@@ -10,6 +10,7 @@ import {
 import { includedVat, type Vat } from '@aera/core/vat';
 import type { Db, DbLike, payment_methods } from '@aera/db';
 import { recordAlert, type NewAlert } from '@aera/db/alerts';
+import { questionNotices, type NoticeRow } from '@aera/db/forum';
 import { messageNotice, type MessageNotice } from '@aera/db/inbox';
 import { openDunning, wasMissed } from '@aera/db/dunning';
 import { adoptMethod } from '@aera/db/memberships';
@@ -41,6 +42,8 @@ export interface EventDeps {
   sendCallEmail(job: CallEmailJob): Promise<unknown>;
   /** Bestätigt beiden Seiten einen Platz in einer Gruppen-Session. */
   sendSessionEmail(job: SessionEmailJob): Promise<unknown>;
+  /** Meldet eine bezahlte Frage im Forum, im Konto und per E-Mail. */
+  tellCommunity(notices: NoticeRow[]): Promise<unknown>;
   /** Meldet eine bezahlte Nachricht auch per E-Mail. */
   tellMessage(job: { id: string }): Promise<unknown>;
   /** Meldet einen Stream-Alert an die offenen Quellen des Creators. */
@@ -90,7 +93,7 @@ async function alertFor(
   }
   const item = await tx.order_items.findFirst({ where: { order_id: target.orderId } });
   if (item?.kind === 'tip') return { event: 'tip', message: item.tip_message };
-  return item?.kind === 'post' || item?.kind === 'product' ? { event: 'purchase' } : null;
+  return ['post', 'product', 'course'].includes(item?.kind ?? '') ? { event: 'purchase' } : null;
 }
 
 async function saveCharge(
@@ -290,6 +293,8 @@ const finishCheckout: Handler = async (deps, tx, id) => {
         Promise.all((['fan', 'creator'] as const).map((to) => deps.sendSessionEmail({ ...job, to }))),
       );
     }
+    const asked = await questionNotices(tx, order.id);
+    if (asked.length) deps.after(() => deps.tellCommunity(asked));
   }
   await saveCharge(deps, tx, order, { orderId: order.id }, charge);
 };

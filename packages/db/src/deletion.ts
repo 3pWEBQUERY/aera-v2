@@ -2,6 +2,7 @@ import { allVideoKeys } from '@aera/core/video';
 import { unlinkDiscord } from './discord';
 import { Prisma, type Db, type DbLike } from './index';
 import { updateMembership } from './memberships';
+import { endSplitsOfClosing } from './splits';
 
 /** Offene Geldgeschäfte der eigenen Seite `c`. Erst danach darf das Konto weg, sonst fehlt der Empfänger. */
 const openMoney = Prisma.sql`
@@ -11,6 +12,7 @@ const openMoney = Prisma.sql`
   or exists (select 1 from requests q where q.creator_id = c.id and q.status in ('open', 'accepted', 'delivering'))
   or exists (select 1 from bookings b where b.creator_id = c.id and b.status in ('booked', 'taken'))
   or exists (select 1 from group_seats g where g.creator_id = c.id and g.status in ('booked', 'taken'))
+  or exists (select 1 from forum_paid_questions f where f.creator_id = c.id and f.status = 'open')
   or exists (select 1 from refunds r where r.creator_id = c.id and r.status = 'pending')
   or exists (select 1 from disputes d where d.creator_id = c.id and d.status in ('needs_response', 'under_review'))`;
 
@@ -62,7 +64,8 @@ export async function pageNeededUntil(db: DbLike, userId: string) {
       (select max(q.due_at) from requests q where q.creator_id = c.id and q.status in ('open', 'accepted', 'delivering')),
       (select max(b.ends_at) from bookings b where b.creator_id = c.id and b.status = 'booked'),
       (select max(s.ends_at) from group_seats g join group_sessions s on s.id = g.session_id
-        where g.creator_id = c.id and g.status = 'booked')
+        where g.creator_id = c.id and g.status = 'booked'),
+      (select max(f.answer_due_at) from forum_paid_questions f where f.creator_id = c.id and f.status = 'open')
     ) as "until"
     from creators c where c.owner_user_id = ${userId}::uuid and c.status <> 'deleted'`;
   return row?.until ?? null;
@@ -90,6 +93,7 @@ export async function closeMemberships(
   stripe: { endMembership(id: string): Promise<void>; cancelMembership(id: string): Promise<void> },
   report: (err: unknown, id: string) => void,
 ) {
+  await endSplitsOfClosing(db);
   const due = await db.$queryRaw<{ id: string; stripe: string; status: string }[]>`
     select distinct s.id, s.stripe_subscription_id as stripe, s.status from subscriptions s
     join creators c on c.id = s.creator_id
@@ -133,17 +137,19 @@ const keptItems = (userId: string) => Prisma.sql`
   select distinct e.resource_type as type, e.resource_id as id from entitlements e
   join creators c on c.id = e.creator_id
   join users u on u.id = e.user_id
-  where c.owner_user_id = ${userId}::uuid and e.resource_type in ('post', 'product', 'message_unlock')
+  where c.owner_user_id = ${userId}::uuid and e.resource_type in ('post', 'product', 'course', 'message_unlock')
     and e.revoked_at is null and (e.ends_at is null or e.ends_at > now())
     and u.id <> c.owner_user_id and u.status <> 'deleted'`;
 
-/** Dateien dieser Beiträge, Produkte und Nachrichten. */
+/** Dateien dieser Beiträge, Produkte, Kurse und Nachrichten. */
 const keptMedia = (userId: string) => Prisma.sql`
   with kept as (${keptItems(userId)}), used as (
     select unnest(array[m.media_id, m.cover_media_id]) as id from post_media m
       join kept on kept.type = 'post' and kept.id = m.post_id
     union select f.media_id from product_files f join kept on kept.type = 'product' and kept.id = f.product_id
     union select p.cover_media_id from products p join kept on kept.type = 'product' and kept.id = p.id
+    union select l.media_id from lessons l join kept on kept.type = 'course' and kept.id = l.course_id
+    union select k.cover_media_id from courses k join kept on kept.type = 'course' and kept.id = k.id
     union select a.media_id from message_attachments a join message_unlocks u on u.message_id = a.message_id
       join kept on kept.type = 'message_unlock' and kept.id = u.id)
   select id from used where id is not null`;
@@ -201,6 +207,17 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
       OR: [{ user_id }, ...(email ? [{ email }] : []), ...(creator ? [{ creator_id: creator.id }] : [])],
     },
   });
+  await tx.splits.updateMany({
+    where: {
+      status: { in: ['invited', 'active'] },
+      OR: [
+        ...(email ? [{ email, recipient_id: null }] : []),
+        ...(creator ? [{ creator_id: creator.id }, { recipient_id: creator.id }] : []),
+      ],
+    },
+    data: { status: 'ended', ended_at: now },
+  });
+  if (email) await tx.splits.updateMany({ where: { email }, data: { email: null } });
   await tx.waitlist_entries.deleteMany({ where: { user_id } });
   await tx.push_subscriptions.deleteMany({ where: { user_id } });
   await tx.sessions.deleteMany({ where: { user_id } });
@@ -222,6 +239,8 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
   await tx.loyalty_grants.deleteMany({ where: { user_id } });
   await tx.offers.updateMany({ where: { user_id, redeemed_at: null }, data: { token_hash: null } });
   await tx.content_progress.deleteMany({ where: { user_id } });
+  await tx.lesson_progress.deleteMany({ where: { user_id } });
+  await tx.certificates.deleteMany({ where: { user_id } });
   await tx.reading_list_items.deleteMany({ where: { user_id } });
   await tx.podcast_feeds.deleteMany({ where: { user_id } });
   await tx.download_marks.deleteMany({ where: { user_id } });
@@ -269,6 +288,8 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     where: { user_id },
     data: { blocks: [], search_text: '', deleted_at: now },
   });
+  // Der Text einer Frage, die nie bezahlt wurde.
+  await tx.forum_paid_questions.updateMany({ where: { orders: { user_id } }, data: { blocks: [] } });
   const ownComments = {
     OR: [{ user_id, by_team: false }, ...(creator ? [{ creator_id: creator.id, by_team: true }] : [])],
   };
@@ -348,6 +369,13 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
       where: { id: { in: keptIds('product') }, status: 'published' },
       data: { status: 'archived' },
     });
+    const courses = keptIds('course');
+    await tx.modules.deleteMany({ where: { creator_id: creator.id, course_id: { notIn: courses } } });
+    await tx.courses.updateMany({
+      where: { creator_id: creator.id, id: { notIn: courses } },
+      data: { name: '', description: null, status: 'archived' },
+    });
+    await tx.courses.updateMany({ where: { id: { in: courses } }, data: { status: 'archived' } });
     await tx.bundles.updateMany({
       where: { creator_id: creator.id },
       data: { name: '', description: null, status: 'archived' },

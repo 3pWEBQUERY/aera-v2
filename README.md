@@ -345,6 +345,10 @@ Unter `/studio/discord` verbindet ein Creator seinen Server und ordnet jeder Stu
 - Moderatoren gelten für alle Foren eines Creators. Ernannt werden sie einzeln, oder sie haben im Team die Rolle Moderation (ST-9); beides beantwortet `is_moderator` in der Datenbank. Sie schreiben unter ihrem eigenen Namen, nicht im Namen der Seite. Foren einrichten kann nur der Inhaber. Stummgeschaltete lesen weiter, dürfen aber weder schreiben noch abstimmen; Gesperrte sehen nur noch Öffentliches. Entfernen verlangt einen Grund, jeder Schritt steht im Verlauf. Rechtswidriges meldet man zusätzlich der Plattform wie bei Beiträgen.
 - Mitteilungen zu Antworten und Erwähnungen stehen unter `/mitteilungen`. Zu einem Thema geht eine E-Mail und eine Mitteilung auf die Geräte, danach erst wieder eine, wenn die Person es geöffnet hat.
 - Der Worker liest für Themen mit Link nur Titel und Beschreibung der fremden Seite, nie über private Adressen. Der Cron löscht Entferntes nach 30 Tagen endgültig.
+- Eine Fragerunde (FO-18) ist ein Thema vom Typ `questions` mit Zeitraum (`forum_question_rounds`, höchstens 14 Tage) und Preisen (`forum_question_prices`). Nur der Creator eröffnet sie. Einträge der obersten Ebene sind Fragen; ob eine beantwortet ist, sagt eine direkte Antwort des Creators darunter.
+- Eine bezahlte Frage wartet bei der Bestellung in `forum_paid_questions` und wird erst mit der Zahlung zu einem Eintrag (`packages/db/src/forum.ts`). Die Antwort gibt die Überweisung frei. Fehlt sie drei Tage nach dem Ende der Runde, oder verschwindet die Frage vorher, erstattet der Worker von selbst (`refundQuestions`). Bezahlte Antworten lassen sich nur noch ändern. Betrag und Frist sehen allein der Creator und wer gefragt hat.
+- Das Wiki eines Forums (FO-19) liegt unter `/forum/<Forum>/wiki`. Creator und Moderation schreiben es, lesen dürfen es alle, die das Forum lesen. Wer auf einem alten Stand speichert, bekommt `wiki_changed` statt etwas zu überschreiben. Die letzten 50 Fassungen bleiben in `forum_wiki_revisions`.
+- Die Auswertung (FO-20, `apps/api/src/lib/forum-stats.ts`) steht unter `/studio/forum/auswertung`, auch für die Moderation. Aktiv ist, wer schreibt oder wertet, ohne den Creator. Der Vergleich zur Mitgliederbindung erscheint erst ab fünf Mitgliedern je Gruppe und ist ein Zusammenhang, kein Beweis.
 - Hochgeladen wird auch von Creator-Adressen aus. Die Freigabe dafür setzt `setup:bucket` vor dem Start der API.
 
 ## Chat-Kanäle
@@ -398,6 +402,24 @@ Unter `/studio/discord` verbindet ein Creator seinen Server und ordnet jeder Stu
 - Ein Bundle (`bundles`, `bundle_items`) verkauft 2 bis 20 Produkte zu einem festen Preis. Steht eines davon nicht mehr im Shop, ruht das Bundle.
 - Die Bestellung hält fest, was im Bundle war (`order_items.bundle_product_ids`). Käufer behalten diesen Inhalt, auch wenn der Creator das Bundle später ändert.
 - Die Gebühr folgt bei Bundles den Produkten, beim Zeitpass den Beiträgen. Rabattcodes und Aktionen für «Alles» gelten auch hier.
+
+## Umsatz teilen
+
+- Unter `/studio/kooperationen` bietet ein Creator anderen einen Anteil an (P-1, P-3): an einem Beitrag, einem Produkt, einem Kurs oder an der ganzen Seite, dort nach Einnahmen getrennt. Eingeladen wird per E-Mail oder Adresse der Seite, gültig 30 Tage. Die Regeln stehen in `packages/core/src/splits.ts`.
+- Der Anteil gilt ab der Zusage (`splits`) und wird nie geändert, nur beendet und neu angeboten. Beenden kann jede Seite sofort; massgebend ist, wann der Fan bezahlt hat. Annehmen geht nur mit aktivem Auszahlungskonto, sonst bliebe das Geld liegen. Wer noch keine Seite hat, sieht die Einladung unter `/beteiligungen`.
+- Gerechnet wird von dem, was dem Creator nach allen Gebühren bleibt: zuerst die Anteile an den Inhalten, danach vom Rest jene an der ganzen Seite. Abgerundet wird zugunsten des Creators, je Ziel gehen höchstens 90 % weg. Bei Bundles verteilt sich der Betrag nach dem normalen Preis der Produkte und Kurse (`order_items.bundle_values`).
+- `bookPayment` bucht die Zahlung wie bisher ganz für den Creator und verschiebt die Anteile mit einer zweiten Buchung (Art `split`, `packages/db/src/splits.ts`). Jede Seite bekommt eine eigene Überweisung. Eine Erstattung oder Rückbuchung holt von allen den gleichen Teil zurück.
+- Wer einen Anteil bekommt, sieht Betrag und Inhalt, aber nie den Fan (`GET /v1/me/split-income`). In der Monatsabrechnung stehen weitergegebene und erhaltene Anteile für sich.
+
+## Kurse
+
+Ein Kurs (`courses`) besteht aus Modulen und Lektionen (`modules`, `lessons`; K-1 bis K-4). Eine Lektion ist ein Video, ein Text, eine Datei oder ein Quiz, jede kann dazu einen Text haben. Regeln für API und Web stehen in `packages/core/src/courses.ts`.
+
+- **Studio:** `/studio/kurse` listet die Kurse, `/studio/kurse/<id>` zeigt Module und Lektionen. Kurse bearbeitet nur der Inhaber. Erscheinen kann ein Kurs erst mit einer Lektion und mit einem Preis oder einer Stufe.
+- **Zugang:** `can_access` kennt `course` und `lesson`. Wer kauft, behält den Kurs, auch wenn er später zurückgenommen oder gelöscht wird. Über eine Stufe (`course_tiers`) gilt er, solange die Mitgliedschaft läuft und der Kurs veröffentlicht ist. Ein Bundle kann Kurse enthalten (`bundle_courses`).
+- **Zeitplan:** Ein Modul öffnet sofort, nach `release_days` oder an `release_at`. Tage zählen ab dem ersten Zugang der Person, frühestens ab dem Erscheinen des Kurses (`module_opens_at`).
+- **Lernen:** `/bibliothek/kurs/<id>` öffnet die Lektion, bei der es weitergeht. `lesson_progress` hält Öffnen, Abschluss und das beste Ergebnis im Quiz fest, die Stelle im Video steht wie bei Beiträgen in `content_progress`. Die Lösung eines Quiz verlässt den Server nur für den Creator.
+- **Zertifikat:** Nach der letzten Lektion stellt sich die Person ein PDF aus (`certificates`). Name und Nummer stehen danach fest, das PDF bleibt auch nach dem Ende des Zugangs abrufbar.
 
 ## Finanzierungsziel
 

@@ -29,8 +29,8 @@ export const FEATURES = [
 ] as const;
 export type Feature = (typeof FEATURES)[number];
 
-/** Kurse folgen in Stufe 3. */
-const LATER: Feature[] = ['courses'];
+/** Bereiche, die schon angekündigt, aber noch nicht gebaut sind. Zurzeit keine. */
+const LATER: Feature[] = [];
 export const isAvailable = (feature: Feature) => !LATER.includes(feature);
 
 interface Preset {

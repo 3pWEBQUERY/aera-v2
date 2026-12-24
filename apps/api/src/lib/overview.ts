@@ -115,12 +115,13 @@ export async function activity(
               and b.status in ('succeeded', 'partially_refunded', 'refunded') and b.paid_at < p.paid_at) then 'renewed'
             else 'joined' end as kind,
           ${time(Prisma.sql`p.paid_at`)}, p.user_id, ${names}::boolean as named,
-          coalesce(p.item_name, o.title, r.name, b.name, t.name, n.title) as label,
+          coalesce(p.item_name, o.title, r.name, k.name, b.name, t.name, n.title) as label,
           p.gross_minor as amount, p.currency::text as currency, null::uuid as conversation_id, false as open
         from payments p
         left join lateral (select * from order_items where order_id = p.order_id limit 1) i on true
         left join posts o on o.id = i.post_id
         left join products r on r.id = i.product_id
+        left join courses k on k.id = i.course_id
         left join bundles b on b.id = i.bundle_id
         left join group_seats g on g.order_id = p.order_id
         left join group_sessions n on n.id = g.session_id

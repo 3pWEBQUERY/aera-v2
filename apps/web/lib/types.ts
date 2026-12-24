@@ -3,6 +3,7 @@ import type { PassHours } from '@aera/core/passes';
 import type { PostDisplay } from '@aera/core/post-display';
 import type { LoyaltyReward } from '@aera/core/loyalty';
 import type { Trigger } from '@aera/core/automations';
+import type { SplitKind, SplitScope } from '@aera/core/splits';
 import type { TeamRole } from '@aera/core/team';
 import type { CampaignState, RewardKind } from '@aera/core/growth';
 import type { FEE_KINDS, Flag, MESSAGE_AUDIENCES, MESSAGE_SEVERITIES, PlanCode } from '@aera/core/flags';
@@ -15,6 +16,7 @@ import type { CallSide } from '@aera/core/calls';
 import type { RequestAnswer, RequestField, RequestKind } from '@aera/core/requests';
 import type { ActionTarget, ModerationKind, ReportCategory, ReportTarget } from '@aera/core/moderation';
 import type { RentalHours, SalesRules } from '@aera/core/sales-rules';
+import type { LessonKind, Quiz } from '@aera/core/courses';
 import type { TextBlock } from '@aera/core/rich-text';
 import type { Feature } from '@aera/core/onboarding';
 import type { PageFont, PageMode } from '@aera/core/theme';
@@ -323,7 +325,8 @@ export interface Bundle {
   status: 'draft' | 'published' | 'archived';
   prices: Price[];
   product_ids: string[];
-  /** Alle Produkte stehen im Shop. */
+  course_ids: string[];
+  /** Alles darin steht auch einzeln auf der Seite. */
   complete: boolean;
 }
 export interface BundleView extends Pick<
@@ -331,8 +334,104 @@ export interface BundleView extends Pick<
   'id' | 'name' | 'slug' | 'description' | 'cover' | 'prices'
 > {
   products: ProductView[];
+  courses: CourseView[];
   sold_out: boolean;
   owned: boolean;
+}
+/** Kurs aus Modulen und Lektionen (K-1). */
+export interface Course {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  cover: ApiImage | null;
+  status: 'draft' | 'published' | 'archived';
+  certificate: boolean;
+  prices: Price[];
+  tier_ids: string[];
+  modules: CourseModule[];
+  participants: number;
+  completed: number;
+  published_at: string | null;
+  updated_at: string;
+}
+export interface CourseModule {
+  id: string;
+  title: string;
+  /** So viele Tage nach dem Beginn öffnet es, oder an einem festen Tag. Ohne beides sofort (K-3). */
+  release_days: number | null;
+  release_at: string | null;
+  lessons: LessonSummary[];
+}
+export interface LessonSummary {
+  id: string;
+  kind: LessonKind;
+  title: string;
+  duration_ms: number | null;
+  media_status: MediaItem['status'] | null;
+}
+/** Lektion samt der Lösung des Quiz, nur für den Creator. */
+export interface CourseLesson {
+  id: string;
+  course_id: string;
+  module_id: string;
+  kind: LessonKind;
+  title: string;
+  blocks: TextBlock[];
+  media: MediaItem | null;
+  quiz: Quiz | null;
+}
+/** Was alle vom Kurs sehen. */
+export interface CourseView extends Pick<
+  Course,
+  'id' | 'name' | 'slug' | 'description' | 'cover' | 'certificate' | 'prices'
+> {
+  /** Stufen, die den Kurs enthalten. */
+  tiers: { id: string; name: string }[];
+  lesson_count: number;
+  video_ms: number;
+  owned: boolean;
+}
+export interface PublicCourse extends CourseView {
+  modules: (Pick<CourseModule, 'title' | 'release_days' | 'release_at'> & {
+    lessons: Pick<LessonSummary, 'title' | 'kind' | 'duration_ms'>[];
+  })[];
+}
+/** Ein Kurs mit dem eigenen Fortschritt (K-2). */
+export interface LearningCourse extends Pick<Course, 'id' | 'name' | 'slug' | 'description' | 'cover'> {
+  creator: { name: string; handle: string };
+  modules: {
+    id: string;
+    title: string;
+    opens_at: string | null;
+    is_open: boolean;
+    lessons: (Omit<LessonSummary, 'media_status'> & { completed: boolean })[];
+  }[];
+  lesson_count: number;
+  completed_count: number;
+  /** Hier geht es weiter. Null, wenn alles Offene erledigt ist. */
+  next_lesson_id: string | null;
+  certificate_enabled: boolean;
+  certificate: { number: string; holder_name: string; issued_at: string } | null;
+}
+export interface LearningLesson extends Pick<
+  CourseLesson,
+  'id' | 'module_id' | 'kind' | 'title' | 'blocks' | 'media'
+> {
+  position_ms: number;
+  quiz: {
+    pass_percent: number;
+    questions: { question: string; multiple: boolean; answers: string[] }[];
+  } | null;
+  quiz_score: number | null;
+  quiz_attempts: number;
+  completed: boolean;
+}
+export interface QuizResult {
+  /** Je Frage, ob sie stimmt. Die Lösung bleibt auf dem Server. */
+  correct: boolean[];
+  score: number;
+  passed: boolean;
 }
 /** Zeitpass für alle Beiträge (E-8). */
 export interface Pass {
@@ -591,7 +690,7 @@ export type Discovery = Page<DiscoveredCreator> & {
   types: string[];
 };
 export interface LibraryItem {
-  kind: 'post' | 'product';
+  kind: 'post' | 'product' | 'course';
   id: string;
   title: string;
   slug: string;
@@ -603,6 +702,9 @@ export interface LibraryItem {
   ends_at: string | null;
   progress_ms: number | null;
   duration_ms: number | null;
+  /** Nur bei Kursen: alle Lektionen und die schon erledigten. */
+  lessons: number | null;
+  lessons_done: number | null;
 }
 /** Beitrag auf der Leseliste (F-8). */
 export interface ReadingItem {
@@ -697,12 +799,14 @@ export interface StudioActivity {
     | 'renewed'
     | 'post'
     | 'product'
+    | 'course'
     | 'tip'
     | 'paid_message'
     | 'message_unlock'
     | 'request'
     | 'booking'
     | 'group_session'
+    | 'question'
     | 'gift'
     | 'bundle'
     | 'pass'
@@ -740,7 +844,7 @@ export interface PageTranslation {
   is_published: boolean;
   texts: {
     source: string;
-    group: 'profile' | 'home' | 'offers' | 'products' | 'links';
+    group: 'profile' | 'home' | 'offers' | 'products' | 'courses' | 'links';
     text: string | null;
   }[];
 }
@@ -765,6 +869,7 @@ export interface PublicPage {
   tiers: Tier[];
   products: ProductView[];
   bundles: BundleView[];
+  courses: CourseView[];
   passes: Pass[];
   /** Bis dann reicht der eigene Zeitpass. */
   pass_ends_at: string | null;
@@ -1182,6 +1287,36 @@ export interface Recommendation {
   note: string | null;
   partner_note: string | null;
   created_at: string;
+}
+
+/** Anteil am Umsatz, den eine Seite einer anderen gibt (P-1, P-3). */
+export interface Split {
+  id: string;
+  direction: 'given' | 'received';
+  status: 'invited' | 'expired' | 'active' | 'declined' | 'ended';
+  scope: SplitScope;
+  kinds: SplitKind[];
+  target: { id: string; title: string | null } | null;
+  role: string | null;
+  share_bps: number;
+  partner: { name: string; handle: string; avatar: ApiImage | null; url: string | null } | null;
+  email: string | null;
+  invited_at: string;
+  expires_at: string | null;
+  accepted_at: string | null;
+}
+export interface MySplits {
+  has_page: boolean;
+  payout_ready: boolean;
+  items: Split[];
+}
+/** Erhaltener Anteil an einer Zahlung. */
+export interface SplitShare extends Pick<StudioPayment, 'id' | 'paid_at' | 'kind' | 'label' | 'currency'> {
+  creator_name: string;
+  role: string | null;
+  amount_minor: number;
+  returned_minor: number;
+  transfer_status: StudioPayment['transfer_status'];
 }
 
 /** Aktionsseite im Studio (W-6). */
@@ -1701,7 +1836,9 @@ export interface StudioPayment {
     | 'group_session'
     | 'gift'
     | 'bundle'
-    | 'pass';
+    | 'pass'
+    | 'question'
+    | 'course';
   label: string;
   fan_name: string | null;
   currency: string;
@@ -1716,6 +1853,8 @@ export interface StudioPayment {
   /** Betrag der neusten Erstattung, falls sie nicht geklappt hat. */
   refund_failed_minor: number;
   creator_returned_minor: number;
+  /** Was davon an andere Seiten geht (P-1, P-3). */
+  shared_minor: number;
   status: 'processing' | 'succeeded' | 'failed' | 'partially_refunded' | 'refunded' | 'disputed';
   transfer_status:
     'scheduled' | 'awaiting_delivery' | 'held' | 'sent' | 'reversed' | 'failed' | 'canceled' | null;
@@ -1748,7 +1887,14 @@ export interface Statement {
   id: string;
   period_start: string;
   currency: Money['currency'];
-  totals: { net_minor: number; returned_net_minor: number; referral_minor: number };
+  totals: {
+    net_minor: number;
+    returned_net_minor: number;
+    referral_minor: number;
+    /** Fehlt in Abrechnungen von früher. */
+    shared_minor?: number;
+    received_minor?: number;
+  };
 }
 export interface BankPayout {
   id: string;
@@ -1854,7 +2000,9 @@ export interface CheckoutStatus {
     | 'group_session'
     | 'gift'
     | 'bundle'
-    | 'pass';
+    | 'pass'
+    | 'question'
+    | 'course';
   has_access: boolean;
   /** Code eines gekauften Geschenks. */
   gift_code: string | null;
@@ -1867,4 +2015,20 @@ export interface ServerStatus {
   workers: number;
   queues: { name: QueueName; waiting: number; active: number; failed: number }[];
   failed_jobs: { queue: QueueName; name: string; failed_at: string }[];
+}
+
+/** Auswertung der Foren (FO-20). */
+export interface ForumAnalytics {
+  from: string;
+  to: string;
+  active_members: number;
+  new_threads: number;
+  replies: number;
+  asked: number;
+  answered_bps: number | null;
+  answer_seconds: number | null;
+  /** Null, solange eine der Gruppen zu klein ist. */
+  retention: Record<'active' | 'others', { members: number; stayed_bps: number }> | null;
+  forums: { id: string; name: string; active_members: number; new_threads: number; replies: number }[];
+  series: { day: string; active_members: number; new_threads: number; replies: number }[];
 }

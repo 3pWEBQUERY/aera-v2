@@ -41,6 +41,7 @@ export function ActivityRows({ items }: { items: StudioActivity[] }) {
       request: '/studio/anfragen',
       booking: '/studio/calls',
       group_session: '/studio/calls/gruppen',
+      question: '/studio/forum',
       comment: '/studio/kommentare',
     }[kind as string];
     return [place, `/studio/mitglieder/${user_id}`, '/studio/einnahmen'].find(

@@ -1,4 +1,4 @@
-import { entryPath } from '@aera/core/forum';
+import { entryPath, ROUND_ANSWER_DAYS } from '@aera/core/forum';
 import { creatorUrl } from '@aera/core/page';
 import { rowJob } from '@aera/core/queues';
 import { textBlocks } from '@aera/core/rich-text';
@@ -7,9 +7,15 @@ import type { Db } from '@aera/db';
 import { deliver, isSuppressed, renderEmail, wantsEmail, type EmailDeps, type EmailText } from './email';
 import { emailBody, unsubscribeHeaders } from './post-email';
 
-type Kind = 'reply' | 'mention' | 'approved' | 'removed';
+type Kind = 'question' | 'reply' | 'mention' | 'approved' | 'removed';
 const texts: Record<'de' | 'en', Record<Kind, (name: string, title: string) => EmailText>> = {
   de: {
+    question: (name, title) => ({
+      subject: `${name} hat dir eine bezahlte Frage gestellt`,
+      intro: ['Neue bezahlte Frage in der Fragerunde «', title, '».'],
+      button: 'Frage beantworten',
+      note: `Du hast dafür bis ${ROUND_ANSWER_DAYS} Tage nach dem Ende der Runde Zeit. Ohne Antwort geht der Betrag an den Fan zurück.`,
+    }),
     reply: (name, title) => ({
       subject: `${name} hat in «${title}» geantwortet`,
       intro: ['Neue Antwort im Thema «', title, '».'],
@@ -36,6 +42,12 @@ const texts: Record<'de' | 'en', Record<Kind, (name: string, title: string) => E
     }),
   },
   en: {
+    question: (name, title) => ({
+      subject: `${name} asked you a paid question`,
+      intro: ['A new paid question in the Q&A “', title, '”.'],
+      button: 'Answer the question',
+      note: `You have until ${ROUND_ANSWER_DAYS} days after the Q&A ends. Without an answer, the fan gets their money back.`,
+    }),
     reply: (name, title) => ({
       subject: `${name} replied in “${title}”`,
       intro: ['A new reply in the topic “', title, '”.'],

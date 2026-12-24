@@ -9,6 +9,8 @@ export const NOWHERE: SiteLinks = {
   post: () => '#',
   product: () => '#',
   bundle: () => '#',
+  course: () => '#',
+  learn: () => '#',
   delivery: () => '#',
   message: '#',
   request: () => '#',

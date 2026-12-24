@@ -69,7 +69,7 @@ test('verkauft zwei Produkte als Bundle', async ({ page }) => {
   await dialog.getByLabel('Name des Bundles').fill('Malset');
   await dialog.getByLabel('Pinsel').check();
   await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
-  await expect(dialog.getByText('Wähle mindestens zwei Produkte aus dem Shop.')).toBeVisible();
+  await expect(dialog.getByText('Wähle mindestens zwei veröffentlichte Produkte oder Kurse.')).toBeVisible();
   await dialog.getByLabel('Farben').check();
   await expect(dialog.getByText('Einzeln zusammen CHF 20')).toBeVisible();
   await dialog.getByLabel('Betrag').fill('15');

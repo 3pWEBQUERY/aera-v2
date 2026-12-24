@@ -1,3 +1,4 @@
+import { entryPath } from '@aera/core/forum';
 import { missingDetails } from '@aera/core/payout-requirements';
 import type { TeamRole } from '@aera/core/team';
 import { z } from 'zod';
@@ -21,6 +22,8 @@ const TASKS = {
       n === 1 ? 'Eine bezahlte Nachricht beantworten' : `${n} bezahlte Nachrichten beantworten`,
     calls: (n: number) => (n === 1 ? 'Bald hast du einen Video-Call' : `Bald hast du ${n} Video-Calls`),
     requests: (n: number) => (n === 1 ? 'Eine Wunsch-Anfrage erledigen' : `${n} Wunsch-Anfragen erledigen`),
+    questions: (n: number) =>
+      n === 1 ? 'Eine bezahlte Frage beantworten' : `${n} bezahlte Fragen beantworten`,
     fading: (n: number) =>
       n === 1 ? 'Ein Mitglied ist seltener da als früher' : `${n} Mitglieder sind seltener da als früher`,
   },
@@ -32,6 +35,7 @@ const TASKS = {
     replies: (n: number) => (n === 1 ? 'Reply to a paid message' : `Reply to ${n} paid messages`),
     calls: (n: number) => (n === 1 ? 'You have a video call soon' : `You have ${n} video calls soon`),
     requests: (n: number) => (n === 1 ? 'Take care of a request' : `Take care of ${n} requests`),
+    questions: (n: number) => (n === 1 ? 'Answer a paid question' : `Answer ${n} paid questions`),
     fading: (n: number) =>
       n === 1 ? 'One member is around less than before' : `${n} members are around less than before`,
   },
@@ -49,38 +53,49 @@ export async function studioRoutes(app: App) {
       db.users.findUniqueOrThrow({ where: { id: userId }, select: { time_zone: true } }),
     ]);
     const zone = user.time_zone;
-    const [revenue, [counts], account, paid, { view }, offers, unanswered, requested, calls, fading] =
-      await Promise.all([
-        db.$queryRaw<{ currency: 'CHF' | 'EUR' | 'USD'; today: bigint; month: bigint }[]>`
+    const [
+      revenue,
+      [counts],
+      account,
+      paid,
+      { view },
+      offers,
+      unanswered,
+      requested,
+      calls,
+      questions,
+      fading,
+    ] = await Promise.all([
+      db.$queryRaw<{ currency: 'CHF' | 'EUR' | 'USD'; today: bigint; month: bigint }[]>`
         select currency::text as currency, sum(gross_minor)::bigint as month,
           coalesce(sum(gross_minor) filter (where paid_at >= date_trunc('day', now(), ${zone})), 0)::bigint as today
         from payments
         where creator_id = ${creatorId}::uuid and status in ('succeeded', 'partially_refunded')
           and paid_at >= date_trunc('month', now(), ${zone})
         group by currency order by currency`,
-        db.$queryRaw<{ members: number; followers: number }[]>`
+      db.$queryRaw<{ members: number; followers: number }[]>`
         select
           (select count(distinct user_id)::int from subscriptions where creator_id = ${creatorId}::uuid
             and status <> 'incomplete' and created_at >= date_trunc('month', now(), ${zone})) as members,
           (select count(*)::int from follows where creator_id = ${creatorId}::uuid
             and unfollowed_at is null and created_at >= date_trunc('month', now(), ${zone})) as followers`,
-        db.payout_accounts.findUnique({ where: { creator_id: creatorId } }),
-        paidOffersVisible(db, creatorId),
-        publishState(db, creator),
-        db.tiers.count({ where: { creator_id: creatorId, status: 'published' } }),
-        db.paid_messages.aggregate({
-          where: {
-            creator_id: creatorId,
-            status: 'awaiting_reply',
-            messages_paid_messages_creator_id_message_idTomessages: { status: 'sent' },
-          },
-          _count: true,
-          _min: { reply_due_at: true },
-        }),
-        db.$queryRaw<{ count: number; due: Date | null }[]>`
+      db.payout_accounts.findUnique({ where: { creator_id: creatorId } }),
+      paidOffersVisible(db, creatorId),
+      publishState(db, creator),
+      db.tiers.count({ where: { creator_id: creatorId, status: 'published' } }),
+      db.paid_messages.aggregate({
+        where: {
+          creator_id: creatorId,
+          status: 'awaiting_reply',
+          messages_paid_messages_creator_id_message_idTomessages: { status: 'sent' },
+        },
+        _count: true,
+        _min: { reply_due_at: true },
+      }),
+      db.$queryRaw<{ count: number; due: Date | null }[]>`
         select count(*)::int as count, min(case status when 'open' then decide_by else due_at end) as due
         from requests where creator_id = ${creatorId}::uuid and status in ('open', 'accepted')`,
-        db.$queryRaw<{ count: number; due: Date | null }[]>`
+      db.$queryRaw<{ count: number; due: Date | null }[]>`
         select count(*)::int as count, min(starts_at) as due from (
           select starts_at, ends_at from bookings where creator_id = ${creatorId}::uuid and status = 'booked'
           union all
@@ -88,8 +103,16 @@ export async function studioRoutes(app: App) {
             and exists (select 1 from group_seats t where t.session_id = s.id and t.status = 'booked')
         ) as planned
         where ends_at > now() and starts_at < now() + interval '24 hours'`,
-        countFading(db, creatorId),
-      ]);
+      db.forum_paid_questions.findMany({
+        where: { creator_id: creatorId, status: 'open' },
+        select: {
+          answer_due_at: true,
+          forum_threads: { select: { slug: true, forums: { select: { slug: true, kind: true } } } },
+        },
+        orderBy: { answer_due_at: 'asc' },
+      }),
+      countFading(db, creatorId),
+    ]);
     const amounts = (key: 'today' | 'month') => {
       const list = revenue.map((r) => ({ amount_minor: Number(r[key]), currency: r.currency }));
       return list.length ? list : [{ amount_minor: 0, currency: creator.default_currency }];
@@ -122,6 +145,14 @@ export async function studioRoutes(app: App) {
       tasks.push(
         task('request_due', texts.requests(requested[0]!.count), '/studio/anfragen', requested[0]!.due),
       );
+    }
+    // Antworten kann nur der Creator selbst.
+    const first = questions[0];
+    if (!team && first) {
+      const path = first.forum_threads
+        ? `/c/${creator.handle}${entryPath(first.forum_threads)}?fragen=offen`
+        : '/studio/forum';
+      tasks.push(task('question_due', texts.questions(questions.length), path, first.answer_due_at));
     }
     const missing = (account?.requirements_due ?? []) as string[];
     if (!team && missing.length) {

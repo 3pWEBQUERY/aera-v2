@@ -21,7 +21,10 @@ const include = {
 type Row = Prisma.creatorsGetPayload<{ include: typeof include }>;
 
 /** Anteile, die schon verdient sind, aber noch nicht überwiesen. */
-const waitingTransfer = { kind: 'sale', status: 'scheduled' } as const;
+const waitingTransfer = {
+  kind: { in: ['sale', 'split'] },
+  status: 'scheduled',
+} satisfies Prisma.transfersWhereInput;
 /** Zu sichten gibt es etwas, sobald die Seite online ist oder Geld wartet. */
 const toReview: Prisma.creatorsWhereInput = {
   review_status: 'pending',

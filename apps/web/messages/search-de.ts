@@ -41,6 +41,7 @@ export const searchDe = {
     },
     tier: 'Stufe',
     product: 'Produkt',
+    course: 'Kurs',
     collection: 'Sammlung',
     series: 'Serie',
     allPosts: 'Alle passenden Beiträge',

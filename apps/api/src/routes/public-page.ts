@@ -8,6 +8,7 @@ import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { channelViews, liveViews } from '../lib/channels';
 import { collectionInclude, collectionView, searchPosts } from '../lib/collections';
+import { courseInclude, publicCourseViews, publicOutline } from '../lib/courses';
 import { bundleInclude, isComplete, publicBundles, translateBundle } from '../lib/bundles';
 import {
   creatorImages,
@@ -147,7 +148,7 @@ export async function publicPageRoutes(app: App) {
       if (!page) throw notFound();
       // In der Vorschau sieht der Creator seine Angebote schon, bevor Stripe die Auszahlung bestätigt hat.
       const offers = paid || viewer.kind !== 'user';
-      const [tiers, products, sales, passes] = await Promise.all([
+      const [tiers, products, courses, sales, passes] = await Promise.all([
         offers && on.has('memberships')
           ? db.tiers.findMany({ where: { creator_id, status: 'published' }, include: tierInclude })
           : [],
@@ -155,6 +156,13 @@ export async function publicPageRoutes(app: App) {
           ? db.products.findMany({
               where: { creator_id, status: 'published', deleted_at: null },
               include: productInclude,
+              orderBy: { id: 'desc' },
+            })
+          : [],
+        offers && on.has('courses')
+          ? db.courses.findMany({
+              where: { creator_id, status: 'published' },
+              include: courseInclude,
               orderBy: { id: 'desc' },
             })
           : [],
@@ -214,6 +222,10 @@ export async function publicPageRoutes(app: App) {
           name: tr.t(product.name),
           description: tr.t(product.description),
         })),
+        courses: await publicCourseViews(db, env, courses, userId, sales, {
+          t: tr.t,
+          membershipsOn: on.has('memberships'),
+        }),
         bundles: (offers && on.has('shop')
           ? await publicBundles(db, env, { creator_id }, userId, sales)
           : []
@@ -274,6 +286,39 @@ export async function publicPageRoutes(app: App) {
         translator(db, creator, request.query.locale, viewer.kind !== 'user'),
       ]);
       return { ...view!, name: tr.t(product.name), description: tr.t(product.description) };
+    },
+  );
+
+  /** Seite eines Kurses mit seinem Aufbau (K-1). Käufer finden hier den Weg hinein. */
+  app.get(
+    '/creators/:handle/courses/:slug',
+    {
+      schema: {
+        params: handleParams.extend({ slug: z.string().max(100) }),
+        querystring: z.object({ locale, ...preview }),
+      },
+    },
+    async (request) => {
+      const { creator, viewer } = await open(request, request.params.handle, request.query);
+      const [on, paid, course] = await Promise.all([
+        features(db, creator.id),
+        paidOffersVisible(db, creator.id),
+        db.courses.findFirst({
+          where: { creator_id: creator.id, slug: request.params.slug, status: 'published' },
+          include: courseInclude,
+        }),
+      ]);
+      if (!course || !on.has('courses') || (!paid && viewer.kind === 'user')) throw notFound();
+      const [sales, { t }] = await Promise.all([
+        runningSales(db, creator.id),
+        translator(db, creator, request.query.locale, viewer.kind !== 'user'),
+      ]);
+      const userId = viewer.kind === 'user' ? viewer.userId : null;
+      const [view] = await publicCourseViews(db, env, [course], userId, sales, {
+        t,
+        membershipsOn: on.has('memberships'),
+      });
+      return { ...view!, modules: publicOutline(course, t) };
     },
   );
 
@@ -439,7 +484,7 @@ export async function publicPageRoutes(app: App) {
     },
   );
 
-  /** Adressen für Suchmaschinen: Startseite, Link-Seite, Produkte, Aktionen und jeder Beitrag, der ohne Anmeldung zu sehen ist (M-11). */
+  /** Adressen für Suchmaschinen: Startseite, Link-Seite, Produkte, Kurse, Aktionen und jeder Beitrag, der ohne Anmeldung zu sehen ist (M-11). */
   app.get(
     '/creators/:handle/sitemap',
     { schema: { params: handleParams, querystring: pageQuery } },
@@ -448,9 +493,10 @@ export async function publicPageRoutes(app: App) {
       const { cursor, limit } = request.query;
       const { where, ...args } = pageArgs(request.query);
       const base = await listed(creator, { kind: 'user', userId: null });
-      const shop =
-        !cursor && (await features(db, creator.id)).has('shop') && (await paidOffersVisible(db, creator.id));
-      const [pages, products, bundles, campaigns, forums, posts] = await Promise.all([
+      const on = await features(db, creator.id);
+      const selling = !cursor && (await paidOffersVisible(db, creator.id));
+      const shop = selling && on.has('shop');
+      const [pages, products, courses, bundles, campaigns, forums, posts] = await Promise.all([
         cursor
           ? []
           : db.pages.findMany({
@@ -460,6 +506,13 @@ export async function publicPageRoutes(app: App) {
         shop
           ? db.products.findMany({
               where: { creator_id: creator.id, status: 'published', deleted_at: null },
+              select: { slug: true, updated_at: true },
+              orderBy: { id: 'desc' },
+            })
+          : [],
+        selling && on.has('courses')
+          ? db.courses.findMany({
+              where: { creator_id: creator.id, status: 'published' },
               select: { slug: true, updated_at: true },
               orderBy: { id: 'desc' },
             })
@@ -510,6 +563,7 @@ export async function publicPageRoutes(app: App) {
             path: `/produkt/${product.slug}`,
             updated_at: product.updated_at,
           })),
+          ...courses.map((course) => ({ path: `/kurs/${course.slug}`, updated_at: course.updated_at })),
           ...bundles
             .filter(isComplete)
             .map((bundle) => ({ path: `/bundle/${bundle.slug}`, updated_at: bundle.updated_at })),
@@ -537,6 +591,10 @@ export async function publicPageRoutes(app: App) {
         deleted_at: null,
         OR: [{ titles_public: true }, { forum_access_rules: { some: { action: 'read', kind: 'public' } } }],
       },
+      include: {
+        forum_access_rules: { where: { action: 'read', kind: 'public' } },
+        forum_wiki_pages: { select: { blocks: true, updated_at: true } },
+      },
       orderBy: { position: 'asc' },
     });
     if (!forums.length) return [];
@@ -554,6 +612,12 @@ export async function publicPageRoutes(app: App) {
     });
     return [
       ...forums.map(({ slug, updated_at }) => ({ path: `/forum/${slug}`, updated_at })),
+      // Das Wiki lesen nur jene, die das Forum lesen.
+      ...forums.flatMap(({ slug, forum_access_rules: open, forum_wiki_pages: wiki }) =>
+        open.length && wiki && (wiki.blocks as unknown[]).length
+          ? [{ path: `/forum/${slug}/wiki`, updated_at: wiki.updated_at }]
+          : [],
+      ),
       ...threads.map((row) => ({
         path: `/forum/${row.forums.slug}/${row.slug}`,
         updated_at: row.updated_at,

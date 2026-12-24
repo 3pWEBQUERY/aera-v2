@@ -6045,7 +6045,7 @@ paths:
       operationId: archiveBundle
       tags:
       - Angebote
-      summary: Bundle archivieren; Käufer behalten die Produkte
+      summary: Bundle archivieren; Käufer behalten den Inhalt
       x-requirements:
       - E-9
       x-role: Creator (Inhaber)
@@ -6072,6 +6072,573 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/courses:
+    get:
+      operationId: listCourses
+      tags:
+      - Angebote
+      summary: Eigene Kurse, neue zuerst
+      x-requirements:
+      - K-1
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                - next_cursor
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Course'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createCourse
+      tags:
+      - Angebote
+      summary: Kurs anlegen
+      x-requirements:
+      - K-1
+      - K-4
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourseInput'
+      responses:
+        '201':
+          description: Angelegt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Course'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/courses/{courseId}:
+    get:
+      operationId: getCourse
+      tags:
+      - Angebote
+      summary: Kurs mit Modulen und Lektionen
+      x-requirements:
+      - K-1
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Course'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      operationId: updateCourse
+      tags:
+      - Angebote
+      summary: Kurs ändern, veröffentlichen oder einer Stufe beilegen
+      x-requirements:
+      - K-1
+      - K-4
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourseUpdate'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Course'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: archiveCourse
+      tags:
+      - Angebote
+      summary: Kurs archivieren; Käufer behalten ihn
+      x-requirements:
+      - K-1
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/courses/{courseId}/modules:
+    post:
+      operationId: createCourseModule
+      tags:
+      - Angebote
+      summary: Modul anhängen
+      x-requirements:
+      - K-1
+      - K-3
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourseModuleInput'
+      responses:
+        '201':
+          description: Angelegt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Course'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/courses/{courseId}/modules/{moduleId}:
+    patch:
+      operationId: updateCourseModule
+      tags:
+      - Angebote
+      summary: Modul umbenennen oder seine Freischaltung ändern
+      x-requirements:
+      - K-1
+      - K-3
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: moduleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourseModuleUpdate'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Course'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteCourseModule
+      tags:
+      - Angebote
+      summary: Modul samt Lektionen und dem Fortschritt darin löschen
+      x-requirements:
+      - K-1
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: moduleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Course'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/courses/{courseId}/order:
+    put:
+      operationId: orderCourse
+      tags:
+      - Angebote
+      summary: Module und Lektionen neu ordnen, auch über Module hinweg
+      x-requirements:
+      - K-1
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourseOrder'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Course'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/courses/{courseId}/lessons:
+    post:
+      operationId: createCourseLesson
+      tags:
+      - Angebote
+      summary: Lektion an ein Modul anhängen
+      x-requirements:
+      - K-1
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourseLessonInput'
+      responses:
+        '201':
+          description: Angelegt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseLesson'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/courses/{courseId}/lessons/{lessonId}:
+    get:
+      operationId: getCourseLesson
+      tags:
+      - Angebote
+      summary: Lektion mit Inhalt und Lösung des Quiz
+      x-requirements:
+      - K-1
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: lessonId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseLesson'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      operationId: updateCourseLesson
+      tags:
+      - Angebote
+      summary: Lektion ändern; die Art steht fest
+      x-requirements:
+      - K-1
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: lessonId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourseLessonUpdate'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseLesson'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteCourseLesson
+      tags:
+      - Angebote
+      summary: Lektion samt dem Fortschritt darin löschen
+      x-requirements:
+      - K-1
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: lessonId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Course'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/passes:
@@ -6458,6 +7025,64 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/{handle}/courses/{slug}:
+    get:
+      operationId: getPublicCourse
+      tags:
+      - Angebote
+      summary: Seite eines Kurses mit seinem Aufbau
+      x-requirements:
+      - K-1
+      - K-4
+      x-role: Alle
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: handle
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: locale
+        in: query
+        required: false
+        description: Gewünschte Sprache. Was es darin nicht gibt, steht im Original
+        schema:
+          $ref: '#/components/schemas/PageLocale'
+      - name: preview_as
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - visitor
+          - follower
+          - tier
+      - name: tier_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicCourse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
         '429':
@@ -7410,6 +8035,7 @@ paths:
           enum:
           - post
           - product
+          - course
       - name: query
         in: query
         required: false
@@ -7766,6 +8392,298 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/library/courses/{courseId}:
+    get:
+      operationId: getLearningCourse
+      tags:
+      - Bibliothek
+      summary: Kurs mit eigenem Fortschritt und der Lektion, bei der es weitergeht; auch für Gäste mit Kauf
+      x-requirements:
+      - K-2
+      - K-3
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearningCourse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/library/courses/{courseId}/lessons/{lessonId}:
+    get:
+      operationId: getLearningLesson
+      tags:
+      - Bibliothek
+      summary: Inhalt einer Lektion; gibt es erst, wenn ihr Modul offen ist
+      x-requirements:
+      - K-1
+      - K-3
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: lessonId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearningLesson'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/library/courses/{courseId}/lessons/{lessonId}/progress:
+    put:
+      operationId: saveLessonProgress
+      tags:
+      - Bibliothek
+      summary: Lektion als geöffnet oder abgeschlossen festhalten
+      x-requirements:
+      - K-2
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: lessonId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                completed:
+                  type: boolean
+                  description: Fehlt beim blossen Öffnen. Bei einem Quiz nicht erlaubt.
+              additionalProperties: false
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearningCourse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/library/courses/{courseId}/lessons/{lessonId}/quiz:
+    post:
+      operationId: answerQuiz
+      tags:
+      - Bibliothek
+      summary: Quiz auswerten lassen; wer besteht, hat die Lektion abgeschlossen
+      x-requirements:
+      - K-1
+      - K-2
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: lessonId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                answers:
+                  type: array
+                  items:
+                    type: array
+                    items:
+                      type: integer
+                      minimum: 0
+                      maximum: 7
+                    maxItems: 8
+                  maxItems: 50
+                  description: Je Frage die Stellen der gewählten Antworten, ab 0
+              additionalProperties: false
+              required:
+              - answers
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuizResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/library/courses/{courseId}/certificate:
+    get:
+      operationId: downloadCertificate
+      tags:
+      - Bibliothek
+      summary: Eigenes Zertifikat als PDF, auch nach dem Ende des Zugangs
+      x-requirements:
+      - K-2
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: issueCertificate
+      tags:
+      - Bibliothek
+      summary: Zertifikat ausstellen, sobald jede Lektion abgeschlossen ist; der Name steht danach fest
+      x-requirements:
+      - K-2
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                holder_name:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+              additionalProperties: false
+              required:
+              - holder_name
+      responses:
+        '201':
+          description: Angelegt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseCertificate'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/library/progress/{mediaId}:
@@ -12824,6 +13742,279 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/splits:
+    get:
+      operationId: listSplits
+      tags:
+      - Studio
+      summary: Anteile, die diese Seite abgibt oder angeboten hat
+      x-requirements:
+      - P-1
+      - P-3
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Split'
+                additionalProperties: false
+                required:
+                - items
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createSplit
+      tags:
+      - Studio
+      summary: Anteil an einem Beitrag, einem Produkt oder der ganzen Seite anbieten
+      x-requirements:
+      - P-1
+      - P-3
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SplitInput'
+      x-second-factor: true
+      responses:
+        '201':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Split'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/splits/{splitId}:
+    delete:
+      operationId: endSplit
+      tags:
+      - Studio
+      summary: Angebot zurückziehen oder Anteil für neue Zahlungen beenden
+      x-requirements:
+      - P-1
+      - P-3
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: splitId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/me/splits:
+    get:
+      operationId: listMySplits
+      tags:
+      - Konto
+      summary: Anteile, die diese Person bekommt oder angeboten hat, auch ohne eigene Seite
+      x-requirements:
+      - P-1
+      - P-3
+      x-role: Angemeldet
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  has_page:
+                    description: Ob dieses Konto eine eigene Seite hat
+                    type: boolean
+                  payout_ready:
+                    description: Ob die Auszahlung eingerichtet ist; vorher lässt sich nichts annehmen
+                    type: boolean
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Split'
+                additionalProperties: false
+                required:
+                - items
+                - has_page
+                - payout_ready
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/me/splits/{splitId}/accept:
+    post:
+      operationId: acceptSplit
+      tags:
+      - Konto
+      summary: Anteil annehmen; braucht eine Seite mit eingerichteter Auszahlung
+      x-requirements:
+      - P-1
+      - P-3
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - name: splitId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      x-second-factor: true
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Split'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/me/splits/{splitId}:
+    delete:
+      operationId: leaveSplit
+      tags:
+      - Konto
+      summary: Angebot ablehnen oder auf den Anteil verzichten
+      x-requirements:
+      - P-1
+      - P-3
+      x-role: Angemeldet
+      security:
+      - session: []
+      parameters:
+      - name: splitId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/me/split-income:
+    get:
+      operationId: listSplitIncome
+      tags:
+      - Konto
+      summary: Erhaltene Anteile je Zahlung, ohne Angaben zum Fan
+      x-requirements:
+      - P-1
+      - P-3
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      x-second-factor: true
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SplitShare'
+                additionalProperties: false
+                required:
+                - items
+                - next_cursor
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/recommendations:
     get:
       operationId: listRecommendations
@@ -14311,6 +15502,57 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/analytics/forums:
+    get:
+      operationId: getForumAnalytics
+      tags:
+      - Studio
+      summary: Aktive Mitglieder, neue Themen, Antwortzeit des Creators und Mitgliederbindung
+      x-requirements:
+      - FO-20
+      x-role: Creator (Inhaber)
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      - name: forum_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForumAnalytics'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/members:
@@ -17829,6 +19071,223 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/creators/{handle}/forums/{forumSlug}/wiki:
+    get:
+      operationId: getForumWiki
+      tags:
+      - Community
+      summary: Wiki-Seite eines Forums. Ohne Zugang oder ohne Inhalt ist wiki null
+      x-requirements:
+      - FO-19
+      x-role: Alle
+      x-team-roles:
+      - moderation
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: handle
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: forumSlug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  forum:
+                    $ref: '#/components/schemas/Forum'
+                  viewer:
+                    $ref: '#/components/schemas/CommunityViewer'
+                  wiki:
+                    anyOf:
+                    - $ref: '#/components/schemas/ForumWiki'
+                    - type: 'null'
+                additionalProperties: false
+                required:
+                - forum
+                - viewer
+                - wiki
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/forums/{forumId}/wiki:
+    put:
+      operationId: saveForumWiki
+      tags:
+      - Community
+      summary: Wiki-Seite speichern. Hat inzwischen jemand anderes gespeichert, folgt 409 wiki_changed
+      x-requirements:
+      - FO-19
+      x-role: Creator und Moderation
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - name: forumId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                blocks:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/ForumBlock'
+                  maxItems: 200
+                  description: Leer nimmt die Seite für Besucher weg
+                revision:
+                  type: integer
+                  minimum: 0
+                  description: Fassung, auf der die Änderung beruht; 0, solange es keine gibt
+              additionalProperties: false
+              required:
+              - blocks
+              - revision
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForumWiki'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/forums/{forumId}/wiki/revisions:
+    get:
+      operationId: listForumWikiRevisions
+      tags:
+      - Community
+      summary: Die letzten 50 Fassungen der Wiki-Seite, die neuste zuerst
+      x-requirements:
+      - FO-19
+      x-role: Creator und Moderation
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - name: forumId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        revision:
+                          type: integer
+                        created_at:
+                          type: string
+                          format: date-time
+                        author:
+                          type: string
+                      additionalProperties: false
+                      required:
+                      - revision
+                      - created_at
+                      - author
+                additionalProperties: false
+                required:
+                - items
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/forums/{forumId}/wiki/revisions/{revision}:
+    get:
+      operationId: getForumWikiRevision
+      tags:
+      - Community
+      summary: Eine Fassung der Wiki-Seite
+      x-requirements:
+      - FO-19
+      x-role: Creator und Moderation
+      x-team-roles:
+      - moderation
+      security:
+      - session: []
+      parameters:
+      - name: forumId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: revision
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForumWiki'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/creators/{handle}/threads:
     get:
       operationId: searchForumThreads
@@ -18420,6 +19879,14 @@ paths:
           - best
           - new
           - old
+      - name: questions
+        in: query
+        schema:
+          type: string
+          enum:
+          - open
+          - answered
+        description: In einer Fragerunde nur Fragen ohne oder mit Antwort des Creators. Bezahlte stehen immer oben
       - name: parent_id
         in: query
         schema:
@@ -21620,6 +23087,7 @@ components:
                 - home
                 - offers
                 - products
+                - courses
                 - links
               text:
                 type:
@@ -21678,6 +23146,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ProductView'
+        courses:
+          type: array
+          items:
+            $ref: '#/components/schemas/CourseView'
         bundles:
           type: array
           items:
@@ -21773,6 +23245,7 @@ components:
       - page
       - tiers
       - products
+      - courses
       - bundles
       - passes
       - pass_ends_at
@@ -24301,9 +25774,14 @@ components:
           items:
             type: string
             format: uuid
+        course_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
         complete:
           type: boolean
-          description: Alle Produkte stehen im Shop. Sonst ruht das Bundle, bis sie zurück sind.
+          description: Alle Produkte und Kurse sind veröffentlicht. Sonst ruht das Bundle, bis sie zurück sind.
       additionalProperties: false
       required:
       - id
@@ -24314,6 +25792,7 @@ components:
       - status
       - prices
       - product_ids
+      - course_ids
       - complete
     BundleInput:
       type: object
@@ -24344,10 +25823,15 @@ components:
           items:
             type: string
             format: uuid
+        course_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
       additionalProperties: false
       required:
       - name
-      description: Zum Veröffentlichen braucht es mindestens zwei Produkte aus dem Shop und einen Festpreis.
+      description: Zum Veröffentlichen braucht es mindestens zwei veröffentlichte Produkte oder Kurse und einen Festpreis.
     BundleUpdate:
       type: object
       properties:
@@ -24373,6 +25857,11 @@ components:
           items:
             $ref: '#/components/schemas/PriceInput'
         product_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        course_ids:
           type: array
           items:
             type: string
@@ -24404,12 +25893,16 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ProductView'
+        courses:
+          type: array
+          items:
+            $ref: '#/components/schemas/CourseView'
         sold_out:
           type: boolean
           description: Von einem Produkt ist kein Lizenzschlüssel mehr frei
         owned:
           type: boolean
-          description: Die Person hat schon alle Produkte.
+          description: Die Person hat schon den ganzen Inhalt.
       additionalProperties: false
       required:
       - id
@@ -24419,8 +25912,815 @@ components:
       - cover
       - prices
       - products
+      - courses
       - sold_out
       - owned
+    Course:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        cover:
+          anyOf:
+          - $ref: '#/components/schemas/Image'
+          - type: 'null'
+        status:
+          type: string
+          enum:
+          - draft
+          - published
+          - archived
+        certificate:
+          type: boolean
+        prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/Price'
+        tier_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        modules:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              title:
+                type: string
+              release_days:
+                type:
+                - integer
+                - 'null'
+              release_at:
+                type:
+                - string
+                - 'null'
+                format: date-time
+              lessons:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    kind:
+                      type: string
+                      enum:
+                      - video
+                      - text
+                      - file
+                      - quiz
+                    title:
+                      type: string
+                    duration_ms:
+                      type:
+                      - integer
+                      - 'null'
+                    media_status:
+                      type:
+                      - string
+                      - 'null'
+                      description: Stand der Datei wie in Media, sonst leer
+                  additionalProperties: false
+                  required:
+                  - id
+                  - kind
+                  - title
+                  - duration_ms
+                  - media_status
+            additionalProperties: false
+            required:
+            - id
+            - title
+            - release_days
+            - release_at
+            - lessons
+        participants:
+          type: integer
+          description: Personen, die mindestens eine Lektion geöffnet haben
+        completed:
+          type: integer
+          description: Davon haben so viele alles abgeschlossen
+        published_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - slug
+      - description
+      - cover
+      - status
+      - certificate
+      - prices
+      - tier_ids
+      - modules
+      - participants
+      - completed
+      - published_at
+      - updated_at
+    CourseInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        description:
+          type:
+          - string
+          - 'null'
+          maxLength: 4000
+        cover_media_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        status:
+          type: string
+          enum:
+          - draft
+          - published
+          - archived
+        certificate:
+          type: boolean
+        prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/PriceInput'
+        tier_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Stufen, die den Kurs enthalten
+      additionalProperties: false
+      required:
+      - name
+      description: Zum Veröffentlichen braucht es mindestens eine Lektion, dazu einen Preis oder eine Stufe.
+    CourseUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        description:
+          type:
+          - string
+          - 'null'
+          maxLength: 4000
+        cover_media_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        status:
+          type: string
+          enum:
+          - draft
+          - published
+          - archived
+        certificate:
+          type: boolean
+        prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/PriceInput'
+        tier_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Stufen, die den Kurs enthalten
+      additionalProperties: false
+    CourseModuleInput:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        release_days:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 365
+          description: So viele Tage nach dem Beginn der Person öffnet das Modul
+        release_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: An diesem Zeitpunkt öffnet das Modul für alle
+      additionalProperties: false
+      required:
+      - title
+      description: Höchstens eine Art der Freischaltung. Ohne beide ist das Modul sofort offen.
+    CourseModuleUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        release_days:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 365
+          description: So viele Tage nach dem Beginn der Person öffnet das Modul
+        release_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: An diesem Zeitpunkt öffnet das Modul für alle
+      additionalProperties: false
+    CourseOrder:
+      type: object
+      properties:
+        modules:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              lesson_ids:
+                type: array
+                items:
+                  type: string
+                  format: uuid
+            additionalProperties: false
+            required:
+            - id
+            - lesson_ids
+      additionalProperties: false
+      required:
+      - modules
+      description: Nennt jedes Modul und jede Lektion genau einmal.
+    CourseQuiz:
+      type: object
+      properties:
+        pass_percent:
+          type: integer
+          minimum: 1
+          maximum: 100
+        questions:
+          type: array
+          items:
+            type: object
+            properties:
+              question:
+                type: string
+                minLength: 1
+                maxLength: 300
+              answers:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    text:
+                      type: string
+                      minLength: 1
+                      maxLength: 200
+                    correct:
+                      type: boolean
+                  additionalProperties: false
+                  required:
+                  - text
+                  - correct
+                minItems: 2
+                maxItems: 8
+            additionalProperties: false
+            required:
+            - question
+            - answers
+          minItems: 1
+          maxItems: 50
+      additionalProperties: false
+      required:
+      - pass_percent
+      - questions
+      description: Quiz mit Lösung. Je Frage ist mindestens eine Antwort richtig.
+    CourseLessonInput:
+      type: object
+      properties:
+        module_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - video
+          - text
+          - file
+          - quiz
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        blocks:
+          type: array
+          items:
+            $ref: '#/components/schemas/PostBlock'
+          maxItems: 500
+          description: Absätze, Überschriften, Listen und Zitate; zu jeder Art möglich
+        media_id:
+          type: string
+          format: uuid
+          description: Pflicht bei video und file
+        quiz:
+          $ref: '#/components/schemas/CourseQuiz'
+      additionalProperties: false
+      required:
+      - module_id
+      - kind
+      - title
+    CourseLessonUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        blocks:
+          type: array
+          items:
+            $ref: '#/components/schemas/PostBlock'
+          maxItems: 500
+          description: Absätze, Überschriften, Listen und Zitate; zu jeder Art möglich
+        media_id:
+          type: string
+          format: uuid
+          description: Pflicht bei video und file
+        quiz:
+          $ref: '#/components/schemas/CourseQuiz'
+      additionalProperties: false
+    CourseLesson:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        course_id:
+          type: string
+          format: uuid
+        module_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - video
+          - text
+          - file
+          - quiz
+        title:
+          type: string
+        blocks:
+          type: array
+          items:
+            $ref: '#/components/schemas/PostBlock'
+        media:
+          anyOf:
+          - $ref: '#/components/schemas/Media'
+          - type: 'null'
+        quiz:
+          anyOf:
+          - $ref: '#/components/schemas/CourseQuiz'
+          - type: 'null'
+      additionalProperties: false
+      required:
+      - id
+      - course_id
+      - module_id
+      - kind
+      - title
+      - blocks
+      - media
+      - quiz
+    CourseView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        cover:
+          anyOf:
+          - $ref: '#/components/schemas/Image'
+          - type: 'null'
+        certificate:
+          type: boolean
+          description: Wer alles abschliesst, erhält ein Zertifikat
+        prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/Price'
+        tiers:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+            additionalProperties: false
+            required:
+            - id
+            - name
+          description: Stufen, in denen der Kurs enthalten ist
+        lesson_count:
+          type: integer
+        video_ms:
+          type: integer
+          description: Länge aller Videos zusammen
+        owned:
+          type: boolean
+          description: Die Person darf den Kurs öffnen.
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - slug
+      - description
+      - cover
+      - certificate
+      - prices
+      - tiers
+      - lesson_count
+      - video_ms
+      - owned
+    PublicCourse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        cover:
+          anyOf:
+          - $ref: '#/components/schemas/Image'
+          - type: 'null'
+        certificate:
+          type: boolean
+          description: Wer alles abschliesst, erhält ein Zertifikat
+        prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/Price'
+        tiers:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+            additionalProperties: false
+            required:
+            - id
+            - name
+          description: Stufen, in denen der Kurs enthalten ist
+        lesson_count:
+          type: integer
+        video_ms:
+          type: integer
+          description: Länge aller Videos zusammen
+        owned:
+          type: boolean
+          description: Die Person darf den Kurs öffnen.
+        modules:
+          type: array
+          items:
+            type: object
+            properties:
+              title:
+                type: string
+              release_days:
+                type:
+                - integer
+                - 'null'
+              release_at:
+                type:
+                - string
+                - 'null'
+                format: date-time
+              lessons:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    title:
+                      type: string
+                    kind:
+                      type: string
+                      enum:
+                      - video
+                      - text
+                      - file
+                      - quiz
+                    duration_ms:
+                      type:
+                      - integer
+                      - 'null'
+                  additionalProperties: false
+                  required:
+                  - title
+                  - kind
+                  - duration_ms
+            additionalProperties: false
+            required:
+            - title
+            - release_days
+            - release_at
+            - lessons
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - slug
+      - description
+      - cover
+      - certificate
+      - prices
+      - tiers
+      - lesson_count
+      - video_ms
+      - owned
+      - modules
+    CourseCertificate:
+      type: object
+      properties:
+        number:
+          type: string
+        holder_name:
+          type: string
+        issued_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - number
+      - holder_name
+      - issued_at
+    LearningCourse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        cover:
+          anyOf:
+          - $ref: '#/components/schemas/Image'
+          - type: 'null'
+        creator:
+          type: object
+          properties:
+            name:
+              type: string
+            handle:
+              type: string
+          additionalProperties: false
+          required:
+          - name
+          - handle
+        modules:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              title:
+                type: string
+              opens_at:
+                type:
+                - string
+                - 'null'
+                format: date-time
+                description: Leer heisst sofort
+              is_open:
+                type: boolean
+              lessons:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    kind:
+                      type: string
+                      enum:
+                      - video
+                      - text
+                      - file
+                      - quiz
+                    title:
+                      type: string
+                    duration_ms:
+                      type:
+                      - integer
+                      - 'null'
+                    completed:
+                      type: boolean
+                  additionalProperties: false
+                  required:
+                  - id
+                  - kind
+                  - title
+                  - duration_ms
+                  - completed
+            additionalProperties: false
+            required:
+            - id
+            - title
+            - opens_at
+            - is_open
+            - lessons
+        lesson_count:
+          type: integer
+        completed_count:
+          type: integer
+        next_lesson_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Hier geht es weiter; leer, wenn gerade nichts offen ist
+        certificate_enabled:
+          type: boolean
+        certificate:
+          anyOf:
+          - $ref: '#/components/schemas/CourseCertificate'
+          - type: 'null'
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - slug
+      - description
+      - cover
+      - creator
+      - modules
+      - lesson_count
+      - completed_count
+      - next_lesson_id
+      - certificate_enabled
+      - certificate
+    LearningLesson:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        module_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - video
+          - text
+          - file
+          - quiz
+        title:
+          type: string
+        blocks:
+          type: array
+          items:
+            $ref: '#/components/schemas/PostBlock'
+        media:
+          anyOf:
+          - $ref: '#/components/schemas/Media'
+          - type: 'null'
+        position_ms:
+          type: integer
+          description: Stelle, an der die Person das Video verlassen hat
+        quiz:
+          anyOf:
+          - type: object
+            properties:
+              pass_percent:
+                type: integer
+              questions:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    question:
+                      type: string
+                    multiple:
+                      type: boolean
+                      description: Mehrere Antworten sind richtig
+                    answers:
+                      type: array
+                      items:
+                        type: string
+                  additionalProperties: false
+                  required:
+                  - question
+                  - multiple
+                  - answers
+            additionalProperties: false
+            required:
+            - pass_percent
+            - questions
+          - type: 'null'
+        quiz_score:
+          type:
+          - integer
+          - 'null'
+          description: Bestes Ergebnis in Prozent
+        quiz_attempts:
+          type: integer
+        completed:
+          type: boolean
+      additionalProperties: false
+      required:
+      - id
+      - module_id
+      - kind
+      - title
+      - blocks
+      - media
+      - position_ms
+      - quiz
+      - quiz_score
+      - quiz_attempts
+      - completed
+    QuizResult:
+      type: object
+      properties:
+        correct:
+          type: array
+          items:
+            type: boolean
+          description: Je Frage, ob sie stimmt
+        score:
+          type: integer
+          minimum: 0
+          maximum: 100
+        passed:
+          type: boolean
+      additionalProperties: false
+      required:
+      - correct
+      - score
+      - passed
     Pass:
       type: object
       properties:
@@ -24639,8 +26939,10 @@ components:
           - request
           - booking
           - group_session
+          - question
           - tier
           - gift
+          - course
           - bundle
           - pass
         id:
@@ -24668,6 +26970,18 @@ components:
           type: string
           maxLength: 1000
           description: Nur bei einem Video-Call, was der Fan besprechen möchte
+        blocks:
+          type: array
+          items:
+            $ref: '#/components/schemas/ForumBlock'
+          minItems: 1
+          maxItems: 200
+          description: Nur bei einer Frage, ihr Text
+        author_name:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: Nur bei einer Frage, wenn das Konto noch keinen Namen hat
         months:
           type: integer
           enum:
@@ -24687,7 +27001,7 @@ components:
       additionalProperties: false
       required:
       - kind
-      description: id ist der Beitrag, das Produkt, das Bundle, der Zeitpass, die Stufe oder der gesperrte Anhang, beim Geschenk die verschenkte Stufe oder der Beitrag, bei Wunsch-Anfrage und Video-Call das Angebot, sonst die Gruppen-Session. amount_minor nur bei Trinkgeld und freier Preiswahl, message bei Trinkgeld und bezahlter Nachricht.
+      description: id ist der Beitrag, das Produkt, das Bundle, der Zeitpass, die Stufe oder der gesperrte Anhang, beim Geschenk die verschenkte Stufe oder der Beitrag, bei Wunsch-Anfrage und Video-Call das Angebot, bei der Gruppen-Session sie selbst, bei einer Frage das Thema der Fragerunde. amount_minor nur bei Trinkgeld und freier Preiswahl, message bei Trinkgeld und bezahlter Nachricht.
     CheckoutInput:
       type: object
       properties:
@@ -24934,8 +27248,10 @@ components:
           - request
           - booking
           - group_session
+          - question
           - tier
           - gift
+          - course
           - bundle
           - pass
         has_access:
@@ -25301,6 +27617,7 @@ components:
           enum:
           - post
           - product
+          - course
           - tier
           - message_unlock
           - request
@@ -25351,6 +27668,16 @@ components:
           - string
           - 'null'
           format: date-time
+        lessons:
+          type:
+          - integer
+          - 'null'
+          description: Nur bei Kursen, Zahl der Lektionen
+        lessons_done:
+          type:
+          - integer
+          - 'null'
+          description: Nur bei Kursen, davon abgeschlossen
       additionalProperties: false
       required:
       - kind
@@ -25366,6 +27693,8 @@ components:
       - progress_ms
       - duration_ms
       - last_opened_at
+      - lessons
+      - lessons_done
     DownloadMark:
       type: object
       properties:
@@ -28680,6 +31009,227 @@ components:
       - avatar
       - url
       - note
+    SplitInput:
+      type: object
+      properties:
+        to:
+          description: E-Mail-Adresse der Person oder Adresse ihrer Seite
+          type: string
+          minLength: 1
+          maxLength: 254
+        scope:
+          type: string
+          enum:
+          - page
+          - post
+          - product
+          - course
+        post_id:
+          description: Nur bei scope post
+          type: string
+          format: uuid
+        product_id:
+          description: Nur bei scope product
+          type: string
+          format: uuid
+        course_id:
+          description: Nur bei scope course
+          type: string
+          format: uuid
+        kinds:
+          description: Nur bei scope page, an welchen Einnahmen der Anteil gilt
+          type: array
+          maxItems: 5
+          items:
+            type: string
+            enum:
+            - memberships
+            - posts
+            - products
+            - contact
+            - tips
+        role:
+          description: Wofür der Anteil ist, etwa Schnitt
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        share_bps:
+          description: Anteil in Basispunkten von dem, was nach allen Gebühren bleibt; je Ziel zusammen höchstens 9000
+          type: integer
+          minimum: 100
+          maximum: 9000
+      additionalProperties: false
+      required:
+      - to
+      - scope
+      - share_bps
+    Split:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        direction:
+          type: string
+          enum:
+          - given
+          - received
+        status:
+          type: string
+          enum:
+          - invited
+          - expired
+          - active
+          - declined
+          - ended
+        scope:
+          type: string
+          enum:
+          - page
+          - post
+          - product
+          - course
+        kinds:
+          type: array
+          maxItems: 5
+          items:
+            type: string
+            enum:
+            - memberships
+            - posts
+            - products
+            - contact
+            - tips
+        target:
+          description: Beitrag, Produkt oder Kurs; null bei der ganzen Seite
+          type:
+          - object
+          - 'null'
+          properties:
+            id:
+              type: string
+              format: uuid
+            title:
+              type:
+              - string
+              - 'null'
+          additionalProperties: false
+          required:
+          - id
+          - title
+        role:
+          type:
+          - string
+          - 'null'
+        share_bps:
+          type: integer
+        partner:
+          description: Die andere Seite; null, solange nur eine E-Mail-Adresse eingeladen ist
+          type:
+          - object
+          - 'null'
+          properties:
+            name:
+              type: string
+            handle:
+              type: string
+            avatar:
+              anyOf:
+              - $ref: '#/components/schemas/Image'
+              - type: 'null'
+            url:
+              type:
+              - string
+              - 'null'
+          additionalProperties: false
+          required:
+          - name
+          - handle
+          - avatar
+          - url
+        email:
+          description: Eingeladene Adresse, nur für die Seite, die eingeladen hat
+          type:
+          - string
+          - 'null'
+        invited_at:
+          type: string
+          format: date-time
+        expires_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        accepted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - direction
+      - status
+      - scope
+      - kinds
+      - target
+      - role
+      - share_bps
+      - partner
+      - email
+      - invited_at
+      - expires_at
+      - accepted_at
+    SplitShare:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        paid_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        creator_name:
+          type: string
+        kind:
+          type: string
+        label:
+          type: string
+        role:
+          type:
+          - string
+          - 'null'
+        currency:
+          type: string
+          enum:
+          - CHF
+          - EUR
+          - USD
+        amount_minor:
+          description: Anteil vor Erstattungen
+          type: integer
+        returned_minor:
+          description: Was davon durch Erstattungen und Rückbuchungen wieder wegfiel
+          type: integer
+        transfer_status:
+          type:
+          - string
+          - 'null'
+      additionalProperties: false
+      required:
+      - id
+      - paid_at
+      - creator_name
+      - kind
+      - label
+      - role
+      - currency
+      - amount_minor
+      - returned_minor
+      - transfer_status
     Recommendation:
       type: object
       properties:
@@ -29511,12 +32061,14 @@ components:
           - renewed
           - post
           - product
+          - course
           - tip
           - paid_message
           - message_unlock
           - request
           - booking
           - group_session
+          - question
           - gift
           - bundle
           - pass
@@ -29539,7 +32091,7 @@ components:
           type:
           - string
           - 'null'
-          description: Titel des Beitrags oder der Gruppen-Session, Name des Produkts oder der Stufe.
+          description: Titel des Beitrags oder der Gruppen-Session, Name des Produkts, des Kurses oder der Stufe.
         amount:
           anyOf:
           - $ref: '#/components/schemas/Money'
@@ -29586,6 +32138,7 @@ components:
           - paid_message_due
           - call_soon
           - request_due
+          - question_due
           - members_fading
           - payout_requirements
           - checklist
@@ -29974,6 +32527,7 @@ components:
           - tier
           - post
           - product
+          - course
         resource_id:
           type: string
           format: uuid
@@ -30042,6 +32596,9 @@ components:
         creator_returned_minor:
           description: Was vom Netto durch Erstattungen und Rückbuchungen wieder wegfiel
           type: integer
+        shared_minor:
+          description: Was davon an andere Seiten geht, nach Erstattungen
+          type: integer
         status:
           type: string
         transfer_status:
@@ -30072,6 +32629,7 @@ components:
       - refund_pending_minor
       - refund_failed_minor
       - creator_returned_minor
+      - shared_minor
       - status
       - transfer_status
       - transfer_release_at
@@ -32107,7 +34665,9 @@ components:
           - request
           - booking
           - group_session
+          - question
           - gift
+          - course
           - bundle
           - pass
         fee_bps:
@@ -32163,7 +34723,9 @@ components:
           - request
           - booking
           - group_session
+          - question
           - gift
+          - course
           - bundle
           - pass
         fee_bps:
@@ -32980,6 +35542,8 @@ components:
         unread:
           type: integer
           description: Neue Nachrichten im Kanal seit dem letzten Besuch, höchstens 100
+        has_wiki:
+          type: boolean
         thread_count:
           type: integer
         last_thread_at:
@@ -33007,6 +35571,7 @@ components:
       - can_comment
       - offers
       - unread
+      - has_wiki
       - thread_count
       - last_thread_at
     CommunityViewer:
@@ -33393,6 +35958,230 @@ components:
         - type
         - title
         - post_id
+      - type: object
+        properties:
+          type:
+            const: questions
+            description: Fragerunde, nur für den Creator
+          title:
+            type: string
+            minLength: 1
+            maxLength: 200
+          blocks:
+            type: array
+            items:
+              $ref: '#/components/schemas/ForumBlock'
+            maxItems: 200
+          flair_id:
+            type:
+            - string
+            - 'null'
+            format: uuid
+          author_name:
+            type: string
+            minLength: 1
+            maxLength: 80
+            description: Nötig beim ersten Eintrag, wenn das Konto noch keinen Namen hat
+          round:
+            type: object
+            properties:
+              starts_at:
+                type:
+                - string
+                - 'null'
+                format: date-time
+                description: Ohne Angabe beginnt sie sofort
+              ends_at:
+                type: string
+                format: date-time
+                description: Höchstens 14 Tage nach dem Beginn
+              prices:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Money'
+                maxItems: 3
+                description: Preis einer bezahlten Frage je Währung. Ohne Preis gibt es nur kostenlose Fragen
+            additionalProperties: false
+            required:
+            - ends_at
+        additionalProperties: false
+        required:
+        - type
+        - title
+        - round
+    ForumWiki:
+      type: object
+      properties:
+        blocks:
+          type: array
+          items:
+            $ref: '#/components/schemas/ForumBlock'
+        revision:
+          type: integer
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          type: string
+      additionalProperties: false
+      required:
+      - blocks
+      - revision
+      - updated_at
+      - updated_by
+    QuestionRound:
+      type: object
+      description: Fragerunde. Die Antworten der obersten Ebene sind die Fragen
+      properties:
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        state:
+          type: string
+          enum:
+          - upcoming
+          - open
+          - closed
+        prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/Money'
+          description: Preis einer bezahlten Frage je Währung; leer, wenn es keine zu kaufen gibt
+        answer_days:
+          type: integer
+          description: So viele Tage nach dem Ende ist eine bezahlte Frage spätestens beantwortet, sonst wird sie erstattet
+        question_count:
+          type: integer
+        answered_count:
+          type: integer
+        paid_open_count:
+          type:
+          - integer
+          - 'null'
+          description: Bezahlte Fragen ohne Antwort, nur für Creator und Moderation
+      additionalProperties: false
+      required:
+      - starts_at
+      - ends_at
+      - state
+      - prices
+      - answer_days
+      - question_count
+      - answered_count
+      - paid_open_count
+    ForumAnalytics:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        active_members:
+          type: integer
+        new_threads:
+          type: integer
+        replies:
+          type: integer
+        asked:
+          type: integer
+          description: Themen anderer und Fragen in Fragerunden
+        answered_bps:
+          type:
+          - integer
+          - 'null'
+          description: Anteil davon, auf den der Creator geantwortet hat
+        answer_seconds:
+          type:
+          - integer
+          - 'null'
+          description: Mittlere Zeit (Median) bis zur ersten Antwort des Creators
+        retention:
+          type:
+          - object
+          - 'null'
+          description: Mitglieder am Anfang des Zeitraums, die am Ende noch Mitglied sind. active war in den 30 Tagen davor im Forum aktiv. Null, wenn eine Gruppe weniger als 5 Personen hat
+          properties:
+            active:
+              $ref: '#/components/schemas/RetentionGroup'
+            others:
+              $ref: '#/components/schemas/RetentionGroup'
+          additionalProperties: false
+          required:
+          - active
+          - others
+        forums:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              active_members:
+                type: integer
+              new_threads:
+                type: integer
+              replies:
+                type: integer
+            additionalProperties: false
+            required:
+            - id
+            - name
+            - active_members
+            - new_threads
+            - replies
+        series:
+          type: array
+          description: Nur Tage, an denen etwas war
+          items:
+            type: object
+            properties:
+              day:
+                type: string
+                format: date
+              active_members:
+                type: integer
+              new_threads:
+                type: integer
+              replies:
+                type: integer
+            additionalProperties: false
+            required:
+            - day
+            - active_members
+            - new_threads
+            - replies
+      additionalProperties: false
+      required:
+      - from
+      - to
+      - active_members
+      - new_threads
+      - replies
+      - asked
+      - answered_bps
+      - answer_seconds
+      - retention
+      - forums
+      - series
+    RetentionGroup:
+      type: object
+      properties:
+        members:
+          type: integer
+        stayed_bps:
+          type: integer
+      additionalProperties: false
+      required:
+      - members
+      - stayed_bps
     ForumThreadUpdate:
       type: object
       description: Titel und Text ändert nur, wer das Thema geschrieben hat. Anpinnen, schliessen, ankündigen und verschieben kann nur die Moderation
@@ -33456,6 +36245,7 @@ components:
           - link
           - poll
           - post
+          - questions
         title:
           type: string
         slug:
@@ -33614,6 +36404,10 @@ components:
           anyOf:
           - $ref: '#/components/schemas/PostView'
           - type: 'null'
+        round:
+          anyOf:
+          - $ref: '#/components/schemas/QuestionRound'
+          - type: 'null'
         answer_comment_id:
           type:
           - string
@@ -33652,6 +36446,7 @@ components:
       - link
       - poll
       - post
+      - round
       - answer_comment_id
     ForumComment:
       type: object
@@ -33708,6 +36503,45 @@ components:
           type: boolean
         edited:
           type: boolean
+        question:
+          type:
+          - object
+          - 'null'
+          description: Nur bei Fragen in einer Fragerunde
+          properties:
+            answered:
+              type: boolean
+              description: Der Creator hat direkt darunter geantwortet
+            paid:
+              type: boolean
+              description: Bezahlt und nicht erstattet. Solche Fragen stehen oben
+            sale:
+              type:
+              - object
+              - 'null'
+              description: Nur für den Creator und die Person, die gefragt hat
+              properties:
+                status:
+                  type: string
+                  enum:
+                  - open
+                  - answered
+                  - refunded
+                amount:
+                  $ref: '#/components/schemas/Money'
+                answer_due_at:
+                  type: string
+                  format: date-time
+              additionalProperties: false
+              required:
+              - status
+              - amount
+              - answer_due_at
+          additionalProperties: false
+          required:
+          - answered
+          - paid
+          - sale
       additionalProperties: false
       required:
       - id
@@ -33724,6 +36558,7 @@ components:
       - vote
       - mine
       - edited
+      - question
     ChatMessage:
       type: object
       properties:
@@ -34071,6 +36906,7 @@ components:
           - approved
           - removed
           - post_comment
+          - question
         creator:
           type: object
           properties:
