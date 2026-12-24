@@ -7,9 +7,14 @@ import type { App } from '../plugins/validation';
 
 const DAY = 24 * 3600 * 1000;
 /** Bedenkzeit bis zur Löschung. Der PRD verlangt sie innert 30 Tagen. */
-const DELETE_AFTER = 14 * DAY;
+export const DELETE_AFTER = 14 * DAY;
 
-const deletionView = ({ id, status, execute_at }: deletion_requests) => ({ id, status, execute_at });
+export const deletionView = ({ id, status, execute_at, by_staff }: deletion_requests) => ({
+  id,
+  status,
+  execute_at,
+  by_staff,
+});
 
 /** Löschung des Kontos (F-7). Der Datenexport dazu steht in exports.ts. */
 export async function personalDataRoutes(app: App) {
@@ -49,11 +54,16 @@ export async function personalDataRoutes(app: App) {
   });
 
   app.delete('/me/deletion', { config: { access: 'user' } }, async (request, reply) => {
+    const open = { user_id: requireAuth(request).userId, status: 'scheduled' };
     const { count } = await db.deletion_requests.updateMany({
-      where: { user_id: requireAuth(request).userId, status: 'scheduled' },
+      where: { ...open, by_staff: false },
       data: { status: 'canceled' },
     });
-    if (!count) throw notFound();
+    if (!count) {
+      if (await db.deletion_requests.count({ where: open }))
+        throw new Problem(409, 'deletion_by_staff', 'Diese Löschung hat das Team der Plattform veranlasst');
+      throw notFound();
+    }
     return reply.code(204).send();
   });
 }

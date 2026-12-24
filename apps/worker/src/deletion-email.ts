@@ -20,6 +20,22 @@ const texts: Record<'de' | 'en', (date: string) => EmailText> = {
   }),
 };
 
+/** Hat das Team die Löschung veranlasst, kann die Person sie nicht zurückziehen. */
+const staffTexts: Record<'de' | 'en', (date: string) => EmailText> = {
+  de: (date) => ({
+    subject: 'Dein Konto wird gelöscht',
+    intro: ['Das Team von aera löscht dein Konto ', `am ${date}`, ' oder kurz danach.'],
+    button: 'Zum Datenschutz',
+    note: 'Bis dahin kannst du dort noch einen Export deiner Daten anfordern.',
+  }),
+  en: (date) => ({
+    subject: 'Your account will be deleted',
+    intro: ['The aera team will delete your account ', `on ${date}`, ' or shortly after.'],
+    button: 'Go to privacy settings',
+    note: 'Until then you can request an export of your data there.',
+  }),
+};
+
 /** Bestätigt den Antrag auf Löschung (F-7), damit ihn niemand unbemerkt für jemand anderen stellt. */
 export async function sendDeletionEmail(deps: EmailDeps, data: unknown) {
   const request = await deps.db.deletion_requests.findUnique({
@@ -37,7 +53,7 @@ export async function sendDeletionEmail(deps: EmailDeps, data: unknown) {
       ...renderEmail(
         locale,
         `${deps.webOrigin}/konto/datenschutz`,
-        texts[locale](date.format(request.execute_at)),
+        (request.by_staff ? staffTexts : texts)[locale](date.format(request.execute_at)),
       ),
     },
     { kind: 'account_deletion', user_id },

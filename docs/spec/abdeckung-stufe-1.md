@@ -109,6 +109,7 @@ Ergebnis: 99 von 99 Anforderungen haben mindestens eine Operation. 96 haben eige
 | A-9 | Schalter für Funktionen, Gebührenregeln, Systemmeldungen | `feature_flags`, `fee_rules`, `plans`, `platform_roles`, `system_messages` | `getPublicPage`, `adminListFeatureFlags`, `adminSetFeatureFlag`, `adminListFeeRules`, `adminCreateFeeRule`, `adminEndFeeRule`, `listSystemMessages`, `adminListSystemMessages`, `adminCreateSystemMessage`, `adminEndSystemMessage` |  |
 | A-10 | Unveränderbares Audit-Protokoll aller Admin-Aktionen | `audit_log`, `mfa_factors` | `adminListAuditLog` | Datenbank verhindert Ändern und Löschen |
 | A-11 | Server ansehen: Platz, Auslastung, Dienste, Sicherung, Fassung, Warteschlangen, Fehler | keine | `adminGetServer` | Der Server schreibt den Bericht selbst, siehe deploy/vps |
+| A-12 | Konten verwalten: alle Konten ansehen und suchen, anlegen, ändern, sperren, freischalten, löschen, Rechte im Admin-Bereich vergeben | `users`, `platform_roles`, `deletion_requests`, `moderation_actions`, `audit_log` | `adminListUsers`, `adminCreateUser`, `adminGetUser`, `adminUpdateUser`, `adminSuspendUser`, `adminUnsuspendUser`, `adminSignOutUser`, `adminSetUserRole`, `adminDeleteUser`, `adminKeepUser` | Den ersten Admin gibt es weiterhin nur über den Server |
 
 ## Abnahmekriterien der Stufe 1
 

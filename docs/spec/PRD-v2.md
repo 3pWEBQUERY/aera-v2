@@ -113,7 +113,7 @@ Die Plattform bedient alle Creator und Streamer, die mit einer bestehenden Reich
 | Kooperationspartner | Anteil an gemeinsamen Angeboten, Einsicht in deren Umsatz |
 | Marke (Sponsor) | Anfrage stellen, Auftrag verfolgen, zahlen |
 | Plattform-Moderation | Meldungen bearbeiten, Inhalte und Konten sperren |
-| Plattform-Admin | Gebühren, Schalter, Auszahlungssperren, Audit-Protokoll |
+| Plattform-Admin | Konten und Rechte, Gebühren, Schalter, Auszahlungssperren, Audit-Protokoll |
 
 ### Abgrenzung zu Patreon
 
@@ -617,6 +617,7 @@ Das Studio hat eine Seitenleiste, die nach Aufgaben gegliedert ist. Sie zeigt nu
 | A-9 | Schalter für Funktionen, Gebührenregeln, Systemmeldungen | 1 |
 | A-10 | Unveränderbares Audit-Protokoll aller Admin-Aktionen | 1 |
 | A-11 | Server ansehen: Platz, Auslastung, Dienste, Sicherung, Fassung, Warteschlangen, Fehler | 1 |
+| A-12 | Konten verwalten: alle Konten ansehen und suchen, anlegen, ändern, sperren, freischalten, löschen, Rechte im Admin-Bereich vergeben | 1 |
 
 ## 9. Zahlungen, Auszahlungen, Gebühren, Steuern
 
