@@ -16,13 +16,15 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Als Fan ansehen. Rolle, Breite und Beitrag stehen in der Adresse. */
 export default async function Page({ searchParams }: { searchParams: SearchParams }) {
   const search = await searchParams;
-  const { als, breite, beitrag, produkt, cursor } = search;
+  const { als, breite, beitrag, produkt, cursor, sprache } = search;
   const chosen = readFilter(search);
   const data = await loadArea('/seite/ansicht');
   const tier = data.tiers.find((x) => x.id === als && x.status === 'published');
   const role = tier?.id ?? (als === 'follower' ? 'follower' : 'visitor');
   const phone = breite === 'handy';
+  const language = sprache === 'de' || sprache === 'en' ? sprache : undefined;
   const query = tier ? `preview_as=tier&tier_id=${tier.id}` : `preview_as=${role}`;
+  const translated = language ? `${query}&locale=${language}` : query;
   const path = `/creators/${data.creator.handle}`;
   const collections =
     (await serverApi<ApiPage<Collection>>(`${path}/collections?limit=100&${query}`))?.items ?? [];
@@ -35,16 +37,16 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   const [t, locale, page, posts, product] = await Promise.all([
     getMessages(),
     getLocale(),
-    serverApi<PublicPage>(`${path}?${query}`),
+    serverApi<PublicPage>(`${path}?${translated}`),
     serverApi<ApiPage<PostView>>(`${path}/posts?${query}&${filter}`),
     typeof produkt === 'string'
-      ? serverApi<ProductView>(`${path}/products/${encodeURIComponent(produkt)}?${query}`)
+      ? serverApi<ProductView>(`${path}/products/${encodeURIComponent(produkt)}?${translated}`)
       : null,
   ]);
   if (!page || !posts) notFound();
 
   const href = (change: Record<string, string | undefined>) => {
-    const values = { als: role, breite: phone ? 'handy' : undefined, ...change };
+    const values = { als: role, breite: phone ? 'handy' : undefined, sprache: language, ...change };
     const params = new URLSearchParams(
       Object.entries(values).filter((entry): entry is [string, string] => Boolean(entry[1])),
     );
@@ -56,7 +58,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
     product: (slug) => href({ produkt: slug }),
     delivery: () => href({}),
     list: (selected) => href(selected),
-    keep: { als: role, ...(phone && { breite: 'handy' }) },
+    keep: { als: role, ...(phone && { breite: 'handy' }), ...(language && { sprache: language }) },
     follow: null,
     message: null,
     signIn: () => null,

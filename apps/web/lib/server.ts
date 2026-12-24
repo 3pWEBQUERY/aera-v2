@@ -3,7 +3,7 @@ import { cookies, headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 import { messages, type Locale } from '@/messages';
-import { API_URL } from './config';
+import { API_URL, LOCALE_HEADER } from './config';
 import type { ColorMode, User } from './types';
 
 /** Anfrage vom Server an die API im Namen des Besuchers. Ohne Anmeldung ergibt sie null. */
@@ -39,7 +39,7 @@ export async function requireUser(path: string): Promise<User> {
 }
 
 export async function getLocale(): Promise<Locale> {
-  const chosen = (await cookies()).get('locale')?.value;
+  const chosen = (await headers()).get(LOCALE_HEADER) ?? (await cookies()).get('locale')?.value;
   if (chosen === 'de' || chosen === 'en') return chosen;
   for (const part of ((await headers()).get('accept-language') ?? '').split(',')) {
     const language = part.trim().slice(0, 2).toLowerCase();

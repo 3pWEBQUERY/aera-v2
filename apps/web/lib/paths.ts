@@ -7,6 +7,12 @@ export const MEMBER_HOME = '/uebersicht';
 /** Registrierung ohne eigene Seite; ohne den Zusatz führt sie ins Onboarding für Creator. */
 export const JOIN_PATH = '/registrieren?als=mitglied';
 
+/** Leseliste, wie sie der Service Worker ohne Verbindung zeigt (public/sw.js). */
+export const OFFLINE_LIST = '/leseliste/offline';
+/** Ändert sich der Beitrag, ändert sich die Adresse, und das Gerät lädt ihn neu. */
+export const offlinePost = (item: { id: string; updated_at: string }) =>
+  `${OFFLINE_LIST}/${item.id}?stand=${Date.parse(item.updated_at)}`;
+
 /** Ziel nach der Anmeldung. Wer eine Seite erstellen will, beginnt sofort mit Schritt 1. */
 export const nextPath = (value: unknown, fallback = MEMBER_HOME) => safeRedirectPath(value) ?? fallback;
 

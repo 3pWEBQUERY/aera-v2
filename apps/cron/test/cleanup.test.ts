@@ -12,6 +12,7 @@ import {
   cleanUpUploads,
   cleanUpVideos,
   cleanUpWaitlists,
+  expireCopies,
   expireExports,
   purgePosts,
 } from '../src/cleanup';
@@ -326,4 +327,36 @@ it('vergisst nach 90 Tagen, wann ein Mitglied da war', async () => {
   });
   expect(await cleanUpActivity(db)).toEqual({ days: 1 });
   expect(await db.member_activity.count()).toBe(2);
+});
+
+it('löscht Kopien mit Wasserzeichen nach einem Tag, aber nicht den Code', async () => {
+  const { files, storage } = createMemoryStorage();
+  const owner = await db.users.create({ data: { email: 'kopie@example.com' } });
+  const creator = await db.creators.create({
+    data: { owner_user_id: owner.id, handle: 'kopie', name: 'Kopie' },
+  });
+  const add = async (code: string, hours: number) => {
+    const media = await db.media_assets.create({
+      data: {
+        creator_id: creator.id,
+        uploaded_by: owner.id,
+        kind: 'file',
+        purpose: 'content',
+        file_name: 'a.pdf',
+        mime_type: 'application/pdf',
+        size_bytes: 1,
+      },
+    });
+    const storage_key = `copies/${code}`;
+    files.set(storage_key, Buffer.from('x'));
+    const prepared_at = new Date(Date.now() - hours * 3_600_000);
+    await db.download_marks.create({
+      data: { code, creator_id: creator.id, media_id: media.id, user_id: owner.id, storage_key, prepared_at },
+    });
+  };
+  await add('AAAAAAAA', 25);
+  await add('BBBBBBBB', 23);
+  expect(await expireCopies(db, storage)).toEqual({ copies: 1 });
+  expect([...files.keys()]).toEqual(['copies/BBBBBBBB']);
+  expect(await db.download_marks.count({ where: { creator_id: creator.id } })).toBe(2);
 });

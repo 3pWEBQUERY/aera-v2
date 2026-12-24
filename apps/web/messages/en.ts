@@ -293,6 +293,7 @@ export const en: Messages = {
     post_not_published: 'This post is no longer published. Reload the page.',
     already_sold: 'Someone bought this post, so it can’t be deleted.',
     poll_has_votes: 'Someone has already voted in this poll. Reload the page.',
+    reading_list_full: 'Your reading list is full at 100 posts. Remove one first.',
     comments_closed: 'Comments are closed for this post.',
     poll_closed: 'This poll has ended.',
     segment_name_taken: 'There is already a segment with this name.',

@@ -520,8 +520,11 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
 
 /** Hier handelt jeder als Besucher einer öffentlichen Seite, und die Zeile gehört danach Miras Seite. */
 const AS_VISITOR = ['followCreator', 'unfollowCreator', 'recordVisit'];
-/** Nennt je Beitrag, warum er unverändert blieb; eine gespeicherte Auswahl wirkt nur auf eigene Mitglieder. */
-const HARMLESS = ['bulkUpdatePosts', 'createSegment'];
+/**
+ * Nennt je Beitrag, warum er unverändert blieb; eine gespeicherte Auswahl wirkt nur auf eigene Mitglieder; von der
+ * eigenen Leseliste lässt sich nehmen, was nicht darauf steht.
+ */
+const HARMLESS = ['bulkUpdatePosts', 'createSegment', 'removeFromReadingList'];
 /** Beendet die eigene Sitzung oder das eigene Konto des Angreifers und hat keine fremde Kennung. */
 const OWN_SESSION = ['signOut', 'signOutEverywhere', 'requestDeletion', 'revokeOtherSessions'];
 
@@ -556,6 +559,9 @@ async function attack(
     variant: 'display',
     playlist: 'high.m3u8',
     checkoutToken: 'x'.repeat(43),
+    markCode: 'GEHE-1M00',
+    feedToken: 'x'.repeat(65),
+    episodeFile: `${randomUUID()}.mp3`,
     token: 'x'.repeat(43),
     code: 'geheim2',
     key: 'signups',

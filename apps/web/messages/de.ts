@@ -299,6 +299,7 @@ export const de = {
     post_not_published: 'Dieser Beitrag ist nicht mehr veröffentlicht. Lade die Seite neu.',
     already_sold: 'Diesen Beitrag hat jemand gekauft. Er lässt sich nicht löschen.',
     poll_has_votes: 'In dieser Umfrage wurde schon abgestimmt. Lade die Seite neu.',
+    reading_list_full: 'Deine Leseliste ist mit 100 Beiträgen voll. Nimm zuerst einen herunter.',
     comments_closed: 'Zu diesem Beitrag gibt es keine Kommentare mehr.',
     poll_closed: 'Diese Umfrage ist beendet.',
     segment_name_taken: 'Ein Segment mit diesem Namen gibt es schon.',

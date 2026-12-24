@@ -1,5 +1,6 @@
 import { REQUEST_DAYS } from '@aera/core/link-page';
 import type { Storage } from '@aera/core/storage';
+import { COPY_HOURS } from '@aera/core/watermark';
 import { allVideoKeys } from '@aera/core/video';
 import type { Db } from '@aera/db';
 import { ACTIVITY_DAYS } from '@aera/db/members';
@@ -127,6 +128,8 @@ export async function cleanUpFiles(db: Db, storage: Storage, now = new Date()) {
       products: { none: {} },
       product_files: { none: {} },
       message_attachments: { none: {} },
+      // Zuerst räumt expireCopies die gezeichneten Kopien weg.
+      download_marks: { none: { storage_key: { not: null } } },
       broadcast_attachments: { none: {} },
     },
     include: { media_variants: true, media_captions: true },
@@ -168,6 +171,24 @@ export async function cleanUpVideos(db: Db, storage: Storage, now = new Date()) 
     ]);
   }
   return { videos: rows.length };
+}
+
+/** Entfernt Kopien mit Wasserzeichen nach einem Tag, je Lauf höchstens 1000. Der Code bleibt, damit er sich zuordnen lässt. */
+export async function expireCopies(db: Db, storage: Storage, now = new Date()) {
+  const rows = await db.download_marks.findMany({
+    where: {
+      storage_key: { not: null },
+      prepared_at: { lt: new Date(now.getTime() - COPY_HOURS * 3_600_000) },
+    },
+    select: { id: true, storage_key: true },
+    take: 1000,
+  });
+  await storage.remove(rows.map((r) => r.storage_key!));
+  await db.download_marks.updateMany({
+    where: { id: { in: rows.map((r) => r.id) } },
+    data: { storage_key: null },
+  });
+  return { copies: rows.length };
 }
 
 /** Entfernt abgelaufene Exporte aus dem Bucket, je Lauf höchstens 1000. */
