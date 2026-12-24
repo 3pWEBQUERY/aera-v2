@@ -20,6 +20,18 @@ export const postDate = (at: Date | string, timeZone: string, locale: Locale) =>
     timeZone,
   }).format(new Date(at));
 
+/** «Do., 24. Dez. 2026, 18:00», wo es auf den Wochentag ankommt. */
+export const meetingTime = (at: Date | string, timeZone: string, locale: Locale) =>
+  new Intl.DateTimeFormat(TAG[locale], {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone,
+  }).format(new Date(at));
+
 /** «28. Dez.», wo wenig Platz ist. */
 export const shortDay = (at: Date | string, timeZone: string, locale: Locale) =>
   new Intl.DateTimeFormat(TAG[locale], { day: 'numeric', month: 'short', timeZone }).format(new Date(at));

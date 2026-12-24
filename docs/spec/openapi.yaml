@@ -9404,6 +9404,777 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/booking-types:
+    get:
+      operationId: listBookingTypes
+      tags:
+      - Postfach
+      summary: Eigene Angebote für Video-Calls
+      x-requirements:
+      - D-7
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CallType'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createBookingType
+      tags:
+      - Postfach
+      summary: Angebot für Video-Calls anlegen
+      x-requirements:
+      - D-7
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CallTypeInput'
+      responses:
+        '201':
+          description: Angelegt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallType'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/booking-types/{bookingTypeId}:
+    put:
+      operationId: updateBookingType
+      tags:
+      - Postfach
+      summary: Angebot ändern; schon gebuchte Calls bleiben, wie sie waren
+      x-requirements:
+      - D-7
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: bookingTypeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CallTypeInput'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallType'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteBookingType
+      tags:
+      - Postfach
+      summary: Angebot löschen; gebuchte Calls finden trotzdem statt
+      x-requirements:
+      - D-7
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: bookingTypeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/booking-types/{bookingTypeId}/slots:
+    get:
+      operationId: listCallSlots
+      tags:
+      - Postfach
+      summary: Freie Zeiten für einen Video-Call
+      x-requirements:
+      - D-7
+      x-role: Öffentlich
+      security: []
+      parameters:
+      - name: bookingTypeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallSlots'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/booking-settings:
+    get:
+      operationId: getBookingSettings
+      tags:
+      - Postfach
+      summary: Eigene Zeiten und Regeln für Video-Calls
+      x-requirements:
+      - D-7
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallSettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      operationId: updateBookingSettings
+      tags:
+      - Postfach
+      summary: Zeiten und Regeln ändern; sie gelten für neue Buchungen
+      x-requirements:
+      - D-7
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CallSettingsInput'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallSettings'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/booking-settings/calendar:
+    put:
+      operationId: setBookingCalendar
+      tags:
+      - Postfach
+      summary: Eigenen Kalender verbinden oder trennen; seine Termine sperren Zeiten
+      x-requirements:
+      - D-7
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - url
+              properties:
+                url:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 2000
+                  description: iCal-Adresse, die mit https:// oder webcal:// beginnt. Die API gibt sie nie wieder heraus.
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallSettings'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/booking-settings/feed:
+    post:
+      operationId: createBookingFeed
+      tags:
+      - Postfach
+      summary: Neue Adresse, unter der ein Kalender die Termine abonniert; die bisherige gilt nicht mehr
+      x-requirements:
+      - D-7
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '201':
+          description: Angelegt
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - url
+                properties:
+                  url:
+                    type: string
+                    format: uri
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteBookingFeed
+      tags:
+      - Postfach
+      summary: Abonnieren im Kalender ausschalten
+      x-requirements:
+      - D-7
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/calendars/{calendarToken}:
+    get:
+      operationId: readBookingFeed
+      tags:
+      - Postfach
+      summary: Termine eines Creators als Kalender; die geheime Adresse ist der Zugang
+      x-requirements:
+      - D-7
+      x-role: Wer die Adresse kennt
+      security: []
+      parameters:
+      - name: calendarToken
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 20
+          maxLength: 100
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            text/calendar:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/bookings:
+    get:
+      operationId: listCalls
+      tags:
+      - Postfach
+      summary: Video-Calls als Fan oder Creator; anstehende nach Zeit, vergangene die neusten zuerst
+      x-requirements:
+      - D-7
+      x-role: Fan oder Creator
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: as
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - fan
+          - creator
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - open
+          - done
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                - next_cursor
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Call'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/bookings/{callId}:
+    get:
+      operationId: getCall
+      tags:
+      - Postfach
+      summary: Einzelner Video-Call
+      x-requirements:
+      - D-7
+      x-role: Fan oder Creator
+      security:
+      - session: []
+      parameters:
+      - name: callId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Call'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/bookings/{callId}/slots:
+    get:
+      operationId: listCallMoves
+      tags:
+      - Postfach
+      summary: Zeiten, auf die der Fan den Call verschieben kann
+      x-requirements:
+      - D-7
+      x-role: Fan
+      security:
+      - session: []
+      parameters:
+      - name: callId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallSlots'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/bookings/{callId}/move:
+    post:
+      operationId: moveCall
+      tags:
+      - Postfach
+      summary: Auf eine freie Zeit verschieben, bis free_until
+      x-requirements:
+      - D-7
+      x-role: Fan
+      security:
+      - session: []
+      parameters:
+      - name: callId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - start
+              properties:
+                start:
+                  type: string
+                  format: date-time
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Call'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/bookings/{callId}/ask-to-move:
+    post:
+      operationId: askToMoveCall
+      tags:
+      - Postfach
+      summary: Den Fan um eine andere Zeit bitten; er darf dann auch kostenlos absagen
+      x-requirements:
+      - D-7
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: callId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                note:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 500
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Call'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/bookings/{callId}/cancel:
+    post:
+      operationId: cancelCall
+      tags:
+      - Postfach
+      summary: Absagen und ganz erstatten; Fans bis free_until, Creator bis zum Beginn
+      x-requirements:
+      - D-7
+      x-role: Fan oder Creator
+      security:
+      - session: []
+      parameters:
+      - name: callId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                note:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 500
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Call'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/bookings/{callId}/room:
+    get:
+      operationId: enterCallRoom
+      tags:
+      - Postfach
+      summary: Zugang zum Video-Raum, zehn Minuten vor dem Beginn bis zehn Minuten nach dem Ende
+      x-requirements:
+      - D-7
+      x-role: Fan oder Creator
+      security:
+      - session: []
+      parameters:
+      - name: callId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallRoom'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/bookings/{callId}/signals:
+    post:
+      operationId: sendCallSignal
+      tags:
+      - Postfach
+      summary: Angaben für die direkte Verbindung an die andere Seite
+      x-requirements:
+      - D-7
+      x-role: Fan oder Creator
+      security:
+      - session: []
+      parameters:
+      - name: callId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CallSignal'
+      responses:
+        '204':
+          description: Erledigt, ohne Inhalt
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/bookings/{callId}/live:
+    get:
+      operationId: openCallRoom
+      tags:
+      - Eingehend
+      summary: WebSocket mit den Meldungen der anderen Seite; hält fest, wer im Raum war
+      x-requirements:
+      - D-7
+      x-role: Fan oder Creator
+      security:
+      - session: []
+      parameters:
+      - name: callId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: session
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: Kennung des Fensters
+      responses:
+        '101':
+          description: Wechsel zu WebSocket
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/broadcasts:
     get:
       operationId: listBroadcasts
@@ -20060,6 +20831,11 @@ components:
           - published
         tips_enabled:
           type: boolean
+        call_offers:
+          type: array
+          items:
+            $ref: '#/components/schemas/CallOffer'
+          description: Leer, solange Fans hier keine Video-Calls buchen können.
         request_offers:
           type: array
           items:
@@ -20121,6 +20897,7 @@ components:
       - url
       - status
       - tips_enabled
+      - call_offers
       - request_offers
       - messages_enabled
       - channels
@@ -22874,6 +23651,7 @@ components:
           - paid_message
           - message_unlock
           - request
+          - booking
           - tier
           - gift
           - bundle
@@ -22895,6 +23673,14 @@ components:
             type: string
             maxLength: 1000
           description: Nur bei einer Wunsch-Anfrage, je Kennung der Frage eine Antwort
+        start:
+          type: string
+          format: date-time
+          description: Nur bei einem Video-Call, eine der freien Zeiten
+        topic:
+          type: string
+          maxLength: 1000
+          description: Nur bei einem Video-Call, was der Fan besprechen möchte
         months:
           type: integer
           enum:
@@ -22914,7 +23700,7 @@ components:
       additionalProperties: false
       required:
       - kind
-      description: id ist der Beitrag, das Produkt, das Bundle, der Zeitpass, die Stufe oder der gesperrte Anhang, beim Geschenk die verschenkte Stufe oder der Beitrag, bei einer Wunsch-Anfrage das Angebot. amount_minor nur bei Trinkgeld und freier Preiswahl, message bei Trinkgeld und bezahlter Nachricht.
+      description: id ist der Beitrag, das Produkt, das Bundle, der Zeitpass, die Stufe oder der gesperrte Anhang, beim Geschenk die verschenkte Stufe oder der Beitrag, bei Wunsch-Anfrage und Video-Call das Angebot. amount_minor nur bei Trinkgeld und freier Preiswahl, message bei Trinkgeld und bezahlter Nachricht.
     CheckoutInput:
       type: object
       properties:
@@ -23159,6 +23945,7 @@ components:
           - paid_message
           - message_unlock
           - request
+          - booking
           - tier
           - gift
           - bundle
@@ -24294,6 +25081,458 @@ components:
       - fields
       - prices
       - published
+    CallOffer:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        minutes:
+          type: integer
+        prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/Money'
+      additionalProperties: false
+      required:
+      - id
+      - title
+      - description
+      - minutes
+      - prices
+      description: Angebot für einen Video-Call, wie Fans es sehen. [D-7]
+    CallType:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        minutes:
+          type: integer
+        prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/Money'
+        status:
+          type: string
+          enum:
+          - draft
+          - published
+      additionalProperties: false
+      required:
+      - id
+      - title
+      - description
+      - minutes
+      - prices
+      - status
+    CallTypeInput:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 80
+        description:
+          type:
+          - string
+          - 'null'
+          maxLength: 600
+        minutes:
+          type: integer
+          enum:
+          - 15
+          - 30
+          - 45
+          - 60
+          - 90
+          - 120
+        prices:
+          type: array
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/Money'
+        published:
+          type: boolean
+          description: Für Fans sichtbar. Dafür braucht es einen Preis und die eingerichtete Auszahlung.
+      additionalProperties: false
+      required:
+      - title
+      - minutes
+      - prices
+      - published
+    CallSlots:
+      type: object
+      properties:
+        slots:
+          type: array
+          items:
+            type: string
+            format: date-time
+        cancel_hours:
+          type: integer
+      additionalProperties: false
+      required:
+      - slots
+      - cancel_hours
+    CallSettingsInput:
+      type: object
+      properties:
+        hours:
+          type: array
+          maxItems: 21
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - weekday
+            - from
+            - to
+            properties:
+              weekday:
+                type: integer
+                minimum: 1
+                maximum: 7
+                description: Montag ist 1
+              from:
+                type: string
+                pattern: ^([01]\d|2[0-3]):[0-5]\d$
+              to:
+                type: string
+                pattern: ^([01]\d|2[0-3]):[0-5]\d$
+        gap_minutes:
+          type: integer
+          enum:
+          - 0
+          - 15
+          - 30
+          - 60
+          description: Pause vor und nach jedem Termin
+        notice_hours:
+          type: integer
+          enum:
+          - 1
+          - 4
+          - 24
+          - 48
+          - 168
+        ahead_days:
+          type: integer
+          enum:
+          - 7
+          - 14
+          - 30
+          - 60
+          - 90
+        cancel_hours:
+          type: integer
+          enum:
+          - 2
+          - 12
+          - 24
+          - 48
+          - 72
+          - 168
+          description: So viele Stunden vorher darf der Fan kostenlos absagen oder verschieben
+        away_from:
+          type:
+          - string
+          - 'null'
+          format: date
+        away_until:
+          type:
+          - string
+          - 'null'
+          format: date
+      additionalProperties: false
+      required:
+      - hours
+      - gap_minutes
+      - notice_hours
+      - ahead_days
+      - cancel_hours
+    CallSettings:
+      type: object
+      properties:
+        hours:
+          type: array
+          maxItems: 21
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - weekday
+            - from
+            - to
+            properties:
+              weekday:
+                type: integer
+                minimum: 1
+                maximum: 7
+                description: Montag ist 1
+              from:
+                type: string
+                pattern: ^([01]\d|2[0-3]):[0-5]\d$
+              to:
+                type: string
+                pattern: ^([01]\d|2[0-3]):[0-5]\d$
+        gap_minutes:
+          type: integer
+          enum:
+          - 0
+          - 15
+          - 30
+          - 60
+          description: Pause vor und nach jedem Termin
+        notice_hours:
+          type: integer
+          enum:
+          - 1
+          - 4
+          - 24
+          - 48
+          - 168
+        ahead_days:
+          type: integer
+          enum:
+          - 7
+          - 14
+          - 30
+          - 60
+          - 90
+        cancel_hours:
+          type: integer
+          enum:
+          - 2
+          - 12
+          - 24
+          - 48
+          - 72
+          - 168
+          description: So viele Stunden vorher darf der Fan kostenlos absagen oder verschieben
+        away_from:
+          type:
+          - string
+          - 'null'
+          format: date
+        away_until:
+          type:
+          - string
+          - 'null'
+          format: date
+        time_zone:
+          type: string
+          description: Zeitzone des Kontos. In ihr gelten hours und die Pause.
+        feed_active:
+          type: boolean
+        calendar:
+          anyOf:
+          - type: object
+            properties:
+              host:
+                type: string
+              status:
+                type: string
+                enum:
+                - pending
+                - ok
+                - failed
+              synced_at:
+                type:
+                - string
+                - 'null'
+                format: date-time
+            additionalProperties: false
+            required:
+            - host
+            - status
+            - synced_at
+          - type: 'null'
+      additionalProperties: false
+      required:
+      - hours
+      - gap_minutes
+      - notice_hours
+      - ahead_days
+      - cancel_hours
+      - away_from
+      - away_until
+      - time_zone
+      - feed_active
+      - calendar
+      description: Zeiten und Regeln für Video-Calls samt Kalenderabgleich. [D-7]
+    Call:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        creator:
+          $ref: '#/components/schemas/PublicCreator'
+        fan:
+          anyOf:
+          - type: object
+            properties:
+              user_id:
+                type: string
+                format: uuid
+              display_name:
+                type:
+                - string
+                - 'null'
+            additionalProperties: false
+            required:
+            - user_id
+            - display_name
+          - type: 'null'
+          description: Nur für den Creator.
+        title:
+          type: string
+        topic:
+          type:
+          - string
+          - 'null'
+          description: Was der Fan besprechen möchte
+        minutes:
+          type: integer
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        room_opens_at:
+          type: string
+          format: date-time
+        room_closes_at:
+          type: string
+          format: date-time
+        price:
+          $ref: '#/components/schemas/Money'
+        status:
+          type: string
+          enum:
+          - booked
+          - completed
+          - missed
+          - canceled
+          - refunded
+          description: missed heisst, der Creator kam nicht; der Fan erhält sein Geld zurück.
+        canceled_by:
+          type:
+          - string
+          - 'null'
+          description: creator, fan oder leer, wenn die Zeit während der Zahlung vergeben wurde
+        note:
+          type:
+          - string
+          - 'null'
+          description: Nachricht zur Absage oder zur Bitte um eine andere Zeit
+        free_until:
+          type: string
+          format: date-time
+        move_asked:
+          type: boolean
+          description: Der Creator bittet um eine andere Zeit.
+        can_cancel:
+          type: boolean
+        can_move:
+          type: boolean
+          description: Beim Fan verschieben, beim Creator um eine andere Zeit bitten
+        created_at:
+          type: string
+          format: date-time
+        closed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - creator
+      - fan
+      - title
+      - topic
+      - minutes
+      - starts_at
+      - ends_at
+      - room_opens_at
+      - room_closes_at
+      - price
+      - status
+      - canceled_by
+      - note
+      - free_until
+      - move_asked
+      - can_cancel
+      - can_move
+      - created_at
+      - closed_at
+      description: Bezahlter Video-Call. Das Geld wird nach dem Gespräch frei. [D-7]
+    CallRoom:
+      type: object
+      properties:
+        side:
+          type: string
+          enum:
+          - creator
+          - fan
+        ice_servers:
+          type: array
+          description: Vermittler mit Zugangsdaten auf Zeit. Leer heisst, die Browser verbinden sich ohne ihn.
+          items:
+            type: object
+            properties:
+              urls:
+                type: array
+                items:
+                  type: string
+              username:
+                type: string
+              credential:
+                type: string
+            additionalProperties: false
+            required:
+            - urls
+            - username
+            - credential
+      additionalProperties: false
+      required:
+      - side
+      - ice_servers
+    CallSignal:
+      type: object
+      properties:
+        session:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - here
+          - restart
+          - description
+          - candidate
+        data:
+          type: object
+          description: Angaben von WebRTC, nur bei description und candidate
+      additionalProperties: false
+      required:
+      - session
+      - kind
     Request:
       type: object
       properties:
@@ -26705,6 +27944,7 @@ components:
           type: string
           enum:
           - paid_message_due
+          - call_soon
           - request_due
           - members_fading
           - payout_requirements
@@ -29221,6 +30461,7 @@ components:
           - paid_message
           - message_unlock
           - request
+          - booking
           - gift
           - bundle
           - pass
@@ -29275,6 +30516,7 @@ components:
           - paid_message
           - message_unlock
           - request
+          - booking
           - gift
           - bundle
           - pass

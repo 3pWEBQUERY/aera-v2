@@ -14,6 +14,8 @@ export type RefundReason =
   | 'request_declined'
   | 'request_canceled'
   | 'request_expired'
+  | 'booking_canceled'
+  | 'booking_missed'
   | 'moderation'
   | 'duplicate'
   | 'fraud'
@@ -206,6 +208,10 @@ async function settle(tx: DbLike, paymentId: string) {
       });
       await tx.requests.updateMany({
         where: { order_id: payment.order_id, status: { in: ['open', 'accepted', 'delivering'] } },
+        data: { status: 'refunded', closed_at: new Date() },
+      });
+      await tx.bookings.updateMany({
+        where: { order_id: payment.order_id, status: { in: ['booked', 'taken'] } },
         data: { status: 'refunded', closed_at: new Date() },
       });
     } else {

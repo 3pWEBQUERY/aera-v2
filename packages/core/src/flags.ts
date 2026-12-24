@@ -15,6 +15,7 @@ export const FEE_KINDS = [
   'paid_message',
   'message_unlock',
   'request',
+  'booking',
   'gift',
   'bundle',
   'pass',

@@ -117,6 +117,8 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
       where v.user_id = ${user} and m.deleted_at is null and m.status = 'sent'`,
     wunsch_anfragen: Prisma.sql`select c.name as creator, r.title, r.answers, r.status, r.note, r.due_at, r.created_at, r.closed_at
       from requests r join creators c on c.id = r.creator_id where r.user_id = ${user} and r.status <> 'awaiting_payment'`,
+    calls: Prisma.sql`select c.name as creator, b.title, b.topic, b.starts_at, b.ends_at, b.status, b.note, b.canceled_by, b.fan_joined_at, b.created_at
+      from bookings b join creators c on c.id = b.creator_id where b.user_id = ${user} and b.status <> 'awaiting_payment'`,
     rundnachrichten: Prisma.sql`select b.body, b.currency, b.amount_minor, b.status, b.send_at, b.sent_at, b.created_at
       from broadcasts b where b.created_by = ${user}`,
     einladungen: Prisma.sql`select c.name as creator, m.email, m.name, m.member_since, m.invited_at, m.opened_at, m.unsubscribed_at

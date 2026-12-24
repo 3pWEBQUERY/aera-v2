@@ -77,6 +77,8 @@ import { automationRoutes } from './routes/automations';
 import { recommendationRoutes } from './routes/recommendations';
 import { retentionRoutes } from './routes/retention';
 import { reportRoutes } from './routes/reports';
+import { callRoutes } from './routes/calls';
+import { callRoomRoutes } from './routes/call-room';
 import { requestRoutes } from './routes/requests';
 import { emailWebhook } from './routes/email-webhook';
 import { stripeWebhook } from './routes/stripe-webhook';
@@ -196,6 +198,8 @@ export async function buildApp(ctx: Context) {
       conversationRoutes,
       inboxRoutes,
       broadcastRoutes,
+      callRoutes,
+      callRoomRoutes,
       requestRoutes,
       alertRoutes,
       integrationRoutes,

@@ -1,3 +1,4 @@
+import { calendarFile } from '@aera/core/calendar';
 import { linkBookingJob } from '@aera/core/queues';
 import { createToken, hashToken } from '@aera/core/tokens';
 import { deliver, isSuppressed, renderEmail, type EmailDeps, type EmailText } from './email';
@@ -66,47 +67,6 @@ const texts: Record<'de' | 'en', Record<'visitor' | 'creator', Record<'booked' |
     },
   },
 };
-
-const utc = (at: Date) => at.toISOString().replace(/[-:]|\.\d{3}/g, '');
-/** Eintrag für den Kalender (RFC 5545). Zeilen über 75 Byte werden umbrochen. */
-export function calendarFile(event: {
-  id: string;
-  title: string;
-  place: string | null;
-  from: Date;
-  to: Date;
-}) {
-  const text = (value: string) => value.replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n');
-  const fold = (line: string) => {
-    let size = 0;
-    return [...line]
-      .map((char) => {
-        const bytes = Buffer.byteLength(char);
-        size += bytes;
-        if (size <= 74) return char;
-        size = bytes + 1;
-        return `\r\n ${char}`;
-      })
-      .join('');
-  };
-  return [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//aera//Termine//DE',
-    'BEGIN:VEVENT',
-    `UID:${event.id}@aera`,
-    `DTSTAMP:${utc(new Date())}`,
-    `DTSTART:${utc(event.from)}`,
-    `DTEND:${utc(event.to)}`,
-    `SUMMARY:${text(event.title)}`,
-    ...(event.place ? [`LOCATION:${text(event.place)}`] : []),
-    'END:VEVENT',
-    'END:VCALENDAR',
-    '',
-  ]
-    .map(fold)
-    .join('\r\n');
-}
 
 /** Meldet einen Termin von der Link-Seite, gebucht oder abgesagt, der Person oder dem Creator (S-5). */
 export async function sendLinkBookingEmail(deps: EmailDeps, data: unknown) {

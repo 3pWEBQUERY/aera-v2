@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { calendarFile } from '@aera/core/calendar';
 import { hashToken } from '@aera/core/tokens';
 import { createDb, type Db } from '@aera/db';
 import { createTestDatabase } from '@aera/db/testing';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { calendarFile, sendLinkBookingEmail } from '../src/link-booking-email';
+import { sendLinkBookingEmail } from '../src/link-booking-email';
 import type { Mail } from '../src/mailer';
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;

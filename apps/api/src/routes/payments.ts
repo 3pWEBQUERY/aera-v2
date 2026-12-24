@@ -19,6 +19,7 @@ const query = pageQuery.extend({
       'paid_message',
       'message_unlock',
       'request',
+      'booking',
       'gift',
       'bundle',
       'pass',

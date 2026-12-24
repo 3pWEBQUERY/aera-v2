@@ -12,6 +12,7 @@
     "./channels": "./src/channels.ts",
     "./discord": "./src/discord.ts",
     "./automations": "./src/automations.ts",
+    "./bookings": "./src/bookings.ts",
     "./follows": "./src/follows.ts",
     "./broadcasts": "./src/broadcasts.ts",
     "./inbox": "./src/inbox.ts",

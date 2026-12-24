@@ -8,6 +8,7 @@ import { checkoutDe } from './checkout-de';
 import { paymentMethodsDe } from './payment-methods-de';
 import { growthDe, growthErrorsDe } from './growth-de';
 import { contactDe } from './contact-de';
+import { callsDe } from './calls-de';
 import { requestsDe } from './requests-de';
 import { homeDe } from './home-de';
 import { discordDe } from './discord-de';
@@ -42,6 +43,7 @@ export const de = {
   ...inboxDe,
   ...contactDe,
   ...requestsDe,
+  ...callsDe,
   ...keepDe,
   ...studioDe,
   ...forumDe,
@@ -262,6 +264,10 @@ export const de = {
     broadcast_sent: 'Diese Rundnachricht ist schon unterwegs. Lade die Seite neu.',
     broadcast_limit: 'Mehr als fünf Rundnachrichten in 24 Stunden gehen nicht. Plane sie für später.',
     request_closed: 'Diese Anfrage hat sich inzwischen geändert. Lade die Seite neu.',
+    slot_taken: 'Diese Zeit ist nicht mehr frei. Wähle eine andere.',
+    booking_closed: 'Dieser Call ist vorbei oder schon abgesagt. Lade die Seite neu.',
+    too_late: 'Dafür ist es zu spät. Lade die Seite neu.',
+    room_closed: 'Der Video-Raum ist gerade nicht offen.',
     limit_reached: 'Mehr davon gehen nicht. Lösche zuerst etwas, das du nicht mehr brauchst.',
     payouts_missing: 'Richte zuerst die Auszahlung ein.',
     tier_not_published: 'Eine zugeordnete Stufe ist noch ein Entwurf. Veröffentliche sie zuerst.',

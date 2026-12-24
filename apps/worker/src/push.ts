@@ -1,5 +1,6 @@
 import { PLATFORM_NAMES, type Platform } from '@aera/core/channels';
 import { vapidPublicKey } from '@aera/core/push';
+import { toLocal } from '@aera/core/time';
 import { pushJob, type PushJob } from '@aera/core/queues';
 import { textLines, type TextBlock } from '@aera/core/rich-text';
 import { Prisma, type Db } from '@aera/db';
@@ -75,12 +76,14 @@ const texts = {
     live: (name: string) => `${name} ist jetzt live`,
     attachment: 'Anhang',
     paid: (amount: string) => `Bezahlte Nachricht, ${amount}`,
+    call: (title: string, time: string) => `${title} beginnt um ${time}`,
   },
   en: {
     reply: (name: string) => `${name} replied to you`,
     live: (name: string) => `${name} is live now`,
     attachment: 'Attachment',
     paid: (amount: string) => `Paid message, ${amount}`,
+    call: (title: string, time: string) => `${title} starts at ${time}`,
   },
 };
 
@@ -182,6 +185,26 @@ const notices: {
     };
   },
 
+  async call(db, { id, user_id }) {
+    const call = await db.bookings.findFirst({
+      where: { id, status: 'booked', starts_at: { gt: new Date() } },
+      include: { creators: { include: { users_creators_owner_user_idTousers: true } }, users: true },
+    });
+    if (!call) return null;
+    const { creators: creator, users: fan } = call;
+    const forFan = fan.id === user_id;
+    const person = forFan ? fan : creator.users_creators_owner_user_idTousers;
+    if (person.id !== user_id) return null;
+    return {
+      user_id,
+      creator_id: creator.id,
+      pref: forFan ? 'message' : 'creator_tasks',
+      title: forFan ? creator.name : (fan.display_name ?? 'Fan'),
+      body: texts[localeOf(person)].call(call.title, toLocal(call.starts_at, person.time_zone).time),
+      path: `${forFan ? '/calls' : '/studio/calls'}/${id}`,
+      tag: `call-${id}`,
+    };
+  },
   async live(db, { id, user_id }) {
     const creator = Prisma.sql`${id}::uuid`;
     const [streams, [person], page] = await Promise.all([

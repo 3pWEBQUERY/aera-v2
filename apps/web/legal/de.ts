@@ -63,6 +63,7 @@ export const legalDe = ({ name, address, email, site }: Operator): LegalTexts =>
                 'Verknüpfte Kanäle von Creatorn bei Twitch, YouTube und Kick: Einzelheiten stehen unten im Abschnitt «Verknüpfte Kanäle».',
                 'Dateien, die du hochlädst. Standortangaben entfernen wir aus Bildern.',
                 'Meldungen, Anfragen aus Kontaktformularen und Terminanfragen.',
+                'Video-Calls: Zeit, Thema und wann beide Seiten im Raum waren. Bild und Ton gehen verschlüsselt von Browser zu Browser oder über unseren Server und werden nicht aufgezeichnet. Verbindet ein Creator seinen Kalender, speichern wir daraus nur, wann er besetzt ist.',
                 'Downloads: Lädst du eine geschützte Datei, trägt sie deinen Namen und einen Code. Der Creator kann damit nachsehen, wer sie geladen hat.',
                 'Podcast-Feeds: wann dein persönlicher Link zuletzt genutzt wurde und einen Tag lang, von wie vielen Anschlüssen.',
                 'Technisches Protokoll: Unsere Server halten Aufrufe mit IP-Adresse fest, um Fehler und Angriffe zu erkennen.',

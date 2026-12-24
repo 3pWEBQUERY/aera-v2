@@ -3,6 +3,7 @@ import { linkBooking, type LinkContent } from '@aera/core/link-page';
 import type { LinkBookingJob } from '@aera/core/queues';
 import { hashToken } from '@aera/core/tokens';
 import type { DbLike, link_bookings } from '@aera/db';
+import { busyTimes, lockCalendar } from '@aera/db/bookings';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { shownBlock } from '../lib/link-page';
@@ -48,14 +49,9 @@ export async function linkBookingRoutes(app: App) {
       zone: creator.users_creators_owner_user_idTousers.time_zone,
     };
   }
-  /** Termine aller Bausteine belegen dieselbe Person. */
-  async function free(tx: DbLike, creator_id: string, rules: BookingRules, zone: string) {
-    const busy = await tx.link_bookings.findMany({
-      where: { creator_id, canceled_at: null, ends_at: { gt: new Date() } },
-      select: { starts_at: true, ends_at: true },
-    });
-    return freeSlots(rules, zone, busy);
-  }
+  /** Alle Termine, auch bezahlte Calls, belegen dieselbe Person. */
+  const free = async (tx: DbLike, creator_id: string, rules: BookingRules, zone: string) =>
+    freeSlots(rules, zone, await busyTimes(tx, creator_id));
   /** Der Termin gilt, auch wenn eine E-Mail nicht hinausgeht. */
   const notify = (request: FastifyRequest, ...jobs: LinkBookingJob[]) =>
     Promise.all(
@@ -87,7 +83,7 @@ export async function linkBookingRoutes(app: App) {
       const starts_at = new Date(start);
       const { id } = await db.$transaction(async (tx) => {
         // Zwei Personen können dieselbe Zeit im selben Moment wählen.
-        await tx.$queryRaw`select id from creators where id = ${creator_id}::uuid for update`;
+        await lockCalendar(tx, creator_id);
         const slots = await free(tx, creator_id, content, zone);
         if (!slots.some((slot) => slot.getTime() === starts_at.getTime()))
           throw new Problem(409, 'slot_taken', 'Diese Zeit ist nicht mehr frei');

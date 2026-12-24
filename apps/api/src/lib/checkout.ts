@@ -1,5 +1,6 @@
 import { GIFT_MESSAGE_MAX, GIFT_MONTHS, GIFT_NAME_MAX, giftAmount, giftLabel } from '@aera/core/gifts';
 import { PRICE_MAX, PRICE_MIN } from '@aera/core/onboarding';
+import { TOPIC_MAX } from '@aera/core/calls';
 import { ANSWER_MAX } from '@aera/core/requests';
 import { creatorUrl, purchasePath } from '@aera/core/page';
 import { passLabel } from '@aera/core/passes';
@@ -12,6 +13,7 @@ import { z } from 'zod';
 import type { Env } from '../env';
 import type { Billing, ChargeMethod } from './billing';
 import { bundleInclude, isComplete } from './bundles';
+import { callOffers } from './calls';
 import { features, paidOffersVisible } from './creators';
 import type { Discount } from './discount';
 import { findConversation, messageText, paidMessageOffer } from './inbox';
@@ -46,6 +48,17 @@ const item = z.discriminatedUnion('kind', [
         .transform((v) => v.replaceAll('\0', '').trim())
         .pipe(z.string().max(ANSWER_MAX)),
     ),
+  }),
+  z.strictObject({
+    kind: z.literal('booking'),
+    id: z.uuid(),
+    /** Eine der freien Anfangszeiten. */
+    start: z.iso.datetime(),
+    topic: z
+      .string()
+      .transform((v) => v.replaceAll('\0', '').trim())
+      .pipe(z.string().max(TOPIC_MAX))
+      .optional(),
   }),
   z.strictObject({
     kind: z.literal('gift'),
@@ -215,6 +228,28 @@ export async function findPurchase(
       total,
       { kind: 'order', line },
       `/anfragen/neu/${creator.handle}/${offer.id}`,
+      true,
+    );
+  }
+  if (item.kind === 'booking') {
+    const offer = (await callOffers(db, creator)).find(({ id }) => id === item.id);
+    const total = offer?.prices.find((price) => price.currency === currency)?.amount_minor;
+    if (!offer || !total) throw notForSale();
+    // Ob die Zeit noch frei ist, entscheidet erst die Bestellung; vorher hielte sie noch der eigene letzte Versuch.
+    const line = {
+      kind: 'booking',
+      amount: total,
+      typeId: offer.id,
+      title: offer.title,
+      minutes: offer.minutes,
+      start: new Date(item.start),
+      topic: item.topic || null,
+    } as const;
+    return result(
+      `${offer.title}, ${creator.name}`,
+      total,
+      { kind: 'order', line },
+      `/calls/neu/${creator.handle}/${offer.id}`,
       true,
     );
   }
@@ -389,7 +424,7 @@ export async function requireNew(db: DbLike, { creator, what }: Purchase, userId
     return;
   }
   const { line } = what;
-  if (line.kind === 'paid_message' || line.kind === 'request') {
+  if (['paid_message', 'request', 'booking'].includes(line.kind)) {
     // Gesperrte erfahren nicht, dass sie gesperrt sind.
     if ((await findConversation(db, creator.id, userId))?.blocked_at) throw notForSale();
     return;
@@ -433,13 +468,15 @@ export async function openCheckouts(db: DbLike, { creator, what }: Purchase, use
   }
   const { line } = what;
   const id = resourceOf(line);
-  if (!id) return [];
+  // Wer eine andere Zeit wählt, gibt die zuerst reservierte wieder frei.
+  const same = line.kind === 'booking' ? { kind: line.kind } : id ? { [`${line.kind}_id`]: id } : null;
+  if (!same) return [];
   const rows = await db.orders.findMany({
     where: {
       ...mine,
       status: 'pending',
       order_items: {
-        some: { [`${line.kind}_id`]: id },
+        some: same,
       },
     },
   });

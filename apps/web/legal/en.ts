@@ -63,6 +63,7 @@ export const legalEn = ({ name, address, email, site }: Operator): LegalTexts =>
                 'Channels that creators link on Twitch, YouTube and Kick: see the section “Linked channels” below.',
                 'Files you upload. We remove location data from images.',
                 'Reports, contact form requests and booking requests.',
+                'Video calls: the time, the topic and when both sides were in the room. Picture and sound travel encrypted from browser to browser or through our server and are not recorded. If a creator connects a calendar, we only store when they are busy.',
                 'Downloads: when you download a protected file, it carries your name and a code. The creator can use it to see who downloaded it.',
                 'Podcast feeds: when your personal link was last used and, for one day, from how many connections.',
                 'Technical logs: our servers record requests with the IP address to detect errors and attacks.',

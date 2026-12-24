@@ -15,6 +15,17 @@ export type BuyItem =
       days: number;
       currency: string;
       currencies: string[];
+    }
+  | {
+      kind: 'booking';
+      id: string;
+      start: string;
+      topic: string | null;
+      /** Gewählte Zeit, wie die Kasse sie zeigt. */
+      when: string;
+      cancel_hours: number;
+      currency: string;
+      currencies: string[];
     };
 
 /** Ein Kauf als Teil der Adresse, damit er den Wechsel von der eigenen Domain hierher übersteht (S-2). */

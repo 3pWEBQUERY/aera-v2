@@ -216,6 +216,7 @@ export async function createHarness(
     sendPush: async (job) => pushes.push(job),
     sendLinkRequestEmail: collect('link_request'),
     sendRequestEmail: async ({ id, event }) => jobs.push([`request_${event}`, id]),
+    sendCallEmail: async ({ id, to, event }) => jobs.push([`call_${event}_${to}`, id]),
     sendLinkBookingEmail: async ({ id, to, event }) => jobs.push([`${event}_${to}`, id]),
     sendTeamInviteEmail: collect('team_invite'),
     sendRecommendationEmail: collect('recommendation'),

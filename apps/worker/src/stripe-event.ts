@@ -1,4 +1,11 @@
-import { rowJob, type PlanEmailJob, type RequestEmailJob, type RowJob } from '@aera/core/queues';
+import {
+  callEmails,
+  rowJob,
+  type PlanEmailJob,
+  type CallEmailJob,
+  type RequestEmailJob,
+  type RowJob,
+} from '@aera/core/queues';
 import { includedVat, type Vat } from '@aera/core/vat';
 import type { Db, DbLike, payment_methods } from '@aera/db';
 import { recordAlert, type NewAlert } from '@aera/db/alerts';
@@ -27,9 +34,11 @@ export interface EventDeps {
   sendPlanEmail(job: PlanEmailJob): Promise<unknown>;
   /** Meldet eine bezahlte Nachricht oder einen freigeschalteten Anhang an die offenen Fenster beider Seiten. */
   notifyMessage(notice: MessageNotice): Promise<unknown>;
-  /** Meldet eine bezahlte Nachricht auch per E-Mail. */
   /** Meldet dem Creator eine neue Wunsch-Anfrage. */
   sendRequestEmail(job: RequestEmailJob): Promise<unknown>;
+  /** Bestätigt beiden Seiten einen gebuchten Video-Call. */
+  sendCallEmail(job: CallEmailJob): Promise<unknown>;
+  /** Meldet eine bezahlte Nachricht auch per E-Mail. */
   tellMessage(job: { id: string }): Promise<unknown>;
   /** Meldet einen Stream-Alert an die offenen Quellen des Creators. */
   notifyAlert(creatorId: string, alertId: string): Promise<unknown>;
@@ -268,6 +277,9 @@ const finishCheckout: Handler = async (deps, tx, id) => {
     }
     const request = await tx.requests.findUnique({ where: { order_id: order.id } });
     if (request) deps.after(() => deps.sendRequestEmail({ id: request.id, event: 'new' }));
+    const call = await tx.bookings.findUnique({ where: { order_id: order.id } });
+    if (call?.status === 'booked')
+      deps.after(() => Promise.all(callEmails(call.id, 'booked').map(deps.sendCallEmail)));
   }
   await saveCharge(deps, tx, order, { orderId: order.id }, charge);
 };

@@ -27,6 +27,7 @@ import { page as listPage, pageArgs, pageQuery } from '../lib/pagination';
 import { passEnds, passInclude, passView } from '../lib/passes';
 import { postInclude, postViews, readable, type PostRow, type Viewer } from '../lib/posts';
 import { notFound, Problem } from '../lib/problem';
+import { callOffers } from '../lib/calls';
 import { requestOffers } from '../lib/requests';
 import { publicRecommendations } from '../lib/recommendations';
 import { productInclude, publicProductViews } from '../lib/products';
@@ -222,6 +223,7 @@ export async function publicPageRoutes(app: App) {
         url: await siteUrl(db, env.WEB_ORIGIN, creator),
         status: creator.status,
         tips_enabled: offers && on.has('tips'),
+        call_offers: await callOffers(db, creator, { preview: viewer.kind !== 'user' }),
         request_offers: await requestOffers(db, creator, { preview: viewer.kind !== 'user' }),
         messages_enabled: on.has('inbox') && (await writable()),
         forum_enabled: has('forum'),

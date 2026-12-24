@@ -136,6 +136,7 @@ export const membersEn: typeof membersDe = {
       paid_message: 'Paid message',
       message_unlock: 'Unlocked message',
       request: 'Custom request',
+      booking: 'Video call',
       gift: 'Gift',
       bundle: 'Bundle',
       pass: 'Pass',
