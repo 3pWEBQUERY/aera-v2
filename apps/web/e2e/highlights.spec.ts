@@ -23,8 +23,17 @@ test('macht aus einem langen Video Clips, die sich ändern und herunterladen las
   await page.reload();
   await expect(page.getByRole('meter', { name: 'Freie Minuten' })).toHaveAttribute(
     'aria-valuetext',
-    'Noch 300 von 300 Minuten diesen Monat',
+    'Noch 300 von 300 Minuten frei',
   );
+  const renewal = new Date();
+  renewal.setUTCDate(renewal.getUTCDate() + 20);
+  const day = renewal.toLocaleDateString('de-CH', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Europe/Zurich',
+  });
+  await expect(page.getByText(`Am ${day} wieder voll`)).toBeVisible();
   await expectAccessible(page);
   await shot(page, '130-highlights-minuten', true);
   const pick = page.getByRole('dialog', { name: 'Video wählen' });
@@ -105,7 +114,7 @@ test('macht aus einem langen Video Clips, die sich ändern und herunterladen las
   await page.goto('/studio/highlights');
   await expect(page.getByRole('meter', { name: 'Freie Minuten' })).toHaveAttribute(
     'aria-valuetext',
-    'Noch 298 von 300 Minuten diesen Monat',
+    'Noch 298 von 300 Minuten frei',
   );
   // Dasselbe Video steht jetzt zur Auswahl.
   await clickUntil(page.getByRole('button', { name: 'Video wählen' }), () =>

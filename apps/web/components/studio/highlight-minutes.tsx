@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import type { HighlightOverview } from '@/lib/types';
 import { useLocale, useMessages } from '../i18n';
+import { useDay } from './member-parts';
 
 const LOW = 0.1;
 
@@ -13,10 +14,7 @@ export function HighlightMinutes({ usage }: { usage: HighlightOverview['usage'] 
   const share = free / usage.limit_minutes;
   const count = free.toLocaleString(locale);
   const all = usage.limit_minutes.toLocaleString(locale);
-  // Der Monat wechselt für alle um Mitternacht UTC.
-  const day = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(
-    new Date(usage.resets_at),
-  );
+  const day = useDay();
   return (
     <div className="hl-minutes" data-low={share < LOW || undefined}>
       <div
@@ -52,7 +50,7 @@ export function HighlightMinutes({ usage }: { usage: HighlightOverview['usage'] 
       </div>
       <p>
         <strong>{t.perMonth(all)}</strong>
-        <small>{t.refill(day)}</small>
+        <small>{t.renewal[usage.renewal](day(usage.resets_at))}</small>
       </p>
     </div>
   );
