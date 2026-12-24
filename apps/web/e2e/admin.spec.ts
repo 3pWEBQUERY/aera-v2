@@ -10,6 +10,7 @@ import {
   clickUntil,
   expect,
   expectAccessible,
+  expectRound,
   film,
   linkFor,
   newEmail,
@@ -532,6 +533,8 @@ test('Zustand des Servers ansehen', async ({ page }) => {
 test('Konten verwalten: anlegen, ändern, Rechte, sperren und löschen', async ({ page, browser, baseURL }) => {
   test.setTimeout(180_000);
   const handle = await openArea(page);
+  await page.getByTestId('avatar-file').setInputFiles(await portrait(page));
+  await expect(page.getByRole('button', { name: 'Profilbild ändern' })).toBeVisible({ timeout: 30_000 });
   await publishPage(page);
   const owner = await (await page.request.get('/v1/me')).json();
   const staff = await openVisitor(browser, baseURL);
@@ -612,7 +615,10 @@ test('Konten verwalten: anlegen, ändern, Rechte, sperren und löschen', async (
   await staff.getByRole('searchbox').fill(handle);
   await staff.getByRole('searchbox').press('Enter');
   await expect(staff.getByText('Ein Konto', { exact: true })).toBeVisible();
+  await expectRound(staff, 1);
+  await shot(staff, 'admin-konten-avatar');
   await staff.getByRole('link', { name: new RegExp(owner.email) }).click();
+  await expectRound(staff, 1);
   await clickUntil(staff.getByRole('button', { name: 'Sperren', exact: true }), () =>
     expect(dialog).toBeVisible({ timeout: 2000 }),
   );

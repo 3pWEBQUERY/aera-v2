@@ -19,6 +19,8 @@ export const promosDe = {
     maxSaleHint: 'Danach gilt wieder der normale Preis.',
     sale: 'Aktion',
     code: 'Code',
+    generate: 'Code erzeugen',
+    generated: (code: string) => `Neuer Code: ${code}`,
     codeHint: 'Buchstaben, Ziffern und Bindestriche, zum Beispiel SOMMER27. Gross oder klein ist egal.',
     codeWrong: 'Der Code braucht 3 bis 30 Zeichen: Buchstaben ohne Umlaute, Ziffern und Bindestriche.',
     percent: 'Rabatt in Prozent',

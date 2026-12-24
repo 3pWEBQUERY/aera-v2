@@ -11,7 +11,7 @@ import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { Toggle } from '../studio/toggle';
 import { useAction } from '../use-action';
-import { AccountTags } from './accounts';
+import { AccountFace, AccountTags } from './accounts';
 import { ActionList } from './actions';
 import { AdminShell } from './shell';
 
@@ -44,7 +44,10 @@ export function AccountDetail({ user, detail }: { user: User; detail: AdminUserD
         <div className="case">
           <section className="panel">
             <header className="with-tag">
-              <h2>{admin.accountTitle}</h2>
+              <div className="account-head">
+                <AccountFace account={account} />
+                <h2>{admin.accountTitle}</h2>
+              </div>
               <AccountTags account={account} />
             </header>
             <dl className="inner about">

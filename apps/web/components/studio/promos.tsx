@@ -4,11 +4,12 @@ import {
   PROMO_PERCENT_MAX,
   PROMO_PERCENT_MIN,
   promoCode,
+  randomPromoCode,
   SALE_NAME_MAX,
   type PromoTarget,
 } from '@aera/core/promo';
 import { addDays, fromLocal, toLocal } from '@aera/core/time';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { formatPrice } from '@/lib/money';
 import { postDate } from '@/lib/post-time';
@@ -48,6 +49,8 @@ function Editor({
   const id = useId();
   const [wrong, setWrong] = useState<Wrong | null>(null);
   const [target, setTarget] = useState('all');
+  const codeInput = useRef<HTMLInputElement>(null);
+  const [made, setMade] = useState('');
   const { run, pending, error } = useAction();
   const today = toLocal(new Date(), zone).day;
   const groups = {
@@ -137,13 +140,31 @@ function Editor({
             ) : (
               <div className="field">
                 <label htmlFor={`${id}-code`}>{t.code}</label>
-                <input
-                  {...field('code')}
-                  maxLength={PROMO_CODE_MAX}
-                  autoComplete="off"
-                  autoCapitalize="characters"
-                  spellCheck={false}
-                />
+                <div className="promo-row">
+                  <input
+                    {...field('code')}
+                    ref={codeInput}
+                    maxLength={PROMO_CODE_MAX}
+                    autoComplete="off"
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                  />
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      const code = randomPromoCode();
+                      codeInput.current!.value = code;
+                      setMade(code);
+                      if (wrong === 'code') setWrong(null);
+                    }}
+                  >
+                    {t.generate}
+                  </button>
+                </div>
+                <span className="vh" role="status">
+                  {made && t.generated(made)}
+                </span>
                 {note('code', t.codeWrong, t.codeHint)}
               </div>
             )}
