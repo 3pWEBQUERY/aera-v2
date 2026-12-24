@@ -203,3 +203,38 @@ it('rechnet erst den Rabattcode, dann das Guthaben', async () => {
   const tier = { kind: 'tier', id: c.tier.id, price_id: c.tier.price };
   expect(code(await buy(tom, purchase(c, tier, { promo_code: 'SOMMER' })))).toEqual([422, 'invalid_input']);
 });
+
+it('rechnet erst die Aktion, dann das Guthaben, und lässt es bei Probezeit und Geschenken stehen', async () => {
+  const [c, lea] = [await creator(), await fan(h)];
+  await give(c, lea, 500);
+  await h.db.tiers.update({ where: { id: c.tier.id }, data: { trial_days: 7 } });
+  await h.db.promo_codes.create({
+    data: {
+      creator_id: c.id,
+      name: 'Winteraktion',
+      percent_off: 2000,
+      starts_at: new Date(0),
+      ends_at: new Date(Date.now() + 3_600_000),
+    },
+  });
+  const quote = async (body: object) => (await lea.request('POST', '/v1/checkout/quote', body)).json();
+  expect(await quote(post(c))).toMatchObject({
+    total: { amount_minor: 220 },
+    discount: { amount_minor: 180 },
+    credit: { amount_minor: 500 },
+    sale: { name: 'Winteraktion' },
+  });
+  const order = (await buy(lea, post(c))).json();
+  expect(order).toMatchObject({ total: { amount_minor: 220 }, requires_payment: true });
+  expect([...stripe.checkouts.values()].at(-1)).toMatchObject({ amount: 220 });
+
+  const tier = purchase(c, { kind: 'tier', id: c.tier.id, price_id: c.tier.price });
+  expect(await quote(tier)).toMatchObject({
+    total: { amount_minor: 0 },
+    credit: null,
+    trial: { days: 7, then: { amount_minor: 640 } },
+  });
+  expect((await buy(lea, tier)).json()).toMatchObject({ total: { amount_minor: 0 }, requires_payment: true });
+  const gift = purchase(c, { kind: 'gift', id: c.tier.id, months: 3 });
+  expect(await quote(gift)).toMatchObject({ total: { amount_minor: 2400 }, credit: null, discount: null });
+});

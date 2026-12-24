@@ -1,0 +1,396 @@
+'use client';
+import {
+  FLAIR_MAX,
+  FLAIRS_MAX,
+  FORUM_ACTIONS,
+  FORUM_DEFAULTS,
+  FORUM_DESCRIPTION_MAX,
+  FORUM_NAME_MAX,
+  FORUM_RULES_MAX,
+  LINK_RULES,
+  type ForumAction,
+} from '@aera/core/forum';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { api } from '@/lib/api';
+import type { ForumFlair, ForumRule, ForumSettings } from '@/lib/community';
+import type { ApiImage } from '@/lib/types';
+import { useArea } from '../area/area';
+import { Confirm } from '../area/sheet';
+import { useMessages } from '../i18n';
+import { Icon } from '../icons';
+import { useAction } from '../use-action';
+import { PicturePicker } from './picture-picker';
+import { Shell } from './shell';
+import { Toggle } from './toggle';
+
+type FlairDraft = Omit<ForumFlair, 'id'> & { id?: string };
+const NEW: Omit<ForumSettings, 'id' | 'slug' | 'flairs'> & { flairs: FlairDraft[] } = {
+  name: '',
+  description: null,
+  icon: null,
+  cover: null,
+  rules: null,
+  titles_public: true,
+  show_ranking: false,
+  access: FORUM_DEFAULTS.access.map((rule) => ({ ...rule })),
+  auto: { ...FORUM_DEFAULTS.auto },
+  flairs: [],
+};
+const NUMBERS = {
+  approve_first: 20,
+  min_account_days: 365,
+  min_reputation: 10_000,
+  seconds_between: 86_400,
+} as const;
+const COLORS = ['#3057ee', '#0a7a52', '#b8253b', '#a2430f', '#7a3fd1', '#0f7c8f'];
+
+/** Einstellungen eines Forums (FO-1, FO-2, FO-7, FO-10, FO-14). Gesichert wird mit der Schaltfläche. */
+export function ForumForm({ forum }: { forum?: ForumSettings }) {
+  const t = useMessages();
+  const f = t.forumStudio;
+  const router = useRouter();
+  const { data, say } = useArea();
+  const [draft, setDraft] = useState(forum ?? NEW);
+  const [dirty, setDirty] = useState(false);
+  const [missing, setMissing] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const { run, pending, error } = useAction();
+  const change = (next: Partial<typeof draft>) => {
+    setDraft((old) => ({ ...old, ...next }));
+    setDirty(true);
+  };
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    addEventListener('beforeunload', warn);
+    return () => removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  function save(event: React.FormEvent) {
+    event.preventDefault();
+    setMissing(!draft.name.trim());
+    if (!draft.name.trim()) return document.getElementById('forum-name')?.focus();
+    void run('save', async () => {
+      const { name, description, icon, cover, rules, titles_public, show_ranking, access, auto } = draft;
+      const flairs = draft.flairs.filter(({ label }) => label.trim());
+      const body = {
+        name,
+        description,
+        icon,
+        cover_media_id: cover?.media_id ?? null,
+        rules,
+        titles_public,
+        show_ranking,
+        access,
+        auto,
+        flairs,
+      };
+      const saved = await api<ForumSettings>(
+        forum ? 'PATCH' : 'POST',
+        forum ? `/forums/${forum.id}` : '/forums',
+        body,
+      );
+      setDraft(saved);
+      setDirty(false);
+      say(forum ? t.area.saved : f.created);
+      if (!forum) router.replace(`/studio/forum/${saved.id}`);
+      router.refresh();
+    });
+  }
+  const text = (key: 'name' | 'description' | 'icon', max: number) => (
+    <div className="field">
+      <label htmlFor={`forum-${key}`}>{f.fields[key]}</label>
+      <input
+        id={`forum-${key}`}
+        maxLength={max}
+        value={draft[key] ?? ''}
+        aria-invalid={key === 'name' && missing}
+        aria-describedby={`forum-${key}-hint`}
+        onChange={({ target }) => change({ [key]: target.value || (key === 'name' ? '' : null) })}
+      />
+      <small id={`forum-${key}-hint`} className={key === 'name' && missing ? 'err' : undefined}>
+        {key === 'name' && missing ? f.nameMissing : f.hints[key]}
+      </small>
+    </div>
+  );
+  const readable = draft.access.some((r) => r.action === 'read' && r.kind === 'public');
+  return (
+    <Shell
+      view="forum"
+      title={forum ? forum.name : f.add}
+      back={{ href: '/studio/forum', label: t.studio.forum }}
+      actions={
+        forum &&
+        data.creator.status === 'published' && (
+          <a className="btn" href={`${data.creator.url}/forum/${forum.slug}`}>
+            <Icon name="external" size={18} />
+            {f.open}
+          </a>
+        )
+      }
+    >
+      <form className="stack wide forum-form" noValidate onSubmit={save}>
+        <section className="panel inner stack wide" aria-labelledby="forum-basics">
+          <h2 id="forum-basics">{f.basics}</h2>
+          {text('name', FORUM_NAME_MAX)}
+          {text('description', FORUM_DESCRIPTION_MAX)}
+          {text('icon', 16)}
+          <div className="field">
+            <span>{f.cover}</span>
+            <PicturePicker
+              image={draft.cover}
+              className="forum-cover-small"
+              texts={f.coverTexts}
+              testId="forum-cover"
+              onChange={async (id) =>
+                change({ cover: id ? ({ media_id: id, url: coverUrl(id), alt: null } as ApiImage) : null })
+              }
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="forum-rules">{t.forum.rules}</label>
+            <textarea
+              id="forum-rules"
+              rows={5}
+              maxLength={FORUM_RULES_MAX}
+              value={draft.rules ?? ''}
+              aria-describedby="forum-rules-hint"
+              onChange={({ target }) => change({ rules: target.value || null })}
+            />
+            <small id="forum-rules-hint">{f.rulesHint}</small>
+          </div>
+        </section>
+        <section className="panel inner stack wide" aria-labelledby="forum-access">
+          <h2 id="forum-access">{f.access}</h2>
+          {FORUM_ACTIONS.map((action) => (
+            <Access
+              key={action}
+              action={action}
+              rules={draft.access.filter((rule) => rule.action === action)}
+              onChange={(rules) =>
+                change({ access: [...draft.access.filter((rule) => rule.action !== action), ...rules] })
+              }
+            />
+          ))}
+          {!readable && (
+            <Toggle
+              title={f.titles}
+              text={f.titlesHint}
+              checked={draft.titles_public}
+              onChange={(titles_public) => change({ titles_public })}
+            />
+          )}
+        </section>
+        <section className="panel inner stack wide" aria-labelledby="forum-auto">
+          <h2 id="forum-auto">{f.auto}</h2>
+          <p className="sub">{f.autoHint}</p>
+          {(Object.keys(NUMBERS) as (keyof typeof NUMBERS)[]).map((key) => (
+            <div className="field" key={key}>
+              <label htmlFor={`forum-${key}`}>{f.rule[key][0]}</label>
+              <input
+                id={`forum-${key}`}
+                className="number"
+                type="number"
+                min={0}
+                max={NUMBERS[key]}
+                value={draft.auto[key]}
+                aria-describedby={`forum-${key}-hint`}
+                onChange={({ target }) =>
+                  change({
+                    auto: {
+                      ...draft.auto,
+                      [key]: Math.min(NUMBERS[key], Math.max(0, Math.round(Number(target.value) || 0))),
+                    },
+                  })
+                }
+              />
+              <small id={`forum-${key}-hint`}>{f.rule[key][1]}</small>
+            </div>
+          ))}
+          <fieldset>
+            <legend>{f.links}</legend>
+            <div className="radios">
+              {LINK_RULES.map((key) => (
+                <label key={key}>
+                  <input
+                    type="radio"
+                    name="links"
+                    checked={draft.auto.links === key}
+                    onChange={() => change({ auto: { ...draft.auto, links: key } })}
+                  />
+                  {f.linkRules[key]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        </section>
+        <section className="panel inner stack wide" aria-labelledby="forum-flairs">
+          <h2 id="forum-flairs">{f.flairs}</h2>
+          {(['thread', 'member'] as const).map((kind) => (
+            <Flairs
+              key={kind}
+              kind={kind}
+              flairs={draft.flairs}
+              onChange={(flairs) => change({ flairs } as object)}
+            />
+          ))}
+          <Toggle
+            title={f.ranking}
+            text={f.rankingHint}
+            checked={draft.show_ranking}
+            onChange={(show_ranking) => change({ show_ranking })}
+          />
+        </section>
+        <p className="err" role="alert">
+          {error}
+        </p>
+        <div className="actions">
+          {forum && (
+            <button type="button" className="btn danger quiet" onClick={() => setAsking(true)}>
+              {f.remove}
+            </button>
+          )}
+          <button className="btn primary" aria-disabled={pending !== null}>
+            {forum ? t.area.save : f.create}
+          </button>
+        </div>
+      </form>
+      {asking && forum && (
+        <Confirm
+          title={f.removeTitle(forum.name)}
+          text={f.removeText}
+          action={f.remove}
+          pending={pending !== null}
+          onConfirm={() =>
+            run('delete', async () => {
+              await api('DELETE', `/forums/${forum.id}`);
+              setDirty(false);
+              router.replace('/studio/forum');
+              router.refresh();
+            })
+          }
+          onClose={() => setAsking(false)}
+        />
+      )}
+    </Shell>
+  );
+}
+const coverUrl = (id: string) => new URL(`/v1/images/${id}/display`, location.origin).href;
+
+/** Wer etwas darf: alle, wer folgt, oder ausgewählte Stufen. */
+function Access({
+  action,
+  rules,
+  onChange,
+}: {
+  action: ForumAction;
+  rules: ForumRule[];
+  onChange: (rules: ForumRule[]) => void;
+}) {
+  const f = useMessages().forumStudio;
+  const { tiers } = useArea().data;
+  const kind = rules[0]!.kind;
+  const open = tiers.filter((tier) => tier.status !== 'archived' || rules.some((r) => r.tier_id === tier.id));
+  const chosen = rules.flatMap((rule) => (rule.tier_id ? [rule.tier_id] : []));
+  const pick = (next: ForumRule['kind']) =>
+    onChange(
+      next === 'tier'
+        ? open.map((tier) => ({ action, kind: 'tier', tier_id: tier.id }))
+        : [{ action, kind: next, tier_id: null }],
+    );
+  return (
+    <fieldset className="stack">
+      <legend>{f.actions[action]}</legend>
+      <div className="radios">
+        {(['public', 'follower', ...(open.length ? (['tier'] as const) : [])] as const).map((key) => (
+          <label key={key}>
+            <input type="radio" name={`access-${action}`} checked={kind === key} onChange={() => pick(key)} />
+            {key === 'public' && action !== 'read' ? f.who.account : f.who[key]}
+          </label>
+        ))}
+      </div>
+      {kind === 'tier' && open.length > 1 && (
+        <div className="stack tier-checks" role="group" aria-label={f.tiers}>
+          {open.map((tier) => {
+            const on = chosen.includes(tier.id);
+            return (
+              <label className="check" key={tier.id}>
+                <input
+                  type="checkbox"
+                  checked={on}
+                  // Mindestens eine Stufe bleibt gewählt.
+                  aria-disabled={on && chosen.length === 1}
+                  onChange={() => {
+                    const next = on ? chosen.filter((id) => id !== tier.id) : [...chosen, tier.id];
+                    if (next.length) onChange(next.map((tier_id) => ({ action, kind: 'tier', tier_id })));
+                  }}
+                />
+                <span>{tier.name}</span>
+              </label>
+            );
+          })}
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
+/** Kennzeichen für Themen oder Mitglieder. */
+function Flairs({
+  kind,
+  flairs,
+  onChange,
+}: {
+  kind: ForumFlair['kind'];
+  flairs: FlairDraft[];
+  onChange: (flairs: FlairDraft[]) => void;
+}) {
+  const f = useMessages().forumStudio;
+  const own = flairs.filter((flair) => flair.kind === kind);
+  const set = (flair: FlairDraft, next: Partial<FlairDraft>) =>
+    onChange(flairs.map((other) => (other === flair ? { ...flair, ...next } : other)));
+  return (
+    <fieldset className="stack">
+      <legend>{f.flairKinds[kind]}</legend>
+      <p className="sub">{f.flairHints[kind]}</p>
+      {own.map((flair, i) => (
+        <div className="flair-edit" key={flair.id ?? i}>
+          <input
+            type="color"
+            value={flair.color}
+            aria-label={f.flairColor(i + 1)}
+            onChange={({ target }) => set(flair, { color: target.value })}
+          />
+          <input
+            value={flair.label}
+            maxLength={FLAIR_MAX}
+            aria-label={f.flairLabel(i + 1)}
+            placeholder={f.flairLabel(i + 1)}
+            onChange={({ target }) => set(flair, { label: target.value })}
+          />
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={f.flairRemove(flair.label || String(i + 1))}
+            onClick={() => onChange(flairs.filter((other) => other !== flair))}
+          >
+            <Icon name="close" size={16} />
+          </button>
+        </div>
+      ))}
+      {own.length < FLAIRS_MAX && (
+        <button
+          type="button"
+          className="btn small self-start"
+          onClick={() =>
+            onChange([...flairs, { kind, label: '', color: COLORS[own.length % COLORS.length]! }])
+          }
+        >
+          <Icon name="plus" size={16} />
+          {f.flairAdd}
+        </button>
+      )}
+    </fieldset>
+  );
+}

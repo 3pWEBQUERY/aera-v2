@@ -8,7 +8,9 @@ import type { Collection, CommentPage, PostDraft, PostView, ProductView, PublicP
 import type { Locale, Messages } from '@/messages';
 import { BuyButton } from './checkout/context';
 import { initials } from './creator-page';
+import { LivePlayer } from './live-now';
 import { JoinButton } from './join';
+import { SavePost } from './reading-list';
 import { RichText } from './rich-text';
 import { Icon, type IconName } from './icons';
 import { AudioPlayer } from './audio-player';
@@ -19,6 +21,7 @@ import {
   Benefits,
   eventDate,
   priceIn,
+  Amount,
   PriceLine,
   sectionId,
   TipAmounts,
@@ -29,6 +32,8 @@ import { SectionTabs } from './section-tabs';
 /** Wohin die Links der Seite führen; in der Ansicht als Fan bleiben sie dort. */
 export interface SiteLinks {
   home: string;
+  /** Übersicht der Foren. */
+  forum?: string;
   /** Kompakte Link-Seite. */
   links?: string;
   post: (slug: string) => string;
@@ -84,7 +89,29 @@ export const behindGlass = ({ locked }: PostView) =>
   locked?.blurred_images[0] ??
   (locked?.cover_media_id ? { media_id: locked.cover_media_id, blur: locked.cover_blur } : undefined);
 
-type PageHead = Pick<PublicPage, 'creator' | 'theme' | 'show_platform_badge'>;
+type PageHead = Pick<
+  PublicPage,
+  'creator' | 'theme' | 'show_platform_badge' | 'podcast_enabled' | 'locale' | 'locales'
+>;
+
+/** Wechsel zur anderen Sprache der Seite (S-8). Die Adresse bleibt, dazu kommt die Sprache. */
+const LanguageLink = ({
+  page,
+  className,
+}: {
+  page: Pick<PageHead, 'locale' | 'locales'>;
+  className?: string;
+}) => {
+  const other = page.locales.find((key) => key !== page.locale);
+  return (
+    other && (
+      <a className={className} href={`?sprache=${other}`} lang={other} hrefLang={other}>
+        {className && <Icon name="globe" size={16} />}
+        {{ de: 'Deutsch', en: 'English' }[other]}
+      </a>
+    )
+  );
+};
 
 /** Weg zurück zur Seite, mit dem Logo statt des Namens, wenn es eines gibt. */
 export const Back = ({
@@ -121,6 +148,7 @@ export const Foot = ({
         <span>{links.platform ? <a href={links.platform}>{t.page.badge}</a> : t.page.badge}</span>
       )}
       <span className="cp-legal">
+        {links.follow && <LanguageLink page={page} />}
         {links.platform && (
           <>
             <a href={`${links.platform}/impressum`}>{t.page.imprint}</a>
@@ -274,11 +302,13 @@ const Shelf = ({
   products,
   currency,
   t,
+  locale,
   links,
 }: {
   products: ProductView[];
   currency: string;
   t: Messages;
+  locale: Locale;
   links: SiteLinks;
 }) => (
   <div className="cp-posts shelf">
@@ -295,7 +325,7 @@ const Shelf = ({
           )}
         </span>
         <strong>{product.name}</strong>
-        <PriceLine prices={product.prices} currency={currency} t={t} />
+        <PriceLine prices={product.prices} currency={currency} t={t} locale={locale} />
       </a>
     ))}
   </div>
@@ -322,10 +352,9 @@ export function Site({
             return (
               <div className="offer" key={tier.id}>
                 <h3>{tier.name}</h3>
-                {price && (
-                  <p className="price-line">
-                    {formatPrice(price.amount_minor, price.currency)} <small>{t.page.month}</small>
-                  </p>
+                {price && <Amount price={price} t={t} locale={locale} />}
+                {tier.trial_days && !creator.membership_tier_id && (
+                  <p className="ok-line">{t.trial.offer(tier.trial_days)}</p>
                 )}
                 <Benefits list={tier.benefits} />
                 {creator.membership_tier_id === tier.id ? (
@@ -344,6 +373,22 @@ export function Site({
                       {t.page.join}
                     </BuyButton>
                   )
+                )}
+                {tier.giftable && tier.member_limit === null && price && (
+                  <BuyButton
+                    preview={preview}
+                    className="gift-link"
+                    item={{
+                      kind: 'gift',
+                      id: tier.id,
+                      months: 3,
+                      currency: price.currency,
+                      currencies: months.map((p) => p.currency),
+                    }}
+                    label={t.gifts.giveTier(tier.name)}
+                  >
+                    {t.gifts.give}
+                  </BuyButton>
                 )}
               </div>
             );
@@ -440,7 +485,15 @@ export function Site({
         parts.push({
           kind: 'shop',
           title: (!main && own) || t.site.shop,
-          body: <Shelf products={products} currency={creator.default_currency} t={t} links={links} />,
+          body: (
+            <Shelf
+              products={products}
+              currency={creator.default_currency}
+              t={t}
+              locale={locale}
+              links={links}
+            />
+          ),
         });
       return parts;
     },
@@ -467,6 +520,8 @@ export function Site({
         </ul>
       ),
     });
+  const joinable =
+    tiers.length > 0 && !creator.membership_tier_id && sections.some(({ kind }) => kind === 'offers');
   return (
     <div {...pageLook(page.theme)}>
       <div className="cp">
@@ -475,6 +530,9 @@ export function Site({
           {(page.theme.logo || shared.signedIn !== undefined) && (
             <div className="cp-tools">
               {page.theme.logo && <img className="cp-logo" src={imagePath(page.theme.logo)} alt="" />}
+              {shared.signedIn !== undefined && links.follow && (
+                <LanguageLink page={page} className="btn small" />
+              )}
               <MemberLinks creator={creator} t={t} links={links} signedIn={shared.signedIn} />
             </div>
           )}
@@ -496,6 +554,16 @@ export function Site({
                     {t.page.message}
                   </button>
                 ))}
+              {page.forum_enabled &&
+                (links.forum ? (
+                  <a className="bbtn line" href={links.forum}>
+                    {t.forum.title}
+                  </a>
+                ) : (
+                  <button type="button" className="bbtn line">
+                    {t.forum.title}
+                  </button>
+                ))}
               {page.fan_referrals_enabled && creator.following && links.platform && (
                 <a className="bbtn line" href={`${links.platform}/empfehlen`}>
                   {t.siteGrowth.invite}
@@ -508,6 +576,34 @@ export function Site({
           <SectionTabs items={sections.map(({ kind, title }) => ({ kind, title }))} />
         )}
         <div className="cp-main">
+          {page.live.length > 0 && (
+            <section className="live-now" aria-labelledby="jetzt-live">
+              <h2 id="jetzt-live">
+                <i className="live-dot" />
+                {t.liveNow.title}
+              </h2>
+              <div className="live-list">
+                {page.live.map((live) => (
+                  <LivePlayer key={live.url} live={live} preview={preview} />
+                ))}
+              </div>
+              {(page.tips_enabled || joinable) && (
+                <div className="live-support">
+                  <strong>{t.liveNow.support}</strong>
+                  {page.tips_enabled && (
+                    <BuyButton preview={preview} item={{ kind: 'tip', currency: creator.default_currency }}>
+                      {t.page.tip}
+                    </BuyButton>
+                  )}
+                  {joinable && (
+                    <a className="bbtn" href={`#${sectionId('offers')}`}>
+                      {t.page.join}
+                    </a>
+                  )}
+                </div>
+              )}
+            </section>
+          )}
           {sections.map(({ kind, title, body }) => (
             <section key={kind} id={sectionId(kind)}>
               <h2>{title}</h2>
@@ -570,6 +666,7 @@ export function SitePost({
   post,
   collections = [],
   comments,
+  saved = false,
   ...shared
 }: Shared & {
   page: PageHead;
@@ -577,6 +674,8 @@ export function SitePost({
   collections?: Collection[];
   /** Fehlt in Ansichten, die nur zeigen, und wo Kommentare aus sind. */
   comments?: CommentPage | null;
+  /** Steht auf der eigenen Leseliste. */
+  saved?: boolean;
 }) {
   const { t, locale, links, signedIn, preview } = shared;
   const offer = post.locked?.cheapest_offer;
@@ -620,6 +719,14 @@ export function SitePost({
         {of('audio').map((media) => (
           <AudioPlayer key={media.id} media={media} artist={page.creator.name} remember={signedIn} />
         ))}
+        {of('audio').length > 0 && signedIn && !preview && page.podcast_enabled && (
+          <p>
+            <a className="btn small" href={`${links.platform ?? ''}/bibliothek/podcasts`}>
+              <Icon name="music" size={16} />
+              {t.podcasts.listen}
+            </a>
+          </p>
+        )}
         <RichText blocks={post.blocks} />
         {post.link_url && (
           <a className="attached link" href={post.link_url} rel="noopener nofollow">
@@ -688,13 +795,7 @@ export function SitePost({
                   {file.name ? `${file.name} · ${fileSize(file.size_bytes ?? 0, locale)}` : t.site.hiddenFile}
                 </p>
               ))}
-              {offer?.price && (
-                <p className="price-line">
-                  {offer.price.model === 'pay_what_you_want' && <small>{t.site.from} </small>}
-                  {formatPrice(offer.price.amount_minor, offer.price.currency)}{' '}
-                  <small>{offer.kind === 'tier' ? t.page.month : t.site.once}</small>
-                </p>
-              )}
+              {offer?.price && <Amount price={offer.price} t={t} locale={locale} />}
               {offer?.kind === 'purchase' && offer.price && (
                 <BuyButton
                   preview={preview}
@@ -733,6 +834,14 @@ export function SitePost({
           <Reactions
             path={`/posts/${post.id}`}
             initial={post.reactions}
+            signIn={signedIn ? null : links.signIn(post.slug)}
+          />
+        )}
+        {post.has_access && !preview && (
+          <SavePost
+            postId={post.id}
+            initial={saved}
+            list={`${links.platform ?? ''}/leseliste`}
             signIn={signedIn ? null : links.signIn(post.slug)}
           />
         )}
@@ -777,7 +886,7 @@ export function SiteProduct({
         </div>
         <div className="product-text">
           <h1>{product.name}</h1>
-          <PriceLine prices={product.prices} currency={currency} t={t} />
+          <PriceLine prices={product.prices} currency={currency} t={t} locale={locale} />
           {price?.model === 'pay_what_you_want' && (
             <p className="sub">
               {t.site.minimum}

@@ -4,6 +4,7 @@ import type { Locale } from '@aera/core/queues';
 import { teaserOf } from '@aera/core/rich-text';
 import type { Env } from '../env';
 import { commentCounts, reactionCounts } from './comments';
+import { runningSales, salePrice } from './discount';
 import { mediaView } from './media';
 import type { PreviewSettings } from './sales';
 import { currentPrices, priceView } from './prices';
@@ -37,6 +38,9 @@ const blockView = ({ kind, content, is_locked }: PostRow['post_blocks'][number])
   content,
   is_locked,
 });
+
+/** Was jemand heute bezahlt. */
+const pays = (price: ReturnType<typeof priceView>) => price.sale?.amount_minor ?? price.amount_minor;
 
 /** Schema `Poll`. Das Ergebnis sieht, wer abgestimmt hat, und nach dem Ende jeder. */
 export function pollView(poll: PostRow['polls'], mine: string[], always = false) {
@@ -83,7 +87,7 @@ export const draftView = (post: PostRow) => ({
     tier_id,
     available_from,
   })),
-  prices: post.prices.map(priceView),
+  prices: post.prices.map((price) => priceView(price)),
   locked_visibility: post.locked_visibility,
   preview_settings: post.preview_settings,
   lock_message: post.lock_message,
@@ -196,6 +200,7 @@ export async function postViews(
         })
       : [];
   const labels = LABELS[locale];
+  const sales = rows.some((r) => !access.has(r.id)) ? await runningSales(db, creator.id) : [];
   const tiers = rows.some((r) => !access.has(r.id))
     ? (
         await db.tiers.findMany({
@@ -230,7 +235,9 @@ export async function postViews(
     const monthly = tier && monthlyPrice(tier, creator.default_currency);
     const single = post.prices.find((p) => p.currency === creator.default_currency) ?? post.prices[0];
     // Gezeigt wird der günstigste Weg (M-9). Einmal kaufen geht bei gleichem Preis vor.
-    const buy = single && (!monthly || single.amount_minor <= monthly.amount_minor);
+    const once = single && priceView(single, salePrice(sales, { kind: 'post', id: post.id }, single));
+    const joined = monthly && priceView(monthly, salePrice(sales, { kind: 'tier', id: tier.id }, monthly));
+    const buy = once && (!joined || pays(once) <= pays(joined));
     // «Nur Titel» verrät weder Bild noch Umfang (M-8).
     const glass = post.locked_visibility === 'blurred';
     const { show } = previewOf(post);
@@ -286,12 +293,12 @@ export async function postViews(
       cheapest_offer: follow
         ? { kind: 'follow', tier_id: null, price: null, action_label: labels.follow }
         : buy
-          ? { kind: 'purchase', tier_id: null, price: priceView(single), action_label: labels.buy }
+          ? { kind: 'purchase', tier_id: null, price: once, action_label: labels.buy }
           : tier
             ? {
                 kind: 'tier',
                 tier_id: tier.id,
-                price: monthly ? priceView(monthly) : null,
+                price: joined ?? null,
                 action_label: labels.join,
               }
             : null,

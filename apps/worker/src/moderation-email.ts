@@ -3,7 +3,16 @@ import type { Db } from '@aera/db';
 import { deliver, isSuppressed, renderEmail, type EmailDeps, type EmailText } from './email';
 import { emailBody } from './post-email';
 
-type Kind = 'post' | 'comment' | 'product' | 'message' | 'media' | 'creator' | 'user';
+type Kind =
+  | 'post'
+  | 'comment'
+  | 'forum_thread'
+  | 'forum_comment'
+  | 'product'
+  | 'message'
+  | 'media'
+  | 'creator'
+  | 'user';
 type What = Kind | 'payouts';
 
 /** Betreff und erster Satz: vor dem Namen, danach bei einer Sperre, danach bei der Freigabe. */
@@ -23,6 +32,20 @@ const lines: Record<
       'Dein Kommentar ist gesperrt',
       'Dein Kommentar ist wieder frei',
       'Dein Kommentar zu ',
+      ' ist gesperrt und nicht mehr sichtbar.',
+      ' ist nicht mehr gesperrt.',
+    ],
+    forum_thread: [
+      'Dein Thema ist gesperrt',
+      'Dein Thema ist wieder frei',
+      'Dein Thema ',
+      ' ist gesperrt und nicht mehr sichtbar.',
+      ' ist nicht mehr gesperrt.',
+    ],
+    forum_comment: [
+      'Deine Antwort ist gesperrt',
+      'Deine Antwort ist wieder frei',
+      'Deine Antwort zu ',
       ' ist gesperrt und nicht mehr sichtbar.',
       ' ist nicht mehr gesperrt.',
     ],
@@ -81,6 +104,20 @@ const lines: Record<
       'Your comment has been blocked',
       'Your comment is available again',
       'Your comment on ',
+      ' has been blocked and is no longer visible.',
+      ' is no longer blocked.',
+    ],
+    forum_thread: [
+      'Your topic has been blocked',
+      'Your topic is available again',
+      'Your topic ',
+      ' has been blocked and is no longer visible.',
+      ' is no longer blocked.',
+    ],
+    forum_comment: [
+      'Your reply has been blocked',
+      'Your reply is available again',
+      'Your reply in ',
       ' has been blocked and is no longer visible.',
       ' is no longer blocked.',
     ],
@@ -160,6 +197,16 @@ async function findSubject(db: Db, type: string, id: string) {
     case 'comment': {
       const comment = await db.comments.findUnique({ where: { id }, include: { posts: true } });
       return comment && { user_id: comment.user_id, title: comment.posts.title };
+    }
+    case 'forum_thread': {
+      const thread = await db.forum_threads.findUnique({ where: { id } });
+      return thread && { user_id: thread.user_id, title: thread.title };
+    }
+    case 'forum_comment': {
+      const comment = await db.forum_comments.findUnique({ where: { id } });
+      const thread =
+        comment && (await db.forum_threads.findUniqueOrThrow({ where: { id: comment.thread_id } }));
+      return thread && { user_id: comment.user_id, title: thread.title };
     }
     case 'product': {
       const product = await db.products.findUnique({ where: { id }, include: { creators: owner } });

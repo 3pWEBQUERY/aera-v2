@@ -26,7 +26,7 @@ export async function emailUnsubscribeRoutes(app: App) {
     if (!message?.creator_id || !message.user_id) {
       throw new Problem(422, 'link_invalid', 'Der Link zum Abmelden ist ungültig');
     }
-    if (['comment_reply', 'message', 'creator_tasks'].includes(message.kind)) {
+    if (['comment_reply', 'message', 'offer', 'creator_tasks', 'live', 'community'].includes(message.kind)) {
       const { creator_id, user_id, kind } = message;
       await setNotification(db, { creator_id, user_id, kind, email_enabled: false });
       return;

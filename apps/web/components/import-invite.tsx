@@ -10,7 +10,7 @@ import { initials } from './creator-page';
 import { useMessages } from './i18n';
 import { useAction } from './use-action';
 
-/** Persönliche Einladung. Das Token steht hinter #, damit kein Virenfilter die Einladung als geöffnet zählt. */
+/** Persönlicher Link: Einladung aus dem Umzug von Patreon (W-1) oder Angebot zur Rückkehr (B-4). Das Token steht hinter #, damit kein Virenfilter die Einladung als geöffnet zählt. */
 export function ImportInvite({ host, protocol }: { host: string; protocol: string }) {
   const t = useMessages().importInvite;
   const [token, setToken] = useState('');
@@ -51,6 +51,7 @@ export function ImportInvite({ host, protocol }: { host: string; protocol: strin
         {t.loading}
       </p>
     );
+  const back = invite.kind === 'win_back';
   const { creator, tier, percent_off, duration_months } = invite;
   const price = tier?.prices.find((p) => p.billing_interval === 'month');
   const page = `${protocol}//${creator.handle}.${host}/?${INVITE_PARAM}=${encodeURIComponent(token)}`;
@@ -61,8 +62,8 @@ export function ImportInvite({ host, protocol }: { host: string; protocol: strin
           {creator.avatar ? <img src={imagePath(creator.avatar)} alt="" /> : initials(creator.name)}
         </span>
         <div>
-          <h1>{t.title(creator.name)}</h1>
-          <p className="sub">{t.text(creator.name)}</p>
+          <h1>{back ? t.backTitle(creator.name) : t.title(creator.name)}</h1>
+          <p className="sub">{back ? (percent_off ? t.backText : t.backExpired) : t.text(creator.name)}</p>
         </div>
         {tier && (
           <div className="note invited-tier">
@@ -97,7 +98,7 @@ export function ImportInvite({ host, protocol }: { host: string; protocol: strin
             </a>
           )}
         </div>
-        <p className="sub">{t.patreon}</p>
+        {!back && <p className="sub">{t.patreon}</p>}
       </div>
     </section>
   );

@@ -1,5 +1,6 @@
 import { REPORT_CATEGORIES, REPORT_TARGETS, REPORT_TEXT_MAX, reportDueAt } from '@aera/core/moderation';
 import { z } from 'zod';
+import { canOpenThread } from '../lib/forum';
 import { findTarget, type Target } from '../lib/moderation';
 import { invalidField, mfaRequired, Problem } from '../lib/problem';
 import { normalizeEmail } from '../lib/users';
@@ -54,6 +55,8 @@ export async function reportRoutes(app: App) {
         from posts where id = ${target.post_id}::uuid`;
       if (!post?.visible) return false;
     }
+    if (target.thread_id)
+      return target.status === 'visible' && (await canOpenThread(db, userId, target.thread_id));
     if (target.type === 'comment') return target.status === 'visible';
     return target.type !== 'product' || target.status === 'published';
   }

@@ -3,6 +3,7 @@ import '@fontsource/instrument-serif/400-italic.css';
 import './globals.css';
 import './area.css';
 import './comments.css';
+import './forum.css';
 import './studio.css';
 import './banner.css';
 import './inbox.css';
@@ -11,6 +12,7 @@ import './looks.css';
 import './design.css';
 import './links.css';
 import './fan.css';
+import './channels.css';
 import './growth.css';
 import type { Metadata, Viewport } from 'next';
 import { cookies, headers } from 'next/headers';
@@ -52,12 +54,13 @@ export async function generateViewport(): Promise<Viewport> {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [locale, mode] = await Promise.all([getLocale(), getColorMode()]);
   const [main, signedIn] = [await onMainDomain(), (await cookies()).has('session')];
-  const user = main && signedIn ? await getUser().catch(() => null) : null;
+  // Antwortet die API gerade nicht, ist offen, wer angemeldet ist. Dann bleibt die Leseliste auf dem Gerät.
+  const user = main && signedIn ? await getUser().catch(() => undefined) : null;
   return (
     <html lang={locale === 'de' ? 'de-CH' : 'en'} data-theme={mode}>
       <body>
         <InputMode />
-        {main && <WebApp origin={webOrigin()} userId={user?.mfa_required ? null : (user?.id ?? null)} />}
+        {main && <WebApp origin={webOrigin()} userId={user?.mfa_required ? undefined : user && user.id} />}
         <a className="skip" href="#inhalt">
           {messages[locale].skip}
         </a>

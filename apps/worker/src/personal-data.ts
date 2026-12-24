@@ -34,6 +34,8 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
       from creator_plans p join creators c on c.id = p.creator_id where c.owner_user_id = ${user}`,
     gefolgt: Prisma.sql`select c.name as creator, c.handle, f.source, f.email_opt_in_at, f.created_at, f.unfollowed_at
       from follows f join creators c on c.id = f.creator_id where f.user_id = ${user}`,
+    verknuepfte_kanaele: Prisma.sql`select a.platform, a.title as kanal, a.login, a.status, a.created_at
+      from integration_accounts a join creators c on c.id = a.creator_id where c.owner_user_id = ${user}`,
     benachrichtigungen: Prisma.sql`select c.name as creator, n.kind, n.email_enabled, n.push_enabled, n.updated_at
       from notification_prefs n left join creators c on c.id = n.creator_id where n.user_id = ${user}`,
     mitteilungen_auf_geraeten: Prisma.sql`select split_part(p.endpoint, '/', 3) as dienst, s.user_agent, p.created_at
@@ -50,10 +52,18 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
       from cancellation_feedback f join subscriptions s on s.id = f.subscription_id join creators c on c.id = s.creator_id where s.user_id = ${user}`,
     rabatte: Prisma.sql`select c.name as creator, o.kind, o.percent_off / 100.0 as percent, o.duration_months, o.redeemed_at, o.ended_at
       from offers o join creators c on c.id = o.creator_id where o.user_id = ${user} and o.redeemed_at is not null`,
+    treue_belohnungen: Prisma.sql`select c.name as creator, r.months, r.reward, coalesce(r.badge, p.title, d.name) as title, g.granted_at
+      from loyalty_grants g join loyalty_rules r on r.id = g.rule_id join creators c on c.id = g.creator_id
+      left join posts p on p.id = r.post_id left join products d on d.id = r.product_id where g.user_id = ${user}`,
     bestellungen: Prisma.sql`select o.id, c.name as creator, o.status, o.currency, o.total_minor, o.created_at, o.paid_at,
         (select jsonb_agg(jsonb_build_object('kind', i.kind, 'title', coalesce(p.title, d.name), 'amount_minor', i.amount_minor, 'tip_message', i.tip_message))
           from order_items i left join posts p on p.id = i.post_id left join products d on d.id = i.product_id where i.order_id = o.id) as items
       from orders o join creators c on c.id = o.creator_id where o.user_id = ${user}`,
+    geschenke: Prisma.sql`select c.name as creator, t.name as tier, g.months, g.sender_name, g.recipient_email, g.message, g.created_at, g.redeemed_at,
+        g.redeemed_by = ${user} as selbst_eingeloest
+      from gifts g join creators c on c.id = g.creator_id join tiers t on t.id = g.tier_id
+      join order_items i on i.id = g.order_item_id join orders o on o.id = i.order_id
+      where o.status not in ('pending', 'failed', 'expired') and (o.user_id = ${user} or g.redeemed_by = ${user})`,
     zahlungen: Prisma.sql`select c.name as creator, p.status, p.method, p.currency, p.gross_minor, p.tax_minor, p.receipt_number, p.created_at, p.paid_at
       from payments p join creators c on c.id = p.creator_id where p.user_id = ${user}`,
     zahlungsarten: Prisma.sql`select type, wallet, brand, last4, exp_month, exp_year, created_at, revoked_at from payment_methods where user_id = ${user}`,
@@ -63,8 +73,35 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
       from reactions r join creators c on c.id = r.creator_id where r.user_id = ${user}`,
     abstimmungen: Prisma.sql`select p.title as post, o.label as answer, v.created_at
       from poll_votes v join posts p on p.id = v.post_id join poll_options o on o.id = v.option_id where v.user_id = ${user}`,
+    forum_themen: Prisma.sql`select c.name as creator, f.name as forum, t.type, t.title, t.search_text as text, t.link_url, t.status, t.status_reason, t.created_at, t.edited_at, t.deleted_at
+      from forum_threads t join forums f on f.id = t.forum_id join creators c on c.id = t.creator_id where t.user_id = ${user}`,
+    forum_antworten: Prisma.sql`select c.name as creator, t.title as thread, m.search_text as text, m.status, m.status_reason, m.created_at, m.edited_at, m.deleted_at
+      from forum_comments m join forum_threads t on t.id = m.thread_id join creators c on c.id = m.creator_id where m.user_id = ${user}`,
+    forum_wertungen: Prisma.sql`select c.name as creator, v.thread_id, v.comment_id, v.value, v.created_at
+      from forum_votes v join creators c on c.id = v.creator_id where v.user_id = ${user}`,
+    forum_abstimmungen: Prisma.sql`select t.title as thread, o.label as answer, v.created_at
+      from forum_poll_votes v join forum_threads t on t.id = v.thread_id join forum_poll_options o on o.id = v.option_id where v.user_id = ${user}`,
+    forum_mitglied: Prisma.sql`select c.name as creator, f.name as forum, m.reputation, l.label as flair, m.created_at
+      from forum_members m join forums f on f.id = m.forum_id join creators c on c.id = m.creator_id left join forum_flairs l on l.id = m.flair_id where m.user_id = ${user}`,
+    forum_gemerkt: Prisma.sql`select c.name as creator, t.title as thread, s.saved_at, s.followed_at
+      from forum_thread_follows s join forum_threads t on t.id = s.thread_id join creators c on c.id = s.creator_id where s.user_id = ${user}`,
+    community_moderation: Prisma.sql`select c.name as creator, m.created_at from forum_moderators m join creators c on c.id = m.creator_id where m.user_id = ${user}`,
+    community_sperren: Prisma.sql`select c.name as creator, b.kind, b.reason, b.created_at, b.ends_at, b.lifted_at
+      from community_bans b join creators c on c.id = b.creator_id where b.user_id = ${user}`,
+    community_mitteilungen: Prisma.sql`select c.name as creator, n.kind, n.created_at, n.read_at
+      from community_notices n join creators c on c.id = n.creator_id where n.user_id = ${user}`,
+    community_meldungen: Prisma.sql`select c.name as creator, r.reason, r.created_at, r.resolved_at
+      from community_reports r join creators c on c.id = r.creator_id where r.user_id = ${user}`,
     gehoert: Prisma.sql`select a.file_name, g.position_ms, g.completed_at, g.updated_at
       from content_progress g join media_assets a on a.id = g.media_id where g.user_id = ${user}`,
+    besuche_als_mitglied: Prisma.sql`select c.name as creator, a.day from member_activity a join creators c on c.id = a.creator_id
+      where a.user_id = ${user}`,
+    leseliste: Prisma.sql`select c.name as creator, p.title as post, r.created_at
+      from reading_list_items r join posts p on p.id = r.post_id join creators c on c.id = p.creator_id where r.user_id = ${user}`,
+    podcasts: Prisma.sql`select c.name as creator, f.created_at, f.last_opened_at
+      from podcast_feeds f join creators c on c.id = f.creator_id where f.user_id = ${user}`,
+    downloads_mit_wasserzeichen: Prisma.sql`select c.name as creator, a.file_name, d.code, d.created_at
+      from download_marks d join creators c on c.id = d.creator_id join media_assets a on a.id = d.media_id where d.user_id = ${user}`,
     nachrichten: Prisma.sql`select c.name as creator, m.from_creator, m.body, m.created_at,
         (select jsonb_agg(a.file_name order by t.position) from message_attachments t join media_assets a on a.id = t.media_id
           where t.message_id = m.id and a.uploaded_by = ${user}) as attachments

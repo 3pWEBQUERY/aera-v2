@@ -1,9 +1,10 @@
 import 'server-only';
 import type { Metadata } from 'next';
 import { imagePath, mediaPath } from './images';
+import type { CommunityAuthor, ForumComment, ForumThreadPage } from './community';
 import type { ApiImage, CampaignView, LinkPage, PostView, ProductView, PublicPage, SitePage } from './types';
 
-type Head = Pick<PublicPage, 'creator' | 'theme'> & { page: SitePage | LinkPage };
+type Head = Pick<PublicPage, 'creator' | 'theme' | 'locale' | 'locales'> & { page: SitePage | LinkPage };
 
 /** Bild, das beim Teilen erscheint: das eigene, sonst das Titelbild, sonst eine Karte mit dem Namen. */
 function shareImage({ creator, page }: Head, home: string, card = '') {
@@ -11,6 +12,19 @@ function shareImage({ creator, page }: Head, home: string, card = '') {
   return image
     ? { url: new URL(mediaPath(image.media_id, 'og_image'), home).href, alt: image.alt ?? creator.name }
     : { url: `${home}/vorschaubild${card}`, width: 1200, height: 630, alt: creator.name };
+}
+
+/**
+ * Gibt es die Seite in zwei Sprachen, hat jede ihre eigene Adresse (S-8). Die Adresse ohne Angabe wählt nach dem
+ * Browser und ist darum keine von beiden.
+ */
+function addresses({ locale, locales }: Head, url: string) {
+  if (locales.length < 2) return { canonical: url };
+  const at = (key: string) => `${url}?sprache=${key}`;
+  return {
+    canonical: at(locale),
+    languages: { ...Object.fromEntries(locales.map((key) => [key, at(key)])), 'x-default': url },
+  };
 }
 
 /** Titel, Beschreibung, Vorschau beim Teilen und Symbol im Browser für eine Seite eines Creators (S-6). */
@@ -22,7 +36,7 @@ export function siteMetadata(head: Head, home: string, url: string): Metadata {
   return {
     title: { absolute: title },
     description,
-    alternates: { canonical: url },
+    alternates: addresses(head, url),
     ...(icon && { icons: { icon: mediaPath(icon.media_id, 'thumbnail') } }),
     openGraph: {
       type: 'website',
@@ -55,6 +69,8 @@ export function postMetadata(head: Head, post: PostView, home: string, url: stri
     : [shareImage(head, home, `?beitrag=${encodeURIComponent(post.slug)}`)];
   return {
     ...base,
+    // Beiträge gibt es nur in einer Sprache.
+    alternates: { canonical: url },
     title: { absolute: `${post.title} · ${creator.name}` },
     description,
     openGraph: {
@@ -90,6 +106,49 @@ export function productMetadata(head: Head, product: ProductView, home: string, 
           ? { url: new URL(mediaPath(cover.media_id, 'og_image'), home).href, alt: cover.alt ?? product.name }
           : shareImage(head, home),
       ],
+    },
+  };
+}
+
+/** Seiten im Forum (FO-17). `hidden` hält Suchtreffer, Filter und Ungeprüftes aus Suchmaschinen heraus. */
+export function forumMetadata(
+  head: Head,
+  home: string,
+  {
+    title,
+    description,
+    path,
+    image,
+    published,
+    hidden,
+  }: {
+    title: string;
+    description?: string | null;
+    path: string;
+    image?: ApiImage | null;
+    published?: string;
+    hidden?: boolean;
+  },
+): Metadata {
+  const { creator } = head;
+  const base = siteMetadata(head, home, home + path);
+  const text = shorten(description ?? '');
+  return {
+    ...base,
+    title: { absolute: title.includes(creator.name) ? title : `${title} · ${creator.name}` },
+    description: text ?? base.description,
+    ...(hidden && { robots: { index: false } }),
+    openGraph: {
+      siteName: creator.name,
+      title,
+      description: text ?? base.description ?? undefined,
+      url: home + path,
+      images: [
+        image
+          ? { url: new URL(mediaPath(image.media_id, 'og_image'), home).href, alt: image.alt ?? title }
+          : shareImage(head, home),
+      ],
+      ...(published ? { type: 'article', publishedTime: published } : { type: 'website' }),
     },
   };
 }
@@ -147,6 +206,50 @@ export const postData = (head: Head, post: PostView, home: string, url: string) 
     hasPart: { '@type': 'WebPageElement', isAccessibleForFree: false, cssSelector: '.locked' },
   }),
 });
+const words = (blocks: { content: { text: string } }[]) =>
+  blocks.map((block) => block.content.text).join('\n');
+/** Thema mit den ersten Antworten. Gesperrtes erscheint nur mit seinem Titel (FO-17). */
+export function threadData(
+  head: Head,
+  { thread, forum }: ForumThreadPage,
+  comments: ForumComment[],
+  home: string,
+  url: string,
+) {
+  const by = (author: CommunityAuthor | null) =>
+    author?.role === 'creator'
+      ? person(head, home)
+      : { '@type': 'Person', name: author?.name || head.creator.name };
+  const shown = comments.filter((comment) => comment.status === 'visible' && comment.author);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'DiscussionForumPosting',
+    headline: thread.title,
+    url,
+    mainEntityOfPage: url,
+    datePublished: thread.created_at,
+    author: by(thread.author),
+    isPartOf: { '@type': 'WebPage', name: forum.name, url: `${home}/forum/${forum.slug}` },
+    isAccessibleForFree: !thread.locked,
+    ...(thread.locked
+      ? { hasPart: { '@type': 'WebPageElement', isAccessibleForFree: false, cssSelector: '.locked' } }
+      : {
+          text: words(thread.blocks ?? []),
+          commentCount: thread.comment_count,
+          interactionStatistic: {
+            '@type': 'InteractionCounter',
+            interactionType: 'https://schema.org/LikeAction',
+            userInteractionCount: Math.max(0, thread.score ?? 0),
+          },
+          comment: shown.map((comment) => ({
+            '@type': 'Comment',
+            text: words(comment.blocks),
+            datePublished: comment.created_at,
+            author: by(comment.author),
+          })),
+        }),
+  };
+}
 export const productData = (head: Head, product: ProductView, home: string, url: string) => ({
   '@context': 'https://schema.org',
   '@type': 'Product',

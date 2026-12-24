@@ -145,6 +145,15 @@ Creator lesen und schreiben unter `/studio/postfach`, Fans unter `/postfach`. Da
 - Automatische Nachrichten gehen über `sendAutomatic` und tragen `messages.automatic`. Sie zählen nicht als Antwort: Bezahlte Nachrichten bleiben offen, das Gespräch gilt weiter als unbeantwortet, und der Fan darf dadurch noch keine Dateien schicken. Nur der Creator sieht den Vermerk «Automatisch».
 - Willkommensablauf (B-8): `/studio/bindung`, bis zu fünf Nachrichten an neue Mitglieder. Er ist die Automation mit `kind = 'welcome'`, je Creator höchstens eine. Wer kündigt, bekommt nach dem Ende der Mitgliedschaft nichts mehr; wer zurückkommt, wird nicht nochmals begrüsst.
 
+## Mitglieder halten
+
+- Sinkende Aktivität (B-7): `recordActivity` (`@aera/db/members`) hält je Mitglied und Tag eine Zeile in `member_activity` fest, sobald es die Seite des Creators öffnet oder etwas abspielt. Auf einer eigenen Domain ist niemand angemeldet, dort zählt darum nichts. Als seltener da gilt, wer in vier Wochen höchstens halb so oft kam wie in den vier davor, mit mindestens drei Tagen zum Vergleich. Der Cron löscht die Tage nach 90 Tagen.
+- `POST /members/:userId/messages` lässt den Creator einem laufenden Mitglied zuerst schreiben. Danach verschwindet es für vier Wochen aus den Aufgaben auf der Startseite.
+- Jahresabo (B-6): `annualOffers` (`@aera/db/annual`) nennt das Angebot unter `/mitgliedschaften`, der Worker schickt es einmal per E-Mail, ein bis fünf Tage vor der nächsten Abbuchung. Es ist am Anfang eingeschaltet (`creators.annual_offer`), der Creator ändert es unter `/studio/bindung`.
+- Rückgewinnung (B-4): `queueWinBacks` (`@aera/db/win-back`) legt 30, 60 und 90 Tage nach dem Ende das Angebot aus `win_back_steps` als `offers` der Art `win_back` an. Der Worker setzt den Link beim Verschicken; er führt über `/einladung` in die Kasse wie der Wechselrabatt von Patreon. Ein Angebot gilt 14 Tage.
+- Treue-Belohnungen (B-5): `grantLoyalty` (`@aera/db/loyalty`) vergibt jede Minute, was nach den Regeln in `loyalty_rules` fällig ist, je Regel und Person einmal (`loyalty_grants`). Pausen zählen nicht mit. Beiträge und Produkte werden als `entitlements` der Art `loyalty` dauerhaft freigeschaltet. Ein Rabatt läuft als Gutschein bei Stripe und wartet, solange ein anderer gilt oder jemand jährlich zahlt. Abzeichen liefert `loyaltyBadges`; sie zeigen sich, solange die Mitgliedschaft läuft.
+- E-Mails mit Angeboten haben die Art `offer` und lassen sich je Creator abbestellen.
+
 ## Stream-Alerts
 
 Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs an. Die Quelle selbst ist die Seite `/stream-alerts#<Token>`: durchsichtig, ohne Anmeldung, verbunden über `/v1/alert-stream`.
@@ -155,10 +164,25 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Texte, Bild, Ton und Mindestbetrag liest die API bei jedem Alert neu. Änderungen gelten also ohne Neuladen in OBS.
 - Ohne eigenen Ton spielt die Quelle einen kurzen Zweiklang aus dem Browser.
 
+## Kanäle bei Twitch, YouTube und Kick
+
+Unter `/studio/kanaele` verknüpft ein Creator seine Kanäle. Regeln stehen in `packages/core/src/channels.ts`, die Anbindung an die drei Plattformen in `integrations.ts`, der Abgleich in `packages/db/src/channels.ts`.
+
+- Zugangsdaten: `TWITCH_`, `YOUTUBE_` und `KICK_CLIENT_ID` samt `_CLIENT_SECRET`, gleich in API, Worker und Cron. Eine Plattform ohne beide Werte bietet das Studio nicht an. Rückkehradresse bei der Plattform: `<WEB_ORIGIN>/v1/integrations/<twitch|youtube|kick>/callback`.
+- Webhooks: `<WEB_ORIGIN>/webhooks/twitch` meldet der Worker selbst an. `<WEB_ORIGIN>/webhooks/kick` trägt man bei Kick in der App ein. Beide brauchen eine öffentliche Adresse mit HTTPS, lokal kommt also nichts an.
+- Die Tokens liegen verschlüsselt in `integration_accounts` (Schlüssel aus dem Geheimnis der jeweiligen Plattform; wechselt es, müssen Creator neu verknüpfen). Weist eine Plattform sie zurück, gilt der Kanal als getrennt, und die Einstellungen bleiben.
+- Jede Meldung steht einmal in `integration_events`. Der Worker macht daraus den Live-Status, Alerts und die Antwort im Chat. Nachrichten aus dem Chat speichern wir nicht.
+- YouTube meldet nichts von selbst. Der Worker fragt nach, mindestens alle zwei Minuten und je mehr Kanäle, desto seltener, damit das Tageskontingent von 10'000 Einheiten reicht.
+- Die E-Mail «ist live» geht zwei Minuten nach dem Beginn raus, falls der Stream noch läuft, höchstens einmal in zwölf Stunden je Creator.
+- Der Chat-Befehl nennt die Creator-Seite mit `?von=<Plattform>`. Sie zeigt dann nur den Stream dieser Plattform, weil Twitch Verweise auf Livestreams anderswo untersagt.
+- Tests bilden die Plattformen mit `createFakePlatforms` (`@aera/core/testing-channels`) nach.
+
 ## Web-App und Mitteilungen
 
 - Die Plattform lässt sich als Web-App installieren (`app/app.webmanifest`, `public/sw.js`), die Seite eines einzelnen Creators nicht. In der installierten App leitet `components/web-app.tsx` Klicks auf `name.<Domain>` nach `/c/name` um. Sonst öffnete das Gerät dafür ein zweites Fenster, auf dem iPhone ohne Anmeldung.
 - Der Service Worker läuft nur für Angemeldete. Ohne Verbindung zeigt er `/offline`. Diese Seite kommt ohne Skripte und Dateien aus.
+- Die Leseliste (`/leseliste`, Tabelle `reading_list_items`) liegt beim Konto. Jedes Gerät gleicht sich beim Öffnen einer Seite der Hauptdomain ab (`lib/reading-list.ts`): Es speichert je Beitrag eine Seite ohne Skripte aus `/leseliste/offline/<id>` samt Bildern. Ohne Verbindung zeigt der Service Worker die Liste, wo sonst `/offline` stünde.
+- Gespeichert bleibt nur, was die Person beim letzten Abgleich lesen durfte. Nach dem Abmelden löscht das Gerät alles, ohne Abgleich nach 30 Tagen. Audio, Video und Dateien gibt es nur mit Verbindung.
 - Mitteilungen (Web Push) brauchen `VAPID_PRIVATE_KEY` in API und Worker. Den öffentlichen Schlüssel leitet `@aera/core/push` daraus ab. Auf iPhone und iPad gibt es sie erst in der installierten App.
 - Ein Gerät hängt an seiner Sitzung (`push_subscriptions.session_id`): Wer sich dort abmeldet, bekommt nichts mehr. Nach der nächsten Anmeldung desselben Kontos meldet sich das Gerät selbst wieder an.
 - Verschickt wird über die Warteschlange `push` (`apps/worker/src/push.ts`). Eine neue Art braucht einen Eintrag in `pushJob` (`@aera/core/queues`), in `notices` und, wenn sie einstellbar sein soll, in `NOTIFICATIONS` (`@aera/core/page`). Der Worker prüft beim Versand nochmals, ob der Anlass noch gilt.
@@ -192,6 +216,13 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Mit eigenem Hintergrund leitet `palette` alle Töne aus zwei Farben ab und hält jeden Text über Kontrast 4.5. Ohne ihn gelten die Farben aus `globals.css`; `scheme-light` und `scheme-dark` legen die Helligkeit fest.
 - Der Hinweis «Erstellt mit aera» lässt sich nur im Pro-Tarif ausblenden (`plan_required`). Der Schalter steht im selben Bereich. Endet Pro, erscheint der Hinweis wieder.
 
+## Mehrsprachige Seiten
+
+- `creators.locale` ist die Sprache, in der eine Seite geschrieben ist, `page_translations` enthält die zweite (Deutsch oder Englisch). Übersetzt wird unter `/studio/sprachen`: Profil, Abschnitte, Mitgliedschaft, Produkte und Link-Seiten. Beiträge bleiben in ihrer Sprache.
+- Gespeichert ist je Originaltext eine Übersetzung. Ändert sich das Original, gilt es wieder selbst, damit nie eine veraltete Übersetzung etwas anderes verspricht. Neue lesbare Felder in Abschnitten gehören in `KEYS` (`packages/core/src/translation.ts`).
+- Die API übersetzt mit `translator` erst beim Ausliefern der öffentlichen Seite. Belege und Bestellungen nennen immer das Original.
+- `?sprache=en` wählt die Sprache; `proxy.ts` merkt sie sich auf der Adresse des Creators. Jede Fassung hat so ihre eigene Adresse für Suchmaschinen (`hreflang`).
+
 ## Link-Seite und Suchmaschinen
 
 - `/studio/links` und `/studio/suche` ändern die Seiten `links` und `home` eines Creators. Besucher sehen die Link-Seite unter `name.<Domain>/links`, mit `LINK_ORIGIN` zusätzlich unter `<kurze Domain>/name`.
@@ -213,6 +244,24 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - `/l/<code>` leitet auf die Seite des Creators und gibt Kurzlink und UTM-Angaben in der Adresse mit (`?l=`, `utm_*`). Die Seite reicht sie beim Weiterklicken weiter; auf dem Gerät wird nichts gespeichert. Die Kasse liest sie mit `purchaseSource` (`apps/web/lib/visit.ts`).
 - Jeder Aufruf meldet sich bei `POST /v1/visits` und erhöht Tageswerte in `analytics_daily`: `page_views`, `visits` je Kanal, `link_clicks` je Kurzlink. Je Beitrag zählt `post_stats_daily`; die Herkunft `page` heisst dort: von der Seite des Creators. Eigene Besuche, Suchmaschinen und Neuladen zählen nicht.
 - Käufe und Umsatz eines Kurzlinks kommen aus `orders`, `subscriptions` und `payments` über `tracking_link_id`.
+
+## Privater Podcast-Feed
+
+- Schaltet der Creator es unter `/studio/einstellungen` ein (`creators.podcast_enabled`), holt sich jeder angemeldete Fan unter `/bibliothek/podcasts` eine eigene Adresse `/v1/podcast/<geheim>`. Der Feed enthält das Audio aller Beiträge, die `can_access` ihm gerade öffnet, höchstens 300 Folgen.
+- Das Geheimnis entsteht aus `podcast_feeds.id`, `version` und `APP_SECRET` und steht weder in der Datenbank noch im Protokoll der API. Eine neue Adresse erhöht `version`.
+- Jede Folge leitet nach erneuter Prüfung auf einen Link zum Bucket, der vier Stunden gilt. Laden an einem Tag mehr als 20 Anschlüsse über denselben Feed, bekommen weitere eine Absage.
+- Die Kennung einer Folge (`guid`) darf sich nie ändern, sonst erscheint sie in den Apps doppelt.
+
+## Wasserzeichen in Downloads
+
+- Schaltet der Creator es unter `/studio/einstellungen` ein (`creators.watermark_downloads`), tragen PDF, JPG, PNG und WebP bis 60 MB beim Herunterladen Name und Code der Person (`packages/core/src/watermark.ts`). Eine E-Mail-Adresse steht nie darin. Audio und Video sind nicht betroffen; Gäste ohne Konto, der Creator selbst und das Team von aera bekommen das Original.
+- `POST /media/:id/link` antwortet mit 202, bis der Worker die Kopie gezeichnet hat (Warteschlange `watermarks`, `apps/worker/src/watermark.ts`). Der Browser fragt jede Sekunde nach. Kopien liegen unter `copies/` im Bucket, der Cron löscht sie nach einem Tag.
+- `download_marks` behält den Code, damit der Creator nachsehen kann, wer die Datei geladen hat. Lässt sich eine Datei nicht zeichnen, etwa ein verschlüsseltes PDF, gibt es einen Tag lang das Original.
+
+## Kauf-Buttons für andere Websites
+
+- `/studio/knoepfe` erzeugt einen Link als HTML mit eigenem Aussehen (`packages/core/src/buy-button.ts`). Es gibt kein Skript und keinen Rahmen: Die Kasse öffnet sich immer auf der Seite des Creators, denn `frame-ancestors` verbietet das Einbetten.
+- `/kaufen/tip`, `/kaufen/tier.<id>` und `/kaufen/product.<id>` auf der Adresse des Creators suchen den heutigen Preis und leiten in die Kasse. Diese Adressen stehen auf fremden Websites und dürfen sich nie ändern. Gibt es das Angebot nicht mehr, erscheint die Seite.
 
 ## Eigene Domain
 
@@ -254,6 +303,17 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Mitgliedschaften (F-5, B-2, B-3) liegen unter `/mitgliedschaften`, Zahlungen mit Beleg unter `/kaeufe`. Kündigen braucht zwei Klicks. Nur wer einen Grund nennt, sieht einmal ein Angebot; «Trotzdem kündigen» steht gleich daneben. Was ein Wechsel kostet und ab wann er gilt, sagt allein die API.
 - Den persönlichen Rabatt beim Kündigen legt der Creator unter `/studio/angebote` fest (`creators.retention_percent_off`, `retention_months`). Er kommt beim Grund «zu teuer» vor der tieferen Stufe und der jährlichen Zahlung, nur auf Monatspreise und höchstens einmal in zwölf Monaten (`mayRetain`). Es gilt der gezeigte Rabatt (`offers`), einen Tag lang. Ein Wechsel auf jährliche Zahlung beendet jeden laufenden Rabatt.
 
+## Foren
+
+- Ein Creator legt Foren unter `/studio/forum` an, Besucher sehen sie unter `name.<Domain>/forum`. Lesen, Themen erstellen und Antworten haben je eigene Regeln in `forum_access_rules`; `can_access` prüft sie wie bei Beiträgen, auch für Bilder und Videos aus dem Forum.
+- Gesperrte Foren zeigen die Titel, Texte stehen hinter Milchglas und verlassen die API nicht. Mit `titles_public = false` verschwinden auch die Titel. Suchmaschinen erhalten nur, was ohne Anmeldung zu sehen ist.
+- Ein Thema mit Verkaufseinstellungen gehört zu einem gewöhnlichen Beitrag (`forum_threads.post_id`). Zugriff, Preis und Kauf kommen von dort.
+- Automatische Regeln (`packages/core/src/forum.ts`): Freigabe für Neue, Mindestalter des Kontos, Mindestansehen, Links, Pause zwischen Einträgen, Wortfilter. Was sie zurückhalten, wartet unter `/forum/moderation`.
+- Moderatoren gelten für alle Foren eines Creators. Ernannt werden sie einzeln, oder sie haben im Team die Rolle Moderation (ST-9); beides beantwortet `is_moderator` in der Datenbank. Sie schreiben unter ihrem eigenen Namen, nicht im Namen der Seite. Foren einrichten kann nur der Inhaber. Stummgeschaltete lesen weiter, dürfen aber weder schreiben noch abstimmen; Gesperrte sehen nur noch Öffentliches. Entfernen verlangt einen Grund, jeder Schritt steht im Verlauf. Rechtswidriges meldet man zusätzlich der Plattform wie bei Beiträgen.
+- Mitteilungen zu Antworten und Erwähnungen stehen unter `/mitteilungen`. Zu einem Thema geht eine E-Mail und eine Mitteilung auf die Geräte, danach erst wieder eine, wenn die Person es geöffnet hat.
+- Der Worker liest für Themen mit Link nur Titel und Beschreibung der fremden Seite, nie über private Adressen. Der Cron löscht Entferntes nach 30 Tagen endgültig.
+- Hochgeladen wird auch von Creator-Adressen aus. Die Freigabe dafür setzt `setup:bucket` vor dem Start der API.
+
 ## Käufe
 
 - Bestellung, Freischaltung und Buchung stehen in `packages/db/src/purchases.ts`; API und Worker benutzen nur diese Funktionen. `createOrder` legt eine Bestellung an, `completeOrder` schliesst sie nach der Zahlung ab und schaltet frei, `syncSubscription` übernimmt den Stand einer Mitgliedschaft, `recordPayment` und `bookPayment` halten die Zahlung und ihre Verteilung fest. Alle dürfen mehrmals laufen, ohne doppelt zu wirken.
@@ -261,13 +321,26 @@ Unter `/studio/stream-alerts` legt ein Creator Quellen für OBS und Streamlabs a
 - Eine Bestellung hat genau eine Position. Trinkgeld schaltet nichts frei. Kauf und Abo machen zum Follower (`source = 'checkout'`), ohne Zustimmung zu E-Mails.
 - Gebühren kommen aus `fee_rules`, je Tarif und Erlösart. Die Einträge im Kontobuch ergeben je Zahlung null; das prüft die Datenbank.
 
-## Rabattcodes
+## Rabattcodes und Aktionen
 
 - Creator legen sie unter `/studio/rabatte` an (`promo_codes`): 5 bis 90 %, für alles mit festem Preis, eine Art oder ein einzelnes Angebot. Danach lassen sich nur noch Ende und Höchstzahl ändern. «Beenden» archiviert den Code, sein Name ist dann wieder frei.
 - `?rabatt=<Code>` an jeder Seite des Creators füllt das Feld in der Kasse aus. Ein ungültiger Code hält den Kauf an, statt still zum vollen Preis zu verkaufen.
 - Jede Person löst einen Code einmal ein. `claimPromo` (`apps/api/src/lib/discount.ts`) hält die Einlösung frei, bevor die Bestellung entsteht; gescheiterte und abgelaufene Käufe geben sie wieder frei.
 - Bei einmaligen Käufen steht der Nachlass in `orders.discount_minor`. Bei Mitgliedschaften entsteht ein persönlicher Rabatt in `offers` (`kind = 'promo'`) samt Gutschein bei Stripe, bei jährlicher Zahlung nur für die erste Rechnung.
+- Eine befristete Aktion ist ein Eintrag in `promo_codes` ohne `code`, dafür mit `name` und Ende. Sie gilt von selbst, je Person beliebig oft. Die Seite bekommt sie als `sale` am Preis (`salePrice`) und zeigt daneben den normalen.
 - Rabatte lassen sich nicht zusammenlegen, es gilt der höhere. Kein Preis fällt unter CHF 1. Trinkgeld, freie Preiswahl und Nachrichten haben keinen Rabatt.
+
+## Probezeit
+
+- `tiers.trial_days` (1 bis 14 Tage) gilt für neue Mitglieder, einmal je Person und Creator (`trialFor`). Stripe führt sie als `trial_period_days`; bezahlt wird erst danach, eine Karte ist aber von Anfang an hinterlegt.
+- Zugang gibt es ab dem ersten Tag. Als Umsatz zählt die Mitgliedschaft erst mit der ersten Zahlung (`trial_converted_at`).
+- Der Worker schickt eine E-Mail zum Beginn und eine zwei Tage vor dem Ende (`@aera/db/trials`).
+
+## Geschenk-Mitgliedschaften
+
+- Eine Stufe lässt sich für 1, 3, 6 oder 12 Monate verschenken (`tiers.giftable`), ausser sie hat begrenzte Plätze. Es ist eine einmalige Bestellung (`order_items.kind = 'gift'`) mit einer Zeile in `gifts`; die Gebühr entspricht der einer Mitgliedschaft.
+- Der Code steht in der Adresse `/geschenk/<Code>`. Wer schenkt, sieht ihn nach der Zahlung, in der E-Mail und unter «Käufe». Mit `recipient_email` schickt der Worker das Geschenk direkt.
+- `redeemGift` (`@aera/db/gifts`) macht daraus ein Zugriffsrecht mit `source_type = 'gift'` und Enddatum. Weitere Geschenke derselben Stufe schliessen daran an. Eine volle Erstattung entzieht den Zugang.
 
 ## Erstattung und Rückbuchung
 

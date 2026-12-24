@@ -298,6 +298,9 @@ async function seed() {
   const request = await db.link_requests.create({
     data: { creator_id, form_title: SECRET, name: SECRET, email: 'geheim@example.com', message: SECRET },
   });
+  const loyalty = await db.loyalty_rules.create({
+    data: { creator_id, months: 3, reward: 'badge', badge: SECRET, message: SECRET },
+  });
   const starts_at = new Date(Date.now() + 86_400_000);
   const partner = await creator(h);
   const recommendation = await db.creator_recommendations.create({
@@ -325,6 +328,17 @@ async function seed() {
       starts_at,
       ends_at: new Date(starts_at.getTime() + 1_800_000),
       time_zone: 'Europe/Zurich',
+    },
+  });
+  const channel = await db.integration_accounts.create({
+    data: {
+      creator_id,
+      platform: 'twitch',
+      external_id: '1',
+      login: SECRET,
+      title: SECRET,
+      chat_command: '!hallo',
+      chat_text: SECRET,
     },
   });
   const session = await db.sessions.findFirstOrThrow({ where: { user_id: c.user.id } });
@@ -371,6 +385,57 @@ async function seed() {
       created_by: c.user.id,
     },
   });
+  await db.creator_features.create({ data: { creator_id, feature: 'forum', enabled: true } });
+  // Der Name eines gesperrten Forums steht auf der Seite, seine Titel hier nicht.
+  const forum = await db.forums.create({
+    data: {
+      creator_id,
+      name: 'Runde',
+      slug: 'geheim',
+      titles_public: false,
+      forum_auto_rules: { create: {} },
+      forum_access_rules: {
+        create: ['read', 'thread', 'comment'].map((action) => ({ action, kind: 'tier', tier_id: tier.id })),
+      },
+    },
+  });
+  const flair = await db.forum_flairs.create({
+    data: { creator_id, forum_id: forum.id, kind: 'member', label: 'Profi', color: '#112233' },
+  });
+  await db.forum_members.create({ data: { creator_id, forum_id: forum.id, user_id } });
+  const blocks = [{ kind: 'paragraph', content: { text: SECRET } }];
+  const thread = await db.forum_threads.create({
+    data: {
+      creator_id,
+      forum_id: forum.id,
+      user_id,
+      type: 'poll',
+      title: SECRET,
+      slug: 'geheim',
+      blocks,
+      forum_poll_options: { create: { label: SECRET, position: 0 } },
+    },
+    include: { forum_poll_options: true },
+  });
+  const answerId = randomUUID();
+  await db.forum_comments.create({
+    data: {
+      id: answerId,
+      creator_id,
+      forum_id: forum.id,
+      thread_id: thread.id,
+      user_id,
+      path: [answerId],
+      blocks,
+    },
+  });
+  const ban = await db.community_bans.create({
+    data: { creator_id, user_id: c.user.id, kind: 'mute', reason: SECRET, created_by: c.user.id },
+  });
+  await db.community_notices.create({
+    data: { creator_id, user_id, kind: 'reply', thread_id: thread.id, comment_id: answerId },
+  });
+  await db.word_filters.create({ data: { creator_id, word: SECRET } });
   const ids = {
     creator_id,
     handle: c.handle,
@@ -396,6 +461,7 @@ async function seed() {
     entitlement_id: entitlement.id,
     conversation_id: talk.id,
     message_id: message.id,
+    loyalty_rule_id: loyalty.id,
     broadcast_id: broadcast.id,
     request_type_id: requestType.id,
     wish_request_id: wish.id,
@@ -413,6 +479,7 @@ async function seed() {
     block_id: block.id,
     request_id: request.id,
     booking_id: booking.id,
+    integration_id: channel.id,
     recommendation_id: recommendation.id,
     campaign_id: campaign.id,
     fan_referral_link_id: friend.id,
@@ -424,10 +491,18 @@ async function seed() {
     scan_id: scan.id,
     support_session_id: support.id,
     rule_id: fee.id,
+    forum_id: forum.id,
+    forum_ids: forum.id,
+    flair_id: flair.id,
+    thread_id: thread.id,
+    thread_ids: thread.id,
+    option_ids: thread.forum_poll_options[0]!.id,
+    comment_ids: answerId,
+    ban_id: ban.id,
     member_id: colleague.id,
     automation_id: automation.id,
   };
-  return { c, lea, ids, templates: { pricing: template.id, inbox: reply.id }, notice: notice.id };
+  return { c, lea, ids, templates: { pricing: template.id, inbox: reply.id }, notice: notice.id, answerId };
 }
 
 /** Jede Zeile, die Mira oder ihrem Mitglied gehört, je Tabelle als Prüfsumme. */
@@ -454,6 +529,11 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
   const guest = { name: 'Tom', email: 'tom@example.com' };
   const access = [{ kind: 'tier', tier_id: ids.tier_id }];
   const template = { name: 'Vorlage', access, prices: [] };
+  const forum = {
+    name: 'Neu',
+    access: ['read', 'thread', 'comment'].map((action) => ({ action, kind: 'tier', tier_id: ids.tier_id })),
+  };
+  const blocks = [{ kind: 'paragraph', content: { text: 'Hallo' } }];
   const filter = { tier_id: ids.tier_id };
   const item = { kind: 'post', id: ids.post_id };
   const purchase = {
@@ -491,6 +571,8 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
     createPromoCode: { code: 'NEU', percent: 10, applies_to: 'tier', tier_id: ids.tier_id },
     createPricingTemplate: template,
     updatePricingTemplate: template,
+    createLoyaltyRule: { months: 3, message: null, reward: { type: 'post', post_id: ids.post_id } },
+    updateLoyaltyRule: { months: 3, message: null, reward: { type: 'badge', badge: 'Neu' } },
     updateMyCreator: { post_defaults: { access } },
     sendMessage: { body: 'Hallo' },
     createBroadcast: { body: 'Hallo', filter },
@@ -514,6 +596,15 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
       mime_type: 'image/png',
       size_bytes: 10,
     },
+    createForum: forum,
+    updateForum: forum,
+    createForumThread: { type: 'text', title: 'Neu' },
+    updateForumThread: { title: 'Neu', blocks, answer_comment_id: ids.answer_comment_id },
+    createForumComment: { blocks, parent_id: ids.parent_id },
+    updateForumComment: { blocks },
+    vote: { thread_id: ids.thread_id, value: 1 },
+    reportToCommunity: { thread_id: ids.thread_id },
+    decideCommunityEntries: { action: 'approve', thread_ids: [ids.thread_id] },
     createExport: { kind: 'revenue' },
     createCampaign: {
       title: 'Neu',
@@ -522,6 +613,7 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
     },
     updateCampaign: { offer: { kind: 'tier', id: ids.tier_id } },
     createReport: { target_type: 'post', target_id: ids.post_id, category: 'spam' },
+    updateIntegration: { show_live: false },
     quoteCheckout: purchase,
     createCheckout: purchase,
   };
@@ -529,8 +621,11 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
 
 /** Hier handelt jeder als Besucher einer öffentlichen Seite, und die Zeile gehört danach Miras Seite. */
 const AS_VISITOR = ['followCreator', 'unfollowCreator', 'recordVisit'];
-/** Nennt je Beitrag, warum er unverändert blieb; eine gespeicherte Auswahl wirkt nur auf eigene Mitglieder. */
-const HARMLESS = ['bulkUpdatePosts', 'createSegment'];
+/**
+ * Nennt je Beitrag, warum er unverändert blieb; eine gespeicherte Auswahl wirkt nur auf eigene Mitglieder; gelesen sind
+ * danach nur eigene Mitteilungen, und von der eigenen Leseliste lässt sich nehmen, was nicht darauf steht.
+ */
+const HARMLESS = ['bulkUpdatePosts', 'createSegment', 'readCommunityNotices', 'removeFromReadingList'];
 /** Beendet die eigene Sitzung oder das eigene Konto des Angreifers und hat keine fremde Kennung. */
 const OWN_SESSION = ['signOut', 'signOutEverywhere', 'requestDeletion', 'revokeOtherSessions'];
 
@@ -556,14 +651,20 @@ async function attack(
   /** Werte, die keine Kennung sind, aber gültig sein müssen. */
   const plain: Record<string, string> = {
     provider: 'google',
+    platform: 'twitch',
     step: '1',
     feature: 'posts',
     kind: 'home',
     slug: 'geheim',
+    forumSlug: 'geheim',
+    threadSlug: 'geheim',
     hostname: 'geheim.example',
     variant: 'display',
     playlist: 'high.m3u8',
     checkoutToken: 'x'.repeat(43),
+    markCode: 'GEHE-1M00',
+    feedToken: 'x'.repeat(65),
+    episodeFile: `${randomUUID()}.mp3`,
     token: 'x'.repeat(43),
     code: 'geheim2',
     key: 'signups',
@@ -579,6 +680,11 @@ async function attack(
     const known: Record<string, unknown> = {
       ...mira.ids,
       template_id: path.includes('inbox') ? mira.templates.inbox : mira.templates.pricing,
+      ...(/threads|forum|community/.test(path) && {
+        comment_id: mira.answerId,
+        parent_id: mira.answerId,
+        answer_comment_id: mira.answerId,
+      }),
       ...(path.includes('system-messages') && { message_id: mira.notice }),
     };
     const payload = body && (bodies(known)[id] ?? (example(body, known) as object));

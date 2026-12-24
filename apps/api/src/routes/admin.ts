@@ -150,12 +150,27 @@ export async function adminRoutes(app: App) {
               },
             })
           : null;
+      const thread =
+        target_type === 'forum_thread'
+          ? await db.forum_threads.findUnique({
+              where: { id: target_id },
+              include: {
+                forum_thread_media: { orderBy: { position: 'asc' }, include: { media_assets: true } },
+              },
+            })
+          : null;
+      const answer =
+        target_type === 'forum_comment'
+          ? await db.forum_comments.findUnique({ where: { id: target_id } })
+          : null;
       const text = post
         ? post.post_blocks
             .filter((block) => !isMark(block))
             .map((block) => (block.content as { text?: string }).text ?? '')
             .join('\n\n')
         : (comment?.body ??
+          answer?.search_text ??
+          (thread && [thread.search_text, thread.link_url].filter(Boolean).join('\n\n')) ??
           message?.body ??
           product?.description ??
           (target_type === 'creator' ? target?.creator?.bio : null));
@@ -179,7 +194,13 @@ export async function adminRoutes(app: App) {
       return {
         report: await reportView(report),
         text: text || null,
-        media: (post?.post_media ?? product?.product_files ?? message?.message_attachments ?? []).map((m) => {
+        media: (
+          post?.post_media ??
+          product?.product_files ??
+          message?.message_attachments ??
+          thread?.forum_thread_media ??
+          []
+        ).map((m) => {
           const file = m.media_assets;
           const title = ('title' in m && m.title) || file.file_name;
           return { id: file.id, kind: file.kind, title, status: file.status };

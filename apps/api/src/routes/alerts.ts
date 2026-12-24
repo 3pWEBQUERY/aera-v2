@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  ALERT_COUNT_MAX,
   ALERT_DESIGN,
   ALERT_EVENTS,
   ALERT_NAME_MAX,
@@ -13,12 +14,15 @@ import {
   ALERT_WIDGETS_MAX,
   alertChannel,
   alertText,
+  countText,
+  hasCount,
   localeOf,
   type AlertDesign,
   type AlertEventKind,
   type AlertShow,
   type AlertSignal,
 } from '@aera/core/alerts';
+import { PLATFORM_NAMES, type Platform } from '@aera/core/channels';
 import { formatPrice } from '@aera/core/money';
 import { PRICE_MAX } from '@aera/core/onboarding';
 import { createToken, hashToken } from '@aera/core/tokens';
@@ -70,6 +74,8 @@ const rule = z.strictObject({
       }),
     )
     .refine((list) => new Set(list.map((m) => m.currency)).size === list.length, 'Jede Währung einmal'),
+  /** Ab so vielen verschenkten Abos, Bits oder Kicks. */
+  min_count: z.number().int().min(1).max(ALERT_COUNT_MAX).default(1),
 });
 type Rule = z.infer<typeof rule>;
 const widgetBody = z.strictObject({
@@ -130,6 +136,7 @@ export async function alertRoutes(app: App) {
           currency,
           amount_minor,
         })),
+        min_count: r.min_count,
       })),
       last_shown_at: row.last_shown_at,
       connected: open.has(row.id),
@@ -200,6 +207,7 @@ export async function alertRoutes(app: App) {
           image_media_id: null,
           duration_ms: ALERT_SECONDS.start * 1000,
           min_amounts: [],
+          min_count: 1,
         }));
         await saveRules(tx, creator_id, id, rules ?? start);
         return widgetView(tx, id);
@@ -289,6 +297,8 @@ export async function alertRoutes(app: App) {
           row.amount_minor !== null && row.currency
             ? { amount_minor: Number(row.amount_minor), currency: row.currency }
             : null,
+        platform: row.platform,
+        quantity: row.quantity,
         message: row.message,
         is_test: row.is_test,
         created_at: row.created_at,
@@ -316,7 +326,10 @@ export async function alertRoutes(app: App) {
       ? db.alert_widgets.findUnique({ where: { token_hash: hashToken(token) } })
       : null;
   };
-  type Alert = Pick<alert_events, 'id' | 'event' | 'display_name' | 'amount_minor' | 'currency' | 'message'>;
+  type Alert = Pick<
+    alert_events,
+    'id' | 'event' | 'display_name' | 'amount_minor' | 'currency' | 'message' | 'platform' | 'quantity'
+  >;
 
   /** Was die Quelle zeigen soll. `force` zeigt den Alert auch, wenn die Regel ihn sonst auslässt. */
   async function show(widgetId: string, event: Alert, force: boolean): Promise<AlertShow | null> {
@@ -325,18 +338,29 @@ export async function alertRoutes(app: App) {
     const rule = widget?.alert_rules.find((r) => r.event === event.event);
     if (!widget || !rule) return null;
     const least = event.currency ? minimum(rule.min_amounts)[event.currency] : undefined;
-    if (!force && (!rule.enabled || (least && Number(event.amount_minor ?? 0) < least))) return null;
+    const few =
+      event.quantity !== null && hasCount(rule.event as AlertEventKind) && event.quantity < rule.min_count;
+    if (!force && (!rule.enabled || few || (least && Number(event.amount_minor ?? 0) < least))) return null;
     const design = designOf(widget.design);
     const image = imageView(env, rule.media_assets_alert_rules_creator_id_image_media_idTomedia_assets);
     const sound = rule.media_assets_alert_rules_creator_id_sound_media_idTomedia_assets;
     const amount =
       event.amount_minor !== null && event.currency
         ? formatPrice(Number(event.amount_minor), event.currency)
-        : null;
+        : undefined;
+    const locale = localeOf(widget.creators.locale);
+    const { platform, quantity } = event;
     return {
       id: event.id,
       again: force,
-      text: alertText(rule.message_template, localeOf(widget.creators.locale), event.display_name, amount),
+      text: alertText(rule.message_template, locale, {
+        name: event.display_name,
+        amount,
+        ...(platform && {
+          platform: PLATFORM_NAMES[platform as Platform],
+          count: countText(event.event, quantity ?? 1, platform, locale),
+        }),
+      }),
       message: design.show_message ? event.message : null,
       image_url: image?.url ?? null,
       sound_url: sound?.storage_key
@@ -350,13 +374,20 @@ export async function alertRoutes(app: App) {
       design,
     };
   }
+  const EXAMPLE_COUNT: Partial<Record<AlertEventKind, number>> = { channel_gift: 5, channel_cheer: 100 };
   const example = (event: AlertEventKind, locale: string, currency: string): Alert => ({
     id: randomUUID(),
     event,
     display_name: 'Noa',
-    amount_minor: 500n,
-    currency,
-    message: event !== 'tip' ? null : localeOf(locale) === 'en' ? 'Great stream!' : 'Toller Stream!',
+    ...(event.startsWith('channel_')
+      ? { amount_minor: null, currency: null, platform: 'twitch', quantity: EXAMPLE_COUNT[event] ?? 1 }
+      : { amount_minor: 500n, currency, platform: null, quantity: null }),
+    message:
+      event !== 'tip' && event !== 'channel_cheer'
+        ? null
+        : localeOf(locale) === 'en'
+          ? 'Great stream!'
+          : 'Toller Stream!',
   });
 
   app.get(

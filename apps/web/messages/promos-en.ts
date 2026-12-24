@@ -3,9 +3,22 @@ import type { promosDe } from './promos-de';
 export const promosEn: typeof promosDe = {
   promos: {
     title: 'Discounts',
-    none: 'A discount code takes a share off the price for everyone who knows it. You bear the cost.',
+    none: 'A discount code takes a share off the price for everyone who knows it. A sale applies to everyone without a code and ends by itself. You bear the cost.',
     add: 'Create discount code',
     create: 'Create and copy link',
+    addSale: 'Create sale',
+    createSale: 'Start sale',
+    planned: 'Sale created',
+    name: 'Name of the sale',
+    nameHint: 'It appears on your page next to the price, for example Winter sale.',
+    nameWrong: 'Give the sale a name.',
+    saleHint:
+      'Your page shows the sale price next to the regular price. This is only allowed if you really charged the regular price before.',
+    lastSale: 'Last day',
+    lastMissing: 'Choose a last day that isn’t in the past or before the start.',
+    maxSale: 'Maximum number of purchases (optional)',
+    maxSaleHint: 'After that, the regular price applies again.',
+    sale: 'Sale',
     code: 'Code',
     codeHint: 'Letters, digits and hyphens, for example SUMMER27. Upper or lower case doesn’t matter.',
     codeWrong: 'The code needs 3 to 30 characters: letters without accents, digits and hyphens.',
@@ -41,8 +54,11 @@ export const promosEn: typeof promosDe = {
       'The code stops working right away and disappears from this list. Anyone who has already used it keeps their discount.',
     archiveAction: 'End code',
     archived: 'Discount code ended',
+    archiveSaleText:
+      'The regular price applies again right away, and the sale disappears from this list. Anyone who has already bought keeps their discount.',
+    archivedSale: 'Sale ended',
     more: 'Load more',
-    linkHint: 'The link leads to your page. The code is then already filled in at checkout.',
+    linkHint: 'A code’s link leads to your page. The code is then already filled in at checkout.',
   },
   promoField: {
     open: 'Enter discount code',
@@ -56,7 +72,8 @@ export const promosEn: typeof promosDe = {
         : `${code}: ${amount} off per month for ${months} months`,
     year: (code, amount) => `${code}: ${amount} off the first year`,
     afterYear: (price) => `Then ${price} per year.`,
-    better: 'Your switching discount is higher than this code, so it applies instead.',
+    better: 'Your personal discount is higher than this code, so it applies instead.',
+    betterSale: 'The current sale is cheaper than this code. You can still use the code later.',
     reasons: {
       unknown: 'This code doesn’t exist.',
       expired: 'This code has expired.',
@@ -65,5 +82,27 @@ export const promosEn: typeof promosDe = {
       not_applicable: 'This code isn’t valid for this offer.',
       invalid: 'Check the spelling of the code.',
     },
+  },
+  sale: {
+    until: (name, day) => `${name}, until ${day}`,
+    before: 'instead of',
+    for: (months) => (months === 1 ? 'for the first month' : `per month for ${months} months`),
+    firstYear: 'for the first year',
+  },
+  trial: {
+    field: 'Free trial',
+    hint: 'New members pay only after it ends. Each person can try once, and we remind them two days before the first payment.',
+    none: 'None',
+    days: (n) => (n === 1 ? '1 day' : `${n} days`),
+    offer: (n) => `New here? ${n === 1 ? 'One day' : `${n} days`} free`,
+    today: 'Today',
+    then: {
+      month: (day, price) =>
+        `Free until ${day}, then ${price} per month. Cancel before then and you pay nothing.`,
+      year: (day, price) =>
+        `Free until ${day}, then ${price} per year. Cancel before then and you pay nothing.`,
+    },
+    start: 'Start for free',
+    running: (day) => `Free until ${day}, then your first payment`,
   },
 };

@@ -1,9 +1,12 @@
 import { textBlocks, textLines, type Run } from '@aera/core/rich-text';
 import { Fragment } from 'react';
+import { Spoiler } from './forum/spoiler';
 import type { PostBlock } from '@/lib/types';
 
-function Piece({ text, bold, italic, strike, href }: Run) {
+function Piece({ text, bold, italic, strike, code, mention, href }: Run) {
   let piece: React.ReactNode = text;
+  if (code) piece = <code>{piece}</code>;
+  if (mention) piece = <span className="mention">{piece}</span>;
   if (bold) piece = <strong>{piece}</strong>;
   if (italic) piece = <em>{piece}</em>;
   if (strike) piece = <s>{piece}</s>;
@@ -15,11 +18,29 @@ function Piece({ text, bold, italic, strike, href }: Run) {
     piece
   );
 }
-const Line = ({ runs }: { runs: Run[] }) => runs.map((run, i) => <Piece key={i} {...run} />);
+/** Verdecktes am Stück liegt hinter einer Schaltfläche, auch wenn es darin Fettes gibt. */
+function Line({ runs }: { runs: Run[] }) {
+  const groups: Run[][] = [];
+  for (const run of runs) {
+    const last = groups.at(-1);
+    if (last && Boolean(last[0]!.spoiler) === Boolean(run.spoiler)) last.push(run);
+    else groups.push([run]);
+  }
+  return groups.map((group, i) => {
+    const pieces = group.map((run, k) => <Piece key={k} {...run} />);
+    return group[0]!.spoiler ? <Spoiler key={i}>{pieces}</Spoiler> : <Fragment key={i}>{pieces}</Fragment>;
+  });
+}
 
 /** Text eines Beitrags. Er kommt als Daten mit Auszeichnungen, nie als HTML. */
 export function RichText({ blocks }: { blocks: PostBlock[] }) {
   return textBlocks(blocks).map(({ kind, content }, i) => {
+    if (kind === 'code')
+      return (
+        <pre key={i} className="cp-code" tabIndex={0}>
+          <code>{content.text}</code>
+        </pre>
+      );
     const lines = textLines(content);
     if (kind === 'list') {
       const List = content.ordered ? 'ol' : 'ul';

@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useId, useState } from 'react';
+import { GIFT_MESSAGE_MAX, GIFT_MONTHS, GIFT_NAME_MAX, type GiftMonths } from '@aera/core/gifts';
 import { usableCredit } from '@aera/core/growth';
 import { cleanPromoCode } from '@aera/core/promo';
 import { includedVat, vatPercent } from '@aera/core/vat';
@@ -9,7 +10,7 @@ import { pagePath } from '@/lib/paths';
 import type { Checkout, CheckoutQuote } from '@/lib/types';
 import { inviteToken, promoFromAddress, purchaseSource, referralCode } from '@/lib/visit';
 import { errorText } from '@/messages';
-import { useMessages } from '../i18n';
+import { useLocale, useMessages } from '../i18n';
 import { useMethodName } from './method-name';
 import { useAction } from '../use-action';
 import type { BuyItem } from './context';
@@ -36,12 +37,15 @@ export function Details({
   const messages = useMessages();
   const methodName = useMethodName();
   const t = messages.checkout;
+  const locale = useLocale();
   const id = useId();
   const [item, setItem] = useState(initial);
   const [quote, setQuote] = useState<(CheckoutQuote & { for: BuyItem }) | null>(null);
   const [failure, setFailure] = useState('');
   const [amount, setAmount] = useState('');
   const [message, setMessage] = useState('');
+  const [sender, setSender] = useState('');
+  const [recipient, setRecipient] = useState('');
   const [email, setEmail] = useState('');
   const [age, setAge] = useState(false);
   const [waiver, setWaiver] = useState(false);
@@ -59,8 +63,9 @@ export function Details({
   const tip = item.kind === 'tip';
   const letter = item.kind === 'paid_message' ? item : null;
   const wish = item.kind === 'request' ? item : null;
-  /** Was erst später kommt, hat eine Frist. */
-  const timed = letter ?? wish;
+  const gift = item.kind === 'gift' ? item : null;
+  /** Hat einen festen Preis, der nicht aus der Liste der Preise kommt. */
+  const priced = letter ?? wish ?? gift;
   const body = {
     creator_id: shop.creator.id,
     currency,
@@ -70,6 +75,7 @@ export function Details({
       ...('price_id' in item && { price_id: item.price_id }),
       ...(letter && { message: letter.message }),
       ...(wish && { answers: wish.answers }),
+      ...(gift && { months: gift.months }),
     },
   };
 
@@ -139,6 +145,7 @@ export function Details({
   );
   const interval =
     price?.billing_interval === 'year' ? 'year' : price?.billing_interval === 'month' ? 'month' : null;
+  const { trial } = quote;
   const free = tip || price?.model === 'pay_what_you_want';
   const chosen = free ? parsePrice(amount) : null;
   const credit = free
@@ -147,8 +154,8 @@ export function Details({
   const total = free ? chosen && chosen - credit : quote.total.amount_minor;
   const currencies = tip
     ? CURRENCIES
-    : timed
-      ? timed.currencies
+    : priced
+      ? priced.currencies
       : [...new Set(prices.map((p) => p.currency))];
   const intervals = prices.filter((p) => p.currency === currency && p.billing_interval !== 'once');
   const chooseCurrency = (next: string) => {
@@ -170,7 +177,9 @@ export function Details({
             item: {
               ...body.item,
               ...(free && { amount_minor: chosen ?? undefined }),
-              ...(tip && message.trim() && { message: message.trim() }),
+              ...((tip || gift) && message.trim() && { message: message.trim() }),
+              ...(gift && sender.trim() && { sender_name: sender.trim() }),
+              ...(gift && recipient.trim() && { recipient_email: recipient.trim() }),
             },
             ...(!buyer && { email: email.trim() }),
             ...(method && { payment_method_id: method }),
@@ -284,13 +293,65 @@ export function Details({
           <small id={`${id}-message-hint`}>{t.messageHint}</small>
         </div>
       )}
+      {gift && (
+        <>
+          <div className="field">
+            <label htmlFor={`${id}-months`}>{messages.gifts.months}</label>
+            <select
+              id={`${id}-months`}
+              value={gift.months}
+              onChange={({ target }) => setItem({ ...gift, months: Number(target.value) as GiftMonths })}
+            >
+              {GIFT_MONTHS.map((months) => (
+                <option key={months} value={months}>
+                  {messages.gifts.month(months)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor={`${id}-sender`}>{messages.gifts.sender}</label>
+            <input
+              id={`${id}-sender`}
+              maxLength={GIFT_NAME_MAX}
+              value={sender}
+              aria-describedby={`${id}-sender-hint`}
+              onChange={({ target }) => setSender(target.value)}
+            />
+            <small id={`${id}-sender-hint`}>{messages.gifts.senderHint}</small>
+          </div>
+          <div className="field">
+            <label htmlFor={`${id}-recipient`}>{messages.gifts.recipient}</label>
+            <input
+              id={`${id}-recipient`}
+              type="email"
+              autoComplete="off"
+              value={recipient}
+              aria-invalid={invalid('recipient_email')}
+              aria-describedby={`${id}-recipient-hint`}
+              onChange={({ target }) => setRecipient(target.value)}
+            />
+            <small id={`${id}-recipient-hint`}>{messages.gifts.recipientHint}</small>
+          </div>
+          <div className="field">
+            <label htmlFor={`${id}-words`}>{messages.gifts.message}</label>
+            <textarea
+              id={`${id}-words`}
+              rows={2}
+              maxLength={GIFT_MESSAGE_MAX}
+              value={message}
+              onChange={({ target }) => setMessage(target.value)}
+            />
+          </div>
+        </>
+      )}
       {letter && <p>{t.deadline(shop.creator.name, letter.days)}</p>}
       {wish && <p>{t.delivery(shop.creator.name, wish.days)}</p>}
       {buyer ? (
         <p className="sub">{t.buyer(buyer.email)}</p>
       ) : (
         <div className="field">
-          <label htmlFor={`${id}-email`}>{t.email}</label>
+          <label htmlFor={`${id}-email`}>{gift ? messages.gifts.email : t.email}</label>
           <input
             id={`${id}-email`}
             type="email"
@@ -301,7 +362,7 @@ export function Details({
             aria-describedby={`${id}-email-hint`}
             onChange={({ target }) => setEmail(target.value)}
           />
-          <small id={`${id}-email-hint`}>{t.emailHint}</small>
+          <small id={`${id}-email-hint`}>{gift ? messages.gifts.emailHint : t.emailHint}</small>
         </div>
       )}
       {saved_methods.length > 0 && (
@@ -332,7 +393,7 @@ export function Details({
           <span>{t.age}</span>
         </label>
       )}
-      {!tip && (
+      {!tip && !gift && (
         <label className="check">
           <input
             type="checkbox"
@@ -361,21 +422,45 @@ export function Details({
           onApply={applyPromo}
         />
       )}
-      {quote.discount && quote.discount_months && !quote.promo_code && (
+      {quote.sale && quote.discount && (
+        <p className="ok-line">
+          {interval === 'year'
+            ? messages.promoField.year(quote.sale.name, formatPrice(quote.discount.amount_minor, currency))
+            : quote.discount_months
+              ? messages.promoField.months(
+                  quote.sale.name,
+                  formatPrice(quote.discount.amount_minor, currency),
+                  quote.discount_months,
+                )
+              : messages.promoField.once(quote.sale.name, formatPrice(quote.discount.amount_minor, currency))}
+        </p>
+      )}
+      {quote.discount && quote.discount_months && !quote.promo_code && !quote.sale && (
         <p className="ok-line">
           {t.discount(formatPrice(quote.discount.amount_minor, currency), quote.discount_months)}
         </p>
       )}
       {credit > 0 && <p className="ok-line">{t.credit(formatPrice(credit, currency))}</p>}
       <div className="sum">
-        <span>{t.total}</span>
+        <span>{trial ? messages.trial.today : t.total}</span>
         <strong>
           {total === null ? '' : formatPrice(total, currency)}
-          {interval && <small> {t.per[interval]}</small>}
+          {interval && !trial && <small> {t.per[interval]}</small>}
         </strong>
       </div>
+      {trial && interval && (
+        <p className="ok-line">
+          {messages.trial.then[interval](
+            new Intl.DateTimeFormat(locale === 'de' ? 'de-CH' : 'en-GB', {
+              day: 'numeric',
+              month: 'long',
+            }).format(new Date(trial.ends_at)),
+            formatPrice(trial.then.amount_minor, currency),
+          )}
+        </p>
+      )}
       {credit > 0 && total === 0 && <p className="sub">{t.covered}</p>}
-      {total !== null && quote.tax_rate_bps && (
+      {total !== null && total > 0 && quote.tax_rate_bps && (
         <p className="sub fine">
           {t.vat(
             vatPercent(quote.tax_rate_bps),
@@ -384,6 +469,7 @@ export function Details({
         </p>
       )}
       <p className="sub fine">
+        {gift && `${messages.gifts.once} `}
         {interval && `${t.renews[interval]} `}
         {quote.discount &&
           price &&
@@ -412,11 +498,13 @@ export function Details({
           </a>
         )}
         <button className="btn primary" aria-disabled={pending !== null}>
-          {credit > 0 && total === 0
-            ? t.redeem
-            : method && total !== null
-              ? t.pay(formatPrice(total, currency))
-              : t.toPayment}
+          {method && trial
+            ? messages.trial.start
+            : credit > 0 && total === 0
+              ? t.redeem
+              : method && total !== null
+                ? t.pay(formatPrice(total, currency))
+                : t.toPayment}
         </button>
       </div>
     </form>

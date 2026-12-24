@@ -3,7 +3,13 @@ import { features, paidOffersVisible } from './creators';
 import { guardianStatus } from './onboarding';
 
 export type ChecklistKey =
-  'guardian_consent' | 'second_factor' | 'first_post' | 'tiers_ready' | 'payout_account' | 'publish_page';
+  | 'guardian_consent'
+  | 'second_factor'
+  | 'first_post'
+  | 'tiers_ready'
+  | 'payout_account'
+  | 'link_channel'
+  | 'publish_page';
 
 /** Schema `PublishState` aus openapi.yaml: was vor dem Veröffentlichen fehlt (MB-5, MB-8). */
 export async function publishState(db: DbLike, creator: creators) {
@@ -42,6 +48,13 @@ export async function publishState(db: DbLike, creator: creators) {
   });
   if (single || ['memberships', 'shop', 'tips'].some((key) => on.has(key)))
     add('payout_account', paid, false);
+  // Freiwillig (MB-10): Ohne Kanal funktionieren Stream-Alerts trotzdem.
+  if (on.has('stream_tools')) {
+    const channels = await db.integration_accounts.count({
+      where: { creator_id: creator.id, status: 'active' },
+    });
+    add('link_channel', channels > 0, false, '/studio/kanaele');
+  }
   add('publish_page', online);
 
   const missing = checklist

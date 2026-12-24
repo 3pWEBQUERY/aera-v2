@@ -1,11 +1,11 @@
 import { PRICE_MIN } from '@aera/core/onboarding';
 import { reduced } from '@aera/core/promo';
 import { hashToken } from '@aera/core/tokens';
-import type { DbLike, offers, promo_codes, subscriptions } from '@aera/db';
+import type { DbLike, offers, prices, promo_codes, subscriptions } from '@aera/db';
 import type { Billing } from './billing';
 import type { CheckoutInput, Purchase } from './checkout';
 import { addMonths } from './months';
-import { invalidField } from './problem';
+import { invalidField, Problem } from './problem';
 
 /** Rabatt auf einen Kauf oder auf die ersten Monate einer Mitgliedschaft. */
 export interface Discount {
@@ -17,7 +17,7 @@ export interface Discount {
 }
 type Asked = Pick<CheckoutInput, 'invite_token' | 'promo_code'>;
 
-/** Es gilt der höhere Rabatt, nie beide. */
+/** Es gilt der höchste Rabatt, nie mehrere zusammen. */
 export async function findDiscount(
   db: DbLike,
   input: Asked,
@@ -26,11 +26,15 @@ export async function findDiscount(
 ): Promise<Discount | null> {
   const invited = await switchDiscount(db, input, purchase);
   const promo = input.promo_code ? await promoDiscount(db, input.promo_code, purchase, userId) : null;
-  return promo && promo.amount > (invited?.amount ?? 0) ? promo : invited;
+  const sale = await saleDiscount(db, purchase);
+  // Bei gleicher Höhe bleibt der Code unverbraucht und die Einladung auch.
+  return [sale, invited, promo].reduce((best, next) =>
+    next && next.amount > (best?.amount ?? 0) ? next : best,
+  );
 }
 
 /**
- * Wechselrabatt aus einer Einladung (W-1). Er gilt für Monatspreise und, wenn die Einladung eine Stufe nennt, nur für
+ * Rabatt aus einem persönlichen Link: Wechsel von Patreon (W-1) oder Rückkehr (B-4). Er gilt für Monatspreise und, wenn die Einladung eine Stufe nennt, nur für
  * diese. Passt etwas nicht, gilt der normale Preis; die Kasse zeigt vor der Zahlung immer den Betrag.
  */
 async function switchDiscount(
@@ -39,11 +43,12 @@ async function switchDiscount(
   { creator, what }: Purchase,
 ): Promise<Discount | null> {
   if (!invite_token || what.kind !== 'tier' || what.price.billing_interval !== 'month') return null;
-  const member = await db.import_members.findUnique({
-    where: { invite_token_hash: hashToken(invite_token) },
-    include: { offers: true },
-  });
-  const offer = member?.offers;
+  const hash = hashToken(invite_token);
+  const [member, own] = await Promise.all([
+    db.import_members.findUnique({ where: { invite_token_hash: hash }, include: { offers: true } }),
+    db.offers.findUnique({ where: { token_hash: hash } }),
+  ]);
+  const offer = member?.offers ?? own;
   if (!offer || offer.creator_id !== creator.id || offer.redeemed_at) return null;
   if (offer.expires_at && offer.expires_at < new Date()) return null;
   if (offer.tier_id && offer.tier_id !== what.tierId) return null;
@@ -51,6 +56,7 @@ async function switchDiscount(
   return { amount, months: offer.duration_months, source: { offer } };
 }
 
+const saleOver = () => new Problem(409, 'sale_over', 'Die Aktion ist vorbei');
 const refused = (code: string, message: string) => invalidField('promo_code', code, message);
 
 /** Eingelöst oder gerade in einer offenen Zahlung. */
@@ -74,16 +80,31 @@ async function redemptions(db: DbLike, promoId: string, user_id?: string) {
 async function promoDiscount(
   db: DbLike,
   code: string,
-  { creator, what, amount: full, fixed }: Purchase,
+  purchase: Purchase,
   userId: string | undefined,
 ): Promise<Discount> {
   const promo = await db.promo_codes.findFirst({
-    where: { creator_id: creator.id, code, archived_at: null },
+    where: { creator_id: purchase.creator.id, code, archived_at: null },
   });
   const now = new Date();
   if (!promo || promo.starts_at > now) throw refused('unknown', 'Diesen Code gibt es nicht');
   if (promo.ends_at && promo.ends_at <= now) throw refused('expired', 'Der Code ist abgelaufen');
-  const unfit = () => refused('not_applicable', 'Der Code gilt hier nicht');
+  const discount = applied(promo, purchase);
+  if (!discount) throw refused('not_applicable', 'Der Code gilt hier nicht');
+  await requireUnused(db, promo, userId);
+  return discount;
+}
+
+/** Die beste laufende Aktion für diesen Kauf (E-10). */
+async function saleDiscount(db: DbLike, purchase: Purchase) {
+  const found = (await runningSales(db, purchase.creator.id))
+    .map((sale) => applied(sale, purchase))
+    .filter((discount) => discount !== null);
+  return found.sort((a, b) => b.amount - a.amount)[0] ?? null;
+}
+
+/** Was ein Rabatt an diesem Kauf ändert; null, wenn er dafür nicht gilt. */
+function applied(promo: promo_codes, { what, amount: full, fixed }: Purchase): Discount | null {
   const kind = what.kind === 'tier' ? 'tier' : what.line.kind;
   const id =
     what.kind === 'tier'
@@ -94,24 +115,70 @@ async function promoDiscount(
           ? what.line.productId
           : null;
   // Bei freier Preiswahl bestimmt schon der Fan den Betrag.
-  if (!id || !fixed || !['all', kind].includes(promo.applies_to)) throw unfit();
-  const target = promo.tier_id ?? promo.post_id ?? promo.product_id;
-  if (target && target !== id) throw unfit();
-  await requireUnused(db, promo, userId);
-  const percent = promo.percent_off / 100;
-  const amount = full - reduced(full, percent, PRICE_MIN);
-  if (what.kind === 'order') return { amount, months: null, source: { promo } };
-  // Bei Mitgliedschaften rechnet Stripe den Anteil selbst, dort lässt sich der Betrag nicht anheben.
-  if (full - discountOn(promo, full) < PRICE_MIN) throw unfit();
-  const months = what.price.billing_interval === 'month' ? promo.duration_months : null;
+  if (!id || !fixed || !appliesTo(promo, kind, id)) return null;
+  const amount = saved(promo, kind, full);
+  if (!amount) return null;
+  const months =
+    what.kind === 'tier' && what.price.billing_interval === 'month' ? promo.duration_months : null;
   return { amount, months, source: { promo } };
 }
 
+const appliesTo = (promo: promo_codes, kind: string, id: string) =>
+  ['all', kind].includes(promo.applies_to) &&
+  [null, id].includes(promo.tier_id ?? promo.post_id ?? promo.product_id);
+
+/** Um so viel wird der Preis günstiger. */
+function saved(promo: promo_codes, kind: string, full: number) {
+  if (kind !== 'tier') return full - reduced(full, promo.percent_off / 100, PRICE_MIN);
+  // Bei Mitgliedschaften rechnet Stripe den Anteil selbst, dort lässt sich der Betrag nicht anheben.
+  const amount = discountOn(promo, full);
+  return full - amount < PRICE_MIN ? 0 : amount;
+}
+
+/** Laufende Aktionen eines Creators, ohne aufgebrauchte. */
+export async function runningSales(db: DbLike, creator_id: string) {
+  const now = new Date();
+  const sales = await db.promo_codes.findMany({
+    where: { creator_id, code: null, archived_at: null, starts_at: { lte: now }, ends_at: { gt: now } },
+  });
+  const left = await Promise.all(
+    sales.map(
+      async (sale) =>
+        sale.max_redemptions === null || (await redemptions(db, sale.id)) < sale.max_redemptions,
+    ),
+  );
+  return sales.filter((_, i) => left[i]);
+}
+
+/** Aktionspreis, wie ihn die Seite neben dem normalen Preis zeigt; null ohne passende Aktion. */
+export function salePrice(
+  sales: promo_codes[],
+  target: { kind: 'tier' | 'post' | 'product'; id: string },
+  price: Pick<prices, 'model' | 'amount_minor' | 'billing_interval'>,
+) {
+  if (price.model !== 'fixed') return null;
+  const full = Number(price.amount_minor);
+  const [best] = sales
+    .filter((sale) => appliesTo(sale, target.kind, target.id))
+    .map((sale) => ({ sale, amount: saved(sale, target.kind, full) }))
+    .filter(({ amount }) => amount > 0)
+    .sort((a, b) => b.amount - a.amount);
+  return (
+    best && {
+      name: best.sale.name!,
+      amount_minor: full - best.amount,
+      ends_at: best.sale.ends_at!,
+      months: price.billing_interval === 'month' ? best.sale.duration_months : null,
+    }
+  );
+}
+
 async function requireUnused(db: DbLike, promo: promo_codes, userId: string | undefined) {
-  if (userId && (await redemptions(db, promo.id, userId)))
+  // Eine Aktion gilt für alle, auch für den zweiten Kauf.
+  if (promo.code && userId && (await redemptions(db, promo.id, userId)))
     throw refused('already_used', 'Der Code ist schon eingelöst');
   if (promo.max_redemptions !== null && (await redemptions(db, promo.id)) >= promo.max_redemptions)
-    throw refused('used_up', 'Der Code ist aufgebraucht');
+    throw promo.code ? refused('used_up', 'Der Code ist aufgebraucht') : saleOver();
 }
 
 /**
@@ -123,6 +190,7 @@ export async function claimPromo(tx: DbLike, discount: Discount | null, userId: 
   const { id } = discount.source.promo;
   await tx.$queryRaw`select id from promo_codes where id = ${id}::uuid for update`;
   const promo = await tx.promo_codes.findUniqueOrThrow({ where: { id } });
+  if (!promo.code && (promo.archived_at || promo.ends_at! <= new Date())) throw saleOver();
   if (promo.archived_at) throw refused('unknown', 'Diesen Code gibt es nicht');
   await requireUnused(tx, promo, userId);
   return promo;

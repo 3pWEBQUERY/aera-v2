@@ -57,11 +57,11 @@ comment on table requests is 'Bezahlte Wunsch-Anfrage. Der Transfer folgt nach d
 
 alter table order_items drop constraint order_items_kind_check;
 alter table order_items add constraint order_items_kind_check
-  check (kind in ('post', 'product', 'tip', 'paid_message', 'message_unlock', 'request'));
+  check (kind in ('post', 'product', 'tip', 'paid_message', 'message_unlock', 'gift', 'request'));
 
 alter table fee_rules drop constraint fee_rules_item_kind_check;
 alter table fee_rules add constraint fee_rules_item_kind_check
-  check (item_kind in ('subscription', 'post', 'product', 'tip', 'paid_message', 'message_unlock', 'request'));
+  check (item_kind in ('subscription', 'post', 'product', 'tip', 'paid_message', 'message_unlock', 'gift', 'request'));
 -- Dieselbe Gebühr wie für bezahlte Nachrichten, auch wo sie für einen Tarif oder Creator schon geändert wurde.
 insert into fee_rules (plan_code, creator_id, item_kind, fee_bps, valid_from, valid_until)
 select plan_code, creator_id, 'request', fee_bps, valid_from, valid_until from fee_rules where item_kind = 'paid_message';

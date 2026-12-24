@@ -4,6 +4,11 @@ import { ApiError } from '@/lib/api';
 import { errorText } from '@/messages';
 import { useMessages } from './i18n';
 
+/** Diese Gründe stehen beim Feld und sagen mehr als der allgemeine Code. */
+const IN_FIELD = ['word_blocked', 'links_blocked'];
+const codeOf = ({ code, fields }: ApiError) =>
+  Object.values(fields).find((field) => IN_FIELD.includes(field)) ?? code;
+
 /**
  * Führt eine Aktion aus und hält Zustand und Fehlertext. Ein zweiter Klick während der Ausführung bleibt ohne Wirkung;
  * die Schaltfläche behält dabei den Fokus (aria-disabled statt disabled).
@@ -23,7 +28,7 @@ export function useAction() {
       await action();
     } catch (err) {
       if (!(err instanceof ApiError)) console.error(err);
-      setError(errorText(t, err instanceof ApiError ? err.code : 'internal_error'));
+      setError(errorText(t, err instanceof ApiError ? codeOf(err) : 'internal_error'));
     } finally {
       running.current = false;
       setPending(null);

@@ -1,5 +1,6 @@
 import { notifyAlert } from '@aera/core/alerts';
 import {
+  CHANNEL_QUEUE,
   CLOCK_QUEUE,
   DOMAIN_QUEUE,
   EMAIL_QUEUE,
@@ -8,6 +9,8 @@ import {
   FILE_QUEUE,
   IMPORT_INVITE,
   LINK_BOOKING,
+  COMMUNITY_NOTICE,
+  LINK_PREVIEW,
   TEAM_INVITE,
   LINK_REQUEST,
   jobOptions,
@@ -15,6 +18,7 @@ import {
   PUSH_QUEUE,
   pushOptions,
   LONG_VIDEO_QUEUE,
+  MARK_QUEUE,
   messageEmailOptions,
   MEDIA_QUEUE,
   POST_EMAIL_QUEUE,
@@ -23,18 +27,23 @@ import {
   postEmailOptions,
   VIDEO_QUEUE,
   videoOptions,
+  rowJob,
   type PlanEmailJob,
   type RequestEmailJob,
   type PushJob,
   type RowJob,
 } from '@aera/core/queues';
 import { createDomainProbe } from '@aera/core/dns';
+import { createChannels } from '@aera/core/integrations';
 import { notifyUsers } from '@aera/core/realtime';
 import { createStorage } from '@aera/core/storage';
 import { vatFor } from '@aera/core/vat';
 import { conversionKey } from '@aera/core/video';
 import { createDb } from '@aera/db';
+import { grantLoyalty } from '@aera/db/loyalty';
+import { queueAnnualOffers } from '@aera/db/annual';
 import { sendBroadcasts } from '@aera/db/broadcasts';
+import { checkChannels, processNotice, queueLiveNotices, stuckNotices, syncChannel } from '@aera/db/channels';
 import { closeMemberships } from '@aera/db/deletion';
 import { releaseRewards } from '@aera/db/fan-referrals';
 import { endUnpaid, queueDunning } from '@aera/db/dunning';
@@ -44,9 +53,13 @@ import { deliverPrepared, preparedNotices, refundUnanswered, type MessageNotice 
 import { resumeMemberships } from '@aera/db/memberships';
 import { expireRequests, requestsDueSoon } from '@aera/db/requests';
 import { videoPriority } from '@aera/db/plans';
+import { queueWinBacks } from '@aera/db/win-back';
+import { queueGifts } from '@aera/db/gifts';
+import { queueTrials } from '@aera/db/trials';
 import { Queue, Worker, type Job, type RateLimiterOptions } from 'bullmq';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
+import { sendAnnualEmail } from './annual-email';
 import { exportCreatorData } from './creator-export';
 import { sendAccountEmail } from './account-email';
 import { sendDeletionEmail } from './deletion-email';
@@ -62,8 +75,10 @@ import {
 import { sendGuardianEmail, sendGuardianPayoutEmail } from './guardian-email';
 import { ALARM_PAUSE_SECONDS, sendHealthAlarms } from './health-alarm';
 import { processImage } from './image';
+import { giveUpMark, markDownload } from './watermark';
 import { giveUpInvite, sendImportInvite } from './import-invite';
 import { createMailer } from './mailer';
+import { sendLiveEmail } from './live-email';
 import { sendLinkBookingEmail } from './link-booking-email';
 import { sendTeamInviteEmail } from './team-invite-email';
 import { sendLinkRequestEmail } from './link-request-email';
@@ -74,11 +89,15 @@ import { sendModerationEmail } from './moderation-email';
 import { createPayments } from './payments';
 import { endUnpaidPlans, sendPlanEmail } from './plan';
 import { exportPersonalData } from './personal-data';
-import { createPush, queuePostPushes, sendPushNotice } from './push';
+import { createPush, queueLivePushes, queuePostPushes, sendPushNotice } from './push';
 import { queuePostEmails, sendPostEmail } from './post-email';
+import { sendCommunityEmail } from './community-email';
+import { fetchLinkPreview, loadPage } from './link-preview';
 import { sendReplyEmail } from './reply-email';
 import { publishDuePosts } from './scheduled-posts';
 import { sendReceiptEmail } from './receipt-email';
+import { sendGiftEmail } from './gift-email';
+import { sendTrialEmail } from './trial-email';
 import { processFile, scanMissing } from './scan';
 import { sendScanAlarm } from './scan-alarm';
 import { createScanners } from './scanners';
@@ -95,6 +114,7 @@ import { sendSignInEmail } from './sign-in-email';
 import { processStripeEvent, stuckEvents } from './stripe-event';
 import { sendVideoFailedEmail, sendVideoLimitEmail } from './video-email';
 import { makeClip, processVideo, type ConvertTools } from './video';
+import { sendWinBackEmail } from './win-back-email';
 import { createTurns } from './video-turns';
 
 const env = readEnv();
@@ -106,6 +126,14 @@ const postEmails = new Queue(POST_EMAIL_QUEUE, { connection: redis });
 const pushes = new Queue<PushJob>(PUSH_QUEUE, { connection: redis });
 const push = createPush(env);
 const payments = createPayments(env);
+/** Einem Kanal gefolgt, entfolgt und wieder gefolgt: Das zählt einmal am Tag. */
+async function isNewFollow(person: string, eventId: string) {
+  const key = `channel-follow:${person}`;
+  const known = await redis.set(key, eventId, 'EX', 24 * 3600, 'NX', 'GET');
+  return known === null || known === eventId;
+}
+const addPushes = (jobs: PushJob[]) =>
+  pushes.addBulk(jobs.map((job) => ({ name: 'push', data: job, opts: pushOptions(job) })));
 const deps = {
   db,
   payments,
@@ -117,6 +145,8 @@ const deps = {
     emails.add('request', job, { jobId: `request-${job.id}-${job.event}`, delay: 1000 }),
   notifyMessage: ({ users, conversation_id }: MessageNotice) =>
     notifyUsers(redis, users, { type: 'message', conversation_id }),
+  channels: createChannels(env),
+  isNewFollow,
   push,
   /** Hinweis auf eine Nachricht: gleich auf die Geräte, später per E-Mail, falls sie ungelesen bleibt. */
   tellMessage: async ({ id }: RowJob) => {
@@ -207,7 +237,10 @@ async function sendPrepared() {
 }
 async function sendAutomations() {
   const report = (err: unknown, run: string) => log.error({ err, run }, 'Automation gescheitert');
-  for (const notice of await runDueAutomations(db, report)) {
+  await announce(await runDueAutomations(db, report));
+}
+async function announce(notices: MessageNotice[]) {
+  for (const notice of notices) {
     await deps.notifyMessage(notice);
     await deps.tellMessage({ id: notice.message_id });
   }
@@ -230,6 +263,8 @@ const workers = [
     guardian_payout: (data) => sendGuardianPayoutEmail(deps, data),
     receipt: (data) => sendReceiptEmail(deps, data),
     payment_failed: (data) => sendDunningEmail(deps, data),
+    trial: (data) => sendTrialEmail(deps, data),
+    gift: (data) => sendGiftEmail(deps, data),
     video_limit: (data) => sendVideoLimitEmail(deps, data),
     video_failed: (data) => sendVideoFailedEmail(deps, data),
     message_refunded: (data) => sendMessageRefundedEmail(deps, data),
@@ -249,15 +284,19 @@ const workers = [
     {
       new_post: (data) => sendPostEmail(deps, data),
       comment_reply: (data) => sendReplyEmail(deps, data),
+      [COMMUNITY_NOTICE]: (data) => sendCommunityEmail(deps, data),
       [IMPORT_INVITE]: (data) => sendImportInvite(deps, data),
       message: (data) => sendMessageEmail(deps, data),
+      annual_offer: (data) => sendAnnualEmail(deps, data),
+      win_back: (data) => sendWinBackEmail(deps, data),
+      live: (data) => sendLiveEmail(deps, data),
       [LINK_REQUEST]: (data) => sendLinkRequestEmail(deps, data),
       waitlist_open: (data) => sendWaitlistOpenEmail(deps, data),
     },
     async (job) => {
       if (job.name === IMPORT_INVITE) return giveUpInvite(db, job.data);
       return (
-        job.name === 'new_post' &&
+        ['new_post', 'live'].includes(job.name) &&
         db.email_messages.updateMany({
           where: { id: job.data.id, status: 'queued' },
           data: { status: 'failed' },
@@ -267,8 +306,17 @@ const workers = [
     // Resend nimmt je Konto zehn Anfragen pro Sekunde an. Die Hälfte bleibt für Anmeldungen frei.
     { limiter: { max: 5, duration: 1000 } },
   ),
-  start(MEDIA_QUEUE, 2, { image: (data) => processImage(deps, data) }, giveUpMedia),
+  start(
+    MEDIA_QUEUE,
+    2,
+    {
+      image: (data) => processImage(deps, data),
+      [LINK_PREVIEW]: (data) => fetchLinkPreview({ db, load: loadPage }, data),
+    },
+    async (job) => job.name === 'image' && giveUpMedia(job),
+  ),
   start(FILE_QUEUE, 2, { file: (data) => processFile(deps, data) }, giveUpMedia),
+  start(MARK_QUEUE, 1, { mark: (data) => markDownload(deps, data) }, (job) => giveUpMark(db, job.data)),
   start(SCAN_QUEUE, 1, { scan_missing: () => scanMissing(deps) }),
   // Umwandeln braucht viel Rechenzeit, darum rechnet immer nur ein Video. Lange kommen in eine eigene Schlange und machen
   // Pause, solange ein kurzes läuft. Stürzt der Worker dabei ab, beginnt es von vorn.
@@ -296,6 +344,28 @@ const workers = [
   start(EVENT_QUEUE, 5, { stripe: (data) => processStripeEvent(deps, data) }),
   // Eigene Schlange: Auf fremde Nameserver zu warten, darf keinen geplanten Beitrag aufhalten.
   start(DOMAIN_QUEUE, 1, { check_domains: () => checkDueDomains(db, domains) }),
+  start(CHANNEL_QUEUE, 3, {
+    notice: (data) => processNotice(deps, rowJob.parse(data).id),
+    sync: (data) => syncChannel(db, deps.channels, rowJob.parse(data).id),
+    check_channels: async () => {
+      const report = (err: unknown, id: string) => log.error({ err, id }, 'Verknüpfter Kanal');
+      for (const { id } of await stuckNotices(db))
+        await processNotice(deps, id).catch((err) => report(err, id));
+      await checkChannels(db, deps.channels, env.WEB_ORIGIN, report);
+      await queueLiveNotices(
+        db,
+        (ids) =>
+          postEmails.addBulk(
+            ids.map((id) => ({
+              name: 'live',
+              data: { id },
+              opts: { ...postEmailOptions, jobId: `live-${id}` },
+            })),
+          ),
+        push ? (creator_id) => queueLivePushes(db, creator_id, addPushes) : undefined,
+      );
+    },
+  }),
   start(
     EXPORT_QUEUE,
     1,
@@ -338,6 +408,12 @@ const workers = [
       for (const { id } of await requestsDueSoon(db)) await deps.sendRequestEmail({ id, event: 'due' });
       await resumeMemberships(db);
       await sendAutomations();
+      await queueAnnualOffers(db, (id) =>
+        postEmails.add('annual_offer', { id }, { ...postEmailOptions, jobId: `jahresabo-${id}` }),
+      ).catch((err) => log.error({ err }, 'Jahresangebote warten'));
+      await queueWinBacks(db, (id) =>
+        postEmails.add('win_back', { id }, { ...postEmailOptions, jobId: `rueckkehr-${id}` }),
+      ).catch((err) => log.error({ err }, 'Angebote zur Rückkehr warten'));
       await queuePostEmails(db, (ids) =>
         postEmails.addBulk(
           // Dieselbe Kennung verhindert, dass ein zweiter Anlauf eine Nachricht doppelt einreiht.
@@ -353,10 +429,7 @@ const workers = [
           })),
         ),
       );
-      if (push)
-        await queuePostPushes(db, (jobs) =>
-          pushes.addBulk(jobs.map((job) => ({ name: 'push', data: job, opts: pushOptions(job) }))),
-        );
+      if (push) await queuePostPushes(db, addPushes);
     },
   }),
   start(PUSH_QUEUE, 10, { push: (data) => sendPushNotice(deps, data) }),
@@ -370,6 +443,12 @@ const workers = [
       await queueDunning(db, ({ id, notice }) =>
         emails.add('payment_failed', { id }, { jobId: `payment-failed-${id}-${notice}` }),
       ).catch((err) => report('dunning')(err, 'queue'));
+      await queueTrials(db, (job) =>
+        emails.add('trial', job, { jobId: `trial-${job.id}-${job.notice}` }),
+      ).catch((err) => report('trial')(err, 'queue'));
+      await queueGifts(db, (job) => emails.add('gift', job, { jobId: `gift-${job.id}` })).catch((err) =>
+        report('gift')(err, 'queue'),
+      );
       await endUnpaid(db, payments.endMembership, report('dunning'));
       await closeMemberships(db, payments, report('closing'));
       await bookOpenPayments(db, payments, report('booking'));
@@ -384,6 +463,7 @@ const workers = [
       // Zuerst zurück, dann hinaus: So geht kein Geld an den Creator, das dem Fan zusteht.
       await sendRefunds(db, payments, report('refund'));
       await reverseTransfers(db, payments, report('reversal'));
+      await announce(await grantLoyalty(db, payments, report('loyalty')));
       await planReferralShares(db).catch((err) => report('referral_share')(err, 'plan'));
       await sendTransfers(db, payments, report('transfer'));
       const rewards = await releaseRewards(db, payments.moveRenewal, report('reward')).catch((err) => {
@@ -404,6 +484,7 @@ const clocks = Object.entries({
   settle_payments: SETTLEMENT_QUEUE,
   scan_missing: SCAN_QUEUE,
   check_domains: DOMAIN_QUEUE,
+  check_channels: CHANNEL_QUEUE,
 }).map(([name, queue]) => ({ name, queue: new Queue(queue, { connection: redis }) }));
 for (const { name, queue } of clocks) {
   await queue.upsertJobScheduler(

@@ -396,6 +396,9 @@ export async function payingFan(
         follow as (
           insert into follows (creator_id, user_id, source, created_at)
           select creator_id, user_id, 'checkout', created_at from sub),
+        access as (
+          insert into entitlements (creator_id, user_id, resource_type, resource_id, source_type, source_id, starts_at)
+          select creator_id, user_id, 'tier', tier_id, 'subscription', id, created_at from sub where status = 'active'),
         event as (
           insert into subscription_events (creator_id, subscription_id, type, mrr_delta_minor, occurred_at)
           select sub.creator_id, sub.id, 'started', offer.amount_minor, sub.created_at from sub, offer)
@@ -446,6 +449,23 @@ export async function addStatement(handle: string) {
           transferred_minor: 707,
         },
       ],
+    );
+  } finally {
+    await db.end();
+  }
+}
+
+/** Verknüpfter Kanal, der gerade sendet. Verknüpfen ginge nur mit einem echten Konto bei der Plattform. */
+export async function addLiveChannel(handle: string, platform: string, title: string) {
+  const db = new Client({ connectionString: DATABASE_URL });
+  await db.connect();
+  try {
+    await db.query(
+      `insert into integration_accounts (creator_id, platform, external_id, login, title, scopes, chat_command,
+        chat_text, live_started_at, live_title, live_video_id, live_checked_at, synced_at)
+      select id, $2, $3, 'mira', $4, '{}', '!support', 'Hier kannst du mich unterstützen:', now(), $5, 'video', now(), now()
+      from creators where handle = $1`,
+      [handle, platform, randomBytes(8).toString('hex'), title, `${title} spielt`],
     );
   } finally {
     await db.end();

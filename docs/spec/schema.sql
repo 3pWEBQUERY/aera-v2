@@ -1247,6 +1247,51 @@ comment on table idempotency_keys is 'Verhindert doppelte Zahlungsanfragen. Gäs
 
 -- ───────────────────────────── Streaming, Wachstum ─────────────────────────────
 
+create table integration_accounts (
+  id uuid primary key default uuid_v7(),
+  creator_id uuid not null references creators,
+  platform text not null check (platform in ('twitch', 'youtube', 'kick')),
+  external_id text not null,
+  login text not null,
+  title text not null,
+  access_token_encrypted bytea,
+  refresh_token_encrypted bytea,
+  access_token_expires_at timestamptz,
+  scopes text[] not null default '{}',
+  status text not null default 'active' check (status in ('active', 'disconnected')),
+  show_live boolean not null default true,
+  notify_fans boolean not null default true,
+  chat_enabled boolean not null default false,
+  chat_command text not null,
+  chat_text text not null,
+  live_started_at timestamptz,
+  live_title text,
+  live_video_id text,
+  live_checked_at timestamptz,
+  notified_at timestamptz,
+  synced_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (platform, external_id)
+);
+create index on integration_accounts (creator_id);
+comment on table integration_accounts is 'Verknüpfte Kanäle mit verschlüsselten Tokens. Ein Kanal gehört zu höchstens einer Seite. live_started_at ist gesetzt, solange der Kanal sendet. [SA-1 bis SA-5]';
+
+create table integration_events (
+  id uuid primary key default uuid_v7(),
+  platform text not null check (platform in ('twitch', 'kick')),
+  event_id text not null,
+  account_id uuid not null references integration_accounts on delete cascade,
+  type text not null,
+  payload jsonb not null,
+  processed_at timestamptz,
+  created_at timestamptz not null default now(),
+  unique (platform, event_id)
+);
+create index on integration_events (account_id);
+create index on integration_events (created_at);
+comment on table integration_events is 'Meldungen der Plattformen, je Ereignis-ID einmal verarbeitet und nach 14 Tagen gelöscht. payload enthält nur, was der Alert braucht. [SA-2 bis SA-5]';
+
 create table alert_widgets (
   id uuid primary key default uuid_v7(),
   creator_id uuid not null references creators,
@@ -1264,13 +1309,14 @@ create table alert_rules (
   id uuid primary key default uuid_v7(),
   creator_id uuid not null,
   widget_id uuid not null,
-  event text not null check (event in ('tip', 'new_member', 'purchase')),
+  event text not null check (event in ('tip', 'new_member', 'purchase', 'channel_follow', 'channel_sub', 'channel_gift', 'channel_cheer')),
   enabled boolean not null default true,
   message_template text not null,
   sound_media_id uuid,
   image_media_id uuid,
   duration_ms integer not null default 6000 check (duration_ms between 1000 and 60000),
   min_amounts jsonb not null default '{}',
+  min_count integer not null default 1 check (min_count between 1 and 1000000),
   foreign key (creator_id, widget_id) references alert_widgets (creator_id, id) on delete cascade,
   foreign key (creator_id, sound_media_id) references media_assets (creator_id, id),
   foreign key (creator_id, image_media_id) references media_assets (creator_id, id),
@@ -1281,7 +1327,7 @@ comment on table alert_rules is 'Text, Ton, Bild und Mindestbetrag je Währung f
 create table alert_events (
   id uuid primary key default uuid_v7(),
   creator_id uuid not null references creators,
-  event text not null check (event in ('tip', 'new_member', 'purchase')),
+  event text not null check (event in ('tip', 'new_member', 'purchase', 'channel_follow', 'channel_sub', 'channel_gift', 'channel_cheer')),
   payment_id uuid unique references payments,
   display_name text not null,
   amount_minor bigint,
@@ -1289,7 +1335,11 @@ create table alert_events (
   message text,
   is_test boolean not null default false,
   shown_at timestamptz,
-  created_at timestamptz not null default now()
+  platform text check (platform in ('twitch', 'kick')),
+  quantity integer,
+  integration_event_id uuid unique references integration_events on delete set null,
+  created_at timestamptz not null default now(),
+  check ((platform is not null) = (event like 'channel\_%'))
 );
 create index on alert_events (creator_id, created_at desc);
 comment on table alert_events is 'Ausgelöste Alerts, wiederholbar nach einem Verbindungsabbruch. [SW-1]';
@@ -1401,7 +1451,7 @@ create table notification_prefs (
   id uuid primary key default uuid_v7(),
   user_id uuid not null references users on delete cascade,
   creator_id uuid references creators,
-  kind text not null check (kind in ('new_post', 'message', 'comment_reply', 'offer', 'creator_sales', 'creator_tasks')),
+  kind text not null check (kind in ('new_post', 'live', 'message', 'comment_reply', 'offer', 'creator_sales', 'creator_tasks')),
   email_enabled boolean not null default true,
   updated_at timestamptz not null default now()
 );
@@ -1413,7 +1463,7 @@ create table email_messages (
   creator_id uuid references creators,
   user_id uuid references users,
   to_email citext not null,
-  kind text not null check (kind in ('sign_in', 'receipt', 'new_post', 'message', 'comment_reply', 'payment_failed', 'subscription', 'invite', 'guardian_consent', 'moderation', 'export_ready', 'creator_sales', 'creator_tasks', 'account_deletion')),
+  kind text not null check (kind in ('sign_in', 'receipt', 'new_post', 'live', 'message', 'comment_reply', 'payment_failed', 'subscription', 'invite', 'guardian_consent', 'moderation', 'export_ready', 'creator_sales', 'creator_tasks', 'account_deletion')),
   post_id uuid references posts,
   status text not null default 'queued' check (status in ('queued', 'sent', 'delivered', 'bounced', 'complained', 'failed')),
   provider_message_id text unique,

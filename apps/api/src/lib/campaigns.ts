@@ -2,6 +2,7 @@ import { campaignState } from '@aera/core/growth';
 import type { DbLike, Prisma } from '@aera/db';
 import { campaignOffer } from '@aera/db/campaigns';
 import type { Env } from '../env';
+import { runningSales, salePrice } from './discount';
 import { imageView } from './images';
 import { currentPrices, priceView } from './prices';
 
@@ -61,6 +62,7 @@ export async function publicCampaign(db: DbLike, env: Env, row: CampaignRow, use
         where: { ...currentPrices.where, [`${offer.kind}_id`]: offer.id },
       })
     : [];
+  const sales = open ? await runningSales(db, row.creator_id) : [];
   return {
     ...view,
     offer: open
@@ -69,7 +71,7 @@ export async function publicCampaign(db: DbLike, env: Env, row: CampaignRow, use
           id: offer.id,
           name: offer.name,
           path: offer.slug && `/${offer.kind === 'post' ? 'beitrag' : 'produkt'}/${offer.slug}`,
-          prices: prices.map(priceView),
+          prices: prices.map((price) => priceView(price, salePrice(sales, offer, price))),
         }
       : null,
     on_waitlist: Boolean(entry),

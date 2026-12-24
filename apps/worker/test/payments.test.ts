@@ -6,7 +6,9 @@ import { createDb, type Db } from '@aera/db';
 import { answerPaidMessages, refundUnanswered } from '@aera/db/inbox';
 import { dunningNotice, endUnpaid, queueDunning } from '@aera/db/dunning';
 import { bookPayment, createOrder, type OrderLine } from '@aera/db/purchases';
+import { queueGifts, redeemGift } from '@aera/db/gifts';
 import { requestRefund } from '@aera/db/refunds';
+import { queueTrials } from '@aera/db/trials';
 import { planAt, videoPriority } from '@aera/db/plans';
 import { createTestDatabase } from '@aera/db/testing';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -24,6 +26,8 @@ import { endUnpaidPlans, sendPlanEmail } from '../src/plan';
 import { sendDunningEmail } from '../src/dunning-email';
 import { sendReceiptEmail } from '../src/receipt-email';
 import { sendRequestEmail } from '../src/request-email';
+import { sendGiftEmail } from '../src/gift-email';
+import { sendTrialEmail } from '../src/trial-email';
 import {
   bookOpenPayments,
   planReferralShares,
@@ -81,6 +85,8 @@ const payments: Payments = {
   dispute: async (id) => stripe.disputes.get(id)!,
   moveRenewal: async (id, to) => void stripe.postponed.push([id, to]),
   endMembership: async (id) => void stripe.ended.push(id),
+  createCoupon: async ({ offerId }) => `coupon_${offerId}`,
+  applyCoupon: async () => {},
   cancelMembership: async (id) => void stripe.canceled.push(id),
 };
 let receipts: string[] = [];
@@ -239,6 +245,7 @@ async function membership(s: Shop, userId: string, method: SavedMethod | null = 
   const state = {
     stripeId,
     status: 'active' as MembershipState['state']['status'],
+    trialing: false,
     periodStart: new Date(),
     periodEnd: new Date(Date.now() + 30 * DAY),
     cancelAtPeriodEnd: false,
@@ -432,6 +439,62 @@ describe('Mitgliedschaft', () => {
     expect(receipts).toHaveLength(2);
     const [access] = await db.entitlements.findMany({ where: { user_id: fan.id, resource_type: 'tier' } });
     expect(access!.ends_at!.getTime()).toBe(m.state.periodEnd.getTime() + 7 * DAY);
+  });
+
+  it('zählt eine Probezeit erst nach ihrem Ende zum Umsatz und schreibt vor der ersten Abbuchung', async () => {
+    const s = await shop();
+    const fan = await s.user();
+    const m = await membership(s, fan.id);
+    Object.assign(m.state, { trialing: true, periodEnd: new Date(Date.now() + 7 * DAY) });
+    stripe.invoices.set(m.invoice, invoiceOf(m.stripeId, null));
+    await event('customer.subscription.created', m.stripeId);
+    await event('invoice.paid', m.invoice);
+    expect((await m.read()).trial_ends_at).toEqual(m.state.periodEnd);
+    expect(await db.entitlements.count({ where: { user_id: fan.id, resource_type: 'tier' } })).toBe(1);
+
+    const queued = async (days: number) => {
+      const jobs: number[] = [];
+      await queueTrials(
+        db,
+        async (job) => (job.id === m.id ? jobs.push(job.notice) : 0),
+        new Date(Date.now() + days * DAY),
+      );
+      return jobs;
+    };
+    expect(await queued(0)).toEqual([1]);
+    expect(await queued(4)).toEqual([]);
+    expect(await queued(5.5)).toEqual([2]);
+    expect(await queued(6)).toEqual([]);
+    const mails: Mail[] = [];
+    const mail = {
+      db,
+      webOrigin: 'https://aera.test',
+      sendMail: async (letter: Mail) => `trial_${mails.push(letter)}`,
+    };
+    expect(await sendTrialEmail(mail, { id: m.id, notice: 1 })).toBe('sent');
+    expect(await sendTrialEmail(mail, { id: m.id, notice: 2 })).toBe('sent');
+    expect(mails.map((letter) => letter.subject)).toEqual([
+      expect.stringMatching(/^Willkommen bei/),
+      expect.stringMatching(/^Deine Probezeit bei .* endet am/),
+    ]);
+    expect(mails[0]!.text).toContain('Kündigst du vorher, zahlst du nichts.');
+
+    Object.assign(m.state, {
+      trialing: false,
+      periodStart: m.state.periodEnd,
+      periodEnd: new Date(m.state.periodEnd.getTime() + 30 * DAY),
+    });
+    await event('customer.subscription.updated', m.stripeId);
+    const events = await db.subscription_events.findMany({
+      where: { subscription_id: m.id },
+      orderBy: { id: 'asc' },
+    });
+    const value = Number(s.price.amount_minor);
+    expect(events.map((e) => [e.type, Number(e.mrr_delta_minor)])).toEqual([
+      ['started', 0],
+      ['trial_converted', value],
+    ]);
+    expect(await sendTrialEmail(mail, { id: m.id, notice: 2 })).toBe('obsolete');
   });
 
   it('beendet den Zugang mit der Mitgliedschaft', async () => {
@@ -1203,6 +1266,66 @@ describe('Bezahlter Anhang', () => {
     await sendReceiptEmail(email, { id: receipts[0] });
     expect(sent[0]!.subject).toBe('Freigeschaltet: Anhang von Mira Vale');
     expect(sent[0]!.text).toContain(encodeURIComponent(`/nachricht/${s.creator.handle}`));
+  });
+});
+
+describe('Geschenk-Mitgliedschaft (E-10)', () => {
+  it('schickt den Link, kündigt das Geschenk einmal an und endet mit einer Erstattung', async () => {
+    const s = await shop();
+    const lea = await s.user({ email_verified_at: new Date() });
+    const tom = await s.user();
+    const o = await order(s, lea.id, {
+      kind: 'gift',
+      tierId: s.tier.id,
+      months: 3,
+      amount: 3000,
+      senderName: 'Lea <3',
+      recipientEmail: tom.email!,
+      message: 'Viel Freude!',
+    });
+    const queued: string[] = [];
+    const queue = () => queueGifts(db, async ({ id }) => queued.push(id));
+    await queue();
+    expect(queued).toEqual([]);
+    await event('checkout.session.completed', o.session);
+    await queue();
+    await queue();
+    expect(queued).toHaveLength(1);
+
+    const sent: Mail[] = [];
+    const email = {
+      db,
+      webOrigin: 'https://aera.example',
+      sendMail: async (m: Mail) => `gift_${sent.push(m)}`,
+    };
+    const gift = await db.gifts.findUniqueOrThrow({ where: { id: queued[0] } });
+    const link = `https://aera.example/geschenk/${gift.code}`;
+    expect(await sendReceiptEmail(email, { id: receipts[0] })).toBe('sent');
+    expect(sent[0]).toMatchObject({ to: lea.email, subject: 'Dein Geschenk ist bereit' });
+    expect(sent[0]!.text).toContain('Geschenk: Backstage, 3 Monate');
+    expect(sent[0]!.text).toContain(link);
+    expect(await sendGiftEmail(email, { id: gift.id })).toBe('sent');
+    expect(sent[1]).toMatchObject({
+      to: tom.email,
+      subject: 'Lea <3 schenkt dir eine Mitgliedschaft',
+    });
+    expect(sent[1]!.text).toContain('«Viel Freude!»');
+    expect(sent[1]!.text).toContain(link);
+    expect(sent[1]!.html).not.toContain('<3');
+
+    await db.$transaction((tx) => redeemGift(tx, gift.id, tom.id));
+    const live = { user_id: tom.id, resource_id: s.tier.id, revoked_at: null };
+    expect(await db.entitlements.count({ where: live })).toBe(1);
+    expect(await sendGiftEmail(email, { id: gift.id })).toBe('obsolete');
+
+    // Die Gebühr ist dieselbe wie bei einer Mitgliedschaft.
+    const payment = await db.payments.findFirstOrThrow({ where: { user_id: lea.id } });
+    expect(payment).toMatchObject({ platform_fee_bps: 500, item_name: 'Geschenk: Backstage, 3 Monate' });
+    await requestRefund(db, { paymentId: payment.id, reason: 'requested' });
+    await sendRefunds(db, payments, (err) => {
+      throw err;
+    });
+    expect(await db.entitlements.count({ where: live })).toBe(0);
   });
 });
 

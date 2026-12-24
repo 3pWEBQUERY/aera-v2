@@ -153,7 +153,10 @@ export async function accountFiles(db: DbLike, userId: string) {
     union select c.storage_key from media_captions c join media_assets m on m.id = c.media_id
     where m.uploaded_by = ${userId}::uuid and m.id not in (${kept})
     union select e.storage_key from export_jobs e
-    where e.requested_by = ${userId}::uuid and e.storage_key is not null`;
+    where e.requested_by = ${userId}::uuid and e.storage_key is not null
+    union select d.storage_key from download_marks d join media_assets m on m.id = d.media_id
+    where d.storage_key is not null
+      and (d.user_id = ${userId}::uuid or m.uploaded_by = ${userId}::uuid and m.id not in (${kept}))`;
   // Von einem Video nennt die Zeile nur die beste Fassung.
   return rows.flatMap(({ key }) => {
     const [folder, id] = key.split('/');
@@ -209,7 +212,13 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
 
   await tx.follows.deleteMany({ where: { user_id } });
   await tx.automation_runs.deleteMany({ where: { user_id } });
+  await tx.member_activity.deleteMany({ where: { user_id } });
+  await tx.loyalty_grants.deleteMany({ where: { user_id } });
+  await tx.offers.updateMany({ where: { user_id, redeemed_at: null }, data: { token_hash: null } });
   await tx.content_progress.deleteMany({ where: { user_id } });
+  await tx.reading_list_items.deleteMany({ where: { user_id } });
+  await tx.podcast_feeds.deleteMany({ where: { user_id } });
+  await tx.download_marks.deleteMany({ where: { user_id } });
   await tx.notification_prefs.deleteMany({ where: { user_id } });
   await tx.privacy_consents.deleteMany({ where: { user_id } });
   await tx.email_messages.deleteMany({ where: { user_id } });
@@ -217,6 +226,37 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
   await tx.export_jobs.deleteMany({ where: { requested_by: userId } });
   await tx.reactions.deleteMany({ where: { user_id } });
   await tx.poll_votes.deleteMany({ where: { user_id } });
+  // Themen und Antworten bleiben ohne Inhalt stehen, bis der Cron sie entfernt.
+  await tx.forum_poll_votes.deleteMany({ where: { user_id } });
+  await tx.forum_thread_follows.deleteMany({ where: { user_id } });
+  await tx.community_notices.deleteMany({ where: { OR: [{ user_id }, { actor_user_id: userId }] } });
+  await tx.forum_moderators.deleteMany({ where: { user_id } });
+  await tx.forum_members.deleteMany({ where: { user_id } });
+  await tx.community_bans.deleteMany({ where: { user_id } });
+  await tx.community_reports.updateMany({ where: { user_id }, data: { reason: null } });
+  await tx.community_log.updateMany({ where: { target_user_id: userId }, data: { reason: null } });
+  await tx.forum_poll_options.updateMany({
+    where: { forum_threads: { user_id } },
+    data: { label: '' },
+  });
+  await tx.forum_threads.updateMany({
+    where: { user_id, type: 'link' },
+    data: { type: 'text', link_url: null, link_title: null, link_description: null },
+  });
+  await tx.forum_threads.updateMany({
+    where: { user_id },
+    data: {
+      title: '',
+      blocks: [],
+      search_text: '',
+      deleted_at: now,
+      pinned_at: null,
+    },
+  });
+  await tx.forum_comments.updateMany({
+    where: { user_id },
+    data: { blocks: [], search_text: '', deleted_at: now },
+  });
   // Der leere Kommentar bleibt, weil Antworten anderer auf ihn zeigen.
   await tx.comments.updateMany({
     where: {
@@ -246,6 +286,13 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     where: { orders: { user_id }, tip_message: { not: null } },
     data: { tip_message: null },
   });
+  // Ein offenes Geschenk lässt sich weiter einlösen, nur steht nicht mehr da, von wem es kam.
+  await tx.gifts.updateMany({
+    where: { order_items: { orders: { user_id } } },
+    data: { sender_name: null, message: null, recipient_email: null },
+  });
+  if (email)
+    await tx.gifts.updateMany({ where: { recipient_email: email }, data: { recipient_email: null } });
   // Einblendungen im Stream nennen den Fan und seine Nachricht.
   await tx.alert_events.updateMany({
     where: { payments: { user_id } },
@@ -292,6 +339,8 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
       data: { status: 'archived', description: null, fields: [] },
     });
     await tx.page_sections.deleteMany({ where: { creator_id: creator.id } });
+    await tx.page_translations.deleteMany({ where: { creator_id: creator.id } });
+    await tx.podcast_feeds.deleteMany({ where: { creator_id: creator.id } });
     await tx.pages.updateMany({
       where: { creator_id: creator.id },
       data: { seo_title: null, seo_description: null, og_image_media_id: null, settings: {} },
@@ -300,6 +349,11 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     await tx.custom_domains.deleteMany({ where: { creator_id: creator.id } });
     // Samt den E-Mail-Adressen aus der hochgeladenen Liste.
     await tx.imports.deleteMany({ where: { creator_id: creator.id } });
+    await tx.forums.deleteMany({ where: { creator_id: creator.id } });
+    await tx.forum_moderators.deleteMany({ where: { creator_id: creator.id } });
+    await tx.community_bans.deleteMany({ where: { creator_id: creator.id } });
+    await tx.community_log.deleteMany({ where: { creator_id: creator.id } });
+    await tx.word_filters.deleteMany({ where: { creator_id: creator.id } });
     await tx.link_requests.deleteMany({ where: { creator_id: creator.id } });
     await tx.link_bookings.deleteMany({ where: { creator_id: creator.id } });
     await tx.waitlist_entries.deleteMany({ where: { creator_id: creator.id } });
@@ -309,7 +363,12 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
       where: { OR: [{ creator_id: creator.id }, { partner_id: creator.id }] },
     });
     await tx.automations.deleteMany({ where: { creator_id: creator.id } });
+    await tx.loyalty_rules.deleteMany({ where: { creator_id: creator.id } });
+    await tx.win_back_steps.deleteMany({ where: { creator_id: creator.id } });
+    await tx.member_activity.deleteMany({ where: { creator_id: creator.id } });
     await tx.alert_widgets.deleteMany({ where: { creator_id: creator.id } });
+    await tx.alert_events.deleteMany({ where: { creator_id: creator.id, platform: { not: null } } });
+    await tx.integration_accounts.deleteMany({ where: { creator_id: creator.id } });
     await tx.guardian_consents.deleteMany({ where: { creator_id: creator.id } });
     await tx.creators.update({
       where: { id: creator.id },
@@ -344,6 +403,8 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
       deleted_at: now,
     },
   });
+  // Mit dem neuen Status zählen die Stimmen nicht mehr; erst danach dürfen die Zeilen weg.
+  await tx.forum_votes.deleteMany({ where: { user_id } });
   await tx.deletion_requests.updateMany({
     where: { user_id, status: 'scheduled' },
     data: { status: 'completed', completed_at: now },

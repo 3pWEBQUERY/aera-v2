@@ -56,6 +56,8 @@ function describe({ key, done }: Item, data: AreaData, area: Messages['area']): 
             }[payout.status],
         payout.status === 'verifying' ? t.view : area.setUp,
       ];
+    case 'link_channel':
+      return [t.channel, done ? t.channelDone : t.channelText, t.channelAction];
     case 'publish_page':
       return [
         t.publish,
@@ -176,7 +178,7 @@ export function TaskRows({ home }: { home: NonNullable<AreaData['home']> }) {
                 : undefined
             }
             action={
-              ['paid_message_due', 'request_due'].includes(item.kind) ? (
+              ['paid_message_due', 'request_due', 'members_fading'].includes(item.kind) ? (
                 <Link className="btn small" aria-label={label} href={item.target_path}>
                   {t.overview.open}
                 </Link>

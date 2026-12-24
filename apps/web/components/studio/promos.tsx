@@ -4,6 +4,7 @@ import {
   PROMO_PERCENT_MAX,
   PROMO_PERCENT_MIN,
   promoCode,
+  SALE_NAME_MAX,
   type PromoTarget,
 } from '@aera/core/promo';
 import { addDays, fromLocal, toLocal } from '@aera/core/time';
@@ -23,16 +24,20 @@ import { Shell } from './shell';
 const MONTHS = [1, 2, 3, 6, 12];
 const TONE = { active: '', scheduled: 'plan', ended: 'calm', used_up: 'calm' };
 
-type Wrong = 'code' | 'percent' | 'last' | 'max';
+type Kind = 'code' | 'sale';
+type Wrong = 'code' | 'name' | 'percent' | 'last' | 'max';
 
-/** Legt einen Code an oder ändert Ende und Höchstzahl; der Rest steht nach dem Anlegen fest. */
+/** Legt einen Code oder eine Aktion an oder ändert Ende und Höchstzahl; der Rest steht nach dem Anlegen fest. */
 function Editor({
   promo,
+  sale,
   posts,
   onDone,
   onClose,
 }: {
   promo?: PromoCode;
+  /** Eine Aktion gilt ohne Code für alle. */
+  sale: boolean;
   posts: PostDraft[];
   onDone: (promo: PromoCode) => void;
   onClose: () => void;
@@ -75,14 +80,15 @@ function Editor({
     const code = promoCode.safeParse(text('code'));
     const percent = Number(text('percent'));
     const [first, last, max] = [text('first'), text('last'), text('max')];
-    if (!promo && !code.success) return fail('code');
+    if (!promo && !sale && !code.success) return fail('code');
+    if (!promo && sale && !text('name')) return fail('name');
     if (
       !promo &&
       !(Number.isInteger(percent) && percent >= PROMO_PERCENT_MIN && percent <= PROMO_PERCENT_MAX)
     )
       return fail('percent');
     const start = promo ? toLocal(promo.starts_at, zone).day : first || today;
-    if (last && (last < start || last < today)) return fail('last');
+    if ((sale && !last) || (last && (last < start || last < today))) return fail('last');
     if (max && !(Number.isInteger(Number(max)) && Number(max) >= 1)) return fail('max');
     const limits = {
       ends_at: last ? fromLocal(addDays(last, 1), '00:00', zone).toISOString() : null,
@@ -95,7 +101,7 @@ function Editor({
             ? await api<PromoCode>('PATCH', `/promo-codes/${promo.id}`, limits)
             : await api<PromoCode>('POST', '/promo-codes', {
                 ...limits,
-                code: code.data,
+                ...(sale ? { name: text('name') } : { code: code.data }),
                 percent,
                 applies_to: kind,
                 ...(targetId && { [`${kind}_id`]: targetId }),
@@ -111,7 +117,7 @@ function Editor({
   };
 
   return (
-    <Dialog title={promo ? t.change(promo.code) : t.add} onClose={onClose}>
+    <Dialog title={promo ? t.change(label(promo)) : sale ? t.addSale : t.add} onClose={onClose}>
       <form
         className="stack"
         noValidate
@@ -122,17 +128,25 @@ function Editor({
       >
         {!promo && (
           <>
-            <div className="field">
-              <label htmlFor={`${id}-code`}>{t.code}</label>
-              <input
-                {...field('code')}
-                maxLength={PROMO_CODE_MAX}
-                autoComplete="off"
-                autoCapitalize="characters"
-                spellCheck={false}
-              />
-              {note('code', t.codeWrong, t.codeHint)}
-            </div>
+            {sale ? (
+              <div className="field">
+                <label htmlFor={`${id}-name`}>{t.name}</label>
+                <input {...field('name')} maxLength={SALE_NAME_MAX} autoComplete="off" />
+                {note('name', t.nameWrong, t.nameHint)}
+              </div>
+            ) : (
+              <div className="field">
+                <label htmlFor={`${id}-code`}>{t.code}</label>
+                <input
+                  {...field('code')}
+                  maxLength={PROMO_CODE_MAX}
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                />
+                {note('code', t.codeWrong, t.codeHint)}
+              </div>
+            )}
             <div className="field">
               <label htmlFor={`${id}-percent`}>{t.percent}</label>
               <input {...field('percent')} inputMode="numeric" autoComplete="off" />
@@ -187,7 +201,7 @@ function Editor({
             </div>
           )}
           <div className="field">
-            <label htmlFor={`${id}-last`}>{t.last}</label>
+            <label htmlFor={`${id}-last`}>{sale ? t.lastSale : t.last}</label>
             <input
               {...field('last')}
               type="date"
@@ -196,17 +210,18 @@ function Editor({
             />
           </div>
         </div>
-        {note('last', t.lastWrong)}
+        {note('last', sale ? t.lastMissing : t.lastWrong)}
         <div className="field">
-          <label htmlFor={`${id}-max`}>{t.max}</label>
+          <label htmlFor={`${id}-max`}>{sale ? t.maxSale : t.max}</label>
           <input
             {...field('max')}
             inputMode="numeric"
             autoComplete="off"
             defaultValue={promo?.max_redemptions ?? ''}
           />
-          {note('max', t.maxWrong, t.maxHint)}
+          {note('max', t.maxWrong, sale ? t.maxSaleHint : t.maxHint)}
         </div>
+        {sale && !promo && <p className="sub">{t.saleHint}</p>}
         <p className="err" role="alert">
           {error}
         </p>
@@ -215,7 +230,7 @@ function Editor({
             {area.cancel}
           </button>
           <button className="btn primary" aria-disabled={pending !== null}>
-            {promo ? t.save : t.create}
+            {promo ? t.save : sale ? t.createSale : t.create}
           </button>
         </div>
       </form>
@@ -226,7 +241,9 @@ function Editor({
 /** Gespeichert ist der Moment, in dem der Code endet, also Mitternacht nach dem letzten Tag. */
 const lastMoment = (ends: string) => new Date(Date.parse(ends) - 1);
 
-/** Rabattcodes mit Einlösungen und Umsatz (E-10). */
+const label = (promo: PromoCode) => promo.code ?? promo.name ?? '';
+
+/** Rabattcodes und Aktionen mit Einlösungen und Umsatz (E-10). */
 export function Promos({ first, posts }: { first: Page<PromoCode>; posts: PostDraft[] }) {
   const { area, promos: t } = useMessages();
   const locale = useLocale();
@@ -234,7 +251,7 @@ export function Promos({ first, posts }: { first: Page<PromoCode>; posts: PostDr
   const zone = data.user.time_zone;
   const [promos, setPromos] = useState(first.items);
   const [cursor, setCursor] = useState(first.next_cursor);
-  const [editing, setEditing] = useState<PromoCode | 'new' | null>(null);
+  const [editing, setEditing] = useState<PromoCode | Kind | null>(null);
   const [ending, setEnding] = useState<PromoCode | null>(null);
   const { run, pending, error } = useAction();
 
@@ -245,16 +262,23 @@ export function Promos({ first, posts }: { first: Page<PromoCode>; posts: PostDr
     );
   const about = (promo: PromoCode) =>
     [
+      ...(promo.code ? [] : [t.sale]),
       t.percentOff(promo.percent),
       promo.target_label ?? (promo.applies_to === 'all' ? t.all : t.allOf[promo.applies_to]),
       ...(promo.status === 'scheduled' ? [t.from(postDate(promo.starts_at, zone, locale))] : []),
       ...(promo.ends_at ? [t.until(postDate(lastMoment(promo.ends_at), zone, locale))] : []),
     ].join(' · ');
   const add = (
-    <button type="button" className="btn" onClick={() => setEditing('new')}>
-      <Icon name="plus" size={18} />
-      {t.add}
-    </button>
+    <>
+      <button type="button" className="btn" onClick={() => setEditing('code')}>
+        <Icon name="plus" size={18} />
+        {t.add}
+      </button>
+      <button type="button" className="btn" onClick={() => setEditing('sale')}>
+        <Icon name="plus" size={18} />
+        {t.addSale}
+      </button>
+    </>
   );
   return (
     <Shell view="promos" actions={promos.length ? add : undefined}>
@@ -265,7 +289,8 @@ export function Promos({ first, posts }: { first: Page<PromoCode>; posts: PostDr
               <li className="post-row short-link code-row" key={promo.id}>
                 <span className="post-info">
                   <strong>
-                    {promo.code} <span className={`tag ${TONE[promo.status]}`}>{t.status[promo.status]}</span>
+                    {label(promo)}{' '}
+                    <span className={`tag ${TONE[promo.status]}`}>{t.status[promo.status]}</span>
                   </strong>
                   <small>{about(promo)}</small>
                 </span>
@@ -277,18 +302,20 @@ export function Promos({ first, posts }: { first: Page<PromoCode>; posts: PostDr
                     </small>
                   )}
                 </span>
+                {promo.code && (
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label={t.copy(promo.code)}
+                    onClick={() => void copy(promo)}
+                  >
+                    <Icon name="copy" size={18} />
+                  </button>
+                )}
                 <button
                   type="button"
                   className="icon-btn"
-                  aria-label={t.copy(promo.code)}
-                  onClick={() => void copy(promo)}
-                >
-                  <Icon name="copy" size={18} />
-                </button>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  aria-label={t.change(promo.code)}
+                  aria-label={t.change(label(promo))}
                   onClick={() => setEditing(promo)}
                 >
                   <Icon name="edit" size={18} />
@@ -296,7 +323,7 @@ export function Promos({ first, posts }: { first: Page<PromoCode>; posts: PostDr
                 <button
                   type="button"
                   className="icon-btn"
-                  aria-label={t.archive(promo.code)}
+                  aria-label={t.archive(label(promo))}
                   onClick={() => setEnding(promo)}
                 >
                   <Icon name="archive" size={18} />
@@ -330,17 +357,19 @@ export function Promos({ first, posts }: { first: Page<PromoCode>; posts: PostDr
       <p className="err" role="alert">
         {error}
       </p>
-      {promos.length > 0 && <p className="sub">{t.linkHint}</p>}
+      {promos.some((promo) => promo.code) && <p className="sub">{t.linkHint}</p>}
       {editing && (
         <Editor
-          promo={editing === 'new' ? undefined : editing}
+          promo={typeof editing === 'string' ? undefined : editing}
+          sale={typeof editing === 'string' ? editing === 'sale' : !editing.code}
           posts={posts}
           onClose={() => setEditing(null)}
           onDone={(saved) => {
             setEditing(null);
-            if (editing === 'new') {
+            if (typeof editing === 'string') {
               setPromos([saved, ...promos]);
-              void copy(saved);
+              if (saved.code) void copy(saved);
+              else say(t.planned);
             } else {
               setPromos(promos.map((promo) => (promo.id === saved.id ? saved : promo)));
               say(t.saved);
@@ -350,8 +379,8 @@ export function Promos({ first, posts }: { first: Page<PromoCode>; posts: PostDr
       )}
       {ending && (
         <Confirm
-          title={t.archiveTitle(ending.code)}
-          text={t.archiveText}
+          title={t.archiveTitle(label(ending))}
+          text={ending.code ? t.archiveText : t.archiveSaleText}
           action={t.archiveAction}
           pending={pending !== null}
           onClose={() => setEnding(null)}
@@ -360,7 +389,7 @@ export function Promos({ first, posts }: { first: Page<PromoCode>; posts: PostDr
               try {
                 await api('DELETE', `/promo-codes/${ending.id}`);
                 setPromos(promos.filter((promo) => promo.id !== ending.id));
-                say(t.archived);
+                say(ending.code ? t.archived : t.archivedSale);
               } finally {
                 setEnding(null);
               }

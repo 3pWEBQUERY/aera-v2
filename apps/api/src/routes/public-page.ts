@@ -1,9 +1,11 @@
 import { linkPageUrl } from '@aera/core/link-page';
 import { TAG_MAX } from '@aera/core/page';
+import { PAGE_LOCALES } from '@aera/core/translation';
 import type { creators, Prisma } from '@aera/db';
 import { followCreator } from '@aera/db/follows';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { liveViews } from '../lib/channels';
 import { collectionInclude, collectionView, searchPosts } from '../lib/collections';
 import {
   creatorImages,
@@ -14,6 +16,8 @@ import {
   themeInclude,
   themeView,
 } from '../lib/creators';
+import { forumsOpen } from '../lib/forum';
+import { runningSales } from '../lib/discount';
 import { inboxSettings, paidMessageOffer } from '../lib/inbox';
 import { linkPageView } from '../lib/link-page';
 import { pageInclude, pageView } from '../lib/page';
@@ -25,11 +29,14 @@ import { publicRecommendations } from '../lib/recommendations';
 import { productInclude, publicProductViews } from '../lib/products';
 import { siteUrl } from '../lib/site-url';
 import { byPrice, tierInclude, tierViews } from '../lib/tiers';
+import { translator } from '../lib/translation';
 import { requestLocale } from '../lib/users';
 import { currentMessages } from '../lib/platform';
 import { requireAuth } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
+/** Gewünschte Sprache. Gibt es die Seite nicht darin, erscheint das Original (S-8). */
+const locale = z.enum(PAGE_LOCALES).optional();
 const handleParams = z.object({ handle: z.string().max(60) });
 const preview = {
   preview_as: z.enum(['visitor', 'follower', 'tier']).optional(),
@@ -99,6 +106,7 @@ export async function publicPageRoutes(app: App) {
         querystring: z.object({
           page: z.enum(['home', 'links']).default('home'),
           slug: z.string().max(40).default(''),
+          locale,
           ...preview,
         }),
       },
@@ -106,7 +114,7 @@ export async function publicPageRoutes(app: App) {
     async (request) => {
       const { creator, viewer } = await open(request, request.params.handle, request.query);
       const creator_id = creator.id;
-      const [page, theme, images, on, paid, plan, follow, member, { who_can_write }, program] =
+      const [page, theme, images, on, paid, plan, follow, member, { who_can_write }, tr, program] =
         await Promise.all([
           db.pages.findUnique({
             where: {
@@ -124,12 +132,13 @@ export async function publicPageRoutes(app: App) {
             : null,
           membership(creator, viewer),
           inboxSettings(db, creator_id),
+          translator(db, creator, request.query.locale, viewer.kind !== 'user'),
           db.fan_referral_programs.findUnique({ where: { creator_id } }),
         ]);
       if (!page) throw notFound();
       // In der Vorschau sieht der Creator seine Angebote schon, bevor Stripe die Auszahlung bestätigt hat.
       const offers = paid || viewer.kind !== 'user';
-      const [tiers, products] = await Promise.all([
+      const [tiers, products, sales] = await Promise.all([
         offers && on.has('memberships')
           ? db.tiers.findMany({ where: { creator_id, status: 'published' }, include: tierInclude })
           : [],
@@ -140,6 +149,7 @@ export async function publicPageRoutes(app: App) {
               orderBy: { id: 'desc' },
             })
           : [],
+        offers ? runningSales(db, creator_id) : [],
       ]);
       /** «Nachricht» erscheint nur, wenn dahinter jemand schreiben kann: frei, als Mitglied oder gegen Bezahlung. */
       const writable = async () => {
@@ -157,7 +167,7 @@ export async function publicPageRoutes(app: App) {
           id: creator.id,
           handle: creator.handle,
           name: creator.name,
-          bio: creator.bio,
+          bio: tr.t(creator.bio),
           ...images,
           following,
           email_opt_in: Boolean(follow?.email_opt_in_at),
@@ -165,14 +175,36 @@ export async function publicPageRoutes(app: App) {
           membership_tier_id: viewer.kind === 'tier' ? viewer.tierId : (member?.resource_id ?? null),
         },
         theme: themeView(env, theme),
-        page: { ...view, sections: view.sections.filter((s) => s.is_visible) },
-        tiers: await tierViews(db, tiers.sort(byPrice(creator.default_currency))),
-        products: await publicProductViews(db, env, products, viewer.kind === 'user' ? viewer.userId : null),
+        page: {
+          ...view,
+          seo_title: tr.t(view.seo_title),
+          seo_description: tr.t(view.seo_description),
+          sections: tr.sections(view.sections.filter((s) => s.is_visible)),
+        },
+        tiers: (await tierViews(db, tiers.sort(byPrice(creator.default_currency)), sales)).map((tier) => ({
+          ...tier,
+          name: tr.t(tier.name),
+          description: tr.t(tier.description),
+          benefits: tier.benefits.map(tr.t),
+        })),
+        products: (
+          await publicProductViews(db, env, products, viewer.kind === 'user' ? viewer.userId : null, sales)
+        ).map((product) => ({
+          ...product,
+          name: tr.t(product.name),
+          description: tr.t(product.description),
+        })),
+        podcast_enabled: creator.podcast_enabled,
+        locale: tr.locale,
+        locales: tr.locales,
         url: await siteUrl(db, env.WEB_ORIGIN, creator),
         status: creator.status,
         tips_enabled: offers && on.has('tips'),
         request_offers: await requestOffers(db, creator, { preview: viewer.kind !== 'user' }),
         messages_enabled: on.has('inbox') && (await writable()),
+        forum_enabled:
+          on.has('forum') && (await db.forums.count({ where: { creator_id, deleted_at: null } })) > 0,
+        live: on.has('stream_tools') ? await liveViews(db, creator_id) : [],
         fan_referrals_enabled: Boolean(program?.enabled),
         recommendations: page.kind === 'home' ? await publicRecommendations(db, env, creator_id) : [],
         show_platform_badge: !(theme.hide_platform_badge && plan),
@@ -185,7 +217,10 @@ export async function publicPageRoutes(app: App) {
   app.get(
     '/creators/:handle/products/:slug',
     {
-      schema: { params: handleParams.extend({ slug: z.string().max(100) }), querystring: z.object(preview) },
+      schema: {
+        params: handleParams.extend({ slug: z.string().max(100) }),
+        querystring: z.object({ locale, ...preview }),
+      },
     },
     async (request) => {
       const { creator, viewer } = await open(request, request.params.handle, request.query);
@@ -203,7 +238,12 @@ export async function publicPageRoutes(app: App) {
         }),
       ]);
       if (!product || !on.has('shop') || (!paid && viewer.kind === 'user')) throw notFound();
-      return (await publicProductViews(db, env, [product], viewer.kind === 'user' ? viewer.userId : null))[0];
+      const sales = await runningSales(db, creator.id);
+      const [[view], tr] = await Promise.all([
+        publicProductViews(db, env, [product], viewer.kind === 'user' ? viewer.userId : null, sales),
+        translator(db, creator, request.query.locale, viewer.kind !== 'user'),
+      ]);
+      return { ...view!, name: tr.t(product.name), description: tr.t(product.description) };
     },
   );
 
@@ -340,7 +380,7 @@ export async function publicPageRoutes(app: App) {
       const base = await listed(creator, { kind: 'user', userId: null });
       const shop =
         !cursor && (await features(db, creator.id)).has('shop') && (await paidOffersVisible(db, creator.id));
-      const [pages, products, campaigns, posts] = await Promise.all([
+      const [pages, products, campaigns, forums, posts] = await Promise.all([
         cursor
           ? []
           : db.pages.findMany({
@@ -366,6 +406,7 @@ export async function publicPageRoutes(app: App) {
               select: { slug: true, updated_at: true },
               orderBy: { id: 'desc' },
             }),
+        cursor ? [] : openForums(creator),
         base
           ? db.posts.findMany({
               where: { ...base, ...where },
@@ -392,6 +433,7 @@ export async function publicPageRoutes(app: App) {
             path: `/produkt/${product.slug}`,
             updated_at: product.updated_at,
           })),
+          ...forums,
           ...campaigns.map((campaign) => ({
             path: `/aktion/${campaign.slug}`,
             updated_at: campaign.updated_at,
@@ -404,6 +446,39 @@ export async function publicPageRoutes(app: App) {
       };
     },
   );
+
+  /** Foren und die neusten Themen, deren Titel alle sehen (FO-17). */
+  async function openForums(creator: creators) {
+    if (!(await forumsOpen(db, creator))) return [];
+    const forums = await db.forums.findMany({
+      where: {
+        creator_id: creator.id,
+        deleted_at: null,
+        OR: [{ titles_public: true }, { forum_access_rules: { some: { action: 'read', kind: 'public' } } }],
+      },
+      orderBy: { position: 'asc' },
+    });
+    if (!forums.length) return [];
+    const threads = await db.forum_threads.findMany({
+      where: {
+        forum_id: { in: forums.map((forum) => forum.id) },
+        status: 'visible',
+        deleted_at: null,
+        // Ein Beitrag steht schon unter seiner eigenen Adresse.
+        post_id: null,
+      },
+      select: { slug: true, updated_at: true, forums: { select: { slug: true } } },
+      orderBy: { id: 'desc' },
+      take: 5000,
+    });
+    return [
+      ...forums.map(({ slug, updated_at }) => ({ path: `/forum/${slug}`, updated_at })),
+      ...threads.map((row) => ({
+        path: `/forum/${row.forums.slug}/${row.slug}`,
+        updated_at: row.updated_at,
+      })),
+    ];
+  }
 
   /** Nennt nur Beiträge, die auf der Seite auch zu sehen sind. Leere Sammlungen fehlen ganz. */
   app.get(

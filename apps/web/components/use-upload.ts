@@ -7,7 +7,7 @@ import { errorText } from '@/messages';
 import { useMessages } from './i18n';
 
 /** Prüft eine Datei und lädt sie hoch. `upload` ergibt den Eintrag oder null, wenn es nicht geklappt hat. */
-export function useUpload(purpose: UploadOptions['purpose'], conversationId?: string) {
+export function useUpload(purpose: UploadOptions['purpose'], conversationId?: string, forumId?: string) {
   const t = useMessages();
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -33,6 +33,7 @@ export function useUpload(purpose: UploadOptions['purpose'], conversationId?: st
           kind,
           purpose,
           conversationId,
+          forumId,
           signal: controller.signal,
           onProgress: setProgress,
         });

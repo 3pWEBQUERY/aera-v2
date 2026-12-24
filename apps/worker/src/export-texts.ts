@@ -60,6 +60,7 @@ const de = {
     paid_message: 'Bezahlte Nachricht',
     request: 'Wunsch-Anfrage',
     message_unlock: 'Freigeschaltete Nachricht',
+    gift: 'Geschenk',
   } as Record<string, string>,
   paymentStatus: {
     processing: 'In Arbeit',
@@ -162,6 +163,7 @@ const en: typeof de = {
     paid_message: 'Paid message',
     request: 'Request',
     message_unlock: 'Unlocked message',
+    gift: 'Gift',
   },
   paymentStatus: {
     processing: 'Processing',

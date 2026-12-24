@@ -131,6 +131,8 @@ export async function createHarness(
     oauth?: (env: Context['env']) => Context['oauth'];
     identity?: Context['identity'];
     domains?: Context['domains'];
+    /** Nachbildung von Twitch, YouTube und Kick. */
+    channels?: Context['channels'];
     queues?: Context['queues'];
     reportFile?: string;
     billing?: Context['billing'];
@@ -185,6 +187,7 @@ export async function createHarness(
       dns: async () => 'no_record',
       certificate: async () => false,
     },
+    channels: options.channels ?? {},
     queues: options.queues ?? {
       read: async () => ({ workers: 1, queues: [], failed: [] }),
       close: async () => {},
@@ -196,11 +199,14 @@ export async function createHarness(
     sendGuardianPayoutEmail: collect('guardian_payout'),
     processMedia: collect('media'),
     processFile: collect('file'),
+    markDownload: collect('mark'),
     sendImportInvites: async (ids) => ids.forEach((id) => jobs.push(['invite', id])),
     processVideo: collect('video'),
     makeVideoClip: collect('clip'),
     sendVideoLimitEmail: async ({ id, percent }) => jobs.push([`limit_${percent}`, id]),
     sendMessageEmail: collect('message'),
+    sendCommunityEmail: collect('community'),
+    fetchLinkPreview: collect('link_preview'),
     sendReplyEmail: async (job) => {
       replies.push(job);
       return jobs.push(['reply', job.id]);
@@ -215,6 +221,8 @@ export async function createHarness(
     sendDeletionEmail: collect('deletion'),
     sendAccountEmail: async ({ id, change }) => jobs.push([`account_${change}`, id]),
     runExport: async (_name, job) => jobs.push(['export', job.id]),
+    syncChannel: collect('channel_sync'),
+    processNotice: collect('channel_notice'),
     processEvent: collect('event'),
   });
   await app.ready();

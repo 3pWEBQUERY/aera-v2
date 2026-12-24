@@ -1,3 +1,4 @@
+import { giftLabel } from '@aera/core/gifts';
 import type { Locale } from '@aera/core/queues';
 import type { DbLike, Prisma } from '@aera/db';
 import { z } from 'zod';
@@ -15,12 +16,12 @@ export const orderInclude = {
   creators: true,
   payments: true,
   requests: { select: { title: true } },
-  order_items: { include: { posts: true, products: true } },
+  order_items: { include: { posts: true, products: true, gifts: { include: { tiers: true } } } },
 } satisfies Prisma.ordersInclude;
 type OrderRow = Prisma.ordersGetPayload<{ include: typeof orderInclude }>;
 export const paymentInclude = {
   creators: true,
-  orders: { include: { order_items: true } },
+  orders: { include: { order_items: { include: { gifts: true } } } },
 } satisfies Prisma.paymentsInclude;
 type PaymentRow = Prisma.paymentsGetPayload<{ include: typeof paymentInclude }>;
 
@@ -43,7 +44,11 @@ const names = {
 const kindName = (kind: string | undefined, locale: Locale) =>
   names[locale][kind as 'tip' | 'paid_message' | 'message_unlock' | 'request'] ?? names[locale].other;
 const itemLabel = (item: OrderRow['order_items'][number], locale: Locale, requested?: string) =>
-  item.posts?.title ?? item.products?.name ?? requested ?? kindName(item.kind, locale);
+  (item.gifts && giftLabel(locale, item.gifts.tiers.name, item.gifts.months)) ??
+  item.posts?.title ??
+  item.products?.name ??
+  requested ??
+  kindName(item.kind, locale);
 const paymentLabel = (payment: PaymentRow, locale: Locale) =>
   payment.item_name ?? kindName(payment.orders?.order_items[0]?.kind, locale);
 
@@ -110,6 +115,7 @@ export async function paymentViews(db: DbLike, env: Env, rows: PaymentRow[], use
         method: row.method,
         paid_at: row.paid_at,
         receipt_number: row.receipt_number,
+        gift_code: row.orders?.order_items[0]?.gifts?.code ?? null,
       },
     ]),
   );
