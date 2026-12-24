@@ -7,6 +7,7 @@ export const PAYMENT_KINDS = [
   'tip',
   'paid_message',
   'message_unlock',
+  'request',
   'gift',
   'bundle',
   'pass',

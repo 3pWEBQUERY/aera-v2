@@ -10,6 +10,7 @@
     "./stream": "./src/stream.ts",
     "./annual": "./src/annual.ts",
     "./channels": "./src/channels.ts",
+    "./discord": "./src/discord.ts",
     "./automations": "./src/automations.ts",
     "./follows": "./src/follows.ts",
     "./broadcasts": "./src/broadcasts.ts",
@@ -32,6 +33,7 @@
     "./gifts": "./src/gifts.ts",
     "./trials": "./src/trials.ts",
     "./refunds": "./src/refunds.ts",
+    "./requests": "./src/requests.ts",
     "./deletion": "./src/deletion.ts",
     "./team": "./src/team.ts"
   },

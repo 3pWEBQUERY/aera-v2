@@ -62,7 +62,10 @@ export function Details({
   const { currency } = item;
   const tip = item.kind === 'tip';
   const letter = item.kind === 'paid_message' ? item : null;
+  const wish = item.kind === 'request' ? item : null;
   const gift = item.kind === 'gift' ? item : null;
+  /** Hat einen festen Preis, der nicht aus der Liste der Preise kommt. */
+  const priced = letter ?? wish ?? gift;
   const body = {
     creator_id: shop.creator.id,
     currency,
@@ -71,6 +74,7 @@ export function Details({
       ...('id' in item && { id: item.id }),
       ...('price_id' in item && { price_id: item.price_id }),
       ...(letter && { message: letter.message }),
+      ...(wish && { answers: wish.answers }),
       ...(gift && { months: gift.months }),
     },
   };
@@ -150,8 +154,8 @@ export function Details({
   const total = free ? chosen && chosen - credit : quote.total.amount_minor;
   const currencies = tip
     ? CURRENCIES
-    : letter || gift
-      ? (letter ?? gift)!.currencies
+    : priced
+      ? priced.currencies
       : [...new Set(prices.map((p) => p.currency))];
   const intervals = prices.filter((p) => p.currency === currency && p.billing_interval !== 'once');
   const chooseCurrency = (next: string) => {
@@ -344,6 +348,7 @@ export function Details({
         </>
       )}
       {letter && <p>{t.deadline(shop.creator.name, letter.days)}</p>}
+      {wish && <p>{t.delivery(shop.creator.name, wish.days)}</p>}
       {buyer ? (
         <p className="sub">{t.buyer(buyer.email)}</p>
       ) : (
@@ -400,8 +405,8 @@ export function Details({
             onChange={({ target }) => setWaiver(target.checked)}
           />
           <span>
-            <strong>{letter ? t.waiverMessage : t.waiver}</strong>
-            <small>{letter ? t.waiverMessageText : t.waiverText}</small>
+            <strong>{letter ? t.waiverMessage : wish ? t.waiverRequest : t.waiver}</strong>
+            <small>{letter ? t.waiverMessageText : wish ? t.waiverRequestText : t.waiverText}</small>
           </span>
         </label>
       )}

@@ -11,6 +11,7 @@ import { alignCredit } from './credits';
 import { planReward } from './fan-referrals';
 import { bookReferralShare } from './referrals';
 import { assignLicenseKey } from './license-keys';
+import { draftRequest, openRequest, type RequestDraft } from './requests';
 
 /*
  * Bestellung, Freischaltung und Buchung an einer Stelle. API und Worker rufen diese Funktionen in ihrer Transaktion auf;
@@ -37,6 +38,7 @@ export type OrderLine = { amount: number; priceId?: string } & (
   | { kind: 'tip'; message?: string }
   | { kind: 'paid_message'; text: string; replyDays: number }
   | { kind: 'message_unlock'; messageUnlockId: string }
+  | ({ kind: 'request' } & RequestDraft)
   | {
       /** Eine Stufe für einige Monate oder ein Beitrag. */
       kind: 'gift';
@@ -118,6 +120,7 @@ export async function createOrder(
     },
   });
   if (line.kind === 'paid_message') await draftPaidMessage(tx, row, line);
+  if (line.kind === 'request') await draftRequest(tx, row, line);
   if (order.credit) await alignCredit(tx, row.id);
   return row;
 }
@@ -218,6 +221,7 @@ export async function completeOrder(tx: DbLike, orderId: string, paidAt: Date): 
     await follow(tx, order.creator_id, order.user_id);
   }
   if (order.order_items.some((item) => item.kind === 'paid_message')) await deliverPaidMessage(tx, order.id);
+  if (order.order_items.some((item) => item.kind === 'request')) await openRequest(tx, order.id, paidAt);
   const licensed = await tx.products.findMany({
     where: { id: { in: products.map(({ id }) => id) }, kind: 'license_key' },
   });
@@ -456,13 +460,15 @@ async function itemName(tx: DbLike, target: { orderId: string } | { subscription
       bundles: true,
       passes: true,
       gifts: { include: { tiers: true, posts: true } },
-      orders: { include: { users: true } },
+      orders: { include: { users: true, requests: true } },
     },
   });
   const locale = item?.orders.users.locale === 'en' ? 'en' : 'de';
   if (item?.gifts) return giftLabel(locale, giftName(item.gifts), item.gifts.months);
   if (item?.passes) return passLabel(locale, item.passes.hours);
-  return item?.posts?.title ?? item?.products?.name ?? item?.bundles?.name ?? null;
+  return (
+    item?.posts?.title ?? item?.products?.name ?? item?.bundles?.name ?? item?.orders.requests?.title ?? null
+  );
 }
 
 /** Hält eine eingegangene Zahlung fest, je Belastung bei Stripe genau einmal. Verteilt wird sie mit `bookPayment`. */
@@ -611,10 +617,13 @@ export async function bookPayment(
       where: { creator_id, paid_at: { not: null } },
       _min: { paid_at: true },
     });
-    // Bei bezahlten Nachrichten fliesst das Geld erst nach der Antwort (D-2). Sie kann vor der Abrechnung da sein.
+    // Im Direktkontakt fliesst das Geld erst nach der Antwort oder Lieferung (D-2, D-6). Sie kann vor der Abrechnung
+    // da sein.
+    const order_id = payment.order_id!;
     const waiting =
-      kind === 'paid_message' &&
-      !(await tx.paid_messages.count({ where: { order_id: payment.order_id!, status: 'answered' } }));
+      (kind === 'paid_message' &&
+        !(await tx.paid_messages.count({ where: { order_id, status: 'answered' } }))) ||
+      (kind === 'request' && !(await tx.requests.count({ where: { order_id, status: 'delivered' } })));
     const isNew = paid_at!.getTime() - first._min.paid_at!.getTime() < NEW_CREATOR_MS;
     await tx.transfers.create({
       data: {

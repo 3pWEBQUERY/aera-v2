@@ -14,6 +14,7 @@ export const FEE_KINDS = [
   'tip',
   'paid_message',
   'message_unlock',
+  'request',
   'gift',
   'bundle',
   'pass',

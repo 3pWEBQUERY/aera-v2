@@ -74,6 +74,8 @@ export interface CommunityAuthor {
   flair: Pick<ForumFlair, 'id' | 'label' | 'color'> | null;
   reputation: number;
   badge: { tier: string; months: number } | null;
+  /** Abzeichen für die Treue, das jüngste zuerst. */
+  loyalty: string[];
 }
 type Vote = -1 | 0 | 1;
 interface ForumRef {

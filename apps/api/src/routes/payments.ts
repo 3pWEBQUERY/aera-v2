@@ -18,6 +18,7 @@ const query = pageQuery.extend({
       'tip',
       'paid_message',
       'message_unlock',
+      'request',
       'gift',
       'bundle',
       'pass',

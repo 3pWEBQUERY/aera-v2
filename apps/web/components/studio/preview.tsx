@@ -11,6 +11,7 @@ export const NOWHERE: SiteLinks = {
   bundle: () => '#',
   delivery: () => '#',
   message: '#',
+  request: () => '#',
   list: () => '#',
   follow: null,
   signIn: () => null,

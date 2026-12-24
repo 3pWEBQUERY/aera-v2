@@ -20,6 +20,9 @@ const AREAS: [path: string, ...roles: TeamRole[]][] = [
   ['/studio/chat/'],
   ['/studio/postfach', 'inbox'],
   ['/studio/rundnachrichten', 'inbox'],
+  ['/studio/anfragen', 'inbox'],
+  // Was es zu bestellen gibt und zu welchem Preis, bestimmt der Inhaber.
+  ['/studio/anfragen/angebote'],
   ['/studio/einnahmen', 'finance'],
   ['/studio/exporte', 'finance'],
   ['/studio/auswertungen', 'finance'],

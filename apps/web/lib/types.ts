@@ -10,6 +10,7 @@ import type { AlertDesign, AlertEventKind } from '@aera/core/alerts';
 import type { OverlayDesign, OverlayKind, OverlayPeriod } from '@aera/core/stream';
 import type { Platform } from '@aera/core/channels';
 import type { WhoCanWrite } from '@aera/core/inbox';
+import type { RequestAnswer, RequestField, RequestKind } from '@aera/core/requests';
 import type { ActionTarget, ModerationKind, ReportCategory, ReportTarget } from '@aera/core/moderation';
 import type { RentalHours, SalesRules } from '@aera/core/sales-rules';
 import type { TextBlock } from '@aera/core/rich-text';
@@ -520,7 +521,8 @@ export interface ReactionCount {
 export interface Comment {
   id: string;
   parent_id: string | null;
-  author: { name: string; avatar: ApiImage | null; is_creator: boolean };
+  /** `loyalty`: Abzeichen für die Treue, das jüngste zuerst. */
+  author: { name: string; avatar: ApiImage | null; is_creator: boolean; loyalty: string[] };
   body: string;
   pinned: boolean;
   hidden: boolean;
@@ -713,6 +715,7 @@ export interface PublicPage {
   /** Bis dann reicht der eigene Zeitpass. */
   pass_ends_at: string | null;
   tips_enabled: boolean;
+  request_offers: RequestOffer[];
   messages_enabled: boolean;
   forum_enabled: boolean;
   chat_enabled: boolean;
@@ -760,6 +763,25 @@ export interface Integrations {
   /** Plattformen, bei denen sich hier ein Kanal verknüpfen lässt. */
   platforms: Platform[];
   items: Integration[];
+}
+export interface DiscordSettings {
+  available: boolean;
+  server: {
+    name: string;
+    status: 'active' | 'disconnected';
+    /** Leer, wenn Discord gerade nicht antwortet. */
+    roles: { id: string; name: string; assignable: boolean }[] | null;
+    mappings: { tier_id: string; role_id: string; role_name: string; failed: boolean }[];
+    member_count: number;
+  } | null;
+}
+export interface MyDiscord {
+  account: { name: string } | null;
+  items: {
+    creator: { handle: string; name: string; avatar: ApiImage | null };
+    server: string;
+    joined: boolean;
+  }[];
 }
 export interface ModerationTarget {
   title: string;
@@ -1214,6 +1236,37 @@ export interface Broadcast {
   created_at: string;
   stats: { recipients: number; read: number; sales: number; revenue: Money | null };
 }
+/** Angebot für Wunsch-Anfragen, wie Fans es sehen (D-6). */
+export interface RequestOffer {
+  id: string;
+  kind: RequestKind;
+  title: string;
+  description: string | null;
+  delivery_days: number;
+  fields: RequestField[];
+  prices: Money[];
+}
+export interface RequestType extends RequestOffer {
+  status: 'draft' | 'published';
+}
+export interface WishRequest {
+  id: string;
+  creator: PublicPage['creator'];
+  /** Nur für den Creator. */
+  fan: { user_id: string; display_name: string | null } | null;
+  kind: RequestKind;
+  title: string;
+  answers: RequestAnswer[];
+  price: Money;
+  status: 'open' | 'accepted' | 'delivering' | 'delivered' | 'declined' | 'canceled' | 'expired' | 'refunded';
+  decide_by: string | null;
+  due_at: string | null;
+  /** Begründung der Absage. */
+  note: string | null;
+  conversation_id: string;
+  created_at: string;
+  closed_at: string | null;
+}
 export interface Conversation {
   id: string;
   creator: PublicPage['creator'];
@@ -1471,6 +1524,7 @@ export interface StudioPayment {
     | 'tip'
     | 'paid_message'
     | 'message_unlock'
+    | 'request'
     | 'gift'
     | 'bundle'
     | 'pass';
@@ -1612,7 +1666,17 @@ export interface Checkout {
 }
 export interface CheckoutStatus {
   status: 'processing' | 'paid' | 'failed' | 'expired';
-  kind: 'tier' | 'post' | 'product' | 'tip' | 'paid_message' | 'message_unlock' | 'gift' | 'bundle' | 'pass';
+  kind:
+    | 'tier'
+    | 'post'
+    | 'product'
+    | 'tip'
+    | 'paid_message'
+    | 'message_unlock'
+    | 'request'
+    | 'gift'
+    | 'bundle'
+    | 'pass';
   has_access: boolean;
   /** Code eines gekauften Geschenks. */
   gift_code: string | null;

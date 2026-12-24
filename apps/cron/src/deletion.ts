@@ -1,8 +1,10 @@
 import type { Apple } from '@aera/core/apple';
+import type { Discord } from '@aera/core/discord';
 import type { Channels } from '@aera/core/integrations';
 import type { Storage } from '@aera/core/storage';
 import type { Db } from '@aera/db';
 import { releaseChannel } from '@aera/db/channels';
+import { releaseServer } from '@aera/db/discord';
 import { accountFiles, anonymizeAccount, deletionWaits } from '@aera/db/deletion';
 
 /** So viele Dateien löscht der Bucket auf einmal. */
@@ -36,6 +38,7 @@ export async function deleteAccounts(
   storage: Storage,
   apple: Apple | null = null,
   channels: Channels = {},
+  discord: Discord | null = null,
   now = new Date(),
 ) {
   const due = await db.deletion_requests.findMany({
@@ -60,6 +63,10 @@ export async function deleteAccounts(
       where: { creators: { owner_user_id: user_id } },
     }))
       await releaseChannel(channels, account, (err) => console.error('Kanal abmelden', err));
+    for (const { guild_id } of await db.discord_servers.findMany({
+      where: { creators: { owner_user_id: user_id } },
+    }))
+      await releaseServer(discord, guild_id, (err) => console.error('Discord verlassen', err));
     const files = await accountFiles(db, user_id);
     for (let i = 0; i < files.length; i += BATCH) await storage.remove(files.slice(i, i + BATCH));
     await db.$transaction((tx) => anonymizeAccount(tx, user_id, now), { timeout: 60_000 });

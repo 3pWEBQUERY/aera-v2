@@ -33,12 +33,27 @@ const paidTexts: Record<'de' | 'en', (name: string, amount: string, due: string)
     note: 'If you don’t reply by then, the fan gets their money back.',
   }),
 };
+/** Lieferung zu einer Wunsch-Anfrage (D-6). */
+const deliveryTexts: Record<'de' | 'en', (name: string, title: string) => EmailText> = {
+  de: (name, title) => ({
+    subject: `${name} hat geliefert`,
+    intro: ['', title, ' liegt in deinem Postfach.'],
+    button: 'Lieferung öffnen',
+    note: 'Du kannst im Gespräch direkt antworten.',
+  }),
+  en: (name, title) => ({
+    subject: `${name} delivered your request`,
+    intro: ['', title, ' is in your inbox.'],
+    button: 'Open delivery',
+    note: 'You can reply right in the conversation.',
+  }),
+};
 const LEAVE = { de: 'Nachrichten abbestellen', en: 'Turn off message emails' };
 
 /**
  * Meldet eine Nachricht der anderen Seite, falls sie bis zum Versand ungelesen bleibt (F-6, D-1). Ein Fan erhält je
  * Gespräch eine E-Mail, bis er es öffnet. Ein Creator schreibt mit vielen Fans, darum gilt für ihn eine E-Mail, bis er
- * irgendein Gespräch öffnet. Bezahlte Nachrichten haben eine Frist und melden sich immer.
+ * irgendein Gespräch öffnet. Bezahlte Nachrichten haben eine Frist und melden sich immer, ebenso Lieferungen.
  */
 export async function sendMessageEmail(deps: EmailDeps, data: unknown) {
   const { id } = rowJob.parse(data);
@@ -55,6 +70,7 @@ export async function sendMessageEmail(deps: EmailDeps, data: unknown) {
         include: { creators: { include: { users_creators_owner_user_idTousers: true } }, users: true },
       },
       message_attachments: { take: 1 },
+      requests: true,
       paid_messages_paid_messages_creator_id_message_idTomessages: { include: { orders: true } },
     },
   });
@@ -83,7 +99,7 @@ export async function sendMessageEmail(deps: EmailDeps, data: unknown) {
   const [wanted, suppressed, told] = await Promise.all([
     wantsEmail(db, about),
     isSuppressed(db, person.email),
-    paid
+    paid || message.requests
       ? 0
       : db.email_messages.count({
           where: { ...about, status: { not: 'failed' }, ...(looked && { created_at: { gt: looked } }) },
@@ -115,7 +131,9 @@ export async function sendMessageEmail(deps: EmailDeps, data: unknown) {
                 timeZone: person.time_zone,
               }).format(paid.reply_due_at),
             )
-          : texts[locale](name, message.message_attachments.length > 0)),
+          : message.requests
+            ? deliveryTexts[locale](name, message.requests.title)
+            : texts[locale](name, message.message_attachments.length > 0)),
         ...(message.body && {
           body: emailBody([{ kind: 'paragraph', content: { text: message.body } }]),
         }),

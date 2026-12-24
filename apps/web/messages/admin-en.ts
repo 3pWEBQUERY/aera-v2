@@ -643,6 +643,7 @@ export const adminEn: typeof adminDe = {
       channels: 'Linked channels',
       push: 'Push notifications',
       watermarks: 'Watermarks in downloads',
+      discord: 'Discord',
     },
     name: 'Name',
     waiting: 'Waiting',

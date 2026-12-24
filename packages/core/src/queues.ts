@@ -23,6 +23,7 @@ export const DOMAIN_QUEUE = 'domains';
 export const SETTLEMENT_QUEUE = 'settlement';
 /** Kanäle bei Twitch, YouTube und Kick. Getrennt, damit eine langsame Plattform keine Zahlung aufhält. */
 export const CHANNEL_QUEUE = 'channels';
+export const DISCORD_QUEUE = 'discord';
 /** Mitteilungen auf Geräte (F-8). */
 export const PUSH_QUEUE = 'push';
 /** Persönliche Kopien mit Wasserzeichen (I-10). Getrennt, denn jemand wartet darauf, und jede braucht viel Speicher. */
@@ -41,6 +42,7 @@ export const QUEUES = [
   SCAN_QUEUE,
   DOMAIN_QUEUE,
   CHANNEL_QUEUE,
+  DISCORD_QUEUE,
   PUSH_QUEUE,
   MARK_QUEUE,
 ] as const;
@@ -107,6 +109,12 @@ export const linkBookingJob = z.object({
 });
 export type LinkBookingJob = z.infer<typeof linkBookingJob>;
 
+/** Was mit einer Wunsch-Anfrage geschehen ist (D-6). Als Auftrag in EMAIL_QUEUE; wer davon erfährt, folgt daraus. */
+export const requestEmailJob = z.object({
+  id: z.uuid(),
+  event: z.enum(['new', 'due', 'accepted', 'declined', 'canceled', 'expired']),
+});
+export type RequestEmailJob = z.infer<typeof requestEmailJob>;
 /** Einladung in das Team eines Creators (ST-9). Als Auftrag in EMAIL_QUEUE. */
 export const TEAM_INVITE = 'team_invite';
 

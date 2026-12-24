@@ -680,3 +680,35 @@
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+
+/* Wunsch-Anfragen */
+.offer-text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.pairs.told dd {
+  white-space: pre-wrap;
+}
+.order-price {
+  margin: 8px 0;
+}
+.question {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--rule);
+}
+.question-tools {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.question-tools select {
+  width: auto;
+}
+.question-tools .check {
+  align-items: center;
+}
+.question-tools .icon-btn {
+  margin-left: auto;
+}
