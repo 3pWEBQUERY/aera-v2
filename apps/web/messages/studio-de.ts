@@ -20,6 +20,7 @@ export const studioDe = {
     design: 'Design',
     links: 'Link-Seite',
     seo: 'Suchmaschinen',
+    languages: 'Sprachen',
     tracking: 'Kurzlinks',
     domain: 'Eigene Domain',
     referral: 'Creator einladen',
@@ -301,6 +302,28 @@ export const studioDe = {
         unsubscribed: 'Abgemeldet',
       },
       more: 'Weitere laden',
+    },
+    translation: {
+      names: { de: 'Deutsch', en: 'Englisch' },
+      page: 'Sprache deiner Seite',
+      pageHint: 'In dieser Sprache hast du deine Seite geschrieben.',
+      other: 'Zweite Sprache',
+      show: (name: string) => `Seite auch auf ${name} zeigen`,
+      showText:
+        'Fans sehen die Sprache ihres Browsers und können oben auf deiner Seite wechseln. Was noch nicht übersetzt ist, bleibt im Original stehen.',
+      progress: (done: number, all: number) => `${done} von ${all} Texten übersetzt`,
+      preview: 'Vorschau',
+      groups: {
+        profile: 'Kurzbeschreibung',
+        home: 'Seite',
+        offers: 'Mitgliedschaft',
+        products: 'Produkte',
+        links: 'Link-Seite',
+      },
+      changed:
+        'Änderst du einen Text auf deiner Seite, erscheint er hier wieder ohne Übersetzung. Beiträge übersetzt du nicht hier, sie bleiben in deiner Sprache.',
+      empty: 'Noch keine Texte',
+      emptyText: 'Sobald auf deiner Seite etwas steht, kannst du es hier übersetzen.',
     },
     searchPage: {
       texts: 'Titel und Beschreibung',

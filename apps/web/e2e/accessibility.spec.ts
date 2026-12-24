@@ -54,6 +54,7 @@ const CREATOR = [
     'postfach',
     'sammlungen',
     'stream-alerts',
+    'sprachen',
     'suche',
     'tarif',
     'umzug',

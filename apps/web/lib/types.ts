@@ -14,6 +14,7 @@ import type { QueueName } from '@aera/core/queues';
 import type { ServerReport, ServerWarning } from '@aera/core/server-report';
 
 /** Auszug aus docs/spec/openapi.yaml. */
+import type { PageLocale } from '@aera/core/translation';
 export type ColorMode = 'light' | 'dark' | 'auto';
 export interface User {
   id: string;
@@ -543,6 +544,17 @@ export interface Theme {
   /** Wirkt nur im Pro-Tarif. */
   hide_platform_badge: boolean;
 }
+/** Texte der Seite mit ihrer Übersetzung (S-8). */
+export interface PageTranslation {
+  page_locale: PageLocale;
+  locale: PageLocale;
+  is_published: boolean;
+  texts: {
+    source: string;
+    group: 'profile' | 'home' | 'offers' | 'products' | 'links';
+    text: string | null;
+  }[];
+}
 export interface PublicPage {
   creator: Pick<Creator, 'id' | 'handle' | 'name' | 'bio' | 'avatar' | 'cover'> & {
     following: boolean;
@@ -559,6 +571,9 @@ export interface PublicPage {
   tips_enabled: boolean;
   messages_enabled: boolean;
   show_platform_badge: boolean;
+  /** Sprache, in der die Texte hier stehen, und alle, in denen es die Seite gibt. */
+  locale: PageLocale;
+  locales: PageLocale[];
 }
 export interface ModerationTarget {
   title: string;

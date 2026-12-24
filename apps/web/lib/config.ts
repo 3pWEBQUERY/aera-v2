@@ -7,6 +7,8 @@ export const linkOrigin = () =>
   process.env.LINK_ORIGIN ? new URL(process.env.LINK_ORIGIN).origin : undefined;
 
 /** Setzt nur proxy.ts: die eigene Domain, unter der eine Creator-Seite aufgerufen wurde (S-2). */
+/** Sprache, die jemand auf der Seite eines Creators gewählt hat (?sprache=en). Setzt nur proxy.ts. */
+export const LOCALE_HEADER = 'x-page-locale';
 export const OWN_DOMAIN_HEADER = 'x-aera-own-domain';
 
 /** Unter dieser Domain liegen die Seiten der Creator: name.<host>. */

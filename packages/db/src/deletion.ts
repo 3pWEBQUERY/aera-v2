@@ -253,6 +253,7 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
     });
     await tx.tiers.updateMany({ where: { creator_id: creator.id }, data: { status: 'archived' } });
     await tx.page_sections.deleteMany({ where: { creator_id: creator.id } });
+    await tx.page_translations.deleteMany({ where: { creator_id: creator.id } });
     await tx.pages.updateMany({
       where: { creator_id: creator.id },
       data: { seo_title: null, seo_description: null, og_image_media_id: null, settings: {} },

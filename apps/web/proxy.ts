@@ -6,6 +6,7 @@ import {
   bucketOrigin,
   creatorHost,
   linkOrigin,
+  LOCALE_HEADER,
   OWN_DOMAIN_HEADER,
   stripeKey,
   webOrigin,
@@ -109,10 +110,21 @@ export async function proxy(request: NextRequest) {
   headers.set('x-nonce', nonce);
   headers.delete(OWN_DOMAIN_HEADER);
   if (own) headers.set(OWN_DOMAIN_HEADER, own.primary);
+  headers.delete(LOCALE_HEADER);
+  const wanted = request.nextUrl.searchParams.get('sprache');
+  const locale = wanted === 'de' || wanted === 'en' ? wanted : null;
+  if (locale) headers.set(LOCALE_HEADER, locale);
   const response = site
     ? NextResponse.rewrite(new URL(site + search, request.url), { request: { headers } })
     : NextResponse.next({ request: { headers } });
   response.headers.set('content-security-policy', policy);
+  // Auf der Adresse des Creators bleibt die Wahl. Auf der Hauptdomain gilt weiter die Sprache des Kontos.
+  if (locale && site)
+    response.cookies.set('locale', locale, {
+      maxAge: 31_536_000,
+      sameSite: 'lax',
+      secure: webOrigin().startsWith('https:'),
+    });
   return response;
 }
 

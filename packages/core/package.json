@@ -36,7 +36,8 @@
     "./server-report": "./src/server-report.ts",
     "./proof": "./src/proof.ts",
     "./apple": "./src/apple.ts",
-    "./push": "./src/push.ts"
+    "./push": "./src/push.ts",
+    "./translation": "./src/translation.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",

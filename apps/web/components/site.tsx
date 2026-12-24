@@ -83,7 +83,26 @@ export const behindGlass = ({ locked }: PostView) =>
   locked?.blurred_images[0] ??
   (locked?.cover_media_id ? { media_id: locked.cover_media_id, blur: locked.cover_blur } : undefined);
 
-type PageHead = Pick<PublicPage, 'creator' | 'theme' | 'show_platform_badge'>;
+type PageHead = Pick<PublicPage, 'creator' | 'theme' | 'show_platform_badge' | 'locale' | 'locales'>;
+
+/** Wechsel zur anderen Sprache der Seite (S-8). Die Adresse bleibt, dazu kommt die Sprache. */
+const LanguageLink = ({
+  page,
+  className,
+}: {
+  page: Pick<PageHead, 'locale' | 'locales'>;
+  className?: string;
+}) => {
+  const other = page.locales.find((key) => key !== page.locale);
+  return (
+    other && (
+      <a className={className} href={`?sprache=${other}`} lang={other} hrefLang={other}>
+        {className && <Icon name="globe" size={16} />}
+        {{ de: 'Deutsch', en: 'English' }[other]}
+      </a>
+    )
+  );
+};
 
 /** Weg zurück zur Seite, mit dem Logo statt des Namens, wenn es eines gibt. */
 const Back = ({
@@ -120,6 +139,7 @@ export const Foot = ({
         <span>{links.platform ? <a href={links.platform}>{t.page.badge}</a> : t.page.badge}</span>
       )}
       <span className="cp-legal">
+        {links.follow && <LanguageLink page={page} />}
         {links.platform && (
           <>
             <a href={`${links.platform}/impressum`}>{t.page.imprint}</a>
@@ -428,6 +448,9 @@ export function Site({
           {(page.theme.logo || shared.signedIn !== undefined) && (
             <div className="cp-tools">
               {page.theme.logo && <img className="cp-logo" src={imagePath(page.theme.logo)} alt="" />}
+              {shared.signedIn !== undefined && links.follow && (
+                <LanguageLink page={page} className="btn small" />
+              )}
               <MemberLinks creator={creator} t={t} links={links} signedIn={shared.signedIn} />
             </div>
           )}

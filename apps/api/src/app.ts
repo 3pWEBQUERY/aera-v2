@@ -63,6 +63,7 @@ import { supportRoutes } from './routes/support';
 import { statementRoutes } from './routes/statements';
 import { purchaseRoutes } from './routes/purchases';
 import { subscriptionRoutes } from './routes/subscriptions';
+import { translationRoutes } from './routes/translations';
 import { tierRoutes } from './routes/tiers';
 
 declare module 'fastify' {
@@ -144,6 +145,7 @@ export async function buildApp(ctx: Context) {
       studioRoutes,
       growthRoutes,
       domainRoutes,
+      translationRoutes,
       referralRoutes,
       importRoutes,
       publicPageRoutes,

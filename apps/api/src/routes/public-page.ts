@@ -1,5 +1,6 @@
 import { linkPageUrl } from '@aera/core/link-page';
 import { TAG_MAX } from '@aera/core/page';
+import { PAGE_LOCALES } from '@aera/core/translation';
 import type { creators, Prisma } from '@aera/db';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -22,11 +23,14 @@ import { notFound, Problem } from '../lib/problem';
 import { productInclude, publicProductViews } from '../lib/products';
 import { siteUrl } from '../lib/site-url';
 import { byPrice, tierInclude, tierViews } from '../lib/tiers';
+import { translator } from '../lib/translation';
 import { requestLocale } from '../lib/users';
 import { currentMessages } from '../lib/platform';
 import { requireAuth } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
+/** Gewünschte Sprache. Gibt es die Seite nicht darin, erscheint das Original (S-8). */
+const locale = z.enum(PAGE_LOCALES).optional();
 const handleParams = z.object({ handle: z.string().max(60) });
 const preview = {
   preview_as: z.enum(['visitor', 'follower', 'tier']).optional(),
@@ -96,6 +100,7 @@ export async function publicPageRoutes(app: App) {
         querystring: z.object({
           page: z.enum(['home', 'links']).default('home'),
           slug: z.string().max(40).default(''),
+          locale,
           ...preview,
         }),
       },
@@ -103,7 +108,7 @@ export async function publicPageRoutes(app: App) {
     async (request) => {
       const { creator, viewer } = await open(request, request.params.handle, request.query);
       const creator_id = creator.id;
-      const [page, theme, images, on, paid, plan, follow, member, { who_can_write }] = await Promise.all([
+      const [page, theme, images, on, paid, plan, follow, member, { who_can_write }, tr] = await Promise.all([
         db.pages.findUnique({
           where: {
             creator_id_kind_slug: { creator_id, kind: request.query.page, slug: request.query.slug },
@@ -120,6 +125,7 @@ export async function publicPageRoutes(app: App) {
           : null,
         membership(creator, viewer),
         inboxSettings(db, creator_id),
+        translator(db, creator, request.query.locale, viewer.kind !== 'user'),
       ]);
       if (!page) throw notFound();
       // In der Vorschau sieht der Creator seine Angebote schon, bevor Stripe die Auszahlung bestätigt hat.
@@ -152,7 +158,7 @@ export async function publicPageRoutes(app: App) {
           id: creator.id,
           handle: creator.handle,
           name: creator.name,
-          bio: creator.bio,
+          bio: tr.t(creator.bio),
           ...images,
           following,
           email_opt_in: Boolean(follow?.email_opt_in_at),
@@ -160,9 +166,27 @@ export async function publicPageRoutes(app: App) {
           membership_tier_id: viewer.kind === 'tier' ? viewer.tierId : (member?.resource_id ?? null),
         },
         theme: themeView(env, theme),
-        page: { ...view, sections: view.sections.filter((s) => s.is_visible) },
-        tiers: await tierViews(db, tiers.sort(byPrice(creator.default_currency))),
-        products: await publicProductViews(db, env, products, viewer.kind === 'user' ? viewer.userId : null),
+        page: {
+          ...view,
+          seo_title: tr.t(view.seo_title),
+          seo_description: tr.t(view.seo_description),
+          sections: tr.sections(view.sections.filter((s) => s.is_visible)),
+        },
+        tiers: (await tierViews(db, tiers.sort(byPrice(creator.default_currency)))).map((tier) => ({
+          ...tier,
+          name: tr.t(tier.name),
+          description: tr.t(tier.description),
+          benefits: tier.benefits.map(tr.t),
+        })),
+        products: (
+          await publicProductViews(db, env, products, viewer.kind === 'user' ? viewer.userId : null)
+        ).map((product) => ({
+          ...product,
+          name: tr.t(product.name),
+          description: tr.t(product.description),
+        })),
+        locale: tr.locale,
+        locales: tr.locales,
         url: await siteUrl(db, env.WEB_ORIGIN, creator),
         status: creator.status,
         tips_enabled: offers && on.has('tips'),
@@ -177,7 +201,10 @@ export async function publicPageRoutes(app: App) {
   app.get(
     '/creators/:handle/products/:slug',
     {
-      schema: { params: handleParams.extend({ slug: z.string().max(100) }), querystring: z.object(preview) },
+      schema: {
+        params: handleParams.extend({ slug: z.string().max(100) }),
+        querystring: z.object({ locale, ...preview }),
+      },
     },
     async (request) => {
       const { creator, viewer } = await open(request, request.params.handle, request.query);
@@ -195,7 +222,11 @@ export async function publicPageRoutes(app: App) {
         }),
       ]);
       if (!product || !on.has('shop') || (!paid && viewer.kind === 'user')) throw notFound();
-      return (await publicProductViews(db, env, [product], viewer.kind === 'user' ? viewer.userId : null))[0];
+      const [[view], tr] = await Promise.all([
+        publicProductViews(db, env, [product], viewer.kind === 'user' ? viewer.userId : null),
+        translator(db, creator, request.query.locale, viewer.kind !== 'user'),
+      ]);
+      return { ...view!, name: tr.t(product.name), description: tr.t(product.description) };
     },
   );
 

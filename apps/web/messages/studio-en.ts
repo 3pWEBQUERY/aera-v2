@@ -21,6 +21,7 @@ export const studioEn: typeof studioDe = {
     design: 'Design',
     links: 'Link page',
     seo: 'Search engines',
+    languages: 'Languages',
     tracking: 'Short links',
     domain: 'Custom domain',
     referral: 'Invite creators',
@@ -303,6 +304,28 @@ export const studioEn: typeof studioDe = {
         unsubscribed: 'Unsubscribed',
       },
       more: 'Load more',
+    },
+    translation: {
+      names: { de: 'German', en: 'English' },
+      page: 'Your page’s language',
+      pageHint: 'The language you wrote your page in.',
+      other: 'Second language',
+      show: (name: string) => `Show page in ${name} too`,
+      showText:
+        'Fans see their browser’s language and can switch at the top of your page. Anything you haven’t translated yet stays in the original.',
+      progress: (done: number, all: number) => `${done} of ${all} texts translated`,
+      preview: 'Preview',
+      groups: {
+        profile: 'Short description',
+        home: 'Page',
+        offers: 'Membership',
+        products: 'Products',
+        links: 'Link page',
+      },
+      changed:
+        'If you change a text on your page, it shows up here again without a translation. Posts aren’t translated here and stay in your language.',
+      empty: 'No texts yet',
+      emptyText: 'Once there’s something on your page, you can translate it here.',
     },
     searchPage: {
       texts: 'Title and description',

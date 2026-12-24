@@ -25,6 +25,7 @@ export type StudioView =
   | 'design'
   | 'links'
   | 'seo'
+  | 'languages'
   | 'tracking'
   | 'domain'
   | 'referral'
@@ -50,6 +51,7 @@ const ITEMS: Record<StudioView, Item> = {
   design: { key: 'design', href: '/studio/design', icon: 'art' },
   links: { key: 'links', href: '/studio/links', icon: 'link' },
   seo: { key: 'seo', href: '/studio/suche', icon: 'search' },
+  languages: { key: 'languages', href: '/studio/sprachen', icon: 'globe' },
   tracking: { key: 'tracking', href: '/studio/kurzlinks', icon: 'external' },
   domain: { key: 'domain', href: '/studio/domain', icon: 'page' },
   referral: { key: 'referral', href: '/studio/werben', icon: 'community' },
@@ -70,7 +72,10 @@ function menu({ features }: AreaData): { group?: 'contents' | 'siteGroup'; items
     ...(on('memberships', 'shop', 'tips') ? [{ items: [ITEMS.offers] }] : []),
     { items: [ITEMS.people, ITEMS.income, ITEMS.stats] },
     ...(on('stream_tools') ? [{ items: [ITEMS.alerts] }] : []),
-    { group: 'siteGroup', items: [ITEMS.design, ITEMS.links, ITEMS.tracking, ITEMS.seo, ITEMS.domain] },
+    {
+      group: 'siteGroup',
+      items: [ITEMS.design, ITEMS.links, ITEMS.tracking, ITEMS.seo, ITEMS.languages, ITEMS.domain],
+    },
     { items: [ITEMS.import, ITEMS.referral, ITEMS.tariff, ITEMS.settings] },
   ];
 }
@@ -118,6 +123,7 @@ export function Shell({
       'design',
       'links',
       'seo',
+      'languages',
       'tracking',
       'domain',
       'referral',

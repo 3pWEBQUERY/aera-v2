@@ -327,3 +327,12 @@
   grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
+
+/* Übersetzung: Das Original steht als Beschriftung über dem Feld. */
+.translate label {
+  max-height: 180px;
+  overflow: auto;
+  font-weight: 450;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
