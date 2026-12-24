@@ -3,9 +3,10 @@ import { useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { ApiError, setWorkspace } from '@/lib/api';
 import type { AreaData } from '@/lib/area';
-import type { AlertWidget, AutomationInput, PostDraft } from '@/lib/types';
+import type { AlertWidget, AutomationInput, OverlayWidget, PostDraft } from '@/lib/types';
 import { errorText } from '@/messages';
 import { AlertEditor } from '../alerts/alert-editor';
+import { OverlayEditor } from '../alerts/overlay-editor';
 import { useMessages } from '../i18n';
 import { ColorBox, FeatureBox, GuardianBox, OfferBox, PayoutBox, PublishBox } from './boxes';
 import { BundleEditor } from './bundle-editor';
@@ -26,6 +27,7 @@ export type Task =
   /** `first`: Stand oder Vorschlag, mit dem der Editor aufgeht. `posts`: alle veröffentlichten Beiträge. */
   | { kind: 'automation'; id?: string; first?: AutomationInput; posts: PostDraft[] }
   | { kind: 'alerts'; widget: AlertWidget }
+  | { kind: 'overlay'; overlay: OverlayWidget }
   | { kind: 'offer' | 'publish' | 'payout' | 'guardian' | 'color' | 'features' };
 interface Toast {
   text: string;
@@ -130,6 +132,7 @@ export function AreaProvider({
       {task?.kind === 'bulk' && <BulkEditor posts={task.posts} onDone={task.onDone} />}
       {task?.kind === 'product' && <ProductEditor key={task.id} id={task.id} />}
       {task?.kind === 'bundle' && <BundleEditor key={task.id} id={task.id} />}
+      {task?.kind === 'overlay' && <OverlayEditor key={task.overlay.id} overlay={task.overlay} />}
       {task?.kind === 'alerts' && <AlertEditor key={task.widget.id} widget={task.widget} />}
       {task?.kind === 'automation' && <AutomationEditor id={task.id} first={task.first} posts={task.posts} />}
       {task?.kind === 'offer' && <OfferBox />}

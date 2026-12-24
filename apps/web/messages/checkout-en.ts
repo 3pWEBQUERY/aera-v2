@@ -13,7 +13,7 @@ export const checkoutEn: typeof checkoutDe = {
     amount: 'Amount',
     amountHint: (least) => `You choose the amount, from ${least}.`,
     message: 'Message (optional)',
-    messageHint: 'Your name and message may appear on a livestream.',
+    messageHint: 'Your name and message may appear on a livestream and be read aloud.',
     email: 'Email',
     emailHint: 'We’ll send your confirmation and access there. You don’t need a password.',
     buyer: (email) => `You’re buying as ${email}.`,

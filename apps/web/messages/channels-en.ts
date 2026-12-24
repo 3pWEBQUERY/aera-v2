@@ -37,7 +37,8 @@ export const channelsEn: typeof channelsDe = {
     removeText:
       'We’ll delete our access to the channel. The live display, its alerts and the chat command will stop. You can link it again at any time.',
     removed: 'Channel unlinked',
-    showLive: 'Show on my page when I’m live',
+    showLive: 'Show on my page',
+    showLiveHint: 'The channel appears below your name. When you’re live, your stream plays there too.',
     notify: 'Email my fans',
     notifyHint: 'Goes to members and to followers who want emails. At most once every twelve hours.',
     chat: 'Chat command',
@@ -59,6 +60,8 @@ export const channelsEn: typeof channelsDe = {
     chatAllow: (platform) => `Continue to ${platform}`,
   },
   liveNow: {
+    channels: 'Channels',
+    on: (platform) => `on ${platform}`,
     title: 'Live now',
     play: (platform) => `Play the stream from ${platform}`,
     note: 'Only loads when you tap',

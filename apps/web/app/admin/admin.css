@@ -292,3 +292,11 @@
     top: 76px;
   }
 }
+.account-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.with-tag:has(.account-head) {
+  align-items: center;
+}

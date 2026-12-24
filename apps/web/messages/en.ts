@@ -1,4 +1,5 @@
 import { alertsEn } from './alerts-en';
+import { streamEn } from './stream-en';
 import type { Messages } from '.';
 import { adminEn } from './admin-en';
 import { areaEn } from './area-en';
@@ -53,6 +54,7 @@ export const en: Messages = {
   ...salesRulesEn,
   ...packsEn,
   ...alertsEn,
+  ...streamEn,
   signIn: {
     title: 'Good to see you',
     lead: 'Sign in or create an account. You don’t need a password.',
@@ -339,6 +341,8 @@ export const en: Messages = {
     guardian_not_required: 'You no longer need consent. Reload the page.',
     identity_check_unavailable: 'The ID check isn’t available right now. Try again later with the same link.',
     already_decided: 'This request has already been decided.',
+    live_not_enabled:
+      'YouTube hasn’t enabled live streaming for this channel yet. You can turn it on in YouTube Studio.',
     platform_unavailable: 'The platform isn’t responding. Try again in a few minutes.',
     offline: 'No connection. Check your internet and try again.',
     proof_missing: 'That took too long. Reload the page and try again.',
