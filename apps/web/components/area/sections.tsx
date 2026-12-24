@@ -1,5 +1,6 @@
 'use client';
 import { ABOUT_MAX, EVENTS_MAX, FAQ_MAX, opensLater, type PageEvent, type Question } from '@aera/core/page';
+import Link from 'next/link';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { imagePath, mediaPath } from '@/lib/images';
@@ -8,12 +9,12 @@ import type { Section } from '@/lib/types';
 import { Dialog } from '../dialog';
 import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
-import { Benefits, eventDate, PriceLine, TipAmounts } from '../page-parts';
+import { Benefits, eventDate, PriceLine, TipAmounts, TipHead } from '../page-parts';
 import { useAction } from '../use-action';
 import { useArea } from './area';
 import { Editable } from './editable';
 import { byPrice, monthlyPrice } from './offers';
-import { firstImage, POST_ICONS } from '../site';
+import { firstImage, POST_ICONS, PostTiles, shapeOf, TileBody, tileStyle } from '../post-tiles';
 
 interface Props {
   section: Section;
@@ -175,8 +176,7 @@ export function Offers({ only }: { only?: 'tiers' | 'products' | 'tips' }) {
         ))}
         {tips && (
           <div className="offer">
-            <h3>{messages.page.tip}</h3>
-            <p className="sub">{messages.page.tipText}</p>
+            <TipHead t={messages.page} />
             <TipAmounts />
             <button
               type="button"
@@ -229,11 +229,17 @@ function Posts() {
     );
   }
   if (!data.posts.length) return <Blank text={t.empty.posts} onClick={() => open({ kind: 'post' })} />;
+  // Wie auf der öffentlichen Seite, nur bleibt der Titel hier immer lesbar.
+  const { post_display: display, layout } = data.theme;
   return (
     <>
-      <div className="cp-posts">
+      <PostTiles
+        display={{ ...display, title: display.title === 'hidden' ? 'over' : display.title }}
+        layout={layout}
+      >
         {data.posts.map((post) => {
-          const image = firstImage(post.media.map((m) => ({ ...m.media, cover_media_id: m.cover_media_id })));
+          const media = post.media.map((m) => ({ ...m.media, cover_media_id: m.cover_media_id }));
+          const image = firstImage(media);
           const access = accessOf(post);
           const draft = post.status === 'draft';
           return (
@@ -241,29 +247,31 @@ function Posts() {
               type="button"
               className="post"
               key={post.id}
+              style={tileStyle(shapeOf(media.find((m) => m.id === image)))}
               onClick={() => open({ kind: 'post', id: post.id })}
             >
-              <span className="art">
-                {image ? (
-                  <img src={mediaPath(image)} alt="" />
-                ) : (
-                  <Icon name={POST_ICONS[post.type]} size={26} />
-                )}
-              </span>
-              <strong>{post.title || t.untitled}</strong>
-              <small>
-                {draft && <span className="tag warn">{t.isDraft}</span>}
-                {post.status === 'scheduled' && (
-                  <span className="tag plan">{messages.studio.tag.scheduled}</span>
-                )}{' '}
-                {t.studioView.access[access]}
-                {!draft && access === 'tier' && !data.state.paid_offers_visible && ` · ${t.waitsForPayout}`}
-              </small>
+              <TileBody image={image && mediaPath(image)} icon={POST_ICONS[post.type]}>
+                <strong>{post.title || t.untitled}</strong>
+                <small>
+                  {draft && <span className="tag warn">{t.isDraft}</span>}
+                  {post.status === 'scheduled' && (
+                    <span className="tag plan">{messages.studio.tag.scheduled}</span>
+                  )}{' '}
+                  {t.studioView.access[access]}
+                  {!draft && access === 'tier' && !data.state.paid_offers_visible && ` · ${t.waitsForPayout}`}
+                </small>
+              </TileBody>
             </button>
           );
         })}
+      </PostTiles>
+      <div className="more-row">
+        <More label={t.morePost} onClick={() => open({ kind: 'post' })} />
+        <Link className="btn small more" href="/studio/beitragsansicht">
+          <Icon name="art" size={16} />
+          {messages.postDisplay.adjust}
+        </Link>
       </div>
-      <More label={t.morePost} onClick={() => open({ kind: 'post' })} />
     </>
   );
 }

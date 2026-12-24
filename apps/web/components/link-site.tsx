@@ -19,7 +19,8 @@ import {
 import { BookingButton } from './link-booking';
 import { ContactForm } from './link-form';
 import { eventDate, sectionId } from './page-parts';
-import { Follow, Foot, POST_ICONS, type SiteLinks } from './site';
+import { POST_ICONS } from './post-tiles';
+import { Follow, Foot, type SiteLinks } from './site';
 import { SocialIcon } from './social-icons';
 
 const POSTS = 3;

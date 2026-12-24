@@ -195,7 +195,15 @@ test('nimmt Mitglieder auf und Trinkgeld an, in beiden Ansichten der Seite', asy
   await send(page, 'PATCH', '/creators/me/theme', { layout: 'banner' });
   await fan.page.reload();
   await expect(fan.page.locator('.layout-banner')).toBeVisible();
-  const tip = await openCheckout(fan.page, 'Trinkgeld geben');
+  // Ein Betrag auf der Karte ist in der Kasse schon gewählt.
+  const tip = await openCheckout(fan.page, 'CHF 3 Trinkgeld');
+  await expect(tip.getByRole('button', { name: 'CHF 3', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await fan.page.keyboard.press('Escape');
+  await expect(tip).toBeHidden();
+  await openCheckout(fan.page, 'Trinkgeld geben');
   // Das Gastkonto dieses Browsers ist bekannt, seine Zahlungsart gilt aber nur für Mitgliedschaften.
   await expect(tip.getByText(/Du kaufst mit/)).toBeVisible();
   await tip.getByRole('button', { name: 'CHF 10', exact: true }).click();

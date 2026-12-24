@@ -76,6 +76,29 @@ it('listet alle Konten, filtert und sucht', async () => {
   expect((await call('GET', randomUUID())).statusCode).toBe(404);
 });
 
+it('zeigt bei Creatorn das Bild ihrer Seite', async () => {
+  const { client, creator } = await seller();
+  const { id } = await h.db.media_assets.create({
+    data: {
+      creator_id: creator.id,
+      uploaded_by: client.user.id,
+      kind: 'image',
+      purpose: 'public_image',
+      status: 'ready',
+      file_name: 'mira.jpg',
+      mime_type: 'image/jpeg',
+      size_bytes: 1,
+    },
+  });
+  const avatar = async () => (await call('GET', client.user.id)).json().user.avatar;
+  expect(await avatar()).toBeNull();
+  await h.db.creators.update({ where: { id: creator.id }, data: { avatar_media_id: id } });
+  expect(await avatar()).toMatchObject({ media_id: id });
+  // Gesperrte Bilder bleiben auch hier weg.
+  await h.db.media_assets.update({ where: { id }, data: { status: 'blocked' } });
+  expect(await avatar()).toBeNull();
+});
+
 it('legt ein Konto an, das sich mit seiner Adresse anmeldet', async () => {
   const email = newAddress();
   const create = (body: object) => admin.request('POST', '/v1/admin/users', body);
