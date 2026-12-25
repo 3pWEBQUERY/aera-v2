@@ -1,3 +1,4 @@
+import { isDemoCreator } from '@aera/core/demo';
 import { profileLinks } from '@aera/core/link-page';
 import type { creators, DbLike, Prisma } from '@aera/db';
 import { isClosing } from '@aera/db/deletion';
@@ -91,8 +92,9 @@ export async function features(db: DbLike, creatorId: string) {
   return new Set(rows.map((r) => r.feature));
 }
 
-/** Bezahlte Angebote bleiben verborgen, bis Stripe die Auszahlung bestätigt hat (ON-10), und vor einer Löschung (F-7). */
+/** Nur die Demo zeigt Preise ohne Auszahlungskonto. Ob ein Kauf möglich ist, prüft findPurchase. */
 export async function paidOffersVisible(db: DbLike, creatorId: string) {
+  if (isDemoCreator(creatorId)) return !(await isClosing(db, creatorId));
   const account = await db.payout_accounts.findUnique({ where: { creator_id: creatorId } });
   return Boolean(account?.payouts_enabled) && !(await isClosing(db, creatorId));
 }

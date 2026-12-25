@@ -1,4 +1,5 @@
 'use client';
+import { isDemoCreator } from '@aera/core/demo';
 import { useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { BUY_PARAM, readItem, writeItem, type BuyItem } from '@/lib/buy-link';
@@ -65,7 +66,7 @@ export function CheckoutProvider({
     location.assign(target);
   };
 
-  if (!stripeKey) return children;
+  if (!stripeKey || isDemoCreator(creator.id)) return children;
   return (
     <CheckoutContext value={buy}>
       <BasketProvider creator={creator} elsewhere={elsewhere} buy={buy}>

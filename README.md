@@ -29,6 +29,16 @@ pnpm dev                      # http://localhost:3000
 
 E-Mails landen ohne `SMTP_URL` als Dateien in `.mail/`; dort steht der Link zur Anmeldung.
 
+### Demo-Creator
+
+Nach `pnpm db:migrate` und `pnpm bucket:setup` legt `pnpm db:demo` zehn fiktive Creator an. Unter `/entdecken?suche=demo-` findest du alle zehn Seiten mit je sechs Beiträgen, drei Mitgliedsstufen, fünf Shopartikeln, einem Kurs und buchbaren Terminen. Die beiden Musikbeispiele bei Mira Vale und Zimmerlautstärke stammen aus dem Sound-Werkzeug. Die [Bildquellen und Prompts](apps/api/src/demo/photos/README.md) stehen bei den Fotos.
+
+Zum Ausprobieren der Mitgliederansicht kannst du dich lokal mit `demo-yuna@example.test` anmelden und Mira Vale öffnen. Yuna hat dort die höchste Stufe als manuellen Zugang. Alle Demo-Adressen folgen dem Muster `<handle>@example.test`. Lass `SMTP_URL` leer, damit die Anmeldelinks in `.mail/` bleiben.
+
+Die zehn festen Creator-IDs aus `@aera/core/demo` zeigen Preise ohne Auszahlungskonto. Web und API sperren die Kasse für diese IDs. Ein zweiter Aufruf lässt bestehende Demo-Seiten unverändert. Bei einer belegten Adresse bricht der Import vor dem Anlegen der Konten ab.
+
+`pnpm db:demo` ist auf lokale Dienste beschränkt. Auf dem Ovateo-VPS veröffentlicht `docker compose exec -T api pnpm db:demo --publish=https://ovateo.com` die Beispiele nach dem Deployment. Der Befehl prüft die Produktionsumgebung und die Zieladresse. Die Profile tragen den Zusatz «Demo», ihre Inhaber können sich nicht anmelden und private Nachrichten lassen sich nicht absenden.
+
 ## Prüfen
 
 ```bash

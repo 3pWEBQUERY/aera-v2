@@ -1,3 +1,4 @@
+import { isDemoCreator } from '@aera/core/demo';
 import { GIFT_MESSAGE_MAX, GIFT_MONTHS, GIFT_NAME_MAX, giftAmount, giftLabel } from '@aera/core/gifts';
 import { PRICE_MAX, PRICE_MIN } from '@aera/core/onboarding';
 import { TOPIC_MAX } from '@aera/core/calls';
@@ -186,6 +187,7 @@ export async function findPurchase(
   const { creator_id, currency, item } = input;
   const creator = await db.creators.findUnique({ where: { id: creator_id } });
   if (!creator || creator.status !== 'published') throw notFound();
+  if (isDemoCreator(creator.id)) throw notForSale();
   const [on, paid] = await Promise.all([features(db, creator_id), paidOffersVisible(db, creator_id)]);
   if (!paid) throw notForSale();
   const current = { creator_id, currency, valid_until: null };

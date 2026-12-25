@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./demo": "./src/demo.ts",
     "./shop": "./src/shop.ts",
     "./tokens": "./src/tokens.ts",
     "./redirect": "./src/redirect.ts",
