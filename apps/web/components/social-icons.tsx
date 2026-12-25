@@ -71,7 +71,15 @@ const LOGOS: Partial<Record<Network, { color: string; under?: string }>> = {
   kick: { color: '#53fc18' },
 };
 
-export const SocialIcon = ({ network, size = 22 }: { network: Network; size?: number }) => {
+export const SocialIcon = ({
+  network,
+  size = 22,
+  unframed = false,
+}: {
+  network: Network;
+  size?: number;
+  unframed?: boolean;
+}) => {
   const path = PATHS[network];
   const logo = LOGOS[network];
   if (!path) return <Icon name={network === 'email' ? 'inbox' : 'globe'} size={size} />;
@@ -84,15 +92,16 @@ export const SocialIcon = ({ network, size = 22 }: { network: Network; size?: nu
       viewBox="0 0 24 24"
       fill={logo?.color ?? 'currentColor'}
     >
-      {network === 'kick' ? (
-        // Das Grün ist nur auf Schwarz zu erkennen, so zeigt es auch Kick.
+      {network === 'kick' && !unframed ? (
         <>
           <rect width="24" height="24" rx="5" fill="#000" />
           <path d={path} transform="translate(4.8 4.8) scale(.6)" />
         </>
       ) : (
         <>
-          {logo && <rect className="logo-plate" x="-4" y="-4" width="32" height="32" rx="7" fill="#fff" />}
+          {logo && !unframed && (
+            <rect className="logo-plate" x="-4" y="-4" width="32" height="32" rx="7" fill="#fff" />
+          )}
           {logo?.under && <path d={logo.under} fill="#fff" />}
           <path d={path} />
         </>

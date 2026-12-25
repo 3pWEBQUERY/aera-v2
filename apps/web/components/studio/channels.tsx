@@ -128,7 +128,7 @@ function Channel({ item, available }: { item: Integration; available: boolean })
   return (
     <li className="channel">
       <div className="channel-head">
-        <SocialIcon network={platform} />
+        <SocialIcon network={platform} unframed />
         <div className="post-info">
           <strong>
             <a href={item.url} target="_blank" rel="noopener noreferrer">

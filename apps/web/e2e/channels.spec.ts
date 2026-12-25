@@ -52,6 +52,7 @@ test('verknüpft Kanäle und zeigt den laufenden Stream auf der Seite', async ({
 
   await addLiveChannel(handle, 'twitch', 'MiraTV');
   await addLiveChannel(handle, 'youtube', 'Mira Videos');
+  await addLiveChannel(handle, 'kick', 'Mira Kick');
   await page.goto('/studio/kanaele');
   const twitch = page.getByRole('listitem').filter({ hasText: 'MiraTV' });
   await expect(twitch.getByText('Live', { exact: true })).toBeVisible();
@@ -89,7 +90,17 @@ test('verknüpft Kanäle und zeigt den laufenden Stream auf der Seite', async ({
     'href',
     'https://www.twitch.tv/mira',
   );
-  await expect(shown.getByRole('link')).toHaveCount(2);
+  await expect(shown.getByRole('link')).toHaveCount(3);
+  await expect(shown.getByRole('link', { name: 'Mira Kick auf Kick' })).toHaveAttribute(
+    'href',
+    'https://kick.com/mira',
+  );
+  for (const platform of ['twitch', 'youtube', 'kick']) {
+    const logo = shown.locator(`.logo-${platform}`);
+    await expect(logo).toBeVisible();
+    await expect(logo.locator('rect')).toHaveCount(0);
+    await expect(logo).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  }
   const live = visitor.getByRole('region', { name: 'Jetzt live' });
   await expect(live.getByText('MiraTV spielt')).toBeVisible();
   await expect(live.getByText('Mira Videos spielt')).toBeVisible();

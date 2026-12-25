@@ -15,7 +15,7 @@ export function ChannelLinks({ channels }: { channels: PublicChannel[] }) {
         {channels.map(({ platform, channel, url }) => (
           <li key={url}>
             <a href={url} target="_blank" rel="noopener noreferrer">
-              <SocialIcon network={platform} size={18} />
+              <SocialIcon network={platform} size={20} unframed />
               {channel}
               <span className="vh"> {t.on(PLATFORM_NAMES[platform])}</span>
             </a>
@@ -59,7 +59,7 @@ export function LivePlayer({ live, preview }: { live: LiveChannel; preview?: boo
         </button>
       )}
       <figcaption>
-        <SocialIcon network={platform} size={18} />
+        <SocialIcon network={platform} size={18} unframed />
         <span>
           <strong>{live.title || channel}</strong>
           <a href={live.url} target="_blank" rel="noopener noreferrer">
