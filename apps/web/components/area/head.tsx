@@ -6,7 +6,7 @@ import { MEMBER_HOME } from '@/lib/paths';
 import { may } from '@/lib/team';
 import { Brand } from '../brand';
 import { initials } from '../creator-page';
-import { useMessages } from '../i18n';
+import { LanguageSwitch, useMessages } from '../i18n';
 import { Icon, type IconName } from '../icons';
 import type { SaveStatus } from '../use-autosave';
 import { useArea } from './area';
@@ -97,6 +97,7 @@ export function AccountMenu() {
         <Icon name="person" />
         {t.account}
       </Link>
+      <LanguageSwitch className="" />
       <Link href={MEMBER_HOME}>
         <Icon name="memberships" />
         {memberArea}

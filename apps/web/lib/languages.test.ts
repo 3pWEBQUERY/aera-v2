@@ -26,6 +26,11 @@ it('liefert für jede Sprache die vollständigen Texte, Aktionen und Platzhalter
     );
     expect(t.automations.templates.every((item) => item.text.includes('{name}'))).toBe(true);
     expect(helpContent(t.help).search('Namecheap').length).toBeGreaterThan(0);
+    expect(
+      helpContent(t.help)
+        .search('2FA')
+        .map((a) => a.slug),
+    ).toContain('zweiter-faktor');
     expect(t.paymentMethods.wallets).toEqual(reference.paymentMethods.wallets);
     expect(t.home.fans.facts[1]!.text).toContain('Google Pay');
     expect(t.home.glass.locked('CHF 19')).toContain('CHF 19');

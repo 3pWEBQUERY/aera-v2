@@ -7,16 +7,16 @@ import { useArea } from '../area/area';
 import type { useUpload } from '../use-upload';
 import { Amount, Count, Field, Toggle } from './fields';
 type Variant = Goods['variants'][number];
-const variant = (): Variant => ({
+const variant = (name: string): Variant => ({
   id: crypto.randomUUID(),
-  name: 'Standard',
+  name,
   price: null,
   image: null,
   capacity: 1,
   warehouse: '',
   sku: '',
 });
-export const newGoods = (): Goods => ({
+export const newGoods = (standard: string): Goods => ({
   mode: 'stock',
   materials: '',
   care: '',
@@ -25,7 +25,7 @@ export const newGoods = (): Goods => ({
   days: 0,
   gallery: [],
   video: '',
-  variants: [variant()],
+  variants: [variant(standard)],
   options: [],
   release: null,
   members_only: false,
@@ -163,7 +163,7 @@ export function GoodsEditor({
         )}
         <Field
           error={issue('video')}
-          title="YouTube Video ID"
+          title={t.youtubeVideoId}
           max={11}
           value={g.video}
           set={(video) => set({ video })}
@@ -254,7 +254,7 @@ export function GoodsEditor({
         <button
           type="button"
           className="btn small"
-          onClick={() => set({ variants: [...g.variants, { ...variant(), name: '' }] })}
+          onClick={() => set({ variants: [...g.variants, variant('')] })}
         >
           + {t.variant}
         </button>

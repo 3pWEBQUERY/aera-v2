@@ -120,8 +120,8 @@ function Editor({ settings }: { settings: Settings }) {
                         })
                       }
                     >
-                      <option value="post">Standard</option>
-                      <option value="express">Express</option>
+                      <option value="post">{t.standard}</option>
+                      <option value="express">{t.express}</option>
                       <option value="pickup">{t.pickup}</option>
                     </select>
                   </label>

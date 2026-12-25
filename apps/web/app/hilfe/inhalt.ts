@@ -90,7 +90,6 @@ export function helpContent(t: Messages['help']) {
       .replaceAll('ö', 'oe')
       .replaceAll('ü', 'ue')
       .replaceAll('ß', 'ss')
-      .replaceAll('2fa', 'zwei-faktor')
       .normalize('NFD')
       .replace(/\p{M}/gu, '')
       .replace(/[^a-z0-9]+/g, ' ')
@@ -103,7 +102,13 @@ export function helpContent(t: Messages['help']) {
       .map((article) => {
         const title = normalize(article.title);
         const content = normalize(
-          [article.category, article.intro, ...article.steps, article.hint].join(' '),
+          [
+            article.category,
+            article.intro,
+            ...article.steps,
+            article.hint,
+            article.slug === 'zweiter-faktor' ? '2FA MFA' : '',
+          ].join(' '),
         );
         const score = words.reduce(
           (sum, word) => sum + (title.includes(word) ? 5 : content.includes(word) ? 1 : 0),

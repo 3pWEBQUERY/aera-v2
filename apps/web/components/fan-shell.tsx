@@ -7,6 +7,7 @@ import { getMessages, serverApi } from '@/lib/server';
 import type { NoticePage } from '@/lib/community';
 import type { Conversation, Page, User } from '@/lib/types';
 import { Brand } from './brand';
+import { LanguageSwitch } from './i18n';
 import { initials } from './creator-page';
 import { Icon, type IconName } from './icons';
 import { FanHero } from './fan-hero';
@@ -89,6 +90,7 @@ export async function FanShell({
         <Brand />
         <nav className="side-nav" aria-label={t.nav}>
           {ITEMS.map((item) => link(item))}
+          <LanguageSwitch className="nav-item" />
         </nav>
         <Link className="btn small fan-page" href={way.href}>
           <Icon name={way.icon} size={18} />

@@ -118,7 +118,7 @@ export function Orders({ seller }: { seller: boolean }) {
     <div className="shop-form">
       {!seller && <Boxes />}
       <div className="shop-row">
-        <select aria-label="Status" value={filter} onChange={(e) => select(e.target.value)}>
+        <select aria-label={t.status} value={filter} onChange={(e) => select(e.target.value)}>
           <option value="">{t.allOrders}</option>
           {statuses.map((k) => (
             <option key={k} value={k}>
@@ -353,7 +353,7 @@ function Order({
               }}
             >
               <label>
-                Status
+                {t.status}
                 <select value={next} onChange={(e) => select(e.target.value as Stage)}>
                   {[o.status, ...transitions[o.status]]
                     .filter((k) => (d.pickup ? k !== 'sent' : o.status !== 'ready' || k !== 'done'))

@@ -368,7 +368,7 @@ export function ProductEditor({ id }: { id?: string }) {
                   aria-describedby={!ready ? 'shipping-hint' : undefined}
                   onChange={() => {
                     setRejected(undefined);
-                    change(setGoods)(newGoods());
+                    change(setGoods)(newGoods(shop.standard));
                     setLicensed(false);
                     setPrice({ ...price, free: false });
                   }}

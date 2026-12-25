@@ -6,6 +6,14 @@
   cursor: pointer;
   white-space: nowrap;
 }
+.trigger:global(.nav-item),
+:global(.menu-list) > .trigger {
+  justify-content: flex-start;
+}
+.trigger:global(.nav-item) svg:last-child,
+:global(.menu-list) > .trigger svg:last-child {
+  margin-inline-start: auto;
+}
 :global(body):has(.sheet[open]) {
   overflow: hidden;
 }
