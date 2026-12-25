@@ -1279,7 +1279,7 @@ export function SiteProduct({
               ) : (
                 <>
                   <ProductGallery product={product} />
-                  <div className="product-text">
+                  <div className="product-info">
                     <div className="product-heading">
                       <h1>{product.name}</h1>
                       <PriceLine prices={product.prices} currency={currency} t={t} locale={locale} />

@@ -393,7 +393,7 @@ body:has(.shop-dialog[open]) {
   gap: 24px;
   align-items: start;
 }
-.product-text,
+.product-info,
 .product-heading,
 .product-media {
   display: grid;
@@ -410,7 +410,7 @@ body:has(.shop-dialog[open]) {
   letter-spacing: 0.11em;
   text-transform: uppercase;
 }
-.product-text h1 {
+.product-info h1 {
   font-size: clamp(28px, 4.4cqi, 42px);
   line-height: 1.12;
   letter-spacing: -0.035em;
@@ -429,7 +429,7 @@ body:has(.shop-dialog[open]) {
   font-size: 17px;
   color: var(--secondary);
 }
-.product-text .cp-text {
+.product-info .cp-text {
   line-height: 1.55;
 }
 .product-specs {
@@ -464,7 +464,7 @@ body:has(.shop-dialog[open]) {
   border-radius: 50%;
   background: var(--up);
 }
-.product-text .bbtn {
+.product-info .bbtn {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -474,8 +474,8 @@ body:has(.shop-dialog[open]) {
   text-align: center;
   font-size: 16px;
 }
-.product-text .bbtn:enabled:hover,
-.product-text a.bbtn:hover {
+.product-info .bbtn:enabled:hover,
+.product-info a.bbtn:hover {
   box-shadow: inset 0 0 0 100px color-mix(in srgb, var(--on-brand) 8%, transparent);
 }
 .product-delivery {
@@ -674,7 +674,7 @@ body:has(.shop-dialog[open]) {
     grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
     gap: clamp(26px, 4.6cqi, 56px);
   }
-  .product-text {
+  .product-info {
     gap: clamp(14px, 2.2cqi, 22px);
     padding-top: 6px;
   }
@@ -687,7 +687,7 @@ body:has(.shop-dialog[open]) {
   .product-bar {
     margin-bottom: 16px;
   }
-  .product-text {
+  .product-info {
     display: contents;
   }
   .product-heading {

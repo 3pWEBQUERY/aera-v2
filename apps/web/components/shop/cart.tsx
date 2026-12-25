@@ -310,7 +310,7 @@ export function GoodsBuy({
   return (
     <>
       <ProductGallery key={v.id} product={product} variant={v.image} />
-      <div className="product-text">
+      <div className="product-info">
         <div className="product-heading">
           {g.mode !== 'stock' && (
             <p className="product-mode">
