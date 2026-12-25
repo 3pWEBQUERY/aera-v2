@@ -61,6 +61,8 @@ export const highlightsEn: typeof highlightsDe = {
     removed: 'Highlights deleted.',
 
     clipsText: 'The strongest moment comes first. Check text and subtitles before you share a clip.',
+    follow: 'Let the frame follow the person',
+    following: 'The clips are being cut again. It costs you no minutes.',
     noClips: 'You’ve deleted all clips.',
     cutting: 'Cutting …',
     clipFailed: 'This clip couldn’t be cut.',
@@ -86,8 +88,9 @@ export const highlightsEn: typeof highlightsDe = {
     timeLate: (end: string) => `The video ends at ${end}.`,
     lengthWrong: 'A clip lasts at least 5 and at most 90 seconds.',
     framing: 'Picture',
-    framings: { fill: 'Fill', fit: 'Whole picture' },
+    framings: { follow: 'Follow person', fill: 'Fixed', fit: 'Whole picture' },
     framingHint: {
+      follow: 'The frame moves with the person. If nobody is visible, it shows the middle.',
       fill: 'The picture fills the whole screen, the sides are cut off.',
       fit: 'The whole picture sits in the middle, with a blurred one behind it.',
     },

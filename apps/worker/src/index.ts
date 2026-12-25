@@ -296,6 +296,7 @@ const highlightTools: HighlightTools = {
     save: (id, heard) => redis.set(heardKey(id), JSON.stringify(heard), 'EX', HEARD_SECONDS),
     clear: (id) => redis.del(heardKey(id)),
   },
+  report: (err) => log.error({ err }, 'Der Ausschnitt folgt niemandem und bleibt fest'),
   cutClip: ({ id }, revision) => shortVideos.add('cut', { id }, cutOptions(id, revision)),
 };
 const giveUpVideo = async (job: Job) => {

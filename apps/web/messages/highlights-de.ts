@@ -61,6 +61,8 @@ export const highlightsDe = {
 
     // Clips aus einem Video.
     clipsText: 'Die stärkste Stelle steht zuerst. Prüfe Text und Untertitel, bevor du einen Clip teilst.',
+    follow: 'Ausschnitt der Person folgen lassen',
+    following: 'Die Clips werden neu geschnitten. Es kostet dich keine Minuten.',
     noClips: 'Du hast alle Clips gelöscht.',
     cutting: 'Wird geschnitten …',
     clipFailed: 'Der Clip liess sich nicht schneiden.',
@@ -86,8 +88,9 @@ export const highlightsDe = {
     timeLate: (end: string) => `Das Video endet bei ${end}.`,
     lengthWrong: 'Ein Clip dauert mindestens 5 und höchstens 90 Sekunden.',
     framing: 'Bild',
-    framings: { fill: 'Füllen', fit: 'Ganzes Bild' },
+    framings: { follow: 'Person folgen', fill: 'Fester Ausschnitt', fit: 'Ganzes Bild' },
     framingHint: {
+      follow: 'Der Ausschnitt bewegt sich mit der Person. Ist niemand zu sehen, zeigt er die Mitte.',
       fill: 'Das Bild füllt den ganzen Bildschirm, die Seiten fallen weg.',
       fit: 'Das ganze Bild steht in der Mitte, dahinter ist es unscharf.',
     },

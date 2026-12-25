@@ -76,6 +76,8 @@ test('macht aus einem langen Video Clips, die sich ändern und herunterladen las
   await form
     .getByLabel('Text für den Beitrag')
     .fill(`${'Ein ganzer Morgen im Atelier, von Anfang an. '.repeat(20)}#atelier`);
+  await expect(form.getByText(/^Der Ausschnitt bewegt sich mit der Person/)).toBeVisible();
+  await form.getByText('Fester Ausschnitt').click();
   await form.getByLabel('Sichtbarer Teil').fill('20');
   await form.getByLabel('Zeile 1', { exact: true }).fill('Jeden Tag setze ich');
   await expectAccessible(page);
@@ -107,6 +109,20 @@ test('macht aus einem langen Video Clips, die sich ändern und herunterladen las
   const saved = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Herunterladen: Mein Morgen im Atelier' }).click();
   expect((await saved).suggestedFilename()).toMatch(/\.mp4$/);
+
+  // Clips mit festem Ausschnitt lassen sich auf einmal umstellen.
+  const follow = page.getByRole('button', { name: 'Ausschnitt der Person folgen lassen' });
+  await expect(follow).toBeHidden();
+  await page.getByRole('button', { name: 'Der beste Rat meiner Lehrerin bearbeiten' }).click();
+  await form.getByText('Fester Ausschnitt').click();
+  await form.getByRole('button', { name: 'Speichern' }).click();
+  await expect(form).toBeHidden();
+  await expect(follow).toBeVisible({ timeout: 60_000 });
+  await shot(page, '135-highlights-folgen');
+  await follow.click();
+  await expect(page.getByText('Es kostet dich keine Minuten.')).toBeVisible();
+  await expect(follow).toBeHidden();
+  await expect(page.locator('.hl-clip video')).toHaveCount(2, { timeout: 60_000 });
 
   await page.getByRole('button', { name: 'Der beste Rat meiner Lehrerin löschen' }).click();
   await page.getByRole('button', { name: 'Clip löschen' }).click();

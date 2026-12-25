@@ -32918,6 +32918,7 @@ components:
         framing:
           type: string
           enum:
+          - follow
           - fill
           - fit
           description: fill = Bild gefüllt und beschnitten, fit = ganzes Bild vor unscharfem Hintergrund
@@ -32991,6 +32992,7 @@ components:
         framing:
           type: string
           enum:
+          - follow
           - fill
           - fit
           description: fill = Bild gefüllt und beschnitten, fit = ganzes Bild vor unscharfem Hintergrund

@@ -328,6 +328,7 @@ export function HighlightClips({ run: found }: { run: HighlightRunDetail }) {
   const { run, pending, error } = useAction();
   const waiting =
     !['ready', 'failed'].includes(found.status) || found.clips.some((clip) => clip.status === 'queued');
+  const fixed = found.clips.filter((clip) => clip.framing === 'fill');
   useEffect(() => {
     if (!waiting) return;
     const timer = setInterval(refresh, POLL_MS);
@@ -336,6 +337,24 @@ export function HighlightClips({ run: found }: { run: HighlightRunDetail }) {
   return (
     <Shell view="highlights" title={found.source.title} back={{ href: '/studio/highlights', label: t.title }}>
       <p className="sub">{t.clipsText}</p>
+      {/* Clips aus der Zeit, als es nur den festen Ausschnitt gab. */}
+      {!waiting && fixed.length > 0 && found.clips.every((clip) => clip.framing !== 'follow') && (
+        <button
+          type="button"
+          className="btn"
+          aria-disabled={pending !== null}
+          onClick={() =>
+            void run('follow', async () => {
+              for (const { id } of fixed)
+                await api('PATCH', `/creators/me/highlight-clips/${id}`, { framing: 'follow' });
+              say(t.following);
+              refresh();
+            })
+          }
+        >
+          {t.follow}
+        </button>
+      )}
       <p className="err" role="alert">
         {error}
       </p>

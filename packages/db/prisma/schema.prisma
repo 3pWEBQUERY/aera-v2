@@ -4022,7 +4022,7 @@ model highlight_clips {
   starts_at_ms   Int
   ends_at_ms     Int
   words          Json           @default("[]")
-  framing        String         @default("fill")
+  framing        String         @default("follow")
   focus          Int            @default(50)
   show_captions  Boolean        @default(true)
   show_link      Boolean        @default(true)

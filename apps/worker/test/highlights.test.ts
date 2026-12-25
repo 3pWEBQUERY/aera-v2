@@ -165,7 +165,7 @@ it('findet Stellen und schneidet daraus einen Clip im Hochformat', async () => {
   } = await run(id);
   expect({ status, clip }).toMatchObject({
     status: 'ready',
-    clip: { ...passage, position: 1, status: 'queued', framing: 'fill', focus: 50 },
+    clip: { ...passage, position: 1, status: 'queued', framing: 'follow', focus: 50 },
   });
   expect(finished_at).not.toBeNull();
   expect((clip!.words as unknown as Word[]).map((word) => word.text)).toEqual(
@@ -485,6 +485,11 @@ it('fragt OpenAI nur mit dem Text und verwirft eine Ablehnung', async () => {
 
 it('rechnet Bildausschnitt, Dateiteile und Untertitel richtig aus', () => {
   expect(framingFilter(1920, 1080, 'fill', 100)).toMatch(/^crop=608:1080:1312:0,/);
+  const camera = { moves: [{ at: 0, x: 0.25 }], file: 'k.txt' };
+  expect(framingFilter(1920, 1080, 'follow', 50, camera)).toMatch(
+    /^sendcmd=f=k.txt,crop=608:1080:480:0:exact=1,/,
+  );
+  expect(framingFilter(1920, 1080, 'follow', 50)).toMatch(/^crop=608:1080:656:0,/);
   expect(framingFilter(1080, 1920, 'fill', 0)).toMatch(/^crop=1080:1920:0:0,/);
   const list = String(files.get(videoKeys(media_id).playlist('high')));
   const parts = neededParts(list, 20_000, 28_000);
