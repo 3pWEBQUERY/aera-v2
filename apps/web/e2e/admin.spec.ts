@@ -168,7 +168,12 @@ test('Seite ablehnen, nochmals prüfen, freigeben und das Konto ansehen', async 
   }
   await expectAccessible(staff);
   await shot(staff, 'admin-creator-card');
-  await card.focus();
+  // Auch beim ersten Seitenaufruf können beide Bilder sofort fehlschlagen.
+  await staff.route('**/v1/images/**', (route) => route.abort());
+  await staff.reload();
+  await expect(card.locator('.review-face')).toHaveText('MV');
+  await expect(card.locator('img')).toHaveCount(0);
+  await staff.unroute('**/v1/images/**');
   await card.press('Enter');
   await expect(staff.getByRole('heading', { name: 'Sichtung vor der ersten Auszahlung' })).toBeVisible();
   await expect(staff.locator('.review-face img')).toHaveAttribute('src', avatar!);

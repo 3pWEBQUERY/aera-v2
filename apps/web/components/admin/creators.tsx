@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { coverStyle } from '@/lib/cover-crop';
 import { imagePath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
-import type { AdminCreator, Money, User } from '@/lib/types';
+import type { AdminCreator, ApiImage, Money, User } from '@/lib/types';
 import { initials } from '../creator-page';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
@@ -90,16 +90,37 @@ export function Creators({
   );
 }
 
-export function CreatorFace({ creator }: { creator: AdminCreator }) {
+function ReviewImage({
+  image,
+  cover,
+  fallback,
+}: {
+  image: ApiImage | null;
+  cover?: boolean;
+  fallback?: string;
+}) {
   const [failed, setFailed] = useState<string>();
-  const src = creator.avatar && imagePath(creator.avatar);
+  const src = image && imagePath(image);
+  if (!src || src === failed) return fallback ?? null;
+  return (
+    <img
+      src={src}
+      alt=""
+      loading="lazy"
+      style={cover ? coverStyle(image.crop) : undefined}
+      ref={(img) => {
+        // Bei schnellem Ladefehler ist das Ereignis schon vor der Hydrierung vorbei.
+        if (img?.complete && !img.naturalWidth) setFailed(src);
+      }}
+      onError={() => setFailed(src)}
+    />
+  );
+}
+
+export function CreatorFace({ creator }: { creator: AdminCreator }) {
   return (
     <span className="face review-face" aria-hidden="true">
-      {src && src !== failed ? (
-        <img src={src} alt="" loading="lazy" onError={() => setFailed(src)} />
-      ) : (
-        initials(creator.name)
-      )}
+      <ReviewImage image={creator.avatar} fallback={initials(creator.name)} />
     </span>
   );
 }
@@ -107,8 +128,6 @@ export function CreatorFace({ creator }: { creator: AdminCreator }) {
 function ReviewCard({ creator }: { creator: AdminCreator }) {
   const t = useMessages().admin;
   const { cover, status, identity_status: identity } = creator;
-  const [failed, setFailed] = useState<string>();
-  const src = cover && imagePath(cover);
   return (
     <Link
       className="panel review-card"
@@ -116,15 +135,7 @@ function ReviewCard({ creator }: { creator: AdminCreator }) {
       data-tone={parseInt(creator.id.slice(-2), 16) % 5}
     >
       <div className="review-cover">
-        {src && src !== failed && (
-          <img
-            src={src}
-            alt=""
-            loading="lazy"
-            style={coverStyle(cover.crop)}
-            onError={() => setFailed(src)}
-          />
-        )}
+        <ReviewImage image={cover} cover />
         <CreatorTag creator={creator} />
       </div>
       <div className="review-profile">
