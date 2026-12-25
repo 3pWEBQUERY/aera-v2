@@ -65,14 +65,19 @@ describe('Link anfordern', () => {
 
   it('begrenzt Anfragen je IP', async () => {
     const client = h.browser();
-    const results = [];
-    for (let i = 0; i < 11; i++) {
-      results.push(
-        (await client.request('POST', '/v1/auth/email-link', { email: `ip${i}@example.com` })).statusCode,
+    // Das IP-Limit greift vor der Bot-Prüfung. Auch Anfragen ohne Lösung zählen mit.
+    for (let i = 0; i < 9; i++) {
+      const response = await client.request(
+        'POST',
+        '/v1/auth/email-link',
+        { email: `ip${i}@example.com` },
+        { [PROOF_HEADER]: undefined },
       );
+      expect(code(response)).toEqual([403, 'proof_missing']);
     }
-    expect(results.at(-2)).toBe(202);
-    expect(results.at(-1)).toBe(429);
+    const send = (email: string) => client.request('POST', '/v1/auth/email-link', { email });
+    expect((await send('ip9@example.com')).statusCode).toBe(202);
+    expect(code(await send('ip10@example.com'))).toEqual([429, 'too_many_requests']);
   });
 
   it('zählt Lesen und Ändern je IP getrennt', async () => {

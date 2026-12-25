@@ -260,6 +260,7 @@ export async function createHarness(
             origin: method === 'GET' ? undefined : ORIGIN,
             'x-csrf-token': cookies.csrf,
             ...(method === 'POST' &&
+              !(PROOF_HEADER in headers) &&
               PROOF_PATHS.test(url) && { [PROOF_HEADER]: await solveProof(url.replace('/v1', '')) }),
             ...headers,
           }).filter(([, value]) => value !== undefined),
