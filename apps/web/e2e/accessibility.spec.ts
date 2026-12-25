@@ -240,6 +240,10 @@ test('zeigt alle Seiten im Studio gleich breit wie das Postfach', async ({ page,
   for (const path of CREATOR.filter((entry) => entry.startsWith('/studio'))) {
     await freshAddress(page);
     await page.goto(path);
+    // Die Bestellliste ersetzt beim Laden den Platzhalter, der dann keine Breite mehr hat.
+    if (path === '/studio/bestellungen') {
+      await expect(page.getByRole('combobox', { name: 'Status' })).toBeVisible();
+    }
     // Alles unter der Überschrift; einzelne Reiter und Hinweise dürfen schmaler sein.
     const content = page.locator('main > :not(.heading)');
     await expect(content.first()).toBeAttached();
