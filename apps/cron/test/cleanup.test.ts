@@ -180,11 +180,35 @@ it('gibt den Platz von Videos frei, die niemand mehr zeigt', async () => {
   await add('sichtbar', 90, { deleted_at: null });
   await add('im-papierkorb', 90, { deleted_at: day(5) });
   await add('endgueltig-weg', 90, { deleted_at: day(40) });
+  await add('gemeldetes-video', 90, { deleted_at: day(40) });
+  const post = await db.posts.findFirstOrThrow({ where: { slug: 'gemeldetes-video' } });
+  const report = await db.reports.create({
+    data: {
+      target_type: 'post',
+      target_id: post.id,
+      category: 'spam',
+      reporter_email: 'fan@example.com',
+      due_at: new Date(),
+    },
+  });
+  await purgePosts(db);
   expect(await cleanUpVideos(db, storage)).toEqual({ videos: 3 });
   expect(new Set([...files.values()].map(String))).toEqual(
-    new Set(['in-nachricht', 'mit-highlights', 'eben-geladen', 'sichtbar', 'im-papierkorb']),
+    new Set([
+      'in-nachricht',
+      'mit-highlights',
+      'eben-geladen',
+      'sichtbar',
+      'im-papierkorb',
+      'gemeldetes-video',
+    ]),
   );
   expect(await cleanUpVideos(db, storage)).toEqual({ videos: 0 });
+
+  await db.reports.update({ where: { id: report.id }, data: { status: 'dismissed' } });
+  await purgePosts(db);
+  expect(await cleanUpVideos(db, storage)).toEqual({ videos: 1 });
+  expect([...files.values()].map(String)).not.toContain('gemeldetes-video');
 
   // Ein gescheitertes Video bleibt, bis die wartende Nachricht verworfen ist.
   await db.media_assets.updateMany({ where: { file_name: 'in-nachricht' }, data: { status: 'failed' } });

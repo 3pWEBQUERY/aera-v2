@@ -5,6 +5,7 @@ import { connect } from 'node:net';
 import type { Readable } from 'node:stream';
 import { text } from 'node:stream/consumers';
 import { pipeline } from 'node:stream/promises';
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import { z } from 'zod';
 import type { Env } from './env';
 
@@ -29,7 +30,11 @@ const SILENCE_MS = 3 * 60_000;
 export async function scanWithClamd(host: string, port: number, body: Readable): Promise<Finding> {
   const socket = connect({ host, port });
   let reply = '';
-  socket.setEncoding('utf8').on('data', (part: string) => (reply += part));
+  socket.setEncoding('utf8').on('data', (part: string) => {
+    reply += part;
+    // Das Nullbyte schliesst die Antwort ab, auch wenn clamd die Verbindung noch offen hält.
+    if (reply.includes('\0')) socket.destroy();
+  });
   socket.setTimeout(SILENCE_MS, () => socket.destroy(new Error('clamd antwortet nicht')));
   const closed = once(socket, 'close');
   // Ist die Datei zu gross, antwortet clamd und trennt mitten im Senden. Dann zählt die Antwort, nicht der Abbruch.
@@ -43,6 +48,10 @@ export async function scanWithClamd(host: string, port: number, body: Readable):
         length.writeUInt32BE(part.length);
         yield length;
         yield part;
+        // Auch bei einer Quelle im Arbeitsspeicher die Gegenrichtung lesen, bevor weitere Daten
+        // nach einer Ablehnung einen Schreibfehler auslösen und die Antwort verloren geht.
+        await nextTurn();
+        if (reply) return;
       }
       yield Buffer.alloc(4);
     },

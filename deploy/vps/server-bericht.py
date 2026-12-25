@@ -19,6 +19,7 @@ OUT = Path(ENV.get("BERICHT_ORDNER", "/var/lib/aera-bericht"))
 # Bleibt beim Server: Messwerte zwischen zwei Läufen.
 STATE = Path(ENV.get("ZUSTAND_ORDNER", "/var/lib/aera-bericht-zustand"))
 DISK = ENV.get("PLATTE", "/")
+PROC = Path(ENV.get("PROC_ORDNER", "/proc"))
 CERTIFICATE = ENV.get("ZERTIFIKAT")
 # Je Sicherung ein Ordner «JJJJMMTTThhmmssZ»; den Namen bekommt er erst, wenn sie gelungen ist.
 BACKUPS = ENV.get("SICHERUNGEN")
@@ -68,7 +69,7 @@ def write_json(path, value, mode):
 
 
 def host(state):
-    cpu = [int(n) for n in Path("/proc/stat").read_text().split("\n", 1)[0].split()[1:9]]
+    cpu = [int(n) for n in (PROC / "stat").read_text().split("\n", 1)[0].split()[1:9]]
     total, idle = sum(cpu), cpu[3] + cpu[4]
     before = state.get("cpu")
     state["cpu"] = [total, idle]
@@ -77,9 +78,9 @@ def host(state):
         percent = round(min(100, max(0, 100 * (1 - (idle - before[1]) / (total - before[0])))), 1)
     memory = {
         key: int(value.split()[0]) * 1024
-        for key, value in (line.split(":", 1) for line in Path("/proc/meminfo").read_text().splitlines())
+        for key, value in (line.split(":", 1) for line in (PROC / "meminfo").read_text().splitlines())
     }
-    uptime = float(Path("/proc/uptime").read_text().split()[0])
+    uptime = float((PROC / "uptime").read_text().split()[0])
     disk = shutil.disk_usage(DISK)
     return {
         "started_at": iso(NOW - timedelta(seconds=int(uptime))),

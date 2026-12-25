@@ -68,6 +68,12 @@ beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), 'bericht-'));
   file = join(dir, 'aus', 'server.json');
   await mkdir(join(dir, 'bin'));
+  // Feste Messwerte, damit die Tests auch ohne Linux und unabhängig von der Auslastung laufen.
+  await mkdir(join(dir, 'proc'));
+  await writeFile(join(dir, 'proc', 'stat'), 'cpu 10 0 10 80 0 0 0 0');
+  await writeFile(join(dir, 'proc', 'meminfo'), 'MemTotal: 4096 kB\nMemAvailable: 2048 kB\n');
+  await writeFile(join(dir, 'proc', 'uptime'), '300 120');
+  await writeFile(join(dir, 'bin', 'du'), '#!/bin/sh\necho 1024\n', { mode: 0o755 });
   await writeFile(join(dir, 'bin', 'docker'), DOCKER);
   await chmod(join(dir, 'bin', 'docker'), 0o755);
   await writeFile(join(dir, 'bin', 'systemctl'), SYSTEMCTL);
@@ -78,6 +84,7 @@ beforeAll(async () => {
   await writeFile(join(dir, 'bin', 'log'), `${LOG.join('\n')}\n`);
   env = {
     PATH: `${join(dir, 'bin')}:${process.env.PATH}`,
+    PROC_ORDNER: join(dir, 'proc'),
     BERICHT_ORDNER: join(dir, 'aus'),
     ZUSTAND_ORDNER: join(dir, 'zustand'),
     CONTAINER: 'api=aera-api worker=aera-worker',
@@ -96,11 +103,11 @@ describe('Skript auf dem Server', () => {
     await run(SCRIPT, { env });
     // Der Prozessor lässt sich erst im Vergleich mit dem letzten Lauf messen.
     expect((await read()).history).toEqual([]);
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await writeFile(join(dir, 'proc', 'stat'), 'cpu 20 0 10 90 0 0 0 0');
     await run(SCRIPT, { env });
 
     const report = await read();
-    expect(report.host.cpu_percent).not.toBeNull();
+    expect(report.host.cpu_percent).toBe(50);
     expect(report.history).toHaveLength(1);
     expect(report.usage).toEqual([
       { name: 'media', bytes: expect.any(Number) },
@@ -229,6 +236,7 @@ describe('Warnungen', () => {
 describe('GET /v1/admin/server', () => {
   let h: Harness;
   beforeAll(async () => {
+    await run(SCRIPT, { env });
     h = await createHarness({
       reportFile: file,
       queues: {

@@ -26,13 +26,15 @@ export const planPriceId = (code: PlanCode, currency: string, amount: number) =>
 const planOf = (priceId: string | null | undefined) =>
   PLANS.find((code) => priceId?.startsWith(`plan_${code}_`)) ?? null;
 
-/** Der Tarif, der zu einer Zeit galt. */
-export const planAt = (row: creator_plans | null, at: Date): PlanCode =>
-  toPlan(
-    row?.plan_since && row.previous_plan_code && at < row.plan_since
-      ? row.previous_plan_code
-      : row?.plan_code,
-  );
+/** Auch nach mehreren Wechseln zählt der Tarif, der zum Zahlungszeitpunkt galt. */
+export async function planAt(db: DbLike, row: creator_plans | null, at: Date): Promise<PlanCode> {
+  if (!row?.plan_since || at >= row.plan_since) return toPlan(row?.plan_code);
+  const previous = await db.creator_plan_history.findFirst({
+    where: { creator_plan_id: row.id, valid_until: { gt: at } },
+    orderBy: { valid_until: 'asc' },
+  });
+  return toPlan(previous?.plan_code ?? row.previous_plan_code ?? row.plan_code);
+}
 
 /** Felder für den Wechsel einer laufenden Zeile. */
 export const switched = (row: creator_plans, plan_code: PlanCode, plan_since: Date) => ({
@@ -171,7 +173,7 @@ export async function bookPlanPayment(
   await bookRevenue(tx, { ...charge, kind: 'payment', key: source_key });
   const { id } = await tx.ledger_transactions.findUniqueOrThrow({ where: { source_key } });
   // Stripe nennt nur ganze Sekunden; ohne Spielraum läge die Zahlung vor dem Wechsel, den sie bezahlt.
-  const plan_code = planAt(plan, new Date(charge.paidAt.getTime() + 1000));
+  const plan_code = await planAt(tx, plan, new Date(charge.paidAt.getTime() + 1000));
   await tx.plan_payments.createMany({
     data: { id, creator_id: plan.creator_id, plan_code, paid_at: charge.paidAt },
     skipDuplicates: true,

@@ -7,7 +7,7 @@ import { createHarness, type Harness } from './harness';
 let h: Harness;
 beforeAll(async () => {
   h = await createHarness();
-  await h.redis.set(HIGHLIGHTS_READY_KEY, '1');
+  await h.redis.set(HIGHLIGHTS_READY_KEY, '1', 'EX', 300);
 });
 afterAll(() => h?.close());
 
@@ -149,10 +149,12 @@ describe('Highlights', () => {
 
   it('sagt, wenn der Server noch nicht eingerichtet ist', async () => {
     const c = await creator();
-    await h.redis.del(HIGHLIGHTS_READY_KEY);
+    await h.redis.set(HIGHLIGHTS_READY_KEY, '1');
+    expect((await overview(c)).available).toBe(false);
+    await h.redis.expire(HIGHLIGHTS_READY_KEY, 0);
     expect((await overview(c)).available).toBe(false);
     expect((await find(c, (await video(c, 2)).id)).json().code).toBe('highlights_unavailable');
-    await h.redis.set(HIGHLIGHTS_READY_KEY, '1');
+    await h.redis.set(HIGHLIGHTS_READY_KEY, '1', 'EX', 300);
   });
 
   it('ändert Texte sofort und schneidet nur neu, wenn sich das Bild ändert', async () => {

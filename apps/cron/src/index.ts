@@ -3,7 +3,7 @@ import { loadEnv } from '@aera/core/env';
 import { createDiscord, discordEnv } from '@aera/core/discord';
 import { channelEnv, createChannels } from '@aera/core/integrations';
 import { bucketEnv, createStorage } from '@aera/core/storage';
-import { createDb } from '@aera/db';
+import { checkDatabaseTime, createDb } from '@aera/db';
 import { createStatements } from '@aera/db/statements';
 import { z } from 'zod';
 import {
@@ -30,6 +30,7 @@ const env = loadEnv(
   z.object({ DATABASE_URL: z.url(), ...bucketEnv, ...appleEnv, ...channelEnv, ...discordEnv }),
 );
 const db = createDb(env.DATABASE_URL);
+await checkDatabaseTime(db);
 const storage = createStorage(env);
 // Zurückgeben lässt sich der Zugang ohne die eigene Adresse.
 const channels = createChannels({ ...env, WEB_ORIGIN: '' });

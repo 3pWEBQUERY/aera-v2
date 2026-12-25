@@ -1,5 +1,5 @@
 import { notifyAlert } from '@aera/core/alerts';
-import { HIGHLIGHTS_READY_KEY } from '@aera/core/highlights';
+import { announceHighlights, missingFilters } from './media-tools';
 import {
   callEmails,
   CHANNEL_QUEUE,
@@ -47,7 +47,7 @@ import { notifyUsers } from '@aera/core/realtime';
 import { createStorage } from '@aera/core/storage';
 import { vatFor } from '@aera/core/vat';
 import { conversionKey } from '@aera/core/video';
-import { createDb } from '@aera/db';
+import { checkDatabaseTime, createDb } from '@aera/db';
 import { bookingsDueSoon, settleBookings } from '@aera/db/bookings';
 import { sessionsDueSoon, settleSessions } from '@aera/db/group-sessions';
 import { grantLoyalty } from '@aera/db/loyalty';
@@ -153,6 +153,7 @@ import { createTurns } from './video-turns';
 const env = readEnv();
 const log = pino();
 const db = createDb(env.DATABASE_URL);
+await checkDatabaseTime(db);
 const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null });
 const emails = new Queue<RowJob>(EMAIL_QUEUE, { connection: redis, defaultJobOptions: jobOptions });
 const postEmails = new Queue(POST_EMAIL_QUEUE, { connection: redis });
@@ -605,8 +606,18 @@ const workers = [
     },
   }),
 ];
-if (highlightTools.transcribe && highlightTools.choose) await redis.set(HIGHLIGHTS_READY_KEY, '1');
-else await redis.del(HIGHLIGHTS_READY_KEY);
+// Eine fehlende Videofunktion darf die Zahlungsabwicklung nicht anhalten.
+try {
+  const missing = missingFilters();
+  if (missing.length) log.error({ missing }, 'ffmpeg braucht libass und libzimg');
+  if (highlightTools.transcribe && highlightTools.choose && !missing.includes('ass')) {
+    await announceHighlights(redis, stopping.signal, (err) =>
+      log.error({ err }, 'Bereitschaft für Highlights fehlt'),
+    );
+  }
+} catch (err) {
+  log.error({ err }, 'Videowerkzeuge für Highlights nicht bereit');
+}
 // Der Plan liegt in Redis. Mehrere Worker teilen ihn sich, jede Minute läuft er einmal.
 const clocks = Object.entries({
   publish_posts: CLOCK_QUEUE,

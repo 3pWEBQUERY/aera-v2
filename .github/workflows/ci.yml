@@ -55,7 +55,7 @@ jobs:
             sudo timeout -k 10 240 apt-get install -y --no-install-recommends ffmpeg && break
           done
           ffmpeg -version && ffprobe -version
-      - run: pnpm test
+      - run: pnpm test:coverage
         if: matrix.teil == 'Dienste'
       - run: pnpm build
         if: matrix.teil != 'Dienste'

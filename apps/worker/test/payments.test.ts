@@ -2079,8 +2079,8 @@ describe('Pro-Tarif (S-7)', () => {
     const row = (await p.rows())[0]!;
     expect(row).toMatchObject({ plan_code: 'pro', pending_plan_code: null, plan_since: periodStart });
     // Für eine Zahlung von davor gilt weiter die Gebühr von Premium.
-    expect(planAt(row, new Date(periodStart.getTime() - 1))).toBe('premium');
-    expect(planAt(row, periodStart)).toBe('pro');
+    expect(await planAt(db, row, new Date(periodStart.getTime() - 1))).toBe('premium');
+    expect(await planAt(db, row, periodStart)).toBe('pro');
 
     // Im Studio nach oben gewechselt, die Antwort ging verloren.
     p.set({ priceId: 'plan_business_CHF_14900', periodStart, periodEnd: row.current_period_end! });

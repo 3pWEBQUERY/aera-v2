@@ -624,7 +624,7 @@ export async function bookPayment(
   // Die Regel für einen einzelnen Creator geht der allgemeinen vor.
   const rule = await tx.fee_rules.findFirstOrThrow({
     where: {
-      plan_code: planAt(plan, paid_at!),
+      plan_code: await planAt(tx, plan, paid_at!),
       item_kind: kind,
       valid_from: { lte: paid_at! },
       AND: [

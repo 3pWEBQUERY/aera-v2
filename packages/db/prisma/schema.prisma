@@ -263,25 +263,26 @@ model creator_features {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model creator_plans {
-  id                                            String           @id @default(dbgenerated("uuid_v7()")) @db.Uuid
-  creator_id                                    String           @unique(map: "creator_plans_one_current", where: raw("(ended_at IS NULL)")) @db.Uuid
+  id                                            String                 @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  creator_id                                    String                 @unique(map: "creator_plans_one_current", where: raw("(ended_at IS NULL)")) @db.Uuid
   plan_code                                     String
   status                                        String
-  stripe_subscription_id                        String?          @unique
-  current_period_end                            DateTime?        @db.Timestamptz(6)
-  started_at                                    DateTime         @default(now()) @db.Timestamptz(6)
-  ended_at                                      DateTime?        @db.Timestamptz(6)
-  current_period_start                          DateTime?        @db.Timestamptz(6)
-  cancel_at_period_end                          Boolean          @default(false)
-  payment_method_id                             String?          @db.Uuid
+  stripe_subscription_id                        String?                @unique
+  current_period_end                            DateTime?              @db.Timestamptz(6)
+  started_at                                    DateTime               @default(now()) @db.Timestamptz(6)
+  ended_at                                      DateTime?              @db.Timestamptz(6)
+  current_period_start                          DateTime?              @db.Timestamptz(6)
+  cancel_at_period_end                          Boolean                @default(false)
+  payment_method_id                             String?                @db.Uuid
   pending_plan_code                             String?
   previous_plan_code                            String?
-  plan_since                                    DateTime?        @db.Timestamptz(6)
-  creators                                      creators         @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  payment_methods                               payment_methods? @relation(fields: [payment_method_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  plans_creator_plans_pending_plan_codeToplans  plans?           @relation("creator_plans_pending_plan_codeToplans", fields: [pending_plan_code], references: [code], onDelete: NoAction, onUpdate: NoAction)
-  plans                                         plans            @relation(fields: [plan_code], references: [code], onDelete: NoAction, onUpdate: NoAction)
-  plans_creator_plans_previous_plan_codeToplans plans?           @relation("creator_plans_previous_plan_codeToplans", fields: [previous_plan_code], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  plan_since                                    DateTime?              @db.Timestamptz(6)
+  creator_plan_history                          creator_plan_history[]
+  creators                                      creators               @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  payment_methods                               payment_methods?       @relation(fields: [payment_method_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  plans_creator_plans_pending_plan_codeToplans  plans?                 @relation("creator_plans_pending_plan_codeToplans", fields: [pending_plan_code], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  plans                                         plans                  @relation(fields: [plan_code], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  plans_creator_plans_previous_plan_codeToplans plans?                 @relation("creator_plans_previous_plan_codeToplans", fields: [previous_plan_code], references: [code], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([payment_method_id])
 }
@@ -1431,22 +1432,23 @@ model payouts {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model plans {
-  code                                                  String          @id
+  code                                                  String                 @id
   monthly_price_minor                                   BigInt
-  currency                                              String          @default("CHF")
+  currency                                              String                 @default("CHF")
   can_hide_badge                                        Boolean
   team_roles                                            Boolean
   public_api                                            Boolean
   video_storage_minutes                                 Int
   free_video_minutes_per_month                          Int
-  updated_at                                            DateTime        @default(now()) @db.Timestamptz(6)
-  stripe_price_id                                       String?         @unique
-  priority_video                                        Boolean         @default(false)
-  own_email_brand                                       Boolean         @default(false)
-  highlight_minutes_per_month                           Int             @default(0)
-  creator_plans_creator_plans_pending_plan_codeToplans  creator_plans[] @relation("creator_plans_pending_plan_codeToplans")
+  updated_at                                            DateTime               @default(now()) @db.Timestamptz(6)
+  stripe_price_id                                       String?                @unique
+  priority_video                                        Boolean                @default(false)
+  own_email_brand                                       Boolean                @default(false)
+  highlight_minutes_per_month                           Int                    @default(0)
+  creator_plan_history                                  creator_plan_history[]
+  creator_plans_creator_plans_pending_plan_codeToplans  creator_plans[]        @relation("creator_plans_pending_plan_codeToplans")
   creator_plans                                         creator_plans[]
-  creator_plans_creator_plans_previous_plan_codeToplans creator_plans[] @relation("creator_plans_previous_plan_codeToplans")
+  creator_plans_creator_plans_previous_plan_codeToplans creator_plans[]        @relation("creator_plans_previous_plan_codeToplans")
   creators                                              creators[]
   fee_rules                                             fee_rules[]
   plan_payments                                         plan_payments[]
@@ -4100,4 +4102,14 @@ model plan_payments {
   plans               plans               @relation(fields: [plan_code], references: [code], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([creator_id])
+}
+
+model creator_plan_history {
+  creator_plan_id String        @db.Uuid
+  valid_until     DateTime      @db.Timestamptz(6)
+  plan_code       String
+  creator_plans   creator_plans @relation(fields: [creator_plan_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  plans           plans         @relation(fields: [plan_code], references: [code], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([creator_plan_id, valid_until])
 }

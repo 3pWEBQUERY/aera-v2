@@ -16,7 +16,7 @@ Creator-Plattform (Arbeitstitel). Massgebend ist [docs/spec/PRD-v2.md](docs/spec
 
 ## Lokal starten
 
-Voraussetzungen: Node 22, pnpm (`corepack enable`), Docker, ffmpeg (für Videos).
+Voraussetzungen: Node 22, pnpm (`corepack enable`), Docker sowie ffmpeg und ffprobe für Videos. FFmpeg braucht die Filter `ass` (libass), `zscale` (libzimg) und `tonemap`. Auf dem Mac kann man dafür `brew install ffmpeg-full` verwenden und mit `export PATH="$(brew --prefix ffmpeg-full)/bin:$PATH"` diese Fassung auswählen. Der Worker meldet fehlende Filter beim Start.
 
 ```bash
 docker compose up -d
@@ -40,9 +40,11 @@ Die API-Tests vergleichen jede Antwort mit `docs/spec/openapi.yaml`. Wer eine Ro
 
 - `apps/api/test/isolation.test.ts` ruft jede Operation als fremder Creator auf. Eine neue Kennung im Pfad braucht dort ein Beispiel.
 - `apps/web/e2e/accessibility.spec.ts` prüft jede Seite. Eine neue Seite trägt man dort ein.
-- `pnpm test:coverage` misst, wie weit die Tests die Zahlungs- und Zugriffslogik abdecken. Verlangt sind 90 %.
+- `pnpm test:coverage` misst, wie weit die Tests die Zahlungs- und Zugriffslogik abdecken. Die CI führt damit auch die Tests aus `apps/web/lib` und `packages/db` aus. Für Zeilen, Funktionen und Anweisungen müssen die ausgewählten Dateien zusammen jeweils mindestens 90 % erreichen.
 
 ## Datenbank
+
+API, Worker und Cron setzen die Zeitzone jeder Prisma-Verbindung auf UTC und prüfen sie beim Start. Ein vorgeschalteter Datenbankpool muss die PostgreSQL-Startoption `-c timezone=UTC` weitergeben. Die lokale Zeitzone des Kontos gilt weiterhin für Anzeige und Terminplanung.
 
 Die erste Migration ist der Inhalt von `docs/spec/schema.sql`. Danach gelten die Migrationen in `packages/db/prisma/migrations`.
 Prisma kennt weder Prüfregeln, Trigger, `can_access` noch Indizes auf Ausdrücken. Neue Migrationen darum als SQL schreiben,
@@ -445,6 +447,8 @@ Ein Kurs (`courses`) besteht aus Modulen und Lektionen (`modules`, `lessons`; K-
 
 ## Highlights
 
+Der Worker erneuert seine Bereitschaft in Redis alle 15 Sekunden. Bleibt sie 45 Sekunden aus, nimmt die API keine neue Suche an. Ohne den FFmpeg-Filter `ass` meldet sich der Worker nicht bereit.
+
 - Unter `/studio/highlights` macht ein Creator aus einem langen Video kurze Clips im Hochformat, mit Untertiteln und der Adresse seiner Seite, für TikTok, Reels und Shorts (HL-1, nicht in der PRD). Er wählt aus, ändert und lädt herunter. Selbst veröffentlicht Ovateo nichts.
 - Eine Suche (`highlight_runs`) läuft im Worker in drei Schritten: Ton in Text (`transcribe.ts`), Stellen aussuchen (`highlight-choice.ts`), schneiden (`cutClip` in `highlights.ts`). Sie teilt sich die Warteschlange mit den langen Videos und hält an, solange ein kurzes umgewandelt wird. Was schon erkannt ist, liegt so lange in Redis (`highlights:gehoert:<id>`), damit es nach einem Neustart dort weitergeht. Bei einem langen Video, das noch umgewandelt wird, sucht der Worker schon im geprüften Original (`searchOriginal`, vor jedem Teil), und auch die Clips entstehen daraus. Der Ausschnitt folgt auf Wunsch den Personen (`framing = 'follow'`, Vorgabe für neue Clips): `faces.ts` findet mit YuNet (MIT, liegt unter `apps/worker/models`) Gesichter, ohne sie jemandem zuzuordnen, `camera.ts` plant daraus eine ruhige Fahrt. Scheitert das, bleibt der Ausschnitt fest. Jede Änderung an einem Clip erhöht `revision` und schneidet ihn neu.
 - Die Spracherkennung läuft auf dem eigenen Server: Parakeet TDT 0.6b v3 mit `sherpa-onnx`, 25 Sprachen Europas, in einem eigenen Prozess mit rund 1.5 GB Speicher. Nur der Text geht an OpenAI (`gpt-6.2-sol`), ohne Bild, Ton und Namen und mit `store: false`.
@@ -485,7 +489,7 @@ Ein Kurs (`courses`) besteht aus Modulen und Lektionen (`modules`, `lessons`; K-
 
 - Creator wechseln, kündigen und finden ihre Rechnungen unter `/studio/tarif` (S-7). Preis und Grenzen stehen in `plans`, die Gebühren in `fee_rules`. Wer den Preis ändert, leert `plans.stripe_price_id`; laufende Abos behalten ihren Preis. Auch beim Wechsel vom Testmodus auf echtes Geld muss das Feld leer sein.
 - Pro, Premium und Business sind ein Abo bei Stripe mit `plan_creator_id` in den Metadaten. Freigeschaltet wird es nur durch die Ereignisse von Stripe (`syncPlan` in `packages/db/src/plans.ts`). Diese Zahlungen gehören der Plattform und stehen nicht in `payments`. Im Kontobuch steht ihr Erlös ohne Creator (`plan/…` in `source_key`), nach Erstattungen und Rückbuchungen; so zählt er in den Kennzahlen mit (A-8). Wer welchen Tarif bezahlt hat, steht daneben in `plan_payments`, nur für die Liste unter `/admin/zahlungen`. Auch die Rechnungen stellt Stripe aus, mit den Angaben aus dem Stripe-Konto; `VAT_NUMBER` wirkt dort nicht.
-- Welche Gebühr gilt, entscheidet der Tarif zur Zeit der Zahlung. Eine Kündigung gilt auf das Ende des bezahlten Monats. Scheitert eine Abbuchung, bleibt der Tarif sieben Tage bestehen; danach beendet der Worker das Abo (`endUnpaidPlans`).
+- Welche Gebühr gilt, entscheidet der Tarif zur Zeit der Zahlung. Bei jedem Wechsel speichert PostgreSQL den abgelaufenen Tarif mit seinem Endzeitpunkt in `creator_plan_history`. So bleibt die Zuordnung auch nach weiteren Wechseln erhalten. Bei der Umstellung lässt sich nur der letzte bereits gespeicherte Wechsel übernehmen. Eine Kündigung gilt auf das Ende des bezahlten Monats. Scheitert eine Abbuchung, bleibt der Tarif sieben Tage bestehen; danach beendet der Worker das Abo (`endUnpaidPlans`).
 - Die Zahlungsart teilt sich der Tarif mit den Mitgliedschaften desselben Kontos in Franken, weil TWINT nur eine Ermächtigung je Person erlaubt.
 - Welcher Tarif bezahlt ist, erkennt der Worker an der Kennung des Preises (`planPriceId`). Nach oben gilt ein Wechsel sofort und kostet den Unterschied für den Rest des Monats. Nach unten gilt er mit der nächsten Abbuchung und steht bis dahin in `creator_plans.pending_plan_code`.
 - Was ein Tarif enthält, steht in den Spalten von `plans`, die Anzahl Link-Seiten in `PLAN_LINK_PAGES` (`packages/core/src/flags.ts`). In Premium und Business kommen Videos beim Umwandeln vor den anderen an die Reihe (`videoPriority`), kurze aber weiter vor langen. Beiträge per E-Mail tragen dort nur den Namen des Creators (`brand` in `apps/worker/src/email.ts`), verschickt von derselben Adresse.

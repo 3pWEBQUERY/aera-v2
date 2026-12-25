@@ -11,6 +11,7 @@ import {
   type OrderLine,
   type SubscriptionState,
 } from '../src/purchases';
+import { switched } from '../src/plans';
 import { recordReferral } from '../src/referrals';
 import { applyRefund, requestRefund } from '../src/refunds';
 import { createTestDatabase } from '../src/testing';
@@ -212,6 +213,38 @@ describe('Buchung', () => {
       orderBy: { created_at: 'asc' },
     });
     expect(rows.map((r) => r.platform_fee_minor)).toEqual([20n, 10n]);
+  });
+
+  it('behält die Gebühr auch nach zwei Wechseln und rechnet ab der Wechselzeit zum neuen Tarif', async () => {
+    const seller = await creator();
+    const post = await lockedPost(seller.id);
+    const line = { kind: 'post' as const, postId: post.id, amount: 1000 };
+    const pro = await db.creator_plans.create({
+      data: {
+        creator_id: seller.id,
+        plan_code: 'pro',
+        status: 'active',
+        stripe_subscription_id: `sub_${randomUUID()}`,
+      },
+    });
+    const where = { id: pro.id };
+    const first = new Date(Date.now() + 1000);
+    const second = new Date(first.getTime() + 1000);
+    const before = await pay(seller.id, line, new Date(first.getTime() - 1));
+    const premium = await db.creator_plans.update({ where, data: switched(pro, 'premium', first) });
+    const middle = await pay(seller.id, line, first);
+    await db.creator_plans.update({ where, data: switched(premium, 'business', second) });
+    const after = await pay(seller.id, line, second);
+    for (const [payment, fee] of [
+      [before, 20n],
+      [middle, 10n],
+      [after, 0n],
+    ] as const) {
+      await book(payment.id, 59);
+      expect(await db.payments.findUniqueOrThrow({ where: { id: payment.id } })).toMatchObject({
+        platform_fee_minor: fee,
+      });
+    }
   });
 
   it('nimmt den Tarif zur Zeit der Zahlung, nicht der Abrechnung', async () => {

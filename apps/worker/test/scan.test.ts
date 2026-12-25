@@ -46,7 +46,11 @@ describe('clamd', () => {
           chunks.push(data.subarray(at + 4, at + 4 + length));
           at += 4 + length;
         }
-        if (data.length > limit) socket.end('INSTREAM size limit exceeded. ERROR\0');
+        if (data.length > limit) {
+          // clamd sendet genau eine Antwort, auch wenn noch Daten unterwegs sind.
+          socket.removeAllListeners('data');
+          socket.end('INSTREAM size limit exceeded. ERROR\0');
+        }
       });
     });
 
@@ -56,6 +60,29 @@ describe('clamd', () => {
       scanWithClamd('127.0.0.1', port, Readable.from(parts.map((part) => Buffer.from(part))));
     expect(await scan('Noten', '', ' für dich')).toEqual({ result: 'clean', labels: [] });
     expect(await scan('EIC', 'AR')).toEqual({ result: 'flagged', labels: ['Eicar-Test-Signature'] });
+  });
+
+  it('beendet den Upload bei einer frühen Antwort, auch wenn clamd die Verbindung offen hält', async () => {
+    const port = await listen(
+      createServer((socket) => {
+        socket.on('error', () => {});
+        socket.once('data', () => socket.write('INSTREAM size limit exceeded. ERROR\0'));
+      }),
+    );
+    let chunks = 0;
+    const source = Readable.from(
+      (function* () {
+        while (chunks < 200) {
+          chunks++;
+          yield Buffer.alloc(64 * 1024);
+        }
+      })(),
+    );
+    expect(await scanWithClamd('127.0.0.1', port, source)).toEqual({
+      result: 'error',
+      labels: ['INSTREAM size limit exceeded. ERROR'],
+    });
+    expect(chunks).toBeLessThan(200);
   });
 
   it('unterscheidet eine zu grosse Datei von einem Dienst, der nicht läuft', async () => {

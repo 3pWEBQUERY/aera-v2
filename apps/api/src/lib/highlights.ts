@@ -52,9 +52,9 @@ export async function highlightUsage(db: DbLike, creator_id: string) {
   };
 }
 
-/** Der Worker meldet beim Start, ob Sprachmodell und Schlüssel da sind. */
+/** Nur eine frische Meldung zählt. Alte Worker hinterliessen einen Schlüssel ohne Ablaufzeit. */
 export const highlightsReady = async ({ redis }: Pick<Context, 'redis'>) =>
-  (await redis.get(HIGHLIGHTS_READY_KEY)) !== null;
+  (await redis.ttl(HIGHLIGHTS_READY_KEY)) >= 0;
 
 /** Eigene Videos, in denen sich suchen lässt. Eines, das noch umgewandelt wird, kommt danach an die Reihe. */
 export const sourceWhere = (creator_id: string) =>

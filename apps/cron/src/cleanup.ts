@@ -222,8 +222,8 @@ export async function cleanUpAvatars(db: Db, storage: Storage, now = new Date())
 }
 
 /**
- * Videos brauchen am meisten Platz. Darum gehen jene, die in keinem Beitrag mehr stehen, nach einer Woche weg, und jene
- * gelöschter Beiträge, sobald sich diese nicht mehr zurückholen lassen. Je Lauf höchstens 100.
+ * Nur ungenutzte Videos nach einer Woche entfernen. Allein purgePosts entscheidet, welche Beiträge
+ * (etwa bei offenen Meldungen oder Käufen) samt ihren Medien aufbewahrt werden. Je Lauf höchstens 100.
  */
 export async function cleanUpVideos(db: Db, storage: Storage, now = new Date()) {
   const ago = (days: number) => new Date(now.getTime() - days * DAY);
@@ -236,9 +236,7 @@ export async function cleanUpVideos(db: Db, storage: Storage, now = new Date()) 
       and not exists (select from comment_media m where m.media_id = a.id)
       and not exists (select from broadcast_attachments b where b.media_id = a.id)
       and not exists (select from highlight_runs h where h.media_id = a.id and h.deleted_at is null)
-      and not exists (
-        select from post_media m join posts p on p.id = m.post_id
-        where m.media_id = a.id and (p.deleted_at is null or p.deleted_at > ${ago(31)}))
+      and not exists (select from post_media m where m.media_id = a.id)
     limit 100`;
   for (const { id, storage_key } of rows) {
     const images = await db.media_variants.findMany({ where: { media_id: id } });

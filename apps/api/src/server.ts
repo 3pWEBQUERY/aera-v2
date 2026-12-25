@@ -38,7 +38,7 @@ import {
 } from '@aera/core/queues';
 import { createStorage } from '@aera/core/storage';
 import { videoPriority } from '@aera/db/plans';
-import { createDb } from '@aera/db';
+import { checkDatabaseTime, createDb } from '@aera/db';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { buildApp } from './app';
@@ -52,6 +52,7 @@ import { createQueueReader } from './lib/queue-reader';
 
 const env = readEnv();
 const db = createDb(env.DATABASE_URL);
+await checkDatabaseTime(db);
 const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 2 });
 const queueOptions = { connection: redis, defaultJobOptions: jobOptions };
 const emails = new Queue<SignInEmailJob | RowJob | VideoLimitJob | AccountEmailJob>(
