@@ -1084,6 +1084,8 @@ export interface AdminCreator {
   id: string;
   handle: string;
   name: string;
+  avatar: ApiImage | null;
+  cover: ApiImage | null;
   status: Creator['status'];
   review_status: ReviewStatus;
   identity_status: PayoutAccount['status'];

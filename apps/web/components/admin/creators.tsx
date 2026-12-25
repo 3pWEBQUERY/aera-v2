@@ -1,8 +1,13 @@
 'use client';
+import { toPlan } from '@aera/core/flags';
 import Form from 'next/form';
 import Link from 'next/link';
+import { useState } from 'react';
+import { coverStyle } from '@/lib/cover-crop';
+import { imagePath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
 import type { AdminCreator, Money, User } from '@/lib/types';
+import { initials } from '../creator-page';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { AdminShell, Pager } from './shell';
@@ -38,8 +43,8 @@ export function Creators({
   const t = useMessages().admin;
   return (
     <AdminShell user={user} view="creators">
-      <section className="panel" aria-label={t.creators}>
-        <div className="topline">
+      <section className="creator-directory" aria-label={t.creators}>
+        <div className="creator-tools">
           <nav className="segments" aria-label={t.filter}>
             {(Object.keys(TABS) as CreatorTab[]).map((key) => (
               <Link key={key} href={TABS[key]} aria-current={key === tab ? 'page' : undefined}>
@@ -62,25 +67,18 @@ export function Creators({
           </Form>
         </div>
         {items.length ? (
-          <ul>
+          <ul className="review-cards">
             {items.map((item) => (
-              <li key={item.id} className="post-row">
-                <Link className="post-open" href={`${PATH}/${item.id}`}>
-                  <span className="post-info">
-                    <strong>{item.name}</strong>
-                    <small>
-                      {item.handle}, {t.identity[item.identity_status]}
-                      {item.is_minor && `, ${t.minor}`}
-                    </small>
-                    {item.waiting.length > 0 && <small>{t.waiting(moneyList(item.waiting))}</small>}
-                  </span>
-                </Link>
-                <CreatorTag creator={item} />
+              <li key={item.id}>
+                <ReviewCard creator={item} />
               </li>
             ))}
           </ul>
         ) : (
-          <p className="nothing">{tab === 'pending' ? t.noCreators.pending : t.noCreators.other}</p>
+          <div className="panel review-empty">
+            <Icon name={query ? 'search' : 'community'} size={30} />
+            <p>{tab === 'pending' ? t.noCreators.pending : t.noCreators.other}</p>
+          </div>
         )}
       </section>
       <Pager
@@ -89,6 +87,86 @@ export function Creators({
         paged={paged}
       />
     </AdminShell>
+  );
+}
+
+export function CreatorFace({ creator }: { creator: AdminCreator }) {
+  const [failed, setFailed] = useState<string>();
+  const src = creator.avatar && imagePath(creator.avatar);
+  return (
+    <span className="face review-face" aria-hidden="true">
+      {src && src !== failed ? (
+        <img src={src} alt="" loading="lazy" onError={() => setFailed(src)} />
+      ) : (
+        initials(creator.name)
+      )}
+    </span>
+  );
+}
+
+function ReviewCard({ creator }: { creator: AdminCreator }) {
+  const t = useMessages().admin;
+  const { cover, status, identity_status: identity } = creator;
+  const [failed, setFailed] = useState<string>();
+  const src = cover && imagePath(cover);
+  return (
+    <Link
+      className="panel review-card"
+      href={`${PATH}/${creator.id}`}
+      data-tone={parseInt(creator.id.slice(-2), 16) % 5}
+    >
+      <div className="review-cover">
+        {src && src !== failed && (
+          <img
+            src={src}
+            alt=""
+            loading="lazy"
+            style={coverStyle(cover.crop)}
+            onError={() => setFailed(src)}
+          />
+        )}
+        <CreatorTag creator={creator} />
+      </div>
+      <div className="review-profile">
+        <CreatorFace creator={creator} />
+        <span className="review-plan">{t.planPayment(t.plans[toPlan(creator.plan)])}</span>
+      </div>
+      <div className="review-name">
+        <h2>{creator.name}</h2>
+        <Icon name="right" size={18} />
+      </div>
+      <div className="review-handle">
+        <span>@{creator.handle}</span>
+        {status !== 'suspended' && (
+          <span data-status={status}>
+            <span className="vh">{t.page} </span>
+            {t.pageStatus[status]}
+          </span>
+        )}
+        {creator.is_minor && <span className="tag warn">{t.minor}</span>}
+      </div>
+      <div className="review-payment">
+        <span data-identity={identity}>
+          <Icon
+            name={identity === 'active' ? 'shield' : identity === 'verifying' ? 'clock' : 'card'}
+            size={17}
+          />
+          {t.identity[identity]}
+        </span>
+        {creator.payouts_held && (
+          <span className="review-held">
+            <Icon name="pause" size={17} />
+            {t.held}
+          </span>
+        )}
+        {creator.waiting.length > 0 && (
+          <span>
+            <Icon name="receipt" size={17} />
+            {t.waiting(moneyList(creator.waiting))}
+          </span>
+        )}
+      </div>
+    </Link>
   );
 }
 

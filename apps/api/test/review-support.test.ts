@@ -82,6 +82,46 @@ describe('Sichtung vor der ersten Auszahlung', () => {
     expect(await list(`query=${second.handle.toUpperCase()}`)).toMatchObject([{ id: second.creator.id }]);
   });
 
+  it('zeigt die Bilder der Seite mit ihrem Ausschnitt und lässt gesperrte und gelöschte Bilder weg', async () => {
+    const { creator, client, handle } = await seller();
+    const base = {
+      creator_id: creator.id,
+      uploaded_by: client.user.id,
+      kind: 'image',
+      purpose: 'public_image',
+      status: 'ready',
+      mime_type: 'image/jpeg',
+      size_bytes: 1,
+    };
+    const avatar = await h.db.media_assets.create({
+      data: {
+        ...base,
+        file_name: 'avatar.jpg',
+        avatar_crop: { x: 20, y: 30, zoom: 210, version: 'abc', size: 160 },
+      },
+    });
+    const cover = await h.db.media_assets.create({ data: { ...base, file_name: 'cover.jpg' } });
+    await h.db.creators.update({
+      where: { id: creator.id },
+      data: {
+        avatar_media_id: avatar.id,
+        cover_media_id: cover.id,
+        cover_x: 25,
+        cover_y: 55,
+        cover_zoom: 175,
+      },
+    });
+    const images = {
+      avatar: { media_id: avatar.id, url: expect.stringContaining('/avatar?v=abc'), width: 160 },
+      cover: { media_id: cover.id, crop: { x: 25, y: 55, zoom: 175 } },
+    };
+    expect(await list('query=' + handle)).toMatchObject([images]);
+    expect((await detail(creator.id)).creator).toMatchObject(images);
+    await h.db.media_assets.update({ where: { id: avatar.id }, data: { status: 'blocked' } });
+    await h.db.media_assets.update({ where: { id: cover.id }, data: { deleted_at: new Date() } });
+    expect(await list('query=' + handle)).toMatchObject([{ avatar: null, cover: null }]);
+  });
+
   it('gibt frei, hält es fest und benachrichtigt', async () => {
     const { creator, handle } = await seller();
     await h.db.posts.create({

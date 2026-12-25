@@ -2,8 +2,10 @@ import { REASON_MAX } from '@aera/core/moderation';
 import { creatorUrl } from '@aera/core/page';
 import type { DbLike, Prisma } from '@aera/db';
 import { z } from 'zod';
+import type { Env } from '../env';
 import { audit } from '../lib/audit';
 import { isMinor } from '../lib/birth-date';
+import { creatorImageViews } from '../lib/creators';
 import { money } from '../lib/fan-views';
 import { actionView, findActions } from '../lib/moderation';
 import { guardianStatus } from '../lib/onboarding';
@@ -32,9 +34,9 @@ const toReview: Prisma.creatorsWhereInput = {
 };
 
 /** Schema `AdminCreator`, je Kennung. */
-async function creatorViews(db: DbLike, rows: Row[]) {
+async function creatorViews(db: DbLike, env: Env, rows: Row[]) {
   const creator_id = { in: rows.map((row) => row.id) };
-  const [sums, plans] = await Promise.all([
+  const [sums, plans, images] = await Promise.all([
     db.transfers.groupBy({
       by: ['creator_id', 'currency'],
       where: { ...waitingTransfer, creator_id },
@@ -42,6 +44,7 @@ async function creatorViews(db: DbLike, rows: Row[]) {
       orderBy: { currency: 'asc' },
     }),
     db.creator_plans.findMany({ where: { creator_id, ended_at: null } }),
+    creatorImageViews(db, env, rows),
   ]);
   return new Map(
     rows.map((row) => [
@@ -50,6 +53,7 @@ async function creatorViews(db: DbLike, rows: Row[]) {
         id: row.id,
         handle: row.handle,
         name: row.name,
+        ...images(row),
         status: row.status,
         review_status: row.review_status,
         identity_status: identityStatus(row.payout_accounts),
@@ -72,7 +76,7 @@ export async function adminCreatorRoutes(app: App) {
 
   const view = async (tx: DbLike, id: string) => {
     const row = await tx.creators.findUniqueOrThrow({ where: { id }, include });
-    return (await creatorViews(tx, [row])).get(id)!;
+    return (await creatorViews(tx, env, [row])).get(id)!;
   };
 
   app.get(
@@ -110,7 +114,7 @@ export async function adminCreatorRoutes(app: App) {
         ...args,
         include,
       });
-      const items = await creatorViews(db, rows);
+      const items = await creatorViews(db, env, rows);
       return page(rows, limit, (row) => items.get(row.id)!);
     },
   );
@@ -128,7 +132,7 @@ export async function adminCreatorRoutes(app: App) {
     const { users_creators_owner_user_idTousers: owner, users_creators_reviewed_byTousers: reviewer } =
       creator;
     const [views, guardian, latest, posts, tiers, products, open_reports, actions] = await Promise.all([
-      creatorViews(db, [creator]),
+      creatorViews(db, env, [creator]),
       guardianStatus(db, id, owner.birth_date),
       db.posts.findMany({ where: published, orderBy: { published_at: 'desc' }, take: 10 }),
       db.posts.count({ where: published }),

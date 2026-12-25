@@ -11,7 +11,7 @@ import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
 import { ActionList } from './actions';
-import { CreatorTag, moneyList } from './creators';
+import { CreatorFace, CreatorTag, moneyList } from './creators';
 import { AdminShell } from './shell';
 
 /** Alles für die Sichtung einer Seite vor der ersten Auszahlung (A-1). */
@@ -29,11 +29,14 @@ export function CreatorDetail({ user, detail }: { user: User; detail: AdminCreat
       <div className="overview">
         <div className="case">
           <section className="panel">
-            <header>
-              <h2>{t.page}</h2>
-              <p className="sub">
-                {creator.handle}, {t.pageStatus[creator.status]}
-              </p>
+            <header className="review-detail">
+              <CreatorFace creator={creator} />
+              <div>
+                <h2>{t.page}</h2>
+                <p className="sub">
+                  @{creator.handle}, {t.pageStatus[creator.status]}
+                </p>
+              </div>
             </header>
             <div className="inner">
               <p className="reported">{detail.bio ?? t.noBio}</p>

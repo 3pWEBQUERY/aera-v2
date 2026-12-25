@@ -18,6 +18,7 @@ import {
   payingFan,
   openVisitor,
   payPlan,
+  PHOTO,
   portrait,
   publishPage,
   setRole,
@@ -130,9 +131,22 @@ test('Seite ablehnen, nochmals prüfen, freigeben und das Konto ansehen', async 
   page,
   browser,
   baseURL,
+  isMobile,
 }) => {
   test.setTimeout(120_000);
   const handle = await openArea(page);
+  await page.getByTestId('cover-file').setInputFiles(PHOTO);
+  await page
+    .getByRole('dialog', { name: 'Titelbild anpassen' })
+    .getByRole('button', { name: 'Speichern' })
+    .click({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'Titelbild ändern' })).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('avatar-file').setInputFiles(PHOTO);
+  await page
+    .getByRole('dialog', { name: 'Profilbild anpassen' })
+    .getByRole('button', { name: 'Speichern' })
+    .click({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'Profilbild ändern' })).toBeVisible({ timeout: 30_000 });
   await publishPage(page);
   const owner = await (await page.request.get('/v1/me')).json();
 
@@ -142,8 +156,26 @@ test('Seite ablehnen, nochmals prüfen, freigeben und das Konto ansehen', async 
   await expectAccessible(staff);
   await shot(staff, '95-creator');
   await staff.goto(`/admin/creator?suche=${handle}`);
-  await staff.locator('.post-open').click();
+  const card = staff.getByRole('link', { name: new RegExp('@' + handle) });
+  await expect(card).toContainText('Zu prüfen');
+  await expect(card).toContainText('Tarif Standard');
+  await expectRound(staff, 1);
+  const avatar = await card.locator('.face img').getAttribute('src');
+  await card.locator('.review-cover img').evaluate((img: HTMLImageElement) => img.decode());
+  if (isMobile) {
+    await staff.setViewportSize({ width: 320, height: 720 });
+    await staff.emulateMedia({ colorScheme: 'dark' });
+  }
+  await expectAccessible(staff);
+  await shot(staff, 'admin-creator-card');
+  await card.focus();
+  await card.press('Enter');
   await expect(staff.getByRole('heading', { name: 'Sichtung vor der ersten Auszahlung' })).toBeVisible();
+  await expect(staff.locator('.review-face img')).toHaveAttribute('src', avatar!);
+  if (isMobile) {
+    await staff.setViewportSize({ width: 1280, height: 720 });
+    await staff.emulateMedia({ colorScheme: 'light' });
+  }
   const dialog = staff.getByRole('dialog');
   await expect(async () => {
     await staff.getByRole('button', { name: 'Ablehnen' }).click();
@@ -233,6 +265,7 @@ test('Kennzahlen, Schalter, Gebühren und Hinweise', async ({ page, browser, bas
   await expectAccessible(admin);
   await shot(admin, 'admin-gebuehren');
   await admin.goto(`/admin/creator?stand=alle&suche=${handle}`);
+  await expect(admin.locator('.review-face')).toHaveText('MV');
   await admin.getByRole('link', { name: new RegExp(handle) }).click();
   await admin.getByRole('link', { name: 'Eigene Gebühr festlegen' }).click();
   await expect(admin).toHaveURL(/creator=/);

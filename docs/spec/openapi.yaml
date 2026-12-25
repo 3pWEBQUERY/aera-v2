@@ -36104,6 +36104,14 @@ components:
           type: string
         name:
           type: string
+        avatar:
+          anyOf:
+          - $ref: '#/components/schemas/Image'
+          - type: 'null'
+        cover:
+          anyOf:
+          - $ref: '#/components/schemas/Image'
+          - type: 'null'
         status:
           type: string
         review_status:
@@ -36138,6 +36146,8 @@ components:
       - id
       - handle
       - name
+      - avatar
+      - cover
       - status
       - review_status
       - identity_status

@@ -98,12 +98,21 @@ export async function paidOffersVisible(db: DbLike, creatorId: string) {
 }
 
 export async function creatorImages(db: DbLike, env: Env, creator: creators) {
-  const ids = [creator.avatar_media_id, creator.cover_media_id].filter((id) => id !== null);
+  const images = await creatorImageViews(db, env, [creator]);
+  return images(creator);
+}
+
+/** Lädt alle Profil- und Titelbilder der angezeigten Creator mit einer Abfrage. */
+export async function creatorImageViews(db: DbLike, env: Env, rows: creators[]) {
+  const ids = rows.flatMap((row) => [row.avatar_media_id, row.cover_media_id]).filter((id) => id !== null);
   const media = ids.length ? await db.media_assets.findMany({ where: { id: { in: ids } } }) : [];
-  const find = (id: string | null) => media.find((m) => m.id === id) ?? null;
-  const cover = imageView(env, find(creator.cover_media_id));
-  const crop = { x: creator.cover_x, y: creator.cover_y, zoom: creator.cover_zoom };
-  return { avatar: avatarView(env, find(creator.avatar_media_id)), cover: cover && { ...cover, crop } };
+  const byId = new Map(media.map((image) => [image.id, image]));
+  const find = (id: string | null) => (id ? (byId.get(id) ?? null) : null);
+  return (creator: creators) => {
+    const cover = imageView(env, find(creator.cover_media_id));
+    const crop = { x: creator.cover_x, y: creator.cover_y, zoom: creator.cover_zoom };
+    return { avatar: avatarView(env, find(creator.avatar_media_id)), cover: cover && { ...cover, crop } };
+  };
 }
 
 export const themeInclude = { media_assets: true } satisfies Prisma.themesInclude;
