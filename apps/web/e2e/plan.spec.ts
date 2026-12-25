@@ -30,6 +30,20 @@ test('wechselt zu Pro, blendet den Hinweis aus und kündigt', async ({ page, bro
   await expect(page.getByRole('heading', { level: 1, name: 'Tarif' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Zweiten Faktor einrichten' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Business' })).toBeVisible();
+  const business = page.getByRole('region', { name: 'Business', exact: true });
+  for (const item of [
+    'Eigene Seite, Mitgliedschaften',
+    '0 % auf Trinkgeld',
+    'Unbegrenztes Abspielen für zahlende Fans',
+    'Team mit Rollen',
+    'Hinweis «Erstellt mit Ovateo» abschaltbar',
+    'Videos beim Umwandeln bevorzugt',
+    'Beiträge per E-Mail in deinem Namen',
+    'Highlights: kurze Clips aus 30 Stunden',
+  ]) {
+    await expect(business.getByText(item)).toBeVisible();
+  }
+  await expect(business).not.toContainText('Alles aus');
   await publishPage(page);
 
   await page.goto('/studio/design');

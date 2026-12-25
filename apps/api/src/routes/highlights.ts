@@ -11,7 +11,8 @@ import {
 } from '@aera/core/highlights';
 import { downloadName } from '@aera/core/uploads';
 import { z } from 'zod';
-import { editing } from '../lib/creators';
+import type { FastifyRequest } from 'fastify';
+import { editing, studioPlan } from '../lib/creators';
 import {
   clipView,
   highlightsReady,
@@ -59,8 +60,16 @@ const config = { access: 'user', team: ['editorial'] } as const;
 export async function highlightRoutes(app: App) {
   const { ctx } = app;
   const { db, env, storage } = ctx;
+  const access = {
+    config,
+    preHandler: async (request: FastifyRequest) => {
+      const { creatorId } = requireCreator(request);
+      if (!(await studioPlan(db, creatorId)).plan_access.highlights)
+        throw new Problem(403, 'plan_required', 'Highlights gibt es ab dem Pro-Tarif');
+    },
+  };
 
-  app.get('/creators/me/highlights', { config }, async (request) => {
+  app.get('/creators/me/highlights', access, async (request) => {
     const { creatorId: creator_id } = requireCreator(request);
     const [available, usage, runs] = await Promise.all([
       highlightsReady(ctx),
@@ -75,7 +84,7 @@ export async function highlightRoutes(app: App) {
     return { available, usage, items: await Promise.all(runs.map((run) => runView(ctx, run))) };
   });
 
-  app.get('/creators/me/highlight-sources', { config }, async (request) => {
+  app.get('/creators/me/highlight-sources', access, async (request) => {
     const rows = await db.media_assets.findMany({
       where: sourceWhere(requireCreator(request).creatorId),
       include: sourceInclude,
@@ -87,7 +96,7 @@ export async function highlightRoutes(app: App) {
 
   app.post(
     '/creators/me/highlights',
-    { config, schema: { body: z.strictObject({ media_id: z.uuid() }) } },
+    { ...access, schema: { body: z.strictObject({ media_id: z.uuid() }) } },
     async (request, reply) => {
       if (!(await highlightsReady(ctx)))
         throw new Problem(409, 'highlights_unavailable', 'Highlights sind noch nicht eingerichtet');
@@ -119,7 +128,7 @@ export async function highlightRoutes(app: App) {
 
   app.get(
     '/creators/me/highlights/:highlightRunId',
-    { config, schema: { params: runParams } },
+    { ...access, schema: { params: runParams } },
     async (request) => {
       const run = await db.highlight_runs.findFirst({
         where: {
@@ -138,7 +147,7 @@ export async function highlightRoutes(app: App) {
   /** Löscht Clips und Text. Die Zeile bleibt ohne Inhalt, weil ihre Minuten verbraucht sind. */
   app.delete(
     '/creators/me/highlights/:highlightRunId',
-    { config, schema: { params: runParams } },
+    { ...access, schema: { params: runParams } },
     async (request, reply) => {
       const { highlightRunId: id } = request.params;
       const { creatorId: creator_id } = requireCreator(request);
@@ -171,7 +180,7 @@ export async function highlightRoutes(app: App) {
   /** Titel und Beitragstext ändern nur den Eintrag. Alles andere schneidet den Clip neu, ebenso ein gescheiterter Clip. */
   app.patch(
     '/creators/me/highlight-clips/:highlightClipId',
-    { config, schema: { params: clipParams, body: clipInput } },
+    { ...access, schema: { params: clipParams, body: clipInput } },
     async (request) => {
       const { title, post_text, captions, ...look } = request.body;
       const clip = await editing(request, async (tx, { id: creator_id }) => {
@@ -212,7 +221,7 @@ export async function highlightRoutes(app: App) {
 
   app.delete(
     '/creators/me/highlight-clips/:highlightClipId',
-    { config, schema: { params: clipParams } },
+    { ...access, schema: { params: clipParams } },
     async (request, reply) => {
       const clip = await findClip(request.params.highlightClipId, requireCreator(request).creatorId);
       // Gleichzeitig kann der Worker eine neue Fassung ablegen, darum zählt die Datei der gelöschten Zeile.
@@ -225,7 +234,7 @@ export async function highlightRoutes(app: App) {
   /** Kurzlebiger Link, der die Datei speichert statt abspielt. */
   app.post(
     '/creators/me/highlight-clips/:highlightClipId/download',
-    { config, schema: { params: clipParams } },
+    { ...access, schema: { params: clipParams } },
     async (request) => {
       const clip = await findClip(request.params.highlightClipId, requireCreator(request).creatorId);
       if (clip.status !== 'ready' || !clip.storage_key)

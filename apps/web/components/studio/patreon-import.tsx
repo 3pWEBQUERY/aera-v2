@@ -19,11 +19,11 @@ const NEW = 'new';
 const NONE = 'none';
 
 function Upload({ again, onDone }: { again?: boolean; onDone: (next: Migration) => void }) {
-  const { studio } = useMessages();
+  const { studio, errors } = useMessages();
   const t = studio.migration;
   const file = useUpload('content');
   const input = useRef<HTMLInputElement>(null);
-  const [large, setLarge] = useState(false);
+  const [fileError, setFileError] = useState('');
   const { run, pending, error } = useAction();
   const busy = file.busy || pending !== null;
   return (
@@ -47,8 +47,10 @@ function Upload({ again, onDone }: { again?: boolean; onDone: (next: Migration) 
           const chosen = target.files?.[0];
           target.value = '';
           if (!chosen) return;
-          setLarge(chosen.size > IMPORT_MAX_BYTES);
-          if (chosen.size > IMPORT_MAX_BYTES || !file.valid(chosen, 'file')) return;
+          if (!chosen.name.toLowerCase().endsWith('.csv')) return setFileError(errors.import_not_csv);
+          if (chosen.size > IMPORT_MAX_BYTES) return setFileError(t.tooLarge);
+          setFileError('');
+          if (!file.valid(chosen, 'file')) return;
           const media = await file.upload(chosen, 'file');
           if (media)
             await run('import', async () =>
@@ -62,7 +64,7 @@ function Upload({ again, onDone }: { again?: boolean; onDone: (next: Migration) 
         }}
       />
       <p className="err" role="alert">
-        {large ? t.tooLarge : file.error || error}
+        {fileError || file.error || error}
       </p>
     </>
   );
@@ -217,7 +219,7 @@ export function PatreonImport({
       </Shell>
     );
 
-  const left = migration.member_count - migration.invited_count;
+  const left = migration.invitable_count;
   const draft = data.tiers.find(
     (tier) => tier.status === 'draft' && migration.tiers.some((m) => m.tier_id === tier.id),
   );
@@ -255,6 +257,7 @@ export function PatreonImport({
             <Upload
               again
               onDone={(next) => {
+                setConsent(false);
                 void show(next);
                 say(t.updated);
               }}
@@ -266,6 +269,7 @@ export function PatreonImport({
         key={migration.tiers.map((tier) => tier.id).join()}
         migration={migration}
         onDone={(next) => {
+          setConsent(false);
           setMigration(next);
           refresh();
         }}

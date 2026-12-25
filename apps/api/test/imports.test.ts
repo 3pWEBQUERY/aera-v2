@@ -103,7 +103,7 @@ it('übernimmt die Datei, ordnet Stufen zu und ergänzt eine zweite Datei (W-1)'
     data: { unsubscribed_at: new Date() },
   });
   const second = await mira.start(`${HEAD}Eva,eva@example.com,Active patron,5.00,Fan,CHF\n`);
-  expect(second.json()).toMatchObject({ id: data.id, status: 'ready', member_count: 2 });
+  expect(second.json()).toMatchObject({ id: data.id, status: 'ready', member_count: 2, invitable_count: 1 });
   expect(second.json().tiers).toMatchObject([{ id: fan.id, tier_id }]);
   expect((await mira.members(data.id)).map((m: { email: string }) => m.email).sort()).toEqual([
     'ben@example.com',
@@ -205,4 +205,16 @@ it('zeigt die Einladung mit Stufe und Rabatt und meldet auf Wunsch ab', async ()
   });
   expect((await guest.request('POST', '/v1/email-unsubscribe', { token: 'abmelden' })).statusCode).toBe(204);
   expect((await h.db.import_members.findUniqueOrThrow({ where })).unsubscribed_at).not.toBeNull();
+});
+
+it('importiert deutsche CSV-Dateien trotz ungültigem Beitrittsdatum', async () => {
+  const mira = await creator('patreon-de');
+  const result = await mira.start(
+    'E-Mail-Adresse;Status;Beitrag;Stufe;Währung;Mitglied seit\nlea@example.com;Aktiv;7,50;Crew;CHF;2025-02-30\nben@example.com;Ehemalig;7,50;Crew;CHF;25.01.2023',
+  );
+  expect(result.statusCode).toBe(201);
+  expect(result.json()).toMatchObject({
+    member_count: 1,
+    tiers: [{ name: 'Crew', amount_minor: 750, currency: 'CHF' }],
+  });
 });

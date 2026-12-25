@@ -240,7 +240,7 @@ export function PageEditor() {
               <Icon name="plus" size={18} />
               {t.addSection}
             </button>
-            {!(data.creator.plan !== 'standard' && data.theme.hide_platform_badge) && (
+            {!(data.creator.plan_access.hide_badge && data.theme.hide_platform_badge) && (
               <p className="cp-foot">{messages.page.badge}</p>
             )}
           </div>

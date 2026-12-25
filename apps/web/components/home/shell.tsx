@@ -142,6 +142,9 @@ export function SectionLinks({ onClick }: { onClick?: () => void }) {
       <a href="#preise" onClick={onClick}>
         {t.prices}
       </a>
+      <a href="#studio" onClick={onClick}>
+        {t.studio}
+      </a>
       <Link href="/entdecken">{t.discover}</Link>
     </>
   );
@@ -178,13 +181,13 @@ function Masthead() {
   return (
     <header ref={ref} className={cx(styles.mast, solid && styles.scrolled, away && styles.away)}>
       <div className={styles.mastInner}>
-        <nav className={styles.mastLinks} aria-label={t.label}>
-          <SectionLinks />
-        </nav>
         <button type="button" className={styles.mastMenu} aria-label={t.menu} onClick={() => open('menu')}>
           <LineIcon path="M3 7h18M3 12h18M3 17h18" />
         </button>
         <Wordmark className={styles.wordmark} />
+        <nav className={styles.mastLinks} aria-label={t.label}>
+          <SectionLinks />
+        </nav>
         <div className={styles.headTools}>
           <AccountLink className={cx(styles.headPill, styles.glass, styles.account)} />
           <Link
@@ -212,6 +215,7 @@ function Footer() {
           <a href="#fuer-creator">{t.nav.forCreators}</a>
           <a href="#mitgliedschaft">{t.nav.membership}</a>
           <a href="#preise">{t.nav.prices}</a>
+          <a href="#studio">{t.nav.studio}</a>
         </div>
         <div>
           <b>{t.footer.fans}</b>

@@ -24,7 +24,7 @@
   --ease: cubic-bezier(0.22, 0.75, 0.25, 1);
   --gutter: clamp(20px, 5vw, 84px);
   /* Die asymmetrische Ecke im Grossen: Jeder Abschnitt ist ein Blatt mit dieser Ecke. */
-  --sheet-r: clamp(30px, 6.5vw, 104px);
+  --sheet-r: clamp(28px, 5vw, 80px);
   color-scheme: light;
   color: var(--ink);
   background: var(--paper);
@@ -103,12 +103,12 @@
   margin-inline: auto;
 }
 
-/* Titel: schmale Grotesk, die zweite Zeile kursiv mit Serifen */
+/* Titel: kräftige Grotesk, die zweite Zeile kursiv mit Serifen */
 .display {
-  font-weight: 400;
-  font-stretch: 80%;
-  letter-spacing: -0.052em;
-  line-height: 0.93;
+  font-weight: 620;
+  letter-spacing: -0.045em;
+  word-spacing: 0.025em;
+  line-height: 1.02;
   text-wrap: balance;
 }
 .display em {
@@ -119,8 +119,8 @@
   letter-spacing: -0.03em;
 }
 .lede {
-  font-size: clamp(18px, 1.55vw, 25px);
-  line-height: 1.38;
+  font-size: clamp(18px, 1.4vw, 22px);
+  line-height: 1.5;
   letter-spacing: -0.018em;
 }
 
@@ -205,7 +205,8 @@
   justify-content: space-between;
   align-items: center;
   min-height: 84px;
-  padding: 12px max(2.5vw, 20px);
+  padding: 12px var(--gutter);
+  box-shadow: inset 0 -1px #ffffff18;
   gap: 10px;
 }
 .mastLinks,
@@ -215,12 +216,12 @@
   gap: 8px;
 }
 .mastLinks {
-  gap: clamp(12px, 1.7vw, 32px);
+  gap: clamp(16px, 1.85vw, 34px);
 }
 .mastLinks :is(a, button) {
   position: relative;
   padding: 12px 0;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 550;
   white-space: nowrap;
 }
@@ -240,12 +241,7 @@
   transform: scaleX(1);
 }
 .wordmark {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-}
-.wordmark {
-  font-size: 31px;
+  font-size: 32px;
 }
 .headPill {
   display: inline-flex;
@@ -263,7 +259,10 @@
     color 0.2s;
 }
 .glass {
-  border: 1px solid currentColor;
+  border: 1px solid #ffffff57;
+}
+.scrolled .glass {
+  border-color: var(--line);
 }
 .glass:hover {
   background: #fff;
@@ -306,7 +305,7 @@
   padding-block: clamp(70px, 9vw, 150px);
 }
 .calc h2 {
-  font-size: clamp(52px, 6.6vw, 112px);
+  font-size: clamp(42px, 5.4vw, 88px);
 }
 .calc h2 em {
   color: var(--peach);
@@ -318,7 +317,32 @@
   font-size: clamp(17px, 1.4vw, 22px);
   line-height: 1.46;
 }
+.rates {
+  width: 100%;
+  margin-top: 28px;
+  font-size: clamp(14px, 1.15vw, 18px);
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.rates :is(th, td) {
+  text-align: right;
+  padding: 13px 0;
+  border-bottom: 1px solid #ffffff2e;
+}
+.rates th:first-child {
+  text-align: left;
+}
+.rates thead th {
+  font-size: 0.86em;
+  font-weight: 500;
+  color: #cbc7d6;
+}
+.rates td:last-child {
+  color: var(--peach);
+  font-weight: 600;
+}
 .calcPanel {
+  background: #ffffff06;
   border: 1px solid #ffffff2e;
   border-radius: 4px 24px 4px 4px;
   padding: clamp(22px, 3vw, 40px);
@@ -397,7 +421,7 @@
 }
 .calcBig {
   font-size: clamp(48px, 5.6vw, 92px);
-  font-stretch: 80%;
+  font-weight: 550;
   letter-spacing: -0.05em;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -435,7 +459,8 @@
 .calcNote {
   margin-top: 20px;
   font-size: 13px;
-  color: #a9a4b8;
+  color: #c0bccd;
+  line-height: 1.45;
 }
 .calcNote a {
   text-decoration: underline;
@@ -585,7 +610,6 @@
 }
 .modalBody h2 {
   font-size: 38px;
-  font-stretch: 82%;
   font-weight: 500;
   letter-spacing: -0.045em;
   line-height: 1.08;
@@ -708,7 +732,10 @@
     grid-template-columns: 1fr;
   }
 }
-@media (max-width: 860px) {
+@media (max-width: 1070px) {
+  .wordmark {
+    margin-right: auto;
+  }
   .mastLinks {
     display: none;
   }
@@ -740,9 +767,7 @@
     padding-inline: 12px;
   }
   .wordmark {
-    left: 62px;
     font-size: 25px;
-    transform: none;
   }
   .footerNav {
     grid-template-columns: 1fr 1fr;

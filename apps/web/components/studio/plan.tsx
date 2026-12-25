@@ -129,12 +129,13 @@ export function Plan({
       refresh();
     });
 
-  const freeTips = offers.every((offer) => !feeOf(offer, 'tip'));
-  /** Zahlen, die jeder Tarif anders festlegt. */
+  /** Leistungsumfang jeder Karte, mit den jeweils geltenden Grenzen. */
   const amounts = (offer: PlanOffer) => [
-    ...(freeTips ? [] : [t.tip(String(feeOf(offer, 'tip') / 100))]),
+    t.creatorTools,
+    t.tip(String(feeOf(offer, 'tip') / 100)),
     t.storage(offer.video_storage_minutes / 60),
     t.free(offer.free_video_minutes_per_month),
+    t.paidVideo,
     t.linkPages(offer.link_pages),
     ...(offer.highlight_minutes_per_month
       ? [t.highlights(String(offer.highlight_minutes_per_month / 60))]
@@ -253,13 +254,10 @@ export function Plan({
           </section>
         )}
         <div className="plans">
-          {offers.map((offer, i) => {
+          {offers.map((offer) => {
             const current = offer.code === plan.plan;
             const recommended = offer.code === RECOMMENDED;
             const { amount_minor, currency } = offer.monthly_price;
-            const below = offers[i - 1];
-            const known = below ? extras(below) : [];
-            const added = extras(offer).filter((line) => !known.includes(line));
             const planned = offer.code === plan.pending_plan && !plan.cancel_at_period_end && until;
             return (
               <section
@@ -290,14 +288,12 @@ export function Plan({
                     buttons(offer)
                   )}
                 </div>
-                <Lines items={below ? amounts(offer) : [...amounts(offer), ...added]} />
-                {below && <p className="plan-all">{t.allFrom(t.names[below.code], added.length > 0)}</p>}
-                {below && added.length > 0 && <Lines items={added} />}
+                <Lines items={amounts(offer)} />
+                <Lines items={extras(offer)} />
               </section>
             );
           })}
         </div>
-        {freeTips && <p className="sub">{t.freeTips}</p>}
         {worth.length > 0 && (
           <p className="sub">
             {t.worth(

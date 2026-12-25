@@ -23051,6 +23051,19 @@ components:
           - pro
           - premium
           - business
+        plan_access:
+          type: object
+          properties:
+            team:
+              type: boolean
+            highlights:
+              type: boolean
+            hide_badge:
+              type: boolean
+          required:
+          - team
+          - highlights
+          - hide_badge
         post_defaults:
           $ref: '#/components/schemas/SalesDefaults'
         preview_defaults:
@@ -23103,6 +23116,7 @@ components:
       - status
       - url
       - plan
+      - plan_access
       - post_defaults
       - preview_defaults
       - podcast_enabled
@@ -32212,6 +32226,9 @@ components:
             $ref: '#/components/schemas/ImportTier'
         member_count:
           type: integer
+        invitable_count:
+          type: integer
+          description: Mitglieder, denen noch eine Einladung geschickt werden kann
         invited_count:
           type: integer
         joined_count:
@@ -32235,6 +32252,7 @@ components:
       - status
       - tiers
       - member_count
+      - invitable_count
       - invited_count
       - joined_count
       - discount_percent

@@ -28,12 +28,15 @@ test('zieht mit der Mitgliederliste von Patreon um und lädt ein', async ({ page
     buffer: Buffer.from(text),
   });
   const input = page.getByTestId('patreon-file');
+  await input.setInputFiles({ ...file('Test'), name: 'members.xlsx' });
+  await expect(page.getByText('Das ist keine CSV-Datei.', { exact: false })).toBeVisible();
   await input.setInputFiles(file('Name\nAnna'));
   await expect(page.getByText('In der Datei fehlt die Spalte «Email».')).toBeVisible();
   const anna = newEmail();
   const rows = [
     `Anna Muster,${anna},Active patron,8.00,Backstage,CHF`,
     `Ben Beispiel,${newEmail()},Active patron,20.00,Crew,CHF`,
+    `Gast,${newEmail()},Free member,0.00,Crew,CHF`,
     `Dana Weg,${newEmail()},Former patron,8.00,Backstage,CHF`,
   ];
   await input.setInputFiles(

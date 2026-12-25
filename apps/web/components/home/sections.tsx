@@ -38,7 +38,7 @@ export function Manifest() {
   return (
     <section className={cx(styles.sheet, styles.manifest)} aria-labelledby="manifest-title">
       <div className={base.wrap}>
-        <h2 id="manifest-title" className={base.srOnly}>
+        <h2 id="manifest-title" className={styles.kicker}>
           {t.title}
         </h2>
         <p ref={ref} className={styles.statement} style={{ '--n': words.length } as CSSProperties}>
@@ -68,7 +68,10 @@ export function Ways() {
           {WAY_IDS.map((id, i) => (
             <li key={id} className={styles.way} data-way={id} style={{ '--i': i } as CSSProperties}>
               <div className={styles.wayText}>
-                <h3 className={base.display}>{t.items[id].name}</h3>
+                <h3 className={base.display}>
+                  <span aria-hidden="true">0{i + 1}</span>
+                  {t.items[id].name}
+                </h3>
                 <p className={styles.wayLede}>{t.items[id].text}</p>
                 <p className={styles.wayOffer}>
                   <ExampleMark />
@@ -127,7 +130,7 @@ export function Fans() {
 export function StudioLedger() {
   const t = useMessages().home.studio;
   return (
-    <section className={cx(styles.sheet, styles.studio)} aria-labelledby="studio-title">
+    <section id="studio" className={cx(styles.sheet, styles.studio)} aria-labelledby="studio-title">
       <div className={cx(base.wrap, styles.studioGrid)}>
         <div className={styles.studioHead}>
           <Title id="studio-title" first={t.title} second={t.titleSecond} />

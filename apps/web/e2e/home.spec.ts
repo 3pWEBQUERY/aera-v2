@@ -75,6 +75,10 @@ test('rechnet die Gebühr aus dem PRD vor', async ({ page }) => {
   const prices = page.locator('#preise');
   await expect(prices).toContainText('im Pro-Tarif für CHF 39 im Monat noch 2 %');
   await expect(prices).toContainText('Auf Trinkgeld verlangt Ovateo keine Plattformgebühr.');
+  await expect(prices.getByRole('row')).toHaveCount(5);
+  await expect(prices.getByRole('row', { name: /Business/ })).toContainText(/0\s*%/);
+  await expect(page.locator('#studio')).toContainText('Patreon-Umzug');
+  await expect(page.locator('#studio')).toContainText('Highlights');
   const result = prices.locator('[aria-live]');
   await expect(result).toContainText('CHF 900 mehr im Jahr als bei 10 % Plattformgebühr');
   // 10 Mitglieder zu CHF 6: 57.00 statt 54.00 im Monat.

@@ -10,7 +10,7 @@ import base from './Home.module.css';
 import styles from './Landing.module.css';
 import { useReducedMotion, useScrollFrame } from './motion';
 import { easeInOut, pinProgress } from './scroll';
-import { cx, START_PATH, useShell } from './shell';
+import { cx, LineIcon, START_PATH, useShell } from './shell';
 
 /** Ab hier steht die Filmwand ganz offen; der Rest des Wegs ist eine Pause zum Ansehen. */
 const OPEN_BY = 0.8;
@@ -21,7 +21,7 @@ const PINNED = '(min-height: 560px)';
 
 /** Die vier Balken der Wortmarke sind Fenster auf vier Beispielprofile und werden beim Scrollen zur Filmwand. */
 export function Hero() {
-  const t = useMessages().home.hero;
+  const { hero: t, nav } = useMessages().home;
   const example = useMessages().home.example;
   const content = examples[useLocale()];
   const shell = useShell();
@@ -55,18 +55,26 @@ export function Hero() {
     >
       <div className={styles.heroStage}>
         <div className={styles.heroCopy}>
+          <p className={styles.kicker}>{t.label}</p>
           <h1 id="hero-title" className={cx(base.display, styles.heroTitle)}>
             <span>{t.title1}</span> <span>{t.title2}</span> <em>{t.title3}</em>
           </h1>
           <p className={styles.heroLede}>{t.lede}</p>
           <div className={styles.heroActions}>
-            <Link className={cx(base.pill, styles.peachPill)} href={START_PATH}>
-              {t.start}
+            <Link
+              className={cx(base.pill, styles.peachPill)}
+              href={shell.visitor === 'creator' ? '/seite' : START_PATH}
+            >
+              {shell.visitor === 'creator' ? nav.page : t.start} <LineIcon path="M4 12h16m-7-7 7 7-7 7" />
             </Link>
             <a className={cx(base.pill, styles.ghostPill)} href="#fuer-fans">
               {t.fans}
             </a>
           </div>
+          <a className={styles.pricing} href="#preise">
+            <LineIcon path="M20 6 9 17l-5-5" />
+            {t.pricing}
+          </a>
         </div>
         <div className={styles.bars} role="group" aria-label={t.films}>
           {content.bars.map((id, index) => {

@@ -1,6 +1,8 @@
 'use client';
 import { useState, type CSSProperties } from 'react';
 import { afterFee, FEES } from '@aera/core/fees';
+import { PLAN_NAMES } from '@aera/core/flags';
+import type { PlanOffer } from '@/lib/types';
 import { formatPrice } from '@/lib/money';
 import { useLocale, useMessages } from '../i18n';
 import styles from './Home.module.css';
@@ -13,15 +15,22 @@ const MEMBERS = { min: 10, max: 2000, step: 10 };
 const PRICE = { min: 3, max: 25, step: 1 };
 
 /** Rechnet mit den Gebühren aus dem PRD vor, was im Jahr mehr ankommt. Beträge sind ganze Rappen. */
-export function Calculator() {
+export function Calculator({ offers }: { offers: PlanOffer[] }) {
   const t = useMessages().home.calc;
   const locale = useLocale();
   const [members, setMembers] = useState(250);
   const [price, setPrice] = useState(6);
 
   const percent = (bps: number) => `${bps / 100}${locale === 'de' ? '\u00a0' : ''}%`;
+  const fees = offers.map(({ code, monthly_price, fees }) => ({
+    code,
+    price: formatPrice(monthly_price.amount_minor, monthly_price.currency),
+    rate: fees.find((fee) => fee.item_kind === 'subscription')?.fee_bps ?? 0,
+  }));
+  const standard = fees.find((offer) => offer.code === 'standard')?.rate ?? FEES.standardBps;
+  const pro = fees.find((offer) => offer.code === 'pro');
   const gross = members * price * 100;
-  const atOvateo = afterFee(gross, FEES.standardBps);
+  const atOvateo = afterFee(gross, standard);
   const atOther = afterFee(gross, FEES.comparisonBps);
   const difference = (atOvateo - atOther) * 12;
   // Unterwegs zählt die Anzeige in ganzen Franken, am Ende steht der genaue Betrag.
@@ -34,7 +43,7 @@ export function Calculator() {
   };
   const [currency, amount] = shown.difference.split('\u00a0');
   const caption = t.more(percent(FEES.comparisonBps));
-  const ovateoLabel = t.atOvateo(percent(FEES.standardBps));
+  const ovateoLabel = t.atOvateo(percent(standard));
   const otherLabel = t.atOther(percent(FEES.comparisonBps));
 
   const slider = (
@@ -69,9 +78,33 @@ export function Calculator() {
         <div>
           <Title id="calc-title" first={t.title} second={t.titleSecond} />
           <p className={styles.lede}>
-            {t.lede(percent(FEES.standardBps), percent(FEES.proBps), formatPrice(FEES.proMonthlyMinor))}
+            {t.lede(
+              percent(standard),
+              percent(pro?.rate ?? FEES.proBps),
+              pro?.price ?? formatPrice(FEES.proMonthlyMinor),
+            )}
           </p>
-          <p className={styles.lede}>{t.tips}</p>
+          {fees.length > 0 && (
+            <table className={styles.rates}>
+              <thead>
+                <tr>
+                  <th scope="col">{t.plan}</th>
+                  <th scope="col">{t.monthly}</th>
+                  <th scope="col">{t.platform}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {fees.map(({ code, price, rate }) => (
+                  <tr key={code}>
+                    <th scope="row">{PLAN_NAMES[code]}</th>
+                    <td>{price}</td>
+                    <td>{percent(rate)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <p className={styles.calcNote}>{t.tips}</p>
         </div>
         <div className={styles.calcPanel}>
           {slider('calc-members', t.members, MEMBERS, members, members.toLocaleString('de-CH'), setMembers)}
@@ -105,7 +138,7 @@ export function Calculator() {
               {otherLabel}: {t.perMonth(formatPrice(atOther))}
             </p>
           </div>
-          <p className={styles.calcNote}>{t.note(percent(FEES.standardBps))}</p>
+          <p className={styles.calcNote}>{t.note(percent(standard))}</p>
         </div>
       </div>
     </section>

@@ -14,6 +14,7 @@ export const homeDe = {
       membership: 'Mitgliedschaft',
       forFans: 'Für Fans',
       prices: 'Preise',
+      studio: 'Studio',
       discover: 'Entdecken',
       signIn: 'Anmelden',
       account: 'Mein Bereich',
@@ -21,14 +22,16 @@ export const homeDe = {
       create: 'Studio eröffnen',
     },
     hero: {
+      label: 'Für unabhängige Creator',
+      pricing: 'Ohne monatliche Grundgebühr starten',
       title1: 'Verdiene mit',
       title2: 'deiner Arbeit.',
       title3: 'Unter deinem Namen.',
-      lede: 'Mitgliedschaften, einzelne Beiträge, Trinkgeld, bezahlte Nachrichten und digitale Produkte: alles auf deiner Seite, mit einem Checkout.',
+      lede: 'Verkaufe Mitgliedschaften, Beiträge und digitale Produkte direkt an deine Fans. Auf deiner eigenen Seite, zu deinen Preisen.',
       start: 'Studio eröffnen',
       fans: 'Ovateo für Fans',
       films: 'Vier Beispielprofile',
-      filmsHint: 'Vier erfundene Profile. Öffne eines.',
+      filmsHint: 'Film wählen, Profil öffnen',
       open: (name: string, place: string, example: string) => `${name}, ${place}, ${example}. Profil öffnen`,
     },
     films: {
@@ -37,7 +40,7 @@ export const homeDe = {
     },
     manifest: {
       title: 'Was Ovateo ist',
-      text: 'Ovateo stellt sich nicht zwischen dich und dein Publikum. Deine Seite trägt deinen Namen, deine Farbe und deine Preise. Bei jeder Zahlung siehst du, was ankommt, was Gebühr ist und wann ausgezahlt wird.',
+      text: 'Gib deiner Community ein Zuhause. Auf Ovateo können Fans dir kostenlos folgen, einzelne Werke kaufen oder dich als Mitglied jeden Monat unterstützen.',
     },
     ways: {
       title: 'Fünf Wege,',
@@ -109,6 +112,9 @@ export const homeDe = {
       titleSecond: 'ankommt.',
       lede: (standard: string, pro: string, proPrice: string) =>
         `Ovateo behält ${standard} deiner Einnahmen, im Pro-Tarif für ${proPrice} im Monat noch ${pro}. Verschiebe die Regler und sieh, was das übers Jahr ausmacht.`,
+      plan: 'Tarif',
+      monthly: 'Pro Monat',
+      platform: 'Plattformgebühr',
       tips: 'Auf Trinkgeld verlangt Ovateo keine Plattformgebühr.',
       members: 'Zahlende Mitglieder',
       price: 'Preis im Monat',
@@ -121,9 +127,25 @@ export const homeDe = {
     },
     studio: {
       title: 'Dein Studio',
-      titleSecond: 'rechnet offen ab.',
-      lede: 'Kein Guthaben, das irgendwo liegt, und keine Summe ohne Herkunft. Im Studio siehst du jede Zahlung einzeln.',
+      titleSecond: 'im Überblick.',
+      lede: 'Veröffentliche deine Arbeit, bleib mit deinen Fans in Kontakt und sieh bei jeder Zahlung, was du verdienst.',
       rows: [
+        {
+          name: 'Deine Seite',
+          text: 'Zeige dein Logo, wähle deine Farben und verbinde deine eigene Domain.',
+        },
+        {
+          name: 'Patreon-Umzug',
+          text: 'Importiere deine Mitglieder per CSV, ordne ihre Stufen zu und lade sie persönlich ein. Sie schliessen auf Ovateo neu ab.',
+        },
+        {
+          name: 'Highlights',
+          text: 'Erstelle ab Pro aus langen Videos kurze Hochformat-Clips und passe den Ausschnitt an.',
+        },
+        {
+          name: 'Team',
+          text: 'Teile ab Pro die Arbeit auf und vergib Rollen für Redaktion, Postfach oder Finanzen.',
+        },
         {
           name: 'Einnahmen',
           text: 'Jede Zahlung mit Brutto, Zahlungsgebühr, Plattformgebühr und Netto.',

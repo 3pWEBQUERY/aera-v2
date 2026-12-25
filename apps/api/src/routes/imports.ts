@@ -73,6 +73,7 @@ async function importView(db: DbLike, row: imports) {
     })),
     member_count: members,
     invited_count: invited,
+    invitable_count: left,
     joined_count: joined,
     discount_percent: row.discount_percent,
     discount_months: row.discount_months,
@@ -117,7 +118,9 @@ async function store(tx: DbLike, creator_id: string, file: PatreonFile) {
     ) as m (email, name, since, tier)
     left join import_tiers t on t.import_id = ${import_id}::uuid and t.external_id = m.tier
     on conflict (import_id, email) do update
-      set name = excluded.name, member_since = excluded.member_since, import_tier_id = excluded.import_tier_id`;
+      set name = excluded.name, member_since = excluded.member_since, import_tier_id = excluded.import_tier_id
+      where import_members.invited_at is null and import_members.invite_queued_at is null
+        and import_members.unsubscribed_at is null and import_members.joined_subscription_id is null`;
   // Wer nicht mehr in der Datei steht und nie etwas von uns bekommen hat, verschwindet wieder.
   await tx.$executeRaw`
     delete from import_members where import_id = ${import_id}::uuid and invited_at is null
@@ -158,6 +161,11 @@ export async function importRoutes(app: App) {
           id: file_media_id ?? '00000000-0000-0000-0000-000000000000',
           creator_id: creatorId,
           kind: 'file',
+          purpose: 'content',
+          file_name: { endsWith: '.csv', mode: 'insensitive' },
+          product_files: { none: {} },
+          broadcast_attachments: { none: {} },
+          message_attachments: { none: {} },
           status: 'ready',
           deleted_at: null,
           post_media: { none: {} },

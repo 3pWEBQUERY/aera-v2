@@ -140,6 +140,7 @@ export interface Creator {
   status: 'draft' | 'published' | 'suspended';
   url: string;
   plan: PlanCode;
+  plan_access: { team: boolean; highlights: boolean; hide_badge: boolean };
   /** Startwerte für neue Beiträge; leer heisst: für alle. */
   post_defaults: Partial<SalesSettings>;
   preview_defaults: PreviewSettings;
@@ -1464,6 +1465,7 @@ export interface Migration {
     tier_id: string | null;
   }[];
   member_count: number;
+  invitable_count: number;
   invited_count: number;
   joined_count: number;
   discount_percent: number | null;

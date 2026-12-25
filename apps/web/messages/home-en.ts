@@ -14,6 +14,7 @@ export const homeEn = {
       membership: 'Membership',
       forFans: 'For fans',
       prices: 'Pricing',
+      studio: 'Studio',
       discover: 'Discover',
       signIn: 'Sign in',
       account: 'My area',
@@ -21,14 +22,16 @@ export const homeEn = {
       create: 'Open a studio',
     },
     hero: {
+      label: 'For independent creators',
+      pricing: 'Start with no monthly fee',
       title1: 'Earn from',
       title2: 'your work.',
       title3: 'Under your own name.',
-      lede: 'Memberships, single posts, tips, paid messages and digital products: all on your page, with one checkout.',
+      lede: 'Sell memberships, posts and digital products directly to your fans. On your own page, at your own prices.',
       start: 'Open a studio',
       fans: 'Ovateo for fans',
       films: 'Four example profiles',
-      filmsHint: 'Four made-up profiles. Open one.',
+      filmsHint: 'Pick a film to view a profile',
       open: (name: string, place: string, example: string) => `${name}, ${place}, ${example}. Open profile`,
     },
     films: {
@@ -37,7 +40,7 @@ export const homeEn = {
     },
     manifest: {
       title: 'What Ovateo is',
-      text: 'Ovateo does not stand between you and your audience. Your page carries your name, your colour and your prices. For every payment you see what arrives, what is a fee and when it is paid out.',
+      text: 'Give your community a home. On Ovateo, fans can follow you for free, buy individual works or support you every month as members.',
     },
     ways: {
       title: 'Five ways',
@@ -109,6 +112,9 @@ export const homeEn = {
       titleSecond: 'you.',
       lede: (standard: string, pro: string, proPrice: string) =>
         `Ovateo keeps ${standard} of your income, or ${pro} on the Pro plan for ${proPrice} a month. Move the sliders and see what that means over a year.`,
+      plan: 'Plan',
+      monthly: 'Monthly',
+      platform: 'Platform fee',
       tips: 'Ovateo charges no platform fee on tips.',
       members: 'Paying members',
       price: 'Price per month',
@@ -119,10 +125,26 @@ export const homeEn = {
       note: (rate: string) => `Example on the Standard plan at ${rate}, before payment fees and taxes.`,
     },
     studio: {
-      title: 'Your studio',
-      titleSecond: 'keeps open books.',
-      lede: 'No balance that sits somewhere, and no sum without an origin. In the studio you see every single payment.',
+      title: 'Inside',
+      titleSecond: 'your studio.',
+      lede: 'Publish your work, keep in touch with fans and see how much you earn from each payment.',
       rows: [
+        {
+          name: 'Your page',
+          text: 'Add your logo, choose your colours and connect your own domain.',
+        },
+        {
+          name: 'Patreon import',
+          text: 'Import members from a CSV, match their tiers and invite them to join again on Ovateo.',
+        },
+        {
+          name: 'Highlights',
+          text: 'Turn long videos into short vertical clips and adjust the framing on Pro and higher plans.',
+        },
+        {
+          name: 'Team',
+          text: 'On Pro and higher plans, assign roles for editorial work, the inbox and finances.',
+        },
         {
           name: 'Income',
           text: 'Every payment with gross, payment fee, platform fee and net.',

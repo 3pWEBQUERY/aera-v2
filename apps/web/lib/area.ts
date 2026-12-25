@@ -4,7 +4,7 @@ import type { NoticePage } from './community';
 import { helpOrigin } from './config';
 import { unreadPath } from './inbox';
 import { requireUser, serverApi } from './server';
-import { may, mayOpen } from './team';
+import { allowsStudioPath, may, mayOpen } from './team';
 import type {
   Bundle,
   Collection,
@@ -75,6 +75,12 @@ const NO_PAGE: SitePage = {
 };
 
 export async function loadArea(path: string): Promise<AreaData> {
+  const data = await areaData(path);
+  if (!allowsStudioPath(data.creator, path)) redirect(data.user.team ? '/studio' : '/studio/tarif');
+  return data;
+}
+
+async function areaData(path: string): Promise<AreaData> {
   const user = await requireUser(path);
   if (user.team) return loadTeamArea(user, path);
   const onboarding = await serverApi<Onboarding>('/onboarding');

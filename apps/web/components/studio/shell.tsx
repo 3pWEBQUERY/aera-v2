@@ -9,7 +9,7 @@ import { NoticeBell } from '../fan-notices';
 import { useMessages } from '../i18n';
 import { Icon, type IconName } from '../icons';
 import { MEMBER_HOME } from '@/lib/paths';
-import { may, mayOpen } from '@/lib/team';
+import { allowsStudioPath, may, mayOpen } from '@/lib/team';
 import { useUnread } from '../inbox/use-unread';
 import { Flyout, NavLink, NavParts, Side, useSidebar, type NavItem, type NavPart } from '../sidebar';
 import { Find } from './find';
@@ -117,7 +117,7 @@ const GROUP_ICONS: Record<GroupKey, IconName> = {
 };
 
 /** Zeigt nur, was eingeschaltet ist (SN-2) und was die Rolle im Team erlaubt (ST-9). */
-function menu({ features, user }: AreaData): { group?: GroupKey; items: Item[] }[] {
+function menu({ creator, features, user }: AreaData): { group?: GroupKey; items: Item[] }[] {
   const on = (...keys: string[]) => features.some((f) => f.enabled && keys.includes(f.key));
   const selling = on('memberships', 'shop', 'tips', 'courses');
   const all: { group?: GroupKey; items: (Item | false)[] }[] = [
@@ -185,7 +185,9 @@ function menu({ features, user }: AreaData): { group?: GroupKey; items: Item[] }
   return all
     .map((part) => ({
       ...part,
-      items: part.items.filter((item) => item !== false).filter((item) => mayOpen(user, item.href)),
+      items: part.items
+        .filter((item) => item !== false)
+        .filter((item) => mayOpen(user, item.href) && allowsStudioPath(creator, item.href)),
     }))
     .filter(({ items }) => items.length > 0);
 }

@@ -16,7 +16,14 @@ import { contrast, MIN_CONTRAST, PAGE_FONTS, PAGE_MODES } from '@aera/core/theme
 import type { creators, DbLike, Prisma } from '@aera/db';
 import { z } from 'zod';
 import { withAvatar } from '../lib/avatar';
-import { creatorImages, editing, requireOwnImage, themeInclude, themeView } from '../lib/creators';
+import {
+  creatorImages,
+  editing,
+  requireOwnImage,
+  studioPlan,
+  themeInclude,
+  themeView,
+} from '../lib/creators';
 import { checkedBlocks, linkPageView, requireImages, usableIds } from '../lib/link-page';
 import { enableFeature, pageInclude, pageView, touchPage } from '../lib/page';
 import { invalidField, notFound, Problem } from '../lib/problem';
@@ -107,7 +114,7 @@ const pageBody = z
 /** Schema `Creator`. */
 export async function creatorView(app: App, db: DbLike, creator: creators) {
   const images = await creatorImages(db, app.ctx.env, creator);
-  const plan = await db.creator_plans.findFirst({ where: { creator_id: creator.id, ended_at: null } });
+  const plan = await studioPlan(db, creator.id);
   return {
     id: creator.id,
     handle: creator.handle,
@@ -119,7 +126,7 @@ export async function creatorView(app: App, db: DbLike, creator: creators) {
     locale: creator.locale,
     status: creator.status,
     url: await siteUrl(db, app.ctx.env.WEB_ORIGIN, creator),
-    plan: plan?.plan_code ?? 'standard',
+    ...plan,
     post_defaults: creator.post_defaults,
     preview_defaults: creator.preview_defaults,
     retention_discount:

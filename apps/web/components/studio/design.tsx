@@ -59,7 +59,7 @@ export function Design({
     later(open.current);
   }
 
-  const paid = data.creator.plan !== 'standard';
+  const paid = data.creator.plan_access.hide_badge;
   const fan = background ? null : scheme;
   // In der geteilten Ansicht steht der Name über dem abgedunkelten Bild oder direkt auf der Akzentfarbe.
   const initialLogoColor =

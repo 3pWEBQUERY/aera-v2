@@ -333,9 +333,9 @@ export const studioEn: typeof studioDe = {
       startText:
         'Upload your member list from Patreon. You match the tiers and then invite everyone with a personal link.',
       steps: [
-        'On Patreon, open the “Audience” page in your creator area.',
-        'Choose the CSV export. It must include the columns “Email”, “Name”, “Tier” and “Patron Status”.',
-        'Upload the file here.',
+        'Open “Audience” on Patreon and filter the list to paying members.',
+        'Export a CSV with “Email”, “Name”, “Tier” and “Patron Status”. Include “Pledge Amount”, “Currency” and “Charge Frequency” for price suggestions.',
+        'Upload the CSV here and review the tiers. Invitations are only sent after you confirm.',
       ],
       privacy:
         'We only take active members with name, email, tier and start date. We delete the file right after reading it. Patreon does not pass on payment details, so every member signs up again here.',
@@ -565,9 +565,8 @@ export const studioEn: typeof studioDe = {
         premium: 'For lots of video and your own branding',
         business: 'For large communities, with no fee',
       },
-      allFrom: (plan: string, more: boolean) =>
-        more ? `Everything in ${plan}, plus:` : `Everything in ${plan}`,
-      freeTips: 'There’s no platform fee on tips on any plan.',
+      creatorTools: 'Your own page, memberships, posts, shop and messages',
+      paidVideo: 'Unlimited playback for paying fans',
       month: 'a month',
       fee: (percent: string) => `${percent}% platform fee`,
       tip: (percent: string) => `${percent}% on tips`,

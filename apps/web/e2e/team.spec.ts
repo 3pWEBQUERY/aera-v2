@@ -29,13 +29,11 @@ test('lädt ins Team ein, und jede Rolle sieht nur ihren Teil', async ({ page, b
   await publishPage(page);
   await send(page, 'PATCH', '/creators/me/features/inbox', { enabled: true });
 
-  // Ohne bezahlten Tarif steht dort, ab wann es ein Team gibt.
   await page.goto('/studio/team');
-  await expect(page.getByText('Ein Team gibt es ab dem Pro-Tarif')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Person einladen' })).toBeHidden();
-  await expectAccessible(page);
+  await expect(page).toHaveURL('/studio/tarif');
+  await expect(page.getByRole('link', { name: 'Team', exact: true })).toHaveCount(0);
   await givePlan(handle, 'pro');
-  await page.reload();
+  await page.goto('/studio/team');
   await expect(page.getByText('Du arbeitest noch allein.')).toBeVisible();
 
   const email = newEmail();

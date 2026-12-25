@@ -13,7 +13,7 @@
 }
 
 .title {
-  font-size: clamp(46px, 6.6vw, 116px);
+  font-size: clamp(40px, 5.25vw, 84px);
 }
 .title > :is(span, em) {
   display: block;
@@ -78,13 +78,13 @@
   --vl: 1vh;
   position: relative;
   padding-bottom: var(--sheet-r);
-  background: var(--ink);
+  background: radial-gradient(ellipse at 79% 29%, #43374666, transparent 47%), var(--ink);
   color: #fff;
 }
 @supports (height: 1svh) {
   .hero {
     /* --vs: sichtbare Höhe beim Öffnen, --vl: Fenster ohne Adressleiste */
-    --vs: 1svh;
+    --vs: max(1svh, 5.6px);
     --vl: 1lvh;
   }
 }
@@ -112,30 +112,79 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  width: 54%;
+  width: 49%;
+  pointer-events: none;
   height: calc(100 * var(--vs));
   min-height: 560px;
   padding-top: 84px;
   opacity: calc(1 - var(--o) * 2.4);
   transform: translateY(calc(var(--o) * -6vh));
 }
+.heroCopy a {
+  pointer-events: auto;
+}
 .hero[data-open] .heroCopy {
   visibility: hidden;
 }
 .heroTitle {
-  font-size: clamp(44px, 5.7vw, 108px);
+  font-size: clamp(42px, min(6.25vw, 10.5svh), 114px);
+  line-height: 1;
+  letter-spacing: -0.048em;
+  word-spacing: 0.035em;
+}
+.kicker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: clamp(14px, 1.5vw, 24px);
+  font-size: clamp(11px, 0.9vw, 14px);
+  font-weight: 650;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+.kicker::before {
+  content: '';
+  width: 32px;
+  height: 2px;
+  background: currentColor;
+}
+.hero .kicker {
+  color: var(--peach);
+}
+.pricing {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  margin-top: 14px;
+  padding-block: 4px;
+  font-size: 14px;
+  color: #d5d2df;
+}
+.pricing svg {
+  color: var(--peach);
+  width: 17px;
+  height: 17px;
+}
+.pricing:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .heroTitle > :is(span, em) {
   display: block;
 }
 .heroTitle em {
   color: var(--peach);
+  font-size: 0.82em;
+  line-height: 1.1;
+  margin-top: 0.04em;
 }
 .heroLede {
-  max-width: 29em;
-  margin-top: clamp(18px, 2.2vw, 34px);
-  font-size: clamp(17px, 1.45vw, 23px);
-  line-height: 1.42;
+  max-width: min(26em, 93%);
+  text-wrap: pretty;
+  margin-top: clamp(16px, 1.8vw, 30px);
+  font-size: clamp(17px, 1.4vw, 22px);
+  line-height: 1.5;
   letter-spacing: -0.012em;
   color: #dedbe8;
 }
@@ -143,7 +192,11 @@
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: clamp(22px, 2.6vw, 40px);
+  margin-top: clamp(20px, 2.2vw, 34px);
+}
+.heroActions a {
+  min-height: 52px;
+  font-size: 16px;
 }
 .peachPill {
   background: var(--peach);
@@ -167,7 +220,7 @@
   inset: 0;
 }
 .bar {
-  --w0: 7.5%;
+  --w0: 8.75%;
   --w1: 25%;
   --y1: 0px;
   --h1: calc(100 * var(--vl));
@@ -186,25 +239,25 @@
 }
 /* Die Balken stehen auf einer Mittellinie bei 52 % der sichtbaren Höhe. */
 .bar:nth-child(1) {
-  --x0: 60%;
+  --x0: 56%;
   --x1: 0%;
   --h0: calc(32.9 * var(--vs));
   --y0: calc(35.55 * var(--vs));
 }
 .bar:nth-child(2) {
-  --x0: 69.7%;
+  --x0: 66.15%;
   --x1: 25%;
-  --h0: calc(70 * var(--vs));
-  --y0: calc(17 * var(--vs));
+  --h0: calc(66 * var(--vs));
+  --y0: calc(19 * var(--vs));
 }
 .bar:nth-child(3) {
-  --x0: 79.4%;
+  --x0: 76.3%;
   --x1: 50%;
   --h0: calc(51.1 * var(--vs));
   --y0: calc(26.45 * var(--vs));
 }
 .bar:nth-child(4) {
-  --x0: 89.1%;
+  --x0: 86.45%;
   --x1: 75%;
   --h0: calc(23.8 * var(--vs));
   --y0: calc(40.1 * var(--vs));
@@ -282,7 +335,7 @@
 @media (min-height: 560px) {
   /* Nach vier Fünfteln des Wegs ist die Wand offen. Der Rest ist eine Pause, bevor das nächste Blatt kommt. */
   :global([data-motion='on']) .hero {
-    height: calc(100 * var(--vl) + 140 * var(--vs) + var(--sheet-r));
+    height: calc(100 * var(--vl) + 92 * var(--vs) + var(--sheet-r));
     padding-bottom: 0;
   }
   :global([data-motion='on']) .heroStage {
@@ -296,27 +349,27 @@
 .manifest {
   background: var(--paper);
   color: var(--ink);
-  padding-top: clamp(90px, 13vw, 210px);
-  padding-bottom: calc(clamp(90px, 13vw, 210px) + var(--sheet-r));
+  padding-top: clamp(70px, 8.5vw, 134px);
+  padding-bottom: calc(clamp(70px, 8.5vw, 134px) + var(--sheet-r));
 }
 .statement {
   --p: 1;
-  max-width: 21em;
-  font-size: clamp(29px, 4.3vw, 76px);
-  font-stretch: 86%;
-  line-height: 1.08;
+  max-width: 25em;
+  font-size: clamp(26px, 3.6vw, 58px);
+  font-weight: 500;
+  line-height: 1.16;
   letter-spacing: -0.042em;
   text-wrap: pretty;
 }
 /* Wort für Wort von Grau (immer noch 3:1) zu voller Farbe */
 .statement > span {
-  opacity: clamp(0.54, calc((var(--p) * (var(--n) + 7) - var(--i)) / 7), 1);
+  opacity: clamp(0.64, calc((var(--p) * (var(--n) + 7) - var(--i)) / 7), 1);
 }
 
 /* Fünf Wege */
 .ways {
   background: var(--sky);
-  padding-top: clamp(84px, 11vw, 170px);
+  padding-top: clamp(62px, 8vw, 122px);
   padding-bottom: calc(clamp(56px, 7vw, 110px) + var(--sheet-r));
 }
 .deck {
@@ -324,7 +377,7 @@
   --deck-top: 16px;
   display: grid;
   gap: 16px;
-  margin-top: clamp(40px, 6vw, 92px);
+  margin-top: clamp(32px, 4.3vw, 68px);
 }
 .way {
   display: grid;
@@ -360,15 +413,22 @@
   align-items: center;
   flex: none;
   height: var(--tab);
-  font-size: clamp(26px, 2.5vw, 38px);
+  gap: 14px;
+  font-size: clamp(22px, 2.1vw, 34px);
+  letter-spacing: -0.035em;
+}
+.wayText h3 span {
+  font-size: 14px;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+  font-weight: 550;
 }
 .wayLede {
   max-width: 15em;
   margin-top: auto;
   padding-top: 28px;
-  font-size: clamp(24px, 3vw, 50px);
-  font-stretch: 87%;
-  line-height: 1.1;
+  font-size: clamp(22px, min(2.45vw, 4.3vh), 40px);
+  line-height: 1.2;
   letter-spacing: -0.036em;
   text-wrap: balance;
 }
@@ -419,7 +479,7 @@
   color: var(--paper);
 }
 .glassStage {
-  padding-block: clamp(84px, 11vw, 170px) clamp(56px, 7vw, 110px);
+  padding-block: clamp(62px, 8vw, 122px) clamp(56px, 7vw, 110px);
 }
 .glassGrid {
   display: grid;
@@ -444,7 +504,7 @@
   padding: 17px 0 17px 20px;
   border-bottom: 1px solid #ffffff33;
   font-size: 16.5px;
-  line-height: 1.42;
+  line-height: 1.5;
   transition: opacity 0.35s;
 }
 .glassSteps li::before {
@@ -659,7 +719,7 @@
 /* Für Fans */
 .fans {
   background: var(--sage);
-  padding-top: clamp(84px, 11vw, 170px);
+  padding-top: clamp(62px, 8vw, 122px);
   padding-bottom: calc(clamp(56px, 7vw, 110px) + var(--sheet-r));
 }
 .fansGrid {
@@ -724,7 +784,7 @@
 .studio {
   background: var(--paper-2);
   color: var(--ink);
-  padding-top: clamp(84px, 11vw, 170px);
+  padding-top: clamp(62px, 8vw, 122px);
   padding-bottom: calc(clamp(56px, 7vw, 110px) + var(--sheet-r));
 }
 .studioGrid {
@@ -749,11 +809,12 @@
   border-bottom: 1px solid #cfc6b6;
 }
 .ledger h3 {
-  font-size: clamp(24px, 2.4vw, 38px);
-  font-stretch: 86%;
-  font-weight: 450;
-  letter-spacing: -0.04em;
-  line-height: 1.05;
+  font-size: clamp(20px, 1.65vw, 28px);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
 }
 .ledger p {
   font-size: 17px;
@@ -771,14 +832,14 @@
 .start {
   background: var(--peach);
   color: var(--ink);
-  padding-top: clamp(84px, 11vw, 170px);
+  padding-top: clamp(62px, 8vw, 122px);
   padding-bottom: calc(clamp(64px, 8vw, 130px) + var(--sheet-r));
 }
 .steps {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: clamp(14px, 2vw, 34px);
-  margin-top: clamp(40px, 6vw, 92px);
+  margin-top: clamp(32px, 4.3vw, 68px);
   counter-reset: step;
 }
 .steps li {
@@ -804,7 +865,7 @@
 }
 .steps span {
   font-size: 15.5px;
-  line-height: 1.42;
+  line-height: 1.5;
   color: #3a2f3a;
 }
 .startEnd {
@@ -826,6 +887,11 @@
 
 /* Schmale Fenster */
 @media (max-width: 1080px) {
+  .heroActions > a {
+    padding-inline: 17px;
+    gap: 5px;
+    font-size: 15px;
+  }
   .heroCopy {
     padding-top: 72px;
   }
@@ -885,23 +951,33 @@
     justify-content: flex-start;
     width: auto;
     right: var(--gutter);
-    padding-top: 92px;
+    padding-top: clamp(86px, 11.7svh, 124px);
   }
   .heroTitle {
-    font-size: clamp(40px, 13vw, 74px);
+    font-size: clamp(38px, min(13vw, 6.8svh), 74px);
   }
   .heroLede {
     margin-top: 14px;
-    font-size: 16.5px;
-    line-height: 1.38;
+    font-size: 16px;
+    max-width: 30em;
+    line-height: 1.4;
   }
   .heroActions {
     gap: 8px;
     margin-top: 18px;
   }
   .heroActions > a {
-    min-height: 46px;
-    padding-inline: 18px;
+    min-height: 45px;
+    font-size: 14px;
+    gap: 6px;
+    padding-inline: clamp(12px, 4.2vw, 20px);
+  }
+  .pricing {
+    font-size: 13px;
+    margin-top: 7px;
+  }
+  .hero .kicker {
+    margin-bottom: 12px;
   }
   /* Die Balken stehen unter dem Text, auf einer Mittellinie bei 77 %; offen sind es zwei mal zwei. */
   .bar {
@@ -949,6 +1025,7 @@
     top: calc(100 * var(--vs) - 34px);
     right: auto;
     left: var(--gutter);
+    max-width: calc(100% - 2 * var(--gutter) - 52px);
     font-size: 12.5px;
   }
   .heroToggle {
@@ -967,12 +1044,12 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@media (max-width: 760px) and (max-height: 700px) {
+@media (max-width: 760px) and (max-height: 760px) {
   .heroCopy {
-    padding-top: 78px;
+    padding-top: clamp(76px, 12svh, 92px);
   }
   .heroTitle {
-    font-size: clamp(34px, 11vw, 60px);
+    font-size: clamp(33px, min(11vw, 6.1svh), 60px);
   }
   .heroLede {
     margin-top: 10px;
@@ -981,6 +1058,8 @@
   .heroActions {
     margin-top: 12px;
   }
+}
+@media (max-width: 760px) and (max-height: 700px) {
   .bar:nth-child(1) {
     --h0: calc(11.3 * var(--vs));
     --y0: calc(75.35 * var(--vs));
@@ -996,5 +1075,44 @@
   .bar:nth-child(4) {
     --h0: calc(8.2 * var(--vs));
     --y0: calc(76.9 * var(--vs));
+  }
+}
+
+@media (min-width: 761px) and (max-height: 690px) {
+  .heroCopy {
+    padding-top: 52px;
+  }
+  .heroTitle {
+    font-size: clamp(42px, 5.85vw, max(9svh, 46px));
+  }
+  .heroLede {
+    font-size: 16px;
+    margin-top: 15px;
+  }
+  .heroActions {
+    margin-top: 18px;
+  }
+  .hero .kicker {
+    margin-bottom: 12px;
+  }
+}
+@media (max-width: 760px) and (max-height: 635px) {
+  .hero .kicker {
+    display: none;
+  }
+  .pricing {
+    margin-top: 4px;
+  }
+}
+@media (max-width: 359px) {
+  .heroActions svg {
+    display: none;
+  }
+  .heroActions > a {
+    padding-inline: 10px;
+  }
+  .barsNote {
+    font-size: 11px;
+    gap: 5px;
   }
 }

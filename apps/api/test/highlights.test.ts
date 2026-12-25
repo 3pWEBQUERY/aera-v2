@@ -95,9 +95,29 @@ describe('Highlights', () => {
     expect(h.jobs).not.toContainEqual(['highlights', id]);
   });
 
+  it('sperrt nach dem Tarifende auch direkte Links zu bisherigen Clips', async () => {
+    const c = await creator('business');
+    const { run, clip } = await found(c);
+    expect((await overview(c)).usage.limit_minutes).toBe(1800);
+    await h.db.creator_plans.updateMany({
+      where: { creator_id: c.id },
+      data: { status: 'canceled', ended_at: new Date() },
+    });
+    for (const path of ['highlights', 'highlight-sources', `highlights/${run.id}`]) {
+      const response = await c.request('GET', '/v1/creators/me/' + path);
+      expect(response.statusCode).toBe(403);
+      expect(response.json().code).toBe('plan_required');
+    }
+    expect((await c.request('POST', `/v1/creators/me/highlight-clips/${clip.id}/download`)).statusCode).toBe(
+      403,
+    );
+    expect((await c.request('DELETE', `/v1/creators/me/highlight-clips/${clip.id}`)).statusCode).toBe(403);
+    expect((await c.request('DELETE', `/v1/creators/me/highlights/${run.id}`)).statusCode).toBe(403);
+  });
+
   it('hält sich an die Minuten des Tarifs', async () => {
     const free = await creator(null);
-    expect((await find(free, (await video(free, 2)).id)).json().code).toBe('highlight_limit_reached');
+    expect((await find(free, (await video(free, 2)).id)).json().code).toBe('plan_required');
 
     const c = await creator();
     const run = (minutes: number, data: object = {}) =>

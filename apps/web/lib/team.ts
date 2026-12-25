@@ -1,5 +1,12 @@
 import type { TeamRole } from '@aera/core/team';
-import type { User } from './types';
+import type { Creator, User } from './types';
+
+/** Direktaufrufe und Navigation verwenden dieselben Tarifrechte. */
+export function allowsStudioPath({ plan_access }: Creator, path: string) {
+  if (/^\/studio\/team(?:\/|$)/.test(path)) return plan_access.team;
+  if (/^\/studio\/highlights(?:\/|$)/.test(path)) return plan_access.highlights;
+  return true;
+}
 
 type Acting = Pick<User, 'team'>;
 

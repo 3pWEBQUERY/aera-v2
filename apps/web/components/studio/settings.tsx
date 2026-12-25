@@ -214,13 +214,18 @@ export function Settings() {
                 {t.accountAction}
               </Link>,
             )}
-            {row(
-              t.team,
-              t.teamText,
-              <Link className="btn small" href="/studio/team" aria-label={`${t.team}: ${area.overview.open}`}>
-                {area.overview.open}
-              </Link>,
-            )}
+            {data.creator.plan_access.team &&
+              row(
+                t.team,
+                t.teamText,
+                <Link
+                  className="btn small"
+                  href="/studio/team"
+                  aria-label={`${t.team}: ${area.overview.open}`}
+                >
+                  {area.overview.open}
+                </Link>,
+              )}
             {row(
               t.exports,
               exports.settings,

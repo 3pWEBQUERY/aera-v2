@@ -6,7 +6,8 @@ import { Glass } from '@/components/home/glass';
 import { Hero } from '@/components/home/hero';
 import { Fans, Manifest, Start, StudioLedger, Ways } from '@/components/home/sections';
 import { Shell } from '@/components/home/shell';
-import { getMessages, getUser } from '@/lib/server';
+import { getMessages, getUser, serverApi } from '@/lib/server';
+import type { Page as ResultPage, PlanOffer } from '@/lib/types';
 
 export const viewport: Viewport = { themeColor: '#242333' };
 
@@ -17,7 +18,11 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function Page() {
   // Die Startseite bleibt erreichbar, auch wenn die API nicht antwortet.
-  const [user, incoming] = await Promise.all([getUser().catch(() => null), headers()]);
+  const [user, incoming, plans] = await Promise.all([
+    getUser().catch(() => null),
+    headers(),
+    serverApi<ResultPage<PlanOffer>>('/plans').catch(() => null),
+  ]);
   return (
     <Shell
       visitor={!user ? 'guest' : user.creator_id || user.team ? 'creator' : 'fan'}
@@ -30,7 +35,7 @@ export default async function Page() {
         <Glass />
       </Films>
       <Fans />
-      <Calculator />
+      <Calculator offers={plans?.items ?? []} />
       <StudioLedger />
       <Start />
     </Shell>

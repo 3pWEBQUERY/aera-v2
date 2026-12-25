@@ -42,7 +42,7 @@ async function join(c: Creator, roles: TeamRole[], name = 'Tom') {
 describe('Team verwalten (ST-9)', () => {
   it('braucht einen bezahlten Tarif und den zweiten Faktor', async () => {
     const c = await creator(h);
-    expect((await c.request('GET', '/v1/team')).json()).toEqual({ available: false, limit: 20, items: [] });
+    expect(code(await c.request('GET', '/v1/team'))).toEqual([403, 'plan_required']);
     expect(code(await invite(c, 'tom@example.com', ['inbox']))).toEqual([403, 'plan_required']);
     await h.db.sessions.updateMany({ where: { user_id: c.user.id }, data: { mfa_verified_at: null } });
     expect(code(await invite(c, 'tom@example.com', ['inbox']))).toEqual([403, 'mfa_required']);
@@ -161,6 +161,11 @@ describe('Für eine Seite handeln (ST-9)', () => {
       data: { status: 'canceled', ended_at: new Date() },
     });
     expect(code(await write())).toEqual([403, 'team_role_required']);
+    expect(code(await c.request('PATCH', `/v1/team/members/${id}`, { roles: ['finance'] }))).toEqual([
+      403,
+      'plan_required',
+    ]);
+    expect(code(await c.request('DELETE', `/v1/team/members/${id}`))).toEqual([403, 'plan_required']);
     await h.db.creator_plans.updateMany({
       where: { creator_id: c.id },
       data: { status: 'active', ended_at: null },

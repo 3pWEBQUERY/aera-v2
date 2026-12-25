@@ -1810,11 +1810,9 @@ strong > .icon {
   color: var(--up);
   font-weight: 600;
 }
-.plan-all {
+.plan-lines + .plan-lines {
   padding-top: 14px;
   border-top: 1px solid var(--rule);
-  color: var(--text);
-  font-weight: 600;
 }
 .plan-own {
   border-color: var(--up);

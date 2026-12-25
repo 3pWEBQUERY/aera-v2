@@ -32,11 +32,13 @@ export async function teamRoutes(app: App) {
 
   app.get('/team', { config: { access: 'user' } }, async (request) => {
     const { creatorId: creator_id } = requireCreator(request);
-    const [available, rows] = await Promise.all([
-      hasTeamPlan(db, creator_id),
-      db.creator_members.findMany({ where: { creator_id }, include, orderBy: { id: 'asc' } }),
-    ]);
-    return { available, limit: TEAM_MAX, items: rows.map(memberView) };
+    if (!(await hasTeamPlan(db, creator_id))) throw planRequired();
+    const rows = await db.creator_members.findMany({
+      where: { creator_id },
+      include,
+      orderBy: { id: 'asc' },
+    });
+    return { available: true, limit: TEAM_MAX, items: rows.map(memberView) };
   });
 
   app.post(
@@ -80,6 +82,7 @@ export async function teamRoutes(app: App) {
     { config: owner, schema: { params, body: z.strictObject({ roles }) } },
     (request) =>
       editing(request, async (tx, { id: creator_id }) => {
+        if (!(await hasTeamPlan(tx, creator_id))) throw planRequired();
         const known = await tx.creator_members.findFirst({
           where: { id: request.params.memberId, creator_id },
         });
@@ -124,6 +127,7 @@ export async function teamRoutes(app: App) {
 
   app.delete('/team/members/:memberId', { config: owner, schema: { params } }, async (request, reply) => {
     await editing(request, async (tx, { id: creator_id }) => {
+      if (!(await hasTeamPlan(tx, creator_id))) throw planRequired();
       const { count } = await tx.creator_members.deleteMany({
         where: { id: request.params.memberId, creator_id },
       });
@@ -175,7 +179,10 @@ export async function teamRoutes(app: App) {
     async (request, reply) => {
       const { userId } = requireAuth(request);
       const { count } = await db.creator_members.updateMany({
-        where: { AND: [{ id: request.params.memberId }, await invitesFor(db, userId)] },
+        where: {
+          AND: [{ id: request.params.memberId }, await invitesFor(db, userId)],
+          creators: { creator_plans: { ended_at: null, plans: { team_roles: true } } },
+        },
         data: { user_id: userId, accepted_at: new Date() },
       });
       if (!count) throw notFound();

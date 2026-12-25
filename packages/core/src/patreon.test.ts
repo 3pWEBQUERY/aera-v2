@@ -42,3 +42,40 @@ it('sagt, was mit der Datei nicht stimmt', () => {
   expect(read('PK\0\0')).toEqual({ problem: 'not_csv' });
   expect(read('')).toEqual({ problem: 'no_email' });
 });
+
+it('liest deutsche Exporte, zählt doppelte Adressen nur einmal und ignoriert Jahresbeträge', () => {
+  const file = read(
+    [
+      'sep=;',
+      'E-Mail-Adresse;Name;Mitgliedsstatus;Kostenloses Mitglied;Beitrag;Stufe;Währung;Abrechnungsintervall;Mitglied seit',
+      'lea@example.com;Lea;Aktiv;Nein;1,00;Alt;CHF;Monatlich;',
+      'Lea@example.com;"Lea; B";Aktiv;Nein;5,50;Crew;CHF;Monatlich;29.02.2024',
+      'ben@example.com;Ben;Aktiv;Nein;60;Crew;CHF;Jährlich;2026-02-30',
+      'tom@example.com;Tom;Ehemaliges Mitglied;Nein;10;Alt;USD;;',
+      'zoe@example.com;Zoe;;Ja;;Alt;CHF;;',
+      'finn@example.com;Finn;;;0,00;Gast;;;',
+    ].join('\r'),
+  );
+  expect(file).toEqual({
+    members: [
+      { email: 'lea@example.com', name: 'Lea; B', tier: 'crew', since: '2024-02-29' },
+      { email: 'ben@example.com', name: 'Ben', tier: 'crew', since: null },
+    ],
+    tiers: [{ key: 'crew', name: 'Crew', amount_minor: 550, currency: 'CHF' }],
+  });
+  expect(read('Email,Name\nlea@example.com,"offen')).toEqual({ problem: 'not_csv' });
+});
+
+it('schlägt bei gemischten Währungen nur einen tatsächlich gezahlten Preis vor', () => {
+  const text = [
+    '\uFEFFEmail\tTier\tPledge Amount\tCurrency',
+    'a@example.com\tClub\t9\tUSD',
+    'b@example.com\tClub\t9\tEUR',
+    'c@example.com\tClub\t7\tCHF',
+    'd@example.com\tClub\t7\tCHF',
+  ].join('\r\n');
+  const bytes = Uint8Array.from([...text].flatMap((c) => [c.charCodeAt(0) & 255, c.charCodeAt(0) >> 8]));
+  expect(readPatreonFile(bytes)).toMatchObject({
+    tiers: [{ name: 'Club', amount_minor: 700, currency: 'CHF' }],
+  });
+});

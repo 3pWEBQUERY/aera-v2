@@ -8,6 +8,25 @@ import { needsSecondFactor, requireCreator, type Auth } from '../plugins/session
 import { avatarView, imageView } from './images';
 import { invalidField, notFound, Problem } from './problem';
 
+/** Tarif und verfügbare Bereiche der aktiven Seite, auch beim Arbeiten im Team. */
+export async function studioPlan(db: DbLike, creator_id: string) {
+  const current = await db.creator_plans.findFirst({
+    where: { creator_id, ended_at: null },
+    select: {
+      plan_code: true,
+      plans: { select: { team_roles: true, can_hide_badge: true, highlight_minutes_per_month: true } },
+    },
+  });
+  return {
+    plan: current?.plan_code ?? 'standard',
+    plan_access: {
+      team: current?.plans.team_roles ?? false,
+      highlights: (current?.plans.highlight_minutes_per_month ?? 0) > 0,
+      hide_badge: current?.plans.can_hide_badge ?? false,
+    },
+  };
+}
+
 /** Ist die Anfrage vom Inhaber dieser Seite, mit zweitem Faktor, falls nötig? */
 export const isOwner = (auth: Auth | null, creatorId: string) =>
   auth?.creatorId === creatorId && !needsSecondFactor(auth);

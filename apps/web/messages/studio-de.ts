@@ -333,9 +333,9 @@ export const studioDe = {
       startText:
         'Lade deine Mitgliederliste aus Patreon hoch. Du ordnest die Stufen zu und lädst danach alle mit einem persönlichen Link ein.',
       steps: [
-        'Öffne bei Patreon im Creator-Bereich die Seite «Audience».',
-        'Wähle den Export als CSV-Datei. Die Spalten «Email», «Name», «Tier» und «Patron Status» müssen dabei sein.',
-        'Lade die Datei hier hoch.',
+        'Öffne bei Patreon «Audience» und filtere die Liste nach zahlenden Mitgliedern.',
+        'Exportiere die Liste als CSV mit «Email», «Name», «Tier» und «Patron Status». Für Preisvorschläge wähle auch «Pledge Amount», «Currency» und «Charge Frequency».',
+        'Lade die CSV hier hoch und prüfe die Zuordnung. Erst nach deiner Bestätigung versenden wir Einladungen.',
       ],
       privacy:
         'Wir übernehmen nur aktive Mitglieder mit Name, E-Mail, Stufe und Beginn. Die Datei löschen wir gleich nach dem Einlesen. Zahlungsdaten gibt Patreon nicht weiter, darum schliesst jedes Mitglied hier neu ab.',
@@ -570,8 +570,8 @@ export const studioDe = {
         premium: 'Für viel Video und einen eigenen Auftritt',
         business: 'Für grosse Communitys, ohne Gebühr',
       },
-      allFrom: (plan: string, more: boolean) => (more ? `Alles aus ${plan}, dazu:` : `Alles aus ${plan}`),
-      freeTips: 'Auf Trinkgeld fällt in keinem Tarif eine Plattformgebühr an.',
+      creatorTools: 'Eigene Seite, Mitgliedschaften, Beiträge, Shop und Nachrichten',
+      paidVideo: 'Unbegrenztes Abspielen für zahlende Fans',
       month: 'im Monat',
       fee: (percent: string) => `${percent} % Plattformgebühr`,
       tip: (percent: string) => `${percent} % auf Trinkgeld`,
