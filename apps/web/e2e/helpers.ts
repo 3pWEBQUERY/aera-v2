@@ -350,14 +350,19 @@ export const send = (page: Page, method: string, path: string, body: object) =>
     [method, path, body] as const,
   );
 
-/** Öffnet die Kasse. Ein Klick vor dem Laden der Skripte geht verloren, darum notfalls nochmals. */
-export async function openCheckout(page: Page, button: string | RegExp) {
+/** Vor dem Laden der Skripte kann der Klick verloren gehen. Öffnet sich der Dialog verspätet, ist kein weiterer Klick nötig. */
+export async function openDialog(page: Page, button: string | RegExp, dialog = page.getByRole('dialog')) {
+  let clicked = false;
   await expect(async () => {
-    await page.getByRole('button', { name: button }).click({ timeout: 1000 });
-    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 1000 });
-  }).toPass();
-  return page.getByRole('dialog');
+    if (clicked && (await dialog.isVisible())) return;
+    await page.getByRole('button', { name: button }).click({ timeout: 2000 });
+    clicked = true;
+    await expect(dialog).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
+  return dialog;
 }
+
+export const openCheckout = (page: Page, button: string | RegExp) => openDialog(page, button);
 
 /** Weitere Person in einem eigenen Browser, mit eigener IP-Adresse. */
 export async function openVisitor(browser: Browser, baseURL: string | undefined) {

@@ -1,4 +1,4 @@
-import { expect, expectAccessible, expectFullScreen, PHOTO, send, shot, test } from './helpers';
+import { expect, expectAccessible, expectFullScreen, openDialog, PHOTO, send, shot, test } from './helpers';
 import { openShop, visitor } from './shop';
 
 test('gestaltet Kartenbild und Probezeithinweis beim Anlegen und Bearbeiten einer Stufe', async ({
@@ -8,11 +8,7 @@ test('gestaltet Kartenbild und Probezeithinweis beim Anlegen und Bearbeiten eine
   const shop = await openShop(page);
   await page.goto('/studio/angebote');
   const create = page.getByRole('dialog', { name: 'Neue Stufe' });
-  await expect(async () => {
-    if (!(await create.isVisible()))
-      await page.getByRole('button', { name: 'Stufe anlegen' }).click({ timeout: 2000 });
-    await expect(create).toBeVisible({ timeout: 2000 });
-  }).toPass({ timeout: 15_000 });
+  await openDialog(page, 'Stufe anlegen', create);
   await create.getByLabel('Name der Stufe').fill('Atelier');
   await create.getByLabel('Preis im Monat').fill('12');
   await create.getByLabel('Vorteil 1', { exact: true }).fill('Die Proben live mitverfolgen');
@@ -60,11 +56,7 @@ test('gestaltet Kartenbild und Probezeithinweis beim Anlegen und Bearbeiten eine
 
   await page.goto('/seite');
   const edit = page.getByRole('dialog', { name: 'Stufe bearbeiten' });
-  await expect(async () => {
-    if (!(await edit.isVisible()))
-      await page.getByRole('button', { name: 'Atelier: Stufe bearbeiten' }).click({ timeout: 2000 });
-    await expect(edit).toBeVisible({ timeout: 2000 });
-  }).toPass({ timeout: 15_000 });
+  await openDialog(page, 'Atelier: Stufe bearbeiten', edit);
   await expect(edit.getByLabel('Eigener Text zur Probezeit')).toHaveValue(custom);
   await edit.getByLabel('Eigener Text zur Probezeit').fill('  ');
   await edit.getByLabel('Als Hintergrund').check();
