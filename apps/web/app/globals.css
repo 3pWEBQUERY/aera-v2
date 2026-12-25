@@ -1222,13 +1222,32 @@ dialog .phone {
   flex-wrap: wrap;
   gap: 8px;
 }
-.bbtn {
+.bbtn,
+.cp-hero .cp-act > .tag {
   padding: 9px 16px;
   border-radius: var(--r);
-  background: var(--brand);
-  color: var(--on-brand);
   font-weight: 600;
   white-space: nowrap;
+}
+.cp-hero .cp-act > .tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: inherit;
+}
+.cp-hero .cp-act > .tag .icon {
+  width: 1.2em;
+  height: 1.2em;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--up);
+  color: var(--up-bg);
+  stroke-width: 2.5;
+}
+.bbtn {
+  background: var(--brand);
+  color: var(--on-brand);
 }
 .plain .bbtn {
   background: var(--on-brand);

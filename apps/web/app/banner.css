@@ -172,6 +172,17 @@
   .layout-banner .cp {
     padding: 24px 24px 56px;
   }
+  .layout-banner .cp-intro .cp-ava {
+    margin-left: 20px;
+  }
+  .layout-banner :is(.offers, .cp-posts) {
+    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+    gap: 14px;
+  }
+}
+
+/* Erst nebeneinander, wenn neben dem Namen auch alle fünf Profilaktionen Platz haben. */
+@container (min-width: 960px) {
   .layout-banner .cp-intro {
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: 24px;
@@ -183,12 +194,5 @@
     grid-area: 2 / 2;
     align-self: center;
     margin-top: 0;
-  }
-  .layout-banner .cp-intro .cp-ava {
-    margin-left: 20px;
-  }
-  .layout-banner :is(.offers, .cp-posts) {
-    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
-    gap: 14px;
   }
 }
