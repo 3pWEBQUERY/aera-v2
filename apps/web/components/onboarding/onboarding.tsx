@@ -6,13 +6,14 @@ import { api, ApiError } from '@/lib/api';
 import { brandColors } from '@/lib/color';
 import { parsePrice } from '@/lib/money';
 import type { Onboarding as Data } from '@/lib/types';
+import { ImageEditor, type ImageDraft } from '../area/image-editor';
 import { Brand } from '../brand';
 import { CreatorPage } from '../creator-page';
 import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
-import { birthDate, previewOf, stepBody, suggestOffer, toForm, type Form } from './form';
+import { birthDate, picture, previewOf, stepBody, suggestOffer, toForm, type Form } from './form';
 import { GuardianForm } from './guardian-form';
 import { StepAddress, type AddressErrors } from './step-address';
 import { StepFeatures, StepLook, StepOffer, StepTypes, useTypeList, type OfferErrors } from './steps';
@@ -44,6 +45,7 @@ export function Onboarding({
   const offerTouched = useRef(initial.offer !== null);
   const [errors, setErrors] = useState<Errors>({});
   const [attempt, setAttempt] = useState(0);
+  const [avatarDraft, setAvatarDraft] = useState<ImageDraft | null>(null);
   const [uploads, setUploads] = useState<string[]>([]);
   const [paused, setPaused] = useState(false);
   const [preview, setPreview] = useState(false);
@@ -320,6 +322,7 @@ export function Onboarding({
                 {view === 3 && <StepFeatures form={form} set={set} minor={minor} />}
                 {view === 4 && (
                   <StepLook
+                    onAdjust={setAvatarDraft}
                     form={form}
                     set={set}
                     onBusy={(kind, busy) =>
@@ -335,6 +338,21 @@ export function Onboarding({
             </p>
           </div>
         </main>
+        {view === 4 && avatarDraft && (
+          <ImageEditor
+            draft={avatarDraft}
+            onClose={() => setAvatarDraft(null)}
+            onSave={async (avatar_crop) => {
+              await saver.settle();
+              const saved = await api<Data>('PUT', '/onboarding/steps/4?complete=false', {
+                avatar_media_id: avatarDraft.media_id,
+                avatar_crop,
+              });
+              latest.current = { ...latest.current, avatar: picture(saved.avatar) };
+              setForm(latest.current);
+            }}
+          />
+        )}
         <footer className="ob-foot">
           {view !== 1 && (
             <button

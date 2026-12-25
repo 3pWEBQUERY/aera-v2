@@ -1,3 +1,4 @@
+import { PageLogo, PageName } from './page-logo';
 import { CoverImage } from './cover-image';
 import type { PageEvent, Question } from '@aera/core/page';
 import { pageLook } from '@/lib/color';
@@ -126,7 +127,7 @@ const LanguageLink = ({
   );
 };
 
-/** Weg zurück zur Seite, mit dem Logo statt des Namens, wenn es eines gibt. */
+/** Weg zurück zur Seite, mit dem Logo vor dem Namen. */
 export const Back = ({
   page: { creator, theme },
   t,
@@ -135,9 +136,10 @@ export const Back = ({
   path,
 }: Pick<Shared, 't' | 'links' | 'signedIn'> & { page: PageHead; path?: string }) => (
   <div className="cp-top">
-    <a className="btn quiet back" href={links.home}>
+    <a className={theme.logo ? 'cp-home-link' : 'btn quiet back'} href={links.home}>
       <Icon name="back" size={16} />
-      {theme.logo ? <img className="cp-logo" src={imagePath(theme.logo)} alt={creator.name} /> : creator.name}
+      <PageLogo theme={theme} />
+      <span>{creator.name}</span>
     </a>
     <MemberLinks creator={creator} t={t} links={links} signedIn={signedIn} path={path} />
   </div>
@@ -780,12 +782,9 @@ export function Site({
               <CoverImage image={creator.cover} />
             </span>
           )}
-          {(page.theme.logo || shared.signedIn !== undefined) && (
+          {shared.signedIn !== undefined && (
             <div className="cp-tools">
-              {page.theme.logo && <img className="cp-logo" src={imagePath(page.theme.logo)} alt="" />}
-              {shared.signedIn !== undefined && links.follow && (
-                <LanguageLink page={page} className="btn small" />
-              )}
+              {links.follow && <LanguageLink page={page} className="btn small" />}
               <MemberLinks creator={creator} t={t} links={links} signedIn={shared.signedIn} />
             </div>
           )}
@@ -793,7 +792,9 @@ export function Site({
             <div className="cp-ava">
               {creator.avatar ? <img src={imagePath(creator.avatar)} alt="" /> : initials(creator.name)}
             </div>
-            <h1 className="cp-name">{creator.name}</h1>
+            <PageName theme={page.theme}>
+              <h1 className="cp-name">{creator.name}</h1>
+            </PageName>
             {creator.bio && <p className="cp-bio">{creator.bio}</p>}
             <div className="cp-act">
               <Follow page={page} {...shared} />

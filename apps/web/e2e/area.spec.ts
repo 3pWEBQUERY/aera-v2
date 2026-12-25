@@ -79,6 +79,10 @@ test('führt vom Entwurf bis zur öffentlichen Seite', async ({ page, browser })
   await page.getByRole('button', { name: 'Rückgängig' }).click();
   await expect(page.locator('.cover-frame > img')).toBeVisible();
   await page.getByTestId('avatar-file').setInputFiles(await portrait(page));
+  await page
+    .getByRole('dialog', { name: 'Profilbild anpassen' })
+    .getByRole('button', { name: 'Speichern' })
+    .click({ timeout: 30_000 });
   await expect(page.getByRole('button', { name: 'Profilbild ändern' })).toBeVisible({ timeout: 30_000 });
 
   // Abschnitte: hinzufügen, verschieben, entfernen und zurückholen.
@@ -262,8 +266,36 @@ test('zeigt das Profilbild überall rund, egal in welchem Format', async ({ page
     await page
       .getByTestId('avatar-file')
       .setInputFiles({ name: `${name}.png`, mimeType: 'image/png', buffer });
-    await expect(page.locator('.cp-ava img')).toHaveAttribute('src', /images/, { timeout: 30_000 });
+    const editor = page.getByRole('dialog', { name: 'Profilbild anpassen' });
+    await expect(editor).toBeVisible({ timeout: 30_000 });
+    await expectFullScreen(editor);
+    const preview = editor.locator('.crop-preview');
+    await expect(preview).toHaveCSS('border-radius', '50%');
+    const zoom = editor.getByRole('slider', { name: 'Zoom' });
+    const save = editor.getByRole('button', { name: 'Speichern' });
+    await expect(save).toBeEnabled();
+    await zoom.press('PageUp');
+    await preview.press('ArrowLeft');
+    await preview.press('ArrowDown');
+    const position = await preview.locator('img').evaluate((img) => img.style.objectPosition);
+    expect(
+      position
+        .split(' ')
+        .map(parseFloat)
+        .every((n) => n !== 50),
+    ).toBe(true);
+    await expectAccessible(page);
+    await shot(page, `avatar-editor-${name}`);
+    await save.click();
+    await expect(page.locator('.cp-ava img')).toHaveAttribute('src', /avatar\?v=/, { timeout: 30_000 });
     if (old) await expect(page.locator('.cp-ava img')).not.toHaveAttribute('src', old, { timeout: 30_000 });
+    await page.reload();
+    await page.getByRole('button', { name: 'Profilbild anpassen' }).click();
+    await expect(zoom).toHaveValue('130');
+    await expect(preview.locator('img')).toHaveCSS('object-position', position);
+    await editor.getByRole('button', { name: 'Zurücksetzen' }).click();
+    await expect(zoom).toHaveValue('100');
+    await editor.getByRole('button', { name: 'Abbrechen' }).click();
     await expectRound(page, 2);
     await shot(page, `60-avatar-${name}`);
     await page.goto('/studio');

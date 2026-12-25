@@ -1,5 +1,7 @@
+import { coverCrop } from '@aera/core/page';
 import type { Prisma } from '@aera/db';
 import { z } from 'zod';
+import { withAvatar } from '../lib/avatar';
 import { birthDateLocked, checkBirthDate } from '../lib/birth-date';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { invalidField, notFound, Problem } from '../lib/problem';
@@ -19,6 +21,7 @@ function isTimeZone(value: string) {
 const updateBody = z.strictObject({
   display_name: z.string().trim().min(1).max(80).optional(),
   avatar_media_id: z.uuid().nullable().optional(),
+  avatar_crop: coverCrop.optional(),
   birth_date: z.iso.date().optional(),
   locale: z.enum(['de', 'en']).optional(),
   color_mode: z.enum(['light', 'dark', 'auto']).optional(),
@@ -38,7 +41,7 @@ export async function meRoutes(app: App) {
 
   app.patch('/me', { config: { access: 'user' }, schema: { body: updateBody } }, async (request) => {
     const auth = requireAuth(request);
-    const { avatar_media_id, birth_date, ...rest } = request.body;
+    const { avatar_media_id, avatar_crop, birth_date, ...rest } = request.body;
     const data: Prisma.usersUncheckedUpdateInput = { ...rest, avatar_media_id };
     if (avatar_media_id) {
       const usable = await db.media_assets.count({
@@ -58,7 +61,15 @@ export async function meRoutes(app: App) {
         throw new Problem(409, 'birth_date_locked', 'Das Geburtsdatum lässt sich nicht mehr ändern');
       data.birth_date = date;
     }
-    await db.users.update({ where: { id: auth.userId }, data });
+    const update = { where: { id: auth.userId }, data };
+    if (avatar_crop) {
+      await withAvatar(app.ctx, request.body, { uploaded_by: auth.userId, purpose: 'avatar' }, (apply) =>
+        db.$transaction(async (tx) => {
+          await apply(tx);
+          await tx.users.update(update);
+        }),
+      );
+    } else await db.users.update(update);
     return userView(db, env, auth);
   });
 

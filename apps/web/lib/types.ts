@@ -882,6 +882,8 @@ export interface Theme {
   text_color: string | null;
   font: PageFont;
   logo: ApiImage | null;
+  logo_is_svg: boolean;
+  logo_color: string | null;
   mode: PageMode;
   layout: PageLayout;
   /** Anordnung und Aussehen der Beiträge. */

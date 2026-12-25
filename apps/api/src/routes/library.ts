@@ -2,7 +2,7 @@ import type { media_assets, Prisma } from '@aera/db';
 import { recordActivity } from '@aera/db/members';
 import { z } from 'zod';
 import { requirePlayable } from '../lib/access';
-import { imageView } from '../lib/images';
+import { avatarView, imageView } from '../lib/images';
 import { libraryCreators, libraryRows, validEntitlement } from '../lib/library';
 import { pageQuery } from '../lib/pagination';
 import { notFound, Problem } from '../lib/problem';
@@ -35,7 +35,7 @@ export async function libraryRoutes(app: App) {
     id: creator.id,
     handle: creator.handle,
     name: creator.name,
-    avatar: imageView(env, creator.media_assets_creators_id_avatar_media_idTomedia_assets),
+    avatar: avatarView(env, creator.media_assets_creators_id_avatar_media_idTomedia_assets),
   });
   const coversOf = (posts: LibraryPost[]) =>
     db.media_assets.findMany({
@@ -141,7 +141,7 @@ export async function libraryRoutes(app: App) {
         id: creator.id,
         handle: creator.handle,
         name: creator.name,
-        avatar: imageView(env, creator.media_assets_creators_id_avatar_media_idTomedia_assets),
+        avatar: avatarView(env, creator.media_assets_creators_id_avatar_media_idTomedia_assets),
         online: creator.status === 'published',
         following: creator.follows.length > 0,
         email_opt_in: Boolean(creator.follows[0]?.email_opt_in_at),

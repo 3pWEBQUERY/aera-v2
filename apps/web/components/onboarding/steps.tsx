@@ -2,6 +2,7 @@
 import { IMAGE_TYPES, NAME_MAX, suggestedPrices } from '@aera/core/onboarding';
 import { useRef } from 'react';
 import { formatPrice, parsePrice } from '@/lib/money';
+import type { ImageDraft } from '../area/image-editor';
 import { ColorPicker } from '../color-picker';
 import { useLocale, useMessages } from '../i18n';
 import { Icon, type IconName } from '../icons';
@@ -80,18 +81,27 @@ function ImagePicker({
   value,
   onChange,
   onBusy,
+  onAdjust,
 }: {
+  onAdjust?: (image: ImageDraft) => void;
   kind: 'cover' | 'avatar';
   value: Picture | null;
   onChange: (picture: Picture | null) => void;
   onBusy: (busy: boolean) => void;
 }) {
-  const o = useMessages().onboarding;
+  const { onboarding: o, area } = useMessages();
   const input = useRef<HTMLInputElement>(null);
   const { busy, error, valid, upload } = useUpload('public_image');
 
   async function choose(file: File) {
     if (!valid(file)) return;
+    if (onAdjust) {
+      onBusy(true);
+      const media = await upload(file);
+      onBusy(false);
+      if (media) onAdjust({ media_id: media.id });
+      return;
+    }
     // Die Vorschau zeigt das Bild sofort; gespeichert wird es, sobald es fertig aufbereitet ist.
     const url = URL.createObjectURL(file);
     onBusy(true);
@@ -121,6 +131,15 @@ function ImagePicker({
             >
               {value ? o.change : o.choose}
             </button>
+            {value?.id && onAdjust && !busy && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => onAdjust({ media_id: value.id!, crop: value.crop })}
+              >
+                {area.avatar.adjust}
+              </button>
+            )}
             {value && !busy && (
               <button
                 type="button"
@@ -156,7 +175,12 @@ function ImagePicker({
   );
 }
 
-export function StepLook({ form, set, onBusy }: Props & { onBusy: (kind: string, busy: boolean) => void }) {
+export function StepLook({
+  form,
+  set,
+  onBusy,
+  onAdjust,
+}: Props & { onAdjust: (image: ImageDraft) => void; onBusy: (kind: string, busy: boolean) => void }) {
   const t = useMessages().onboarding;
   return (
     <>
@@ -168,6 +192,7 @@ export function StepLook({ form, set, onBusy }: Props & { onBusy: (kind: string,
       />
       <ImagePicker
         kind="avatar"
+        onAdjust={onAdjust}
         value={form.avatar}
         onChange={(avatar) => set({ avatar })}
         onBusy={(busy) => onBusy('avatar', busy)}

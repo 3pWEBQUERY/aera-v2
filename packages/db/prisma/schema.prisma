@@ -881,6 +881,7 @@ model media_assets {
   deleted_at                                                      DateTime?               @db.Timestamptz(6)
   created_at                                                      DateTime                @default(now()) @db.Timestamptz(6)
   copied_from                                                     String?                 @db.Uuid
+  avatar_crop                                                     Json?
   alert_rules_alert_rules_creator_id_image_media_idTomedia_assets alert_rules[]           @relation("alert_rules_creator_id_image_media_idTomedia_assets")
   alert_rules_alert_rules_creator_id_sound_media_idTomedia_assets alert_rules[]           @relation("alert_rules_creator_id_sound_media_idTomedia_assets")
   avatar_pack_images                                              avatar_pack_images[]
@@ -2049,6 +2050,8 @@ model themes {
   updated_at          DateTime      @default(now()) @db.Timestamptz(6)
   layout              String        @default("split")
   post_display        Json          @default("{}")
+  logo_is_svg         Boolean       @default(false)
+  logo_color          String?
   creators            creators      @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   media_assets        media_assets? @relation(fields: [creator_id, logo_media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
 

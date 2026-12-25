@@ -3883,6 +3883,7 @@ paths:
           enum:
           - thumbnail
           - display
+          - avatar
           - blur
           - og_image
       - name: blur
@@ -22480,7 +22481,7 @@ components:
       - message
     CoverCrop:
       type: object
-      description: Anker im Titelbild und Vergrösserung in Prozent.
+      description: Anker im Titelbild oder Profilbild und Vergrösserung in Prozent.
       additionalProperties: false
       required: [x, y, zoom]
       properties:
@@ -22559,6 +22560,8 @@ components:
       type: object
       description: Eigenes Bild eines Mitglieds oder eines aus dem Paket, das der Creator gewählt hat.
       properties:
+        crop:
+          $ref: '#/components/schemas/CoverCrop'
         media_id:
           type:
           - string
@@ -22704,6 +22707,9 @@ components:
     UserUpdate:
       type: object
       properties:
+        avatar_crop:
+          description: Zusammen mit avatar_media_id senden.
+          $ref: '#/components/schemas/CoverCrop'
         display_name:
           type: string
         avatar_media_id:
@@ -23015,6 +23021,9 @@ components:
     CreatorUpdate:
       type: object
       properties:
+        avatar_crop:
+          description: Zusammen mit avatar_media_id senden.
+          $ref: '#/components/schemas/CoverCrop'
         cover_crop:
           description: Zusammen mit cover_media_id senden.
           $ref: '#/components/schemas/CoverCrop'
@@ -23270,6 +23279,9 @@ components:
     OnboardingStep4:
       type: object
       properties:
+        avatar_crop:
+          description: Zusammen mit avatar_media_id senden.
+          $ref: '#/components/schemas/CoverCrop'
         avatar_media_id:
           type:
           - string
@@ -23518,6 +23530,13 @@ components:
     Theme:
       type: object
       properties:
+        logo_is_svg:
+          type: boolean
+          description: Aus SVG importiertes Logo, vor dem Hochladen in PNG umgewandelt.
+        logo_color:
+          type: [string, 'null']
+          pattern: '^#[0-9a-fA-F]{6}$'
+          description: Einfarbiges SVG-Logo, null für die Originalfarben.
         accent_color:
           type: string
         background_color:
@@ -23564,6 +23583,8 @@ components:
       - text_color
       - font
       - logo
+      - logo_is_svg
+      - logo_color
       - mode
       - layout
       - post_display
@@ -23571,6 +23592,13 @@ components:
     ThemeUpdate:
       type: object
       properties:
+        logo_is_svg:
+          type: boolean
+          description: Aus SVG importiertes Logo, vor dem Hochladen in PNG umgewandelt.
+        logo_color:
+          type: [string, 'null']
+          pattern: '^#[0-9a-fA-F]{6}$'
+          description: Einfarbiges SVG-Logo, null für die Originalfarben.
         accent_color:
           type: string
         background_color:

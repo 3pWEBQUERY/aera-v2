@@ -1,6 +1,6 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { ApiError, setWorkspace } from '@/lib/api';
 import type { AreaData } from '@/lib/area';
 import type { AlertWidget, AutomationInput, OverlayWidget, PostDraft } from '@/lib/types';
@@ -13,6 +13,7 @@ import { ColorBox, FeatureBox, GuardianBox, OfferBox, PayoutBox, PublishBox } fr
 import { BundleEditor } from './bundle-editor';
 import { AutomationEditor } from './automation-editor';
 import { BulkEditor } from './bulk-editor';
+import { AreaContext, type Area } from './context';
 import { CollectionEditor } from './collection-editor';
 import { PostEditor } from './post-editor';
 import { TierEditor } from './offer-editors';
@@ -34,18 +35,6 @@ interface Toast {
   text: string;
   undo?: () => void;
 }
-interface Area {
-  data: AreaData;
-  open: (task: Task) => void;
-  close: () => void;
-  say: (text: string, undo?: () => void) => void;
-  /** Lädt den Stand vom Server neu, nachdem sich etwas geändert hat. */
-  refresh: () => void;
-  /** Führt eine Änderung ohne eigenen Dialog aus und meldet, wie sie ausging. */
-  act: (change: () => Promise<unknown>, done: string, undo?: () => Promise<unknown>) => Promise<void>;
-}
-
-const AreaContext = createContext<Area | null>(null);
 export function useArea() {
   const area = useContext(AreaContext);
   if (!area) throw new Error('useArea braucht AreaProvider');

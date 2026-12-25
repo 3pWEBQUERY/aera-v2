@@ -460,6 +460,9 @@ a.address:hover {
 .round-btn.second {
   right: -46px;
 }
+.round-btn.third {
+  right: -84px;
+}
 .editing section {
   position: relative;
 }
@@ -2117,6 +2120,9 @@ textarea.code,
   touch-action: none;
   user-select: none;
   cursor: grab;
+}
+.crop-preview[data-round] {
+  border-radius: 50%;
 }
 .crop-preview:focus-visible {
   outline: 2px solid #fff;

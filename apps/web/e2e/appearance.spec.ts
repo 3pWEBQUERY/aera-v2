@@ -102,6 +102,10 @@ test('zeigt die eigene Seite mit breitem Titelbild und Reitern', async ({ page }
   await cropDialog.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByRole('button', { name: 'Titelbild ändern' })).toBeVisible({ timeout: 30_000 });
   await page.getByTestId('avatar-file').setInputFiles(PHOTO);
+  await page
+    .getByRole('dialog', { name: 'Profilbild anpassen' })
+    .getByRole('button', { name: 'Speichern' })
+    .click({ timeout: 30_000 });
   await expect(page.getByRole('button', { name: 'Profilbild ändern' })).toBeVisible({ timeout: 30_000 });
   await expectAccessible(page);
   await shot(page, '82-bearbeiten', true);

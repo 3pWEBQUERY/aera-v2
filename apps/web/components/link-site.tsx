@@ -1,3 +1,4 @@
+import { PageName } from './page-logo';
 import { CoverImage } from './cover-image';
 import { embedOf, linkPageUrl, networkOf } from '@aera/core/link-page';
 import { linkLook } from '@/lib/link-look';
@@ -321,13 +322,14 @@ export function LinkSite({ page, slug, posts, t, locale, links, signedIn, previe
           </span>
         )}
         <ShareButton name={creator.name} preview={preview} />
-        {theme.logo && <img className="cp-logo" src={imagePath(theme.logo)} alt="" />}
         {!photo && (
           <div className="cp-ava">
             {creator.avatar ? <img src={imagePath(creator.avatar)} alt="" /> : initials(creator.name)}
           </div>
         )}
-        <h1 className="cp-name">{creator.name}</h1>
+        <PageName theme={theme}>
+          <h1 className="cp-name">{creator.name}</h1>
+        </PageName>
         {creator.bio && <p className="cp-bio">{creator.bio}</p>}
         <div className="cp-act">
           <Follow page={page} t={t} links={links} signedIn={signedIn} preview={preview} />

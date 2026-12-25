@@ -1,9 +1,9 @@
 'use client';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { Dialog } from '../dialog';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
-import { useArea } from './area';
+import { AreaContext } from './context';
 
 /** Editor oder Auswahl über die ganze Fläche. Fragt nach, bevor ungespeicherte Änderungen verloren gehen. */
 export function Sheet({
@@ -25,8 +25,9 @@ export function Sheet({
   children: React.ReactNode;
 }) {
   const t = useMessages().area;
-  const area = useArea();
-  const close = onClose ?? area.close;
+  const area = useContext(AreaContext);
+  const close = onClose ?? area?.close;
+  if (!close) throw new Error('Sheet braucht onClose oder einen AreaProvider');
   const [asking, setAsking] = useState(false);
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();

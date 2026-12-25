@@ -2,17 +2,15 @@
 import { DEFAULT_COVER_CROP, type CoverCrop } from '@aera/core/page';
 import { useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { api } from '@/lib/api';
 import { coverStyle, moveCover, type Point } from '@/lib/cover-crop';
 import { mediaPath } from '@/lib/images';
 import type { ApiImage } from '@/lib/types';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { useAction } from '../use-action';
-import { useArea } from './area';
 import { Sheet } from './sheet';
 
-export type CoverDraft = Pick<ApiImage, 'media_id' | 'crop'>;
+export type ImageDraft = Pick<ApiImage, 'media_id' | 'crop'>;
 
 const directions = {
   left: { x: -1, y: 0 },
@@ -31,18 +29,20 @@ function gesture(points: Map<number, Point>) {
   };
 }
 
-export function CoverEditor({
+export function ImageEditor({
   draft,
   frame,
+  onSave,
   onClose,
 }: {
-  draft: CoverDraft;
-  frame: RefObject<HTMLSpanElement | null>;
+  draft: ImageDraft;
+  /** Ohne Titelbildrahmen gilt die runde Profilbildvorschau. */
+  frame?: RefObject<HTMLSpanElement | null>;
+  onSave: (crop: CoverCrop) => Promise<void>;
   onClose: () => void;
 }) {
   const area = useMessages().area;
   const t = area.cover;
-  const { refresh, say } = useArea();
   const { pending, error, run } = useAction();
   const [crop, setCrop] = useState(draft.crop ?? DEFAULT_COVER_CROP);
   const [ratio, setRatio] = useState(1);
@@ -55,7 +55,8 @@ export function CoverEditor({
 
   // Die Fläche auf der echten Seite bestimmt den Ausschnitt, auch nach einer Drehung des Geräts.
   useLayoutEffect(() => {
-    const element = frame.current!;
+    const element = frame?.current;
+    if (!element) return;
     const measure = () => {
       const { width, height } = element.getBoundingClientRect();
       if (width && height) setRatio(width / height);
@@ -102,16 +103,14 @@ export function CoverEditor({
   const save = () => {
     if (!image) return;
     void run('save', async () => {
-      await api('PATCH', '/creators/me', { cover_media_id: draft.media_id, cover_crop: crop });
-      refresh();
-      say(t.saved);
+      await onSave(crop);
       onClose();
     });
   };
 
   return createPortal(
     <Sheet
-      title={t.adjust}
+      title={frame ? t.adjust : area.avatar.adjust}
       onClose={() => !pending && onClose()}
       onSubmit={save}
       footer={
@@ -140,6 +139,7 @@ export function CoverEditor({
           <div
             ref={preview}
             className="crop-preview"
+            data-round={!frame || undefined}
             data-dragging={dragging || undefined}
             style={{ aspectRatio: ratio, width: `min(100cqw, ${ratio * 100}cqh)` }}
             tabIndex={0}

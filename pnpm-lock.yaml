@@ -92,6 +92,9 @@ importers:
       pdfkit:
         specifier: ^0.21.0
         version: 0.21.0
+      sharp:
+        specifier: ^0.35.6
+        version: 0.35.6(@types/node@22.20.8)
       stripe:
         specifier: ^23.4.0
         version: 23.4.0(@types/node@22.20.8)

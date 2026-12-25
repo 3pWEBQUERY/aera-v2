@@ -6,7 +6,7 @@ import { titleFrom } from '@aera/core/uploads';
 import { Prisma, type media_assets } from '@aera/db';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { imageView } from '../lib/images';
+import { avatarView } from '../lib/images';
 import { libraryCreators } from '../lib/library';
 import { feedIdOf, feedToken, isFeedToken } from '../lib/podcasts';
 import { notFound } from '../lib/problem';
@@ -64,7 +64,7 @@ export async function podcastRoutes(app: App) {
           id: creator.id,
           handle: creator.handle,
           name: creator.name,
-          avatar: imageView(env, creator.media_assets_creators_id_avatar_media_idTomedia_assets),
+          avatar: avatarView(env, creator.media_assets_creators_id_avatar_media_idTomedia_assets),
         },
         episodes: rows.find((r) => r.id === creator.id)!.episodes,
         url: feed ? `${env.WEB_ORIGIN}/v1/podcast/${feedToken(env, feed)}` : null,

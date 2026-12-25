@@ -65,6 +65,25 @@ describe('Design (S-4)', () => {
     expect((await theme(c, { logo_media_id: null })).json().logo).toBeNull();
   });
 
+  it('färbt nur als SVG importierte Logos und verwirft die Farbe beim Wechsel', async () => {
+    const c = await creator({ published: true });
+    const logo_media_id = (await image(c)).id;
+    expect((await theme(c, { logo_color: '#ffffff' })).statusCode).toBe(422);
+    expect((await theme(c, { logo_is_svg: true })).statusCode).toBe(422);
+    expect((await theme(c, { logo_media_id, logo_is_svg: true })).json()).toMatchObject({
+      logo_color: null,
+      logo_is_svg: true,
+    });
+    expect((await theme(c, { logo_color: 'blue' })).statusCode).toBe(422);
+    expect((await theme(c, { logo_color: '#34ABCD' })).json().logo_color).toBe('#34abcd');
+    expect((await c.get('/creators/' + c.handle)).theme.logo_color).toBe('#34abcd');
+    expect((await theme(c, { logo_media_id: (await image(c)).id })).json()).toMatchObject({
+      logo_color: null,
+      logo_is_svg: false,
+    });
+    expect((await theme(c, { logo_color: '#ffffff' })).statusCode).toBe(422);
+  });
+
   it('nimmt nur lesbare Schrift und nur zusammen mit einem Hintergrund', async () => {
     const c = await creator();
     expect((await theme(c, { text_color: '#ff0000' })).json().text_color).toBeNull();

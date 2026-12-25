@@ -39,8 +39,18 @@ test('führt Gespräche mit Bildern, Videos und Smileys, und der Creator verwalt
   // Lea wählt im Konto ein Profilbild. Es steht danach bei allem, was sie schreibt.
   await lea.goto('/konto/profil');
   await lea.getByTestId('picture-file').setInputFiles(PHOTO);
+  await lea
+    .getByRole('dialog', { name: 'Profilbild anpassen' })
+    .getByRole('button', { name: 'Speichern' })
+    .click({ timeout: 30_000 });
   await expect(lea.getByText('Profilbild gespeichert')).toBeVisible({ timeout: 20_000 });
   await expect(lea.getByRole('button', { name: 'Bild ändern' })).toBeVisible();
+  await lea.getByRole('button', { name: 'Profilbild anpassen' }).click();
+  const editor = lea.getByRole('dialog', { name: 'Profilbild anpassen' });
+  await expect(editor.getByRole('button', { name: 'Speichern' })).toBeEnabled();
+  await editor.getByRole('button', { name: 'Vergrössern' }).click();
+  await editor.getByRole('button', { name: 'Speichern' }).click();
+  await expect(editor).toBeHidden();
   await expectRound(lea, 1);
   await expectAccessible(lea);
   await shot(lea, '93-profilbild');

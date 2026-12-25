@@ -1,7 +1,7 @@
 'use client';
 import { IMAGE_TYPES, NAME_MAX } from '@aera/core/onboarding';
 import { BIO_MAX, HOME_SECTIONS, SECTION_TITLE_MAX, type SectionKind } from '@aera/core/page';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { pageLook } from '@/lib/color';
 import { imagePath } from '@/lib/images';
@@ -10,13 +10,13 @@ import { CoverImage } from '../cover-image';
 import { initials } from '../creator-page';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
+import { PageName } from '../page-logo';
 import { sectionId } from '../page-parts';
 import { SectionTabs } from '../section-tabs';
-import { useAction } from '../use-action';
 import { useAutosave } from '../use-autosave';
 import { useUpload } from '../use-upload';
 import { useArea } from './area';
-import { CoverEditor, type CoverDraft } from './cover-editor';
+import { ImageEditor, type ImageDraft } from './image-editor';
 import { Editable } from './editable';
 import { Head, Status } from './head';
 import { Progress } from './progress';
@@ -114,17 +114,19 @@ export function PageEditor() {
         <h1 className="vh">{t.title}</h1>
         <div className="cp">
           <Hero>
-            <Editable
-              className="cp-name"
-              value={name}
-              label={t.name}
-              max={NAME_MAX}
-              onChange={(value) => changeProfile({ name: value, bio })}
-              onDone={() => {
-                if (!name.trim()) setName(creator.name);
-                settle();
-              }}
-            />
+            <PageName theme={data.theme}>
+              <Editable
+                className="cp-name"
+                value={name}
+                label={t.name}
+                max={NAME_MAX}
+                onChange={(value) => changeProfile({ name: value, bio })}
+                onDone={() => {
+                  if (!name.trim()) setName(creator.name);
+                  settle();
+                }}
+              />
+            </PageName>
             <Editable
               className="cp-bio"
               value={bio}
@@ -286,8 +288,7 @@ function Hero({ children }: { children: React.ReactNode }) {
   const { data, open } = useArea();
   const { cover, avatar, name } = data.creator;
   const frame = useRef<HTMLSpanElement>(null);
-  const [draft, setDraft] = useState<CoverDraft | null>(null);
-  const coverPicker = useImage('cover', setDraft);
+  const coverPicker = useImage('cover', frame);
   const avatarPicker = useImage('avatar');
   const error = coverPicker.error || avatarPicker.error;
   return (
@@ -295,7 +296,6 @@ function Hero({ children }: { children: React.ReactNode }) {
       <span className="cover-frame" ref={frame}>
         {cover && <CoverImage image={cover} />}
       </span>
-      {draft && <CoverEditor draft={draft} frame={frame} onClose={() => setDraft(null)} />}
       <div className="cp-tools">
         {coverPicker.element}
         <button
@@ -308,7 +308,6 @@ function Hero({ children }: { children: React.ReactNode }) {
           <Icon name="edit" size={16} />
           <span className="tool-label">{t.color}</span>
         </button>
-        {data.theme.logo && <img className="cp-logo" src={imagePath(data.theme.logo)} alt="" />}
         {error && (
           <p className="notice" role="alert">
             {error}
@@ -326,24 +325,36 @@ function Hero({ children }: { children: React.ReactNode }) {
   );
 }
 
-function useImage(kind: 'cover' | 'avatar', editCover?: (draft: CoverDraft) => void) {
+function useImage(kind: 'cover' | 'avatar', frame?: RefObject<HTMLSpanElement | null>) {
   const t = useMessages().area;
-  const { data, refresh, act } = useArea();
+  const { data, refresh, act, say } = useArea();
   const input = useRef<HTMLInputElement>(null);
   const picture = useUpload('public_image');
-  const { run, error } = useAction();
+  const [draft, setDraft] = useState<ImageDraft | null>(null);
   const image = data.creator[kind];
-  const save = (id: string | null) =>
+  const save = (id: string | null, crop?: ImageDraft['crop']) =>
     api('PATCH', '/creators/me', {
       [`${kind}_media_id`]: id,
-      ...(editCover && id && image?.crop && { cover_crop: image.crop }),
+      ...(crop && { [`${kind}_crop`]: crop }),
     });
   const label = picture.busy ? t.uploading : image ? t[kind].change : t[kind].add;
   const small = kind === 'avatar';
   return {
-    error: picture.error || error,
+    error: picture.error,
     element: (
       <>
+        {draft && (
+          <ImageEditor
+            draft={draft}
+            frame={frame}
+            onClose={() => setDraft(null)}
+            onSave={async (crop) => {
+              await save(draft.media_id, crop);
+              refresh();
+              say(t[kind].saved);
+            }}
+          />
+        )}
         <button
           type="button"
           className={small ? 'round-btn' : 'btn small'}
@@ -355,29 +366,29 @@ function useImage(kind: 'cover' | 'avatar', editCover?: (draft: CoverDraft) => v
           <Icon name={small ? 'edit' : 'art'} size={16} />
           {!small && <span className="tool-label">{label}</span>}
         </button>
-        {image && editCover && !picture.busy && (
+        {image && !picture.busy && (
           <button
             type="button"
-            className="btn small"
-            title={t.cover.adjust}
-            aria-label={t.cover.adjust}
-            onClick={() => editCover(image)}
+            className={small ? 'round-btn second' : 'btn small'}
+            title={t[kind].adjust}
+            aria-label={t[kind].adjust}
+            onClick={() => setDraft(image)}
           >
             <Icon name="crop" size={16} />
-            <span className="adjust-label">{t.cover.adjustShort}</span>
+            {!small && <span className="adjust-label">{t.cover.adjustShort}</span>}
           </button>
         )}
         {image && !picture.busy && (
           <button
             type="button"
-            className={small ? 'round-btn second' : 'btn small'}
+            className={small ? 'round-btn third' : 'btn small'}
             aria-label={t[kind].remove}
             title={t[kind].remove}
             onClick={() =>
               act(
                 () => save(null),
                 t[kind].removed,
-                () => save(image.media_id),
+                () => save(image.media_id, image.crop),
               )
             }
           >
@@ -395,12 +406,7 @@ function useImage(kind: 'cover' | 'avatar', editCover?: (draft: CoverDraft) => v
             target.value = '';
             if (!file || !picture.valid(file)) return;
             const media = await picture.upload(file);
-            if (!media) return;
-            if (editCover) return editCover({ media_id: media.id });
-            await run('save', async () => {
-              await save(media.id);
-              refresh();
-            });
+            if (media) setDraft({ media_id: media.id });
           }}
         />
       </>

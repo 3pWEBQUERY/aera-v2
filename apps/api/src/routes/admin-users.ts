@@ -8,7 +8,7 @@ import type { Env } from '../env';
 import { audit } from '../lib/audit';
 import { birthDateLocked, checkBirthDate } from '../lib/birth-date';
 import { actionView, findActions, liftAction, notifyModeration, takeAction } from '../lib/moderation';
-import { imageView, userImage } from '../lib/images';
+import { avatarView, userImage } from '../lib/images';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { normalizeEmail } from '../lib/users';
@@ -44,10 +44,10 @@ const creatorOf = ({ creators_creators_owner_user_idTousers: creator }: Row) =>
 /** Creator zeigen das Bild ihrer Seite, sonst gilt das Profilbild aus dem Konto. */
 const facesOf = (env: Env, row: Row) => {
   const creator = creatorOf(row);
-  const own = imageView(env, row.media_assets_users_avatar_media_idTomedia_assets);
+  const own = avatarView(env, row.media_assets_users_avatar_media_idTomedia_assets);
   if (!creator) return { avatar: own, creator };
   const { media_assets_creators_id_avatar_media_idTomedia_assets: image, ...ref } = creator;
-  return { avatar: imageView(env, image) ?? own, creator: ref };
+  return { avatar: avatarView(env, image) ?? own, creator: ref };
 };
 /** Das höchste Recht zählt: Ein Admin darf alles, was die Moderation darf. */
 const roleOf = ({ platform_roles_platform_roles_user_idTousers: roles }: Row) =>

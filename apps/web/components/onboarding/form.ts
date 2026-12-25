@@ -20,6 +20,7 @@ export const TILE_NAMES = Object.keys(TILES) as Tile[];
 export interface Picture {
   id: string | null;
   url: string;
+  crop?: NonNullable<Onboarding['avatar']>['crop'];
 }
 export interface Form {
   name: string;
@@ -37,7 +38,8 @@ export interface Form {
 }
 export type SetForm = (change: Partial<Form>) => void;
 
-const picture = (image: Onboarding['avatar']) => image && { id: image.media_id, url: image.url };
+export const picture = (image: Onboarding['avatar']) =>
+  image && { id: image.media_id, url: image.url, crop: image.crop };
 export const typesOf = (tiles: Tile[]) => tiles.flatMap((tile) => [...TILES[tile]]);
 
 /** Vorschlag für Schritt 5 nach Tätigkeit und eingeschalteten Funktionen. */

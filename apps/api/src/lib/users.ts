@@ -5,7 +5,7 @@ import type { Env } from '../env';
 import { needsSecondFactor, type Auth } from '../plugins/sessions';
 import { invitesFor } from './team';
 import { hasAnalyticsConsent } from './consent';
-import { imageView, userImage } from './images';
+import { avatarView, userImage } from './images';
 import { Problem } from './problem';
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
@@ -65,7 +65,7 @@ export async function userView(db: Db, env: Env, auth: Omit<Auth, 'sessionId'>) 
     email: user.email,
     email_verified: user.email_verified_at !== null,
     display_name: user.display_name,
-    avatar: imageView(env, user.media_assets_users_avatar_media_idTomedia_assets),
+    avatar: avatarView(env, user.media_assets_users_avatar_media_idTomedia_assets),
     birth_date: user.birth_date?.toISOString().slice(0, 10) ?? null,
     locale: user.locale,
     color_mode: user.color_mode,

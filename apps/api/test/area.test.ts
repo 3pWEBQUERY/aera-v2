@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { hashToken } from '@aera/core/tokens';
+import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openRequirements, type Payouts, type PayoutStatus } from '../src/lib/payouts';
 import { code, createHarness, type Harness } from './harness';
@@ -438,6 +439,45 @@ describe('Stufen und Produkte', () => {
     });
     expect((await c.send('DELETE', `/v1/products/${b.id}`)).statusCode).toBe(204);
     expect((await c.get('/products')).items).toHaveLength(1);
+  });
+
+  it('erzeugt den Profilbildausschnitt aus dem eigenen Bild und lässt die volle Ansicht unverändert', async () => {
+    const c = await online();
+    const save = (body: object) => c.send('PATCH', '/v1/creators/me', body);
+    const avatar_media_id = await image(c, 'public_image');
+    const original = await sharp({ create: { width: 400, height: 200, channels: 3, background: '#ff0000' } })
+      .composite([
+        {
+          input: { create: { width: 100, height: 100, channels: 3, background: '#0000ff' } },
+          left: 300,
+          top: 100,
+        },
+      ])
+      .webp()
+      .toBuffer();
+    const key = `images/${avatar_media_id}/display.webp`;
+    h.files.set(key, original);
+    const avatar_crop = { x: 100, y: 100, zoom: 200 };
+    const body = { avatar_media_id, avatar_crop };
+    expect((await save({ avatar_crop })).statusCode).toBe(422);
+    expect((await save({ ...body, avatar_crop: { ...avatar_crop, zoom: 401 } })).statusCode).toBe(422);
+    expect((await (await creator()).send('PATCH', '/v1/creators/me', body)).statusCode).toBe(422);
+    expect((await c.send('PATCH', '/v1/me', body)).statusCode).toBe(422);
+    const { avatar } = (await save(body)).json();
+    expect(avatar).toMatchObject({ media_id: avatar_media_id, crop: avatar_crop, width: 100, height: 100 });
+    expect((await c.get('/creators/' + c.handle)).creator.avatar).toEqual(avatar);
+    const url = new URL(avatar.url);
+    const response = await h.browser().request('GET', url.pathname + url.search);
+    expect(response.statusCode).toBe(200);
+    const { channels } = await sharp(response.rawPayload).stats();
+    expect(channels[2]!.mean).toBeGreaterThan(240);
+    const second = (await save({ ...body, avatar_crop: { x: 0, y: 0, zoom: 100 } })).json().avatar;
+    expect(second.url).not.toEqual(avatar.url);
+    expect(second.width).toBe(200);
+    expect(h.files.get(key)).toEqual(original);
+    expect([...h.files.keys()].filter((k) => k.startsWith(`images/${avatar_media_id}/avatar-`))).toHaveLength(
+      1,
+    );
   });
 
   it('zeigt den Titelbildausschnitt öffentlich und setzt ihn für ein neues Bild zurück', async () => {

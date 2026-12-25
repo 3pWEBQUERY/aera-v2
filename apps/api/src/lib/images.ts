@@ -5,6 +5,7 @@ import {
   packAvatarPath,
   pickAvatar,
 } from '@aera/core/avatar-packs';
+import type { CoverCrop } from '@aera/core/page';
 import type { creators, DbLike, media_assets, Prisma } from '@aera/db';
 import type { Env } from '../env';
 
@@ -19,6 +20,19 @@ export const imageView = (env: Env, media: media_assets | null) =>
         alt: media.alt_text,
       }
     : null;
+
+export function avatarView(env: Env, media: media_assets | null) {
+  const view = imageView(env, media);
+  if (!view || !media?.avatar_crop) return view;
+  const { version, size, ...crop } = media.avatar_crop as CoverCrop & { version: string; size: number };
+  return {
+    ...view,
+    crop,
+    url: `${env.WEB_ORIGIN}/v1/images/${media.id}/avatar?v=${version}`,
+    width: size,
+    height: size,
+  };
+}
 
 /** Lädt das Profilbild einer Person mit, das sie im Konto gewählt hat. */
 export const userImage = {
@@ -68,7 +82,7 @@ export async function packAvatars(
  * vor, sonst kommt eines aus dem Paket (`packAvatars`).
  */
 export const memberImage = (env: Env, avatarOf: Awaited<ReturnType<typeof packAvatars>>, user: WithImage) =>
-  imageView(env, user.media_assets_users_avatar_media_idTomedia_assets) ?? avatarOf(user.id);
+  avatarView(env, user.media_assets_users_avatar_media_idTomedia_assets) ?? avatarOf(user.id);
 
 /** Dasselbe für viele Mitglieder eines Creators auf einmal. */
 export async function memberImages(db: DbLike, env: Env, creatorId: string, userIds: string[]) {

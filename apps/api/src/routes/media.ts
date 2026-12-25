@@ -479,7 +479,9 @@ export async function mediaRoutes(app: App) {
     '/images/:mediaId/:variant',
     {
       schema: {
-        params: mediaParams.extend({ variant: z.enum(['thumbnail', 'display', 'blur', 'og_image']) }),
+        params: mediaParams.extend({
+          variant: z.enum(['thumbnail', 'display', 'avatar', 'blur', 'og_image']),
+        }),
         querystring: z.object({ blur: previewSettings.shape.blur.optional() }),
       },
     },

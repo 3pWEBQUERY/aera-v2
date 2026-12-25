@@ -24,6 +24,7 @@ import type {
 import type { Locale } from '@/messages';
 import { AppSetup } from './app-setup';
 import { Appearance } from './appearance';
+import { ImageEditor, type ImageDraft } from './area/image-editor';
 import { Brand } from './brand';
 import { initials } from './creator-page';
 import { Dialog } from './dialog';
@@ -240,23 +241,31 @@ function CreatorLink({ started }: { started: boolean }) {
   );
 }
 
-/** Das Profilbild der Person, zu sehen bei ihren Kommentaren. Es speichert sich gleich nach dem Hochladen. */
+/** Das Profilbild der Person, zu sehen bei ihren Kommentaren. Der Ausschnitt lässt sich jederzeit ändern. */
 function Picture({ user, onDone }: { user: User; onDone: (text: string) => void }) {
-  const t = useMessages().account.picture;
+  const { account, area } = useMessages();
+  const t = account.picture;
+  const [draft, setDraft] = useState<ImageDraft | null>(null);
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const choose = useRef<HTMLButtonElement>(null);
   const upload = useUpload('avatar');
   const { run, pending, error } = useAction();
   const busy = upload.busy || pending !== null;
-  const save = (id: string | null, text: string) =>
-    run('save', async () => {
-      await api('PATCH', '/me', { avatar_media_id: id });
-      router.refresh();
-      onDone(text);
-    });
+  const save = async (id: string | null, avatar_crop?: ImageDraft['crop']) => {
+    await api('PATCH', '/me', { avatar_media_id: id, avatar_crop });
+    router.refresh();
+    onDone(id ? t.saved : t.removed);
+  };
   return (
     <div className="own-picture">
+      {draft && (
+        <ImageEditor
+          draft={draft}
+          onClose={() => setDraft(null)}
+          onSave={(crop) => save(draft.media_id, crop)}
+        />
+      )}
       <span className="face" aria-hidden="true">
         {user.avatar ? (
           <img src={imagePath(user.avatar)} alt="" />
@@ -279,6 +288,11 @@ function Picture({ user, onDone }: { user: User; onDone: (text: string) => void 
             {upload.busy ? t.uploading : user.avatar ? t.change : t.add}
           </button>
           {user.avatar && (
+            <button type="button" className="btn small" disabled={busy} onClick={() => setDraft(user.avatar)}>
+              {area.avatar.adjust}
+            </button>
+          )}
+          {user.avatar && (
             <button
               type="button"
               className="btn small"
@@ -287,7 +301,7 @@ function Picture({ user, onDone }: { user: User; onDone: (text: string) => void 
                 if (busy) return;
                 // Der Knopf verschwindet mit dem Bild.
                 choose.current?.focus();
-                void save(null, t.removed);
+                void run('remove', () => save(null));
               }}
             >
               {t.remove}
@@ -309,7 +323,7 @@ function Picture({ user, onDone }: { user: User; onDone: (text: string) => void 
           target.value = '';
           if (!file || !upload.valid(file)) return;
           const media = await upload.upload(file);
-          if (media) await save(media.id, t.saved);
+          if (media) setDraft({ media_id: media.id });
         }}
       />
     </div>

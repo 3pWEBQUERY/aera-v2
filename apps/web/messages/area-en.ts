@@ -129,6 +129,8 @@ export const areaEn: typeof areaDe = {
       removed: 'Cover image removed.',
     },
     avatar: {
+      adjust: 'Adjust profile picture',
+      saved: 'Profile picture saved.',
       add: 'Add profile picture',
       change: 'Change profile picture',
       remove: 'Remove profile picture',

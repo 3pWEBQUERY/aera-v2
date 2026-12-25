@@ -508,7 +508,11 @@ export const studioDe = {
       },
       logo: 'Logo',
       logoText:
-        'Steht oben auf deiner Seite und über deinen Beiträgen. Am besten als PNG mit durchsichtigem Hintergrund.',
+        'Das Logo steht direkt vor deinem Seitennamen. Verwende eine transparente Datei. Bei SVG kannst du die Farbe ändern.',
+      logoColor: 'Logofarbe anpassen',
+      logoOriginal: 'Schalte die Farbe aus, um die Originalfarben zu zeigen.',
+      logoInvalid:
+        'Dieses SVG lässt sich nicht laden. Wähle ein gültiges SVG ohne Skripte oder eingebettetes HTML.',
       logoAdd: 'Logo hochladen',
       logoChange: 'Anderes Logo wählen',
       logoRemove: 'Logo entfernen',

@@ -15,7 +15,7 @@ import { requireAuth } from '../plugins/sessions';
 import { VISITOR_COOKIE } from '../routes/privacy';
 import { isMinor } from './birth-date';
 import { hasAnalyticsConsent } from './consent';
-import { imageView } from './images';
+import { avatarView, imageView } from './images';
 
 export const LAST_STEP = 5;
 
@@ -78,7 +78,7 @@ export async function onboardingView(db: DbLike, env: Env, userId: string) {
     creator_types: types,
     features: resolveFeatures(types, chosen),
     suggested_features: suggestedFeatures(types),
-    avatar: imageView(env, avatar || null),
+    avatar: avatarView(env, avatar || null),
     cover: imageView(env, cover || null),
     accent_color: theme?.accent_color ?? null,
     offer: data.offer,

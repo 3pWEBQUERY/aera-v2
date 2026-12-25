@@ -9,6 +9,7 @@ import { useArea } from '../area/area';
 import { ColorPicker } from '../color-picker';
 import { useLocale, useMessages } from '../i18n';
 import { Looks } from '../looks';
+import { PageLogo } from '../page-logo';
 import { Site } from '../site';
 import { useAutosave } from '../use-autosave';
 import { PicturePicker } from './picture-picker';
@@ -29,7 +30,7 @@ export function Design({ page, posts }: { page: PublicPage; posts: PostView[] })
   const [theme, setTheme] = useState(data.theme);
   /** Was noch nicht gesichert ist. Mehrere rasche Änderungen gehen zusammen weg. */
   const open = useRef<Change>({});
-  const { status, later } = useAutosave<Change>(async (change) => {
+  const { status, later, settle } = useAutosave<Change>(async (change) => {
     await api('PATCH', '/creators/me/theme', change);
     open.current = Object.fromEntries(
       Object.entries(open.current).filter(([key, value]) => change[key as keyof Change] !== value),
@@ -51,6 +52,15 @@ export function Design({ page, posts }: { page: PublicPage; posts: PostView[] })
 
   const paid = data.creator.plan !== 'standard';
   const fan = background ? null : scheme;
+  // In der geteilten Ansicht steht der Name über dem abgedunkelten Bild oder direkt auf der Akzentfarbe.
+  const initialLogoColor =
+    theme.layout === 'split'
+      ? page.creator.cover
+        ? '#ffffff'
+        : textOn(theme.accent_color)
+      : background
+        ? textOn(background)
+        : theme.accent_color;
   return (
     <Shell view="design" actions={<Saving status={status} />}>
       <div className="design">
@@ -164,12 +174,40 @@ export function Design({ page, posts }: { page: PublicPage; posts: PostView[] })
                 className="cp-logo"
                 texts={{ image: t.logo, add: t.logoAdd, change: t.logoChange, remove: t.logoRemove }}
                 testId="logo-file"
-                onChange={async (logo_media_id) => {
-                  const { logo } = await api<Theme>('PATCH', '/creators/me/theme', { logo_media_id });
-                  setTheme((now) => ({ ...now, logo }));
+                allowSvg
+                preview={<PageLogo theme={theme} label={t.logo} />}
+                onChange={async (logo_media_id, svg) => {
+                  await settle();
+                  const { logo, logo_is_svg, logo_color } = await api<Theme>('PATCH', '/creators/me/theme', {
+                    logo_media_id,
+                    logo_is_svg: svg,
+                  });
+                  delete open.current.logo_color;
+                  setTheme((now) => ({ ...now, logo, logo_is_svg, logo_color }));
                   refresh();
                 }}
               />
+              {theme.logo && theme.logo_is_svg && (
+                <div role="group" aria-label={t.logoColor}>
+                  <Toggle
+                    title={t.logoColor}
+                    text={t.logoOriginal}
+                    checked={theme.logo_color !== null}
+                    onChange={(on) => change({ logo_color: on ? initialLogoColor : null })}
+                  />
+                  {theme.logo_color && (
+                    <ColorPicker
+                      colors={{
+                        ...messages.onboarding.colors,
+                        '#ffffff': t.texts['#ffffff'],
+                        '#0f1115': t.texts['#0f1115'],
+                      }}
+                      value={theme.logo_color}
+                      onChange={(logo_color) => change({ logo_color })}
+                    />
+                  )}
+                </div>
+              )}
             </div>
           </section>
 

@@ -94,6 +94,12 @@ test('führt von der Registrierung bis zum fertigen Entwurf', async ({ page }) =
   ]) {
     const file = kind === 'avatar' ? await portrait(page) : PHOTO;
     await page.getByTestId(`${kind}-file`).setInputFiles(file);
+    if (kind === 'avatar') {
+      const editor = page.getByRole('dialog', { name: 'Profilbild anpassen' });
+      await expect(editor.getByRole('button', { name: 'Speichern' })).toBeEnabled({ timeout: 30_000 });
+      await editor.getByRole('button', { name: 'Vergrössern' }).click();
+      await editor.getByRole('button', { name: 'Speichern' }).click();
+    }
     await expect(page.getByRole('button', { name: `${label}: Entfernen` })).toBeVisible({ timeout: 30_000 });
   }
   // Auf dem Handy ist die Vorschau daneben verborgen, aber gleich aufgebaut.
@@ -105,6 +111,9 @@ test('führt von der Registrierung bis zum fertigen Entwurf', async ({ page }) =
   await page.reload();
   await expect(page.getByRole('button', { name: 'Titelbild: Entfernen' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Tannengrün' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Profilbild anpassen' }).click();
+  await expect(page.getByRole('slider', { name: 'Zoom' })).toHaveValue('110');
+  await page.getByRole('button', { name: 'Abbrechen' }).click();
   const stored = page.locator('.picker.cover img');
   await expect(stored).toHaveAttribute('src', /\/v1\/images\//);
   await expect.poll(() => stored.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);

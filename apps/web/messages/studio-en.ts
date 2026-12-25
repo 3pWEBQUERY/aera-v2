@@ -508,7 +508,10 @@ export const studioEn: typeof studioDe = {
       },
       logo: 'Logo',
       logoText:
-        'Shown at the top of your page and above your posts. A PNG with a transparent background works best.',
+        'Your logo appears just before your page name. Use a transparent file. With SVG, you can change the colour.',
+      logoColor: 'Custom logo colour',
+      logoOriginal: 'Switch off to show the original colours.',
+      logoInvalid: 'This SVG could not be loaded. Choose a valid SVG without scripts or embedded HTML.',
       logoAdd: 'Upload logo',
       logoChange: 'Choose another logo',
       logoRemove: 'Remove logo',

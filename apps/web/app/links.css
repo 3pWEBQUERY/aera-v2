@@ -93,11 +93,6 @@
   margin-bottom: -44px;
   mask-image: linear-gradient(#000 50%, #0000 96%);
 }
-:is(.head-banner, .head-portrait) .cp-logo {
-  position: absolute;
-  top: 14px;
-  left: 18px;
-}
 @media (min-width: 600px) {
   .link-photo {
     border-radius: 0 0 var(--r-l) var(--r-l);

@@ -65,7 +65,9 @@ test('gestaltet die Seite mit Farben, Schrift und Logo', async ({ page }) => {
   ] as const) {
     await page.goto(path);
     expect(await look(page)).toMatchObject({ backgroundColor: 'rgb(16, 27, 51)' });
-    await expect(page.locator('.cp-logo')).toBeVisible();
+    await expect(page.locator('.cp-identity > .cp-logo + .cp-name')).toBeVisible();
+    await expect(page.locator('.cp-tools .cp-logo')).toHaveCount(0);
+    await expect(page.locator('.cp-logo')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expectAccessible(page);
     await shot(page, name, true);
   }
@@ -84,4 +86,51 @@ test('zeigt jede Schrift lesbar in der Vorschau', async ({ page }) => {
     await expectAccessible(page);
     await shot(page, `94-schrift-${name}`);
   }
+});
+
+test('färbt ein SVG-Logo vor dem Seitennamen und stellt die Originalfarben wieder her', async ({ page }) => {
+  test.setTimeout(90_000);
+  await openArea(page);
+  await page.goto('/studio/design');
+  const file = page.getByTestId('logo-file');
+  const svg = (content: string) => ({
+    name: 'logo.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 60">${content}</svg>`),
+  });
+  await file.setInputFiles(svg('<script>throw Error()</script>'));
+  await expect(page.getByText(/Dieses SVG lässt sich nicht laden/)).toBeVisible();
+  await file.setInputFiles(
+    svg('<circle cx="30" cy="30" r="30" fill="gold"/><circle cx="58" cy="30" r="22" fill="tomato"/>'),
+  );
+  const group = page.getByRole('group', { name: 'Logofarbe anpassen' });
+  const toggle = group.getByRole('switch');
+  await expect(toggle).toBeVisible({ timeout: 30_000 });
+  const logo = page.locator('.cp-identity > .cp-logo');
+  await expect(logo).toBeVisible();
+  await expect(logo).toHaveJSProperty('naturalWidth', 1600);
+  await expect(logo).toHaveJSProperty('naturalHeight', 1200);
+  await toggle.check();
+  await group.locator('input[type=color]').fill('#34abcd');
+  await expect(logo.locator('span')).toHaveCSS('background-color', 'rgb(52, 171, 205)');
+  await expect(page.locator('.save-note')).toHaveText('Gespeichert');
+  await page.reload();
+  await expect(toggle).toBeChecked();
+  await expect(logo.locator('span')).toHaveCSS('background-color', 'rgb(52, 171, 205)');
+  await expectAccessible(page);
+  await shot(page, 'logo-svg', true);
+  await page.goto('/seite/ansicht');
+  await expect(logo.locator('span')).toHaveCSS('mask-image', /url\(.*display/);
+  await expect(page.locator('.cp-logo + .cp-name')).toBeVisible();
+  await shot(page, 'logo-ansicht');
+  await page.goto('/studio/design');
+  await toggle.uncheck();
+  await expect(page.locator('.save-note')).toHaveText('Gespeichert');
+  await page.reload();
+  await expect(toggle).not.toBeChecked();
+  await expect(page.locator('.cp-identity img.cp-logo')).toBeVisible();
+  await file.setInputFiles(PHOTO);
+  await expect(group).toHaveCount(0, { timeout: 30_000 });
+  await page.getByRole('button', { name: 'Logo entfernen' }).click();
+  await expect(logo).toHaveCount(0);
 });

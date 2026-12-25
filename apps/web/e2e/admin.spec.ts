@@ -543,6 +543,10 @@ test('Konten verwalten: anlegen, ändern, Rechte, sperren und löschen', async (
   test.setTimeout(180_000);
   const handle = await openArea(page);
   await page.getByTestId('avatar-file').setInputFiles(await portrait(page));
+  await page
+    .getByRole('dialog', { name: 'Profilbild anpassen' })
+    .getByRole('button', { name: 'Speichern' })
+    .click({ timeout: 30_000 });
   await expect(page.getByRole('button', { name: 'Profilbild ändern' })).toBeVisible({ timeout: 30_000 });
   await publishPage(page);
   const owner = await (await page.request.get('/v1/me')).json();

@@ -1,7 +1,7 @@
 import { FAN_NOTIFICATIONS, NOTIFICATIONS } from '@aera/core/page';
 import { isPushEndpoint, vapidPublicKey } from '@aera/core/push';
 import { z } from 'zod';
-import { imageView } from '../lib/images';
+import { avatarView } from '../lib/images';
 import { libraryCreators, validEntitlement } from '../lib/library';
 import { setNotification } from '../lib/notifications';
 import { invalidField } from '../lib/problem';
@@ -71,7 +71,7 @@ export async function notificationRoutes(app: App) {
         id: c.id,
         handle: c.handle,
         name: c.name,
-        avatar: imageView(env, c.media_assets_creators_id_avatar_media_idTomedia_assets),
+        avatar: avatarView(env, c.media_assets_creators_id_avatar_media_idTomedia_assets),
       })),
       prefs: creators.flatMap((c) =>
         (c.owner_user_id === userId

@@ -4,7 +4,7 @@ import type { FastifyRequest } from 'fastify';
 import type { Env } from '../env';
 import { toPostDisplay } from '@aera/core/post-display';
 import { needsSecondFactor, requireCreator, type Auth } from '../plugins/sessions';
-import { imageView } from './images';
+import { avatarView, imageView } from './images';
 import { invalidField, notFound, Problem } from './problem';
 
 /** Ist die Anfrage vom Inhaber dieser Seite, mit zweitem Faktor, falls nötig? */
@@ -80,10 +80,10 @@ export async function paidOffersVisible(db: DbLike, creatorId: string) {
 export async function creatorImages(db: DbLike, env: Env, creator: creators) {
   const ids = [creator.avatar_media_id, creator.cover_media_id].filter((id) => id !== null);
   const media = ids.length ? await db.media_assets.findMany({ where: { id: { in: ids } } }) : [];
-  const view = (id: string | null) => imageView(env, media.find((m) => m.id === id) ?? null);
-  const cover = view(creator.cover_media_id);
+  const find = (id: string | null) => media.find((m) => m.id === id) ?? null;
+  const cover = imageView(env, find(creator.cover_media_id));
   const crop = { x: creator.cover_x, y: creator.cover_y, zoom: creator.cover_zoom };
-  return { avatar: view(creator.avatar_media_id), cover: cover && { ...cover, crop } };
+  return { avatar: avatarView(env, find(creator.avatar_media_id)), cover: cover && { ...cover, crop } };
 }
 
 export const themeInclude = { media_assets: true } satisfies Prisma.themesInclude;
@@ -94,6 +94,8 @@ export const themeView = (env: Env, theme: Prisma.themesGetPayload<{ include: ty
   text_color: theme.text_color,
   font: theme.font,
   logo: imageView(env, theme.media_assets),
+  logo_is_svg: theme.logo_is_svg,
+  logo_color: theme.logo_color,
   mode: theme.mode,
   layout: theme.layout,
   post_display: toPostDisplay(theme.post_display),

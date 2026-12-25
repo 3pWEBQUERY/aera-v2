@@ -128,6 +128,8 @@ export const areaDe = {
       removed: 'Titelbild entfernt.',
     },
     avatar: {
+      adjust: 'Profilbild anpassen',
+      saved: 'Profilbild gespeichert.',
       add: 'Profilbild hinzufügen',
       change: 'Profilbild ändern',
       remove: 'Profilbild entfernen',

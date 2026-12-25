@@ -15,6 +15,7 @@ import { postDisplay } from '@aera/core/post-display';
 import { contrast, MIN_CONTRAST, PAGE_FONTS, PAGE_MODES } from '@aera/core/theme';
 import type { creators, DbLike, Prisma } from '@aera/db';
 import { z } from 'zod';
+import { withAvatar } from '../lib/avatar';
 import { creatorImages, editing, requireOwnImage, themeInclude, themeView } from '../lib/creators';
 import { checkedBlocks, linkPageView, requireImages, usableIds } from '../lib/link-page';
 import { enableFeature, pageInclude, pageView, touchPage } from '../lib/page';
@@ -37,6 +38,7 @@ const profileBody = z
       .transform((v) => v || null),
     avatar_media_id: z.uuid().nullable(),
     cover_media_id: z.uuid().nullable(),
+    avatar_crop: coverCrop,
     cover_crop: coverCrop,
     locale: z.enum(['de', 'en']),
     post_defaults: z.strictObject({ ...salesSettings, sales_rules: templateRules }).partial(),
@@ -61,6 +63,8 @@ const themeBody = z
     text_color: color.nullable(),
     font: z.enum(PAGE_FONTS),
     logo_media_id: z.uuid().nullable(),
+    logo_is_svg: z.boolean(),
+    logo_color: color.nullable(),
     mode: z.enum(PAGE_MODES),
     layout: z.enum(PAGE_LAYOUTS),
     post_display: postDisplay,
@@ -152,38 +156,45 @@ export async function creatorRoutes(app: App) {
   );
 
   app.patch('/creators/me', { config: { access: 'user' }, schema: { body: profileBody } }, (request) =>
-    editing(request, async (tx, { id, cover_media_id }) => {
-      const { retention_discount: discount, cover_crop, ...body } = request.body;
-      if (cover_crop && !body.cover_media_id)
-        throw invalidField('cover_media_id', 'missing', 'Zum Ausschnitt gehört ein Titelbild');
-      const crop =
-        cover_crop ??
-        (body.cover_media_id !== undefined && body.cover_media_id !== cover_media_id
-          ? DEFAULT_COVER_CROP
-          : undefined);
-      for (const field of ['avatar_media_id', 'cover_media_id'] as const) {
-        const image = body[field];
-        if (image) await requireOwnImage(tx, id, field, image);
-      }
-      const rules = body.post_defaults?.access;
-      if (rules) await requireTiers(tx, { id }, tierIds(rules));
-      const { avatar_pack: pack, own_avatar_pack_id: ownPack } = body;
-      if (pack && ownPack) throw invalidField('own_avatar_pack_id', 'conflict', 'Es gilt nur ein Paket');
-      if (ownPack && !(await tx.avatar_packs.count({ where: { id: ownPack, creator_id: id } })))
-        throw invalidField('own_avatar_pack_id', 'not_found', 'Dieses Paket gibt es nicht');
-      const data = {
-        ...body,
-        ...(crop && { cover_x: crop.x, cover_y: crop.y, cover_zoom: crop.zoom }),
-        // Es gilt immer nur ein Paket: Das neue löst das andere ab.
-        ...(pack && { own_avatar_pack_id: null }),
-        ...(ownPack && { avatar_pack: null }),
-        ...(discount !== undefined && {
-          retention_percent_off: discount && discount.percent * 100,
-          retention_months: discount && discount.months,
+    withAvatar(
+      app.ctx,
+      request.body,
+      { creator_id: requireCreator(request).creatorId, purpose: 'public_image' },
+      (apply) =>
+        editing(request, async (tx, { id, cover_media_id }) => {
+          const { retention_discount: discount, cover_crop, avatar_crop, ...body } = request.body;
+          if (cover_crop && !body.cover_media_id)
+            throw invalidField('cover_media_id', 'missing', 'Zum Ausschnitt gehört ein Titelbild');
+          const crop =
+            cover_crop ??
+            (body.cover_media_id !== undefined && body.cover_media_id !== cover_media_id
+              ? DEFAULT_COVER_CROP
+              : undefined);
+          for (const field of ['avatar_media_id', 'cover_media_id'] as const) {
+            const image = body[field];
+            if (image) await requireOwnImage(tx, id, field, image);
+          }
+          const rules = body.post_defaults?.access;
+          if (rules) await requireTiers(tx, { id }, tierIds(rules));
+          const { avatar_pack: pack, own_avatar_pack_id: ownPack } = body;
+          if (pack && ownPack) throw invalidField('own_avatar_pack_id', 'conflict', 'Es gilt nur ein Paket');
+          if (ownPack && !(await tx.avatar_packs.count({ where: { id: ownPack, creator_id: id } })))
+            throw invalidField('own_avatar_pack_id', 'not_found', 'Dieses Paket gibt es nicht');
+          const data = {
+            ...body,
+            ...(crop && { cover_x: crop.x, cover_y: crop.y, cover_zoom: crop.zoom }),
+            // Es gilt immer nur ein Paket: Das neue löst das andere ab.
+            ...(pack && { own_avatar_pack_id: null }),
+            ...(ownPack && { avatar_pack: null }),
+            ...(discount !== undefined && {
+              retention_percent_off: discount && discount.percent * 100,
+              retention_months: discount && discount.months,
+            }),
+          };
+          if (avatar_crop) await apply(tx);
+          return creatorView(app, tx, await tx.creators.update({ where: { id }, data }));
         }),
-      };
-      return creatorView(app, tx, await tx.creators.update({ where: { id }, data }));
-    }),
+    ),
   );
 
   app.get(
@@ -303,6 +314,14 @@ export async function creatorRoutes(app: App) {
         throw invalidField('text_color', 'low_contrast', 'Die Schrift hebt sich zu wenig vom Hintergrund ab');
       }
       if (data.logo_media_id) await requireOwnImage(tx, creator_id, 'logo_media_id', data.logo_media_id);
+      if (data.logo_media_id !== undefined) {
+        data.logo_is_svg = Boolean(data.logo_media_id && data.logo_is_svg);
+        data.logo_color ??= null;
+      } else if (data.logo_is_svg !== undefined) {
+        throw invalidField('logo_media_id', 'missing', 'Zum Dateiformat gehört ein Logo');
+      }
+      if (data.logo_color && !(data.logo_is_svg ?? before.logo_is_svg))
+        throw invalidField('logo_color', 'invalid', 'Nur ein SVG-Logo lässt sich einfärben');
       if (data.hide_platform_badge) {
         const allowed = await tx.creator_plans.count({
           where: { creator_id, ended_at: null, plans: { can_hide_badge: true } },

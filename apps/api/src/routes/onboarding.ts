@@ -10,9 +10,11 @@ import {
   suggestedFeatures,
 } from '@aera/core/onboarding';
 import { FEES } from '@aera/core/fees';
-import type { Prisma } from '@aera/db';
+import { coverCrop } from '@aera/core/page';
+import type { DbLike, Prisma } from '@aera/db';
 import { recordReferral } from '@aera/db/referrals';
 import { z } from 'zod';
+import { withAvatar } from '../lib/avatar';
 import { checkBirthDate, isMinor } from '../lib/birth-date';
 import {
   claimStart,
@@ -47,6 +49,7 @@ const step3 = z.strictObject({
     .max(FEATURES.length),
 });
 const step4 = z.strictObject({
+  avatar_crop: coverCrop.optional(),
   avatar_media_id: z.uuid().nullable().optional(),
   cover_media_id: z.uuid().nullable().optional(),
   accent_color: z
@@ -176,7 +179,8 @@ export async function onboardingRoutes(app: App) {
 
       const { creatorId } = auth;
       if (!creatorId) throw stepLocked();
-      await db.$transaction(async (tx) => {
+      const look = step === 4 ? parseBody(step4, request.body) : undefined;
+      const saveStep = async (tx: DbLike, applyAvatar: (tx: DbLike) => Promise<void>) => {
         await tx.$queryRaw`select id from creators where id = ${creatorId}::uuid for update`;
         const creator = await tx.creators.findUniqueOrThrow({
           where: { id: creatorId },
@@ -208,8 +212,8 @@ export async function onboardingRoutes(app: App) {
               .map((f) => ({ creator_id: creatorId, feature: f.key, enabled: f.enabled })),
             skipDuplicates: true,
           });
-        } else if (step === 4) {
-          const { accent_color, ...images } = parseBody(step4, request.body);
+        } else if (look) {
+          const { accent_color, avatar_crop, ...images } = look;
           for (const [field, id] of Object.entries(images)) {
             if (!id) continue;
             const usable = await tx.media_assets.count({
@@ -223,6 +227,7 @@ export async function onboardingRoutes(app: App) {
             });
             if (!usable) throw invalidField(field, 'not_found', 'Dieses Bild gibt es nicht');
           }
+          if (avatar_crop) await applyAvatar(tx);
           Object.assign(update, images);
           if (accent_color) {
             await tx.themes.upsert({
@@ -255,7 +260,10 @@ export async function onboardingRoutes(app: App) {
             ...(complete && step < LAST_STEP ? [[step + 1, 'entered'] as [number, 'entered']] : []),
           ]);
         }
-      });
+      };
+      await withAvatar(app.ctx, look ?? {}, { creator_id: creatorId, purpose: 'public_image' }, (apply) =>
+        db.$transaction((tx) => saveStep(tx, apply)),
+      );
       return onboardingView(db, env, auth.userId);
     },
   );
