@@ -92,6 +92,8 @@ export const promosDe = {
     firstYear: 'im ersten Jahr',
   },
   trial: {
+    text: 'Eigener Text zur Probezeit (optional)',
+    textHint: 'Leer lassen, um den Standardtext für die gewählte Dauer zu zeigen.',
     field: 'Probezeit',
     hint: 'Neue Mitglieder zahlen erst danach. Jede Person kann einmal testen, und zwei Tage vor der ersten Abbuchung erinnern wir sie.',
     none: 'Keine',

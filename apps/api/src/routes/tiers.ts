@@ -1,8 +1,16 @@
-import { BENEFIT_MAX, BENEFITS_MAX } from '@aera/core/page';
+import {
+  BENEFIT_MAX,
+  BENEFITS_MAX,
+  coverCrop,
+  DEFAULT_COVER_CROP,
+  TIER_IMAGE_PLACEMENTS,
+  TRIAL_TEXT_MAX,
+} from '@aera/core/page';
 import { NAME_MAX, TRIAL_DAYS_MAX } from '@aera/core/onboarding';
 import type { creators, DbLike } from '@aera/db';
 import { z } from 'zod';
-import { editing } from '../lib/creators';
+import type { Env } from '../env';
+import { editing, requireOwnImage } from '../lib/creators';
 import { enableFeature } from '../lib/page';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { setPrices, tierPrices } from '../lib/prices';
@@ -18,6 +26,15 @@ const fields = {
   benefits: z.array(z.string().trim().min(1).max(BENEFIT_MAX)).max(BENEFITS_MAX),
   member_limit: z.number().int().min(1).max(1_000_000).nullable(),
   trial_days: z.number().int().min(1).max(TRIAL_DAYS_MAX).nullable(),
+  trial_text: z
+    .string()
+    .trim()
+    .max(TRIAL_TEXT_MAX)
+    .nullable()
+    .transform((value) => value || null),
+  image_media_id: z.uuid().nullable(),
+  image_placement: z.enum(TIER_IMAGE_PLACEMENTS),
+  image_crop: coverCrop,
   giftable: z.boolean(),
   status: z.enum(['draft', 'published']),
   prices: tierPrices,
@@ -26,6 +43,23 @@ const createBody = z.strictObject(fields).partial().required({ name: true });
 const updateBody = z.strictObject(fields).partial();
 const params = z.object({ tierId: z.uuid() });
 
+async function tierData(
+  db: DbLike,
+  creatorId: string,
+  { image_crop, ...data }: Omit<z.infer<typeof updateBody>, 'prices'>,
+  previousImage?: string | null,
+) {
+  const image = data.image_media_id;
+  if (image_crop && !image)
+    throw invalidField('image_media_id', 'missing', 'Zum Ausschnitt gehört ein Kartenbild');
+  if (image) await requireOwnImage(db, creatorId, 'image_media_id', image);
+  const crop = image_crop ?? (image !== undefined && image !== previousImage ? DEFAULT_COVER_CROP : null);
+  return {
+    ...data,
+    ...(crop && { image_x: crop.x, image_y: crop.y, image_zoom: crop.zoom }),
+  };
+}
+
 async function findTier(db: DbLike, creator: { id: string }, id: string) {
   const tier = await db.tiers.findFirst({ where: { id, creator_id: creator.id }, include: tierInclude });
   if (!tier) throw notFound();
@@ -33,15 +67,15 @@ async function findTier(db: DbLike, creator: { id: string }, id: string) {
 }
 
 /** Fans sehen nur fertige Stufen. */
-async function checked(db: DbLike, creator: creators, id: string) {
+async function checked(db: DbLike, env: Env, creator: creators, id: string) {
   const tier = await findTier(db, creator, id);
   const missing = tier.status === 'published' && missingInTier(tier, creator.default_currency);
   if (missing) throw invalidField(missing, 'missing', 'Damit die Stufe erscheint, fehlt noch etwas');
-  return (await tierViews(db, [tier]))[0];
+  return (await tierViews(db, env, [tier]))[0];
 }
 
 export async function tierRoutes(app: App) {
-  const { db } = app.ctx;
+  const { db, env } = app.ctx;
 
   app.get(
     '/tiers',
@@ -53,21 +87,26 @@ export async function tierRoutes(app: App) {
         include: tierInclude,
         ...args,
       });
-      const views = new Map((await tierViews(db, rows)).map((v) => [v.id, v]));
+      const views = new Map((await tierViews(db, env, rows)).map((v) => [v.id, v]));
       return page(rows, request.query.limit, (row) => views.get(row.id));
     },
   );
 
   app.post('/tiers', { config: { access: 'user' }, schema: { body: createBody } }, async (request, reply) => {
-    const { prices = [], ...data } = request.body;
+    const { name, prices = [], ...data } = request.body;
     const view = await editing(request, async (tx, creator, auth) => {
       const last = await tx.tiers.aggregate({ where: { creator_id: creator.id }, _max: { rank: true } });
       const { id } = await tx.tiers.create({
-        data: { ...data, creator_id: creator.id, rank: (last._max.rank ?? 0) + 1 },
+        data: {
+          ...(await tierData(tx, creator.id, data)),
+          name,
+          creator_id: creator.id,
+          rank: (last._max.rank ?? 0) + 1,
+        },
       });
       await setPrices(tx, creator, auth, { type: 'tier', id }, prices);
       await enableFeature(tx, creator.id, 'memberships');
-      return checked(tx, creator, id);
+      return checked(tx, env, creator, id);
     });
     return reply.code(201).send(view);
   });
@@ -78,11 +117,11 @@ export async function tierRoutes(app: App) {
     (request) =>
       editing(request, async (tx, creator, auth) => {
         const { prices, ...data } = request.body;
-        const { id, status } = await findTier(tx, creator, request.params.tierId);
+        const { id, status, image_media_id } = await findTier(tx, creator, request.params.tierId);
         if (status === 'archived') throw new Problem(409, 'tier_archived', 'Diese Stufe gibt es nicht mehr');
-        await tx.tiers.update({ where: { id }, data });
+        await tx.tiers.update({ where: { id }, data: await tierData(tx, creator.id, data, image_media_id) });
         if (prices) await setPrices(tx, creator, auth, { type: 'tier', id }, prices);
-        return checked(tx, creator, id);
+        return checked(tx, env, creator, id);
       }),
   );
 

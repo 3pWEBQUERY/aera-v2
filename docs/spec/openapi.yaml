@@ -22481,7 +22481,7 @@ components:
       - message
     CoverCrop:
       type: object
-      description: Anker im Titelbild oder Profilbild und Vergrösserung in Prozent.
+      description: Anker im Titelbild, Profilbild oder Kartenbild und Vergrösserung in Prozent.
       additionalProperties: false
       required: [x, y, zoom]
       properties:
@@ -26623,6 +26623,17 @@ components:
         giftable:
           type: boolean
           description: Fans können die Stufe verschenken. Mit begrenzten Plätzen geht es nie (E-10).
+        trial_text:
+          type: [string, 'null']
+          maxLength: 180
+          description: Optionaler Hinweis auf der Karte. Leer oder null verwendet den Standardtext zur Probezeit.
+        image_placement:
+          type: string
+          enum: [top, background]
+        image:
+          anyOf:
+          - $ref: '#/components/schemas/Image'
+          - type: 'null'
         trial_days:
           type:
           - integer
@@ -26654,6 +26665,9 @@ components:
       - member_limit
       - giftable
       - trial_days
+      - trial_text
+      - image_placement
+      - image
       - seats_left
       - status
       - prices
@@ -26679,6 +26693,19 @@ components:
         giftable:
           type: boolean
           description: Fans können die Stufe verschenken. Mit begrenzten Plätzen geht es nie (E-10).
+        trial_text:
+          type: [string, 'null']
+          maxLength: 180
+          description: Optionaler Hinweis auf der Karte. Leer oder null verwendet den Standardtext zur Probezeit.
+        image_placement:
+          type: string
+          enum: [top, background]
+        image_media_id:
+          type: [string, 'null']
+          format: uuid
+        image_crop:
+          $ref: '#/components/schemas/CoverCrop'
+          description: Ausschnitt für das mitgesendete Kartenbild.
         trial_days:
           type:
           - integer
@@ -36811,6 +36838,19 @@ components:
         giftable:
           type: boolean
           description: Fans können die Stufe verschenken. Mit begrenzten Plätzen geht es nie (E-10).
+        trial_text:
+          type: [string, 'null']
+          maxLength: 180
+          description: Optionaler Hinweis auf der Karte. Leer oder null verwendet den Standardtext zur Probezeit.
+        image_placement:
+          type: string
+          enum: [top, background]
+        image_media_id:
+          type: [string, 'null']
+          format: uuid
+        image_crop:
+          $ref: '#/components/schemas/CoverCrop'
+          description: Ausschnitt für das mitgesendete Kartenbild.
         trial_days:
           type:
           - integer

@@ -1,8 +1,10 @@
 import type { DbLike, Prisma, promo_codes } from '@aera/db';
+import type { Env } from '../env';
+import { imageView } from './images';
 import { salePrice } from './discount';
 import { currentPrices, priceView } from './prices';
 
-export const tierInclude = { prices: currentPrices } satisfies Prisma.tiersInclude;
+export const tierInclude = { prices: currentPrices, media_assets: true } satisfies Prisma.tiersInclude;
 export type TierRow = Prisma.tiersGetPayload<{ include: typeof tierInclude }>;
 
 /** Belegte Plätze je Stufe. */
@@ -18,24 +20,30 @@ async function seatsTaken(db: DbLike, tiers: TierRow[]) {
 }
 
 /** Schema `Tier` aus openapi.yaml. Die laufenden Aktionen braucht nur die Seite. */
-export async function tierViews(db: DbLike, tiers: TierRow[], sales: promo_codes[] = []) {
+export async function tierViews(db: DbLike, env: Env, tiers: TierRow[], sales: promo_codes[] = []) {
   const taken = await seatsTaken(db, tiers);
-  return tiers.map((tier) => ({
-    id: tier.id,
-    name: tier.name,
-    description: tier.description,
-    benefits: tier.benefits,
-    rank: tier.rank,
-    member_limit: tier.member_limit,
-    trial_days: tier.trial_days,
-    giftable: tier.giftable,
-    seats_left:
-      tier.member_limit === null ? null : Math.max(0, tier.member_limit - (taken.get(tier.id) ?? 0)),
-    status: tier.status,
-    prices: tier.prices.map((price) =>
-      priceView(price, salePrice(sales, { kind: 'tier', id: tier.id }, price)),
-    ),
-  }));
+  return tiers.map((tier) => {
+    const image = imageView(env, tier.media_assets);
+    return {
+      image: image && { ...image, crop: { x: tier.image_x, y: tier.image_y, zoom: tier.image_zoom } },
+      image_placement: tier.image_placement,
+      trial_text: tier.trial_text,
+      id: tier.id,
+      name: tier.name,
+      description: tier.description,
+      benefits: tier.benefits,
+      rank: tier.rank,
+      member_limit: tier.member_limit,
+      trial_days: tier.trial_days,
+      giftable: tier.giftable,
+      seats_left:
+        tier.member_limit === null ? null : Math.max(0, tier.member_limit - (taken.get(tier.id) ?? 0)),
+      status: tier.status,
+      prices: tier.prices.map((price) =>
+        priceView(price, salePrice(sales, { kind: 'tier', id: tier.id }, price)),
+      ),
+    };
+  });
 }
 
 export const monthlyPrice = (tier: TierRow, currency: string) =>

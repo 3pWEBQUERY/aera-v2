@@ -1,19 +1,21 @@
 'use client';
 import { afterFee, FEES } from '@aera/core/fees';
 import { NAME_MAX } from '@aera/core/onboarding';
-import { BENEFIT_MAX, BENEFITS_MAX } from '@aera/core/page';
+import { BENEFIT_MAX, BENEFITS_MAX, TRIAL_TEXT_MAX } from '@aera/core/page';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { formatPrice, parsePrice, priceText } from '@/lib/money';
 import type { Price } from '@/lib/types';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
+import { useUpload } from '../use-upload';
 import { useAction } from '../use-action';
 import { useArea } from './area';
 import { monthlyPrice } from './offers';
 import { OtherPrices, otherPriceForm, readOtherPrices } from './other-prices';
 import { inRange } from './price-range';
 import { Confirm, Sheet } from './sheet';
+import { TierImage, type TierPicture } from './tier-image';
 
 type Errors = { name?: string; price?: string; benefits?: string };
 const TRIALS = [3, 7, 14];
@@ -139,6 +141,12 @@ export function TierEditor({ id }: { id?: string }) {
   const [wrong, setWrong] = useState<string[]>([]);
   const [benefits, setBenefits] = useState(tier?.benefits.length ? tier.benefits : ['']);
   const [trial, setTrial] = useState(tier?.trial_days ?? 0);
+  const [trialText, setTrialText] = useState(tier?.trial_text ?? '');
+  const [picture, setPicture] = useState<TierPicture>({
+    image: tier?.image ?? null,
+    image_placement: tier?.image_placement ?? 'top',
+  });
+  const upload = useUpload('public_image');
   const [giftable, setGiftable] = useState(tier?.giftable ?? true);
   const [dirty, setDirty] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
@@ -153,9 +161,13 @@ export function TierEditor({ id }: { id?: string }) {
       setWrong([]);
     };
 
+  const amount = parsePrice(price);
+  const list = benefits.map((b) => b.trim()).filter(Boolean);
+  const trialFields = { trial_days: trial || null, trial_text: trial ? trialText.trim() || null : null };
+  const busy = pending !== null || upload.busy;
+
   function submit(finish: boolean) {
-    const amount = parsePrice(price);
-    const list = benefits.map((b) => b.trim()).filter(Boolean);
+    if (busy) return;
     const next: Errors = {
       ...(!name.trim() && { name: messages.onboarding.tierNameMissing }),
       ...((finish || price.trim()) && !inRange(amount) && { price: messages.onboarding.priceInvalid }),
@@ -174,7 +186,10 @@ export function TierEditor({ id }: { id?: string }) {
       const body = {
         name: name.trim(),
         benefits: list,
-        trial_days: trial || null,
+        ...trialFields,
+        image_media_id: picture.image?.media_id ?? null,
+        image_placement: picture.image_placement,
+        image_crop: picture.image?.crop,
         giftable,
         status: finish ? 'published' : 'draft',
         prices: [
@@ -198,6 +213,21 @@ export function TierEditor({ id }: { id?: string }) {
       title={tier ? e.tierTitle : e.newTier}
       dirty={dirty}
       onSubmit={() => submit(true)}
+      side={
+        <TierImage
+          value={picture}
+          onChange={change(setPicture)}
+          upload={upload}
+          preview={{
+            id,
+            name: name.trim() || e.tierName,
+            amount: inRange(amount) ? amount : null,
+            benefits: list,
+            giftable: giftable && !tier?.member_limit,
+            ...trialFields,
+          }}
+        />
+      }
       footer={
         <>
           {tier && (
@@ -209,16 +239,11 @@ export function TierEditor({ id }: { id?: string }) {
             {!asking && error}
           </p>
           {!live && (
-            <button
-              type="button"
-              className="btn"
-              aria-disabled={pending !== null}
-              onClick={() => submit(false)}
-            >
+            <button type="button" className="btn" aria-disabled={busy} onClick={() => submit(false)}>
               {e.saveDraft}
             </button>
           )}
-          <button className="btn primary" aria-disabled={pending !== null}>
+          <button className="btn primary" aria-disabled={busy}>
             {live ? t.save : e.finishTier}
           </button>
         </>
@@ -311,6 +336,22 @@ export function TierEditor({ id }: { id?: string }) {
           {messages.trial.hint}
         </p>
       </div>
+      {trial > 0 && (
+        <div className="field">
+          <label htmlFor="offer-trial-text">{messages.trial.text}</label>
+          <input
+            id="offer-trial-text"
+            value={trialText}
+            maxLength={TRIAL_TEXT_MAX}
+            placeholder={messages.trial.offer(trial)}
+            aria-describedby="offer-trial-text-hint"
+            onChange={({ target }) => change(setTrialText)(target.value)}
+          />
+          <p className="sub" id="offer-trial-text-hint">
+            {messages.trial.textHint}
+          </p>
+        </div>
+      )}
       <label className="check">
         <input
           type="checkbox"

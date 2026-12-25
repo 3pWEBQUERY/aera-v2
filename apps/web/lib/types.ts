@@ -1,5 +1,5 @@
 import type { AvatarPack } from '@aera/core/avatar-packs';
-import type { CoverCrop } from '@aera/core/page';
+import type { CoverCrop, TierImagePlacement } from '@aera/core/page';
 import type { GoalCounts } from '@aera/core/goals';
 import type { CaptionLine, Framing } from '@aera/core/highlights';
 import type { Conversion } from '@aera/core/video';
@@ -302,6 +302,9 @@ export interface Tier {
   benefits: string[];
   member_limit: number | null;
   trial_days: number | null;
+  trial_text: string | null;
+  image: ApiImage | null;
+  image_placement: TierImagePlacement;
   giftable: boolean;
   status: 'draft' | 'published' | 'archived';
   prices: Price[];

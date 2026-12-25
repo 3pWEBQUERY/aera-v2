@@ -353,7 +353,7 @@ export async function importRoutes(app: App) {
         email_opt_in: false,
         membership_tier_id: null,
       },
-      tier: tier && (await tierViews(db, [tier]))[0],
+      tier: tier && (await tierViews(db, env, [tier]))[0],
       percent_off: offer && offer.percent_off / 100,
       duration_months: offer && offer.duration_months,
       email_hint: email.replace(/^(.)[^@]*/, '$1…'),

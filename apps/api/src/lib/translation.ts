@@ -49,7 +49,7 @@ export async function pageTexts(db: DbLike, creator: creators) {
     add(group, page.seo_title, page.seo_description);
   }
   if (goal) add('home', goal.title, goal.text);
-  for (const tier of tiers) add('offers', tier.name, tier.description, ...tier.benefits);
+  for (const tier of tiers) add('offers', tier.name, tier.description, tier.trial_text, ...tier.benefits);
   for (const product of [...products, ...bundles]) add('products', product.name, product.description);
   for (const course of courses) {
     add('courses', course.name, course.description);

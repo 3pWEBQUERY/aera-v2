@@ -6,6 +6,7 @@ import { hostOf, imagePath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
 import type { LinkBlock, PostView, PublicLinkPage } from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
+import { trialLabel } from './tier-card';
 import { initials } from './creator-page';
 import { Icon, type IconName } from './icons';
 import { JoinButton } from './join';
@@ -132,7 +133,12 @@ export function LinkSite({ page, slug, posts, t, locale, links, signedIn, previe
           icon('memberships'),
           tier.name,
           offersAt,
-          price && `${formatPrice(price.amount_minor, price.currency)} ${t.page.month}`,
+          [
+            price && `${formatPrice(price.amount_minor, price.currency)} ${t.page.month}`,
+            !creator.membership_tier_id && trialLabel(tier, t.trial),
+          ]
+            .filter(Boolean)
+            .join(' · '),
         );
       }),
       ...products.map(({ id, name, slug, cover, prices: [price] }) =>

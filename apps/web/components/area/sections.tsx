@@ -12,6 +12,7 @@ import type { Section } from '@/lib/types';
 import { useLocale, useMessages } from '../i18n';
 import { FeedHead } from '../feed-post';
 import { Icon } from '../icons';
+import { TierCard, trialLabel } from '../tier-card';
 import { MembershipTiers } from '../membership-tiers';
 import { Benefits, eventDate, PriceLine, TipAmounts, TipHead } from '../page-parts';
 import { useAction } from '../use-action';
@@ -127,7 +128,7 @@ function Offers() {
           {tiers.map((tier) => {
             const price = monthlyPrice(tier, currency);
             return (
-              <div className="offer" key={tier.id}>
+              <TierCard key={tier.id} tier={tier}>
                 {tier.status === 'draft' && <span className="tag warn">{t.isDraft}</span>}
                 <h3>{tier.name}</h3>
                 {price && (
@@ -135,6 +136,7 @@ function Offers() {
                     {formatPrice(price.amount_minor, price.currency)} <small>{messages.page.month}</small>
                   </p>
                 )}
+                {tier.trial_days && <p className="ok-line">{trialLabel(tier, messages.trial)}</p>}
                 {tier.benefits.length ? (
                   <Benefits list={tier.benefits} />
                 ) : (
@@ -149,7 +151,7 @@ function Offers() {
                   <Icon name="edit" size={16} />
                   {tier.benefits.length ? t.tierEdit : t.benefitsAdd}
                 </button>
-              </div>
+              </TierCard>
             );
           })}
         </MembershipTiers>

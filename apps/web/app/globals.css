@@ -1328,7 +1328,8 @@ dialog .phone {
 }
 .tier-track > .offer {
   min-width: 0;
-  padding: clamp(12px, 2.2cqi, 20px);
+  --tier-pad: clamp(12px, 2.2cqi, 20px);
+  padding: var(--tier-pad);
   scroll-snap-align: start;
 }
 .tier-track :is(.offer-acts > .bbtn, .offer > .btn, .tag) {
@@ -1376,6 +1377,56 @@ dialog .phone {
   .tier-track.sliding {
     --visible: 3;
   }
+}
+/* Das Bild schneidet nur sich selbst ab. Fokusrahmen und Hinweise bleiben sichtbar. */
+.tier-art {
+  position: relative;
+  display: block;
+  flex: none;
+  overflow: hidden;
+  pointer-events: none;
+}
+.tier-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+[data-tier-image='top'] > .tier-art {
+  align-self: stretch;
+  justify-self: stretch;
+  aspect-ratio: 16 / 9;
+  margin: calc(-1 * var(--tier-pad, 20px)) calc(-1 * var(--tier-pad, 20px)) 4px;
+  border-radius: calc(var(--r-l) - 1px) calc(var(--r-l) - 1px) 0 0;
+}
+.tier[data-tier-image='top'] > .tier-art {
+  margin-inline: calc(-1 * var(--in));
+  margin-bottom: 16px;
+}
+[data-tier-image='background'] {
+  position: relative;
+  isolation: isolate;
+  color: white;
+}
+[data-tier-image='background'] > .tier-art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: #15181e;
+}
+[data-tier-image='background'] > .tier-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#070a1099, #070a10bd);
+}
+[data-tier-image='background'] :is(.benefits, .benefits .icon, small, .ok-line, .sub, .opener, .todo) {
+  color: inherit;
+}
+[data-tier-image='background'] .btn {
+  color: var(--text);
 }
 /* Verschenken nur als Symbol vor «Mitglied werden». */
 .gift-btn {

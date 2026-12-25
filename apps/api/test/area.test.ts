@@ -499,6 +499,64 @@ describe('Stufen und Produkte', () => {
     expect((await save({ cover_media_id: null })).json().cover).toBeNull();
   });
 
+  it('speichert den Probezeithinweis und den Bildausschnitt je Stufe und zeigt sie öffentlich', async () => {
+    const c = await online();
+    await paid(c);
+    const image_media_id = await image(c, 'public_image');
+    const crop = { x: 12.5, y: 90, zoom: 160 };
+    const created = await c.send('POST', '/v1/tiers', {
+      name: 'Atelier',
+      trial_days: 7,
+      trial_text: '  Schau eine Woche rein!  ',
+      image_media_id,
+      image_crop: crop,
+      image_placement: 'background',
+    });
+    expect(created.statusCode).toBe(201);
+    const card = {
+      trial_text: 'Schau eine Woche rein!',
+      image_placement: 'background',
+      image: { media_id: image_media_id, crop },
+    };
+    expect(created.json()).toMatchObject(card);
+    const save = (body: object) => c.send('PATCH', '/v1/tiers/' + c.tier.id, body);
+    expect((await save({ image_media_id })).json().image.crop).toEqual({ x: 50, y: 50, zoom: 100 });
+    await save({
+      image_media_id,
+      image_crop: crop,
+      image_placement: 'background',
+      trial_days: 7,
+      trial_text: card.trial_text,
+    });
+    await save({ name: 'Live' });
+    expect((await c.get('/creators/' + c.handle)).tiers[0]).toMatchObject(card);
+    for (const change of [
+      { image_media_id: await image(await creator(), 'public_image') },
+      { image_media_id: await image(c) },
+      { image_placement: 'side' },
+      { image_crop: crop },
+      { image_media_id, image_crop: { ...crop, zoom: 401 } },
+      { trial_text: 'a'.repeat(181) },
+    ])
+      expect((await save(change)).statusCode).toBe(422);
+    const changed = await save({
+      image_media_id: await image(c, 'public_image'),
+      image_placement: 'top',
+      trial_text: '  ',
+    });
+    expect(changed.json()).toMatchObject({
+      image: { crop: { x: 50, y: 50, zoom: 100 } },
+      image_placement: 'top',
+      trial_text: null,
+    });
+    await save({ image_media_id: null });
+    expect((await c.get('/creators/' + c.handle)).tiers[0]).toMatchObject({
+      trial_days: 7,
+      trial_text: null,
+      image: null,
+    });
+  });
+
   it('trennt Creator voneinander', async () => {
     const [a, b] = [await creator(), await creator()];
     const [tier] = (await a.get('/tiers')).items;

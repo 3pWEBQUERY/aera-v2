@@ -31,12 +31,16 @@ function gesture(points: Map<number, Point>) {
 
 export function ImageEditor({
   draft,
+  title,
+  saveLabel,
   frame,
   onSave,
   onClose,
 }: {
   draft: ImageDraft;
-  /** Ohne Titelbildrahmen gilt die runde Profilbildvorschau. */
+  title?: string;
+  saveLabel?: string;
+  /** Ohne Bildrahmen gilt die runde Profilbildvorschau. */
   frame?: RefObject<HTMLSpanElement | null>;
   onSave: (crop: CoverCrop) => Promise<void>;
   onClose: () => void;
@@ -110,7 +114,7 @@ export function ImageEditor({
 
   return createPortal(
     <Sheet
-      title={frame ? t.adjust : area.avatar.adjust}
+      title={title ?? (frame ? t.adjust : area.avatar.adjust)}
       onClose={() => !pending && onClose()}
       onSubmit={save}
       footer={
@@ -129,7 +133,7 @@ export function ImageEditor({
             {area.cancel}
           </button>
           <button className="btn primary" disabled={!image || !!pending}>
-            {pending ? area.saving : area.save}
+            {pending ? area.saving : (saveLabel ?? area.save)}
           </button>
         </>
       }

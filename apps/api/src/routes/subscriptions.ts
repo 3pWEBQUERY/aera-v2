@@ -53,6 +53,7 @@ export async function subscriptionViews(tx: DbLike, env: Env, rows: Row[], userI
     publicCreators(tx, env, creators, userId),
     tierViews(
       tx,
+      env,
       rows.map((row) => row.tiers_subscriptions_creator_id_tier_idTotiers),
     ),
     runningDiscounts(tx, rows),

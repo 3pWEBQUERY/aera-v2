@@ -211,12 +211,15 @@ export async function publicPageRoutes(app: App) {
           seo_description: tr.t(view.seo_description),
           sections: tr.sections(view.sections.filter((s) => s.is_visible)),
         },
-        tiers: (await tierViews(db, tiers.sort(byPrice(creator.default_currency)), sales)).map((tier) => ({
-          ...tier,
-          name: tr.t(tier.name),
-          description: tr.t(tier.description),
-          benefits: tier.benefits.map(tr.t),
-        })),
+        tiers: (await tierViews(db, env, tiers.sort(byPrice(creator.default_currency)), sales)).map(
+          (tier) => ({
+            ...tier,
+            name: tr.t(tier.name),
+            description: tr.t(tier.description),
+            trial_text: tr.t(tier.trial_text),
+            benefits: tier.benefits.map(tr.t),
+          }),
+        ),
         products: (await publicProductViews(db, env, products, userId, sales)).map((product) => ({
           ...product,
           name: tr.t(product.name),

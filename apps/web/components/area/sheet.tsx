@@ -67,6 +67,8 @@ export function Sheet({
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
+          // Ein Dialog im Portal darf das darunterliegende Formular nicht mitsenden.
+          event.stopPropagation();
           onSubmit?.(event.currentTarget);
         }}
       >

@@ -915,6 +915,7 @@ model media_assets {
   product_files                                                   product_files[]
   products                                                        products[]
   themes                                                          themes?
+  tiers                                                           tiers[]
   users_users_avatar_media_idTomedia_assets                       users[]                 @relation("users_avatar_media_idTomedia_assets")
 
   @@unique([creator_id, id])
@@ -2074,6 +2075,12 @@ model tiers {
   updated_at                                                    DateTime               @default(now()) @db.Timestamptz(6)
   trial_days                                                    Int?                   @db.SmallInt
   giftable                                                      Boolean                @default(true)
+  trial_text                                                    String?
+  image_media_id                                                String?                @db.Uuid
+  image_placement                                               String                 @default("top")
+  image_x                                                       Float                  @default(50)
+  image_y                                                       Float                  @default(50)
+  image_zoom                                                    Int                    @default(100) @db.SmallInt
   campaign_pages                                                campaign_pages[]
   course_tiers                                                  course_tiers[]
   discord_role_mappings                                         discord_role_mappings?
@@ -2087,6 +2094,7 @@ model tiers {
   subscriptions_subscriptions_creator_id_pending_tier_idTotiers subscriptions[]        @relation("subscriptions_creator_id_pending_tier_idTotiers")
   subscriptions_subscriptions_creator_id_tier_idTotiers         subscriptions[]        @relation("subscriptions_creator_id_tier_idTotiers")
   creators                                                      creators               @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  media_assets                                                  media_assets?          @relation(fields: [creator_id, image_media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([creator_id, id])
   @@unique([creator_id, rank])

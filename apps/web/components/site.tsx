@@ -43,6 +43,7 @@ import {
   TipHead,
   type SiteSection,
 } from './page-parts';
+import { TierCard, trialLabel } from './tier-card';
 import { MembershipTiers } from './membership-tiers';
 import { SectionTabs } from './section-tabs';
 import { Tooltip } from './tooltip';
@@ -465,11 +466,11 @@ export function Site({
               const months = tier.prices.filter((p) => p.billing_interval === 'month');
               const price = months.find((p) => p.currency === creator.default_currency) ?? months[0];
               return (
-                <div className="offer" key={tier.id}>
+                <TierCard key={tier.id} tier={tier}>
                   <h3>{tier.name}</h3>
                   {price && <Amount price={price} t={t} locale={locale} />}
                   {tier.trial_days && !creator.membership_tier_id && (
-                    <p className="ok-line">{t.trial.offer(tier.trial_days)}</p>
+                    <p className="ok-line">{trialLabel(tier, t.trial)}</p>
                   )}
                   <Benefits list={tier.benefits} />
                   <div className="offer-acts">
@@ -514,7 +515,7 @@ export function Site({
                       )
                     )}
                   </div>
-                </div>
+                </TierCard>
               );
             })}
           </MembershipTiers>

@@ -92,6 +92,8 @@ export const promosEn: typeof promosDe = {
     firstYear: 'for the first year',
   },
   trial: {
+    text: 'Custom trial text (optional)',
+    textHint: 'Leave blank to show the default text for the selected length.',
     field: 'Free trial',
     hint: 'New members pay only after it ends. Each person can try once, and we remind them two days before the first payment.',
     none: 'None',

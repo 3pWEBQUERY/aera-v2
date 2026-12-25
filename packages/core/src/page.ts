@@ -19,6 +19,10 @@ export const coverCrop = z.strictObject({
 export type CoverCrop = z.infer<typeof coverCrop>;
 export const DEFAULT_COVER_CROP: CoverCrop = { x: 50, y: 50, zoom: 100 };
 
+export const TRIAL_TEXT_MAX = 180;
+export const TIER_IMAGE_PLACEMENTS = ['top', 'background'] as const;
+export type TierImagePlacement = (typeof TIER_IMAGE_PLACEMENTS)[number];
+
 export const BIO_MAX = 160;
 export const SECTION_TITLE_MAX = 60;
 export const ABOUT_MAX = 4000;

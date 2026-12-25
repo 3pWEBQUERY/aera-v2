@@ -8,6 +8,7 @@ import { byPrice, monthlyPrice } from '../area/offers';
 import { Blank } from '../area/sections';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
+import { TierCard } from '../tier-card';
 import { Benefits, TipAmounts } from '../page-parts';
 import { useAction } from '../use-action';
 import { Bundles } from './bundles';
@@ -47,7 +48,7 @@ function Tiers() {
       {tiers.length ? (
         <div className="tiers" data-columns={columnsFor(tiers.length + (tile ? 1 : 0))}>
           {tiers.map((tier) => (
-            <TierCard key={tier.id} tier={tier} />
+            <StudioTier key={tier.id} tier={tier} />
           ))}
           {tile && (
             <button type="button" className="tier-add" onClick={add}>
@@ -63,7 +64,7 @@ function Tiers() {
 }
 
 /** Die ganze Karte öffnet den Editor. */
-function TierCard({ tier }: { tier: Tier }) {
+function StudioTier({ tier }: { tier: Tier }) {
   const { area: t, page, studio } = useMessages();
   const { data, open } = useArea();
   const price = monthlyPrice(tier, data.creator.default_currency);
@@ -73,7 +74,7 @@ function TierCard({ tier }: { tier: Tier }) {
     tier.member_limit && studio.places(tier.member_limit),
   ].filter(Boolean);
   return (
-    <div className="tier opens-all">
+    <TierCard className="tier opens-all" tier={tier}>
       <div className="tier-name">
         <h3>{tier.name}</h3>
         {tier.status === 'draft' && <span className="tag warn">{t.isDraft}</span>}
@@ -94,7 +95,7 @@ function TierCard({ tier }: { tier: Tier }) {
         <Icon name="edit" size={16} />
         {action}
       </button>
-    </div>
+    </TierCard>
   );
 }
 
