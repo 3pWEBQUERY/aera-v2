@@ -287,7 +287,7 @@ function RuleFields({
 }) {
   const t = useMessages().alerts;
   const locale = useLocale();
-  const words = WORDS[locale];
+  const words = WORDS[locale === 'de' ? 'de' : 'en'];
   const { event } = rule;
   const placeholders = [
     'name',

@@ -1,4 +1,5 @@
 'use client';
+import { formatLocale } from '@aera/core/translation';
 import { toLocal } from '@aera/core/time';
 import { useState } from 'react';
 import { useLocale, useMessages } from '../i18n';
@@ -16,7 +17,7 @@ export function SlotPicker({
   onPick: (slot: string) => void;
 }) {
   const t = useMessages().calls;
-  const locale = useLocale() === 'de' ? 'de-CH' : 'en-GB';
+  const locale = formatLocale(useLocale());
   const [chosen, setChosen] = useState('');
   const days = [...new Set(slots.map((at) => toLocal(at, zone).day))];
   const day = days.includes(chosen) ? chosen : value ? toLocal(value, zone).day : days[0];

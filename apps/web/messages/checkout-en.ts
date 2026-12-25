@@ -34,6 +34,7 @@ export const checkoutEn: typeof checkoutDe = {
     waiverQuestion: 'Post my question in the forum right away.',
     waiverQuestionText: 'I understand that I lose my right of withdrawal once I get an answer.',
     waiverCall: 'I’m making a firm booking for this time.',
+    downloadNow: 'I want immediate access to the downloads.',
     waiverCallText: (hours: number) =>
       `I can cancel for free until ${hours < 48 ? `${hours} hours` : `${hours / 24} days`} before, but not after that.`,
     waiverText: 'I understand that I lose my right of withdrawal once the content is unlocked.',

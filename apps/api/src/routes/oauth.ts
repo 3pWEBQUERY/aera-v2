@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { providerName, type OAuthIdentity, type ProviderName } from '../lib/oauth';
 import { notFound, Problem } from '../lib/problem';
 import { safeEqual } from '../lib/secrets';
-import { accountUnavailable, requestLocale, resolveVerifiedUser } from '../lib/users';
+import { accountUnavailable, requestLocale, requestPageLocale, resolveVerifiedUser } from '../lib/users';
 import { needsSecondFactor, startSession } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
@@ -137,7 +137,7 @@ export async function oauthRoutes(app: App) {
           return back('/anmelden?gesendet=1');
         }
         userId = await db.$transaction(async (tx) => {
-          const id = await resolveVerifiedUser(tx, email, locale);
+          const id = await resolveVerifiedUser(tx, email, requestPageLocale(request));
           await tx.oauth_accounts.createMany({
             data: { user_id: id, provider: name, subject: identity.subject },
             skipDuplicates: true,

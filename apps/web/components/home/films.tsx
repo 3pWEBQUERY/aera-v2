@@ -11,7 +11,8 @@ import {
 import { useMessages } from '../i18n';
 import type { ExampleFilm } from './examples';
 import styles from './Landing.module.css';
-import { useHydrated, useReducedMotion } from './motion';
+import { useHydrated } from '../use-hydrated';
+import { useReducedMotion } from './motion';
 import { cx, useShell } from './shell';
 
 /**

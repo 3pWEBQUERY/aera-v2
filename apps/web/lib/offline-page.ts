@@ -1,3 +1,4 @@
+import { htmlLocale } from '@aera/core/translation';
 import 'server-only';
 import type { Locale } from '@/messages';
 
@@ -7,7 +8,7 @@ export const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (sign) => `
 export const offlinePage = (locale: Locale, title: string, body: string) =>
   new Response(
     `<!doctype html>
-<html lang="${locale === 'de' ? 'de-CH' : 'en'}">
+<html lang="${htmlLocale(locale)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

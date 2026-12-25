@@ -24,10 +24,7 @@ function shareImage({ creator, page }: Head, home: string, card = '') {
     : { url: `${home}/vorschaubild${card}`, width: 1200, height: 630, alt: creator.name };
 }
 
-/**
- * Gibt es die Seite in zwei Sprachen, hat jede ihre eigene Adresse (S-8). Die Adresse ohne Angabe wählt nach dem
- * Browser und ist darum keine von beiden.
- */
+/** Jede veröffentlichte Sprache hat ihre eigene Adresse. Ohne Angabe entscheidet die Sprache des Besuchers. */
 function addresses({ locale, locales }: Head, url: string) {
   if (locales.length < 2) return { canonical: url };
   const at = (key: string) => `${url}?sprache=${key}`;

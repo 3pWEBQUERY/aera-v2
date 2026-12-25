@@ -1,4 +1,5 @@
 'use client';
+import { formatLocale } from '@aera/core/translation';
 import { useEffect, useId, useState } from 'react';
 import { GIFT_MESSAGE_MAX, GIFT_MONTHS, GIFT_NAME_MAX, type GiftMonths } from '@aera/core/gifts';
 import { usableCredit } from '@aera/core/growth';
@@ -455,13 +456,7 @@ export function Details({
             onChange={({ target }) => setWaiver(target.checked)}
           />
           <span>
-            <strong>
-              {cart
-                ? locale === 'de'
-                  ? 'Ich möchte sofort Zugang zu den Downloads.'
-                  : 'I want immediate access to the downloads.'
-                : waiverText[0]}
-            </strong>
+            <strong>{cart ? t.downloadNow : waiverText[0]}</strong>
             <small>{waiverText[1]}</small>
           </span>
         </label>
@@ -509,7 +504,7 @@ export function Details({
       {trial && interval && (
         <p className="ok-line">
           {messages.trial.then[interval](
-            new Intl.DateTimeFormat(locale === 'de' ? 'de-CH' : 'en-GB', {
+            new Intl.DateTimeFormat(formatLocale(locale), {
               day: 'numeric',
               month: 'long',
             }).format(new Date(trial.ends_at)),

@@ -1,3 +1,4 @@
+import { isLocale } from '@aera/core/translation';
 import { NextResponse, type NextRequest } from 'next/server';
 import { hostname as readHostname, domainUrl } from '@aera/core/domain';
 import { PLAYER_ORIGINS } from '@aera/core/channels';
@@ -79,8 +80,15 @@ export async function proxy(request: NextRequest) {
   const own = sub || isShort ? null : await ownDomain(host);
   const help = sub === 'help';
   const handle = sub || own?.handle;
-  if (!handle && !isShort && /^\/hilfe(?:\/|$)/.test(pathname))
-    return NextResponse.redirect(helpOrigin() + (pathname.slice(6) || '/') + search, 308);
+  if (!handle && !isShort && /^\/hilfe(?:\/|$)/.test(pathname)) {
+    // Das Hilfecenter hat eine eigene Domain. Eine persönliche Weiterleitung darf nicht im Cache bleiben.
+    const url = new URL(helpOrigin() + (pathname.slice(6) || '/') + search);
+    const language = request.cookies.get('locale')?.value;
+    if (isLocale(language) && !url.searchParams.has('sprache')) url.searchParams.set('sprache', language);
+    const redirect = NextResponse.redirect(url, 307);
+    redirect.headers.set('cache-control', 'private, no-store');
+    return redirect;
+  }
   const site = help
     ? '/hilfe' + (pathname === '/' ? '' : pathname)
     : isShort
@@ -126,15 +134,19 @@ export async function proxy(request: NextRequest) {
   if (own) headers.set(OWN_DOMAIN_HEADER, own.primary);
   headers.delete(LOCALE_HEADER);
   const wanted = request.nextUrl.searchParams.get('sprache');
-  const locale = wanted === 'de' || wanted === 'en' ? wanted : null;
-  if (help) headers.set(LOCALE_HEADER, 'de');
-  else if (locale) headers.set(LOCALE_HEADER, locale);
+  const locale = isLocale(wanted) ? wanted : null;
+  if (locale) headers.set(LOCALE_HEADER, locale);
   const response = site
     ? NextResponse.rewrite(new URL(site + search, request.url), { request: { headers } })
     : NextResponse.next({ request: { headers } });
   response.headers.set('content-security-policy', policy);
   // Auf der Adresse des Creators bleibt die Wahl. Auf der Hauptdomain gilt weiter die Sprache des Kontos.
-  if (locale && site && !help)
+  if (
+    locale &&
+    site &&
+    !request.headers.has('next-router-prefetch') &&
+    !request.headers.get('purpose')?.includes('prefetch')
+  )
     response.cookies.set('locale', locale, {
       maxAge: 31_536_000,
       sameSite: 'lax',

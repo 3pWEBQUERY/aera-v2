@@ -1,3 +1,4 @@
+import { formatLocale, isLocale, type PageLocale } from './translation';
 /** Regeln der Stream-Alerts (SW-1), gemeinsam für API, Studio und die Quelle in OBS. */
 export const PAYMENT_ALERTS = ['tip', 'new_member', 'purchase'] as const;
 /** Ereignisse verknüpfter Kanäle bei Twitch und Kick (SA-3). */
@@ -38,10 +39,9 @@ export const ALERT_SECONDS = { min: 2, max: 30, start: 6 };
 /** So lange nach einem Abbruch holt die Quelle verpasste Alerts nach. */
 export const ALERT_REPLAY_MINUTES = 10;
 
-type Locale = 'de' | 'en';
-export const localeOf = (value: string): Locale => (value === 'en' ? 'en' : 'de');
+export const localeOf = (value: string): PageLocale => (isLocale(value) ? value : 'de');
 /** Startwerte der Texte. `{name}`, `{betrag}`, `{plattform}` und `{anzahl}` füllt der Alert aus, auch englisch geschrieben. */
-export const ALERT_TEXTS: Record<Locale, Record<AlertEventKind, string>> = {
+export const ALERT_TEXTS: Record<PageLocale, Record<AlertEventKind, string>> = {
   de: {
     tip: '{name} gibt {betrag} Trinkgeld',
     new_member: '{name} ist neu dabei',
@@ -60,16 +60,74 @@ export const ALERT_TEXTS: Record<Locale, Record<AlertEventKind, string>> = {
     channel_gift: '{name} gifted {count} on {platform}',
     channel_cheer: '{name} sent {count}',
   },
+  pt: {
+    tip: '{name} enviou uma gorjeta de {amount}',
+    new_member: '{name} acabou de entrar',
+    purchase: '{name} fez uma compra',
+    channel_follow: '{name} agora segue você no {platform}',
+    channel_sub: '{name} fez uma assinatura no {platform}',
+    channel_gift: '{name} presenteou com {count} no {platform}',
+    channel_cheer: '{name} enviou {count}',
+  },
+  nl: {
+    tip: '{name} heeft {amount} fooi gegeven',
+    new_member: '{name} is net lid geworden',
+    purchase: '{name} heeft iets gekocht',
+    channel_follow: '{name} volgt je nu op {platform}',
+    channel_sub: '{name} heeft een abonnement genomen op {platform}',
+    channel_gift: '{name} heeft {count} cadeau gedaan op {platform}',
+    channel_cheer: '{name} heeft {count} gestuurd',
+  },
+  it: {
+    tip: '{name} ha lasciato una mancia di {amount}',
+    new_member: '{name} si è appena unito al gruppo',
+    purchase: '{name} ha fatto un acquisto',
+    channel_follow: '{name} ora ti segue su {platform}',
+    channel_sub: '{name} ha attivato un abbonamento su {platform}',
+    channel_gift: '{name} ha regalato {count} su {platform}',
+    channel_cheer: '{name} ha inviato {count}',
+  },
+  fr: {
+    tip: '{name} a laissé un pourboire de {amount}',
+    new_member: '{name} vient de nous rejoindre',
+    purchase: '{name} a fait un achat',
+    channel_follow: '{name} te suit sur {platform}',
+    channel_sub: '{name} a pris un abonnement sur {platform}',
+    channel_gift: '{name} a offert {count} sur {platform}',
+    channel_cheer: '{name} a envoyé {count}',
+  },
+  es: {
+    tip: '{name} dejó una propina de {amount}',
+    new_member: '{name} acaba de unirse',
+    purchase: '{name} ha comprado algo',
+    channel_follow: '{name} ahora te sigue en {platform}',
+    channel_sub: '{name} se ha suscrito en {platform}',
+    channel_gift: '{name} regaló {count} en {platform}',
+    channel_cheer: '{name} envió {count}',
+  },
 };
-const NOBODY: Record<Locale, string> = { de: 'Jemand', en: 'Someone' };
+const NOBODY: Record<PageLocale, string> = {
+  de: 'Jemand',
+  en: 'Someone',
+  fr: 'Quelqu’un',
+  it: 'Qualcuno',
+  es: 'Alguien',
+  pt: 'Alguém',
+  nl: 'Iemand',
+};
 
-const UNITS: Record<Locale, { month: [string, string]; gift: [string, string] }> = {
+const UNITS: Record<PageLocale, { month: [string, string]; gift: [string, string] }> = {
   de: { month: ['Monat', 'Monate'], gift: ['Abo', 'Abos'] },
   en: { month: ['month', 'months'], gift: ['sub', 'subs'] },
+  fr: { month: ['mois', 'mois'], gift: ['abonnement', 'abonnements'] },
+  it: { month: ['mese', 'mesi'], gift: ['abbonamento', 'abbonamenti'] },
+  es: { month: ['mes', 'meses'], gift: ['suscripción', 'suscripciones'] },
+  pt: { month: ['mês', 'meses'], gift: ['assinatura', 'assinaturas'] },
+  nl: { month: ['maand', 'maanden'], gift: ['abonnement', 'abonnementen'] },
 };
 /** Menge mit Einheit: «3 Monate», «5 Abos», «100 Bits» bei Twitch und «100 Kicks» bei Kick. */
-export function countText(event: string, quantity: number, platform: string, locale: Locale) {
-  const number = new Intl.NumberFormat(locale === 'de' ? 'de-CH' : 'en-GB').format(quantity);
+export function countText(event: string, quantity: number, platform: string, locale: PageLocale) {
+  const number = new Intl.NumberFormat(formatLocale(locale)).format(quantity);
   const unit =
     event === 'channel_cheer'
       ? platform === 'kick'
@@ -82,7 +140,7 @@ export function countText(event: string, quantity: number, platform: string, loc
 /** Füllt die Vorlage. Ein Fan ohne Namen heisst «Jemand». */
 export function alertText(
   template: string,
-  locale: Locale,
+  locale: PageLocale,
   { name, amount, platform, count }: { name: string; amount?: string; platform?: string; count?: string },
 ) {
   const values: Record<string, string | undefined> = {
@@ -115,7 +173,7 @@ export interface AlertShow {
   duration_ms: number;
   design: AlertDesign;
   /** Vorlesen der Nachricht (SW-3). Ohne `audio` (WAV, Base64) spricht der Browser den Text selbst. */
-  speech: { text: string; locale: Locale; audio: string | null } | null;
+  speech: { text: string; locale: PageLocale; audio: string | null } | null;
 }
 
 /** Unterprotokoll des WebSockets. Die Quelle nennt daneben ihr Token, die API antwortet nur mit diesem Namen. */

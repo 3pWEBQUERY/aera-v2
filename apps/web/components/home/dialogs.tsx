@@ -1,7 +1,7 @@
 'use client';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useLocale, useMessages } from '../i18n';
+import { LanguageSwitch, useLocale, useMessages } from '../i18n';
 import { examples, type ExampleId } from './examples';
 import styles from './Home.module.css';
 import { AccountLink, Bars, SectionLinks, START_PATH, useShell } from './shell';
@@ -54,6 +54,7 @@ export function MenuView() {
         <AccountLink />
         <Link href={START_PATH}>{t.nav.create}</Link>
       </nav>
+      <LanguageSwitch className="btn quiet" />
     </div>
   );
 }

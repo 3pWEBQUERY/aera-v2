@@ -40,7 +40,7 @@ export interface User {
   email: string;
   display_name: string | null;
   avatar: ApiImage | null;
-  locale: 'de' | 'en';
+  locale: PageLocale;
   color_mode: ColorMode;
   time_zone: string;
   creator_id: string | null;

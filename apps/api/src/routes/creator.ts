@@ -1,3 +1,4 @@
+import { PAGE_LOCALES } from '@aera/core/translation';
 import { AVATAR_PACKS } from '@aera/core/avatar-packs';
 import { isAvailable, FEATURES, NAME_MAX } from '@aera/core/onboarding';
 import { LINK_BLOCKS, LINK_BLOCKS_MAX, linkSettings, profileLinks } from '@aera/core/link-page';
@@ -47,7 +48,7 @@ const profileBody = z
     cover_media_id: z.uuid().nullable(),
     avatar_crop: coverCrop,
     cover_crop: coverCrop,
-    locale: z.enum(['de', 'en']),
+    locale: z.enum(PAGE_LOCALES),
     post_defaults: z.strictObject({ ...salesSettings, sales_rules: templateRules }).partial(),
     preview_defaults: previewSettings,
     podcast_enabled: z.boolean(),

@@ -1,4 +1,5 @@
 'use client';
+import { formatLocale } from '@aera/core/translation';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import type { VideoUsage as Usage } from '@/lib/types';
@@ -14,7 +15,7 @@ export function VideoUsage() {
   useEffect(() => {
     api<Usage>('GET', '/creators/me/video-usage').then(setUsage, () => setUsage('failed'));
   }, []);
-  const number = (value: number) => new Intl.NumberFormat(locale === 'de' ? 'de-CH' : 'en-GB').format(value);
+  const number = (value: number) => new Intl.NumberFormat(formatLocale(locale)).format(value);
   const line = (name: string, used: number, limit: number, text: string) => {
     const part = Math.min(1, used / limit);
     const amount = t.of(number(used), number(limit));

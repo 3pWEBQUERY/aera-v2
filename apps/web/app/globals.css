@@ -1679,3 +1679,11 @@ dialog .phone {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+
+.cp-foot .cp-language {
+  border: 0;
+  background: transparent;
+  padding: 6px 0;
+  font: inherit;
+  color: inherit;
+}

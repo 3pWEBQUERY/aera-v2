@@ -1,3 +1,4 @@
+import { formatLocale } from '@aera/core/translation';
 import { PageName } from './page-logo';
 import { CoverImage } from './cover-image';
 import { embedOf, linkPageUrl, networkOf } from '@aera/core/link-page';
@@ -259,7 +260,7 @@ export function LinkSite({ page, slug, posts, t, locale, links, signedIn, previe
               <>
                 <span className="link-date" aria-hidden="true">
                   <b>{Number(date.slice(8))}</b>
-                  {new Intl.DateTimeFormat(locale === 'de' ? 'de-CH' : 'en-GB', {
+                  {new Intl.DateTimeFormat(formatLocale(locale), {
                     month: 'short',
                     timeZone: 'UTC',
                   }).format(new Date(date))}

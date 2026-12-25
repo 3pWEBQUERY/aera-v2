@@ -1,8 +1,9 @@
+import { preferredLocale } from '@aera/core/translation';
 import 'server-only';
 import { cookies, headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
-import { messages, type Locale } from '@/messages';
+import { loadMessages, type Locale } from '@/messages';
 import { API_URL, LOCALE_HEADER } from './config';
 import type { ColorMode, User } from './types';
 
@@ -33,7 +34,7 @@ export async function serverApi<T>(
 ): Promise<T | null> {
   const incoming = await headers();
   const forwarded: Record<string, string> = {};
-  for (const name of ['cookie', 'user-agent', 'x-forwarded-for']) {
+  for (const name of ['cookie', 'user-agent', 'x-forwarded-for', 'accept-language']) {
     const value = incoming.get(name);
     if (value) forwarded[name] = value;
   }
@@ -61,13 +62,9 @@ export async function requireUser(path: string): Promise<User> {
   return user;
 }
 
-export async function getLocale(): Promise<Locale> {
-  const chosen = (await headers()).get(LOCALE_HEADER) ?? (await cookies()).get('locale')?.value;
-  if (chosen === 'de' || chosen === 'en') return chosen;
-  for (const part of ((await headers()).get('accept-language') ?? '').split(',')) {
-    const language = part.trim().slice(0, 2).toLowerCase();
-    if (language === 'de' || language === 'en') return language;
-  }
-  return 'de';
-}
-export const getMessages = async () => messages[await getLocale()];
+export const getLocale = cache(async (): Promise<Locale> => {
+  const incoming = await headers();
+  const choice = incoming.get(LOCALE_HEADER) ?? (await cookies()).get('locale')?.value;
+  return preferredLocale(choice, incoming.get('accept-language'));
+});
+export const getMessages = async () => loadMessages(await getLocale());

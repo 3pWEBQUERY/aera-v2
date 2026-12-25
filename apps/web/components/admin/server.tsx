@@ -1,4 +1,5 @@
 'use client';
+import { formatLocale } from '@aera/core/translation';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { postDate, postTime } from '@/lib/post-time';
@@ -28,7 +29,7 @@ export function ServerPage({ user, status }: { user: User; status: ServerStatus 
   }, [router]);
 
   const time = (at: string) => postTime(at, user.time_zone, locale);
-  const tag = locale === 'de' ? 'de-CH' : 'en-GB';
+  const tag = formatLocale(locale);
   const hour = (at: string, brief?: boolean) =>
     new Intl.DateTimeFormat(tag, {
       ...(!brief && { weekday: 'long' }),

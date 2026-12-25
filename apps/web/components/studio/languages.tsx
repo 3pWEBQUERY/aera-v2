@@ -1,11 +1,13 @@
 'use client';
 import { PAGE_LOCALES, TRANSLATION_MAX, type PageLocale } from '@aera/core/translation';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useId, useState } from 'react';
 import { api } from '@/lib/api';
 import type { PageTranslation } from '@/lib/types';
 import { useArea } from '../area/area';
-import { useMessages } from '../i18n';
+import { useLocale, useMessages } from '../i18n';
+import { useHydrated } from '../use-hydrated';
 import { Icon } from '../icons';
 import { useAutosave } from '../use-autosave';
 import { Saving } from './saving';
@@ -15,16 +17,20 @@ import { Toggle } from './toggle';
 /** Ab dieser Länge braucht ein Text mehrere Zeilen. */
 const LONG = 70;
 
-/** Übersetzt die Texte der Seite in die zweite Sprache (S-8). */
+/** Übersetzt die Texte der Seite in die gewählte Sprache (S-8). */
 export function Languages({ translation }: { translation: PageTranslation }) {
   const t = useMessages().studio.translation;
   const { act } = useArea();
+  const router = useRouter();
+  const names = new Intl.DisplayNames(useLocale(), { type: 'language' });
   const id = useId();
+  const ready = useHydrated();
   const { page_locale, locale } = translation;
   const [on, setOn] = useState(translation.is_published);
   const [texts, setTexts] = useState(translation.texts.map((item) => ({ ...item, text: item.text ?? '' })));
   const { status, later, settle } = useAutosave<{ on: boolean; texts: typeof texts }>((draft) =>
     api('PUT', '/creators/me/translation', {
+      locale,
       is_published: draft.on,
       texts: draft.texts.map(({ source, text }) => ({ source, text })),
     }),
@@ -53,14 +59,15 @@ export function Languages({ translation }: { translation: PageTranslation }) {
                 value={page_locale}
                 onChange={({ target }) =>
                   act(async () => {
+                    const next = target.value as PageLocale;
                     await settle();
-                    await api('PATCH', '/creators/me', { locale: target.value as PageLocale });
+                    await api('PATCH', '/creators/me', { locale: next });
                   }, t.pageSaved)
                 }
               >
                 {PAGE_LOCALES.map((key) => (
                   <option key={key} value={key}>
-                    {t.names[key]}
+                    {names.of(key)}
                   </option>
                 ))}
               </select>
@@ -73,8 +80,29 @@ export function Languages({ translation }: { translation: PageTranslation }) {
             <p className="sub">{t.progress(done, texts.length)}</p>
           </header>
           <div className="inner">
+            <div className="field">
+              <select
+                aria-labelledby={`${id}-other`}
+                value={locale}
+                onChange={async ({ target }) => {
+                  const next = target.value;
+                  try {
+                    await settle();
+                  } catch {
+                    return;
+                  }
+                  router.replace(`/studio/sprachen?ziel=${next}`, { scroll: false });
+                }}
+              >
+                {PAGE_LOCALES.filter((key) => key !== page_locale).map((key) => (
+                  <option key={key} value={key}>
+                    {names.of(key)}
+                  </option>
+                ))}
+              </select>
+            </div>
             <Toggle
-              title={t.show(t.names[locale])}
+              title={t.show(names.of(locale)!)}
               text={t.showText}
               checked={on}
               onChange={(value) => change({ on: value })}
@@ -102,6 +130,7 @@ export function Languages({ translation }: { translation: PageTranslation }) {
                 const field = {
                   id: `${id}-${i}`,
                   lang: locale,
+                  disabled: !ready,
                   value: item.text,
                   maxLength: TRANSLATION_MAX,
                   onChange: ({ target }: { target: { value: string } }) =>

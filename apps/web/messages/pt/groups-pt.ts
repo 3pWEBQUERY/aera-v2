@@ -1,0 +1,142 @@
+import type { groupsDe } from '../groups-de';
+
+const hours = (n: number) => (n < 48 ? `${n} horas` : `${n / 24} dias`);
+
+export const groupsPt: typeof groupsDe = {
+  groups: {
+    title: 'Sessões de grupo',
+    past: 'Sessões de grupo passadas',
+    kind: (minutes) => `Sessão de grupo, ${minutes}`,
+    left: (n, seats) => (n ? `${n} de ${seats} vagas à esquerda` : 'Totalmente reservado'),
+    seats: 'Pontos',
+    taken: (n, seats) => `${n} de ${seats} tomadas`,
+    status: {
+      draft: 'Rascunho',
+      published: 'Planeado',
+      completed: 'Terminado.',
+      missed: 'Errou.',
+      canceled: 'Cancelado',
+    },
+    full: 'Totalmente reservado',
+
+    fan: {
+      book: 'Arranja um lugar.',
+      bookLabel: (title) => `Obter um lugar: ${title}`,
+      view: 'Ver',
+      viewLabel: (title) => `Vista: ${title}`,
+      policy: (n) => `Você pode cancelar gratuitamente até ${hours(n)} antes.`,
+      seen: 'Os outros do grupo veem seu nome e, se você ligar sua câmera, sua foto. Nós não gravamos nada.',
+      nameHint: 'É assim que toda a gente do grupo te vê.',
+      sold: 'Se alguém cancelar, abre-se aqui outra vez.',
+      closed: 'Esta sessão já não pode ser reservada.',
+      rebook: 'Afinal, queres juntar-te a nós?',
+      freeUntil: (at) => `Você pode cancelar de graça até ${at}.`,
+      tooLate:
+        'Você não pode mais cancelar de graça. Se você não estiver lá, você não vai ter o seu dinheiro de volta.',
+      cancel: 'Liberar a minha vaga',
+      cancelTitle: 'Desistir do teu lugar?',
+      cancelText: (price) => `Você terá ${price} de volta na íntegra, e o lugar se abre novamente.`,
+      text: {
+        completed: 'Esta sessão acabou.',
+        missed: (name) => `${name} não estava lá a tempo. Você vai ter o seu dinheiro de volta na íntegra.`,
+        canceledByFan: 'Você desistiu de seu lugar. Você vai ter o seu dinheiro de volta na íntegra.',
+        canceledByCreator: (name) =>
+          `${name} teve que cancelar. Você vai ter o seu dinheiro de volta na íntegra.`,
+        taken:
+          'Todos os lugares já foram tomados quando o seu pagamento chegou. Você vai ter o seu dinheiro de volta na íntegra.',
+        refunded: 'Recuperaste o teu dinheiro por este lugar.',
+      },
+    },
+
+    studio: {
+      tab: 'Grupos',
+      intro: 'Você define a hora e o número de pontos. Todos se encontram aqui no navegador.',
+      none: [
+        'Nenhuma sessão de grupo ainda',
+        'Por exemplo, um Q&A ou uma oficina para 2 a 3 fãs.',
+        'Planeje uma sessão',
+      ],
+      noneOpen: 'Nada planeado neste momento.',
+      create: 'Nova sessão',
+      edit: 'Editar sessão',
+      name: 'Título',
+      nameHint: 'Por exemplo: medicine, medicine',
+      nameMissing: 'Dê um título à sessão.',
+      description: 'Descrição (opcional)',
+      descriptionHint: 'Sobre o que é, e o que os fãs devem trazer?',
+      day: 'Dia',
+      time: 'Iniciar',
+      zone: (zone) => `No seu fuso horário (${zone}). Os fãs vêem o tempo deles.`,
+      timeMissing: 'Escolhe um dia e uma hora.',
+      timePast: 'Este tempo já passou.',
+      timeFar: 'Escolha uma hora dentro de um ano.',
+      minutes: 'Comprimento',
+      seatsHint: 'Não conte com isso.',
+      cancelHours: 'Os fãs podem cancelar de graça até',
+      before: (n) => `${hours(n)} antes`,
+      price: 'Preço por ponto',
+      publish: 'Ofereça-o em sua página',
+      publishText: 'Os fãs vêem a sessão com as suas outras ofertas.',
+      publishPayout: 'Você pode fazer isso uma vez que seus pagamentos são configurados.',
+      locked:
+        'Os pontos já foram vendidos, por isso o tempo e o comprimento são corrigidos. Se o tempo não funcionar mais para você, cancele a sessão.',
+      save: 'Guardar',
+      saved: 'Sessão salva.',
+      delete: 'Eliminar',
+      deleteTitle: 'Apagar a sessão?',
+      deleteText: 'Os fãs já não o podem reservar.',
+      deleted: 'Sessão apagada.',
+      guests: 'Juntando-se',
+      noGuests: 'Ainda não foi vendido nenhum lugar.',
+      gone: 'Não mais entrar',
+      joined: 'Estava no quarto.',
+      seat: {
+        completed: 'Associado',
+        missed: 'Refinanciado',
+        canceled: 'Cancelado',
+        refunded: 'Refinanciado',
+      },
+      booked: (at) => `Reservado em ${at}`,
+      text: {
+        published:
+          'Esteja na hora certa: se você não se juntar antes do ponto da metade, todo mundo recebe seu dinheiro de volta.',
+        completed: 'A sua parte está autorizada para pagamento.',
+        completedEmpty: 'Não foram vendidas manchas.',
+        missed: 'Você não estava na sala a tempo. Todo mundo recebe seu dinheiro de volta.',
+        canceled: 'Cancelaste, todos recuperam o dinheiro.',
+        canceledEmpty: 'Esta sessão não terá lugar.',
+      },
+      cancel: 'Cancelar sessão',
+      cancelTitle: 'Cancelar a sessão?',
+      cancelText: (n) =>
+        n === 1
+          ? 'Uma pessoa já pagou, recebe o dinheiro e um e-mail.'
+          : `${n} pessoas já pagaram. Todos recebem seu dinheiro de volta e um e-mail.`,
+      cancelHint: 'Todo mundo vê isso no e-mail e ao lado da sessão.',
+      canceled: 'O dinheiro está a voltar.',
+    },
+
+    room: {
+      early: (at) => `A sala abre na ${at}. Esta página vai esperar com você.`,
+      alone: 'Ainda não chegou ninguém.',
+      waitingHost: (name) => `${name} ainda não chegou.`,
+      people: (n) => (n === 1 ? '1 pessoa' : `${n} pessoas`),
+      grid: 'Todos no grupo',
+      you: 'Você.',
+      muted: 'mutado',
+      share: 'Partilhar o ecrã',
+      stopShare: 'Parar a partilha da tela',
+      sharing: 'Todos podem ver o teu ecrã.',
+      screen: (name) => `Tela de ${name}`,
+      mute: (name) => `Silenciar ${name}`,
+      remove: (name) => `Remover ${name}`,
+      removeTitle: (name) => `Remover ${name} do quarto?`,
+      removeText:
+        'Eles não podem voltar para esta sessão. O dinheiro não é reembolsado automaticamente, você decide que em "Income".',
+      removeAction: 'Remover',
+      removed: 'Você não está mais neste grupo',
+      removedText: 'Foste retirado do quarto.',
+      elsewhereText: 'A sessão continua aí.',
+    },
+  },
+};

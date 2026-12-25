@@ -4,7 +4,7 @@ import type { studioDe } from './studio-de';
 export const studioEn: typeof studioDe = {
   studio: {
     nav: 'Studio',
-    helpCenter: 'Help center (German)',
+    helpCenter: 'Help centre',
     more: 'More',
     /** Kategorien in der Seitenleiste. */
     groups: {
@@ -294,7 +294,7 @@ export const studioEn: typeof studioDe = {
       namecheap: 'Show host names for Namecheap',
       namecheapHint:
         'Copy the Host column directly into Advanced DNS. Namecheap adds the domain automatically.',
-      guide: 'Setup guide (German)',
+      guide: 'Setup guide',
       recordsHint:
         'Some providers add the domain to the name for you. In that case enter only the part before it, or “@” for the domain itself.',
       problems: {
@@ -443,11 +443,10 @@ export const studioEn: typeof studioDe = {
       copyFailed: 'Copying didn’t work. Select the code and copy it by hand.',
     },
     translation: {
-      names: { de: 'German', en: 'English' },
       page: 'Your page’s language',
       pageHint: 'The language you wrote your page in.',
       pageSaved: 'Language changed.',
-      other: 'Second language',
+      other: 'Translation language',
       show: (name: string) => `Show page in ${name} too`,
       showText:
         'Fans see their browser’s language and can switch at the top of your page. Anything you haven’t translated yet stays in the original.',

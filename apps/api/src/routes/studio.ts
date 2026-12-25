@@ -6,7 +6,7 @@ import { activity, overview } from '../lib/overview';
 import { pageQuery } from '../lib/pagination';
 import { paidOffersVisible } from '../lib/creators';
 import { publishState } from '../lib/publish';
-import { requestLocale } from '../lib/users';
+import { requestPageLocale } from '../lib/users';
 import { currentMessages } from '../lib/platform';
 import { countFading } from '../lib/members';
 import { requireCreator } from '../plugins/sessions';
@@ -38,6 +38,74 @@ const TASKS = {
     questions: (n: number) => (n === 1 ? 'Answer a paid question' : `Answer ${n} paid questions`),
     fading: (n: number) =>
       n === 1 ? 'One member is around less than before' : `${n} members are around less than before`,
+  },
+  es: {
+    payout: 'Configura los pagos para mostrar tus ofertas de pago',
+    requirements: (list: string) => `Stripe necesita más datos para los pagos: ${list}`,
+    tiers: 'Termina de configurar los niveles para que tus fans puedan verlos',
+    rejected: 'Tu página aún no está aprobada para recibir pagos',
+    replies: (n: number) => (n === 1 ? 'Responde a un mensaje de pago' : `Responde a ${n} mensajes de pago`),
+    calls: (n: number) => (n === 1 ? 'Pronto tendrás una videollamada' : `Pronto tendrás ${n} videollamadas`),
+    requests: (n: number) => (n === 1 ? 'Atiende una solicitud' : `Atiende ${n} solicitudes`),
+    questions: (n: number) =>
+      n === 1 ? 'Responde a una pregunta de pago' : `Responde a ${n} preguntas de pago`,
+    fading: (n: number) =>
+      n === 1 ? 'Un miembro participa menos que antes' : `${n} miembros participan menos que antes`,
+  },
+  fr: {
+    payout: 'Configure les versements pour afficher tes offres payantes',
+    requirements: (list: string) => `Stripe a besoin de précisions pour tes versements\u00a0: ${list}`,
+    tiers: 'Finalise tes niveaux pour que tes fans puissent les voir',
+    rejected: 'Ta page n’est pas encore autorisée à recevoir des versements',
+    replies: (n: number) => (n === 1 ? 'Réponds à un message payant' : `Réponds à ${n} messages payants`),
+    calls: (n: number) => (n === 1 ? 'Tu as bientôt un appel vidéo' : `Tu as bientôt ${n} appels vidéo`),
+    requests: (n: number) => (n === 1 ? 'Traite une demande' : `Traite ${n} demandes`),
+    questions: (n: number) =>
+      n === 1 ? 'Réponds à une question payante' : `Réponds à ${n} questions payantes`,
+    fading: (n: number) =>
+      n === 1 ? 'Un membre est moins actif qu’avant' : `${n} membres sont moins actifs qu’avant`,
+  },
+  it: {
+    payout: 'Configura gli accrediti per mostrare le offerte a pagamento',
+    requirements: (list: string) => `Stripe richiede altri dati per gli accrediti: ${list}`,
+    tiers: 'Completa i livelli per renderli visibili ai fan',
+    rejected: 'La tua pagina non è ancora abilitata a ricevere accrediti',
+    replies: (n: number) =>
+      n === 1 ? 'Rispondi a un messaggio a pagamento' : `Rispondi a ${n} messaggi a pagamento`,
+    calls: (n: number) =>
+      n === 1 ? 'Hai una videochiamata in programma a breve' : `Hai ${n} videochiamate in programma a breve`,
+    requests: (n: number) => (n === 1 ? 'Gestisci una richiesta' : `Gestisci ${n} richieste`),
+    questions: (n: number) =>
+      n === 1 ? 'Rispondi a una domanda a pagamento' : `Rispondi a ${n} domande a pagamento`,
+    fading: (n: number) =>
+      n === 1 ? 'Un membro è meno attivo di prima' : `${n} membri sono meno attivi di prima`,
+  },
+  nl: {
+    payout: 'Stel uitbetalingen in om je betaalde aanbod te tonen',
+    requirements: (list: string) => `Stripe heeft meer gegevens nodig voor je uitbetalingen: ${list}`,
+    tiers: 'Rond je niveaus af zodat fans ze kunnen zien',
+    rejected: 'Je pagina is nog niet goedgekeurd voor uitbetalingen',
+    replies: (n: number) =>
+      n === 1 ? 'Beantwoord een betaald bericht' : `Beantwoord ${n} betaalde berichten`,
+    calls: (n: number) =>
+      n === 1 ? 'Je hebt binnenkort een videogesprek' : `Je hebt binnenkort ${n} videogesprekken`,
+    requests: (n: number) => (n === 1 ? 'Handel een verzoek af' : `Handel ${n} verzoeken af`),
+    questions: (n: number) => (n === 1 ? 'Beantwoord een betaalde vraag' : `Beantwoord ${n} betaalde vragen`),
+    fading: (n: number) =>
+      n === 1 ? 'Eén lid is minder actief dan voorheen' : `${n} leden zijn minder actief dan voorheen`,
+  },
+  pt: {
+    payout: 'Configure os repasses para exibir suas ofertas pagas',
+    requirements: (list: string) => `A Stripe precisa de mais informações para os repasses: ${list}`,
+    tiers: 'Conclua os níveis para que seus fãs possam vê-los',
+    rejected: 'Sua página ainda não foi aprovada para receber repasses',
+    replies: (n: number) => (n === 1 ? 'Responda a uma mensagem paga' : `Responda a ${n} mensagens pagas`),
+    calls: (n: number) =>
+      n === 1 ? 'Você terá uma videochamada em breve' : `Você terá ${n} videochamadas em breve`,
+    requests: (n: number) => (n === 1 ? 'Atenda a um pedido' : `Atenda a ${n} pedidos`),
+    questions: (n: number) => (n === 1 ? 'Responda a uma pergunta paga' : `Responda a ${n} perguntas pagas`),
+    fading: (n: number) =>
+      n === 1 ? 'Um membro está menos ativo que antes' : `${n} membros estão menos ativos que antes`,
   },
 };
 
@@ -117,7 +185,7 @@ export async function studioRoutes(app: App) {
       const list = revenue.map((r) => ({ amount_minor: Number(r[key]), currency: r.currency }));
       return list.length ? list : [{ amount_minor: 0, currency: creator.default_currency }];
     };
-    const texts = TASKS[requestLocale(request)];
+    const texts = TASKS[requestPageLocale(request)];
     const task = (kind: string, title: string, target_path: string, due_at: Date | null = null) => ({
       kind,
       title,
@@ -156,7 +224,7 @@ export async function studioRoutes(app: App) {
     }
     const missing = (account?.requirements_due ?? []) as string[];
     if (!team && missing.length) {
-      const list = missingDetails(missing, requestLocale(request)).join(', ');
+      const list = missingDetails(missing, requestPageLocale(request)).join(', ');
       tasks.push(task('payout_requirements', texts.requirements(list), '/seite?aufgabe=payout_account'));
     } else if (!team && !account && !paid && offers) {
       tasks.push(task('payout_requirements', texts.payout, '/seite?aufgabe=payout_account'));

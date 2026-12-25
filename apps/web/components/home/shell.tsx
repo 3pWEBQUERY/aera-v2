@@ -1,13 +1,13 @@
 'use client';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import { MEMBER_HOME } from '@/lib/paths';
-import { setLocaleCookie, useLocale, useMessages } from '../i18n';
+import { LanguageSwitch, useMessages } from '../i18n';
 import { ExampleView, MenuView } from './dialogs';
 import type { ExampleId } from './examples';
 import styles from './Home.module.css';
-import { useHydrated, useReducedMotion, useScrollFrame } from './motion';
+import { useHydrated } from '../use-hydrated';
+import { useReducedMotion, useScrollFrame } from './motion';
 
 export const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ');
 
@@ -189,6 +189,7 @@ function Masthead() {
           <SectionLinks />
         </nav>
         <div className={styles.headTools}>
+          <LanguageSwitch compact className={cx(styles.headPill, styles.glass, styles.languageIcon)} />
           <AccountLink className={cx(styles.headPill, styles.glass, styles.account)} />
           <Link
             className={cx(styles.headPill, styles.solid)}
@@ -204,8 +205,6 @@ function Masthead() {
 
 function Footer() {
   const t = useMessages().home;
-  const locale = useLocale();
-  const router = useRouter();
   return (
     <footer className={styles.footer}>
       <div className={styles.footerNav}>
@@ -233,22 +232,7 @@ function Footer() {
       </div>
       <div className={styles.footBottom}>
         <small>{t.footer.examples}</small>
-        <div className={styles.languages} role="group" aria-label={t.footer.language}>
-          {(['de', 'en'] as const).map((language) => (
-            <button
-              key={language}
-              type="button"
-              lang={language}
-              aria-pressed={language === locale}
-              onClick={() => {
-                setLocaleCookie(language);
-                router.refresh();
-              }}
-            >
-              {language === 'de' ? 'Deutsch' : 'English'}
-            </button>
-          ))}
-        </div>
+        <LanguageSwitch className={styles.languages} />
       </div>
       <div className={styles.footMark} aria-hidden="true">
         <Bars />

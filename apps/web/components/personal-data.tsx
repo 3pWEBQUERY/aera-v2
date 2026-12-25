@@ -1,4 +1,5 @@
 'use client';
+import { formatLocale } from '@aera/core/translation';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import type { Export, DeletionState, Page, User } from '@/lib/types';
@@ -22,7 +23,7 @@ export function PersonalData({
   onDone: (text: string) => void;
 }) {
   const { personalData: t, account } = useMessages();
-  const locale = useLocale() === 'de' ? 'de-CH' : 'en-GB';
+  const locale = formatLocale(useLocale());
   const date = (iso: string) =>
     new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: user.time_zone }).format(new Date(iso));
   const { run, pending, error } = useAction();

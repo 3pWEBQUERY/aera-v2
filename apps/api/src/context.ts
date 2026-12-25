@@ -1,3 +1,4 @@
+import type { PageLocale } from '@aera/core/translation';
 import type { DomainProbe } from '@aera/core/dns';
 import type { Discord } from '@aera/core/discord';
 import type { Channels } from '@aera/core/integrations';
@@ -45,7 +46,7 @@ export interface Context {
   /** Fehlt, solange die App bei Discord nicht eingerichtet ist. */
   discord: Discord | null;
   /** Liest einen Text als WAV vor. Null, wenn der Server das nicht kann. */
-  speak(text: string, locale: 'de' | 'en'): Promise<Buffer | null>;
+  speak(text: string, locale: PageLocale): Promise<Buffer | null>;
   queues: QueueReader;
   sendSignInEmail(job: SignInEmailJob): Promise<unknown>;
   sendGuardianEmail(job: RowJob): Promise<unknown>;

@@ -1,4 +1,5 @@
 'use client';
+import { formatLocale } from '@aera/core/translation';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -73,7 +74,7 @@ export function Memberships({
   now: number;
 }) {
   const t = useMessages().memberships;
-  const locale = useLocale() === 'de' ? 'de-CH' : 'en-GB';
+  const locale = formatLocale(useLocale());
   const router = useRouter();
   const [open, setOpen] = useState<{ task: Task; item: Subscription; price?: string } | null>(null);
   const [toast, setToast] = useState('');

@@ -1,3 +1,4 @@
+import { formatLocale } from '@aera/core/translation';
 import type { SectionKind } from '@aera/core/page';
 import { formatPrice } from '@/lib/money';
 import { postDate } from '@/lib/post-time';
@@ -42,7 +43,7 @@ export const Benefits = ({ list }: { list: string[] }) => (
 );
 
 export const eventDate = (date: string, locale: Locale) =>
-  new Intl.DateTimeFormat(locale === 'de' ? 'de-CH' : 'en-GB', {
+  new Intl.DateTimeFormat(formatLocale(locale), {
     weekday: 'long',
     day: 'numeric',
     month: 'long',

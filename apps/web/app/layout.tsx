@@ -1,3 +1,4 @@
+import { htmlLocale, isLocale } from '@aera/core/translation';
 import '@fontsource-variable/instrument-sans/wdth.css';
 import '@fontsource/instrument-serif/400-italic.css';
 import './globals.css';
@@ -31,10 +32,10 @@ import { SidebarProvider } from '@/components/sidebar';
 import { SystemMessages } from '@/components/system-messages';
 import { WebApp } from '@/components/web-app';
 import { InputMode } from '@/components/input-mode';
-import { creatorHost, webOrigin } from '@/lib/config';
+import { creatorHost, LOCALE_HEADER, webOrigin } from '@/lib/config';
 import { getColorMode, getLocale, getUser } from '@/lib/server';
 import { SIDEBAR_COOKIE } from '@/lib/sidebar';
-import { messages } from '@/messages';
+import { loadMessages } from '@/messages';
 
 /** Auf der Hauptdomain und nicht unter name.<Domain> oder einer eigenen Domain. */
 const onMainDomain = async () => (await headers()).get('host')?.toLowerCase() === creatorHost();
@@ -69,15 +70,20 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Antwortet die API gerade nicht, ist offen, wer angemeldet ist. Dann bleibt die Leseliste auf dem Gerät.
   const user = main && signedIn ? await getUser().catch(() => undefined) : null;
   return (
-    <html lang={locale === 'de' ? 'de-CH' : 'en'} data-theme={mode}>
+    <html lang={htmlLocale(locale)} data-theme={mode}>
       <body>
         <InputMode />
         {main && <WebApp origin={webOrigin()} userId={user?.mfa_required ? undefined : user && user.id} />}
         <a className="skip" href="#inhalt">
-          {messages[locale].skip}
+          {(await loadMessages(locale)).skip}
         </a>
         <SystemMessages />
-        <I18nProvider locale={locale}>
+        <I18nProvider
+          locale={locale}
+          automatic={
+            !isLocale((await cookies()).get('locale')?.value) && !(await headers()).has(LOCALE_HEADER)
+          }
+        >
           <SidebarProvider initial={(await cookies()).get(SIDEBAR_COOKIE)?.value}>{children}</SidebarProvider>
         </I18nProvider>
       </body>

@@ -6,7 +6,13 @@ import { z } from 'zod';
 import { notFound, Problem } from '../lib/problem';
 import { requireProof } from '../lib/proof';
 import { rateLimit } from '../lib/rate-limit';
-import { normalizeEmail, requestLocale, resolveVerifiedUser, userView } from '../lib/users';
+import {
+  normalizeEmail,
+  requestLocale,
+  requestPageLocale,
+  resolveVerifiedUser,
+  userView,
+} from '../lib/users';
 import { endSession, startSession } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
@@ -72,7 +78,7 @@ export async function emailLinkRoutes(app: App) {
           data: { used_at: new Date() },
         });
         if (!link) throw new Problem(422, 'link_invalid', 'Der Link ist abgelaufen oder wurde schon benutzt');
-        const user_id = await resolveVerifiedUser(tx, link.email, requestLocale(request));
+        const user_id = await resolveVerifiedUser(tx, link.email, requestPageLocale(request));
         if (link.follow_creator_id) {
           await followFromLink(tx, user_id, link.follow_creator_id, link.follow_email_opt_in);
         }

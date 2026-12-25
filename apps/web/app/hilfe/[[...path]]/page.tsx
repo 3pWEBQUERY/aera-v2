@@ -3,13 +3,19 @@ import { notFound } from 'next/navigation';
 import { Icon } from '@/components/icons';
 import { helpOrigin, webOrigin } from '@/lib/config';
 import { textParam, type SearchParams } from '@/lib/paths';
-import { articles, topics, popular, search, type Article } from '../inhalt';
+import { helpContent, type Article } from '../inhalt';
+import { LanguageSwitch } from '@/components/i18n';
+import { getMessages, getLocale } from '@/lib/server';
+import { formatLocale } from '@aera/core/translation';
 import { HelpHeader, HelpSearch, TopicGrid } from '../widgets';
 import '../help.css';
 
 type Props = { params: Promise<{ path?: string[] }>; searchParams: SearchParams };
 
-function resolve(path: string[] = []) {
+async function resolve(path: string[] = []) {
+  const messages = await getMessages();
+  const t = messages.help;
+  const { articles, topics, popular, search } = helpContent(t);
   const [kind, slug] = path;
   const home = !path.length;
   const results = path.length === 1 && kind === 'suche';
@@ -23,23 +29,31 @@ function resolve(path: string[] = []) {
     article,
     topic,
     results,
-    title: article?.title ?? topic?.title ?? (results ? 'Suche' : 'Hilfecenter'),
+    t,
+    messages,
+    popular,
+    search,
+    title: article?.title ?? topic?.title ?? (results ? t.search : t.label),
   };
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { path } = await params;
-  const { title, article, results } = resolve(path);
+  const { title, article, results, t } = await resolve(path);
   const url = helpOrigin() + '/' + (path ?? []).join('/');
-  const description =
-    article?.intro ??
-    'Deutschsprachige Anleitungen für Creator und Mitglieder zu deiner Seite, Mitgliedschaften und deinem Konto bei Ovateo.';
+  const description = article?.intro ?? t.description;
   return {
     title,
     description,
     alternates: { canonical: url },
     robots: results ? { index: false } : undefined,
-    openGraph: { title, description, url, images: [helpOrigin() + '/hilfe.webp'], locale: 'de_CH' },
+    openGraph: {
+      title,
+      description,
+      url,
+      images: [helpOrigin() + '/hilfe.webp'],
+      locale: formatLocale(await getLocale()).replace('-', '_'),
+    },
   };
 }
 
@@ -59,7 +73,9 @@ function ArticleList({ items }: { items: Article[] }) {
 }
 
 export default async function Page({ params, searchParams }: Props) {
-  const { home, topic, article, results, title } = resolve((await params).path);
+  const { home, topic, article, results, title, t, messages, popular, search } = await resolve(
+    (await params).path,
+  );
   const query = textParam((await searchParams).q).slice(0, 120);
   const found = results && query ? search(query) : [];
   const origin = webOrigin();
@@ -73,29 +89,29 @@ export default async function Page({ params, searchParams }: Props) {
             <section className="hc-hero">
               <div className="hc-intro">
                 <h1>
-                  Wie können wir
+                  {t.title[0]}
                   <br />
-                  dir helfen?
+                  {t.title[1]}
                 </h1>
                 <HelpSearch />
               </div>
               <a className="hc-explore" href="#themen">
                 <Icon name="forth" size={24} />
-                Themen entdecken
+                {t.browse}
               </a>
             </section>
             <div className="hc-body">
               <TopicGrid />
               <section id="beliebt">
-                <h2>Top-Artikel</h2>
+                <h2>{t.top}</h2>
                 <ArticleList items={popular} />
               </section>
             </div>
           </>
         ) : (
           <div className="hc-body hc-content">
-            <nav className="hc-path" aria-label="Brotkrumen">
-              <a href="/">Hilfecenter</a>
+            <nav className="hc-path" aria-label={t.breadcrumb}>
+              <a href="/">{t.label}</a>
               <Icon name="right" size={15} />
               {article && topic ? <a href={'/thema/' + topic.slug}>{topic.title}</a> : <span>{title}</span>}
             </nav>
@@ -115,7 +131,9 @@ export default async function Page({ params, searchParams }: Props) {
                     <Icon name="external" />
                   </a>
                 </article>
-                <h2>Weitere Artikel zu «{topic.title}»</h2>
+                <h2>
+                  {t.more} «{topic.title}»
+                </h2>
                 <ArticleList items={topic.articles.filter((a) => a.slug !== article.slug)} />
               </>
             ) : topic ? (
@@ -125,18 +143,18 @@ export default async function Page({ params, searchParams }: Props) {
               </>
             ) : (
               <>
-                <h1>Hilfecenter durchsuchen</h1>
+                <h1>{t.find}</h1>
                 <HelpSearch initial={query} />
                 <h2>
                   {!query
-                    ? 'Top-Artikel'
+                    ? t.top
                     : found.length === 0
-                      ? 'Keine Treffer für «' + query + '»'
-                      : found.length + ' Treffer für «' + query + '»'}
+                      ? t.noResults + ' «' + query + '»'
+                      : found.length + ' ' + t.results + ' «' + query + '»'}
                 </h2>
                 {query && !found.length && (
                   <p>
-                    Probiere ein kürzeres Stichwort oder <a href="/#themen">durchsuche alle Themen</a>.
+                    {t.tryAgain} <a href="/#themen">{t.all}</a>.
                   </p>
                 )}
                 <ArticleList items={query ? found : popular} />
@@ -147,18 +165,19 @@ export default async function Page({ params, searchParams }: Props) {
       </main>
       <footer id="kontakt">
         <div>
-          <h2>Noch Fragen?</h2>
-          <p>Schreib uns, an welcher Stelle du Hilfe brauchst.</p>
+          <h2>{t.questions}</h2>
+          <p>{t.tell}</p>
           <a className="hc-action" href={'mailto:' + support}>
             <Icon name="inbox" />
             {support}
           </a>
         </div>
-        <nav aria-label="Weitere Links">
+        <nav aria-label={t.links}>
           <a href={origin}>Ovateo</a>
           <a href={origin + '/studio'}>Studio</a>
-          <a href={origin + '/datenschutz'}>Datenschutz</a>
-          <a href={origin + '/impressum'}>Impressum</a>
+          <a href={origin + '/datenschutz'}>{messages.home.footer.privacy}</a>
+          <a href={origin + '/impressum'}>{messages.home.footer.imprint}</a>
+          <LanguageSwitch className="" />
         </nav>
       </footer>
     </div>

@@ -211,6 +211,7 @@ export const areaEn: typeof areaDe = {
     productEdit: 'Edit product',
     files: (n) => (n === 1 ? 'One file' : `${n} files`),
     noFiles: 'No file yet',
+    stock: (n: number) => `${n} available`,
     keysLeft: (n) => (n === 0 ? 'No keys left' : n === 1 ? 'One key left' : `${n} keys left`),
     isDraft: 'Draft',
     untitled: 'Untitled',

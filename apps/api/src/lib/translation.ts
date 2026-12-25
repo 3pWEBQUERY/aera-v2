@@ -1,4 +1,4 @@
-import { mapTexts, otherLocale, type PageLocale } from '@aera/core/translation';
+import { mapTexts, otherLocale, PAGE_LOCALES, type PageLocale } from '@aera/core/translation';
 import type { creators, DbLike } from '@aera/db';
 import { openGoal } from '@aera/db/goals';
 
@@ -63,8 +63,8 @@ export async function pageTexts(db: DbLike, creator: creators) {
 }
 
 /** Schema `PageTranslation`: jeder Text der Seite mit seiner Übersetzung, falls es sie gibt. */
-export async function translationView(db: DbLike, creator: creators) {
-  const locale = otherLocale(creator.locale);
+export async function translationView(db: DbLike, creator: creators, target?: PageLocale) {
+  const locale = target && target !== creator.locale ? target : otherLocale(creator.locale);
   const [sources, row] = await Promise.all([
     pageTexts(db, creator),
     db.page_translations.findUnique({ where: { creator_id_locale: { creator_id: creator.id, locale } } }),
@@ -92,17 +92,31 @@ export async function translator(
   wanted: PageLocale | undefined,
   drafts: boolean,
 ) {
-  const locale = otherLocale(creator.locale);
-  const row = await db.page_translations.findUnique({
-    where: { creator_id_locale: { creator_id: creator.id, locale } },
+  const published = await db.page_translations.findMany({
+    where: { creator_id: creator.id, is_published: true },
+    select: { locale: true },
   });
-  const other = row && (row.is_published || drafts) ? row : null;
-  const texts = (other && wanted === locale ? other.texts : {}) as Texts;
+  const locales = [
+    creator.locale,
+    ...PAGE_LOCALES.filter((key) => key !== creator.locale && published.some((row) => row.locale === key)),
+  ];
+  // Nur die gewünschte Übersetzung laden. Auch bei gleichzeitiger Rücknahme nie einen Entwurf ausgeben.
+  const row =
+    wanted && wanted !== creator.locale && (drafts || locales.includes(wanted))
+      ? await db.page_translations.findUnique({
+          where: {
+            creator_id_locale: { creator_id: creator.id, locale: wanted },
+            ...(!drafts && { is_published: true }),
+          },
+          select: { texts: true, locale: true },
+        })
+      : null;
+  const texts = (row?.texts ?? {}) as Texts;
   const t = <T extends string | null>(text: T) =>
     (text !== null && Object.hasOwn(texts, text) ? texts[text] : text) as T;
   return {
-    locale: other && wanted === locale ? locale : creator.locale,
-    locales: other ? [creator.locale, locale] : [creator.locale],
+    locale: row?.locale ?? creator.locale,
+    locales,
     t,
     sections: <S extends { content: unknown }>(sections: S[]) =>
       sections.map((section) => ({ ...section, content: mapTexts(section.content as object, t) })),

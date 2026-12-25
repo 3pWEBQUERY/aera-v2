@@ -300,4 +300,440 @@ const en: ExampleContent = {
   },
 };
 
-export const examples: Record<Locale, ExampleContent> = { de, en };
+const fr: ExampleContent = {
+  profiles: {
+    mira: {
+      ...de.profiles.mira,
+      category: 'Musique',
+      city: 'Zurich',
+      alt: "Mira s'assied à son synthétiseur avec un casque et les yeux fermés, une lampe de mur qui brille au-dessus d'elle.",
+      intro:
+        "Je collectionne des sons sur mon chemin et construis des pistes d'eux. Ici, vous pouvez entendre d'où vient une idée avant qu'elle ne finisse sur un disque.",
+      post: 'Comment un tram est devenu une ligne de basse',
+      excerpt:
+        "À Bellevue, la dernière courbe de la ligne 11 de tonalité étonnamment propre. J'ai laissé tomber l'enregistrement de deux octaves. Le grondement en dessous est resté dedans. Seulement quand j'ai bousculé le coup de pied à nouveau a fait le bruit de la pièce comme la nuit où elle a été faite.",
+      member: 'Des notes de studio, des démos et les histoires derrière mes échantillons.',
+    },
+    yuna: {
+      ...de.profiles.yuna,
+      category: 'Photographie',
+      alt: "Yuna soulève une caméra analogique à l'œil, une cour entre façades en béton derrière elle.",
+      intro:
+        "Je suis intéressé par les minutes où une ville s'arrête un moment. Je tourne sur le film et aussi montrer les photos ici qui ne font jamais en une série.",
+      post: 'Trois minutes au coin',
+      excerpt:
+        "La première image ne montre que du béton. Dans la seconde, une main passe par le bord inférieur. Dans la troisième, l'ombre d'un vélo frappe exactement le joint de la façade. J'aurais pu marcher après le premier. Les deux autres sont la raison pour laquelle je suis resté.",
+      member: "Feuilles de contact, critiques d'images et aperçus dans la chambre noire.",
+    },
+    kobalt: {
+      ...de.profiles.kobalt,
+      category: 'Art.',
+      alt: "Deux mains tirent l'encre bleu cobalt sur un écran avec une raclée.",
+      intro:
+        'Dans notre atelier de Berne, nous imprimons des petites éditions à la main. Ici, nous montrons ce qui se passe entre le premier échantillon de couleur et la feuille finie.',
+      post: 'Pourquoi nous gardons la mauvaise impression',
+      excerpt:
+        "Au deuxième passage, le papier a glissé de trois millimètres. Soudain il y avait une bande légère à côté du bleu. Nous l'avons porté dans le dessin suivant. Toute la nouvelle édition a maintenant cette petite pause entre les couleurs.",
+      member:
+        "Des lettres d'atelier, des recettes en couleurs et un premier regard sur de nouvelles éditions.",
+    },
+    zimmer: {
+      ...de.profiles.zimmer,
+      category: 'Podcasts',
+      alt: "Deux podcasters se moquent d'une table en bois devant leurs microphones.",
+      intro:
+        "Nous sommes Joris et Finn. Après la dernière question, notre microphone continue souvent de fonctionner. C'est là que les post-parleurs et les notes sur nos épisodes finissent.",
+      post: 'La question sur la dernière chanson',
+      excerpt:
+        "Notre invité a pensé pendant une minute à quelle chanson devrait jouer après un concert dans une salle vide. Habituellement, nous coupons des pauses comme ça. Cette fois nous l'avons laissé dedans. La réponse était une chanson que sa soeur avait enregistrée pour lui comme un enfant.",
+      member: "After-talks, questions de l'auditeur et la musique pour chaque épisode.",
+    },
+  },
+  bars: de.bars,
+  ways: {
+    membership: {
+      ...de.ways.membership,
+      alt: 'Mira sourit dans son studio, casque autour de son cou, une main sur le clavier.',
+      offer: 'Pass studio, CHF 6 par mois',
+    },
+    post: {
+      ...de.ways.post,
+      alt: "L'ombre d'un vélo tombe sur un mur en béton, à droite sur le joint.",
+      offer: 'Trois minutes au coin, CHF 2',
+    },
+    tip: {
+      ...de.ways.tip,
+      alt: 'Deux microphones, tasses à café et écouteurs sur une table en bois.',
+      offer: "CHF 5 et un merci après l'épisode",
+    },
+    message: {
+      ...de.ways.message,
+      alt: "Jarres d'encre bleue, de saumon et verte à côté de feuilles fraîchement imprimées sur la table de l'atelier.",
+      offer: "Une question sur la recette d'encre, CHF 5",
+    },
+    product: {
+      ...de.ways.product,
+      alt: 'Un enregistreur de terrain avec casque se trouve sur un siège de tramway la nuit.',
+      offer: "Boîte d'échantillons -Nuit Bus, CHF 12",
+    },
+  },
+  locked: {
+    ...de.locked,
+    title: 'Fiche de contact: Trois minutes au coin',
+    excerpt: "Chaque cadre du rouleau, avec mes marques et les deux que j'ai jetés.",
+  },
+  fan: {
+    ...de.fan,
+    alt: "Une femme s'assoit sur un tram le soir, écoutant les écouteurs et souriant à son téléphone.",
+  },
+};
+
+const it: ExampleContent = {
+  profiles: {
+    mira: {
+      ...de.profiles.mira,
+      category: 'Musica',
+      city: 'Zurigo',
+      alt: 'Mira siede al suo sintetizzatore con le cuffie e i suoi occhi chiusi, una lampada da parete che brilla sopra di lei.',
+      intro:
+        "Raccolgo suoni mentre torno a casa e costruisco tracce da loro. Qui puoi sentire da dove viene un'idea prima che finisca su un record.",
+      post: 'Come un tram è diventato una linea di basso',
+      excerpt:
+        "A Bellevue, l'ultima curva della linea 11 squeals in un tono sorprendentemente pulito. Ho lasciato cadere la registrazione due ottave. Il rumble sotto è rimasto dentro. Solo quando ho morso il calcio ha suonato di nuovo il pezzo come la notte in cui è stato fatto.",
+      member: 'Note di studio, demo presto e le storie dietro i miei campioni.',
+    },
+    yuna: {
+      ...de.profiles.yuna,
+      category: 'Fotografia',
+      alt: 'Yuna solleva una telecamera analogica al suo occhio, un cortile tra facciate concrete dietro di lei.',
+      intro:
+        'Sono interessato ai minuti in cui una città si ferma per un momento. Sparo sul film e mostrerò anche le immagini qui che non lo fanno mai in una serie.',
+      post: "Tre minuti all'angolo",
+      excerpt:
+        "Nella seconda, una mano passa attraverso il bordo inferiore. Nel terzo, l'ombra di una bicicletta colpisce esattamente l'articolazione della facciata. Avrei potuto camminare dopo il primo. Le altre due sono la ragione per cui sono rimasto.",
+      member: 'Le schede di contatto, le recensioni di immagini e gli scorci nella camera oscura.',
+    },
+    kobalt: {
+      ...de.profiles.kobalt,
+      category: 'Arte',
+      alt: "Due mani tirano l'inchiostro blu cobalto su uno schermo con uno squeegee.",
+      intro:
+        'Nel nostro laboratorio di Berna stampiamo piccole edizioni a mano, qui mostriamo cosa succede tra il primo campione di colore e il foglio finito.',
+      post: 'Perché teniamo la cattiva impronta',
+      excerpt:
+        "Sul secondo passo la carta scivolava di tre millimetri, improvvisamente c'era una striscia leggera accanto al blu. L'abbiamo portata nel prossimo disegno. L'intera nuova edizione ha ora questa piccola pausa tra i colori.",
+      member: 'Lettere di laboratorio, ricette a colori e un primo sguardo alle nuove edizioni.',
+    },
+    zimmer: {
+      ...de.profiles.zimmer,
+      category: 'Podcasts',
+      alt: 'Due podcasters ridono su un tavolo di legno davanti ai loro microfoni.',
+      intro:
+        "Siamo Joris e Finn. Dopo l'ultima domanda il nostro microfono spesso continua a correre, ecco dove finiscono i post-parto e le note sui nostri episodi.",
+      post: "La domanda sull'ultima canzone",
+      excerpt:
+        "Il nostro ospite ha pensato per un minuto intero su quale canzone dovrebbe suonare dopo un concerto in una sala vuota. Di solito abbiamo tagliato le pause in quel modo. Questa volta l'abbiamo lasciato dentro. La risposta era una canzone che sua sorella aveva registrato per lui come un bambino.",
+      member: 'After-talks, domande ascoltatori e la musica per ogni episodio.',
+    },
+  },
+  bars: de.bars,
+  ways: {
+    membership: {
+      ...de.ways.membership,
+      alt: 'Mira sorride nel suo studio, le cuffie intorno al collo, una mano sulla tastiera.',
+      offer: 'Studio pass, CHF 6 al mese',
+    },
+    post: {
+      ...de.ways.post,
+      alt: "L'ombra di una bicicletta cade su un muro di cemento, proprio sul giunto.",
+      offer: '“Tre minuti all’angolo”, CHF 2',
+    },
+    tip: {
+      ...de.ways.tip,
+      alt: 'Due microfoni, tazze di caffè e cuffie su un tavolo in legno.',
+      offer: "CHF 5 e un ringraziamento dopo l'episodio",
+    },
+    message: {
+      ...de.ways.message,
+      alt: 'Vasi di inchiostro blu, salmone e verde accanto a fogli appena stampati sul tavolo da officina.',
+      offer: "Una domanda sulla ricetta dell'inchiostro, CHF 5",
+    },
+    product: {
+      ...de.ways.product,
+      alt: 'Un registratore di campo con cuffie si trova su un sedile del tram di notte.',
+      offer: 'Sample pack “Night Bus”, CHF 12',
+    },
+  },
+  locked: {
+    ...de.locked,
+    title: "Scheda di contatto: Tre minuti all'angolo",
+    excerpt: 'Ogni fotogramma del rotolo, con i miei segni e i due che ho buttato fuori.',
+  },
+  fan: {
+    ...de.fan,
+    alt: 'Una donna siede su un tram la sera, ascoltando su auricolari e sorridendo al suo telefono.',
+  },
+};
+
+const es: ExampleContent = {
+  profiles: {
+    mira: {
+      ...de.profiles.mira,
+      category: 'Música',
+      city: 'Zúrich',
+      alt: 'Mira se sienta en su sintetizador con audífonos y sus ojos cerrados, una lámpara de pared que brilla sobre ella.',
+      intro:
+        'Recojo sonidos en mi camino a casa y construyo pistas de ellos. Aquí puedes escuchar de dónde viene una idea antes de que termine en un registro.',
+      post: 'Cómo un tranvía se convirtió en una línea de bajo',
+      excerpt:
+        'En Bellevue, la última curva de la línea 11 squeals en un tono sorprendentemente limpio. Se me cayó la grabación dos octavas. El ruido debajo se quedó adentro. Sólo cuando me moleté la patada de nuevo hizo el sonido de la pieza como la noche en que se hizo.',
+      member: 'Notas de estudio, demos temprano y las historias detrás de mis muestras.',
+    },
+    yuna: {
+      ...de.profiles.yuna,
+      category: 'Fotografía',
+      alt: 'Yuna levanta una cámara analógica a su ojo, un patio entre fachadas de hormigón detrás de ella.',
+      intro:
+        'Estoy interesado en los minutos en que una ciudad pausa por un momento. Disparo en la película y también mostrar las fotos aquí que nunca lo hacen en una serie.',
+      post: 'Tres minutos en la esquina',
+      excerpt:
+        'La primera imagen muestra sólo hormigón. En la segunda, una mano pasa por el borde inferior. En la tercera, la sombra de una bicicleta golpea la articulación de la fachada exactamente. Pude haber caminado después de la primera. Las otras dos son la razón por la que me quedé.',
+      member: 'Sábanas de contacto, revisiones de imágenes y vislumbramientos en el cuarto oscuro.',
+    },
+    kobalt: {
+      ...de.profiles.kobalt,
+      category: 'Arte',
+      alt: 'Dos manos tiran tinta azul cobalto a través de una pantalla con un squeegee.',
+      intro:
+        'En nuestro taller de Berna imprimimos pequeñas ediciones a mano. Aquí mostramos lo que sucede entre la primera muestra de color y la hoja terminada.',
+      post: '¿Por qué guardamos la huella equivocada?',
+      excerpt:
+        'En el segundo paso el papel se deslizaba por tres milímetros. De repente había una raya de luz al lado del azul. Lo llevamos en el siguiente dibujo. Toda la nueva edición ahora tiene esta pequeña pausa entre los colores.',
+      member: 'Cartas de taller, recetas de color y una primera mirada a nuevas ediciones.',
+    },
+    zimmer: {
+      ...de.profiles.zimmer,
+      category: 'Podcasts',
+      alt: 'Dos podcasters se ríen de una mesa de madera frente a sus micrófonos.',
+      intro:
+        'Somos Joris y Finn. Después de la última pregunta nuestro micrófono a menudo sigue funcionando. Aquí es donde terminan las notas y las notas de nuestros episodios.',
+      post: 'La pregunta sobre la última canción',
+      excerpt:
+        'Nuestro invitado pensó durante todo un minuto sobre qué canción debe tocar después de un concierto en un pasillo vacío. Por lo general cortamos pausas así. Esta vez lo dejamos adentro. La respuesta fue una canción que su hermana había grabado para él como un niño.',
+      member: 'Después de hablar, preguntas del oyente y la música para cada episodio.',
+    },
+  },
+  bars: de.bars,
+  ways: {
+    membership: {
+      ...de.ways.membership,
+      alt: 'Mira sonríe en su estudio, auriculares alrededor de su cuello, una mano en el teclado.',
+      offer: 'Paso de estudio, CHF 6 al mes',
+    },
+    post: {
+      ...de.ways.post,
+      alt: 'La sombra de una bicicleta cae sobre una pared de hormigón, justo en la articulación.',
+      offer: '“Tres minutos en la esquina”, CHF 2',
+    },
+    tip: {
+      ...de.ways.tip,
+      alt: 'Dos micrófonos, tazas de café y auriculares en una mesa de madera.',
+      offer: 'CHF 5 y un agradecimiento después del episodio',
+    },
+    message: {
+      ...de.ways.message,
+      alt: 'Jarras de tinta azul, salmón y verde junto a hojas recién impresas en la mesa del taller.',
+      offer: 'Una pregunta sobre la receta de tinta, CHF 5',
+    },
+    product: {
+      ...de.ways.product,
+      alt: 'Una grabadora de campo con auriculares se encuentra en un asiento de tranvía por la noche.',
+      offer: 'Paquete de muestras «Bus nocturno», CHF 12',
+    },
+  },
+  locked: {
+    ...de.locked,
+    title: 'Hoja de contacto: Tres minutos en la esquina',
+    excerpt: 'Cada marco del rollo, con mis marcas y los dos que arrojé.',
+  },
+  fan: {
+    ...de.fan,
+    alt: 'Una mujer se sienta en un tranvía por la noche, escuchando los auriculares y sonriendo a su teléfono.',
+  },
+};
+
+const pt: ExampleContent = {
+  profiles: {
+    mira: {
+      ...de.profiles.mira,
+      category: 'Música',
+      city: 'Zurique',
+      alt: 'Mira senta-se em seu sintetizador com fones de ouvido e seus olhos fechados, uma lâmpada de parede brilhando sobre ela.',
+      intro:
+        'Eu coleciono sons no caminho para casa e construo faixas deles. Aqui você pode ouvir de onde uma idéia vem antes que ela acabe em um registro.',
+      post: 'Como um bonde se tornou uma linha de baixo',
+      excerpt:
+        'Em Bellevue, a última curva da linha 11 guincha em um tom surpreendentemente limpo. Eu deixei cair a gravação de duas oitavas. O barulho embaixo ficou dentro. Só quando eu silenciado o chute novamente fez o som da peça como a noite em que foi feita.',
+      member: 'Notas de estúdio, demos iniciais e as histórias por trás das minhas amostras.',
+    },
+    yuna: {
+      ...de.profiles.yuna,
+      category: 'Fotografia',
+      alt: 'Yuna levanta uma câmera analógica para seus olhos, um pátio entre fachadas de concreto atrás dela.',
+      intro:
+        'Estou interessado nos minutos em que uma cidade pausa por um momento. Eu tiro em filme e também mostrar as fotos aqui que nunca fazem parte de uma série.',
+      post: 'Três minutos na esquina',
+      excerpt:
+        'A primeira imagem mostra apenas concreto. Na segunda, uma mão passa pela borda inferior. Na terceira, a sombra de uma bicicleta atinge o conjunto da fachada exatamente. Eu poderia ter caminhado depois do primeiro. Os outros dois são a razão pela qual eu fiquei.',
+      member: 'Folhas de contato, resenhas de imagens e vislumbres na sala escura.',
+    },
+    kobalt: {
+      ...de.profiles.kobalt,
+      category: 'Arte',
+      alt: 'Duas mãos puxam tinta azul de cobalto através de uma tela com um guincho.',
+      intro:
+        'Na nossa oficina de Berna imprimimos pequenas edições à mão. Aqui mostramos o que acontece entre a primeira amostra colorida e a folha finalizada.',
+      post: 'Por que mantemos a impressão errada?',
+      excerpt:
+        'Na segunda passagem, o papel escorregou por três milímetros. Subitamente, havia uma faixa de luz ao lado do azul. Levamo-lo para o próximo desenho. Toda a nova edição tem agora esta pequena pausa entre as cores.',
+      member: 'Cartas de oficina, receitas coloridas e um primeiro olhar para novas edições.',
+    },
+    zimmer: {
+      ...de.profiles.zimmer,
+      category: 'Podcasts',
+      alt: 'Dois podcasters riem de uma mesa de madeira na frente de seus microfones.',
+      intro:
+        'Nós somos Joris e Finn. Depois da última pergunta, nosso microfone muitas vezes continua rodando. É aqui que as conversas e as anotações sobre nossos episódios acabam.',
+      post: 'A pergunta sobre a última canção',
+      excerpt:
+        'Nosso convidado pensou por um minuto inteiro sobre qual música deveria tocar depois de um concerto em um corredor vazio. Normalmente cortamos pausas como essa. Desta vez nós deixamos dentro. A resposta era uma canção que sua irmã tinha gravado para ele quando criança.',
+      member: 'Depois de falar, ouvir perguntas e a música para cada episódio.',
+    },
+  },
+  bars: de.bars,
+  ways: {
+    membership: {
+      ...de.ways.membership,
+      alt: 'Mira sorri em seu estúdio, fones de ouvido ao redor do pescoço, uma mão no teclado.',
+      offer: 'Studio pass, CHF 6 por mês',
+    },
+    post: {
+      ...de.ways.post,
+      alt: 'A sombra de uma bicicleta cai sobre uma parede de concreto, mesmo na junta.',
+      offer: '“Três minutos na esquina”, CHF 2',
+    },
+    tip: {
+      ...de.ways.tip,
+      alt: 'Dois microfones, canecas de café e fones de ouvido numa mesa de madeira.',
+      offer: 'CHF 5 e um obrigado depois do episódio',
+    },
+    message: {
+      ...de.ways.message,
+      alt: 'Jarros de azul, salmão e tinta verde ao lado de folhas recém impressas na mesa da oficina.',
+      offer: 'Uma pergunta sobre a receita de tinta, CHF 5',
+    },
+    product: {
+      ...de.ways.product,
+      alt: 'Um gravador de campo com fones de ouvido está em um assento de bonde à noite.',
+      offer: 'Embalagem de amostras “Night Bus”, CHF 12',
+    },
+  },
+  locked: {
+    ...de.locked,
+    title: 'Folha de contato: Três minutos na esquina',
+    excerpt: 'Cada quadro do rolo, com as minhas marcas e as duas que deitei fora.',
+  },
+  fan: {
+    ...de.fan,
+    alt: 'Uma mulher senta - se num bonde à noite, ouvindo fones de ouvido e sorrindo para o telefone.',
+  },
+};
+
+const nl: ExampleContent = {
+  profiles: {
+    mira: {
+      ...de.profiles.mira,
+      category: 'Muziek',
+      city: 'Zürich',
+      alt: 'Mira zit aan haar synthesizer met koptelefoon aan en haar ogen dicht, een wandlamp die boven haar gloeit.',
+      intro:
+        'Ik verzamel geluiden op mijn weg naar huis en maak nummers van hen. Hier kun je horen waar een idee vandaan komt voordat het op een plaat eindigt.',
+      post: 'Hoe een tram een baslijn werd',
+      excerpt:
+        'Bij Bellevue piept de laatste bocht van lijn 11 in een verrassend schone toon. Ik liet de opname twee octaven vallen. De rommel eronder bleef erin. Pas toen ik de trap weer dempte, klonk het stuk als de nacht waarin het werd gemaakt.',
+      member: "Studio notities, vroege demo's en de verhalen achter mijn samples.",
+    },
+    yuna: {
+      ...de.profiles.yuna,
+      category: 'Fotografie',
+      alt: 'Yuna heft een analoge camera op haar oog, een binnenplaats tussen betonnen gevels achter haar.',
+      intro:
+        "Ik ben geïnteresseerd in de minuten waarin een stad even pauzeert. Ik maak op film en laat hier ook de foto's zien die er nooit een serie van maken.",
+      post: 'Drie minuten op de hoek',
+      excerpt:
+        'De eerste foto toont alleen beton. In de tweede, een hand gaat door de onderste rand. In de derde, de schaduw van een fiets raakt de joint van de gevel precies. Ik had kunnen lopen na de eerste. De andere twee zijn de reden dat ik bleef.',
+      member: "Contactbladen, foto's en blikken in de donkere kamer.",
+    },
+    kobalt: {
+      ...de.profiles.kobalt,
+      category: 'Kunst',
+      alt: 'Twee handen trekken kobaltblauwe inkt over een scherm met een piepje.',
+      intro:
+        'In onze Bern workshop printen we kleine edities met de hand. Hier laten we zien wat er gebeurt tussen het eerste kleurmonster en het afgewerkte blad.',
+      post: 'Waarom houden we de misprint?',
+      excerpt:
+        'Op de tweede pas gleed het papier drie millimeter uit. Plotseling was er een lichte streep naast het blauw. We droegen het in de volgende tekening. De hele nieuwe editie heeft nu deze kleine pauze tussen de kleuren.',
+      member: 'Workshopbrieven, kleurrecepten en een eerste blik op nieuwe edities.',
+    },
+    zimmer: {
+      ...de.profiles.zimmer,
+      category: 'Podcasts',
+      alt: 'Twee podcasters lachen om een houten tafel voor hun microfoons.',
+      intro:
+        'Wij zijn Joris en Finn. Na de laatste vraag blijft onze microfoon vaak draaien. Hier komen de na-praatjes en de aantekeningen op onze afleveringen terecht.',
+      post: 'De vraag over het laatste nummer',
+      excerpt:
+        'Onze gast dacht een hele minuut aan welk liedje zou moeten spelen na een concert in een lege zaal. Meestal knippen we pauzes zoals dat. Deze keer hebben we het erin gelaten. Het antwoord was een liedje dat zijn zus als kind voor hem had opgenomen.',
+      member: 'After-talks, luisteraarsvragen en de muziek voor elke aflevering.',
+    },
+  },
+  bars: de.bars,
+  ways: {
+    membership: {
+      ...de.ways.membership,
+      alt: 'Mira glimlacht in haar studio, hoofdtelefoon om haar nek, een hand op het toetsenbord.',
+      offer: 'Studiopas, CHF 6 per maand',
+    },
+    post: {
+      ...de.ways.post,
+      alt: 'De schaduw van een fiets valt op een betonnen muur, recht op de gewricht.',
+      offer: 'Drie minuten op de hoek, CHF 2',
+    },
+    tip: {
+      ...de.ways.tip,
+      alt: 'Twee microfoons, koffie mokken en koptelefoons op een houten tafel.',
+      offer: 'CHF 5 en een bedankje na de aflevering',
+    },
+    message: {
+      ...de.ways.message,
+      alt: 'Potten blauw, zalm en groene inkt naast vers bedrukte vellen op de werkplaatstafel.',
+      offer: 'Een vraag over het inktrecept, CHF 5',
+    },
+    product: {
+      ...de.ways.product,
+      alt: "Een veldrecorder met koptelefoon ligt 's nachts op een tramstoel.",
+      offer: 'Sample pack "Nachtbus," CHF 12',
+    },
+  },
+  locked: {
+    ...de.locked,
+    title: 'Contactformulier: Drie minuten op de hoek',
+    excerpt: 'Elk frame van de rol, met mijn markeringen en de twee die ik eruit gooide.',
+  },
+  fan: {
+    ...de.fan,
+    alt: "Een vrouw zit 's avonds op een tram, luistert op een oortelefoon en lacht naar haar telefoon.",
+  },
+};
+
+export const examples: Record<Locale, ExampleContent> = { de, en, fr, it, es, pt, nl };

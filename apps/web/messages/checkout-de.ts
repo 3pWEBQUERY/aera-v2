@@ -33,6 +33,7 @@ export const checkoutDe = {
     waiverQuestion: 'Die Frage soll sofort im Forum erscheinen.',
     waiverQuestionText: 'Mir ist klar, dass ich mein Widerrufsrecht verliere, sobald die Antwort da ist.',
     waiverCall: 'Ich buche diese Zeit verbindlich.',
+    downloadNow: 'Ich möchte sofort Zugang zu den Downloads.',
     waiverCallText: (hours: number) =>
       `Bis ${hours < 48 ? `${hours} Stunden` : `${hours / 24} Tage`} vorher kann ich kostenlos absagen, danach nicht mehr.`,
     waiverText: 'Mir ist klar, dass ich mein Widerrufsrecht verliere, sobald der Inhalt freigeschaltet ist.',

@@ -1,3 +1,4 @@
+import { formatLocale } from '@aera/core/translation';
 import { glassPath, imagePath, mediaPath } from '@/lib/images';
 import type { FeedItem } from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
@@ -17,7 +18,7 @@ export function Feed({
   locale: Locale;
   page: (handle: string) => string;
 }) {
-  const date = new Intl.DateTimeFormat(locale === 'de' ? 'de-CH' : 'en-GB', {
+  const date = new Intl.DateTimeFormat(formatLocale(locale), {
     day: 'numeric',
     month: 'long',
     year: 'numeric',

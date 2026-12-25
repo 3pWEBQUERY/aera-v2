@@ -1,4 +1,5 @@
 'use client';
+import { detectLocale, formatLocale } from '@aera/core/translation';
 import { IMAGE_TYPES } from '@aera/core/onboarding';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -28,7 +29,7 @@ import { ImageEditor, type ImageDraft } from './area/image-editor';
 import { Brand } from './brand';
 import { initials } from './creator-page';
 import { Dialog } from './dialog';
-import { setLocaleCookie, useLocale, useMessages } from './i18n';
+import { LanguageOptions, setLocaleCookie, useAutomaticLocale, useLocale, useMessages } from './i18n';
 import { Icon, type IconName } from './icons';
 import { MeasureConsent } from './measure-consent';
 import { PaymentMethods } from './payment-methods';
@@ -64,7 +65,7 @@ const SECTION_ICONS: Record<AccountSection, IconName> = {
 };
 
 function useRelativeDate(now: number, timeZone: string) {
-  const locale = useLocale() === 'de' ? 'de-CH' : 'en-GB';
+  const locale = formatLocale(useLocale());
   return (iso: string) => {
     const minutes = Math.round((now - Date.parse(iso)) / 60_000);
     const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
@@ -335,6 +336,8 @@ function Profile({ user, onDone }: { user: User; onDone: (text: string) => void 
   const router = useRouter();
   const { run, pending, error } = useAction();
   const locale = useLocale();
+  const automatic = useAutomaticLocale();
+  const languageText = useMessages().language;
   return (
     <form
       className="inner"
@@ -342,9 +345,12 @@ function Profile({ user, onDone }: { user: User; onDone: (text: string) => void 
         event.preventDefault();
         const data = new FormData(event.currentTarget);
         void run('save', async () => {
-          const language = data.get('locale') as Locale;
+          const language = data.get('locale') as Locale | 'auto';
           const display_name = String(data.get('name')).trim();
-          await api('PATCH', '/me', { locale: language, ...(display_name && { display_name }) });
+          await api('PATCH', '/me', {
+            locale: language === 'auto' ? detectLocale(navigator.languages.join(',')) : language,
+            ...(display_name && { display_name }),
+          });
           setLocaleCookie(language);
           router.refresh();
           onDone(t.saved);
@@ -371,9 +377,9 @@ function Profile({ user, onDone }: { user: User; onDone: (text: string) => void 
       </div>
       <div className="field">
         <label htmlFor="locale">{t.language}</label>
-        <select id="locale" name="locale" defaultValue={locale}>
-          <option value="de">Deutsch</option>
-          <option value="en">English</option>
+        <select id="locale" name="locale" defaultValue={automatic ? 'auto' : locale}>
+          <option value="auto">{languageText.auto}</option>
+          <LanguageOptions />
         </select>
       </div>
       <p className="err" role="alert">

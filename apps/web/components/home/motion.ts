@@ -7,7 +7,6 @@ const watchReduce = (change: () => void) => {
   list.addEventListener('change', change);
   return () => list.removeEventListener('change', change);
 };
-const never = () => () => {};
 
 /** Der Mensch wünscht weniger Bewegung; auf dem Server gilt das als Annahme. */
 export const useReducedMotion = () =>
@@ -15,14 +14,6 @@ export const useReducedMotion = () =>
     watchReduce,
     () => window.matchMedia(REDUCE).matches,
     () => true,
-  );
-
-/** Auf dem Server und beim ersten Zeichnen falsch, danach wahr. */
-export const useHydrated = () =>
-  useSyncExternalStore(
-    never,
-    () => true,
-    () => false,
   );
 
 const COUNT_MS = 280;

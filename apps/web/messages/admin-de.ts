@@ -494,7 +494,6 @@ export const adminDe = {
     nameHint: 'Freiwillig.',
     emailWrong: 'Diese E-Mail-Adresse stimmt noch nicht.',
     language: 'Sprache',
-    languages: { de: 'Deutsch', en: 'Englisch' },
     notify: 'E-Mail schicken',
     notifyText: 'Sagt der Person, dass es das Konto gibt und wie sie sich anmeldet.',
     unverified: 'nicht bestätigt',

@@ -1,3 +1,4 @@
+import { formatLocale } from '@aera/core/translation';
 import type { Locale } from '@/messages';
 import { api, ApiError } from './api';
 
@@ -19,7 +20,7 @@ export function fileSize(bytes: number, locale: Locale) {
     bytes < 1024 * 1024
       ? [Math.max(1, Math.round(bytes / 1024)), 'kilobyte']
       : [bytes / 1024 / 1024, 'megabyte'];
-  return new Intl.NumberFormat(locale === 'de' ? 'de-CH' : 'en-GB', {
+  return new Intl.NumberFormat(formatLocale(locale), {
     style: 'unit',
     unit: unit as string,
     maximumFractionDigits: 1,

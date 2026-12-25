@@ -1,4 +1,5 @@
 'use client';
+import { formatLocale } from '@aera/core/translation';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -15,7 +16,7 @@ type Metric = (typeof METRICS)[number];
 
 /** «3 Stunden», in der grössten Einheit, die noch passt. */
 function useSpan() {
-  const locale = useLocale() === 'de' ? 'de-CH' : 'en-GB';
+  const locale = formatLocale(useLocale());
   return (seconds: number) => {
     const [unit, size] = (
       [

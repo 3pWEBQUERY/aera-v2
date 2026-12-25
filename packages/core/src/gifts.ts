@@ -1,3 +1,4 @@
+import type { PageLocale } from './translation';
 /** Geschenke: Mitgliedschaften (E-10) und Beiträge (V-14). Regeln, die API und Web gemeinsam nutzen. */
 
 export const GIFT_MONTHS = [1, 3, 6, 12] as const;
@@ -18,10 +19,18 @@ export const cleanGiftCode = (text: string) =>
     .replace(/[^A-Z0-9]/g, '')
     .replace(/(.{4})(?=.)/g, '$1-');
 
+const giftNames = {
+  de: ['Geschenk', 'Monat', 'Monate'],
+  en: ['Gift', 'month', 'months'],
+  es: ['Regalo', 'mes', 'meses'],
+  fr: ['Cadeau', 'mois', 'mois'],
+  it: ['Regalo', 'mese', 'mesi'],
+  nl: ['Cadeau', 'maand', 'maanden'],
+  pt: ['Presente', 'mês', 'meses'],
+} as const;
 /** Name auf Beleg, Kaufliste und in den Einnahmen. */
-export const giftLabel = (locale: 'de' | 'en', name: string, months?: number | null) =>
-  !months
-    ? `${locale === 'de' ? 'Geschenk' : 'Gift'}: ${name}`
-    : locale === 'de'
-      ? `Geschenk: ${name}, ${months === 1 ? '1 Monat' : `${months} Monate`}`
-      : `Gift: ${name}, ${months === 1 ? '1 month' : `${months} months`}`;
+export function giftLabel(locale: PageLocale, name: string, months?: number | null) {
+  const [gift, one, many] = giftNames[locale];
+  const label = `${gift}${locale === 'fr' ? ' ' : ''}: ${name}`;
+  return months ? `${label}, ${months} ${months === 1 ? one : many}` : label;
+}

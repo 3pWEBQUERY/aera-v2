@@ -1,4 +1,5 @@
 'use client';
+import { formatLocale } from '@aera/core/translation';
 import { FAN_FILE_MAX_BYTES } from '@aera/core/inbox';
 import { IMAGE_TYPES } from '@aera/core/onboarding';
 import { COMMENT_MAX, COMMENT_MEDIA_MAX, COMMENT_REACTIONS, REACTIONS } from '@aera/core/page';
@@ -400,7 +401,7 @@ function Ago({ at }: { at: string }) {
   }, []);
   const date = postDate(at, 'Europe/Zurich', locale);
   const minutes = now === null ? Infinity : Math.max(0, Math.floor((now - Date.parse(at)) / 60_000));
-  const relative = new Intl.RelativeTimeFormat(locale === 'de' ? 'de-CH' : 'en-GB', { numeric: 'auto' });
+  const relative = new Intl.RelativeTimeFormat(formatLocale(locale), { numeric: 'auto' });
   const text =
     minutes >= 7 * 1440
       ? date

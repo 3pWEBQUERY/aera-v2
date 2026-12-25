@@ -17,6 +17,11 @@ export const CHAT_COMMAND = /^![\p{L}\p{N}_]{1,24}$/u;
 export const CHAT_DEFAULTS = {
   de: { command: '!support', text: 'Hier kannst du mich unterstützen und Mitglied werden:' },
   en: { command: '!support', text: 'Support me and become a member here:' },
+  es: { command: '!support', text: 'Puedes apoyarme y hacerte miembro aquí:' },
+  fr: { command: '!support', text: 'Tu peux me soutenir et devenir membre ici :' },
+  it: { command: '!support', text: 'Puoi sostenermi e diventare membro qui:' },
+  nl: { command: '!support', text: 'Hier kun je me steunen en lid worden:' },
+  pt: { command: '!support', text: 'Você pode me apoiar e se tornar membro aqui:' },
 };
 /** So lange schweigt der Befehl nach einer Antwort, damit niemand den Chat damit füllt. */
 export const CHAT_PAUSE_SECONDS = 30;

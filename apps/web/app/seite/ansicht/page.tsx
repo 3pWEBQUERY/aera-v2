@@ -1,3 +1,4 @@
+import { isLocale } from '@aera/core/translation';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { AreaProvider } from '@/components/area/area';
@@ -38,7 +39,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   const tier = data.tiers.find((x) => x.id === als && x.status === 'published');
   const role = tier?.id ?? (als === 'follower' ? 'follower' : 'visitor');
   const phone = breite === 'handy';
-  const language = sprache === 'de' || sprache === 'en' ? sprache : undefined;
+  const language = isLocale(sprache) ? sprache : undefined;
   const query = tier ? `preview_as=tier&tier_id=${tier.id}` : `preview_as=${role}`;
   const translated = language ? `${query}&locale=${language}` : query;
   const path = `/creators/${data.creator.handle}`;

@@ -3,9 +3,11 @@
 import { useState, useEffect, useId } from 'react';
 import { Icon } from '@/components/icons';
 import { Brand } from '@/components/brand';
-import { search, topics } from './inhalt';
+import { helpContent } from './inhalt';
+import { useMessages } from '@/components/i18n';
 
 export function HelpHeader({ home, origin }: { home: boolean; origin: string }) {
+  const { help: t, home: landing } = useMessages();
   const [solid, setSolid] = useState(!home);
   useEffect(() => {
     if (!home) return;
@@ -16,20 +18,20 @@ export function HelpHeader({ home, origin }: { home: boolean; origin: string }) 
   }, [home]);
   return (
     <header className={solid ? 'hc-header hc-solid' : 'hc-header'}>
-      <nav aria-label="Hilfecenter">
-        <a href="/">Hilfecenter</a>
-        <a href="/#themen">Themen</a>
-        <a href="/#beliebt">Top-Artikel</a>
-        <a href="#kontakt">Kontakt</a>
+      <nav aria-label={t.label}>
+        <a href="/">{t.label}</a>
+        <a href="/#themen">{t.topicsLabel}</a>
+        <a href="/#beliebt">{t.top}</a>
+        <a href="#kontakt">{t.contact}</a>
       </nav>
       <Brand />
       <div className="hc-account">
-        <a className="hc-lookup" href="/suche" aria-label="Zur Suche">
+        <a className="hc-lookup" href="/suche" aria-label={t.go}>
           <Icon name="search" size={22} />
-          <span>Suche</span>
+          <span>{t.search}</span>
         </a>
         <a className="hc-signin" href={origin + '/anmelden'}>
-          Anmelden
+          {landing.nav.signIn}
         </a>
       </div>
     </header>
@@ -37,6 +39,8 @@ export function HelpHeader({ home, origin }: { home: boolean; origin: string }) 
 }
 
 export function HelpSearch({ initial = '' }: { initial?: string }) {
+  const t = useMessages().help;
+  const { search } = helpContent(t);
   const [query, setQuery] = useState(initial);
   const [open, setOpen] = useState(false);
   const id = useId();
@@ -59,11 +63,11 @@ export function HelpSearch({ initial = '' }: { initial?: string }) {
     >
       <Icon name="search" size={24} />
       <input
-        aria-label="Hilfecenter durchsuchen"
+        aria-label={t.find}
         type="search"
         name="q"
         maxLength={120}
-        placeholder="Nach einem Thema suchen"
+        placeholder={t.placeholder}
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);
@@ -72,13 +76,13 @@ export function HelpSearch({ initial = '' }: { initial?: string }) {
         onFocus={() => setOpen(true)}
         aria-controls={open && query.trim() ? id : undefined}
       />
-      <button type="submit" aria-label="Suchen">
+      <button type="submit" aria-label={t.submit}>
         <Icon name="forth" size={22} />
       </button>
       {open && query.trim() && (
         <div id={id} className="hc-suggestions">
           <span className="vh" role="status">
-            {matches.length ? matches.length + ' Vorschläge' : 'Keine Treffer'}
+            {matches.length ? matches.length + ' ' + t.suggestions : t.none}
           </span>
           {matches.map((a) => (
             <a key={a.slug} href={'/artikel/' + a.slug}>
@@ -86,7 +90,7 @@ export function HelpSearch({ initial = '' }: { initial?: string }) {
               {a.title}
             </a>
           ))}
-          {matches.length === 0 && <p>Keine Treffer. Versuche ein anderes Stichwort.</p>}
+          {matches.length === 0 && <p>{t.nothing}</p>}
         </div>
       )}
     </form>
@@ -94,13 +98,15 @@ export function HelpSearch({ initial = '' }: { initial?: string }) {
 }
 
 export function TopicGrid() {
+  const t = useMessages().help;
+  const { topics } = helpContent(t);
   const [audience, setAudience] = useState<'Creator' | 'Mitglieder' | 'Konto'>('Creator');
   return (
-    <section id="themen" aria-label="Hilfethemen">
+    <section id="themen" aria-label={t.choices}>
       <div className="hc-choices">
         {(['Creator', 'Mitglieder', 'Konto'] as const).map((key) => (
           <button key={key} type="button" aria-pressed={key === audience} onClick={() => setAudience(key)}>
-            {key === 'Konto' ? 'Mein Konto' : 'Für ' + key}
+            {t.forWho[key]}
           </button>
         ))}
       </div>

@@ -4,7 +4,7 @@ import type { DbLike, support_access_sessions } from '@aera/db';
 import { z } from 'zod';
 import { audit } from '../lib/audit';
 import { invalidField, notFound } from '../lib/problem';
-import { normalizeEmail, requestLocale, userView } from '../lib/users';
+import { normalizeEmail, requestPageLocale, userView } from '../lib/users';
 import { requireAuth } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 import { creatorView } from './creator';
@@ -121,7 +121,7 @@ export async function supportRoutes(app: App) {
         db.email_messages.findMany({ where: { user_id }, ...LATEST }),
         user.email ? db.email_suppressions.count({ where: { email: user.email } }) : 0,
       ]);
-      const locale = requestLocale(request);
+      const locale = requestPageLocale(request);
       return {
         session: sessionView(session),
         account_status: user.status,

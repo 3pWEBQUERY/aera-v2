@@ -1,4 +1,5 @@
 'use client';
+import { formatLocale } from '@aera/core/translation';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import type { LinkRequest, LinkRequests } from '@/lib/types';
@@ -24,7 +25,7 @@ export function LinkRequestList({
   const [deleting, setDeleting] = useState<LinkRequest | null>(null);
   const box = useRef<HTMLUListElement>(null);
   const { items, next_cursor, unread } = list;
-  const date = new Intl.DateTimeFormat(locale === 'de' ? 'de-CH' : 'en-GB', {
+  const date = new Intl.DateTimeFormat(formatLocale(locale), {
     dateStyle: 'medium',
     timeStyle: 'short',
     timeZone: data.user.time_zone,

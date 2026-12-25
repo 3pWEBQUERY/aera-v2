@@ -21,7 +21,11 @@ test('zeigt Impressum, Datenschutz, Richtlinie und Bedingungen in beiden Sprache
     await expectAccessible(page);
     await shot(page, `15-${link.toLowerCase()}`, true);
   }
-  await page.getByRole('button', { name: 'English' }).click();
+  await page.getByRole('button', { name: /Deutsch/ }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^English/ })
+    .click();
   await expect(title).toHaveText('Terms of use');
   await expectAccessible(page);
 });

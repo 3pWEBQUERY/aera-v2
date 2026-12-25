@@ -1,4 +1,5 @@
 'use client';
+import { formatLocale } from '@aera/core/translation';
 import Link from 'next/link';
 import { useState } from 'react';
 import { formatPrice } from '@/lib/money';
@@ -22,7 +23,7 @@ function total(rows: { amount: Money[] }[]): Money[] {
 const count = (rows: { count: number }[]) => rows.reduce((sum, row) => sum + row.count, 0);
 
 export function useNumbers() {
-  const locale = useLocale() === 'de' ? 'de-CH' : 'en-GB';
+  const locale = formatLocale(useLocale());
   return {
     number: (value: number) => new Intl.NumberFormat(locale).format(value),
     percent: (bps: number) =>

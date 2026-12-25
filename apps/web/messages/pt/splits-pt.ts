@@ -1,0 +1,115 @@
+import { SPLIT_INVITE_DAYS, SPLIT_MAX_BPS } from '@aera/core/splits';
+import type { splitErrorsDe, splitsDe } from '../splits-de';
+
+const most = SPLIT_MAX_BPS / 100;
+
+export const splitsPt: typeof splitsDe = {
+  splits: {
+    lead: 'Passe automaticamente parte de seus ganhos, para um post que você fez juntos ou como uma ação fixa, por exemplo, para edição ou moderação.',
+    share: 'Receitas das acções',
+    given: 'Tu dás',
+    givenNone: 'Você não está compartilhando receita com ninguém.',
+    received: 'Tu tens...',
+    receivedNone: 'Quando alguém te oferece uma parte, aparece aqui.',
+    income: 'Acções recebidas',
+    incomeNone: 'Sem pagamentos ainda. É aqui que você vai ver o que você tem e para quê.',
+    incomeFrom: (name) => `de ${name}`,
+    incomeReturned: (amount) => `${amount} reembolsados`,
+    secure: 'Para compartilhar receitas ou aceitar uma ação, você precisa de um segundo fator.',
+
+    to: 'Com quem?',
+    toHint: `Endereço de e-mail ou endereço de página. Eles têm ${SPLIT_INVITE_DAYS} dias para aceitar.`,
+    what: 'De quê?',
+    scope: { post: 'Um post', product: 'Um produto', course: 'Um curso.', page: 'A página inteira' },
+    post: 'Publicação',
+    product: 'Produto',
+    course: 'Curso',
+    pick: 'Seleccionar',
+    noPosts: 'Você ainda não tem nenhum post.',
+    noProducts: 'Você ainda não tem nenhum produto.',
+    noCourses: 'Você ainda não tem nenhum curso.',
+    kinds: 'Quais são os ganhos?',
+    kind: {
+      memberships: 'Assinaturas',
+      posts: 'Correios e passes',
+      products: 'Produtos, cursos e pacotes',
+      contact: 'Mensagens, pedidos e chamadas',
+      tips: 'Gorjetas',
+    },
+    kindShort: {
+      memberships: 'afiliações',
+      posts: 'posts',
+      products: 'produtos e cursos',
+      contact: 'mensagens',
+      tips: 'gorjetas',
+    },
+    percent: 'Partilhar em percentagem',
+    percentHint: `1 a ${most}. Calculado a partir do que resta para você depois de todas as taxas.`,
+    example: (given, all) => `Se você ficar com ${all} depois de taxas, ${given} dele é passado.`,
+    role: 'Para quê? (opcional)',
+    roleHint: 'Por exemplo, edição, moderação ou música. Somente vocês dois vêem isso.',
+    postNote:
+      'Conta quando alguém compra ou presente este post por conta própria. Os membros não pertencem a nenhum único post.',
+    send: 'Enviar convite',
+    sent: 'O convite está a caminho.',
+    wrong: {
+      required: 'Digite um endereço de e-mail ou o endereço de uma página.',
+      not_found: 'Esta página não existe. Verifique o endereço ou use seu endereço de e-mail.',
+      own_page: 'Esse é você.',
+      taken: 'Esta pessoa já tem uma parte aqui. Acabe com essa primeiro.',
+      target: 'Escolha a que o compartilhamento se aplica.',
+      kinds: 'Escolha pelo menos um tipo de salário.',
+      percent: `Digite um número de 1 a ${most}.`,
+      too_much: `Você pode passar em ${most}% no máximo no total. Baixe esta parte ou terminar outra.`,
+    },
+
+    of: (percent, about) => `${percent}% de ${about}`,
+    gives: (percent, about) => `Você tem ${percent}% de ${about}`,
+    quoted: (title) => `“${title}”`,
+    status: {
+      invited: 'À espera de uma resposta',
+      expired: 'Expirado',
+      active: 'Activo',
+      declined: 'Recusado',
+      ended: 'Terminado',
+    },
+    since: (date) => `desde ${date}`,
+    until: (date) => `válido até ${date}`,
+    withdraw: 'Retirar',
+    withdrawn: 'Convite retirado',
+    remove: 'Remover',
+    end: 'Fim',
+    ended: 'Partilha terminada',
+    endTitle: (name) => `Acabar com a participação de ${name}?`,
+    endText: 'Já não se aplica a novos pagamentos. O que já foi compartilhado permanece compartilhado.',
+    leaveTitle: (name) => `Desistir da sua parte do ${name}?`,
+    leaveText: 'Você não vai receber nada de novos pagamentos. O que você já recebeu permanece seu.',
+    accept: 'Aceitar',
+    accepted: 'Aceito. De agora em diante você recebe a sua parte de cada pagamento.',
+    decline: 'Recusar',
+    declined: 'Recusado',
+    needsPage: [
+      'Você precisa de uma página para aceitar',
+      'Sua parte chega através de sua conta de pagamento, que pertence a uma página do criador. É gratuito e você não tem que publicar nada.',
+    ],
+    needsPageAction: 'Configurar página',
+    needsPayout: [
+      'Configurar os pagamentos primeiro',
+      'Você precisa de uma conta de pagamento para sua parte para chegar até você.',
+    ],
+    needsPayoutAction: 'Configurar os pagamentos',
+
+    title: 'Acções',
+    empty: 'Ninguém te ofereceu uma parte ainda.',
+    emptyText: (email) =>
+      `Você está assinado como ${email}. Se o convite foi para um endereço diferente, entre com esse.`,
+  },
+};
+
+export const splitErrorsPt: typeof splitErrorsDe = {
+  payout_required: 'Configure os pagamentos primeiro, então você pode aceitar.',
+  creator_required: 'Você precisa de uma página própria para isso.',
+  offer_changed: 'A oferta acabou de mudar. Recarregue a página e dê outra olhada.',
+  too_many_partners: 'Esse é o número máximo de parceiros para um pacote.',
+  too_many_splits: 'Esse é o número máximo de ações. Termine um primeiro.',
+};

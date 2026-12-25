@@ -1,5 +1,6 @@
+import { PAGE_LOCALES } from '@aera/core/translation';
 import { REASON_MAX } from '@aera/core/moderation';
-import { localeSchema, type AccountEmailJob } from '@aera/core/queues';
+import { type AccountEmailJob } from '@aera/core/queues';
 import { Prisma, type DbLike, type deletion_requests } from '@aera/db';
 import { pageNeededUntil } from '@aera/db/deletion';
 import type { FastifyRequest } from 'fastify';
@@ -210,7 +211,7 @@ export async function adminUserRoutes(app: App) {
         body: z.strictObject({
           email,
           display_name: display_name.optional(),
-          locale: localeSchema,
+          locale: z.enum(PAGE_LOCALES),
           notify: z.boolean(),
         }),
       },
@@ -241,7 +242,7 @@ export async function adminUserRoutes(app: App) {
           .strictObject({
             email,
             display_name: display_name.nullable(),
-            locale: localeSchema,
+            locale: z.enum(PAGE_LOCALES),
             birth_date: z.iso.date().nullable(),
           })
           .partial(),

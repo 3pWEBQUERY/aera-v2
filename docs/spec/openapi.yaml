@@ -2827,7 +2827,12 @@ paths:
       operationId: getPageTranslation
       tags:
       - Creator und Seite
-      summary: Alle Texte der Seite mit ihrer Übersetzung in die andere Sprache
+      summary: Alle Texte der Seite mit ihrer Übersetzung in die gewählte Sprache
+      parameters:
+      - name: locale
+        in: query
+        schema:
+          $ref: '#/components/schemas/PageLocale'
       x-requirements:
       - S-8
       x-role: Creator (Inhaber)
@@ -2840,6 +2845,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PageTranslation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -18518,10 +18525,7 @@ paths:
                   minLength: 1
                   maxLength: 80
                 locale:
-                  type: string
-                  enum:
-                  - de
-                  - en
+                  $ref: '#/components/schemas/PageLocale'
                 notify:
                   type: boolean
                   description: Der Person eine E-Mail schicken.
@@ -18619,10 +18623,7 @@ paths:
                   minLength: 1
                   maxLength: 80
                 locale:
-                  type: string
-                  enum:
-                  - de
-                  - en
+                  $ref: '#/components/schemas/PageLocale'
                 birth_date:
                   type:
                   - string
@@ -23063,10 +23064,7 @@ components:
           - 'null'
           format: date
         locale:
-          type: string
-          enum:
-          - de
-          - en
+          $ref: '#/components/schemas/PageLocale'
         color_mode:
           type: string
           description: Farben der Oberfläche; auto folgt dem Gerät.
@@ -23169,10 +23167,7 @@ components:
           type: string
           format: date
         locale:
-          type: string
-          enum:
-          - de
-          - en
+          $ref: '#/components/schemas/PageLocale'
         color_mode:
           type: string
           enum:
@@ -23370,10 +23365,7 @@ components:
           - EUR
           - USD
         locale:
-          type: string
-          enum:
-          - de
-          - en
+          $ref: '#/components/schemas/PageLocale'
         status:
           type: string
           enum:
@@ -23514,10 +23506,7 @@ components:
           - EUR
           - USD
         locale:
-          type: string
-          enum:
-          - de
-          - en
+          $ref: '#/components/schemas/PageLocale'
         post_defaults:
           $ref: '#/components/schemas/SalesDefaults'
         preview_defaults:
@@ -24598,6 +24587,11 @@ components:
       enum:
       - de
       - en
+      - es
+      - fr
+      - it
+      - nl
+      - pt
     PageTranslation:
       type: object
       properties:
@@ -24642,6 +24636,8 @@ components:
     PageTranslationInput:
       type: object
       properties:
+        locale:
+          $ref: '#/components/schemas/PageLocale'
         is_published:
           type: boolean
         texts:
@@ -32086,10 +32082,7 @@ components:
             show_amount:
               type: boolean
         locale:
-          type: string
-          enum:
-          - de
-          - en
+          $ref: '#/components/schemas/PageLocale'
         items:
           type: array
           items:

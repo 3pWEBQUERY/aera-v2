@@ -1,4 +1,5 @@
 'use client';
+import { formatLocale } from '@aera/core/translation';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import type { LinkBooking } from '@/lib/types';
@@ -21,7 +22,7 @@ export function LinkBookings({
   const { data, say } = useArea();
   const { run, pending, error } = useAction();
   const [canceling, setCanceling] = useState<LinkBooking | null>(null);
-  const date = new Intl.DateTimeFormat(locale === 'de' ? 'de-CH' : 'en-GB', {
+  const date = new Intl.DateTimeFormat(formatLocale(locale), {
     weekday: 'short',
     day: 'numeric',
     month: 'long',

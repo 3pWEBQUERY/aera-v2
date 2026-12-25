@@ -6,7 +6,7 @@ import type { Tier } from '@/lib/types';
 import { useArea } from '../area/area';
 import { byPrice, monthlyPrice } from '../area/offers';
 import { Blank } from '../area/sections';
-import { useLocale, useMessages } from '../i18n';
+import { useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { TierCard } from '../tier-card';
 import { Benefits, TipAmounts } from '../page-parts';
@@ -100,7 +100,6 @@ function StudioTier({ tier }: { tier: Tier }) {
 }
 
 function Products() {
-  const locale = useLocale();
   const { area: t, studio } = useMessages();
   const { data, open } = useArea();
   const add = () => open({ kind: 'product' });
@@ -120,7 +119,7 @@ function Products() {
           {data.products.map((product) => {
             const { license_keys_left: keys, files, status } = product;
             const stock = product.available
-              ? product.available.reduce((a, b) => a + b, 0) + (locale === 'de' ? ' verfügbar' : ' available')
+              ? t.stock(product.available.reduce((a, b) => a + b, 0))
               : keys !== null
                 ? t.keysLeft(keys)
                 : files.length

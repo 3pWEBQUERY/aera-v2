@@ -1,5 +1,5 @@
 import { campaignState } from '@aera/core/growth';
-import type { Locale } from '@aera/core/queues';
+import type { PageLocale as Locale } from '@aera/core/translation';
 import { offerState, rulesOf } from '@aera/core/sales-rules';
 import type { creators, DbLike, Prisma } from '@aera/db';
 import { campaignOffer } from '@aera/db/campaigns';

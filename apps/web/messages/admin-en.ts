@@ -489,7 +489,6 @@ export const adminEn: typeof adminDe = {
     nameHint: 'Optional.',
     emailWrong: 'That email address is not right yet.',
     language: 'Language',
-    languages: { de: 'German', en: 'English' },
     notify: 'Send an email',
     notifyText: 'Tells the person that the account exists and how to sign in.',
     unverified: 'not confirmed',

@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
 import { SignInPage } from '@/components/sign-in-page';
 import type { SearchParams } from '@/lib/paths';
-import { getLocale } from '@/lib/server';
+import { getMessages } from '@/lib/server';
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getLocale()) === 'de' ? 'Anmelden' : 'Sign in' };
+  return { title: (await getMessages()).home.nav.signIn };
 }
 
 export default function Page({ searchParams }: { searchParams: SearchParams }) {

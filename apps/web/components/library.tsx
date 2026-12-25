@@ -1,3 +1,4 @@
+import { formatLocale } from '@aera/core/translation';
 import Link from 'next/link';
 import { duration } from '@/lib/files';
 import { imagePath } from '@/lib/images';
@@ -126,7 +127,7 @@ export function Library({
       />
     );
   }
-  const date = new Intl.DateTimeFormat(locale === 'de' ? 'de-CH' : 'en-GB', {
+  const date = new Intl.DateTimeFormat(formatLocale(locale), {
     day: 'numeric',
     month: 'short',
     year: 'numeric',

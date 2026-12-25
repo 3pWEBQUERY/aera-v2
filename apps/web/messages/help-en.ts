@@ -1,0 +1,370 @@
+export const helpEn = {
+  topics: {
+    einstieg: 'Getting started',
+    gestaltung: 'Profile & design',
+    beitraege: 'Posts & content',
+    angebote: 'Tiers & offers',
+    netzwerke: 'Social media & streams',
+    domains: 'Domains & search',
+    verkaufen: 'Shop & earnings',
+    community: 'Community & messages',
+    'mitglied-sein': 'My memberships',
+    bibliothek: 'Purchases & access',
+    sicherheit: 'Sign-in & security',
+  },
+  articles: {
+    'seite-veroeffentlichen': {
+      title: 'How do I publish my page?',
+      intro:
+        'Before you share your address, you can set up your page as a draft and check it from the point of view of your fans.',
+      steps: [
+        'Open "My Page." Add the name and tell in a short sentence what fans will find with you.',
+        'Go through the open points of the checklist and enter an Authenticator app or passkey under "Account" in the "Security" section.',
+        'Open the preview and check the visible part of your first post and your offers.',
+        'Choose Publish Page. Open your public address in a private browser window to see the page without logging in.',
+      ],
+      action: 'Opening my page',
+      hint: 'Only the paid offers are missing? Check the status of your payout. The offers are released separately.',
+    },
+    studio: {
+      title: 'Where can I find the functions in the studio?',
+      intro:
+        'On your page, you put together what visitors see. In the studio, you manage content, offers and your community.',
+      steps: [
+        'Switch to the studio and open the search in the sidebar, and you can do it on the computer with Ctrl and K, or on the Mac with ➳ and K.',
+        'Search for an area such as "Design" or "Domain". On the smartphone you will find other areas under "More".',
+        'If there is a missing area, check the enabled functions in the settings and if you work in the team, access also depends on your role.',
+      ],
+      action: 'Opening the Studio',
+    },
+    abschnitte: {
+      title: 'Divide my homepage into sections',
+      intro: 'With sections, for example, you can first present your work and show the memberships below.',
+      steps: [
+        'Open “My Page” and go to the sections.',
+        'Select “Add section” and the type you want, such as a list of frequent questions.',
+        'Add titles and content. Preview to see if the order is easy to read on your smartphone.',
+      ],
+      action: 'Editing the page',
+    },
+    bilder: {
+      title: 'Adjust profile picture and cover picture',
+      intro: 'You can change the clipping at any time after uploading.',
+      steps: [
+        'Open "My Page." Select the option to add or change from the profile picture or cover image and select your file.',
+        'Open "Adjust Profile Picture" or "Adjust Title Picture." Drag the picture into the desired section and adjust the size over the zoom.',
+        'Choose "Take over." Check the preview on wide and narrow screens.',
+      ],
+      action: 'Adapting images',
+      hint: 'Keep faces and font as close as possible to the center of the image, and depending on the screen, there is a different amount of space on the edge.',
+    },
+    logo: {
+      title: 'Upload logo and change color',
+      intro:
+        "Your logo appears right in front of your page's name, and for an adjustable color, you need a SVG file.",
+      steps: [
+        'Open “Design” in the studio and scroll to “Logo”.',
+        'Choose your logo. Use a file with a transparent background so that no area around the subject is visible.',
+        'For an SVG file, you can activate the solid color representation and select the color, turn it off again to see the original colors.',
+      ],
+      action: 'On the design',
+    },
+    farben: {
+      title: 'Choose colors, font and page layout',
+      intro: 'In the design section, you can see how your choices affect the public side.',
+      steps: [
+        'Choose an accent color for highlighted items and a font for your page.',
+        'Opt for your own background or the light, dark or automatic display. When alerted, increase the contrast between text and background.',
+        'Compare the split view and the wide title image. Wait until your changes are saved before leaving the page.',
+      ],
+      action: 'Adapting the design',
+    },
+    'erster-beitrag': {
+      title: 'Write and publish a contribution',
+      intro: 'A public first post shows new visitors what content they can expect.',
+      steps: [
+        'Open "Contributions" and make a contribution, give it a title and write a short introduction.',
+        'Add images or files and wait until the uploads are complete.',
+        'Under "Who sees the post?", select "All." Check the preview and publish the post.',
+      ],
+      action: 'Opening of contributions',
+    },
+    zugang: {
+      title: 'Who can read my contribution?',
+      intro: 'You can set the access per post and select individual levels.',
+      steps: [
+        'Open the contribution to the edit and search "Who sees the contribution?".',
+        'Choose “All” for public content or “Follower, free” for people who follow your page.',
+        'For an exclusive post, select "Members." Under "What Levels?", mark each level to be accessed.',
+        'Save and check the preview as a visitor and as a member of the chosen level.',
+      ],
+      action: 'Checking access',
+    },
+    sammlung: {
+      title: 'Offer a series as a collection',
+      intro: 'With a collection, fans will find related contributions later on.',
+      steps: [
+        'Open “collections” and create a collection with a clear title.',
+        'Open the associated contributions and select your series under "Collections".',
+        'Check visibility for each post, and assignment to the series alone will not unlock a protected post.',
+      ],
+      action: 'Opening collections',
+    },
+    mitgliedschaft: {
+      title: 'Offering a Membership with Levels',
+      intro: 'Each tier has its own price and benefits, and fans will see this information on your page.',
+      steps: [
+        'Open “offers” in the studio and create a new level.',
+        'Give the stage a name, set the price and describe the advantages as concretely as possible. For example, "Every Friday a new guitar lesson".',
+        'If necessary, add a picture and a trial time. Select "Finished".',
+        'Check the "Memberships" section on your page. If paid levels are still hidden, check the payout.',
+      ],
+      action: 'Managing offers',
+    },
+    probezeit: {
+      title: 'Set trial time and own indication',
+      intro:
+        'The selected duration is decisive for the probationary period. The text on the membership card you determine yourself.',
+      steps: [
+        'Open "New Level" or "Edit Level" and select the desired duration under "Probation Period".',
+        'Enter your note under "Own text for the trial time" and make sure that the specified duration matches the selection.',
+        'Save the level and check the membership card. For the default text, delete your note and save again.',
+      ],
+      action: 'Processing stages',
+    },
+    kartenbild: {
+      title: 'Cutting pictures for membership cards',
+      intro: 'The image can appear above the text or behind the entire card content.',
+      steps: [
+        'Open a step and upload a card image.',
+        'Choose the position. Above the text, the image gets a wide cutout. At the background, the text is on the subject.',
+        'Open "Adjust card image." Move the subject and change the zoom in the displayed frame.',
+        'Select “Accept”, save the level and check whether the price and benefits remain legible.',
+      ],
+      action: 'Designing cards',
+    },
+    'social-media': {
+      title: 'Instagram, X, Facebook and TikTok link',
+      intro:
+        'View your social profiles directly on your Creator page, and you can change or remove the links one by one.',
+      steps: [
+        'Open “design” and go to “links to social networks”.',
+        'Select the social network and enter your username or full profile address. X also works with Twitter addresses.',
+        'If "Connect" is offered, you can select the profile directly from the provider. After returning, check the address and confirm it.',
+        'Open your page in a private window and follow the link to see if fans can get to the right profile without signing up.',
+      ],
+      action: 'Editing social profiles',
+      hint: 'The profile import only takes over your public address. Ovateo does not publish any contributions for you.',
+    },
+    streaming: {
+      title: 'Twitch, YouTube or Kick',
+      intro: 'With a channel shortcut, fans can find your channel on your page even when you’re offline.',
+      steps: [
+        'Open "channels" in the studio. Turn on the streaming functions if necessary.',
+        'Select the provider, log in there with the account of your channel and confirm access.',
+        'After returning, check the channel name and settings for live viewing.',
+        'To remove, open the options of the linked channel, select “Seat” and confirm the selection.',
+      ],
+      action: 'Managing Channels',
+    },
+    linkseite: {
+      title: 'Create a link page for my bio',
+      intro: 'On a link page, you collect several goals behind an address for your social media bio.',
+      steps: [
+        'Open the area for link pages in the studio.',
+        'Add a building block for social networks or individual links, give them short, understandable names.',
+        'Preview each target and copy the public address of your link page into your bio.',
+      ],
+      action: 'Opening the link page',
+    },
+    'eigene-domain': {
+      title: 'Connect your own domain at Namecheap',
+      intro:
+        'For your main domain, you need an A record and a TXT proof, but for a subdomain like www, Ovateo shows CNAME and TXT instead.',
+      steps: [
+        'Open the domain in the studio and confirm your second factor if necessary, enter the desired address and select Connect.',
+        'Activate “Show hostname for Namecheap.” Open Namecheap “Domain List” → “Manage” → “Advanced DNS” → “Host Records.” If your name servers are located at another provider, change the entries there.',
+        'For example.ch, enter the A Record as host @ and the IP from the studio as a value. for www.example.ch, instead, use a CNAME with host www and the displayed destination.',
+        'Complete a TXT Record. The host is _ovateo for the main domain or _ovateo.www for www. Copy the individual TXT value unchanged from the studio.',
+        'Save the changes to the provider. Select "Check now" in the studio. As soon as both entries are visible, the HTTPS certificate is automatically requested.',
+      ],
+      action: 'DNS Showing records',
+      hint: 'Namecheap attaches the domain itself. If you write example.ch into the host field, example.ch.example.ch is created. in this case change the host to @.',
+    },
+    'dns-pruefen': {
+      title: 'Why is my domain on “Wait for DNS”?',
+      intro:
+        'Compare the entries with the provider with the table in the studio. The address and the proof of ownership are checked separately.',
+      steps: [
+        'First, check the spelling. Your main domain and the address with www are two different names.',
+        'If the target entry is missing, check the host field and if the target is incorrect, check old A, AAAA or CNAME records for that host. Cloudflare Select for the entry "Only" DNS».',
+        'If the TXT proof is missing, check the name with the underscore and copy the current value from the studio.',
+        'Wait until the DNS provider delivers the change. Use "Check now." As soon as "Certificate in progress" appears, the entries are correct.',
+      ],
+      action: 'Checking the domain',
+    },
+    suchmaschinen: {
+      title: 'Edit title and description for search engines',
+      intro: 'The title and a short description help visitors to recognize the right page.',
+      steps: [
+        'Open the search settings in the studio.',
+        'Enter a unique title and a brief description of your content, mention the name by which fans know you.',
+        'Check the thumbnail and save your details. Search engines decide for themselves when and how to update the preview.',
+      ],
+      action: 'Processing of data',
+    },
+    auszahlung: {
+      title: 'Why are my paid offers missing?',
+      intro: 'Your page can already be public while the setup of the payout is still ongoing.',
+      steps: [
+        'Open your page’s checklist and check “Create Payout”.',
+        'If necessary, confirm your second factor. Follow the link to Stripe and complete the open steps displayed there.',
+        'Return to Ovateo. After confirmation, check if the stage is completed or the product is published and the appropriate section is on your page.',
+      ],
+      action: 'Opening the checklist',
+    },
+    waren: {
+      title: 'Sell and ship handmade goods',
+      intro:
+        'In addition to a tutorial, you can offer the finished work. A scarf can be sold as a single piece or as commissioned work with wishful embroidery.',
+      steps: [
+        'First save a shipping profile or pick-up under "Shipping" and only then you can create physical products, enter the delivery time and the countries as two-digit codes, enter the place and times for pick-up, the basic price is per order, the weight price is added per kilogram opened.',
+        'In the studio, select "Offers", then "Create product" and "Physical product". Add photos, description and price. Create a variant for each combination of color and size.',
+        'For stocks, you enter the total number of pieces, including the pieces already sold, for order work, you indicate how many you can produce at the same time, and a space becomes available again when the order is ready for shipment.',
+        'Under "Personalization" add a field for the desired text with an extra charge if necessary. Under "Show posts and videos" you can select your tutorial.',
+        'Publish the product. You organize the shipment and pay for the postage yourself. A paid order appears in the studio under "Orders", where you can print the delivery slip, update the status and enter the shipment number.',
+        'Buyers can request a return under "Orders".Check the request and confirm receipt of goods only after checking the return.',
+      ],
+      action: 'Setting up a shipment',
+    },
+    monatspaket: {
+      title: 'Offer a Monthly Package for Paying Members',
+      intro: 'One package per month is included in the price of the selected tier.',
+      steps: [
+        'Save a profile for standard shipping first, then create a physical product without personalization, and single items, express and pick-up are excluded for monthly packages.',
+        'Under "Collection, Promotion and Membership Benefits" select the published tier and make sure that the price of your tier covers the goods and the postage.',
+        'After the first payment, members can select the desired variant on the product page, specify the delivery address and activate the monthly package.',
+        'The first order arises upon registration. Ovateo checks the membership and stock again for later deliveries. Under "Orders", members can unsubscribe from future packages without cancelling the membership.',
+      ],
+      action: 'Opening of tenders',
+    },
+    download: {
+      title: 'Offering a digital product for download',
+      intro: 'Offer files such as an album, template or e-book individually in the shop.',
+      steps: [
+        'Under "Offers" create a new product and select "Download files".',
+        'Add the product name, description and price. Upload the files and wait until the check is over.',
+        'Check the selection before publishing. If you exchange files later, previous buyers will also receive the current version.',
+      ],
+      action: 'To the shop',
+    },
+    mitglieder: {
+      title: 'Finding a member in the studio',
+      intro: 'If a fan doesn’t have access, check account and membership first.',
+      steps: [
+        'Open in the studio «Members» and find the person with the information they used when registering.',
+        'Check if the membership is still running and which level has been chosen.',
+        'Compare the level with the release of the affected post, ask the fan to check the email address used in their own account.',
+      ],
+      action: 'Members open',
+    },
+    postfach: {
+      title: 'Responding to a message',
+      intro: 'In the mailbox you will find your conversations with fans.',
+      steps: [
+        'Open the mailbox in the studio and select the conversation.',
+        'Before sending, check the person’s name and write your response.',
+        'For a message to several people, open “news” instead and check the selected target group there.',
+      ],
+      action: 'Open mailbox',
+    },
+    folgen: {
+      title: 'Follow a Creator or Become a Member',
+      intro: 'Free following and a paid level will give you different access.',
+      steps: [
+        'Open the public creator page. Select "Follow for free" to see the posts shared with followers.',
+        'For additional benefits, see "Memberships" for the levels. Check price, time period and a possible trial period.',
+        'Select your level and follow the steps at checkout. Use the email address of your existing account.',
+      ],
+      action: 'Opening Memberships',
+    },
+    kuendigen: {
+      title: 'How do I terminate a membership?',
+      intro: 'Manage each membership in the account with which you completed it.',
+      steps: [
+        'Open “Memberships” and choose the Creator in question.',
+        'Choose the cancellation and continue until confirmation, but if you are offered an alternative, you can still cancel.',
+        'Afterwards, check the displayed end date. If you have a paid membership, access will remain until the end of the paid period.',
+      ],
+      action: 'Managing Memberships',
+    },
+    'kauf-finden': {
+      title: 'Where can I find my purchased files?',
+      intro: 'A single purchase belongs to the account you used at the checkout.',
+      steps: [
+        'Sign up with the e-mail address to which your purchase confirmation went.',
+        'Open “purchases” and find the right creator and product.',
+        'Open the purchase and select the desired file, and if the purchase is missing, check to see if you are using a second account.',
+      ],
+      action: 'Open my purchases',
+    },
+    gesperrt: {
+      title: 'A contribution is blocked despite membership',
+      intro: 'It can be at the chosen account, at the stage or at a separate individual purchase.',
+      steps: [
+        'Open “Memberships” and check if the creator is listed with an active level.',
+        'Compare the tier with the access point on the post. Some content is sold separately by the creator.',
+        'If the level is right, log in again and open the post. Send the creator the link to the post and the name of your level.',
+      ],
+      action: 'Checking access',
+    },
+    'zweiter-faktor': {
+      title: 'Setting up two-factor application',
+      intro:
+        'A passkey or code from an Authenticator app also protects your account, and as a creator you need a second factor to publish.',
+      steps: [
+        'Open “Account” → “Security”. For a passkey, select “Add Passkey” and confirm the setup on your device.',
+        'For an Authenticator app, open the setup and scan the QR code with the app. Enter the current six-digit code into Ovateo.',
+        'Keep the recovery codes in a secure location separately from the phone; each code can only be used once.',
+      ],
+      action: 'Opening up security',
+      hint: 'Do not share the QR code, login or recovery codes with other people; support does not need this information either.',
+    },
+    anmeldung: {
+      title: 'I am not coming to my account',
+      intro: 'Check if the login link is already missing or only the second step fails.',
+      steps: [
+        'Request a new link from the login page. Check the spelling of your email address and spam folder. Open the latest message.',
+        'If the code from the Authenticator app is rejected, check the automatic time on the phone and the selected Ovateo entry.',
+        'Alternatively, use a set-up passkey or select "Use recovery code." If you no longer have an available factor, contact support with a description of the problem.',
+      ],
+      action: 'Notification',
+    },
+  },
+  label: 'Help centre',
+  topicsLabel: 'Topics',
+  top: 'Popular articles',
+  contact: 'Contact',
+  go: 'Go to search',
+  search: 'Search',
+  title: ['How can we', 'help you?'],
+  browse: 'Explore topics',
+  breadcrumb: 'Breadcrumbs',
+  more: 'More articles about',
+  find: 'Search the help centre',
+  placeholder: 'Search for a topic',
+  submit: 'Search',
+  suggestions: 'suggestions',
+  none: 'No results',
+  nothing: 'No results. Try another keyword.',
+  choices: 'Help topics',
+  forWho: { Creator: 'For creators', Mitglieder: 'For members', Konto: 'My account' },
+  results: 'results for',
+  noResults: 'No results for',
+  tryAgain: 'Try a shorter keyword or',
+  all: 'browse all topics',
+  questions: 'More questions?',
+  tell: 'Let us know what you need help with.',
+  links: 'More links',
+  description: 'Guides for creators and members about your page, memberships and your Ovateo account.',
+};

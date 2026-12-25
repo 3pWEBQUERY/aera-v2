@@ -1,4 +1,5 @@
-import { ALERT_NAME_MAX, localeOf, notifyAlert } from '@aera/core/alerts';
+import { isLocale } from '@aera/core/translation';
+import { ALERT_NAME_MAX, notifyAlert } from '@aera/core/alerts';
 import { goalPercent } from '@aera/core/goals';
 import { PRICE_MAX } from '@aera/core/onboarding';
 import {
@@ -173,7 +174,7 @@ export async function streamRoutes(app: App) {
       kind: row.kind as OverlayKind,
       period,
       design: look,
-      locale: localeOf(creator.locale),
+      locale: isLocale(creator.locale) ? creator.locale : 'de',
       items: list.map(({ name, amount_minor, currency }) => ({
         name,
         amount: look.show_amount ? { amount_minor: Number(amount_minor), currency } : null,

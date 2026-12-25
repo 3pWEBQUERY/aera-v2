@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
 import { productFieldErrors } from './product-errors';
 
-const de = (s: string) => s;
-const en = (_: string, s: string) => s;
+import { shopDe as de } from '../messages/shop-de';
+import { shopEn as en } from '../messages/shop-en';
 
 it('ordnet Pflichtfelder aus mehreren Speicherschritten dem Editor zu', () => {
   const errors = productFieldErrors(

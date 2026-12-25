@@ -1,3 +1,5 @@
+import { shopDe } from './shop-de';
+import { helpDe } from './help-de';
 import { alertsDe } from './alerts-de';
 import { streamDe } from './stream-de';
 import { adminDe } from './admin-de';
@@ -39,6 +41,8 @@ import { sidebarDe } from './sidebar';
 import { studioDe } from './studio-de';
 
 export const de = {
+  shop: shopDe,
+  help: helpDe,
   ...onboardingDe,
   ...adminDe,
   ...areaDe,
@@ -127,6 +131,7 @@ export const de = {
     again: 'Neuen Link anfordern',
   },
   mfa: {
+    pageTitle: 'Anmeldung bestätigen',
     title: 'Bist du es wirklich?',
     leadCode: 'Gib den sechsstelligen Code aus deiner Authenticator-App ein.',
     leadRecovery: 'Gib einen deiner Wiederherstellungscodes ein. Jeder gilt einmal.',
@@ -455,6 +460,13 @@ export const de = {
     lead: 'Versuche es in ein paar Minuten nochmals.',
     retry: 'Nochmals versuchen',
   },
-  switchLanguage: 'English',
+  language: {
+    title: 'Sprache wählen',
+    search: 'Sprache suchen',
+    auto: 'Automatisch',
+    follow: 'Gerätesprache',
+    empty: 'Keine Sprache gefunden',
+    original: 'Nicht übersetzte Inhalte des Creators bleiben in der Originalsprache.',
+  },
   skip: 'Zum Inhalt',
 };

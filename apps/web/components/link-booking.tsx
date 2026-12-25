@@ -1,4 +1,5 @@
 'use client';
+import { formatLocale } from '@aera/core/translation';
 import { BOOKING_DEFAULTS } from '@aera/core/booking';
 import { MESSAGE_MAX, type LinkBookingInput, type LinkContent } from '@aera/core/link-page';
 import { toLocal } from '@aera/core/time';
@@ -59,7 +60,7 @@ function BookingDialog({
   const messages = useMessages();
   const { linkSite: s } = messages;
   const t = s.booking;
-  const locale = useLocale() === 'de' ? 'de-CH' : 'en-GB';
+  const locale = formatLocale(useLocale());
   const field = useId();
   const { run, pending, error, setError } = useAction();
   const [zone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Zurich');

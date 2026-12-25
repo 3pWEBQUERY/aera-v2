@@ -1,3 +1,4 @@
+import type { PageLocale } from './translation';
 /** Regeln der Overlays (SW-2, E-11) und der bezahlten Nachricht im Stream (SW-3), gemeinsam für API und Web. */
 export const OVERLAY_KINDS = ['recent', 'top', 'goal'] as const;
 export type OverlayKind = (typeof OVERLAY_KINDS)[number];
@@ -32,7 +33,7 @@ export interface OverlayShow {
   kind: OverlayKind;
   period: OverlayPeriod;
   design: OverlayDesign;
-  locale: 'de' | 'en';
+  locale: PageLocale;
   items: { name: string; amount: { amount_minor: number; currency: string } | null }[];
   /** Nur beim Overlay für das Finanzierungsziel (E-11). Ohne offenes Ziel zeigt es nichts. */
   goal: OverlayGoal | null;

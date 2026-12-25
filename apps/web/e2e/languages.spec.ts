@@ -28,11 +28,14 @@ test('zeigt die Seite in zwei Sprachen', async ({ page, browser, baseURL }) => {
   const site = `http://${handle}.${new URL(baseURL!).host}/`;
   await visitor.goto(site);
   const shown = visitor.locator('main');
-  if (await shown.getByText('Music from Bern').isVisible())
-    await visitor.getByRole('link', { name: 'Deutsch' }).first().click();
+  const choose = async (name: RegExp) => {
+    await visitor.locator('.cp-tools button[aria-haspopup="dialog"]').first().click();
+    await visitor.getByRole('dialog').getByRole('button', { name }).click();
+  };
+  if (await shown.getByText('Music from Bern').isVisible()) await choose(/^Deutsch/);
   await expect(shown.getByText('Musik aus Bern')).toBeVisible();
   await expect(visitor.locator('html')).toHaveAttribute('lang', 'de-CH');
-  await visitor.getByRole('link', { name: 'English' }).first().click();
+  await choose(/^English/);
   await expect(shown.getByText('Music from Bern')).toBeVisible();
   await expect(visitor.locator('html')).toHaveAttribute('lang', 'en');
   await expect(visitor.locator('link[rel=canonical]')).toHaveAttribute('href', /\?sprache=en$/);
@@ -44,3 +47,66 @@ test('zeigt die Seite in zwei Sprachen', async ({ page, browser, baseURL }) => {
   await expect(shown.getByText('Music from Bern')).toBeVisible();
   await visitor.context().close();
 });
+
+test.describe('Französische Gerätesprache', () => {
+  test.use({ locale: 'fr-CH' });
+  test('erkennt die Sprache schon im HTML und behält die manuelle Wahl bis zur Rückkehr zur Automatik', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    const response = await page.goto('/anmelden');
+    expect(await response!.text()).toContain('<html lang="fr"');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Heureux de vous revoir');
+    const trigger = page.getByRole('button', { name: /Langue · Français/ });
+    await trigger.click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('button', { pressed: true })).toContainText('Automatique');
+    await expectAccessible(page);
+    await shot(page, 'sprachwahl');
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    const search = dialog.getByRole('searchbox');
+    await search.fill('inconnue');
+    await expect(dialog.getByRole('status')).toBeVisible();
+    await search.fill('espanol');
+    await search.press('Enter');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+    await page.goto('/hilfe');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('¿Cómo podemos');
+    await page.goto('/datenschutz');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Política de privacidad');
+    await page.getByRole('button', { name: /Idioma · Español/ }).click();
+    await expect(dialog.getByRole('button', { pressed: true })).toContainText('Español');
+    await dialog.getByRole('button', { name: /Automático/ }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+    expect((await context.cookies(baseURL)).some((c) => c.name === 'locale')).toBe(false);
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Politique de confidentialité');
+  });
+});
+for (const [region, headline] of [
+  ['fr-CA', 'Vivez de votre travail.'],
+  ['it-CH', 'Guadagna con il tuo lavoro.'],
+  ['es-MX', 'Vive de tu trabajo.'],
+  ['pt-BR', 'Viva do seu trabalho.'],
+  ['nl-BE', 'Verdien met je werk.'],
+] as const) {
+  test.describe(region, () => {
+    test.use({ locale: region });
+    test('zeigt die Startseite in der Gerätesprache', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto('/');
+      await expect(page.locator('html')).toHaveAttribute('lang', region.slice(0, 2));
+      await expect(page.locator('h1')).toContainText(headline);
+      await page.evaluate(() => document.fonts.ready);
+      await shot(page, 'start-' + region);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        page.viewportSize()!.width,
+      );
+    });
+  });
+}

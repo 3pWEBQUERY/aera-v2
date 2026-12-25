@@ -389,6 +389,15 @@ export async function alertRoutes(app: App) {
         : null,
     };
   }
+  const greetings = {
+    de: 'Toller Stream!',
+    en: 'Great stream!',
+    es: '¡Qué buena transmisión!',
+    fr: 'Super live !',
+    it: 'Che bella diretta!',
+    nl: 'Geweldige stream!',
+    pt: 'Que ótima transmissão!',
+  };
   const EXAMPLE_COUNT: Partial<Record<AlertEventKind, number>> = { channel_gift: 5, channel_cheer: 100 };
   const example = (event: AlertEventKind, locale: string, currency: string): Alert => ({
     id: randomUUID(),
@@ -397,12 +406,7 @@ export async function alertRoutes(app: App) {
     ...(event.startsWith('channel_')
       ? { amount_minor: null, currency: null, platform: 'twitch', quantity: EXAMPLE_COUNT[event] ?? 1 }
       : { amount_minor: 500n, currency, platform: null, quantity: null }),
-    message:
-      event !== 'tip' && event !== 'channel_cheer'
-        ? null
-        : localeOf(locale) === 'en'
-          ? 'Great stream!'
-          : 'Toller Stream!',
+    message: event !== 'tip' && event !== 'channel_cheer' ? null : greetings[localeOf(locale)],
   });
 
   app.get(

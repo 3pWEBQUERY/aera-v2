@@ -110,9 +110,23 @@ test('legt die Szenen aus, bevor die Skripte laufen', async ({ page }) => {
 test('wechselt die Sprache und zeigt Angemeldeten ihr Konto', async ({ page }) => {
   await page.goto('/');
   await ready(page);
-  await page.getByRole('button', { name: 'English' }).click();
+  await page
+    .getByRole('contentinfo')
+    .getByRole('button', { name: /Deutsch/ })
+    .click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^English/ })
+    .click();
   await expect(page.locator('h1')).toContainText('Earn from your work.');
-  await page.getByRole('button', { name: 'Deutsch' }).click();
+  await page
+    .getByRole('contentinfo')
+    .getByRole('button', { name: /English/ })
+    .click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^Deutsch/ })
+    .click();
   await expect(page.locator('h1')).toContainText('Verdiene mit');
 
   await signIn(page, newEmail());

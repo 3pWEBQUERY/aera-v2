@@ -6,7 +6,7 @@ import { pageQuery } from '../lib/pagination';
 import { postInclude, postViews } from '../lib/posts';
 import { Problem } from '../lib/problem';
 import { timeCursor, timeCursorOf } from '../lib/time-cursor';
-import { requestLocale } from '../lib/users';
+import { requestPageLocale } from '../lib/users';
 import { requireAuth } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
@@ -95,7 +95,7 @@ export async function discoverRoutes(app: App) {
             creator,
             posts.filter((post) => post.creator_id === creator.id),
             { kind: 'user', userId },
-            requestLocale(request),
+            requestPageLocale(request),
           ),
         ),
       ),

@@ -1,3 +1,5 @@
+import { shopEn } from './shop-en';
+import { helpEn } from './help-en';
 import { alertsEn } from './alerts-en';
 import { streamEn } from './stream-en';
 import type { Messages } from '.';
@@ -40,6 +42,8 @@ import { sidebarEn } from './sidebar';
 import { studioEn } from './studio-en';
 
 export const en: Messages = {
+  shop: shopEn,
+  help: helpEn,
   ...onboardingEn,
   ...adminEn,
   ...areaEn,
@@ -128,6 +132,7 @@ export const en: Messages = {
     again: 'Request a new link',
   },
   mfa: {
+    pageTitle: 'Confirm your sign-in',
     title: 'Is it really you?',
     leadCode: 'Enter the six-digit code from your authenticator app.',
     leadRecovery: 'Enter one of your recovery codes. Each works once.',
@@ -443,6 +448,13 @@ export const en: Messages = {
     back: 'Go to the start page',
   },
   crash: { title: 'That didn’t work', lead: 'Try again in a few minutes.', retry: 'Try again' },
-  switchLanguage: 'Deutsch',
+  language: {
+    title: 'Choose your language',
+    search: 'Search languages',
+    auto: 'Automatic',
+    follow: 'Device language',
+    empty: 'No languages found',
+    original: 'Untranslated creator content stays in its original language.',
+  },
   skip: 'Skip to content',
 };

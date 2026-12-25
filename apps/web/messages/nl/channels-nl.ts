@@ -1,0 +1,72 @@
+import type { channelsDe } from '../channels-de';
+
+export const channelsNl: typeof channelsDe = {
+  channels: {
+    title: 'Kanaals',
+    intro:
+      'Link uw kanalen op Twitch, YouTube of Kick. Wanneer u live, uw pagina toont de stream naast tips en lidmaatschappen.',
+    link: (platform) => `Link ${platform}`,
+    add: 'Link een kanaal',
+    notReady: 'Kanalen kunnen hier op dit moment niet worden gekoppeld.',
+    youtube:
+      'Op YouTube kunnen we alleen zien of je live bent. Nieuwe abonnees en de chat zijn niet open voor andere apps daar.',
+    linked: (name) => `“${name}Er is een verband.`,
+    failed: {
+      abgelaufen: 'Dat duurde te lang.',
+      abgebrochen: 'Je annuleerde het verbinden van het kanaal.',
+      anbieter: 'Het platform reageerde niet goed. Probeer het opnieuw in een paar minuten.',
+      rechte: 'Er ontbreekt een toestemming. Probeer opnieuw en laat elke doos aangevinkt.',
+      kein_kanal:
+        'Dit account heeft geen kanaal. Maak er eerst één aan of meld je aan met een ander account.',
+      vergeben: 'Dit kanaal is al gekoppeld aan een andere pagina. Maak het daar eerst los.',
+      zu_viele: 'U kunt niet koppelen meer dan tien kanalen. Unlink een eerst.',
+    },
+    active: 'Gekoppeld',
+    live: 'Levend',
+    disconnected: 'Verbinding verbroken',
+    disconnectedText: (platform) =>
+      `${platform} laat ons niet meer binnen. Koppel het kanaal opnieuw, uw instellingen zullen blijven.`,
+    checkedAt: (when) => `Laatst gecontroleerd: ${when}`,
+    notChecked: 'Nog niet gecontroleerd',
+    options: (name) => `Opties voor ${name}`,
+    check: 'Controleer nu',
+    isLive: 'Het kanaal is live.',
+    notLive: 'Het kanaal is nu niet live.',
+    relink: 'Herhaling',
+    remove: 'Verbinding verbreken',
+    removeTitle: (name) => `Verbinding verbreken${name}”?`,
+    removeText:
+      'We zullen onze toegang tot het kanaal verwijderen. Het live-scherm, de waarschuwingen en het chat-commando zullen stoppen. U kunt het op elk moment opnieuw koppelen.',
+    removed: 'Kanaal niet verbonden',
+    showLive: 'Toon op mijn pagina',
+    showLiveHint: 'Het kanaal verschijnt onder je naam. Wanneer je live bent, speelt je stream daar ook.',
+    notify: 'Email mijn fans',
+    notifyHint: 'Gaat naar leden en volgelingen die e-mails willen. Hoogstens om de twaalf uur.',
+    chat: 'Chatopdracht',
+    chatOn: (command) => `Uw kanaal antwoordt ${command} met de link naar uw pagina.`,
+    chatOff: 'Fans typen een commando en uw kanaal antwoordt met de link naar uw pagina.',
+    chatEdit: 'Tekst bewerken',
+    chatTitle: 'Chatopdracht',
+    command: 'Commando',
+    commandHint: 'Een uitroepteken en één woord.',
+    commandInvalid: 'Begin met een uitroepteken, bijvoorbeeld !support.',
+    text: 'Antwoord',
+    textHint: 'We voegen de link naar uw pagina toe. Andere links werken hier niet.',
+    textMissing: 'Schrijf een antwoord.',
+    textLink: 'Neem het adres mee. Wij voegen de link zelf toe aan uw pagina.',
+    preview: 'Hoe je kanaal antwoordt',
+    chatAllowTitle: (platform) => `${platform} zal u opnieuw vragen`,
+    chatAllowText: (platform) =>
+      `Voor uw kanaal om te antwoorden in de chat, hebben we nog een toestemming nodig van ${platform}: om de chat te lezen en erin te schrijven. We zoeken alleen naar het commando en slaan geen berichten op.`,
+    chatAllow: (platform) => `Doorgaan naar ${platform}`,
+  },
+  liveNow: {
+    channels: 'Kanaals',
+    on: (platform) => `op ${platform}`,
+    title: 'Leef nu',
+    play: (platform) => `Stroom afspelen vanaf ${platform}`,
+    note: 'Alleen laden als u tikt',
+    open: (platform) => `Kijk op ${platform}`,
+    support: 'Geniet je van de beek?',
+  },
+};

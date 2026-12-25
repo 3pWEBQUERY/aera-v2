@@ -1,4 +1,5 @@
 'use client';
+import { formatLocale } from '@aera/core/translation';
 import type { Embed, LinkContent } from '@aera/core/link-page';
 import { useEffect, useId, useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
@@ -203,7 +204,7 @@ export function Countdown({ title, at, url, locale }: LinkContent<'countdown'> &
       <small>
         {/* Erst im Browser, denn nur er kennt die Zeitzone der Person. */}
         {now !== null &&
-          new Intl.DateTimeFormat(locale === 'de' ? 'de-CH' : 'en-GB', {
+          new Intl.DateTimeFormat(formatLocale(locale), {
             dateStyle: 'full',
             timeStyle: 'short',
           }).format(end)}

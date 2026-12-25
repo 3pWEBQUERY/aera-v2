@@ -1,27 +1,15 @@
 'use client';
+import { useMessages } from '../i18n';
 import { useState } from 'react';
 import { shopConfig, type ShopConfig } from '@aera/core/shop';
 import { api } from '@/lib/api';
 import { priceHint } from '@/lib/product-errors';
 import { useArea } from '../area/area';
-import {
-  AddressFields,
-  Amount,
-  Field,
-  Toggle,
-  blankAddress,
-  useSettings,
-  useText,
-  type Settings,
-} from './fields';
+import { AddressFields, Amount, Field, Toggle, blankAddress, useSettings, type Settings } from './fields';
 export function Shipping() {
   const { value, error } = useSettings(),
-    t = useText();
-  return value ? (
-    <Editor settings={value} />
-  ) : (
-    <p role="status">{error ? t('Laden fehlgeschlagen', 'Could not load') : '…'}</p>
-  );
+    t = useMessages().shop;
+  return value ? <Editor settings={value} /> : <p role="status">{error ? t.couldNotLoad : '…'}</p>;
 }
 // Bei neuen Profilen entscheidet der Verkäufer ausdrücklich, ob der Versand kostenlos ist.
 type Profile = Omit<ShopConfig['rates'][number], 'price'> & { price: number | null };
@@ -30,7 +18,7 @@ type ShippingForm = Omit<ShopConfig, 'rates'> & { rates: Profile[] };
 function Editor({ settings }: { settings: Settings }) {
   const { data } = useArea(),
     currency = data.creator.default_currency,
-    t = useText();
+    t = useMessages().shop;
   const [cfg, set] = useState<ShippingForm>(settings.config),
     [saved, setSaved] = useState<ShippingForm>(settings.config),
     [submitted, setSubmitted] = useState(false),
@@ -51,7 +39,7 @@ function Editor({ settings }: { settings: Settings }) {
       ? validation.error.issues.map(({ path }) => path.slice(0, 3).join('.'))
       : [],
   );
-  const other = t('Kostenlos ab', 'Free from') + ' · ' + currency;
+  const other = t.freeFrom + ' · ' + currency;
   return (
     <div className="shop-layout">
       <form
@@ -59,56 +47,40 @@ function Editor({ settings }: { settings: Settings }) {
         onSubmit={async (e) => {
           e.preventDefault();
           setSubmitted(true);
-          if (!cfg.rates.length && !savedProfiles)
-            return say(t('Füge zuerst ein Versandprofil hinzu.', 'Add a shipping profile first.'));
+          if (!cfg.rates.length && !savedProfiles) return say(t.addAShippingProfileFirst);
           if (!validation.success) {
             const form = e.currentTarget;
             requestAnimationFrame(() => form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
-            return say(t('Korrigiere die markierten Angaben.', 'Correct the highlighted fields.'));
+            return say(t.correctTheHighlightedFields);
           }
           wait(true);
           try {
             await api('PUT', '/shop/settings', validation.data);
             setSaved(cfg);
             setSubmitted(false);
-            say(t('Versand gespeichert', 'Shipping saved'));
+            say(t.shippingSaved);
           } catch {
-            say(t('Speichern fehlgeschlagen', 'Could not save'));
+            say(t.couldNotSave);
           } finally {
             wait(false);
           }
         }}
       >
         <section className="shop-box">
-          <h2>{t('Lieferung und Abholung', 'Delivery and pickup')}</h2>
-          <p className="sub">
-            {t(
-              'Du legst Lieferländer, Preise und Lieferzeiten selbst fest und organisierst den Versand. Für eine Abholung gibst du Ort und Zeiten an.',
-              'Choose your destinations, rates and delivery times and arrange shipping yourself. For pickup, specify a location and opening hours.',
-            )}
-          </p>
-          {!savedProfiles && !cfg.rates.length && (
-            <p>
-              {t(
-                'Speichere zuerst ein Profil, um physische Produkte anzulegen.',
-                'Save a profile first to create physical products.',
-              )}
-            </p>
-          )}
+          <h2>{t.deliveryAndPickup}</h2>
+          <p className="sub">{t.chooseYourDestinationsRatesAnd}</p>
+          {!savedProfiles && !cfg.rates.length && <p>{t.saveAProfileFirstTo}</p>}
           {cfg.rates.length > 0 && (
             <p className="sub">
               <span className="required-mark" aria-hidden="true">
                 *
               </span>{' '}
-              {t('Pflichtfeld', 'Required field')}
+              {t.requiredField}
             </p>
           )}
           {!cfg.rates.length && savedProfiles > 0 && (
             <p className="notice" role="alert">
-              {t(
-                'Wenn du ohne Profil speicherst, pausiert der Verkauf physischer Produkte. Du kannst dann keine neuen Waren anlegen.',
-                'Saving without a profile pauses physical sales and prevents adding new physical products.',
-              )}
+              {t.savingWithoutAProfilePauses}
             </p>
           )}
           {cfg.rates.map((r, i) => {
@@ -119,30 +91,26 @@ function Editor({ settings }: { settings: Settings }) {
               <div key={r.id} className="shop-box">
                 <div className="shop-row">
                   <h3>
-                    {r.name || t('Versandprofil', 'Shipping profile')} · {i + 1}
+                    {r.name || t.shippingProfile} · {i + 1}
                   </h3>
                   <button
                     type="button"
                     className="btn small"
                     onClick={() => update({ rates: cfg.rates.filter((a) => a.id !== r.id) })}
                   >
-                    {t('Entfernen', 'Remove')}
+                    {t.remove}
                   </button>
                 </div>
                 <div className="shop-grid">
                   <Field
-                    title={t('Bezeichnung', 'Name')}
-                    error={
-                      invalid('name')
-                        ? t('Gib dem Profil einen Namen.', 'Name this shipping profile.')
-                        : undefined
-                    }
+                    title={t.name}
+                    error={invalid('name') ? t.nameThisShippingProfile : undefined}
                     value={r.name}
                     required
                     set={(name) => patch({ name })}
                   />
                   <label>
-                    {t('Versandart', 'Method')}
+                    {t.method}
                     <select
                       value={r.pickup ? 'pickup' : r.express ? 'express' : 'post'}
                       onChange={(e) =>
@@ -154,35 +122,20 @@ function Editor({ settings }: { settings: Settings }) {
                     >
                       <option value="post">Standard</option>
                       <option value="express">Express</option>
-                      <option value="pickup">{t('Abholung', 'Pickup')}</option>
+                      <option value="pickup">{t.pickup}</option>
                     </select>
                   </label>
                   <Field
-                    title={t('Ländercodes (CH, DE, AT)', 'Country codes (CH, DE, AT)')}
-                    error={
-                      invalid('countries')
-                        ? t(
-                            'Trage zweistellige Ländercodes mit Komma getrennt ein, z. B. CH, DE.',
-                            'Enter two-letter country codes separated by commas, e.g. CH, DE.',
-                          )
-                        : undefined
-                    }
+                    title={t.countryCodesCHDEAT}
+                    error={invalid('countries') ? t.enterTwoLetterCountryCodes : undefined}
                     value={r.countries.join(',')}
                     required
                     max={300}
                     set={(s) => patch({ countries: s.toUpperCase().replaceAll(' ', '').split(',') })}
                   />
                   <Field
-                    title={
-                      r.pickup
-                        ? t('Abholbereit nach', 'Ready for pickup in')
-                        : t('Lieferzeit', 'Delivery estimate')
-                    }
-                    error={
-                      invalid('days')
-                        ? t('Gib eine Dauer an, z. B. 2 bis 3 Tage.', 'Enter a time frame, e.g. 2 to 3 days.')
-                        : undefined
-                    }
+                    title={r.pickup ? t.readyForPickupIn : t.deliveryEstimate}
+                    error={invalid('days') ? t.enterATimeFrameE : undefined}
                     value={r.days}
                     set={(days) => patch({ days })}
                     required
@@ -190,26 +143,15 @@ function Editor({ settings }: { settings: Settings }) {
                   {!r.pickup && (
                     <>
                       <Amount
-                        title={t('Grundpreis', 'Flat rate') + ' · ' + currency}
+                        title={t.flatRate + ' · ' + currency}
                         required
                         value={r.price}
-                        error={
-                          invalid('price')
-                            ? t(
-                                'Gib einen Grundpreis ein. Für Gratisversand trägst du 0 ein.',
-                                'Enter the flat rate. Enter 0 for free shipping.',
-                              )
-                            : undefined
-                        }
+                        error={invalid('price') ? t.enterTheFlatRateEnter : undefined}
                         set={(price) => patch({ price })}
                       />
                       <Amount
-                        title={t('Pro angebrochenem kg', 'Per started kg') + ' · ' + currency}
-                        error={
-                          invalid('per_kg')
-                            ? t('Prüfe den Zuschlag pro kg.', 'Check the charge per kg.')
-                            : undefined
-                        }
+                        title={t.perStartedKg + ' · ' + currency}
+                        error={invalid('per_kg') ? t.checkTheChargePerKg : undefined}
                         value={r.per_kg}
                         set={(n) => patch({ per_kg: n ?? 0 })}
                       />
@@ -222,14 +164,7 @@ function Editor({ settings }: { settings: Settings }) {
                     </>
                   )}
                 </div>
-                {!r.pickup && (
-                  <p className="sub">
-                    {t(
-                      'Der Grundpreis gilt pro Bestellung. Für kostenlosen Versand trägst du 0 ein und lässt den Zuschlag pro kg bei 0.',
-                      'The flat rate applies per order. For free shipping, enter 0 and leave the charge per kg at 0.',
-                    )}
-                  </p>
-                )}
+                {!r.pickup && <p className="sub">{t.theFlatRateAppliesPer}</p>}
               </div>
             );
           })}
@@ -256,60 +191,45 @@ function Editor({ settings }: { settings: Settings }) {
                 })
               }
             >
-              + {t('Versandprofil', 'Shipping profile')}
+              + {t.shippingProfile}
             </button>
           )}
           {cfg.rates.some((r) => r.pickup) && (
             <Field
               required
-              title={t('Öffentlicher Abholort und Zeiten', 'Public pickup location and hours')}
-              error={
-                errors.has('pickup_info')
-                  ? t('Gib den Abholort und die Zeiten an.', 'Enter the pickup location and hours.')
-                  : undefined
-              }
+              title={t.publicPickupLocationAndHours}
+              error={errors.has('pickup_info') ? t.enterThePickupLocationAnd : undefined}
               value={cfg.pickup_info}
               max={300}
               set={(pickup_info) => update({ pickup_info })}
             />
           )}
           <Toggle
-            title={t('Gratisversand für Mitglieder', 'Free shipping for members')}
+            title={t.freeShippingForMembers}
             value={cfg.member_free}
             set={(member_free) => update({ member_free })}
           />
         </section>
         <section className="shop-box">
-          <h2>{t('Absender und Rückgabe', 'Sender and returns')}</h2>
+          <h2>{t.senderAndReturns}</h2>
           <Toggle
-            title={t(
-              'Absender für selbst gedruckte Adressetiketten speichern',
-              'Save sender for printing address labels',
-            )}
+            title={t.saveSenderForPrintingAddress}
             value={!!cfg.origin}
             set={(on) => update({ origin: on ? blankAddress() : null })}
           />
           {cfg.origin && (
             <>
-              <p className="sub">
-                {t(
-                  'Unter «Bestellungen» kannst du Adressetiketten drucken. Das Porto kaufst du selbst.',
-                  'Print address labels under Orders. Purchase postage separately.',
-                )}
-              </p>
+              <p className="sub">{t.printAddressLabelsUnderOrders}</p>
               <AddressFields value={cfg.origin} set={(origin) => update({ origin })} />
               {[...errors].some((key) => key.startsWith('origin.')) && (
                 <p tabIndex={-1} aria-invalid="true" className="err">
-                  {t(
-                    'Prüfe Name, Strasse, PLZ, Ort und den zweistelligen Ländercode des Absenders.',
-                    'Check the sender’s name, street, postcode, city and two-letter country code.',
-                  )}
+                  {t.checkTheSenderSName}
                 </p>
               )}
             </>
           )}
           <label>
-            {t('Rücksendeadresse und Hinweise für Käufer', 'Return address and instructions')}
+            {t.returnAddressAndInstructions}
             <textarea
               rows={3}
               maxLength={400}
@@ -320,40 +240,28 @@ function Editor({ settings }: { settings: Settings }) {
         </section>
         <div className="shop-row">
           <button className="btn primary" disabled={pending}>
-            {t('Versand speichern', 'Save shipping')}
+            {t.saveShipping}
           </button>
           <p role="status">{message}</p>
         </div>
       </form>
       <aside className="shop-form">
         <section className="shop-box">
-          <h2>{t('Versandstatus', 'Shipping status')}</h2>
+          <h2>{t.shippingStatus}</h2>
           <div className="shop-row" role="status">
-            <strong className="shop-badge">
-              {savedProfiles ? t('Eingerichtet', 'Ready') : t('Noch nicht eingerichtet', 'Not set up')}
-            </strong>
-            {saved !== cfg && <small>{t('Ungespeicherte Änderungen', 'Unsaved changes')}</small>}
+            <strong className="shop-badge">{savedProfiles ? t.readyItem : t.notSetUp}</strong>
+            {saved !== cfg && <small>{t.unsavedChanges}</small>}
           </div>
-          <p className="sub">
-            {savedProfiles
-              ? t(
-                  'Du kannst physische Produkte anlegen. Käufer wählen beim Bestellen ein passendes Profil für ihr Land.',
-                  'You can add physical products. Buyers select a matching profile for their country at checkout.',
-                )
-              : t(
-                  'Speichere mindestens ein Versandprofil oder eine Abholung. Damit schaltest du physische Produkte im Studio frei.',
-                  'Save a shipping or pickup profile to enable physical products in Studio.',
-                )}
-          </p>
+          <p className="sub">{savedProfiles ? t.youCanAddPhysicalProducts : t.saveAShippingOrPickup}</p>
           {savedProfiles > 0 && saved === cfg && (
             <a className="btn small" href="/studio/angebote">
-              {t('Zu den Angeboten', 'Go to offers')} ↗
+              {t.goToOffers} ↗
             </a>
           )}
         </section>
         {data.products.some((p) => p.goods) && (
           <section className="shop-box">
-            <h2>{t('Bestand', 'Inventory')}</h2>
+            <h2>{t.inventory}</h2>
             {data.products
               .filter((p) => p.goods)
               .map((p) => (
@@ -363,18 +271,18 @@ function Editor({ settings }: { settings: Settings }) {
                     <div key={v.id} className="shop-row">
                       <span>{[v.sku, v.name, v.warehouse].filter(Boolean).join(' · ')}</span>
                       <small>
-                        {p.available?.[i]} {t('frei', 'left')}
+                        {p.available?.[i]} {t.leftItem}
                         {settings.plan.variantSales &&
                           ' · ' +
                             (settings.sold.find((s) => s.product === p.id && s.variant === v.id)?.qty ?? 0) +
                             ' ' +
-                            t('verkauft', 'sold')}
+                            t.sold}
                       </small>
                     </div>
                   ))}
                 </div>
               ))}
-            <a href="/studio/angebote">{t('Produkte bearbeiten', 'Manage products')} ↗</a>
+            <a href="/studio/angebote">{t.manageProducts} ↗</a>
           </section>
         )}
       </aside>

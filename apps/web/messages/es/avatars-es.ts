@@ -1,0 +1,81 @@
+import type { avatarErrorsDe, avatarsDe } from '../avatars-de';
+
+export const avatarsEs: typeof avatarsDe = {
+  avatars: {
+    title: 'Avatares',
+    lead: 'Elija un paquete. Cada miembro sin una imagen de perfil obtiene automáticamente un avatar de él en su página, siempre el mismo. Cualquier persona que suba una imagen mantiene su propio.',
+    choose: 'Pack',
+    active: 'Activo',
+    count: (n: number) => `${n} diseños`,
+    none: ['No hay paquete', 'Los miembros sin una imagen muestran sus iniciales.'],
+    packs: {
+      glow: ['Seres lentos', 'Formas simples que brillan en la oscuridad y te tallan.'],
+      collage: ['Caras de papel', 'Cabezas extrañas, como si fueran cortadas de la tarjeta de color.'],
+      heroes: ['Heroes animales', 'De un zorro en un sombrero mago a una rana con una corona.'],
+      doodles: ['Doodle Gang', 'Blobs de color con brazos de tinta y grandes sentimientos.'],
+      monsters: ['Monstruos de Clay', 'Alto, diente y bastante esquisto.'],
+    },
+    preview: 'Cómo se ve en tu página',
+    previewText: 'En comentarios, foros y chats, en su buzón de entrada y en su lista de miembros.',
+    examples: [
+      ['Lea Brunner', 'Un nuevo post por fin, gracias!'],
+      ['Noah', 'La última foto es mi favorita.'],
+      ['Mira K.', 'La primera vez aquí, y me quedo.'],
+      ['Tim Vogt', '¿Cuándo viene la próxima parte?'],
+    ],
+    own: {
+      title: 'Sube tu propio paquete',
+      text: 'Utilice sus propias imágenes, por ejemplo su mascota en diferentes colores.',
+      full: (max: number) => `Ya tienes ${max} paquetes propios. Suprímase uno para subir otro.`,
+      add: 'Tu propio paquete',
+      yours: 'Tu propio paquete.',
+      edit: (name: string) => `Edición ${name}`,
+      editShort: 'Editar',
+      name: 'Nombre del paquete',
+      nameExample: 'por ejemplo, mis zorros',
+      nameMissing: 'Dale un nombre al paquete.',
+      images: 'Fotos',
+      choose: 'Elija imágenes',
+      drop: 'o arrastrarlos aquí, varios a la vez si te gusta',
+      imagesMissing: 'Sube al menos una foto.',
+      count: (n: number, max: number) => `${n} de hasta ${max}`,
+      loading: (done: number, all: number) => `${done} de ${all} subido ...`,
+      imageNumber: (n: number) => `Diseño ${n}`,
+      removeImage: (n: number) => `Eliminar el diseño ${n}`,
+      keep: 'Cuando agregas fotos, solo unos pocos miembros cambian de cara. Cuando eliminas uno, sólo los que lo tenían consiguen uno nuevo.',
+      tooSmall: (min: number) => `La imagen es demasiado pequeña. Necesita al menos ${min} × ${min} píxeles.`,
+      tooLarge: (mb: number) => `La imagen es demasiado grande. El límite es ${mb} MB.`,
+      tooMany: (max: number) => `Un paquete tiene hasta ${max} fotos, el resto fueron dejados.`,
+      save: 'Guardar el paquete',
+      created: 'Pack guardado. Seleccione para que sus miembros lo obtengan.',
+      saved: 'Pack guardado.',
+      remove: 'Eliminar el paquete',
+      removeTitle: (name: string) => `¿Suprímase ${name}?`,
+      removeText: 'El paquete y sus fotos se habrán ido.',
+      removeActive:
+        'Este paquete es activo. Los miembros sin una imagen de perfil mostrarán sus iniciales de nuevo hasta que elija otro.',
+      removed: 'Paquete borrado.',
+      guideTitle: 'Lo que las fotos necesitan',
+      circle: 'Sólo el círculo es visible, deja espacio en el borde.',
+      guide: (size: number, min: number, mb: number, good: number, max: number) => [
+        ['Forma', 'Plaza. Para fotos amplias o altas, sólo el medio se queda.'],
+        [
+          'Tamaño',
+          `Idealmente ${size} × ${size} píxeles, al menos ${min} × ${min}. Escalamos los más grandes hacia abajo.`,
+        ],
+        ['Formato', `JPG, PNG o WebP, hasta ${mb} MB cada uno. Las animaciones no funcionan.`],
+        [
+          'Número',
+          `1 a ${max} imágenes. A partir de aproximadamente ${good}, sus miembros rara vez se ven iguales.`,
+        ],
+        [
+          'Diseño',
+          'Sencillo y audaz, porque los avatares son pequeños. Únicamente utilice imágenes que tienen los derechos.',
+        ],
+      ],
+    },
+  },
+};
+export const avatarErrorsEs: typeof avatarErrorsDe = {
+  too_many_avatar_packs: 'Usted no puede tener más paquetes propios. Eliminar uno primero.',
+};

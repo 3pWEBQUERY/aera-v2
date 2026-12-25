@@ -144,3 +144,39 @@ it('übersetzt auch die Seiten von Produkten und Bundles', async () => {
     products: [{ name: 'Sounds' }, { name: 'Noten' }],
   });
 });
+
+it('bearbeitet mehrere Zielsprachen unabhängig und schützt unveröffentlichte Fassungen', async () => {
+  const c = await creator(h);
+  const visitor = await fan(h);
+  await h.db.creators.update({ where: { id: c.id }, data: { bio: 'Musik aus Bern', locale: 'it' } });
+  await h.db.pages.create({ data: { creator_id: c.id, kind: 'home' } });
+  const path = '/v1/creators/me/translation';
+  const save = (locale: string, text: string, is_published: boolean) =>
+    c.request('PUT', path, {
+      locale,
+      is_published,
+      texts: [{ source: 'Musik aus Bern', text }],
+    });
+  expect((await save('fr', 'Musique de Berne', true)).statusCode).toBe(200);
+  expect((await save('nl', 'Muziek uit Bern', false)).statusCode).toBe(200);
+  expect((await save('es', 'Música de Berna', true)).statusCode).toBe(200);
+  expect((await save('it', 'Original', true)).statusCode).toBe(422);
+  const show = async (locale: string) =>
+    (await visitor.request('GET', `/v1/creators/${c.handle}?locale=${locale}`)).json();
+  expect(await show('fr')).toMatchObject({
+    locale: 'fr',
+    locales: ['it', 'es', 'fr'],
+    creator: { bio: 'Musique de Berne' },
+  });
+  expect(await show('nl')).toMatchObject({
+    locale: 'it',
+    locales: ['it', 'es', 'fr'],
+    creator: { bio: 'Musik aus Bern' },
+  });
+  expect((await c.request('GET', path + '?locale=unknown')).statusCode).toBe(400);
+  const draft = (await c.request('GET', path + '?locale=nl')).json();
+  expect(draft).toMatchObject({ locale: 'nl', is_published: false });
+  expect(draft.texts[0].text).toBe('Muziek uit Bern');
+  expect((await c.request('PATCH', '/v1/me', { locale: 'pt' })).statusCode).toBe(200);
+  expect((await c.request('GET', '/v1/me')).json().locale).toBe('pt');
+});

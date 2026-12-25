@@ -1,4 +1,5 @@
 'use client';
+import { formatLocale } from '@aera/core/translation';
 import { useState, type CSSProperties } from 'react';
 import { afterFee, FEES } from '@aera/core/fees';
 import { PLAN_NAMES } from '@aera/core/flags';
@@ -21,7 +22,8 @@ export function Calculator({ offers }: { offers: PlanOffer[] }) {
   const [members, setMembers] = useState(250);
   const [price, setPrice] = useState(6);
 
-  const percent = (bps: number) => `${bps / 100}${locale === 'de' ? '\u00a0' : ''}%`;
+  const rates = new Intl.NumberFormat(formatLocale(locale), { style: 'percent', maximumFractionDigits: 2 });
+  const percent = (bps: number) => rates.format(bps / 10000);
   const fees = offers.map(({ code, monthly_price, fees }) => ({
     code,
     price: formatPrice(monthly_price.amount_minor, monthly_price.currency),
@@ -107,7 +109,14 @@ export function Calculator({ offers }: { offers: PlanOffer[] }) {
           <p className={styles.calcNote}>{t.tips}</p>
         </div>
         <div className={styles.calcPanel}>
-          {slider('calc-members', t.members, MEMBERS, members, members.toLocaleString('de-CH'), setMembers)}
+          {slider(
+            'calc-members',
+            t.members,
+            MEMBERS,
+            members,
+            members.toLocaleString(formatLocale(locale)),
+            setMembers,
+          )}
           {slider('calc-price', t.price, PRICE, price, formatPrice(price * 100), setPrice)}
           {/* Die Zahlen zählen sichtbar hoch; vorgelesen wird nur das Ergebnis. */}
           <div className={styles.calcResult} aria-hidden="true">

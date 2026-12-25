@@ -1,7 +1,7 @@
 import { loyaltyBadges } from '@aera/db/loyalty';
 import type { ForumAction, ForumKind } from '@aera/core/forum';
 import { placeholderLines } from '@aera/core/page';
-import type { Locale } from '@aera/core/queues';
+import type { PageLocale as Locale } from '@aera/core/translation';
 import { textBlocks, textLines } from '@aera/core/rich-text';
 import { Prisma, type creators, type DbLike } from '@aera/db';
 import type { FastifyRequest } from 'fastify';

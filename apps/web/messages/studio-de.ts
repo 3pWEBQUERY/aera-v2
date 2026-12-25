@@ -443,11 +443,10 @@ export const studioDe = {
       copyFailed: 'Kopieren ging nicht. Markiere den Code und kopiere ihn von Hand.',
     },
     translation: {
-      names: { de: 'Deutsch', en: 'Englisch' },
       page: 'Sprache deiner Seite',
       pageHint: 'In dieser Sprache hast du deine Seite geschrieben.',
       pageSaved: 'Sprache geändert.',
-      other: 'Zweite Sprache',
+      other: 'Zielsprache',
       show: (name: string) => `Seite auch auf ${name} zeigen`,
       showText:
         'Fans sehen die Sprache ihres Browsers und können oben auf deiner Seite wechseln. Was noch nicht übersetzt ist, bleibt im Original stehen.',

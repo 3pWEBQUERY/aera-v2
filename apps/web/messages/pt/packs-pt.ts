@@ -1,0 +1,103 @@
+import type { packsDe } from '../packs-de';
+
+export const packsPt: typeof packsDe = {
+  packs: {
+    passes: 'Passar',
+    passesText:
+      'Os fãs pagam uma vez e podem ler todos os seus posts para este longo. Os produtos não estão incluídos. Você pode deixar de fora posts individuais no editor em "Mais regras".',
+    times: { 24: '24 horas', 168: '7 dias' },
+    offer: (time) => `Oferta para ${time}`,
+    priceFor: (time) => `Preço para ${time}`,
+    passSaved: 'Passagem salva.',
+    amountMissing: 'Introduza um montante entre 1 e 1000.',
+    payoutFirst: 'Os fãs vão vê-lo assim que os seus pagamentos forem confirmados.',
+    inPass: 'Incluído no passe',
+    bundles: 'Pacotes',
+    bundlesText:
+      'Venda vários produtos e cursos juntos por um preço, por conta própria ou com outros criadores.',
+    needsProducts: 'Você precisa de pelo menos um produto publicado ou curso para isso.',
+    addBundle: 'Criar pacote',
+    editBundle: 'Editar pacote',
+    newBundle: 'Novo pacote',
+    name: 'Nome do pacote',
+    nameMissing: 'Dá um nome ao teu pacote.',
+    contents: 'Conteúdo do pacote',
+    contentsHint: 'Escolha 2 a 20 produtos ou cursos publicados.',
+    contentsMissing: 'Escolha pelo menos dois produtos ou cursos publicados.',
+    contentsMany: 'Você não pode adicionar mais de 20.',
+    contentsNote: 'Qualquer um que já tenha comprado o pacote guarda o que estava nele na altura.',
+    draft: 'Rascunho',
+    incomplete: 'Pausado porque algo nele não é publicado.',
+    count: (products, courses) =>
+      [
+        products && (products === 1 ? '1 produto' : `${products} produtos`),
+        courses && (courses === 1 ? '1 curso' : `${courses} cursos`),
+      ]
+        .filter(Boolean)
+        .join(', '),
+    delete: 'Apagar o pacote',
+    deleted: 'O pacote foi apagado.',
+    hide: 'Remover da loja',
+    hidden: 'O pacote já não está na sua loja.',
+    live: 'O teu pacote está na loja.',
+    ready: 'O teu pacote está pronto.',
+    pass: (time) => `Leia tudo para ${time}`,
+    passText: 'Paga uma vez, sem assinatura, o tempo começa quando pagas.',
+    passBuy: 'Comprar o passe',
+    passOr: (time, price) => `Ou leia tudo para ${time}: ${price}`,
+    passUntil: (time) => `O seu passe é válido até ${time}.`,
+    passMore: 'Extender o passe',
+    inBundle: 'O que está dentro',
+    single: (price) => `${price} se comprados separadamente`,
+    owned: 'És o dono disto.',
+    with: (names) => `com ${names}`,
+    from: (name) => `por ${name}`,
+    jointNote: (name) =>
+      `${name} vende este pacote. Todos os envolvidos podem ver sua compra, e você vai seguir suas páginas depois.`,
+    partners: 'Juntamente com outros',
+    partnersText:
+      'Convidar outros criadores para adicionar seus próprios produtos. Sua parte vai para eles automaticamente com cada venda.',
+    partnerTo: 'Endereço da página',
+    partnerPercent: 'Partilhar em percentagem',
+    partnerPercentHint: 'Baseado no que resta depois de todas as taxas. 90, no máximo, para todos juntos.',
+    partnerAdd: 'Adicionar',
+    partnerSoon: 'será convidado quando você salvar',
+    partnerInvited: 'esperando por uma resposta',
+    partnerRemove: 'Remover',
+    partnerSecure:
+      'Você precisa de um segundo fator para convidar os outros. Salve suas alterações primeiro.',
+    partnerNote:
+      'O pacote é pausado até que todos tenham concordado. Códigos de promoção e vendas não se aplicam a ele.',
+    priceNote: 'Se você alterar o preço, o pacote é pausado até que todos tenham concordado novamente.',
+    partnersCut: (percent) => `${percent}% disso vai para os teus parceiros.`,
+    contentsHintJoint: 'Escolha seus próprios produtos. Os outros adicionam eles mesmos.',
+    contentsOwn: 'Escolha pelo menos um dos seus próprios produtos na loja.',
+    waiting: 'Pausa até que todos concordem.',
+    invited: 'O pacote vai à venda assim que todos concordarem.',
+    offers: 'Pacotes conjuntos',
+    offersNone:
+      'Quando alguém convida você para um pacote conjunto, ele aparece aqui. Você pode criar o seu próprio em “Ofertas”.',
+    offerShare: (percent) => `Você ganha ${percent}% de cada venda`,
+    offerOthers: (list) => `Já nele: ${list}`,
+    offerItem: (product, creator) => `${product} (${creator})`,
+    offerNew: 'À espera da tua resposta',
+    offerChanged: 'Novo preço, à espera da sua resposta',
+    offerOnSale: 'À venda',
+    offerPaused: 'Você está em, ainda não está à venda',
+    offerOpen: 'Ver',
+    offerPick: 'Que produtos você adicionará?',
+    offerPickMissing: 'Escolha pelo menos um dos seus produtos.',
+    offerNoProducts:
+      'Você ainda não tem um produto em sua loja. Crie um primeiro, então você pode participar.',
+    offerTerms:
+      'Ao juntar-se você concorda com este preço. Se ele muda, vamos perguntar novamente. Você pode sair a qualquer momento.',
+    offerAccept: 'Entrar',
+    offerAccepted: 'Você está dentro. O pacote também aparece em sua página uma vez que está em venda.',
+    offerDeclined: 'Recusado',
+    offerLeave: 'Sair',
+    offerLeaveTitle: (name) => `Deixar “${name}”?`,
+    offerLeaveText:
+      'O pacote será retirado da venda. Qualquer um que já o comprou mantém seus produtos, e sua parte permanece a sua.',
+    offerLeft: 'Você deixou o pacote.',
+  },
+};

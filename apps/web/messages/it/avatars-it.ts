@@ -1,0 +1,76 @@
+import type { avatarErrorsDe, avatarsDe } from '../avatars-de';
+
+export const avatarsIt: typeof avatarsDe = {
+  avatars: {
+    title: 'Avvisori',
+    lead: "Ogni membro senza un'immagine del profilo ottiene automaticamente un avatar da esso sulla tua pagina, sempre la stessa. Chiunque carica una foto mantiene la propria.",
+    choose: 'Confezione',
+    active: 'Attivo',
+    count: (n: number) => `${n} disegni`,
+    none: ['Nessun pacchetto', 'I membri senza un quadro mostrano le loro iniziali.'],
+    packs: {
+      glow: ['Esseri Glow', 'Forme semplici che risplendono nel buio e le dimensioni si su.'],
+      collage: ['Volti di carta', 'Teste dispari, come se tagliate da carta colorata.'],
+      heroes: ['Eroi animali', 'Da una volpe in un cappello mago a una rana con una corona.'],
+      doodles: ['Doodle Gang', "Blobs di colore con braccia d'inchiostro e grandi sentimenti."],
+      monsters: ["Mostri d'argilla", 'Forte, denso e piuttosto squisito.'],
+    },
+    preview: 'Come si guarda nella tua pagina',
+    previewText: "In commenti, forum e chat, nella tua casella di posta e nell'elenco dei membri.",
+    examples: [
+      ['Lea Brunner', 'Finalmente un nuovo post, grazie!'],
+      ['Noah.', "L'ultima foto e' la mia preferita."],
+      ['Mira K.', 'La prima volta qui, e io sto soggiornando.'],
+      ['Tim Vogt', 'Quando arriverà la prossima parte?'],
+    ],
+    own: {
+      title: 'Carica il tuo pacchetto',
+      text: 'Usa le tue foto, ad esempio la tua mascotte in colori diversi.',
+      full: (max: number) => `Hai già ${max} confezioni da solo. Elimina uno per caricarne un altro.`,
+      add: 'Il tuo pacchetto',
+      yours: 'Il tuo pacco.',
+      edit: (name: string) => `Modifica ${name}`,
+      editShort: 'Modifica',
+      name: 'Nome del pacchetto',
+      nameExample: 'ad esempio le mie volpi',
+      nameMissing: 'Date un nome al branco.',
+      images: 'Fotografie',
+      choose: 'Scegli le foto',
+      drop: 'o trascinarli qui, diversi in una volta se ti piace',
+      imagesMissing: 'Carica almeno una foto.',
+      count: (n: number, max: number) => `${n} fino a ${max}`,
+      loading: (done: number, all: number) => `${done} del ${all} caricato ...`,
+      imageNumber: (n: number) => `Design ${n}`,
+      removeImage: (n: number) => `Rimuovi il design ${n}`,
+      keep: 'Quando si aggiungono le immagini, solo alcuni membri cambiano le facce. Quando si rimuove uno, solo quelli che hanno ottenuto un nuovo.',
+      tooSmall: (min: number) => `L'immagine è troppo piccola. Ha bisogno di almeno ${min} × ${min} pixel.`,
+      tooLarge: (mb: number) => `L'immagine è troppo grande. Il limite è ${mb} MB.`,
+      tooMany: (max: number) =>
+        `Un pacchetto contiene fino a ${max} immagini. Il resto è stato lasciato fuori.`,
+      save: 'Salva il pacchetto',
+      created: 'Pack salvato. Selezionare in modo che i membri lo ottengano.',
+      saved: 'Confezione salvata.',
+      remove: 'Elimina il pacchetto',
+      removeTitle: (name: string) => `Eliminare ${name}?`,
+      removeText: 'Il pacco e le sue foto saranno sparite.',
+      removeActive:
+        "Questo pacchetto è attivo. I membri senza un'immagine del profilo mostreranno le loro iniziali di nuovo fino a quando non sceglierai un altro.",
+      removed: 'Confezione cancellata.',
+      guideTitle: 'Che cosa le immagini hanno bisogno',
+      circle: "Solo il cerchio è visibile. Lascia un po' di spazio al bordo.",
+      guide: (size: number, min: number, mb: number, good: number, max: number) => [
+        ['Forma', 'Quadrato. Per immagini ampie o alte, solo il medio soggiorno.'],
+        ['Dimensione', `Idealmente ${size} × ${size} pixel, almeno ${min} × ${min}.`],
+        ['Formato', `JPG, PNG o WebP, fino a ${mb} MB ciascuno.`],
+        ['Numero', `Da 1 a ${max} immagini. Da circa ${good}, i vostri membri raramente assomigliano.`],
+        [
+          'Design',
+          'Semplice e audace, perché gli avatar sono piccoli. Usa solo le immagini a cui hai i diritti.',
+        ],
+      ],
+    },
+  },
+};
+export const avatarErrorsIt: typeof avatarErrorsDe = {
+  too_many_avatar_packs: 'Non si possono avere più pacchetti del proprio. Elimina uno prima.',
+};

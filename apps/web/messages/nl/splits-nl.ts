@@ -1,0 +1,115 @@
+import { SPLIT_INVITE_DAYS, SPLIT_MAX_BPS } from '@aera/core/splits';
+import type { splitErrorsDe, splitsDe } from '../splits-de';
+
+const most = SPLIT_MAX_BPS / 100;
+
+export const splitsNl: typeof splitsDe = {
+  splits: {
+    lead: 'Geef automatisch een deel van uw inkomsten door, voor een functie die u samen of als een vast aandeel, bijvoorbeeld voor het bewerken of matigen.',
+    share: 'Inkomsten uit aandelen',
+    given: 'Je geeft',
+    givenNone: 'Je deelt geen inkomsten met iemand.',
+    received: 'Je krijgt',
+    receivedNone: 'Als iemand je een deel aanbiedt, komt het hier tevoorschijn.',
+    income: 'Ontvangen aandelen',
+    incomeNone: 'Nog geen betalingen. Hier zul je zien wat je hebt en waarvoor.',
+    incomeFrom: (name) => `uit ${name}`,
+    incomeReturned: (amount) => `${amount} terugbetaald`,
+    secure: 'Om inkomsten te delen of een aandeel te accepteren, heb je een tweede factor nodig.',
+
+    to: 'Met wie?',
+    toHint: `E-mailadres of paginaadres. Ze hebben ${SPLIT_INVITE_DAYS} dagen om te accepteren.`,
+    what: 'Waarvoor?',
+    scope: { post: 'Een post', product: 'Een product', course: 'Een cursus', page: 'De hele pagina' },
+    post: 'Bericht',
+    product: 'Product',
+    course: 'Koers',
+    pick: 'Selecteren',
+    noPosts: 'Je hebt nog geen berichten.',
+    noProducts: 'Je hebt nog geen producten.',
+    noCourses: 'Je hebt nog geen cursussen.',
+    kinds: 'Welke inkomsten?',
+    kind: {
+      memberships: 'Lidmaatschappen',
+      posts: 'Posten en passen',
+      products: 'Producten, cursussen en bundels',
+      contact: 'Berichten, verzoeken en oproepen',
+      tips: 'Fooien',
+    },
+    kindShort: {
+      memberships: 'lidmaatschappen',
+      posts: 'posten',
+      products: 'producten en cursussen',
+      contact: 'berichten',
+      tips: 'tips',
+    },
+    percent: 'Aandeel in procent',
+    percentHint: `1 tot ${most}. Berekend van wat er nog voor u na alle kosten.`,
+    example: (given, all) => `Als u vertrekt met ${all} na de kosten, ${given} van het wordt doorgegeven.`,
+    role: 'Waarvoor? (facultatief)',
+    roleHint: 'Bijvoorbeeld bewerken, matigen of muziek. Alleen jullie twee zien dit.',
+    postNote:
+      'Telt wanneer iemand koopt of geschenken dit bericht op zijn eigen. Lidmaatschappen behoren niet tot een enkele post.',
+    send: 'Uitnodiging verzenden',
+    sent: 'Uitnodiging is onderweg.',
+    wrong: {
+      required: 'Vul een e-mailadres of het adres van een pagina in.',
+      not_found: 'Deze pagina bestaat niet. Controleer het adres of gebruik hun e-mailadres.',
+      own_page: 'Dat ben jij.',
+      taken: 'Deze persoon heeft hier al een aandeel.',
+      target: 'Kies waarop het aandeel van toepassing is.',
+      kinds: 'Kies ten minste één soort winst.',
+      percent: `Voer een nummer in van 1 tot ${most}.`,
+      too_much: `U kunt maximaal ${most}% in totaal doorgeven. Verlaag dit aandeel of eindig een andere.`,
+    },
+
+    of: (percent, about) => `${percent}% van ${about}`,
+    gives: (percent, about) => `Je krijgt ${percent}% van ${about}`,
+    quoted: (title) => `“${title}”`,
+    status: {
+      invited: 'Wachten op antwoord',
+      expired: 'Verlopen',
+      active: 'Actief',
+      declined: 'Afgewezen',
+      ended: 'Einde',
+    },
+    since: (date) => `sinds ${date}`,
+    until: (date) => `geldig tot ${date}`,
+    withdraw: 'Terugtrekken',
+    withdrawn: 'Uitnodiging ingetrokken',
+    remove: 'Verwijderen',
+    end: 'Einde',
+    ended: 'Delen beëindigd',
+    endTitle: (name) => `End ${name}...`,
+    endText: 'Het is niet langer van toepassing op nieuwe betalingen. Wat er al gedeeld blijft gedeeld.',
+    leaveTitle: (name) => `Je aandeel van ${name} opgeven?`,
+    leaveText: 'Je krijgt niets van nieuwe betalingen. Wat je al ontvangen hebt, blijft de jouwe.',
+    accept: 'Accepteren',
+    accepted: 'Van nu af aan krijg je je deel van elke betaling.',
+    decline: 'Afwijzen',
+    declined: 'Afgewezen',
+    needsPage: [
+      'Je hebt een pagina nodig om te accepteren',
+      'Uw aandeel komt via uw uitbetaling account, die behoort tot een maker pagina. Het is gratis en je hoeft niets te publiceren.',
+    ],
+    needsPageAction: 'Pagina instellen',
+    needsPayout: [
+      'Eerst uitbetalingen instellen',
+      'Je hebt een uitbetalingsrekening nodig voor je aandeel om je te bereiken.',
+    ],
+    needsPayoutAction: 'Uitbetalingen instellen',
+
+    title: 'Aandelen',
+    empty: 'Niemand heeft je nog een deel aangeboden.',
+    emptyText: (email) =>
+      `Je bent aangemeld als ${email}. Als de uitnodiging ging naar een ander adres, meld je bij die.`,
+  },
+};
+
+export const splitErrorsNl: typeof splitErrorsDe = {
+  payout_required: 'Stel eerst uitbetalingen in, dan kun je het accepteren.',
+  creator_required: 'Hiervoor heb je een eigen pagina nodig.',
+  offer_changed: 'Het aanbod is net veranderd. Herlaad de pagina en kijk nog eens.',
+  too_many_partners: 'Dat is het maximale aantal partners voor een bundel.',
+  too_many_splits: 'Dat is het maximale aantal aandelen. Beëindig een eerst.',
+};

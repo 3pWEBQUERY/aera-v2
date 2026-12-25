@@ -59,7 +59,7 @@ import { invalidField, notFound, Problem } from '../lib/problem';
 import { rateLimit } from '../lib/rate-limit';
 import { requireOpenRound, requireUnsold, roundBody, roundTimes } from '../lib/rounds';
 import { newCode } from '../lib/short-code';
-import { requestLocale } from '../lib/users';
+import { requestPageLocale } from '../lib/users';
 import { requireAuth } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
@@ -183,7 +183,7 @@ export async function forumThreadRoutes(app: App) {
       return {
         items: await threadViews(db, env, creator, await threadRows(db, ids), viewer, {
           readable: new Set(rights.read ? [forum.id] : []),
-          locale: requestLocale(request),
+          locale: requestPageLocale(request),
         }),
         next_cursor: nextCursor(rows, limit),
       };
@@ -214,7 +214,7 @@ export async function forumThreadRoutes(app: App) {
       if (!view!.can_read && rows[0]!.status !== 'visible') throw notFound();
       const [thread] = await threadViews(db, env, creator, rows, viewer, {
         readable: new Set(view!.can_read ? [forum.id] : []),
-        locale: requestLocale(request),
+        locale: requestPageLocale(request),
         full: true,
       });
       return { thread, forum: view, viewer: await viewerView(db, creator, viewer) };
@@ -276,7 +276,7 @@ export async function forumThreadRoutes(app: App) {
         ).then((found) =>
           threadViews(db, env, creator, found, viewer, {
             readable: new Set(readable),
-            locale: requestLocale(request),
+            locale: requestPageLocale(request),
           }),
         ),
         db.forum_comments.findMany({ where: { id: { in: shown.flatMap((row) => row.comment_id ?? []) } } }),
@@ -317,7 +317,7 @@ export async function forumThreadRoutes(app: App) {
     const creator = await db.creators.findUniqueOrThrow({ where: { id: rows[0]!.creator_id } });
     const [view] = await threadViews(db, env, creator, rows, viewer, {
       readable: new Set([rows[0]!.forum_id]),
-      locale: requestLocale(request),
+      locale: requestPageLocale(request),
       full: true,
     });
     return view;

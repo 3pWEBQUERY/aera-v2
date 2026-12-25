@@ -2,7 +2,7 @@
 import type { ShopConfig } from '@aera/core/shop';
 import { useState, useEffect, useId, type ComponentProps } from 'react';
 import { api } from '@/lib/api';
-import { useLocale } from '../i18n';
+import { useLocale, useMessages } from '../i18n';
 export type Settings = {
   config: ShopConfig;
   plan: { variantSales: boolean; warehouses: boolean };
@@ -55,10 +55,6 @@ export function useProductShipping(active: boolean) {
   }, [active, attempt]);
   return { value, error, refresh };
 }
-export const useText = () => {
-  const en = useLocale() === 'en';
-  return (de: string, english: string) => (en ? english : de);
-};
 type InputLabel = { title: string; required?: boolean; error?: string };
 function ShopInput({ title, error, ...input }: InputLabel & ComponentProps<'input'>) {
   const id = useId();
@@ -158,21 +154,15 @@ export function AddressFields({
   set: (a: Address) => void;
   countries?: string[];
 }) {
-  const t = useText();
+  const t = useMessages().shop;
+  const locale = useLocale();
   return (
     <div className="shop-grid">
       {(['name', 'street', 'zip', 'city'] as const).map((k, i) => (
         <Field
           key={k}
           required
-          title={
-            [
-              'Name',
-              t('Strasse und Hausnummer', 'Street and number'),
-              t('PLZ', 'Postal code'),
-              t('Ort', 'City'),
-            ][i]!
-          }
+          title={['Name', t.streetAndNumber, t.postalCode, t.city][i]!}
           value={value[k]}
           max={k === 'street' ? 160 : k === 'zip' ? 16 : 80}
           set={(v) => set({ ...value, [k]: v })}
@@ -180,18 +170,18 @@ export function AddressFields({
       ))}
       {countries ? (
         <label>
-          {t('Lieferland', 'Destination')}
+          {t.destination}
           <select value={value.country} onChange={(e) => set({ ...value, country: e.target.value })}>
             {countries.map((c) => (
               <option key={c} value={c}>
-                {new Intl.DisplayNames([t('de', 'en')], { type: 'region' }).of(c)}
+                {new Intl.DisplayNames([locale], { type: 'region' }).of(c)}
               </option>
             ))}
           </select>
         </label>
       ) : (
         <Field
-          title={t('Land (CH, DE …)', 'Country code')}
+          title={t.countryCode}
           required
           max={2}
           value={value.country}

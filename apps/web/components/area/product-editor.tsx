@@ -7,7 +7,7 @@ import { FILE_ENDINGS } from '@aera/core/uploads';
 import { useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { goodsErrors, priceHint, productFieldErrors, type ProductErrors } from '@/lib/product-errors';
-import { useProductShipping, useText } from '../shop/fields';
+import { useProductShipping } from '../shop/fields';
 import { fileSize } from '@/lib/files';
 import { mediaPath } from '@/lib/images';
 import { salesFields } from '@/lib/sales';
@@ -48,20 +48,17 @@ export function ProductEditor({ id }: { id?: string }) {
   const { creator } = data;
   const product = data.products.find((x) => x.id === id);
   const [goods, setGoods] = useState<Goods | undefined>(product?.goods);
-  const text = useText();
-  const physicalTitle = text('Physisches Produkt', 'Physical product');
+  const shop = messages.shop;
+  const physicalTitle = shop.physicalProduct;
   const live = product?.status === 'published';
   const blocked = product?.status === 'blocked';
   const shipping = useProductShipping(!product || !!product.goods);
   const ready = shipping.value?.ready;
   const shippingHint = shipping.error
-    ? text('Der Versandstatus konnte nicht geladen werden.', 'Could not load shipping settings.')
+    ? shop.couldNotLoadShippingSettings
     : !shipping.value
-      ? text('Versand wird geprüft …', 'Checking shipping settings…')
-      : text(
-          'Speichere zuerst ein Versandprofil oder eine Abholung. Danach kannst du physische Produkte anlegen und veröffentlichen.',
-          'Save a shipping or pickup profile before creating and publishing physical products.',
-        );
+      ? shop.checkingShippingSettings
+      : shop.saveAShippingOrPickupItem;
 
   const [name, setName] = useState(product?.name ?? '');
   const [description, setDescription] = useState(product?.description ?? '');
@@ -109,13 +106,13 @@ export function ProductEditor({ id }: { id?: string }) {
   };
   function validate(finish: boolean): ProductErrors {
     const next: ProductErrors = { ...once.errors(finish) };
-    if (next.price) next.price = priceHint(creator.default_currency, text);
+    if (next.price) next.price = priceHint(creator.default_currency, shop);
     if (!name.trim()) next.name = e.productNameMissing;
     if (finish && !goods && !licensed && !files.length) next.files = e.productFilesMissing;
     if (licensed && finish && !stock && !newKeys.length) next.keys = e.keysMissing;
     if (licensed && newKeys.some((key) => key.length > LICENSE_KEY_MAX))
       next.keys = e.keysTooLong(LICENSE_KEY_MAX);
-    if (payload) Object.assign(next, goodsErrors(payload, creator.default_currency, text));
+    if (payload) Object.assign(next, goodsErrors(payload, creator.default_currency, shop));
     if (goods && !ready && (!product || (finish && !live))) next.shipping = shippingHint;
     return next;
   }
@@ -169,7 +166,7 @@ export function ProductEditor({ id }: { id?: string }) {
             Object.keys(err.fields).length ? err.fields : { form: err.code },
             goods,
             creator.default_currency,
-            text,
+            shop,
           ),
         });
         requestErrorFocus();
@@ -291,9 +288,7 @@ export function ProductEditor({ id }: { id?: string }) {
                 errors.form ||
                 (count > 0 && (
                   <button className="product-jump" type="button" onClick={focusFirst}>
-                    {count === 1
-                      ? text('1 Feld prüfen', 'Check 1 field')
-                      : text(`${count} Felder prüfen`, `Check ${count} fields`)}
+                    {count === 1 ? shop.check1Field : shop.checkFields(count)}
                   </button>
                 )))}
           </div>
@@ -317,20 +312,14 @@ export function ProductEditor({ id }: { id?: string }) {
     >
       {blocked && <p className="notice">{e.productBlocked}</p>}
       <p className="sub product-hint">
-        <span aria-hidden="true">*</span> {text('Pflichtfelder zum Veröffentlichen.', 'Required to publish.')}
+        <span aria-hidden="true">*</span> {shop.requiredToPublish}
         {!live && ' '}
         {!live &&
           (goods
-            ? text('Im Entwurf kannst du den Preis offenlassen.', 'You can leave the price blank in a draft.')
+            ? shop.youCanLeaveThePrice
             : licensed
-              ? text(
-                  'Im Entwurf kannst du Preis und Schlüssel offenlassen.',
-                  'You can omit the price and keys in a draft.',
-                )
-              : text(
-                  'Im Entwurf kannst du Preis und Dateien weglassen.',
-                  'You can omit the price and files in a draft.',
-                ))}
+              ? shop.youCanOmitThePrice
+              : shop.youCanOmitThePriceItem)}
       </p>
       <NameField
         required
@@ -403,11 +392,11 @@ export function ProductEditor({ id }: { id?: string }) {
                 aria-invalid={!!errors.shipping}
                 aria-describedby="shipping-hint"
               >
-                {text('Versand einrichten', 'Set up shipping')} ↗
+                {shop.setUpShipping} ↗
               </a>
               {(shipping.value || shipping.error) && (
                 <button type="button" className="btn small quiet" onClick={shipping.refresh}>
-                  {text('Erneut prüfen', 'Check again')}
+                  {shop.checkAgain}
                 </button>
               )}
             </div>
@@ -415,7 +404,7 @@ export function ProductEditor({ id }: { id?: string }) {
         )}
         {goods && ready && (
           <a className="sub" href="/studio/versand" target="_blank" rel="noreferrer">
-            {text('Versand bearbeiten', 'Edit shipping')} ↗
+            {shop.editShipping} ↗
           </a>
         )}
       </fieldset>

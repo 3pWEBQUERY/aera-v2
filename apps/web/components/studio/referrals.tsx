@@ -1,4 +1,5 @@
 'use client';
+import { formatLocale } from '@aera/core/translation';
 import { hostOf } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
 import type { Money, Referral } from '@/lib/types';
@@ -16,7 +17,7 @@ export function Referrals({ referral }: { referral: Referral }) {
   const t = studio.referrals;
   const { say } = useArea();
   const day = (at: string) =>
-    new Intl.DateTimeFormat(locale === 'de' ? 'de-CH' : 'en-GB', { dateStyle: 'long' }).format(new Date(at));
+    new Intl.DateTimeFormat(formatLocale(locale), { dateStyle: 'long' }).format(new Date(at));
   return (
     <Shell view="referral">
       <section className="panel" aria-labelledby="referral-link">

@@ -16,7 +16,16 @@ const operator = (): Operator => ({
   site: webOrigin(),
 });
 
-const texts = async () => ((await getLocale()) === 'en' ? legalEn : legalDe)(operator());
+const legal = {
+  de: legalDe,
+  en: legalEn,
+  fr: (value: Operator) => import('@/legal/fr').then(({ legalFr }) => legalFr(value)),
+  it: (value: Operator) => import('@/legal/it').then(({ legalIt }) => legalIt(value)),
+  es: (value: Operator) => import('@/legal/es').then(({ legalEs }) => legalEs(value)),
+  nl: (value: Operator) => import('@/legal/nl').then(({ legalNl }) => legalNl(value)),
+  pt: (value: Operator) => import('@/legal/pt').then(({ legalPt }) => legalPt(value)),
+};
+const texts = async () => legal[await getLocale()](operator());
 
 /** Setzt [Text](Adresse) als Link. */
 const Text = ({ children }: { children: string }) =>

@@ -7,7 +7,7 @@ import { api, ApiError } from '@/lib/api';
 import { postDate, postTime } from '@/lib/post-time';
 import type { AdminUserDetail, User } from '@/lib/types';
 import { Dialog } from '../dialog';
-import { useLocale, useMessages } from '../i18n';
+import { LanguageOptions, useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { Toggle } from '../studio/toggle';
 import { useAction } from '../use-action';
@@ -208,8 +208,7 @@ function Edit({ detail, onDone }: { detail: AdminUserDetail; onDone: Done }) {
           <div className="field">
             <label htmlFor="account-locale">{t.language}</label>
             <select {...set('locale')}>
-              <option value="de">{t.languages.de}</option>
-              <option value="en">{t.languages.en}</option>
+              <LanguageOptions />
             </select>
           </div>
           <div className="field">

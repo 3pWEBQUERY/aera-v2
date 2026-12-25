@@ -1,7 +1,7 @@
 import { offerState, rulesOf } from '@aera/core/sales-rules';
 import type { creators, DbLike, posts, Prisma } from '@aera/db';
 import { isMark, opensLater, placeholderLines } from '@aera/core/page';
-import type { Locale } from '@aera/core/queues';
+import type { PageLocale as Locale } from '@aera/core/translation';
 import { teaserOf } from '@aera/core/rich-text';
 import type { Env } from '../env';
 import { guestsOf } from './guest-posts';
@@ -181,6 +181,41 @@ const LABELS = {
     join: 'Become a member',
     buy: 'Unlock',
     rent: 'Rent',
+  },
+  es: {
+    locked: 'Contenido bloqueado',
+    follow: 'Seguir gratis',
+    join: 'Hazte miembro',
+    buy: 'Desbloquear',
+    rent: 'Alquilar',
+  },
+  fr: {
+    locked: 'Contenu verrouillé',
+    follow: 'Suivre gratuitement',
+    join: 'Devenir membre',
+    buy: 'Déverrouiller',
+    rent: 'Louer',
+  },
+  it: {
+    locked: 'Contenuto bloccato',
+    follow: 'Segui gratis',
+    join: 'Diventa membro',
+    buy: 'Sblocca',
+    rent: 'Noleggia',
+  },
+  nl: {
+    locked: 'Vergrendelde inhoud',
+    follow: 'Gratis volgen',
+    join: 'Lid worden',
+    buy: 'Ontgrendelen',
+    rent: 'Huren',
+  },
+  pt: {
+    locked: 'Conteúdo bloqueado',
+    follow: 'Seguir grátis',
+    join: 'Tornar-se membro',
+    buy: 'Desbloquear',
+    rent: 'Alugar',
   },
 };
 

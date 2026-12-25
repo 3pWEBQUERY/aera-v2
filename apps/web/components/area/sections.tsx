@@ -166,8 +166,7 @@ function Offers() {
             {product.description && <p className="sub clamp">{product.description}</p>}
             <p className={product.license_keys_left === 0 ? 'todo' : 'sub'}>
               {product.available
-                ? product.available.reduce((a, b) => a + b, 0) +
-                  (locale === 'de' ? ' verfügbar' : ' available')
+                ? t.stock(product.available.reduce((a, b) => a + b, 0))
                 : product.license_keys_left !== null
                   ? t.keysLeft(product.license_keys_left)
                   : product.files.length

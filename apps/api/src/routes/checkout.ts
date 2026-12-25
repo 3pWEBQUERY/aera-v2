@@ -45,7 +45,7 @@ import { requireProof } from '../lib/proof';
 import { invalidField, mfaRequired, notFound, Problem, unauthorized } from '../lib/problem';
 import { questionHeld } from '../lib/rounds';
 import { checkoutToken } from '../lib/secrets';
-import { accountUnavailable, requestLocale } from '../lib/users';
+import { accountUnavailable, requestPageLocale } from '../lib/users';
 import { requireFlag } from '../lib/platform';
 import { needsSecondFactor, startSession } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
@@ -97,7 +97,7 @@ export async function checkoutRoutes(app: App) {
     async (request) => {
       stripe();
       const buyer = await currentBuyer(request);
-      const purchase = await findPurchase(db, request.body, requestLocale(request), true, buyer?.id);
+      const purchase = await findPurchase(db, request.body, requestPageLocale(request), true, buyer?.id);
       if (buyer) await requireNew(db, purchase, buyer.id);
       const { currency, methods } = purchase;
       const discount = await findDiscount(db, request.body, purchase, buyer?.id);
@@ -152,7 +152,7 @@ export async function checkoutRoutes(app: App) {
         promo_code: promo?.code ?? null,
         sale: rule
           ? {
-              name: ruleName(requestLocale(request), rulesOf(purchase.post!.row), rule),
+              name: ruleName(requestPageLocale(request), rulesOf(purchase.post!.row), rule),
               ends_at: rule.ends_at,
             }
           : promo?.name
@@ -192,7 +192,7 @@ export async function checkoutRoutes(app: App) {
     if (!age_confirmed) throw invalidField('age_confirmed', 'required', 'Das Mindestalter ist 16 Jahre');
     await requireProof(request, '/checkout');
     const { count } = await db.users.createMany({
-      data: { email, is_guest: true, age_confirmed_at: new Date(), locale: requestLocale(request) },
+      data: { email, is_guest: true, age_confirmed_at: new Date(), locale: requestPageLocale(request) },
       skipDuplicates: true,
     });
     const user = await db.users.findUniqueOrThrow({ where: { email } });
@@ -280,7 +280,7 @@ export async function checkoutRoutes(app: App) {
 
       stripe();
       const viewer = input.item.kind === 'cart' ? (await currentBuyer(request))?.id : undefined;
-      const purchase = await findPurchase(db, input, requestLocale(request), false, viewer);
+      const purchase = await findPurchase(db, input, requestPageLocale(request), false, viewer);
       const { what, creator, currency } = purchase;
       let discount = await findDiscount(db, input, purchase, undefined);
       const offered = await trialFor(db, purchase, undefined, discount);
@@ -335,7 +335,7 @@ export async function checkoutRoutes(app: App) {
         await tx.$queryRaw`select id from users where id = ${user.id}::uuid for update`;
         if (input.item.kind === 'cart') {
           await tx.$queryRaw`select id from creators where id = ${creator.id}::uuid for update`;
-          const checked = await findPurchase(tx, input, requestLocale(request), false, viewer);
+          const checked = await findPurchase(tx, input, requestPageLocale(request), false, viewer);
           if (JSON.stringify(checked.what) !== JSON.stringify(what))
             throw new Problem(409, 'price_changed', 'Das Angebot hat sich geändert');
         }

@@ -1,10 +1,11 @@
 import type { OverlayShow } from '@aera/core/stream';
 import { formatPrice } from '@/lib/money';
-import { messages } from '@/messages';
+import { use } from 'react';
+import { loadMessages } from '@/messages';
 
 /** Liste der Unterstützer oder Finanzierungsziel, wie sie im Stream aussieht. Masse in `--u`, einem Hundertstel der Breite der Quelle. */
 export function OverlayCard({ kind, period, design, locale, items, goal }: OverlayShow) {
-  const { stream: t, goals } = messages[locale];
+  const { stream: t, goals } = use(loadMessages(locale));
   const List = kind === 'top' ? 'ol' : 'ul';
   const card = {
     className: design.background ? 'overlay-card' : 'overlay-card bare',

@@ -1,15 +1,16 @@
+import type { PageLocale } from '@aera/core/translation';
 import { spawn } from 'node:child_process';
 
 /** Vorlesen darf den Alert nicht aufhalten. */
 const TIMEOUT_MS = 5000;
-const VOICES = { de: 'de', en: 'en-gb' };
+const VOICES = { de: 'de', en: 'en-gb', es: 'es', fr: 'fr-fr', it: 'it', nl: 'nl', pt: 'pt-br' };
 const HEADER_BYTES = 44;
 
 /**
  * Liest einen Text mit espeak-ng als WAV vor (SW-3). Null heisst: Es ist auf diesem Rechner nicht eingerichtet oder
  * antwortet nicht. Die Quelle nimmt dann die Stimme des Browsers, falls er eine hat.
  */
-export const speak = (text: string, locale: 'de' | 'en') =>
+export const speak = (text: string, locale: PageLocale) =>
   new Promise<Buffer | null>((resolve) => {
     const parts: Buffer[] = [];
     // Der Text kommt über die Eingabe, sonst läse das Programm einen Bindestrich am Anfang als Option.

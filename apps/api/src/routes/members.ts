@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { editing } from '../lib/creators';
 import { countMembers, entitlementView, findMember, listMembers, memberAccess } from '../lib/members';
 import { memberImages } from '../lib/images';
-import { requestLocale } from '../lib/users';
+import { requestPageLocale } from '../lib/users';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { paymentInclude, paymentView } from '../lib/payments';
 import { invalidField, notFound, Problem } from '../lib/problem';
@@ -97,7 +97,7 @@ export async function memberRoutes(app: App) {
           orderBy: [{ occurred_at: 'desc' }, { id: 'desc' }],
           take: RECENT,
         }),
-        memberAccess(db, creator_id, user_id, requestLocale(request)),
+        memberAccess(db, creator_id, user_id, requestPageLocale(request)),
         loyaltyBadges(db, [creator_id], [user_id]),
         db.creators.findUniqueOrThrow({ where: { id: creator_id }, select: { name: true } }),
         memberImages(db, env, creator_id, [user_id]),

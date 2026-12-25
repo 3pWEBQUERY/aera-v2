@@ -1,3 +1,4 @@
+import { formatLocale } from '@aera/core/translation';
 import { giftPath } from '@aera/core/gifts';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -26,7 +27,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
     ),
   ]);
   const items = list?.items ?? [];
-  const date = new Intl.DateTimeFormat(locale === 'de' ? 'de-CH' : 'en-GB', {
+  const date = new Intl.DateTimeFormat(formatLocale(locale), {
     dateStyle: 'medium',
     timeZone: user.time_zone,
   });

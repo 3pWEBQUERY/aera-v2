@@ -37,7 +37,7 @@ import { productInclude, publicProductViews } from '../lib/products';
 import { siteUrl } from '../lib/site-url';
 import { byPrice, tierInclude, tierViews } from '../lib/tiers';
 import { translator } from '../lib/translation';
-import { requestLocale } from '../lib/users';
+import { requestPageLocale } from '../lib/users';
 import { currentMessages } from '../lib/platform';
 import { requireAuth } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
@@ -424,7 +424,7 @@ export async function publicPageRoutes(app: App) {
       if (query) and.push({ id: { in: await searchPosts(db, creator.id, query) } });
       if (tag) and.push({ post_tags: { some: { tags: { name: { equals: tag, mode: 'insensitive' } } } } });
       const show = async (shown: PostRow[]) => {
-        const views = await postViews(db, env, creator, shown, viewer, requestLocale(request));
+        const views = await postViews(db, env, creator, shown, viewer, requestPageLocale(request));
         const hidden = new Set(
           shown.filter((p) => p.locked_visibility === 'hidden' || p.status === 'archived').map((p) => p.id),
         );

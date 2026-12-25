@@ -1,4 +1,5 @@
 'use client';
+import { formatLocale } from '@aera/core/translation';
 import { creatorUrl } from '@aera/core/page';
 import { useState } from 'react';
 import { api, ApiError } from '@/lib/api';
@@ -16,7 +17,7 @@ interface Answer {
 /** Seite hinter dem Link aus der E-Mail zur Warteliste. Erst der Knopf zählt, denn Virenfilter öffnen Links von selbst. */
 export function WaitlistAnswer({ origin }: { origin: string }) {
   const t = useMessages().waitlist;
-  const locale = useLocale() === 'de' ? 'de-CH' : 'en-GB';
+  const locale = formatLocale(useLocale());
   const [ended, setEnded] = useState<(Answer & { action: 'confirm' | 'leave' }) | 'failed' | null>(null);
   const { run, pending, error } = useAction();
   const answer = (action: 'confirm' | 'leave') =>

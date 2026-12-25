@@ -1,11 +1,12 @@
 'use client';
+import { formatLocale } from '@aera/core/translation';
 import { useId, useState } from 'react';
 import { dayName } from '@/lib/post-time';
 import { ticks, type Bar } from '@/lib/stats';
 import { useLocale, useMessages } from '../i18n';
 
 const short = (day: string, locale: string) =>
-  new Intl.DateTimeFormat(locale === 'de' ? 'de-CH' : 'en-GB', {
+  new Intl.DateTimeFormat(formatLocale(locale), {
     day: 'numeric',
     month: 'short',
     timeZone: 'UTC',

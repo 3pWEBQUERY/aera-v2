@@ -8,7 +8,7 @@ import { campaignInclude, campaignViews, publicCampaign } from '../lib/campaigns
 import { editing, findPublicCreator, isOwner, requireOwnImage } from '../lib/creators';
 import { invalidField, notFound, Problem } from '../lib/problem';
 import { requireProof } from '../lib/proof';
-import { requestLocale } from '../lib/users';
+import { requestLocale, requestPageLocale } from '../lib/users';
 import { requireAuth, requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
@@ -174,7 +174,7 @@ export async function campaignRoutes(app: App) {
     const { creator, row } = await open(request, request.params.handle, request.params.slug);
     return publicCampaign(db, env, creator, row, {
       userId: request.auth?.userId ?? null,
-      locale: requestLocale(request),
+      locale: requestPageLocale(request),
     });
   });
 

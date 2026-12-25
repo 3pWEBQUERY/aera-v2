@@ -1,12 +1,12 @@
 import { expect, it } from 'vitest';
-import { messages } from '../messages';
+import { de } from '../messages/de';
 import { plainText, postFact } from './post-facts';
 import type { PostView } from './types';
 
 const text = (words: string) => [{ kind: 'paragraph', content: { text: words } }];
 const media = (kind: string, more = {}) => ({ kind, duration_ms: null, ...more });
 const fact = (post: Partial<Parameters<typeof postFact>[0]>) =>
-  postFact({ type: 'text', blocks: [], poll: null, media: [], ...post }, messages.de, 'de');
+  postFact({ type: 'text', blocks: [], poll: null, media: [], ...post }, de, 'de');
 
 it('nennt, was einen im Beitrag erwartet', () => {
   expect(fact({ type: 'video', media: [media('video', { duration_ms: 768_000 })] })).toBe('12:48');

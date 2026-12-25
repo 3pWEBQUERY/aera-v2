@@ -1,3 +1,4 @@
+import type { PageLocale } from './translation';
 /** Verkaufsregeln eines Beitrags (V-9 bis V-14), wie sie in `posts.sales_rules` stehen. */
 
 export const RENTAL_HOURS = [48, 168, 720] as const;
@@ -113,12 +114,32 @@ export function rulePrice(
   );
 }
 
+const ruleNames = {
+  de: ['Einführungspreis', 'Preis für Mitglieder', 'Preis für den ersten Kauf', 'Preis für die ersten'],
+  en: ['Introductory price', 'Member price', 'Price for the first buyer', 'Price for the first'],
+  fr: ['Prix de lancement', 'Prix membre', 'Prix du premier achat', 'Prix pour les premiers acheteurs'],
+  es: [
+    'Precio de lanzamiento',
+    'Precio para miembros',
+    'Precio para la primera compra',
+    'Precio para los primeros',
+  ],
+  it: ['Prezzo di lancio', 'Prezzo per gli iscritti', 'Prezzo per il primo acquisto', 'Prezzo per i primi'],
+  nl: ['Introductieprijs', 'Ledenprijs', 'Prijs voor de eerste koper', 'Prijs voor de eerste'],
+  pt: [
+    'Preço de lançamento',
+    'Preço para membros',
+    'Preço para a primeira compra',
+    'Preço para os primeiros',
+  ],
+} as const;
+
 /** Name des besonderen Preises auf der Seite und in der Kasse. */
-export function ruleName(locale: 'de' | 'en', rules: SalesRules, { rule }: RulePrice) {
-  const de = locale === 'de';
-  if (rule === 'intro') return de ? 'Einführungspreis' : 'Introductory price';
-  if (rule === 'member') return de ? 'Preis für Mitglieder' : 'Member price';
+export function ruleName(locale: PageLocale, rules: SalesRules, { rule }: RulePrice) {
+  const [intro, member, first, many] = ruleNames[locale];
+  if (rule === 'intro') return intro;
+  if (rule === 'member') return member;
   const { count } = rules.first_buyers!;
-  if (count === 1) return de ? 'Preis für den ersten Kauf' : 'Price for the first buyer';
-  return de ? `Preis für die ersten ${count}` : `Price for the first ${count}`;
+  if (count === 1) return first;
+  return locale === 'fr' ? `Prix pour les ${count} premiers acheteurs` : `${many} ${count}`;
 }

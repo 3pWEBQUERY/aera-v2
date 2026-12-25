@@ -1,3 +1,4 @@
+import { PAGE_LOCALES } from '@aera/core/translation';
 import { coverCrop } from '@aera/core/page';
 import type { Prisma } from '@aera/db';
 import { z } from 'zod';
@@ -23,7 +24,7 @@ const updateBody = z.strictObject({
   avatar_media_id: z.uuid().nullable().optional(),
   avatar_crop: coverCrop.optional(),
   birth_date: z.iso.date().optional(),
-  locale: z.enum(['de', 'en']).optional(),
+  locale: z.enum(PAGE_LOCALES).optional(),
   color_mode: z.enum(['light', 'dark', 'auto']).optional(),
   time_zone: z.string().max(64).refine(isTimeZone, 'Unbekannte Zeitzone').optional(),
   country: z

@@ -6,7 +6,7 @@ import { entryPath } from '@aera/core/forum';
 import { creatorUrl, purchasePath } from '@aera/core/page';
 import { passLabel } from '@aera/core/passes';
 import { promoCode } from '@aera/core/promo';
-import type { Locale } from '@aera/core/queues';
+import type { PageLocale as Locale } from '@aera/core/translation';
 import { rulesOf } from '@aera/core/sales-rules';
 import type { creators, DbLike, posts, prices } from '@aera/db';
 import type { Currency, OrderLine } from '@aera/db/purchases';
@@ -164,6 +164,16 @@ export function methodsFor(currency: Currency, total: number, recurring: boolean
   ];
 }
 
+const labels = {
+  de: { tip: 'Trinkgeld für', message: 'Nachricht an', file: 'Anhang von', question: 'Frage an' },
+  en: { tip: 'Tip for', message: 'Message to', file: 'Attachment from', question: 'Question for' },
+  es: { tip: 'Propina para', message: 'Mensaje para', file: 'Archivo adjunto de', question: 'Pregunta para' },
+  fr: { tip: 'Pourboire pour', message: 'Message à', file: 'Pièce jointe de', question: 'Question pour' },
+  it: { tip: 'Mancia per', message: 'Messaggio a', file: 'Allegato di', question: 'Domanda per' },
+  nl: { tip: 'Fooi voor', message: 'Bericht aan', file: 'Bijlage van', question: 'Vraag voor' },
+  pt: { tip: 'Gorjeta para', message: 'Mensagem para', file: 'Anexo de', question: 'Pergunta para' },
+};
+
 /** Prüft ein Angebot so, wie es auf der öffentlichen Seite steht. */
 export async function findPurchase(
   db: DbLike,
@@ -216,7 +226,7 @@ export async function findPurchase(
     const { amount_minor: total, message } = item;
     if (total < PRICE_MIN) throw invalidField('amount_minor', 'too_small', 'Betrag zu klein');
     if (total > PRICE_MAX) throw invalidField('amount_minor', 'too_large', 'Betrag zu gross');
-    const label = `${locale === 'de' ? 'Trinkgeld für' : 'Tip for'} ${creator.name}`;
+    const label = `${labels[locale].tip} ${creator.name}`;
     const line = { kind: 'tip', amount: total, message: message || undefined } as const;
     return result(label, total, { kind: 'order', line });
   }
@@ -224,7 +234,7 @@ export async function findPurchase(
     const offer = await paidMessageOffer(db, creator);
     const total = offer?.prices.find((price) => price.currency === currency)?.amount_minor;
     if (!offer || !total) throw notForSale();
-    const label = `${locale === 'de' ? 'Nachricht an' : 'Message to'} ${creator.name}`;
+    const label = `${labels[locale].message} ${creator.name}`;
     const line = {
       kind: 'paid_message',
       amount: total,
@@ -238,7 +248,7 @@ export async function findPurchase(
       where: { id: item.id, creator_id, currency, messages: { status: 'sent', deleted_at: null } },
     });
     if (!on.has('inbox') || !lock) throw notForSale();
-    const label = `${locale === 'de' ? 'Anhang von' : 'Attachment from'} ${creator.name}`;
+    const label = `${labels[locale].file} ${creator.name}`;
     const line = {
       kind: 'message_unlock',
       messageUnlockId: lock.id,
@@ -315,7 +325,7 @@ export async function findPurchase(
       // Ob die Moderation sie zuerst freigibt, hängt von der Person ab und entscheidet sich bei der Bestellung.
       held: true,
     } as const;
-    const label = `${locale === 'de' ? 'Frage an' : 'Question for'} ${creator.name}`;
+    const label = `${labels[locale].question} ${creator.name}`;
     return result(label, line.amount, { kind: 'order', line }, entryPath(thread));
   }
   const { months } = item.kind === 'gift' ? item : {};

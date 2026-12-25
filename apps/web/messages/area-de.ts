@@ -226,6 +226,7 @@ export const areaDe = {
     productEdit: 'Produkt bearbeiten',
     files: (n: number) => (n === 1 ? 'Eine Datei' : `${n} Dateien`),
     noFiles: 'Noch keine Datei',
+    stock: (n: number) => `${n} verfügbar`,
     keysLeft: (n: number) =>
       n === 0 ? 'Kein Schlüssel mehr frei' : n === 1 ? 'Ein Schlüssel frei' : `${n} Schlüssel frei`,
     isDraft: 'Entwurf',

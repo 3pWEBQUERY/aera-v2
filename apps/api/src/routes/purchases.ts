@@ -1,7 +1,7 @@
 import { giftLabel } from '@aera/core/gifts';
 import { giftName } from '@aera/db/gifts';
 import { passLabel } from '@aera/core/passes';
-import type { Locale } from '@aera/core/queues';
+import type { PageLocale as Locale } from '@aera/core/translation';
 import type { DbLike, Prisma } from '@aera/db';
 import { z } from 'zod';
 import type { Env } from '../env';
@@ -10,7 +10,7 @@ import { licenseKeysOf } from '../lib/license-keys';
 import { page, pageArgs, pageQuery } from '../lib/pagination';
 import { notFound } from '../lib/problem';
 import { renderReceipt } from '../lib/receipt';
-import { requestLocale } from '../lib/users';
+import { requestLocale, requestPageLocale } from '../lib/users';
 import { requireAuth } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
@@ -58,6 +58,56 @@ const names = {
     group_session: 'Group session',
     question: 'Forum question',
     other: 'Purchase',
+  },
+  es: {
+    tip: 'Propina',
+    paid_message: 'Mensaje de pago',
+    message_unlock: 'Archivo adjunto',
+    request: 'Solicitud',
+    booking: 'Videollamada',
+    group_session: 'Sesión grupal',
+    question: 'Pregunta del foro',
+    other: 'Compra',
+  },
+  fr: {
+    tip: 'Pourboire',
+    paid_message: 'Message payant',
+    message_unlock: 'Pièce jointe',
+    request: 'Demande',
+    booking: 'Appel vidéo',
+    group_session: 'Séance de groupe',
+    question: 'Question sur le forum',
+    other: 'Achat',
+  },
+  it: {
+    tip: 'Mancia',
+    paid_message: 'Messaggio a pagamento',
+    message_unlock: 'Allegato',
+    request: 'Richiesta',
+    booking: 'Videochiamata',
+    group_session: 'Sessione di gruppo',
+    question: 'Domanda sul forum',
+    other: 'Acquisto',
+  },
+  nl: {
+    tip: 'Fooi',
+    paid_message: 'Betaald bericht',
+    message_unlock: 'Bijlage',
+    request: 'Verzoek',
+    booking: 'Videogesprek',
+    group_session: 'Groepssessie',
+    question: 'Forumvraag',
+    other: 'Aankoop',
+  },
+  pt: {
+    tip: 'Gorjeta',
+    paid_message: 'Mensagem paga',
+    message_unlock: 'Anexo',
+    request: 'Pedido',
+    booking: 'Videochamada',
+    group_session: 'Sessão em grupo',
+    question: 'Pergunta no fórum',
+    other: 'Compra',
   },
 };
 const kindName = (kind: string | undefined, locale: Locale) =>
@@ -161,7 +211,7 @@ export async function purchaseRoutes(app: App) {
       ...args,
       include: orderInclude,
     });
-    const items = await orderViews(db, env, rows, user_id, requestLocale(request), { withKeys: true });
+    const items = await orderViews(db, env, rows, user_id, requestPageLocale(request), { withKeys: true });
     return page(rows, request.query.limit, (row) => items.get(row.id)!);
   });
 
@@ -173,7 +223,9 @@ export async function purchaseRoutes(app: App) {
       const { orderId: id } = request.params;
       const row = await db.orders.findFirst({ where: { ...paid, id, user_id }, include: orderInclude });
       if (!row) throw notFound();
-      return (await orderViews(db, env, [row], user_id, requestLocale(request), { withKeys: true })).get(id);
+      return (await orderViews(db, env, [row], user_id, requestPageLocale(request), { withKeys: true })).get(
+        id,
+      );
     },
   );
 
@@ -185,7 +237,7 @@ export async function purchaseRoutes(app: App) {
       ...args,
       include: paymentInclude,
     });
-    const items = await paymentViews(db, env, rows, user_id, requestLocale(request));
+    const items = await paymentViews(db, env, rows, user_id, requestPageLocale(request));
     return page(rows, request.query.limit, (row) => items.get(row.id)!);
   });
 

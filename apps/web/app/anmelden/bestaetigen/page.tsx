@@ -3,10 +3,10 @@ import { redirect } from 'next/navigation';
 import { ConfirmMfa } from '@/components/confirm-mfa';
 import { Gate } from '@/components/gate';
 import { nextPath, type SearchParams } from '@/lib/paths';
-import { getLocale, getUser } from '@/lib/server';
+import { getMessages, getUser } from '@/lib/server';
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getLocale()) === 'de' ? 'Anmeldung bestätigen' : 'Confirm your sign-in' };
+  return { title: (await getMessages()).mfa.pageTitle };
 }
 
 export default async function Page({ searchParams }: { searchParams: SearchParams }) {

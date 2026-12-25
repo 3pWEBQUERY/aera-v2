@@ -1,3 +1,4 @@
+import { LanguageSwitch } from './i18n';
 import { GoodsBuy, AddDownload, GoodsPrice } from './shop/cart';
 import { PageLogo, PageName } from './page-logo';
 import { CoverImage } from './cover-image';
@@ -111,25 +112,6 @@ type ListShared = Shared & {
 };
 type PostHead = PageHead & Partial<Pick<PublicPage, 'passes'>>;
 
-/** Wechsel zur anderen Sprache der Seite (S-8). Die Adresse bleibt, dazu kommt die Sprache. */
-const LanguageLink = ({
-  page,
-  className,
-}: {
-  page: Pick<PageHead, 'locale' | 'locales'>;
-  className?: string;
-}) => {
-  const other = page.locales.find((key) => key !== page.locale);
-  return (
-    other && (
-      <a className={className} href={`?sprache=${other}`} lang={other} hrefLang={other}>
-        {className && <Icon name="globe" size={16} />}
-        {{ de: 'Deutsch', en: 'English' }[other]}
-      </a>
-    )
-  );
-};
-
 /** Weg zurück zur Seite, mit dem Logo vor dem Namen. */
 export const Back = ({
   page: { creator, theme },
@@ -166,7 +148,7 @@ export const Foot = ({
         <span>{links.platform ? <a href={links.platform}>{t.page.badge}</a> : t.page.badge}</span>
       )}
       <span className="cp-legal">
-        {links.follow && <LanguageLink page={page} />}
+        {links.follow && <LanguageSwitch published={page.locales} className="cp-language" />}
         {links.platform && (
           <>
             <a href={`${links.platform}/impressum`}>{t.page.imprint}</a>
@@ -793,7 +775,7 @@ export function Site({
           )}
           {shared.signedIn !== undefined && (
             <div className="cp-tools">
-              {links.follow && <LanguageLink page={page} className="btn small" />}
+              {links.follow && <LanguageSwitch published={page.locales} className="btn small" compact />}
               <MemberLinks creator={creator} t={t} links={links} signedIn={shared.signedIn} />
             </div>
           )}

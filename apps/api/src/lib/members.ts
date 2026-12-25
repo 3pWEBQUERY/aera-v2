@@ -1,5 +1,5 @@
 import { passLabel } from '@aera/core/passes';
-import type { Locale } from '@aera/core/queues';
+import type { PageLocale as Locale } from '@aera/core/translation';
 import type { MemberFilter, MemberStatus } from '@aera/core/members';
 import { Prisma, type DbLike } from '@aera/db';
 import { matching, people } from '@aera/db/members';

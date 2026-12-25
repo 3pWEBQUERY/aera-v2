@@ -1,4 +1,5 @@
 'use client';
+import type { Locale } from '@/messages';
 import Form from 'next/form';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -9,7 +10,7 @@ import { postDate } from '@/lib/post-time';
 import type { AdminUser, AdminUserDetail, User } from '@/lib/types';
 import { initials } from '../creator-page';
 import { Dialog } from '../dialog';
-import { useLocale, useMessages } from '../i18n';
+import { LanguageOptions, useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { Toggle } from '../studio/toggle';
 import { useAction } from '../use-action';
@@ -147,7 +148,7 @@ function Create({ onClose }: { onClose: () => void }) {
   const { run, pending, error } = useAction();
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
-  const [locale, setLocale] = useState<'de' | 'en'>('de');
+  const [locale, setLocale] = useState<Locale>('de');
   const [notify, setNotify] = useState(true);
   const [wrong, setWrong] = useState(false);
   return (
@@ -213,13 +214,8 @@ function Create({ onClose }: { onClose: () => void }) {
         </div>
         <div className="field">
           <label htmlFor="new-locale">{t.language}</label>
-          <select
-            id="new-locale"
-            value={locale}
-            onChange={({ target }) => setLocale(target.value as 'de' | 'en')}
-          >
-            <option value="de">{t.languages.de}</option>
-            <option value="en">{t.languages.en}</option>
+          <select id="new-locale" value={locale} onChange={({ target }) => setLocale(target.value as Locale)}>
+            <LanguageOptions />
           </select>
         </div>
         <Toggle title={t.notify} text={t.notifyText} checked={notify} onChange={setNotify} />

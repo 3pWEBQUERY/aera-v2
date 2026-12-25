@@ -1,4 +1,5 @@
 'use client';
+import { useMessages } from '../i18n';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { cartInput, unitPrice, postage, type CartItem, type PublicGoods } from '@aera/core/shop';
 import type { ProductView, Price } from '@/lib/types';
@@ -6,7 +7,7 @@ import type { BuyItem } from '@/lib/buy-link';
 import { mediaPath } from '@/lib/images';
 import { api } from '@/lib/api';
 import { formatPrice } from '@/lib/money';
-import { AddressFields, blankAddress, Toggle, useText } from './fields';
+import { AddressFields, blankAddress, Toggle } from './fields';
 
 type Entry = {
   line: CartItem;
@@ -30,7 +31,7 @@ export function BasketProvider({
   children: React.ReactNode;
 }) {
   const key = 'ovateo-cart-' + creator.id,
-    t = useText(),
+    t = useMessages().shop,
     dialog = useRef<HTMLDialogElement>(null);
   const [rows, setRows] = useState<Entry[]>([]),
     [address, set] = useState(blankAddress),
@@ -45,7 +46,7 @@ export function BasketProvider({
       if (next.length) sessionStorage.setItem(key, JSON.stringify(next));
       else sessionStorage.removeItem(key);
     } catch {
-      fail(t('Nur in diesem Fenster verfügbar.', 'Available in this window only.'));
+      fail(t.availableInThisWindowOnly);
     }
   };
   useEffect(() => {
@@ -66,7 +67,7 @@ export function BasketProvider({
   const shipping = rows.find((r) => r.shipping)?.shipping;
   const add = (entry: Entry) => {
     if (rows.length >= 30) {
-      fail(t('Maximal 30 Positionen', 'Up to 30 items'));
+      fail(t.upTo30Items);
       dialog.current?.showModal();
       return;
     }
@@ -75,8 +76,7 @@ export function BasketProvider({
         n + (r.line.product === entry.line.product && r.line.variant === entry.line.variant ? r.line.qty : 0),
       0,
     );
-    if (count + entry.line.qty > entry.limit)
-      fail(t('Bereits im Warenkorb oder Menge zu gross.', 'Already added or quantity too high.'));
+    if (count + entry.line.qty > entry.limit) fail(t.alreadyAddedOrQuantityToo);
     else save([...rows, entry]);
     dialog.current?.showModal();
   };
@@ -90,7 +90,7 @@ export function BasketProvider({
     grams = rows.reduce((n, r) => n + r.line.qty * r.grams, 0);
   const cost = (r: (typeof methods)[number]) =>
     postage(r, grams, subtotal, !!shipping?.member && shipping.member_free);
-  const title = t('Warenkorb', 'Cart');
+  const title = t.cart;
   return (
     <Basket value={{ elsewhere, add, hasGoods: !!shipping }}>
       {children}
@@ -113,10 +113,8 @@ export function BasketProvider({
               address: { ...address, country },
               billing,
             });
-            if (!result.success)
-              return fail(t('Bitte prüfe Adresse und Mengen.', 'Check address and quantities.'));
-            if (new Blob([JSON.stringify(result.data)]).size > 230000)
-              return fail(t('Zu viele Fotos für eine Bestellung.', 'Too many photos for one order.'));
+            if (!result.success) return fail(t.checkAddressAndQuantities);
+            if (new Blob([JSON.stringify(result.data)]).size > 230000) return fail(t.tooManyPhotosForOne);
             dialog.current?.close();
             buy({ kind: 'cart', currency, currencies: [currency], cart: result.data });
           }}
@@ -127,7 +125,7 @@ export function BasketProvider({
               <h2>{title}</h2>
             </div>
             <button type="button" className="btn small" onClick={() => dialog.current?.close()}>
-              {t('Weiter einkaufen', 'Keep shopping')}
+              {t.keepShopping}
             </button>
           </div>
           {rows.map((r, i) => (
@@ -135,7 +133,7 @@ export function BasketProvider({
               <strong>{r.name}</strong>
               {r.line.variant && (
                 <input
-                  aria-label={t('Menge', 'Quantity') + ' ' + r.name}
+                  aria-label={t.quantity + ' ' + r.name}
                   type="number"
                   min={1}
                   max={Math.min(99, r.limit)}
@@ -154,7 +152,7 @@ export function BasketProvider({
               <button
                 type="button"
                 className="btn small"
-                aria-label={t('Entfernen', 'Remove') + ' ' + r.name}
+                aria-label={t.remove + ' ' + r.name}
                 onClick={() => {
                   save(rows.filter((_, j) => j !== i));
                   if (rows.length === 1) dialog.current?.close();
@@ -166,16 +164,16 @@ export function BasketProvider({
           ))}
           {rate ? (
             <>
-              <h3>{t('Adresse', 'Address')}</h3>
+              <h3>{t.address}</h3>
               <AddressFields value={{ ...address, country }} countries={countries} set={set} />
               <Toggle
-                title={t('Abweichende Rechnungsadresse', 'Use separate billing address')}
+                title={t.useSeparateBillingAddress}
                 value={!!billing}
                 set={(v) => bill(v ? blankAddress() : null)}
               />
               {billing && <AddressFields value={billing} set={bill} />}
               <label>
-                {t('Lieferung', 'Delivery')}
+                {t.delivery}
                 <select value={rate.id} onChange={(e) => choose(e.target.value)}>
                   {methods.map((r) => (
                     <option key={r.id} value={r.id}>
@@ -186,26 +184,21 @@ export function BasketProvider({
               </label>
               {rate.pickup && <p>{shipping?.pickup_info}</p>}
               <label>
-                {t('Nachricht zur Bestellung', 'Order note')}
+                {t.orderNote}
                 <textarea maxLength={500} value={note} onChange={(e) => write(e.target.value)} />
               </label>
               <div className="shop-row">
-                <span>{t('Versand', 'Shipping')}</span>
+                <span>{t.shipping}</span>
                 {money(cost(rate))}
               </div>
               <div className="shop-row">
-                <strong>{t('Gesamt', 'Total')}</strong>
+                <strong>{t.total}</strong>
                 <strong>{money(subtotal + cost(rate))}</strong>
               </div>
-              <button className="btn primary">{t('Zur Kasse', 'Checkout')}</button>
+              <button className="btn primary">{t.checkout}</button>
             </>
           ) : (
-            <p>
-              {t(
-                'Füge ein physisches Produkt hinzu. Downloads kannst du auch einzeln kaufen.',
-                'Add a physical item or buy your download separately.',
-              )}
-            </p>
+            <p>{t.addAPhysicalItemOr}</p>
           )}
           {error && <p role="alert">{error}</p>}
         </form>
@@ -216,7 +209,7 @@ export function BasketProvider({
 
 export function AddDownload({ product, price }: { product: ProductView; price: Price }) {
   const cart = useContext(Basket),
-    t = useText();
+    t = useMessages().shop;
   return cart?.hasGoods ? (
     <button
       className="bbtn"
@@ -231,20 +224,20 @@ export function AddDownload({ product, price }: { product: ProductView; price: P
         })
       }
     >
-      {t('Zum Warenkorb hinzufügen', 'Add to cart')}
+      {t.addToCart}
     </button>
   ) : null;
 }
 export function GoodsPrice({ product, currency }: { product: ProductView; currency: string }) {
   const g = product.goods!,
-    t = useText(),
+    t = useMessages().shop,
     base = product.prices.find((p) => p.currency === currency)?.amount_minor;
   if (!base) return null;
   const amounts = g.variants.map((v) => unitPrice(base, v.price, g.sale, g.member ? g.discount : 0, 0));
   return (
     <span>
       {g.collection && g.collection + ' · '}
-      {new Set(amounts).size > 1 && t('ab ', 'from ')}
+      {new Set(amounts).size > 1 && t.from}
       {formatPrice(Math.min(...amounts), currency)}
     </span>
   );
@@ -274,7 +267,7 @@ export function GoodsBuy({
   currency: string;
   preview?: boolean;
 }) {
-  const t = useText(),
+  const t = useMessages().shop,
     cart = useContext(Basket),
     g = product.goods!,
     base = product.prices.find((p) => p.currency === currency)?.amount_minor ?? 0;
@@ -307,7 +300,7 @@ export function GoodsBuy({
     const timer = setInterval(update, 1000);
     return () => clearInterval(timer);
   }, [g.opens]);
-  const title = t('In den Warenkorb', 'Add to cart');
+  const title = t.addToCartItem;
   const photos = [...(v.image ? [v.image] : []), ...g.gallery];
   return (
     <div className="shop-form">
@@ -364,17 +357,13 @@ export function GoodsBuy({
             </div>
           )}
           <dialog ref={modal} className="shop-dialog shop-photo">
-            <button
-              type="button"
-              aria-label={t('Schliessen', 'Close')}
-              onClick={() => modal.current?.close()}
-            >
+            <button type="button" aria-label={t.close} onClick={() => modal.current?.close()}>
               ×{zoom && <img src={mediaPath(zoom)} alt={product.name} />}
             </button>
           </dialog>
           {g.video && (
             <a href={'https://www.youtube.com/watch?v=' + g.video} target="_blank" rel="noreferrer">
-              {t('Produktvideo ansehen', 'Watch video')} ↗
+              {t.watchVideo} ↗
             </a>
           )}
           {[g.materials, g.dimensions, g.care].some(Boolean) && (
@@ -383,7 +372,7 @@ export function GoodsBuy({
                 (x, i) =>
                   x && (
                     <div key={i}>
-                      <dt>{[t('Material', 'Material'), t('Masse', 'Dimensions'), t('Pflege', 'Care')][i]}</dt>
+                      <dt>{[t.material, t.dimensions, t.care][i]}</dt>
                       <dd>{x}</dd>
                     </div>
                   ),
@@ -392,25 +381,21 @@ export function GoodsBuy({
           )}
           {g.mode !== 'stock' && (
             <strong>
-              {g.mode === 'made'
-                ? t('Auf Bestellung', 'Made to order')
-                : g.mode === 'unique'
-                  ? t('Einzelstück', 'One of a kind')
-                  : t('Vorbestellung', 'Pre-order')}
+              {g.mode === 'made' ? t.madeToOrder : g.mode === 'unique' ? t.oneOfAKind : t.preOrder}
             </strong>
           )}
           {g.days > 0 && (
             <p>
-              {t('Herstellung', 'Production')} · {g.days} {t('Tage', 'days')}
+              {t.production} · {g.days} {t.days}
             </p>
           )}
           {g.discount > 0 && (
             <p>
-              {t('Mitgliederrabatt', 'Member discount')} · {g.discount}%
+              {t.memberDiscount} · {g.discount}%
             </p>
           )}
           <label>
-            {t('Variante', 'Variant')}
+            {t.variant}
             <select
               value={v.id}
               onChange={(e) => {
@@ -420,29 +405,29 @@ export function GoodsBuy({
             >
               {g.variants.map((x) => (
                 <option key={x.id} value={x.id}>
-                  {x.name} · {x.left} {t('verfügbar', 'available')}
+                  {x.name} · {x.left} {t.available}
                 </option>
               ))}
             </select>
           </label>
           {g.members_only && !g.member ? (
-            <p>{t('Exklusiv für Mitglieder', 'Members only')}</p>
+            <p>{t.membersOnly}</p>
           ) : cart?.elsewhere ? (
             <a className="bbtn" href={cart.elsewhere + '/produkt/' + product.slug}>
-              {t('Auf Ovateo bestellen', 'Order on Ovateo')}
+              {t.orderOnOvateo}
             </a>
           ) : !v.left || g.opens ? (
             <>
               <p>
                 {g.opens
-                  ? t('Verkaufsstart in ', 'Available in ') +
+                  ? t.availableIn +
                     Math.floor(remaining / 3600) +
                     'h ' +
                     Math.floor((remaining % 3600) / 60) +
                     'm ' +
                     (remaining % 60) +
                     's'
-                  : t('Ausverkauft', 'Sold out')}
+                  : t.soldOut}
               </p>
               <button
                 type="button"
@@ -459,19 +444,17 @@ export function GoodsBuy({
                     watch(watched === v.id ? '' : v.id);
                     fail('');
                   } catch {
-                    fail(t('Bitte melde dich zuerst bei Ovateo an.', 'Please sign in to Ovateo first.'));
+                    fail(t.pleaseSignInToOvateo);
                   } finally {
                     wait(false);
                   }
                 }}
               >
-                {watched === v.id
-                  ? t('Benachrichtigung ausschalten', 'Cancel notification')
-                  : t('Bei Verfügbarkeit benachrichtigen', 'Notify me')}
+                {watched === v.id ? t.cancelNotification : t.notifyMe}
               </button>
             </>
           ) : !g.rates.length ? (
-            <p>{t('Derzeit keine Lieferung möglich', 'Delivery currently unavailable')}</p>
+            <p>{t.deliveryCurrentlyUnavailable}</p>
           ) : (
             <>
               {g.options.map((o) => {
@@ -512,7 +495,7 @@ export function GoodsBuy({
                             fail('');
                           } catch {
                             input.value = '';
-                            fail(t('Bitte wähle ein kleineres Foto.', 'Choose a smaller photo.'));
+                            fail(t.chooseASmallerPhoto);
                           } finally {
                             wait(false);
                           }
@@ -531,7 +514,7 @@ export function GoodsBuy({
               })}
               {v.left > 1 && (
                 <label>
-                  {t('Menge', 'Quantity')}
+                  {t.quantity}
                   <input
                     type="number"
                     min={1}
@@ -559,7 +542,7 @@ export function GoodsBuy({
 }
 function Box({ product, variant }: { product: ProductView; variant: string }) {
   const g = product.goods!,
-    t = useText(),
+    t = useMessages().shop,
     [address, set] = useState(blankAddress),
     [busy, wait] = useState(false),
     [feedback, say] = useState('');
@@ -570,7 +553,7 @@ function Box({ product, variant }: { product: ProductView; variant: string }) {
   return (
     <details>
       <summary>
-        {t('Monatspaket inklusive bei', 'Monthly box included in')} {g.box_name}
+        {t.monthlyBoxIncludedIn} {g.box_name}
       </summary>
       <form
         className="shop-form"
@@ -586,33 +569,18 @@ function Box({ product, variant }: { product: ProductView; variant: string }) {
               destination: { ...address, country },
               confirm: true,
             });
-            say(
-              t(
-                'Aktiviert. Verwalte dein Paket unter Bestellungen.',
-                'Enabled. Manage your box under Orders.',
-              ),
-            );
+            say(t.enabledManageYourBoxUnder);
           } catch {
-            say(
-              t(
-                'Prüfe deine aktive, bezahlte Mitgliedschaft, die Lieferadresse und den Bestand.',
-                'Check your active paid membership, shipping address and availability.',
-              ),
-            );
+            say(t.checkYourActivePaidMembership);
           } finally {
             wait(false);
           }
         }}
       >
-        <p>
-          {t(
-            'Ein Stück der gewählten Variante pro Monat, solange deine bezahlte Mitgliedschaft läuft und Vorrat verfügbar ist. Versand inklusive. Unter Bestellungen jederzeit abbestellbar.',
-            'One selected item per month with your paid membership while supplies last. Includes shipping. Cancel in Orders at any time.',
-          )}
-        </p>
+        <p>{t.oneSelectedItemPerMonth}</p>
         <AddressFields value={{ ...address, country }} countries={countries} set={set} />
         <button className="bbtn" disabled={busy}>
-          {t('Monatspaket aktivieren', 'Enable monthly box')}
+          {t.enableMonthlyBox}
         </button>
         <p role="status">{feedback}</p>
       </form>

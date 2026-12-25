@@ -1,4 +1,5 @@
 'use client';
+import { formatLocale } from '@aera/core/translation';
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { errorText } from '@/messages';
@@ -10,7 +11,7 @@ import { useAction } from './use-action';
 export function Booked() {
   const messages = useMessages();
   const t = messages.linkSite.booking;
-  const locale = useLocale() === 'de' ? 'de-CH' : 'en-GB';
+  const locale = formatLocale(useLocale());
   const { run, pending, error } = useAction();
   const [booking, setBooking] = useState<BookedView | null>(null);
   const [failed, setFailed] = useState('');

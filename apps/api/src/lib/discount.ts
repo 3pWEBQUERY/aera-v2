@@ -1,7 +1,7 @@
 import { PRICE_MIN } from '@aera/core/onboarding';
 import { reduced } from '@aera/core/promo';
 import { hashToken } from '@aera/core/tokens';
-import type { Locale } from '@aera/core/queues';
+import type { PageLocale as Locale } from '@aera/core/translation';
 import { ruleName, rulesOf, type RulePrice } from '@aera/core/sales-rules';
 import type { creators, DbLike, offers, posts, prices, promo_codes, subscriptions } from '@aera/db';
 import type { Billing } from './billing';
