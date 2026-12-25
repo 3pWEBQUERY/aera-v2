@@ -1,6 +1,6 @@
 import type { DbLike, Prisma, promo_codes } from '@aera/db';
 import type { Env } from '../env';
-import { physical } from '@aera/core/shop';
+import { physical, type Goods } from '@aera/core/shop';
 import { goodsViews, inventory } from './shop';
 import { salePrice } from './discount';
 import { imageView } from './images';
@@ -41,14 +41,25 @@ export async function productViews(db: DbLike, env: Env, products: ProductRow[])
   );
   return products.map((product) => {
     const licensed = product.kind === 'license_key';
+    const goods = product.goods as Goods | null;
     return {
       id: product.id,
       kind: product.kind,
-      ...(product.goods && {
-        goods: product.goods,
-        available: (product.goods as import('@aera/core/shop').Goods).variants.map((v) =>
-          left(product.id, v),
-        ),
+      ...(goods && {
+        // Ältere Varianten können zusätzliche Felder enthalten, die der Editor nicht mehr speichern darf.
+        goods: {
+          ...goods,
+          variants: goods.variants.map(({ id, name, sku, warehouse, capacity, price, image }) => ({
+            id,
+            name,
+            sku,
+            warehouse,
+            capacity,
+            price,
+            image,
+          })),
+        },
+        available: goods.variants.map((v) => left(product.id, v)),
       }),
       name: product.name,
       slug: product.slug,

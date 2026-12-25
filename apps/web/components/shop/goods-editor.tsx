@@ -15,7 +15,6 @@ const variant = (): Variant => ({
   capacity: 1,
   warehouse: '',
   sku: '',
-  printful: '',
 });
 export const newGoods = (): Goods => ({
   mode: 'stock',
@@ -261,13 +260,6 @@ export function GoodsEditor({
                   max={60}
                   value={v.warehouse}
                   set={(warehouse) => patch({ warehouse })}
-                />
-              )}
-              {value?.providers.printful && (
-                <Field
-                  title="Printful Sync Variant ID"
-                  value={v.printful}
-                  set={(printful) => patch({ printful })}
                 />
               )}
             </div>

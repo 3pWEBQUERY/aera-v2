@@ -5,6 +5,10 @@ test('verkauft einen bestickten Schal und bearbeitet seine Rückgabe', async ({ 
   const shop = await openShop(page);
   await send(page, 'PATCH', '/creators/me/features/shop', { enabled: true });
   await page.goto('/studio/versand');
+  const connections = page
+    .locator('section.shop-box')
+    .filter({ has: page.getByRole('heading', { name: 'Verbindungen' }) });
+  await expect(connections.locator('strong')).toHaveText(['Shippo', 'Shopify']);
   await page.getByRole('button', { name: '+ Versandprofil' }).click();
   await page.getByLabel('Lieferzeit').fill('2 bis 3 Tage');
   await page.getByLabel('Grundpreis').fill('5');

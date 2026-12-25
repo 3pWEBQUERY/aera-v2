@@ -233,21 +233,11 @@ function Order({
       wait(false);
     }
   };
-  const fulfill = (r?: Rate) => {
-    if (
-      confirm(
-        r
-          ? t('Etikett kostenpflichtig kaufen? ', 'Buy label? ') + r.amount + ' ' + r.currency
-          : t(
-              'Lieferdaten an Printful übermitteln und Entwurf anlegen?',
-              'Send shipping details to Printful and create a draft?',
-            ),
-      )
-    )
-      void run(() => api('POST', path + '/fulfill', { rate: r?.object_id ?? null, confirm: true }));
+  const buyLabel = (r: Rate) => {
+    if (confirm(t('Etikett kostenpflichtig kaufen? ', 'Buy label? ') + r.amount + ' ' + r.currency))
+      void run(() => api('POST', path + '/fulfill', { rate: r.object_id, confirm: true }));
   };
-  const active = ['paid', 'partially_refunded'].includes(o.payment_status),
-    physical = d.lines.filter((l) => l.variant);
+  const active = ['paid', 'partially_refunded'].includes(o.payment_status);
   const payment = d.included
     ? t('Mitgliedschaft', 'Membership')
     : {
@@ -387,60 +377,54 @@ function Order({
               </small>
             )}
           </div>
-          {active && !d.pickup && !o.fulfillment && ['new', 'making', 'ready'].includes(o.status) && (
-            <>
-              {providers?.shippo && (
-                <details>
-                  <summary>Shippo · {t('Versandetikett', 'Shipping label')}</summary>
-                  <div className="shop-grid">
-                    {(['length', 'width', 'height', 'weight'] as const).map((k, i) => (
-                      <Count
-                        key={k}
-                        title={
-                          [
-                            t('Länge', 'Length'),
-                            t('Breite', 'Width'),
-                            t('Höhe', 'Height'),
-                            t('Gewicht', 'Weight'),
-                          ][i] + (k === 'weight' ? ' (g)' : ' (cm)')
-                        }
-                        min={1}
-                        value={size[k]}
-                        set={(n) => {
-                          resize({ ...size, [k]: n });
-                          offer(undefined);
-                        }}
-                      />
-                    ))}
-                  </div>
-                  <button
-                    className="btn"
-                    disabled={busy}
-                    onClick={() =>
-                      run(
-                        async () =>
-                          offer((await api<{ rates: Rate[] }>('POST', path + '/rates', size)).rates),
-                        false,
-                      )
-                    }
-                  >
-                    {t('Inlandspreise bei Shippo abfragen', 'Get domestic rates from Shippo')}
-                  </button>
-                  {rates?.map((r) => (
-                    <button key={r.object_id} className="btn" disabled={busy} onClick={() => fulfill(r)}>
-                      {t('Kaufen', 'Buy')} · {r.provider} {r.servicelevel.name} · {r.amount} {r.currency}
-                    </button>
+          {providers?.shippo &&
+            active &&
+            !d.pickup &&
+            !o.fulfillment &&
+            ['new', 'making', 'ready'].includes(o.status) && (
+              <details>
+                <summary>Shippo · {t('Versandetikett', 'Shipping label')}</summary>
+                <div className="shop-grid">
+                  {(['length', 'width', 'height', 'weight'] as const).map((k, i) => (
+                    <Count
+                      key={k}
+                      title={
+                        [
+                          t('Länge', 'Length'),
+                          t('Breite', 'Width'),
+                          t('Höhe', 'Height'),
+                          t('Gewicht', 'Weight'),
+                        ][i] + (k === 'weight' ? ' (g)' : ' (cm)')
+                      }
+                      min={1}
+                      value={size[k]}
+                      set={(n) => {
+                        resize({ ...size, [k]: n });
+                        offer(undefined);
+                      }}
+                    />
                   ))}
-                  {rates?.length === 0 && <p>{t('Kein Angebot', 'No rates')}</p>}
-                </details>
-              )}
-              {providers?.printful && physical.every((l) => l.printful) && (
-                <button className="btn" disabled={busy} onClick={() => fulfill()}>
-                  {t('Printful-Entwurf erstellen', 'Create Printful draft')}
+                </div>
+                <button
+                  className="btn"
+                  disabled={busy}
+                  onClick={() =>
+                    run(
+                      async () => offer((await api<{ rates: Rate[] }>('POST', path + '/rates', size)).rates),
+                      false,
+                    )
+                  }
+                >
+                  {t('Inlandspreise bei Shippo abfragen', 'Get domestic rates from Shippo')}
                 </button>
-              )}
-            </>
-          )}
+                {rates?.map((r) => (
+                  <button key={r.object_id} className="btn" disabled={busy} onClick={() => buyLabel(r)}>
+                    {t('Kaufen', 'Buy')} · {r.provider} {r.servicelevel.name} · {r.amount} {r.currency}
+                  </button>
+                ))}
+                {rates?.length === 0 && <p>{t('Kein Angebot', 'No rates')}</p>}
+              </details>
+            )}
           {(active || o.status.startsWith('return_')) && (
             <form
               className="shop-grid"

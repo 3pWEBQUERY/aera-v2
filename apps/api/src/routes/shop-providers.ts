@@ -7,7 +7,6 @@ import type { App } from '../plugins/validation';
 
 const connection = z.object({
   shippo: z.string().optional(),
-  printful: z.string().optional(),
   shopify: z
     .string()
     .regex(/^[a-z0-9-]+\.myshopify\.com$/)
@@ -150,23 +149,20 @@ export function providerRoutes(app: App) {
       config,
       schema: {
         params,
-        body: z.strictObject({ rate: z.string().min(1).max(100).nullable(), confirm: z.literal(true) }),
+        body: z.strictObject({ rate: z.string().min(1).max(100), confirm: z.literal(true) }),
       },
     },
     async (req) => {
       const { creatorId: creator_id } = requireCreator(req),
         { orderId: order_id } = req.params;
-      const { row, parcel } = await order(creator_id, order_id);
-      const { printful, shippo } = connections(creator_id);
+      const { row } = await order(creator_id, order_id);
+      const { shippo } = connections(creator_id);
+      if (!shippo || !(await shopPlan(db, creator_id)).labels) throw denied();
       const { rate } = req.body;
-      const items = parcel.lines.filter((l) => l.variant);
-      if (rate) {
-        if (!shippo || !(await shopPlan(db, creator_id)).labels) throw denied();
-        const rates = JSON.parse(
-          (await redis.get('shop-rates:' + creator_id + ':' + order_id)) ?? '[]',
-        ) as string[];
-        if (!rates.includes(rate)) throw unavailable();
-      } else if (!printful || items.some((l) => !l.printful)) throw unavailable();
+      const rates = JSON.parse(
+        (await redis.get('shop-rates:' + creator_id + ':' + order_id)) ?? '[]',
+      ) as string[];
+      if (!rates.includes(rate)) throw unavailable();
       // Ein Timeout kann nach einem erfolgreichen Kauf eintreten. Nie automatisch doppelt kaufen.
       const claim = await db.shipments.updateMany({
         where: {
@@ -180,47 +176,26 @@ export function providerRoutes(app: App) {
         data: { fulfillment: 'pending' },
       });
       if (!claim.count) throw unavailable();
-      if (rate) {
-        const result = await remote(
-          'https://api.goshippo.com/transactions/',
-          { Authorization: 'ShippoToken ' + shippo },
-          { rate, label_file_type: 'PDF', async: false },
-          z.object({
-            status: z.literal('SUCCESS'),
-            label_url: https,
-            tracking_number: z.string().nullish(),
-            tracking_url_provider: https.nullish(),
-          }),
-        );
-        await db.shipments.update({
-          where: { order_id },
-          data: {
-            label_url: result.label_url,
-            tracking: result.tracking_number,
-            tracking_url: result.tracking_url_provider,
-            fulfillment: 'Shippo',
-          },
-        });
-      } else {
-        const a = parcel.address;
-        const { result } = await remote(
-          'https://api.printful.com/orders',
-          { Authorization: 'Bearer ' + printful },
-          {
-            external_id: order_id,
-            recipient: {
-              name: a.name,
-              address1: a.street,
-              city: a.city,
-              zip: a.zip,
-              country_code: a.country,
-            },
-            items: items.map((l) => ({ sync_variant_id: Number(l.printful), quantity: l.qty })),
-          },
-          z.object({ result: z.object({ id: z.number() }) }),
-        );
-        await db.shipments.update({ where: { order_id }, data: { fulfillment: 'Printful #' + result.id } });
-      }
+      const result = await remote(
+        'https://api.goshippo.com/transactions/',
+        { Authorization: 'ShippoToken ' + shippo },
+        { rate, label_file_type: 'PDF', async: false },
+        z.object({
+          status: z.literal('SUCCESS'),
+          label_url: https,
+          tracking_number: z.string().nullish(),
+          tracking_url_provider: https.nullish(),
+        }),
+      );
+      await db.shipments.update({
+        where: { order_id },
+        data: {
+          label_url: result.label_url,
+          tracking: result.tracking_number,
+          tracking_url: result.tracking_url_provider,
+          fulfillment: 'Shippo',
+        },
+      });
       return { ok: true };
     },
   );

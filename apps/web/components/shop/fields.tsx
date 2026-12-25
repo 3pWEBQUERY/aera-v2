@@ -6,7 +6,7 @@ import { useLocale } from '../i18n';
 export type Settings = {
   config: ShopConfig;
   plan: { labels: boolean; warehouses: boolean; external: boolean };
-  providers: { shippo: boolean; shopify: boolean; printful: boolean };
+  providers: { shippo: boolean; shopify: boolean };
   sold: { product: string; variant: string; qty: number }[];
 };
 export function useSettings(active = true) {

@@ -50,7 +50,6 @@ const variant = z.strictObject({
   capacity: z.int().min(0).max(100000),
   price: positive.nullable(),
   image: z.uuid().nullable(),
-  printful: z.string().regex(/^\d{0,15}$/),
 });
 const option = z
   .strictObject({
@@ -124,7 +123,6 @@ export type ParcelLine = {
   grams: number;
   days: number;
   made: boolean;
-  printful: string;
   answers: { label: string; value: string; image: boolean }[];
 };
 export type Parcel = {

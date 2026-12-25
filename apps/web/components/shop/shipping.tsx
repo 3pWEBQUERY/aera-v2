@@ -205,11 +205,11 @@ function Editor({ settings }: { settings: Settings }) {
       <aside className="shop-form">
         <section className="shop-box">
           <h2>{t('Verbindungen', 'Connections')}</h2>
-          {Object.entries(settings.providers).map(([k, on]) => (
+          {(['shippo', 'shopify'] as const).map((k) => (
             <div className="shop-row" key={k}>
-              <strong>{k === 'shippo' ? 'Shippo' : k === 'shopify' ? 'Shopify' : 'Printful'}</strong>
+              <strong>{k === 'shippo' ? 'Shippo' : 'Shopify'}</strong>
               <small>
-                {on
+                {settings.providers[k]
                   ? t('Verbunden', 'Connected')
                   : k === 'shippo' && !settings.plan.labels
                     ? 'Pro'

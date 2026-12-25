@@ -165,7 +165,6 @@ export async function priceCart(
         grams: 0,
         days: 0,
         made: false,
-        printful: '',
         answers: [],
       };
     }
@@ -206,7 +205,6 @@ export async function priceCart(
       grams: g.grams,
       days: g.days,
       made: g.mode === 'made',
-      printful: v.printful,
       answers: choices,
     };
   });

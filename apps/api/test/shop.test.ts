@@ -99,7 +99,6 @@ async function fixture(mode: 'unique' | 'made' = 'unique') {
     price: 1500,
     image: null,
     warehouse: '',
-    printful: '',
   };
   const o = { id: randomUUID(), label: 'Name', kind: 'text', extra: 200, choices: [], required: true };
   const goods = {
@@ -144,6 +143,28 @@ async function fixture(mode: 'unique' | 'made' = 'unique') {
     client.request('POST', '/v1/checkout', body, { 'idempotency-key': randomUUID() });
   return { p, c, line, input, item, buyer, buy, v, goods };
 }
+it('kann ältere Varianten weiter bearbeiten und gibt veraltete Anbieterfelder nicht aus', async () => {
+  const { p, c, v, goods, buy, buyer } = await fixture();
+  await h.db.products.update({
+    where: { id: p.id },
+    data: { goods: { ...goods, variants: [{ ...v, legacy_provider_id: '123' }] } },
+  });
+  const product = (await c.request('GET', '/v1/products/' + p.id)).json();
+  expect(product.goods.variants).toEqual([v]);
+  expect((await c.send('PATCH', '/' + p.id, { goods: product.goods })).statusCode).toBe(200);
+  const id = (await buy()).json().order_id;
+  await h.db.$transaction((tx) => completeOrder(tx, id, new Date()));
+  await h.db
+    .$executeRaw`UPDATE shipments SET details = jsonb_set(details, '{lines,0,legacy_provider_id}', '"123"') WHERE order_id = ${id}::uuid`;
+  for (const response of [
+    await c.request('GET', '/v1/shop/orders'),
+    await buyer.request('GET', '/v1/me/shipments'),
+  ]) {
+    const line = response.json().items[0].details.lines[0];
+    expect(line.variant).toBe(v.id);
+    expect(line).not.toHaveProperty('legacy_provider_id');
+  }
+});
 it('reserviert das Einzelstück genau einmal, schützt Adressen und prüft Retouren', async () => {
   const { p, c, line, input, item, buyer, buy } = await fixture();
   const stranger = await h.signIn('fremd@example.com');
@@ -360,13 +381,21 @@ it('prüft Tarif, Händler und bestätigten Preis vor dem Etikett und verhindert
       },
     });
     expect((await c.request('GET', '/v1/shop/import')).statusCode).toBe(403);
-    expect((await c.request('GET', '/v1/shop/settings')).body).not.toContain('test-only');
+    const settings = await c.request('GET', '/v1/shop/settings');
+    expect(settings.body).not.toContain('test-only');
+    expect(settings.json().providers).toEqual({ shippo: true, shopify: false });
+    expect((await c.request('POST', path + '/fulfill', { rate: null, confirm: true })).statusCode).toBe(422);
+    expect(fetch).not.toHaveBeenCalled();
     expect((await rate()).statusCode).toBe(200);
     expect((await purchase('other')).statusCode).toBe(409);
     const results = await Promise.all([purchase('quote'), purchase('quote')]);
     expect(results.map((r) => r.statusCode).sort()).toEqual([200, 409]);
     expect(fetch).toHaveBeenCalledTimes(2);
     await h.db.creator_plans.update({ where: { id: plan.id }, data: { plan_code: 'business' } });
+    expect((await c.request('GET', '/v1/shop/settings')).json().providers).toEqual({
+      shippo: true,
+      shopify: true,
+    });
     expect((await c.request('GET', '/v1/shop/import')).json()).toMatchObject({ currency: 'CHF', items: [] });
   } finally {
     fetch.mockRestore();

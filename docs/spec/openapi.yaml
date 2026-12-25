@@ -7368,7 +7368,7 @@ paths:
     post:
       operationId: fulfillOrder
       tags: [Angebote]
-      summary: Etikett kaufen oder Druckentwurf erstellen
+      summary: Versandetikett bei Shippo kaufen
       x-requirements: [E-6]
       x-role: Creator (Inhaber)
       security:
@@ -7380,7 +7380,13 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object}
+            schema:
+              type: object
+              additionalProperties: false
+              required: [rate, confirm]
+              properties:
+                rate: {type: string, minLength: 1, maxLength: 100}
+                confirm: {type: boolean, const: true}
       responses:
         '200':
           description: Erfolg

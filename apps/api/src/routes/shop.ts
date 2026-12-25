@@ -122,7 +122,6 @@ export async function shopRoutes(app: App) {
       plan,
       providers: {
         shippo: plan.labels && !!keys.shippo,
-        printful: !!keys.printful,
         shopify: plan.external && !!keys.shopify && !!keys.shopify_token,
       },
       sold: sold.map((l) => ({ product: l.product_id, variant: l.variant, qty: l._sum.quantity ?? 0 })),
@@ -160,12 +159,22 @@ export async function shopRoutes(app: App) {
     const items: Shipment[] = rows.slice(0, 20).map((s) => {
       const o = s.orders,
         details = s.details as Parcel;
-      if (!seller)
-        for (const l of details.lines) {
-          l.sku = '';
-          l.printful = '';
-          l.warehouse = '';
-        }
+      // Aus gespeicherten Bestellpositionen nur die aktuellen Felder ausgeben.
+      details.lines = details.lines.map((l) => ({
+        product: l.product,
+        name: l.name,
+        variant: l.variant,
+        qty: l.qty,
+        amount: l.amount,
+        unit: l.unit,
+        sku: seller ? l.sku : '',
+        label: l.label,
+        warehouse: seller ? l.warehouse : '',
+        grams: l.grams,
+        days: l.days,
+        made: l.made,
+        answers: l.answers,
+      }));
       return {
         id: o.id,
         creator: o.creators.name,
