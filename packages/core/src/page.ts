@@ -10,6 +10,15 @@ export type SectionKind = (typeof HOME_SECTIONS)[number];
 export const PAGE_LAYOUTS = ['split', 'banner'] as const;
 export type PageLayout = (typeof PAGE_LAYOUTS)[number];
 
+/** Prozentualer Bildanker und Zoom relativ zum flächenfüllenden Titelbild. */
+export const coverCrop = z.strictObject({
+  x: z.number().min(0).max(100),
+  y: z.number().min(0).max(100),
+  zoom: z.number().int().min(100).max(400),
+});
+export type CoverCrop = z.infer<typeof coverCrop>;
+export const DEFAULT_COVER_CROP: CoverCrop = { x: 50, y: 50, zoom: 100 };
+
 export const BIO_MAX = 160;
 export const SECTION_TITLE_MAX = 60;
 export const ABOUT_MAX = 4000;

@@ -184,6 +184,8 @@ const icons = {
     </>
   ),
   expand: <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />,
+  crop: <path d="M6 3v13a2 2 0 0 0 2 2h13M3 6h13a2 2 0 0 1 2 2v13" />,
+  minus: <path d="M5 12h14" />,
   shrink: <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />,
   rewind: <path d="M5 4v4.500h4.500M5.200 8.300a8.500 8.500 0 1 1-1.600 5.700" strokeWidth="1.5" />,
   forward: <path d="M19 4v4.500h-4.500M18.800 8.300a8.500 8.500 0 1 0 1.600 5.700" strokeWidth="1.5" />,

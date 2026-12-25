@@ -300,3 +300,35 @@
 .with-tag:has(.account-head) {
   align-items: center;
 }
+
+/* Eigene Spalten für Kontodaten und Aktionen. Die Studio-Übersicht hat einen gemeinsamen Rahmen. */
+.account-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(350px, 35%, 410px);
+  align-items: start;
+  gap: 20px;
+}
+@media (min-width: 1121px) {
+  .account-detail > .case > .panel:first-child > header {
+    min-height: 73px;
+    align-content: center;
+  }
+}
+.account-summary {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 20px 24px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.account-summary dt {
+  font-size: 13.5px;
+  color: var(--secondary);
+}
+.account-summary dd {
+  margin: 4px 0 0;
+}
+@media (max-width: 1120px) {
+  .account-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

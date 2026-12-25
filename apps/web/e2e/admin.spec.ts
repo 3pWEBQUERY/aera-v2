@@ -580,6 +580,15 @@ test('Konten verwalten: anlegen, ändern, Rechte, sperren und löschen', async (
   await staff.goto(address);
   const rights = staff.getByRole('group', { name: 'Rechte' });
   await rights.getByLabel('Moderation').check();
+  await staff.setViewportSize(page.viewportSize()!);
+  const [details, permissions] = await staff
+    .locator('.account-detail > .case')
+    .evaluateAll((columns) => columns.map((column) => column.getBoundingClientRect().toJSON()));
+  if (staff.viewportSize()!.width > 1120) {
+    expect(permissions.left - details.right).toBeGreaterThanOrEqual(20);
+  } else {
+    expect(permissions.top - details.bottom).toBeGreaterThanOrEqual(20);
+  }
   await expectAccessible(staff);
   await shot(staff, 'admin-konto', true);
   await staff.getByRole('button', { name: 'Rechte speichern' }).click();

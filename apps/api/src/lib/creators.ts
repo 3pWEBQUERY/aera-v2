@@ -81,7 +81,9 @@ export async function creatorImages(db: DbLike, env: Env, creator: creators) {
   const ids = [creator.avatar_media_id, creator.cover_media_id].filter((id) => id !== null);
   const media = ids.length ? await db.media_assets.findMany({ where: { id: { in: ids } } }) : [];
   const view = (id: string | null) => imageView(env, media.find((m) => m.id === id) ?? null);
-  return { avatar: view(creator.avatar_media_id), cover: view(creator.cover_media_id) };
+  const cover = view(creator.cover_media_id);
+  const crop = { x: creator.cover_x, y: creator.cover_y, zoom: creator.cover_zoom };
+  return { avatar: view(creator.avatar_media_id), cover: cover && { ...cover, crop } };
 }
 
 export const themeInclude = { media_assets: true } satisfies Prisma.themesInclude;

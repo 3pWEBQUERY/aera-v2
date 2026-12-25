@@ -1,3 +1,4 @@
+import { CoverImage } from './cover-image';
 import Link from 'next/link';
 import { brandColors } from '@/lib/color';
 import { imagePath } from '@/lib/images';
@@ -27,7 +28,7 @@ export function CreatorCards({
         return (
           <li key={creator.id} className="creator" style={brandColors(creator.accent_color)}>
             <span className="creator-cover">
-              {creator.cover && <img src={imagePath(creator.cover)} alt="" loading="lazy" />}
+              {creator.cover && <CoverImage image={creator.cover} lazy />}
             </span>
             <span className="face" aria-hidden="true">
               {creator.avatar ? (

@@ -440,6 +440,25 @@ describe('Stufen und Produkte', () => {
     expect((await c.get('/products')).items).toHaveLength(1);
   });
 
+  it('zeigt den Titelbildausschnitt öffentlich und setzt ihn für ein neues Bild zurück', async () => {
+    const c = await online();
+    const save = (body: object) => c.send('PATCH', '/v1/creators/me', body);
+    const cover_media_id = await image(c, 'public_image');
+    const cover_crop = { x: 25.5, y: 85, zoom: 175 };
+    expect((await save({ cover_media_id, cover_crop })).json().cover.crop).toEqual(cover_crop);
+    await save({ bio: 'Heute im Atelier' });
+    expect((await c.get('/creators/me')).cover.crop).toEqual(cover_crop);
+    expect((await c.get('/creators/' + c.handle)).creator.cover.crop).toEqual(cover_crop);
+    for (const change of [{ x: -1 }, { y: 101 }, { zoom: 99 }, { zoom: 401 }, { zoom: 100.5 }]) {
+      expect((await save({ cover_media_id, cover_crop: { ...cover_crop, ...change } })).statusCode).toBe(422);
+    }
+    expect((await save({ cover_crop })).statusCode).toBe(422);
+    expect((await save({ cover_media_id: null, cover_crop })).statusCode).toBe(422);
+    const replaced = await save({ cover_media_id: await image(c, 'public_image') });
+    expect(replaced.json().cover.crop).toEqual({ x: 50, y: 50, zoom: 100 });
+    expect((await save({ cover_media_id: null })).json().cover).toBeNull();
+  });
+
   it('trennt Creator voneinander', async () => {
     const [a, b] = [await creator(), await creator()];
     const [tier] = (await a.get('/tiers')).items;

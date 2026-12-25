@@ -6,6 +6,7 @@ import { api, ApiError } from '@/lib/api';
 import { pageLook } from '@/lib/color';
 import { imagePath } from '@/lib/images';
 import type { Section, SitePage } from '@/lib/types';
+import { CoverImage } from '../cover-image';
 import { initials } from '../creator-page';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
@@ -15,6 +16,7 @@ import { useAction } from '../use-action';
 import { useAutosave } from '../use-autosave';
 import { useUpload } from '../use-upload';
 import { useArea } from './area';
+import { CoverEditor, type CoverDraft } from './cover-editor';
 import { Editable } from './editable';
 import { Head, Status } from './head';
 import { Progress } from './progress';
@@ -283,17 +285,28 @@ function Hero({ children }: { children: React.ReactNode }) {
   const t = useMessages().area;
   const { data, open } = useArea();
   const { cover, avatar, name } = data.creator;
-  const coverPicker = useImage('cover');
+  const frame = useRef<HTMLSpanElement>(null);
+  const [draft, setDraft] = useState<CoverDraft | null>(null);
+  const coverPicker = useImage('cover', setDraft);
   const avatarPicker = useImage('avatar');
   const error = coverPicker.error || avatarPicker.error;
   return (
     <div className={cover ? 'cp-hero' : 'cp-hero plain'}>
-      {cover && <img src={imagePath(cover)} alt="" />}
+      <span className="cover-frame" ref={frame}>
+        {cover && <CoverImage image={cover} />}
+      </span>
+      {draft && <CoverEditor draft={draft} frame={frame} onClose={() => setDraft(null)} />}
       <div className="cp-tools">
         {coverPicker.element}
-        <button type="button" className="btn small" onClick={() => open({ kind: 'color' })}>
+        <button
+          type="button"
+          className="btn small"
+          aria-label={t.color}
+          title={t.color}
+          onClick={() => open({ kind: 'color' })}
+        >
           <Icon name="edit" size={16} />
-          {t.color}
+          <span className="tool-label">{t.color}</span>
         </button>
         {data.theme.logo && <img className="cp-logo" src={imagePath(data.theme.logo)} alt="" />}
         {error && (
@@ -313,14 +326,18 @@ function Hero({ children }: { children: React.ReactNode }) {
   );
 }
 
-function useImage(kind: 'cover' | 'avatar') {
+function useImage(kind: 'cover' | 'avatar', editCover?: (draft: CoverDraft) => void) {
   const t = useMessages().area;
   const { data, refresh, act } = useArea();
   const input = useRef<HTMLInputElement>(null);
   const picture = useUpload('public_image');
   const { run, error } = useAction();
   const image = data.creator[kind];
-  const save = (id: string | null) => api('PATCH', '/creators/me', { [`${kind}_media_id`]: id });
+  const save = (id: string | null) =>
+    api('PATCH', '/creators/me', {
+      [`${kind}_media_id`]: id,
+      ...(editCover && id && image?.crop && { cover_crop: image.crop }),
+    });
   const label = picture.busy ? t.uploading : image ? t[kind].change : t[kind].add;
   const small = kind === 'avatar';
   return {
@@ -330,14 +347,26 @@ function useImage(kind: 'cover' | 'avatar') {
         <button
           type="button"
           className={small ? 'round-btn' : 'btn small'}
-          aria-label={small ? label : undefined}
-          title={small ? label : undefined}
+          aria-label={label}
+          title={label}
           aria-disabled={picture.busy}
           onClick={() => !picture.busy && input.current?.click()}
         >
           <Icon name={small ? 'edit' : 'art'} size={16} />
-          {!small && label}
+          {!small && <span className="tool-label">{label}</span>}
         </button>
+        {image && editCover && !picture.busy && (
+          <button
+            type="button"
+            className="btn small"
+            title={t.cover.adjust}
+            aria-label={t.cover.adjust}
+            onClick={() => editCover(image)}
+          >
+            <Icon name="crop" size={16} />
+            <span className="adjust-label">{t.cover.adjustShort}</span>
+          </button>
+        )}
         {image && !picture.busy && (
           <button
             type="button"
@@ -367,6 +396,7 @@ function useImage(kind: 'cover' | 'avatar') {
             if (!file || !picture.valid(file)) return;
             const media = await picture.upload(file);
             if (!media) return;
+            if (editCover) return editCover({ media_id: media.id });
             await run('save', async () => {
               await save(media.id);
               refresh();

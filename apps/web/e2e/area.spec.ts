@@ -68,13 +68,16 @@ test('führt vom Entwurf bis zur öffentlichen Seite', async ({ page, browser })
   await page.keyboard.press('Enter');
   await saved(page);
   await page.getByTestId('cover-file').setInputFiles(PHOTO);
+  const cropDialog = page.getByRole('dialog', { name: 'Titelbild anpassen' });
+  await expect(cropDialog).toBeVisible({ timeout: 30_000 });
+  await cropDialog.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByRole('button', { name: 'Titelbild ändern' })).toBeVisible({ timeout: 30_000 });
   // Ein entferntes Bild lässt sich zurückholen.
   await page.getByRole('button', { name: 'Titelbild entfernen' }).click();
   await expect(page.locator('.toast')).toContainText('Titelbild entfernt.');
-  await expect(page.locator('.cp-hero > img')).toHaveCount(0);
+  await expect(page.locator('.cover-frame > img')).toHaveCount(0);
   await page.getByRole('button', { name: 'Rückgängig' }).click();
-  await expect(page.locator('.cp-hero > img')).toBeVisible();
+  await expect(page.locator('.cover-frame > img')).toBeVisible();
   await page.getByTestId('avatar-file').setInputFiles(await portrait(page));
   await expect(page.getByRole('button', { name: 'Profilbild ändern' })).toBeVisible({ timeout: 30_000 });
 
@@ -315,4 +318,90 @@ test('öffnet Auswahl und Termin über die ganze Fläche', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Speichern' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Konzert in Zürich')).toBeVisible();
+});
+
+test('speichert Zoom und Position des Titelbilds und kann sie erneut bearbeiten', async ({
+  page,
+  isMobile,
+}) => {
+  test.setTimeout(90_000);
+  await openArea(page);
+  await page.getByTestId('cover-file').setInputFiles(PHOTO);
+  const dialog = page.getByRole('dialog', { name: 'Titelbild anpassen' });
+  await expect(dialog).toBeVisible({ timeout: 30_000 });
+  await expectFullScreen(dialog);
+  const zoom = dialog.getByRole('slider', { name: 'Zoom' });
+  const save = dialog.getByRole('button', { name: 'Speichern' });
+  await expect(save).toBeEnabled();
+  await dialog.getByRole('button', { name: 'Vergrössern' }).click();
+  await expect(zoom).toHaveValue('110');
+  await dialog.getByRole('button', { name: 'Verkleinern' }).click();
+  await expect(zoom).toHaveValue('100');
+  await zoom.press('End');
+  await expect(zoom).toHaveValue('400');
+  await dialog.getByRole('button', { name: 'Zurücksetzen' }).click();
+  await expect(zoom).toHaveValue('100');
+  await zoom.press('PageUp');
+  await expect(zoom).toHaveValue('130');
+  const preview = dialog.locator('.crop-preview');
+  const box = (await preview.boundingBox())!;
+  const frame = (await page.locator('.cover-frame').boundingBox())!;
+  expect(box.width / box.height).toBeCloseTo(frame.width / frame.height, 2);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.58, box.y + box.height * 0.43, { steps: 4 });
+  await page.mouse.up();
+  const position = () => preview.locator('img').evaluate((img) => img.style.objectPosition);
+  const moved = await position();
+  expect(
+    moved
+      .split(' ')
+      .map(parseFloat)
+      .every((n) => n !== 50),
+  ).toBe(true);
+  await preview.press('ArrowUp');
+  const final = await position();
+  expect(final).not.toEqual(moved);
+  await expectAccessible(page);
+  await shot(page, 'cover-editor');
+  await save.click();
+  const cover = page.locator('.cover-frame img');
+  await expect(cover).toHaveCSS('object-position', final);
+  await page.reload();
+  await expect(cover).toHaveCSS('object-position', final);
+  await page.getByRole('button', { name: 'Titelbild anpassen' }).click();
+  await expect(zoom).toHaveValue('130');
+  await dialog.getByRole('button', { name: 'Zurücksetzen' }).click();
+  if (isMobile) {
+    await expect(save).toBeEnabled();
+    await expectAccessible(page);
+    const touch = await page.context().newCDPSession(page);
+    const fingers = (distance: number) =>
+      [-1, 1].map((sign, id) => ({
+        id,
+        x: Math.round(box.x + box.width / 2) + sign * distance,
+        y: Math.round(box.y + box.height / 2),
+      }));
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers(40) });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: fingers(80) });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await touch.detach();
+    await expect(zoom).toHaveValue('200');
+  }
+  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(cover).toHaveCSS('object-position', final);
+  const oldImage = await cover.getAttribute('src');
+  await page.getByTestId('cover-file').setInputFiles(await portrait(page));
+  await expect(dialog).toBeVisible({ timeout: 30_000 });
+  await expect(zoom).toHaveValue('100');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(cover).toHaveAttribute('src', oldImage!);
+  await page.getByRole('button', { name: 'Titelbild entfernen' }).click();
+  await expect(cover).toHaveCount(0);
+  await page.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(cover).toHaveCSS('object-position', final);
+  await page.goto('/seite/ansicht');
+  await expect(cover).toHaveCSS('object-position', final);
+  await expect(cover).toHaveCSS('transform', 'matrix(1.3, 0, 0, 1.3, 0, 0)');
 });

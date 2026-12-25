@@ -3,6 +3,8 @@ import { isAvailable, FEATURES, NAME_MAX } from '@aera/core/onboarding';
 import { LINK_BLOCKS, LINK_BLOCKS_MAX, linkSettings } from '@aera/core/link-page';
 import {
   BIO_MAX,
+  coverCrop,
+  DEFAULT_COVER_CROP,
   HOME_SECTIONS,
   PAGE_LAYOUTS,
   sectionContent,
@@ -35,6 +37,7 @@ const profileBody = z
       .transform((v) => v || null),
     avatar_media_id: z.uuid().nullable(),
     cover_media_id: z.uuid().nullable(),
+    cover_crop: coverCrop,
     locale: z.enum(['de', 'en']),
     post_defaults: z.strictObject({ ...salesSettings, sales_rules: templateRules }).partial(),
     preview_defaults: previewSettings,
@@ -149,8 +152,15 @@ export async function creatorRoutes(app: App) {
   );
 
   app.patch('/creators/me', { config: { access: 'user' }, schema: { body: profileBody } }, (request) =>
-    editing(request, async (tx, { id }) => {
-      const { retention_discount: discount, ...body } = request.body;
+    editing(request, async (tx, { id, cover_media_id }) => {
+      const { retention_discount: discount, cover_crop, ...body } = request.body;
+      if (cover_crop && !body.cover_media_id)
+        throw invalidField('cover_media_id', 'missing', 'Zum Ausschnitt gehört ein Titelbild');
+      const crop =
+        cover_crop ??
+        (body.cover_media_id !== undefined && body.cover_media_id !== cover_media_id
+          ? DEFAULT_COVER_CROP
+          : undefined);
       for (const field of ['avatar_media_id', 'cover_media_id'] as const) {
         const image = body[field];
         if (image) await requireOwnImage(tx, id, field, image);
@@ -163,6 +173,7 @@ export async function creatorRoutes(app: App) {
         throw invalidField('own_avatar_pack_id', 'not_found', 'Dieses Paket gibt es nicht');
       const data = {
         ...body,
+        ...(crop && { cover_x: crop.x, cover_y: crop.y, cover_zoom: crop.zoom }),
         // Es gilt immer nur ein Paket: Das neue löst das andere ab.
         ...(pack && { own_avatar_pack_id: null }),
         ...(ownPack && { avatar_pack: null }),

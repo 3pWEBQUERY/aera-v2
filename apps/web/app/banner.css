@@ -22,6 +22,7 @@
   color: inherit;
 }
 .layout-banner .cp-hero.plain::before,
+.layout-banner .cover-frame,
 .layout-banner .cp-hero > img {
   grid-area: 1 / 1 / 2 / 2;
   border-radius: var(--r-l);

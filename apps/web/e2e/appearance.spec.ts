@@ -9,7 +9,7 @@ const saved = (page: Page) => expect(page.locator('.toast')).toHaveText('Gespeic
 
 /** Lage und Rand des Profilbilds und Lage des Namens, gemessen ab der Ecke des Titelbilds. */
 async function faceAndName(page: Page) {
-  await expect(page.locator('.cp-hero > img')).toBeVisible();
+  await expect(page.locator('.cover-frame > img')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   return page.locator('.cp-hero').evaluate((hero) => {
     const from = hero.getBoundingClientRect();
@@ -97,6 +97,9 @@ test('zeigt die eigene Seite mit breitem Titelbild und Reitern', async ({ page }
   await expectAccessible(page);
   await shot(page, '81-ohne-bild', true);
   await page.getByTestId('cover-file').setInputFiles(PHOTO);
+  const cropDialog = page.getByRole('dialog', { name: 'Titelbild anpassen' });
+  await expect(cropDialog).toBeVisible({ timeout: 30_000 });
+  await cropDialog.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByRole('button', { name: 'Titelbild ändern' })).toBeVisible({ timeout: 30_000 });
   await page.getByTestId('avatar-file').setInputFiles(PHOTO);
   await expect(page.getByRole('button', { name: 'Profilbild ändern' })).toBeVisible({ timeout: 30_000 });
@@ -104,10 +107,10 @@ test('zeigt die eigene Seite mit breitem Titelbild und Reitern', async ({ page }
   await shot(page, '82-bearbeiten', true);
 
   // Mit einem eigenen «content» zeichnet Safari das Bild nicht.
-  await expect(page.locator('.cp-hero > img')).toHaveCSS('content', 'normal');
+  await expect(page.locator('.cover-frame > img')).toHaveCSS('content', 'normal');
 
   // Der Name steht unter dem Bild, nicht darauf.
-  const picture = (await page.locator('.cp-hero > img').boundingBox())!;
+  const picture = (await page.locator('.cover-frame > img').boundingBox())!;
   const name = (await page.getByRole('textbox', { name: 'Name der Seite' }).boundingBox())!;
   expect(name.y).toBeGreaterThanOrEqual(picture.y + picture.height);
   expect(picture.width / picture.height).toBeGreaterThan(1.8);

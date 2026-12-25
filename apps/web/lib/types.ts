@@ -1,4 +1,5 @@
 import type { AvatarPack } from '@aera/core/avatar-packs';
+import type { CoverCrop } from '@aera/core/page';
 import type { GoalCounts } from '@aera/core/goals';
 import type { CaptionLine, Framing } from '@aera/core/highlights';
 import type { Conversion } from '@aera/core/video';
@@ -81,6 +82,7 @@ export interface MfaSetup {
   recovery_codes: string[];
 }
 export interface ApiImage {
+  crop?: CoverCrop;
   media_id: string;
   url: string;
   width: number | null;

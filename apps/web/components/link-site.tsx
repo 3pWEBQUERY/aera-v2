@@ -1,3 +1,4 @@
+import { CoverImage } from './cover-image';
 import { embedOf, linkPageUrl, networkOf } from '@aera/core/link-page';
 import { linkLook } from '@/lib/link-look';
 import { hostOf, imagePath } from '@/lib/images';
@@ -314,7 +315,11 @@ export function LinkSite({ page, slug, posts, t, locale, links, signedIn, previe
         </div>
       )}
       <div className={`link-in head-${photo ? 'portrait' : banner ? 'banner' : 'avatar'}`}>
-        {(photo ?? banner) && <img className="link-photo" src={imagePath((photo ?? banner)!)} alt="" />}
+        {(photo ?? banner) && (
+          <span className="link-photo">
+            <CoverImage image={(photo ?? banner)!} />
+          </span>
+        )}
         <ShareButton name={creator.name} preview={preview} />
         {theme.logo && <img className="cp-logo" src={imagePath(theme.logo)} alt="" />}
         {!photo && (

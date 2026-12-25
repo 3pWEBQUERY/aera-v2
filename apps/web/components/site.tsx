@@ -1,3 +1,4 @@
+import { CoverImage } from './cover-image';
 import type { PageEvent, Question } from '@aera/core/page';
 import { pageLook } from '@/lib/color';
 import { duration, fileSize } from '@/lib/files';
@@ -774,7 +775,11 @@ export function Site({
     <div {...pageLook(page.theme)}>
       <div className="cp">
         <div className={creator.cover ? 'cp-hero' : 'cp-hero plain'}>
-          {creator.cover && <img src={imagePath(creator.cover)} alt="" />}
+          {creator.cover && (
+            <span className="cover-frame">
+              <CoverImage image={creator.cover} />
+            </span>
+          )}
           {(page.theme.logo || shared.signedIn !== undefined) && (
             <div className="cp-tools">
               {page.theme.logo && <img className="cp-logo" src={imagePath(page.theme.logo)} alt="" />}

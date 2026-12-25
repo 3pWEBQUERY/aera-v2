@@ -22478,9 +22478,20 @@ components:
       - field
       - code
       - message
+    CoverCrop:
+      type: object
+      description: Anker im Titelbild und Vergrösserung in Prozent.
+      additionalProperties: false
+      required: [x, y, zoom]
+      properties:
+        x: { type: number, minimum: 0, maximum: 100 }
+        y: { type: number, minimum: 0, maximum: 100 }
+        zoom: { type: integer, minimum: 100, maximum: 400 }
     Image:
       type: object
       properties:
+        crop:
+          $ref: '#/components/schemas/CoverCrop'
         media_id:
           type: string
           format: uuid
@@ -23004,6 +23015,9 @@ components:
     CreatorUpdate:
       type: object
       properties:
+        cover_crop:
+          description: Zusammen mit cover_media_id senden.
+          $ref: '#/components/schemas/CoverCrop'
         name:
           type: string
         handle:

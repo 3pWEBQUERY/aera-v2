@@ -341,6 +341,9 @@ model creators {
   annual_offer                                                         Boolean                   @default(true)
   avatar_pack                                                          String?
   own_avatar_pack_id                                                   String?                   @db.Uuid
+  cover_x                                                              Float                     @default(50)
+  cover_y                                                              Float                     @default(50)
+  cover_zoom                                                           Int                       @default(100) @db.SmallInt
   alert_events                                                         alert_events[]
   alert_widgets                                                        alert_widgets[]
   analytics_daily                                                      analytics_daily[]

@@ -40,7 +40,7 @@ export function AccountDetail({ user, detail }: { user: User; detail: AdminUserD
       <p role="status" className={note ? 'notice good stay' : 'vh'}>
         {note}
       </p>
-      <div className="overview">
+      <div className="account-detail">
         <div className="case">
           <section className="panel">
             <header className="with-tag">
@@ -50,39 +50,53 @@ export function AccountDetail({ user, detail }: { user: User; detail: AdminUserD
               </div>
               <AccountTags account={account} />
             </header>
-            <dl className="inner about">
-              <dt>{admin.email}</dt>
-              <dd>
-                {account.email}
-                {!account.email_verified && `, ${t.unverified}`}
-              </dd>
-              <dt>{t.kind}</dt>
-              <dd>
-                {creator ? (
-                  <Link href={`/admin/creator/${creator.id}`}>
-                    {t.pageOf(creator.handle)}, {admin.pageStatus[creator.status]}
-                  </Link>
-                ) : account.is_guest ? (
-                  t.guest
-                ) : (
-                  t.member
-                )}
-              </dd>
-              <dt>{admin.since}</dt>
-              <dd>{date(account.created_at)}</dd>
-              <dt>{admin.lastSeen}</dt>
-              <dd>
-                {account.last_seen_at ? postTime(account.last_seen_at, user.time_zone, locale) : admin.never}
-              </dd>
-              <dt>{admin.factor}</dt>
-              <dd>{detail.mfa_enabled ? t.factorOn : admin.factors.none}</dd>
-              <dt>{t.bought}</dt>
-              <dd>{t.counts(detail.memberships, detail.orders)}</dd>
+            <dl className="inner account-summary">
+              <div>
+                <dt>{admin.email}</dt>
+                <dd>
+                  {account.email}
+                  {!account.email_verified && `, ${t.unverified}`}
+                </dd>
+              </div>
+              <div>
+                <dt>{t.kind}</dt>
+                <dd>
+                  {creator ? (
+                    <Link href={`/admin/creator/${creator.id}`}>
+                      {t.pageOf(creator.handle)}, {admin.pageStatus[creator.status]}
+                    </Link>
+                  ) : account.is_guest ? (
+                    t.guest
+                  ) : (
+                    t.member
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt>{admin.since}</dt>
+                <dd>{date(account.created_at)}</dd>
+              </div>
+              <div>
+                <dt>{admin.lastSeen}</dt>
+                <dd>
+                  {account.last_seen_at
+                    ? postTime(account.last_seen_at, user.time_zone, locale)
+                    : admin.never}
+                </dd>
+              </div>
+              <div>
+                <dt>{admin.factor}</dt>
+                <dd>{detail.mfa_enabled ? t.factorOn : admin.factors.none}</dd>
+              </div>
+              <div>
+                <dt>{t.bought}</dt>
+                <dd>{t.counts(detail.memberships, detail.orders)}</dd>
+              </div>
               {detail.country && (
-                <>
+                <div>
                   <dt>{admin.country}</dt>
                   <dd>{detail.country}</dd>
-                </>
+                </div>
               )}
             </dl>
           </section>
