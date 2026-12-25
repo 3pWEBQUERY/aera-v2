@@ -2,6 +2,7 @@ import {
   clickUntil,
   expect,
   expectAccessible,
+  isolateRequests,
   newEmail,
   openArea,
   openSection,
@@ -25,6 +26,7 @@ test('lässt Fans reagieren, kommentieren und antworten', async ({ page, browser
       viewport: page.viewportSize(),
     })
   ).newPage();
+  await isolateRequests(fan.context(), new URL(page.url()).origin);
   await fan.goto(post);
   await expect(fan.getByRole('link', { name: 'Melde dich an,' })).toHaveAttribute('href', /anmelden/);
   await signIn(fan, newEmail());
@@ -139,6 +141,7 @@ test('sammelt in der Bibliothek, wem ein Fan folgt, und setzt Angefangenes fort'
       viewport: page.viewportSize(),
     })
   ).newPage();
+  await isolateRequests(fan.context(), new URL(page.url()).origin);
   await signIn(fan, newEmail());
   await expect(fan).toHaveURL('/uebersicht');
   await fan.goto('/bibliothek');
@@ -197,6 +200,7 @@ test('stellt E-Mails und Mitteilungen je Creator und Art ein', async ({ page, br
       viewport: page.viewportSize(),
     })
   ).newPage();
+  await isolateRequests(fan.context(), new URL(page.url()).origin);
   await signIn(fan, newEmail());
   await expect(fan).toHaveURL('/uebersicht');
   await openSection(fan, 'Benachrichtigungen');
@@ -250,4 +254,24 @@ test('gibt die eigenen Daten heraus und plant die Löschung des Kontos', async (
   await shot(page, '96-datenschutz', true);
   await page.getByRole('button', { name: 'Konto behalten' }).click();
   await expect(page.getByRole('heading', { name: 'Konto löschen' })).toBeFocused();
+});
+
+test('zeigt alle sechs Fan-Übersichten mit Titelbild auch auf schmalen Bildschirmen', async ({
+  page,
+  isMobile,
+}) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: isMobile ? 320 : 962, height: 825 });
+  await page.emulateMedia({ colorScheme: isMobile ? 'dark' : 'light' });
+  await signIn(page, newEmail());
+  await expect(page).toHaveURL('/uebersicht');
+  for (const path of ['entdecken', 'bibliothek', 'mitgliedschaften', 'kaeufe', 'anfragen', 'calls']) {
+    await page.goto('/' + path);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const art = page.locator('.fan-hero img');
+    await expect(art).toBeVisible();
+    await art.evaluate((img: HTMLImageElement) => img.decode());
+    await expectAccessible(page);
+    await shot(page, 'fan-' + path);
+  }
 });

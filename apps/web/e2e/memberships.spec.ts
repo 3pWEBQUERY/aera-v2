@@ -1,4 +1,20 @@
-import { expect, expectAccessible, linkFor, newEmail, openCheckout, send, shot, test } from './helpers';
+import {
+  clickUntil,
+  isolateRequests,
+  openArea,
+  publishPage,
+  setUpPayouts,
+  signIn,
+  withStripe,
+  expect,
+  expectAccessible,
+  linkFor,
+  newEmail,
+  openCheckout,
+  send,
+  shot,
+  test,
+} from './helpers';
 import { openShop, visitor } from './shop';
 
 test('wechselt, pausiert und kündigt eine Mitgliedschaft und zeigt die Belege', async ({ page }) => {
@@ -57,6 +73,7 @@ test('wechselt, pausiert und kündigt eine Mitgliedschaft und zeigt die Belege',
   await expect(fan).not.toHaveURL(/anmelden/);
 
   await fan.goto('http://localhost:3100/mitgliedschaften');
+  await expect(fan.getByText('Kostenlos', { exact: true })).toHaveCount(0);
   const card = fan.getByRole('article');
   await expect(card.getByText(/^Nächste Abbuchung am/)).toBeVisible();
   await expect(card.getByRole('link', { name: /^Zahlungsart ändern/ })).toHaveAttribute(
@@ -250,4 +267,47 @@ test('zeigt drei Mitgliedschaften nebeneinander und blättert ab der vierten Stu
   await fan.locator('.tier-track').press('End');
   await openCheckout(fan, 'Mitglied werden: Alles inklusive');
   await expect(fan.getByRole('dialog')).toContainText('Alles inklusive');
+});
+
+test('zeigt kostenlose Mitgliedschaften mit den freigegebenen Plänen des Creators', async ({
+  page: fan,
+  browser,
+  baseURL,
+}) => {
+  const creator = await browser.newPage({ baseURL, locale: 'de-CH' });
+  try {
+    await isolateRequests(creator.context(), baseURL);
+    const handle = await openArea(creator);
+    await publishPage(creator);
+    await withStripe(fan.context());
+    await signIn(fan, newEmail());
+    await expect(fan).toHaveURL(/\/uebersicht$/);
+    await fan.goto(`/folgen/${handle}`);
+    await clickUntil(fan.getByRole('button', { name: 'Kostenlos folgen' }), () =>
+      expect(fan.getByRole('button', { name: 'Nicht mehr folgen' })).toBeVisible({ timeout: 1000 }),
+    );
+    await fan.goto('/mitgliedschaften');
+    const free = fan.getByRole('article', { name: 'Mira Vale' });
+    await expect(free.getByText('Kostenlos', { exact: true })).toBeVisible();
+    await expect(fan.getByText('Du bist noch nirgends Mitglied')).toHaveCount(0);
+    // Vor der Freigabe der Auszahlung sind die bezahlten Pläne noch nicht öffentlich.
+    await expect(free.getByText('Backstage')).toHaveCount(0);
+    await setUpPayouts(creator);
+    await fan.reload();
+    await expect(free.getByRole('heading', { name: 'Backstage' })).toBeVisible();
+    await expect(free.getByText(/CHF.8/)).toBeVisible();
+    await expect(free.getByText('Alle Beiträge')).toBeVisible();
+    await expectAccessible(fan);
+    await shot(fan, 'fan-free', true);
+    await free.getByRole('link', { name: /Backstage/ }).click();
+    await expect(fan.getByRole('dialog')).toBeVisible();
+    await expect(
+      fan
+        .getByRole('dialog')
+        .getByText(/Backstage/)
+        .first(),
+    ).toBeVisible();
+  } finally {
+    await creator.close();
+  }
 });

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { formatPrice } from '@/lib/money';
 import { meetingTime } from '@/lib/post-time';
 import type { Call } from '@/lib/types';
+import { CreatorFace } from '../creator-face';
 import { useLocale, useMessages } from '../i18n';
 
 export const amountOf = ({ price }: Call) => formatPrice(price.amount_minor, price.currency);
@@ -78,6 +79,7 @@ function CallRows({
                 className="post-open"
                 href={side === 'fan' ? `/calls/${call.id}` : `/studio/calls/${call.id}`}
               >
+                {side === 'fan' && <CreatorFace creator={call.creator} />}
                 <span className="post-info">
                   <strong>{call.title}</strong>
                   <small suppressHydrationWarning>

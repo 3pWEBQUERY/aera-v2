@@ -27,7 +27,10 @@ async function patientFetch(url: string, init: RequestInit) {
 }
 
 /** Anfrage vom Server an die API im Namen des Besuchers. Ohne Anmeldung ergibt sie null. */
-export async function serverApi<T>(path: string): Promise<T | null> {
+export async function serverApi<T>(
+  path: string,
+  missing: 'notFound' | 'null' = 'notFound',
+): Promise<T | null> {
   const incoming = await headers();
   const forwarded: Record<string, string> = {};
   for (const name of ['cookie', 'user-agent', 'x-forwarded-for']) {
@@ -35,7 +38,7 @@ export async function serverApi<T>(path: string): Promise<T | null> {
     if (value) forwarded[name] = value;
   }
   const response = await patientFetch(`${API_URL}/v1${path}`, { headers: forwarded, cache: 'no-store' });
-  if (response.status === 401) return null;
+  if (response.status === 401 || (response.status === 404 && missing === 'null')) return null;
   if (response.status === 404) notFound();
   if (!response.ok) throw new Error(`API antwortet auf ${path} mit ${response.status}`);
   return (await response.json()) as T;

@@ -68,6 +68,13 @@ export const fanDe = {
       ban: 'Die Person kann auf deiner Seite nicht mehr schreiben und reagieren und liest im Forum nur noch, was für alle offen ist.',
     },
   },
+  fanIntro: {
+    library: 'Deine Beiträge, Kurse und Downloads an einem Ort.',
+    memberships: 'Sieh, wem du folgst, und vergleiche die Pläne deiner Creator.',
+    purchases: 'Alle Zahlungen im Überblick, mit deinen Belegen zum Herunterladen.',
+    requests: 'Verfolge deine persönlichen Aufträge vom ersten Wunsch bis zur fertigen Arbeit.',
+    calls: 'Deine Einzelgespräche und Gruppenrunden mit deinen Creatorn.',
+  },
   library: {
     nav: 'Dein Bereich',
     home: 'Start',
@@ -269,6 +276,12 @@ export const fanDe = {
     kept: 'Dein Konto bleibt',
   },
   memberships: {
+    unavailable: 'Die Pläne konnten gerade nicht geladen werden.',
+    free: 'Kostenlos',
+    plans: 'Verfügbare Pläne',
+    full: 'Alle Plätze belegt',
+    previous: 'Vorherige Creator',
+    more: 'Weitere Creator',
     empty: 'Du bist noch nirgends Mitglied',
     emptyText:
       'Mitglied wirst du auf der Seite eines Creators. Hier pausierst, wechselst oder kündigst du dann.',

@@ -55,10 +55,12 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   return (
     <FanShell
       view="library"
+      intro={t.fanIntro.library}
       user={user}
       actions={
         <>
           <Link className="btn small" href="/bestellungen">
+            <Icon name="shop" size={18} />
             {t.studio.orders}
           </Link>
           {podcasts?.items.length ? (

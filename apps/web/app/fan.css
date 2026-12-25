@@ -417,9 +417,29 @@
     flex: 1 1 auto;
     padding: 0 8px;
   }
+  .fan .side {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 12px;
+  }
+  .fan .side-foot {
+    display: none;
+  }
   .fan .fan-page {
-    grid-column: 2;
+    justify-self: end;
+    max-width: 100%;
     margin: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    text-align: center;
+  }
+}
+@media (max-width: 380px) {
+  .fan .side .brand {
+    font-size: 22px;
+  }
+  .fan .fan-page {
+    padding-inline: 8px;
+    gap: 6px;
   }
 }
 

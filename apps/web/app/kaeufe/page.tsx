@@ -1,6 +1,8 @@
 import { giftPath } from '@aera/core/gifts';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { CreatorFace } from '@/components/creator-face';
+import { FanEmpty } from '@/components/fan-hero';
 import { FanShell } from '@/components/fan-shell';
 import { Icon } from '@/components/icons';
 import { formatPrice } from '@/lib/money';
@@ -29,15 +31,24 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
     timeZone: user.time_zone,
   });
   return (
-    <FanShell view="purchases" user={user}>
+    <FanShell
+      view="purchases"
+      user={user}
+      intro={t.fanIntro.purchases}
+      actions={
+        <Link className="btn small" href="/bestellungen">
+          <Icon name="shop" size={18} />
+          {t.studio.orders}
+        </Link>
+      }
+    >
       {items.length === 0 && (
-        <div className="blank">
-          <Icon name="receipt" size={26} />
-          <span>
-            <strong>{t.purchases.empty}</strong>
-            <small>{t.purchases.emptyText}</small>
-          </span>
-        </div>
+        <FanEmpty
+          icon="receipt"
+          title={t.purchases.empty}
+          description={t.purchases.emptyText}
+          discover={t.member.discover}
+        />
       )}
       {items.length > 0 && (
         <ul className="panel payments">
@@ -45,13 +56,16 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
             const day = payment.paid_at && date.format(new Date(payment.paid_at));
             return (
               <li key={payment.id}>
-                <span>
-                  <strong>{payment.label}</strong>
-                  <small>
-                    {[payment.creator?.name, day, t.purchases.methods[payment.method]]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </small>
+                <span className="purchase-summary">
+                  {payment.creator && <CreatorFace creator={payment.creator} />}{' '}
+                  <span>
+                    <strong>{payment.label}</strong>
+                    <small>
+                      {[payment.creator?.name, day, t.purchases.methods[payment.method]]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </small>
+                  </span>
                 </span>
                 {payment.status !== 'succeeded' && (
                   <span className={`tag ${payment.status === 'failed' ? 'warn' : 'calm'}`}>

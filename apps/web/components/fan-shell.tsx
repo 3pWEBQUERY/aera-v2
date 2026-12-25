@@ -9,6 +9,7 @@ import type { Conversation, Page, User } from '@/lib/types';
 import { Brand } from './brand';
 import { initials } from './creator-page';
 import { Icon, type IconName } from './icons';
+import { FanHero } from './fan-hero';
 import { NoticeBell } from './fan-notices';
 import { FanUnread } from './inbox/fan-unread';
 
@@ -46,6 +47,7 @@ export async function FanShell({
   view,
   user,
   title,
+  intro,
   actions,
   children,
 }: {
@@ -53,6 +55,7 @@ export async function FanShell({
   user: User;
   /** Überschrift, falls sie vom Namen des Bereichs abweicht. */
   title?: string;
+  intro?: string;
   actions?: ReactNode;
   children: ReactNode;
 }) {
@@ -69,6 +72,8 @@ export async function FanShell({
       {item.key === 'inbox' && <FanUnread initial={Boolean(unread?.items.length)} />}
     </Link>
   );
+  const heading = title ?? (view === 'notices' ? messages.forum.notices.title : t[view]);
+  const bell = <NoticeBell initial={notices?.unread ?? 0} here={view === 'notices'} />;
   const name = user.display_name ?? user.email;
   /** Dorthin, wo diese Person arbeitet. Wer eine Seite und ein Team hat, wechselt im Studio. */
   const way: { href: string; icon: IconName; name: string } = user.team
@@ -99,7 +104,7 @@ export async function FanShell({
           </span>
         </div>
       </header>
-      <main id="inhalt">
+      <main id="inhalt" data-fan={intro ? view : undefined}>
         {OWNED.includes(view) && (
           <nav className="segments owned" aria-label={t.owned}>
             {ITEMS.filter((item) => OWNED.includes(item.key)).map((item) => (
@@ -109,13 +114,19 @@ export async function FanShell({
             ))}
           </nav>
         )}
-        <div className="heading">
-          <h1>{title ?? (view === 'notices' ? messages.forum.notices.title : t[view])}</h1>
-          <div className="heading-actions">
+        {intro ? (
+          <FanHero view={view} title={heading} intro={intro} bell={bell}>
             {actions}
-            <NoticeBell initial={notices?.unread ?? 0} here={view === 'notices'} />
+          </FanHero>
+        ) : (
+          <div className="heading">
+            <h1>{heading}</h1>
+            <div className="heading-actions">
+              {actions}
+              {bell}
+            </div>
           </div>
-        </div>
+        )}
         {children}
       </main>
       <nav className="dock" aria-label={t.nav}>

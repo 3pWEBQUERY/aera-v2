@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Brand } from '@/components/brand';
 import { Discover } from '@/components/discover';
+import { FanHero } from '@/components/fan-hero';
+import { Icon } from '@/components/icons';
 import { FanShell } from '@/components/fan-shell';
 import { TILE_NAMES, TILES } from '@/components/onboarding/form';
 import { webOrigin } from '@/lib/config';
@@ -48,6 +50,24 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
     ),
   ]);
   if (user?.mfa_required) redirect(confirmPath(href({ thema: topic ?? undefined, cursor })));
+  const { member } = t;
+  const searchForm = (
+    <form role="search" className="search wide" action="/entdecken">
+      {topic && <input type="hidden" name="thema" value={topic} />}
+      <input
+        type="search"
+        name="suche"
+        aria-label={member.search}
+        placeholder={member.search}
+        maxLength={100}
+        defaultValue={query}
+        key={query}
+      />
+      <button className="icon-btn" aria-label={t.studio.searchAction}>
+        <Icon name="search" size={18} />
+      </button>
+    </form>
+  );
   const content = (
     <Discover
       t={t}
@@ -65,7 +85,13 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   );
   if (user) {
     return (
-      <FanShell view="discover" user={user} title={t.member.discover}>
+      <FanShell
+        view="discover"
+        user={user}
+        title={member.discover}
+        intro={member.discoverText}
+        actions={searchForm}
+      >
         {content}
       </FanShell>
     );
@@ -83,11 +109,10 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
           </Link>
         </div>
       </header>
-      <main id="inhalt" className="discover">
-        <div>
-          <h1>{t.member.discover}</h1>
-          <p className="sub">{t.member.discoverText}</p>
-        </div>
+      <main id="inhalt" className="discover" data-fan="discover">
+        <FanHero view="discover" title={member.discover} intro={member.discoverText}>
+          {searchForm}
+        </FanHero>
         {content}
       </main>
     </>

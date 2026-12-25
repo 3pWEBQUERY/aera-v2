@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
+import { FanEmpty } from '@/components/fan-hero';
 import { FanShell } from '@/components/fan-shell';
-import { Icon } from '@/components/icons';
 import { RequestLists } from '@/components/requests/parts';
 import type { SearchParams } from '@/lib/paths';
 import { getMessages, requireUser, serverApi } from '@/lib/server';
@@ -24,15 +24,14 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   ]);
   const none = !cursor && !open?.items.length && !done?.items.length;
   return (
-    <FanShell view="requests" user={user}>
+    <FanShell view="requests" user={user} intro={t.fanIntro.requests}>
       {none ? (
-        <div className="blank">
-          <Icon name="smile" size={26} />
-          <span>
-            <strong>{t.requests.fan.none}</strong>
-            <small>{t.requests.fan.noneText}</small>
-          </span>
-        </div>
+        <FanEmpty
+          icon="smile"
+          title={t.requests.fan.none}
+          description={t.requests.fan.noneText}
+          discover={t.member.discover}
+        />
       ) : (
         <RequestLists
           open={open?.items ?? []}

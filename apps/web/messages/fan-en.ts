@@ -69,6 +69,13 @@ export const fanEn: typeof fanDe = {
       ban: 'They can no longer write or react on your page, and in the forum they only see what is open to everyone.',
     },
   },
+  fanIntro: {
+    library: 'Your posts, courses and downloads in one place.',
+    memberships: 'See who you follow and compare your creators’ plans.',
+    purchases: 'Review your payments and download your receipts.',
+    requests: 'Track your personal commissions from the first request to the finished work.',
+    calls: 'Your one-to-one calls and group sessions with creators.',
+  },
   library: {
     nav: 'Your area',
     home: 'Home',
@@ -264,6 +271,12 @@ export const fanEn: typeof fanDe = {
     kept: 'Your account stays',
   },
   memberships: {
+    unavailable: 'Plans are temporarily unavailable.',
+    free: 'Free',
+    plans: 'Available plans',
+    full: 'All spots taken',
+    previous: 'Previous creators',
+    more: 'More creators',
     empty: 'You’re not a member anywhere yet',
     emptyText: 'You can join on a creator’s page. Then you can pause, change or cancel here.',
     per: { month: 'per month', year: 'per year', once: '' },

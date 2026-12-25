@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { formatPrice } from '@/lib/money';
 import { postTime } from '@/lib/post-time';
 import type { WishRequest } from '@/lib/types';
+import { CreatorFace } from '../creator-face';
 import { useLocale, useMessages } from '../i18n';
 
 const TONES: Record<WishRequest['status'], string> = {
@@ -70,6 +71,7 @@ export function RequestRows({
                 className="post-open"
                 href={side === 'fan' ? `/anfragen/${id}` : `/studio/anfragen/${id}`}
               >
+                {side === 'fan' && <CreatorFace creator={creator} />}
                 <span className="post-info">
                   <strong>{request.title}</strong>
                   <small suppressHydrationWarning>{facts.join(' · ')}</small>

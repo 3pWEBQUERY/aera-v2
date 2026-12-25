@@ -13,12 +13,14 @@ export function CreatorCards({
   creators,
   t,
   page,
+  detailed = false,
   heading: Heading = 'h2',
 }: {
   creators: DiscoveredCreator[];
   t: Messages;
   /** Öffentliche Seite des Creators. */
   page: (handle: string) => string;
+  detailed?: boolean;
   heading?: 'h2' | 'h3';
 }) {
   return (
@@ -37,9 +39,11 @@ export function CreatorCards({
                 initials(creator.name)
               )}
             </span>
+            {detailed && <Icon name="external" size={18} />}
             <Heading>
               <a href={page(creator.handle)}>{creator.name}</a>
             </Heading>
+            {detailed && <small className="creator-handle">@{creator.handle}</small>}
             {topics.length > 0 && (
               <small>{topics.map((topic) => t.onboarding.types[topic]).join(', ')}</small>
             )}
@@ -82,21 +86,6 @@ export function Discover({
   const topics = topicsOf(types);
   return (
     <>
-      <form role="search" className="search wide" action="/entdecken">
-        {topic && <input type="hidden" name="thema" value={topic} />}
-        <input
-          type="search"
-          name="suche"
-          aria-label={member.search}
-          placeholder={member.search}
-          maxLength={100}
-          defaultValue={query}
-          key={query}
-        />
-        <button className="icon-btn" aria-label={t.studio.searchAction}>
-          <Icon name="search" size={18} />
-        </button>
-      </form>
       {topics.length > 1 && (
         <nav className="choices" aria-label={member.topics}>
           <Link href={links.topic(undefined)} aria-current={topic ? undefined : 'true'}>
@@ -109,9 +98,9 @@ export function Discover({
           ))}
         </nav>
       )}
-      {query && <h2 className="found">{t.library.results(query)}</h2>}
+      {creators.length > 0 && <h2 className="found">{query ? t.library.results(query) : member.newest}</h2>}
       {creators.length ? (
-        <CreatorCards creators={creators} t={t} page={page} heading={query ? 'h3' : 'h2'} />
+        <CreatorCards detailed creators={creators} t={t} page={page} heading="h3" />
       ) : (
         <div className="blank">
           <Icon name="search" size={26} />

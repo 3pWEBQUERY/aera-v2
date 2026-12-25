@@ -17,14 +17,18 @@ import { Client } from 'pg';
 import { DATABASE_URL, MAIL_DIR, STRIPE } from '../playwright.config';
 
 /** Jeder Test hat eine eigene IP-Adresse, damit sich die Anfragegrenzen nicht gegenseitig stören. */
+export async function isolateRequests(context: BrowserContext, baseURL: string | undefined) {
+  const ip = `10.${randomInt(255)}.${randomInt(255)}.${randomInt(1, 255)}`;
+  // Nur für die eigene Seite: Der Bucket lehnt Uploads mit fremden Kopffeldern ab.
+  await context.route(`${baseURL}/**`, (route) =>
+    // Setzt der Test selbst eine Adresse, gilt seine.
+    route.continue({ headers: { 'x-forwarded-for': ip, ...route.request().headers() } }),
+  );
+}
+
 export const test = base.extend({
   context: async ({ context, baseURL }, use) => {
-    const ip = `10.${randomInt(255)}.${randomInt(255)}.${randomInt(1, 255)}`;
-    // Nur für die eigene Seite: Der Bucket lehnt Uploads mit fremden Kopffeldern ab.
-    await context.route(`${baseURL}/**`, (route) =>
-      // Setzt der Test selbst eine Adresse, gilt seine.
-      route.continue({ headers: { 'x-forwarded-for': ip, ...route.request().headers() } }),
-    );
+    await isolateRequests(context, baseURL);
     await use(context);
   },
 });

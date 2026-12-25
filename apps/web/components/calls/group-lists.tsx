@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { meetingTime } from '@/lib/post-time';
 import type { GroupSession } from '@/lib/types';
+import { CreatorFace } from '../creator-face';
 import { useLocale, useMessages } from '../i18n';
 
 const TONES: Record<GroupSession['status'], string> = {
@@ -45,6 +46,7 @@ function GroupRows({ sessions, zone, label }: { sessions: GroupSession[]; zone: 
                 className="post-open"
                 href={mine ? `/studio/calls/gruppen/${session.id}` : `/calls/gruppe/${session.id}`}
               >
+                {!mine && <CreatorFace creator={session.creator} />}
                 <span className="post-info">
                   <strong>{session.title}</strong>
                   <small suppressHydrationWarning>{facts.join(' · ')}</small>

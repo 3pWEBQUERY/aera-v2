@@ -3,15 +3,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
-import { imagePath } from '@/lib/images';
 import { formatPrice } from '@/lib/money';
 import type { ChangePreview, Price, PublicPage, RetentionOffer, Subscription } from '@/lib/types';
 import type { Messages } from '@/messages';
 import { Badges } from './badges';
-import { initials } from './creator-page';
+import { CreatorFace } from './creator-face';
 import { Dialog } from './dialog';
 import { useLocale, useMessages } from './i18n';
-import { Icon } from './icons';
 import { useAction } from './use-action';
 
 const REASONS = [
@@ -102,15 +100,6 @@ export function Memberships({
 
   return (
     <>
-      {items.length === 0 && (
-        <div className="blank">
-          <Icon name="card" size={26} />
-          <span>
-            <strong>{t.empty}</strong>
-            <small>{t.emptyText}</small>
-          </span>
-        </div>
-      )}
       <div className="memberships" ref={title} tabIndex={-1}>
         {running.map((item) => (
           <Card
@@ -210,9 +199,7 @@ function Card({
   return (
     <article className="panel membership" aria-label={creator.name}>
       <div className="person">
-        <span className="face" aria-hidden="true">
-          {creator.avatar ? <img src={imagePath(creator.avatar)} alt="" /> : initials(creator.name)}
-        </span>
+        <CreatorFace creator={creator} />
         <span>
           <strong>{creator.name}</strong>
           <small>

@@ -19,6 +19,7 @@ import './calls.css';
 import './courses.css';
 import './offers.css';
 import './fan.css';
+import './fan-overviews.css';
 import './channels.css';
 import './growth.css';
 import './goals.css';

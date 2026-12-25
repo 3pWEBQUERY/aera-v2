@@ -3,7 +3,8 @@ import { duration } from '@/lib/files';
 import { imagePath } from '@/lib/images';
 import type { CreatorRef, LibraryCreator, LibraryItem } from '@/lib/types';
 import type { Locale, Messages } from '@/messages';
-import { initials } from './creator-page';
+import { CreatorFace } from './creator-face';
+import { FanEmpty } from './fan-hero';
 import { Icon } from './icons';
 import { POST_ICONS } from './post-tiles';
 
@@ -18,12 +19,6 @@ interface Links {
 
 /** Arten, wie sie in der Adresse stehen. */
 export const KIND_PATHS = { post: 'beitraege', product: 'produkte', course: 'kurse' } as const;
-
-const Face = ({ creator }: { creator: CreatorRef }) => (
-  <span className="face" aria-hidden="true">
-    {creator.avatar ? <img src={imagePath(creator.avatar)} alt="" /> : initials(creator.name)}
-  </span>
-);
 
 /** Reihe der Creator, denen man folgt oder bei denen man etwas gekauft hat. */
 export const People = ({
@@ -47,7 +42,7 @@ export const People = ({
         href={href(creator.handle)}
         aria-current={creator.id === current ? 'true' : undefined}
       >
-        <Face creator={creator} />
+        <CreatorFace creator={creator} />
         {creator.name}
       </Link>
     ))}
@@ -123,16 +118,12 @@ export function Library({
   const t = messages.library;
   if (!creators.length) {
     return (
-      <div className="blank">
-        <Icon name="library" size={26} />
-        <span>
-          <strong>{t.empty}</strong>
-          <small>{t.emptyText}</small>
-        </span>
-        <Link className="btn small" href="/entdecken">
-          {messages.member.discover}
-        </Link>
-      </div>
+      <FanEmpty
+        icon="library"
+        title={t.empty}
+        description={t.emptyText}
+        discover={messages.member.discover}
+      />
     );
   }
   const date = new Intl.DateTimeFormat(locale === 'de' ? 'de-CH' : 'en-GB', {
@@ -154,7 +145,7 @@ export function Library({
 
       {creator && (
         <div className="panel person">
-          <Face creator={creator} />
+          <CreatorFace creator={creator} />
           <span>
             <strong>{creator.name}</strong>
             <small>

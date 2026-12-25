@@ -302,6 +302,7 @@ export interface Tier {
   description: string | null;
   benefits: string[];
   member_limit: number | null;
+  seats_left: number | null;
   trial_days: number | null;
   trial_text: string | null;
   image: ApiImage | null;
