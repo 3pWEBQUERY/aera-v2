@@ -2118,7 +2118,12 @@ export interface HighlightRun {
 }
 export interface HighlightOverview {
   available: boolean;
-  usage: { limit_minutes: number; used_minutes: number; resets_at: string };
+  usage: {
+    limit_minutes: number;
+    used_minutes: number;
+    resets_at: string;
+    renewal: 'renews' | 'ends' | 'unpaid';
+  };
   items: HighlightRun[];
 }
 export interface HighlightClip {

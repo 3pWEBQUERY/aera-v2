@@ -98,6 +98,7 @@ import {
   giveUpClip,
   giveUpHighlights,
   releaseHighlights,
+  searchOriginal,
   type HighlightTools,
 } from './highlights';
 import { processImage } from './image';
@@ -425,7 +426,17 @@ const workers = [
     LONG_VIDEO_QUEUE,
     1,
     {
-      convert: (data) => convertVideo({ ...videoTools, turns }, data),
+      convert: (data) =>
+        convertVideo(
+          {
+            ...{ ...videoTools, turns },
+            first: (id, original) =>
+              searchOriginal({ ...highlightTools, turns }, id, original, (err, run) =>
+                log.error({ err, run }, 'Highlights warten auf das umgewandelte Video'),
+              ),
+          },
+          data,
+        ),
       // In dieser Schlange, damit nie ein langes Video und die Spracherkennung zugleich rechnen.
       highlights: (data) => findHighlights({ ...highlightTools, turns }, data),
     },

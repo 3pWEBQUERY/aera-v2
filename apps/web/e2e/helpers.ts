@@ -555,15 +555,17 @@ export async function endStreams(handle: string) {
 export async function countedVisits(handle: string, source: string, count: number) {
   const db = new Client({ connectionString: DATABASE_URL });
   await db.connect();
+  // Gezählt wird nach Schweizer Tagen (STATS_ZONE). Kurz nach Mitternacht ist das nicht der Tag der Datenbank.
+  const today = "(now() at time zone 'Europe/Zurich')::date";
   try {
     await db.query(
       `insert into analytics_daily (creator_id, day, metric, dimension, value)
-      select id, current_date, 'visits', $2, $3 from creators where handle = $1`,
+      select id, ${today}, 'visits', $2, $3 from creators where handle = $1`,
       [handle, source, count],
     );
     await db.query(
       `insert into post_stats_daily (creator_id, post_id, day, source, views)
-      select c.id, p.id, current_date, $2, 1 from creators c join posts p on p.creator_id = c.id and p.title = 'Hallo'
+      select c.id, p.id, ${today}, $2, 1 from creators c join posts p on p.creator_id = c.id and p.title = 'Hallo'
       where c.handle = $1`,
       [handle, source],
     );
@@ -625,8 +627,8 @@ export async function givePlan(handle: string, plan: 'pro' | 'premium' | 'busine
   await db.connect();
   try {
     await db.query(
-      `insert into creator_plans (creator_id, plan_code, status, stripe_subscription_id)
-      select id, $2, 'active', 'sub_' || gen_random_uuid() from creators where handle = $1`,
+      `insert into creator_plans (creator_id, plan_code, status, stripe_subscription_id, current_period_start, current_period_end)
+      select id, $2, 'active', 'sub_' || gen_random_uuid(), now() - interval '10 days', now() + interval '20 days' from creators where handle = $1`,
       [handle, plan],
     );
   } finally {

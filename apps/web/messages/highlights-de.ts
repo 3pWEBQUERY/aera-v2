@@ -5,16 +5,20 @@ export const highlightsDe = {
     intro:
       'Aus einem langen Video werden kurze Clips im Hochformat für TikTok, Reels und Shorts, mit Untertiteln und deiner Adresse. Eine KI schlägt die Stellen vor, du entscheidest.',
     fresh: 'Neue Highlights',
-    left: (free: string, all: string) => `Noch ${free} von ${all} Minuten diesen Monat`,
+    left: (free: string, all: string) => `Noch ${free} von ${all} Minuten frei`,
     minutes: 'Freie Minuten',
     minutesFree: 'Minuten frei',
     perMonth: (all: string) => `${all} Minuten im Monat`,
-    refill: (day: string) => `Am ${day} wieder voll`,
+    renewal: {
+      renews: (day: string) => `Am ${day} wieder voll`,
+      ends: (day: string) => `Dein Tarif endet am ${day}`,
+      unpaid: () => 'Nach der offenen Abbuchung wieder voll',
+    },
     pick: 'Video wählen',
     pickLabel: 'Deine Videos ab einer Minute',
     pickMissing: 'Wähle ein Video.',
     noVideos: 'Du hast noch kein Video, das mindestens eine Minute dauert. Lade eines hoch.',
-    tooLong: 'Länger als deine freien Minuten in diesem Monat',
+    tooLong: 'Länger als deine freien Minuten',
     start: 'Highlights suchen',
     started: 'Die Suche läuft. Du kannst die Seite verlassen.',
     upload: 'Video hochladen',
@@ -36,7 +40,7 @@ export const highlightsDe = {
     toPlans: 'Tarife ansehen',
     unavailable: 'Highlights sind bald verfügbar. Wir richten sie gerade ein.',
     runs: 'Deine Videos',
-    converting: 'Dein Video wird umgewandelt, danach beginnt die Suche.',
+    converting: 'Dein Video wird vorbereitet. Die Suche beginnt von selbst.',
     states: {
       queued: 'Wartet, bis andere Videos fertig sind.',
       transcribing: 'Der Ton wird in Text umgewandelt.',
@@ -106,7 +110,7 @@ export const highlightsDe = {
 export const highlightErrorsDe = {
   highlights_unavailable: 'Highlights sind noch nicht verfügbar.',
   highlights_running: 'Dafür läuft schon eine Suche. Warte, bis sie fertig ist.',
-  highlight_limit_reached: 'So viele Minuten hast du diesen Monat nicht mehr frei.',
+  highlight_limit_reached: 'So viele Minuten hast du nicht mehr frei.',
   video_too_short: 'Das Video muss mindestens eine Minute dauern.',
   clip_not_ready: 'Der Clip wird gerade geschnitten. Versuch es gleich nochmals.',
 };

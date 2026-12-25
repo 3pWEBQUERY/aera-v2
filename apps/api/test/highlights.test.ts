@@ -119,6 +119,34 @@ describe('Highlights', () => {
     expect((await overview(c)).usage.used_minutes).toBe(240);
   });
 
+  it('zählt die Minuten seit der letzten Abbuchung', async () => {
+    const c = await creator();
+    const day = (n: number) => new Date(Date.now() + n * 86_400_000);
+    const run = async (minutes: number, created_at: Date) =>
+      h.db.highlight_runs.create({
+        data: {
+          ...{ creator_id: c.id, media_id: (await video(c, minutes)).id, created_at },
+          ...{ source_ms: minutes * 60_000, status: 'ready' },
+        },
+      });
+    const plan = (data: object) => h.db.creator_plans.updateMany({ where: { creator_id: c.id }, data });
+    await run(100, day(-20));
+    await run(40, day(-3));
+    const period = { current_period_start: day(-10), current_period_end: day(20) };
+    await plan(period);
+    const usage = async () => (await overview(c)).usage;
+    const resets_at = period.current_period_end.toISOString();
+    expect(await usage()).toEqual({ limit_minutes: 300, used_minutes: 40, resets_at, renewal: 'renews' });
+    // Ein Wechsel mittendrin ändert die Grenze, nicht den Verbrauch.
+    await plan({ plan_code: 'premium' });
+    expect(await usage()).toMatchObject({ limit_minutes: 900, used_minutes: 40 });
+    await plan({ cancel_at_period_end: true });
+    expect(await usage()).toMatchObject({ used_minutes: 40, resets_at, renewal: 'ends' });
+    // Ohne Zahlung gibt es keine neuen Minuten.
+    await plan({ cancel_at_period_end: false, status: 'past_due' });
+    expect(await usage()).toMatchObject({ used_minutes: 140, renewal: 'unpaid' });
+  });
+
   it('sagt, wenn der Server noch nicht eingerichtet ist', async () => {
     const c = await creator();
     await h.redis.del(HIGHLIGHTS_READY_KEY);

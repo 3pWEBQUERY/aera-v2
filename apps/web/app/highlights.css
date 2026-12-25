@@ -62,15 +62,19 @@
 .hl-clips {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
-  align-items: start;
+  /* Alle Karten sind so hoch wie die höchste, auch über die Reihen hinweg. */
+  grid-auto-rows: 1fr;
   gap: 18px;
 }
 .hl-clip {
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
 }
 .hl-clip video,
 .hl-wait {
   display: block;
+  flex: none;
   width: 100%;
   aspect-ratio: 9 / 16;
   background: #000;
@@ -86,7 +90,9 @@
   text-align: center;
 }
 .hl-text {
-  display: grid;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   gap: 10px;
   padding: 16px 18px 18px;
 }
@@ -98,8 +104,12 @@
 }
 .hl-text .refer-actions {
   flex-wrap: wrap;
+  margin-top: auto;
 }
+/* Ein langer Text rollt. Die angeschnittene Zeile zeigt, dass noch mehr kommt. */
 .hl-post {
+  max-height: 8.6lh;
+  overflow-y: auto;
   overflow-wrap: anywhere;
   white-space: pre-line;
 }

@@ -39,7 +39,16 @@ export interface VideoTools {
 }
 
 /** Zum Umwandeln braucht es dazu die Prüfung des Originals. */
-export type ConvertTools = VideoTools & ScanDeps;
+export type ConvertTools = VideoTools &
+  ScanDeps & {
+    /** Vor dem Umwandeln und zwischen den Teilen, mit dem geprüften Original. Was darauf wartet, kommt so früher dran. */
+    first?: (id: string, original: Original) => Promise<unknown>;
+  };
+/** Ein hochgeladenes Video auf der Platte des Workers. */
+export interface Original {
+  file: string;
+  duration_ms: number;
+}
 
 /** Kurze Seite des Bildes und Datenrate, höchstens. Weniger braucht es bei ruhigen Bildern von selbst. */
 const SIZES: Record<Rendition, { side: number; crf: number; kbits: number; fps: number }> = {
@@ -54,7 +63,12 @@ const LONG_WORK = 5 * 60;
 /** So oft meldet ffmpeg, wie weit es ist. */
 const REPORT_SECONDS = 2;
 /** Nur Behälter, die ein Video in einer Datei tragen. Wiedergabelisten könnten auf fremde Adressen zeigen. */
-const INPUT = ['-protocol_whitelist', 'file', '-format_whitelist', 'mov,mp4,m4a,3gp,3g2,mj2,matroska,webm'];
+export const INPUT = [
+  '-protocol_whitelist',
+  'file',
+  '-format_whitelist',
+  'mov,mp4,m4a,3gp,3g2,mj2,matroska,webm',
+];
 
 /** Die Datei ist kein brauchbares Video: Ein neuer Versuch ändert daran nichts. */
 export class Unusable extends Error {}
@@ -154,21 +168,29 @@ const AAC = ['-c:a', 'aac', '-b:a', '128k', '-ac', '2', '-ar', '48000'];
 const renditionsOf = ({ width, height }: Info) =>
   RENDITIONS.filter((name) => name === 'high' || Math.min(width, height) > SIZES.low.side * 1.2);
 
-/** Bild in allen Fassungen als [high] und [low]. */
-function pictureFilter(info: Info) {
-  const names = renditionsOf(info);
-  const scale = (name: Rendition) => {
-    const factor = Math.min(1, SIZES[name].side / Math.min(info.width, info.height));
-    return `scale=${even(info.width * factor)}:${even(info.height * factor)}`;
-  };
-  // Erst verkleinern, dann die Farben umrechnen: In 4K wäre das die vierfache Arbeit. Die kleine Fassung entsteht aus der
-  // grossen.
+/** Grösse des Bildes in einer Fassung. */
+export function sizeOf({ width, height }: Info, name: Rendition) {
+  const factor = Math.min(1, SIZES[name].side / Math.min(width, height));
+  return { width: even(width * factor), height: even(height * factor) };
+}
+const scale = (info: Info, name: Rendition) => {
+  const { width, height } = sizeOf(info, name);
+  return `scale=${width}:${height}`;
+};
+/** Vom Original zur grossen Fassung. */
+export function pictureOf(info: Info) {
+  // Erst verkleinern, dann die Farben umrechnen: In 4K wäre das die vierfache Arbeit.
   const tonemap =
     info.hdr &&
     `setparams=color_primaries=${info.hdr.color_primaries}:colorspace=${info.hdr.color_space},${TONEMAP}`;
+  return `[0:${info.index}]${scale(info, 'high')}:flags=area,${tonemap || ''}setsar=1,format=yuv420p`;
+}
+/** Bild in allen Fassungen als [high] und [low]. Die kleine entsteht aus der grossen. */
+function pictureFilter(info: Info) {
+  const names = renditionsOf(info);
   return [
-    `[0:${info.index}]${scale('high')}:flags=area,${tonemap || ''}setsar=1,format=yuv420p,split=${names.length}[high]${names.length > 1 ? '[rest]' : ''}`,
-    ...(names.length > 1 ? [`[rest]${scale('low')},setsar=1[low]`] : []),
+    `${pictureOf(info)},split=${names.length}[high]${names.length > 1 ? '[rest]' : ''}`,
+    ...(names.length > 1 ? [`[rest]${scale(info, 'low')},setsar=1[low]`] : []),
   ].join(';');
 }
 /** H.264 für die Fassung an Stelle `i` der Ausgabe. */
@@ -240,7 +262,7 @@ async function convertInParts(
   info: Info,
   seconds: number,
 ) {
-  const { storage, threads, signal } = tools;
+  const { storage, threads, signal, first } = tools;
   const names = renditionsOf(info);
   const n = String(threads);
   const filter = pictureFilter(info);
@@ -266,6 +288,7 @@ async function convertInParts(
   const follower = follow(id, info.duration_ms, tools, done * seconds * 1000);
   try {
     for (let part = 0; part < count; part++) {
+      await follower.aside(async () => first?.(id, { file: source, duration_ms: info.duration_ms! }));
       const start = part * seconds;
       if (part >= done) {
         await run(
@@ -349,7 +372,7 @@ export function follow(
   from = 0,
 ) {
   const working = () => performance.now() - (turns?.pausedMs() ?? 0);
-  const start = working();
+  let start = working();
   let percent = 0;
   let seconds_left: number | null = null;
   const tell = () => {
@@ -375,6 +398,12 @@ export function follow(
     read(text: string, offset = 0) {
       const at = Number(/out_time_us=(\d+)/.exec(text)?.[1] ?? 0) / 1000;
       if (at) reach(offset + at);
+    },
+    /** Andere Arbeit dazwischen. Sie zählt nicht für die Restzeit. */
+    async aside(task: () => Promise<unknown>) {
+      const before = working();
+      await task();
+      start += working() - before;
     },
     stop: () => clearInterval(timer),
   };

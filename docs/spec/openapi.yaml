@@ -32840,14 +32840,24 @@ components:
           description: Minuten Video je Monat im Tarif, 0 = nicht dabei
         used_minutes:
           type: integer
+          description: Seit der letzten Abbuchung des Tarifs
         resets_at:
           type: string
           format: date-time
+          description: Nächste Abbuchung oder Ende des Tarifs
+        renewal:
+          type: string
+          enum:
+          - renews
+          - ends
+          - unpaid
+          description: Was mit den Minuten geschieht. Bei `unpaid` ist eine Abbuchung offen, neue gibt es erst nach der Zahlung.
       additionalProperties: false
       required:
       - limit_minutes
       - used_minutes
       - resets_at
+      - renewal
     HighlightOverview:
       type: object
       properties:

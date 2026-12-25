@@ -6,16 +6,20 @@ export const highlightsEn: typeof highlightsDe = {
     intro:
       'Turn a long video into short vertical clips for TikTok, Reels and Shorts, with subtitles and your address. An AI suggests the moments, you decide.',
     fresh: 'New highlights',
-    left: (free: string, all: string) => `${free} of ${all} minutes left this month`,
+    left: (free: string, all: string) => `${free} of ${all} minutes left`,
     minutes: 'Minutes left',
     minutesFree: 'minutes left',
     perMonth: (all: string) => `${all} minutes a month`,
-    refill: (day: string) => `Full again on ${day}`,
+    renewal: {
+      renews: (day: string) => `Full again on ${day}`,
+      ends: (day: string) => `Your plan ends on ${day}`,
+      unpaid: () => 'Full again after the open payment',
+    },
     pick: 'Choose a video',
     pickLabel: 'Your videos of one minute or more',
     pickMissing: 'Choose a video.',
     noVideos: 'You don’t have a video of at least one minute yet. Upload one.',
-    tooLong: 'Longer than the minutes you have left this month',
+    tooLong: 'Longer than the minutes you have left',
     start: 'Find highlights',
     started: 'The search is running. You can leave this page.',
     upload: 'Upload a video',
@@ -37,7 +41,7 @@ export const highlightsEn: typeof highlightsDe = {
     toPlans: 'See plans',
     unavailable: 'Highlights are coming soon. We’re setting them up.',
     runs: 'Your videos',
-    converting: 'Your video is being converted, then the search begins.',
+    converting: 'Your video is being prepared. The search starts by itself.',
     states: {
       queued: 'Waiting for other videos to finish.',
       transcribing: 'Turning the sound into text.',
@@ -106,7 +110,7 @@ export const highlightsEn: typeof highlightsDe = {
 export const highlightErrorsEn: typeof highlightErrorsDe = {
   highlights_unavailable: 'Highlights aren’t available yet.',
   highlights_running: 'A search for this is already running. Wait until it’s done.',
-  highlight_limit_reached: 'You don’t have that many minutes left this month.',
+  highlight_limit_reached: 'You don’t have that many minutes left.',
   video_too_short: 'The video has to be at least one minute long.',
   clip_not_ready: 'The clip is being cut. Try again in a moment.',
 };

@@ -23,8 +23,17 @@ test('macht aus einem langen Video Clips, die sich ändern und herunterladen las
   await page.reload();
   await expect(page.getByRole('meter', { name: 'Freie Minuten' })).toHaveAttribute(
     'aria-valuetext',
-    'Noch 300 von 300 Minuten diesen Monat',
+    'Noch 300 von 300 Minuten frei',
   );
+  const renewal = new Date();
+  renewal.setUTCDate(renewal.getUTCDate() + 20);
+  const day = renewal.toLocaleDateString('de-CH', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Europe/Zurich',
+  });
+  await expect(page.getByText(`Am ${day} wieder voll`)).toBeVisible();
   await expectAccessible(page);
   await shot(page, '130-highlights-minuten', true);
   const pick = page.getByRole('dialog', { name: 'Video wählen' });
@@ -39,7 +48,7 @@ test('macht aus einem langen Video Clips, die sich ändern und herunterladen las
   await expect(page.getByText('Das Video muss mindestens eine Minute dauern.')).toBeVisible();
   await upload.setInputFiles(film('atelier.mp4', 62));
   // Die Suche beginnt von selbst, sobald das Video umgewandelt ist.
-  await expect(page.getByText('Dein Video wird umgewandelt, danach beginnt die Suche.')).toBeVisible();
+  await expect(page.getByText('Dein Video wird vorbereitet. Die Suche beginnt von selbst.')).toBeVisible();
   await shot(page, '131-highlights-laeuft');
   await expectAccessible(page);
 
@@ -64,6 +73,9 @@ test('macht aus einem langen Video Clips, die sich ändern und herunterladen las
   await expect(form.getByLabel('Beginn im Video')).toBeFocused();
   await form.getByLabel('Ende im Video').fill('0:12.5');
   await form.getByLabel('Titel', { exact: true }).fill('Mein Morgen im Atelier');
+  await form
+    .getByLabel('Text für den Beitrag')
+    .fill(`${'Ein ganzer Morgen im Atelier, von Anfang an. '.repeat(20)}#atelier`);
   await form.getByLabel('Sichtbarer Teil').fill('20');
   await form.getByLabel('Zeile 1', { exact: true }).fill('Jeden Tag setze ich');
   await expectAccessible(page);
@@ -77,6 +89,21 @@ test('macht aus einem langen Video Clips, die sich ändern und herunterladen las
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.duration || 0)).toBeCloseTo(12.5, 0);
   await shot(page, '134-highlights-ganzes-bild', true);
 
+  // Ein langer Text macht seine Karte nicht höher, und die Knöpfe stehen überall gleich weit unten.
+  const sizes = await clips.evaluateAll((cards) =>
+    cards.map((card) => {
+      const { bottom, height } = card.getBoundingClientRect();
+      const actions = card.querySelector('.refer-actions')!.getBoundingClientRect();
+      return [height, bottom - actions.bottom].map(Math.round);
+    }),
+  );
+  expect(sizes[1]).toEqual(sizes[0]);
+  const long = page.getByText('Ein ganzer Morgen im Atelier');
+  await long.focus();
+  await page.keyboard.press('End');
+  await expect.poll(() => long.evaluate((text) => text.scrollTop)).toBeGreaterThan(0);
+  await expectAccessible(page);
+
   const saved = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Herunterladen: Mein Morgen im Atelier' }).click();
   expect((await saved).suggestedFilename()).toMatch(/\.mp4$/);
@@ -87,7 +114,7 @@ test('macht aus einem langen Video Clips, die sich ändern und herunterladen las
   await page.goto('/studio/highlights');
   await expect(page.getByRole('meter', { name: 'Freie Minuten' })).toHaveAttribute(
     'aria-valuetext',
-    'Noch 298 von 300 Minuten diesen Monat',
+    'Noch 298 von 300 Minuten frei',
   );
   // Dasselbe Video steht jetzt zur Auswahl.
   await clickUntil(page.getByRole('button', { name: 'Video wählen' }), () =>

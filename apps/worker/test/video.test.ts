@@ -13,7 +13,7 @@ import { scanMissing, type ScanDeps } from '../src/scan';
 import type { Scanners } from '../src/scanners';
 import { publishDuePosts } from '../src/scheduled-posts';
 import type { Mail } from '../src/mailer';
-import { makeClip, processVideo } from '../src/video';
+import { makeClip, processVideo, type Original } from '../src/video';
 import { sendVideoFailedEmail, sendVideoLimitEmail } from '../src/video-email';
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -215,6 +215,8 @@ it('macht ein langes Video nach einem Abbruch dort fertig, wo es war', async () 
   const { id, storage_key } = await upload(readFileSync(file));
   const stop = new AbortController();
   const states: Conversion[] = [];
+  /** Wie viele Teile vor jedem Aufruf fertig waren. */
+  const looked: number[] = [];
   const saved = () => [...files.keys()].filter((key) => key.startsWith(`videos/${id}/teile/`));
   const slow = {
     ...storage,
@@ -227,9 +229,16 @@ it('macht ein langes Video nach einem Abbruch dort fertig, wo es war', async () 
   const tools = {
     ...{ ...checks, db, threads: 2 },
     showProgress: async (_: string, state: Conversion) => states.push(state),
+    first: async (media: string, original: Original) => {
+      expect(media).toBe(id);
+      expect(original.duration_ms).toBeCloseTo(250_000, -3);
+      expect(readFileSync(original.file).length).toBe(files.get(storage_key)!.length);
+      looked.push(saved().length);
+    },
   };
   await expect(processVideo({ ...tools, storage: slow, signal: stop.signal }, { id })).rejects.toThrow();
   expect(saved()).toHaveLength(2);
+  expect(looked).toEqual([0, 2]);
   const before = files.get(saved()[0]!);
 
   states.length = 0;

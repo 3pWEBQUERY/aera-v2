@@ -29,6 +29,7 @@ import {
   giveUpHighlights,
   neededParts,
   releaseHighlights,
+  searchOriginal,
   type HighlightTools,
 } from '../src/highlights';
 import { createTranscribe } from '../src/speech';
@@ -59,7 +60,7 @@ function film(name: string, sound = true) {
   ]);
   return readFileSync(file);
 }
-async function convert(body: Buffer) {
+async function upload(body: Buffer) {
   const storage_key = `uploads/${Math.random()}`;
   files.set(storage_key, body);
   const { id } = await db.media_assets.create({
@@ -68,6 +69,10 @@ async function convert(body: Buffer) {
       ...{ file_name: 'film.mp4', mime_type: 'video/mp4', size_bytes: body.length },
     },
   });
+  return id;
+}
+async function convert(body: Buffer) {
+  const id = await upload(body);
   const checks = {
     scanners: {},
     sendModeration: async () => {},
@@ -189,8 +194,46 @@ it('findet Stellen und schneidet daraus einen Clip im Hochformat', async () => {
   expect(cuts).toHaveLength(1);
 }, 60_000);
 
+it('sucht und schneidet schon im Original, bevor es umgewandelt ist', async () => {
+  const body = readFileSync(join(folder, 'film.mp4'));
+  const media = await upload(body);
+  const { id } = await startRun(media);
+  const original = { file: join(folder, 'film.mp4'), duration_ms: 75_000 };
+  const errors: unknown[] = [];
+  const search = (more?: Partial<HighlightTools>) =>
+    searchOriginal(tools(more), media, original, (err) => errors.push(err));
+
+  // Was scheitert, hält das Umwandeln nicht auf und wartet auf den nächsten Versuch.
+  await search({ choose: async () => Promise.reject(new Error('überlastet')) });
+  expect(errors).toHaveLength(1);
+  expect((await run(id)).status).toBe('queued');
+  const stop = new AbortController();
+  const stopped = async () => {
+    stop.abort();
+    throw new Error('beendet');
+  };
+  await expect(search({ choose: stopped, signal: stop.signal })).rejects.toThrow('beendet');
+
+  await search();
+  const {
+    status,
+    highlight_clips: [clip],
+  } = await run(id);
+  expect(status).toBe('ready');
+  expect(cuts).toEqual([[clip!.id, 1]]);
+  expect(readFileSync(original.file).equals(body)).toBe(true);
+  expect(await cutClip(tools(), { id: clip!.id })).toBe('ready');
+  const { streams, format } = probe(`highlights/${clip!.id}/1.mp4`);
+  expect(streams[0]).toMatchObject({ codec_name: 'h264', width: 1080, height: 1920 });
+  expect(streams[1].codec_name).toBe('aac');
+  expect(Number(format.duration)).toBeCloseTo(8, 0);
+  // Danach ist nichts mehr zu tun.
+  await search();
+  expect(cuts).toHaveLength(1);
+}, 60_000);
+
 it('schneidet nach einer Änderung neu und räumt die alte Fassung weg', async () => {
-  const clip = await db.highlight_clips.findFirstOrThrow();
+  const clip = await db.highlight_clips.findFirstOrThrow({ where: { highlight_runs: { media_id } } });
   const old = clip.storage_key!;
   await db.highlight_clips.update({
     where: { id: clip.id },
@@ -217,7 +260,7 @@ it('schneidet nach einer Änderung neu und räumt die alte Fassung weg', async (
 }, 60_000);
 
 it('verwirft, was inzwischen geändert oder gelöscht ist', async () => {
-  const clip = await db.highlight_clips.findFirstOrThrow();
+  const clip = await db.highlight_clips.findFirstOrThrow({ where: { highlight_runs: { media_id } } });
   await db.highlight_clips.update({ where: { id: clip.id }, data: { status: 'queued', revision: 4 } });
   const late = {
     ...storage,
