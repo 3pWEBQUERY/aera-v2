@@ -1,4 +1,5 @@
 import { stripeConnection } from '@aera/core/env';
+import type { PageLocale } from '@aera/core/translation';
 import type { CheckoutReference, Currency } from '@aera/db/purchases';
 import Stripe from 'stripe';
 import type { Env } from '../env';
@@ -35,7 +36,14 @@ export interface PaidInvoice {
 }
 
 export interface Billing {
-  createCustomer(input: { userId: string; email: string; currency: Currency }): Promise<string>;
+  createCustomer(input: {
+    userId: string;
+    email: string;
+    currency: Currency;
+    locale: PageLocale;
+  }): Promise<string>;
+  /** Sprache der von Stripe verschickten Nachrichten und Rechnungen. */
+  setCustomerLocale(customer: string, locale: PageLocale): Promise<void>;
   createPrice(input: {
     priceId: string;
     label: string;
@@ -127,12 +135,19 @@ export function createBilling(env: Env): Billing | null {
     return [{ id: items.data[0]!.id, price }];
   };
   return {
-    async createCustomer({ userId, email, currency }) {
+    async createCustomer({ userId, email, currency, locale }) {
       const customer = await stripe.customers.create(
-        { email, metadata: { user_id: userId, currency } },
+        { email, preferred_locales: [locale], metadata: { user_id: userId, currency } },
         { idempotencyKey: `customer/${userId}/${currency}/${email}` },
       );
       return customer.id;
+    },
+    async setCustomerLocale(customer, locale) {
+      await stripe.customers.update(
+        customer,
+        { preferred_locales: [locale] },
+        { timeout: 2000, maxNetworkRetries: 0 },
+      );
     },
     async createPrice({ priceId, label, amount, currency, interval }) {
       const price = await stripe.prices.create(

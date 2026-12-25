@@ -2,7 +2,7 @@ import { PROOF_HEADER, solveProof } from '@aera/core/proof';
 import { randomUUID } from 'node:crypto';
 import { hashToken } from '@aera/core/tokens';
 import { completeOrder, syncSubscription } from '@aera/db/purchases';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { code, createFakeBilling, createHarness, type Harness } from './harness';
 
 let h: Harness;
@@ -87,6 +87,38 @@ const status = async (client: Client, token: string) =>
 const newEmail = () => `fan${++count}@example.com`;
 
 describe('Angebot', () => {
+  it('übernimmt die Kontosprache für neue und bestehende Stripe-Kunden je Währung', async () => {
+    const c = await creator();
+    const fan = await h.signIn(newEmail());
+    expect((await fan.request('PATCH', '/v1/me', { locale: 'fr' })).statusCode).toBe(200);
+    expect((await buy(fan, unlock(c))).statusCode).toBe(201);
+    const chf = await h.db.stripe_customers.findFirstOrThrow({ where: { user_id: fan.user.id } });
+    expect(stripe.customerLocales.get(chf.stripe_customer_id)).toBe('fr');
+    const eur = await h.db.stripe_customers.create({
+      data: { user_id: fan.user.id, currency: 'EUR', stripe_customer_id: 'cus_eur_' + randomUUID() },
+    });
+    expect((await fan.request('PATCH', '/v1/me', { locale: 'nl' })).statusCode).toBe(200);
+    expect(stripe.customerLocales.get(chf.stripe_customer_id)).toBe('nl');
+    expect(stripe.customerLocales.get(eur.stripe_customer_id)).toBe('nl');
+  });
+
+  it('speichert die Sprache auch bei einem Stripe-Ausfall und überträgt sie beim nächsten Speichern', async () => {
+    const fan = await h.signIn(newEmail());
+    const customer = await h.db.stripe_customers.create({
+      data: { user_id: fan.user.id, currency: 'CHF', stripe_customer_id: 'cus_chf_' + randomUUID() },
+    });
+    const sync = vi.spyOn(billing, 'setCustomerLocale').mockRejectedValueOnce(new Error('offline'));
+    try {
+      const save = () => fan.request('PATCH', '/v1/me', { locale: 'it' });
+      expect((await save()).json().locale).toBe('it');
+      expect(stripe.customerLocales.has(customer.stripe_customer_id)).toBe(false);
+      expect((await save()).statusCode).toBe(200);
+      expect(stripe.customerLocales.get(customer.stripe_customer_id)).toBe('it');
+    } finally {
+      sync.mockRestore();
+    }
+  });
+
   it('nennt Preis, Zahlungsarten und das angemeldete Konto', async () => {
     const c = await creator();
     const guest = await h.browser().request('POST', '/v1/checkout/quote', unlock(c));

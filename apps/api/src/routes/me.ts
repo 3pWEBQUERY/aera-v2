@@ -71,6 +71,26 @@ export async function meRoutes(app: App) {
         }),
       );
     } else await db.users.update(update);
+
+    // Nur die gespeicherte Kontosprache an Stripe geben, keine temporäre Browserwahl.
+    const { billing } = app.ctx;
+    const { locale } = request.body;
+    if (locale && billing) {
+      const customers = await db.stripe_customers.findMany({
+        where: { user_id: auth.userId },
+        select: { stripe_customer_id: true },
+      });
+      await Promise.all(
+        customers.map(async ({ stripe_customer_id }) => {
+          try {
+            await billing.setCustomerLocale(stripe_customer_id, locale);
+          } catch {
+            // Eine Störung bei Stripe darf das Speichern des Profils nicht verhindern.
+            request.log.warn('Stripe konnte die Rechnungssprache nicht übernehmen');
+          }
+        }),
+      );
+    }
     return userView(db, env, auth);
   });
 

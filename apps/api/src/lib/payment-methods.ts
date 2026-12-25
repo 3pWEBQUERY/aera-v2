@@ -1,3 +1,4 @@
+import { storedLocale } from '@aera/core/translation';
 import type { DbLike, payment_methods } from '@aera/db';
 import type { Currency } from '@aera/db/purchases';
 import type { FastifyBaseLogger } from 'fastify';
@@ -35,13 +36,18 @@ export async function savedMethods(
 export async function customerFor(
   db: DbLike,
   billing: Billing,
-  user: { id: string; email: string | null },
+  user: { id: string; email: string | null; locale: string },
   currency: Currency,
 ) {
   const key = { user_id: user.id, currency };
   const known = await db.stripe_customers.findUnique({ where: { user_id_currency: key } });
   if (known) return known.stripe_customer_id;
-  const id = await billing.createCustomer({ userId: user.id, email: user.email!, currency });
+  const id = await billing.createCustomer({
+    userId: user.id,
+    email: user.email!,
+    currency,
+    locale: storedLocale(user.locale),
+  });
   await db.stripe_customers.createMany({
     data: { ...key, stripe_customer_id: id },
     skipDuplicates: true,

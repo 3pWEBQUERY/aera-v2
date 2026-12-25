@@ -65,6 +65,7 @@ export function createFakeBilling() {
     prices: 0,
     coupons: [] as object[],
     customers: 0,
+    customerLocales: new Map<string, string>(),
     wallets: [] as string[],
     /** Änderungen an Mitgliedschaften, in der Reihenfolge der Aufrufe. */
     changes: [] as unknown[][],
@@ -72,7 +73,14 @@ export function createFakeBilling() {
     decline: false,
   };
   const billing: Billing = {
-    createCustomer: async () => `cus_${++state.customers}`,
+    async createCustomer({ locale }) {
+      const id = `cus_${++state.customers}`;
+      state.customerLocales.set(id, locale);
+      return id;
+    },
+    async setCustomerLocale(id, locale) {
+      state.customerLocales.set(id, locale);
+    },
     createPrice: async ({ priceId }) => `price_${priceId}_${++state.prices}`,
     createCoupon: async (input) => `coupon_${state.coupons.push(input)}`,
     async startCheckout(input) {

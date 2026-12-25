@@ -107,7 +107,22 @@ const announce = async ({ subscription, invoice }) => {
 };
 
 const routes = [
-  ['POST', /^\/v1\/customers$/, (body) => (need(body, 'email'), save('cus', { object: 'customer' }))],
+  [
+    'POST',
+    /^\/v1\/customers$/,
+    (body) => {
+      need(body, 'email', 'preferred_locales[0]');
+      return save('cus', { object: 'customer', preferred_locales: [body['preferred_locales[0]']] });
+    },
+  ],
+  [
+    'POST',
+    /^\/v1\/customers\/(\w+)$/,
+    (body, id) => {
+      need(body, 'preferred_locales[0]');
+      return Object.assign(find(id), { preferred_locales: [body['preferred_locales[0]']] });
+    },
+  ],
   [
     'POST',
     /^\/v1\/prices$/,
