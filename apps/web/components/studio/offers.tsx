@@ -6,7 +6,7 @@ import type { Tier } from '@/lib/types';
 import { useArea } from '../area/area';
 import { byPrice, monthlyPrice } from '../area/offers';
 import { Blank } from '../area/sections';
-import { useMessages } from '../i18n';
+import { useLocale, useMessages } from '../i18n';
 import { Icon } from '../icons';
 import { TierCard } from '../tier-card';
 import { Benefits, TipAmounts } from '../page-parts';
@@ -100,6 +100,7 @@ function StudioTier({ tier }: { tier: Tier }) {
 }
 
 function Products() {
+  const locale = useLocale();
   const { area: t, studio } = useMessages();
   const { data, open } = useArea();
   const add = () => open({ kind: 'product' });
@@ -118,12 +119,18 @@ function Products() {
         <ul className="panel">
           {data.products.map((product) => {
             const { license_keys_left: keys, files, status } = product;
-            const stock = keys !== null ? t.keysLeft(keys) : files.length ? t.files(files.length) : t.noFiles;
+            const stock = product.available
+              ? product.available.reduce((a, b) => a + b, 0) + (locale === 'de' ? ' verfügbar' : ' available')
+              : keys !== null
+                ? t.keysLeft(keys)
+                : files.length
+                  ? t.files(files.length)
+                  : t.noFiles;
             return (
               <OfferRow
                 key={product.id}
                 item={product}
-                icon={keys === null ? 'file' : 'key'}
+                icon={product.goods ? 'shop' : keys === null ? 'file' : 'key'}
                 action={t.productEdit}
                 tag={status === 'published' ? null : status === 'blocked' ? t.suspended : t.isDraft}
                 onClick={() => open({ kind: 'product', id: product.id })}

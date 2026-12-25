@@ -169,6 +169,8 @@ async function isNewFollow(person: string, eventId: string) {
 }
 const addPushes = (jobs: PushJob[]) =>
   pushes.addBulk(jobs.map((job) => ({ name: 'push', data: job, opts: pushOptions(job) })));
+import { dueBoxes } from '@aera/db/boxes';
+import { sendShopMail } from './shop-mail';
 const deps = {
   db,
   payments,
@@ -494,6 +496,8 @@ const workers = [
     exchange_rates: () => saveExchangeRates(db),
     publish_posts: async () => {
       await publishDuePosts(db);
+      await dueBoxes(db).catch((err) => log.error({ err }, 'Monatspakete'));
+      await sendShopMail(deps).catch((err) => log.error({ err }, 'Bestellnachrichten'));
       await applyLaterPrices(db);
       await sendPrepared();
       await sendBroadcasts(db, {

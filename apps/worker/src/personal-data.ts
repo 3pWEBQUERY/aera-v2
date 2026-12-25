@@ -60,6 +60,12 @@ const parts = (id: string): Record<string, Prisma.Sql> => {
     treue_belohnungen: Prisma.sql`select c.name as creator, r.months, r.reward, coalesce(r.badge, p.title, d.name) as title, g.granted_at
       from loyalty_grants g join loyalty_rules r on r.id = g.rule_id join creators c on c.id = g.creator_id
       left join posts p on p.id = r.post_id left join products d on d.id = r.product_id where g.user_id = ${user}`,
+    lieferungen: Prisma.sql`select s.order_id,s.status,s.tracking,s.tracking_url,s.return_note,
+      s.details->'address' as anschrift, s.details->'billing' as rechnungsadresse, s.details->'note' as nachricht,
+      (select jsonb_agg(l->'answers') from jsonb_array_elements(s.details->'lines') l) as personalisierung
+      from shipments s join orders o on o.id=s.order_id where o.user_id=${user}`,
+    monatspakete: Prisma.sql`select product_id,destination,next_at from shop_boxes where user_id=${user} and destination is not null`,
+    produktbenachrichtigungen: Prisma.sql`select product_id,variant from shop_watches where user_id=${user}`,
     bestellungen: Prisma.sql`select o.id, c.name as creator, o.status, o.currency, o.total_minor, o.created_at, o.paid_at,
         (select jsonb_agg(jsonb_build_object('kind', i.kind, 'title', coalesce(p.title, d.name, k.name, b.name), 'amount_minor', i.amount_minor, 'tip_message', i.tip_message))
           from order_items i left join posts p on p.id = i.post_id left join products d on d.id = i.product_id

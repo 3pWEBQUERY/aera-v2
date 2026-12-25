@@ -65,7 +65,10 @@ export function BundleEditor({ id }: { id?: string }) {
   // Was schon im Bundle steckt, bleibt wählbar, auch wenn es gerade nicht im Shop steht.
   const offered = <T extends { id: string; status: string }>(items: T[], inside: string[] = []) =>
     items.filter((item) => item.status === 'published' || inside.includes(item.id));
-  const products = offered(data.products, bundle?.product_ids);
+  const products = offered(
+    data.products.filter((p) => !p.goods),
+    bundle?.product_ids,
+  );
   const courses = offered(data.courses, bundle?.course_ids);
   const contents = [...products, ...courses];
   const ready = contents.filter((item) => chosen.includes(item.id) && item.status === 'published');

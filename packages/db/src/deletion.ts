@@ -9,6 +9,9 @@ const openMoney = Prisma.sql`
   exists (select 1 from transfers t where t.creator_id = c.id and t.status in ('scheduled', 'awaiting_delivery', 'held'))
   or exists (select 1 from payments p where p.creator_id = c.id and p.status = 'succeeded' and p.creator_net_minor is null)
   or exists (select 1 from paid_messages m where m.creator_id = c.id and m.status = 'awaiting_reply')
+  or exists (select 1 from shipments s join orders o on o.id=s.order_id
+             where s.creator_id=c.id and o.status in ('paid','partially_refunded')
+             and s.status in ('new','making','ready','review','return_requested','return_approved'))
   or exists (select 1 from requests q where q.creator_id = c.id and q.status in ('open', 'accepted', 'delivering'))
   or exists (select 1 from bookings b where b.creator_id = c.id and b.status in ('booked', 'taken'))
   or exists (select 1 from group_seats g where g.creator_id = c.id and g.status in ('booked', 'taken'))
@@ -234,6 +237,16 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
       tx,
       Prisma.sql`p.creator_id = ${creator.id}::uuid or p.partner_id = ${creator.id}::uuid`,
     );
+  await tx.shop_boxes.deleteMany({ where: { user_id } });
+  await tx.shop_watches.deleteMany({ where: { user_id } });
+  // Offene Lieferungen brauchen die Adresse noch. Für erledigte bleiben nur die Buchungsdaten.
+  await tx.$executeRaw`
+    update shipments s set tracking=null, tracking_url=null, return_note=null, label_url=null,
+      details=(s.details-'billing'-'note'-'address'-'lines')||jsonb_build_object(
+        'address',jsonb_build_object('name','–','street','','zip','','city','','country',s.details#>>'{address,country}'),
+        'billing',null,'note','','lines',(select jsonb_agg(l||'{"answers":[]}'::jsonb) from jsonb_array_elements(s.details->'lines') l))
+    from orders o where o.id=s.order_id and o.user_id=${user_id}::uuid
+     and (o.status in ('expired','failed','refunded') or s.status in ('done','returned','sent'))`;
   await tx.waitlist_entries.deleteMany({ where: { user_id } });
   await tx.push_subscriptions.deleteMany({ where: { user_id } });
   await tx.sessions.deleteMany({ where: { user_id } });
@@ -406,6 +419,9 @@ export async function anonymizeAccount(tx: DbLike, userId: string, now = new Dat
       where: { creator_id: creator.id },
       data: { status: 'archived', description: null },
     });
+    await tx.shop_settings.deleteMany({ where: { creator_id: creator.id } });
+    await tx.shop_boxes.deleteMany({ where: { products: { creator_id: creator.id } } });
+    await tx.shop_watches.deleteMany({ where: { products: { creator_id: creator.id } } });
     await tx.booking_settings.deleteMany({ where: { creator_id: creator.id } });
     await tx.group_sessions.updateMany({
       where: { creator_id: creator.id, status: { in: ['draft', 'published'] } },

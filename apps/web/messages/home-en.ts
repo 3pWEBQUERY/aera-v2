@@ -2,7 +2,7 @@ export const homeEn = {
   home: {
     metaTitle: 'Ovateo – Earn from your work, under your own name',
     metaDescription:
-      'Memberships, single posts, tips, paid messages and digital products on a page of your own. For fans: support independent creators directly.',
+      'Memberships, single posts, tips, paid messages, downloads and physical goods on your own page. For fans: support independent creators directly.',
     example: 'Example',
     close: 'Close',
     menuTitle: 'Menu',
@@ -27,7 +27,7 @@ export const homeEn = {
       title1: 'Earn from',
       title2: 'your work.',
       title3: 'Under your own name.',
-      lede: 'Sell memberships, posts and digital products directly to your fans. On your own page, at your own prices.',
+      lede: 'Sell memberships, posts, downloads and physical products directly to your fans. On your own page, at your own prices.',
       start: 'Open a studio',
       fans: 'Ovateo for fans',
       films: 'Four example profiles',

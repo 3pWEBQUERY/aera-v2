@@ -1,3 +1,4 @@
+import { GoodsBuy, AddDownload, GoodsPrice } from './shop/cart';
 import { PageLogo, PageName } from './page-logo';
 import { CoverImage } from './cover-image';
 import type { PageEvent, Question } from '@aera/core/page';
@@ -389,14 +390,18 @@ const Shelf = ({
           {product.cover ? (
             <img src={imagePath(product.cover)} alt="" />
           ) : (
-            <Icon name={product.kind === 'license_key' ? 'key' : 'file'} size={26} />
+            <Icon name={product.goods ? 'shop' : product.kind === 'license_key' ? 'key' : 'file'} size={26} />
           )}
           {(product.owned || product.sold_out) && (
             <span className="lock">{product.owned ? t.site.owned : t.site.soldOut}</span>
           )}
         </span>
         <strong>{product.name}</strong>
-        <PriceLine prices={product.prices} currency={currency} t={t} locale={locale} />
+        {product.goods ? (
+          <GoodsPrice product={product} currency={currency} />
+        ) : (
+          <PriceLine prices={product.prices} currency={currency} t={t} locale={locale} />
+        )}
       </a>
     ))}
   </div>
@@ -1190,6 +1195,16 @@ export function SitePost({
           />
         )}
         {/* Sind Kommentare aus, kann der Creator sie hier wieder einschalten. */}
+        {post.related?.length ? (
+          <Shelf
+            products={post.related}
+            handle={page.creator.handle}
+            currency={page.creator.default_currency}
+            t={t}
+            locale={locale}
+            links={links}
+          />
+        ) : null}
         {comments && (comments.enabled || comments.viewer.role === 'creator') && (
           <Comments
             postId={post.id}
@@ -1228,12 +1243,12 @@ export function SiteProduct({
           {product.cover ? (
             <img src={imagePath(product.cover)} alt={product.cover.alt ?? ''} />
           ) : (
-            <Icon name={product.kind === 'license_key' ? 'key' : 'file'} size={40} />
+            <Icon name={product.goods ? 'shop' : product.kind === 'license_key' ? 'key' : 'file'} size={40} />
           )}
         </div>
         <div className="product-text">
           <h1>{product.name}</h1>
-          <PriceLine prices={product.prices} currency={currency} t={t} locale={locale} />
+          {!product.goods && <PriceLine prices={product.prices} currency={currency} t={t} locale={locale} />}
           {price?.model === 'pay_what_you_want' && (
             <p className="sub">
               {t.site.minimum}
@@ -1243,40 +1258,52 @@ export function SiteProduct({
             </p>
           )}
           {product.description && <p className="cp-text">{product.description}</p>}
-          <ul className="benefits">
-            {product.kind === 'license_key' && (
-              <li>
-                <Icon name="key" size={16} />
-                {goods.key}
-              </li>
-            )}
-            {product.file_count > 0 && (
-              <li>
-                <Icon name="file" size={16} />
-                {goods.files(product.file_count, product.file_types.join(', '))},{' '}
-                {fileSize(product.total_bytes, locale)}
-              </li>
-            )}
-            <li>
-              <Icon name="download" size={16} />
-              {goods.after}
-            </li>
-          </ul>
-          {product.owned ? (
-            <a className="bbtn" href={links.delivery(product.id)}>
-              {t.site.toDelivery}
-            </a>
-          ) : product.sold_out ? (
-            <p className="tag warn">{t.site.soldOut}</p>
+          {product.goods ? (
+            <GoodsBuy product={product} currency={currency} preview={preview} />
           ) : (
-            price && (
-              <BuyButton
-                preview={preview}
-                item={{ kind: 'product', id: product.id, currency: price.currency }}
-              >
-                {t.site.buy}
-              </BuyButton>
-            )
+            <>
+              <ul className="benefits">
+                {product.kind === 'license_key' && (
+                  <li>
+                    <Icon name="key" size={16} />
+                    {goods.key}
+                  </li>
+                )}
+                {product.file_count > 0 && (
+                  <li>
+                    <Icon name="file" size={16} />
+                    {goods.files(product.file_count, product.file_types.join(', '))},{' '}
+                    {fileSize(product.total_bytes, locale)}
+                  </li>
+                )}
+                <li>
+                  <Icon name="download" size={16} />
+                  {goods.after}
+                </li>
+              </ul>
+              {product.owned ? (
+                <a className="bbtn" href={links.delivery(product.id)}>
+                  {t.site.toDelivery}
+                </a>
+              ) : product.sold_out ? (
+                <p className="tag warn">{t.site.soldOut}</p>
+              ) : (
+                price && (
+                  <BuyButton
+                    preview={preview}
+                    item={{ kind: 'product', id: product.id, currency: price.currency }}
+                  >
+                    {t.site.buy}
+                  </BuyButton>
+                )
+              )}
+              {!preview &&
+                !product.owned &&
+                price?.model === 'fixed' &&
+                !price.sale &&
+                price.currency === currency &&
+                product.kind !== 'license_key' && <AddDownload product={product} price={price} />}
+            </>
           )}
         </div>
         <Foot page={page} t={t} links={links} path={`/produkt/${product.slug}`} />

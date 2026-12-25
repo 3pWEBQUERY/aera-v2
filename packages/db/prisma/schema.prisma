@@ -443,6 +443,7 @@ model creators {
   requests                                                             requests[]
   sales_settings_log                                                   sales_settings_log[]
   sessions                                                             sessions[]
+  shop_settings                                                        shop_settings?
   split_shares                                                         split_shares[]
   splits_splits_creator_idTocreators                                   splits[]                  @relation("splits_creator_idTocreators")
   splits_splits_recipient_idTocreators                                 splits[]                  @relation("splits_recipient_idTocreators")
@@ -1246,6 +1247,7 @@ model orders {
   paid_messages              paid_messages?
   payments                   payments[]
   requests                   requests?
+  shipments                  shipments?
 
   @@unique([creator_id, id])
   @@index([creator_id, created_at(sort: Desc)])
@@ -1742,6 +1744,7 @@ model products {
   deleted_at     DateTime?        @db.Timestamptz(6)
   created_at     DateTime         @default(now()) @db.Timestamptz(6)
   updated_at     DateTime         @default(now()) @db.Timestamptz(6)
+  goods          Json?
   bundle_items   bundle_items[]
   campaign_pages campaign_pages[]
   license_keys   license_keys[]
@@ -1752,6 +1755,9 @@ model products {
   media_assets   media_assets?    @relation(fields: [creator_id, cover_media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
   creators       creators         @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   promo_codes    promo_codes[]
+  shop_boxes     shop_boxes[]
+  shop_lines     shop_lines[]
+  shop_watches   shop_watches[]
   splits         splits[]
 
   @@unique([creator_id, id])
@@ -1959,6 +1965,7 @@ model subscriptions {
   offers                                                   offers[]
   offers_offers_creator_id_won_back_fromTosubscriptions    offers[]                @relation("offers_creator_id_won_back_fromTosubscriptions")
   payments                                                 payments[]
+  shop_boxes                                               shop_boxes[]
   subscription_events                                      subscription_events[]
   fan_referral_links                                       fan_referral_links?     @relation(fields: [creator_id, fan_referral_link_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
   prices_subscriptions_creator_id_pending_price_idToprices prices?                 @relation("subscriptions_creator_id_pending_price_idToprices", fields: [creator_id, pending_price_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
@@ -2092,6 +2099,7 @@ model tiers {
   post_access_rules                                             post_access_rules[]
   prices                                                        prices[]
   promo_codes                                                   promo_codes[]
+  shop_boxes                                                    shop_boxes[]
   subscriptions_subscriptions_creator_id_pending_tier_idTotiers subscriptions[]        @relation("subscriptions_creator_id_pending_tier_idTotiers")
   subscriptions_subscriptions_creator_id_tier_idTotiers         subscriptions[]        @relation("subscriptions_creator_id_tier_idTotiers")
   creators                                                      creators               @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -2241,6 +2249,8 @@ model users {
   requests                                                               requests[]
   sales_settings_log                                                     sales_settings_log[]
   sessions                                                               sessions[]
+  shop_boxes                                                             shop_boxes[]
+  shop_watches                                                           shop_watches[]
   splits                                                                 splits[]
   stripe_customers                                                       stripe_customers[]
   subscriptions                                                          subscriptions[]
@@ -4127,4 +4137,81 @@ model creator_plan_history {
   plans           plans         @relation(fields: [plan_code], references: [code], onDelete: NoAction, onUpdate: NoAction)
 
   @@id([creator_plan_id, valid_until])
+}
+
+model shop_settings {
+  creator_id String   @id @db.Uuid
+  settings   Json
+  creators   creators @relation(fields: [creator_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model shipments {
+  order_id     String       @id @db.Uuid
+  creator_id   String       @db.Uuid
+  details      Json
+  postage      Int
+  status       String       @default("new")
+  tracking     String?
+  tracking_url String?
+  return_note  String?
+  label_url    String?
+  fulfillment  String?
+  updated_at   DateTime     @default(now()) @db.Timestamptz(6)
+  orders       orders       @relation(fields: [creator_id, order_id], references: [creator_id, id], onDelete: Cascade, onUpdate: NoAction)
+  shop_lines   shop_lines[]
+  shop_mail    shop_mail[]
+
+  @@unique([creator_id, order_id])
+}
+
+model shop_lines {
+  order_id   String    @db.Uuid
+  product_id String    @db.Uuid
+  variant    String    @db.Uuid
+  quantity   Int
+  shipments  shipments @relation(fields: [order_id], references: [order_id], onDelete: Cascade, onUpdate: NoAction)
+  products   products  @relation(fields: [product_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([order_id, product_id, variant])
+  @@index([product_id, variant])
+}
+
+model shop_watches {
+  user_id    String   @db.Uuid
+  product_id String   @db.Uuid
+  variant    String   @db.Uuid
+  products   products @relation(fields: [product_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users      users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([user_id, product_id, variant])
+}
+
+model shop_boxes {
+  user_id         String        @db.Uuid
+  product_id      String        @db.Uuid
+  subscription_id String        @db.Uuid
+  tier_id         String        @db.Uuid
+  variant         String        @db.Uuid
+  rate            String        @db.Uuid
+  destination     Json?
+  next_at         DateTime      @default(now()) @db.Timestamptz(6)
+  products        products      @relation(fields: [product_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  subscriptions   subscriptions @relation(fields: [subscription_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tiers           tiers         @relation(fields: [tier_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users           users         @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([user_id, product_id])
+  @@index([next_at])
+}
+
+model shop_mail {
+  id        String     @id @default(dbgenerated("uuid_v7()")) @db.Uuid
+  order_id  String?    @db.Uuid
+  event     String
+  attempts  Int        @default(0)
+  next_at   DateTime   @default(now()) @db.Timestamptz(6)
+  shipments shipments? @relation(fields: [order_id], references: [order_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([order_id, event])
+  @@index([next_at])
 }

@@ -44,6 +44,7 @@ export function Result({
       ).catch(() => null);
       if (!current) return;
       if (status && status.status !== 'processing') {
+        if (status.shipping && status.status === 'paid') window.dispatchEvent(new Event('ovateo-paid'));
         setState(status);
         if (status.has_access) bought.current(status.kind);
       } else if (Date.now() > until) setState('slow');
@@ -100,8 +101,18 @@ export function Result({
     <>
       <div role="status" className="bought">
         <Icon name="ok" size={28} />
-        <h3>{t.done[kind]}</h3>
-        <p>{state.access_by_email && kind !== 'tip' ? t.byEmail : `${t.doneText[kind]} ${t.mailed}`}</p>
+        <h3>{state.shipping ? messages.studio.orders : t.done[kind]}</h3>
+        <p>
+          {state.shipping ? (
+            <>
+              <a href={origin + '/bestellungen'}>{messages.studio.orders} ↗</a> · {t.mailed}
+            </>
+          ) : state.access_by_email && kind !== 'tip' ? (
+            t.byEmail
+          ) : (
+            `${t.doneText[kind]} ${t.mailed}`
+          )}
+        </p>
       </div>
       {link && (
         <CopyLink

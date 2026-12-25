@@ -282,6 +282,36 @@ export const topics = [
       action: 'Checkliste öffnen',
     },
     {
+      slug: 'waren',
+      title: 'Handgemachte Waren verkaufen und verschicken',
+      intro:
+        'Du kannst neben einem Tutorial die fertige Arbeit anbieten. Ein Schal lässt sich etwa als Einzelstück oder als Auftragsarbeit mit Wunschstickerei verkaufen.',
+      steps: [
+        'Lege unter «Versand» mindestens ein Versandprofil oder eine Abholung an. Trage die Länder als zweistellige Codes ein. Der Grundpreis gilt pro Bestellung. Der Gewichtspreis kommt pro angebrochenem Kilogramm dazu.',
+        'Wähle im Studio «Angebote», dann «Produkt anlegen» und «Physisches Produkt». Ergänze Fotos, Beschreibung und Preis. Lege für jede Kombination aus Farbe und Grösse eine Variante an.',
+        'Für Lagerware trägst du die gesamte Stückzahl einschliesslich der bereits verkauften Stücke ein. Für Auftragsarbeiten gibst du an, wie viele du gleichzeitig herstellen kannst. Ein Platz wird wieder frei, wenn der Auftrag versandbereit ist.',
+        'Füge unter «Personalisierung» bei Bedarf ein Feld für den Wunschtext mit Aufpreis hinzu. Über «Unter Beiträgen und Videos zeigen» kannst du dein Tutorial auswählen.',
+        'Veröffentliche das Produkt. Eine bezahlte Bestellung erscheint im Studio unter «Bestellungen». Dort kannst du den Lieferschein drucken, den Status aktualisieren und die Sendungsnummer eintragen.',
+        'Käufer können unter «Bestellungen» eine Rückgabe anfragen. Prüfe die Anfrage und bestätige den Wareneingang erst nach der Prüfung der Rücksendung. Die Erstattung löst du separat aus.',
+      ],
+      path: '/studio/versand',
+      action: 'Versand einrichten',
+    },
+    {
+      slug: 'monatspaket',
+      title: 'Ein Monatspaket für zahlende Mitglieder anbieten',
+      intro:
+        'Ein Paket pro Monat ist im Preis der ausgewählten Stufe enthalten. Die Versandkosten übernimmst du.',
+      steps: [
+        'Lege ein physisches Produkt ohne Personalisierung an und richte mindestens eine Standardlieferung ein. Einzelstücke, Express und Abholung sind für Monatspakete ausgeschlossen.',
+        'Wähle unter «Kollektion, Aktion und Mitgliedervorteile» die veröffentlichte Stufe aus. Achte darauf, dass der Preis deiner Stufe die Waren und das Porto deckt.',
+        'Nach der ersten Zahlung können Mitglieder auf der Produktseite die gewünschte Variante auswählen, die Lieferadresse angeben und das Monatspaket aktivieren. Es entsteht keine weitere Abbuchung.',
+        'Der erste Auftrag entsteht bei der Anmeldung. Für spätere Lieferungen prüft Ovateo die Mitgliedschaft und den Bestand erneut. Unter «Bestellungen» können Mitglieder künftige Pakete abbestellen, ohne die Mitgliedschaft zu kündigen.',
+      ],
+      path: '/studio/angebote',
+      action: 'Angebote öffnen',
+    },
+    {
       slug: 'download',
       title: 'Ein digitales Produkt zum Download anbieten',
       intro: 'Biete Dateien wie ein Album, eine Vorlage oder ein E-Book einzeln im Shop an.',

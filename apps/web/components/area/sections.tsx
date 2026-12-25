@@ -165,11 +165,14 @@ function Offers() {
             <PriceLine prices={product.prices} currency={currency} t={messages} locale={locale} />
             {product.description && <p className="sub clamp">{product.description}</p>}
             <p className={product.license_keys_left === 0 ? 'todo' : 'sub'}>
-              {product.license_keys_left !== null
-                ? t.keysLeft(product.license_keys_left)
-                : product.files.length
-                  ? t.files(product.files.length)
-                  : t.noFiles}
+              {product.available
+                ? product.available.reduce((a, b) => a + b, 0) +
+                  (locale === 'de' ? ' verfügbar' : ' available')
+                : product.license_keys_left !== null
+                  ? t.keysLeft(product.license_keys_left)
+                  : product.files.length
+                    ? t.files(product.files.length)
+                    : t.noFiles}
             </p>
             <button
               type="button"

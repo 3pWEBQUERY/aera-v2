@@ -77,6 +77,7 @@ import { passRoutes } from './routes/passes';
 import { promoCodeRoutes } from './routes/promo-codes';
 import { privacyRoutes } from './routes/privacy';
 import { podcastRoutes } from './routes/podcasts';
+import { shopRoutes } from './routes/shop';
 import { productRoutes } from './routes/products';
 import { publicPageRoutes } from './routes/public-page';
 import { importRoutes } from './routes/imports';
@@ -166,6 +167,7 @@ export async function buildApp(ctx: Context) {
       linkRequestRoutes,
       teamRoutes,
       tierRoutes,
+      shopRoutes,
       productRoutes,
       priceSuggestionRoutes,
       postRoutes,

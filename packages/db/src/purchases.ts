@@ -1,3 +1,4 @@
+import type { Parcel } from '@aera/core/shop';
 import { splitPayment } from '@aera/core/fees';
 import { giftLabel } from '@aera/core/gifts';
 import { passLabel } from '@aera/core/passes';
@@ -34,7 +35,7 @@ export type Currency = 'CHF' | 'EUR' | 'USD';
 /** Eine Position der Bestellung. `amount` steht in der kleinsten Einheit der Währung. */
 export type OrderLine = { amount: number; priceId?: string } & (
   | { kind: 'post'; postId: string; accessHours?: number }
-  | { kind: 'product'; productId: string }
+  | { kind: 'product'; productId: string; parcel?: Parcel }
   | { kind: 'course'; courseId: string }
   /** `productIds` und `courseIds`: was im Moment des Kaufs im Bundle steckt. `partners`: Anteile bei einem gemeinsamen Bundle (P-2). */
   | {
@@ -87,6 +88,7 @@ export async function createOrder(
   },
 ) {
   const { creatorId: creator_id, line } = order;
+  const parcel = line.kind === 'product' ? line.parcel : undefined;
   const row = await tx.orders.create({
     data: {
       creator_id,
@@ -102,44 +104,67 @@ export async function createOrder(
       fan_referral_link_id: order.fanReferralLinkId,
       utm: order.utm,
       order_items: {
-        create: {
-          kind: line.kind,
-          amount_minor: line.amount,
-          price_id: line.priceId,
-          access_hours: 'accessHours' in line ? line.accessHours : undefined,
-          post_id: line.kind === 'post' ? line.postId : undefined,
-          product_id: line.kind === 'product' ? line.productId : undefined,
-          message_unlock_id: line.kind === 'message_unlock' ? line.messageUnlockId : undefined,
-          bundle_id: line.kind === 'bundle' ? line.bundleId : undefined,
-          bundle_product_ids: line.kind === 'bundle' ? line.productIds : undefined,
-          bundle_values:
-            line.kind === 'bundle'
-              ? await bundleValues(tx, [...line.productIds, ...line.courseIds], order.currency)
-              : undefined,
-          bundle_course_ids: line.kind === 'bundle' ? line.courseIds : undefined,
-          course_id: line.kind === 'course' ? line.courseId : undefined,
-          bundle_shares: line.kind === 'bundle' ? line.partners : undefined,
-          pass_id: line.kind === 'pass' ? line.passId : undefined,
-          tip_message: line.kind === 'tip' ? line.message : undefined,
-          gifts:
-            line.kind === 'gift'
-              ? {
-                  create: {
-                    creator_id,
-                    tier_id: line.tierId,
-                    post_id: line.postId,
-                    months: line.months,
-                    code: giftCode(),
-                    sender_name: line.senderName,
-                    recipient_email: line.recipientEmail,
-                    message: line.message,
-                  },
-                }
-              : undefined,
-        },
+        create: parcel
+          ? parcel.lines.map((l) => ({ kind: 'product', product_id: l.product, amount_minor: l.amount }))
+          : {
+              kind: line.kind,
+              amount_minor: line.amount,
+              price_id: line.priceId,
+              access_hours: 'accessHours' in line ? line.accessHours : undefined,
+              post_id: line.kind === 'post' ? line.postId : undefined,
+              product_id: line.kind === 'product' ? line.productId : undefined,
+              message_unlock_id: line.kind === 'message_unlock' ? line.messageUnlockId : undefined,
+              bundle_id: line.kind === 'bundle' ? line.bundleId : undefined,
+              bundle_product_ids: line.kind === 'bundle' ? line.productIds : undefined,
+              bundle_values:
+                line.kind === 'bundle'
+                  ? await bundleValues(tx, [...line.productIds, ...line.courseIds], order.currency)
+                  : undefined,
+              bundle_course_ids: line.kind === 'bundle' ? line.courseIds : undefined,
+              course_id: line.kind === 'course' ? line.courseId : undefined,
+              bundle_shares: line.kind === 'bundle' ? line.partners : undefined,
+              pass_id: line.kind === 'pass' ? line.passId : undefined,
+              tip_message: line.kind === 'tip' ? line.message : undefined,
+              gifts:
+                line.kind === 'gift'
+                  ? {
+                      create: {
+                        creator_id,
+                        tier_id: line.tierId,
+                        post_id: line.postId,
+                        months: line.months,
+                        code: giftCode(),
+                        sender_name: line.senderName,
+                        recipient_email: line.recipientEmail,
+                        message: line.message,
+                      },
+                    }
+                  : undefined,
+            },
       },
     },
   });
+  if (parcel) {
+    const counts = new Map<string, { variant: string; product_id: string; quantity: number }>();
+    for (const l of parcel.lines) {
+      if (!l.variant) continue;
+      const key = l.product + l.variant;
+      counts.set(key, {
+        product_id: l.product,
+        variant: l.variant,
+        quantity: l.qty + (counts.get(key)?.quantity ?? 0),
+      });
+    }
+    await tx.shipments.create({
+      data: {
+        creator_id,
+        order_id: row.id,
+        details: parcel,
+        postage: parcel.postage,
+        shop_lines: { create: [...counts.values()] },
+      },
+    });
+  }
   if (line.kind === 'paid_message') await draftPaidMessage(tx, row, line);
   if (line.kind === 'request') await draftRequest(tx, row, line);
   if (line.kind === 'booking') await draftBooking(tx, row, line);
@@ -209,8 +234,14 @@ export async function completeOrder(tx: DbLike, orderId: string, paidAt: Date): 
   if (!count) return null;
   const order = await tx.orders.findUniqueOrThrow({
     where: { id: orderId },
-    include: { order_items: true },
+    include: { order_items: true, shipments: true },
   });
+  if (order.shipments) {
+    await tx.shop_mail.createMany({
+      data: [{ order_id: order.id, event: 'seller' }],
+      skipDuplicates: true,
+    });
+  }
   // War der Kauf schon abgelaufen, ist das Guthaben zurück und muss nochmals weg.
   await alignCredit(tx, order.id);
   const products = order.order_items.flatMap((item) =>
@@ -230,7 +261,7 @@ export async function completeOrder(tx: DbLike, orderId: string, paidAt: Date): 
   }));
   // In einem gemeinsamen Bundle gehört jedes Produkt der Seite, die es anbietet (P-2).
   const sold = await tx.products.findMany({ where: { id: { in: products.map(({ id }) => id) } } });
-  for (const { id, creator_id } of sold)
+  for (const { id, creator_id } of sold.filter((row) => !row.goods))
     access.push({ resource_type: 'product', resource_id: id, creator_id });
   for (const item of order.order_items) {
     const resource_id = item.post_id ?? item.message_unlock_id ?? item.pass_id;
@@ -499,6 +530,12 @@ async function itemName(tx: DbLike, target: { orderId: string } | { subscription
     });
     return tier.name;
   }
+  const shipment = await tx.shipments.findUnique({ where: { order_id: target.orderId } });
+  if (shipment)
+    return (shipment.details as Parcel).lines
+      .map((l) => l.qty + ' × ' + l.name)
+      .join(', ')
+      .slice(0, 150);
   const item = await tx.order_items.findFirst({
     where: { order_id: target.orderId },
     include: {
@@ -607,7 +644,10 @@ export async function bookPayment(
   await tx.$queryRaw`select id from payments where id = ${paymentId}::uuid for update`;
   const payment = await tx.payments.findUniqueOrThrow({
     where: { id: paymentId },
-    include: { creators: true, orders: { include: { order_items: true } } },
+    include: {
+      creators: true,
+      orders: { include: { order_items: true, shipments: { select: { postage: true } } } },
+    },
   });
   if (payment.creator_net_minor !== null) return false;
   const { creator_id, currency, paid_at } = payment;
@@ -637,7 +677,15 @@ export async function bookPayment(
   const gross = Number(payment.gross_minor);
   const tax = Number(payment.tax_minor);
   const { processingFee } = costs;
-  const { platformFee, creatorNet } = splitPayment({ gross, tax, processingFee, feeBps: rule.fee_bps });
+  const shipping = payment.orders?.shipments?.postage ?? 0;
+  const shippingNet = shipping ? shipping - Math.round((tax * shipping) / gross) : 0;
+  const { platformFee } = splitPayment({
+    gross: gross - shippingNet,
+    tax,
+    processingFee,
+    feeBps: rule.fee_bps,
+  });
+  const creatorNet = gross - tax - processingFee - platformFee;
   await tx.payments.update({
     where: { id: paymentId },
     data: {
@@ -674,7 +722,12 @@ export async function bookPayment(
     platformFee,
     sourceKey: `payment/${payment.stripe_charge_id}`,
   });
-  const shares = await splitSale(tx, payment, creatorNet, `payment/${payment.stripe_charge_id}`);
+  const shares = await splitSale(
+    tx,
+    payment,
+    creatorNet - shippingNet,
+    `payment/${payment.stripe_charge_id}`,
+  );
   if (creatorNet > 0) {
     const first = await tx.payments.aggregate({
       where: { creator_id, paid_at: { not: null } },

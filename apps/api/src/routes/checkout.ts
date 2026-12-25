@@ -82,7 +82,8 @@ export async function checkoutRoutes(app: App) {
 
   /** Guthaben gilt nur für Beiträge und Produkte und nur für die angemeldete Person selbst (W-4). */
   const creditOf = async (tx: DbLike, user_id: string, { what, creator, currency }: Purchase) =>
-    what.kind === 'order' && (what.line.kind === 'post' || what.line.kind === 'product')
+    what.kind === 'order' &&
+    (what.line.kind === 'post' || (what.line.kind === 'product' && !what.line.parcel))
       ? creditBalance(tx, { creator_id: creator.id, user_id, currency })
       : 0;
 
@@ -96,7 +97,7 @@ export async function checkoutRoutes(app: App) {
     async (request) => {
       stripe();
       const buyer = await currentBuyer(request);
-      const purchase = await findPurchase(db, request.body, requestLocale(request), true);
+      const purchase = await findPurchase(db, request.body, requestLocale(request), true, buyer?.id);
       if (buyer) await requireNew(db, purchase, buyer.id);
       const { currency, methods } = purchase;
       const discount = await findDiscount(db, request.body, purchase, buyer?.id);
@@ -112,14 +113,28 @@ export async function checkoutRoutes(app: App) {
             })
           : [];
       const saved = buyer ? await savedFor(buyer.id, purchase) : [];
-      const vat = vatFor(env, buyer?.country);
+      const vat = vatFor(
+        env,
+        request.body.item.kind === 'cart' ? request.body.item.address.country : buyer?.country,
+      );
       const price = purchase.amount - (discount?.amount ?? 0);
       const trialDays = await trialFor(db, purchase, buyer?.id, discount);
       const balance = buyer ? await creditOf(db, buyer.id, purchase) : 0;
       const credit = usableCredit(price, balance);
       const total = trialDays ? 0 : price - credit;
+      const parcel =
+        purchase.what.kind === 'order' && purchase.what.line.kind === 'product'
+          ? purchase.what.line.parcel
+          : undefined;
       return {
         item_label: purchase.label,
+        ...(parcel && {
+          delivery: {
+            method: parcel.rate,
+            postage: parcel.postage,
+            lines: parcel.lines.map(({ qty, name, label, amount }) => ({ qty, name, label, amount })),
+          },
+        }),
         total: { amount_minor: total, currency },
         tax: { amount_minor: vat ? includedVat(total, vat.rateBps) : 0, currency },
         tax_rate_bps: vat?.rateBps ?? null,
@@ -264,12 +279,15 @@ export async function checkoutRoutes(app: App) {
       }
 
       stripe();
-      const purchase = await findPurchase(db, input, requestLocale(request));
+      const viewer = input.item.kind === 'cart' ? (await currentBuyer(request))?.id : undefined;
+      const purchase = await findPurchase(db, input, requestLocale(request), false, viewer);
       const { what, creator, currency } = purchase;
       let discount = await findDiscount(db, input, purchase, undefined);
       const offered = await trialFor(db, purchase, undefined, discount);
       // Ein Geschenk beginnt erst mit dem Einlösen, bis dahin bleibt das Widerrufsrecht.
-      const later = what.kind === 'order' && ['tip', 'gift'].includes(what.line.kind);
+      const later =
+        (input.item.kind === 'cart' && input.item.lines.every((l) => l.variant)) ||
+        (what.kind === 'order' && ['tip', 'gift'].includes(what.line.kind));
       if (!later && !input.withdrawal_waiver) {
         throw invalidField('withdrawal_waiver', 'required', 'Die Zustimmung zum sofortigen Beginn fehlt');
       }
@@ -315,6 +333,12 @@ export async function checkoutRoutes(app: App) {
         : null;
       const { row, credit, offer } = await db.$transaction(async (tx) => {
         await tx.$queryRaw`select id from users where id = ${user.id}::uuid for update`;
+        if (input.item.kind === 'cart') {
+          await tx.$queryRaw`select id from creators where id = ${creator.id}::uuid for update`;
+          const checked = await findPurchase(tx, input, requestLocale(request), false, viewer);
+          if (JSON.stringify(checked.what) !== JSON.stringify(what))
+            throw new Problem(409, 'price_changed', 'Das Angebot hat sich geändert');
+        }
         await discreet(requireNew(tx, purchase, user.id));
         if ((await openCheckouts(tx, purchase, user.id)).length) throw inProgress();
         const promo = await discreet(claimPromo(tx, discount, user.id));
@@ -470,11 +494,14 @@ export async function checkoutRoutes(app: App) {
               ? 'processing'
               : 'expired',
         kind: order ? order.order_items[0]!.kind : 'tier',
+        ...(order?.order_items.some((i) => i.products?.goods) && { shipping: true }),
         has_access: paid && mine,
         access_by_email: !mine,
-        target_path: question?.forum_threads
-          ? `/c/${creator.handle}${entryPath(question.forum_threads, question.comment_id)}`
-          : targetPath(creator.handle, order?.order_items[0]),
+        target_path: order?.order_items.some((i) => i.products?.goods)
+          ? '/bestellungen'
+          : question?.forum_threads
+            ? `/c/${creator.handle}${entryPath(question.forum_threads, question.comment_id)}`
+            : targetPath(creator.handle, order?.order_items[0]),
         gift_code: paid && mine ? (order?.order_items[0]?.gifts?.code ?? null) : null,
         failure_code: canceled ? 'canceled' : null,
       };

@@ -5,6 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./boxes": "./src/boxes.ts",
+    "./shop": "./src/shop.ts",
     "./access": "./src/access.ts",
     "./alerts": "./src/alerts.ts",
     "./stream": "./src/stream.ts",

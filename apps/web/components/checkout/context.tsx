@@ -3,6 +3,7 @@ import { useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { BUY_PARAM, readItem, writeItem, type BuyItem } from '@/lib/buy-link';
 import type { CheckoutStatus, PublicPage } from '@/lib/types';
+import { BasketProvider } from '../shop/cart';
 import { CheckoutDialog } from './dialog';
 
 export type { BuyItem };
@@ -58,6 +59,7 @@ export function CheckoutProvider({
 
   const buy = (item: BuyItem) => {
     if (!elsewhere) return setOpen({ item });
+    if (item.kind === 'cart') return;
     const target = new URL(location.pathname + location.search, elsewhere);
     target.searchParams.set(BUY_PARAM, writeItem(item));
     location.assign(target);
@@ -66,9 +68,11 @@ export function CheckoutProvider({
   if (!stripeKey) return children;
   return (
     <CheckoutContext value={buy}>
-      <div className="shop" data-unlocked={unlocked || undefined}>
-        {children}
-      </div>
+      <BasketProvider creator={creator} elsewhere={elsewhere} buy={buy}>
+        <div className="shop" data-unlocked={unlocked || undefined}>
+          {children}
+        </div>
+      </BasketProvider>
       {open && (
         <CheckoutDialog
           creator={creator}

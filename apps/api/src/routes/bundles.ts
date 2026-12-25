@@ -75,7 +75,13 @@ export async function bundleRoutes(app: App) {
   ) {
     const bundle_id = bundle.id;
     const usable = await tx.products.count({
-      where: { id: { in: ids }, creator_id, status: { not: 'archived' }, deleted_at: null },
+      where: {
+        id: { in: ids },
+        creator_id,
+        kind: { notIn: ['physical', 'custom'] },
+        status: { not: 'archived' },
+        deleted_at: null,
+      },
     });
     if (usable !== ids.length) throw invalidField('product_ids', 'not_found', 'Dieses Produkt gibt es nicht');
     await tx.bundle_items.deleteMany({ where: { bundle_id, product_creator_id: creator_id } });
@@ -357,6 +363,7 @@ export async function bundleRoutes(app: App) {
         if (!count) throw new Problem(409, 'offer_changed', 'Das Angebot hat sich geändert');
         const shop = {
           id: { in: product_ids },
+          kind: { notIn: ['physical', 'custom'] },
           creator_id: partner_id,
           status: 'published',
           deleted_at: null,

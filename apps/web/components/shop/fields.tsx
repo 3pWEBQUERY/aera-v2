@@ -1,0 +1,163 @@
+'use client';
+import type { ShopConfig } from '@aera/core/shop';
+import { useState, useEffect } from 'react';
+import { api } from '@/lib/api';
+import { useLocale } from '../i18n';
+export type Settings = {
+  config: ShopConfig;
+  plan: { labels: boolean; warehouses: boolean; external: boolean };
+  providers: { shippo: boolean; shopify: boolean; printful: boolean };
+  sold: { product: string; variant: string; qty: number }[];
+};
+export function useSettings(active = true) {
+  const [value, set] = useState<Settings>(),
+    [error, fail] = useState(false);
+  useEffect(() => {
+    if (active) void api<Settings>('GET', '/shop/settings').then(set, () => fail(true));
+  }, [active]);
+  return { value, error };
+}
+export const useText = () => {
+  const en = useLocale() === 'en';
+  return (de: string, english: string) => (en ? english : de);
+};
+export function Field({
+  title,
+  value,
+  set,
+  max = 80,
+  type = 'text',
+  required = false,
+}: {
+  title: string;
+  value: string;
+  set: (v: string) => void;
+  max?: number;
+  type?: string;
+  required?: boolean;
+}) {
+  return (
+    <label>
+      {title}
+      <input
+        type={type}
+        maxLength={max}
+        required={required}
+        value={value}
+        onChange={(e) => set(e.target.value)}
+      />
+    </label>
+  );
+}
+export function Count({
+  title,
+  value,
+  set,
+  min = 0,
+  max = 100000,
+}: {
+  title: string;
+  value: number;
+  set: (n: number) => void;
+  min?: number;
+  max?: number;
+}) {
+  return (
+    <label>
+      {title}
+      <input
+        type="number"
+        min={min}
+        max={max}
+        value={value || ''}
+        placeholder="0"
+        onChange={(e) => set(Number(e.target.value))}
+      />
+    </label>
+  );
+}
+export function Amount({
+  title,
+  value,
+  set,
+}: {
+  title: string;
+  value: number | null;
+  set: (n: number | null) => void;
+}) {
+  return (
+    <label>
+      {title}
+      <input
+        type="number"
+        min="0"
+        step="0.01"
+        placeholder="0.00"
+        defaultValue={value === null ? '' : value / 100}
+        onChange={(e) => set(e.target.value ? Math.round(Number(e.target.value) * 100) : null)}
+      />
+    </label>
+  );
+}
+export function Toggle({ title, value, set }: { title: string; value: boolean; set: (b: boolean) => void }) {
+  return (
+    <label className="shop-toggle">
+      <input type="checkbox" checked={value} onChange={(e) => set(e.target.checked)} />
+      {title}
+    </label>
+  );
+}
+export const blankAddress = () => ({ name: '', street: '', zip: '', city: '', country: 'CH' });
+type Address = ReturnType<typeof blankAddress>;
+export function AddressFields({
+  value,
+  set,
+  countries,
+}: {
+  value: Address;
+  set: (a: Address) => void;
+  countries?: string[];
+}) {
+  const t = useText();
+  return (
+    <div className="shop-grid">
+      {(['name', 'street', 'zip', 'city'] as const).map((k, i) => (
+        <Field
+          key={k}
+          required
+          title={
+            [
+              'Name',
+              t('Strasse und Hausnummer', 'Street and number'),
+              t('PLZ', 'Postal code'),
+              t('Ort', 'City'),
+            ][i]!
+          }
+          value={value[k]}
+          max={k === 'street' ? 160 : k === 'zip' ? 16 : 80}
+          set={(v) => set({ ...value, [k]: v })}
+        />
+      ))}
+      {countries ? (
+        <label>
+          {t('Lieferland', 'Destination')}
+          <select value={value.country} onChange={(e) => set({ ...value, country: e.target.value })}>
+            {countries.map((c) => (
+              <option key={c} value={c}>
+                {new Intl.DisplayNames([t('de', 'en')], { type: 'region' }).of(c)}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <Field
+          title={t('Land (CH, DE …)', 'Country code')}
+          required
+          max={2}
+          value={value.country}
+          set={(v) => set({ ...value, country: v.toUpperCase() })}
+        />
+      )}
+    </div>
+  );
+}

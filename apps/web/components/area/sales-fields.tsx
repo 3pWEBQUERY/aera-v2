@@ -136,12 +136,14 @@ const renamed = ({ later, ...rest }: RuleErrors): SalesErrors => ({
 
 /** Festpreis oder freie Preiswahl mit Mindestpreis (E-4), für Beiträge und Produkte. */
 export function OncePrice({
+  fixed,
   id,
   value,
   errors,
   onChange,
 }: {
   id: string;
+  fixed?: boolean;
   value: PriceForm;
   errors: Pick<SalesErrors, 'price' | 'suggested'>;
   onChange: (change: Partial<PriceForm>) => void;
@@ -151,19 +153,21 @@ export function OncePrice({
   const { free } = value;
   return (
     <>
-      <div className="radios">
-        {[false, true].map((model) => (
-          <label key={String(model)}>
-            <input
-              type="radio"
-              name="price-model"
-              checked={free === model}
-              onChange={() => onChange({ free: model })}
-            />
-            {model ? e.freeChoice : e.fixedPrice}
-          </label>
-        ))}
-      </div>
+      {!fixed && (
+        <div className="radios">
+          {[false, true].map((model) => (
+            <label key={String(model)}>
+              <input
+                type="radio"
+                name="price-model"
+                checked={free === model}
+                onChange={() => onChange({ free: model })}
+              />
+              {model ? e.freeChoice : e.fixedPrice}
+            </label>
+          ))}
+        </div>
+      )}
       <PriceField
         id={`${id}-price`}
         label={free ? e.minimum : e.amount}

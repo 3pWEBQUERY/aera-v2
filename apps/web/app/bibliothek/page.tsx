@@ -58,6 +58,9 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
       user={user}
       actions={
         <>
+          <Link className="btn small" href="/bestellungen">
+            {t.studio.orders}
+          </Link>
           {podcasts?.items.length ? (
             <Link className="btn small" href="/bibliothek/podcasts">
               <Icon name="music" size={18} />

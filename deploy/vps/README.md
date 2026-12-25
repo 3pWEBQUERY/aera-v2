@@ -129,3 +129,19 @@ Die Sitzung hält den vorgeschlagenen Link maximal zehn Minuten in Redis. Zugang
 nur für die Abfrage im jeweiligen Callback verwendet. Ein Profil wird erst durch «Link speichern»
 öffentlich. Durch «Entfernen» entfällt der Link auf Ovateo. Die App-Freigabe selbst lässt sich
 beim jeweiligen Anbieter widerrufen.
+
+## Physische Waren und Monatspakete
+
+Der Shop nutzt die bestehende Stripe-Kasse. Creator aktivieren den Warenverkauf durch ein Versandprofil und die Veröffentlichung eines Produkts. Ohne passende Länderfreigabe ist die Bestellung gesperrt. Für grenzüberschreitende Angebote müssen Steuerkonfiguration, Versandbedingungen und Rückgabe vor der Freigabe je Zielmarkt geprüft werden. Ovateo berechnet weder Einfuhrabgaben noch Zollformulare. Für die Steuerberechnung einer Versandbestellung zählt das im Checkout angegebene Lieferland. Die Plattformgebühr wird auf dem Nettowarenwert berechnet.
+
+Die beiden Migrationen für Waren und Monatspakete werden mit dem üblichen Deployment eingespielt. Der bestehende Worker bearbeitet im Minutentakt Bestellnachrichten, Verfügbarkeitsmeldungen und fällige Monatspakete. Ein Monatspaket braucht eine explizite Anmeldung und eine bezahlte aktive Mitgliedschaft der ausgewählten Stufe. Der Creator trägt das Porto. Bei fehlendem Bestand versucht der Worker es am Folgetag erneut. Bei ungültigem Versandprofil, entfernter Variante oder weggefallener Berechtigung wird die Anmeldung deaktiviert und die gespeicherte Zieladresse aus der Anmeldung entfernt.
+
+### Optionale Anbieter
+
+Die API liest `SHOP_CONNECTIONS` als JSON-Objekt. Jeder Schlüssel ist die UUID eines Creators. Das zugehörige Objekt kann folgende Felder enthalten.
+
+- `shippo` enthält das API-Token für Inlandsversand ab Pro. Erforderlich sind eine Absenderadresse, Paketmasse und Gewicht. Das Abrufen der Tarife sendet Absender und Empfänger an Shippo. Der Creator bestätigt den Kauf eines Etiketts separat. Bei einem Timeout bleibt der Auftrag auf `pending`. Vor einer erneuten Freigabe die Transaktion beim Anbieter abgleichen, um Doppelkäufe auszuschliessen.
+- `printful` enthält ein Token für den Store. Trage die Printful Sync Variant ID für jede zu druckende Variante ein. Beim Anlegen eines Entwurfs werden Lieferdaten und Mengen an Printful übermittelt. Der Creator prüft und bezahlt den Entwurf bei Printful. Freitext und Kundenbilder werden nicht an Printful weitergegeben.
+- `shopify` enthält die Domain im Format `shopname.myshopify.com`, `shopify_token` den Admin-API-Zugriff zum Lesen der Produkte. Der Import im Business-Tarif liest die ersten 100 Varianten. Er übernimmt bei passender Währung Name, Variante, SKU, Bestand und Preis in den Editor. Bestände werden nach dem Import getrennt geführt.
+
+Die Variable ausschliesslich aus einer geschützten, nur für die API eingebundenen Umgebungsdatei beziehen und den API-Container neu erstellen. Zugangsdaten gehören weder ins Repository noch in das Web-Frontend. Ohne Zugangsdaten stehen manueller Versand, Abholung, Sendungsverfolgung und Rückgaben zur Verfügung. Die Anzeige im Studio signalisiert, ob Zugangsdaten hinterlegt sind. Sie ersetzt keinen Test beim Anbieter.

@@ -31,6 +31,8 @@ export type StudioView =
   | 'chat'
   | 'discord'
   | 'channels'
+  | 'orders'
+  | 'shipping'
   | 'offers'
   | 'goal'
   | 'promos'
@@ -78,6 +80,8 @@ const ITEMS: Record<StudioView, Item> = {
   chat: { key: 'chat', href: '/studio/chat', icon: 'chat' },
   discord: { key: 'discord', href: '/studio/discord', icon: 'community' },
   channels: { key: 'channels', href: '/studio/kanaele', icon: 'film' },
+  orders: { key: 'orders', href: '/studio/bestellungen', icon: 'shop' },
+  shipping: { key: 'shipping', href: '/studio/versand', icon: 'settings' },
   offers: { key: 'offers', href: '/studio/angebote', icon: 'shop' },
   goal: { key: 'goal', href: '/studio/ziel', icon: 'target' },
   promos: { key: 'promos', href: '/studio/rabatte', icon: 'percent' },
@@ -145,6 +149,8 @@ function menu({ creator, features, user }: AreaData): { group?: GroupKey; items:
       group: 'sales',
       items: [
         selling && ITEMS.offers,
+        ITEMS.orders,
+        ITEMS.shipping,
         selling && ITEMS.goal,
         on('inbox') && ITEMS.requests,
         on('inbox') && ITEMS.calls,

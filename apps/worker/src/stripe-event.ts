@@ -106,7 +106,11 @@ async function saveCharge(
 ) {
   const isNew = !(await tx.payments.count({ where: { stripe_charge_id: charge.id } }));
   const fan = await tx.users.findUniqueOrThrow({ where: { id: owner.user_id } });
-  const vat = deps.vatFor(fan.country);
+  const shipment =
+    'orderId' in target ? await tx.shipments.findUnique({ where: { order_id: target.orderId } }) : null;
+  const vat = deps.vatFor(
+    shipment ? (shipment.details as import('@aera/core/shop').Parcel).address.country : fan.country,
+  );
   const payment = await recordPayment(tx, {
     creatorId: owner.creator_id,
     userId: owner.user_id,

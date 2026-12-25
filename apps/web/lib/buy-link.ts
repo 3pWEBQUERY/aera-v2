@@ -3,6 +3,7 @@ import type { TextBlock } from '@aera/core/rich-text';
 
 /** Was ein Knopf verkauft. Den Preis bestimmt die API, die Währung und bei Stufen der Preis sind nur der Startwert. */
 export type BuyItem =
+  | { kind: 'cart'; cart: import('@aera/core/shop').CartInput; currency: string; currencies: string[] }
   | { kind: 'tier'; id: string; price_id: string; currency: string }
   | {
       kind: 'post' | 'product' | 'bundle' | 'pass' | 'course' | 'message_unlock';

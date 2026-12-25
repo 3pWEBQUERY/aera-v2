@@ -69,12 +69,14 @@ export function Details({
   const gift = item.kind === 'gift' ? item : null;
   const question = item.kind === 'question' ? item : null;
   /** Hat einen festen Preis, der nicht aus der Liste der Preise kommt. */
-  const priced = letter ?? wish ?? meeting ?? gift ?? question;
+  const cart = item.kind === 'cart' ? item : null;
+  const priced = cart ?? letter ?? wish ?? meeting ?? gift ?? question;
   const body = {
     creator_id: shop.creator.id,
     currency,
     item: {
       kind: item.kind,
+      ...(cart && cart.cart),
       ...('id' in item && { id: item.id }),
       ...('price_id' in item && { price_id: item.price_id }),
       ...(letter && { message: letter.message }),
@@ -191,6 +193,7 @@ export function Details({
             ...body,
             item: {
               ...body.item,
+              ...(cart && { expected: quote.total.amount_minor }),
               ...(free && { amount_minor: chosen ?? undefined }),
               ...((tip || gift) && message.trim() && { message: message.trim() }),
               ...(gift && sender.trim() && { sender_name: sender.trim() }),
@@ -232,6 +235,30 @@ export function Details({
         void start();
       }}
     >
+      {cart && quote.delivery && (
+        <section className="shop-box">
+          {quote.delivery.lines.map((l, i) => (
+            <div key={i} className="shop-row">
+              <span>
+                {l.qty} × {l.name} {l.label}
+              </span>
+              <strong>{formatPrice(l.amount, currency)}</strong>
+            </div>
+          ))}
+          <div className="shop-row">
+            <span>{quote.delivery.method}</span>
+            <strong>{formatPrice(quote.delivery.postage, currency)}</strong>
+          </div>
+          <small>
+            {[
+              cart.cart.address.name,
+              cart.cart.address.street,
+              cart.cart.address.zip + ' ' + cart.cart.address.city,
+              cart.cart.address.country,
+            ].join(', ')}
+          </small>
+        </section>
+      )}
       {intervals.length > 1 && (
         <div className="segments" role="group" aria-label={t.interval}>
           {intervals.map((option) => (
@@ -418,7 +445,7 @@ export function Details({
           <span>{t.age}</span>
         </label>
       )}
-      {!tip && !gift && (
+      {!tip && !gift && (!cart || cart.cart.lines.some((l) => !l.variant)) && (
         <label className="check">
           <input
             type="checkbox"
@@ -428,7 +455,13 @@ export function Details({
             onChange={({ target }) => setWaiver(target.checked)}
           />
           <span>
-            <strong>{waiverText[0]}</strong>
+            <strong>
+              {cart
+                ? locale === 'de'
+                  ? 'Ich möchte sofort Zugang zu den Downloads.'
+                  : 'I want immediate access to the downloads.'
+                : waiverText[0]}
+            </strong>
             <small>{waiverText[1]}</small>
           </span>
         </label>

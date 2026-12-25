@@ -1,4 +1,6 @@
 'use client';
+import { type Goods, goodsSchema } from '@aera/core/shop';
+import { GoodsEditor, newGoods } from '../shop/goods-editor';
 import { IMAGE_TYPES } from '@aera/core/onboarding';
 import { LICENSE_KEY_MAX, LICENSE_KEYS_BATCH, PRODUCT_FILES_MAX, PRODUCT_TEXT_MAX } from '@aera/core/page';
 import { FILE_ENDINGS } from '@aera/core/uploads';
@@ -43,6 +45,9 @@ export function ProductEditor({ id }: { id?: string }) {
   const { data, close, say, refresh } = useArea();
   const { creator } = data;
   const product = data.products.find((x) => x.id === id);
+  const [goods, setGoods] = useState<Goods | undefined>(product?.goods);
+  const en = useLocale() === 'en';
+  const physicalTitle = en ? 'Physical product' : 'Physisches Produkt';
   const live = product?.status === 'published';
   const blocked = product?.status === 'blocked';
 
@@ -86,13 +91,19 @@ export function ProductEditor({ id }: { id?: string }) {
     if (busy || blocked) return;
     const next: Errors = {
       ...(!name.trim() && { name: e.productNameMissing }),
-      ...(finish && !licensed && !files.length && { goods: e.productFilesMissing }),
+      ...(finish && !goods && !licensed && !files.length && { goods: e.productFilesMissing }),
       ...(licensed && finish && !stock && !newKeys.length && { keys: e.keysMissing }),
       ...(licensed &&
         newKeys.some((key) => key.length > LICENSE_KEY_MAX) && { keys: e.keysTooLong(LICENSE_KEY_MAX) }),
+      ...(goods &&
+        !goodsSchema.safeParse(goods).success && {
+          goods: en
+            ? 'Check the product details and options.'
+            : 'Bitte prüfe die Produktangaben und Optionen.',
+        }),
       ...once.errors(finish),
     };
-    const other = readOtherPrices(others, price.free);
+    const other = readOtherPrices(goods ? {} : others, price.free);
     setErrors(next);
     setWrong(other.wrong);
     const first = FIELDS.find(([key]) => next[key])?.[1] ?? other.wrong[0];
@@ -102,11 +113,20 @@ export function ProductEditor({ id }: { id?: string }) {
     }
     void run('save', async () => {
       const body = {
-        kind: licensed ? 'license_key' : files.length > 1 ? 'file_bundle' : 'file',
+        goods,
+        kind: goods
+          ? goods.mode === 'made'
+            ? 'custom'
+            : 'physical'
+          : licensed
+            ? 'license_key'
+            : files.length > 1
+              ? 'file_bundle'
+              : 'file',
         name: name.trim(),
         description: description.trim() || null,
         cover_media_id: cover,
-        file_media_ids: files.map((file) => file.id),
+        file_media_ids: goods ? [] : files.map((file) => file.id),
         prices: once.price
           .flatMap((main) => [main, ...other.prices.map((p) => ({ ...main, ...p }))])
           .map(priceInput),
@@ -172,6 +192,7 @@ export function ProductEditor({ id }: { id?: string }) {
           <fieldset>
             <legend>{e.price}</legend>
             <OncePrice
+              fixed={!!goods}
               id="product"
               value={price}
               errors={errors}
@@ -179,13 +200,15 @@ export function ProductEditor({ id }: { id?: string }) {
             />
             {live && <p className="sub">{e.productPriceNote}</p>}
           </fieldset>
-          <OtherPrices
-            value={others}
-            main={price}
-            free={price.free}
-            wrong={wrong}
-            onChange={change(setOthers)}
-          />
+          {!goods && (
+            <OtherPrices
+              value={others}
+              main={price}
+              free={price.free}
+              wrong={wrong}
+              onChange={change(setOthers)}
+            />
+          )}
           {!data.state.paid_offers_visible && <p className="sub">{e.productPayoutFirst}</p>}
         </>
       }
@@ -232,9 +255,9 @@ export function ProductEditor({ id }: { id?: string }) {
       <Cover value={cover} picture={picture} onChange={change(setCover)} />
       <fieldset>
         <legend>{e.goods}</legend>
-        {live || product?.sold ? (
+        {live || product?.sold || product?.goods ? (
           <p>
-            {licensed ? e.goodsKeys : e.goodsFiles}
+            {goods ? physicalTitle : licensed ? e.goodsKeys : e.goodsFiles}
             <span className="sub block">{e.goodsFixed}</span>
           </p>
         ) : (
@@ -244,12 +267,30 @@ export function ProductEditor({ id }: { id?: string }) {
                 <input
                   type="radio"
                   name="goods"
-                  checked={licensed === kind}
-                  onChange={() => change(setLicensed)(kind)}
+                  checked={!goods && licensed === kind}
+                  onChange={() => {
+                    change(setGoods)(undefined);
+                    change(setLicensed)(kind);
+                  }}
                 />
                 {kind ? e.goodsKeys : e.goodsFiles}
               </label>
             ))}
+            {!product && (
+              <label>
+                <input
+                  type="radio"
+                  name="goods"
+                  checked={!!goods}
+                  onChange={() => {
+                    change(setGoods)(newGoods());
+                    setLicensed(false);
+                    setPrice({ ...price, free: false });
+                  }}
+                />
+                {physicalTitle}
+              </label>
+            )}
           </div>
         )}
       </fieldset>
@@ -287,20 +328,38 @@ export function ProductEditor({ id }: { id?: string }) {
           )}
         </div>
       )}
-      <Files
-        label={licensed ? e.productFilesExtra : e.productFiles}
-        files={files}
-        note={product?.sold ? e.productFilesNew : null}
-        error={errors.goods}
-        upload={upload}
-        // Beim Hochladen mehrerer Dateien zählt der neuste Stand, nicht der beim Klick.
-        onAdd={(file) => {
-          setFiles((all) => [...all, file]);
-          setDirty(true);
-          setErrors({});
-        }}
-        onRemove={(id) => change(setFiles)(files.filter((file) => file.id !== id))}
-      />
+      {goods ? (
+        <>
+          <GoodsEditor
+            g={goods}
+            change={change(setGoods)}
+            picture={picture}
+            available={product?.available}
+            onImport={(name, amount) => {
+              setName(name);
+              setPrice({ ...price, price: amount });
+            }}
+          />
+          <p role="alert" className="err" tabIndex={-1} id="product-add-file">
+            {errors.goods}
+          </p>
+        </>
+      ) : (
+        <Files
+          label={licensed ? e.productFilesExtra : e.productFiles}
+          files={files}
+          note={product?.sold ? e.productFilesNew : null}
+          error={errors.goods}
+          upload={upload}
+          // Beim Hochladen mehrerer Dateien zählt der neuste Stand, nicht der beim Klick.
+          onAdd={(file) => {
+            setFiles((all) => [...all, file]);
+            setDirty(true);
+            setErrors({});
+          }}
+          onRemove={(id) => change(setFiles)(files.filter((file) => file.id !== id))}
+        />
+      )}
       {clearing && (
         <Confirm
           title={e.keysClearTitle}

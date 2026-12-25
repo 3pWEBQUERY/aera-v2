@@ -38,6 +38,7 @@ export const isComplete = (bundle: BundleRow) =>
   bundle.bundle_items.length + bundle.bundle_courses.length >= BUNDLE_MIN &&
   contents(bundle).every(
     (product) =>
+      !product.goods &&
       product.status === 'published' &&
       !product.deleted_at &&
       (product.creator_id === bundle.creator_id || product.creators.status === 'published'),

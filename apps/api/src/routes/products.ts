@@ -20,8 +20,12 @@ import { uniqueSlug } from '../lib/slug';
 import { requireAuth, requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
+import { goodsSchema, physical } from '@aera/core/shop';
+import { checkGoods } from '../lib/shop';
+
 const fields = {
-  kind: z.enum(['file', 'file_bundle', 'license_key']),
+  goods: goodsSchema,
+  kind: z.enum(['file', 'file_bundle', 'license_key', 'physical', 'custom']),
   name: z.string().trim().min(1).max(60),
   description: z.string().trim().max(PRODUCT_TEXT_MAX).nullable(),
   cover_media_id: z.uuid().nullable(),
@@ -75,6 +79,14 @@ export async function productRoutes(app: App) {
   /** Fans sehen nur, was auch geliefert werden kann. */
   async function checked(tx: DbLike, creator: creators, id: string) {
     const product = await findProduct(tx, creator.id, id);
+    if (physical(product.kind)) {
+      if (
+        product.product_files.length ||
+        product.prices.some((p) => p.model !== 'fixed' || p.currency !== creator.default_currency)
+      )
+        throw invalidField('prices', 'invalid', 'Für Waren gilt der Festpreis in der Währung der Seite');
+      await checkGoods(tx, product);
+    }
     if (product.kind === 'file' && product.product_files.length > 1) {
       throw invalidField('file_media_ids', 'too_many', 'Mehrere Dateien sind ein Dateipaket');
     }
@@ -111,6 +123,8 @@ export async function productRoutes(app: App) {
       const { prices = [], file_media_ids, ...data } = request.body;
       const view = await editing(request, async (tx, creator, auth) => {
         if (data.cover_media_id) await requireOwnImage(tx, creator.id, 'cover_media_id', data.cover_media_id);
+        if (physical(data.kind) !== !!data.goods)
+          throw invalidField('goods', 'invalid', 'Angaben zur Ware prüfen');
         const product = await tx.products.create({
           data: { ...data, slug: await freeSlug(tx, creator.id, data.name), creator_id: creator.id },
         });
@@ -144,6 +158,11 @@ export async function productRoutes(app: App) {
         const { id } = product;
         if (product.status === 'blocked')
           throw new Problem(409, 'product_blocked', 'Dieses Produkt ist gesperrt');
+        if (
+          (data.kind && physical(data.kind) !== physical(product.kind)) ||
+          (data.goods && !physical(product.kind))
+        )
+          throw invalidField('kind', 'invalid', 'Lege für diese Art ein neues Produkt an');
         // Wer Schlüssel gekauft hat, soll keinen Wechsel zu Dateien erleben und umgekehrt.
         const licensed = (kind: string) => kind === 'license_key';
         if (data.kind && licensed(data.kind) !== licensed(product.kind)) {

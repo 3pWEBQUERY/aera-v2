@@ -13,6 +13,7 @@ import {
 } from './email';
 
 type Kind =
+  | 'parcel'
   | 'content'
   | 'request'
   | 'booking'
@@ -37,6 +38,7 @@ interface Purchase {
 const texts: Record<'de' | 'en', (kind: Kind, p: Purchase) => EmailText> = {
   de: (kind, p) => ({
     subject: {
+      parcel: `Bestellung bei ${p.creator} bestätigt`,
       content: `Freigeschaltet: ${p.item}`,
       gift: 'Dein Geschenk ist bereit',
       tip: `Danke für dein Trinkgeld an ${p.creator}`,
@@ -54,21 +56,23 @@ const texts: Record<'de' | 'en', (kind: Kind, p: Purchase) => EmailText> = {
       `${['joined', 'renewed', 'request', 'booking', 'group_session', 'gift'].includes(kind) ? ` für ${p.item}` : ''} ist eingegangen. Belegnummer ${p.receipt}.`,
     ],
     button:
-      kind === 'content'
-        ? 'Jetzt ansehen'
-        : kind === 'gift'
-          ? 'Geschenk ansehen'
-          : kind === 'message'
-            ? 'Zum Gespräch'
-            : kind === 'request'
-              ? 'Anfrage ansehen'
-              : kind === 'booking'
-                ? 'Call ansehen'
-                : kind === 'group_session'
-                  ? 'Session ansehen'
-                  : kind === 'question'
-                    ? 'Frage ansehen'
-                    : `Zur Seite von ${p.creator}`,
+      kind === 'parcel'
+        ? 'Zur Bestellung'
+        : kind === 'content'
+          ? 'Jetzt ansehen'
+          : kind === 'gift'
+            ? 'Geschenk ansehen'
+            : kind === 'message'
+              ? 'Zum Gespräch'
+              : kind === 'request'
+                ? 'Anfrage ansehen'
+                : kind === 'booking'
+                  ? 'Call ansehen'
+                  : kind === 'group_session'
+                    ? 'Session ansehen'
+                    : kind === 'question'
+                      ? 'Frage ansehen'
+                      : `Zur Seite von ${p.creator}`,
     note: p.gift
       ? `Schick diesen Link weiter: ${p.gift}. Wer ihn öffnet, löst das Geschenk mit einem Konto ein. Es verlängert sich nicht. Den Link findest du auch unter «Käufe».`
       : p.guest
@@ -87,6 +91,7 @@ const texts: Record<'de' | 'en', (kind: Kind, p: Purchase) => EmailText> = {
   }),
   en: (kind, p) => ({
     subject: {
+      parcel: `Order confirmed by ${p.creator}`,
       content: `Unlocked: ${p.item}`,
       gift: 'Your gift is ready',
       tip: `Thanks for tipping ${p.creator}`,
@@ -104,21 +109,23 @@ const texts: Record<'de' | 'en', (kind: Kind, p: Purchase) => EmailText> = {
       `${['joined', 'renewed', 'request', 'booking', 'group_session', 'gift'].includes(kind) ? ` for ${p.item}` : ''}. Receipt number ${p.receipt}.`,
     ],
     button:
-      kind === 'content'
-        ? 'View it now'
-        : kind === 'gift'
-          ? 'View gift'
-          : kind === 'message'
-            ? 'Open the conversation'
-            : kind === 'request'
-              ? 'View request'
-              : kind === 'booking'
-                ? 'View call'
-                : kind === 'group_session'
-                  ? 'View session'
-                  : kind === 'question'
-                    ? 'View question'
-                    : `Go to ${p.creator}`,
+      kind === 'parcel'
+        ? 'View order'
+        : kind === 'content'
+          ? 'View it now'
+          : kind === 'gift'
+            ? 'View gift'
+            : kind === 'message'
+              ? 'Open the conversation'
+              : kind === 'request'
+                ? 'View request'
+                : kind === 'booking'
+                  ? 'View call'
+                  : kind === 'group_session'
+                    ? 'View session'
+                    : kind === 'question'
+                      ? 'View question'
+                      : `Go to ${p.creator}`,
     note: p.gift
       ? `Share this link: ${p.gift}. Whoever opens it can redeem the gift with an account. It doesn’t renew. You’ll also find the link under “Purchases”.`
       : p.guest
@@ -151,6 +158,7 @@ export async function sendReceiptEmail(deps: EmailDeps, data: unknown) {
       users: true,
       orders: {
         include: {
+          shipments: { select: { order_id: true } },
           order_items: {
             include: { posts: true, products: true, courses: true, bundles: true, gifts: true },
           },
@@ -170,34 +178,38 @@ export async function sendReceiptEmail(deps: EmailDeps, data: unknown) {
         where: { subscription_id: membership.id, paid_at: { lt: payment.paid_at! } },
       })
     : 0;
-  const kind = membership
-    ? earlier
-      ? 'renewed'
-      : 'joined'
-    : item?.kind === 'tip'
-      ? 'tip'
-      : item?.kind === 'gift'
-        ? 'gift'
-        : item?.kind === 'paid_message'
-          ? 'message'
-          : item?.kind === 'request' ||
-              item?.kind === 'booking' ||
-              item?.kind === 'group_session' ||
-              item?.kind === 'question'
-            ? item.kind
-            : 'content';
+  const kind = order?.shipments
+    ? 'parcel'
+    : membership
+      ? earlier
+        ? 'renewed'
+        : 'joined'
+      : item?.kind === 'tip'
+        ? 'tip'
+        : item?.kind === 'gift'
+          ? 'gift'
+          : item?.kind === 'paid_message'
+            ? 'message'
+            : item?.kind === 'request' ||
+                item?.kind === 'booking' ||
+                item?.kind === 'group_session' ||
+                item?.kind === 'question'
+              ? item.kind
+              : 'content';
   const question = order?.forum_paid_questions;
   const inTalk = item?.kind === 'paid_message' || item?.kind === 'message_unlock';
   const path =
-    kind === 'request'
-      ? '/anfragen'
-      : kind === 'booking' || kind === 'group_session'
-        ? '/calls'
-        : inTalk
-          ? `/nachricht/${creator.handle}`
-          : question?.forum_threads
-            ? `/c/${creator.handle}${entryPath(question.forum_threads, question.comment_id)}`
-            : `/c/${creator.handle}${purchasePath(item)}`;
+    kind === 'parcel'
+      ? '/bestellungen#' + order!.id
+      : kind === 'request'
+        ? '/anfragen'
+        : kind === 'booking' || kind === 'group_session'
+          ? '/calls'
+          : inTalk
+            ? `/nachricht/${creator.handle}`
+            : question?.forum_threads
+              ? `/c/${creator.handle}${entryPath(question.forum_threads, question.comment_id)}`
+              : `/c/${creator.handle}${purchasePath(item)}`;
   const gift = item?.gifts ? new URL(giftPath(item.gifts.code), deps.webOrigin).href : null;
   // Der Link zum Geschenk meldet niemanden an, denn er wird weitergegeben.
   const { url, guest } = gift ? { url: gift, guest: false } : await memberLink(deps, user, path);

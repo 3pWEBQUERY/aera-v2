@@ -6956,6 +6956,456 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/me/boxes:
+    get:
+      operationId: listBoxes
+      tags: [Angebote]
+      summary: Meine Monatspakete
+      x-requirements: [E-6]
+      x-role: Mitglied
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      operationId: subscribeBox
+      tags: [Angebote]
+      summary: Monatspaket aktivieren
+      x-requirements: [E-6]
+      x-role: Mitglied
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/me/boxes/{productId}:
+    delete:
+      operationId: cancelBox
+      tags: [Angebote]
+      summary: Monatspaket abbestellen
+      x-requirements: [E-6]
+      x-role: Mitglied
+      security:
+      - session: []
+      parameters:
+      - {in: path, name: productId, required: true, schema: {type: string, format: uuid}}
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/shop/settings:
+    get:
+      operationId: shopSettings
+      tags: [Angebote]
+      summary: Versand und Bestand
+      x-requirements: [E-6]
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      operationId: saveShopSettings
+      tags: [Angebote]
+      summary: Versand einrichten
+      x-requirements: [E-6]
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/shop/orders:
+    get:
+      operationId: shopOrders
+      tags: [Angebote]
+      summary: Eigene Verkäufe
+      x-requirements: [E-6]
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - {in: query, name: before, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/shop/orders/{orderId}:
+    patch:
+      operationId: updateShipment
+      tags: [Angebote]
+      summary: Auftrag bearbeiten
+      x-requirements: [E-6]
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - {in: path, name: orderId, required: true, schema: {type: string, format: uuid}}
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/me/shipments:
+    get:
+      operationId: myShipments
+      tags: [Angebote]
+      summary: Eigene Bestellungen
+      x-requirements: [E-6]
+      x-role: Mitglied
+      security:
+      - session: []
+      parameters:
+      - {in: query, name: before, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/me/shipments/{orderId}/return:
+    post:
+      operationId: requestReturn
+      tags: [Angebote]
+      summary: Rückgabe anfragen
+      x-requirements: [E-6]
+      x-role: Mitglied
+      security:
+      - session: []
+      parameters:
+      - {in: path, name: orderId, required: true, schema: {type: string, format: uuid}}
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/shop/watch:
+    post:
+      operationId: watchStock
+      tags: [Angebote]
+      summary: Verfügbarkeit melden
+      x-requirements: [E-6]
+      x-role: Mitglied
+      security:
+      - session: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/shop/import:
+    get:
+      operationId: importCatalog
+      tags: [Angebote]
+      summary: Shopify-Katalog lesen
+      x-requirements: [E-6]
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '502':
+          description: Fehler beim Anbieter
+          content:
+            application/problem+json:
+              schema: {type: object}
+  /v1/shop/orders/{orderId}/rates:
+    post:
+      operationId: shipmentRates
+      tags: [Angebote]
+      summary: Versandpreise abfragen
+      x-requirements: [E-6]
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - {in: path, name: orderId, required: true, schema: {type: string, format: uuid}}
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '502':
+          description: Fehler beim Anbieter
+          content:
+            application/problem+json:
+              schema: {type: object}
+  /v1/shop/orders/{orderId}/fulfill:
+    post:
+      operationId: fulfillOrder
+      tags: [Angebote]
+      summary: Etikett kaufen oder Druckentwurf erstellen
+      x-requirements: [E-6]
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - {in: path, name: orderId, required: true, schema: {type: string, format: uuid}}
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '200':
+          description: Erfolg
+          content:
+            application/json:
+              schema: {type: object}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '502':
+          description: Fehler beim Anbieter
+          content:
+            application/problem+json:
+              schema: {type: object}
   /v1/products:
     get:
       operationId: listProducts
@@ -25892,6 +26342,7 @@ components:
     PostView:
       type: object
       properties:
+        related: {type: array, items: {$ref: '#/components/schemas/ProductView'}}
         id:
           type: string
           format: uuid
@@ -26875,6 +27326,8 @@ components:
     Product:
       type: object
       properties:
+        goods: {type: object}
+        available: {type: array, items: {type: integer}}
         id:
           type: string
           format: uuid
@@ -26883,6 +27336,8 @@ components:
           enum:
           - file
           - file_bundle
+          - physical
+          - custom
           - license_key
         name:
           type: string
@@ -26940,11 +27395,14 @@ components:
     ProductInput:
       type: object
       properties:
+        goods: {type: object}
         kind:
           type: string
           enum:
           - file
           - file_bundle
+          - physical
+          - custom
           - license_key
         name:
           type: string
@@ -28333,6 +28791,7 @@ components:
     ProductView:
       type: object
       properties:
+        goods: {type: object}
         id:
           type: string
           format: uuid
@@ -28494,9 +28953,25 @@ components:
     CheckoutItem:
       type: object
       properties:
+        lines:
+          type: array
+          items:
+            type: object
+            required: [product, variant, qty, answers]
+            properties:
+              product: {type: string, format: uuid}
+              variant: {type: [string, 'null'], format: uuid}
+              qty: {type: integer, minimum: 1, maximum: 99}
+              answers: {type: object}
+        rate: {type: string, format: uuid}
+        address: {type: object}
+        billing: {type: [object, 'null']}
+        note: {type: string}
+        expected: {type: integer}
         kind:
           type: string
           enum:
+          - cart
           - post
           - product
           - tip
@@ -28619,6 +29094,22 @@ components:
     CheckoutQuote:
       type: object
       properties:
+        delivery:
+          type: object
+          required: [method, postage, lines]
+          properties:
+            method: {type: string}
+            postage: {type: integer}
+            lines:
+              type: array
+              items:
+                type: object
+                required: [qty, name, label, amount]
+                properties:
+                  qty: {type: integer}
+                  name: {type: string}
+                  label: {type: string}
+                  amount: {type: integer}
         item_label:
           type: string
         total:
@@ -28796,6 +29287,7 @@ components:
     CheckoutStatus:
       type: object
       properties:
+        shipping: {type: boolean}
         status:
           type: string
           enum:
@@ -37022,11 +37514,14 @@ components:
     ProductUpdate:
       type: object
       properties:
+        goods: {type: object}
         kind:
           type: string
           enum:
           - file
           - file_bundle
+          - physical
+          - custom
           - license_key
         name:
           type: string

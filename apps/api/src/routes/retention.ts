@@ -107,7 +107,7 @@ async function loyaltyData(tx: DbLike, creator_id: string, { months, message, re
       ? await tx.posts.count({ where: { ...where, id: reward.post_id } })
       : reward.type === 'product'
         ? await tx.products.count({
-            where: { ...where, id: reward.product_id, kind: { not: 'license_key' } },
+            where: { ...where, id: reward.product_id, kind: { in: ['file', 'file_bundle'] } },
           })
         : 1;
   if (!found)

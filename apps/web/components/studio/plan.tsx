@@ -132,6 +132,10 @@ export function Plan({
   /** Leistungsumfang jeder Karte, mit den jeweils geltenden Grenzen. */
   const amounts = (offer: PlanOffer) => [
     t.creatorTools,
+    t.parcels,
+    ...(offer.code !== 'standard' ? [t.labels] : []),
+    ...(['premium', 'business'].includes(offer.code) ? [t.warehouses] : []),
+    ...(offer.code === 'business' ? [t.shopify] : []),
     t.tip(String(feeOf(offer, 'tip') / 100)),
     t.storage(offer.video_storage_minutes / 60),
     t.free(offer.free_video_minutes_per_month),

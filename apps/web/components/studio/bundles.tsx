@@ -10,7 +10,9 @@ export function Bundles() {
   const locale = useLocale();
   const { data, open } = useArea();
   // Eines genügt, denn die anderen Teile können von einem Partner kommen (P-2).
-  const enough = [...data.products, ...data.courses].some((item) => item.status === 'published');
+  const enough = [...data.products.filter((p) => !p.goods), ...data.courses].some(
+    (item) => item.status === 'published',
+  );
   return (
     <section className="group" aria-labelledby="bundles">
       <div className="between">

@@ -81,7 +81,13 @@ export async function splitSale(
   const item = payment.order_id
     ? await tx.order_items.findFirst({ where: { order_id: payment.order_id }, include: { gifts: true } })
     : null;
-  const values = item?.bundle_values as Record<string, number> | null | undefined;
+  let values = item?.bundle_values as Record<string, number> | null | undefined;
+  if (item?.kind === 'product' && (await tx.shipments.count({ where: { order_id: item.order_id } }))) {
+    values = {};
+    for (const l of await tx.order_items.findMany({ where: { order_id: item.order_id } })) {
+      if (l.product_id) values[l.product_id] = (values[l.product_id] ?? 0) + Number(l.amount_minor);
+    }
+  }
   const single = item?.post_id ?? item?.product_id ?? item?.course_id ?? item?.gifts?.post_id;
   const contents = Object.entries(values ?? (single ? { [single]: 1 } : {}));
   const kind = splitKind(item?.kind ?? 'subscription', Boolean(item?.gifts?.post_id));

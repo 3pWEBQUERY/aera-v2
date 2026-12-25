@@ -1,5 +1,7 @@
 import type { DbLike, Prisma, promo_codes } from '@aera/db';
 import type { Env } from '../env';
+import { physical } from '@aera/core/shop';
+import { goodsViews, inventory } from './shop';
 import { salePrice } from './discount';
 import { imageView } from './images';
 import { licenseKeyCounts } from './license-keys';
@@ -18,6 +20,7 @@ const files = (product: ProductRow) => product.product_files.map((file) => file.
 /** Was fehlt, damit das Produkt erscheinen kann. Ausverkauft darf es sein, ganz ohne Schlüssel nicht. */
 export async function missingInProduct(db: DbLike, product: ProductRow, currency: string) {
   if (!product.prices.some((price) => price.currency === currency)) return 'prices';
+  if (physical(product.kind)) return product.goods ? null : 'goods';
   if (product.kind !== 'license_key') return product.product_files.length ? null : 'file_media_ids';
   return (await db.license_keys.count({ where: { product_id: product.id } })) ? null : 'license_keys';
 }
@@ -26,6 +29,7 @@ export async function missingInProduct(db: DbLike, product: ProductRow, currency
 export async function productViews(db: DbLike, env: Env, products: ProductRow[]) {
   const ids = products.map((product) => product.id);
   const keys = await licenseKeyCounts(db, ids);
+  const left = await inventory(db, products);
   const sold = new Set(
     (
       await db.entitlements.findMany({
@@ -40,6 +44,12 @@ export async function productViews(db: DbLike, env: Env, products: ProductRow[])
     return {
       id: product.id,
       kind: product.kind,
+      ...(product.goods && {
+        goods: product.goods,
+        available: (product.goods as import('@aera/core/shop').Goods).variants.map((v) =>
+          left(product.id, v),
+        ),
+      }),
       name: product.name,
       slug: product.slug,
       description: product.description,
@@ -65,6 +75,7 @@ export async function publicProductViews(
   const ids = products.map((product) => product.id);
   const keys = await licenseKeyCounts(db, ids);
   const now = new Date();
+  const goods = await goodsViews(db, products, userId);
   const owned = new Set(
     userId && ids.length
       ? (
@@ -88,9 +99,10 @@ export async function publicProductViews(
     name: product.name,
     slug: product.slug,
     description: product.description,
+    ...(goods.has(product.id) && { goods: goods.get(product.id) }),
     cover: imageView(env, product.media_assets),
     prices: product.prices.map((price) =>
-      priceView(price, salePrice(sales, { kind: 'product', id: product.id }, price)),
+      priceView(price, product.goods ? null : salePrice(sales, { kind: 'product', id: product.id }, price)),
     ),
     file_count: product.product_files.length,
     file_types: [
@@ -99,7 +111,9 @@ export async function publicProductViews(
       ),
     ],
     total_bytes: files(product).reduce((sum, file) => sum + Number(file.size_bytes), 0),
-    sold_out: product.kind === 'license_key' && keys(product.id).left === 0,
+    sold_out:
+      goods.get(product.id)?.variants.every((v) => v.left === 0) ??
+      (product.kind === 'license_key' && keys(product.id).left === 0),
     owned: owned.has(product.id),
   }));
 }

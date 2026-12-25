@@ -29,7 +29,10 @@ import { findPaidRound, questionHeld } from './rounds';
 
 const amount = z.number().int().positive();
 const emailInput = z.string().trim().toLowerCase().max(254).pipe(z.email());
+import { cartInput } from '@aera/core/shop';
+import { priceCart, unavailable } from './shop';
 const item = z.discriminatedUnion('kind', [
+  cartInput,
   z.strictObject({ kind: z.literal('tier'), id: z.uuid(), price_id: z.uuid() }),
   z.strictObject({ kind: z.literal('post'), id: z.uuid(), amount_minor: amount.optional() }),
   z.strictObject({ kind: z.literal('product'), id: z.uuid(), amount_minor: amount.optional() }),
@@ -168,6 +171,7 @@ export async function findPurchase(
   locale: Locale,
   /** Fehlt bei freier Preiswahl der Betrag, gilt der Vorschlag. */
   suggest = false,
+  viewer?: string,
 ): Promise<Purchase> {
   const { creator_id, currency, item } = input;
   const creator = await db.creators.findUnique({ where: { id: creator_id } });
@@ -189,6 +193,23 @@ export async function findPurchase(
     const fixed = what.kind === 'tier';
     return { creator, label, amount: total, currency, methods, fixed, path, onMainDomain, what };
   };
+
+  if (item.kind === 'cart') {
+    if (!on.has('shop') || creator.default_currency !== currency) throw unavailable();
+    const parcel = await priceCart(db, creator_id, currency, item, viewer);
+    const total = parcel.subtotal + parcel.postage;
+    if (!suggest && item.expected !== total)
+      throw new Problem(409, 'price_changed', 'Der Preis hat sich geändert');
+    const first = parcel.lines.find((l) => l.variant)!;
+    return result(
+      parcel.lines
+        .map((l) => l.qty + ' × ' + l.name)
+        .join(', ')
+        .slice(0, 150),
+      total,
+      { kind: 'order', line: { kind: 'product', productId: first.product, amount: total, parcel } },
+    );
+  }
 
   if (item.kind === 'tip') {
     if (!on.has('tips')) throw notForSale();
@@ -426,7 +447,7 @@ export async function findPurchase(
     where: { id: item.id, creator_id, status: 'published', deleted_at: null },
   });
   const price = await db.prices.findFirst({ where: { ...current, product_id: item.id } });
-  if (!on.has('shop') || !product || !price) throw notForSale();
+  if (!on.has('shop') || !product || product.goods || !price) throw notForSale();
   if (
     product.kind === 'license_key' &&
     !(await db.license_keys.count({ where: { product_id: product.id, order_item_id: null } }))
@@ -485,6 +506,17 @@ export async function requireNew(db: DbLike, { creator, what }: Purchase, userId
     return;
   }
   const { line } = what;
+  if (line.kind === 'product' && line.parcel) {
+    const ids = line.parcel.lines.filter((l) => !l.variant).map((l) => l.product);
+    if (
+      ids.length &&
+      (await db.entitlements.count({
+        where: { resource_type: 'product', resource_id: { in: ids }, user_id: userId, revoked_at: null },
+      }))
+    )
+      throw alreadyOwned();
+    return;
+  }
   if (line.kind === 'question') await questionHeld(db, creator, line, userId);
   if (['paid_message', 'request', 'booking', 'group_session', 'question'].includes(line.kind)) {
     // Gesperrte erfahren nicht, dass sie gesperrt sind.
@@ -539,6 +571,7 @@ export async function openCheckouts(db: DbLike, { creator, what }: Purchase, use
     }));
   }
   const { line } = what;
+  if (line.kind === 'product' && line.parcel) return [];
   const id = resourceOf(line);
   // Wer eine andere Zeit wählt, gibt die zuerst reservierte wieder frei.
   const same = line.kind === 'booking' ? { kind: line.kind } : id ? { [`${line.kind}_id`]: id } : null;

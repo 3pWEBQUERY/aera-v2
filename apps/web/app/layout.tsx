@@ -1,6 +1,7 @@
 import '@fontsource-variable/instrument-sans/wdth.css';
 import '@fontsource/instrument-serif/400-italic.css';
 import './globals.css';
+import './shop.css';
 import './area.css';
 import './comments.css';
 import './forum.css';

@@ -63,7 +63,7 @@ function Editor({
       .filter((post) => !post.access.some((access) => access.kind === 'public'))
       .map((post) => ({ id: post.id, name: post.title })),
     product: data.products
-      .filter((product) => product.kind !== 'license_key' && product.status === 'published')
+      .filter((product) => !product.goods && product.kind !== 'license_key' && product.status === 'published')
       .map((product) => ({ id: product.id, name: product.name })),
   };
   const types = LOYALTY_REWARDS.filter(

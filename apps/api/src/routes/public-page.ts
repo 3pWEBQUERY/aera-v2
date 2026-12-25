@@ -428,7 +428,38 @@ export async function publicPageRoutes(app: App) {
         const hidden = new Set(
           shown.filter((p) => p.locked_visibility === 'hidden' || p.status === 'archived').map((p) => p.id),
         );
-        return views.filter((v) => v.has_access || !hidden.has(v.id));
+        const visible = views.filter((v) => v.has_access || !hidden.has(v.id));
+        if (
+          slug &&
+          visible.length === 1 &&
+          (await features(db, creator.id)).has('shop') &&
+          (viewer.kind !== 'user' || (await paidOffersVisible(db, creator.id)))
+        ) {
+          const rows = await db.products.findMany({
+            where: {
+              creator_id: creator.id,
+              status: 'published',
+              deleted_at: null,
+              goods: { path: ['posts'], array_contains: [visible[0]!.id] },
+            },
+            include: productInclude,
+            take: 12,
+          });
+          if (rows.length)
+            return [
+              {
+                ...visible[0]!,
+                related: await publicProductViews(
+                  db,
+                  env,
+                  rows,
+                  viewer.kind === 'user' ? viewer.userId : null,
+                  [],
+                ),
+              },
+            ];
+        }
+        return visible;
       };
       if (collection) {
         // Eine Sammlung hat ihre eigene Reihenfolge; der Cursor ist darum die Stelle darin.

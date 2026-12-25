@@ -27,6 +27,8 @@ export async function findDiscount(
   purchase: Purchase,
   userId: string | undefined,
 ): Promise<Discount | null> {
+  if (purchase.what.kind === 'order' && purchase.what.line.kind === 'product' && purchase.what.line.parcel)
+    return null;
   const invited = await switchDiscount(db, input, purchase);
   const promo = input.promo_code ? await promoDiscount(db, input.promo_code, purchase, userId) : null;
   const sale = await saleDiscount(db, purchase);

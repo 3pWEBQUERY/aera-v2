@@ -2,7 +2,7 @@ export const homeDe = {
   home: {
     metaTitle: 'Ovateo – Verdiene mit deiner Arbeit, unter deinem Namen',
     metaDescription:
-      'Mitgliedschaften, einzelne Beiträge, Trinkgeld, bezahlte Nachrichten und digitale Produkte auf deiner eigenen Seite. Für Fans: unabhängige Creator direkt unterstützen.',
+      'Mitgliedschaften, einzelne Beiträge, Trinkgeld, bezahlte Nachrichten sowie digitale und physische Produkte auf deiner eigenen Seite. Für Fans: unabhängige Creator direkt unterstützen.',
     example: 'Beispiel',
     close: 'Schliessen',
     menuTitle: 'Menü',
@@ -27,7 +27,7 @@ export const homeDe = {
       title1: 'Verdiene mit',
       title2: 'deiner Arbeit.',
       title3: 'Unter deinem Namen.',
-      lede: 'Verkaufe Mitgliedschaften, Beiträge und digitale Produkte direkt an deine Fans. Auf deiner eigenen Seite, zu deinen Preisen.',
+      lede: 'Verkaufe Mitgliedschaften, Beiträge und Produkte zum Download oder Versand direkt an deine Fans. Auf deiner eigenen Seite, zu deinen Preisen.',
       start: 'Studio eröffnen',
       fans: 'Ovateo für Fans',
       films: 'Vier Beispielprofile',

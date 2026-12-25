@@ -312,7 +312,9 @@ export interface Tier {
 }
 export interface Product {
   id: string;
-  kind: 'file' | 'file_bundle' | 'license_key';
+  kind: 'file' | 'file_bundle' | 'license_key' | 'physical' | 'custom';
+  goods?: import('@aera/core/shop').Goods;
+  available?: number[];
   name: string;
   slug: string;
   description: string | null;
@@ -331,6 +333,7 @@ export interface ProductView extends Pick<
   Product,
   'id' | 'kind' | 'name' | 'slug' | 'description' | 'cover' | 'prices'
 > {
+  goods?: import('@aera/core/shop').PublicGoods;
   file_count: number;
   file_types: string[];
   total_bytes: number;
@@ -618,6 +621,7 @@ export interface PostDraft {
   counts?: { views: number; likes: number; comments: number } | null;
 }
 export interface PostView {
+  related?: ProductView[];
   excerpt?: string | null;
   id: string;
   type: PostDraft['type'];
@@ -2051,6 +2055,11 @@ export interface SavedMethod {
   last4: string | null;
 }
 export interface CheckoutQuote {
+  delivery?: {
+    method: string;
+    postage: number;
+    lines: { qty: number; name: string; label: string; amount: number }[];
+  };
   item_label: string;
   total: Money;
   discount: Money | null;
@@ -2077,6 +2086,7 @@ export interface Checkout {
   total: Money;
 }
 export interface CheckoutStatus {
+  shipping?: boolean;
   status: 'processing' | 'paid' | 'failed' | 'expired';
   kind:
     | 'tier'
