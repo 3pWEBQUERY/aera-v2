@@ -802,7 +802,7 @@ const bodies = (ids: Record<string, unknown>): Record<string, object> => {
     },
     updateShipment: { status: 'ready', tracking: null, tracking_url: null },
     shipmentRates: { length: 10, width: 10, height: 5, weight: 300 },
-    fulfillOrder: { rate: null, confirm: true },
+    fulfillOrder: { rate: 'quote', confirm: true },
     requestReturn: { note: 'Defekt' },
     saveShopSettings: { rates: [], origin: null, returns: '', member_free: false, pickup_info: '' },
     watchStock: { product_id: ids.product_id, variant: randomUUID(), active: true },
