@@ -4,10 +4,16 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { cartInput, unitPrice, postage, type CartItem, type PublicGoods } from '@aera/core/shop';
 import type { ProductView, Price } from '@/lib/types';
 import type { BuyItem } from '@/lib/buy-link';
-import { mediaPath } from '@/lib/images';
+import { Icon } from '../icons';
+import { ProductGallery } from './product-gallery';
+import { useHydrated } from '../use-hydrated';
 import { api } from '@/lib/api';
 import { formatPrice } from '@/lib/money';
 import { AddressFields, blankAddress, Toggle } from './fields';
+
+/** Reine Tagesangaben wie «1-3» ausschreiben. Freitext aus dem Versandprofil bleibt unverändert. */
+const deliveryTime = (value: string, days: (n: number) => string) =>
+  value.replace(/^(?:(\d+)\s*[-–]\s*)?(\d+)$/, (_, from, to) => (from ? from + '–' : '') + days(Number(to)));
 
 type Entry = {
   line: CartItem;
@@ -177,7 +183,7 @@ export function BasketProvider({
                 <select value={rate.id} onChange={(e) => choose(e.target.value)}>
                   {methods.map((r) => (
                     <option key={r.id} value={r.id}>
-                      {r.name} · {r.days} · {money(cost(r))}
+                      {r.name} · {deliveryTime(r.days, t.days)} · {money(cost(r))}
                     </option>
                   ))}
                 </select>
@@ -262,10 +268,14 @@ export function GoodsBuy({
   product,
   currency,
   preview,
+  intro,
+  material,
 }: {
   product: ProductView;
   currency: string;
   preview?: boolean;
+  intro?: string;
+  material?: string;
 }) {
   const t = useMessages().shop,
     cart = useContext(Basket),
@@ -279,10 +289,7 @@ export function GoodsBuy({
     [watched, watch] = useState(''),
     [remaining, tick] = useState(0);
   const v = g.variants.find((v) => v.id === id) ?? g.variants[0]!;
-  const [ready, enable] = useState(false);
-  useEffect(() => enable(true), []);
-  const [zoom, view] = useState<string>(),
-    modal = useRef<HTMLDialogElement>(null);
+  const ready = useHydrated();
   const money = (n: number) => formatPrice(n, currency),
     extra = g.options.reduce((s, o) => s + (answers[o.id]?.trim() ? o.extra : 0), 0);
   const price = unitPrice(base, v.price, g.sale, g.member ? g.discount : 0, extra);
@@ -300,244 +307,244 @@ export function GoodsBuy({
     const timer = setInterval(update, 1000);
     return () => clearInterval(timer);
   }, [g.opens]);
-  const title = t.addToCartItem;
-  const photos = [...(v.image ? [v.image] : []), ...g.gallery];
   return (
-    <div className="shop-form">
-      <form
-        className="shop-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (
-            !cart ||
-            preview ||
-            !v.left ||
-            g.opens ||
-            busy ||
-            !g.rates.length ||
-            (g.members_only && !g.member)
-          )
-            return;
-          cart.add({
-            name: product.name + ' · ' + v.name,
-            currency,
-            limit: v.left,
-            amount: price,
-            grams: g.grams,
-            shipping: {
-              rates: g.rates,
-              member: g.member,
-              member_free: g.member_free,
-              pickup_info: g.pickup_info,
-            },
-            line: { product: product.id, variant: v.id, qty, answers },
-          });
-        }}
-      >
-        <fieldset disabled={!ready} className="shop-form shop-buy">
-          <div className="shop-row">
+    <>
+      <ProductGallery key={v.id} product={product} variant={v.image} />
+      <div className="product-text">
+        <div className="product-heading">
+          {g.mode !== 'stock' && (
+            <p className="product-mode">
+              {g.mode === 'made' ? t.madeToOrder : g.mode === 'unique' ? t.oneOfAKind : t.preOrder}
+            </p>
+          )}
+          <h1>{product.name}</h1>
+          <div className="product-price" aria-live="polite">
             <strong className="shop-price">{money(price)}</strong>
             {price < (v.price ?? base) + extra && <s>{money((v.price ?? base) + extra)}</s>}
-            <span>{g.collection}</span>
+            {g.variants.length === 1 && v.left > 0 && !g.opens && (
+              <span className="product-stock">{t.available(v.left)}</span>
+            )}
           </div>
-          {photos.length > 0 && (
-            <div className="shop-row">
-              {photos.map((photo, i) => (
-                <button
-                  type="button"
-                  key={i}
-                  onClick={() => {
-                    view(photo);
-                    modal.current?.showModal();
+        </div>
+        {intro && <p className="cp-text">{intro}</p>}
+        {g.discount > 0 && (
+          <p>
+            {t.memberDiscount} · {g.discount}%
+          </p>
+        )}
+        <form
+          className="shop-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (
+              !cart ||
+              preview ||
+              !v.left ||
+              g.opens ||
+              busy ||
+              !g.rates.length ||
+              (g.members_only && !g.member)
+            )
+              return;
+            cart.add({
+              name: product.name + ' · ' + v.name,
+              currency,
+              limit: v.left,
+              amount: price,
+              grams: g.grams,
+              shipping: {
+                rates: g.rates,
+                member: g.member,
+                member_free: g.member_free,
+                pickup_info: g.pickup_info,
+              },
+              line: { product: product.id, variant: v.id, qty, answers },
+            });
+          }}
+        >
+          <fieldset disabled={!ready} className="shop-form shop-buy">
+            {(material || g.variants.length === 1) && (
+              <dl className="product-specs">
+                {material && (
+                  <>
+                    <dt>{t.material}</dt>
+                    <dd>{material}</dd>
+                  </>
+                )}
+                {g.variants.length === 1 && (
+                  <>
+                    <dt>{t.variant}</dt>
+                    <dd>{v.name}</dd>
+                  </>
+                )}
+              </dl>
+            )}
+            {g.variants.length > 1 && (
+              <label>
+                {t.variant}
+                <select
+                  value={v.id}
+                  onChange={(e) => {
+                    pick(e.target.value);
+                    count(1);
                   }}
                 >
-                  <img className="shop-thumb" src={mediaPath(photo)} alt={product.name + ' ' + (i + 1)} />
+                  {g.variants.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.name} · {t.available(x.left)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {g.members_only && !g.member ? (
+              <p>{t.membersOnly}</p>
+            ) : cart?.elsewhere ? (
+              <a className="bbtn" href={cart.elsewhere + '/produkt/' + product.slug}>
+                {t.orderOnOvateo}
+              </a>
+            ) : !v.left || g.opens ? (
+              <>
+                <p>
+                  {g.opens
+                    ? t.availableIn +
+                      Math.floor(remaining / 3600) +
+                      'h ' +
+                      Math.floor((remaining % 3600) / 60) +
+                      'm ' +
+                      (remaining % 60) +
+                      's'
+                    : t.soldOut}
+                </p>
+                <button
+                  type="button"
+                  className="bbtn"
+                  disabled={preview || busy}
+                  onClick={async () => {
+                    wait(true);
+                    try {
+                      await api('POST', '/shop/watch', {
+                        product_id: product.id,
+                        variant: v.id,
+                        active: watched !== v.id,
+                      });
+                      watch(watched === v.id ? '' : v.id);
+                      fail('');
+                    } catch {
+                      fail(t.pleaseSignInToOvateo);
+                    } finally {
+                      wait(false);
+                    }
+                  }}
+                >
+                  {watched === v.id ? t.cancelNotification : t.notifyMe}
                 </button>
-              ))}
-            </div>
-          )}
-          <dialog ref={modal} className="shop-dialog shop-photo">
-            <button type="button" aria-label={t.close} onClick={() => modal.current?.close()}>
-              ×{zoom && <img src={mediaPath(zoom)} alt={product.name} />}
-            </button>
-          </dialog>
-          {g.video && (
-            <a href={'https://www.youtube.com/watch?v=' + g.video} target="_blank" rel="noreferrer">
-              {t.watchVideo} ↗
-            </a>
-          )}
-          {[g.materials, g.dimensions, g.care].some(Boolean) && (
-            <dl>
-              {[g.materials, g.dimensions, g.care].map(
-                (x, i) =>
-                  x && (
-                    <div key={i}>
-                      <dt>{[t.material, t.dimensions, t.care][i]}</dt>
-                      <dd>{x}</dd>
-                    </div>
-                  ),
-              )}
-            </dl>
-          )}
-          {g.mode !== 'stock' && (
-            <strong>
-              {g.mode === 'made' ? t.madeToOrder : g.mode === 'unique' ? t.oneOfAKind : t.preOrder}
-            </strong>
-          )}
-          {g.days > 0 && (
-            <p>
-              {t.production} · {g.days} {t.days}
-            </p>
-          )}
-          {g.discount > 0 && (
-            <p>
-              {t.memberDiscount} · {g.discount}%
-            </p>
-          )}
-          <label>
-            {t.variant}
-            <select
-              value={v.id}
-              onChange={(e) => {
-                pick(e.target.value);
-                count(1);
-              }}
-            >
-              {g.variants.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.name} · {x.left} {t.available}
-                </option>
-              ))}
-            </select>
-          </label>
-          {g.members_only && !g.member ? (
-            <p>{t.membersOnly}</p>
-          ) : cart?.elsewhere ? (
-            <a className="bbtn" href={cart.elsewhere + '/produkt/' + product.slug}>
-              {t.orderOnOvateo}
-            </a>
-          ) : !v.left || g.opens ? (
-            <>
-              <p>
-                {g.opens
-                  ? t.availableIn +
-                    Math.floor(remaining / 3600) +
-                    'h ' +
-                    Math.floor((remaining % 3600) / 60) +
-                    'm ' +
-                    (remaining % 60) +
-                    's'
-                  : t.soldOut}
-              </p>
-              <button
-                type="button"
-                className="bbtn"
-                disabled={preview || busy}
-                onClick={async () => {
-                  wait(true);
-                  try {
-                    await api('POST', '/shop/watch', {
-                      product_id: product.id,
-                      variant: v.id,
-                      active: watched !== v.id,
-                    });
-                    watch(watched === v.id ? '' : v.id);
-                    fail('');
-                  } catch {
-                    fail(t.pleaseSignInToOvateo);
-                  } finally {
-                    wait(false);
-                  }
-                }}
-              >
-                {watched === v.id ? t.cancelNotification : t.notifyMe}
-              </button>
-            </>
-          ) : !g.rates.length ? (
-            <p>{t.deliveryCurrentlyUnavailable}</p>
-          ) : (
-            <>
-              {g.options.map((o) => {
-                const value = answers[o.id] ?? '',
-                  set = (v: string) => answer((prev) => ({ ...prev, [o.id]: v })),
-                  label = o.label + (o.extra ? ' + ' + money(o.extra) : '') + (o.required ? ' *' : '');
-                return (
-                  <label key={o.id} className={o.kind === 'check' ? 'shop-toggle' : ''}>
-                    {label}
-                    {o.kind === 'check' ? (
-                      <input
-                        type="checkbox"
-                        checked={!!value}
-                        required={o.required}
-                        onChange={(e) => set(e.target.checked ? 'yes' : '')}
-                      />
-                    ) : o.kind === 'choice' ? (
-                      <select required={o.required} value={value} onChange={(e) => set(e.target.value)}>
-                        <option value="">–</option>
-                        {o.choices.map((x, i) => (
-                          <option key={i}>{x}</option>
-                        ))}
-                      </select>
-                    ) : o.kind === 'image' ? (
-                      <input
-                        required={o.required}
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        disabled={busy}
-                        onChange={async (e) => {
-                          const input = e.target,
-                            file = input.files?.[0];
-                          set('');
-                          if (!file) return;
-                          wait(true);
-                          try {
-                            set(await photo(file));
-                            fail('');
-                          } catch {
-                            input.value = '';
-                            fail(t.chooseASmallerPhoto);
-                          } finally {
-                            wait(false);
-                          }
-                        }}
-                      />
-                    ) : (
-                      <input
-                        value={value}
-                        required={o.required}
-                        maxLength={500}
-                        onChange={(e) => set(e.target.value)}
-                      />
-                    )}
+              </>
+            ) : !g.rates.length ? (
+              <p>{t.deliveryCurrentlyUnavailable}</p>
+            ) : (
+              <>
+                {g.options.map((o) => {
+                  const value = answers[o.id] ?? '',
+                    set = (v: string) => answer((prev) => ({ ...prev, [o.id]: v })),
+                    label = o.label + (o.extra ? ' + ' + money(o.extra) : '') + (o.required ? ' *' : '');
+                  return (
+                    <label key={o.id} className={o.kind === 'check' ? 'shop-toggle' : ''}>
+                      {label}
+                      {o.kind === 'check' ? (
+                        <input
+                          type="checkbox"
+                          checked={!!value}
+                          required={o.required}
+                          onChange={(e) => set(e.target.checked ? 'yes' : '')}
+                        />
+                      ) : o.kind === 'choice' ? (
+                        <select required={o.required} value={value} onChange={(e) => set(e.target.value)}>
+                          <option value="">–</option>
+                          {o.choices.map((x, i) => (
+                            <option key={i}>{x}</option>
+                          ))}
+                        </select>
+                      ) : o.kind === 'image' ? (
+                        <input
+                          required={o.required}
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          disabled={busy}
+                          onChange={async (e) => {
+                            const input = e.target,
+                              file = input.files?.[0];
+                            set('');
+                            if (!file) return;
+                            wait(true);
+                            try {
+                              set(await photo(file));
+                              fail('');
+                            } catch {
+                              input.value = '';
+                              fail(t.chooseASmallerPhoto);
+                            } finally {
+                              wait(false);
+                            }
+                          }}
+                        />
+                      ) : (
+                        <input
+                          value={value}
+                          required={o.required}
+                          maxLength={500}
+                          onChange={(e) => set(e.target.value)}
+                        />
+                      )}
+                    </label>
+                  );
+                })}
+                {v.left > 1 && (
+                  <label>
+                    {t.quantity}
+                    <input
+                      type="number"
+                      min={1}
+                      max={Math.min(99, v.left)}
+                      required
+                      value={qty || ''}
+                      onChange={(e) => count(Number(e.target.value))}
+                    />
                   </label>
-                );
-              })}
-              {v.left > 1 && (
-                <label>
-                  {t.quantity}
-                  <input
-                    type="number"
-                    min={1}
-                    max={Math.min(99, v.left)}
-                    required
-                    value={qty || ''}
-                    onChange={(e) => count(Number(e.target.value))}
-                  />
-                </label>
-              )}
-              <button className="bbtn" disabled={!cart || preview || busy}>
-                {title} · {money(qty * price)}
-              </button>
-              <small>{g.rates.map((r) => r.name + ' · ' + r.days).join(' / ')}</small>
-            </>
-          )}
-          {error && <p role="alert">{error}</p>}
-        </fieldset>
-      </form>
-      {g.box_name && cart && !cart.elsewhere && !preview && !!v.left && !g.opens && (
-        <Box product={product} variant={v.id} />
-      )}
-    </div>
+                )}
+                <button className="bbtn" disabled={!cart || preview || busy}>
+                  <Icon name="shop" />
+                  {t.addToCartItem}
+                  {qty > 1 && ' · ' + money(qty * price)}
+                </button>
+              </>
+            )}
+            {error && <p role="alert">{error}</p>}
+          </fieldset>
+        </form>
+        {(g.days > 0 || g.rates.length > 0) && (
+          <ul className="product-delivery">
+            {g.days > 0 && (
+              <li>
+                <Icon name="clock" size={17} />
+                {t.production} · {t.days(g.days)}
+              </li>
+            )}
+            {g.rates.map((rate) => (
+              <li key={rate.id}>
+                <Icon name={rate.pickup ? 'shop' : 'truck'} size={17} />
+                {rate.name} · {deliveryTime(rate.days, t.days)}
+              </li>
+            ))}
+          </ul>
+        )}
+        {g.box_name && cart && !cart.elsewhere && !preview && !!v.left && !g.opens && (
+          <div className="shop-form">
+            <Box product={product} variant={v.id} />
+          </div>
+        )}
+      </div>
+    </>
   );
 }
 function Box({ product, variant }: { product: ProductView; variant: string }) {

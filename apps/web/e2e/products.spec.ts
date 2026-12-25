@@ -133,6 +133,14 @@ test('verkauft Dateien und Lizenzschlüssel', async ({ page }) => {
   await shot(page, '93-shop', true);
   await page.getByRole('link', { name: /Zeichenheft/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Zeichenheft' })).toBeVisible();
+  const cover = page.getByRole('button', { name: /Vergrössern.*Zeichenheft/ });
+  await cover.click();
+  const viewer = page.getByRole('dialog', { name: 'Zeichenheft' });
+  await expect(viewer.getByRole('img')).toBeVisible();
+  await viewer.getByRole('button', { name: 'Vergrössern' }).click();
+  await expect(viewer.getByRole('button', { name: 'Verkleinern' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(cover).toBeFocused();
   await expect(page.getByText('2 Dateien (PDF)')).toBeVisible();
   await expect(page.getByText('Vorschlag: CHF 12')).toBeVisible();
   await expect(page.getByText('heft.pdf')).toHaveCount(0);

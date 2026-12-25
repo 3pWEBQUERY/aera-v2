@@ -34,6 +34,7 @@ test('verkauft einen bestickten Schal und bearbeitet seine Rückgabe', async ({ 
   await editor.getByLabel('Angebotsart').selectOption('made');
   await editor.getByLabel('Farbe / Grösse').fill('Waldgrün');
   await editor.getByLabel('Materialien').fill('Wolle');
+  await editor.getByLabel('Pflegehinweise').fill('Von Hand waschen.');
   await editor.getByText('Personalisierung', { exact: true }).click();
   await editor.getByRole('button', { name: '+ Feld' }).click();
   await editor.getByLabel('Frage', { exact: true }).fill('Stickerei');
@@ -47,8 +48,30 @@ test('verkauft einen bestickten Schal und bearbeitet seine Rückgabe', async ({ 
     buyer = fan.page;
   await buyer.goto(shop.home + '/beitrag/' + shop.slug);
   await buyer.locator('a[href*="/produkt/schal"]').first().click();
+  await expect(buyer.locator('header .cp-name')).toHaveText('Mira Vale');
+  await expect(buyer.getByRole('heading', { level: 1 })).toHaveText('Schal');
+  await expect(buyer.locator('header').getByRole('link', { name: 'Anmelden' })).toHaveAttribute(
+    'href',
+    /weiter=.*%2Fprodukt%2Fschal$/,
+  );
+  await expect(buyer.getByRole('link', { name: 'Shop', exact: true })).toHaveAttribute(
+    'href',
+    shop.home + '#abschnitt-shop',
+  );
+  const footer = buyer.locator('footer');
+  await expect(footer.getByRole('link', { name: 'Weiter einkaufen' })).toHaveAttribute(
+    'href',
+    shop.home + '#abschnitt-shop',
+  );
+  await expect(footer.getByRole('link', { name: 'Impressum' })).toBeVisible();
+  await expect(footer.getByRole('link', { name: 'Melden' })).toHaveAttribute('href', /%2Fprodukt%2Fschal/);
+  await expect(buyer.getByText('Waldgrün', { exact: true })).toBeVisible();
+  await expect(buyer.getByText('Wolle', { exact: true })).toBeVisible();
+  await buyer.getByText('Pflege', { exact: true }).click();
+  await expect(buyer.getByText('Von Hand waschen.')).toBeVisible();
   await buyer.getByLabel('Stickerei').fill('Anna');
   await expect(buyer.locator('.shop-price')).toHaveText('CHF 31');
+  await expectAccessible(buyer);
   await shot(buyer, 'shop-product', true);
   await buyer.getByRole('button', { name: /In den Warenkorb/ }).click();
   const d = buyer.getByRole('dialog');

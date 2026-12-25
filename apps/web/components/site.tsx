@@ -1,5 +1,7 @@
 import { LanguageSwitch } from './i18n';
 import { GoodsBuy, AddDownload, GoodsPrice } from './shop/cart';
+import { ProductGallery } from './shop/product-gallery';
+import { ShareButton } from './link-parts';
 import { PageLogo, PageName } from './page-logo';
 import { CoverImage } from './cover-image';
 import type { PageEvent, Question } from '@aera/core/page';
@@ -416,6 +418,82 @@ const Courses = ({
   </div>
 );
 
+function SiteHeader({ page, path, ...shared }: Shared & { page: PublicPage; path?: string }) {
+  const { creator } = page;
+  const { t, links } = shared;
+  return (
+    <header className={creator.cover ? 'cp-hero' : 'cp-hero plain'}>
+      {creator.cover && (
+        <span className="cover-frame">
+          <CoverImage image={creator.cover} />
+        </span>
+      )}
+      {shared.signedIn !== undefined && (
+        <div className="cp-tools">
+          {links.follow && <LanguageSwitch published={page.locales} className="btn small" compact />}
+          <MemberLinks creator={creator} t={t} links={links} signedIn={shared.signedIn} path={path} />
+        </div>
+      )}
+      <div className="cp-intro">
+        <div className="cp-ava">
+          {creator.avatar ? <img src={imagePath(creator.avatar)} alt="" /> : initials(creator.name)}
+        </div>
+        {path ? (
+          <a className="product-creator" href={links.home}>
+            <PageName theme={page.theme}>
+              <span className="cp-name">{creator.name}</span>
+            </PageName>
+          </a>
+        ) : (
+          <PageName theme={page.theme}>
+            <h1 className="cp-name">{creator.name}</h1>
+          </PageName>
+        )}
+        {creator.bio && <p className="cp-bio">{creator.bio}</p>}
+        <div className="cp-act">
+          <Follow page={page} {...shared} />
+          {page.messages_enabled &&
+            (links.message ? (
+              <a className="bbtn line" href={links.message}>
+                {t.page.message}
+              </a>
+            ) : (
+              <button type="button" className="bbtn line">
+                {t.page.message}
+              </button>
+            ))}
+          {page.forum_enabled &&
+            (links.forum ? (
+              <a className="bbtn line" href={links.forum}>
+                {t.forum.title}
+              </a>
+            ) : (
+              <button type="button" className="bbtn line">
+                {t.forum.title}
+              </button>
+            ))}
+          {page.chat_enabled &&
+            (links.chat ? (
+              <a className="bbtn line" href={links.chat}>
+                {t.chat.title}
+              </a>
+            ) : (
+              <button type="button" className="bbtn line">
+                {t.chat.title}
+              </button>
+            ))}
+          {page.fan_referrals_enabled && creator.following && links.platform && (
+            <a className="bbtn line" href={`${links.platform}/empfehlen`}>
+              {t.siteGrowth.invite}
+            </a>
+          )}
+        </div>
+        <ChannelLinks channels={page.channels} profiles={page.theme.social_links} />
+      </div>
+    </header>
+  );
+}
+
 /** Seite eines Creators, wie Fans sie sehen. */
 export function Site({
   page,
@@ -767,67 +845,7 @@ export function Site({
   return (
     <div {...pageLook(page.theme)}>
       <div className="cp">
-        <div className={creator.cover ? 'cp-hero' : 'cp-hero plain'}>
-          {creator.cover && (
-            <span className="cover-frame">
-              <CoverImage image={creator.cover} />
-            </span>
-          )}
-          {shared.signedIn !== undefined && (
-            <div className="cp-tools">
-              {links.follow && <LanguageSwitch published={page.locales} className="btn small" compact />}
-              <MemberLinks creator={creator} t={t} links={links} signedIn={shared.signedIn} />
-            </div>
-          )}
-          <div className="cp-intro">
-            <div className="cp-ava">
-              {creator.avatar ? <img src={imagePath(creator.avatar)} alt="" /> : initials(creator.name)}
-            </div>
-            <PageName theme={page.theme}>
-              <h1 className="cp-name">{creator.name}</h1>
-            </PageName>
-            {creator.bio && <p className="cp-bio">{creator.bio}</p>}
-            <div className="cp-act">
-              <Follow page={page} {...shared} />
-              {page.messages_enabled &&
-                (links.message ? (
-                  <a className="bbtn line" href={links.message}>
-                    {t.page.message}
-                  </a>
-                ) : (
-                  <button type="button" className="bbtn line">
-                    {t.page.message}
-                  </button>
-                ))}
-              {page.forum_enabled &&
-                (links.forum ? (
-                  <a className="bbtn line" href={links.forum}>
-                    {t.forum.title}
-                  </a>
-                ) : (
-                  <button type="button" className="bbtn line">
-                    {t.forum.title}
-                  </button>
-                ))}
-              {page.chat_enabled &&
-                (links.chat ? (
-                  <a className="bbtn line" href={links.chat}>
-                    {t.chat.title}
-                  </a>
-                ) : (
-                  <button type="button" className="bbtn line">
-                    {t.chat.title}
-                  </button>
-                ))}
-              {page.fan_referrals_enabled && creator.following && links.platform && (
-                <a className="bbtn line" href={`${links.platform}/empfehlen`}>
-                  {t.siteGrowth.invite}
-                </a>
-              )}
-            </div>
-            <ChannelLinks channels={page.channels} profiles={page.theme.social_links} />
-          </div>
-        </div>
+        <SiteHeader page={page} {...shared} />
         {page.theme.layout === 'banner' && sections.length > 0 && (
           <SectionTabs items={sections.map(({ kind, title }) => ({ kind, title }))} />
         )}
@@ -1204,92 +1222,153 @@ export function SitePost({
   );
 }
 
-/** Produkt auf eigener Adresse. Was darin steckt, nennt die API nur nach Art und Grösse. */
 export function SiteProduct({
   page,
   product,
-  t,
-  locale,
-  links,
-  signedIn,
-  preview,
-}: Shared & { page: PageHead; product: ProductView }) {
+  ...shared
+}: Shared & { page: PublicPage; product: ProductView }) {
+  const { t, locale, links, preview } = shared;
   const currency = page.creator.default_currency;
   const price = priceIn(product.prices, currency);
   const { goods } = t.site;
+  const path = `/produkt/${product.slug}`;
+  const hasShop =
+    page.page.sections.some(({ kind }) => kind === 'offers') &&
+    (page.products.length > 0 || page.bundles.length > 0);
+  const shop = hasShop ? `${links.home}#${sectionId('shop')}` : links.home;
+  // Einen kurzen ersten Absatz direkt beim Preis zeigen. Lange Texte folgen unter dem Kaufbereich.
+  const paragraphs = product.description?.trim().split(/\r?\n\s*\r?\n/) ?? [];
+  const intro = paragraphs[0] && paragraphs[0].length <= 160 ? paragraphs.shift() : undefined;
+  const material = product.goods?.materials;
+  const shortMaterial = material && material.length <= 70 ? material : undefined;
+  const details = [
+    [t.area.editor.description, paragraphs.join('\n\n')],
+    [t.shop.material, shortMaterial ? undefined : material],
+    [t.shop.dimensions, product.goods?.dimensions],
+    [t.shop.care, product.goods?.care],
+  ].filter(([, text]) => text);
+
   return (
     <div {...pageLook(page.theme)}>
-      <article className="article product">
-        <Back page={page} t={t} links={links} signedIn={signedIn} path={`/produkt/${product.slug}`} />
-        <div className="art">
-          {product.cover ? (
-            <img src={imagePath(product.cover)} alt={product.cover.alt ?? ''} />
-          ) : (
-            <Icon name={product.goods ? 'shop' : product.kind === 'license_key' ? 'key' : 'file'} size={40} />
-          )}
-        </div>
-        <div className="product-text">
-          <h1>{product.name}</h1>
-          {!product.goods && <PriceLine prices={product.prices} currency={currency} t={t} locale={locale} />}
-          {price?.model === 'pay_what_you_want' && (
-            <p className="sub">
-              {t.site.minimum}
-              {price.suggested_minor
-                ? `. ${t.site.suggestion(formatPrice(price.suggested_minor, price.currency))}`
-                : ''}
-            </p>
-          )}
-          {product.description && <p className="cp-text">{product.description}</p>}
-          {product.goods ? (
-            <GoodsBuy product={product} currency={currency} preview={preview} />
-          ) : (
-            <>
-              <ul className="benefits">
-                {product.kind === 'license_key' && (
-                  <li>
-                    <Icon name="key" size={16} />
-                    {goods.key}
-                  </li>
-                )}
-                {product.file_count > 0 && (
-                  <li>
-                    <Icon name="file" size={16} />
-                    {goods.files(product.file_count, product.file_types.join(', '))},{' '}
-                    {fileSize(product.total_bytes, locale)}
-                  </li>
-                )}
-                <li>
-                  <Icon name="download" size={16} />
-                  {goods.after}
-                </li>
-              </ul>
-              {product.owned ? (
-                <a className="bbtn" href={links.delivery(product.id)}>
-                  {t.site.toDelivery}
-                </a>
-              ) : product.sold_out ? (
-                <p className="tag warn">{t.site.soldOut}</p>
-              ) : (
-                price && (
-                  <BuyButton
-                    preview={preview}
-                    item={{ kind: 'product', id: product.id, currency: price.currency }}
-                  >
-                    {t.site.buy}
-                  </BuyButton>
-                )
+      <div className="cp cp-product">
+        <SiteHeader page={page} path={path} {...shared} />
+        <div className="cp-main">
+          <article className="product">
+            <div className="product-bar">
+              <a href={shop}>
+                <Icon name="back" size={18} />
+                {hasShop ? t.site.shop : page.creator.name}
+              </a>
+              {product.goods?.collection && (
+                <>
+                  <Icon name="right" size={15} />
+                  <span>{product.goods.collection}</span>
+                </>
               )}
-              {!preview &&
-                !product.owned &&
-                price?.model === 'fixed' &&
-                !price.sale &&
-                price.currency === currency &&
-                product.kind !== 'license_key' && <AddDownload product={product} price={price} />}
-            </>
-          )}
+              {!preview && <ShareButton name={product.name} />}
+            </div>
+            <div className="product-overview">
+              {product.goods ? (
+                <GoodsBuy
+                  product={product}
+                  currency={currency}
+                  preview={preview}
+                  intro={intro}
+                  material={shortMaterial}
+                />
+              ) : (
+                <>
+                  <ProductGallery product={product} />
+                  <div className="product-text">
+                    <div className="product-heading">
+                      <h1>{product.name}</h1>
+                      <PriceLine prices={product.prices} currency={currency} t={t} locale={locale} />
+                      {price?.model === 'pay_what_you_want' && (
+                        <p className="sub">
+                          {t.site.minimum}
+                          {price.suggested_minor
+                            ? `. ${t.site.suggestion(formatPrice(price.suggested_minor, price.currency))}`
+                            : ''}
+                        </p>
+                      )}
+                    </div>
+                    {intro && <p className="cp-text">{intro}</p>}
+                    <ul className="benefits">
+                      {product.kind === 'license_key' && (
+                        <li>
+                          <Icon name="key" size={16} />
+                          {goods.key}
+                        </li>
+                      )}
+                      {product.file_count > 0 && (
+                        <li>
+                          <Icon name="file" size={16} />
+                          {goods.files(product.file_count, product.file_types.join(', '))},{' '}
+                          {fileSize(product.total_bytes, locale)}
+                        </li>
+                      )}
+                      <li>
+                        <Icon name="download" size={16} />
+                        {goods.after}
+                      </li>
+                    </ul>
+                    {product.owned ? (
+                      <a className="bbtn" href={links.delivery(product.id)}>
+                        {t.site.toDelivery}
+                      </a>
+                    ) : product.sold_out ? (
+                      <p className="tag warn">{t.site.soldOut}</p>
+                    ) : (
+                      price && (
+                        <BuyButton
+                          preview={preview}
+                          item={{ kind: 'product', id: product.id, currency: price.currency }}
+                        >
+                          {t.site.buy}
+                        </BuyButton>
+                      )
+                    )}
+                    {!preview &&
+                      !product.owned &&
+                      price?.model === 'fixed' &&
+                      !price.sale &&
+                      price.currency === currency &&
+                      product.kind !== 'license_key' && <AddDownload product={product} price={price} />}
+                  </div>
+                </>
+              )}
+            </div>
+            {details.length > 0 && (
+              <div className="product-details">
+                {details.map(([title, text]) => (
+                  <details key={title} open={title === t.area.editor.description}>
+                    <summary>
+                      {title}
+                      <Icon name="down" size={18} />
+                    </summary>
+                    <p className="cp-text">{text}</p>
+                  </details>
+                ))}
+              </div>
+            )}
+          </article>
+          <footer className="product-footer">
+            <div className="product-links">
+              <a className="cp-home-link" href={links.home}>
+                <PageLogo theme={page.theme} />
+                <span>{page.creator.name}</span>
+              </a>
+              {hasShop && (
+                <a href={shop}>
+                  {t.shop.keepShopping}
+                  <Icon name="forth" size={17} />
+                </a>
+              )}
+            </div>
+            <Foot page={page} t={t} links={links} path={path} />
+          </footer>
         </div>
-        <Foot page={page} t={t} links={links} path={`/produkt/${product.slug}`} />
-      </article>
+      </div>
     </div>
   );
 }

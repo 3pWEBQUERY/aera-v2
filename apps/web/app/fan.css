@@ -455,9 +455,6 @@
   align-items: center;
   gap: 8px;
 }
-.product > .cp-top {
-  grid-column: 1 / -1;
-}
 .join-as a {
   flex: 1;
 }
