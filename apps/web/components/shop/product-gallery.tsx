@@ -5,10 +5,12 @@ import { imagePath, mediaPath } from '@/lib/images';
 import type { ProductView } from '@/lib/types';
 import { useMessages } from '../i18n';
 import { Icon } from '../icons';
+import { useHydrated } from '../use-hydrated';
 
 /** Das Variantenbild kommt zuerst. Auch das Titelbild lässt sich in voller Grösse öffnen. */
 export function ProductGallery({ product, variant }: { product: ProductView; variant?: string | null }) {
   const { area, shop } = useMessages();
+  const ready = useHydrated();
   const modal = useRef<HTMLDialogElement>(null);
   const [index, select] = useState(0);
   const [zoomed, zoom] = useState(false);
@@ -47,6 +49,7 @@ export function ProductGallery({ product, variant }: { product: ProductView; var
       <button
         type="button"
         className="product-photo"
+        disabled={!ready}
         style={{ aspectRatio: Math.min(1.6, Math.max(2 / 3, ratio)) }}
         aria-haspopup="dialog"
         aria-label={`${area.cover.larger} · ${alt}`}
@@ -63,6 +66,7 @@ export function ProductGallery({ product, variant }: { product: ProductView; var
             <button
               type="button"
               key={id}
+              disabled={!ready}
               aria-pressed={id === current}
               aria-label={area.editor.image(i + 1)}
               onClick={() => select(i)}
