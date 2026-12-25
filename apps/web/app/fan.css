@@ -443,6 +443,128 @@
   }
 }
 
+/* Öffentliche Kopfzeile. Bild und Profil folgen im Hauptinhalt, auch in der geteilten Ansicht. */
+.cp-header,
+.cp-header + main {
+  --top: 72px;
+}
+.cp-header {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--surface);
+  box-shadow: 0 1px var(--line);
+}
+.cp-header nav {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: var(--top);
+  margin-inline: auto;
+  padding-inline: var(--pad);
+}
+.layout-banner .cp-header nav {
+  max-width: 1060px;
+  padding-inline: 24px;
+}
+.cp-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  margin-right: auto;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  text-decoration: none;
+}
+.cp-brand .cp-logo {
+  height: 32px;
+  max-width: 88px;
+}
+.cp-brand > span:last-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.cp-header .cp-language {
+  color: var(--body);
+}
+.cp-header .cp-member {
+  align-items: center;
+  margin-left: 0;
+}
+.cp-header .cp-member::before {
+  content: '';
+  height: 22px;
+  margin-right: 8px;
+  border-left: 1px solid var(--line);
+}
+.cp-header .btn {
+  min-height: 40px;
+  box-shadow: none;
+}
+.cp-header .cp-member a {
+  background: none;
+  border-color: transparent;
+}
+.cp-header .cp-member a:hover {
+  background: var(--hover);
+}
+.cp-header .cp-member a:last-child {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+.cp-header .cp-member a:last-child:hover {
+  background: color-mix(in srgb, var(--brand) 92%, var(--on-brand));
+}
+.cp-header + main {
+  min-height: calc(100dvh - var(--top));
+  scroll-margin-top: var(--top);
+}
+.layout-split .cp-header + main section[id] {
+  scroll-margin-top: calc(var(--top) + 16px);
+}
+@container (width < 600px) {
+  .cp-header,
+  .cp-header + main {
+    --top: 60px;
+  }
+  .cpage .cp-header nav {
+    gap: 4px;
+    padding-inline: 16px;
+  }
+  .cp-brand {
+    gap: 7px;
+    font-size: 18px;
+  }
+  .cp-brand .cp-logo {
+    max-width: 40px;
+    height: 26px;
+  }
+  .cp-header .cp-member {
+    gap: 2px;
+  }
+  .cp-header .cp-language > :not(:first-child),
+  .cp-header .cp-member::before {
+    display: none;
+  }
+  .cp-header .btn {
+    min-width: 40px;
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+}
+@container (width < 360px) {
+  .cpage .cp-header nav {
+    padding-inline: 10px;
+  }
+  .cp-header:has(.cp-member a + a) .cp-logo {
+    display: none;
+  }
+}
+
 /* Anmelden, Registrieren und der Weg in den eigenen Bereich auf der Seite eines Creators */
 .cp-member {
   display: flex;

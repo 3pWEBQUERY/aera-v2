@@ -200,7 +200,7 @@ export function LanguageSwitch({
         <Icon name="globe" size={18} />
         {!compact && (
           <>
-            {languageNames[locale]}
+            <span>{languageNames[locale]}</span>
             <Icon name="down" size={15} />
           </>
         )}

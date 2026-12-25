@@ -48,9 +48,14 @@ test('verkauft einen bestickten Schal und bearbeitet seine Rückgabe', async ({ 
     buyer = fan.page;
   await buyer.goto(shop.home + '/beitrag/' + shop.slug);
   await buyer.locator('a[href*="/produkt/schal"]').first().click();
-  await expect(buyer.locator('header .cp-name')).toHaveText('Mira Vale');
+  const header = buyer.getByRole('banner');
+  await expect(header.getByRole('link', { name: 'Mira Vale' })).toHaveAttribute('href', shop.home);
+  await expect(header.getByRole('button', { name: /Sprache/ })).toBeVisible();
+  await expect(header.getByRole('link', { name: 'Registrieren' })).toBeVisible();
+  const bar = (await header.boundingBox())!;
+  expect((await buyer.locator('.cp-hero').boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height);
   await expect(buyer.getByRole('heading', { level: 1 })).toHaveText('Schal');
-  await expect(buyer.locator('header').getByRole('link', { name: 'Anmelden' })).toHaveAttribute(
+  await expect(header.getByRole('link', { name: 'Anmelden' })).toHaveAttribute(
     'href',
     /weiter=.*%2Fprodukt%2Fschal$/,
   );
@@ -65,6 +70,15 @@ test('verkauft einen bestickten Schal und bearbeitet seine Rückgabe', async ({ 
   );
   await expect(footer.getByRole('link', { name: 'Impressum' })).toBeVisible();
   await expect(footer.getByRole('link', { name: 'Melden' })).toHaveAttribute('href', /%2Fprodukt%2Fschal/);
+  // Mit breitem Titelbild und angemeldetem Konto bleibt die Navigation ebenfalls eigenständig.
+  await send(page, 'PATCH', '/creators/me/theme', { layout: 'banner' });
+  await page.goto(`/c/${shop.handle}/produkt/schal`);
+  const account = page.getByRole('banner');
+  await expect(account.getByRole('link', { name: 'Dein Bereich' })).toHaveAttribute('href', /\/uebersicht$/);
+  await expect(account.getByRole('button', { name: /Sprache/ })).toBeVisible();
+  const top = (await account.boundingBox())!;
+  expect((await page.locator('.cp-hero').boundingBox())!.y).toBeGreaterThanOrEqual(top.y + top.height);
+  await shot(page, 'shop-account');
   await expect(buyer.getByText('Waldgrün', { exact: true })).toBeVisible();
   await expect(buyer.getByText('Wolle', { exact: true })).toBeVisible();
   await buyer.getByText('Pflege', { exact: true }).click();

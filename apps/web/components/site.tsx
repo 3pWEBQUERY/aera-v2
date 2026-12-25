@@ -418,21 +418,42 @@ const Courses = ({
   </div>
 );
 
-function SiteHeader({ page, path, ...shared }: Shared & { page: PublicPage; path?: string }) {
+/** Die öffentliche Navigation liegt vor dem Hauptinhalt. In der Vorschau hat das Studio seinen eigenen Kopf. */
+function SiteFrame({
+  page,
+  links,
+  t,
+  signedIn,
+  path,
+  children,
+}: Shared & { page: PublicPage; path?: string; children: React.ReactNode }) {
+  if (signedIn === undefined) return <div {...pageLook(page.theme)}>{children}</div>;
+  return (
+    <div {...pageLook(page.theme)}>
+      <header className="cp-header">
+        <nav aria-label={t.home.nav.label}>
+          <a className="cp-brand" href={links.home}>
+            <PageLogo theme={page.theme} />
+            <span>{page.creator.name}</span>
+          </a>
+          <LanguageSwitch published={page.locales} className="btn small quiet cp-language" />
+          <MemberLinks creator={page.creator} t={t} links={links} signedIn={signedIn} path={path} />
+        </nav>
+      </header>
+      <main id="inhalt">{children}</main>
+    </div>
+  );
+}
+
+function SiteProfile({ page, path, ...shared }: Shared & { page: PublicPage; path?: string }) {
   const { creator } = page;
   const { t, links } = shared;
   return (
-    <header className={creator.cover ? 'cp-hero' : 'cp-hero plain'}>
+    <div className={creator.cover ? 'cp-hero' : 'cp-hero plain'}>
       {creator.cover && (
         <span className="cover-frame">
           <CoverImage image={creator.cover} />
         </span>
-      )}
-      {shared.signedIn !== undefined && (
-        <div className="cp-tools">
-          {links.follow && <LanguageSwitch published={page.locales} className="btn small" compact />}
-          <MemberLinks creator={creator} t={t} links={links} signedIn={shared.signedIn} path={path} />
-        </div>
       )}
       <div className="cp-intro">
         <div className="cp-ava">
@@ -490,7 +511,7 @@ function SiteHeader({ page, path, ...shared }: Shared & { page: PublicPage; path
         </div>
         <ChannelLinks channels={page.channels} profiles={page.theme.social_links} />
       </div>
-    </header>
+    </div>
   );
 }
 
@@ -843,9 +864,9 @@ export function Site({
   const joinable =
     tiers.length > 0 && !creator.membership_tier_id && sections.some(({ kind }) => kind === 'offers');
   return (
-    <div {...pageLook(page.theme)}>
+    <SiteFrame page={page} {...shared}>
       <div className="cp">
-        <SiteHeader page={page} {...shared} />
+        <SiteProfile page={page} {...shared} />
         {page.theme.layout === 'banner' && sections.length > 0 && (
           <SectionTabs items={sections.map(({ kind, title }) => ({ kind, title }))} />
         )}
@@ -893,7 +914,7 @@ export function Site({
           <Foot page={page} t={t} links={links} />
         </div>
       </div>
-    </div>
+    </SiteFrame>
   );
 }
 
@@ -1249,9 +1270,9 @@ export function SiteProduct({
   ].filter(([, text]) => text);
 
   return (
-    <div {...pageLook(page.theme)}>
+    <SiteFrame page={page} path={path} {...shared}>
       <div className="cp cp-product">
-        <SiteHeader page={page} path={path} {...shared} />
+        <SiteProfile page={page} path={path} {...shared} />
         <div className="cp-main">
           <article className="product">
             <div className="product-bar">
@@ -1369,7 +1390,7 @@ export function SiteProduct({
           </footer>
         </div>
       </div>
-    </div>
+    </SiteFrame>
   );
 }
 

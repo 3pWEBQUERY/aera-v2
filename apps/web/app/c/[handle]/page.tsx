@@ -76,7 +76,7 @@ export default async function Page({ params, searchParams }: Props) {
     links: await siteLinks(handle, posts.next_cursor, filter),
   };
   return (
-    <main id="inhalt">
+    <>
       <Visit handle={handle} />
       {!filter && <StructuredData data={siteData(page, page.url)} />}
       <CheckoutProvider
@@ -87,11 +87,13 @@ export default async function Page({ params, searchParams }: Props) {
         elsewhere={await checkoutSite(handle)}
       >
         {filter ? (
-          <SiteList {...shared} filter={filter} collection={collection} />
+          <main id="inhalt">
+            <SiteList {...shared} filter={filter} collection={collection} />
+          </main>
         ) : (
           <Site {...shared} collections={collections} />
         )}
       </CheckoutProvider>
-    </main>
+    </>
   );
 }

@@ -14,7 +14,7 @@ export function SectionTabs({ items }: { items: { kind: SiteSection; title: stri
 
   useEffect(() => {
     const element = nav.current!;
-    const head = document.querySelector<HTMLElement>('.area-head');
+    const head = document.querySelector<HTMLElement>('.area-head, .cp-header');
     // Der Kopf ist je nach Bildschirm und Hinweis verschieden hoch; die Reiter bleiben direkt darunter stehen.
     const measure = () => element.parentElement!.style.setProperty('--head', `${head?.offsetHeight ?? 0}px`);
     const follow = () => {

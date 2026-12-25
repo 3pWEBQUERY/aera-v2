@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function Page({ params }: Props) {
   const [t, locale, data, user] = await Promise.all([getMessages(), getLocale(), load(params), getUser()]);
   return (
-    <main id="inhalt">
+    <>
       <Visit handle={data.page.creator.handle} />
       <StructuredData
         data={productData(
@@ -44,6 +44,6 @@ export default async function Page({ params }: Props) {
       >
         <SiteProduct {...data} signedIn={user !== null} t={t} locale={locale} />
       </CheckoutProvider>
-    </main>
+    </>
   );
 }

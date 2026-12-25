@@ -47,7 +47,10 @@ test('trennt die Entwürfe je Sprache und zeigt Besuchern nur veröffentlichte �
   await visitor.goto(site);
   const shown = visitor.locator('main');
   const choose = async (name: RegExp) => {
-    await visitor.locator('.cp-tools button[aria-haspopup="dialog"]').first().click();
+    await visitor
+      .getByRole('banner')
+      .getByRole('button', { name: /Sprache|Language/ })
+      .click();
     await visitor.getByRole('dialog').getByRole('button', { name }).click();
   };
   if (await shown.getByText('Music from Bern').isVisible()) await choose(/^Deutsch/);

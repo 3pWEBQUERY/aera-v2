@@ -27,7 +27,8 @@ test('registriert auf der Seite eines Creators und öffnet den Mitgliederbereich
   // Unter dem eigenen Namen des Creators steht die Registrierung ebenso, ohne die Seite zu verlassen.
   await fan.goto(`http://${handle}.localhost:3100`);
   const dialog = fan.getByRole('dialog', { name: 'Folge Mira Vale' });
-  const register = fan.getByRole('link', { name: 'Registrieren' });
+  const header = fan.getByRole('banner');
+  const register = header.getByRole('link', { name: 'Registrieren' });
   await expectAccessible(fan);
   await shot(fan, '80-creator-seite');
   await clickUntil(register, () => expect(dialog).toBeVisible({ timeout: 2000 }));
@@ -56,7 +57,7 @@ test('registriert auf der Seite eines Creators und öffnet den Mitgliederbereich
   await expect(register).toHaveCount(0);
   await shot(fan, '82-angemeldet');
 
-  await fan.getByRole('link', { name: 'Dein Bereich' }).click();
+  await header.getByRole('link', { name: 'Dein Bereich' }).click();
   await expect(fan).toHaveURL('/uebersicht');
   await expect(fan.getByRole('heading', { level: 1, name: 'Willkommen' })).toBeVisible();
   await expect(fan.getByRole('heading', { level: 3, name: 'Hallo' })).toBeVisible();
