@@ -142,7 +142,8 @@ const handle = async (c: Creator) => (await h.db.creators.findUniqueOrThrow({ wh
 
 it('zählt kostenloses Abspielen und pausiert es an der Grenze, nie für zahlende Fans', async () => {
   const c = await creator();
-  const id = await video(c, 10);
+  // Bei ungerader Dauer ergibt die Wiedergabefrist (1,5 × Dauer) eine halbe Millisekunde.
+  const id = await video(c, (10 * MINUTE + 1) / MINUTE);
   await post(c, id, [{ kind: 'public' }], false);
   const visitor = h.browser();
   const fan = await h.signIn('mitglied@example.com');

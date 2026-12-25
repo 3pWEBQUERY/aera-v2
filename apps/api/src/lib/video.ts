@@ -147,7 +147,8 @@ export async function countPlayback(
 ) {
   if (token.watch === 'own') return;
   const now = Date.now();
-  const before = await redis.set(`watch:${token.id}`, now, 'PXAT', token.until, 'GET');
+  // PXAT erwartet ganze Millisekunden, auch bei bereits ausgestellten Links mit Bruchteilen.
+  const before = await redis.set(`watch:${token.id}`, now, 'PXAT', Math.ceil(token.until), 'GET');
   const seconds = Math.min(wanted, Math.floor(((now - Number(before ?? token.from)) / 1000) * 2));
   if (seconds < 1) return;
   const column = token.watch === 'free' ? 'free_seconds' : 'paid_seconds';
