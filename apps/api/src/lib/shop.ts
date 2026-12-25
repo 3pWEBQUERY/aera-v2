@@ -37,9 +37,8 @@ export async function checkGoods(db: DbLike, product: products) {
     throw invalidField('goods', 'required', 'Angaben zur Ware fehlen');
   const pictures = [...new Set([...g.gallery, ...g.variants.flatMap((v) => (v.image ? [v.image] : []))])];
   const creator_id = product.creator_id;
-  if (
-    pictures.length &&
-    (await db.media_assets.count({
+  if (pictures.length) {
+    const ready = await db.media_assets.findMany({
       where: {
         id: { in: pictures },
         creator_id,
@@ -48,9 +47,15 @@ export async function checkGoods(db: DbLike, product: products) {
         status: 'ready',
         deleted_at: null,
       },
-    })) !== pictures.length
-  )
-    throw invalidField('gallery', 'not_found', 'Bild fehlt');
+      select: { id: true },
+    });
+    const ids = new Set(ready.map((image) => image.id));
+    const missing = g.gallery.findIndex((id) => !ids.has(id));
+    if (missing >= 0) throw invalidField(`goods.gallery.${missing}`, 'not_found', 'Bild fehlt');
+    const variant = g.variants.findIndex((v) => v.image && !ids.has(v.image));
+    if (variant >= 0)
+      throw invalidField(`goods.variants.${variant}.image`, 'not_found', 'Variantenbild fehlt');
+  }
   if (
     g.posts.length &&
     (await db.posts.count({ where: { id: { in: g.posts }, creator_id, deleted_at: null } })) !==
@@ -64,7 +69,7 @@ export async function checkGoods(db: DbLike, product: products) {
       !(await db.tiers.count({ where: { id: g.box_tier, creator_id, status: 'published' } })))
   )
     throw invalidField(
-      'goods',
+      'goods.box_tier',
       'invalid',
       'Für Monatspakete eine aktive Stufe und ein Produkt ohne Personalisierung wählen',
     );

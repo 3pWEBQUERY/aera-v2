@@ -137,6 +137,7 @@ const renamed = ({ later, ...rest }: RuleErrors): SalesErrors => ({
 /** Festpreis oder freie Preiswahl mit Mindestpreis (E-4), für Beiträge und Produkte. */
 export function OncePrice({
   fixed,
+  required,
   id,
   value,
   errors,
@@ -144,6 +145,7 @@ export function OncePrice({
 }: {
   id: string;
   fixed?: boolean;
+  required?: boolean;
   value: PriceForm;
   errors: Pick<SalesErrors, 'price' | 'suggested'>;
   onChange: (change: Partial<PriceForm>) => void;
@@ -170,6 +172,7 @@ export function OncePrice({
       )}
       <PriceField
         id={`${id}-price`}
+        required={required}
         label={free ? e.minimum : e.amount}
         currency={currency}
         value={value.price}

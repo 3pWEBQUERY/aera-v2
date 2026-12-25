@@ -22,6 +22,16 @@ const fixedRate = (page: Page) =>
     });
   });
 
+async function openNewProduct(page: Page) {
+  await page.goto('/studio/angebote');
+
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Erstellen', exact: true }).click({ timeout: 1000 });
+    await page.getByRole('button', { name: /^Produkt / }).click({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+  return page.getByRole('dialog');
+}
+
 test('verkauft Dateien und Lizenzschlüssel', async ({ page }) => {
   test.setTimeout(120_000);
   const problems: string[] = [];
@@ -31,13 +41,8 @@ test('verkauft Dateien und Lizenzschlüssel', async ({ page }) => {
   const dialog = page.getByRole('dialog');
   const toast = page.locator('.toast');
   const card = (name: string) => page.locator('.offer-row').filter({ hasText: name });
-  await page.goto('/studio/angebote');
-
+  await openNewProduct(page);
   // Ohne Datei und Preis erscheint nichts, und der Fokus zeigt, was fehlt.
-  await expect(async () => {
-    await page.getByRole('button', { name: 'Erstellen', exact: true }).click({ timeout: 1000 });
-    await page.getByRole('button', { name: /^Produkt / }).click({ timeout: 1000 });
-  }).toPass({ timeout: 15_000 });
   await dialog.getByLabel('Name des Produkts').fill('Zeichenheft');
   await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
   await expect(dialog.getByText('Füge mindestens eine Datei hinzu.')).toBeVisible();
@@ -79,7 +84,10 @@ test('verkauft Dateien und Lizenzschlüssel', async ({ page }) => {
   await dialog.getByLabel('Betrag').fill('29');
   await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
   await expect(dialog.getByText('Trag mindestens einen Schlüssel ein.')).toBeVisible();
-  await dialog.getByLabel('Neue Schlüssel, je Zeile einer').fill('AAA-111\nAAA-222\n\nAAA-111\n');
+  const keys = dialog.getByLabel('Neue Schlüssel, je Zeile einer');
+  await expect(keys).toHaveAttribute('required');
+  await expect(keys).toBeFocused();
+  await keys.fill('AAA-111\nAAA-222\n\nAAA-111\n');
   await expectAccessible(page);
   await shot(page, '91-schluessel');
   await dialog.getByRole('button', { name: 'Veröffentlichen' }).click();
@@ -193,4 +201,114 @@ test('verkauft eine Stufe in drei Währungen', async ({ page }) => {
       ['EUR', 950],
     ],
   );
+});
+
+test('zeigt beim Anlegen alle Pflichtfelder und erlaubt einen unvollständigen Entwurf', async ({ page }) => {
+  await openArea(page);
+  const editor = await openNewProduct(page);
+  const name = editor.getByLabel('Name des Produkts');
+  const price = editor.getByLabel('Betrag', { exact: true });
+  await expect(name).toHaveAttribute('required');
+  await expect(price).toHaveAttribute('required');
+  await editor.getByRole('button', { name: 'Veröffentlichen' }).click();
+  await expect(name).toBeFocused();
+  await expect(editor.getByRole('button', { name: '3 Felder prüfen' })).toBeVisible();
+  await expect(name).toHaveAccessibleDescription('Gib dem Produkt einen Namen.');
+  await expect(price).toHaveAccessibleDescription(/Gib einen Betrag/);
+  await name.fill('Erstes Schnittmuster');
+  await expect(editor.getByRole('button', { name: '2 Felder prüfen' })).toBeVisible();
+  await expect(editor.getByText('Füge mindestens eine Datei hinzu.')).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, 'produkt-pflichtfelder');
+  await editor.getByRole('button', { name: 'Als Entwurf speichern' }).click();
+  await expect(editor).toBeHidden();
+  await expect(page.locator('.offer-row').filter({ hasText: 'Erstes Schnittmuster' })).toContainText(
+    'Entwurf',
+  );
+});
+
+test('öffnet die passende Produktoption und ordnet auch API-Fehler der Variante zu', async ({ page }) => {
+  test.setTimeout(90000);
+  await openArea(page);
+  const editor = await openNewProduct(page);
+  const publish = editor.getByRole('button', { name: 'Veröffentlichen' });
+  await editor.getByLabel('Name des Produkts').fill('Handgestrickte Mütze');
+  await editor.getByLabel('Physisches Produkt').check();
+  await editor.getByLabel('Betrag', { exact: true }).fill('35');
+  const weight = editor.getByLabel('Gewicht (g)');
+  await weight.fill('');
+  await editor.getByRole('button', { name: '+ Variante' }).click();
+  const second = editor.getByLabel('Farbe / Grösse').nth(1);
+  await editor.getByText('Personalisierung', { exact: true }).click();
+  await editor.getByRole('button', { name: '+ Feld' }).click();
+  await editor.getByLabel('Frage', { exact: true }).fill('Verpackung');
+  await editor.getByLabel('Feldtyp').selectOption('choice');
+  await editor.getByText('Personalisierung', { exact: true }).click();
+  await publish.click();
+  await expect(weight).toBeFocused();
+  await expect(weight).toHaveAccessibleDescription(/Gewicht in ganzen Gramm/);
+  await expect(second).toHaveAttribute('aria-invalid', 'true');
+  await weight.fill('300');
+  await editor.getByRole('button', { name: '2 Felder prüfen' }).click();
+  await expect(second).toBeFocused();
+  await shot(page, 'produkt-variantenfehler');
+  await second.fill('Grau');
+  await publish.click();
+  const options = editor.getByLabel('Optionen mit Komma trennen');
+  await expect(options).toBeFocused();
+  await expect(options).toHaveAccessibleDescription(/1 bis 30 Optionen/);
+  await options.fill('Karton,Beutel');
+  await editor.getByLabel('Feldtyp').selectOption('text');
+  await editor.getByLabel('Feldtyp').selectOption('choice');
+  await expect(options).toHaveValue('Karton,Beutel');
+  await page.route(
+    '**/v1/products',
+    async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      await route.fulfill({
+        status: 422,
+        json: {
+          code: 'invalid_input',
+          errors: [{ field: 'goods.variants.1.name', code: 'too_small' }],
+        },
+      });
+    },
+    { times: 1 },
+  );
+  await publish.click();
+  await expect(second).toBeFocused();
+  await expect(second).toHaveAccessibleDescription(/Gib der Variante/);
+  await expect(editor.getByText('Prüfe deine Eingabe.')).toHaveCount(0);
+  await weight.fill('250');
+  await expect(second).toHaveAttribute('aria-invalid', 'true');
+  await second.fill('Hellgrau');
+  await expect(second).not.toHaveAttribute('aria-invalid', 'true');
+  await publish.click();
+  await expect(editor).toBeHidden();
+});
+
+test('zeigt ungültige optionale Preise und Rabatte auch im Entwurf am Feld', async ({ page }) => {
+  await openArea(page);
+  const editor = await openNewProduct(page);
+  await editor.getByLabel('Name des Produkts').fill('Schal');
+  await editor.getByLabel('Physisches Produkt').check();
+  const panel = editor.getByText('Kollektion, Aktion und Mitgliedervorteile', { exact: true });
+  await panel.click();
+  const sale = editor.getByLabel('Aktionspreis');
+  const discount = editor.getByLabel('Mitgliederrabatt');
+  await sale.fill('0.25');
+  await discount.fill('95');
+  await panel.click();
+  const draft = editor.getByRole('button', { name: 'Als Entwurf speichern' });
+  await draft.click();
+  await expect(sale).toBeFocused();
+  await expect(sale).toHaveAccessibleDescription(/zwischen CHF\s1 und CHF/);
+  await expect(discount).toHaveAccessibleDescription(/0 bis 90/);
+  await sale.fill('');
+  await editor.getByRole('button', { name: '1 Feld prüfen' }).click();
+  await expect(discount).toBeFocused();
+  await discount.fill('10');
+  await expect(editor.getByRole('button', { name: '1 Feld prüfen' })).toHaveCount(0);
+  await draft.click();
+  await expect(editor).toBeHidden();
 });

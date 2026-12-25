@@ -60,7 +60,7 @@ const option = z
     required: z.boolean(),
     extra: money,
   })
-  .refine((o) => o.kind !== 'choice' || o.choices.length > 0);
+  .refine((o) => o.kind !== 'choice' || o.choices.length > 0, { path: ['choices'] });
 export const goodsSchema = z
   .strictObject({
     materials: z.string().trim().max(800),
@@ -82,7 +82,11 @@ export const goodsSchema = z
     collection: z.string().trim().max(60),
     posts: z.array(z.uuid()).max(50),
   })
-  .refine((g) => g.mode !== 'unique' || (g.variants.length === 1 && g.variants[0]!.capacity <= 1));
+  .refine((g) => g.mode !== 'unique' || g.variants.length === 1, { path: ['mode'] })
+  .refine((g) => g.mode !== 'unique' || (g.variants[0]?.capacity ?? 0) <= 1, {
+    path: ['variants', 0, 'capacity'],
+  })
+  .refine((g) => !g.box_tier || (g.mode !== 'unique' && !g.options.length), { path: ['box_tier'] });
 export type Goods = z.infer<typeof goodsSchema>;
 export type PublicGoods = Omit<Goods, 'variants' | 'posts'> & {
   box_name?: string;

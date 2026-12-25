@@ -1,6 +1,6 @@
 'use client';
 import type { ShopConfig } from '@aera/core/shop';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId, type ComponentProps } from 'react';
 import { api } from '@/lib/api';
 import { useLocale } from '../i18n';
 export type Settings = {
@@ -21,82 +21,84 @@ export const useText = () => {
   const en = useLocale() === 'en';
   return (de: string, english: string) => (en ? english : de);
 };
+type InputLabel = { title: string; required?: boolean; error?: string };
+function ShopInput({ title, error, ...input }: InputLabel & ComponentProps<'input'>) {
+  const id = useId();
+  const label = (
+    <label>
+      <span className={input.required ? 'product-required' : undefined}>{title}</span>
+      <input {...input} aria-invalid={error ? true : undefined} aria-describedby={error ? id : undefined} />
+    </label>
+  );
+  return (
+    <div className="shop-field">
+      {label}
+      {error && (
+        <p id={id} className="err">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
 export function Field({
-  title,
   value,
   set,
   max = 80,
   type = 'text',
-  required = false,
-}: {
-  title: string;
+  ...label
+}: InputLabel & {
   value: string;
   set: (v: string) => void;
   max?: number;
   type?: string;
-  required?: boolean;
 }) {
   return (
-    <label>
-      {title}
-      <input
-        type={type}
-        maxLength={max}
-        required={required}
-        value={value}
-        onChange={(e) => set(e.target.value)}
-      />
-    </label>
+    <ShopInput {...label} type={type} maxLength={max} value={value} onChange={(e) => set(e.target.value)} />
   );
 }
 export function Count({
-  title,
   value,
   set,
   min = 0,
   max = 100000,
-}: {
-  title: string;
+  ...label
+}: InputLabel & {
   value: number;
   set: (n: number) => void;
   min?: number;
   max?: number;
 }) {
   return (
-    <label>
-      {title}
-      <input
-        type="number"
-        min={min}
-        max={max}
-        value={value || ''}
-        placeholder="0"
-        onChange={(e) => set(Number(e.target.value))}
-      />
-    </label>
+    <ShopInput
+      {...label}
+      type="number"
+      min={min}
+      max={max}
+      value={Number.isFinite(value) && (value || label.required) ? value : ''}
+      placeholder="0"
+      onChange={({ target }) => set(label.required ? target.valueAsNumber : Number(target.value))}
+    />
   );
 }
 export function Amount({
-  title,
   value,
   set,
-}: {
-  title: string;
+  ...label
+}: InputLabel & {
   value: number | null;
   set: (n: number | null) => void;
 }) {
   return (
-    <label>
-      {title}
-      <input
-        type="number"
-        min="0"
-        step="0.01"
-        placeholder="0.00"
-        defaultValue={value === null ? '' : value / 100}
-        onChange={(e) => set(e.target.value ? Math.round(Number(e.target.value) * 100) : null)}
-      />
-    </label>
+    <ShopInput
+      {...label}
+      type="number"
+      min="0"
+      step="0.01"
+      placeholder="0.00"
+      defaultValue={value === null ? '' : value / 100}
+      onChange={(e) => set(e.target.value ? Math.round(Number(e.target.value) * 100) : null)}
+    />
   );
 }
 export function Toggle({ title, value, set }: { title: string; value: boolean; set: (b: boolean) => void }) {

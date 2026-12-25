@@ -40,21 +40,28 @@ const priceInput = ({
 
 export function NameField({
   label,
+  required,
+  max = NAME_MAX,
   value,
   error,
   onChange,
 }: {
   label: string;
+  required?: boolean;
+  max?: number;
   value: string;
   error?: string;
   onChange: (value: string) => void;
 }) {
   return (
     <div className="field">
-      <label htmlFor={FIELDS.name}>{label}</label>
+      <label htmlFor={FIELDS.name} className={required ? 'product-required' : undefined}>
+        {label}
+      </label>
       <input
         id={FIELDS.name}
-        maxLength={NAME_MAX}
+        required={required}
+        maxLength={max}
         autoComplete="off"
         value={value}
         onChange={({ target }) => onChange(target.value)}
@@ -71,6 +78,7 @@ export function NameField({
 /** Preis mit dem Betrag, der nach der Gebühr bleibt. */
 export function PriceField({
   id = FIELDS.price,
+  required,
   label,
   currency,
   value,
@@ -78,6 +86,7 @@ export function PriceField({
   onChange,
 }: {
   id?: string;
+  required?: boolean;
   label: string;
   currency: string;
   value: string;
@@ -89,11 +98,14 @@ export function PriceField({
   return (
     <>
       <div className="field">
-        <label htmlFor={id}>{label}</label>
+        <label htmlFor={id} className={required ? 'product-required' : undefined}>
+          {label}
+        </label>
         <span className="affix">
           <span className="before">{currency}</span>
           <input
             id={id}
+            required={required}
             inputMode="decimal"
             autoComplete="off"
             value={value}

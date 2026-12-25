@@ -1,11 +1,13 @@
 'use client';
-import { type Goods, goodsSchema } from '@aera/core/shop';
+import type { Goods } from '@aera/core/shop';
 import { GoodsEditor, newGoods } from '../shop/goods-editor';
 import { IMAGE_TYPES } from '@aera/core/onboarding';
 import { LICENSE_KEY_MAX, LICENSE_KEYS_BATCH, PRODUCT_FILES_MAX, PRODUCT_TEXT_MAX } from '@aera/core/page';
 import { FILE_ENDINGS } from '@aera/core/uploads';
 import { useRef, useState } from 'react';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
+import { goodsErrors, priceHint, productFieldErrors, type ProductErrors } from '@/lib/product-errors';
+import { useText } from '../shop/fields';
 import { fileSize } from '@/lib/files';
 import { mediaPath } from '@/lib/images';
 import { salesFields } from '@/lib/sales';
@@ -20,15 +22,6 @@ import { OtherPrices, otherPriceForm, readOtherPrices } from './other-prices';
 import { OncePrice, useOncePrice, type PriceForm } from './sales-fields';
 import { Confirm, Sheet } from './sheet';
 
-type Errors = { name?: string; goods?: string; keys?: string; price?: string; suggested?: string };
-/** Felder in der Reihenfolge, in der sie stehen. */
-const FIELDS: [keyof Errors, string][] = [
-  ['name', 'offer-name'],
-  ['goods', 'product-add-file'],
-  ['keys', 'product-keys'],
-  ['price', 'product-price'],
-  ['suggested', 'product-suggested'],
-];
 const priceInput = ({ currency, model, amount_minor, suggested_minor, billing_interval }: Price) => ({
   currency,
   model,
@@ -37,7 +30,16 @@ const priceInput = ({ currency, model, amount_minor, suggested_minor, billing_in
   billing_interval,
 });
 
-/** Produkt mit Dateien oder Lizenzschlüsseln (E-6), Bild, Beschreibung und Preis. */
+function fieldValue(values: unknown, path: string) {
+  let current = values;
+  for (const key of path.split('.')) {
+    if (!current || typeof current !== 'object' || !Object.hasOwn(current, key)) return;
+    current = (current as Record<string, unknown>)[key];
+  }
+  return current;
+}
+
+/** Editor für Dateien, Lizenzschlüssel und physische Produkte. */
 export function ProductEditor({ id }: { id?: string }) {
   const messages = useMessages();
   const t = messages.area;
@@ -46,8 +48,8 @@ export function ProductEditor({ id }: { id?: string }) {
   const { creator } = data;
   const product = data.products.find((x) => x.id === id);
   const [goods, setGoods] = useState<Goods | undefined>(product?.goods);
-  const en = useLocale() === 'en';
-  const physicalTitle = en ? 'Physical product' : 'Physisches Produkt';
+  const text = useText();
+  const physicalTitle = text('Physisches Produkt', 'Physical product');
   const live = product?.status === 'published';
   const blocked = product?.status === 'blocked';
 
@@ -64,11 +66,13 @@ export function ProductEditor({ id }: { id?: string }) {
   );
   const once = useOncePrice(price);
   const [others, setOthers] = useState(() => otherPriceForm(product?.prices ?? [], creator.default_currency));
-  const [wrong, setWrong] = useState<string[]>([]);
+  const [attempt, setAttempt] = useState<'draft' | 'publish' | null>(null);
+  const values = { name, description, cover, files, keys, goods, ...price };
+  const [rejected, setRejected] = useState<{ values: typeof values; errors: ProductErrors }>();
+  const feedback = useRef<HTMLDivElement>(null);
   const [dirty, setDirty] = useState(false);
-  const [errors, setErrors] = useState<Errors>({});
   const [clearing, setClearing] = useState(false);
-  const { run, pending, error } = useAction();
+  const { run, pending, error, setError } = useAction();
   const picture = useUpload('public_image');
   const upload = useUpload('product');
   const busy = picture.busy || upload.busy;
@@ -78,8 +82,7 @@ export function ProductEditor({ id }: { id?: string }) {
     (value: T) => {
       set(value);
       setDirty(true);
-      setErrors({});
-      setWrong([]);
+      setError('');
     };
   const newKeys = keys
     .split('\n')
@@ -87,83 +90,122 @@ export function ProductEditor({ id }: { id?: string }) {
     .filter(Boolean);
   const stock = (product?.license_keys_left ?? 0) + (product?.license_keys_used ?? 0);
 
+  const other = readOtherPrices(goods ? {} : others, price.free);
+  // Beim Wechsel des Feldtyps bleiben Optionen im Editor erhalten. Nur sichtbare Optionen mitsenden.
+  const payload = goods && {
+    ...goods,
+    options: goods.options.map((o) => (o.kind === 'choice' ? o : { ...o, choices: [] })),
+  };
+  function validate(finish: boolean): ProductErrors {
+    const next: ProductErrors = { ...once.errors(finish) };
+    if (next.price) next.price = priceHint(creator.default_currency, text);
+    if (!name.trim()) next.name = e.productNameMissing;
+    if (finish && !goods && !licensed && !files.length) next.files = e.productFilesMissing;
+    if (licensed && finish && !stock && !newKeys.length) next.keys = e.keysMissing;
+    if (licensed && newKeys.some((key) => key.length > LICENSE_KEY_MAX))
+      next.keys = e.keysTooLong(LICENSE_KEY_MAX);
+    if (payload) Object.assign(next, goodsErrors(payload, creator.default_currency, text));
+    return next;
+  }
+  const errors = attempt ? validate(attempt === 'publish') : {};
+  // Eine Änderung an einem anderen Feld behebt keinen Fehler des Servers.
+  if (rejected) {
+    for (const [path, message] of Object.entries(rejected.errors)) {
+      if (fieldValue(rejected.values, path) === fieldValue(values, path)) errors[path] ??= message;
+    }
+  }
+  const wrong = attempt ? other.wrong : [];
+  const count = Object.keys(errors).length + wrong.length;
+
+  function focusFirst() {
+    const field = feedback.current?.closest('form')?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    if (!field) return;
+    const panel = field.closest('details');
+    if (panel) panel.open = true;
+    field.focus({ preventScroll: true });
+    field.scrollIntoView({ block: 'center', inline: 'nearest' });
+  }
+
   function submit(finish: boolean) {
-    if (busy || blocked) return;
-    const next: Errors = {
-      ...(!name.trim() && { name: e.productNameMissing }),
-      ...(finish && !goods && !licensed && !files.length && { goods: e.productFilesMissing }),
-      ...(licensed && finish && !stock && !newKeys.length && { keys: e.keysMissing }),
-      ...(licensed &&
-        newKeys.some((key) => key.length > LICENSE_KEY_MAX) && { keys: e.keysTooLong(LICENSE_KEY_MAX) }),
-      ...(goods &&
-        !goodsSchema.safeParse(goods).success && {
-          goods: en
-            ? 'Check the product details and options.'
-            : 'Bitte prüfe die Produktangaben und Optionen.',
-        }),
-      ...once.errors(finish),
-    };
-    const other = readOtherPrices(goods ? {} : others, price.free);
-    setErrors(next);
-    setWrong(other.wrong);
-    const first = FIELDS.find(([key]) => next[key])?.[1] ?? other.wrong[0];
-    if (first) {
-      document.getElementById(first)?.focus();
+    if (busy || blocked || pending) return;
+    setAttempt(finish ? 'publish' : 'draft');
+    setRejected(undefined);
+    setError('');
+    if (Object.keys(validate(finish)).length || other.wrong.length) {
+      requestAnimationFrame(focusFirst);
       return;
     }
     void run('save', async () => {
-      const body = {
-        goods,
-        kind: goods
-          ? goods.mode === 'made'
-            ? 'custom'
-            : 'physical'
-          : licensed
-            ? 'license_key'
-            : files.length > 1
-              ? 'file_bundle'
-              : 'file',
-        name: name.trim(),
-        description: description.trim() || null,
-        cover_media_id: cover,
-        file_media_ids: goods ? [] : files.map((file) => file.id),
-        prices: once.price
-          .flatMap((main) => [main, ...other.prices.map((p) => ({ ...main, ...p }))])
-          .map(priceInput),
-      };
-      // Scheitert ein späterer Schritt, legt ein neuer Versuch kein zweites Produkt an.
-      const { id } = await (saved.current
-        ? api<Product>('PATCH', `/products/${saved.current}`, body)
-        : api<Product>('POST', '/products', body));
-      saved.current = id;
-      let duplicates = 0;
-      if (licensed) {
-        for (let i = 0; i < newKeys.length; i += LICENSE_KEYS_BATCH) {
-          const added = await api<{ duplicates: number }>('POST', `/products/${id}/license-keys`, {
-            keys: newKeys.slice(i, i + LICENSE_KEYS_BATCH),
-          });
-          duplicates += added.duplicates;
-        }
+      try {
+        await save(finish);
+      } catch (err) {
+        if (!(err instanceof ApiError) || err.code !== 'invalid_input') throw err;
+        setRejected({
+          values,
+          errors: productFieldErrors(
+            Object.keys(err.fields).length ? err.fields : { form: err.code },
+            goods,
+            creator.default_currency,
+            text,
+          ),
+        });
+        requestAnimationFrame(focusFirst);
       }
-      // Zuletzt, denn ohne Schlüssel gäbe es nichts zu liefern.
-      if (finish && !live) await api('PATCH', `/products/${id}`, { status: 'published' });
-      close();
-      refresh();
-      say(
-        [
-          live
-            ? e.saved
-            : !finish
-              ? e.draftSaved
-              : creator.status === 'published' && data.state.paid_offers_visible
-                ? e.productLive
-                : e.productReady,
-          duplicates > 0 && e.keysDuplicate(duplicates),
-        ]
-          .filter(Boolean)
-          .join(' '),
-      );
     });
+  }
+
+  async function save(finish: boolean) {
+    const body = {
+      goods: payload,
+      kind: goods
+        ? goods.mode === 'made'
+          ? 'custom'
+          : 'physical'
+        : licensed
+          ? 'license_key'
+          : files.length > 1
+            ? 'file_bundle'
+            : 'file',
+      name: name.trim(),
+      description: description.trim() || null,
+      cover_media_id: cover,
+      file_media_ids: goods ? [] : files.map((file) => file.id),
+      prices: once.price
+        .flatMap((main) => [main, ...other.prices.map((p) => ({ ...main, ...p }))])
+        .map(priceInput),
+    };
+    // Scheitert ein späterer Schritt, legt ein neuer Versuch kein zweites Produkt an.
+    const { id } = await (saved.current
+      ? api<Product>('PATCH', `/products/${saved.current}`, body)
+      : api<Product>('POST', '/products', body));
+    saved.current = id;
+    let duplicates = 0;
+    if (licensed) {
+      for (let i = 0; i < newKeys.length; i += LICENSE_KEYS_BATCH) {
+        const added = await api<{ duplicates: number }>('POST', `/products/${id}/license-keys`, {
+          keys: newKeys.slice(i, i + LICENSE_KEYS_BATCH),
+        });
+        duplicates += added.duplicates;
+      }
+    }
+    // Zuletzt, denn ohne Schlüssel gäbe es nichts zu liefern.
+    if (finish && !live) await api('PATCH', `/products/${id}`, { status: 'published' });
+    close();
+    refresh();
+    say(
+      [
+        live
+          ? e.saved
+          : !finish
+            ? e.draftSaved
+            : creator.status === 'published' && data.state.paid_offers_visible
+              ? e.productLive
+              : e.productReady,
+        duplicates > 0 && e.keysDuplicate(duplicates),
+      ]
+        .filter(Boolean)
+        .join(' '),
+    );
   }
 
   const setStatus = (status: string) => api('PATCH', `/products/${product!.id}`, { status });
@@ -192,6 +234,7 @@ export function ProductEditor({ id }: { id?: string }) {
           <fieldset>
             <legend>{e.price}</legend>
             <OncePrice
+              required
               fixed={!!goods}
               id="product"
               value={price}
@@ -219,9 +262,18 @@ export function ProductEditor({ id }: { id?: string }) {
               {e.deleteProduct}
             </button>
           )}
-          <p className="err" role="alert">
-            {!clearing && error}
-          </p>
+          <div ref={feedback} className="product-feedback err" role="alert">
+            {!clearing &&
+              (error ||
+                errors.form ||
+                (count > 0 && (
+                  <button className="product-jump" type="button" onClick={focusFirst}>
+                    {count === 1
+                      ? text('1 Feld prüfen', 'Check 1 field')
+                      : text(`${count} Felder prüfen`, `Check ${count} fields`)}
+                  </button>
+                )))}
+          </div>
           {!blocked && (
             <>
               <button
@@ -241,20 +293,53 @@ export function ProductEditor({ id }: { id?: string }) {
       }
     >
       {blocked && <p className="notice">{e.productBlocked}</p>}
-      <NameField label={e.productName} value={name} error={errors.name} onChange={change(setName)} />
+      <p className="sub product-hint">
+        <span aria-hidden="true">*</span> {text('Pflichtfelder zum Veröffentlichen.', 'Required to publish.')}
+        {!live && ' '}
+        {!live &&
+          (goods
+            ? text('Im Entwurf kannst du den Preis offenlassen.', 'You can leave the price blank in a draft.')
+            : licensed
+              ? text(
+                  'Im Entwurf kannst du Preis und Schlüssel offenlassen.',
+                  'You can omit the price and keys in a draft.',
+                )
+              : text(
+                  'Im Entwurf kannst du Preis und Dateien weglassen.',
+                  'You can omit the price and files in a draft.',
+                ))}
+      </p>
+      <NameField
+        required
+        max={60}
+        label={e.productName}
+        value={name}
+        error={errors.name}
+        onChange={change(setName)}
+      />
       <div className="field">
         <label htmlFor="product-text">{e.description}</label>
         <textarea
           id="product-text"
+          aria-invalid={!!errors.description}
+          aria-describedby="product-text-error"
           rows={5}
           maxLength={PRODUCT_TEXT_MAX}
           value={description}
           onChange={({ target }) => change(setDescription)(target.value)}
         />
+        <p className="err" id="product-text-error">
+          {errors.description}
+        </p>
       </div>
-      <Cover value={cover} picture={picture} onChange={change(setCover)} />
+      <Cover error={errors.cover} value={cover} picture={picture} onChange={change(setCover)} />
       <fieldset>
         <legend>{e.goods}</legend>
+        {errors.kind && (
+          <p className="err" tabIndex={-1} aria-invalid="true">
+            {errors.kind}
+          </p>
+        )}
         {live || product?.sold || product?.goods ? (
           <p>
             {goods ? physicalTitle : licensed ? e.goodsKeys : e.goodsFiles}
@@ -269,6 +354,7 @@ export function ProductEditor({ id }: { id?: string }) {
                   name="goods"
                   checked={!goods && licensed === kind}
                   onChange={() => {
+                    setRejected(undefined);
                     change(setGoods)(undefined);
                     change(setLicensed)(kind);
                   }}
@@ -283,6 +369,7 @@ export function ProductEditor({ id }: { id?: string }) {
                   name="goods"
                   checked={!!goods}
                   onChange={() => {
+                    setRejected(undefined);
                     change(setGoods)(newGoods());
                     setLicensed(false);
                     setPrice({ ...price, free: false });
@@ -296,9 +383,12 @@ export function ProductEditor({ id }: { id?: string }) {
       </fieldset>
       {licensed && (
         <div className="field">
-          <label htmlFor="product-keys">{e.keysNew}</label>
+          <label htmlFor="product-keys" className={!stock ? 'product-required' : undefined}>
+            {e.keysNew}
+          </label>
           <textarea
             id="product-keys"
+            required={!stock}
             className="code"
             rows={5}
             autoComplete="off"
@@ -329,33 +419,30 @@ export function ProductEditor({ id }: { id?: string }) {
         </div>
       )}
       {goods ? (
-        <>
-          <GoodsEditor
-            g={goods}
-            change={change(setGoods)}
-            picture={picture}
-            available={product?.available}
-            onImport={(name, amount) => {
-              setName(name);
-              setPrice({ ...price, price: amount });
-            }}
-          />
-          <p role="alert" className="err" tabIndex={-1} id="product-add-file">
-            {errors.goods}
-          </p>
-        </>
+        <GoodsEditor
+          g={goods}
+          errors={errors}
+          change={change(setGoods)}
+          picture={picture}
+          available={product?.available}
+          onImport={(name, amount) => {
+            setName(name);
+            setPrice({ ...price, price: amount });
+          }}
+        />
       ) : (
         <Files
           label={licensed ? e.productFilesExtra : e.productFiles}
           files={files}
           note={product?.sold ? e.productFilesNew : null}
-          error={errors.goods}
+          required={!licensed}
+          error={errors.files}
           upload={upload}
           // Beim Hochladen mehrerer Dateien zählt der neuste Stand, nicht der beim Klick.
           onAdd={(file) => {
             setFiles((all) => [...all, file]);
             setDirty(true);
-            setErrors({});
+            setError('');
           }}
           onRemove={(id) => change(setFiles)(files.filter((file) => file.id !== id))}
         />
@@ -382,11 +469,13 @@ export function ProductEditor({ id }: { id?: string }) {
 }
 
 export function Cover({
+  error,
   value,
   picture,
   onChange,
 }: {
   value: string | null;
+  error?: string;
   picture: ReturnType<typeof useUpload>;
   onChange: (id: string | null) => void;
 }) {
@@ -401,6 +490,8 @@ export function Cover({
         <button
           type="button"
           className="btn small"
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? 'product-cover-error' : undefined}
           aria-disabled={picture.busy}
           onClick={() => !picture.busy && input.current?.click()}
         >
@@ -413,8 +504,8 @@ export function Cover({
           </button>
         )}
       </div>
-      <p className="err" role="alert">
-        {picture.error}
+      <p className="err" role="alert" id={error ? 'product-cover-error' : undefined}>
+        {error || picture.error}
       </p>
       <input
         ref={input}
@@ -435,6 +526,7 @@ export function Cover({
 }
 
 function Files({
+  required,
   label,
   files,
   note,
@@ -443,6 +535,7 @@ function Files({
   onAdd,
   onRemove,
 }: {
+  required: boolean;
   label: string;
   files: Pick<MediaItem, 'id' | 'file_name' | 'size_bytes'>[];
   note: string | null;
@@ -462,7 +555,7 @@ function Files({
     upload.error || (checking ? e.checkingNamed(loading) : upload.busy ? e.loadingNamed(loading) : '');
   return (
     <fieldset aria-describedby="product-files-hint product-files-error">
-      <legend>{label}</legend>
+      <legend className={required ? 'product-required' : undefined}>{label}</legend>
       <p className="sub" id="product-files-hint">
         {e.productFilesHint}
         {note && ` ${note}`}
@@ -505,6 +598,8 @@ function Files({
       <button
         type="button"
         id="product-add-file"
+        aria-invalid={error ? true : undefined}
+        aria-describedby="product-files-hint product-files-error"
         className="btn small self-start"
         aria-disabled={upload.busy || full}
         onClick={() => !upload.busy && !full && input.current?.click()}

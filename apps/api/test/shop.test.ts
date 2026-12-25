@@ -143,6 +143,19 @@ async function fixture(mode: 'unique' | 'made' = 'unique') {
     client.request('POST', '/v1/checkout', body, { 'idempotency-key': randomUUID() });
   return { p, c, line, input, item, buyer, buy, v, goods };
 }
+it('nennt bei fehlerhaften Produktangaben das Feld und die betroffene Variante', async () => {
+  const { c, p, goods, v } = await fixture('made');
+  const check = async (patch: object, field: string) => {
+    const response = await c.send('PATCH', '/' + p.id, { goods: { ...goods, ...patch } });
+    expect(response.statusCode).toBe(422);
+    expect(response.json().errors).toContainEqual(expect.objectContaining({ field }));
+  };
+  await check({ variants: [v, { ...v, id: randomUUID(), image: randomUUID() }] }, 'goods.variants.1.image');
+  await check({ gallery: [randomUUID()] }, 'goods.gallery.0');
+  await check({ options: [{ ...goods.options[0], kind: 'choice' }] }, 'goods.options.0.choices');
+  await check({ box_tier: randomUUID() }, 'goods.box_tier');
+  await check({ options: [], box_tier: randomUUID() }, 'goods.box_tier');
+});
 it('kann ältere Varianten weiter bearbeiten und gibt veraltete Anbieterfelder nicht aus', async () => {
   const { p, c, v, goods, buy, buyer } = await fixture();
   await h.db.products.update({

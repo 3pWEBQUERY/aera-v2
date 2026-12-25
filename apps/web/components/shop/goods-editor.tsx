@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import type { Goods } from '@aera/core/shop';
 import { api } from '@/lib/api';
+import type { ProductErrors } from '@/lib/product-errors';
 import { mediaPath } from '@/lib/images';
 import { useArea } from '../area/area';
 import type { useUpload } from '../use-upload';
@@ -47,12 +48,14 @@ type Import = {
 };
 export function GoodsEditor({
   g,
+  errors,
   change,
   picture,
   available,
   onImport,
 }: {
   g: Goods;
+  errors: ProductErrors;
   change: (v: Goods) => void;
   picture: ReturnType<typeof useUpload>;
   available?: number[];
@@ -65,6 +68,7 @@ export function GoodsEditor({
   const [catalog, setCatalog] = useState<Import>(),
     [error, fail] = useState(false);
   const set = (patch: Partial<Goods>) => change({ ...g, ...patch });
+  const issue = (path: string) => errors['goods.' + path];
   const remove = t('Entfernen', 'Remove');
   const image = (id: string) => <img className="shop-thumb" src={mediaPath(id)} alt="" />;
   const selectImage = (done: (id: string) => void) => (
@@ -139,9 +143,12 @@ export function GoodsEditor({
       )}
       <div className="shop-grid">
         <label>
-          {t('Angebotsart', 'Availability')}
+          <span className="product-required">{t('Angebotsart', 'Availability')}</span>
           <select
             value={g.mode}
+            required
+            aria-invalid={!!issue('mode')}
+            aria-describedby={issue('mode') ? 'goods-mode-error' : undefined}
             onChange={(e) => {
               const mode = e.target.value as Goods['mode'];
               set(mode === 'unique' ? { mode, variants: [{ ...g.variants[0]!, capacity: 1 }] } : { mode });
@@ -160,34 +167,45 @@ export function GoodsEditor({
               </option>
             ))}
           </select>
+          {issue('mode') && (
+            <span className="err" id="goods-mode-error">
+              {issue('mode')}
+            </span>
+          )}
         </label>
         <Count
           title={t('Herstellungszeit (Tage)', 'Production days')}
           max={365}
+          error={issue('days')}
           value={g.days}
           set={(days) => set({ days })}
         />
         <Count
           title={t('Gewicht (g)', 'Weight (g)')}
           min={1}
+          required
+          error={issue('grams')}
           value={g.grams}
           set={(grams) => set({ grams })}
         />
         <Field
           title={t('Masse', 'Dimensions')}
           max={120}
+          error={issue('dimensions')}
           value={g.dimensions}
           set={(dimensions) => set({ dimensions })}
         />
         <Field
           title={t('Materialien', 'Materials')}
           max={800}
+          error={issue('materials')}
           value={g.materials}
           set={(materials) => set({ materials })}
         />
         <Field
           title={t('Pflegehinweise', 'Care instructions')}
           max={800}
+          error={issue('care')}
           value={g.care}
           set={(care) => set({ care })}
         />
@@ -212,7 +230,18 @@ export function GoodsEditor({
             {selectImage((id) => set({ gallery: [...g.gallery, id] }))}
           </label>
         )}
-        <Field title="YouTube Video ID" max={11} value={g.video} set={(video) => set({ video })} />
+        {issue('gallery') && (
+          <p tabIndex={-1} aria-invalid="true" className="err">
+            {issue('gallery')}
+          </p>
+        )}
+        <Field
+          error={issue('video')}
+          title="YouTube Video ID"
+          max={11}
+          value={g.video}
+          set={(video) => set({ video })}
+        />
       </details>
       <strong>{t('Varianten und Bestand', 'Variants and stock')}</strong>
       <p className="sub">
@@ -231,13 +260,26 @@ export function GoodsEditor({
           set({ variants: g.variants.map((a) => (v.id === a.id ? { ...v, ...p } : a)) });
         return (
           <div key={v.id} className="shop-box">
+            {g.variants.length > 1 && (
+              <strong>
+                {t('Variante', 'Variant')} {i + 1}
+              </strong>
+            )}
             <div className="shop-grid">
               <Field
                 title={t('Farbe / Grösse', 'Colour / size')}
+                required
+                error={issue(`variants.${i}.name`)}
                 value={v.name}
                 set={(name) => patch({ name })}
               />
-              <Field title="SKU" max={60} value={v.sku} set={(sku) => patch({ sku })} />
+              <Field
+                title="SKU"
+                max={60}
+                error={issue(`variants.${i}.sku`)}
+                value={v.sku}
+                set={(sku) => patch({ sku })}
+              />
               <Count
                 title={
                   (g.mode === 'made'
@@ -246,11 +288,14 @@ export function GoodsEditor({
                   (available?.[i] !== undefined ? ' · ' + available[i] + t(' frei', ' left') : '')
                 }
                 max={g.mode === 'unique' ? 1 : 100000}
+                required
+                error={issue(`variants.${i}.capacity`)}
                 value={v.capacity}
                 set={(capacity) => patch({ capacity })}
               />
               <Amount
                 title={t('Eigener Preis', 'Override price') + ' · ' + currency}
+                error={issue(`variants.${i}.price`)}
                 value={v.price}
                 set={(price) => patch({ price })}
               />
@@ -258,6 +303,7 @@ export function GoodsEditor({
                 <Field
                   title={t('Lagerort', 'Warehouse')}
                   max={60}
+                  error={issue(`variants.${i}.warehouse`)}
                   value={v.warehouse}
                   set={(warehouse) => patch({ warehouse })}
                 />
@@ -272,6 +318,11 @@ export function GoodsEditor({
                 {t('Variantenbild', 'Variant image')}
                 {selectImage((image) => patch({ image }))}
               </label>
+            )}
+            {issue(`variants.${i}.image`) && (
+              <p tabIndex={-1} aria-invalid="true" className="err">
+                {issue(`variants.${i}.image`)}
+              </p>
             )}
             {g.variants.length > 1 && (
               <button
@@ -296,12 +347,18 @@ export function GoodsEditor({
       )}
       <details open={g.options.length > 0 || undefined}>
         <summary>{t('Personalisierung', 'Personalisation')}</summary>
-        {g.options.map((o) => {
+        {g.options.map((o, i) => {
           const patch = (p: Partial<typeof o>) =>
             set({ options: g.options.map((a) => (a.id === o.id ? { ...a, ...p } : a)) });
           return (
             <div className="shop-box" key={o.id}>
-              <Field title={t('Frage', 'Question')} value={o.label} set={(label) => patch({ label })} />
+              <Field
+                required
+                error={issue(`options.${i}.label`)}
+                title={t('Frage', 'Question')}
+                value={o.label}
+                set={(label) => patch({ label })}
+              />
               <select
                 aria-label={t('Feldtyp', 'Field type')}
                 value={o.kind}
@@ -315,7 +372,9 @@ export function GoodsEditor({
               </select>
               {o.kind === 'choice' && (
                 <Field
-                  max={1000}
+                  required
+                  error={issue(`options.${i}.choices`)}
+                  max={2429}
                   title={t('Optionen mit Komma trennen', 'Comma-separated options')}
                   value={o.choices.join(',')}
                   set={(s) => patch({ choices: s.split(',') })}
@@ -323,6 +382,7 @@ export function GoodsEditor({
               )}
               <Amount
                 title={t('Aufpreis', 'Extra charge') + ' · ' + currency}
+                error={issue(`options.${i}.extra`)}
                 value={o.extra}
                 set={(n) => patch({ extra: n ?? 0 })}
               />
@@ -373,15 +433,18 @@ export function GoodsEditor({
           <Field
             title={t('Kollektion', 'Collection')}
             max={60}
+            error={issue('collection')}
             value={g.collection}
             set={(collection) => set({ collection })}
           />
           <Amount
             title={t('Aktionspreis', 'Sale price') + ' · ' + currency}
+            error={issue('sale')}
             value={g.sale}
             set={(sale) => set({ sale })}
           />
           <Field
+            error={issue('release')}
             type="datetime-local"
             title={t('Verkaufsstart', 'Launch date')}
             value={
@@ -395,12 +458,14 @@ export function GoodsEditor({
           />
           <Count
             title={t('Vorabzugang (Stunden)', 'Early access (hours)')}
+            error={issue('early_hours')}
             value={g.early_hours}
             max={720}
             set={(early_hours) => set({ early_hours })}
           />
           <Count
             title={t('Mitgliederrabatt (%)', 'Member discount (%)')}
+            error={issue('discount')}
             value={g.discount}
             max={90}
             set={(discount) => set({ discount })}
@@ -413,7 +478,12 @@ export function GoodsEditor({
         />
         <label>
           {t('Monatspaket inklusive Versand für', 'Monthly box with shipping included for')}
-          <select value={g.box_tier ?? ''} onChange={(e) => set({ box_tier: e.target.value || null })}>
+          <select
+            aria-invalid={!!issue('box_tier')}
+            aria-describedby={issue('box_tier') ? 'goods-box-error' : undefined}
+            value={g.box_tier ?? ''}
+            onChange={(e) => set({ box_tier: e.target.value || null })}
+          >
             <option value="">{t('Keine Stufe', 'No tier')}</option>
             {data.tiers
               .filter((x) => x.status === 'published')
@@ -424,7 +494,12 @@ export function GoodsEditor({
               ))}
           </select>
         </label>
-        {g.box_tier && (
+        {issue('box_tier') && (
+          <p id="goods-box-error" className="err">
+            {issue('box_tier')}
+          </p>
+        )}
+        {g.box_tier && !issue('box_tier') && (
           <p className="sub">
             {t(
               'Zahlende Mitglieder erhalten nach Anmeldung monatlich ein Stück auf deine Kosten. Nur für Produkte ohne Personalisierung und ohne Einzelstücke.',
@@ -433,9 +508,19 @@ export function GoodsEditor({
           </p>
         )}
       </details>
-      {data.posts.length > 0 && (
+      {(data.posts.length > 0 || issue('posts')) && (
         <details>
           <summary>{t('Unter Beiträgen und Videos zeigen', 'Show under posts and videos')}</summary>
+          {issue('posts') && (
+            <>
+              <p tabIndex={-1} aria-invalid="true" className="err">
+                {issue('posts')}
+              </p>
+              <button type="button" className="btn small" onClick={() => set({ posts: [] })}>
+                {t('Beitragsauswahl aufheben', 'Clear post selection')}
+              </button>
+            </>
+          )}
           {data.posts.map((p) => (
             <Toggle
               key={p.id}

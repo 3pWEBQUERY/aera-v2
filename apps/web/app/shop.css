@@ -252,3 +252,50 @@ body:has(.shop-dialog[open]) {
     border: 0;
   }
 }
+
+/* Produkteditor */
+.sheet .product-required::after {
+  content: ' *' / '';
+}
+.sheet .product-required::after,
+.product-hint > span {
+  color: var(--danger-text);
+  font-weight: 700;
+}
+.sheet .product-hint {
+  line-height: 1.5;
+}
+.shop-field {
+  min-width: 0;
+}
+.shop-field .err {
+  margin-top: 6px;
+}
+.sheet .shop-form .shop-grid {
+  align-items: start;
+}
+.sheet .shop-form :is(input, select)[aria-invalid='true'],
+.sheet #product-add-file[aria-invalid='true'] {
+  border-color: var(--danger-text);
+}
+.sheet .shop-form :is(input, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.product-jump {
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 8px 0;
+}
+@media (max-width: 860px) {
+  .sheet footer .product-feedback:not(:empty) {
+    flex-basis: 100%;
+    order: -1;
+  }
+}
