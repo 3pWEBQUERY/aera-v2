@@ -1,4 +1,16 @@
 /* Foren auf der Seite eines Creators */
+.article.forum:not(.wide) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+.article.forum > .self-start {
+  align-self: start;
+}
+.article.forum > .cp-foot {
+  margin-top: auto;
+}
 .crumbs {
   display: flex;
   flex-wrap: wrap;

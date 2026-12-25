@@ -119,7 +119,11 @@ export const Bars = () => (
 );
 
 const Wordmark = ({ className }: { className?: string }) => (
-  <Link className={cx(styles.word, className)} href="/" aria-label={useMessages().home.nav.home}>
+  <Link
+    className={cx(styles.word, 'ovateo-word', className)}
+    href="/"
+    aria-label={useMessages().home.nav.home}
+  >
     <Bars />
     Ovateo
   </Link>

@@ -2,6 +2,7 @@ import type { Feature } from '@aera/core/onboarding';
 import { brandColors } from '@/lib/color';
 import { formatPrice } from '@/lib/money';
 import type { Messages } from '@/messages';
+import { PlatformBadge } from './brand';
 import { TipAmounts, TipHead } from './page-parts';
 
 export interface PageContent {
@@ -91,7 +92,9 @@ export function CreatorPage({ page, t }: { page: PageContent; t: Messages['page'
               </div>
             </section>
           )}
-          <p className="cp-foot">{t.badge}</p>
+          <p className="cp-foot">
+            <PlatformBadge label={t.badge} />
+          </p>
         </div>
       </div>
     </div>

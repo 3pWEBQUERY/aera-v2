@@ -6,6 +6,7 @@ import { api, ApiError } from '@/lib/api';
 import { pageLook } from '@/lib/color';
 import { imagePath } from '@/lib/images';
 import type { Section, SitePage } from '@/lib/types';
+import { PlatformBadge } from '../brand';
 import { CoverImage } from '../cover-image';
 import { initials } from '../creator-page';
 import { useMessages } from '../i18n';
@@ -241,7 +242,9 @@ export function PageEditor() {
               {t.addSection}
             </button>
             {!(data.creator.plan_access.hide_badge && data.theme.hide_platform_badge) && (
-              <p className="cp-foot">{messages.page.badge}</p>
+              <p className="cp-foot">
+                <PlatformBadge label={messages.page.badge} />
+              </p>
             )}
           </div>
         </div>

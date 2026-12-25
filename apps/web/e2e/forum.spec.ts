@@ -48,6 +48,25 @@ test('eröffnet ein Forum, diskutiert und moderiert', async ({ page, browser, ba
   await fan.goto(site);
   await expectAccessible(fan);
   await expect(fan.getByRole('link', { name: 'Allgemein' })).toBeVisible();
+  const footer = fan.locator('.cp-foot');
+  await expect(footer.getByRole('link', { name: 'Erstellt mit Ovateo' })).toBeVisible();
+  await expect(footer.getByText('Ovateo', { exact: true })).toHaveCSS('font-weight', '700');
+  await expect(footer).toBeInViewport({ ratio: 1 });
+  const { bottomGap, offset } = await footer.evaluate((element) => {
+    const textCenter = (selector: string) => {
+      const range = document.createRange();
+      range.selectNodeContents(element.querySelector(selector)!);
+      const { top, height } = range.getBoundingClientRect();
+      return top + height / 2;
+    };
+    return {
+      bottomGap: innerHeight - element.getBoundingClientRect().bottom,
+      offset: Math.abs(textCenter('.cp-language span') - textCenter('a[href$="/impressum"]')),
+    };
+  });
+  expect(bottomGap).toBeLessThanOrEqual(24);
+  expect(offset).toBeLessThanOrEqual(1);
+  await shot(fan, 'forum-uebersicht');
   await fan.goto(`${site}/allgemein`);
   await expect(fan.getByRole('link', { name: 'Neues Thema' })).toBeVisible();
   await fan.goto(`${site}/allgemein/neu`);

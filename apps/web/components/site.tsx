@@ -1,4 +1,5 @@
 import { LanguageSwitch } from './i18n';
+import { PlatformBadge } from './brand';
 import { GoodsBuy, AddDownload, GoodsPrice } from './shop/cart';
 import { ProductGallery } from './shop/product-gallery';
 import { ShareButton } from './link-parts';
@@ -146,9 +147,7 @@ export const Foot = ({
 }) =>
   (page.show_platform_badge || links.report) && (
     <p className="cp-foot">
-      {page.show_platform_badge && (
-        <span>{links.platform ? <a href={links.platform}>{t.page.badge}</a> : t.page.badge}</span>
-      )}
+      {page.show_platform_badge && <PlatformBadge label={t.page.badge} href={links.platform} />}
       <span className="cp-legal">
         {links.follow && <LanguageSwitch published={page.locales} className="cp-language" />}
         {links.platform && (

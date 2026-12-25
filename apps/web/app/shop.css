@@ -662,11 +662,7 @@ body:has(.shop-dialog[open]) {
   font-weight: 600;
 }
 .product-footer .cp-foot {
-  align-items: center;
   gap: 16px;
-}
-.product-footer .cp-legal {
-  align-items: center;
 }
 
 @container product (min-width: 520px) {
@@ -696,8 +692,5 @@ body:has(.shop-dialog[open]) {
   }
   .product-overview {
     gap: 16px;
-  }
-  .product-footer .cp-legal {
-    margin-left: 0;
   }
 }

@@ -40,6 +40,7 @@
 }
 :root {
   color-scheme: light dark;
+  --platform-font: 'Instrument Sans Variable', 'Helvetica Neue', Arial, sans-serif;
 }
 /* Wahl aus «Darstellung» im Konto; ohne sie gilt das Gerät. */
 [data-theme='light'] {
@@ -55,11 +56,7 @@
 html {
   background: var(--canvas);
   color: var(--text);
-  font:
-    400 15px/1.5 'Instrument Sans Variable',
-    'Helvetica Neue',
-    Arial,
-    sans-serif;
+  font: 400 15px/1.5 var(--platform-font);
   -webkit-font-smoothing: antialiased;
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
@@ -150,6 +147,12 @@ small,
 }
 
 /* Marke */
+.ovateo-word {
+  font-family: var(--platform-font);
+  font-weight: 700;
+  letter-spacing: -0.07em;
+  line-height: 1;
+}
 .brand {
   display: inline-flex;
   align-items: center;
@@ -1541,20 +1544,56 @@ dialog .phone {
   border-radius: var(--r-l);
   background: var(--press);
 }
-.cp-foot {
+.cp-foot,
+.cp-legal {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 6px 16px;
+}
+.cp-foot {
   padding-top: 18px;
   border-top: 1px solid var(--rule);
   font-size: 13px;
   color: var(--secondary);
 }
+.cp-badge {
+  white-space: nowrap;
+  text-decoration: none;
+}
+.cp-badge .ovateo-word {
+  margin-inline-start: 1px;
+  font-size: 17px;
+  color: var(--text);
+}
+.cp-foot a {
+  text-underline-offset: 3px;
+}
+.cp-foot a:is(:hover, :focus-visible) {
+  color: var(--text);
+  text-decoration: underline;
+}
 .cp-legal {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
   margin-left: auto;
+}
+@container (width < 540px) {
+  .cp-legal {
+    flex-basis: 100%;
+    margin-left: 0;
+    column-gap: 10px;
+  }
+  .cp-foot .cp-language {
+    container: language / inline-size;
+    flex: 1 0 40px;
+    max-width: 116px;
+    gap: 5px;
+  }
+}
+/* Nur wenn die Links genug Platz lassen, steht die ausgeschriebene Sprache neben der Weltkugel. */
+@container language (width < 112px) {
+  .cp-foot .cp-language > span {
+    display: none;
+  }
 }
 @container (min-width: 840px) {
   .cp {

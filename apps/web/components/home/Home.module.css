@@ -86,9 +86,6 @@
   display: inline-flex;
   align-items: center;
   gap: 0.19em;
-  font-weight: 700;
-  letter-spacing: -0.07em;
-  line-height: 1;
 }
 
 .icon {
