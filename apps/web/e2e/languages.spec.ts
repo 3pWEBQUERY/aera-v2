@@ -1,6 +1,10 @@
 import { expect, expectAccessible, openArea, openVisitor, publishPage, send, shot, test } from './helpers';
 
-test('zeigt die Seite in zwei Sprachen', async ({ page, browser, baseURL }) => {
+test('trennt die Entwürfe je Sprache und zeigt Besuchern nur veröffentlichte Übersetzungen', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
   test.setTimeout(90_000);
   const handle = await openArea(page);
   await publishPage(page);
@@ -8,6 +12,20 @@ test('zeigt die Seite in zwei Sprachen', async ({ page, browser, baseURL }) => {
   await page.goto('/studio/sprachen');
   await expect(page.getByRole('combobox', { name: 'Sprache deiner Seite' })).toHaveValue('de');
   const bio = page.getByLabel('Musik aus Bern', { exact: true });
+  const target = page.getByRole('combobox', { name: 'Zielsprache' });
+  await expect(bio).toBeEnabled();
+  const switchTo = async (locale: string) => {
+    await target.selectOption(locale);
+    await expect(bio).toHaveAttribute('lang', locale);
+  };
+  await switchTo('fr');
+  await bio.fill('Musique de Berne');
+  // Auch ein sofortiger Wechsel muss den Entwurf in der richtigen Sprache sichern.
+  await switchTo('en');
+  await expect(bio).toHaveValue('');
+  await switchTo('fr');
+  await expect(bio).toHaveValue('Musique de Berne');
+  await switchTo('en');
   await bio.fill('Music from Bern');
   await expect(page.getByText(/^1 von \d+ Texten übersetzt$/)).toBeVisible();
   const saved = page.waitForResponse(

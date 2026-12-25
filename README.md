@@ -252,10 +252,12 @@ Unter `/studio/discord` verbindet ein Creator seinen Server und ordnet jeder Stu
 
 ## Mehrsprachige Seiten
 
-- `creators.locale` ist die Sprache, in der eine Seite geschrieben ist, `page_translations` enthält die zweite (Deutsch oder Englisch). Übersetzt wird unter `/studio/sprachen`: Profil, Abschnitte, Mitgliedschaft, Produkte und Link-Seiten. Beiträge bleiben in ihrer Sprache.
-- Gespeichert ist je Originaltext eine Übersetzung. Ändert sich das Original, gilt es wieder selbst, damit nie eine veraltete Übersetzung etwas anderes verspricht. Neue lesbare Felder in Abschnitten gehören in `KEYS` (`packages/core/src/translation.ts`).
-- Die API übersetzt mit `translator` erst beim Ausliefern der öffentlichen Seite. Belege und Bestellungen nennen immer das Original.
-- `?sprache=en` wählt die Sprache; `proxy.ts` merkt sie sich auf der Adresse des Creators. Jede Fassung hat so ihre eigene Adresse für Suchmaschinen (`hreflang`).
+- Die Oberfläche, das Hilfecenter und die Anmeldelinks unterstützen Deutsch, Englisch, Spanisch, Französisch, Italienisch, Niederländisch und Portugiesisch. `PAGE_LOCALES` in `packages/core/src/translation.ts` ist die gemeinsame Liste für Web und API.
+- Beim ersten Aufruf entscheidet `Accept-Language` mit den Gewichtungen des Browsers. Regionale Varianten wie `fr-CH` und `pt-BR` verwenden die passende Grundsprache. Ohne passenden Eintrag gilt standardmässig Deutsch. Eine manuelle Auswahl im Sprachmenü hat Vorrang. «Automatisch» entfernt das Sprach-Cookie der aktuellen Domain.
+- Die Texte liegen unter `apps/web/messages`. `apps/web/lib/languages.test.ts` vergleicht die Sprachdateien und prüft unter anderem Platzhalter und die Hilfesuche. Die Rechtstexte unter `apps/web/legal` sind Entwürfe. Andere Benachrichtigungen und PDF-Vorlagen gibt es weiterhin auf Deutsch und Englisch.
+- `creators.locale` bezeichnet die Originalsprache. Unter `/studio/sprachen` können Creator für jede weitere Sprache einen eigenen Entwurf bearbeiten und veröffentlichen. Das betrifft Profil, Abschnitte, Mitgliedschaften, Produkte und Link-Seiten. Beiträge bleiben in ihrer Sprache.
+- `page_translations` enthält je Creator und Zielsprache die Übersetzungen der Originaltexte. Wenn sich ein Original ändert oder die Übersetzung fehlt, erscheint das Original. Neue lesbare Felder in Abschnitten gehören in `KEYS` in `packages/core/src/translation.ts`.
+- Die API übersetzt mit `translator` beim Ausliefern der öffentlichen Seite. Belege und Bestellungen nennen die Originalnamen. `?sprache=fr` öffnet die französische Fassung. Jede veröffentlichte Sprache hat eine eigene Adresse für Suchmaschinen (`hreflang`).
 
 ## Link-Seite und Suchmaschinen
 
