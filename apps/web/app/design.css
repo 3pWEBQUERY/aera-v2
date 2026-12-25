@@ -128,6 +128,32 @@
   gap: 20px;
   align-content: start;
 }
+#netzwerke {
+  scroll-margin-top: 132px;
+}
+.profile-network + .profile-network {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+}
+.profile-row {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.profile-row a {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.profile-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px 0 6px;
+}
 .fonts {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));

@@ -50,6 +50,13 @@ export function isApex(host: string) {
   );
 }
 
+/** Namecheap ergänzt die registrierte Domain im Host-Feld selbst. */
+export function relativeDnsName(name: string) {
+  const labels = name.split('.');
+  const count = labels.length >= 3 && isApex(labels.slice(-3).join('.')) ? 3 : 2;
+  return labels.slice(0, -count).join('.') || '@';
+}
+
 /** Adresse der Seite auf einer eigenen Domain. Protokoll und Port bleiben die der Plattform. */
 export function domainUrl(origin: string, host: string) {
   const url = new URL(origin);

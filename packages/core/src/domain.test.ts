@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { domainUrl, hostname, isApex } from './domain';
+import { domainUrl, hostname, isApex, relativeDnsName } from './domain';
 
 it('liest eine Domain aus dem, was Leute eintippen', () => {
   expect(hostname(' https://Mira.CH/musik?a=b ')).toBe('mira.ch');
@@ -25,6 +25,11 @@ it('liest eine Domain aus dem, was Leute eintippen', () => {
 it('unterscheidet die Domain selbst von einem Namen darunter', () => {
   expect(['mira.ch', 'mira.co.uk'].map(isApex)).toEqual([true, true]);
   expect(['www.mira.ch', 'www.mira.co.uk'].map(isApex)).toEqual([false, false]);
+});
+it('kürzt die DNS-Namen für das Host-Feld bei Namecheap', () => {
+  expect(
+    ['mira.ch', '_ovateo.mira.ch', 'www.mira.co.uk', '_ovateo.www.mira.co.uk'].map(relativeDnsName),
+  ).toEqual(['@', '_ovateo', 'www', '_ovateo.www']);
 });
 it('behält Protokoll und Port', () => {
   expect(domainUrl('https://aera.example', 'mira.ch')).toBe('https://mira.ch');

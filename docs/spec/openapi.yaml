@@ -13329,6 +13329,115 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/social-profiles:
+    get:
+      operationId: listSocialProfiles
+      tags: [Kanäle]
+      summary: Verfügbare Profilimporte und optional ein noch unveröffentlichtes Profil
+      x-requirements: [S-4]
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: draft
+        in: query
+        schema:
+          type: string
+          pattern: '^[a-zA-Z0-9_-]{43}$'
+      responses:
+        '200':
+          description: Freigeschaltete Anbieter und Profilvorschlag für diese Sitzung
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  networks:
+                    type: array
+                    items:
+                      type: string
+                      enum: [instagram, x, facebook, tiktok]
+                  draft:
+                    anyOf:
+                    - $ref: '#/components/schemas/SocialProfile'
+                    - type: 'null'
+                required: [networks, draft]
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/social-profiles/{platform}/start:
+    get:
+      operationId: startSocialProfile
+      tags: [Kanäle]
+      summary: Zum Anbieter für einen einmaligen Profilimport
+      x-requirements: [S-4]
+      x-role: Creator (Inhaber)
+      security:
+      - session: []
+      parameters:
+      - name: platform
+        in: path
+        required: true
+        schema:
+          type: string
+          enum: [instagram, x, facebook, tiktok]
+      responses:
+        '302':
+          description: Weiterleitung
+          headers:
+            Location:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/social-profiles/{platform}/callback:
+    get:
+      operationId: finishSocialProfile
+      tags: [Kanäle]
+      summary: Profiladresse zur Bestätigung ins Studio übernehmen
+      x-requirements: [S-4]
+      x-role: Creator (Inhaber)
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: platform
+        in: path
+        required: true
+        schema:
+          type: string
+          enum: [instagram, x, facebook, tiktok]
+      responses:
+        '302':
+          description: Weiterleitung
+          headers:
+            Location:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/integrations/{platform}/start:
     get:
       operationId: startIntegration
@@ -23527,9 +23636,29 @@ components:
       - checklist
       - paid_offers_visible
       description: paid_offers_visible bleibt falsch, bis Stripe die Auszahlung bestätigt hat.
+    SocialProfile:
+      type: object
+      properties:
+        network:
+          type: string
+          enum: [instagram, x, facebook, tiktok]
+        url:
+          type: string
+          format: uri
+          maxLength: 500
+      additionalProperties: false
+      required: [network, url]
+    SocialProfiles:
+      type: array
+      maxItems: 4
+      description: Eine öffentliche Profiladresse je Netzwerk.
+      items:
+        $ref: '#/components/schemas/SocialProfile'
     Theme:
       type: object
       properties:
+        social_links:
+          $ref: '#/components/schemas/SocialProfiles'
         logo_is_svg:
           type: boolean
           description: Aus SVG importiertes Logo, vor dem Hochladen in PNG umgewandelt.
@@ -23585,6 +23714,7 @@ components:
       - logo
       - logo_is_svg
       - logo_color
+      - social_links
       - mode
       - layout
       - post_display
@@ -23592,6 +23722,8 @@ components:
     ThemeUpdate:
       type: object
       properties:
+        social_links:
+          $ref: '#/components/schemas/SocialProfiles'
         logo_is_svg:
           type: boolean
           description: Aus SVG importiertes Logo, vor dem Hochladen in PNG umgewandelt.

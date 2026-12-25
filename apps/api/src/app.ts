@@ -49,6 +49,7 @@ import { inboxRoutes } from './routes/inbox';
 import { meRoutes } from './routes/me';
 import { discoverRoutes } from './routes/discover';
 import { discordRoutes } from './routes/discord';
+import { socialProfileRoutes } from './routes/social-profiles';
 import { integrationRoutes } from './routes/integrations';
 import { streamRoutes } from './routes/stream';
 import { libraryRoutes } from './routes/library';
@@ -223,6 +224,7 @@ export async function buildApp(ctx: Context) {
       requestRoutes,
       alertRoutes,
       integrationRoutes,
+      socialProfileRoutes,
       discordRoutes,
       streamRoutes,
       reportRoutes,

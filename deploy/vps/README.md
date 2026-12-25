@@ -91,3 +91,41 @@ Der Worker schreibt bei langen Videos mit, was gesprochen wird, und braucht daf�
 4. Schlüssel von OpenAI als `OPENAI_API_KEY` nur beim Worker eintragen, in einer Datei, die nur root lesen darf (`/etc/aera/openai.env`, Rechte 600). Danach den Worker neu starten.
 
 Gemessen am 24.12.2026 mit 3 Kernen: rund 7 bis 8 Minuten für eine Stunde Ton. Fehlt Modell oder Schlüssel, läuft alles andere weiter, und das Studio zeigt, dass Highlights noch eingerichtet werden.
+
+## Hilfecenter
+
+Die Webanwendung bedient den reservierten Host `help.<Hauptdomain>`. Die öffentliche Adresse
+ergibt sich aus `WEB_ORIGIN`. Die E-Mail-Adresse im Kontaktbereich stammt aus `SUPPORT_EMAIL`.
+
+Auf dem Ovateo-VPS zeigt der DNS-Eintrag für `help.ovateo.com` auf den Webserver. Der vorhandene
+HTTP-Block für Subdomains bedient die ACME-Challenge. Einmalig mit dem vorhandenen Certbot das
+Zertifikat `ovateo-help` für `help.ovateo.com` über Webroot `/var/www/pulsr-acme` ausstellen.
+Anschliessend `ovateo-help.conf` unter `/etc/nginx/conf.d/` installieren und nach
+`nginx -t` den Dienst mit `systemctl reload nginx` neu laden. Die Datei bleibt ausserhalb der
+automatisch erzeugten Creator-Konfiguration. Unter `https://help.ovateo.com/sitemap.xml`
+stehen die Themen und die einzelnen Artikel.
+
+## Soziale Profile im Designbereich
+
+Manuell eingetragene Profil-Links funktionieren ohne App-Zugänge. Für den einmaligen Import
+jeden Anbieter als Web-App registrieren und den exakten Rücksprung eintragen.
+
+| Anbieter | Rücksprung | Berechtigungen | Variablen der API |
+| --- | --- | --- | --- |
+| Instagram Login für professionelle Konten | `https://ovateo.com/v1/social-profiles/instagram/callback` | `instagram_business_basic` | `INSTAGRAM_CLIENT_ID`, `INSTAGRAM_CLIENT_SECRET` |
+| X, vertrauliche Web-App mit PKCE | `https://ovateo.com/v1/social-profiles/x/callback` | `tweet.read users.read` | `X_CLIENT_ID`, `X_CLIENT_SECRET` |
+| Facebook Login | `https://ovateo.com/v1/social-profiles/facebook/callback` | `public_profile,user_link` | `FACEBOOK_CLIENT_ID`, `FACEBOOK_CLIENT_SECRET` |
+| TikTok Login Kit | `https://ovateo.com/v1/social-profiles/tiktok/callback` | `user.info.basic,user.info.profile` | `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` |
+
+Zuerst den jeweiligen Zugriff für die vorgesehenen Konten beim Anbieter freischalten lassen.
+Die beiden Variablen pro Anbieter erst danach im privaten API-Environment setzen und den
+API-Container neu erstellen. Beim Test im Studio das richtige Konto auswählen, die öffentliche
+Erreichbarkeit des zurückgegebenen Links ausserhalb der eigenen Sitzung prüfen und den Link
+speichern. Falls der Anbieter keinen öffentlich erreichbaren Link liefert, die Profiladresse
+manuell eintragen. Zum Abschalten des Imports die beiden Variablen entfernen und den API-Container
+neu erstellen. Bestehende Links bleiben erhalten.
+
+Die Sitzung hält den vorgeschlagenen Link maximal zehn Minuten in Redis. Zugangstoken werden
+nur für die Abfrage im jeweiligen Callback verwendet. Ein Profil wird erst durch «Link speichern»
+öffentlich. Durch «Entfernen» entfällt der Link auf Ovateo. Die App-Freigabe selbst lässt sich
+beim jeweiligen Anbieter widerrufen.

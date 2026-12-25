@@ -1,6 +1,6 @@
 import { AVATAR_PACKS } from '@aera/core/avatar-packs';
 import { isAvailable, FEATURES, NAME_MAX } from '@aera/core/onboarding';
-import { LINK_BLOCKS, LINK_BLOCKS_MAX, linkSettings } from '@aera/core/link-page';
+import { LINK_BLOCKS, LINK_BLOCKS_MAX, linkSettings, profileLinks } from '@aera/core/link-page';
 import {
   BIO_MAX,
   coverCrop,
@@ -65,6 +65,7 @@ const themeBody = z
     logo_media_id: z.uuid().nullable(),
     logo_is_svg: z.boolean(),
     logo_color: color.nullable(),
+    social_links: profileLinks,
     mode: z.enum(PAGE_MODES),
     layout: z.enum(PAGE_LAYOUTS),
     post_display: postDisplay,

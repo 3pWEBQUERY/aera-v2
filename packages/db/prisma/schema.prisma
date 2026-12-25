@@ -2053,6 +2053,7 @@ model themes {
   post_display        Json          @default("{}")
   logo_is_svg         Boolean       @default(false)
   logo_color          String?
+  social_links        Json          @default("[]")
   creators            creators      @relation(fields: [creator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   media_assets        media_assets? @relation(fields: [creator_id, logo_media_id], references: [creator_id, id], onDelete: NoAction, onUpdate: NoAction)
 

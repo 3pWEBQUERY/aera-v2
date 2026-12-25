@@ -1,6 +1,7 @@
 import 'server-only';
 import { redirect } from 'next/navigation';
 import type { NoticePage } from './community';
+import { helpOrigin } from './config';
 import { unreadPath } from './inbox';
 import { requireUser, serverApi } from './server';
 import { may, mayOpen } from './team';
@@ -29,6 +30,7 @@ import type {
 
 /** Alles, was «Mein Bereich» zeigt. Nach jeder Änderung lädt die Seite diesen Stand neu. */
 export interface AreaData {
+  helpUrl: string;
   user: User;
   creator: Creator;
   theme: Theme;
@@ -117,6 +119,7 @@ export async function loadArea(path: string): Promise<AreaData> {
     load<NoticePage>('/community-notices?limit=1'),
   ]);
   return {
+    helpUrl: helpOrigin(),
     user,
     creator,
     theme,
@@ -164,6 +167,7 @@ async function loadTeamArea(user: User, path: string): Promise<AreaData> {
   const step = (key: string) => state.checklist.find((item) => item.key === key);
   const consent = step('guardian_consent');
   return {
+    helpUrl: helpOrigin(),
     user,
     creator,
     theme,

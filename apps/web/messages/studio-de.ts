@@ -3,6 +3,7 @@ import { PLAN_NAMES } from '@aera/core/flags';
 export const studioDe = {
   studio: {
     nav: 'Studio',
+    helpCenter: 'Hilfecenter',
     more: 'Mehr',
     /** Kategorien in der Seitenleiste. */
     groups: {
@@ -275,7 +276,7 @@ export const studioDe = {
       },
       next: {
         pending_dns:
-          'Trage diese Einträge bei deinem Domain-Anbieter ein. Wir prüfen jede Minute, ob sie da sind; du kannst die Seite schliessen.',
+          'Trage diese Einträge bei deinem Domain-Anbieter ein. Wir prüfen am ersten Tag jede Minute, danach stündlich. Du kannst die Seite schliessen.',
         issuing_certificate:
           'Die Einträge stimmen. Wir holen jetzt das Zertifikat für die sichere Verbindung. Das dauert meist nur wenige Minuten.',
         failed:
@@ -288,6 +289,10 @@ export const studioDe = {
       name: 'Name',
       value: 'Wert',
       copy: (type: string, field: string) => `${field} des Eintrags ${type} kopieren`,
+      namecheap: 'Hostnamen für Namecheap anzeigen',
+      namecheapHint:
+        'Kopiere die Spalte «Host» direkt in Advanced DNS. Namecheap ergänzt die Domain automatisch.',
+      guide: 'Anleitung zur Einrichtung',
       recordsHint:
         'Manche Anbieter ergänzen die Domain beim Namen selbst. Dann genügt der Teil davor, oder «@» für die Domain selbst.',
       problems: {
@@ -295,7 +300,8 @@ export const studioDe = {
         wrong_target:
           'Die Domain zeigt auf eine andere Adresse. Entferne alte A- und CNAME-Einträge. Nutzt du Cloudflare, schalte dort den Proxy für diesen Eintrag aus.',
         ipv6: 'Es gibt noch einen alten AAAA-Eintrag, der woanders hinführt. Entferne ihn.',
-        no_txt: 'Die Domain zeigt auf uns, aber der TXT-Eintrag fehlt noch. Er beweist, dass sie dir gehört.',
+        no_txt:
+          'Die Domain zeigt auf uns. Der TXT-Nachweis fehlt noch. Prüfe, ob dein Anbieter die Domain automatisch an den Host anhängt.',
         caa: 'Ein CAA-Eintrag verbietet uns, ein Zertifikat zu holen. Erlaube dort «letsencrypt.org».',
         certificate: 'Das Zertifikat ist nicht mehr gültig. Wir versuchen, es zu erneuern.',
       },
@@ -474,6 +480,26 @@ export const studioDe = {
       asResult: 'In Suchergebnissen',
       asShare: 'Beim Teilen',
       noText: 'Noch keine Beschreibung. Suchmaschinen zeigen dann einen Ausschnitt deiner Seite.',
+    },
+    profiles: {
+      title: 'Links zu sozialen Netzwerken',
+      intro: 'Diese Profile erscheinen auf deiner Seite neben deinen Kanälen.',
+      add: 'Hinzufügen',
+      edit: 'Bearbeiten',
+      cancel: 'Abbrechen',
+      remove: 'Entfernen',
+      save: 'Link speichern',
+      saved: 'Profil verlinkt',
+      removed: 'Profillink entfernt',
+      connect: (name: string) => 'Mit ' + name + ' verbinden',
+      address: (name: string) => name + ' · Benutzername oder Profiladresse',
+      invalid: (name: string) =>
+        'Gib einen Benutzernamen oder einen gültigen Profillink für ' + name + ' ein.',
+      failed:
+        'Der Profilimport wurde abgebrochen oder ist abgelaufen. Versuche es erneut oder gib den Link selbst ein.',
+      importHint: 'Wir übernehmen einmalig deine Profiladresse. Prüfe sie vor dem Speichern.',
+      professional:
+        'Für den Import brauchst du ein professionelles Instagram-Konto. Du kannst die Adresse auch selbst eingeben.',
     },
     looks: {
       colors: 'Farben',

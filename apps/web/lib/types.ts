@@ -887,6 +887,7 @@ export interface Theme {
   logo: ApiImage | null;
   logo_is_svg: boolean;
   logo_color: string | null;
+  social_links: import('@aera/core/link-page').ProfileLink[];
   mode: PageMode;
   layout: PageLayout;
   /** Anordnung und Aussehen der Beiträge. */

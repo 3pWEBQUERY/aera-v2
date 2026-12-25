@@ -939,7 +939,10 @@ async function attack(
     const values = Object.values(known).filter((value) => value !== known.handle);
     let foreign = Boolean(payload) && values.some((value) => JSON.stringify(payload).includes(String(value)));
     const url = path.replace(/\{(\w+)\}/g, (_, name: string) => {
-      const value = known[snake(name)] ?? plain[name];
+      const value =
+        path.startsWith('/v1/social-profiles/') && name === 'platform'
+          ? 'x'
+          : (known[snake(name)] ?? plain[name]);
       expect(value, `${id}: kein Beispiel für {${name}}`).toBeTruthy();
       if (snake(name) in known && name !== 'handle') foreign = true;
       return encodeURIComponent(String(value));

@@ -4,6 +4,7 @@ import type { studioDe } from './studio-de';
 export const studioEn: typeof studioDe = {
   studio: {
     nav: 'Studio',
+    helpCenter: 'Help center (German)',
     more: 'More',
     /** Kategorien in der Seitenleiste. */
     groups: {
@@ -275,7 +276,7 @@ export const studioEn: typeof studioDe = {
       },
       next: {
         pending_dns:
-          'Add these records at your domain provider. We check every minute whether they are there; you can close this page.',
+          'Add these records at your domain provider. We check every minute on the first day and hourly after that. You can close this page.',
         issuing_certificate:
           'The records are correct. We are now getting the certificate for the secure connection. This usually takes just a few minutes.',
         failed:
@@ -288,6 +289,10 @@ export const studioEn: typeof studioDe = {
       name: 'Name',
       value: 'Value',
       copy: (type: string, field: string) => `Copy ${field.toLowerCase()} of the ${type} record`,
+      namecheap: 'Show host names for Namecheap',
+      namecheapHint:
+        'Copy the Host column directly into Advanced DNS. Namecheap adds the domain automatically.',
+      guide: 'Setup guide (German)',
       recordsHint:
         'Some providers add the domain to the name for you. In that case enter only the part before it, or “@” for the domain itself.',
       problems: {
@@ -296,7 +301,7 @@ export const studioEn: typeof studioDe = {
           'The domain points to a different address. Remove old A and CNAME records. If you use Cloudflare, turn off the proxy for this record.',
         ipv6: 'There is still an old AAAA record pointing somewhere else. Remove it.',
         no_txt:
-          'The domain points to us, but the TXT record is still missing. It proves the domain is yours.',
+          'Your domain points to us. The TXT verification is missing. Check whether your provider appends the domain to the host automatically.',
         caa: 'A CAA record forbids us from getting a certificate. Allow “letsencrypt.org” there.',
         certificate: 'The certificate is no longer valid. We are trying to renew it.',
       },
@@ -475,6 +480,24 @@ export const studioEn: typeof studioDe = {
       asResult: 'In search results',
       asShare: 'When shared',
       noText: 'No description yet. Search engines will show an excerpt of your page.',
+    },
+    profiles: {
+      title: 'Social media links',
+      intro: 'These profiles appear alongside your channels on your page.',
+      add: 'Add',
+      edit: 'Edit',
+      cancel: 'Cancel',
+      remove: 'Remove',
+      save: 'Save link',
+      saved: 'Profile linked',
+      removed: 'Profile link removed',
+      connect: (name: string) => 'Connect with ' + name,
+      address: (name: string) => name + ' · Username or profile URL',
+      invalid: (name: string) => 'Enter a username or a valid profile URL for ' + name + '.',
+      failed: 'The import was cancelled or expired. Try again or enter your link manually.',
+      importHint: 'We import your profile URL once. Check the address before saving.',
+      professional:
+        'Import requires a professional Instagram account. You can also enter the address manually.',
     },
     looks: {
       colors: 'Colours',

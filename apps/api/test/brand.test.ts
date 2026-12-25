@@ -49,6 +49,18 @@ const image = (c: Creator) =>
 describe('Design (S-4)', () => {
   const theme = (c: Creator, body: object) => c.send('PATCH', '/v1/creators/me/theme', body);
 
+  it('zeigt nur geprüfte Profiladressen und erlaubt, die Verknüpfungen zu entfernen', async () => {
+    const c = await creator({ published: true });
+    const social_links = [{ network: 'instagram', url: 'https://www.instagram.com/mira' }];
+    expect((await theme(c, { social_links })).json().social_links).toEqual(social_links);
+    expect(
+      (await theme(c, { social_links: [{ network: 'instagram', url: 'https://example.org/mira' }] }))
+        .statusCode,
+    ).toBe(422);
+    expect((await c.get('/creators/' + c.handle)).theme.social_links).toEqual(social_links);
+    expect((await theme(c, { social_links: [] })).json().social_links).toEqual([]);
+  });
+
   it('speichert Farben, Schrift, Helligkeit und Logo und zeigt sie öffentlich', async () => {
     const c = await creator({ published: true });
     const logo = await image(c);

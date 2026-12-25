@@ -1,5 +1,5 @@
 'use client';
-import { DOMAINS_MAX, hostname } from '@aera/core/domain';
+import { DOMAINS_MAX, hostname, relativeDnsName } from '@aera/core/domain';
 import { useEffect, useId, useState } from 'react';
 import { api } from '@/lib/api';
 import { hostOf } from '@/lib/images';
@@ -29,6 +29,7 @@ function DomainPanel({
   const { say } = useArea();
   const { run, pending, error } = useAction();
   const { status, failure_reason: problem } = domain;
+  const [relative, setRelative] = useState(false);
   const waiting = status === 'pending_dns' || status === 'failed';
   const copy = (value: string) =>
     navigator.clipboard.writeText(value).then(
@@ -43,47 +44,60 @@ function DomainPanel({
       </header>
       <div className="inner stack">
         <p>{status === 'active' ? (domain.is_primary ? t.primary : t.secondary) : t.next[status]}</p>
-        {problem && (status !== 'pending_dns' || problem !== 'no_record') && (
-          <p className="note">{t.problems[problem]}</p>
-        )}
+        {problem && <p className="note">{t.problems[problem]}</p>}
         {(waiting || (status === 'active' && problem)) && (
-          <table className="dns">
-            <caption className="vh">{t.records}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{t.type}</th>
-                <th scope="col">{t.name}</th>
-                <th scope="col">{t.value}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {domain.dns_records.map(({ type, name, value }) => (
-                <tr key={type + value}>
-                  <td data-label={t.type}>{type}</td>
-                  {[
-                    [t.name, name],
-                    [t.value, value],
-                  ].map(([label, text]) => (
-                    <td key={label} data-label={label}>
-                      <span className="copyable">
-                        <code>{text}</code>
-                        <button
-                          type="button"
-                          className="icon-btn"
-                          aria-label={t.copy(type, label!)}
-                          onClick={() => void copy(text!)}
-                        >
-                          <Icon name="copy" size={16} />
-                        </button>
-                      </span>
-                    </td>
-                  ))}
+          <>
+            <label className="row">
+              <input
+                type="checkbox"
+                checked={relative}
+                onChange={(event) => setRelative(event.target.checked)}
+              />
+              {t.namecheap}
+            </label>
+            <table className="dns">
+              <caption className="vh">{t.records}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{t.type}</th>
+                  <th scope="col">{relative ? 'Host' : t.name}</th>
+                  <th scope="col">{t.value}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {domain.dns_records.map(({ type, name, value }) => (
+                  <tr key={type + value}>
+                    <td data-label={t.type}>{type}</td>
+                    {[
+                      [relative ? 'Host' : t.name, relative ? relativeDnsName(name) : name],
+                      [t.value, value],
+                    ].map(([label, text]) => (
+                      <td key={label} data-label={label}>
+                        <span className="copyable">
+                          <code>{text}</code>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            aria-label={t.copy(type, label!)}
+                            onClick={() => void copy(text!)}
+                          >
+                            <Icon name="copy" size={16} />
+                          </button>
+                        </span>
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="sub">
+              {relative ? t.namecheapHint : t.recordsHint}{' '}
+              <a href="/hilfe/artikel/eigene-domain" target="_blank" rel="noopener">
+                {t.guide}
+              </a>
+            </p>
+          </>
         )}
-        {waiting && <p className="sub">{t.recordsHint}</p>}
         <p className="err" role="alert">
           {error}
         </p>

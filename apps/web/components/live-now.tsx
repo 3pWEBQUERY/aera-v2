@@ -1,4 +1,5 @@
 'use client';
+import { NETWORKS, type ProfileLink } from '@aera/core/link-page';
 import { PLATFORM_NAMES } from '@aera/core/channels';
 import { useState } from 'react';
 import type { LiveChannel, PublicChannel } from '@/lib/types';
@@ -7,10 +8,10 @@ import { Icon } from './icons';
 import { SocialIcon } from './social-icons';
 
 /** Verknüpfte Kanäle unter dem Namen des Creators, auch wenn gerade nichts läuft. */
-export function ChannelLinks({ channels }: { channels: PublicChannel[] }) {
+export function ChannelLinks({ channels, profiles }: { channels: PublicChannel[]; profiles: ProfileLink[] }) {
   const t = useMessages().liveNow;
   return (
-    channels.length > 0 && (
+    (channels.length > 0 || profiles.length > 0) && (
       <ul className="cp-channels" aria-label={t.channels}>
         {channels.map(({ platform, channel, url }) => (
           <li key={url}>
@@ -18,6 +19,14 @@ export function ChannelLinks({ channels }: { channels: PublicChannel[] }) {
               <SocialIcon network={platform} size={20} unframed />
               {channel}
               <span className="vh"> {t.on(PLATFORM_NAMES[platform])}</span>
+            </a>
+          </li>
+        ))}
+        {profiles.map(({ network, url }) => (
+          <li key={network}>
+            <a href={url} target="_blank" rel="noopener noreferrer">
+              <SocialIcon network={network} size={20} unframed />
+              {NETWORKS[network].name}
             </a>
           </li>
         ))}

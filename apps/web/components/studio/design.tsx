@@ -15,13 +15,22 @@ import { useAutosave } from '../use-autosave';
 import { PicturePicker } from './picture-picker';
 import { NOWHERE, Preview } from './preview';
 import { Saving } from './saving';
+import { SocialProfiles, type ProfileImport } from './social-profiles';
 import { Shell } from './shell';
 import { Toggle } from './toggle';
 
 type Change = Partial<Omit<Theme, 'logo'>>;
 
 /** Farben, Schrift, Logo und Ansicht der eigenen Seite, mit der echten Seite als Vorschau (S-4). */
-export function Design({ page, posts }: { page: PublicPage; posts: PostView[] }) {
+export function Design({
+  page,
+  posts,
+  profiles,
+}: {
+  page: PublicPage;
+  posts: PostView[];
+  profiles: ProfileImport;
+}) {
   const messages = useMessages();
   const { studio, account } = messages;
   const t = studio.looks;
@@ -211,6 +220,12 @@ export function Design({ page, posts }: { page: PublicPage; posts: PostView[] })
             </div>
           </section>
 
+          <SocialProfiles
+            {...profiles}
+            links={theme.social_links}
+            settle={settle}
+            saved={(social_links) => setTheme((now) => ({ ...now, social_links }))}
+          />
           <section className="panel" aria-label={account.layout}>
             <div className="inner">
               <Looks

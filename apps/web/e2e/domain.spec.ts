@@ -48,6 +48,13 @@ test('verbindet eine eigene Domain und zeigt die Seite darunter', async ({ page,
   const panel = page.getByRole('region', { name: host, exact: true });
   await expect(panel.getByText('Wartet auf DNS')).toBeVisible();
   await expect(panel.getByText(`_ovateo.${host}`)).toBeVisible();
+  await panel.getByRole('checkbox', { name: /Namecheap/ }).check();
+  await expect(panel.getByText('@', { exact: true })).toBeVisible();
+  await expect(panel.getByText('_ovateo', { exact: true })).toBeVisible();
+  await expect(panel.getByText(`_ovateo.${host}`)).toHaveCount(0);
+  const www = page.getByRole('region', { name: `www.${host}`, exact: true });
+  await www.getByRole('checkbox', { name: /Namecheap/ }).check();
+  await expect(www.getByText('_ovateo.www', { exact: true })).toBeVisible();
   await expectAccessible(page);
   await shot(page, '99-domain-dns', true);
 

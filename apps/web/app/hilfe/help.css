@@ -1,0 +1,459 @@
+/* Der Hilfebereich verwendet die Ovateo-Schrift und ein helles Leselayout. */
+.hc {
+  --gutter: clamp(22px, 5.5vw, 106px);
+  --bar: 84px;
+  color-scheme: light;
+  background: #fff;
+  color: #121315;
+  font-size: 17px;
+  line-height: 1.5;
+  min-height: 100svh;
+  overflow-wrap: anywhere;
+}
+.hc a {
+  text-decoration: none;
+}
+.hc a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.hc button {
+  border: 0;
+  cursor: pointer;
+  background: none;
+  padding: 0;
+}
+.hc :focus-visible {
+  outline: 3px solid #5674fa;
+  outline-offset: 4px;
+}
+.hc :is(section, footer) {
+  scroll-margin-top: var(--bar);
+}
+.hc-header {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 0 3.2vw;
+  height: var(--bar);
+  color: white;
+  font-weight: 550;
+  font-size: 15px;
+}
+.hc-header nav,
+.hc-account,
+.hc-lookup,
+.hc-path,
+.hc-action,
+.hc-explore,
+.hc footer nav {
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 2vw, 34px);
+}
+.hc-header .brand {
+  font-size: 31px;
+  text-decoration: none;
+}
+.hc-solid {
+  background: white;
+  color: #121315;
+  box-shadow: 0 1px #1112;
+}
+.hc-account {
+  justify-self: end;
+}
+.hc-lookup,
+.hc-signin {
+  border-radius: 99px;
+  padding: 10px 20px;
+  border: 1px solid #ffffff8f;
+}
+.hc-lookup {
+  gap: 10px;
+  background: #0a0910ad;
+  border-color: transparent;
+  backdrop-filter: blur(18px);
+}
+.hc-header:not(.hc-solid) .hc-signin {
+  background: #100d15ad;
+}
+.hc-solid .hc-lookup {
+  background: #f3f4f6;
+}
+.hc-solid .hc-signin {
+  border-color: #c9cacc;
+}
+.hc-account a:hover {
+  text-decoration: none;
+  background: #121318dd;
+}
+.hc-solid .hc-account a:hover {
+  background: #e5e6e9;
+}
+.hc-hero {
+  min-height: max(630px, 100svh);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  padding: calc(var(--bar) + 44px) var(--gutter) clamp(36px, 6svh, 80px);
+  color: #fff;
+  background-color: #14121a;
+  background-image:
+    linear-gradient(180deg, #0008, transparent 28%, #06041020 58%, #07051191),
+    linear-gradient(90deg, #0a061475, #0a061439 45%, transparent 74%), url('/hilfe.webp');
+  background-size: cover;
+  background-position: 62% center;
+}
+.hc-intro {
+  width: 100%;
+  margin-bottom: clamp(66px, 12svh, 146px);
+}
+.hc-hero h1 {
+  font-size: clamp(64px, 7.8vw, 156px);
+  font-weight: 450;
+  line-height: 0.99;
+  letter-spacing: -0.048em;
+  margin-bottom: 38px;
+  text-wrap: initial;
+}
+.hc-explore {
+  gap: 14px;
+  font-size: 16px;
+  font-weight: 550;
+}
+.hc-explore svg {
+  transform: rotate(90deg);
+}
+.hc-search {
+  position: relative;
+  max-width: 570px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: #fff;
+  padding: 10px 10px 10px 24px;
+  color: #14161b;
+  border-radius: 46px;
+  box-shadow: 0 4px 22px #0001;
+}
+.hc-search:focus-within {
+  box-shadow: 0 0 0 3px #8095fc;
+}
+.hc-search input {
+  flex: 1;
+  min-width: 0;
+  font-size: 18px;
+  height: 46px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  padding: 0;
+}
+.hc-search input::placeholder {
+  color: #5b5e66;
+}
+.hc-search button {
+  background: #161719;
+  color: #fff;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.hc-search button:hover,
+.hc .hc-action:hover {
+  background: #2d4fdc;
+  text-decoration: none;
+}
+.hc-suggestions {
+  position: absolute;
+  inset: auto 0 calc(100% + 10px);
+  background: #fff;
+  border-radius: 18px;
+  box-shadow: 0 6px 36px #0003;
+  z-index: 2;
+  padding: 8px;
+  max-height: 38svh;
+  overflow: auto;
+}
+.hc-suggestions :is(a, p) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  font-size: 16px;
+}
+.hc-suggestions a:is(:hover, :focus) {
+  text-decoration: none;
+  background: #f3f4f6;
+}
+.hc-body,
+.hc footer > * {
+  width: min(1380px, 100% - 2 * var(--gutter));
+  margin-inline: auto;
+}
+.hc-body {
+  padding-bottom: clamp(72px, 9vw, 140px);
+}
+.hc-choices {
+  display: flex;
+  gap: clamp(18px, 3vw, 52px);
+  padding: 60px 0 36px;
+}
+.hc-choices button {
+  font-size: clamp(17px, 2vw, 28px);
+  line-height: 1.6;
+  font-weight: 550;
+  letter-spacing: -0.04em;
+  color: #65676e;
+  border-bottom: 2px solid transparent;
+}
+.hc-choices button:is(:hover, [aria-pressed='true']) {
+  color: #121315;
+  border-color: currentColor;
+}
+.hc-grid {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.hc-grid a {
+  min-height: clamp(182px, 15vw, 254px);
+  padding: clamp(18px, 2.2vw, 36px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 28px;
+  border: 1px solid #d7d9dd;
+  border-radius: 24px;
+}
+.hc-grid a:hover {
+  text-decoration: none;
+  border-color: #161719;
+  background: #f8f9fb;
+}
+.hc-grid h2 {
+  font-size: clamp(21px, 1.85vw, 30px);
+  font-weight: 550;
+  letter-spacing: -0.04em;
+  text-wrap: initial;
+}
+.hc #beliebt {
+  padding-top: clamp(60px, 8vw, 120px);
+}
+.hc #beliebt h2,
+.hc footer h2,
+.hc-content h1 {
+  font-size: clamp(40px, 5vw, 80px);
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -0.042em;
+  margin-bottom: 28px;
+}
+.hc-list a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 22px 0;
+  border-bottom: 1px solid #d7d9dd;
+  font-size: clamp(18px, 1.7vw, 25px);
+  letter-spacing: -0.024em;
+  font-weight: 500;
+}
+.hc-list a:hover {
+  text-decoration: none;
+  color: #2d4fdc;
+}
+.hc-content {
+  max-width: 850px;
+  padding-top: calc(var(--bar) + 45px);
+  min-height: 75svh;
+}
+.hc-path {
+  font-size: 16px;
+  gap: 8px;
+  margin-bottom: 44px;
+  color: #585d66;
+}
+.hc-content .hc-search {
+  max-width: none;
+  border: 1px solid #d7d9dd;
+}
+.hc-content .hc-suggestions {
+  inset: calc(100% + 10px) 0 auto;
+}
+.hc-content h2 {
+  margin: 72px 0 18px;
+  font-size: 30px;
+  letter-spacing: -0.035em;
+}
+.hc-content p a {
+  text-decoration: underline;
+}
+.hc-content article {
+  font-size: clamp(18px, 1.6vw, 21px);
+  line-height: 1.65;
+}
+.hc-lead {
+  font-size: 1.15em;
+  color: #4f5157;
+}
+.hc-content ol {
+  margin: 42px 0;
+  list-style: decimal;
+  padding-left: 1.5em;
+}
+.hc-content li::marker {
+  font-weight: 600;
+}
+.hc-content ol li {
+  margin-bottom: 20px;
+  padding-left: 10px;
+}
+.hc-content aside {
+  background: #f4f6fa;
+  border-radius: 16px;
+  padding: 28px;
+  font-size: 0.93em;
+}
+.hc .hc-action {
+  display: inline-flex;
+  gap: 12px;
+  background: #161719;
+  color: white;
+  padding: 14px 24px;
+  border-radius: 42px;
+  margin-top: 30px;
+  font-weight: 550;
+  font-size: 17px;
+}
+.hc footer {
+  padding: clamp(54px, 6vw, 108px) 0 32px;
+  background: #f2f3f6;
+}
+.hc footer h2 {
+  margin-bottom: 14px;
+}
+.hc footer nav {
+  flex-wrap: wrap;
+  border-top: 1px solid #d7d9dd;
+  margin-top: 72px;
+  padding-top: 28px;
+  font-size: 15px;
+}
+@media (max-width: 1100px) {
+  .hc-header nav a:nth-child(2) {
+    display: none;
+  }
+  .hc-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 880px) {
+  .hc-header {
+    display: flex;
+    justify-content: space-between;
+    padding: 0 var(--gutter);
+  }
+  .hc-header nav {
+    display: none;
+  }
+  .hc-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hc-hero {
+    background-position: 69% center;
+  }
+}
+@media (max-width: 600px) {
+  .hc {
+    --bar: 70px;
+  }
+  .hc-header .brand {
+    font-size: 25px;
+  }
+  .hc-account {
+    gap: 10px;
+    font-size: 14px;
+  }
+  .hc-lookup {
+    padding: 9px;
+  }
+  .hc-signin {
+    padding: 9px 16px;
+  }
+  .hc-lookup span {
+    display: none;
+  }
+  .hc-hero {
+    min-height: max(570px, 100svh);
+    padding-bottom: 32px;
+    background-position: 69% center;
+    background-image:
+      linear-gradient(180deg, #080716aa, transparent 23%, #09061544 45%, #070411e0 92%), url('/hilfe.webp');
+  }
+  .hc-hero h1 {
+    font-size: 11.6vw;
+    line-height: 1.04;
+    margin-bottom: 26px;
+  }
+  .hc-intro {
+    margin-bottom: 9svh;
+  }
+  .hc-search {
+    gap: 9px;
+    padding: 8px 8px 8px 17px;
+  }
+  .hc-search input {
+    font-size: 16px;
+    height: 40px;
+  }
+  .hc-search button {
+    height: 40px;
+    width: 40px;
+  }
+  .hc-choices {
+    justify-content: space-between;
+    gap: 6px;
+    padding: 34px 0 24px;
+  }
+  .hc-choices button {
+    font-size: clamp(14px, 4.2vw, 19px);
+  }
+  .hc-grid {
+    gap: 10px;
+  }
+  .hc-grid a {
+    min-height: 148px;
+    border-radius: 16px;
+    padding: 16px;
+  }
+  .hc-grid h2 {
+    font-size: 18px;
+  }
+  .hc-grid svg {
+    width: 28px;
+    height: 28px;
+  }
+  .hc-content {
+    padding-top: calc(var(--bar) + 24px);
+  }
+  .hc-content aside {
+    padding: 19px;
+  }
+  .hc-content ol {
+    margin: 28px 0;
+  }
+  .hc-content h2 {
+    font-size: 25px;
+  }
+}

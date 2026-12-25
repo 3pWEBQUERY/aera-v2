@@ -1,3 +1,4 @@
+import { profileLinks } from '@aera/core/link-page';
 import type { creators, DbLike, Prisma } from '@aera/db';
 import { isClosing } from '@aera/db/deletion';
 import type { FastifyRequest } from 'fastify';
@@ -96,6 +97,7 @@ export const themeView = (env: Env, theme: Prisma.themesGetPayload<{ include: ty
   logo: imageView(env, theme.media_assets),
   logo_is_svg: theme.logo_is_svg,
   logo_color: theme.logo_color,
+  social_links: profileLinks.parse(theme.social_links),
   mode: theme.mode,
   layout: theme.layout,
   post_display: toPostDisplay(theme.post_display),

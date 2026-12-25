@@ -109,6 +109,45 @@ export function socialUrl(network: Network, input: string): string | null {
   return /^[\p{L}\p{N}._-]{1,100}$/u.test(name) ? base + encodeURIComponent(name) : null;
 }
 
+/** Die Profilzeile der Creator-Seite. Nur Profiladressen, keine Weiterleitungen oder beliebigen Links. */
+export const PROFILE_NETWORKS = ['instagram', 'x', 'facebook', 'tiktok'] as const;
+export type ProfileNetwork = (typeof PROFILE_NETWORKS)[number];
+export type ProfileLink = { network: ProfileNetwork; url: string };
+
+export function profileUrl(network: ProfileNetwork, input: string): string | null {
+  const raw = socialUrl(network, input);
+  if (!raw || raw.length > 500) return null;
+  const url = new URL(raw);
+  const host = url.hostname.replace(/^(www|m)\./, '');
+  if (
+    url.port ||
+    !['http:', 'https:'].includes(url.protocol) ||
+    (host !== new URL(NETWORKS[network].base).hostname.replace(/^www\./, '') &&
+      !(network === 'x' && host === 'twitter.com'))
+  )
+    return null;
+  const path = url.pathname.replace(/\/$/, '');
+  if (network === 'facebook') {
+    if (path === '/profile.php') {
+      const id = url.searchParams.get('id');
+      return id && /^\d{1,25}$/.test(id) ? NETWORKS.facebook.base + 'profile.php?id=' + id : null;
+    }
+    if (/^\/app_scoped_user_id\/\d{1,25}$/.test(path)) return 'https://www.facebook.com' + path + '/';
+  }
+  const name = path.slice(1).replace(/^@/, '');
+  if (!/^[a-z0-9_.-]{1,100}$/i.test(name) || !/[a-z0-9_]/i.test(name)) return null;
+  if (network === 'x' && !/^[a-z0-9_]{1,15}$/i.test(name)) return null;
+  if (network === 'instagram' && !/^[a-z0-9_.]{1,30}$/i.test(name)) return null;
+  return NETWORKS[network].base + name;
+}
+export const profileLink = z
+  .strictObject({ network: z.enum(PROFILE_NETWORKS), url: z.string().max(500) })
+  .refine(({ network, url }) => profileUrl(network, url) === url);
+export const profileLinks = z
+  .array(profileLink)
+  .max(PROFILE_NETWORKS.length)
+  .refine((rows) => new Set(rows.map((row) => row.network)).size === rows.length);
+
 const social = z
   .strictObject({ network: z.enum(NETWORK_KEYS), url: z.string().max(2000) })
   .refine(({ network, url }) => socialUrl(network, url) === url, 'gehört nicht zu diesem Dienst');

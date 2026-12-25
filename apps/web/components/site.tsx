@@ -838,7 +838,7 @@ export function Site({
                 </a>
               )}
             </div>
-            <ChannelLinks channels={page.channels} />
+            <ChannelLinks channels={page.channels} profiles={page.theme.social_links} />
           </div>
         </div>
         {page.theme.layout === 'banner' && sections.length > 0 && (

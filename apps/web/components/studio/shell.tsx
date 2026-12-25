@@ -289,6 +289,7 @@ export function Shell({
       ? [{ key: group, icon: GROUP_ICONS[group], name: t.groups[group], items: items.map(item) }]
       : items.map(item),
   );
+  parts.push({ key: 'help-center', icon: 'help', name: t.helpCenter, href: data.helpUrl });
   // Ein Teammitglied hat wenige Punkte, darum steht bei ihm alles offen.
   const openAtFirst = user.team ? Object.keys(GROUP_ICONS) : ['contents'];
   const dock = (user.team ? every : DOCK.flatMap((key) => every.find((entry) => entry.key === key) ?? []))

@@ -227,7 +227,8 @@ test('sperrt einen Teil des Beitrags, verkauft ihn einzeln und zeigt die Ansicht
   // Paywall dort, wo der Cursor steht.
   await dialog.getByText('Wer ihn einzeln kauft').click();
   await text.getByText('Geheimer Rest').click();
-  await page.keyboard.press('Home');
+  // Auf macOS scrollt Home zum Dokumentanfang. Der Cursor soll an den Anfang dieser Zeile.
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowLeft' : 'Home');
   await dialog.getByRole('button', { name: 'Paywall hier setzen' }).click();
   await expect(text).toHaveText('Offener Anriss');
   const locked = dialog.getByRole('textbox', { name: 'Gesperrter Text' });

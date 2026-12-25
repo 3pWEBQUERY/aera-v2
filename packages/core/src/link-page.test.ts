@@ -10,9 +10,32 @@ import {
   networkOf,
   planState,
   socialUrl,
+  profileUrl,
+  profileLinks,
 } from './link-page';
 
 describe('Soziale Profile', () => {
+  it('erlaubt in der Profilzeile nur direkte Links zum gewählten Netzwerk', () => {
+    expect(profileUrl('x', 'https://twitter.com/mira?s=123')).toBe('https://x.com/mira');
+    expect(profileUrl('tiktok', '@mira.vale')).toBe('https://www.tiktok.com/@mira.vale');
+    expect(profileUrl('instagram', 'instagram.com/mira/?igsh=abc')).toBe('https://www.instagram.com/mira');
+    expect(profileUrl('facebook', 'https://m.facebook.com/profile.php?id=123&other=t')).toBe(
+      'https://www.facebook.com/profile.php?id=123',
+    );
+    for (const value of [
+      'https://facebook.com.example/mira',
+      'https://facebook.com@other.example/mira',
+      'https://l.facebook.com/l.php?u=https://other.example',
+      'https://instagram.com/mira',
+      'data:text/html,abc',
+      'https://facebook.com/mira/posts',
+      'https://facebook.com/',
+    ])
+      expect(profileUrl('facebook', value)).toBeNull();
+    const link = { network: 'x', url: 'https://x.com/mira' };
+    expect(profileLinks.safeParse([link, link]).success).toBe(false);
+    expect(profileLinks.safeParse([link]).success).toBe(true);
+  });
   it('macht aus Namen, Nummern und Adressen den Link zum Profil', () => {
     expect(socialUrl('instagram', '@mira.vale')).toBe('https://www.instagram.com/mira.vale');
     expect(socialUrl('tiktok', 'mira')).toBe('https://www.tiktok.com/@mira');

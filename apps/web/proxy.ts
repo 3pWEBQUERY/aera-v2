@@ -6,6 +6,7 @@ import {
   API_URL,
   bucketOrigin,
   creatorHost,
+  helpOrigin,
   linkOrigin,
   LOCALE_HEADER,
   OWN_DOMAIN_HEADER,
@@ -76,8 +77,17 @@ export async function proxy(request: NextRequest) {
   const short = linkOrigin();
   const isShort = short !== undefined && host === new URL(short).host;
   const own = sub || isShort ? null : await ownDomain(host);
+  const help = sub === 'help';
   const handle = sub || own?.handle;
-  const site = isShort ? shortPath(pathname) : handle ? creatorPath(handle, pathname) : '';
+  if (!handle && !isShort && /^\/hilfe(?:\/|$)/.test(pathname))
+    return NextResponse.redirect(helpOrigin() + (pathname.slice(6) || '/') + search, 308);
+  const site = help
+    ? '/hilfe' + (pathname === '/' ? '' : pathname)
+    : isShort
+      ? shortPath(pathname)
+      : handle
+        ? creatorPath(handle, pathname)
+        : '';
   if (own && domainUrl(webOrigin(), own.primary) !== domainUrl(webOrigin(), host.replace(/:\d+$/, '')))
     return NextResponse.redirect(new URL(pathname + search, domainUrl(webOrigin(), own.primary)), 308);
   if (site === null) return NextResponse.redirect(new URL(pathname + search, webOrigin()));
@@ -117,13 +127,14 @@ export async function proxy(request: NextRequest) {
   headers.delete(LOCALE_HEADER);
   const wanted = request.nextUrl.searchParams.get('sprache');
   const locale = wanted === 'de' || wanted === 'en' ? wanted : null;
-  if (locale) headers.set(LOCALE_HEADER, locale);
+  if (help) headers.set(LOCALE_HEADER, 'de');
+  else if (locale) headers.set(LOCALE_HEADER, locale);
   const response = site
     ? NextResponse.rewrite(new URL(site + search, request.url), { request: { headers } })
     : NextResponse.next({ request: { headers } });
   response.headers.set('content-security-policy', policy);
   // Auf der Adresse des Creators bleibt die Wahl. Auf der Hauptdomain gilt weiter die Sprache des Kontos.
-  if (locale && site)
+  if (locale && site && !help)
     response.cookies.set('locale', locale, {
       maxAge: 31_536_000,
       sameSite: 'lax',
