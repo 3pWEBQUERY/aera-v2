@@ -1287,7 +1287,7 @@ dialog .phone {
   border-color: var(--secondary);
 }
 /* Karten derselben Reihe sind gleich hoch, die Knöpfe stehen darin unten auf einer Linie. */
-.cpage .offers > .offer {
+.cpage :is(.offers, .tier-track) > .offer {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -1303,6 +1303,79 @@ dialog .phone {
 .offer-acts > button {
   flex: 1 1 0;
   min-height: 44px;
+}
+/* Mitgliedschaften belegen eine eigene Zeile. Die Pfeile bewegen nur die Stufen, nie andere Angebote. */
+.membership-tiers {
+  grid-column: 1 / -1;
+  min-width: 0;
+  container: memberships / inline-size;
+}
+.tier-track {
+  --visible: 1;
+  --gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(var(--visible), minmax(0, 1fr));
+  gap: var(--gap);
+}
+.tier-track.sliding {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - (var(--visible) - 1) * var(--gap)) / var(--visible));
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.tier-track > .offer {
+  min-width: 0;
+  padding: clamp(12px, 2.2cqi, 20px);
+  scroll-snap-align: start;
+}
+.tier-track :is(.offer-acts > .bbtn, .offer > .btn, .tag) {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.tier-track .offer-acts > .bbtn {
+  padding: 6px 8px;
+  line-height: 1.2;
+}
+.tier-track .tooltip {
+  max-width: min(220px, calc(100cqi / var(--visible) - 40px));
+}
+.tier-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 12px;
+  color: var(--secondary);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.tier-controls .icon-btn {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--text);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tier-track.sliding {
+    scroll-behavior: smooth;
+  }
+}
+@container memberships (min-width: 400px) {
+  .tier-track.sliding {
+    --visible: 2;
+  }
+}
+@container memberships (min-width: 516px) {
+  .tier-track,
+  .tier-track.sliding {
+    --visible: 3;
+  }
 }
 /* Verschenken nur als Symbol vor «Mitglied werden». */
 .gift-btn {

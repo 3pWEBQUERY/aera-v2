@@ -43,6 +43,7 @@ import {
   TipHead,
   type SiteSection,
 } from './page-parts';
+import { MembershipTiers } from './membership-tiers';
 import { SectionTabs } from './section-tabs';
 import { Tooltip } from './tooltip';
 
@@ -459,62 +460,64 @@ export function Site({
       call_offers.length ||
       group_offers.length ? (
         <div className="offers">
-          {tiers.map((tier) => {
-            const months = tier.prices.filter((p) => p.billing_interval === 'month');
-            const price = months.find((p) => p.currency === creator.default_currency) ?? months[0];
-            return (
-              <div className="offer" key={tier.id}>
-                <h3>{tier.name}</h3>
-                {price && <Amount price={price} t={t} locale={locale} />}
-                {tier.trial_days && !creator.membership_tier_id && (
-                  <p className="ok-line">{t.trial.offer(tier.trial_days)}</p>
-                )}
-                <Benefits list={tier.benefits} />
-                <div className="offer-acts">
-                  {tier.giftable && tier.member_limit === null && price && (
-                    <Tooltip text={t.gifts.giveTier(tier.name)}>
-                      <BuyButton
-                        preview={preview}
-                        className="btn gift-btn"
-                        item={{
-                          kind: 'gift',
-                          id: tier.id,
-                          months: 3,
-                          currency: price.currency,
-                          currencies: months.map((p) => p.currency),
-                        }}
-                        label={t.gifts.giveTier(tier.name)}
-                      >
-                        <Icon name="gift" size={20} />
-                      </BuyButton>
-                    </Tooltip>
+          <MembershipTiers>
+            {tiers.map((tier) => {
+              const months = tier.prices.filter((p) => p.billing_interval === 'month');
+              const price = months.find((p) => p.currency === creator.default_currency) ?? months[0];
+              return (
+                <div className="offer" key={tier.id}>
+                  <h3>{tier.name}</h3>
+                  {price && <Amount price={price} t={t} locale={locale} />}
+                  {tier.trial_days && !creator.membership_tier_id && (
+                    <p className="ok-line">{t.trial.offer(tier.trial_days)}</p>
                   )}
-                  {creator.membership_tier_id === tier.id ? (
-                    <span className="tag">
-                      <Icon name="ok" size={14} /> {t.checkout.yourTier}
-                    </span>
-                  ) : (
-                    // Eine laufende Mitgliedschaft wechselt man im Konto, nicht mit einem zweiten Kauf.
-                    (preview || !creator.membership_tier_id) &&
-                    price && (
-                      <BuyButton
-                        preview={preview}
-                        item={{
-                          kind: 'tier',
-                          id: tier.id,
-                          price_id: price.id ?? '',
-                          currency: price.currency,
-                        }}
-                        label={`${t.page.join}: ${tier.name}`}
-                      >
-                        {t.page.join}
-                      </BuyButton>
-                    )
-                  )}
+                  <Benefits list={tier.benefits} />
+                  <div className="offer-acts">
+                    {tier.giftable && tier.member_limit === null && price && (
+                      <Tooltip text={t.gifts.giveTier(tier.name)}>
+                        <BuyButton
+                          preview={preview}
+                          className="btn gift-btn"
+                          item={{
+                            kind: 'gift',
+                            id: tier.id,
+                            months: 3,
+                            currency: price.currency,
+                            currencies: months.map((p) => p.currency),
+                          }}
+                          label={t.gifts.giveTier(tier.name)}
+                        >
+                          <Icon name="gift" size={20} />
+                        </BuyButton>
+                      </Tooltip>
+                    )}
+                    {creator.membership_tier_id === tier.id ? (
+                      <span className="tag">
+                        <Icon name="ok" size={14} /> {t.checkout.yourTier}
+                      </span>
+                    ) : (
+                      // Eine laufende Mitgliedschaft wechselt man im Konto, nicht mit einem zweiten Kauf.
+                      (preview || !creator.membership_tier_id) &&
+                      price && (
+                        <BuyButton
+                          preview={preview}
+                          item={{
+                            kind: 'tier',
+                            id: tier.id,
+                            price_id: price.id ?? '',
+                            currency: price.currency,
+                          }}
+                          label={`${t.page.join}: ${tier.name}`}
+                        >
+                          {t.page.join}
+                        </BuyButton>
+                      )
+                    )}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </MembershipTiers>
           {passes.map((pass) => {
             const price = priceIn(pass.prices, creator.default_currency);
             return (

@@ -151,6 +151,11 @@ export const onboardingEn: typeof onboardingDe = {
     tipsInfo: 'They can always enter their own amount and a message. Tips have no platform fee.',
   },
   page: {
+    memberships: 'Memberships',
+    previousTier: 'Previous membership',
+    nextTier: 'Next membership',
+    tierRange: (first: number, last: number, total: number) =>
+      `${first === last ? first : `${first}–${last}`} of ${total}`,
     title: 'Your page',
     yourName: 'Your name',
     account: 'Account',

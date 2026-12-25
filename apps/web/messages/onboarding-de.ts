@@ -151,6 +151,11 @@ export const onboardingDe = {
       'Einen eigenen Betrag und eine Nachricht können sie immer eingeben. Trinkgeld ist ohne Plattformgebühr.',
   },
   page: {
+    memberships: 'Mitgliedschaften',
+    previousTier: 'Vorherige Mitgliedschaft',
+    nextTier: 'Nächste Mitgliedschaft',
+    tierRange: (first: number, last: number, total: number) =>
+      `${first === last ? first : `${first}–${last}`} von ${total}`,
     title: 'Deine Seite',
     yourName: 'Dein Name',
     account: 'Konto',

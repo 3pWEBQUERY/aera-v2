@@ -12,6 +12,7 @@ import type { Section } from '@/lib/types';
 import { useLocale, useMessages } from '../i18n';
 import { FeedHead } from '../feed-post';
 import { Icon } from '../icons';
+import { MembershipTiers } from '../membership-tiers';
 import { Benefits, eventDate, PriceLine, TipAmounts, TipHead } from '../page-parts';
 import { useAction } from '../use-action';
 import { useArea } from './area';
@@ -122,34 +123,36 @@ function Offers() {
   return (
     <>
       <div className="offers">
-        {tiers.map((tier) => {
-          const price = monthlyPrice(tier, currency);
-          return (
-            <div className="offer" key={tier.id}>
-              {tier.status === 'draft' && <span className="tag warn">{t.isDraft}</span>}
-              <h3>{tier.name}</h3>
-              {price && (
-                <p className="price-line">
-                  {formatPrice(price.amount_minor, price.currency)} <small>{messages.page.month}</small>
-                </p>
-              )}
-              {tier.benefits.length ? (
-                <Benefits list={tier.benefits} />
-              ) : (
-                <p className="todo">{t.benefitsMissing}</p>
-              )}
-              <button
-                type="button"
-                className="btn small"
-                aria-label={`${tier.name}: ${tier.benefits.length ? t.tierEdit : t.benefitsAdd}`}
-                onClick={() => open({ kind: 'tier', id: tier.id })}
-              >
-                <Icon name="edit" size={16} />
-                {tier.benefits.length ? t.tierEdit : t.benefitsAdd}
-              </button>
-            </div>
-          );
-        })}
+        <MembershipTiers>
+          {tiers.map((tier) => {
+            const price = monthlyPrice(tier, currency);
+            return (
+              <div className="offer" key={tier.id}>
+                {tier.status === 'draft' && <span className="tag warn">{t.isDraft}</span>}
+                <h3>{tier.name}</h3>
+                {price && (
+                  <p className="price-line">
+                    {formatPrice(price.amount_minor, price.currency)} <small>{messages.page.month}</small>
+                  </p>
+                )}
+                {tier.benefits.length ? (
+                  <Benefits list={tier.benefits} />
+                ) : (
+                  <p className="todo">{t.benefitsMissing}</p>
+                )}
+                <button
+                  type="button"
+                  className="btn small"
+                  aria-label={`${tier.name}: ${tier.benefits.length ? t.tierEdit : t.benefitsAdd}`}
+                  onClick={() => open({ kind: 'tier', id: tier.id })}
+                >
+                  <Icon name="edit" size={16} />
+                  {tier.benefits.length ? t.tierEdit : t.benefitsAdd}
+                </button>
+              </div>
+            );
+          })}
+        </MembershipTiers>
         {products.map((product) => (
           <div className="offer" key={product.id}>
             {product.cover && <img className="pic" src={imagePath(product.cover)} alt="" />}
