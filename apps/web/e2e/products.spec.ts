@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, openArea, PHOTO, shot, test } from './helpers';
+import { expect, expectAccessible, openArea, PHOTO, send, shot, test } from './helpers';
 
 const pdf = (name: string) => ({
   name,
@@ -20,6 +20,29 @@ const fixedRate = (page: Page) =>
         rate_date: '2026-12-21',
       },
     });
+  });
+
+const shipping = (page: Page, enabled = true) =>
+  send(page, 'PUT', '/shop/settings', {
+    rates: enabled
+      ? [
+          {
+            id: crypto.randomUUID(),
+            name: 'Post',
+            countries: ['CH'],
+            price: 0,
+            per_kg: 0,
+            free_from: null,
+            days: '2 Tage',
+            pickup: false,
+            express: false,
+          },
+        ]
+      : [],
+    origin: null,
+    returns: '',
+    pickup_info: '',
+    member_free: false,
   });
 
 async function openNewProduct(page: Page) {
@@ -230,6 +253,7 @@ test('zeigt beim Anlegen alle Pflichtfelder und erlaubt einen unvollständigen E
 test('öffnet die passende Produktoption und ordnet auch API-Fehler der Variante zu', async ({ page }) => {
   test.setTimeout(90000);
   await openArea(page);
+  await shipping(page);
   const editor = await openNewProduct(page);
   const publish = editor.getByRole('button', { name: 'Veröffentlichen' });
   await editor.getByLabel('Name des Produkts').fill('Handgestrickte Mütze');
@@ -289,6 +313,7 @@ test('öffnet die passende Produktoption und ordnet auch API-Fehler der Variante
 
 test('zeigt ungültige optionale Preise und Rabatte auch im Entwurf am Feld', async ({ page }) => {
   await openArea(page);
+  await shipping(page);
   const editor = await openNewProduct(page);
   await editor.getByLabel('Name des Produkts').fill('Schal');
   await editor.getByLabel('Physisches Produkt').check();
@@ -309,6 +334,58 @@ test('zeigt ungültige optionale Preise und Rabatte auch im Entwurf am Feld', as
   await expect(discount).toBeFocused();
   await discount.fill('10');
   await expect(editor.getByRole('button', { name: '1 Feld prüfen' })).toHaveCount(0);
+  await draft.click();
+  await expect(editor).toBeHidden();
+});
+
+test('schaltet Waren erst nach dem Speichern frei und behält Eingaben beim Wechsel zum Versand', async ({
+  page,
+}) => {
+  await openArea(page);
+  const editor = await openNewProduct(page);
+  const name = editor.getByLabel('Name des Produkts');
+  const physical = editor.getByLabel('Physisches Produkt');
+  await name.fill('Beanie');
+  await expect(physical).toBeDisabled();
+  await expect(editor.getByText(/Speichere zuerst ein Versandprofil/)).toBeVisible();
+  await expect(editor.getByLabel('Lizenzschlüssel', { exact: true })).toBeEnabled();
+  await expect(editor).toHaveCSS('opacity', '1');
+  await expectAccessible(page);
+  await shot(page, 'produkt-versand-fehlt');
+  const opened = page.context().waitForEvent('page');
+  await editor.getByRole('link', { name: 'Versand einrichten' }).click();
+  const setup = await opened;
+  await expect(setup).toHaveURL(/studio\/versand$/);
+  await setup.getByRole('button', { name: '+ Versandprofil' }).click();
+  await setup.getByLabel('Kostenlos ab').fill('0.10');
+  await setup.getByLabel('Versandart').selectOption('pickup');
+  await setup.getByLabel('Bezeichnung').fill('Abholung am Markt');
+  await setup.getByLabel('Ländercodes').fill('ch');
+  await setup.getByLabel('Abholbereit nach').fill('2 Tage');
+  const save = setup.getByRole('button', { name: 'Versand speichern' });
+  await save.click();
+  await expect(setup.getByLabel('Öffentlicher Abholort')).toBeFocused();
+  await expect(physical).toBeDisabled();
+  await setup.getByLabel('Öffentlicher Abholort').fill('Wochenmarkt, Samstag 9–12 Uhr');
+  await save.click();
+  await expect(setup.getByText('Versand gespeichert')).toBeVisible();
+  await setup.close();
+  await page.bringToFront();
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(physical).toBeEnabled();
+  await expect(name).toHaveValue('Beanie');
+  await physical.check();
+  await editor.getByLabel('Farbe / Grösse').fill('Grün');
+  // Das Profil wurde in einem anderen Tab entfernt. Auch bei veraltetem Status ist der Entwurf gesperrt.
+  await shipping(page, false);
+  const draft = editor.getByRole('button', { name: 'Als Entwurf speichern' });
+  await draft.click();
+  await expect(editor.getByRole('link', { name: 'Versand einrichten' })).toBeFocused();
+  await expect(physical).toBeDisabled();
+  await shipping(page);
+  await editor.getByRole('button', { name: 'Erneut prüfen' }).click();
+  await expect(physical).toBeEnabled();
+  await expect(editor.getByLabel('Farbe / Grösse')).toHaveValue('Grün');
   await draft.click();
   await expect(editor).toBeHidden();
 });

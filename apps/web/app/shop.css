@@ -232,7 +232,21 @@ body:has(.shop-dialog[open]) {
     padding-bottom: calc(env(safe-area-inset-bottom) + 20px);
   }
 }
+.shop-address-label {
+  display: none;
+}
 @media print {
+  .shop-address-label.shop-print {
+    display: block;
+    width: 100mm;
+    padding: 6mm;
+    border: 1px dashed currentColor;
+    break-inside: avoid;
+  }
+  .shop-address-label.shop-print address:last-child {
+    margin: 3mm 0 0 24mm;
+    font-size: 13pt;
+  }
   body:has(.shop-print) *:not(:has(.shop-print), .shop-print, .shop-print *),
   .shop-print .shop-hide-print {
     display: none !important;
@@ -254,10 +268,11 @@ body:has(.shop-dialog[open]) {
 }
 
 /* Produkteditor */
-.sheet .product-required::after {
+:is(.sheet, .shipping-setup) .product-required::after {
   content: ' *' / '';
 }
-.sheet .product-required::after,
+:is(.sheet, .shipping-setup) .product-required::after,
+.shipping-setup .required-mark,
 .product-hint > span {
   color: var(--danger-text);
   font-weight: 700;
@@ -271,16 +286,32 @@ body:has(.shop-dialog[open]) {
 .shop-field .err {
   margin-top: 6px;
 }
-.sheet .shop-form .shop-grid {
+:is(.sheet .shop-form, .shipping-setup) .shop-grid {
   align-items: start;
 }
-.sheet .shop-form :is(input, select)[aria-invalid='true'],
+:is(.sheet .shop-form, .shipping-setup) :is(input, select)[aria-invalid='true'],
 .sheet #product-add-file[aria-invalid='true'] {
   border-color: var(--danger-text);
 }
-.sheet .shop-form :is(input, select):focus-visible {
+:is(.sheet .shop-form, .shipping-setup) :is(input, select):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+.sheet .radios label:has(input:disabled) {
+  color: var(--secondary);
+  cursor: not-allowed;
+}
+.product-shipping {
+  display: grid;
+  gap: 10px;
+  background: var(--accent-soft);
+  color: var(--text);
+  padding: 14px;
+  border-radius: var(--r);
+  font-size: 0.93rem;
+}
+.product-shipping .add-row {
+  flex-wrap: wrap;
 }
 .product-jump {
   background: transparent;

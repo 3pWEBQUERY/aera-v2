@@ -7057,6 +7057,11 @@ paths:
       operationId: shopSettings
       tags: [Angebote]
       summary: Versand und Bestand
+      parameters:
+      - in: query
+        name: view
+        schema: {type: string, enum: [product]}
+        description: Für den Produkteditor nur Versandbereitschaft und Freigabe für Lagerorte abrufen.
       x-requirements: [E-6]
       x-role: Creator (Inhaber)
       security:
@@ -7288,130 +7293,6 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-  /v1/shop/import:
-    get:
-      operationId: importCatalog
-      tags: [Angebote]
-      summary: Shopify-Katalog lesen
-      x-requirements: [E-6]
-      x-role: Creator (Inhaber)
-      security:
-      - session: []
-      responses:
-        '200':
-          description: Erfolg
-          content:
-            application/json:
-              schema: {type: object}
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/Unprocessable'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-        '502':
-          description: Fehler beim Anbieter
-          content:
-            application/problem+json:
-              schema: {type: object}
-  /v1/shop/orders/{orderId}/rates:
-    post:
-      operationId: shipmentRates
-      tags: [Angebote]
-      summary: Versandpreise abfragen
-      x-requirements: [E-6]
-      x-role: Creator (Inhaber)
-      security:
-      - session: []
-      parameters:
-      - {in: path, name: orderId, required: true, schema: {type: string, format: uuid}}
-      - $ref: '#/components/parameters/CsrfToken'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {type: object}
-      responses:
-        '200':
-          description: Erfolg
-          content:
-            application/json:
-              schema: {type: object}
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/Unprocessable'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-        '502':
-          description: Fehler beim Anbieter
-          content:
-            application/problem+json:
-              schema: {type: object}
-  /v1/shop/orders/{orderId}/fulfill:
-    post:
-      operationId: fulfillOrder
-      tags: [Angebote]
-      summary: Versandetikett bei Shippo kaufen
-      x-requirements: [E-6]
-      x-role: Creator (Inhaber)
-      security:
-      - session: []
-      parameters:
-      - {in: path, name: orderId, required: true, schema: {type: string, format: uuid}}
-      - $ref: '#/components/parameters/CsrfToken'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [rate, confirm]
-              properties:
-                rate: {type: string, minLength: 1, maxLength: 100}
-                confirm: {type: boolean, const: true}
-      responses:
-        '200':
-          description: Erfolg
-          content:
-            application/json:
-              schema: {type: object}
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/Unprocessable'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-        '502':
-          description: Fehler beim Anbieter
-          content:
-            application/problem+json:
-              schema: {type: object}
   /v1/products:
     get:
       operationId: listProducts
@@ -7458,6 +7339,7 @@ paths:
       tags:
       - Angebote
       summary: Produkt anlegen
+      description: Für physische Produkte und Auftragsarbeiten ist auch im Entwurf ein gespeichertes Versand- oder Abholprofil erforderlich. Fehlt es, meldet die API 422 für das Feld shipping.
       x-requirements:
       - E-4
       - E-6
@@ -7533,6 +7415,7 @@ paths:
       tags:
       - Angebote
       summary: Produkt ändern
+      description: Beim Veröffentlichen eines physischen Produkts oder einer Auftragsarbeit wird das Versand- oder Abholprofil erneut geprüft.
       x-requirements:
       - E-4
       - E-6

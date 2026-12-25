@@ -5,8 +5,7 @@ import { api } from '@/lib/api';
 import { useLocale } from '../i18n';
 export type Settings = {
   config: ShopConfig;
-  plan: { labels: boolean; warehouses: boolean; external: boolean };
-  providers: { shippo: boolean; shopify: boolean };
+  plan: { variantSales: boolean; warehouses: boolean };
   sold: { product: string; variant: string; qty: number }[];
 };
 export function useSettings(active = true) {
@@ -16,6 +15,45 @@ export function useSettings(active = true) {
     if (active) void api<Settings>('GET', '/shop/settings').then(set, () => fail(true));
   }, [active]);
   return { value, error };
+}
+type ProductShipping = { ready: boolean; warehouses: boolean };
+export function useProductShipping(active: boolean) {
+  const [value, setValue] = useState<ProductShipping>();
+  const [error, setError] = useState(false);
+  const [attempt, retry] = useState(0);
+  const refresh = () => {
+    setError(false);
+    setValue(undefined);
+    retry((n) => n + 1);
+  };
+
+  useEffect(() => {
+    if (!active) return;
+    let current = 0;
+    const load = () => {
+      const request = ++current;
+      void api<ProductShipping>('GET', '/shop/settings?view=product').then(
+        (result) => {
+          if (request !== current) return;
+          setError(false);
+          setValue(result);
+        },
+        () => {
+          if (request !== current) return;
+          setError(true);
+          setValue(undefined);
+        },
+      );
+    };
+    load();
+    // Nach dem Einrichten im zweiten Tab den offenen Produktentwurf beibehalten.
+    window.addEventListener('focus', load);
+    return () => {
+      ++current;
+      window.removeEventListener('focus', load);
+    };
+  }, [active, attempt]);
+  return { value, error, refresh };
 }
 export const useText = () => {
   const en = useLocale() === 'en';

@@ -1,6 +1,7 @@
 import { PRICE_MAX } from '@aera/core/onboarding';
 import {
   emptyShop,
+  shopConfig,
   opensAt,
   physical,
   unitPrice,
@@ -19,12 +20,21 @@ import { invalidField, Problem } from './problem';
 export const settings = async (db: DbLike, creator_id: string) =>
   ((await db.shop_settings.findUnique({ where: { creator_id } }))?.settings as ShopConfig | undefined) ??
   emptyShop;
+export async function shippingReady(db: DbLike, creatorId: string) {
+  const config = shopConfig.safeParse(await settings(db, creatorId));
+  return config.success && config.data.rates.length > 0;
+}
+
+export async function requireShipping(db: DbLike, creatorId: string) {
+  if (!(await shippingReady(db, creatorId)))
+    throw invalidField('shipping', 'required', 'Speichere zuerst ein Versandprofil oder eine Abholung.');
+}
+
 export async function shopPlan(db: DbLike, creator_id: string) {
   const plan = (await currentPlan(db, creator_id))?.plan_code ?? 'standard';
   return {
-    labels: plan !== 'standard',
+    variantSales: plan !== 'standard',
     warehouses: ['premium', 'business'].includes(plan),
-    external: plan === 'business',
   };
 }
 export const denied = () => new Problem(403, 'plan_required', 'Diese Funktion ist im Tarif nicht enthalten');

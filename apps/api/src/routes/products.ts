@@ -21,7 +21,7 @@ import { requireAuth, requireCreator } from '../plugins/sessions';
 import type { App } from '../plugins/validation';
 
 import { goodsSchema, physical } from '@aera/core/shop';
-import { checkGoods } from '../lib/shop';
+import { checkGoods, requireShipping } from '../lib/shop';
 
 const fields = {
   goods: goodsSchema,
@@ -125,6 +125,7 @@ export async function productRoutes(app: App) {
         if (data.cover_media_id) await requireOwnImage(tx, creator.id, 'cover_media_id', data.cover_media_id);
         if (physical(data.kind) !== !!data.goods)
           throw invalidField('goods', 'invalid', 'Angaben zur Ware prüfen');
+        if (physical(data.kind)) await requireShipping(tx, creator.id);
         const product = await tx.products.create({
           data: { ...data, slug: await freeSlug(tx, creator.id, data.name), creator_id: creator.id },
         });
@@ -163,6 +164,8 @@ export async function productRoutes(app: App) {
           (data.goods && !physical(product.kind))
         )
           throw invalidField('kind', 'invalid', 'Lege für diese Art ein neues Produkt an');
+        if (physical(product.kind) && data.status === 'published' && product.status !== 'published')
+          await requireShipping(tx, creator.id);
         // Wer Schlüssel gekauft hat, soll keinen Wechsel zu Dateien erleben und umgekehrt.
         const licensed = (kind: string) => kind === 'license_key';
         if (data.kind && licensed(data.kind) !== licensed(product.kind)) {

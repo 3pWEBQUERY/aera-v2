@@ -7,7 +7,7 @@ import { FILE_ENDINGS } from '@aera/core/uploads';
 import { useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { goodsErrors, priceHint, productFieldErrors, type ProductErrors } from '@/lib/product-errors';
-import { useText } from '../shop/fields';
+import { useProductShipping, useText } from '../shop/fields';
 import { fileSize } from '@/lib/files';
 import { mediaPath } from '@/lib/images';
 import { salesFields } from '@/lib/sales';
@@ -52,6 +52,16 @@ export function ProductEditor({ id }: { id?: string }) {
   const physicalTitle = text('Physisches Produkt', 'Physical product');
   const live = product?.status === 'published';
   const blocked = product?.status === 'blocked';
+  const shipping = useProductShipping(!product || !!product.goods);
+  const ready = shipping.value?.ready;
+  const shippingHint = shipping.error
+    ? text('Der Versandstatus konnte nicht geladen werden.', 'Could not load shipping settings.')
+    : !shipping.value
+      ? text('Versand wird geprüft …', 'Checking shipping settings…')
+      : text(
+          'Speichere zuerst ein Versandprofil oder eine Abholung. Danach kannst du physische Produkte anlegen und veröffentlichen.',
+          'Save a shipping or pickup profile before creating and publishing physical products.',
+        );
 
   const [name, setName] = useState(product?.name ?? '');
   const [description, setDescription] = useState(product?.description ?? '');
@@ -105,6 +115,7 @@ export function ProductEditor({ id }: { id?: string }) {
     if (licensed && newKeys.some((key) => key.length > LICENSE_KEY_MAX))
       next.keys = e.keysTooLong(LICENSE_KEY_MAX);
     if (payload) Object.assign(next, goodsErrors(payload, creator.default_currency, text));
+    if (goods && !ready && (!product || (finish && !live))) next.shipping = shippingHint;
     return next;
   }
   const errors = attempt ? validate(attempt === 'publish') : {};
@@ -140,6 +151,11 @@ export function ProductEditor({ id }: { id?: string }) {
         await save(finish);
       } catch (err) {
         if (!(err instanceof ApiError) || err.code !== 'invalid_input') throw err;
+        if (err.fields.shipping) {
+          shipping.refresh();
+          requestAnimationFrame(focusFirst);
+          return;
+        }
         setRejected({
           values,
           errors: productFieldErrors(
@@ -317,22 +333,6 @@ export function ProductEditor({ id }: { id?: string }) {
         error={errors.name}
         onChange={change(setName)}
       />
-      <div className="field">
-        <label htmlFor="product-text">{e.description}</label>
-        <textarea
-          id="product-text"
-          aria-invalid={!!errors.description}
-          aria-describedby="product-text-error"
-          rows={5}
-          maxLength={PRODUCT_TEXT_MAX}
-          value={description}
-          onChange={({ target }) => change(setDescription)(target.value)}
-        />
-        <p className="err" id="product-text-error">
-          {errors.description}
-        </p>
-      </div>
-      <Cover error={errors.cover} value={cover} picture={picture} onChange={change(setCover)} />
       <fieldset>
         <legend>{e.goods}</legend>
         {errors.kind && (
@@ -368,6 +368,8 @@ export function ProductEditor({ id }: { id?: string }) {
                   type="radio"
                   name="goods"
                   checked={!!goods}
+                  disabled={!ready}
+                  aria-describedby={!ready ? 'shipping-hint' : undefined}
                   onChange={() => {
                     setRejected(undefined);
                     change(setGoods)(newGoods());
@@ -380,7 +382,52 @@ export function ProductEditor({ id }: { id?: string }) {
             )}
           </div>
         )}
+        {(!product || goods) && !ready && (
+          <div className="product-shipping">
+            <p id="shipping-hint" role="status">
+              {shippingHint}
+            </p>
+            <div className="add-row">
+              <a
+                className="btn small"
+                href="/studio/versand"
+                target="_blank"
+                rel="noreferrer"
+                aria-invalid={!!errors.shipping}
+                aria-describedby="shipping-hint"
+              >
+                {text('Versand einrichten', 'Set up shipping')} ↗
+              </a>
+              {(shipping.value || shipping.error) && (
+                <button type="button" className="btn small quiet" onClick={shipping.refresh}>
+                  {text('Erneut prüfen', 'Check again')}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+        {goods && ready && (
+          <a className="sub" href="/studio/versand" target="_blank" rel="noreferrer">
+            {text('Versand bearbeiten', 'Edit shipping')} ↗
+          </a>
+        )}
       </fieldset>
+      <div className="field">
+        <label htmlFor="product-text">{e.description}</label>
+        <textarea
+          id="product-text"
+          aria-invalid={!!errors.description}
+          aria-describedby="product-text-error"
+          rows={5}
+          maxLength={PRODUCT_TEXT_MAX}
+          value={description}
+          onChange={({ target }) => change(setDescription)(target.value)}
+        />
+        <p className="err" id="product-text-error">
+          {errors.description}
+        </p>
+      </div>
+      <Cover error={errors.cover} value={cover} picture={picture} onChange={change(setCover)} />
       {licensed && (
         <div className="field">
           <label htmlFor="product-keys" className={!stock ? 'product-required' : undefined}>
@@ -425,10 +472,7 @@ export function ProductEditor({ id }: { id?: string }) {
           change={change(setGoods)}
           picture={picture}
           available={product?.available}
-          onImport={(name, amount) => {
-            setName(name);
-            setPrice({ ...price, price: amount });
-          }}
+          warehouses={!!shipping.value?.warehouses}
         />
       ) : (
         <Files

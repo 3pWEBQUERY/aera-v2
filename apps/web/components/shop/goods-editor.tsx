@@ -1,12 +1,10 @@
 'use client';
-import { useState } from 'react';
 import type { Goods } from '@aera/core/shop';
-import { api } from '@/lib/api';
 import type { ProductErrors } from '@/lib/product-errors';
 import { mediaPath } from '@/lib/images';
 import { useArea } from '../area/area';
 import type { useUpload } from '../use-upload';
-import { Amount, Count, Field, Toggle, useSettings, useText } from './fields';
+import { Amount, Count, Field, Toggle, useText } from './fields';
 type Variant = Goods['variants'][number];
 const variant = (): Variant => ({
   id: crypto.randomUUID(),
@@ -36,37 +34,24 @@ export const newGoods = (): Goods => ({
   collection: '',
   posts: [],
 });
-type Import = {
-  currency: string;
-  items: {
-    title: string;
-    sku: string | null;
-    inventoryQuantity: number | null;
-    price: string;
-    product: { title: string };
-  }[];
-};
 export function GoodsEditor({
   g,
   errors,
   change,
   picture,
   available,
-  onImport,
+  warehouses,
 }: {
   g: Goods;
   errors: ProductErrors;
   change: (v: Goods) => void;
   picture: ReturnType<typeof useUpload>;
   available?: number[];
-  onImport: (name: string, price: string) => void;
+  warehouses: boolean;
 }) {
   const t = useText(),
     { data } = useArea(),
-    currency = data.creator.default_currency,
-    { value } = useSettings();
-  const [catalog, setCatalog] = useState<Import>(),
-    [error, fail] = useState(false);
+    currency = data.creator.default_currency;
   const set = (patch: Partial<Goods>) => change({ ...g, ...patch });
   const issue = (path: string) => errors['goods.' + path];
   const remove = t('Entfernen', 'Remove');
@@ -88,59 +73,6 @@ export function GoodsEditor({
   );
   return (
     <div className="shop-form">
-      <a className="sub" href="/studio/versand" target="_blank" rel="noreferrer">
-        {value?.config.rates.length
-          ? t('Versand bearbeiten', 'Edit shipping')
-          : t(
-              'Vor dem Verkauf Versand oder Abholung einrichten',
-              'Set up shipping or collection before selling',
-            )}{' '}
-        ↗
-      </a>
-      {value?.providers.shopify && (
-        <>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => api<Import>('GET', '/shop/import').then(setCatalog, () => fail(true))}
-          >
-            {t('Variante von Shopify übernehmen', 'Import Shopify variant')}
-          </button>
-          {error && <p role="alert">Shopify · {t('Verbindung prüfen', 'Check connection')}</p>}
-          {catalog &&
-            (catalog.currency !== currency ? (
-              <p>{t('Währung weicht ab', 'Currency mismatch')}</p>
-            ) : (
-              <select
-                aria-label="Shopify"
-                defaultValue=""
-                onChange={(e) => {
-                  const i = catalog.items[Number(e.target.value)]!;
-                  onImport(i.product.title.slice(0, 60), i.price);
-                  set({
-                    variants: [
-                      {
-                        ...variant(),
-                        name: i.title,
-                        capacity: Math.max(0, i.inventoryQuantity ?? 0),
-                        sku: i.sku ?? '',
-                      },
-                    ],
-                  });
-                }}
-              >
-                <option disabled value="">
-                  Shopify
-                </option>
-                {catalog.items.map((i, k) => (
-                  <option key={k} value={k}>
-                    {i.product.title} · {i.title}
-                  </option>
-                ))}
-              </select>
-            ))}
-        </>
-      )}
       <div className="shop-grid">
         <label>
           <span className="product-required">{t('Angebotsart', 'Availability')}</span>
@@ -299,7 +231,7 @@ export function GoodsEditor({
                 value={v.price}
                 set={(price) => patch({ price })}
               />
-              {value?.plan.warehouses && (
+              {warehouses && (
                 <Field
                   title={t('Lagerort', 'Warehouse')}
                   max={60}

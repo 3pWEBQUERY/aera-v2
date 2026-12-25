@@ -14,8 +14,7 @@ import { paidMembership, issueBox } from '@aera/db/boxes';
 import { requireAuth, requireCreator } from '../plugins/sessions';
 import { editing } from '../lib/creators';
 import { notFound } from '../lib/problem';
-import { settings, shopPlan, unavailable } from '../lib/shop';
-import { connections, providerRoutes } from './shop-providers';
+import { settings, shippingReady, shopPlan, unavailable } from '../lib/shop';
 import type { App } from '../plugins/validation';
 
 const user = { access: 'user' } as const,
@@ -32,7 +31,6 @@ const update = z.strictObject({
 const querystring = z.object({ before: z.uuid().optional() });
 export async function shopRoutes(app: App) {
   const { db } = app.ctx;
-  providerRoutes(app);
   app.get('/me/boxes', { config: buyer }, async (req) => {
     const rows = await db.shop_boxes.findMany({
       where: { user_id: requireAuth(req).userId, destination: { not: Prisma.DbNull } },
@@ -100,33 +98,35 @@ export async function shopRoutes(app: App) {
         return { ok: true };
       }),
   );
-  app.get('/shop/settings', { config: user }, async (req) => {
-    const { creatorId: creator_id } = requireCreator(req);
-    const plan = await shopPlan(db, creator_id);
-    const keys = connections(creator_id);
-    const sold = plan.labels
-      ? await db.shop_lines.groupBy({
-          by: ['product_id', 'variant'],
-          where: {
-            shipments: {
-              creator_id,
-              status: { not: 'returned' },
-              orders: { status: { in: ['paid', 'partially_refunded'] } },
+  app.get(
+    '/shop/settings',
+    { config: user, schema: { querystring: z.object({ view: z.literal('product').optional() }) } },
+    async (req) => {
+      const { creatorId: creator_id } = requireCreator(req);
+      const plan = await shopPlan(db, creator_id);
+      // Der Produkteditor braucht weder die Absenderadresse noch die Verkaufsstatistik.
+      if (req.query.view === 'product')
+        return { ready: await shippingReady(db, creator_id), warehouses: plan.warehouses };
+      const sold = plan.variantSales
+        ? await db.shop_lines.groupBy({
+            by: ['product_id', 'variant'],
+            where: {
+              shipments: {
+                creator_id,
+                status: { not: 'returned' },
+                orders: { status: { in: ['paid', 'partially_refunded'] } },
+              },
             },
-          },
-          _sum: { quantity: true },
-        })
-      : [];
-    return {
-      config: await settings(db, creator_id),
-      plan,
-      providers: {
-        shippo: plan.labels && !!keys.shippo,
-        shopify: plan.external && !!keys.shopify && !!keys.shopify_token,
-      },
-      sold: sold.map((l) => ({ product: l.product_id, variant: l.variant, qty: l._sum.quantity ?? 0 })),
-    };
-  });
+            _sum: { quantity: true },
+          })
+        : [];
+      return {
+        config: await settings(db, creator_id),
+        plan,
+        sold: sold.map((l) => ({ product: l.product_id, variant: l.variant, qty: l._sum.quantity ?? 0 })),
+      };
+    },
+  );
   app.put('/shop/settings', { config: user, schema: { body: shopConfig } }, async (req) =>
     editing(req, async (tx, c) => {
       await tx.shop_settings.upsert({
@@ -191,7 +191,7 @@ export async function shopRoutes(app: App) {
         payment: seller
           ? (o.payments.find((p) => ['succeeded', 'partially_refunded'].includes(p.status))?.id ?? null)
           : null,
-        ...(seller && { email: o.users.email ?? '', label_url: s.label_url, fulfillment: s.fulfillment }),
+        ...(seller && { email: o.users.email ?? '' }),
       };
     });
     return { items, next: rows.length > 20 ? items.at(-1)!.id : null };

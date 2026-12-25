@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { completeOrder } from '@aera/db/purchases';
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createFakeBilling, createHarness, type Harness } from './harness';
 
 let h: Harness;
@@ -343,77 +343,70 @@ it('löst ein Monatspaket nur nach Zustimmung und bezahlter Mitgliedschaft einma
   expect((await buyer.request('DELETE', '/v1/me/boxes/' + p.id)).statusCode).toBe(200);
   expect((await buyer.request('GET', '/v1/me/boxes')).json().items).toHaveLength(0);
 });
-it('prüft Tarif, Händler und bestätigten Preis vor dem Etikett und verhindert Doppelkauf', async () => {
+it('verlangt ein eigenes gespeichertes Versandprofil für Waren und Auftragsarbeiten, auch im Entwurf', async () => {
+  const { goods, c: other } = await fixture();
+  const c = await creator();
+  const config = (await other.request('GET', '/v1/shop/settings')).json().config;
+  const update = (body: object) => c.request('PUT', '/v1/shop/settings', body);
+  const state = async () => (await c.request('GET', '/v1/shop/settings?view=product')).json();
+  const post = { name: 'Mütze', kind: 'physical', goods, prices: [CHF(1500)] };
+  const custom = { ...post, kind: 'custom', goods: { ...goods, mode: 'made' } };
+  expect(await state()).toEqual({ ready: false, warehouses: false });
+  for (const product of [post, custom]) {
+    for (const status of ['draft', 'published']) {
+      const response = await c.send('POST', '', { ...product, status });
+      expect(response.statusCode).toBe(422);
+      expect(response.json().errors[0]).toMatchObject({ field: 'shipping', code: 'required' });
+    }
+  }
+  expect(await h.db.products.count({ where: { creator_id: c.id } })).toBe(0);
+  await c.make({ name: 'Anleitung', kind: 'file' });
+  await c.make({ name: 'Lizenz', kind: 'license_key' });
+  const pickup = { ...config, origin: null, rates: [{ ...config.rates[0], pickup: true }] };
+  expect((await update(pickup)).statusCode).toBe(422);
+  expect((await update({ ...config, rates: [{ ...config.rates[0], countries: [] }] })).statusCode).toBe(422);
+  expect((await state()).ready).toBe(false);
+  expect((await update({ ...pickup, pickup_info: 'Laden, jeweils 9–12 Uhr' })).statusCode).toBe(200);
+  expect((await state()).ready).toBe(true);
+  const draft = await c.make(post);
+  const live = await c.make({ ...custom, status: 'published' });
+  expect((await update({ ...config, rates: [] })).statusCode).toBe(200);
+  expect((await state()).ready).toBe(false);
+  expect((await c.send('POST', '', post)).statusCode).toBe(422);
+  const publish = () => c.send('PATCH', '/' + draft.id, { status: 'published' });
+  expect((await publish()).statusCode).toBe(422);
+  expect((await c.send('PATCH', '/' + live.id, { status: 'draft' })).statusCode).toBe(200);
+  expect((await update(config)).statusCode).toBe(200);
+  expect((await publish()).statusCode).toBe(200);
+});
+
+it('bietet manuelle Abwicklung in allen Tarifen und begrenzt Auswertungen und Lagerorte nach Tarif', async () => {
   const { c, buy } = await fixture();
   const id = (await buy()).json().order_id;
   await h.db.$transaction((tx) => completeOrder(tx, id, new Date()));
-  const path = '/v1/shop/orders/' + id;
-  const rate = () => c.request('POST', path + '/rates', { length: 20, width: 12, height: 4, weight: 300 });
-  const purchase = (rate: string) => c.request('POST', path + '/fulfill', { rate, confirm: true });
-  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, options) => {
-    if (String(url) === 'https://api.goshippo.com/shipments/' && options?.method === 'POST')
-      return Response.json({
-        rates: [
-          {
-            object_id: 'quote',
-            amount: '6.00',
-            currency: 'CHF',
-            provider: 'Post',
-            servicelevel: { name: 'B' },
-          },
-        ],
-      });
-    if (String(url) === 'https://api.goshippo.com/transactions/')
-      return Response.json({
-        status: 'SUCCESS',
-        label_url: 'https://example.com/label.pdf',
-        tracking_number: '123',
-        tracking_url_provider: 'https://example.com/track',
-      });
-    if (String(url).includes('myshopify.com/admin/api/'))
-      return Response.json({ data: { shop: { currencyCode: 'CHF' }, productVariants: { nodes: [] } } });
-    throw new Error('unexpected request');
+  const read = async () => (await c.request('GET', '/v1/shop/settings')).json();
+  expect(await read()).toMatchObject({ plan: { variantSales: false, warehouses: false }, sold: [] });
+  const plan = await h.db.creator_plans.create({
+    data: {
+      creator_id: c.id,
+      plan_code: 'pro',
+      status: 'active',
+      stripe_subscription_id: 'sub_' + randomUUID(),
+      current_period_start: new Date(),
+      current_period_end: new Date(Date.now() + 300000),
+    },
   });
-  vi.stubEnv(
-    'SHOP_CONNECTIONS',
-    JSON.stringify({
-      [c.id]: { shippo: 'test-only', shopify: 'test.myshopify.com', shopify_token: 'test-only' },
-    }),
-  );
-  try {
-    expect((await rate()).statusCode).toBe(403);
-    expect(fetch).not.toHaveBeenCalled();
-    const plan = await h.db.creator_plans.create({
-      data: {
-        creator_id: c.id,
-        plan_code: 'pro',
-        status: 'active',
-        stripe_subscription_id: 'sub_' + randomUUID(),
-        current_period_start: new Date(),
-        current_period_end: new Date(Date.now() + 300000),
-      },
-    });
-    expect((await c.request('GET', '/v1/shop/import')).statusCode).toBe(403);
-    const settings = await c.request('GET', '/v1/shop/settings');
-    expect(settings.body).not.toContain('test-only');
-    expect(settings.json().providers).toEqual({ shippo: true, shopify: false });
-    expect((await c.request('POST', path + '/fulfill', { rate: null, confirm: true })).statusCode).toBe(422);
-    expect(fetch).not.toHaveBeenCalled();
-    expect((await rate()).statusCode).toBe(200);
-    expect((await purchase('other')).statusCode).toBe(409);
-    const results = await Promise.all([purchase('quote'), purchase('quote')]);
-    expect(results.map((r) => r.statusCode).sort()).toEqual([200, 409]);
-    expect(fetch).toHaveBeenCalledTimes(2);
-    await h.db.creator_plans.update({ where: { id: plan.id }, data: { plan_code: 'business' } });
-    expect((await c.request('GET', '/v1/shop/settings')).json().providers).toEqual({
-      shippo: true,
-      shopify: true,
-    });
-    expect((await c.request('GET', '/v1/shop/import')).json()).toMatchObject({ currency: 'CHF', items: [] });
-  } finally {
-    fetch.mockRestore();
-    vi.unstubAllEnvs();
-  }
+  expect(await read()).toMatchObject({ plan: { variantSales: true, warehouses: false }, sold: [{ qty: 1 }] });
+  await h.db.creator_plans.update({ where: { id: plan.id }, data: { plan_code: 'business' } });
+  expect((await read()).plan).toEqual({ variantSales: true, warehouses: true });
+  expect(await read()).not.toHaveProperty('providers');
+  expect((await c.request('GET', '/v1/shop/settings?view=product')).json()).toEqual({
+    ready: true,
+    warehouses: true,
+  });
+  expect(h.app.hasRoute({ method: 'GET', url: '/v1/shop/import' })).toBe(false);
+  for (const action of ['rates', 'fulfill'])
+    expect(h.app.hasRoute({ method: 'POST', url: '/v1/shop/orders/:orderId/' + action })).toBe(false);
 });
 it('berücksichtigt Vorabzugang, Mitgliederrabatt, Personalisierung und Gratisversand gemeinsam', async () => {
   const { c, p, buyer, input, goods } = await fixture();

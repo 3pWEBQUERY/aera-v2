@@ -3,15 +3,18 @@ import { useState, useEffect } from 'react';
 import { statuses, transitions, type Shipment, type Stage, type Parcel } from '@aera/core/shop';
 import { api, ApiError } from '@/lib/api';
 import { formatPrice } from '@/lib/money';
-import { Amount, Count, Field, useSettings, useText, type Settings } from './fields';
+import { Amount, Field, useSettings, useText } from './fields';
 type Page = { items: Shipment[]; next: string | null };
-type Rate = {
-  provider: string;
-  servicelevel: { name: string };
-  amount: string;
-  currency: string;
-  object_id: string;
-};
+function printDocument(id: string) {
+  const element = document.getElementById(id)!;
+  element.classList.add('shop-print');
+  try {
+    window.print();
+  } finally {
+    element.classList.remove('shop-print');
+  }
+}
+
 function Boxes() {
   const [items, set] = useState<{ id: string; creator: string; name: string; next: string }[]>([]),
     [error, fail] = useState(false),
@@ -155,7 +158,7 @@ export function Orders({ seller }: { seller: boolean }) {
           key={o.id + refresh}
           order={o}
           seller={seller}
-          providers={value?.providers}
+          sender={value?.config.origin}
           reload={() => again((n) => n + 1)}
         />
       ))}
@@ -186,12 +189,12 @@ const addr = (a: Parcel['address']) => (
 function Order({
   order: o,
   seller,
-  providers,
+  sender,
   reload,
 }: {
   order: Shipment;
   seller: boolean;
-  providers?: Settings['providers'];
+  sender?: Parcel['address'] | null;
   reload: () => void;
 }) {
   const t = useText(),
@@ -205,21 +208,14 @@ function Order({
     [note, write] = useState(''),
     [refund, set] = useState<number | null>(null);
   const [busy, wait] = useState(false),
-    [error, say] = useState(''),
-    [rates, offer] = useState<Rate[]>(),
-    [size, resize] = useState({
-      length: 30,
-      width: 20,
-      height: 10,
-      weight: d.lines.reduce((n, l) => n + l.grams * l.qty, 0),
-    });
+    [error, say] = useState('');
   const [key] = useState(() => crypto.randomUUID());
-  const run = async (action: () => Promise<unknown>, refresh = true) => {
+  const run = async (action: () => Promise<unknown>) => {
     wait(true);
     say('');
     try {
       await action();
-      if (refresh) reload();
+      reload();
     } catch (e) {
       say(
         e instanceof ApiError && e.code === 'mfa_required'
@@ -233,10 +229,6 @@ function Order({
       wait(false);
     }
   };
-  const buyLabel = (r: Rate) => {
-    if (confirm(t('Etikett kostenpflichtig kaufen? ', 'Buy label? ') + r.amount + ' ' + r.currency))
-      void run(() => api('POST', path + '/fulfill', { rate: r.object_id, confirm: true }));
-  };
   const active = ['paid', 'partially_refunded'].includes(o.payment_status);
   const payment = d.included
     ? t('Mitgliedschaft', 'Membership')
@@ -248,6 +240,14 @@ function Order({
       }[o.payment_status];
   return (
     <article className="shop-box" id={o.id}>
+      {seller && !d.pickup && sender && (
+        <div className="shop-address-label" id={'address-' + o.id}>
+          <small>{t('Absender', 'Sender')}</small>
+          {addr(sender)}
+          <strong>{t('Empfänger', 'Recipient')}</strong>
+          {addr(d.address)}
+        </div>
+      )}
       <header className="shop-row">
         <div>
           <small>
@@ -350,81 +350,15 @@ function Order({
       {seller ? (
         <div className="shop-form shop-hide-print">
           <div className="shop-row">
-            <button
-              className="btn small"
-              onClick={() => {
-                const el = document.getElementById(o.id)!;
-                el.classList.add('shop-print');
-                try {
-                  window.print();
-                } finally {
-                  el.classList.remove('shop-print');
-                }
-              }}
-            >
+            <button type="button" className="btn small" onClick={() => printDocument(o.id)}>
               {t('Lieferschein drucken / PDF', 'Packing slip / PDF')}
             </button>
-            {o.label_url && (
-              <a className="btn small" href={o.label_url} target="_blank" rel="noreferrer">
-                {t('Versandetikett', 'Shipping label')} ↗
-              </a>
-            )}
-            {o.fulfillment && (
-              <small>
-                {o.fulfillment === 'pending'
-                  ? t('Auftrag beim Anbieter überprüfen', 'Check order with provider')
-                  : o.fulfillment}
-              </small>
+            {!d.pickup && sender && (
+              <button type="button" className="btn small" onClick={() => printDocument('address-' + o.id)}>
+                {t('Adressetikett drucken', 'Print address label')}
+              </button>
             )}
           </div>
-          {providers?.shippo &&
-            active &&
-            !d.pickup &&
-            !o.fulfillment &&
-            ['new', 'making', 'ready'].includes(o.status) && (
-              <details>
-                <summary>Shippo · {t('Versandetikett', 'Shipping label')}</summary>
-                <div className="shop-grid">
-                  {(['length', 'width', 'height', 'weight'] as const).map((k, i) => (
-                    <Count
-                      key={k}
-                      title={
-                        [
-                          t('Länge', 'Length'),
-                          t('Breite', 'Width'),
-                          t('Höhe', 'Height'),
-                          t('Gewicht', 'Weight'),
-                        ][i] + (k === 'weight' ? ' (g)' : ' (cm)')
-                      }
-                      min={1}
-                      value={size[k]}
-                      set={(n) => {
-                        resize({ ...size, [k]: n });
-                        offer(undefined);
-                      }}
-                    />
-                  ))}
-                </div>
-                <button
-                  className="btn"
-                  disabled={busy}
-                  onClick={() =>
-                    run(
-                      async () => offer((await api<{ rates: Rate[] }>('POST', path + '/rates', size)).rates),
-                      false,
-                    )
-                  }
-                >
-                  {t('Inlandspreise bei Shippo abfragen', 'Get domestic rates from Shippo')}
-                </button>
-                {rates?.map((r) => (
-                  <button key={r.object_id} className="btn" disabled={busy} onClick={() => buyLabel(r)}>
-                    {t('Kaufen', 'Buy')} · {r.provider} {r.servicelevel.name} · {r.amount} {r.currency}
-                  </button>
-                ))}
-                {rates?.length === 0 && <p>{t('Kein Angebot', 'No rates')}</p>}
-              </details>
-            )}
           {(active || o.status.startsWith('return_')) && (
             <form
               className="shop-grid"

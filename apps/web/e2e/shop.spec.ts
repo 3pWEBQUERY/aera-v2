@@ -5,15 +5,21 @@ test('verkauft einen bestickten Schal und bearbeitet seine Rückgabe', async ({ 
   const shop = await openShop(page);
   await send(page, 'PATCH', '/creators/me/features/shop', { enabled: true });
   await page.goto('/studio/versand');
-  const connections = page
-    .locator('section.shop-box')
-    .filter({ has: page.getByRole('heading', { name: 'Verbindungen' }) });
-  await expect(connections.locator('strong')).toHaveText(['Shippo', 'Shopify']);
+  await expect(page.getByRole('heading', { name: 'Verbindungen' })).toHaveCount(0);
+  await expect(page.getByText('Noch nicht eingerichtet', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '+ Versandprofil' }).click();
+  await page.getByLabel('Bezeichnung').fill('Paket B-Post');
+  await page.getByLabel('Ländercodes').fill('ch');
   await page.getByLabel('Lieferzeit').fill('2 bis 3 Tage');
   await page.getByLabel('Grundpreis').fill('5');
+  await page.getByLabel('Absender für selbst gedruckte Adressetiketten speichern').check();
+  await page.getByLabel('Name', { exact: true }).fill('Mira Atelier');
+  await page.getByLabel('Strasse und Hausnummer').fill('Mustergasse 7');
+  await page.getByLabel('PLZ').fill('4000');
+  await page.getByLabel('Ort', { exact: true }).fill('Basel');
   await page.getByRole('button', { name: 'Versand speichern' }).click();
   await expect(page.getByText('Versand gespeichert')).toBeVisible();
+  await expect(page.getByText('Eingerichtet', { exact: true })).toBeVisible();
   await shot(page, 'shop-versand', true);
   await expectAccessible(page);
   await page.goto('/studio/angebote');
@@ -63,6 +69,19 @@ test('verkauft einen bestickten Schal und bearbeitet seine Rückgabe', async ({ 
   await page.goto('/studio/bestellungen');
   const order = page.locator('article.shop-box').first();
   await expect(order).toContainText('Stickerei · Anna');
+  await expect(order.getByText('Mira Atelier')).toBeHidden();
+  await page.emulateMedia({ media: 'print' });
+  await page.evaluate(() => {
+    window.print = () => {
+      document.body.dataset.printed = document.body.innerText;
+    };
+  });
+  await order.getByRole('button', { name: 'Adressetikett drucken' }).click();
+  const printed = await page.locator('body').getAttribute('data-printed');
+  expect(printed).toContain('Mira Atelier');
+  expect(printed).toContain('Musterstrasse 7');
+  expect(printed).not.toContain('Stickerei');
+  await page.emulateMedia({ media: 'screen' });
   await order.getByLabel('Status').selectOption('sent');
   await order.getByLabel('Sendungsnummer').fill('CH1234');
   await order.getByRole('button', { name: 'Aktualisieren' }).click();

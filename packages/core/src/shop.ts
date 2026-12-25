@@ -33,7 +33,7 @@ export const shopConfig = z
     member_free: z.boolean(),
     pickup_info: z.string().trim().max(300),
   })
-  .refine((c) => !c.rates.some((r) => r.pickup) || !!c.pickup_info);
+  .refine((c) => !c.rates.some((r) => r.pickup) || !!c.pickup_info, { path: ['pickup_info'] });
 export type ShopConfig = z.infer<typeof shopConfig>;
 export const emptyShop: ShopConfig = {
   rates: [],
@@ -181,8 +181,6 @@ export type Shipment = {
   creator: string;
   handle: string;
   email?: string;
-  label_url?: string | null;
-  fulfillment?: string | null;
 };
 export const postage = (r: ShopConfig['rates'][number], grams: number, total: number, free: boolean) =>
   r.pickup || free || (r.free_from !== null && total >= r.free_from)

@@ -133,9 +133,8 @@ export function Plan({
   const amounts = (offer: PlanOffer) => [
     t.creatorTools,
     t.parcels,
-    ...(offer.code !== 'standard' ? [t.labels] : []),
+    ...(offer.code !== 'standard' ? [t.variantSales] : []),
     ...(['premium', 'business'].includes(offer.code) ? [t.warehouses] : []),
-    ...(offer.code === 'business' ? [t.shopify] : []),
     t.tip(String(feeOf(offer, 'tip') / 100)),
     t.storage(offer.video_storage_minutes / 60),
     t.free(offer.free_video_minutes_per_month),

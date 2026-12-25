@@ -136,11 +136,8 @@ Der Shop nutzt die bestehende Stripe-Kasse. Creator aktivieren den Warenverkauf 
 
 Die beiden Migrationen für Waren und Monatspakete werden mit dem üblichen Deployment eingespielt. Der bestehende Worker bearbeitet im Minutentakt Bestellnachrichten, Verfügbarkeitsmeldungen und fällige Monatspakete. Ein Monatspaket braucht eine explizite Anmeldung und eine bezahlte aktive Mitgliedschaft der ausgewählten Stufe. Der Creator trägt das Porto. Bei fehlendem Bestand versucht der Worker es am Folgetag erneut. Bei ungültigem Versandprofil, entfernter Variante oder weggefallener Berechtigung wird die Anmeldung deaktiviert und die gespeicherte Zieladresse aus der Anmeldung entfernt.
 
-### Optionale Anbieter
+### Manueller Versand
 
-Die API liest `SHOP_CONNECTIONS` als JSON-Objekt. Jeder Schlüssel ist die UUID eines Creators. Das zugehörige Objekt kann folgende Felder enthalten.
+Vor dem Anlegen physischer Produkte oder Auftragsarbeiten speichern Creator unter `/studio/versand` mindestens ein Profil für Standardversand, Express oder Abholung. Zielgebiete, Preise, Lieferzeiten und Abholhinweise pflegen sie im Studio. Porto und Versand organisieren sie selbst. Unter `/studio/bestellungen` tragen sie den Status und bei Bedarf die Sendungsnummer und den Link zur Sendungsverfolgung ein. Dafür werden keine externen Versandzugänge benötigt.
 
-- `shippo` enthält das API-Token für Inlandsversand ab Pro. Erforderlich sind eine Absenderadresse, Paketmasse und Gewicht. Das Abrufen der Tarife sendet Absender und Empfänger an Shippo. Der Creator bestätigt den Kauf eines Etiketts separat. Bei einem Timeout bleibt der Auftrag auf `pending`. Vor einer erneuten Freigabe die Transaktion beim Anbieter abgleichen, um Doppelkäufe auszuschliessen.
-- `shopify` enthält die Domain im Format `shopname.myshopify.com`, `shopify_token` den Admin-API-Zugriff zum Lesen der Produkte. Der Import im Business-Tarif liest die ersten 100 Varianten. Er übernimmt bei passender Währung Name, Variante, SKU, Bestand und Preis in den Editor. Bestände werden nach dem Import getrennt geführt.
-
-Die Variable ausschliesslich aus einer geschützten, nur für die API eingebundenen Umgebungsdatei beziehen und den API-Container neu erstellen. Zugangsdaten gehören weder ins Repository noch in das Web-Frontend. Ohne Zugangsdaten stehen manueller Versand, Abholung, Sendungsverfolgung und Rückgaben zur Verfügung. Die Anzeige im Studio signalisiert, ob Zugangsdaten hinterlegt sind. Sie ersetzt keinen Test beim Anbieter.
+Wird das letzte Profil entfernt, bleiben bestehende Produkte und Bestellungen erhalten. Neue Waren, das erneute Veröffentlichen von Waren und Bestellungen mit Versand oder Abholung sind bis zur erneuten Einrichtung gesperrt. Digitale Produkte bleiben davon unabhängig.
