@@ -24,6 +24,7 @@ const VISITOR = [
 ];
 const FAN = [
   '/anfragen',
+  '/bestellungen',
   '/calls',
   '/bibliothek',
   '/leseliste',
@@ -64,6 +65,7 @@ const CREATOR = [
     'auswertungen',
     'beitraege',
     'beitragsansicht',
+    'bestellungen',
     'bindung',
     'design',
     'discord',
@@ -98,6 +100,7 @@ const CREATOR = [
     'tarif',
     'team',
     'umzug',
+    'versand',
     'werben',
     'ziel',
   ].map((page) => `/studio/${page}`),

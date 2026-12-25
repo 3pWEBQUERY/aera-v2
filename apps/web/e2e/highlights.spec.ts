@@ -53,7 +53,10 @@ test('macht aus einem langen Video Clips, die sich ändern und herunterladen las
   await expect(page).toHaveURL(/\/studio\/highlights\/[\w-]+$/);
   const clips = page.locator('.hl-clip');
   await expect(clips).toHaveCount(2);
-  await expect(page.locator('.hl-clip video')).toHaveCount(2, { timeout: 60_000 });
+  // Der Worker schneidet die Clips nacheinander. Für jeden Schnitt gilt dasselbe Zeitfenster.
+  const videos = clips.locator('video');
+  await expect(videos.first()).toBeAttached({ timeout: 60_000 });
+  await expect(videos).toHaveCount(2, { timeout: 60_000 });
   const video = clips.first().locator('video');
   await expect
     .poll(() => video.evaluate((v: HTMLVideoElement) => [v.videoWidth, v.videoHeight]))
@@ -84,7 +87,7 @@ test('macht aus einem langen Video Clips, die sich ändern und herunterladen las
   await form.getByRole('button', { name: 'Speichern' }).click();
   await expect(form).toBeHidden();
   await expect(page.getByText('Wird geschnitten …')).toBeVisible();
-  await expect(page.locator('.hl-clip video')).toHaveCount(2, { timeout: 60_000 });
+  await expect(videos).toHaveCount(2, { timeout: 60_000 });
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.duration || 0)).toBeCloseTo(12.5, 0);
   await shot(page, '134-highlights-ganzes-bild', true);
 
@@ -119,7 +122,7 @@ test('macht aus einem langen Video Clips, die sich ändern und herunterladen las
   await follow.click();
   await expect(page.getByText('Es kostet dich keine Minuten.')).toBeVisible();
   await expect(follow).toBeHidden();
-  await expect(page.locator('.hl-clip video')).toHaveCount(2, { timeout: 60_000 });
+  await expect(videos).toHaveCount(2, { timeout: 60_000 });
 
   await page.getByRole('button', { name: 'Der beste Rat meiner Lehrerin löschen' }).click();
   await page.getByRole('button', { name: 'Clip löschen' }).click();

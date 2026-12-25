@@ -4,7 +4,7 @@ import { GoodsEditor, newGoods } from '../shop/goods-editor';
 import { IMAGE_TYPES } from '@aera/core/onboarding';
 import { LICENSE_KEY_MAX, LICENSE_KEYS_BATCH, PRODUCT_FILES_MAX, PRODUCT_TEXT_MAX } from '@aera/core/page';
 import { FILE_ENDINGS } from '@aera/core/uploads';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { goodsErrors, priceHint, productFieldErrors, type ProductErrors } from '@/lib/product-errors';
 import { useProductShipping, useText } from '../shop/fields';
@@ -80,6 +80,7 @@ export function ProductEditor({ id }: { id?: string }) {
   const values = { name, description, cover, files, keys, goods, ...price };
   const [rejected, setRejected] = useState<{ values: typeof values; errors: ProductErrors }>();
   const feedback = useRef<HTMLDivElement>(null);
+  const [focusRequest, requestErrorFocus] = useReducer((n: number) => n + 1, 0);
   const [dirty, setDirty] = useState(false);
   const [clearing, setClearing] = useState(false);
   const { run, pending, error, setError } = useAction();
@@ -137,13 +138,19 @@ export function ProductEditor({ id }: { id?: string }) {
     field.scrollIntoView({ block: 'center', inline: 'nearest' });
   }
 
+  // Nach einer Serverantwort kann der nächste Frame noch das alte Formular zeigen.
+  // Erst nach dem Rendern fokussieren und nur einmal pro fehlgeschlagenem Versuch.
+  useLayoutEffect(() => {
+    if (focusRequest) focusFirst();
+  }, [focusRequest]);
+
   function submit(finish: boolean) {
     if (busy || blocked || pending) return;
     setAttempt(finish ? 'publish' : 'draft');
     setRejected(undefined);
     setError('');
     if (Object.keys(validate(finish)).length || other.wrong.length) {
-      requestAnimationFrame(focusFirst);
+      requestErrorFocus();
       return;
     }
     void run('save', async () => {
@@ -153,7 +160,7 @@ export function ProductEditor({ id }: { id?: string }) {
         if (!(err instanceof ApiError) || err.code !== 'invalid_input') throw err;
         if (err.fields.shipping) {
           shipping.refresh();
-          requestAnimationFrame(focusFirst);
+          requestErrorFocus();
           return;
         }
         setRejected({
@@ -165,7 +172,7 @@ export function ProductEditor({ id }: { id?: string }) {
             text,
           ),
         });
-        requestAnimationFrame(focusFirst);
+        requestErrorFocus();
       }
     });
   }

@@ -340,6 +340,8 @@ test('zeigt ungültige optionale Preise und Rabatte auch im Entwurf am Feld', as
 
 test('schaltet Waren erst nach dem Speichern frei und behält Eingaben beim Wechsel zum Versand', async ({
   page,
+  isMobile,
+  browserName,
 }) => {
   await openArea(page);
   const editor = await openNewProduct(page);
@@ -379,9 +381,22 @@ test('schaltet Waren erst nach dem Speichern frei und behält Eingaben beim Wech
   // Das Profil wurde in einem anderen Tab entfernt. Auch bei veraltetem Status ist der Entwurf gesperrt.
   await shipping(page, false);
   const draft = editor.getByRole('button', { name: 'Als Entwurf speichern' });
-  await draft.click();
-  await expect(editor.getByRole('link', { name: 'Versand einrichten' })).toBeFocused();
+  const setupLink = editor.getByRole('link', { name: 'Versand einrichten' });
+  // Auf langsamen Geräten kann der erste Frame der Serverantwort noch das alte Formular zeigen.
+  const cpu = isMobile && browserName === 'chromium' ? await page.context().newCDPSession(page) : null;
+  try {
+    await cpu?.send('Emulation.setCPUThrottlingRate', { rate: 10 });
+    await draft.click();
+    await expect(setupLink).toBeFocused();
+    await expect(editor.getByText(/Speichere zuerst ein Versandprofil/)).toBeVisible();
+    await expect(setupLink).toBeFocused();
+  } finally {
+    await cpu?.detach();
+  }
   await expect(physical).toBeDisabled();
+  // Beim erneuten Versuch ist derselbe Fehler bereits im Formular.
+  await draft.click();
+  await expect(setupLink).toBeFocused();
   await shipping(page);
   await editor.getByRole('button', { name: 'Erneut prüfen' }).click();
   await expect(physical).toBeEnabled();
